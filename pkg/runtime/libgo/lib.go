@@ -876,7 +876,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if src != nil {
 		p.setReaderSource(src, o)
 	}
-	v, ok := p.Call(r.forParse(p), 0)
+	v, ok := p.ThresholdCall(r.forParse(p), 0)
 	p.Control.Check()
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)

@@ -343,7 +343,7 @@ func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *valueimpl
 		}
 	}()
 	p.BeginCommits()
-	v, ok := p.Call(r, 0)
+	v, ok := p.ThresholdCall(r, 0)
 	if ok && p.AtEOF() {
 		if len(p.Recovered) > 0 {
 			return v, value.SyntaxErrors(p.RecoveredErrors())
@@ -475,7 +475,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	}()
 	control.Check()
 	p.SeedVars()
-	_, ok := p.Call(rule, 0)
+	_, ok := p.ThresholdCall(rule, 0)
 	if ok && p.AtEOF() {
 		control.Check()
 		if p.Diagnostic != nil || p.DiagnosticTail.Limit > 0 {

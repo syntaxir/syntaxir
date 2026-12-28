@@ -1867,7 +1867,7 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
       document.resumed = d.resumed;
       return res;
     }
-    return result(p, p.call(r, 0));
+    return result(p, p.thresholdCall(r, 0));
   } catch (x) {
     // A parse that ends with an exception leaves no memo for the next one.
     document?.clear();
@@ -5611,6 +5611,10 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
+  *thresholdCallGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
   *growGen(_r: Rule, _min: number): Generator<number, R, void> {
     throw new Error("the printed method replaces this one");
   }
@@ -5652,7 +5656,8 @@ export class Parser {
   // The threshold policy of the rules that call no rule (spec/runtime/parsing.md, Evaluations of
   // Rules): a parse that reads no Document and inserts no missing token stores the result of an
   // evaluation of a threshold rule exactly when the evaluation is long, and looks an entry up only at
-  // a start that the start table marks. The calls are the printed method callThreshold.
+  // a start that the start table marks. The calls are the printed methods thresholdCall, which only the
+  // calls of threshold rules and the entry of a parse make, and callThreshold.
 
   // thrStart is the start of the evaluation of a threshold rule in progress and thrLong whether it is
   // long. A threshold rule calls no rule, so no evaluation of one encloses another.
@@ -5735,6 +5740,13 @@ export class Parser {
   // the position, and otherwise evaluates the body with the expectations of the call isolated and
   // stores the result only if the evaluation was long.
   callThreshold(_r: Rule, _min: number): R {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // thresholdCall is call where r is a threshold rule or the caller does not know that it is none:
+  // callThreshold if the parse keeps threshold entries of r, and callBody otherwise. The parsers of
+  // Document and observed parses (trackedLayer) call.
+  thresholdCall(_r: Rule, _min: number): R {
     throw new Error("the printed method replaces this one");
   }
 
@@ -9036,7 +9048,16 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
   class Tracked extends Base {
     override track = true;
 
-    // Document and observed parses make every call through call (Parser.stepCall).
+    // Document and observed parses make every call through call (Parser.stepCall), whose observed form
+    // tests for a threshold rule itself.
+    override thresholdCall(r: Rule, min: number): R {
+      return this.call(r, min);
+    }
+
+    override *thresholdCallGen(r: Rule, min: number): Generator<number, R, void> {
+      return yield* this.callBodyGen(r, min);
+    }
+
     override stepCall(r: Rule): R {
       return this.call(r, 0);
     }

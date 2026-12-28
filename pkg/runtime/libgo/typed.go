@@ -1294,7 +1294,7 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	if r.Entry != nil {
 		v, ok = r.Entry(p)
 	} else {
-		v, ok = p.Call(r, 0)
+		v, ok = p.ThresholdCall(r, 0)
 	}
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
@@ -1885,6 +1885,16 @@ func (p *TParser) Call(r *TRule, min int) (any, bool) {
 		return p.callObserved(r, min)
 	}
 	return p.callBody(r, min)
+}
+
+// ThresholdCall is Call where r is a threshold rule or the caller does not know that it is none.
+//
+// ThresholdCall is for generated parsers; not a stable API.
+func (p *TParser) ThresholdCall(r *TRule, min int) (any, bool) {
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		return p.callObserved(r, min)
+	}
+	return p.thresholdCallBody(r, min)
 }
 
 func (p *TParser) invoke(r *TRule, min int) (any, bool) {

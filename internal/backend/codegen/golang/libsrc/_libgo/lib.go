@@ -141,6 +141,25 @@ func (ks *nodeTypeKinds) convertOwned(n *valueimpl.Node) bool {
 	return true
 }
 
+// BaseNode returns the node n of a named node type as the string, tuple or list node it was
+// converted from: a copy with the kind of that node (n itself for other nodes).
+//
+// BaseNode is for generated parsers; not a stable API.
+func BaseNode(n *valueimpl.Node) *valueimpl.Node {
+	if t, d := valueimpl.Follow(n, 0); d != 0 {
+		if b := BaseNode(t); b != t {
+			return valueimpl.ShiftHeap(b, d)
+		}
+		return n
+	}
+	if !D(n).Kind().IsNodeType() {
+		return n
+	}
+	c := *D(n)
+	c.SetKind(baseKinds[D(n).Kind().Base])
+	return nodeOfData(&c)
+}
+
 // ActionNodeType returns the named node type typ, the operand of ActionConvert.
 //
 // ActionNodeType is for generated parsers; not a stable API.
@@ -876,7 +895,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if src != nil {
 		p.setReaderSource(src, o)
 	}
-	v, ok := p.Call(r.forParse(p), 0)
+	v, ok := p.ThresholdCall(r.forParse(p), 0)
 	p.Control.Check()
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
@@ -1258,9 +1277,12 @@ type documentState struct {
 	interned    uint64
 	stringBytes uint64
 	stats       documentStats
-	// edits is the log of the edits since the memo was last empty: an edit applies itself at once
+	// typedMemo is the memo of typed parses (typedDocumentState), if the Document has one; the
+	// interface keeps the typed library out of parsers without it.
+	typedMemo interface{ splice(log []documentEdit) }
+	// edits is the log of the edits since both memos were last empty: an edit applies itself at once
 	// only to the entries at its positions, and a lookup applies it to an entry it finds
-	// (advanceEntry).
+	// (advanceEntry, advanceTEntry).
 	edits []documentEdit
 	// runs are the repetition runs that the last parse recorded, after runGen edits: the next parse
 	// resumes them (document_runs.go). They are dropped with the memo (dropMemo).
@@ -1376,9 +1398,7 @@ func (p *Parser) documentTouchLine() {
 // entries are allocated in slabs.
 type memoTable struct {
 	slots []*memoEntry
-	// doc holds the slots instead of slots in the table of a Document, whose edits move them (splice).
-	doc  *docSlots[*memoEntry]
-	slab []memoEntry
+	slab  []memoEntry
 	// chunks are the areas slab came from, kept for later parses (release); used counts those in use.
 	chunks [][]memoEntry
 	used   int
@@ -1388,12 +1408,16 @@ type memoTable struct {
 	free *memoEntry
 	// sides holds the records of the entries (memoSide.x), which a retired entry keeps for its reuse.
 	sides memoSides
+	// memoGap is the gap of the slots of a Document's memo (splice); a parse from scratch has none.
+	memoGap
+	// memoWhere is the form of the slots: sparse while the table holds only threshold entries.
+	memoWhere
 	// index holds the hash index of each position whose chain is longer than a lookup walks
 	// (memoScan), by position.
 	index map[int]memoIndex[memoEntry]
 	// indexBytes counts the bytes of index, for the memory limit (chargedBytes).
 	indexBytes uint64
-	// memBytes counts the bytes of slots that the table has taken into use (chargedBytes).
+	// memBytes counts the bytes of the slots the table has taken into use (chargedBytes).
 	memBytes uint64
 }
 
@@ -1416,71 +1440,6 @@ func growSlots[E any](slots []*E, i, positions int) ([]*E, int) {
 	copy(grown, slots)
 	return grown, added
 }
-
-// at returns the slot of the position pos, or nil if the table has none there. The caller stores no entry
-// through it (need). A parse goes on near its last position, so in a Document the slot is mostly in the plain
-// chunk found last: at finds it there with one comparison, without a call.
-func (t *memoTable) at(pos int) **memoEntry {
-	if d := t.doc; d != nil {
-		if j := pos - d.lo; uint(j) < uint(len(d.cur)) {
-			return &d.cur[j]
-		}
-	}
-	return t.find(pos)
-}
-
-// find is at for a position outside the plain chunk found last, and for a table without chunks.
-func (t *memoTable) find(pos int) **memoEntry {
-	if uint(pos) < uint(len(t.slots)) {
-		return &t.slots[pos]
-	}
-	if t.doc == nil {
-		return nil
-	}
-	return t.doc.find(pos)
-}
-
-// held is need for a position in the plain chunk found last, and nil for any other.
-func (t *memoTable) held(pos int) **memoEntry {
-	d := t.doc
-	if d == nil {
-		return nil
-	}
-	j := pos - d.lo
-	if uint(j) >= uint(len(d.cur)) {
-		return nil
-	}
-	if w := j >> 6; d.cur[j] == nil && uint(w) < uint(len(d.marks)) {
-		d.marks[w].mask |= 1 << (j & 63)
-	}
-	return &d.cur[j]
-}
-
-// need returns the slot of the position pos for a store, growing the table to hold it, up to
-// positions (growSlots).
-func (t *memoTable) need(pos, positions int) **memoEntry {
-	if t.doc != nil {
-		return t.doc.need(pos, positions)
-	}
-	if uint(pos) < uint(len(t.slots)) {
-		return &t.slots[pos]
-	}
-	var added int
-	t.slots, added = growSlots(t.slots, pos, positions)
-	t.memBytes += uint64(added) * ptrBytes
-	return &t.slots[pos]
-}
-
-// dropSlot lets go of the slot of the position pos, whose chain a lookup has emptied, in the table of a
-// Document, which holds no slot for most positions without entries.
-func (t *memoTable) dropSlot(pos int) {
-	if t.doc != nil {
-		t.doc.drop(pos)
-	}
-}
-
-// empty reports whether no store has reached the table since it was made: it has no slots.
-func (t *memoTable) empty() bool { return len(t.slots) == 0 && (t.doc == nil || t.doc.n == 0) }
 
 // memoPositions returns the slots of a memo table of p for the whole input, one for each offset of
 // the input and one for its end; 0 in a stream, whose memo takes slots as it reaches positions of its
@@ -1588,10 +1547,21 @@ const sideErrList = 1 << 31
 // record up to 256, and counts their bytes, their capacities times their sizes, for the memory limit.
 // A nil memoSides takes them from the heap.
 type memoSides struct {
+	// own gives each record storage of its own, for entries that no table keeps in chunks
+	// (typedDocumentState).
+	own         bool
 	exts        []memoExt
 	rares       []memoRare
 	nExt, nRare int
 	bytes       uint64
+}
+
+// chunkLen returns the length of the chunk of records after n others.
+func (s *memoSides) chunkLen(n int) int {
+	if s.own {
+		return 1
+	}
+	return 1 << min(n, 8)
 }
 
 // ext returns a new record of edits.
@@ -1600,7 +1570,7 @@ func (s *memoSides) ext() *memoExt {
 		return new(memoExt)
 	}
 	if len(s.exts) == 0 {
-		s.exts = make([]memoExt, 1<<min(s.nExt, 8))
+		s.exts = make([]memoExt, s.chunkLen(s.nExt))
 		s.nExt++
 		s.bytes += uint64(len(s.exts)) * uint64(unsafe.Sizeof(memoExt{}))
 	}
@@ -1615,7 +1585,7 @@ func (s *memoSides) rare() *memoRare {
 		return new(memoRare)
 	}
 	if len(s.rares) == 0 {
-		s.rares = make([]memoRare, 1<<min(s.nRare, 8))
+		s.rares = make([]memoRare, s.chunkLen(s.nRare))
 		s.nRare++
 		s.bytes += uint64(len(s.rares)) * uint64(unsafe.Sizeof(memoRare{}))
 	}
@@ -1881,11 +1851,13 @@ func (e *memoEntry) withExt(s *memoSides) *memoEntry {
 
 // get returns the entry for the rule, position, level and variable values.
 func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
-	head := t.at(pos)
-	if head == nil {
-		return nil
+	i := t.slot(pos)
+	if i >= len(t.slots) {
+		if i = t.entrySlot(pos); i < 0 {
+			return nil
+		}
 	}
-	e, n := *head, 0
+	e, n := t.slots[i], 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
 		if e.rule == int32(rule) && e.min == int32(min) && sameValues(e.key(), env) {
 			return e
@@ -1895,16 +1867,16 @@ func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
 		return nil
 	}
 	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
-	_, x := t.indexAt(pos, *head).probe(h, func(x *memoEntry) bool {
+	_, x := t.indexAt(i).probe(h, func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	})
 	return x
 }
 
-// indexAt returns the hash index of the chain at pos, which starts at head, building it on first use.
-// An edit, which moves positions, drops all of them (splice).
-func (t *memoTable) indexAt(pos int, head *memoEntry) memoIndex[memoEntry] {
-	return indexAt(&t.index, &t.indexBytes, pos, head, func(e *memoEntry) *memoEntry { return e.next },
+// indexAt returns the hash index of the chain at the slot pos, building it on first use. The indexes
+// are by slot, which no edit changes without dropping them all (splice).
+func (t *memoTable) indexAt(pos int) memoIndex[memoEntry] {
+	return indexAt(&t.index, &t.indexBytes, pos, t.slots[pos], func(e *memoEntry) *memoEntry { return e.next },
 		func(e *memoEntry) uint64 { h, _ := memoKeyHash(e.rule, e.min, false, e.key()); return h })
 }
 
@@ -1923,16 +1895,28 @@ func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 	}
 }
 
-// put stores e under the key, replacing an entry with the same key unless join, if not nil, keeps
-// that entry (Parser.joinStored), and returns the entry it keeps. A replaced entry is retired, so
-// that it no longer holds the values of its result. The slots grow up to positions (growSlots).
-func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry) *memoEntry, positions int) *memoEntry {
-	head := t.need(pos, positions)
+// put stores e under the key, replacing an entry with the same key unless the parse p, if not nil, whose
+// memo t is then, keeps that entry (Parser.joinStored), and returns the entry it keeps. A replaced
+// entry is retired, so that it no longer holds the values of its result.
+func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, p *Parser) *memoEntry {
+	at := pos
+	pos = t.slot(pos)
+	if pos >= len(t.slots) {
+		positions := 0
+		if p != nil {
+			pos, positions = p.memoPlace(at), p.memoPositions()
+		}
+		if pos >= len(t.slots) {
+			var added int
+			t.slots, added = growSlots(t.slots, pos, positions)
+			t.memBytes += uint64(added) * ptrBytes
+		}
+	}
 	same := func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	}
-	kept := func(x *memoEntry) bool { return join != nil && join(x, e) == x }
-	link := head
+	kept := func(x *memoEntry) bool { return p != nil && p.joinStored(x, e) == x }
+	link := &t.slots[pos]
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {
 			if kept(x) {
@@ -1951,7 +1935,7 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 	}
 	if *link != nil {
 		// A long chain: the index finds the entry to replace, and a walk finds its link.
-		ix := t.indexAt(pos, *head)
+		ix := t.indexAt(pos)
 		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && kept(x) {
@@ -1964,7 +1948,7 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 			t.indexBytes += memoIndexEntryBytes
 		}
 		if x != nil {
-			link = head
+			link = &t.slots[pos]
 			for *link != x {
 				link = &(*link).next
 			}
@@ -1978,8 +1962,8 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 	}
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(env)
-	e.next = *head
-	*head = e
+	e.next = t.slots[pos]
+	t.slots[pos] = e
 	return e
 }
 
@@ -2332,11 +2316,7 @@ func (p *Parser) Kids(base int) []*valueimpl.Node {
 // DropTrail drops the undo records from base on, whose captures are restored or whose frame returns.
 //
 // DropTrail is for generated parsers; not a stable API.
-func (p *Parser) DropTrail(base int) {
-	if base < len(p.Trail) {
-		p.Trail = cutStack(&p.peaks.trail, p.Trail, base)
-	}
-}
+func (p *Parser) DropTrail(base int) { p.Trail = cutStack(&p.peaks.trail, p.Trail, base) }
 
 // SaveFrame saves the values of the frame f, for a reset that restores them (frame.save), recording the
 // high-water mark of the stack of saved values (stackPeaks).
@@ -2417,15 +2397,9 @@ type frameScratch struct {
 	poison framePoisonState
 	// slotWords is the number of slots in the chunks of slots.
 	slotWords int
-	// before is the number of the slots taken in the chunks before the one of the top, without those that a
-	// frame too large for the rest of a chunk left unused, and befores holds it for each chunk up to the one
-	// of the top, for a rewind to it.
-	before  int
-	befores []int
-	// peakFrames and peakSlots are the most frames and slots taken at once, by which the memory count
-	// holds the stack (bytes). Frames are given back only after note has recorded them, so taking a frame
-	// records nothing.
-	peakFrames, peakSlots int
+	// slotsLive is the number of the slots of the frames taken, and peakFrames and peakSlots are the
+	// most frames and slots taken at once, by which the memory count holds the stack (bytes).
+	slotsLive, peakFrames, peakSlots int
 }
 
 // FrameMark is for generated parsers; not a stable API. It is the top of the capture-frame stack at a
@@ -2456,19 +2430,6 @@ func (p *Parser) RewindFrames(m FrameMark) {
 	}
 }
 
-// slotsTaken returns the number of the slots of the frames taken.
-func (a *frameScratch) slotsTaken() int { return a.before + a.top.slot }
-
-// note records the frames and slots taken in their high-water marks.
-func (a *frameScratch) note() {
-	if a.top.frames > a.peakFrames {
-		a.peakFrames = a.top.frames
-	}
-	if n := a.slotsTaken(); n > a.peakSlots {
-		a.peakSlots = n
-	}
-}
-
 // alloc takes a frame of n slots.
 func (a *frameScratch) alloc(n int) *CaptureFrame {
 	i := a.top.frames
@@ -2478,6 +2439,8 @@ func (a *frameScratch) alloc(n int) *CaptureFrame {
 	}
 	f := &a.frames[ci][i%nodeChunk]
 	a.top.frames++
+	a.slotsLive += n
+	a.peakFrames, a.peakSlots = max(a.peakFrames, a.top.frames), max(a.peakSlots, a.slotsLive)
 	if t := a.top; n == 0 {
 		f.Vals = nil
 	} else if t.chunk < len(a.slots) && t.slot+n <= len(a.slots[t.chunk]) {
@@ -2495,7 +2458,6 @@ func (a *frameScratch) alloc(n int) *CaptureFrame {
 // nextChunk takes n slots from the start of the next chunk, which it adds, or replaces when it has
 // fewer than n slots (the chunks above the top hold no live frame).
 func (a *frameScratch) nextChunk(n int) []*valueimpl.Node {
-	before := a.slotsTaken()
 	if a.top.chunk < len(a.slots) && a.top.slot > 0 {
 		a.top.chunk++
 	}
@@ -2509,37 +2471,34 @@ func (a *frameScratch) nextChunk(n int) []*valueimpl.Node {
 		a.slotWords += size - len(a.slots[c])
 		a.slots[c] = make([]*valueimpl.Node, size)
 	}
-	a.before, a.befores = before, append(a.befores[:c], before)
 	a.top.slot = n
 	return a.slots[c][:n:n]
 }
 
 // rewind gives back the frames taken since m, clearing them and their slots.
 func (a *frameScratch) rewind(m FrameMark) {
-	a.note()
 	t := a.top
 	for i := m.frames; i < t.frames; i++ {
-		a.frames[i/nodeChunk][i%nodeChunk].Vals = nil
+		f := &a.frames[i/nodeChunk][i%nodeChunk]
+		a.slotsLive -= len(f.Vals)
+		f.Vals = nil
 	}
-	if m.chunk != t.chunk {
-		a.clearChunks(m)
-	} else if m.slot < t.slot {
-		clear(a.slots[t.chunk][m.slot:t.slot])
+	for c := m.chunk; c <= t.chunk && c < len(a.slots); c++ {
+		lo, hi := 0, len(a.slots[c])
+		if c == m.chunk {
+			lo = m.slot
+		}
+		if c == t.chunk {
+			hi = t.slot
+		}
+		if lo < hi {
+			clear(a.slots[c][lo:hi])
+		}
 	}
 	if framePoison {
 		a.poisonRewind(m.frames)
 	}
 	a.top = m
-}
-
-// clearChunks clears the slots taken since m, whose chunk is before the one of the top, for rewind.
-func (a *frameScratch) clearChunks(m FrameMark) {
-	clear(a.slots[m.chunk][m.slot:])
-	for c := m.chunk + 1; c < a.top.chunk; c++ {
-		clear(a.slots[c])
-	}
-	clear(a.slots[a.top.chunk][:a.top.slot])
-	a.before = a.befores[m.chunk]
 }
 
 // sliceBytes is the size of a slice header, an entry of the directory of slot chunks.
@@ -2555,7 +2514,7 @@ func (a *frameScratch) reset(b *keepBudget) {
 	if a.top.frames > 0 {
 		usedFrames, usedSlots = (a.top.frames+nodeChunk-1)/nodeChunk, min(a.top.chunk+1, len(a.slots))
 	}
-	if !b.keep(uint64(cap(a.frames))*ptrBytes + uint64(cap(a.slots))*sliceBytes + uint64(cap(a.befores))*intBytes) {
+	if !b.keep(uint64(cap(a.frames))*ptrBytes + uint64(cap(a.slots))*sliceBytes) {
 		*a = frameScratch{}
 		return
 	}
@@ -2576,7 +2535,7 @@ func (a *frameScratch) reset(b *keepBudget) {
 	}
 	clear(a.frames[kf:cap(a.frames)])
 	clear(a.slots[ks:cap(a.slots)])
-	*a = frameScratch{frames: a.frames[:kf], slots: a.slots[:ks], befores: a.befores[:min(ks, len(a.befores))], slotWords: words}
+	*a = frameScratch{frames: a.frames[:kf], slots: a.slots[:ks], slotWords: words}
 }
 
 type undo struct {
@@ -3416,7 +3375,7 @@ func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Depth--
 	}
 	p.Frame, p.Cut = prevFrame, prevCut
-	p.DropTrail(trail)
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, trail)
 	if ok {
 		v = p.Finish(r, f, v, start)
 	}
@@ -3452,12 +3411,12 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Depth--
 	}
 	p.Cut = prevCut
-	p.DropTrail(trail)
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, trail)
 	if ok {
 		v = p.Finish(r, EmptyFrame, v, start)
 	} else {
 		p.Pos = start
-		p.CutRecovered(rec)
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 		p.ResetMissing(mm)
 	}
 	p.Env = prevEnv
@@ -3501,7 +3460,7 @@ func (p *Parser) RestoreMissing(pos, rec, mm int) {
 
 func (p *Parser) Restore(pos, rec int) {
 	p.Pos = pos
-	p.CutRecovered(rec)
+	p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 }
 
 // Finish makes the rule's value from the value of its body, except at the top call of the start rule

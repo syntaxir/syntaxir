@@ -6,7 +6,8 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // pendingEditLimit is the number of edits that a memo entry of a Document may lag behind
 // (exec.PendingEditLimit): a lookup treats an entry that lags behind by more edits as absent, as the
-// engine does.
+// engine does, and the typed memo drops an entry once more edits have passed since a parse stored it or
+// found it.
 const pendingEditLimit = 128
 
 // minRecordedRun is the number of elements below which a Document records no run of a repetition
@@ -15,8 +16,10 @@ const minRecordedRun = 16
 
 // Call calls rule r at binding level min: unmemoized while its memoization is deferred, and
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
-// a left-recursion leader. A node call that is also the entry of Document
-// parses first hands a Document parse and an observed parse to its tracked path (tracked).
+// a left-recursion leader. A call that is also the entry of Document
+// parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
+// nodes an observed parse too (tracked). It keeps no threshold entry and tests for none: a call of a
+// threshold rule, and a call that does not know its rule, is thresholdCall.
 //
 // Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, units.
 func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
@@ -34,10 +37,6 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
 		p.KeyUnits(r)
-	}
-	if p.ThresholdRule(r) {
-		v, ok = p.callThreshold(r, min)
-		return v, ok
 	}
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
@@ -194,6 +193,60 @@ func (p *TParser) firstCall(r *TRule) bool {
 	return p.memo.first(p.Pos, s)
 }
 
+// ThresholdCall calls rule r at binding level min where r is a threshold rule or the caller does not
+// know that it is none: under the threshold policy if the parse keeps threshold entries of r
+// (rule.threshold), and as call does otherwise.
+//
+// Printed from Exec IR function thresholdCall of internal/ir/code/exec/compose, specialized for document, observe, units.
+func (p *Parser) ThresholdCall(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	if !p.ThresholdRule(r) {
+		v, ok = p.Call(r, min)
+		return v, ok
+	}
+	if p.Observation != nil {
+		v, ok = p.callTracked(r, min)
+		return v, ok
+	}
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
+		p.KeyUnits(r)
+	}
+	v, ok = p.callThreshold(r, min)
+	return v, ok
+}
+
+// thresholdCallBody calls rule r at binding level min where r is a threshold rule or the caller does not
+// know that it is none: under the threshold policy if the parse keeps threshold entries of r
+// (rule.threshold), and as call does otherwise.
+//
+// Printed from Exec IR function thresholdCall of internal/ir/code/exec/compose, specialized for document, observe, typed, units.
+func (p *TParser) thresholdCallBody(r *TRule, min int) (any, bool) {
+	var v any
+	var ok bool
+	if !p.ThresholdRule(r.Rule) {
+		v, ok = p.callBody(r, min)
+		return v, ok
+	}
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		p.KeyUnits(r.Rule)
+	}
+	v, ok = p.callThreshold(r, min)
+	return v, ok
+}
+
 // callThreshold calls the threshold rule r at binding level min in a parse that keeps threshold
 // entries (rule.threshold): it reuses the entry stored for the call if the start table marks the position,
 // and otherwise evaluates the body with the expectations of the call isolated and stores the result only
@@ -244,13 +297,13 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		}
 		env := p.memoEnv(r)
+		p.thrMark(start)
 		entry := p.memo.alloc()
 		entry.node, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, false, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, p.Keep(inner))
@@ -313,13 +366,13 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 			}
 		}
 		env := p.memoEnv(r.Rule)
+		p.thrMark(start)
 		entry := p.memoSlab.one()
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, false, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, p.Keep(inner))
@@ -385,13 +438,13 @@ func (p *Parser) ThresholdStore(r *Rule, start int, rec int, m ExpMark, v *value
 			}
 		}
 		env := p.memoEnv(r)
+		p.thrMark(start)
 		entry := p.memo.alloc()
 		entry.node, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, false, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, p.Keep(inner))
@@ -469,13 +522,13 @@ func (p *TParser) ThresholdStore(r *TRule, start int, rec int, m ExpMark, v any,
 			}
 		}
 		env := p.memoEnv(r.Rule)
+		p.thrMark(start)
 		entry := p.memoSlab.one()
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, false, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, p.Keep(inner))
@@ -676,13 +729,19 @@ copy:
 
 // callBody calls rule r at binding level min: unmemoized while its memoization is deferred, and
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
-// a left-recursion leader. A node call that is also the entry of Document
-// parses first hands a Document parse and an observed parse to its tracked path (tracked).
+// a left-recursion leader. A call that is also the entry of Document
+// parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
+// nodes an observed parse too (tracked). It keeps no threshold entry and tests for none: a call of a
+// threshold rule, and a call that does not know its rule, is thresholdCall.
 //
-// Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for observe, missing, typed, units.
+// Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
 func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	var v any
 	var ok bool
+	if p.Document != nil {
+		v, ok = p.DocumentCall(r, min, nil)
+		return v, ok
+	}
 	p.Units++
 	if r.Rec {
 		if p.Units > p.UnitsCheck {
@@ -691,10 +750,6 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
 		p.KeyUnits(r.Rule)
-	}
-	if p.ThresholdRule(r.Rule) {
-		v, ok = p.callThreshold(r, min)
-		return v, ok
 	}
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r) {
@@ -738,6 +793,9 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
@@ -830,10 +888,14 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 // CallMemo is the memoized part of a rule call, for the rule r at binding level 0 invoked by inv:
 // the rule is called at the position again, or its memoization is no longer deferred.
 //
-// Printed from Exec IR function callMemo of internal/ir/code/exec/compose, specialized for observe, missing, typed, units.
+// Printed from Exec IR function callMemo of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
 func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool) {
 	var v any
 	var ok bool
+	if p.Document != nil {
+		v, ok = p.DocumentCall(r, 0, inv)
+		return v, ok
+	}
 	start := p.Pos
 	env := p.memoEnv(r.Rule)
 	var c ctxCallState
@@ -859,6 +921,9 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	}
 	e := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
@@ -952,7 +1017,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 // leader, in a parse that reads no Document: it returns hit set with a result that the call reuses, and
 // otherwise saves in st what memoEnd needs.
 //
-// Printed from Exec IR function memoBegin of internal/ir/code/exec/compose, specialized for observe, missing, typed, units.
+// Printed from Exec IR function memoBegin of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
 func (p *TParser) CallMemoBegin(r *TRule, st *TCallState) (any, bool, bool) {
 	start := p.Pos
 	env := p.memoEnv(r.Rule)
@@ -979,6 +1044,9 @@ func (p *TParser) CallMemoBegin(r *TRule, st *TCallState) (any, bool, bool) {
 	}
 	e := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
@@ -1024,7 +1092,7 @@ func (p *TParser) CallMemoBegin(r *TRule, st *TCallState) (any, bool, bool) {
 // value v and success ok of its body: it records the result where its dependencies send it, and
 // restores the state from before the call, as callMemo does after it runs the body.
 //
-// Printed from Exec IR function memoEnd of internal/ir/code/exec/compose, specialized for observe, missing, typed, units.
+// Printed from Exec IR function memoEnd of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
 func (p *TParser) CallMemoEnd(r *TRule, st *TCallState, v any, ok bool) (any, bool) {
 	start := st.start
 	env := st.key
@@ -1188,13 +1256,13 @@ func (p *Parser) invokePlainObserved(r *Rule, min int) (*valueimpl.Node, bool) {
 // far it examined the input, around the call without observation: the typed call, which observes nothing
 // itself, or the node call of the tracked path without observation.
 //
-// Printed from Exec IR function observed of internal/ir/code/exec/compose, specialized for observe, typed.
+// Printed from Exec IR function observed of internal/ir/code/exec/compose, specialized for document, observe, typed.
 func (p *TParser) callObserved(r *TRule, min int) (any, bool) {
 	var v any
 	var ok bool
 	p.Observation.Enter(r.Name, p.Pos, min)
 	h := p.ExaminedBegin()
-	v, ok = p.callBody(r, min)
+	v, ok = p.thresholdCallBody(r, min)
 	x := p.ExaminedEnd(h)
 	p.Observation.Exit(ok, p.Pos, x)
 	return v, ok
@@ -1203,7 +1271,7 @@ func (p *TParser) callObserved(r *TRule, min int) (any, bool) {
 // invokePlainObserved is the plain invocation of rule r at binding level min in an observed parse: it
 // reports the invocation to the observation as observed reports a call.
 //
-// Printed from Exec IR function observedPlain of internal/ir/code/exec/compose, specialized for observe.
+// Printed from Exec IR function observedPlain of internal/ir/code/exec/compose, specialized for document, observe.
 func (p *TParser) invokePlainObserved(r *TRule, min int) (any, bool) {
 	var v any
 	var ok bool
@@ -1468,6 +1536,190 @@ func (p *Parser) callTracked(r *Rule, min int) (*valueimpl.Node, bool) {
 	return v, ok
 }
 
+// DocumentCall is a typed rule call in a Document parse, for the rule r at binding level min,
+// invoked by inv when a generated call passes it: unmemoized for a rule that the Document does not
+// memoize, which in the missing-token mode drops the tokens it inserted when it fails, and otherwise
+// through the memo, with the Document record of each entry kept beside it. As in document, the
+// enclosing call's examined input is restored however the call ends.
+//
+// Printed from Exec IR function typedDocument of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
+func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)) (any, bool) {
+	var v any
+	var ok bool
+	var fm uint64
+	_ = fm
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		p.KeyUnits(r.Rule)
+	}
+	start := p.Pos
+	oldExamined, oldLow := p.docExamined, p.docLow
+	p.docExamined, p.docLow = start, start
+	defer func() {
+		p.docExamined = max(oldExamined, p.docExamined)
+		if oldLow < p.docLow {
+			p.docLow = oldLow
+		}
+	}()
+	if !(r.DocMemo && (r.Leader || !p.insertsRule(r.Rule))) {
+		rec := len(p.Recovered)
+		{
+			mm := p.MissingLen()
+			if inv != nil {
+				p.Document.stats.Evaluated++
+				v, ok = inv(p)
+			} else {
+				v, ok = p.invoke(r, min)
+			}
+			if !ok {
+				p.Pos = start
+				p.CutRecovered(rec)
+				p.ResetMissing(mm)
+			}
+		}
+		return v, ok
+	}
+	env := p.memoEnv(r.Rule)
+	var c ctxCallState
+	var seed *ctxResult
+	if r.Cycle != 0 && len(p.gamma) != 0 {
+		seed = p.ctxEnter(&c, r.Rule, min)
+	}
+	if seed != nil {
+		p.Observation.memoHit()
+		p.documentTouch(seed.examined)
+		if seed.from < start {
+			p.documentTouchFrom(start + -1)
+		}
+		p.Document.stats.Reused++
+		if !seed.ok {
+			return nil, false
+		}
+		p.Pos = seed.end
+		if p.Inserting() {
+			p.ReplayMissing(seed.ins, seed.errs, true)
+		} else {
+			p.RecAdd(seed.errs)
+		}
+		return seed.val, true
+	}
+	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
+		p.Observation.memoHit()
+		p.documentTouch(int(e.examined))
+		if int(e.from) < start {
+			p.documentTouchFrom(start + -1)
+		}
+		p.Document.stats.Reused++
+		p.replayRead(&e.memoSide)
+		p.MergeExpected(int(e.far), e.exps())
+		if !e.ok {
+			return nil, false
+		}
+		p.Pos = int(e.end)
+		p.RecAdd(e.recs())
+		return e.val, true
+	}
+	if c.ctx {
+		held := p.ctxLookup(&c, r.Id, min, env)
+		if held != nil {
+			p.Observation.memoHit()
+			p.documentTouch(held.examined)
+			if held.from < start {
+				p.documentTouchFrom(start + -1)
+			}
+			p.Document.stats.Reused++
+			p.MergeExpected(held.far, held.expected)
+			if !held.ok {
+				return nil, false
+			}
+			p.Pos = held.end
+			if p.Inserting() {
+				p.ReplayMissing(held.ins, held.errs, true)
+			} else {
+				p.RecAdd(held.errs)
+			}
+			return held.val, true
+		}
+	}
+	rec := len(p.Recovered)
+	p.ctxPush(&c)
+	c.outerReads, p.readSeed = p.readSeed, false
+	m := p.Isolate(start)
+	if r.Leader {
+		v, ok = p.grow(r, min)
+	} else {
+		{
+			mm := p.MissingLen()
+			if inv != nil {
+				p.Document.stats.Evaluated++
+				v, ok = inv(p)
+			} else {
+				v, ok = p.invoke(r, min)
+			}
+			if !ok {
+				p.CutRecovered(rec)
+				p.ResetMissing(mm)
+			}
+		}
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	store := p.ctxPop(&c)
+	if store == storeMemo {
+		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+			}
+		}
+		entry := p.memoSlab.one()
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setVgen(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.RecSince(rec))
+		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
+		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
+		if !(p.Silent > 0) || entry.silent {
+			entry.far = int32(far)
+			entry.setExps(&p.memoSides, kept)
+			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			entry.setReadSeed(p.readSeed)
+			if r.Positional {
+				entry.pinned = true
+			}
+		}
+	} else if store == storeCtx {
+		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+			}
+		}
+		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
+	}
+	p.ctxDone(&c)
+	p.readSeed = p.readSeed || c.outerReads
+	p.MergeExpected(far, inner)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
 // advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
@@ -1529,6 +1781,102 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document.
 func advanceEntry(e *memoEntry, log []documentEdit) bool {
+	var fm uint64
+	_ = fm
+	var i int
+	if false {
+		return false
+	}
+	if len(log)-int(e.vgen()) > 128 {
+		return false
+	}
+	from := int(e.from)
+	examined := int(e.examined)
+	shift := 0
+	vshift := 0
+	for i = int(e.vgen()); i < len(log); i++ {
+		if examined <= int(log[i].start) {
+			continue
+		}
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().None()) {
+			return false
+		}
+		delta := int(log[i].delta)
+		from = from + delta
+		examined = examined + delta
+		shift = shift + delta
+		vdelta := int(log[i].shift)
+		vshift = vshift + vdelta
+	}
+	e.end += int32(shift)
+	e.from, e.examined = int32(from), uint32(examined)
+	e.far += int32(shift)
+	e.ext(nil).shift += int32(vshift)
+	e.x.vgen = uint32(len(log))
+	return true
+}
+
+// advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
+// whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
+// that examined only input after it moves by the edit's change in length (in offsets, and its value in
+// positions), unless it is pinned or holds
+// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
+// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
+// stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
+// first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
+// when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+//
+// Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
+	var fm uint64
+	_ = fm
+	var i int
+	if false {
+		return false
+	}
+	if len(log)-int(e.vgen()) > 128 {
+		return false
+	}
+	from := int(e.from)
+	examined := int(e.examined)
+	shift := 0
+	vshift := 0
+	for i = int(e.vgen()); i < len(log); i++ {
+		if examined <= int(log[i].start) {
+			continue
+		}
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().None()) {
+			return false
+		}
+		delta := int(log[i].delta)
+		from = from + delta
+		examined = examined + delta
+		shift = shift + delta
+		vdelta := int(log[i].shift)
+		vshift = vshift + vdelta
+	}
+	e.end += int32(shift)
+	e.from, e.examined = int32(from), uint32(examined)
+	e.far += int32(shift)
+	e.ext(nil).shift += int32(vshift)
+	e.x.vgen = uint32(len(log))
+	return true
+}
+
+// advanceTEntry applies to the memo entry e the edits of log it does not account for yet, and reports
+// whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
+// that examined only input after it moves by the edit's change in length (in offsets, and its value in
+// positions), unless it is pinned or holds
+// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
+// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
+// stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
+// first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
+// when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+//
+// Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document.
+func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 	var fm uint64
 	_ = fm
 	var i int
@@ -1782,6 +2130,233 @@ func (p *Parser) ResumeEnd(r *RunState, ok bool, v *valueimpl.Node) {
 //
 // Printed from Exec IR function runFinish of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) runFinish(r *RunState) {
+	if r.Count < minRecordedRun || !p.runClean(r) {
+		return
+	}
+	if r.Seeded && p.runReadSeed(r) {
+		return
+	}
+	p.runRecord(r)
+}
+
+// runStart starts the run r of the repetition site, with at least min and at most max elements (max -1 for
+// no bound), at the position, and finds the record it takes over: the record of this site here that this
+// parse made, or that the parse before made of the same text; or else, when exactly one edit [a, b) by
+// delta came since the parse before, the record of that parse here when the position is at most a, or at
+// the position less delta when it is at least b + delta. Between them no record is taken. shiftable tells
+// whether the values of the elements hold no position, so that the run may reuse old elements that the
+// edit moved; seeded tells whether an element may read the current result of a growth that is open where
+// the element starts, which runFinish asks.
+//
+// Printed from Exec IR function runStart of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) runStart(r *TRunState, site int, min int, max int, shiftable bool, seeded bool) {
+	var at int
+	p.runInit(r, site, min, max, shiftable, seeded)
+	if p.runTakeHere(r) {
+		return
+	}
+	if !(p.tlastRuns != nil && p.gen > 0) {
+		return
+	}
+	log := p.edits
+	last := len(log) - 1
+	r.EditStart = int(log[last].start)
+	r.EditEnd = int(log[last].end)
+	r.EditDelta = int(log[last].delta)
+	r.EditShift = int(log[last].shift)
+	at = p.Pos
+	if p.Pos > r.EditStart {
+		if p.Pos < r.EditEnd+r.EditDelta {
+			return
+		}
+		at = p.Pos - r.EditDelta
+		r.Moved = true
+	}
+	p.runTakeLast(r, at, last)
+}
+
+// ResumeMore reports whether the run r may take another element: no reused element ended it, and it has
+// fewer than its maximum.
+//
+// Printed from Exec IR function runMore of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) ResumeMore(r *TRunState) bool {
+	return !r.Done && (r.Max < 0 || r.Count < r.Max)
+}
+
+// runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
+// positions since the parse that recorded it when the
+// Document had had gen edits: it replays what evaluating the element did (the examined input, the
+// expectations, the position and the statistics) and returns its value, for the caller to keep.
+//
+// Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) runReuse(r *TRunState, i int, shift int, valueShift int, gen int) any {
+	var fm uint64
+	_ = fm
+	p.poll()
+	v := p.runTake(r, i, shift, valueShift, gen)
+	p.documentTouch(r.old[i].examined)
+	p.documentTouchFrom(r.old[i].from)
+	k := r.old[i].exp
+	far := r.old[i].far
+	if len(k) > 0 && far >= p.farthest {
+		p.MergeExpected(far, k)
+	}
+	p.Pos = r.old[i].end
+	p.Document.stats.Reused++
+	p.Document.stats.Resumed++
+	r.Count = r.Count + 1
+	r.Done = r.old[i].end == r.old[i].start || r.Max >= 0 && r.Count >= r.Max
+	return v
+}
+
+// runPrefix reuses the next old element of the run r if it examined only input before the edit since the
+// old run, whatever the edit's change in length, and returns its value and true; it returns false when the
+// reused prefix ends: at an element that examined input at or after the start of the edit, at the end of
+// the old run, after an element that ended the run, or at once when the old run is the one that the edit
+// moved here.
+//
+// Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) runPrefix(r *TRunState) (any, bool) {
+	if r.Moved || r.Done || r.K >= len(r.old) {
+		return nil, false
+	}
+	if r.old[r.K].examined > r.EditStart {
+		return nil, false
+	}
+	v := p.runReuse(r, r.K, 0, 0, 0)
+	r.K = r.K + 1
+	return v, true
+}
+
+// runResync reports whether the run r is back in step with its old run after the edit: an old element
+// starts where the next element would, moved by the edit, and it and every old element after it examined
+// only input after the edit; their values move with the edit only if the run is shiftable. runTail then
+// reuses them.
+//
+// Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) runResync(r *TRunState) bool {
+	var q int
+	n := len(r.old)
+	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
+		return false
+	}
+	if !r.Shiftable && r.EditShift != 0 {
+		return false
+	}
+	at := p.Pos - r.EditDelta
+	if r.Seek < r.K {
+		r.Seek = r.K
+	}
+	for {
+		if r.Seek >= n || r.old[r.Seek].start >= at {
+			break
+		}
+		p.poll()
+		r.Seek = r.Seek + 1
+	}
+	if r.Seek == n || r.old[r.Seek].start != at {
+		return false
+	}
+	if r.Seek < r.Barred {
+		return false
+	}
+	for q = r.Seek; q < n; q++ {
+		p.poll()
+		if r.old[q].from < r.EditEnd {
+			r.Barred = q + 1
+			return false
+		}
+	}
+	r.J = r.Seek
+	return true
+}
+
+// runTail reuses the next old element after the edit that runResync found the run r in step with, moved by
+// the edit, and returns its value and true; it returns false at the end of the old run or when the run may
+// take no more elements.
+//
+// Printed from Exec IR function runTail of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) runTail(r *TRunState) (any, bool) {
+	i := r.J + r.T
+	if r.J < 0 || i >= len(r.old) {
+		return nil, false
+	}
+	if !p.ResumeMore(r) {
+		return nil, false
+	}
+	v := p.runReuse(r, i, r.EditDelta, r.EditShift, len(p.edits)-1)
+	r.T = r.T + 1
+	return v, true
+}
+
+// ResumeNext reuses the next element of the run r that the old run supplies, when runMore(r) holds, and returns
+// its value and true: first the reused prefix (runPrefix), then, once the run is back in step with the old
+// run after the edit (runResync), the old elements after it (runTail). It returns false when the
+// repetition evaluates its next element instead.
+//
+// Printed from Exec IR function runNext of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) ResumeNext(r *TRunState) (any, bool) {
+	if !r.Prefixed {
+		pv, pok := p.runPrefix(r)
+		if pok {
+			return pv, true
+		}
+		r.Prefixed = true
+	}
+	if r.J < 0 && !p.runResync(r) {
+		return nil, false
+	}
+	tv, tok := p.runTail(r)
+	return tv, tok
+}
+
+// ResumeBegin starts evaluating an element of the run r: its examined input and its expectations are recorded
+// apart from those of the enclosing call, so that the run can record them with the element.
+//
+// Printed from Exec IR function runBegin of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) ResumeBegin(r *TRunState) {
+	r.ElemStart = p.Pos
+	oe, ol := p.docExamined, p.docLow
+	p.docExamined, p.docLow = p.Pos, p.Pos
+	r.OuterExamined = oe
+	r.OuterLow = ol
+	m := p.Isolate(p.Pos)
+	r.Mark = m
+}
+
+// ResumeEnd ends evaluating an element of the run r, with its success ok and value v, before the parse resets
+// its state if it failed: it adds the element's examined input and expectations to those of the enclosing
+// call, and records the element if it matched.
+//
+// Printed from Exec IR function runEnd of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) ResumeEnd(r *TRunState, ok bool, v any) {
+	var fm uint64
+	_ = fm
+	var kept []ExpID
+	far, inner := p.Unisolate(r.Mark)
+	if ok {
+		kept = p.Keep(inner)
+	}
+	p.MergeExpected(far, inner)
+	from := p.docLow
+	examined := p.docExamined
+	p.docExamined = max(r.OuterExamined, p.docExamined)
+	if r.OuterLow < p.docLow {
+		p.docLow = r.OuterLow
+	}
+	if ok {
+		r.Count = r.Count + 1
+		p.runAdd(r, r.J >= 0, r.ElemStart, p.Pos, from, examined, far, kept, v)
+	}
+}
+
+// runFinish records the run r of a repetition that matched, for the rest of this parse and the next one,
+// unless it has fewer elements than the least a Document records, an element recovered an error, reached a
+// #missing literal that failed to match or restored an insertion, or the repetition is seeded and a call in
+// the run read the current result of a growth.
+//
+// Printed from Exec IR function runFinish of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) runFinish(r *TRunState) {
 	if r.Count < minRecordedRun || !p.runClean(r) {
 		return
 	}

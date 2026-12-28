@@ -7,7 +7,9 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Call calls rule r at binding level min in the engine: unmemoized while its
 // memoization is deferred, and otherwise between the begin and the end of the split call protocol,
 // growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
-// engineCallDoc instead, which is decided by one test of a field that the parse sets once.
+// engineCallDoc instead, which is decided by one test of a field that the parse sets once. It keeps no
+// threshold entry and tests for none: a call of a threshold rule, and a call that does not know its rule, is
+// engineThresholdCall.
 //
 // Printed from Exec IR function engineCall of internal/ir/code/exec/compose, specialized for document, missing, units.
 func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
@@ -31,16 +33,6 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.ChargeKey(r)
 	}
 	start := p.Pos
-	if p.thresholdRule(r) {
-		ts := &CallState{}
-		v, ok, hit = p.ThresholdBegin(r, min, ts)
-		if hit {
-			return v, ok
-		}
-		v, ok = p.invoke(r, min)
-		v, ok = p.ThresholdEnd(r, ts, v, ok)
-		return v, ok
-	}
 	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
 	if direct {
 		if len(r.Scope.Names) == 0 {
@@ -72,6 +64,40 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		v, ok = p.invoke(r, min)
 	}
 	v, ok = p.CallEnd(r, st, v, ok)
+	return v, ok
+}
+
+// ThresholdCall calls rule r at binding level min in the engine where r is a threshold rule or
+// the caller does not know that it is none: between thresholdBegin and thresholdEnd if the parse keeps
+// threshold entries of r (rule.threshold), and as engineCall does otherwise.
+//
+// Printed from Exec IR function engineThresholdCall of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) ThresholdCall(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	var hit bool
+	if !p.thresholdRule(r) {
+		v, ok = p.Call(r, min)
+		return v, ok
+	}
+	if p.Tr != nil && p.tracing() {
+		v, ok = p.tracedCall(r, min)
+		return v, ok
+	}
+	p.Spend()
+	if true {
+		p.CheckUnits()
+	}
+	if r.Leader || p.memoized(r) && !p.docOnlyMemo(r) {
+		p.ChargeKey(r)
+	}
+	st := &CallState{}
+	v, ok, hit = p.ThresholdBegin(r, min, st)
+	if hit {
+		return v, ok
+	}
+	v, ok = p.invoke(r, min)
+	v, ok = p.ThresholdEnd(r, st, v, ok)
 	return v, ok
 }
 

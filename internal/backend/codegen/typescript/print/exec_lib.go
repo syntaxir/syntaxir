@@ -44,6 +44,7 @@ var tsSpecs = []struct {
 	{fn: "call", on: []string{exec.Missing, exec.Units}, name: "callBody"},
 	{fn: "firstCall", name: "firstCall"},
 	{fn: "threshold", on: []string{exec.Units}, name: "callThreshold"},
+	{fn: "thresholdCall", on: []string{exec.Units}, name: "thresholdCall"},
 	{fn: "threshold", on: []string{exec.Document, exec.Observe, exec.Units}, name: "callThresholdTracked", target: tsObsClass},
 	{fn: "document", on: []string{exec.Document}, name: "callDocument", target: tsDocClass},
 	{fn: "unmemoized", on: []string{exec.Missing}, name: "callUnmemoized", target: tsDocClass},
