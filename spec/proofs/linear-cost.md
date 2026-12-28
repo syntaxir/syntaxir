@@ -592,9 +592,11 @@ an evaluation costs a constant outside its walks. Let $m$ be the greatest
 minimum of a scan site of $\rho$, a constant of the grammar. Leave out the
 evaluations with a walk that resumes a record across an edit, at most $w$
 for $\rho$ and at most $w$ for its twin by (a), and those with a **long** walk:
-one that resumes nothing, evaluates more than $\max(T, c_{\mathrm{hot}}, m)$
-iterations and takes no record. A long walk at which the parse may resume a run
-has passed its minimum, so it matches, and it stores its run when it ends, since
+one that resumes nothing, evaluates more than $\max(16, T, c_{\mathrm{hot}}, m)$
+iterations, where 16 is the length of the shortest run that a parse records, and
+takes no record of its start. A long walk at which the parse may resume a run
+has passed its minimum, so it matches, and it stores its run when it ends, with
+every iteration that it matched, those that a record gave it included, since
 $\rho$ calls no rule and recovers no error; every later walk of the repetition
 from its start that may resume a run resumes that record whole. So there is at
 most one such long walk for each walk of $\rho$, and one for each walk of its
@@ -604,22 +606,25 @@ at most three in each of the four modes at a scan site, and five in each
 lookahead state at a run site. So the evaluations left out are at most
 $2w + 2w + 12w$, no more than the $22w$ of the lemma. A walk of a scan site that
 falls short of its minimum is not long: it can store neither a run nor a record,
-so every evaluation can make it again, but it evaluates fewer than $m$
-iterations. In every evaluation that is left,
+so every evaluation can make it again, but it evaluates at most $m$
+iterations, the failing one included. In every evaluation that is left,
 a walk that resumes nothing costs at most a constant, and each other walk is a
 whole reuse. A whole reuse takes every iteration of a run that matched
 from the same start on the same text. The run ended at its upper bound, after an
 iteration that consumed nothing, or at an attempt that failed. After the reuse
-the repetition stops in the first two cases, and in the third it makes that
+the repetition stops in the first two cases. In the third it makes that
 attempt again, which reads the input from the same position and nothing else,
-so it fails again and the repetition ends. The attempt evaluates the element of a site
-of a scan-only rule, which has no call and no repetition without an upper
-bound, at a constant cost. So the evaluation costs a constant. In an evaluation
-that was left out, each walk evaluates only iterations and a last attempt that
-$\mathcal{R}$ makes in the walk at its place, each at a constant cost, with at
-most a constant number of steps besides for each and the suffix copies that
-Lemma 8 counts when it takes a record; so it costs at most a constant factor of
-the first evaluation without records. This is (R4).
+so it fails again and the repetition ends, or, where a walk that resumes a run
+can take a record, it takes one of that position, which answers no iteration.
+The attempt evaluates the element of a site of a scan-only rule, which has no
+call and no repetition without an upper bound, at a constant cost. So the
+evaluation costs a constant. In an evaluation that was left out, each walk,
+whether it resumes a run, takes a record or both, evaluates only iterations
+and a last attempt that $\mathcal{R}$ makes in the walk at its place, each at
+a constant cost, with at most a constant number of steps besides for each and
+the suffix copies that Lemma 8 counts when it takes a record, at most one for
+each iteration that the record answers; so it costs at most a constant factor
+of the first evaluation without records. This is (R4).
 
 Let $\rho$ be a threshold rule, with one position, level restriction and
 combination of values. If the parse memoizes $\rho$ at every call, the first
@@ -700,10 +705,14 @@ of one walk:
 
 - (R3′) the bound of (R3) on the steps of one walk outside its iterations,
   with the same $c_R$, the same counting and the same two exceptions, holds
-  of every unresumed walk of a candidate site that keeps records in the
-  parse, whether or not the site is a recorded site, and of every walk of a
-  [skip-run site](../runtime/parsing.md#skip-runs) in a skip that is not
-  reused.
+  of every walk of a candidate site that keeps records in the parse, whether
+  or not the site is a recorded site and whether or not a Document resumes a
+  run at the walk, and of every walk of a [skip-run
+  site](../runtime/parsing.md#skip-runs) in a skip that is not reused. The
+  work of a walk on the iterations that it reuses from a run, which counts no
+  unit ([Work of a Document
+  Parse](../runtime/documents.md#work-of-a-document-parse)), is left out as
+  well.
 
 (R3′) says nothing of the number of the walks or of the iterations that they
 evaluate, so it makes no site a recorded site. It is a requirement on the
@@ -727,6 +736,12 @@ meets it:
   variables and of expectations that the grammar bounds, beside the elements
   and the recovered errors that (R3) leaves out, and the values of the key
   are hashed and compared as (R3) counts them.
+- *Walks that resume a run.* Outside the iterations that such a walk reuses, it
+  makes no step for a record when it neither looks one up nor makes one. When it
+  does, its steps are those above, for the iterations that it evaluates and for
+  the position where it ends, and it compares no value of a variable, since the
+  element of a repetition whose run a Document records reads none
+  ([Reuse Model](../runtime/documents.md#reuse-model)).
 
 A repetition of a single character in a rule that calls a rule keeps no
 record in any implementation, so (R3′) asks nothing of it.
@@ -1060,11 +1075,14 @@ $\Phi = K_R \hat{n} + B + A_u + 1$. Then, for a constant $c_{17}$:
    evaluate, apart from their suffix copies, number at most
    $c_{17} (L + 1) \Phi$, counting a hash or a comparison of a value of a key
    at most $L + 1$ steps as (R3) does;
-3. the steps that the unresumed walks of the candidate sites that keep
-   records and are no recorded sites of the parse, and the walks of the
-   skip-run sites in skips that are not reused, make outside the iterations
-   that they evaluate, apart from their suffix copies and counted as in 2,
-   number at most $c_{17} (L + 1) \Phi$.
+3. the steps that the other walks of the candidate sites that keep records
+   make outside the iterations that they evaluate, apart from their suffix
+   copies and their work on the iterations that they reuse from a run, and
+   counted as in 2, number at most $c_{17} (L + 1) \Phi$. These are all the
+   walks of the sites that are no recorded sites of the parse and, at the
+   recorded sites, the walks at which a Document resumes a run, whether or not
+   such a walk looks up, makes or takes a record. The same holds of the walks of
+   the skip-run sites in skips that are not reused.
 
 The lemma uses none of conditions 1 to 5, and of the records it uses (R2)
 and (R3) for the recorded sites, in 1 and 2, and (R3′) for the others, in 3
@@ -1181,13 +1199,13 @@ which is 1. By (R3) the steps of 2 are at most $c_R (L + 1)$ for each
 recorded walk and $c_R (L + 1)$ for each iteration that one evaluates, which
 with 1 gives 2.
 
-*The other sites that keep records.* Let $\sigma$ be a site of 3. It lies
-outside the reused skips, so it is a place, and each of its walks is an
-evaluation of that place: they number at most
+*The other walks of the sites that keep records.* Let $\sigma$ be a site with
+walks of 3. It lies outside the reused skips, so it is a place, and each of
+its walks is an evaluation of that place: they number at most
 $N(\sigma) \le c_\sigma' \Phi$, where $c_\sigma'$ is the constant $c_x$ of
-the induction for the place $\sigma$. $\sigma$ is no recorded site, so the
-iterations of its walks that succeed are counted in $A_u$, and a walk
-evaluates at most one that does not, its last. So the walks evaluate at
+the induction for the place $\sigma$. The walks of 3 are no recorded walks, so
+their iterations that succeed are counted in $A_u$, and a walk
+evaluates at most one that does not, its last. So these walks evaluate at
 most $A_u + N(\sigma) \le (1 + c_\sigma') \Phi$ iterations. By (R3′) they
 make at most $c_R (L + 1)$ steps for each walk and $c_R (L + 1)$ for each
 iteration that they evaluate, at most $c_R (L + 1)(1 + 2 c_\sigma') \Phi$ in
@@ -4749,35 +4767,38 @@ evaluate $r$ at one position $p$, as in the claim above, but without its bound
 on the parser between them. Such a parse keeps the records of run sites too:
 both are kept in every parse but one with missing-token insertion, and neither
 for a repetition that a Document resumes ([Scope](run-sites.md#scope)). Then
-each link restarts at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations,
-apart from at most $22w$ evaluations of $r$ at $p$, each of which makes the
-activations of the first evaluation of $r$ at $p$ again, where $w$ is the
-number of walks of sites that one evaluation of $r$ makes: the sum, over the
-repetitions without an upper bound in $r$, of the product of the upper
-bounds of the bounded repetitions around each. Each repetition without an upper bound in $r$
-is a scan site or a run site free of the environment with no minimum, whose
-element calls no rule and repeats nothing without a bound. By [Lemma 6 of the
-Run Sites proof](run-sites.md#lemma-6-walks-again-from-one-start), all but
-$12w$ of the evaluations of $r$ at $p$, three in each of the four modes for
-each walk, make each walk of a scan site
-either in fewer than $T + 1$ iterations or by taking a record after its first
-$T$ iterations, and by [Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start),
-which rests on [Lemma 1](run-sites.md#lemma-1-exactness) and (R2), make each
-walk of a run site either in at most $c_{\mathrm{hot}}$ iterations or by taking
-the record of its start before its first iteration, without a suffix copy. Apart from
+each link restarts at most $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations,
+where $m$ is the greatest minimum of a scan site of $r$, a constant of the
+grammar, apart from at most $22w$ evaluations of $r$ at $p$, each of which
+makes the activations of the first evaluation of $r$ at $p$ again, where $w$
+is the number of walks of sites that one evaluation of $r$ makes: the sum,
+over the repetitions without an upper bound in $r$, of the product of the
+upper bounds of the bounded repetitions around each. Each repetition without
+an upper bound in $r$ is a scan site or a run site free of the environment
+with no minimum, whose element calls no rule and repeats nothing without a
+bound. By [Lemma 6 of the Run Sites
+proof](run-sites.md#lemma-6-walks-again-from-one-start), all but $12w$ of the
+evaluations of $r$ at $p$, three in each of the four modes for each walk, make
+each walk of a scan site in fewer than $T + 1$ iterations, by taking a record
+after its first $T$ iterations or, when it falls short of its minimum, in at
+most $m$ iterations, the failing one included, and by [Lemma
+7](run-sites.md#lemma-7-run-site-walks-again-from-one-start), which rests on
+[Lemma 1](run-sites.md#lemma-1-exactness) and (R2), make each walk of a run
+site either in at most $c_{\mathrm{hot}}$ iterations or by taking the record
+of its start before its first iteration, without a suffix copy. Apart from
 $10w$ more evaluations, five in each lookahead state for each walk, each of
-them makes at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations, at most
-$c_R$ steps for each iteration of a run site and $c_R$ for each walk,
-which (R3) bounds, and at most $T + 3$ steps for each walk of a scan site
-that takes a record: at most a fixed number, which is
-charged to the call that the link evaluates and Lemma 2 counts; each of the
-others, at most $22w$ in all ([Lemma
-8](run-sites.md#lemma-8-scan-only-rules)), makes the activations of the first evaluation at $p$ again, with the
-excess of Lemma 5 of that proof for the walks of scan sites and that of (R3)
-and the suffix copies for those of run sites. So the links through the calls of $r$ at one position restart at most
-$w(\max(T, c_{\mathrm{hot}}) + 1)$ activations each, plus at most $22w$
-whole evaluations at that position, which is what the claim above gives for
-a rule that calls no rule, and the call is shared in the sense of condition 2.
+them makes at most $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations, at most
+$c_R$ steps for each iteration of a run site and $c_R$ for each walk, which
+(R3) bounds, and at most $\max(T + 3, m + 2)$ steps for each walk of a scan
+site: at most a fixed number, which is charged to the call that the link
+evaluates and Lemma 2 counts; each of the others, at most $22w$ in all ([Lemma
+8](run-sites.md#lemma-8-scan-only-rules)), makes the activations of the first
+evaluation at $p$ again, with the excess of Lemma 5 of that proof for the
+walks of scan sites and that of (R3) and the suffix copies for those of run
+sites. So the links through the calls of $r$ at one position restart at most
+$w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations each, plus at most $22w$
+whole evaluations at that position, which is what the claim above gives for a
+rule that calls no rule, and the call is shared in the sense of condition 2.
 
 An Operators Rule that nests repeats in the same way: each enclosing level tries
 the operator parts after an operand again where the inner operand ended, so a
@@ -9399,8 +9420,10 @@ holds (below). For a successful activation at $q$ that no growth
 sets aside, let $\beta$ be the last one before it that no growth sets
 aside or, when those two form an unchecked pair, the one at the partner of
 its index in the sequence of the activations at $q$ that no growth sets
-aside (*Restarts in the parts of a round*). Let $\beta'$ be a fresh
-activation at $q$ for which $\beta$ exists, with these exceptions:
+aside (*Restarts in the parts of a round*). In a cycle with more than one
+leader, assume the hypotheses of *Reads across leaders* in Lemma 5 that (H3) of
+[Open Steps](#open-steps) names. Let $\beta'$ be a fresh activation at $q$ for
+which $\beta$ exists, with these exceptions:
 
 - (i) a path that enters the growth again leads to $\beta'$ (case 5) from
   the unit $w$ that the proof takes for $\beta$ and $\beta'$, or from the
@@ -9438,8 +9461,15 @@ deeper on the path when it meets a dropped step again, to which the same
 applies. The arguments of *Direct activations* and *Repeats* use of the third
 case only that it gives no unit. Let $w$ be the unit and $\kappa$ its
 continuation, the one that $\mathcal{R}$ evaluates from the start of $w$ the
-last time before $\beta'$. *Repeats* places $\beta$ in the evaluation inside
-$w$ of a joint call, or $\beta'$ in the evaluation that $\kappa$ makes of one.
+last time before $\beta'$. If $\beta$ and $\beta'$ are direct in one body
+evaluation, $N$ lies in that body below every call, so no call and no growth
+step lies on the path from $N$ to $\beta$. The proof of *Direct activations*
+uses only this of the body evaluation, so it holds here also when that is a
+growth step, and leaves only a path that enters the growth again, exception
+(i). Otherwise *Repeats* places $\beta$ in the evaluation inside $w$ of a
+joint call, or $\beta'$ in the evaluation that $\kappa$ makes of one. The same
+division holds for $\gamma$ and $\beta'$ below, which lie in different body
+evaluations, in two steps of one growth.
 
 **The case of a joint call that holds $\beta'$.** Let $\beta'$ lie in the
 evaluation $e'$ that $\kappa$ makes of a joint call, and let $e$ be the
@@ -13169,8 +13199,8 @@ the enclosing evaluation, which only the decisions to reuse read.
    those counterparts hold there, so a bound on what $x$ examines that the
    proofs derive from the paths of 2, with the calls that the memo answers
    taken as cheap, holds of $x$. The lookups and records of a walk add to its cost what (R3) bounds
-   for a recorded site and (R3′) for the other sites that keep records, as
-   everywhere in this proof.
+   for a recorded walk and (R3′) for the other walks of the sites that keep
+   records, as everywhere in this proof.
 4. *The memo.* Where the proofs let the memo answer a shared call the
    second time, the two calls have one key, and their outcomes are those of
    their counterparts in $\mathcal{R}$, which take the same steps
@@ -19786,24 +19816,24 @@ hypothesis.
   nest at $p$, outside the growths at other positions and outside the body
   evaluations there that calls of memoized rules make and that are neither
   growth steps nor read a growth in progress at $p$ when they start. Let
-  $\sigma$ be of a rule that calls a rule. A successful activation of
-  $\sigma$ at $q$ in $\mathcal{R}$ is new at $p$ when it is the first one
-  at $q$ that lies in the region of a growth at $p$ whose call reads no
-  growth open at its start. Then the conclusions of (H2a) to (H2g) and
-  (H2j) hold of the new activations. In a step that (H2a) or (H2g) names,
-  an activation that is new at $p'$ and follows no read of the seed starts
-  at a position $q \le p + c_w$, with $p \le p' \le q$. The activation
-  $\gamma$ of (H2b) to (H2f) is not new, with the exception that (H2b)
-  states. The new activations that are left over, in the sense of (H2j)
-  with a new activation in the place of the fresh one, number at most a
-  constant times $\hat{n}$ over the positions $q$. *New activations of a
-  position* in Lemma 5 proves from this that at most a constant times
-  $K\hat{n}$ keys, over the $q$, have a first growth whose region holds an
-  activation at $q$, in every parse and whatever a Document answers from
-  an earlier parse. The hypothesis adds no case to those of (H2a) to (H2g)
-  and (H2j). It reads them for the activations that growths own, which
-  those parts, stated for owner calls that are no growth, do not reach. No
-  example is known.
+  $\sigma$ be a scanning source, no bounded scan, of a rule that calls a
+  rule. A successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is new at
+  $p$ when it is the first one at $q$ that lies in the region of a growth at
+  $p$ whose call reads no growth open at its start. Then the conclusions of
+  (H2a) to (H2g) and (H2j) hold of the new activations. In a step that (H2a)
+  or (H2g) names, of a growth at $p_g$, an activation that is new at $p$ and
+  follows no read of the seed starts at a position $q \le p_g + c_w$, with
+  $p_g \le p \le q$. The activation $\gamma$ of (H2b) to (H2f) is not new,
+  with the exception that (H2b) states. The new activations that are left
+  over, in the sense of (H2j) with a new activation in the place of the fresh
+  one, number at most a constant times $\hat{n}$ over the positions $q$. *New
+  activations of a position* in Lemma 5 proves from this that at most a
+  constant times $K\hat{n}$ keys, over the $q$, have a first growth whose
+  region holds an activation at $q$, in every parse and whatever a Document
+  answers from an earlier parse. The hypothesis adds no case to those of (H2a)
+  to (H2g) and (H2j). It reads them for the activations that growths own,
+  which those parts, stated for owner calls that are no growth, do not reach.
+  No example is known.
 - (H2j) *The activation after a dropped step* (step 1). A fresh
   activation $\beta'$ of $\sigma$ at $q$ in $\mathcal{R}$ that no growth
   sets aside, in the sense of *The activation after a dropped step* in
@@ -19816,8 +19846,9 @@ hypothesis.
   (H2a) or (H2g) names, which place only the activations that follow no
   read of its seed. Then the left over activations, over the positions
   $q$, have owner calls in at most a constant times $K\hat{n}$ classes.
-  The claim proves that every other fresh activation after an activation
-  of a dropped step is placed as (H2a) places one. No example is known.
+  Under (H3), the claim proves that every other fresh activation after an
+  activation of a dropped step is placed as (H2a) places one. No example is
+  known.
 - (H2k) *A decided continuation between two growth activations* (step
   4). A step of an outer growth, as in (H2h), whose result is longer
   than its seed is a successful growth activation, at the end of its

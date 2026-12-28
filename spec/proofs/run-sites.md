@@ -513,11 +513,19 @@ kept apart for the walks inside lookaheads, only decides which walks look up.
 
 Let a parse insert no missing tokens and resume no repetition of a document. For a scan site $\sigma$
 and a start $s$, at most three walks of $\sigma$ from $s$ in each mode match more than $T$
-characters and do not take a record, where the modes are the four pairs of whether the walk is
+characters, reach the minimum $m_\sigma$ of the repetition and do not take a record, where the modes
+are the four pairs of whether the walk is
 inside a lookahead and whether it builds a value. Every other walk of $\sigma$ from $s$ costs at most
-$T + 3$ steps.
+$\max(T + 3, m_\sigma + 2)$ steps.
 
-*Proof.* A walk takes a record of $s$ when its site is hot in its lookahead state and the table of
+*Proof.* A walk that falls short of the minimum matches fewer than $m_\sigma$ characters, so with the
+test that ends it and the two steps of Lemma 5 it costs at most $m_\sigma + 2$ steps. It is counted
+apart, since one that builds a value fails before it makes its record or notes itself in the cold
+state, in every parse, so each such walk from $s$ can go its whole length. All the walks from $s$ match
+the same number of characters, so when one falls short, all do, and nothing more is to show. Let them
+reach the minimum.
+
+A walk takes a record of $s$ when its site is hot in its lookahead state and the table of
 its value mode holds a record of $s$. The hot state of a pair of a site and a lookahead state only
 turns on, and the record of a start, once stored, stays for the parse, since the stream drops only the
 records of starts that no later walk reaches. A walk of $\sigma$ from $s$ that matches $T$ characters
@@ -598,11 +606,14 @@ product of the upper bounds of the bounded repetitions around each site), and ou
 is a finite expression that examines a constant amount of the input, with no scanning source other
 than the sites. So an evaluation costs a constant $c$ outside its walks.
 
-By Lemma 6, at most $12w$ walks of scan sites in all the evaluations at $p$ match more than $T$
-characters and take no record, and by Lemma 7 at most $10w$ walks of run sites, five in each
+Let $m$ be the greatest minimum of a scan site of $\rho$, a constant of the grammar. By Lemma 6, at
+most $12w$ walks of scan sites in all the evaluations at $p$ match more than $T$
+characters, reach their minimum and take no record, and by Lemma 7 at most $10w$ walks of run sites,
+five in each
 lookahead state, evaluate the element more than $c_{\mathrm{hot}}$ times and take no record. So at
 most $22w$ evaluations make such a walk. In every other evaluation, a walk of a scan site costs at
-most $T + 3$ steps, and a walk of a run site evaluates the element at most $c_{\mathrm{hot}}$
+most $\max(T + 3, m + 2)$ steps, one that falls short of its minimum included, and a walk of a run
+site evaluates the element at most $c_{\mathrm{hot}}$
 times and, by (R3) of the [linear-cost proof](linear-cost.md), makes at most a constant number of
 steps besides, with no suffix copy: the evaluation costs a constant. An evaluation that makes such a
 walk is the same evaluation as the first at $p$, and costs what the parse without records pays for
@@ -619,9 +630,10 @@ record (Lemma 4 and *Which positions have records* after it). The hot state of a
 and a slot only moves from fresh to visited to recorded, so whatever such a walk notes there can only
 let the other walks take records sooner, which the counts of the proofs allow. The other walks of
 the site from a start therefore meet the hot states, slots and records that the proofs follow, and
-the bounds hold of them as in a parse that resumes nothing. One walk is left out of Lemma 6: a walk of
-a scan site at which the document may resume a run and that falls short of its minimum stores neither
-a run nor a record. It costs less than the minimum, a constant, however often it is made. *Resumed repetitions in a rule that calls no
+the bounds hold of them as in a parse that resumes nothing. A walk of a scan site that falls short of
+its minimum stores no record in any parse when it builds a value, and neither a run nor a record when
+the document may resume a run at it. Lemma 6 counts such walks apart: each costs at most the minimum
+and two steps, a constant, however often it is made. *Resumed repetitions in a rule that calls no
 rule* in the [Setting](linear-cost.md#setting) of the linear-cost proof bounds the evaluations that
 resume a repetition. Walks from different starts each pay their own length, which these lemmas do not bound:
 (R2) of the [linear-cost proof](linear-cost.md) counts them, which Lemmas 2 and 3 show for run sites.
