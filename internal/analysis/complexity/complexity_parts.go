@@ -354,7 +354,7 @@ func (k *classifier) partReads(t core.ActionExpr, tc actionCtx, covered bool) he
 	}
 	if parts, ok := k.partsOf(t, tc); ok {
 		if covered {
-			return k.coveredBy(parts, tc).eachTime(t, tc)
+			return k.coveredBy(parts, tc, partSize).eachTime(t, tc)
 		}
 		return k.readsOf(parts, tc, partSize).eachTime(t, tc)
 	}
@@ -656,6 +656,7 @@ func (k *classifier) readsOf(parts []valuePart, tc actionCtx, mode sizeMode) hel
 	for _, p := range parts {
 		for _, l := range leaves(p) {
 			read := func(n core.Node, mode sizeMode) {
+				out = out.join(k.calleeReads(n, tc, false))
 				callee, isCall := k.calledRule(n)
 				if !isCall || k.byName[callee] == nil || !k.onRecursion(tc.rule, callee) || !k.feeds(callee, mode, tc.rule) {
 					return
@@ -677,12 +678,16 @@ func (k *classifier) readsOf(parts []valuePart, tc actionCtx, mode sizeMode) hel
 }
 
 // coveredBy returns the reads of the calls on a recursion with the rule of tc in the matches whose
-// values parts are, whose text the values hold or are built from.
-func (k *classifier) coveredBy(parts []valuePart, tc actionCtx) heldReads {
+// values parts are, whose text the values, measured in mode, hold or are built from.
+func (k *classifier) coveredBy(parts []valuePart, tc actionCtx, mode sizeMode) heldReads {
 	var out heldReads
 	for _, p := range parts {
 		for _, l := range leaves(p) {
 			walkNodes(l.n, func(n core.Node) {
+				if n == l.n || l.any || mode == partSize {
+					// The text of a node holds only input, not what the calls in it read.
+					out = out.join(k.calleeReads(n, tc, true))
+				}
 				callee, isCall := k.calledRule(n)
 				if !isCall || k.byName[callee] == nil || !k.onRecursion(tc.rule, callee) {
 					return
@@ -701,37 +706,29 @@ func (k *classifier) coveredBy(parts []valuePart, tc actionCtx) heldReads {
 // levelDegree returns the degree of the size that each level of a recursion adds to the value of the
 // copying operation t of the size c, or 0 when the levels add parts of distinct matches, which add up
 // to at most the input. A level that reads one call twice, as text($x) + $y with a capture y in x,
-// adds the text of all the levels in it. An operand that holds no call on the recursion adds the size
-// of its value, which is part of the input of the level when its degree is 1, unless it comes from a
-// variable.
+// adds the text of all the levels in it. A value from outside the level that a variable holds adds
+// its size, and so does an operand that holds no call on the recursion and can be larger than the
+// input of the level.
 func (k *classifier) levelDegree(t core.ActionExpr, c content, tc actionCtx) int {
-	level := 0
+	level := c.free
 	if _, n := k.worstRead(c.reads, tc.rule); n > 1 {
-		level = 1
+		level = max(level, 1)
 	}
 	var operands []core.ActionExpr
-	measure := 0
+	mode, measure := textSize, 0
 	switch x := t.(type) {
 	case *core.Binary:
 		operands = k.joined(x, nil)
 	case *core.Builtin:
-		if x.Func != "concat" {
-			return level
+		if x.Func == "concat" {
+			operands, mode, measure = x.Args, listSize, 2
 		}
-		operands, measure = x.Args, 2
-	}
-	mode := textSize
-	if measure == 2 {
-		mode = listSize
 	}
 	for _, x := range operands {
-		o := k.sizeOf(x, tc, mode)
-		level = max(level, k.levelVars(x, tc.rule, tc.rule))
-		if len(o.rec) > 0 || len(o.acc) > 0 || o.bounded() {
+		if o := k.sizeOf(x, tc, mode); len(o.rec) > 0 || len(o.acc) > 0 || o.bounded() {
 			continue
 		}
-		// The parameter of a lambda over what a variable holds is no variable itself.
-		if d := shapeDegs(k.valueShape(x, tc))[measure]; d >= 2 || d == 1 && o.vars {
+		if d := shapeDegs(k.valueShape(x, tc))[measure]; d >= 2 {
 			level = max(level, d)
 		}
 	}
@@ -799,21 +796,6 @@ func (k *classifier) inRepetition(n core.Node, rule string) bool {
 		}
 	})
 	return found
-}
-
-// othersOf returns the reads h that the values of the calls in own, in the body of rule, make
-// through variables, without those of these calls themselves: the value of a match does not hold
-// itself, and only in a repetition can it hold that of an earlier match of the same call.
-func (k *classifier) othersOf(h, own heldReads, rule string) heldReads {
-	calls := map[core.Node]bool{}
-	for key := range own {
-		if key.call != nil && !k.inRepetition(key.call, rule) {
-			calls[key.call] = true
-		}
-	}
-	m := maps.Clone(h)
-	maps.DeleteFunc(m, func(key heldKey, _ heldRead) bool { return calls[key.call] })
-	return m
 }
 
 // heldVar reports whether the value of some rule can hold a value of the variable v: the value of

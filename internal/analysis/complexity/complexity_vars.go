@@ -1,17 +1,26 @@
 package complexity
 
-import "syntaxir.dev/sxir/internal/ir/core"
+import (
+	"maps"
+	"slices"
 
-// Values of variables. A read of a variable reads what the bindings that can reach it bind, and
-// this file and eachBinding are the only places that turn the one into the other:
+	"syntaxir.dev/sxir/internal/ir/core"
+)
+
+// Names. An action expression reads captures, the operand values of an Operators Rule, variables
+// and the parameters of lambdas. What the value of a name can hold is found in one way:
 //
-//   - varSize gives the calls whose values it holds and what its size depends on,
-//   - varReads the same for a part of the value,
-//   - varShape the size degrees,
-//   - varHolds whether it can hold the value of a call on a recursion, and
-//   - levelVars the size degree that it adds on each level of a recursion.
+//   - A capture holds the values of the calls in it, and what the variables that the rules of these
+//     calls read hold: readsOf, coveredBy and calleeSize. An operand value is described by
+//     operandValue.
+//   - A variable holds what the bindings that can reach the read bind: eachBinding, and varSize,
+//     varReads, varShape and varHolds on it.
+//   - A parameter holds what the elements of the list that its lambda is over hold, and the first
+//     parameter of a fold what the initial value and the values of the lambda hold: the param that
+//     lambdaCtx puts into the context.
 //
-// A walk over action expressions that looks at captures asks one of them at a core.VarRef.
+// Each gives the calls on a recursion that the value holds with their counts, and its size degree. A
+// walk over action expressions does not look into a name in any other way.
 
 // eachBinding calls f with each binding of the variable v that can reach a read of it in the rule
 // of tc, unless a read of v is being followed.
@@ -24,12 +33,27 @@ func (k *classifier) eachBinding(v string, tc actionCtx, f func(b varBind)) {
 	}
 	k.readingVars[v] = true
 	defer delete(k.readingVars, v)
+	bound := tc.action && k.boundIn(v, tc.rule)
 	for _, b := range k.varBinds(v) {
+		if bound && k.holder(b.rule) != k.holder(tc.rule) {
+			continue
+		}
 		if from, to := k.holder(b.rule), k.holder(tc.rule); from != to && !k.reachable(from)[to] && !k.reachable(b.rule)[tc.rule] {
 			continue
 		}
 		f(b)
 	}
+}
+
+// boundIn reports whether each match of rule binds v before it evaluates the action of the rule: a
+// binding of v is an element of the sequence that is its body. The action then reads what this
+// match bound, and no value that a caller bound.
+func (k *classifier) boundIn(v, rule string) bool {
+	seq, ok := k.ruleBody(rule).(*core.Seq)
+	return ok && slices.ContainsFunc(core.Children(seq), func(n core.Node) bool {
+		b, ok := n.(*core.BindNode)
+		return ok && b.Var == v
+	})
 }
 
 // afresh runs f, whose result is kept, outside the reads of variables in progress.
@@ -45,12 +69,13 @@ func (k *classifier) afresh(f func()) {
 func (k *classifier) varSize(v string, tc actionCtx, mode sizeMode) content {
 	c := content{vars: true}
 	k.eachBinding(v, tc, func(b varBind) {
-		d := k.sizeOf(b.n.Action, actionCtx{rule: b.rule}, mode)
+		d := k.sizeOf(b.n.Action, actionCtx{rule: b.rule, reader: tc.readBy()}, mode)
 		if tc.pred == core.Node(b.n) && !k.inRepetition(b.n, b.rule) {
 			// A binding outside a repetition binds once for each match of its rule, so what it reads of
 			// its variable holds no value of a call of this match that it bound itself.
 			d.held = nil
 		}
+		d.free = max(d.free, k.freeDegree(b, tc))
 		c.add(d)
 	})
 	return c
@@ -65,8 +90,37 @@ func (k *classifier) varReads(v string, tc actionCtx, covered bool) heldReads {
 	return out
 }
 
-// varShape bounds the value of the variable v read in the rule of tc. A variable whose value can
-// depend on its own earlier value has no size that the classifier knows.
+// freeDegree returns the size degree of the value that b binds as a value from outside the level of
+// the recursion that the read in tc is on, or 0 when it is not one: the value of a call on that
+// recursion, which counts as a read of the call, or a part of the input of the match that reads it.
+func (k *classifier) freeDegree(b varBind, tc actionCtx) int {
+	reader := tc.readBy()
+	if (!k.recursive[reader] || k.scc[reader] == k.scc[b.rule]) && k.holdsCall(b.n.Action, b.rule, b.rule) {
+		return 0
+	}
+	if tc.action && b.rule == tc.rule && k.boundIn(b.n.Var, tc.rule) && k.ownAction(b.n.Action, b.rule, k.ownRules()) {
+		return 0
+	}
+	return shapeDegs(k.varValueShape(b))[0]
+}
+
+// readBy returns the rule whose value the expression of tc goes into: tc.rule, or, for the value
+// of a variable, the rule that reads the variable.
+func (tc actionCtx) readBy() string {
+	if tc.reader != "" {
+		return tc.reader
+	}
+	return tc.rule
+}
+
+// varValueShape bounds the value that b binds.
+func (k *classifier) varValueShape(b varBind) growthShape {
+	out := growthShape{}
+	k.afresh(func() { out = k.valueShape(b.n.Action, actionCtx{rule: b.rule}) })
+	return out
+}
+
+// varShape bounds the value of the variable v read in the rule of tc.
 func (k *classifier) varShape(v string, tc actionCtx) growthShape {
 	if !varReadsOn {
 		return ownShape
@@ -75,23 +129,21 @@ func (k *classifier) varShape(v string, tc actionCtx) growthShape {
 		return growthShape{}
 	}
 	if k.varGrows(v) {
-		return unknownShape
+		return k.grownShape(v)
 	}
 	out := growthShape{S: lin{}, N: lin{}}
 	// The variables that the bindings read do not lead back to v.
 	k.afresh(func() {
-		k.eachBinding(v, tc, func(b varBind) {
-			out = out.join(k.valueShape(b.n.Action, actionCtx{rule: b.rule}))
-		})
+		k.eachBinding(v, tc, func(b varBind) { out = out.join(k.varValueShape(b)) })
 	})
 	return out
 }
 
-// varGrows reports whether the value of the variable v can depend on an earlier value of v,
-// through any chain of bindings, captures and rules.
-func (k *classifier) varGrows(v string) bool {
-	if g, ok := k.growingVars[v]; ok {
-		return g
+// boundVars returns the variables that the value of v can depend on, through any chain of bindings,
+// captures and rules. v is one of them when its value can depend on its own earlier value.
+func (k *classifier) boundVars(v string) map[string]bool {
+	if s, ok := k.varDeps[v]; ok {
+		return s
 	}
 	seen := map[string]bool{}
 	var visit func(x string)
@@ -106,11 +158,113 @@ func (k *classifier) varGrows(v string) bool {
 		}
 	}
 	visit(v)
-	if k.growingVars == nil {
-		k.growingVars = map[string]bool{}
+	if k.varDeps == nil {
+		k.varDeps = map[string]map[string]bool{}
 	}
-	k.growingVars[v] = seen[v]
-	return seen[v]
+	k.varDeps[v] = seen
+	return seen
+}
+
+// varGrows reports whether the value of the variable v can depend on an earlier value of v.
+func (k *classifier) varGrows(v string) bool { return k.boundVars(v)[v] }
+
+// grownShape bounds the value of a variable v that depends on its own earlier value. The bindings
+// of the variables on a cycle with v run in some order, each at most a constant times n + 1 times
+// in a row, since every repetition and recursion consumes input. When each of them holds at most
+// one value of these variables, once, a value grows by at most what one binding adds each time, so
+// it has one degree more than that; and when the bindings on the cycle only pass such a value on, it
+// is one of the values that they started from. A binding in a positive lookahead stays after it, where
+// the input that the lookahead consumed is consumed again, so it can run more often. Any other
+// variable has no size that the classifier knows.
+func (k *classifier) grownShape(v string) growthShape {
+	if s, ok := k.grownShapes[v]; ok {
+		return s
+	}
+	cycle := map[string]bool{}
+	for x := range k.boundVars(v) {
+		if k.boundVars(x)[v] {
+			cycle[x] = true
+		}
+	}
+	const many = 2
+	source, added := 0, -1 // the degrees of the values that start and that add to one, -1 for none
+	// uses returns how often t holds the value of a variable of the cycle, and the largest degree of
+	// the other values that it holds, or -1.
+	var uses func(t core.ActionExpr, rule string) (n, d int)
+	uses = func(t core.ActionExpr, rule string) (n, d int) {
+		reads := false
+		for x := range k.actionVars(t, rule) {
+			reads = reads || cycle[x]
+		}
+		if !reads {
+			d = unknownDeg
+			k.afresh(func() { d = maxDeg(shapeDegs(k.valueShape(t, actionCtx{rule: rule}))) })
+			return 0, d
+		}
+		var parts []core.ActionExpr
+		d = -1
+		switch t := t.(type) {
+		case *core.VarRef:
+			return 1, -1
+		case *core.Cast:
+			return uses(t.X, rule)
+		case *core.Binary:
+			if t.Op != "+" {
+				return many, -1
+			}
+			parts = []core.ActionExpr{t.L, t.R}
+		case *core.Builtin:
+			if t.Func != "concat" && t.Func != "list" {
+				return many, -1
+			}
+			parts, d = t.Args, 0
+		default:
+			return many, -1
+		}
+		for _, x := range parts {
+			xn, xd := uses(x, rule)
+			n, d = n+xn, max(d, xd)
+		}
+		return n, d
+	}
+	out := unknownShape
+	known := true
+	for x := range cycle {
+		for _, b := range k.varBinds(x) {
+			n, d := uses(b.n.Action, b.rule)
+			switch {
+			case n >= many || n > 0 && inLookahead(b.n, k.ruleBody(b.rule)):
+				known = false
+			case n == 1:
+				added = max(added, d)
+			default:
+				source = max(source, d)
+			}
+		}
+	}
+	if known {
+		d := source
+		if added >= 0 {
+			d = max(d, addDeg(added, 1))
+		}
+		out = degShape([3]int{d, d, d})
+	}
+	if k.grownShapes == nil {
+		k.grownShapes = map[string]growthShape{}
+	}
+	k.grownShapes[v] = out
+	return out
+}
+
+// inLookahead reports whether n is in a positive lookahead in body.
+func inLookahead(n, body core.Node) bool {
+	found := false
+	walkNodes(body, func(x core.Node) {
+		if l, ok := x.(*core.Look); ok && !l.Neg {
+			walkNodes(l.Body, func(y core.Node) { found = found || y == n })
+		}
+	})
+	return found
 }
 
 // varHolds reports whether the variable v read in the rule from can hold the value of a call on a
@@ -189,33 +343,45 @@ func (k *classifier) calleeVars(n core.Node, rule string, f func(v, callee strin
 	})
 }
 
-// levelVars returns the largest size degree of the values from outside a level of the recursion
-// with rule that t, in the rule from, reads through variables: such a value is no part of the input
-// of the level, so each level that adds it adds its whole size. The values of calls on the recursion
-// that a variable holds count as reads of these calls instead.
-func (k *classifier) levelVars(t core.ActionExpr, from, rule string) int {
-	d := 0
-	read := func(v, from string) {
-		k.eachBinding(v, actionCtx{rule: from}, func(b varBind) {
-			if k.holdsCall(b.n.Action, b.rule, rule) {
-				d = max(d, k.levelVars(b.n.Action, b.rule, rule))
-			} else {
-				d = max(d, shapeDegs(k.valueShape(b.n.Action, actionCtx{rule: b.rule}))[0])
-			}
-		})
+// calleeSize describes what the value of a rule that n calls holds of the variables that the rule
+// and those that it calls read, but for the calls, which readsOf and coveredBy count.
+func (k *classifier) calleeSize(n core.Node, tc actionCtx, mode sizeMode) content {
+	var c content
+	callee, isCall := k.calledRule(n)
+	if !isCall || k.byName[callee] == nil {
+		return c
 	}
-	core.WalkActionExpr(t, func(x core.ActionExpr) {
-		if v, ok := x.(*core.VarRef); ok {
-			read(v.Name, from)
-			return
+	for _, v := range k.vars[callee] {
+		d := k.varSize(v, actionCtx{rule: callee, reader: tc.readBy()}, mode)
+		d.vars, d.unbounded, d.held, d.reads = false, false, nil, nil
+		if !k.heldVar(v) || k.onRecursion(tc.readBy(), callee) {
+			// What a level of the recursion adds counts where that level adds it.
+			d.free = 0
 		}
-		if name, param, ok := capRef(x); ok && !param {
-			for _, e := range k.captured(from, name) {
-				k.calleeVars(e, rule, read)
-			}
+		c.add(d)
+	}
+	return c
+}
+
+// calleeReads returns the reads that the value of the call n in the rule of tc makes through the
+// variables that its rule and those that it calls read. The value of a match does not hold itself,
+// and only in a repetition can it hold that of an earlier match of the same call.
+func (k *classifier) calleeReads(n core.Node, tc actionCtx, covered bool) heldReads {
+	callee, isCall := k.calledRule(n)
+	if !isCall || k.byName[callee] == nil {
+		return nil
+	}
+	var out heldReads
+	for _, v := range k.vars[callee] {
+		if k.heldVar(v) {
+			out = out.plus(k.varReads(v, actionCtx{rule: callee}, covered))
 		}
-	})
-	return d
+	}
+	if len(out) > 0 && !k.inRepetition(n, tc.rule) {
+		out = maps.Clone(out)
+		maps.DeleteFunc(out, func(key heldKey, _ heldRead) bool { return key.call == n })
+	}
+	return out
 }
 
 // repeated reports whether a read of t, a capture, a variable or a parameter, or a part of one, is
