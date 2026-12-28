@@ -705,15 +705,19 @@ reason 2:20 in t: other unknown degree=0: the alternative at 2:20 in rule t is n
 # control Growing unit restarted by the next step
 class unknown degree=0 witnessed=0 combinations=1
 memoized: a
-reason 2:10 in a: other unknown degree=0: the alternative at 2:10 in rule a is not committing against the later growing alternative a sp at 2:27 in rule a, and units that are not committing are nested in it without bound through a recursion of rule calls
+reason 2:10 in a: other unknown degree=0: the alternative at 2:10 in rule a is not committing against the later alternative a sp at 2:27 in rule a from its left call, and units that are not committing are nested in it without bound through a recursion of rule calls
+# control Growing unit restarted after a lookahead
+class unknown degree=0 witnessed=0 combinations=1
+memoized: e r
+reason 2:10 in e: other unknown degree=0: the alternative at 2:10 in rule e is not committing against the later alternative &"x" (e "a" / "x") at 2:20 in rule e from its left call, and units that are not committing are nested in it without bound through a recursion of rule calls
 # control Growing unit restarted by the next step through a member
 class unknown degree=0 witnessed=0 combinations=1
 memoized: a
-reason 2:10 in a: other unknown degree=0: the alternative at 2:10 in rule a is not committing against the later growing alternative c sp at 2:27 in rule a, and units that are not committing are nested in it without bound through a recursion of rule calls
+reason 2:10 in a: other unknown degree=0: the alternative at 2:10 in rule a is not committing against the later alternative c sp at 2:27 in rule a from its left call, and units that are not committing are nested in it without bound through a recursion of rule calls
 # control Growing unit restarted by the next step after a shared literal
 class unknown degree=0 witnessed=0 combinations=1
 memoized: a
-reason 2:10 in a: other unknown degree=0: the alternative at 2:10 in rule a is not committing against the later growing alternative c "+" at 2:28 in rule a, and units that are not committing are nested in it without bound through a recursion of rule calls
+reason 2:10 in a: other unknown degree=0: the alternative at 2:10 in rule a is not committing against the later alternative c "+" at 2:28 in rule a from its left call, and units that are not committing are nested in it without bound through a recursion of rule calls
 # control Growing unit restarted after a growth that a member starts
 class unknown degree=0 witnessed=0 combinations=1
 memoized: main
