@@ -183,11 +183,11 @@ func TestSkipRunsBudgetAbort(t *testing.T) {
 }
 
 // TestSkipRunsDocument checks that Documents, which reuse results by the input range they examined,
-// give the results of fresh parses with skip-run records, and that random edits detect records
-// that leave out the end or the start of their examined range. Only a recovery pass runs the skips,
-// so the start rule of each grammar begins with a recovery, which every text of the Document needs,
-// and ends with the rest of the text, so that the recovery pass succeeds and its tree shows what
-// each line gave.
+// give the results of fresh parses with skip-run records, and that edits detect records that leave
+// out the end of their examined range (random edits) or its start (skipRunLineStart). Only a
+// recovery pass runs the skips, so the start rule of each grammar begins with a recovery, which every
+// text of the Document needs, and ends with the rest of the text, so that the recovery pass succeeds
+// and its tree shows what each line gave.
 func TestSkipRunsDocument(t *testing.T) {
 	var progs []*engine.Program
 	var alphabets []string
@@ -201,6 +201,7 @@ func TestSkipRunsDocument(t *testing.T) {
 			progs, alphabets = append(progs, enginetest.MustCompile(t, src)), append(alphabets, g.Alphabet)
 		}
 	}
+	lineStart := enginetest.MustCompile(t, skipRunLineStart)
 	for _, mutation := range []int{0, state.SkipNoExamined, state.SkipNoFrom} {
 		for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 			detected := false
@@ -211,16 +212,80 @@ func TestSkipRunsDocument(t *testing.T) {
 				}
 				detected = detected || diff != ""
 			}
-			if mutation != 0 && !detected {
-				t.Errorf("mutation %d, %s: no difference", mutation, b)
+			switch mutation {
+			case 0:
+				if diff := skipRunLineStartDiff(t, lineStart, b, mutation); diff != "" {
+					t.Errorf("%s: %s", b, diff)
+				}
+			case state.SkipNoFrom:
+				if skipRunLineStartDiff(t, lineStart, b, mutation) == "" {
+					t.Errorf("mutation %d, %s: the edit of the line start made no difference", mutation, b)
+				}
+			case state.SkipNoExamined:
+				if !detected {
+					t.Errorf("mutation %d, %s: no random edit made a difference", mutation, b)
+				}
 			}
 		}
 	}
 }
 
+// skipRunLineStart is a grammar whose rule x, called after a "\n" or a "=", skips an "a" before a
+// "z" only at the start of a line. In "~11=az!" the calls of x after each "1" walk up to the "a", where
+// the second of them makes a record, so that the call after the "=" takes its walk from it. The
+// examined range of the record starts at the "=", and its walk ends where it began, so that call
+// fails. It succeeds when an edit makes the "=" a "\n", and only the start of the range tells it. The
+// call must fail before the edit: a Document drops every result with recovered errors after an edit,
+// whatever it examined.
+const skipRunLineStart = `
+rule main = lead ln* rest $$
+rule lead = "#" #recover(skip="~")
+rule rest = .* #atomic
+rule ln = "1" x "2" / [=\n] x "!" / [1az!=\n]
+rule x = "b" #recover(skip=(^ "a" / [1=\n] / "a" !"z")* "z"?)
+`
+
+// skipRunLineStartDiff parses a Document of skipRunLineStart, whose program is prog, whose records are
+// broken by mutation (none if 0), before and after the edit of the line start, and returns the first
+// difference from a fresh parse without records, or "".
+func skipRunLineStartDiff(t *testing.T, prog *engine.Program, b engine.Backend, mutation int) string {
+	t.Helper()
+	o := engine.ParseOptions{Backend: b, Expectations: true, Tune: state.Tuning{SkipMut: mutation}}
+	doc, err := prog.NewDocumentWith("main", "~11=az!", o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := skipRunFreshDiff(t, prog, doc, b); diff != "" {
+		return diff
+	}
+	if err := doc.Edit(3, 4, "\n"); err != nil {
+		t.Fatal(err)
+	}
+	return skipRunFreshDiff(t, prog, doc, b)
+}
+
+// skipRunDocument is what skipRunFreshDiff needs of a Document.
+type skipRunDocument interface {
+	Parse() (value.Node, error)
+	Text() string
+}
+
+// skipRunFreshDiff parses doc and returns the difference from a fresh parse of its text without
+// records, or "".
+func skipRunFreshDiff(t *testing.T, prog *engine.Program, doc skipRunDocument, b engine.Backend) string {
+	t.Helper()
+	n, err := doc.Parse()
+	got := skipDump(t, n, err)
+	n, err = prog.ParseWith("main", doc.Text(), engine.ParseOptions{Backend: b, Expectations: true, Tune: state.Tuning{SkipOff: true}})
+	if want := skipDump(t, n, err); got != want {
+		return "edit " + strings.ReplaceAll(doc.Text(), "\n", `\n`) + "\n got  " + got + "\n want " + want
+	}
+	return ""
+}
+
 // skipRunDocumentDiff edits a Document whose records are broken by mutation (none if 0) at random,
-// after the "~" that its text begins with,
-// and returns the first difference between its parse and a fresh parse without records, or "".
+// after the "~" that its text begins with, and returns the first difference between its parse and a
+// fresh parse without records, or "".
 // Under a mutation, a Document that reuses a stale result can also run past the end of its input;
 // the panic counts as a difference.
 func skipRunDocumentDiff(t *testing.T, prog *engine.Program, alphabet string, b engine.Backend, mutation int) (diff string) {
@@ -253,11 +318,8 @@ func skipRunDocumentDiff(t *testing.T, prog *engine.Program, alphabet string, b 
 		if err := doc.Edit(start, end, ins); err != nil {
 			t.Fatal(err)
 		}
-		n, err := doc.Parse()
-		got := skipDump(t, n, err)
-		fn, ferr := prog.ParseWith("main", doc.Text(), engine.ParseOptions{Backend: b, Expectations: true, Tune: state.Tuning{SkipOff: true}})
-		if want := skipDump(t, fn, ferr); got != want {
-			return "edit " + strings.ReplaceAll(doc.Text(), "\n", `\n`) + "\n got  " + got + "\n want " + want
+		if diff := skipRunFreshDiff(t, prog, doc, b); diff != "" {
+			return diff
 		}
 	}
 	return ""
