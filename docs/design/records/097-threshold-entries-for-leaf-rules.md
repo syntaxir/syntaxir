@@ -396,17 +396,22 @@ that the classifier accepts today (Decision 3).
 The proof gains one property beside (R4) of its Setting and one lemma, and no other lemma changes its form. The
 changes land with or after the revision of the proof that states step 1 in terms of `m(p)`.
 
-**(R4′)** For every threshold rule and every position `p`, all the evaluations of calls of the rule at `p` that
-resume no repetition of a Document but a constant number cost at most a constant times `L + 1` each, each of the
-others costs at most a constant factor of what the first evaluation of the rule at `p` would cost without entries,
-and each call that takes an entry costs at most a constant and the size of its key.
+**(R4′)** For every threshold rule and every position `p`, all the evaluations of calls of the rule at `p` that resume
+no repetition of a Document but a constant number take at most a constant number of steps each, and each step costs at
+most a constant times `L + 1`. Each of the others takes at most a constant factor of the steps, and costs at most a
+constant factor, of what the first evaluation of the rule at `p` would without entries. Each call that takes an entry
+takes a constant number of steps and costs at most a constant and the size of its key.
+
+The number of steps is stated beside the cost because the cost alone does not bound it: a constant times `L + 1` would
+allow a number of steps that grows with a string.
 
 It follows from the policy outside a Document. From one start, one binding level and one combination of the values of
 the variables, at most one evaluation in each of the two states and of each variant is long without finding an entry;
-every later call there takes the entry. An evaluation that is not long costs at most the constant of [Long
-Evaluations](#long-evaluations) times `L + 1`. A long evaluation makes the walks of the first evaluation, or takes
-records that its sites keep, so it costs at most a constant factor of the first. In a Document the rule is memoized at
-every call, and the caveat of (R4) on resumed repetitions carries over as it stands.
+every later call there takes the entry. An evaluation that is not long takes a number of steps bounded by the grammar
+and `T`, each at most a constant times `L + 1`, by [Long Evaluations](#long-evaluations). A long evaluation makes the
+walks of the first evaluation, or takes records that its sites keep, so its steps and its cost are at most a constant
+factor of the first. In a Document the rule is memoized at every call, and the caveat of (R4) on resumed repetitions
+carries over as it stands.
 
 **Lemma A (Calls of a Rule That Calls No Rule).** The calls of a threshold rule at a position are the same in the
 parse with the policy and in the parse without it.
