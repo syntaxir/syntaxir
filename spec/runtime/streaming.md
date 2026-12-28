@@ -284,7 +284,7 @@ or with those of the suffix when no element is delivered. The callback receives
 the [syntax error of the strict pass](#recovery-in-a-stream) before the first
 recovery of the recovery pass that it receives.
 
-`WithDiagnosticLimit(n)` retains only the latest `n` diagnostics, in order of
+`WithDiagnosticLimit(n)` retains at most `n` diagnostics, in order of
 occurrence: the committed recoveries and, once the stream reports it, the
 syntax error of the strict pass. That error counts in `Total` and is always
 retained, first in the list, so a positive limit keeps it and the latest `n -
