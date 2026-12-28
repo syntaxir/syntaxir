@@ -20698,7 +20698,8 @@ leave $C$, $\kappa'$ at the latest, is in $E'$ or nested in it, and it copies a
 value that includes the value of $C$ as condition 4 measures it: through
 captures, members and elements; through the parameter of a lambda, which is an
 element of its list, as `s` in `map(list($q), (s) => s + s)` is the value of `$q`;
-through `$lhs` and `$rhs`, which count as
+through the first parameter of a fold, which holds what the initial value and the
+value of the lambda hold; through `$lhs` and `$rhs`, which count as
 values of a call on a recursion themselves; through `$value`, which counts as
 one since the value of $C$ enters the value of a part through a capture of the
 part; and through reads of variables, each binding measured in the rule that
@@ -21398,7 +21399,11 @@ From these:
   body taken once for each of at most $\hat{n} + 1$ elements, a factor of degree
   1. The parts of a level are its captures and, in a body without an action or
   inside a capture, the calls outside $\mathcal{S}$ and the repetitions that no
-  capture names. The value of such a call has in $G$ a size of the degree $e$
+  capture names, and the reads of variables. Such a read has degree 1 in $G$ too:
+  by 1 no binding of $G$ reads a reshaped value or a value of $\Omega$, so in the
+  same state a variable holds in $G$ the string that it holds in $V$, whose size
+  *Values of variables* in Lemma 11 bounds by a constant times $\hat{n}$, since
+  $V$ satisfies conditions 1 and 4. The value of such a call has in $G$ a size of the degree $e$
   that it has in $V$, by the induction on the components, and it is the same leaf
   on both sides, so what follows for a capture holds of every part. A capture in a
   positive lookahead holds no call on $\mathcal{S}$ here. *The excess of a
