@@ -30,7 +30,15 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol78 is declared because the library implements protocol version 78. Version 78 adds
+// Protocol106 is declared because the library implements protocol version 106. Version 106 adds the
+// methods that generated code calls for the literals and classes it does not print in place, and for
+// constructions that it prints as one call: SkipLiteral and SkipByte, a literal matched without its
+// value, LookClass, a lookahead of a class table, and their Logical forms; ClassesMatch with its
+// Logical and V forms, a run of classes that builds their values; GuardRunes, RejectRunes and
+// GuardCharOrdinary, the guards of a first character; and UseCtxFrom, RuleValue and the Text forms of
+// NewMatch, which make the context of an action, the value of a rule and the cell of its text. The
+// library of an earlier version does not have them.
+// Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
 // lends the stacks of an earlier parse to the storage of the typed values and keeps them after it.
@@ -134,7 +142,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol78 = 78
+const Protocol106 = 106
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
