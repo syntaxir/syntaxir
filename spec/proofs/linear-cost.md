@@ -211,29 +211,24 @@ with the list of all the hypotheses of the theorem.
    `R = R "b" / "c" / T` and `T = (&"q" S "y")?` is classified linear, and
    at a `q` the first step of `R` evaluates the read across of `S`, which
    fails, and matches nothing; the second step of `R` matches nothing too,
-   and the cost is constant there. The claim takes as a hypothesis that no
-   later step of such a growth consumes input, and proves it for what a
-   step evaluates after a read of the empty seed. To show: that a later
-   step consumes no input either in a continuation of a unit that fails in
-   it and matched in the first step, where the proof would have to exclude
-   a unit that is committing through its words or a decision; and the
-   count of the fresh roots of *Fresh roots at the position of a growth*
-   for the one later step of such a growth. *Hypothesis:* in a
-   left-recursion cycle with more than one leader, let the first step of
-   a growth at $p$ of a leader of the cycle match nothing and hold, in
-   itself or in a growth that it nests, a read across that fails: a call
-   at $p$, inside a growth at $p$, of the leader of a growth around it
-   that is still in its first step. Then the second step of the growth
-   consumes no input, which is (H3a) of [Open Steps](#open-steps), and
-   which *The second step beside the first* in Lemma 5 reduces to the
-   units that it names; in
-   every parse that the theorem covers it costs at most a constant times
-   what the first step costs, which is (H3b); and in the reference parse
-   every fresh activation in it of a scanning source whose rule the
-   parse memoizes or that calls a rule, that follows no read of the
-   seed, as *Fresh roots at the position of a growth* defines it,
-   starts at a position $q \le p + c_w$, with its owner
-   call at a position from $p$ to $q$, which is (H2g).
+   and the cost is constant there. *Low reads across leaders* shows that a
+   later step of such a growth consumes no input, unless a unit decides its
+   continuation through a negative lookahead of its own, and that the growth
+   takes at most a constant number of steps in any case. To show: the cost of
+   those steps, and the count of the fresh roots of *Fresh roots at the
+   position of a growth* for them. *Hypothesis:* in a left-recursion cycle
+   with more than one leader, let the first step of a growth at $p$ of a
+   leader of the cycle match nothing and hold, in itself or in a growth that
+   it nests, a read across that fails: a call at $p$, inside a growth at $p$,
+   of the leader of a growth around it that is still in its first step. Then
+   in every parse that the theorem covers the second step of the growth costs
+   at most a constant times what the first step costs, which is (H3b) of
+   [Open Steps](#open-steps); and in the reference parse every fresh
+   activation in it of a scanning source whose rule the parse memoizes or
+   that calls a rule, that follows no read of the seed, as *Fresh roots at
+   the position of a growth* defines it, starts at a position
+   $q \le p + c_w$, with its owner call at a position from $p$ to $q$, which
+   is (H2g).
 
 ## Setting
 
@@ -13142,13 +13137,9 @@ $H$ that a step of $H$ makes outside the growths that it nests is
 otherwise no rule of $C$ consumes input before a left call ends, and no
 growth of $C$ has a result that consumes input. A read across **fails**
 when the growth that it reads is in its first step, whose growing result
-is the failed seed. Let no step after the first consume input in a growth
-of $C$ at $p$ whose first step holds a read across that fails, in the step
-or in a growth that it nests, and matches nothing: this is not derived
-from the conditions (step 2 of [Open Steps](#open-steps)), apart from the
-part of it that 4 states. Then, apart, in 1 for the first step, in 3 and
-in 4, from a unit that decides its continuation through a negative
-lookahead `!K` on its own side:
+is the failed seed. Then, apart, in 1 for the first step, in 3 and in 4,
+from a unit that decides its continuation through a negative lookahead `!K`
+on its own side:
 
 1. A step of a growth $G$ at $p$ that evaluates a read of the growing
    result of $G$ inside a growth that it nests is the first step of $G$,
@@ -13170,8 +13161,14 @@ lookahead `!K` on its own side:
    or in a growth that it nests, and match nothing. Then no step of $G$
    consumes input in what it evaluates after a read of the seed of $G$,
    direct or across, that matches nothing, through the ends of the
-   expressions and of the bodies of the rules of $C$ around the read. This
-   does not use the hypothesis on the later steps.
+   expressions and of the bodies of the rules of $C$ around the read.
+
+The proof of 1 uses 3 of *Low reads across leaders* below: no step after the
+first consumes input in a growth of $C$ at $p$ whose first step holds a read
+across that fails, in the step or in a growth that it nests, and matches
+nothing, when no unit is of the kind left aside. The proof of that claim
+uses only 2 and the items (a) to (e) below, and the proof of 2 uses neither
+1 nor that claim.
 
 A first step that matches nothing after a read across fails arises in a
 grammar that is classified linear. In `S = S "w" / R "z"` with
@@ -13180,8 +13177,8 @@ grammar that is classified linear. In `S = S "w" / R "z"` with
 before its call of `S` and is committing against what follows it, which
 begins with no `q`. At a `q`, the first step of `S` starts a growth of `R`
 whose first step evaluates the option, the read across of `S` in it fails,
-and the step matches nothing. The hypothesis holds of this growth: its
-second step reads the empty seed before `"b"`, which fails at the `q`, as
+and the step matches nothing. The second step of this growth consumes no
+input: it reads the empty seed before `"b"`, which fails at the `q`, as
 4 states, and evaluates the rest as the first step did, so it matches
 nothing. Then `"z"` fails at the `q`, and the first step of `S`, which
 evaluated a read of the growing result of `S` inside the growth of `R`,
@@ -13253,7 +13250,7 @@ Call these the first characters of $C$.
 The claim is shown for all the growths at $p$ by induction on the number
 of leaders of $C$ that do not grow at $p$ when the growth starts: 1 for
 $G$ from 2 for the growths that the steps of $G$ nest, then 2 and 3 for
-$G$ from 1 for $G$. A growth with every other leader growing makes no
+$G$, 3 from 2. A growth with every other leader growing makes no
 outward call but reads across. A seed after the first can be empty only
 in the second step, of a leader that can match nothing, to which (e)
 applies.
@@ -13268,16 +13265,16 @@ input. Every marked evaluation inside $E$ fails or matches nothing.
 
 A growth $H$ that is marked and does not fail, and that is $E$ or lies
 inside it, has a marked first step, and its result is empty; so $E$ is no
-growth. If the first step of $H$ evaluates a
-read of the growing result of $H$ inside a growth that it nests, that read
-fails, and the step is marked. Otherwise 2 holds of $H$. A read across
-that fails in a later step of $H$ is an outward call of that step or lies
-in a growth that an outward call of it starts, and by 2 for $H$ the first
-step of $H$ makes that outward call and the growth that it starts alike,
-so it holds a read across that fails too. In both cases the first step of
-$H$ does not fail, since $H$ does not, and it ends before $E$ does, so it
-matches nothing; by the hypothesis no later step of $H$ consumes input,
-none is kept, and the result of $H$ is empty.
+growth. If the first step of $H$ evaluates a read of the growing result of
+$H$ inside a growth that it nests, that read fails, and the step is marked.
+Otherwise 2 holds of $H$. A read across that fails in a later step of $H$ is
+an outward call of that step or lies in a growth that an outward call of it
+starts, and by 2 for $H$ the first step of $H$ makes that outward call and
+the growth that it starts alike, so it holds a read across that fails too.
+In both cases the first step of $H$ does not fail, since $H$ does not, and
+it ends before $E$ does, so it matches nothing; by *Low reads across
+leaders* no later step of $H$ consumes input, none is kept, and the result
+of $H$ is empty.
 
 Go down from $E$, from an evaluation that is no growth and does not fail
 to its last marked child, and from a growth that does not fail to its
@@ -13339,31 +13336,30 @@ for $Q$ in none of the four ways:
 
 So the grammar fails condition 2, and no such $E$ exists. If the first
 step of $G$ evaluates a read across of $G$, it is marked itself. It
-fails, or it matches nothing, and then by the hypothesis no later step of
+fails, or it matches nothing, and then by that claim no later step of
 $G$ consumes input, so none is kept and the result of $G$ is empty.
 
 *Statement 4.* Let $X$ be the leader of $G$, and let the first step of $G$
-hold a read across that fails and match nothing. The step is marked and
-does not fail, and the descent above, from the step in the place of $E$,
-gives a unit $D$ that fails, with a read across $\lambda$ that fails
-inside it, and a continuation $Q$ of $D$ that the step evaluates up to its
-end, the end of the body of $X$, without consuming input: through the
-ends of the expressions and of the bodies on the way and past the calls
-that start the growths on the way, whose results are part of the match of
-the step and so empty. So $Q$, with what follows it up to the end of the
-body of $X$, can match nothing, and its first characters include those of
-what follows each call of $X$. Suppose that a step of $G$ consumes input
-after a read $\rho$ of the seed as in 4. What it consumes first is the
-character $a$ at $p$, a first character of what follows $\rho$, a call of
-$X$, and so of $Q$. The body that holds $\rho$ is that of a rule of $C$,
-which can consume $a$ first, since $X$ can match nothing; so $a$ is a
-first character of $C$, and of $D$ along the path through $\lambda$. The
-comparisons above then show that the grammar fails condition 2, by (c),
-or by (a) and (b) in the four ways. There the symbols of $Q$ are passed
-at $p$ without consuming input, in the first step up to the end of the
-body of $X$ and in the later step from $\rho$ to the character, and the
-hypothesis on the later steps is not used: what the first step evaluates
-after $D$ belongs to its own match, which is empty.
+hold a read across that fails and match nothing. The step is marked and does
+not fail, and the descent above, from the step in the place of $E$, gives a
+unit $D$ that fails, with a read across $\lambda$ that fails inside it, and
+a continuation $Q$ of $D$ that the step evaluates up to its end, the end of
+the body of $X$, without consuming input: through the ends of the
+expressions and of the bodies on the way and past the calls that start the
+growths on the way, whose results are part of the match of the step and so
+empty. So $Q$, with what follows it up to the end of the body of $X$, can
+match nothing, and its first characters include those of what follows each
+call of $X$. Suppose that a step of $G$ consumes input after a read $\rho$
+of the seed as in 4. What it consumes first is the character $a$ at $p$, a
+first character of what follows $\rho$, a call of $X$, and so of $Q$. The
+body that holds $\rho$ is that of a rule of $C$, which can consume $a$
+first, since $X$ can match nothing; so $a$ is a first character of $C$, and
+of $D$ along the path through $\lambda$. The comparisons above then show
+that the grammar fails condition 2, by (c), or by (a) and (b) in the four
+ways. There the symbols of $Q$ are passed at $p$ without consuming input, in
+the first step up to the end of the body of $X$ and in the later step from
+$\rho$ to the character. What the first step evaluates after $D$ belongs to
+its own match, which is empty.
 
 *Statements 2 and 3, and 1 for the later steps.* Let $\sigma$ be a step of
 $G$ after the first, $X$ the leader of $G$ and $s$ the seed of $\sigma$.
@@ -13526,10 +13522,11 @@ $s$, and $\sigma$ is dropped. $\square$
 leaders*, let $G$ be a growth at $p$ of a leader $X$ of $C$ whose first
 step $\sigma_1$ holds a read across that fails, in the step or in a growth
 that it nests, and matches nothing, and let the match of its second step
-$\sigma$, whose seed is empty, consume input. The hypothesis of that claim
-on the later steps says that no growth has such a step, and this claim
-does not show that. It shows where such a step parts from the first one,
-and excludes some of the ways. Let $a$ be the character at $p$. The
+$\sigma$, whose seed is empty, consume input. By 3 of *Low reads across
+leaders* below only a barred match, as that claim defines it, is possible
+there. This claim shows where such a step parts from the first one, and the
+proof of that claim uses the part of the proof of 4 on a read across that
+fails after the unit. Let $a$ be the character at $p$. The
 **chain** of $\sigma$ is the body evaluation of $\sigma$, then the first
 child of it that answers otherwise in the two steps, then the first such
 child of that one, and so on.
@@ -13556,25 +13553,17 @@ child of that one, and so on.
    $w$ of the path of $W$ that $\sigma_1$ follows, and the match of
    $\sigma$ ends before the end of $w$: it has fewer characters than
    $w$.
-4. Let the hypothesis of *Reads across leaders* on the later steps hold
-   of the growths that $\sigma_1$ nests. Then, in 2, no $W$ in the body
+4. Let no step after the first consume input in the growths that
+   $\sigma_1$ nests whose first step holds a read across that fails and
+   matches nothing. Then, in 2, no $W$ in the body
    of $X$ consumes input in $\sigma_1$. With 3, $W$ is no alternative in
    the body of $X$, and an option, an iteration or the base of a
    `#recover` in that body is $W$ only when it examines the input before
    $\rho$ and matches nothing in $\sigma_1$.
 
-The claim leaves, to the hypothesis: a chain that passes a growth that
-the two steps start or the body of an Operators Rule; in 2, a unit $W$
-that is no alternative, examines the input before $\rho$ and, when it
-lies in the body of $X$, matches nothing in $\sigma_1$, or an
-alternative in the body of a rule of $C$ that is no leader; and, for 4,
-the same hypothesis for the growths that $\sigma_1$ nests, which have
-fewer leaders of $C$ that do not grow at $p$ when they start: a
-counterexample to the hypothesis with the least such number has the
-hypothesis of the growths that its first step nests, so 4 holds of it,
-and the hypothesis is reduced to that least case. It takes 1 and 4 of *Reads
-across leaders* and so leaves aside, as they do, a unit that decides
-its continuation through a negative lookahead on its own side.
+It takes 1 and 4 of *Reads across leaders* and so leaves aside, as they do,
+a unit that decides its continuation through a negative lookahead on its own
+side.
 
 *Proof.* 1\. The body evaluation of $\sigma$ is common, and it answers
 otherwise in the two steps: the match of $\sigma_1$ is empty and that of
@@ -13675,16 +13664,15 @@ not reach the end of $w$ before the end of the body: the match of
 $\sigma$, which starts at $p$, ends before the end of $w$.
 
 4\. Let $W$ lie in the body of $X$ and consume input in $\sigma_1$. The
-evaluations of the chain above $W$ evaluate expressions of the body of
-$X$, so no call holds $W$ inside $\sigma_1$, and $W$ lies in no growth
-that $\sigma_1$ nests. $W$ starts at $p$, and the first character of its
-match is $a$, which a call of $X$ can so consume first: $a$ is a first
-character of $C$. The proof of statement 1 of *Reads across leaders*
-shows, for the first step, that every marked evaluation fails or matches
-nothing, and takes the hypothesis on the later steps only for the growths
-that the step nests. So $W$ is not marked: every read across that fails in
-$\sigma_1$ fails before $W$ starts or starts after $W$ ends, and
-$\sigma_1$ holds one.
+evaluations of the chain above $W$ evaluate expressions of the body of $X$,
+so no call holds $W$ inside $\sigma_1$, and $W$ lies in no growth that
+$\sigma_1$ nests. $W$ starts at $p$, and the first character of its match is
+$a$, which a call of $X$ can so consume first: $a$ is a first character of
+$C$. The proof of statement 1 of *Reads across leaders* shows, for the first
+step, that every marked evaluation fails or matches nothing, and uses the
+later steps only of the growths that the step nests. So $W$ is not marked:
+every read across that fails in $\sigma_1$ fails before $W$ starts or starts
+after $W$ ends, and $\sigma_1$ holds one.
 
 *A read across that fails after the unit.* Let $\lambda$ be the first that
 starts after $W$ ends. It is a call at $p$, and $W$ ends after $p$ inside
@@ -13775,7 +13763,7 @@ expressions and of the bodies around $D$ and, at the end of the body of
 the leader of a growth on the way, by what follows the call that starts
 the growth, and the later steps of those growths. The first step of such a
 growth is marked and does not fail, so it matches nothing, and by the
-hypothesis its later steps consume no input. Outside those later steps, no
+premise of 4 its later steps consume no input. Outside those later steps, no
 read across fails in what the parser evaluates there: one would be primary
 and later than $\lambda'$, or lie in a later step of a growth that starts
 there, whose first step holds a primary one, as above. $Q$ reaches $W$,
@@ -13794,6 +13782,296 @@ of the shared calls. The path of $D$ through $\lambda'$ has no word, and
 it decides nothing, as there, apart from a `!K` on the side of $D$: the
 symbols of $Q$ are passed at $p$ up to the one that consumes $a$. So the
 grammar fails condition 2. $\square$
+
+**Low reads across leaders.** Let $C$, $p$ and the growths at $p$ be as in
+*Reads across leaders*. Every evaluation named here lies in a step of a
+growth of $C$ at $p$ in $\mathcal{R}$. Let $a$ be the character at $p$.
+
+Let a unit $U$ of a body of $C$ start at $p$ and fail there after it passed
+a negative lookahead `!K` of its own at $p$, and let $U$ decide a
+continuation through that `!K` ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)), with $A_K$ the
+alternative of `K` that the rest of the continuation passes. The `!K` is one
+of $U$'s **own** when it is on a path of $U$, in the bodies of the rules
+that the path enters by calls included. A match that starts at $p$ is
+**barred** by `K` when it consumes input and what it passes at $p$ and after
+it, the results of the calls that it includes among it and symbols that
+matched nothing before it reached the continuation left aside, is the
+beginning of a path of that continuation, followed through the ends of the
+expressions and of the bodies and, at the end of the body of a leader,
+through what follows any call of the leader, the reads of its seed included.
+
+A **low read** is a read across at $p$ of a growing result that is the
+failed seed, is empty, or has a barred match. An evaluation that starts at
+$p$ is **touched** when it holds a low read, and a growth at $p$ is touched
+when its first step is.
+
+1. Let $a$ be a first character of $C$. Let a unit $U$ of a body of $C$
+   start at $p$, reach before it consumes input a call $\kappa$ at $p$ of a
+   leader $Y$ of $C$, and fail while the evaluation that holds it goes on.
+   When $U$ is an alternative in the body of a leader $X$, let $Y \ne X$.
+   Let no call that $U$ shares with its continuation hold $\kappa$ or be it.
+   Then what the parser evaluates from $p$ of the continuation, through the
+   ends as above, consumes no input outside lookaheads and starts no call of
+   a rule of $C$ at $p$, or each match that consumes input there is barred
+   by the `K` of a `!K` of $U$.
+2. An evaluation that starts at $p$ and is touched fails, matches nothing,
+   or has a barred match.
+3. The result of a touched growth is the failed seed, is empty or has a
+   barred match, and the growth takes at most $c_b + 2$ steps, where the
+   constant $c_b$ is the number, over the alternatives of the lookaheads `K`
+   of the grammar, of their symbols and of the characters of their literals.
+   When no unit decides a continuation through a `!K` of its own, the result
+   is failed or empty, and a second step consumes no input.
+
+The barred match arises in a grammar that meets condition 2:
+
+```sxir
+@start
+rule main = S $$
+rule S = S "w" / R "b"
+rule R = R "a" / (!("a" [ab] / "b") S "y")?
+```
+
+The option decides what follows it, `"a"` and then `"a"` or `"b"`, or `"b"`,
+through its lookahead. On `ac` the read across of `S` in the first step of
+`R` fails and the step matches nothing, and the second step reads the empty
+seed and consumes the `a`. The match is barred: what follows it must go on
+with `a` or `b` to pass `"a" [ab]`, which failed at $p$, so every evaluation
+that keeps it fails. The bound of 3 is on the positions where such a match
+ends and not on its length: a call in $A_K$ can match more than a constant
+number of characters. `K` evaluated that call at $p$ before, when the unit
+passed its lookahead.
+
+*Proof.* The first paragraphs of the proof of *Reads across leaders*, its
+items (a) to (e) and its statement 2 are used, and neither its statements 1,
+3 and 4 nor *The second step beside the first* as a whole. Statement 2 there
+holds for every unit, and its proof uses no other statement of that claim.
+When $a$ is no first character of $C$, or $p$ is the end of the input, no
+evaluation at $p$ of a rule of $C$ consumes input, inside a lookahead or
+outside, and 2 and 3 hold with matches that are empty. In 2 and 3 let $a$ be
+a first character of $C$.
+
+*Barred matches.* `K` failed at $p$ and reads no growing result, since no
+lookahead of $C$ makes a left call (condition 5), and no cut of an earlier
+alternative keeps `K` from trying $A_K$. So $A_K$ fails at $p$ in every
+step, with the values of the variables, which do not change. The path of a
+barred match passes, after symbols that $U$ passed alike and that matched
+nothing at $p$, the symbols of $A_K$ in order, as the form of a decisive
+`!K` states. It does not pass them all, since $A_K$ would match at $p$.
+Hence three facts.
+
+- (i) A symbol of the path passes symbols of $A_K$ or begins or ends inside
+  a literal of $A_K$, so each ends where a beginning of $A_K$ ends from $p$
+  or at an offset inside a literal of it: at one of at most $c_b$ positions,
+  over all `K`. A call or a repetition that stands for its paths passes no
+  symbol of its own. A repetition that can repeat stands for no iteration or
+  for one that passes the rest of $A_K$, so no iteration of it succeeds.
+- (ii) The path meets no call of a rule of $C$: such a call is alike with no
+  symbol of $A_K$, and a path of its body that passes only what matches
+  nothing comes back to a call of the same rule through left calls, where
+  `!K` decides nothing.
+- (iii) A match that starts at $p$ and goes on from a barred one through the
+  ends above is barred by the same `K`, since the continuation of $U$ goes
+  on through them. In particular a step that includes a seed with a barred
+  match, read directly or across, and what a growth or an evaluation keeps
+  after a call with such a result, is barred.
+
+*Statement 1.* Let the parser evaluate from $p$, in the continuation $Q$ of
+$U$ and before anything else that consumes input, a symbol that consumes $a$
+outside a lookahead, or a call at $p$ of a rule of $C$. The symbols before
+it matched nothing, and $a$ is a first character of every rule of $C$, so
+$a$ is a first character of $Q$, and of $U$ along its path through $\kappa$.
+
+In (c), $U$ is an alternative in the body of $X$, and its path from $\kappa$
+must be committing against $Q$ at its start, with no shared call removed and
+without deciding. That path begins with a call of $C$. The check of its
+words follows the calls of $C$ and comes back to a call that it is in, so
+the path has no word, while every path must have one. $a$ is a first
+character of both, so the grammar fails condition 2.
+
+In (a) and (b), $U$ is committing for $Q$ in one of the four ways. The calls
+that the two share end at $p$: $U$ evaluated each before $\kappa$, which is
+at $p$. A call of a rule of $C$ is shared only when the two lie in the same
+growths, and then it ends alike in both.
+
+- First characters. $a$ is a first character of both after the shared calls.
+- No scanning source remaining. $\kappa$ remains in $U$. It is a call of a
+  leader in the body of another rule, or, when $U$ lies in the body of $Y$
+  or in a rule of $C$ that is no leader, reaches such a call through the
+  body of $Y$, since $Y$ reaches another leader.
+- Words. The path through $\kappa$ has none, as in (c).
+- Decisions. The path of $U$ down to $\kappa$ was passed at $p$ without
+  consuming input. $\kappa$ is alike with no symbol. Where the comparison
+  takes it as the paths of the body of $Y$, take the path along which the
+  steps at $p$ come from a body evaluation of $Y$ down to $U$ or, when
+  $\kappa$ starts a growth, from its first step to a read across and from
+  the body of the leader read down to $U$. It was passed at $p$ without
+  consuming input too, and it comes back to a call of a rule that it has
+  entered, where the comparison decides nothing. So the two paths part
+  before that, or at a call of $C$ on the way read as a symbol disjoint from
+  one of $Q$. In the second case the symbol of $Q$ cannot match nothing and
+  does not begin with $a$, a first character of the call, so $Q$ fails there
+  without consuming input. Let them part before such a call, at no `!K` of
+  $U$. $U$ gets past the parting, so by *Decisive symbols* $Q$ does not: it
+  fails, or ends the parse, without consuming $a$ outside a lookahead, since
+  every symbol that it passes before is passed alike, at $p$, or is passed
+  over. It starts no call of $C$. One before the parting would be alike with
+  no symbol of $U$. One that the parting reads would be disjoint from a
+  symbol of $U$ that cannot match nothing, while the symbols on that path
+  matched nothing, or from the expression of a positive lookahead of $U$,
+  which consumed $a$, a first character of the call. At a `!K` of $U$, a
+  match of $Q$ that consumes input is barred by definition, and $Q$ starts
+  no call of $C$, by (ii).
+
+*Touched growths.* Let a growth $H$ at $p$, of a leader $Y$, hold a low read
+$\lambda$. Then its first step holds one. If the first step evaluates a read
+across of $H$, that read fails and is low. Otherwise 2 of *Reads across
+leaders* holds of $H$: $\lambda$ is an outward call of a step of $H$ or lies
+in a growth that one starts, and the first step makes that call, and the
+growth takes the same steps there, so it holds a low read at the same place.
+The growing results of the growths around $H$ do not change while $H$ grows.
+
+*Quiet leaders.* Call a leader $Z$ **quiet** when, after a call of $Z$ at
+$p$ that matched nothing, what follows the call through the ends consumes no
+input outside lookaheads and starts no call of a rule of $C$ at $p$, or each
+match that consumes input there is barred. Let the first step $\zeta$ of a
+growth of $Z$ at $p$ be touched and match nothing, and let every leader of a
+growth around it whose growing result is empty and read in a low read of
+$\zeta$ be quiet. Then $Z$ is quiet. By (e), what follows a left call of
+$Z$, which can match nothing, starts no call of $C$ before it consumes
+input. For the rest, go down from $\zeta$: from an evaluation that does not
+fail and is no growth to its last touched child, and from a growth that does
+not fail to its first step, which is touched. Each match on the way is part
+of the match of $\zeta$, or is that of the first step of a growth whose
+result is, so it is empty. The descent ends at an evaluation $D$ that fails,
+or at a low read $\lambda$ that matches nothing.
+
+In the first case the evaluation that holds $D$ does not fail, and $D$ is no
+step, so it is a unit: an alternative, an option, an iteration or the base
+of a `#recover`, since no lookahead of $C$ makes a left call. Let $\kappa$
+be the first call of a leader on its path to a low read in it. It is no call
+of the leader in whose body $D$ lies, which would be a direct read and hold
+no other call. No shared call holds $\kappa$. It would be a call of a rule
+of $C$, which is shared only before the continuation leaves the body that
+holds $D$. $\zeta$ passes that part, so it would evaluate the call again
+there, and with it a touched evaluation after $D$, against the choice of the
+last touched child on the way. After $D$, $\zeta$ passes a continuation of
+$D$ up to the end of the body of $Z$ without consuming input, and what
+follows a call of $Z$ goes on with it. 1 gives the statement, with the
+symbols of the continuation passed at $p$ in $\zeta$ and then after the call
+of $Z$, as in the proof of statement 4 of *Reads across leaders*.
+
+In the second case the leader $Z'$ that $\lambda$ reads is quiet, and what
+follows $\lambda$ goes on at $p$, through the end of the body of $Z$, with
+what follows a call of $Z$; so $Z$ is quiet.
+
+*The growths read by low reads.* A leader whose growing result is empty and
+is read across in a step of its growth is quiet. The step is not the first.
+By 2 of *Reads across leaders* the first step then evaluates a read across
+of the growth too, so it is touched, and it matched nothing. The leaders
+whose empty results it reads across grow around it, and are quiet by
+induction from the outermost growth inward.
+
+*Statement 2.* Let $E$ be a touched evaluation that consumes input in its
+match, which is not barred, and of all such at $p$ the one that ends first,
+and the innermost of those that end together. So 2 holds of every touched
+evaluation that ended before $E$ or lies in it.
+
+*$E$ is no growth.* Let $c$ be the last touched child of $E$, or $E$ itself
+be a low read; a low read that consumes input has a barred match. When $c$
+does not fail and consumes input, its match is barred, and that of $E$,
+which keeps it from $p$ on, is barred by (iii). When $c$ fails, it is a unit
+$D$ as above. When $c$ matches nothing, go down from it as from $\zeta$, to
+a unit $D$ that fails or to a low read that matches nothing. The growths on
+the way have empty results, so their later steps add nothing to the match of
+$E$. $E$ consumes $a$ after that: in the continuation of $D$, where 1
+applies, no shared call holding $\kappa$ as above, or in what follows a call
+of a quiet leader. A match before $c$ consumed nothing, since $c$ starts at
+$p$. So the match of $E$ is barred.
+
+*$E$ is a growth.* Let $Y$ be its leader. Its first step $h_1$ is touched,
+ended before $E$ and did not fail, so its match is empty or barred. Let $h$
+be the first later kept step whose match is not barred; it consumes input,
+since it is longer than its seed $s$, which is empty or has a barred match.
+$h$ is not touched, since 2 holds of it otherwise. Go down in $h$ from its
+body evaluation to the first child that answers otherwise than in $h_1$, and
+so on, as in *The second step beside the first*. A growth that the way
+enters is started by a common call. The two growths have equal seeds up to
+the first step that answers otherwise, and the way goes on in that step. It
+ends at a read $\rho$ of $s$. It enters no growth, in which $\rho$ would be
+a read across of $s$, a low read. So $\rho$ is direct, and the way consists
+of evaluations of the body of $Y$ and of rules of $C$ that are no leaders.
+If no evaluation on it fails in $h$, the match of $h$ includes $s$. It is
+barred by (iii) when $s$ is not empty. When $s$ is empty, $h_1$ matched
+nothing, $Y$ is quiet, and the match consumes input after $\rho$ only as a
+barred one. So let one fail, and let $W$ be the outermost. The evaluation
+that holds $W$ does not fail, so $W$ is a unit. It answers otherwise, so it
+succeeds in $h_1$, and $h$ consumes $a$ in the continuation $Q$ of $W$.
+
+Let $W$ be no alternative in the body of $Y$. When no shared call is $\rho$,
+1 applies with $\kappa = \rho$, and the match is barred. A shared call that
+holds $\rho$ is $\rho$, since no growth of another leader holds it and the
+other rules of $C$ are not memoized at a left call. Let $\rho$ be shared.
+$W$ then examines nothing before $\rho$, so by (a) it is an alternative, and
+of a rule of $C$ that is no leader. $Q$ begins with a read of $s$ too, in
+the part of it that lies in the body of that rule or in rules of $C$, no
+leaders, that this part calls. If the match of $Q$ includes the read, it is
+barred as in the last paragraph. Otherwise a unit in that part holds the
+read and fails, and the match goes on with a continuation of it. The same is
+said of that unit in the place of $W$. It is of the same kind and starts
+after $W$ ends, so this ends after finitely many units.
+
+Let $W$ be an alternative in the body of $Y$. It succeeds in $h_1$ on a path
+that goes on at its start after its reads of the seed fail, and $Q$ begins
+with $a$.
+
+- If $W$ matches nothing in $h_1$, that path begins with every character,
+  and (d), or (c) when the path passes a call of another leader, refuses the
+  grammar.
+- If $W$ is touched in $h_1$, it reaches a call of another leader at $p$
+  before it consumes input. Its path from that call begins with the first
+  characters of $C$, $a$ among them, and has no word, and (c) refuses the
+  grammar.
+- Let $W$ consume input in $h_1$ and be not touched there. Its match begins
+  with $a$. $h_1$ is touched, outside $W$. If a low read of $h_1$ starts
+  after $W$ ends, the part of the proof of 4 of *The second step beside the
+  first* on a read across that fails after the unit refuses the grammar. It
+  uses of that read only that it is a call at $p$ of a leader other than
+  $Y$, or lies in the growth that such a call starts, and that $W$ holds
+  none like it. Otherwise all start before $W$ does. Let $\lambda'$ be the
+  last of them that lies in no later step of a growth that $h_1$ nests;
+  there is one, by *Touched growths*. $W$ starts at $p$. If an evaluation
+  that holds $\lambda'$, or $\lambda'$ itself, fails before $W$ starts, let
+  $D$ be the outermost. It is a unit as above, with a continuation that
+  reaches $W$ and holds no low read outside the later steps, so no shared
+  call holds its $\kappa$. $W$ consumes $a$ in that continuation, and by 1
+  $D$ decides it through a `!K` of its own. The later alternatives of the
+  choice of $W$, and what follows them, are continuations of $D$ from $p$ as
+  well, so $Q$ is one, and its match in $h$ is barred. If none fails, each
+  match around $\lambda'$ that ended before $W$ starts is empty. $W$, and
+  $Q$ in $h$, then follow a call of a quiet leader through the ends, and the
+  matches are barred.
+
+So the match of $h$ is barred in every case, the steps of $E$ that are kept
+have empty or barred matches, and so has $E$: no such $E$ exists.
+
+*Statement 3.* A touched growth is a touched evaluation, and so 2 gives its
+result, and the matches of its kept steps, as the case of a growth shows.
+Each kept step after the first ends after its seed, so the kept steps after
+the first end at distinct positions of (i). With the first step and the last
+one, which is not kept, the growth takes at most $c_b + 2$ steps. A match is
+barred only when a unit decides a continuation through a `!K` of its own,
+and a second step that consumed input would be kept with that match.
+$\square$
+
+So the results that a read across can leave behind are bounded in number at
+each position, and only a `!K` lets one consume input. For a growth of $C$
+at $p$ there are two cases. If its first step evaluates no read across of
+it, 2 of *Reads across leaders* holds of it, and no step evaluates one.
+Otherwise it is touched, and it takes at most $c_b + 2$ steps. A growth that
+one of its steps nests and that reads it across is touched too, and takes at
+most as many.
 
 **Open parts of the kept steps.** The following are not shown, and the
 claims of this lemma that rest on them hold apart from them:
@@ -13836,9 +14114,7 @@ claims of this lemma that rest on them hold apart from them:
    steps are a constant number.
 
 *Reads across leaders* closes these parts where its hypotheses hold: in a
-cycle with more than one leader, where alone they arise, under its
-hypothesis on the later steps of a growth whose first step matches nothing
-after a read across fails, and apart from a unit that
+cycle with more than one leader, where alone they arise, apart from a unit that
 decides its continuation through a negative lookahead on its own side,
 in the first step of a growth or around a growth that a later step
 starts. In 1
@@ -13852,9 +14128,9 @@ across of it, the steps after the first that nest a
 growth of another leader with a result that is not empty are at most one,
 the last, so the steps whose nested step reaches the evaluation are at
 most two. What stays open of the three parts is a growth whose first step
-matches nothing after a read across fails: its one later step, whose reads
-across succeed with the empty seed, and the hypothesis of that claim, which
-keeps that step from consuming input.
+matches nothing after a read across fails: the cost of its later steps,
+whose reads across succeed. By 3 of *Low reads across leaders* they are at
+most a constant number.
 
 The first two bear on every claim that applies *Steps that
 begin anew*:
@@ -18977,7 +19253,7 @@ A new condition enters the proof in one of two ways.
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
 lemmas under the hypotheses (H2) to (H6), of which (H2) is in eleven
-parts and (H3) in three. Each is a statement about the
+parts and (H3) in two. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved of
@@ -19091,21 +19367,21 @@ hypothesis.
   The conclusion of (H2e), in a cycle with one leader, when the call at
   the end of the path starts a growth and $A$ decides, in the first step
   of that growth, the path that the step follows. No example is known.
-- (H2g) *The fresh roots of the second step after a first step that
-  matches nothing* (step 1; case 5 of [Open Cases](#open-cases)). In
-  $\mathcal{R}$, let $G$ be a growth at $p$ of a leader of a
-  left-recursion cycle with more than one leader whose first step
-  matches nothing and holds, in itself or in a growth that it nests, a
-  read across that fails, as in (H3a). Then every fresh activation in
-  the second step of $G$, of a scanning source whose rule the parse
-  memoizes or that calls a rule, that follows no read of the seed, as
-  in (H2a), starts at a position $q \le p + c_w$, with its owner call
-  at a position from $p$ to $q$.
-  *Fresh roots at the position of a growth* proves this, as its
-  statement 4, for a growth whose steps start no growth of a rule of its
-  cycle at its position, and under the hypotheses of *Reads across
-  leaders* for the later steps of a growth whose first step evaluates no
-  read across; no claim treats this step. No example is known.
+- (H2g) *The fresh roots of the second step after a first step that matches
+  nothing* (step 1; case 5 of [Open Cases](#open-cases)). In $\mathcal{R}$,
+  let $G$ be a growth at $p$ of a leader of a left-recursion cycle with more
+  than one leader whose first step matches nothing and holds, in itself or
+  in a growth that it nests, a read across that fails: a call at $p$, inside
+  a growth at $p$, of the leader of a growth around it that is still in its
+  first step. Then every fresh activation in the second step of $G$, of a
+  scanning source whose rule the parse memoizes or that calls a rule, that
+  follows no read of the seed, as in (H2a), starts at a position $q \le p +
+  c_w$, with its owner call at a position from $p$ to $q$. *Fresh roots at
+  the position of a growth* proves this, as its statement 4, for a growth
+  whose steps start no growth of a rule of its cycle at its position, and
+  under the hypotheses of *Reads across leaders* for the later steps of a
+  growth whose first step evaluates no read across; no claim treats this
+  step. No example is known.
 - (H2h) *First activations in the first growths of the keys* (step 4).
   Let $\mathcal{P}$ be the parse of the same grammar and input that
   keeps no record, resumes no run and, inside a growth, answers no call
@@ -19190,26 +19466,10 @@ hypothesis.
   continuation; the hypothesis is the same conclusion for the
   activations that are not plain and for a later activation of the
   continuation. No example is known.
-- (H3a) *The second step after a first step that matches nothing*
-  (step 2; case 5 of [Open Cases](#open-cases)). In a left-recursion
-  cycle with more than one leader, let the first step of a growth $G$ at
-  $p$ of a leader of the cycle match nothing and hold, in itself or in a
-  growth that it nests, a read across that fails: a call at $p$, inside
-  a growth at $p$, of the leader of a growth around it that is still in
-  its first step. Then the second step of $G$ consumes no input. *Reads
-  across leaders* in Lemma 5 takes it for its statement 1 and proves it
-  for what the step evaluates after a read of the empty seed. Through
-  that claim it bears on the three *Open parts of the kept steps*, and so
-  on *Steps that begin anew*, *Growths inside a step*, *Results that do
-  not include the seed* and *Failures at the position of the growth*. It
-  holds in the grammar of case 5, and no grammar that is classified
-  linear is known in which it fails. *The second step beside the first*
-  in Lemma 5 shows where a second step that consumes input parts from
-  the first step, and names the units that it leaves to this
-  hypothesis.
-- (H3b) *The cost of that second step* (steps 2 and 4). In every parse
-  that the theorem covers, with records and resumed runs or without, in
-  a growth $G$ as in (H3a), the second step
+- (H3b) *The cost of the second step after a first step that matches
+  nothing* (steps 2 and 4; case 5 of [Open Cases](#open-cases)). In every
+  parse that the theorem covers, with records and resumed runs or without,
+  in a growth $G$ as in (H2g), the second step
   costs at most a constant times what the
   first step costs, the growths that the two nest at $p$ included. The
   claims of Lemma 5 bound the first steps, and the later steps of the
@@ -19230,7 +19490,7 @@ hypothesis.
   the units that do not decide in this way, as its statements 1 and 3,
   and its statement 2 for every unit. No example is known.
 
-  With (H3a) to (H3c), what is open of the count of Lemma 5, the growth
+  With (H3b) and (H3c), what is open of the count of Lemma 5, the growth
   steps and the body evaluations of memoized rules in a context of
   growths, at most a constant times $K\hat{n}$, with a cost of at most a
   constant times $K(L + 1)\hat{n}$ more than the activations carry, is
@@ -19900,23 +20160,14 @@ records of scan sites is outside the theorem, which asks (R4) of the
    bound from a growing result*), and that a decided unit examines a constant
    amount of the input there (*Decided units at the position of the growth*).
    *Reads across leaders* closes the parts that *Open parts of the kept
-   steps* lists, in the cycles with more than one leader where they arise,
-   under one hypothesis that is not derived from the conditions: that no
-   step after the first consumes input in a growth of such a cycle whose
-   first step holds a read across leaders that fails and matches nothing.
-   The claim derives it for what a step evaluates after a read of the
-   empty seed, and shows a grammar that is classified linear and has such
-   a first step. Open is a later step that consumes input in a
-   continuation of a unit that fails in it and matched in the first step.
-   *The second step beside the first* shows that a second step that
-   consumes input has such a unit, when its way to it passes no nested
-   growth and no Operators Rule, and excludes three kinds of it, the
-   third when the hypothesis holds of the growths that the first step
-   nests.
-   What *Open parts of the kept steps* lists is closed under that
-   hypothesis, (H3a) of the list above, with (H3b) for the cost of the
-   step and (H3c) for a unit that decides its continuation through a
-   negative lookahead on its own side.
+   steps* lists, in the cycles with more than one leader where they arise.
+   *Low reads across leaders* shows for it that no step after the first
+   consumes input in a growth of such a cycle whose first step holds a read
+   across leaders that fails and matches nothing, apart from a match that a
+   unit leaves which decides its continuation through a negative lookahead
+   of its own; such a match ends at one of a constant number of positions.
+   What *Open parts of the kept steps* lists is closed with (H3b) of the list
+   above for the cost of those steps and (H3c) for such a unit.
 3. **Operators Rules.** Proved.
    *Operators Rules* in Lemma 4 makes every operator tried a part of an
    activation, groups the tries at one position, bounds the activations that
@@ -19974,8 +20225,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    scanning sources (*Steps that begin anew*, *Growths inside a step*), and
    shows that these bounds hold in every parse, whatever it answers in a
    context (*Reuse in a context*). These bounds hold of the parts
-   that *Open parts of the kept steps* lists under the hypotheses (H3a)
-   to (H3c) (step 2). The claims that use these
+   that *Open parts of the kept steps* lists under the hypotheses (H3b)
+   and (H3c) (step 2). The claims that use these
    bounds, *Results that do not include the seed*, *Failures at the
    position of the growth*, *Suffix copies in every parse* and *Growths at
    many positions* among them, rest on the same hypotheses. The bound
