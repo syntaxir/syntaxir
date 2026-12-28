@@ -177,7 +177,12 @@ func (k *classifier) addRestart(r restart) {
 // For the continuation of a growth that starts at a call of a rule of the cycle other than the
 // leader, that is the body of that rule (bodyThen), not the one of its caller: the evaluations
 // that the growth restarts are the ones of that call. The bodies that the path reaches after it
-// are reported too; the second clause adds those rules anyway within the recursion. The paths of
+// are reported too; the second clause adds those rules anyway within the recursion. For a path
+// that entered the body of a leader (bodyThen), only the leader is reported, and the second clause
+// adds the rest: the path entered the body at a call of the leader from a rule of its cycle, so of
+// the recursion, and it goes on after the call as that call's site does. So the path can reach the
+// end of the caller without consuming input exactly where what follows the call can match without
+// consuming input, which is where (E2) adds the caller, and so on for its callers. The paths of
 // an operand or an operator part end with the part, after which the Operators Rule of owner can
 // end.
 func (k *classifier) bodyEnds(c *cont, owner *unit, end func(rule string)) {
