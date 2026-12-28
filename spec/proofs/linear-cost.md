@@ -420,11 +420,9 @@ of its walks in that parse takes a record. A walk of a candidate site is
 [Document](../runtime/documents.md) resumes a run at it. The iterations that a
 resumed repetition evaluates are a walk of its site, which makes records and can
 take one ([Scope](run-sites.md#scope) of the Run Sites proof,
-[Scan Sites](../runtime/parsing.md#scan-sites)). The claims of this proof on a
-parse that resumes runs are shown only of a parse in which no walk of a
-repetition at which the parse resumes a run takes a record, the hypothesis of
-**separate records**; the eighth part of the [open steps](#open-steps) names what
-a parse without it leaves open.
+[Scan Sites](../runtime/parsing.md#scan-sites)). So one walk can reuse some of
+its iterations, evaluate others and take a record in place of the rest; *Walks
+that resume a run and take a record* in Lemma 4 treats it.
 
 A Document records a run of a repetition that is not
 [seeded](../runtime/documents.md#reuse-model) also when a call during the run
@@ -432,19 +430,28 @@ read the current result of a growth that started within an iteration. Call a
 resumed run **growth-free** when no call read the current result of a growth
 during the walk that recorded it, nor, in $\mathcal{R}$, inside an iteration
 that this walk or a walk inside it reused. A parse whose resumed runs are all
-growth-free meets condition (N3) of *Covered keys through resumed runs* in
+growth-free meets condition (N4) of *Covered keys through resumed runs* in
 Lemma 4. The claims that follow the links and the growths of a Document parse
-itself through its resumed runs ask for (N3), in their statement or through a
-claim that they use. No count rests on (N3): *Activations in every parse* in
+itself through its resumed runs ask for (N4), in their statement or through a
+claim that they use. No count rests on (N4): *Activations in every parse* in
 Lemma 5 bounds the activations of a parse, whatever runs it resumes, by those
 of a parse that resumes none.
 
 The proof assumes of every parse that its records are **exact**:
 
 - (R1) a walk that takes a record leaves what the walk that evaluated its
-  remaining iterations would leave: the same end, outcome, examined range,
-  values, recovered errors and environment, so that the parse gives what it
-  gives without records.
+  remaining iterations would leave: the same end, outcome, values, recovered
+  errors and environment, and an examined range that contains the one that
+  the walk would leave, so that the parse gives what it gives without records.
+
+The two ranges are equal in a parse that resumes no run. A record that a
+Document parse makes can stand for iterations that the walk reused from a run,
+whose recorded ranges can be larger than those that evaluating them would leave
+([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)). Only the
+decisions to reuse an entry or a run read a range; where a claim below bounds
+what an evaluation examines, it means the input that the evaluations inside it
+read, and a walk reads none of the input of the iterations that a record
+answers.
 
 (R1) is shown of every record that an implementation keeps. Every
 implementation keeps records of skip-run sites, and
@@ -860,7 +867,8 @@ the lookaheads that the evaluation it answers from observed ([Lemma 4 of the
 memoization
 proof](memoization.md#lemma-4-answering-from-a-dependent-result)); and
 inside an iteration that a record made as (M1) and (M2) of *Covered keys
-through records* state answers, as the proof of *Heads without the records* shows.
+through records* state answers, as the proof of *Heads without the records*
+shows, in a parse that resumes no run.
 It is not shown for the calls of $\mathcal{R}$ in an alternative that the
 parse skips by the next character, inside a lookahead that such a kept
 result observed, inside an iteration that a record that (R1) alone allows
@@ -1455,7 +1463,7 @@ claims for the activations that they call outside, and *Growth
 activations in a parse that keeps records or resumes runs* the claims
 from *Growths at many positions* to the end of the lemma, with the family
 claims for the growth activations, so every claim of Lemma 5 is read for
-such a parse when the runs that it resumes, if any, are growth-free as (N3)
+such a parse when the runs that it resumes, if any, are growth-free as (N4)
 of *Covered keys through resumed runs* asks; *Families in every parse* bounds the activations that growth
 steps and evaluations in a context of growths own in such a parse,
 whether it resumes runs or not, by a constant times those of a parse that
@@ -1481,10 +1489,16 @@ alone:
   left-recursion cycle or that holds one of those constructs; or it is not
   restartable, which the claim below treats in part;
 - the walks of a candidate site at which a Document resumes a run: such a walk
-  counts no unit for the iterations that it reuses, and evaluates the others,
-  under separate records ([Setting](#setting)), as a repetition without records
-  does
-  ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse));
+  counts no unit for the iterations that it reuses
+  ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
+  It evaluates the others as a repetition without records does, except those
+  that a record answers when it takes one, which are no activations. Beside
+  them it marks, looks up and stores at most once for each iteration that it
+  evaluates and takes at most one record, whose elements it shares without a
+  copy, and it compares no value of a variable, since the element of a
+  repetition that a Document resumes reads none: at most a constant number of
+  steps for the walk and for each iteration that it evaluates, which are at
+  most those that succeed, in $A_u$, and one more;
 - the operators that an Operators Rule applies, and the evaluations of the
   skip expression of a `#recover` that is not reused.
 
@@ -3544,7 +3558,8 @@ seven facts about the parse, and each holds of a walk that resumes a run.
 A resumed walk reuses the recorded iterations from its start on, then
 evaluates iterations as a repetition does, possibly none, and, across one
 edit, may reuse recorded iterations after them; it stops as a repetition
-does ([Documents](../runtime/documents.md)). By [Lemma 3 of the Documents
+does ([Documents](../runtime/documents.md)), or takes a record of its site in
+place of the rest. Up to the record, by [Lemma 3 of the Documents
 proof](documents.md#lemma-3-resumed-runs) and its proof, the iterations
 that it reuses and evaluates are those that its counterpart in
 $\mathcal{R}$ visits, in the same order and with the same outcomes, each
@@ -3584,7 +3599,14 @@ recorded, so it is one that the walk evaluates.
    iterations start at increasing positions, each ending where the next
    starts, so each reused iteration but the last recorded one consumed
    input, and an iteration that consumed nothing, reused or evaluated,
-   ends the repetition, as it ends it in $\mathcal{R}$.
+   ends the repetition, as it ends it in $\mathcal{R}$. After a record the walk
+   evaluates at most the last test of a scan site.
+
+Where a resumed walk takes a record, each of the seven facts holds of the part
+of the walk before the record as above, and of the record as the proof of
+*Restarts in a parse that keeps records* shows, the walk evaluating and reusing
+nothing after it (*Walks that resume a run and take a record* below, whose
+proof uses only fact 1 of the two claims).
 
 The proofs use nothing else of the parse, so they apply, with a reused
 iteration as an activation that makes no call, to the parse with its
@@ -3604,6 +3626,50 @@ a parse that keeps no record of a site and resumes runs.
 The claim does not cover the claims on leaf links and the scans, nor
 *Activations held by heads*; the eighth part of step 8 of [Open
 Steps](#open-steps) lists them for a parse that resumes runs.
+
+**Walks that resume a run and take a record.** In a
+[Document](../runtime/documents.md) parse whose records of sites are exact,
+(R1) of the [Setting](#setting), let $W$ be a walk of the parse, which may
+reuse iterations of a run, evaluate iterations and take a record of its site.
+
+1. Each iteration of $\mathcal{R}(W)$ is exactly one of these: the counterpart
+   of an iteration that $W$ evaluates, the counterpart of one that $W$ reuses,
+   or an iteration that the record which $W$ takes answers. The answered ones
+   are those from the position of the record on, and $W$ makes no iteration
+   after it, except the one test that ends a walk of a scan site.
+2. $W$ moves the parser only forward, starts no evaluation inside an iteration
+   that it reuses or in the input that its record covers, and ends where
+   $\mathcal{R}(W)$ ends, with the same outcome.
+3. An iteration that a record answers is an iteration of a walk of a site that
+   keeps records, and one that $W$ reuses is one of a walk of a repetition at
+   which the parse resumes a run. Both are classes of repetitions, not of
+   walks, and one repetition can be in both.
+
+*Proof.* Until it takes a record, $W$ reuses iterations and evaluates
+iterations, each from the end of the one before, and they are the first ones
+that $\mathcal{R}(W)$ visits, in the same order and with the same outcomes: the
+proof of [Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)
+shows it part by part, for the iterations reused before an edit, the evaluated
+ones and those reused after it, and an iteration that $W$ evaluates has the
+outcome of its counterpart. So the position $s$ at which $W$ takes a record is
+one from which $\mathcal{R}(W)$ goes on, in the same environment. By (R1) $W$
+then leaves what a walk that evaluated the iterations from $s$ on would leave,
+which is what $\mathcal{R}(W)$ leaves. A walk that takes a record makes no
+iteration from there on but the last test of a scan site
+([Run Sites](../runtime/parsing.md#run-sites),
+[Scan Sites](../runtime/parsing.md#scan-sites)). The document's recorded
+iterations take precedence over the records of the site, so at each position
+$W$ does one thing only. This gives 1 and 2, with 1 of *Restarts in a parse that
+keeps records* and of *Restarts in a parse that resumes runs* for the parts of
+the walk. 3 is the definition of the two classes. $\square$
+
+So a claim that treats a walk which takes a record and a walk which resumes a
+run needs no assumption that they are walks of different repetitions. At an
+iteration of $\mathcal{R}$ that has no evaluation in its place, 1 tells whether a
+record answers it, case (d) of the covered keys below, or a walk reuses it,
+case (e), and the argument for that case applies to that iteration. A claim on
+the activations that are no iterations of either class and lie inside none
+leaves out the union of the classes.
 
 **Growths around a leaf link.** Let the rule $r$ of the $l$-th link call no
 rule, let $e_l$ and $e'_l$ start at $p$, and let $w_l$ start at $p$, at the end
@@ -4882,12 +4948,14 @@ at its calls, in a parse with the records of scan sites, and let every link
 evaluate $r$ at one position $p$, as in the claim above, but without its bound
 on the parser between them. Such a parse keeps the records of run sites too:
 both are kept in every parse but one with missing-token insertion
-([Scope](run-sites.md#scope)), and under separate records ([Setting](#setting))
-no walk of a repetition that a Document resumes takes one. Then
+([Scope](run-sites.md#scope)). Count the activations that the parse evaluates,
+and not the iterations that a walk of a [Document](../runtime/documents.md)
+reuses, which count no unit. Then
 each link restarts at most $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations,
 where $m$ is the greatest minimum of a scan site of $r$, a constant of the
-grammar, apart from at most $22w$ evaluations of $r$ at $p$, each of which
-makes the activations of the first evaluation of $r$ at $p$ again, where $w$
+grammar, apart from at most $22w$ evaluations of $r$ at $p$, and $2w$ more in
+a parse that resumes runs, each of which makes at most the activations of the
+first evaluation of $r$ at $p$ again, where $w$
 is the number of walks of sites that one evaluation of $r$ makes: the sum,
 over the repetitions without an upper bound in $r$, of the product of the
 upper bounds of the bounded repetitions around each. Each repetition without
@@ -4912,8 +4980,29 @@ evaluates and Lemma 2 counts; each of the others, at most $22w$ in all ([Lemma
 8](run-sites.md#lemma-8-scan-only-rules)), makes the activations of the first
 evaluation at $p$ again, with the excess of Lemma 5 of that proof for the
 walks of scan sites and that of (R3) and the suffix copies for those of run
-sites. So the links through the calls of $r$ at one position restart at most
-$w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations each, plus at most $22w$
+sites.
+
+In a parse that resumes runs, take first the evaluations of $r$ at $p$ in which a
+walk resumes a record of the previous parse. The start of the walk decides
+which record that is, and a parse resumes such a record at most once
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
+so they are at most $2w$, for the $w$ walks of $r$ and those of its twin, and
+each evaluates only iterations that the first evaluation makes without records.
+In every other evaluation each walk either resumes nothing or resumes whole a
+run that this parse stored. The walks that resume nothing are bounded as above:
+every site is hot from the start of a Document parse and every walk records from
+its first iteration ([Run Sites](../runtime/parsing.md#run-sites),
+[Scan Sites](../runtime/parsing.md#scan-sites)), so in each of the four modes the
+first walk from a start that resumes nothing and is long enough leaves a record
+of the start, which every later one in the mode takes, whatever the resumed
+walks recorded; that is one walk in a mode where the bounds above allow three
+and five. A walk that resumes a whole run evaluates at most one iteration, the
+attempt that ended the run: the text is the same, and the element reads its
+position and the input alone, so the attempt fails again. So the evaluation
+makes at most the activations that the claim states.
+
+So the links through the calls of $r$ at one position restart at most
+$w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations each, plus at most $24w$
 whole evaluations at that position, which is what the claim above gives for a
 rule that calls no rule, and the call is shared in the sense of condition 2.
 
@@ -6121,7 +6210,9 @@ repetition that lies in no such iteration is one of these evaluations,
 with the same success and end whether or not it resumes, and its
 iterations, reused or evaluated, are those of its counterpart, in order
 ([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs) and
-its proof, through *Counterparts*), so they correspond one to one to the
+its proof, through *Counterparts*), apart from those that a record answers,
+which are iterations of a walk of a site that keeps records and left out as
+such. So, at a site that keeps none, they correspond one to one to the
 iterations of the other walk, each an evaluation of the element at the same
 position with the same success and end. Inside them the correspondence can
 fail: one of the two walks can reuse an iteration that the other
@@ -6217,7 +6308,8 @@ parse memoizes other than a leader, that reads no growth open at its start.
 Then the parse makes an evaluation of the key of $z$ before $x$ ends, unless,
 on the path from $\mathcal{R}(x)$ down to $z$, followed into earlier
 evaluations as below, (a) the parse answers a call from an entry of an earlier
-parse of a [Document](../runtime/documents.md), or reuses an iteration that
+parse of a [Document](../runtime/documents.md), or reuses, or answers from a
+record, an iteration that
 comes from an earlier parse (*Covered keys through resumed runs*), or (b) the parse answers a call
 or step, or takes it in a run of steps, from what it keeps apart from the
 table, (D) of the [memoization proof](memoization.md#setting), and $z$ lies
@@ -6905,7 +6997,7 @@ outside them, or whose corresponding call is in a context of growths or has the
 other variant; so it does not arise when $e_i$ and $e'_i$ have one variant, the
 lookahead state of $e_i$ is no greater than that of $e'_i$ and no call on
 either way is in a context of growths. At an iteration that comes from an
-earlier parse, case (a) arises only where case (e) does.
+earlier parse, case (a) arises only where case (d) or (e) does.
 
 *Proof.* $e_i$ and $e'_i$ are evaluations of one call at one position, of a
 rule that reads no variable, so their calls have keys of one class: the call
@@ -7414,12 +7506,12 @@ evaluation that contains the two activations of a link is a growth,
 *Links to heads* to *Evaluated pairs of a shared call*, rest on the first
 case of *Repeats inside a growth* of Lemma 5, which *Repeats inside a
 growth in a parse that resumes runs* below shows of such a parse when it
-resumes runs as (N3) of *Covered keys through resumed runs* asks; so the
-claims ask for (N3) there. Case (e) arises
+resumes runs as (N4) of *Covered keys through resumed runs* asks; so the
+claims ask for (N4) there. Case (e) arises
 only as 1 to 3 of that claim state of case (d), with a resumable iteration
 in place of an iteration of the kind. And *Memoized links keep positions*
-holds of an $\alpha_i$ that is no resumable iteration and lies inside
-none.
+holds of an $\alpha_i$ that is no resumable iteration and no iteration of the
+kind and lies inside none.
 
 *Proof.* The proof of *Heads in a parse that keeps records* applies, with
 *Restarts in a parse that resumes runs* for the claims of Lemma 4 that it
@@ -7447,10 +7539,11 @@ class is one of repetitions and not of positions or walks. 2 and 3 then
 give a resumable iteration that contains $e^k$ in $\mathcal{R}$ or lies
 inside it, or one that contains $Z$, by the paragraph above. For
 *Memoized links keep positions*, let $\alpha_i$ be no resumable iteration
-and lie inside none. No resumed walk reuses an iteration on the path from
-$\mathcal{R}(e_i)$ to $\rho$, since $P_i$ would lie inside $e'_i$ in a
-resumable iteration. In $P$ the parse makes the counterpart of $\beta$,
-unless a resumed walk reuses an iteration inside
+and no iteration of the kind and lie inside none; that a record answers nothing
+on the path or around $\beta$ is shown as there. No resumed walk reuses an
+iteration on the path from $\mathcal{R}(e_i)$ to $\rho$, since $P_i$ would lie
+inside $e'_i$ in a resumable iteration. In $P$ the parse makes the counterpart
+of $\beta$, unless a resumed walk reuses an iteration inside
 $\rho$ that contains $\beta$ other than as $\beta$ itself; that iteration
 would be resumable and would correspond, in the same steps, to an
 iteration that contains $\alpha_i$. And $\beta$ itself is not reused,
@@ -7506,6 +7599,8 @@ read them so):
   never after. A walk whose iterations have no values takes a record of
   either kind.
 
+A parse that resumes runs makes them so only at a repetition at which it
+resumes none; *Covered keys through resumed runs* below treats the others.
 An implementation that makes the records of such a site in another way
 needs the claim shown anew. A record of any other site answers no
 iteration that contains a call: a candidate site that is no run site
@@ -7673,12 +7768,18 @@ Model](../runtime/documents.md#reuse-model)), read so:
 - (N1) a record of a run of a repetition at a position is stored by a
   walk of the repetition that starts at the position, when that walk ends,
   and it holds, with its start, each iteration of the walk that matched,
-  whether the walk evaluated it or reused it from the record that it
-  resumed;
+  whether the walk evaluated it, reused it from the record that it
+  resumed or took a record of the site that answers it;
 - (N2) a walk resumes whole only a record of its repetition at its own
   start, stored earlier in the same parse or by an earlier parse, and
   across one edit only a record of the previous parse;
-- (N3) the runs that the parse resumes are growth-free ([Setting](#setting)):
+- (N3) a record of a position of a site is made by a walk of the site in the
+  same parse, when that walk ends, and it stands for the iterations of the walk
+  from the position on: those that the walk evaluated, those that it reused
+  and, when the walk took a record, those for which that record stands. A walk
+  takes only a record made before. At a repetition at which the parse resumes
+  no run, the records are made as (M1) and (M2) of the claim above.
+- (N4) the runs that the parse resumes are growth-free ([Setting](#setting)):
   no call during the walk that stored the record read the current result of a
   growth, directly or through an entry, nor reused a result that read one,
   and no call inside an iteration that it or a walk inside it reused reads one
@@ -7694,13 +7795,15 @@ alike. In a Document parse whose records of sites, if it keeps any, are
 exact, (R1) of the [Setting](#setting), and whose records of runs are
 stored and resumed so:
 
-1. *Reused iterations were evaluated.* Let a walk $W$ of the parse resume
-   a run, and let $\iota$ be an iteration of $\mathcal{R}(W)$ that $W$
-   reuses. Then either $\iota$ **comes from an earlier parse**: $W$
-   reuses it from a record of an earlier parse, or from a record of this
-   parse that holds it as an iteration that the walk which stored the
-   record reused, and so on through records of this parse to a record of
-   an earlier parse; or, before $W$ started, the parse evaluated an
+1. *Reused and answered iterations were evaluated.* Let $\iota$ be an
+   iteration of $\mathcal{R}(W)$, for a walk $W$ of the parse, that $W$ reuses or
+   that a record which $W$ takes answers, the record being one of a run site
+   or a skip-run site. Then either $\iota$ **comes from an
+   earlier parse**: followed through the records of runs and of sites that this
+   parse stored, each holding the iteration as one that the walk which stored
+   it reused or took a record for, it leads to a record of a run of an earlier
+   parse; or, before $W$ started, when $W$ reuses $\iota$, or before $W$ took the
+   record, the parse evaluated an
    iteration $\iota_0$ of a walk of the same repetition, in its rule or in
    the twin, at the position of $\iota$, and $\mathcal{R}(\iota_0)$ and
    $\iota$ take the same steps up to the variants of their calls. So a
@@ -7712,8 +7815,8 @@ stored and resumed so:
    also an iteration that the parse evaluates of a walk of any repetition,
    and with the path **followed through the records and the resumed
    runs**: followed as there and, at an iteration $\iota$ that a resumed
-   walk reuses and that does not come from an earlier parse, into the
-   iteration $\mathcal{R}(\iota_0)$ of 1; an iteration on the path that
+   walk reuses or a record answers and that does not come from an earlier parse,
+   into the iteration $\mathcal{R}(\iota_0)$ of 1; an iteration on the path that
    comes from an earlier parse is case (a), whose definition names it,
    since what answers it was stored by an earlier parse, as an entry of
    case (a) was.
@@ -7724,29 +7827,48 @@ stored and resumed so:
    path is held by no head, unless case (a) or (b) arises on that path
    followed through the records and the resumed runs.
 
-*Proof.* 1\. By (N2), $W$ resumed a record $\rho$ at its start $s$, and
-by Lemma 3 of the Documents proof and its proof $W$ visits the
-iterations that $\mathcal{R}(W)$ visits, in the same order, so it reuses
-an iteration of $\rho$ as $\iota$. If $\rho$ is of an earlier parse,
-$\iota$ comes from an earlier parse. Otherwise $W$ resumed $\rho$ whole,
-$\iota$ starts at the start $r$ of that iteration, and by (N1) $\rho$ was stored,
-before $W$ started, by a walk $W_1$ of the same repetition at $s$ when
-$W_1$ ended, and its iteration at $r$ is the iteration of $W_1$ at $r$,
-which $W_1$ evaluated or reused. If $W_1$ reused it, from the record
-$\rho_1$ that $W_1$ resumed, which was stored before $W_1$ started and so
-before $\rho$, the same holds of $W_1$, $\rho_1$ and $r$. The records of
-the parse are stored one after another, so by induction on that order
-the chain ends at a record of an earlier parse, and then $\iota$ comes
-from an earlier parse, or at a walk $W_n$ of the same repetition at $s$
-that evaluated an iteration $\iota_0$ at $r$, before $W_n$ ended and so
-before $W$ started; and no call during $W_n$ read the current result of a
-growth (N3).
+*Proof.* 1\. At a repetition at which the parse resumes no run, $W$ takes a
+record, and the records of its site are made as (M1) and (M2), so 1 of *Covered
+keys through records* gives the second case; its proof uses the parse only
+through (M1), (M2) and *Counterparts*, which carries its induction past the
+resumed walks.
+
+Take a repetition at which the parse resumes a run. Its element reads no
+variable, so what an iteration of $\mathcal{R}$ of it does is fixed by its
+position, up to the variants of its calls, as the last paragraph of this part
+shows. Say that a record of a run or of a site **holds** an iteration at $r$ when
+(N1) or (N3) says that it holds one, or stands for one, that starts at $r$. The
+parse stores its records one after another. By induction on that order, each
+iteration at $r$ that a record $\rho$ of this parse holds comes from an earlier
+parse, or the parse evaluated an iteration of a walk of the repetition at $r$
+before it stored $\rho$. Let $W_1$ be the walk that stored $\rho$, when it ended.
+By 1 of *Walks that resume a run and take a record*, $W_1$ evaluated the
+iteration at $r$, which is the second case; or it reused it, from a record of a
+run that it resumed, which is of an earlier parse, the first case, or was stored
+in this parse before $W_1$ started; or a record that $W_1$ took answers it,
+which was stored in this parse before $W_1$ took it, a record of a site lasting
+for one parse. In the last two cases that record was stored before $\rho$ and
+holds an iteration at $r$, and the induction hypothesis applies to it.
+
+Now let $W$ reuse $\iota$, at $r$, or take a record that answers it. By (N2) and
+Lemma 3 of the Documents proof and its proof, or by (N3) and (R1), the
+iterations that $W$ takes over from the record $\rho$ that it uses are those that
+$\mathcal{R}(W)$ visits, in the same order. If $\rho$ is of an earlier parse,
+$\iota$ comes from an earlier parse. Otherwise $\rho$ was stored in this parse,
+before $W$ started, by (N2), or before $W$ took it. A run of this parse is
+resumed whole, so its iterations do not move, and $\rho$ holds an iteration at
+$r$. The induction gives the claim, with $\iota_0$ the iteration that the parse
+evaluated at $r$.
 
 $\mathcal{R}(\iota_0)$ and $\iota$ are iterations of $\mathcal{R}$ at $r$
 of the element of one repetition, in its rule or in the twin, on the text
 of this parse. Neither, nor a call inside either, reads the current result
-of a growth: $\mathcal{R}(\iota_0)$ by the proof of Lemma 3 of the
-Documents proof, since $\iota_0$ read none, and $\iota$ by Lemma 4 of that
+of a growth. At a site that keeps records this is *Growths lie outside the
+recorded walks*. At any other repetition every record that the chain above
+passes is one of a run, so $\iota_0$ is an iteration of a walk that stored one,
+which $W$ or a walk of the chain resumed, and no call during that walk read the
+current result of a growth (N4): $\mathcal{R}(\iota_0)$ reads none by the proof
+of Lemma 3 of the Documents proof, since $\iota_0$ read none, and $\iota$ by Lemma 4 of that
 proof and its proof, which compare it with the evaluation in $\mathcal{R}$
 of the recorded iteration, here $\mathcal{R}(\iota_0)$, reading none. The
 element reads no variable and no capture from outside, its cut decides
@@ -7773,21 +7895,27 @@ segment leads from $\mathcal{R}(\iota_0)$ to $z''$, and the induction
 hypothesis for $\iota_0$, which completed before $x$ does, gives an
 evaluation of a key of the class of $z$ before it ended, unless case (a),
 (b) or (c) arises further on the path. At an iteration that a record of
-a site answers, 1 of *Covered keys through records* holds in such a parse
-as stated, since its proof uses the parse only through (M1), (M2) and
-*Counterparts*, which carries its induction past the resumed walks.
+a site answers, 1 above takes the place of 1 of *Covered keys through
+records*: case (a) arises when the iteration comes from an earlier parse, and
+otherwise the path goes on from $\mathcal{R}(\iota_0)$, $\iota_0$ having ended
+before the walk took the record. Each step of the path leads to an evaluation
+that completed before, so a path that passes records and runs in turn ends.
 
-3\. As 3 of *Covered keys through records*, with one more case: the
+3\. As 3 of *Covered keys through records*, with 1 above in the place of its 1,
+which adds case (a) where a record answers an iteration that comes from an
+earlier parse; what that proof uses of a walk $W$ that takes a record, that it
+evaluates nothing from the record on, holds when $W$ also resumes a run (1 of
+*Walks that resume a run and take a record*). There is one more case: the
 first evaluation without a counterpart on the path from the evaluation
 where $\mathcal{R}$ begins down to $z$ lies inside an iteration $\iota$
 that a resumed walk $W$ of the parse reuses. $\mathcal{R}(W)$ starts
 before $z$, which lies in $\iota$, and $z$ ends before $\mathcal{R}(Z)$
 starts, so $\mathcal{R}(Z)$ does not contain $\mathcal{R}(W)$:
 $\mathcal{R}(W)$ contains $\mathcal{R}(Z)$, in an iteration that $W$
-evaluates after $\iota$, or ends before $\mathcal{R}(Z)$ starts. In
-either case the parse starts $W$ before $Z$: by the induction along the
-steps in *Counterparts*, the evaluations of the parse are the
-counterparts of a subsequence of those of $\mathcal{R}$, made in the
+evaluates after $\iota$, since $Z$ is an evaluation of the parse, or ends before
+$\mathcal{R}(Z)$ starts. In either case the parse starts $W$ before $Z$: by the
+induction along the steps in *Counterparts*, the evaluations of the parse are
+the counterparts of a subsequence of those of $\mathcal{R}$, made in the
 order in which $\mathcal{R}$ makes them. If $\iota$ comes from an earlier parse, case (a) arises
 on the path. Otherwise by 1 the parse evaluated $\iota_0$ before $W$
 started, and by 2 with $x = \iota_0$ and the call at the place of $z$ in
@@ -7802,7 +7930,7 @@ that resumes runs* shows that no link of an activation of *Replayed
 activations* has case (e). In the first parse of a Document, and in the
 first parse after a batch, no walk resumes a record of an earlier parse,
 since a batch drops every run, so no iteration comes from an earlier
-parse. Where case (a)
+parse, through records of sites or not. Where case (a)
 arises, at an entry or at an iteration that comes from an earlier parse,
 is not examined here.
 
@@ -10549,7 +10677,9 @@ Their proofs use the following of the parse.
    call in a frame that ends where the call ended can match without
    consuming input, and the definition of nesting at one end. By (R1) a
    walk that takes a record ends where the walk that evaluated its
-   remaining iterations would end and examines what it would examine, so
+   remaining iterations would end, passes the input that it would consume and
+   reads no input that it would not read, and the properties are equalities of
+   ends and of consumed input or upper bounds on what is examined, so
    each of these holds of an evaluation that contains such a walk as of
    its counterpart in $\mathcal{R}$ (3 of *Restarts in a parse that keeps
    records*).
@@ -10636,7 +10766,7 @@ The proof of the first case uses nothing else of the parse. $\square$
 [Document](../runtime/documents.md) parse whose records of sites, if it
 keeps any, are exact, (R1) of the [Setting](#setting), the first case of
 *Repeats inside a growth* of Lemma 5 holds when the parse resumes runs
-as (N3) of *Covered keys through resumed runs* asks,
+as (N4) of *Covered keys through resumed runs* asks,
 as *Repeats inside a growth in a parse that keeps records* states it:
 step $j$ is kept, and when $\alpha'$ follows a read of the seed of step
 $j'$, the conclusion of its first case holds. That an activation which
@@ -10667,7 +10797,7 @@ parse that keeps records*, and of a walk that resumes a run as follows.
    runs*).
 2. *The reads of the seed.* That $\alpha'$ follows a read of the seed is
    stated of evaluations that the parse makes. A reused iteration holds no
-   read of a seed, by (N3) of *Covered keys through resumed runs*:
+   read of a seed, by (N4) of *Covered keys through resumed runs*:
    neither it nor a call inside its counterpart in
    $\mathcal{R}$ reads the current result of a growth ([Lemma
    4](documents.md#lemma-4-recorded-iterations-read-no-open-growth) of the
@@ -10914,7 +11044,7 @@ The proofs use nothing else of the parse. $\square$
 **Leaf links in a parse that resumes runs.** In a
 [Document](../runtime/documents.md) parse whose records of sites, if it
 keeps any, are exact, (R1) of the [Setting](#setting), that resumes runs
-as (N3) of *Covered keys through resumed runs* asks,
+as (N4) of *Covered keys through resumed runs* asks,
 *Leaf links in a parse that keeps records* and *Later leaf links in a
 parse that keeps records* hold as they state, with case (e) of the
 covered keys beside case (d), a resumable iteration (*Heads in a parse
@@ -10954,7 +11084,7 @@ that resumes runs* gives the first case of *Repeats inside a growth*.
    context of growths, no call that starts a growth and no call that reads
    one inside a reused iteration, since it evaluates nothing there, and
    the counterpart in $\mathcal{R}$ of a reused iteration, whose run is
-   growth-free by (N3) of *Covered keys through resumed runs*, reads the
+   growth-free by (N4) of *Covered keys through resumed runs*, reads the
    current result of no growth ([Lemma
    4](documents.md#lemma-4-recorded-iterations-read-no-open-growth) of the
    Documents proof and its proof, as in 1 of *Covered keys through resumed
@@ -11019,11 +11149,15 @@ that resumes runs* gives the first case of *Repeats inside a growth*.
    in a parse that resumes runs*. The first conclusion then has the
    exception that 3 of *Later leaf links in a parse that keeps records*
    states, with a resumed walk that reuses the iteration beside a record
-   that answers it. The branch of a record stays as there: under separate
-   records ([Setting](#setting)) no walk of a repetition at which the parse
-   resumes a run takes a record, so an iteration
-   that a record answers is of a site that keeps records and not
-   resumable, and the two branches do not meet in one iteration.
+   that answers it. The branch of a record stays as there. A walk inside $x$
+   can both reuse iterations and take a record, but it does one of the two for
+   the iteration that covers $\beta$ (1 of *Walks that resume a run and take a
+   record*). When a record answers that iteration, the argument there makes
+   $\alpha_{l'}$ an iteration of the kind, or places it inside one, whether or
+   not the repetition is also one at which the parse resumes a run; when the
+   walk reuses it, the argument above gives a resumable iteration. So the
+   exception is that $\alpha_{l'}$ is in either class or lies inside an
+   iteration of one.
 9. *Replayed activations.* Where the text after *Outer links inside a
    memoized link* charges an activation to the head of its class, the
    charge holds of an activation that is no resumable iteration and lies
@@ -11074,7 +11208,7 @@ roots of their counterparts in the reference parse. In a
 [Document](../runtime/documents.md) parse, the factor six is likewise that
 of *Replayed activations*, so the bound is of the activations that lie
 inside no iteration of a walk of a repetition, in its rule or in the twin, at which a walk of the parse
-resumes a run, where the resumed runs are growth-free as (N3) of *Covered
+resumes a run, where the resumed runs are growth-free as (N4) of *Covered
 keys through resumed runs* asks, which *Links to heads* needs. By *Heads in a parse that resumes runs* no link of such an
 activation has case (e) of the covered keys on its path, and by *Covered
 keys through resumed runs* a free one whose reference link has it is held
@@ -11498,9 +11632,12 @@ in $\mathcal{R}$ visits, in the same order, each starting where the one
 before ended, with starts that increase, and each of them but the last
 consumed input and succeeded (the paragraph before 1 and 7 of *Restarts in
 a parse that resumes runs*), so they follow one another in time and in the
-input as the iterations of a repetition that reuses none do; when $T$
-takes a record of a site, the proof of *Iterations at one scan in a parse
-that keeps records* treats it. A reused reaching iteration holds the claim
+input as the iterations of a repetition that reuses none do. When $T$
+takes a record of a site, whether or not it resumes a run, the iterations that
+it reuses and evaluates come before the record, in that order, and it makes none
+after it (1 of *Walks that resume a run and take a record*), so what the proof of
+*Iterations at one scan in a parse that keeps records* says of the evaluated
+iterations of $T$ holds of these. A reused reaching iteration holds the claim
 only vacuously. If $it_k$ is one, it is $\alpha_{i-1}$, and no evaluation
 below $T$ on the path to it is abandoned, so the hypothesis of the claim
 fails. If $it_{k'}$ is one, it is $\alpha_i$, and $i$ is not linked:
@@ -11549,6 +11686,13 @@ that proof then hold of the parse as follows.
    units are evaluations of $\mathcal{R}$ inside the counterpart of
    $\iota'$, which succeeds, and the proof of 4 read in $\mathcal{R}$
    excludes all but a refinement as the hypothesis reads it.
+   One of the two units can meet a record where the other meets a reused
+   iteration, in one walk or in two. The spans of the reused iterations of one
+   walk and of the part of it that its record covers do not overlap, since the
+   record comes after them. Of two walks, one inside the other lies in an
+   iteration that the other evaluates, before its record and in no iteration
+   that it reuses, so no move of the one lies inside a move of the other. So
+   $\tau'$ lies strictly inside $c$ in none of these cases.
 
 The proof uses nothing else of the parse. $\square$
 
@@ -12769,7 +12913,7 @@ that is not assumed here.
 **Breaks, frames and own regions in a parse that keeps records or resumes
 runs.** Let the parse be one whose records are exact, (R1) of the
 [Setting](#setting), or a [Document](../runtime/documents.md) parse whose
-records of sites, if it keeps any, are exact and that resumes runs as (N3)
+records of sites, if it keeps any, are exact and that resumes runs as (N4)
 of *Covered keys through resumed runs* asks, and let
 the iterations of $T$ be those that the parse makes, as in *Iterations at
 one scan in a parse that keeps records* and *Iterations at one scan in a
@@ -12815,7 +12959,7 @@ hypotheses and changes.
    $\alpha_m$ is not outside.
 7. *Holders of the later links*: for an $\alpha_m$ that is outside; when
    the records of sites are made as (M1) and (M2) of *Covered keys through
-   records* and the runs are stored and resumed as (N1) to (N3) of
+   records* and the runs are stored and resumed as (N1) to (N4) of
    *Covered keys through resumed runs*, the parse
    then makes $h^\circ_m$ also when case (d) or (e) arises on the path
    from $\mathcal{R}(e_{k+1})$ down to the call at the place of $h_m$,
@@ -12856,7 +13000,8 @@ the grammar and of the conditions.
   not abandoned lies in the match of the one above it; and that the
   iterations that the parse makes of $T$ are the counterparts of
   iterations of $\mathcal{R}(T)$, in order, those of a walk that takes a
-  record being the ones before the record and those of a resumed walk all
+  record being the ones before the record, reused or evaluated, and those of
+  any other resumed walk all
   of them, so that *Units below the earlier evaluations* counts the
   iterations of $T$ after $I$ by those of $\mathcal{R}(T)$ after
   $\mathcal{R}(I)$, as it does.
@@ -13835,7 +13980,7 @@ evaluation of A, beyond the steps that are counted here.
 **The position of a growth in a parse that keeps records or resumes runs.**
 In a parse whose records of sites, if it keeps any, are exact, (R1) of the
 [Setting](#setting), and that may resume runs of a
-[Document](../runtime/documents.md) as (N3) of *Covered keys through resumed
+[Document](../runtime/documents.md) as (N4) of *Covered keys through resumed
 runs* asks, the claims of this lemma from *Sources
 at fixed offsets* to *Decided units at the position of the growth*, and the
 paragraphs between and after them up to *Calls in a context of growths*,
@@ -15695,9 +15840,9 @@ this lemma on the evaluations, from *Calls in a context of growths* to
 *Growths inside a step*, apart from *Open parts of the kept steps*, hold in
 every parse, whatever it answers in
 contexts and whether it keeps records or not, that resumes no run of a
-[Document](../runtime/documents.md) or resumes runs as (N3) of *Covered
+[Document](../runtime/documents.md) or resumes runs as (N4) of *Covered
 keys through resumed runs* asks. *Calls in a context of growths* and
-*Evaluations that read no growing result* do not need (N3), and the counts
+*Evaluations that read no growing result* do not need (N4), and the counts
 of a parse that resumes other runs are those of *Activations in every
 parse*, which reads these bounds in a parse that resumes none.
 The counts of the activations from *Repeats inside a family* to
@@ -16643,7 +16788,8 @@ outside. $\square$
 
 The claim asks that the parse resume no run. A walk that a Document
 resumes evaluates no element in the iterations that it reuses, and (P)
-says nothing of it, since it is no walk of a site that keeps records. A
+says nothing of those, since they need not be iterations of a walk of a site
+that keeps records. A
 repetition resumes a record only outside a lookahead and a `skip`
 ([Documents](../runtime/documents.md)), so a head in lookahead state $0$
 can resume a run whose walk a later growth of its key in lookahead state
@@ -16673,7 +16819,7 @@ that keeps no records, when the parse resumes no run of a Document.
 **Families in a parse that resumes runs.** In a
 [Document](../runtime/documents.md) parse whose records of sites, if it
 keeps any, are exact, (R1) of the [Setting](#setting), that resumes runs
-stored and resumed as (N1) to (N3) of *Covered keys through resumed runs*
+stored and resumed as (N1) to (N4) of *Covered keys through resumed runs*
 read them, call an activation **outside** when it is no iteration of the kind and no
 resumable iteration (*Heads in a parse that resumes runs*) and lies
 inside none. Then *Repeats inside a family* holds as stated; *Covered
@@ -17158,9 +17304,10 @@ activations of the parse.
 *Proof.* *Families in every parse* gives the claim for the activations that
 growth steps and evaluations in a context of growths own. Its proof uses of a
 resumed walk only that the parse makes no evaluation inside an iteration that
-the walk reuses, and that evaluations have the outcomes of their counterparts
-([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)), not
-what the iterations read. The other activations are owned by a memoized
+the walk reuses or that a record it takes answers, and that evaluations have
+the outcomes of their counterparts
+([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs) and (R1)),
+not what the iterations read. The other activations are owned by a memoized
 evaluation $M$ (*Owners* in Lemma 4). $M$ has an image $\bar{M}$ in
 $\mathcal{P}$, an evaluation of the key of $M$ with the steps of
 $\mathcal{R}(M)$, or the evaluation where $\mathcal{P}$ begins when $M$ is
@@ -17216,7 +17363,7 @@ what the iterations read. The iterations of the recorded walks of the parse
 are those of Lemma 17, whose sites hold no call of a rule of a cycle
 (*Growths lie outside the recorded walks*), and no walk that resumes a run is
 one of them. The theorem adds no other count of a Document parse, so none of
-its counts asks for (N3), and a Document parse adds no open part by resuming
+its counts asks for (N4), and a Document parse adds no open part by resuming
 a run that is not growth-free.
 
 **Suffix copies in every parse.** Let the parse and $\mathcal{P}$ be as in
@@ -18294,7 +18441,7 @@ an empty seed*).
 parse whose records of sites, if it keeps any, are exact, (R1) of the
 [Setting](#setting), and that may be a [Document](../runtime/documents.md)
 parse that resumes runs, whose records of runs are then stored and resumed
-as (N1) to (N3) of *Covered keys through resumed runs* read them:
+as (N1) to (N4) of *Covered keys through resumed runs* read them:
 
 1. No iteration of $\mathcal{R}$ that a resumed walk of the parse reuses
    holds a call that reads the current result of a growth, and no growth
@@ -18324,7 +18471,7 @@ reads the current result of a growth. If it comes from an earlier parse,
 proof](documents.md#lemma-4-recorded-iterations-read-no-open-growth) and
 its proof show the same: the evaluation of $\iota$ takes the steps of the
 recorded iteration on the text on which it was recorded, which reads no
-current result, by (N3). Let $G$ be a growth of a leader at $p_G$
+current result, by (N4). Let $G$ be a growth of a leader at $p_G$
 inside $\iota$. Its steps evaluate the body of the leader at $p_G$ in the
 lookahead state and with the values of the variables of its call, and
 their states differ only in the current result of $G$, which no call inside
@@ -21271,7 +21418,7 @@ specification says; and Lemma 17. None of these reads the covered keys
 or the way in which the records are made, (M1) and (M2) of *Covered
 keys through records*, or the way in which a Document resumes a run
 beyond that specification, (N1) and (N2) of *Covered keys through
-resumed runs*, and none asks that the resumed runs be growth-free, (N3)
+resumed runs*, and none asks that the resumed runs be growth-free, (N4)
 there.
 
 Four things that the claims of the second route assume of the records
@@ -21286,7 +21433,7 @@ frames*: that no call on the ways that the paragraph follows lies in an
 iteration that a record answers or that a resumed walk reuses. The
 third is the condition under which it reads *Shared calls of the units
 below*: that the parse makes the call $f$ which the proof of that claim
-names. The fourth is (N3), which the claims of that route that follow the
+names. The fourth is (N4), which the claims of that route that follow the
 links and the growths of a parse through its resumed runs ask for, and
 which a Document need not meet ([Setting](#setting)). Each is a condition
 in the statement of a claim of that route, and claims of Lemma 5 outside
@@ -22168,7 +22315,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    shown, since a call inside an iteration that a record answers stores
    nothing in the memo (*Sources without records* in Lemma 17).
    Third, the walks at which a Document
-   resumes a run count here as walks without records, and so do the repetitions that
+   resumes a run count here as walks without records, though they can take one,
+   which only removes evaluations, and so do the repetitions that
    are not restartable and that *Sites that are walked a constant number of
    times* does not cover; both stay under step 1. What else a parse that
    resumes a run leaves open is the eighth part. Fourth, the order of the
@@ -22378,19 +22526,18 @@ records of scan sites is outside the theorem, which asks (R4) of the
    copies are counted as in the second part. Eighth, the parses that resume
    runs of a [Document](../runtime/documents.md). Those of the claims named here
    that follow the links and the growths of the parse itself ask that the
-   resumed runs be growth-free, (N3) of *Covered keys through resumed runs*;
+   resumed runs be growth-free, (N4) of *Covered keys through resumed runs*;
    where one is not, a reused iteration can hold growth activations in
    $\mathcal{R}$, and those claims are not stated of the parse. The counts
    do not need them: *Activations in every parse* bounds the activations and
    the body evaluations of a parse, whatever runs it resumes, by a constant
    times those of a parse that keeps no record and resumes no run, subject to
-   the open parts of the counts in that parse. The claims on resumed runs also
-   assume
-   separate records ([Setting](#setting)). A Document parse need not have them,
-   since the iterations that a resumed repetition evaluates are a walk of its
-   site, which can take a record: then one repetition has both iterations that a
-   record answers and resumable ones, and the claims that treat cases (d) and
-   (e) side by side are not shown of it. A walk that a Document
+   the open parts of the counts in that parse. The iterations that a resumed
+   repetition evaluates are a walk of its site, which can take a record, so one
+   repetition can have both iterations that a record answers and resumable
+   ones. *Walks that resume a run and take a record* tells them apart iteration
+   by iteration, and the claims that treat cases (d) and (e) side by side hold of
+   such a repetition with both classes left out. A walk that a Document
    resumes reuses recorded iterations, each an activation that makes no
    call, so the parse evaluates nothing inside them. *Counterparts in the
    reference parse* lists them among the evaluations of $\mathcal{R}$ that
@@ -22441,7 +22588,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    *Consecutive activations in one own region* of such a parse as of a
    parse that keeps records, with a resumable iteration beside an
    iteration of the kind, *Holders of the later links* with runs stored
-   and resumed as (N1) to (N3), and with the two conditions on the
+   and resumed as (N1) to (N4), and with the two conditions on the
    records that the fifth part names, read with resumed walks too. A
    later step of a
    growth can resume a run that an earlier step of the same growth
