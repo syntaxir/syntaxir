@@ -19,6 +19,9 @@ sourcebench_time=${BENCHTIME:-500ms}
 sourcebench_sources=${SOURCES:-.*}
 case "$sourcebench_rounds" in ''|*[!0-9]*|0) echo 'ROUNDS must be a positive integer.' >&2; exit 1;; esac
 cd "$sourcebench_repo"
+# A direct run builds with the tree's flags too, as the queue does (hack/build-flags.sh).
+GOFLAGS=$("$sourcebench_repo/hack/build-flags.sh" merge "$sourcebench_repo") || exit 2
+export GOFLAGS
 go test -c -o "$sourcebench_dir/parser.test" ./internal/frontend/parser
 cd internal/frontend/parser
 "$sourcebench_dir/parser.test" -test.run '^TestFrontendSamples$' >&2

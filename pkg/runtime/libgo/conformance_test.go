@@ -106,7 +106,7 @@ func libOverlay(t *testing.T, mutate func(name, src string) string) string {
 func goTestLib(overlay string, args ...string) *childexec.Cmd {
 	cmd := childexec.Command("go", append(append([]string{"test", "-overlay=" + overlay}, args...), "./pkg/runtime/libgo")...)
 	cmd.Dir = codegentest.ModuleRoot()
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=-trimpath")
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", childexec.ModuleGoFlags())
 	return cmd
 }
 

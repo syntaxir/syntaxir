@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
@@ -112,7 +113,7 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 		}
 	}
 	// -vet=off (in the Batch): the verdict reads what the tests report. The tests run in this module.
-	b := mutanttest.NewBatch(t, "", append(os.Environ(), "GOFLAGS=-trimpath"), nil, batch)
+	b := mutanttest.NewBatch(t, "", append(os.Environ(), childexec.ModuleGoFlags()), nil, batch)
 	failed := regexp.MustCompile(`(?m)^--- FAIL: Test`)
 	for _, e := range entries {
 		t.Run(e.target+"/"+e.name, func(t *testing.T) {

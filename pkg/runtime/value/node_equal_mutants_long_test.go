@@ -53,7 +53,7 @@ func TestEqualMutants(t *testing.T) {
 			// -vet=off: the verdict reads what the test reports, and vet would only analyze the mutated code again.
 			cmd := childexec.Command("go", "test", "-overlay="+overlayFile, "-count=1", "-vet=off", "-run", "^TestEqualComparesEachAspect$", "./pkg/runtime/value")
 			cmd.Dir = root
-			cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=-trimpath")
+			cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", childexec.ModuleGoFlags())
 			out, err := cmd.CombinedOutput()
 			if err == nil {
 				t.Fatalf("TestEqualComparesEachAspect passes with Equal blind to %s:\n%s", m.name, out)
