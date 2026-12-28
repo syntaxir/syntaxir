@@ -139,6 +139,37 @@ func ArithInput(actionExprs int) string {
 	return b.String()
 }
 
+// CELInput returns a CEL expression of terms conditions joined by || and &&: comparisons, calls, macros,
+// indexes, list, map and string literals, conditionals and comments.
+func CELInput(terms int) string {
+	r := newRand()
+	var b strings.Builder
+	word := func() string { return words[r.IntN(len(words))] }
+	// CEL identifiers are ASCII.
+	name := func() string { return []string{"alpha", "beta", "gamma", "delta", "x", "value"}[r.IntN(6)] }
+	for i := 0; i < terms; i++ {
+		if i > 0 {
+			b.WriteString([]string{" ||\n", " &&\n"}[r.IntN(2)])
+		}
+		switch r.IntN(6) {
+		case 0:
+			fmt.Fprintf(&b, "request.%s.size() > %d", name(), r.IntN(1000))
+		case 1:
+			fmt.Fprintf(&b, "items.exists(i, i.%s in [\"%s\", '%s'])", name(), word(), word())
+		case 2:
+			fmt.Fprintf(&b, "!(resource[\"%s\"] == %d.%d) // %s", word(), r.IntN(100), r.IntN(100), word())
+		case 3:
+			fmt.Fprintf(&b, "(has(user.%s) ? %d + %d * 2 : -%d) != 0", name(), r.IntN(100), r.IntN(100), r.IntN(100))
+		case 4:
+			fmt.Fprintf(&b, "{\"%s\": true, '%s': null}.%s == false", word(), word(), name())
+		default:
+			fmt.Fprintf(&b, "%s.%s.startsWith(\"%s\")", name(), name(), word())
+		}
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
 // MinilangInput returns a minilang program with funcs functions. If broken is positive, about one line in
 // broken is corrupted to exercise error recovery.
 func MinilangInput(funcs, broken int) string {

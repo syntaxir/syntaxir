@@ -71,12 +71,13 @@ var workloads = []workload{
 	{"json", "testdata/grammars/json/json.sxir", func() string { return inputs.JSONInput(256 << 10) }},
 	{"csv", "testdata/grammars/csv/csv.sxir", func() string { return inputs.CSVInput(5000) }},
 	{"xml", "testdata/grammars/xml/xml.sxir", func() string { return inputs.XMLInput(256 << 10) }},
+	{"cel", "testdata/grammars/cel/cel.sxir", func() string { return inputs.CELInput(4000) }},
 	{"calc", "examples/calculator/calc.sxir", func() string { return inputs.ArithInput(20000) }},
 	{"calclr", "examples/calculator/calc_lr.sxir", func() string { return inputs.ArithInput(20000) }},
 	{"minilang", "examples/minilang/minilang.sxir", func() string { return inputs.MinilangInput(300, 0) }},
 }
 
-const defaultWorkloads = "json,csv,xml,calc,calclr,minilang"
+const defaultWorkloads = "json,csv,xml,cel,calc,calclr,minilang"
 
 // The APIs that a row measures: the typed parse and the recognizer, in code points and in bytes.
 var probeAPIs = []string{"parse-value", "recognize", "parse-value-bytes", "recognize-bytes"}
