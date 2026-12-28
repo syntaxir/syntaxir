@@ -385,6 +385,10 @@ func (k *classifier) growthOf(t core.ActionExpr, env growthEnv, tc actionCtx) (g
 	case *core.Tuple:
 		return build(t.Elems)
 	case *core.Convert:
+		if convertSizeOn {
+			// A conversion keeps the content of the node.
+			return k.growthOf(t.X, env, tc)
+		}
 		return build([]core.ActionExpr{t.X})
 	case *core.New:
 		ts := make([]core.ActionExpr, 0, len(t.Fields))
@@ -894,13 +898,15 @@ func (k *classifier) checkFoldGrowth(call *core.Builtin, lam *core.Lambda, tc ac
 	if len(call.Args) < 2 || k.sizeOf(call.Args[1], tc, listSize).bounded() {
 		return
 	}
-	if !ok {
-		// The accumulator is an int: the steps cost a constant each, beyond the copies in the
-		// lambda, which the walk of its body checks.
-		d = k.foldSteps(call, tc)
-	}
 	// The fold runs once for each evaluation of the lambdas around it.
 	runs := k.foldRuns(call.Args[1], tc)
+	if !ok || foldStepFloorOn && runs > 0 {
+		// Each step costs a constant, beyond the copies in the lambda. The degrees say nothing of a
+		// fold with an int accumulator (!ok), and only what the lambda copies of any other; the
+		// walk of the body of the lambda checks the copies, and foldVisits the steps of a fold that
+		// no lambda repeats.
+		d = max(d, k.foldSteps(call, tc))
+	}
 	if foldRunsOn {
 		// A cost of degree 2 in a fold that no lambda repeats is reported by the copies that make
 		// it, as the copy of the accumulator on each step.
