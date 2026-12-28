@@ -692,8 +692,8 @@ contain the call in its rule body:
 
 - A capture uses the value of what it captures, so its calls' values are used,
   except the call of a text capture (below), whose value is not used.
-- A discard, a negative lookahead, an `#atomic`, a positive lookahead that
-  contains no capture, the `skip` of a `#recover`, the `skip` line of an
+- A discard, a negative lookahead, an `#atomic`, a value-free positive
+  lookahead (below), the `skip` of a `#recover`, the `skip` line of an
   Operators Rule and the element of a projected repetition (below) use no
   value, so their calls' values are not.
 
@@ -703,6 +703,17 @@ action reads only captures, unless the rule is an Operators Rule or its body
 has a `#stream`; in an operand line of an Operators Rule that has an action, for
 the same reason; and in the body of a twin. It is used in every other body,
 including an operator line of an Operators Rule, whose value holds the operator.
+
+A positive lookahead is **value-free** when it contains no capture outside its
+nested repetitions: every capture in its expression, if there is one, stands in
+a repetition in that expression, with or without an upper bound. An optional is
+no repetition, and a lookahead in the expression is searched like the rest of
+it. A capture in a repetition belongs to one iteration
+([Capture](../language/parser-expressions.md#capture)), so nothing after the
+lookahead can read it. `&((x:"z")* r)` is value-free, and `&(x:"z"? r)` is not:
+the body that contains the second decides whether its values are used, and where
+they are, they are those of its whole expression, not only of what the capture
+holds.
 
 A **projected repetition** is a repetition `r` captured as `x:r` in the body
 of a rule that has an action and is not an Operators Rule, when all of these
@@ -1251,7 +1262,9 @@ repetition for which all of the following hold:
 
 - it has no upper bound and no `#cut` applies to it from its expression, as for
   a skip-run site, and it does not repeat a single character, which an
-  implementation scans without records;
+  implementation scans without records: its expression is no character class
+  and not any character (`.`). A literal of one character is neither, so
+  `" "*` can be a run site and `[ ]*` cannot;
 - its expression contains no Operators Rule, no `#stream` or `#missing`, and
   no [`@error`](../language/attributes.md#error) or [`@diagnostic`](../language/attributes.md#diagnostic)
   attribute; it may contain captures (which live in one
@@ -1376,15 +1389,16 @@ A repetition of one character, as a run of blanks, is walked again by every
 failed alternative that leads back to its start, and its walk keeps no record
 because a run site does not repeat a single character. A **scan site** is a
 repetition without an upper bound whose expression is a character class or any
-character, in a rule that calls no rule, unless it is a site of a
-[skip run](#skip-runs) or a `#stream` repetition. The rule may be called from any
-number of places, and the repetition may stand under a capture, a label, an
-action or an attribute: an iteration tests one character and nothing else, so
-the walk from a start ends at a position, matches a number of characters,
-builds elements and examines a range of input that depend on the start and the
-input alone, whatever the rule does with them. A capture or an action reads only
-the list that the walk gives, and a predicate, lookahead or call around the
-repetition is evaluated as without records.
+character, and no literal, not even one of one character, in a rule that calls
+no rule, unless it is a site of a [skip run](#skip-runs) or a `#stream`
+repetition. The rule may be called from any number of places, and the repetition
+may stand under a capture, a label, an action or an attribute: an iteration
+tests one character and nothing else, so the walk from a start ends at a
+position, matches a number of characters, builds elements and examines a range
+of input that depend on the start and the input alone, whatever the rule does
+with them. A capture or an action reads only the list that the walk gives, and a
+predicate, lookahead or call around the repetition is evaluated as without
+records.
 
 A rule that matches input, calls no rule and is a **pure scan rule** has, in
 addition, all of the following:
@@ -1483,14 +1497,15 @@ hold, for the rule as the grammar writes it:
   sites has a minimum of 0 or is a repetition whose walks build no list.
 
 The walks of a repetition build no list when it stands in the expression of an
-`#atomic`, a discard, a negative lookahead or a positive lookahead that contains
-no capture at any depth, and no capture stands between the two: none of these
-uses the values of its expression ([Evaluations of
-Rules](#evaluations-of-rules)). A positive lookahead that contains a capture is
-none of them. Such a lookahead can build the values of its whole expression, not
-only of what the capture holds. This test reads the grammar alone, so it is the
-same on every backend. Elsewhere the walks build no list in the value-free twin
-of the rule but can build one in the rule itself, so the minimum must be 0.
+`#atomic`, a discard, a negative lookahead or a value-free positive lookahead,
+and no capture stands between the two: none of these uses the values of its
+expression ([Evaluations of Rules](#evaluations-of-rules)). A capture between
+them counts wherever it stands, in a repetition too, since it uses the value of
+what it captures: in `&((x:("a" / "-")+ ";")*)` the lookahead is value-free, and
+the walks of the inner repetition build a list. This test reads the grammar
+alone, so it is the same on every backend. Elsewhere the walks can build a list
+in the rule itself, although outside a capture they build none in its value-free
+twin, so the minimum must be 0.
 
 `field = ([^,"\n]+ / "\"" [^"]* ("\"\"" [^"]*)* "\"") #atomic` is covered by
 records where its repetition of `"\"\"" [^"]*`, which holds another repetition,
@@ -3126,32 +3141,37 @@ sites from there are recorded: without records, `e = "(" e? (ws ")")?` with
 spaces once for each level of the nest.
 
 For some rules these records are not shown to be enough. A **threshold rule** is
-a rule that calls no rule, as the grammar writes it, is neither a scan-only rule
-nor [covered by records](#rules-covered-by-records), and either has a repetition
-without an upper bound or a [`#recover`](../language/pragmas.md#recover) in its
-body or is an Operators Rule. The [linear cost proof](../proofs/linear-cost.md#theorem-linear-cost)
-shows the two promises, under what its
-[Open Steps](../proofs/linear-cost.md#open-steps) state, for a parse that keeps
-the records above and in which, besides, all but a constant number of the
-evaluations of a threshold rule from one position, with one level restriction
-and one combination of the values of the variables that it reads, cost at most a
-constant each, and each of the others at most a constant factor of what the
-first would cost without records and entries. The iterations that a
+a rule that calls no rule, as the grammar writes it, is not [covered by
+records](#rules-covered-by-records), and either has a repetition without an
+upper bound or a [`#recover`](../language/pragmas.md#recover) in its body or is
+an Operators Rule. A `#stream` repetition streams only at the top call of a
+[stream](streaming.md) and is an ordinary repetition in every other call, so a
+rule that calls no rule and has one is a threshold rule. A scan-only rule can be
+a threshold rule too, as `ws string = [ ]* => "s"`, whose action keeps it from
+being covered: which rules are threshold rules does not depend on the
+conditions. For a scan-only rule the records above are enough. The [linear cost
+proof](../proofs/linear-cost.md#theorem-linear-cost) shows the two promises,
+under what its [Open Steps](../proofs/linear-cost.md#open-steps) state, for a
+parse that keeps the records above and in which, besides, all but a constant
+number of the evaluations of a threshold rule from one position, with one level
+restriction and one combination of the values of the variables that it reads,
+cost at most a constant each, and each of the others at most a constant factor
+of what the first would cost without records and entries. The iterations that a
 [Document](documents.md) reuses are left out of the cost of an evaluation, and a
 call that is answered without an evaluation costs at most a constant beyond the
 lookup of its key. The proof derives this from entries that answer the later
 calls of a threshold rule from a position where an evaluation charged many units
-([Setting](../proofs/linear-cost.md#setting)).
-This specification does not define such entries, and no implementation keeps
-them. For an implementation that keeps the records and not the entries, the proof
-shows this, under the same Open Steps:
+([Setting](../proofs/linear-cost.md#setting)). This specification does not
+define such entries, and no implementation keeps them. For an implementation
+that keeps the records and not the entries, the proof shows this, under the same
+Open Steps:
 
-- When the start rule calls no threshold rule, directly or through other rules,
-  the promises hold as the table states them. This includes a start rule that
-  calls no rule: the parse evaluates its body once.
-- When it calls one, the bounds of the table hold for the cost of the parse
-  apart from the evaluations of the bodies of the threshold rules. No bound of
-  the cost of those evaluations together is promised.
+- When the start rule calls no threshold rule but scan-only ones, directly or
+  through other rules, the promises hold as the table states them. This includes
+  a start rule that calls no rule: the parse evaluates its body once.
+- When it calls another, the bounds of the table hold for the cost of the parse
+  apart from the evaluations of the bodies of the threshold rules that are not
+  scan-only. No bound of the cost of those evaluations together is promised.
 
 The classification does not tell the two cases apart.
 

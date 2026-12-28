@@ -707,15 +707,18 @@ that the record answers. With a list, the walk copies the rest of the recorded l
 after Lemma 7.
 
 A site with $m > 0$ builds no list for this reason. By the definition it stands in the expression of an
-`#atomic`, a discard, a negative lookahead or a positive lookahead that contains no capture, with no
-capture between. None of these uses the values of its expression, and below them only a capture, a
-recovery or a `#stream` could ask for a value again: a sequence, a choice, an option, a repetition, a
-label and a further construct of these four kinds pass on that no value is used, and so does a positive
-lookahead with a capture. A capture between is excluded, and $\rho$ has no `#recover` and no `#stream`. A
-predicate or an action reads nothing but captures, and $\rho$ has none. A positive lookahead that
-contains a capture is no such place by itself: where the value of the body around it is used, it builds
-the values of its whole expression. In `&(x:"q" ("a" / "-")+) "q"` the repetition builds its list, though
-the capture does not hold it, and each later walk copies the rest of the recorded list.
+`#atomic`, a discard, a negative lookahead or a [value-free](../runtime/parsing.md#evaluations-of-rules)
+positive lookahead, one with no capture outside its nested repetitions, with no capture between the two.
+None of these uses the values of its expression, and below them only a capture, a recovery or a `#stream`
+could ask for a value again: a sequence, a choice, an option, a repetition, a label and a further
+construct of these four kinds pass on that no value is used, and so does a positive lookahead that is not
+value-free. A capture in a nested repetition of a value-free lookahead is read in its iteration alone, so
+it asks for the value of what it captures and of nothing beside it. A capture between is excluded, in a
+repetition too, and $\rho$ has no `#recover` and no `#stream`. A predicate or an action reads nothing but
+captures, and $\rho$ has none. A positive lookahead that is not value-free is no such place by itself:
+where the value of the body around it is used, it builds the values of its whole expression. In
+`&(x:"q" ("a" / "-")+) "q"` the repetition builds its list, though the capture does not hold it, and each
+later walk copies the rest of the recorded list.
 
 **Costly evaluations.** For each expression $x$ there are constants $N_x$ and $D_x$ such that at each
 position $q$ at most $N_x$ evaluations of $x$ in the parse cost more than $D_x$. The proof is by
