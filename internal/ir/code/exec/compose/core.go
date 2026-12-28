@@ -432,14 +432,22 @@ rule without a seen index and an eager rule are memoized at once.`
 			tracked(b, L("min"), Null(THandle(exec.Body)))
 			enter(b)
 			b.Let("start", R(exec.Pos))
-			b.If(direct(), func(b *Builder) { unmemoized(b) })
+			b.If(direct(), func(b *Builder) {
+				// A deferred call of a recovery pass may take the result of the strict pass, after firstCall,
+				// as in engineCall.
+				b.If(C("rule.answersDeferred", r), func(b *Builder) {
+					b.LetN([]string{"sv", "sok", "hit"}, C("rule.deferredAnswer", r, L("min")))
+					b.If(L("hit"), func(b *Builder) { b.Return(L("sv"), L("sok")) })
+				})
+				unmemoized(b)
+			})
 			reuse(b, L("min"), typedTrack, exit)
 			evaluate(b, L("min"), typedTrack, invoke)
 			finish(b, L("min"), typedTrack)
 		})
-	call.Doc = `call calls rule r at binding level min: unmemoized while its memoization is deferred, and
-otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
-a left-recursion leader. A call that is also the entry of Document
+	call.Doc = `call calls rule r at binding level min: unmemoized while its memoization is deferred,
+unless the strict memo of a recovery pass answers it, and otherwise through the memo and the
+dependency memo of left-recursion contexts, growing the seed of a left-recursion leader. A call that is also the entry of Document
 parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
 nodes an observed parse too (tracked).`
 
@@ -790,13 +798,17 @@ not memoize.`
 		enter(b)
 		b.If(And(F(exec.Document), C("doc.active")), func(b *Builder) { ret2(b, C("document", r, L("min"))) })
 		b.If(direct(), func(b *Builder) {
+			b.If(C("rule.answersDeferred", r), func(b *Builder) {
+				b.LetN([]string{"v", "ok", "hit"}, C("rule.deferredAnswer", r, L("min")))
+				b.If(L("hit"), ret)
+			})
 			ret2(b, C("unmemoized", r, L("min")))
 		})
 		ret2(b, C("memoized", r, L("min")))
 	})
 	body.Doc = `body is a rule call on the tracked path without observation: the Document call in a Document
-parse, and otherwise the unmemoized call while the rule's memoization is deferred and the memoized
-call after.`
+parse, and otherwise the unmemoized call while the rule's memoization is deferred, unless the strict
+memo of a recovery pass answers it, and the memoized call after.`
 	trackedCall := m.AddFunc("tracked", []Param{P("r", rule), P("min", TInt)}, result, []string{exec.Document, exec.Observe}, func(b *Builder) {
 		b.If(And(F(exec.Observe), C("obs.active")), func(b *Builder) { ret2(b, C("observed", r, L("min"))) })
 		ret2(b, C("body", r, L("min")))

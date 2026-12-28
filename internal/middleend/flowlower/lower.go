@@ -839,8 +839,8 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		return l.choice(n, s, build, fail)
 	case *core.Stream:
 		if l.stream {
-			if !l.frame || !l.opts.Node && !l.opts.Checkpoints || n.Repeat.Project != "" {
-				panic("flow: a stream repetition is lowered in a framed function, of the Node table or with checkpoints, and is not projected")
+			if !l.frame || n.Repeat.Project != "" {
+				panic("flow: a stream repetition is lowered in a framed function and is not projected")
 			}
 			l.streaming = n.Repeat
 		}

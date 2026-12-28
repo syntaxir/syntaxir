@@ -105,8 +105,8 @@ func Stream(p *plandata.Plan, t *plandata.TableIR, r *plandata.Rule) bool {
 }
 
 // StreamTyped adds to the plan p of the typed table t the body of its start rule r that the top call
-// of a typed parse that keeps or resumes checkpoints runs (plandata.StreamBody), which records and
-// replays the checkpoints and delivers nothing, and reports whether it did: the rule is lowered as a
+// of a typed parse runs (plandata.StreamBody), which walks the repetition outside its run site, records
+// and replays the checkpoints and delivers nothing, and reports whether it did: the rule is lowered as a
 // framed body whose frame has the slots frameSlots, the layout that the typed runtime shares with the
 // Node table, and its action, as the typed table's, reads only captures of the frame (NodeFrameOK).
 func StreamTyped(p *plandata.Plan, t *plandata.TableIR, r *plandata.Rule, frameSlots []string) bool {
