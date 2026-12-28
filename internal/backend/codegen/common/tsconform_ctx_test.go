@@ -57,6 +57,9 @@ func TestTypeScriptConformanceCtxDetectsMutants(t *testing.T) {
 	mutants := []tsMutant{
 		{name: "a result answers a call in any context", sig: "memoAllows(c: CtxCall", old: "(c.present & ~present) === 0", new: "true"},
 		{name: "a result that read a seed goes to the memo", sig: "ctxPop(c: CtxCall", old: "if (d.kind !== depShadow) {", new: "if (false) {"},
+		{name: "a result of a rule that inserts goes to the memo", sig: "ctxPop(c: CtxCall", old: "return storeNowhere;", new: "return storeMemo;"},
+		{name: "a lookahead reads a seed that holds a token", sig: "growthRead(gp: number", old: "return -1;", new: "return i;"},
+		{name: "a growth in a lookahead is the one outside", sig: "growBegin(r: Rule", old: "const ms = this.missingSilent(r);", new: "const ms = false;"},
 		{name: "a leader reading its seed notes nothing", sig: "ctxEnter(r: Rule", old: "this.noteSeedRead(i);", new: ""},
 		{name: "a step of the same end is longer", sig: "growLonger(g: GrowState", old: "this.pos > best.end", new: "this.pos >= best.end"},
 		{name: "a kept result is stored without its dependencies", sig: "ctxKeep(c: CtxCall", old: "this.stored(this.popped)", new: "this.stored(noDeps)"},
