@@ -348,8 +348,9 @@ func CtxCases() []Case {
 		b.Assert(code.C("ctx.found", code.C("ctx.lookup", c4, rule(ctxMember), i(0), code.C(ValuesOp, i(0)))),
 			"the result holds under the same outcome")
 	})
-	// In the missing-token mode a context keeps no result of a rule that can insert, and the memo cannot
-	// tell whether it read a seed: the result goes nowhere.
+	// In the missing-token mode a context keeps no result of a rule that can insert, so the call records no
+	// dependencies, and without them nothing tells whether the result read a growth that is still in
+	// progress: the result goes nowhere.
 	addMissing("ctx_missing_nowhere", func(b *code.Builder) {
 		nowhere := func(name string, c code.Expr) {
 			store := b.Let(name, code.C("ctx.pop", c))

@@ -1939,8 +1939,9 @@ host op run.readSeed(r Run) bool
   features document
   cost <= 0
   contract:
-    // Reports whether, since run.init(r), a call read the current result of a growth, directly or by reusing
-    // the result of an entry whose evaluation read one, even of a growth that started and ended within the run.
+    // Reports whether, since run.init(r), a call read the current result of a growth, directly, by reusing the
+    // result of an entry whose evaluation read one, or by taking a result or a step from the table of a context,
+    // even of a growth that started and ended within the run.
 
 host op run.minimum() int
   component runs
