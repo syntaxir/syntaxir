@@ -1873,9 +1873,12 @@ The conditions below use these action expressions.
     times, every step evaluates `R` to the end of the input, fails at the
     `"!"`, passes the lookahead and extends the seed by one `a`, so the cost
     grows as n^2. Its left call can also follow an option or a call that
-    matched nothing, or the end of the body of a rule of the cycle other than
-    a leader, after the calls of that rule. When a left call of the cycle is in
-    a lookahead or a repetition there, or in another expression that the
+    matched nothing, the choice itself in the same body, when the later
+    alternative can match nothing, as in `E = (E R "!" / "") (E "a" / "x")`, or
+    the end of the body of a rule of the cycle other than a leader, after the
+    calls of that rule. A repetition with a fixed count, as `(E "b"){2}`, is
+    followed as its copies. When a left call of the cycle is in a lookahead or
+    in another repetition there, or in another expression that the
     classifier does not follow, the grammar is not classified. A call that
     starts the growth is a call of a leader of
     the cycle that is not a left call, followed by what follows it, and a call
