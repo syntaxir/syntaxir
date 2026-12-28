@@ -774,7 +774,7 @@ fail:
 // rule word
 func u3(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[3]) {
+	if p.StrictHit(rules[3], 0) || !p.FirstCall(rules[3]) {
 		return p.CallMemo(trules[3], v3)
 	}
 	return v3(p)

@@ -1324,7 +1324,7 @@ func u1(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[1])
-	if !p.FirstCall(rules[1]) {
+	if p.StrictHit(rules[1], 0) || !p.FirstCall(rules[1]) {
 		return p.CallMemo(trules[1], i1)
 	}
 	start := p.Pos

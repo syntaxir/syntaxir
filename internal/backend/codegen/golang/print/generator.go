@@ -742,6 +742,11 @@ type recoveryFacts struct {
 	recovers, missing bool
 }
 
+// recoveryPass reports whether a parse of the program may run a recovery pass after a strict pass that
+// failed: with a #recover, and, with missing-token insertion, a #missing. A parser of a program without
+// either is printed without the code that only the passes need.
+func (f recoveryFacts) recoveryPass() bool { return f.recovers || f.missing }
+
 // recovers reports whether a parse of the table being generated can append to p.Recovered: only
 // recovery (#recover) and the insertion of a missing token (#missing) in a table of the insertion
 // program do. Without them p.Recovered stays empty, so the positions that backtracking restores need
@@ -754,6 +759,14 @@ func (g *Generator) recovers() bool { return g.recoveryFacts().recovers || g.ins
 // (MissingLen).
 func (g *Generator) inserts() bool {
 	return (g.Table == "insRules" || g.Table == "insRecRules" || g.Table == "insTrules") && g.recoveryFacts().missing
+}
+
+// adoptable reports whether a recovery pass may take results of the rule r from the strict pass, with
+// missing tokens inserted or not: the parser runs a strict pass first, and the rule is adoptable in one
+// of the two (common.Rule.Adoptable, AdoptableIns). The row of the rule names both facts in every table,
+// so that a derived table can share the row (RowSharing).
+func (g *Generator) adoptable(r *common.Rule) bool {
+	return g.recoveryFacts().recoveryPass() && (r.Adoptable || r.AdoptableIns)
 }
 
 func (g *Generator) recoveryFacts() recoveryFacts {
@@ -958,6 +971,20 @@ func (g *Generator) rules() {
 			if r.Recovers {
 				flags = append(flags, "RuleRecovers")
 			}
+			if g.adoptable(r) {
+				if r.Adoptable {
+					flags = append(flags, "RuleAdoptable")
+				}
+				if r.AdoptableIns {
+					flags = append(flags, "RuleAdoptableIns")
+				}
+				if r.AnswersDeferred {
+					flags = append(flags, "RuleAnswersDeferred")
+				}
+				if r.AnswersDeferredIns {
+					flags = append(flags, "RuleAnswersDeferredIns")
+				}
+			}
 			if g.FreshFrame(r) {
 				flags = append(flags, "RuleFreshFrame")
 			}
@@ -1072,9 +1099,9 @@ func (g *Generator) rules() {
 		// insertion table has its own copy, which a stream parse with
 		// missing-token insertion enabled runs (SetInsertion), and so has the
 		// strict table, which a strict-only stream parse runs (SetStrict). A
-		// batch parse of a start rule that keeps checkpoints runs its copy too
-		// (SetStreamBody), and so the recognizer's tables have a copy of the
-		// start rule of Recognize when such a parse may recover.
+		// batch parse runs the copy of its start rule too (SetStreamBody) when
+		// the parse may recover or a rule calls the start rule, and so the
+		// recognizer's tables have a copy of the start rule of Recognize then.
 		stream := streamCopyVar(base, r, g.start)
 		s := check.NewScope()
 		body := g.streamBodyFunc(r, s)
@@ -1094,12 +1121,12 @@ func (g *Generator) rules() {
 			fmt.Fprintf(&g.Methods, "// %[1]sTraced is the traced copy of %[1]s, which an observed parse runs.\nvar %[1]sTraced *Rule\n\n", stream)
 			continue
 		}
-		// The top call of a batch pass that keeps or resumes checkpoints runs the copy too
+		// The top call of a batch parse runs the copy too
 		// (SetStreamBody), which then delivers nothing.
 		fmt.Fprintf(init, "\t%[1]s = new(Rule)\n\t*%[1]s = *%[2]s[%[3]d]\n\t%[1]s.Scope = %[4]s\n\t%[1]s.Body = %[5]s\n\tSetStreamBody(%[2]s[%[3]d], %[1]s)\n", stream, g.Table, r.ID, goStrings(s.Names), body)
 		switch {
 		case r.Name != g.start.Name:
-			fmt.Fprintf(&g.Methods, "// %s is the start rule %s of %s with the stream body that a parse that keeps or resumes checkpoints runs.\nvar %[1]s *Rule\n\n", stream, r.Name, g.Table)
+			fmt.Fprintf(&g.Methods, "// %s is the start rule %s of %s with the stream body, which the top call of a parse runs.\nvar %[1]s *Rule\n\n", stream, r.Name, g.Table)
 		case g.Table == "rules":
 			g.Methods.WriteString("// streamRule is the start rule of ParseStream.\nvar streamRule *Rule\n\n")
 		case g.Table == "insRules":
@@ -1107,7 +1134,7 @@ func (g *Generator) rules() {
 		case g.Table == "strictRules":
 			g.Methods.WriteString("// strictStreamRule is the start rule of ParseStream in the strict table.\nvar strictStreamRule *Rule\n\n")
 		default:
-			fmt.Fprintf(&g.Methods, "// %s is the start rule of %s with the stream body that a recognition that keeps or resumes checkpoints runs.\nvar %[1]s *Rule\n\n", stream, g.Table)
+			fmt.Fprintf(&g.Methods, "// %s is the start rule of %s with the stream body, which the top call of a recognition runs.\nvar %[1]s *Rule\n\n", stream, g.Table)
 		}
 	}
 	g.dropUnusedWrappers()
@@ -1328,9 +1355,11 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		fmt.Fprintf(m, " if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n", g.Table, r.ID, iname)
 	}
 	// The call charges its unit and, for a rule that a parse from scratch memoizes, the values of
-	// its key, whether or not its memoization is deferred (budget.chargeKey). Only parses in the
-	// missing-token mode run the typed table of the insertion program, and they memoize no rule that
-	// can insert a missing token (rule.memo).
+	// its key, whether or not its memoization is deferred (budget.chargeKey). A deferred call
+	// returns the result that the strict memo of a recovery pass holds for it where the rule may
+	// (common.Rule.AnswersDeferred, DeferredAnswer), as the library's calls do.
+	// Only parses in the missing-token mode run the typed table of the insertion program, and they
+	// memoize no rule that can insert a missing token (rule.memo).
 	memo := r.Memo && !r.Transient && !(g.inserts() && r.Missing)
 	m.WriteString(g.callUnit("\tp", r))
 	if memo && g.Logical && len(r.Vars) > 0 {
@@ -1339,10 +1368,16 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if memo && d != nil && d.static != "" {
 		// The memo keeps the value as the runtime holds it. The value of a match has the static type: an entry
 		// that holds another is an error of the generator, and the assertion panics.
-		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn nil, false\n\t\t}\n\t\treturn v.(%s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), d.static)
+		fmt.Fprintf(m, "\tif !p.FirstCall(%[1]s[%[2]d]) {\n\t\tv, ok := p.CallMemo(%[3]s[%[2]d], %[4]s)\n\t\tif !ok {\n\t\t\treturn nil, false\n\t\t}\n\t\treturn v.(%[5]s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, g.boxedName(iname), d.static)
+		if g.adoptable(r) && (r.AnswersDeferred || r.AnswersDeferredIns) {
+			fmt.Fprintf(m, "\tif p.AnswersDeferred(%[1]s[%[2]d]) {\n\t\tif v, ok, hit := p.DeferredAnswer(%[1]s[%[2]d], 0); hit {\n\t\t\tif !ok {\n\t\t\t\treturn nil, false\n\t\t\t}\n\t\t\treturn v.(%[3]s), true\n\t\t}\n\t}\n", g.nodeRows(), r.ID, d.static)
+		}
 		defer g.boxedCall(r, iname)
 	} else if memo {
-		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
+		fmt.Fprintf(m, "\tif !p.FirstCall(%[1]s[%[2]d]) {\n\t\treturn p.CallMemo(%[3]s[%[2]d], %[4]s)\n\t}\n", g.nodeRows(), r.ID, g.Table, iname)
+		if g.adoptable(r) && (r.AnswersDeferred || r.AnswersDeferredIns) {
+			fmt.Fprintf(m, "\tif p.AnswersDeferred(%[1]s[%[2]d]) {\n\t\tif v, ok, hit := p.DeferredAnswer(%[1]s[%[2]d], 0); hit {\n\t\t\treturn v, ok\n\t\t}\n\t}\n", g.nodeRows(), r.ID)
+		}
 	}
 	if ncaps == 0 {
 		fmt.Fprintf(m, "\treturn %s(p)\n}\n\n", g.ruleFunc("v", r.ID))
@@ -1373,7 +1408,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 }
 
 // recStreamRuleVar names the copy of the start rule with its stream body in the recognizer's rule
-// table table, which the top call of a recognition that keeps or resumes checkpoints runs
+// table table, which the top call of a recognition runs
 // (SetStreamBody), or returns "" if table is no table of the recognizer.
 func recStreamRuleVar(table string) string {
 	switch table {
@@ -1428,8 +1463,7 @@ func (g *Generator) typedStreamCopies(flats map[*common.Rule]*flatRule, scopes m
 }
 
 // typedStreamCopy prints, for a typed table whose plan has the stream body of the start rule r, the
-// copy of r that runs it (SetTStreamBody): the top call of a typed parse that keeps or resumes
-// checkpoints calls it as a rule, so the copy has the action of the rule, which a flat rule has as a
+// copy of r that runs it (SetTStreamBody): the top call of a typed parse calls it as a rule, so the copy has the action of the rule, which a flat rule has as a
 // function of its own here. flats are the flat rules of the table and scopes the frame layouts.
 func (g *Generator) typedStreamCopy(r *common.Rule, flats map[*common.Rule]*flatRule, scopes map[*common.Rule]*check.Scope) {
 	base := typedStreamRuleVar(g.Table)
@@ -1457,7 +1491,7 @@ func (g *Generator) typedStreamCopy(r *common.Rule, flats map[*common.Rule]*flat
 		action = g.typedAction(r)
 	}
 	fmt.Fprintf(init, "\t%[1]s = new(TRule)\n\t*%[1]s = *%[2]s[%[3]d]\n\t%[1]s.Body, %[1]s.Entry, %[1]s.Action = %[4]s, nil, %[5]s\n\tSetTStreamBody(%[2]s[%[3]d], %[1]s)\n", stream, g.Table, r.ID, body, action)
-	fmt.Fprintf(&g.Methods, "// %s is the copy of the typed start rule whose body keeps and resumes the checkpoints of its\n// #stream repetition.\nvar %[1]s *TRule\n\n", stream)
+	fmt.Fprintf(&g.Methods, "// %s is the copy of the typed start rule with the stream body, which the top call of a typed parse\n// runs.\nvar %[1]s *TRule\n\n", stream)
 }
 
 // typedStreamRuleVar names the copy of the typed start rule that runs its stream body in the typed

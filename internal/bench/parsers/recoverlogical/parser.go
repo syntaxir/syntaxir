@@ -844,7 +844,7 @@ fail:
 // rule line
 func u1(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[1]) {
+	if p.StrictHit(rules[1], 0) || !p.FirstCall(rules[1]) {
 		return p.CallMemo(trules[1], i1)
 	}
 	return v1(p)

@@ -255,13 +255,29 @@ type Rule struct {
 	// rules it calls (program.Rule.Recovers): a parse from it with recovery enabled runs a strict pass
 	// first (recoveryEnabled).
 	Recovers bool
-	// strict is the rule of the same name in the table of the strict program, which the strict pass of
-	// a parse runs instead (SetStrict, forStrict); nil for a grammar whose strict pass runs the rules of
-	// its program, and in the table of the strict program itself.
+	// adoptable means that a recovery pass of a batch or stream parse that inserts no missing token may
+	// take the results of the rule from the strict pass instead of evaluating it (adopts): the rule is
+	// memoized, computes the same in both passes, and an evaluation of it leaves nothing behind that a
+	// later call could meet but its own memo entry. adoptableIns is the same for a pass that inserts
+	// missing tokens (RuleAdoptable, RuleAdoptableIns).
+	adoptable, adoptableIns bool
+	// deferredAnswers means that such a pass may also take the strict pass's result for a call of the
+	// rule whose memoization is deferred (AnswersDeferred): the rule is adoptable, and it makes no value
+	// or the program has no left-recursion cycle. deferredAnswersIns is the same for a pass that inserts
+	// missing tokens (RuleAnswersDeferred, RuleAnswersDeferredIns).
+	deferredAnswers, deferredAnswersIns bool
+	// strict is the rule of the same name and value form in the table of the strict program, which the
+	// strict pass of a parse runs instead (SetStrict, forStrict); nil for a grammar whose strict pass
+	// runs the rules of its program, and in the table of the strict program itself.
 	strict *Rule
-	// top is the stream body of a start rule with a #stream repetition, which the top call of a pass
-	// that keeps or resumes checkpoints runs (SetStreamBody, forTop): the stream body itself for the
-	// stream body, and nil for any other rule.
+	// strictId is the ID under which the memo of the strict pass holds the entries of the rule, which
+	// the recovery pass reads (strictLookup): that of strict, the rule's own for a grammar whose strict
+	// pass runs the rules of its program, and -1 for a rule that the strict program has no rule of the
+	// same name and value form for, as a twin that only one of the programs has (SetStrict).
+	strictId int
+	// top is the stream body of a start rule with a #stream repetition, which the top call of a parse
+	// runs (SetStreamBody, forTop): the stream body itself for the stream body, and nil for a rule
+	// without one.
 	top *Rule
 	// Rec means the rule is on a cycle of calls: its entries count against the nesting limit.
 	Rec bool
@@ -893,6 +909,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 		return nil, strictErr
 	}
 	q := acquireParser()
+	p.handStrictEntries(q, r.forPass(o, passRecovery), o)
 	q.resumeAt(p)
 	if src != nil {
 		p.moveReaderInput(q)
@@ -1196,8 +1213,12 @@ type Parser struct {
 	Carry OperatorsRuleCarry
 	memo  memoTable
 	// strictMemo is the memo of the strict pass that the recovery pass of a Document reads for the
-	// pass-independent rules (memoLookup); nil in every other parse.
+	// pass-independent rules (strictLookup), or the table of the entries that the strict pass of a
+	// batch parse handed to its recovery pass (handStrictEntries); nil in every other parse.
 	strictMemo *memoTable
+	// strictBase is the position of the first slot of strictMemo: the floor of the memo of the strict
+	// pass of a stream when it handed its entries over (memoFloor), and 0 otherwise.
+	strictBase int
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
 	Silent   int

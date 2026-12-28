@@ -30,13 +30,18 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol80 is declared because the library implements protocol version 80. Version 80 adds the
+// Protocol81 is declared because the library implements protocol version 81. Version 81 changes what
+// the recovery pass of a batch or stream parse takes from its strict pass
+// (spec/runtime/parsing.md#pass-independent-rules): the results of the rules with the flags
+// RuleAdoptable, in a pass that inserts no missing token, and RuleAdoptableIns, in one that does. It
+// replaces StrictHit with AnswersDeferred and DeferredAnswer, through which the entry of a rule that
+// generated code prints answers a deferred call without storing its result.
+// Version 80 adds the
 // checkpoints of a start rule with a #stream repetition (spec/runtime/streaming.md#recovery-in-a-stream):
 // SetStreamBody, which links a start rule of each rule table to its stream body, and the methods of
 // Parser that the stream body calls to record and resume them: CheckpointsIn, ResumesIn,
 // CheckpointItem, CheckpointSlot, RestoreItem, RestoreSlot, Checkpoint and ResumeStream. The top call
-// of a pass that keeps or resumes checkpoints runs the stream body, in a batch parse too, so the
-// library of an earlier version would restart the recovery pass of a stream from the start of the
+// of a parse runs the stream body, in a batch parse too, so the library of an earlier version would restart the recovery pass of a stream from the start of the
 // input it no longer holds.
 // Version 79 adds the
 // passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery): the field
@@ -150,7 +155,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol80 = 80
+const Protocol81 = 81
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

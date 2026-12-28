@@ -38,7 +38,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.KeyUnits(r)
 	}
 	start := p.Pos
-	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
+	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || !p.StrictHit(r, min) && p.FirstCall(r) {
 		if len(r.Scope) == 0 {
 			v, ok = p.invokePlainBody(r, min)
 			return v, ok
@@ -79,7 +79,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		found = false
 	}
 	if !found && p.strictMemo != nil {
-		e, found = p.strictLookup(r, e, r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
+		e, found = p.strictLookup(r, e, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
 		p.MergeExpected(int(e.far), e.exps())
@@ -406,7 +406,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		p.KeyUnits(r.Rule)
 	}
 	start := p.Pos
-	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r) {
+	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || !p.StrictHit(r.Rule, min) && p.firstCall(r) {
 		if len(r.Scope) == 0 {
 			v, ok = p.invokePlainBody(r, min)
 			return v, ok
@@ -451,7 +451,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		found = false
 	}
 	if !found && p.strictTyped != nil {
-		e, found = p.strictLookup(r.Rule, e, r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+		e, found = p.strictLookup(r.Rule, e, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
@@ -582,7 +582,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		found = false
 	}
 	if !found && p.strictTyped != nil {
-		e, found = p.strictLookup(r.Rule, e, r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+		e, found = p.strictLookup(r.Rule, e, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
@@ -906,7 +906,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		found = false
 	}
 	if !found && p.strictMemo != nil {
-		e, found = p.strictLookup(r, e, r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
+		e, found = p.strictLookup(r, e, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
 		p.Observation.memoHit()
@@ -1039,7 +1039,7 @@ func (p *Parser) callBody(r *Rule, min int) (*valueimpl.Node, bool) {
 		v, ok := p.callDocument(r, min)
 		return v, ok
 	}
-	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
+	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || !p.StrictHit(r, min) && p.FirstCall(r) {
 		v, ok := p.callUnmemoized(r, min)
 		return v, ok
 	}
@@ -1138,7 +1138,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		found = false
 	}
 	if !found && p.strictTyped != nil {
-		e, found = p.strictLookup(r.Rule, e, r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+		e, found = p.strictLookup(r.Rule, e, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()

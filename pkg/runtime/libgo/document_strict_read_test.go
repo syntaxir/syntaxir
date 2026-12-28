@@ -16,7 +16,7 @@ import (
 // found equal.
 func TestStrictReadsReturnOneValue(t *testing.T) {
 	const kids = 100
-	rules := []*Rule{{Id: 0, Name: "p"}, {Id: 1, Name: "q"}}
+	rules := []*Rule{{Id: 0, Name: "p", strictId: 0}, {Id: 1, Name: "q", strictId: 1}}
 	log := []documentEdit{newDocumentEdit(0, 0, 1, 1)} // one unit inserted before the entries
 	side := memoSide{ok: true, from: 3, examined: 3 + kids + 1, end: 3 + kids, far: 3}
 
@@ -44,7 +44,7 @@ func TestStrictReadsReturnOneValue(t *testing.T) {
 	}
 	var nodes []*valueimpl.Node
 	for _, r := range []*Rule{rules[0], rules[0], rules[1]} {
-		c, ok := p.strictLookup(r, nil, r.Id, 4, 0, nil, false)
+		c, ok := p.strictLookup(r, nil, 4, 0, nil, false)
 		if !ok || !p.documentMove(c) || c.end != 4+kids || c.node.Start() != 4 {
 			t.Fatalf("the read of %s found %v with the entry %+v", r.Name, ok, c)
 		}
@@ -82,7 +82,7 @@ func TestStrictReadsReturnOneValue(t *testing.T) {
 	}
 	var vals []any
 	read := func(q *TParser, r *Rule) {
-		c, ok := q.strictLookup(r, nil, r.Id, 4, 0, nil, false)
+		c, ok := q.strictLookup(r, nil, 4, 0, nil, false)
 		if !ok || !q.typedMove(c) || c.end != 4+kids {
 			t.Fatalf("the typed read of %s found %v with the entry %+v", r.Name, ok, c)
 		}

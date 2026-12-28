@@ -741,7 +741,7 @@ func NewRules[S ~struct {
 		s := RuleSpec(spec)
 		r := &table[i]
 		rules[i] = r
-		r.Id, r.Name, r.Seen = i, s.Name, int(s.Seen)-1
+		r.Id, r.strictId, r.Name, r.Seen = i, i, s.Name, int(s.Seen)-1
 		if s.Value != nil {
 			r.Value = *s.Value
 		}
@@ -1044,8 +1044,10 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	v, err := p.runSource(r, input, src, o, ext, first, nil)
 	if strictErr, ok := err.(*sxirvalue.SyntaxError); ok && recovers && !p.stopped {
 		q := acquireTParser()
+		values := q.handStrictEntries(p, r.forPass(o, passRecovery).Rule, o)
 		resumes := q.resumeAt(p.Parser) >= 0
-		if resumes {
+		keeps := resumes || values
+		if keeps {
 			q.keepStrictPass(p)
 		}
 		if src != nil {
@@ -1057,9 +1059,10 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 		}
 		units := p.endPassUnits()
 		p.Ext = nil // the scratch stacks lent to ext stay there for the recovery pass
-		if resumes {
-			// The values of the checkpoint are in the scratch memory of the strict pass, which the
-			// result of the recovery pass holds: it is released with the parser of the last pass.
+		if keeps {
+			// The values of the checkpoint and of the handed entries are in the scratch memory of the
+			// strict pass, which the result of the recovery pass holds: it is released with the
+			// parser of the last pass.
 			defer p.releaseTParser()
 		} else {
 			p.releaseTParser()
@@ -1348,8 +1351,10 @@ type TParser struct {
 	// slots (typedDocumentState); a parse from scratch has none.
 	memoGap memoGap
 	// strictTyped is the typed memo of the strict pass that the recovery pass of a typed Document reads
-	// for the pass-independent rules (strictLookup), nil in every other parse; strictIndexes are the
-	// hash indexes of its long chains, which belong to the pass as memoIndexes do, with their bytes.
+	// for the pass-independent rules (strictLookup), or the chains of the typed entries that the strict
+	// pass of a batch parse handed to its recovery pass (handStrictEntries), with the slots only; nil in
+	// every other parse. strictIndexes are the hash indexes of its long chains, which belong to the
+	// pass as memoIndexes do, with their bytes.
 	strictTyped      *typedDocumentState
 	strictIndexes    map[int]memoIndex[tmemoEntry]
 	strictIndexBytes uint64
@@ -1645,15 +1650,33 @@ func (p *TParser) memoGetControlled(m tmemoChains, rule, pos, min int, key []any
 	return x
 }
 
-// strictLookup is Parser.strictLookup for the recovery pass of a typed Document, which reads the
-// typed memo of the strict pass (strictTyped) with indexes of its own (strictIndexes).
-func (p *TParser) strictLookup(r *Rule, e *tmemoEntry, rule, pos, min int, key []any, docOnly bool) (*tmemoEntry, bool) {
-	if !p.passIndependent(r) {
+// StrictHit is Parser.StrictHit for the typed library, which reads the typed memo of the strict pass
+// (strictTyped).
+//
+// StrictHit is for generated parsers; not a stable API.
+func (p *TParser) StrictHit(r *Rule, min int) bool {
+	return p.strictTyped != nil && p.strictHit(r, min)
+}
+
+// strictHit is StrictHit for a typed parse that reads a strict memo.
+func (p *TParser) strictHit(r *Rule, min int) bool {
+	if !p.deferMemo || r.Cycle != 0 && len(p.gamma) != 0 || !p.readsStrict(r) {
+		return false
+	}
+	docOnly := r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)
+	e, found := p.strictLookup(r, nil, p.Pos, min, p.memoEnv(r), docOnly)
+	return found && (!e.silent || p.Silent > 0)
+}
+
+// strictLookup is Parser.strictLookup for the recovery pass of a typed Document or batch parse, which
+// reads the typed memo of the strict pass (strictTyped) with indexes of its own (strictIndexes).
+func (p *TParser) strictLookup(r *Rule, e *tmemoEntry, pos, min int, key []any, docOnly bool) (*tmemoEntry, bool) {
+	if !p.readsStrict(r) {
 		return e, false
 	}
 	s := p.strictTyped
 	m := tmemoChains{s.slots, s.memoGap, &p.strictIndexes, &p.strictIndexBytes}
-	if x := p.memoGetControlled(m, rule, pos, min, key, docOnly); x != nil && (x.vgen() == p.gen || p.advanceEntry(x.withExt(&p.memoSides), p.edits)) {
+	if x := p.memoGetControlled(m, r.strictId, pos, min, key, docOnly); x != nil && (x.vgen() == p.gen || p.advanceEntry(x.withExt(&p.memoSides), p.edits)) {
 		return x, true
 	}
 	return e, false

@@ -14,7 +14,6 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/limits"
-	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
@@ -97,10 +96,7 @@ func enginePassLines(t *testing.T, c passCase) []string {
 		for _, m := range c.modes {
 			run := func(recognize bool, passes *int, parse func(o engine.ParseOptions) (value.Node, error)) (value.Node, error, uint64) {
 				var units uint64
-				// The recovery pass of a generated parser starts with an empty memo, as the engine's does
-				// when its strict pass hands it no entry (state.ShareOff).
 				o := engine.ParseOptions{Recognize: recognize}
-				o.Tune.ShareMut = state.ShareOff
 				engine.Apply(&o, append(append([]sxirruntime.ParseOption(nil), m.opts...), sxirruntime.WithComputeReport(&units)))
 				if passes != nil {
 					o.Trace = func(e engine.TraceEvent) {
