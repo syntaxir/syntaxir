@@ -40,14 +40,11 @@ unit, an input $t$ and a recording mode. Three parses are compared:
   depth 1 stores its result, and nothing is discarded.
 
 When the parses keep the [threshold entries](memoization.md#consequences) that
-the linear-cost proof assumes, $\mathcal{S}$ and $\mathcal{B}$ store the result
-of an evaluation of a threshold rule when it charges at least a fixed number of
-units. The units of a text are counted in $\mathcal{S}$ and not in
-$\mathcal{B}$ (U), so the two can differ in which evaluations are long.
-$\mathcal{B}_s$ takes the decision of a stream here too: it stores the result of
-an evaluation of a threshold rule exactly when the units of the evaluation, with
-the length of the result of each text that it takes, reach that number. The
-decision reads only the steps of the evaluation. A parse with insertion keeps no
+the linear-cost proof assumes, $\mathcal{S}$, $\mathcal{B}$ and $\mathcal{B}_s$
+store the result of an evaluation of a threshold rule when it is long, which the
+positions where its repetitions, skips, operands and applications of operators
+end decide. The decision reads no unit, so the units of a text, which are counted
+in $\mathcal{S}$ and not in $\mathcal{B}$ (U), do not enter it. A parse with insertion keeps no
 threshold entry, so this paragraph asks nothing of it. Threshold entries are memo
 entries in all that follows: a stream drops them with the others (P), and a call
 looks its key up at its own position. A rule with `#stream` in its body is a
