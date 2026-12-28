@@ -119,6 +119,8 @@ func TestBudgetMeasuredConstructs(t *testing.T) {
 			strings.Repeat("a", n)},
 		{"stream", "@start\nrule main = xs:item* #stream $$\nrule item = x:[a-z]+ \";\" => text($x) + text($x) + text($x)\n",
 			strings.Repeat("abcdefg;", n)},
+		{"casts", "@start\nrule main = xs:item* $$ => map($xs, (e) => (e, list(e, e, e)).((node[[]node[string]], []node[[]node[string]])))\nrule item = x:\"a\"* \";\" => $x.(node[[]node[string]])\n",
+			strings.Repeat("aaaaaaaa;", n)},
 		{"recovery", "@start\nrule main = line* $$\nrule line = (item \";\") #recover(skip=[^;]* \";\")\nrule item = x:[a-z] => text($x) + text($x) + text($x)\n",
 			strings.Repeat("a;b1;", n)},
 	} {

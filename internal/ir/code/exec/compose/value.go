@@ -325,7 +325,6 @@ whether it had none before, and the first node gives n its range.`
 		b.Let("count", C("seq.len", L("kids")))
 		b.Var("j", TInt)
 		b.For("kids", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
-			b.Do("seq.step")
 			e := b.LetN([]string{"es", "ee", "has"}, C("seq.span", L("c"), L("kids"), L("j")))
 			b.If(e[2], func(b *Builder) {
 				b.If(Bin("||", L("first"), Bin("<", e[0], L("lo"))), func(b *Builder) { b.Set("lo", e[0]) })
@@ -338,8 +337,8 @@ whether it had none before, and the first node gives n its range.`
 	})
 	hull.Doc = `hull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
 gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
-of the build range of c (act.span) if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
-struct that holds one covers it.`
+of the build range of c (act.span) if none adds one. It counts no compute unit: the code that gathered the elements
+counts them. The value model does not show the range of a list or a tuple, but a struct that holds one covers it.`
 
 	enter := m.AddFunc("enter", []Param{P("c", THandle(action.Act)), P("items", seqT), P("i", TInt)}, []Type{TInt, TInt}, nil, func(b *Builder) {
 		r := b.LetN([]string{"rs", "re"}, C("act.span", L("c")))

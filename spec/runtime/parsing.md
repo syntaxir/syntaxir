@@ -440,8 +440,8 @@ The **cost** of a parse is the sum of the following:
 - the iterations of repetitions and the operators that an Operators Rule
   applies;
 - the size of the values that actions and predicates build, the strings
-  whose length `len` measures, and the elements that `map`, `filter`, `foldl`
-  and `foldr` visit;
+  whose length `len` measures, the elements that `map`, `filter`, `foldl`
+  and `foldr` visit, and the elements that casts examine;
 - the elements that a walk of a [run site](#run-sites) copies from the record
   it takes behind its own values (its suffix copies).
 
@@ -501,6 +501,7 @@ without limit controls counts no units.
 | A comparison of two strings by an action, a predicate or a binding | The length in bytes of the shorter operand |
 | `len` of a string, in either position unit | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
+| A [cast](../language/actions.md#casts) that examines the elements of a list or a tuple | 1 for each element it examines, those of the lists and tuples inside the value included |
 | A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
 | An entry of recovered errors taken where a result is stored (below) | 1 |
@@ -513,6 +514,15 @@ the rule's top call, nor convert the value to the rule's node type
 ([Entry Points](streaming.md#entry-points)), so it counts none of the events
 of that evaluation; the events of a call of the start rule inside the stream
 count as in an ordinary parse.
+
+A cast examines the elements of a list or a tuple in order, up to and including
+the first that its Type does not admit, and the elements inside an element when
+it examines that element. It examines none where every element is admitted, as
+for `[]_`, and none of a tuple with another number of elements than the Type
+has. It tries the alternatives of a join in the order written, up to the first
+that admits the value, and each examination counts. A unit counts before the
+element is examined, so the [compute
+limit](#cancellation-and-compute-limits) can stop a cast between two elements.
 
 A terminal that fails advances over nothing and counts nothing, and examining
 input without advancing counts nothing. Input that the parse advances over
@@ -1578,8 +1588,8 @@ The conditions below use these action expressions.
   whose cost the classifier counts in proportion to the size of the values it
   builds or examines: joining strings, converting a value to a string, building
   a list with `list`, `concat`, `map` or `filter`, visiting the elements of a
-  list with `foldl` or `foldr`, taking the length of a string value with `len`,
-  and comparing two strings. The size of a string is its number of characters,
+  list with `foldl` or `foldr`, examining the elements of a list with a cast,
+  taking the length of a string value with `len`, and comparing two strings. The size of a string is its number of characters,
   and the size of a list its number of elements; the elements themselves are
   shared, not copied. So `list` copies one element for each argument, which the
   grammar bounds; `concat`, `map` and `filter` copy the elements of the lists
@@ -1587,7 +1597,16 @@ The conditions below use these action expressions.
   fold visits each element of its list once, whatever its lambda does, so it
   counts as copying the elements of that list, as `filter` does, but it builds
   nothing from them: its value holds only what its initial value and the value
-  of its lambda hold; `len` of a string value is counted as copying all of it,
+  of its lambda hold; a cast counts as copying what it examines, though it
+  builds nothing: a cast to a list type whose element Type has no list type in
+  it counts as copying the elements of the list, and a cast to another Type
+  with a list type in it, as a list of lists or a tuple with a list, as copying
+  the whole value, where a list that the value holds several times counts each
+  time. A list type whose elements every value fits, as `[]_`, does not count as
+  a list type here, nor do the fields of a struct type or the value of a named
+  node type, which a cast does not examine, so a cast to a Type without another
+  list type is not a copying operation: it examines at most a constant number
+  of elements; `len` of a string value is counted as copying all of it,
   whatever the position unit, a conservative reading, since the engine can take
   some of these lengths in constant time, while `len` of a node or a list is
   not counted, since it takes constant time; the classifier tells a string
@@ -2966,7 +2985,8 @@ bound by these conditions, and has to say so.
    cost of one step by such action expressions as well, where an action expression may multiply
    quantities: a step costs at least a constant, whatever the type of the
    first parameter, a comparison of values
-   that are not ints and `len` of a string examine their operands, and a fold
+   that are not ints and `len` of a string examine their operands, a cast
+   examines the elements that it counts as copying, and a fold
    inside the lambda copies its own first parameter on each of its steps. A
    fold inside the lambda of a call over a list that is not bounded runs once
    for each element of that list, so the degree of its cost and of each copy

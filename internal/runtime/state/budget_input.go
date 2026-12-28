@@ -40,11 +40,6 @@ func (p *Parser) spendValue(int) {}
 // engine (spec/runtime/parsing.md#compute-units).
 func (p *Parser) spendMemo() {}
 
-// stepElem is seq.step: a step over an element of a list that an action expression makes (hull) or checks against
-// a type (elemsConform) is no event, so it counts nothing; the actions count the elements of the
-// lists they build by the units operations (spec/runtime/parsing.md#compute-units).
-func (p *Parser) stepElem() {}
-
 // CheckUnits is units.check. The engine checks each count as it makes it (BudgetControl.Charge), as
 // a parse may, so a check after the counts has nothing left to compare.
 func (p *Parser) CheckUnits() {}
