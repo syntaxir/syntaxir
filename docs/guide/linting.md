@@ -212,7 +212,10 @@ are the errors.
 
 `@linear` promises what the class Linear promises, and a parse with missing-token insertion is outside that promise:
 insertion keeps fewer memo results and records, so an editor parse that recovers by inserting tokens can cost more than
-linear time even in a grammar declared `@linear`. The exact rules are in [Declared Linear Cost](../../spec/language/grammar-files.md#declared-linear-cost).
+linear time even in a grammar declared `@linear`. One kind of left-recursive grammar can too, and the classifier does
+not report it: after an alternative failed, a later one starts the left-recursive rule at the same position, and the
+steps of that recursion read again what the failed alternative read. In `X = "ab" X "!" / L "z"` with
+`L = L [ab] / "a" / X "y"`, the cost on `ab` repeated n times and then `z` grows as n^2. The exact rules are in [Declared Linear Cost](../../spec/language/grammar-files.md#declared-linear-cost).
 
 ## From Go
 
