@@ -493,11 +493,16 @@ func (t *memoTable) retire(e *memoEntry) {
 // (advanceEntry), up to date, as the engine does (internal/runtime/state/document_ops.go): it places
 // the value under the entry's shift (record 082), and the entry keeps the shifted value, so that a
 // later hit in the same parse returns the same one. No node of the value changes, so the trees of
-// earlier parses keep their positions, and none is visited. It always reports true: the values of
+// earlier parses keep their positions, and none is visited. The values of
 // Parse are nodes and basic values, whose positions every backend brings up to date
 // (spec/runtime/documents.md#reuse-model). Placing the shift is one step of the Document's work,
 // which a parse from scratch does not do (placeStep); an entry without a value has nothing to place.
+// It reports false, and places nothing, only for an entry that the top call does not reuse
+// (evaluatesTop).
 func (p *Parser) documentMove(e *memoEntry) bool {
+	if p.evaluatesTop(e.rule, e.ok, e.end) {
+		return false
+	}
 	if x := e.x; x != nil && x.shift != 0 {
 		if e.node != nil {
 			e.node = p.placeStep(e.node, x.shift)
@@ -591,15 +596,15 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 		}
 	}()
 	first := d.firstPass()
-	p, n, err := d.runNodePass(o, first, nil, nil, &last)
+	p, n, err := d.runNodePass(o, first, nil, nil, checkpoints{}, &last)
 	if strictErr := d.fallsBack(first, p, err); strictErr != nil {
 		// The strict pass failed with a syntax error: it is complete, and the recovery pass runs from
 		// fresh state on the recovery memo. The memory that the strict pass held, apart from what the
 		// Document retains, is no longer reachable.
-		units := p.endPassUnits()
+		units, resume := p.endPassUnits(), p.takeCheckpoints()
 		p.releaseObservation()
 		o.control.releasePass()
-		p, n, err = d.runNodePass(o, passRecovery, strictErr, units, &last)
+		p, n, err = d.runNodePass(o, passRecovery, strictErr, units, resume, &last)
 		var keep bool
 		if err, keep = passOutcome(strictErr, err); !keep {
 			n = nil
@@ -659,11 +664,12 @@ func (d *documentState) fallsBack(k passKind, p *Parser, err error) *sxirvalue.S
 
 // runNodePass runs the pass of the kind k of a Node parse of the Document with the options o, and
 // returns its parser, its value if it matched the whole input and its error. The recovery pass
-// follows a strict pass that failed with strictErr and whose counter ended as prev: it continues the
+// follows a strict pass that failed with strictErr, whose counter ended as prev and which recorded the
+// checkpoint that resume holds, if any (takeCheckpoints): it resumes from it, continues the
 // counter, reads the strict memo and returns strictErr when the missing-token limit stops it, which
 // drops the recovery memo alone. last is set to the parser once its counter runs. A pass that any
 // other stop ends drops the memos of both passes, as the stop ends the parse.
-func (d *documentState) runNodePass(o parseOptions, k passKind, strictErr *sxirvalue.SyntaxError, prev *passUnits, last **Parser) (p *Parser, n *valueimpl.Node, err error) {
+func (d *documentState) runNodePass(o parseOptions, k passKind, strictErr *sxirvalue.SyntaxError, prev *passUnits, resume checkpoints, last **Parser) (p *Parser, n *valueimpl.Node, err error) {
 	root := d.root.forPass(o, k)
 	p = &Parser{unit: d.unit, MaxDepth: o.maxDepth}
 	p.setControl(o.control)
@@ -683,6 +689,7 @@ func (d *documentState) runNodePass(o parseOptions, k passKind, strictErr *sxirv
 		memo, runs, runGen = &r.memo, &r.runs, &r.runGen
 		p.strictMemo = &d.memo
 		p.StrictError = strictErr
+		p.ckpt = resume
 	}
 	p.memo = *memo
 	p.edits, p.gen = d.edits, uint32(len(d.edits))
@@ -737,7 +744,8 @@ func (d *documentState) runNodePass(o parseOptions, k passKind, strictErr *sxirv
 		p.startUnits(o)
 	}
 	*last = p
-	v, ok := p.Call(root.forParse(p), 0)
+	p.keepCheckpoints(root, k == passStrict && d.recovers)
+	v, ok := p.callTop(root)
 	p.Control.Check()
 	p.endUnits(!ok || p.Pos != p.n)
 	if p.units.memo != nil {

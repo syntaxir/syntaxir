@@ -107,20 +107,40 @@ func (p *Parser) keepCheckpoints(r *Rule, recovers bool) {
 }
 
 // resumeAt makes q, the parser of the recovery pass after the strict pass on p, resume the top call
-// of its start rule from the checkpoint that p recorded, if an element of the streaming repetition
-// matched before the strict pass failed, and leaves p without it. It returns the commit point, or -1
-// when the recovery pass starts at the beginning of the input.
+// of its start rule from the checkpoint that p recorded (takeCheckpoints), and leaves p without it. It
+// returns the commit point, or -1 when the recovery pass starts at the beginning of the input.
 func (q *Parser) resumeAt(p *Parser) int {
+	c := p.takeCheckpoints()
+	if c.ck == nil {
+		return -1
+	}
+	q.ckpt = c
+	return c.ck.pos
+}
+
+// takeCheckpoints returns the state from which the recovery pass after the strict pass on p resumes
+// the top call of its start rule, and leaves p without it: that of the checkpoint that p recorded, if
+// an element of the streaming repetition matched before the strict pass failed, and otherwise the
+// zero state, with which the recovery pass starts at the beginning of the input.
+func (p *Parser) takeCheckpoints() checkpoints {
 	c := p.ckpt
 	p.ckpt = checkpoints{}
 	if c.ck == nil || c.ck.count == 0 {
-		return -1
+		return checkpoints{}
 	}
 	c.ck.next, c.ck.nextSlot = 0, 0
 	c.mode = checkpointResume
 	c.kept = p.strictKept(c.ck)
-	q.ckpt = c
-	return c.ck.pos
+	return c
+}
+
+// evaluatesTop reports whether the call at the position that found the memo entry of the rule of ID
+// rule, a success (ok) that ends at end or a failure, evaluates the rule instead of reusing the entry:
+// it is the top call of the start rule of a strict pass of a Document that keeps checkpoints, and the
+// entry is no success that reaches the end of the input, which the parse needs. The evaluation
+// records the checkpoint that the recovery pass resumes from (spec/runtime/documents.md#recovery).
+func (p *Parser) evaluatesTop(rule int32, ok bool, end int32) bool {
+	return p.ckpt.mode == checkpointRecord && int(rule) == p.ckpt.start && p.Depth == 0 && p.Pos == 0 && !(ok && int(end) == p.n)
 }
 
 // strictKept returns the memory of the strict pass on p that the checkpoint ck keeps reachable for
@@ -331,6 +351,20 @@ func (q *TParser) keepStrictPass(p *TParser) {
 		n = saturatingAdd(n, c.memExt.MemoryBytes())
 	}
 	q.ckpt.kept = saturatingAdd(q.ckpt.kept, n)
+}
+
+// takeTypedCheckpoints is takeCheckpoints for a typed parse of a Document, whose strict memo keeps
+// the parser of the strict pass: the state counts, besides the checkpoint, the storage of the values
+// that the pass built in the arenas of p, when the checkpoint holds a value. The chunks of ext stay
+// attached in the recovery pass, whose count goes on with them.
+func (p *TParser) takeTypedCheckpoints() checkpoints {
+	r := p.takeCheckpoints()
+	c := p.Control.memoryControl()
+	if r.ck == nil || c == nil || c.memT != p || !r.ck.holdsValues() {
+		return r
+	}
+	r.kept = saturatingAdd(r.kept, p.valueBytes())
+	return r
 }
 
 // keepCheckpoints is Parser.keepCheckpoints for the typed rule r.
