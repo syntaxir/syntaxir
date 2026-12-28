@@ -31,7 +31,7 @@ var (
 )
 
 // growthShapes are the shapes of growthGrammar.
-var growthShapes = []string{"steps", "later", "reads"}
+var growthShapes = []string{"steps", "later", "reads", "leaders"}
 
 // growthGrammar returns a small grammar with a left-recursion cycle and several rules on it, in a
 // random order, whose start rule is main. The shapes put together what a growth can evaluate after
@@ -42,7 +42,8 @@ var growthShapes = []string{"steps", "later", "reads"}
 //   - "later": a rule that grows tries an alternative that scans after its left call, and then others
 //     that make a left call after a lookahead, an option or a predicate;
 //   - "reads": as "steps", with an alternative whose predicates read captures and whose first call
-//     the path into the growth shares.
+//     the path into the growth shares;
+//   - "leaders": two leaders that call each other, one of which can scan and fail in its steps.
 func growthGrammar(r *rand.Rand, shape string) string {
 	pick := func(of ...string) string { return of[r.IntN(len(of))] }
 	var rules []string
@@ -112,6 +113,31 @@ func growthGrammar(r *rand.Rand, shape string) string {
 		}
 		rule("R", shuffled(`"n"`, pick("", "T ", "T ", "P ")+`X "*"`)...)
 		rule("V", `"c" W`, pick(`"b" X`, `"b" X`, `"-" X`))
+	case "leaders":
+		main = "L $$"
+		tail := func() string {
+			return pick(`"a"`, `"b"`, `"c"`, `"y"`, `"z"`, `"w"`, `[ab]`, `[bc]`, `"b"?`, `"b" "z"`)
+		}
+		seed := func() string { return pick(`"a"`, `"a"`, `"x"`, `"c"`, `"s"`) }
+		read := pick("", "", "", "T ") + "L " + tail()
+		if r.IntN(4) == 0 {
+			read = "M"
+			rule("M", "L "+tail(), pick("Q ", "L ")+tail())
+		}
+		alts := []string{"Q " + tail(), seed()}
+		if r.IntN(2) == 0 {
+			alts = append(alts, "L "+tail())
+		}
+		rule("L", shuffled(alts...)...)
+		alts = []string{"Q " + tail(), read}
+		if r.IntN(2) == 0 {
+			alts = append(alts, seed())
+		}
+		if r.IntN(4) == 0 {
+			alts = append(alts, `Q R "!"`)
+		}
+		rule("Q", shuffled(alts...)...)
+		rule("R", pick(`"a" [ab]*`, `"b" [ab]*`, "[ab]+", `"c"+`))
 	}
 	rule("T", `"-"?`)
 	rule("P", pick(`"c"?`, `"b"?`))
@@ -126,7 +152,7 @@ func growthGrammar(r *rand.Rand, shape string) string {
 func growthInputs() []func(n int) string {
 	var in []func(n int) string
 	for _, unit := range []string{"a", "b", "x", "ab", "az", "aba", "ax", "-", "c", "cb", "-cb", "-c", "c-"} {
-		for _, prefix := range []string{"", "x"} {
+		for _, prefix := range []string{"", "x", "z"} {
 			for _, end := range []string{"", "z", "n", "a"} {
 				in = append(in, func(n int) string { return prefix + strings.Repeat(unit, n/len(unit)) + end })
 			}
@@ -139,10 +165,11 @@ func growthInputs() []func(n int) string {
 // is a little above that of an ordinary parse (complexitytest.StepsTraced).
 func tracedCost(p *engine.Parser, input string) (uint64, error) {
 	var used uint64
+	counted := false
 	_, err := p.Parse(input, engine.WithBackend(engine.Bytecode), engine.WithLimits(runtime.Limits{Compute: complexitytest.Cap}),
 		engine.WithTrace(func(e engine.TraceEvent) {
 			if c := state.TraceParser(e).Control; c != nil {
-				used = c.Used
+				used, counted = c.Used, true
 			}
 		}))
 	var one *value.SyntaxError
@@ -153,6 +180,9 @@ func tracedCost(p *engine.Parser, input string) (uint64, error) {
 	}
 	if err != nil && !errors.As(err, &one) && !errors.As(err, &many) {
 		return 0, err
+	}
+	if !counted {
+		return 0, errors.New("the traced parse reports no units")
 	}
 	return used, nil
 }
@@ -210,13 +240,19 @@ func classifyParsed(t *testing.T, g *ast.Grammar) *complexity.Complexity {
 	return c
 }
 
+// refusedLeaders is the number of refused grammars with two leaders that TestGrowthSearch measures.
+const refusedLeaders = 100
+
 // TestGrowthSearch measures the generated grammars that the classifier calls linear: the cost of
 // none grows faster than its input. To show that the search finds what it looks for, it also
 // measures the grammars that are called linear only without one of the rules of SetGrowthHook, in
-// the shape that the rule is about, and requires some whose cost grows faster.
+// the shape that the rule is about, and requires some whose cost grows faster. More than one rule
+// refuses the quadratic grammars with two leaders, so for that shape it measures refused grammars
+// instead, and requires that the shape makes quadratic ones.
 func TestGrowthSearch(t *testing.T) {
+	// The search compares the units that parses count, and only budget controls count them.
 	if !state.BudgetControlsEnabled {
-		t.Skip("the reference build has no compute limit")
+		t.Skip("budget controls are unavailable in the reference build")
 	}
 	r := rand.New(rand.NewPCG(*growthSeed, 1))
 	seen := map[string]bool{}
@@ -235,11 +271,17 @@ func TestGrowthSearch(t *testing.T) {
 			}
 			continue
 		}
-		restore := complexity.SetGrowthHook(shape, false)
-		class := classifySearched(t, src).Class
-		restore()
-		if class != complexity.ClassLinear {
-			continue
+		if shape == "leaders" {
+			if missed[shape] == refusedLeaders {
+				continue
+			}
+		} else {
+			restore := complexity.SetGrowthHook(shape, false)
+			class := classifySearched(t, src).Class
+			restore()
+			if class != complexity.ClassLinear {
+				continue
+			}
 		}
 		missed[shape]++
 		if growsFaster(t, src) != "" {
@@ -247,9 +289,9 @@ func TestGrowthSearch(t *testing.T) {
 		}
 	}
 	for _, shape := range growthShapes {
-		t.Logf("%s: %d linear; %d more without the rule, of which %d grow faster than the input", shape, linear[shape], missed[shape], found[shape])
+		t.Logf("%s: %d linear; %d refused ones measured, of which %d grow faster than the input", shape, linear[shape], missed[shape], found[shape])
 		if linear[shape] < 20 || found[shape] < 3 {
-			t.Errorf("%s: %d linear grammars and %d that only the rule refuses with reason, want at least 20 and 3", shape, linear[shape], found[shape])
+			t.Errorf("%s: %d linear grammars and %d refused ones that grow faster than the input, want at least 20 and 3", shape, linear[shape], found[shape])
 		}
 	}
 }
