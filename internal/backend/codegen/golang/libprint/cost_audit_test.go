@@ -217,6 +217,17 @@ var countWrappers = []string{"unitsSized", "SkipUnits", "valueUnits", "UnitsSize
 // formSite stands for a count that the Go form of an operation makes itself, through a wrapper.
 const formSite = "the form"
 
+// formOneSite stands for a count of formSite that is one unit whatever the arguments of the operation.
+const formOneSite = "the form, of one unit"
+
+// formCount matches a count that a Go form makes through a wrapper, with the number that it counts.
+var formCount = regexp.MustCompile(`\bp\.(?:` + strings.Join(countWrappers, "|") + `)\(([^)]*)\)`)
+
+// countsOne reports whether each count that form makes itself is of one unit.
+func countsOne(form string) bool {
+	return !slices.ContainsFunc(formCount.FindAllStringSubmatch(form, -1), func(m []string) bool { return m[1] != "1" })
+}
+
 // countSites returns the count sites reachable from fns: the functions that call a wrapper or add to
 // the counter themselves, with formSite when fns holds a wrapper.
 func countSites(pkg *types.Package, callees map[*types.Func][]*types.Func, counts, counting map[*types.Func]bool, fns []*types.Func) map[string]bool {
@@ -275,6 +286,8 @@ var siteCost = map[string][]string{
 	"Parser.compareText": {action.QValueBytes},
 	"Parser.TextEqual":   {action.QValueBytes},
 	"Parser.rangeText":   {action.QValueBytes},
+	// The visit of one element (seq.step).
+	formOneSite: {""},
 }
 
 // unitsOps are the operations that count the logical compute units their contracts name, of the
@@ -332,11 +345,12 @@ func TestHostCostsMatchCharges(t *testing.T) {
 		if op.Kind != code.OpHost {
 			continue
 		}
-		found := false
+		found, one := false, true
 		var fns []*types.Func
 		for _, typed := range []bool{false, true} {
-			_, f, ok := opCallees(t, pkg, op, typed)
+			form, f, ok := opCallees(t, pkg, op, typed)
 			found = found || ok
+			one = one && countsOne(form)
 			fns = append(fns, f...)
 		}
 		if !found {
@@ -347,6 +361,10 @@ func TestHostCostsMatchCharges(t *testing.T) {
 			t.Errorf("%s reaches a count or a check of the counter but is not NoReturn", op.Name)
 		}
 		sites := countSites(pkg, callees, counts, counting, fns)
+		if sites[formSite] && one {
+			delete(sites, formSite)
+			sites[formOneSite] = true
+		}
 		if len(sites) == 0 || unitsOps[op.Name] {
 			continue
 		}

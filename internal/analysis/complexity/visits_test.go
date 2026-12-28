@@ -77,6 +77,10 @@ func visitCases() []visitCase {
 			class: poly, hook: "castVisits", input: nestedInput},
 		{name: "cast to an optional list on each level", src: nested("=> $v.(*" + list + ")"),
 			class: poly, hook: "castVisits", input: nestedInput},
+		{name: "cast to a join with a list on each level",
+			src: "@start\nrule main = r:r $$\nrule r = (\",\" a:r {len($a.([]int | " + list + ")) >= 0} => $a) / (xs:letter* => $xs)\n" +
+				"rule letter = [a-z]\n",
+			class: poly, hook: "castVisits", input: func(n int) string { return strings.Repeat(",", n) + strings.Repeat("a", n) }},
 		{name: "cast to a tuple of a list on each level", src: nested("=> foldl($v, list(($v, 1).((" + list + ", int))), (a, e) => a)"),
 			class: poly, hook: "castVisits", input: nestedInput},
 		{name: "cast of an outside list inside a map",
@@ -88,6 +92,28 @@ func visitCases() []visitCase {
 		{name: "cast of a list that holds one list many times",
 			src:   "@start\nrule main = l:\"b\"* \";\" x:\"a\"* => len(map($l, (q) => $x).([]" + list + "))\n",
 			class: poly, hook: "castVisits", input: two},
+		// No lambda copies anything here, and the operand of the cast, outside the lambdas or inside
+		// one, has more elements than the input, or a number of them that the classifier does not know.
+		{name: "cast of a list that holds itself once for each element",
+			src:   "@start\nrule main = l:\"a\"* => map($l, (e) => $l).([]" + list + ")\n",
+			class: poly, hook: "castVisits", input: one},
+		{name: "cast of a list that holds a value of no known size many times",
+			src: "@start\nrule main = l:\"b\"* \";\" v:r => len(map($l, (q) => $v).([]" + list + "))\n" +
+				"rule r = (\"(\" v:r => list($v, $v)) / (x:\"a\"* => $x)\n",
+			class: unknown, hook: "castVisits", input: two},
+		{name: "cast inside a map of a list that holds itself once for each element",
+			src:   "@start\nrule main = xs:(l:\"a\"* \";\")* => len(map($xs, (e) => map(e.$l, (z) => e.$l).([]" + list + ")))\n",
+			class: poly, hook: "castVisits", input: func(n int) string { return strings.Repeat("a", n) + ";" }},
+		{name: "cast inside a map of a list that holds a value of no known size many times",
+			src: "@start\nrule main = xs:(l:\"b\"* \",\" v:r \";\")* => len(map($xs, (e) => map(e.$l, (z) => e.$v).([]" + list + ")))\n" +
+				"rule r = (\"(\" v:r => list($v, $v)) / (x:\"a\"* => $x)\n",
+			class: unknown, hook: "castVisits",
+			input: func(n int) string { return strings.Repeat("b", n) + "," + strings.Repeat("a", n) + ";" }},
+		// The value of a call that no capture names is a member of the node, and counts in its size.
+		{name: "cast of a node with the value of a call",
+			src: "@start\nrule main = x:(r \";\") => $x.(node[([]" + list + ", _)])\n" +
+				"rule r = l:\"a\"* => map($l, (e) => $l)\n",
+			class: poly, hook: "castVisits", input: func(n int) string { return strings.Repeat("a", n) + ";" }},
 
 		// Controls: the visits add up to at most a constant times the input.
 		{name: "list passed on without a visit", src: nested("=> $v"), class: linear, input: nestedInput},
@@ -156,6 +182,16 @@ func TestVisitClasses(t *testing.T) {
 // in it costs n^2 on a step, though the copy of the accumulator costs only n.
 func TestCastStepDegree(t *testing.T) {
 	c := visitClass(t, "@start\nrule main = l:\"b\"* \";\" x:\"a\"* => len(foldl(list(), $l, (acc, q) => concat(acc, list($x)).([]node[[]node[string]])))\n")
+	if got := max(c.Degree, c.WitnessedDegree); got != 3 {
+		t.Errorf("class %v, degree %d, want 3\ncauses %v", c.Class, got, c.Causes)
+	}
+}
+
+// TestCastNodeDegree checks that the size of a node counts the list of a repetition in it that no
+// capture names, and not only the values of the calls in the repetition.
+func TestCastNodeDegree(t *testing.T) {
+	c := visitClass(t, "@start\nrule main = x:(r* \";\") => $x.(node[(node[[][]node[[]node[string]]], _)])\n"+
+		"rule r = l:\"a\"+ \",\" => map($l, (e) => $l)\n")
 	if got := max(c.Degree, c.WitnessedDegree); got != 3 {
 		t.Errorf("class %v, degree %d, want 3\ncauses %v", c.Class, got, c.Causes)
 	}
