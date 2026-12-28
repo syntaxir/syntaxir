@@ -592,7 +592,10 @@ the scan-only rules it needs (R4) and not (R4′). For the covered rules it need
 (R4′), which the records of their sites give. For the threshold rules that are
 not scan-only it needs (R4′), which that proof derives from threshold entries
 that no implementation keeps, so for them the lemma covers the parses of no
-implementation.
+implementation. It asks this of a recognition as of a parse that builds values.
+Records alone give (R4′) for the threshold rules only in the parses without values
+that *Values and (R4′)* in that [Setting](linear-cost.md#setting) names, and the
+lemma claims nothing of a grammar from them.
 
 *Proof.* A **start** of a leaf rule $\rho$ is a position, a level restriction and
 a combination of the values of the variables that $\rho$ reads in $G$; for a
