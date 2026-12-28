@@ -42,8 +42,8 @@ func addRuns(m *Module) {
 		b.If(F(exec.Budget), func(b *Builder) { b.Do("budget.freeEnd", L("fm")) })
 	}
 
-	start := m.AddFunc("runStart", []Param{P("r", run), P("site", TInt), P("min", TInt), P("max", TInt), P("shiftable", TBool)}, nil, feats, func(b *Builder) {
-		b.Do("run.init", r, L("site"), L("min"), L("max"), L("shiftable"))
+	start := m.AddFunc("runStart", []Param{P("r", run), P("site", TInt), P("min", TInt), P("max", TInt), P("shiftable", TBool), P("seeded", TBool)}, nil, feats, func(b *Builder) {
+		b.Do("run.init", r, L("site"), L("min"), L("max"), L("shiftable"), L("seeded"))
 		// Whole: the record of this repetition at this position that this parse made, or that the parse
 		// before made of the same text.
 		b.If(C("run.takeHere", r), func(b *Builder) { b.Return() })
@@ -72,7 +72,8 @@ parse made, or that the parse before made of the same text; or else, when exactl
 delta came since the parse before, the record of that parse here when the position is at most a, or at
 the position less delta when it is at least b + delta. Between them no record is taken. shiftable tells
 whether the values of the elements hold no position, so that the run may reuse old elements that the
-edit moved.`
+edit moved; seeded tells whether an element may read the current result of a growth that is open where
+the element starts, which runFinish asks.`
 
 	more := m.AddFunc("runMore", []Param{P("r", run)}, []Type{TBool}, feats, func(b *Builder) {
 		b.Return(And(Not(field("done")), Bin("||", Lt(field("max"), Int(0)), Lt(field("count"), field("max")))))
@@ -226,9 +227,13 @@ call, and records the element if it matched.`
 
 	finish := m.AddFunc("runFinish", []Param{P("r", run)}, nil, feats, func(b *Builder) {
 		b.If(Bin("||", Lt(field("count"), C("run.minimum")), Not(C("run.clean", r))), func(b *Builder) { b.Return() })
+		// Only an element of a seeded repetition can read a growth that is open where the run resumes, and
+		// one that does reads there what it grew itself where it was recorded.
+		b.If(And(field("seeded"), C("run.readSeed", r)), func(b *Builder) { b.Return() })
 		b.Do("run.record", r)
 	})
 	finish.Doc = `runFinish records the run r of a repetition that matched, for the rest of this parse and the next one,
-unless it has fewer elements than the least a Document records, a recovered error remains, or a call in it
-read the current result of a growth.`
+unless it has fewer elements than the least a Document records, an element recovered an error or depends
+on the insertion of a missing token, or the repetition is seeded and a call in the run read the current
+result of a growth.`
 }

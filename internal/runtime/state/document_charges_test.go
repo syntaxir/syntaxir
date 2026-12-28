@@ -586,7 +586,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		p.Edits, p.Gen = []DocEdit{{Start: 100, End: 101}}, 1
 		p.LastRuns[RunKey{Site: 1}].gen = 0
 		var r RunState
-		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true); p.RunBegin(&r) }); got != 0 || len(r.Old) != 1000 {
+		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true, false); p.RunBegin(&r) }); got != 0 || len(r.Old) != 1000 {
 			t.Fatalf("charged %d, took over %d elements", got, len(r.Old))
 		}
 		if _, ok := p.LastRuns[RunKey{Site: 1}]; ok {

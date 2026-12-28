@@ -1726,7 +1726,7 @@ host op ctx.readsBegin(c Ctx)
   cost <= 0
   contract:
     // Starts the note of whether the evaluation of the call of the context state c reads the current result of
-    // a growth, as run.clean counts the reads, and sets the note of the enclosing evaluation aside in c.
+    // a growth, as run.readSeed counts the reads, and sets the note of the enclosing evaluation aside in c.
 
 host op memo.keepRead(e Entry)
   component memo
@@ -1756,19 +1756,20 @@ host op ctx.replayRead(e Entry)
   features document
   cost <= 0
   contract:
-    // Counts the reuse of the entry e as a read of the current result of a growth, for run.clean and the note
+    // Counts the reuse of the entry e as a read of the current result of a growth, for run.readSeed and the note
     // of the evaluation in progress, if memo.keepRead recorded one with e.
 
-host op run.init(r Run, site int, min int, max int, shiftable bool)
+host op run.init(r Run, site int, min int, max int, shiftable bool, seeded bool)
   component runs
   reads runs, growth, pos, recovered
   writes runs
   features document
   cost <= 0
   contract:
-    // Starts the run r of the repetition site at the position: its fields are the zero values except min, max
-    // and shiftable, j is -1, editStart and editEnd are the greatest int; it has no old run and no new
-    // elements. It notes the recovered errors and the reads of growing results so far, for run.clean.
+    // Starts the run r of the repetition site at the position: its fields are the zero values except min, max,
+    // shiftable and seeded, j is -1, editStart and editEnd are the greatest int; it has no old run and no new
+    // elements. It notes the recovered errors so far, for run.clean, and the reads of growing results, for
+    // run.readSeed.
 
 host op run.takeHere(r Run) bool
   component runs
@@ -1909,13 +1910,21 @@ host op run.add(r Run, after bool, start int, end int, from int, examined int, f
 
 host op run.clean(r Run) bool
   component runs
-  reads runs, growth, recovered
+  reads runs, recovered
   features document
   cost <= 0
   contract:
-    // Reports whether, since run.init(r), no recovered error remains and no call read the current result of
-    // a growth, directly or by reusing a result that read one, even of a growth that started and ended within
-    // the run.
+    // Reports whether, since run.init(r), no recovered error remains and no element depends on the insertion
+    // of a missing token.
+
+host op run.readSeed(r Run) bool
+  component runs
+  reads runs, growth
+  features document
+  cost <= 0
+  contract:
+    // Reports whether, since run.init(r), a call read the current result of a growth, directly or by reusing
+    // the result of an entry whose evaluation read one, even of a growth that started and ended within the run.
 
 host op run.minimum() int
   component runs
@@ -1995,6 +2004,23 @@ host op run.setShiftable(r Run, x bool)
   cost <= 0
   contract:
     // Sets the field shiftable of the run r to x.
+
+host op run.seeded(r Run) bool
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns the field seeded of the run r: Whether an element may read the current result of a growth that is open where the element starts.
+
+host op run.setSeeded(r Run, x bool)
+  component runs
+  reads runs
+  writes runs
+  features document
+  cost <= 0
+  contract:
+    // Sets the field seeded of the run r to x.
 
 host op run.count(r Run) int
   component runs

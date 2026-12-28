@@ -386,40 +386,52 @@ func (c *computer) succeeding(cyclic []bool, ins bool) {
 // its prefix operators, and, when some operand is nullable (NullableIns if ins), its infix and postfix
 // operators: an operand that matched empty leaves them to be tried where the rule started.
 func (c *computer) leftCalls(n core.Node, acc []int, ins bool) []int {
+	c.atStart(n, ins, func(x core.Node) {
+		if k, ok := c.callee(x); ok {
+			acc = append(acc, k)
+		}
+	})
+	return acc
+}
+
+// atStart calls f for each call and each repetition that n may evaluate before it consumes input, in
+// the order of leftCalls, which describes the walk; a repetition comes before what its element
+// evaluates.
+func (c *computer) atStart(n core.Node, ins bool, f func(core.Node)) {
 	c.control.Poll()
 	switch n := n.(type) {
 	case *core.Call, *core.Nest:
-		k, _ := c.callee(n)
-		return append(acc, k)
+		f(n)
 	case *core.Seq:
 		for _, it := range n.Items {
-			acc = c.leftCalls(it, acc, ins)
+			c.atStart(it, ins, f)
 			if !c.nullable(it, ins) {
 				break
 			}
 		}
 	case *core.Choice:
 		for _, alt := range n.Alts {
-			acc = c.leftCalls(alt.Body, acc, ins)
+			c.atStart(alt.Body, ins, f)
 			if c.alwaysSucceeds(alt.Body, ins) {
 				break
 			}
 		}
 	case *core.Repeat:
+		f(n)
 		if n.Max != 0 {
-			acc = c.leftCalls(n.Body, acc, ins)
+			c.atStart(n.Body, ins, f)
 		}
 	case *core.Recover:
-		acc = c.leftCalls(n.Body, acc, ins)
+		c.atStart(n.Body, ins, f)
 		if !c.alwaysSucceeds(n.Body, ins) {
-			acc = c.leftCalls(n.Skip, acc, ins)
+			c.atStart(n.Skip, ins, f)
 		}
 	case *core.OperatorsRule:
 		if n.Skip != nil {
-			acc = c.leftCalls(n.Skip.Body, acc, ins)
+			c.atStart(n.Skip.Body, ins, f)
 		}
 		for _, l := range n.Operands {
-			acc = c.leftCalls(l.Body, acc, ins)
+			c.atStart(l.Body, ins, f)
 			if c.alwaysSucceeds(l.Body, ins) {
 				break
 			}
@@ -429,15 +441,14 @@ func (c *computer) leftCalls(n core.Node, acc []int, ins bool) []int {
 		nullOperand := slices.ContainsFunc(n.Operands, func(l *core.OpLine) bool { return c.nullable(l.Body, ins) })
 		for _, op := range n.Ops {
 			if op.Kind == "prefix" || nullOperand {
-				acc = c.leftCalls(op.Line.Body, acc, ins)
+				c.atStart(op.Line.Body, ins, f)
 			}
 		}
 	case *core.Opt, *core.Look, *core.Text, *core.Drop, *core.Capture, *core.Label, *core.Stream, *core.Terminal:
 		for _, x := range core.Children(n) {
-			acc = c.leftCalls(x, acc, ins)
+			c.atStart(x, ins, f)
 		}
 	}
-	return acc
 }
 
 // alwaysSucceeds reports a proof that n cannot fail, at any position, in a parse with token

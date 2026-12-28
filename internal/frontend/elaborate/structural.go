@@ -30,4 +30,5 @@ func (structural) RunSite(*ast.Repeat) int            { return 0 }
 func (structural) EnvFree(int) bool                   { return false }
 func (structural) Resumable(ast.Expr) bool            { return false }
 func (structural) Positional(ast.Expr) bool           { return false }
+func (structural) Seeded(*ast.Repeat) bool            { return false }
 func (structural) MissingTokens() bool                { return false }

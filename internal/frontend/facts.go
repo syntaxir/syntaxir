@@ -23,8 +23,9 @@ type FactSource interface {
 	// Errors returns the structural errors of the module m of the rules defs, in the order of the
 	// facts; with bindings, a binding inside left recursion is an error too.
 	Errors(am *pass.AnalysisManager[*core.Module], m *core.Module, defs []*ast.RuleDef, bindings bool) diagnostic.ErrorList
-	// Sites numbers the sites of the module m of prog's rules with the rule flags of prog.
-	Sites(m *core.Module, prog *check.Model, control *cancel.Control) check.Sites
+	// Sites numbers the sites of the module m of prog's rules with the rule flags of prog, and finds
+	// its seeded repetitions from the facts that am holds of m.
+	Sites(am *pass.AnalysisManager[*core.Module], m *core.Module, prog *check.Model, control *cancel.Control) check.Sites
 }
 
 // Check checks g into its semantic model (check.CheckCanonical) with the rule facts and the site
@@ -123,7 +124,7 @@ func checkCanonical(g *ast.Grammar, s *Structural, opts check.Options, flags []c
 	if rec := prog.Checker().ValueRecord(); rec != nil {
 		recordTypes(s.Module, rec, core.SetType)
 	}
-	return NewResult(prog, g, facts.Sites(s.Module, prog, control)), s, nil
+	return NewResult(prog, g, facts.Sites(s.Analyses, s.Module, prog, control)), s, nil
 }
 
 // recordTypes records on the structural module m of a program whose types check the checked types

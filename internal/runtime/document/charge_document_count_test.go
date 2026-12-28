@@ -4,6 +4,7 @@ package document_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
@@ -17,7 +18,8 @@ import (
 // memoization of a rule at a position and evaluates the rule again at the next call there, and it
 // memoizes no transient rule, while a Document stores every evaluation and memoizes the transient rules
 // too. Every other grammar counts the same total in both.
-var documentCountsBelowFresh = map[string]bool{"left recursion": true, "deferred memoization": true, "transient rule": true}
+var documentCountsBelowFresh = map[string]bool{"left recursion": true, "deferred memoization": true, "transient rule": true,
+	"list of left recursion": true, "list of left recursion twice": true}
 
 var documentCountCases = []struct{ name, grammar, input string }{
 	{"literal", "rule main = \"abcd\"+", "abcdabcd"},
@@ -25,6 +27,10 @@ var documentCountCases = []struct{ name, grammar, input string }{
 	{"repeat or class", "rule main = [a-z]#repeat(5,) / [a-z]*", "abc"},
 	{"rules", "rule main = item (\",\" item)* $$\nrule item = word / num\nrule word = [a-z]+\nrule num = [0-9]+", "ab,12,c"},
 	{"left recursion", "rule main = expr $$\nrule expr = expr \"+\" term / term\nrule term = [0-9]+", "1+2+3"},
+	// The repetition is recorded, and in the second grammar the second alternative resumes the run that
+	// the first recorded.
+	{"list of left recursion", "rule main = stmt* $$\nrule stmt = expr \";\"\nrule expr = expr \"+\" term / term\nrule term = [0-9]+", strings.Repeat("1+2;", 17)},
+	{"list of left recursion twice", "rule main = stmt* \"!\" / stmt* $$\nrule stmt = expr \";\"\nrule expr = expr \"+\" term / term\nrule term = [0-9]+", strings.Repeat("1+2;", 17)},
 	{"recovery", `rule main = ("a" @error("need a") #recover(skip=.))* $$`, "aab"},
 	// r calls only a leader, which every parse memoizes at once, so that r's second call evaluates r's
 	// body again only where the first call stored no result.

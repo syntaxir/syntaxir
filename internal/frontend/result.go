@@ -130,6 +130,10 @@ func (r *Result) RunSite(e *ast.Repeat) int { return r.sites.Run[e] }
 // value use the next number.
 func (r *Result) ScanSite(e *ast.Repeat) int { return r.sites.Scan[e] }
 
+// Seeded reports whether an element of the repetition e may read the current result of a growth that
+// is open where the element starts (elaborate.Program).
+func (r *Result) Seeded(e *ast.Repeat) bool { return r.sites.Seeded[e] }
+
 // EnvFree reports whether the skip-run or run site is free of the environment: its records are
 // kept by position alone, and a walk that reuses one keeps its own environment. Otherwise the
 // records are keyed by the environment too, and a walk that reuses one takes its end environment.

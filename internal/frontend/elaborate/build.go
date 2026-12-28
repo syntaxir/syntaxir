@@ -894,7 +894,7 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 	// reparse reuses them does not depend on the projection.
 	if n.Site == 0 && (stream || build || !singleChar(e.Expr)) && b.prog.Resumable(e.Expr) {
 		b.resumes++
-		n.Resume, n.Shiftable = b.resumes, !b.prog.Positional(e.Expr)
+		n.Resume, n.Shiftable, n.Seeded = b.resumes, !b.prog.Positional(e.Expr), b.prog.Seeded(e)
 	}
 	es := s
 	if field != "" || check.ElementScoped(e.Expr) {

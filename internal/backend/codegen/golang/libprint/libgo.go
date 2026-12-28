@@ -874,6 +874,8 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 		return "p.runAdd(" + strings.Join(a, ", ") + ")", true
 	case "clean":
 		return "p.runClean(" + a[0] + ")", true
+	case "readSeed":
+		return "p.runReadSeed(" + a[0] + ")", true
 	case "minimum":
 		return "minRecordedRun", true
 	case "record":
