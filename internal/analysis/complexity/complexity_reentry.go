@@ -38,7 +38,8 @@ import (
 // only inside memoized calls, the bodies of the cycle evaluate theirs that way at the positions
 // that are the same in each step (fixedMemoized), and what follows the call of the leader
 // contains no scanning source, so that it examines again no more than a constant amount of the
-// input that the alternative examined.
+// input that the alternative examined, and the alternative takes the same steps when it runs again
+// at the position, in the body of its rule called there (readsStart).
 //
 // The call of the leader examines nothing that the alternative examined only on the paths of the
 // bodies of the cycle that reach the alternative again, or a left call of the cycle, at the
@@ -61,7 +62,7 @@ func (k *classifier) withoutReentry(u *unit) []contSpec {
 		return u.conts
 	}
 	cycle := k.an.Cycle[u.rule]
-	if !k.fixedMemoized(cycle) || !k.memoOnly(u.self[0].items[0], cycle) {
+	if !k.fixedMemoized(cycle) || !k.memoOnly(u.self[0].items[0], cycle) || startReadsOn && k.readsStart(u) {
 		return u.conts
 	}
 	// With the leader of the unit as the grower, leftWalk looks through the left calls of the
@@ -418,4 +419,157 @@ func (k *classifier) restBounded(paths []*cont) bool {
 		}
 	}
 	return true
+}
+
+// readsEarlier reports whether a later run of the alternative of u can take other steps than the
+// first after the calls and literals that the comparison removed from it as shared with a path
+// that ends where the alternative runs again (contSpec.ended). passed holds what the alternative
+// passes up to the last of them (leads).
+//
+// Where the removed calls consume input, the alternative runs again at the position after them,
+// where they match nothing. After them it evaluates the same expressions at the same position in
+// both runs, so it takes the same steps unless something that it reads differs. What can differ
+// is what depends on the input or the position before that point:
+//
+//   - The value of a capture that begins there, whether or not the capture is made: a capture
+//     before the alternative or around it, one that holds a removed call, one between removed
+//     calls, and one of each rule that the alternative looks into before the last removed call.
+//     Captures do not leave their rule, so a predicate or a binding of the alternative or of such
+//     a rule must read one for the steps to differ. An action cannot make a rule fail.
+//   - Whether ^ or ^^ matches there.
+//
+// A variable has the same value in both runs unless a binding in the alternative gave it one that
+// read such a capture: a binding on the way from one run to the other stands before a left call of
+// the cycle, and the grammar is not accepted when the cycle reads the variable.
+func (k *classifier) readsEarlier(u *unit, passed map[core.Node]bool) bool {
+	alt := u.choice.Alts[u.index].Body
+	if names, _ := k.capturesBefore(u); k.readsCaptureOf(alt, passed, names) {
+		return true
+	}
+	for n := range passed {
+		switch n := n.(type) {
+		case *core.Anchor:
+			if n.Kind == core.BeginInput || n.Kind == core.BeginLine {
+				return true
+			}
+		case *core.Call:
+			if body := k.ruleBody(k.rules[n.Rule].Name); body != nil && k.readsCaptureOf(body, passed, nil) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// endedReadsOn makes committing refuse a path that reentryPaths ended (contSpec.ended) when the
+// comparison removed from it a call or literal that can consume input and the alternative reads
+// something before the end of it (readsEarlier). It is on by default; the variable is a test hook.
+var endedReadsOn = true
+
+// readsCaptureOf reports whether a predicate or a binding in n reads a capture that is named in
+// names or that passed holds.
+func (k *classifier) readsCaptureOf(n core.Node, passed map[core.Node]bool, names map[string]bool) bool {
+	early := maps.Clone(names)
+	if early == nil {
+		early = map[string]bool{}
+	}
+	core.Walk(n, func(n core.Node) {
+		if c, ok := n.(*core.Capture); ok && passed[n] {
+			early[c.Name] = true
+		}
+	})
+	if len(early) == 0 {
+		return false
+	}
+	reads := false
+	read := func(t core.ActionExpr) {
+		if s, ok := t.(*core.SlotRef); ok && early[s.Name] {
+			reads = true
+		}
+	}
+	core.Walk(n, func(n core.Node) {
+		k.control.Poll()
+		switch n := n.(type) {
+		case *core.Pred:
+			core.WalkActionExpr(n.Action, read)
+		case *core.BindNode:
+			core.WalkActionExpr(n.Action, read)
+		}
+	})
+	return reads
+}
+
+// readsStart reports whether the alternative of u can take other steps in a call of its rule at the
+// position where it runs than in the call that evaluates it now: what comes before the
+// alternative in its rule can consume input, so the two calls can start at different positions,
+// and a predicate or a binding of the alternative reads a capture that begins before it. In
+// x = c:"#"? (("c" &{$c != nil})? v ")" / r "+"), with r = "n" / x "*", v = "c" w / "b" x and a
+// scanning w, the call of x after "#" evaluates v after the c, and the call at the c, which the
+// growth of r makes, evaluates v at the c.
+func (k *classifier) readsStart(u *unit) bool {
+	names, consumes := k.capturesBefore(u)
+	return consumes && k.readsCaptureOf(u.choice.Alts[u.index].Body, nil, names)
+}
+
+// startReadsOn makes withoutReentry keep the paths that enter the growth again when the
+// alternative reads something before it that depends on where its rule started (readsStart). It
+// is on by default; the variable is a test hook.
+var startReadsOn = true
+
+// capturesBefore returns the names of the captures of the rule of the alternative unit u that
+// begin before the alternative on a path to it, and whether what comes before it can consume
+// input.
+func (k *classifier) capturesBefore(u *unit) (names map[string]bool, consumes bool) {
+	alt := u.choice.Alts[u.index].Body
+	names = map[string]bool{}
+	nothing := func(n core.Node) bool {
+		for {
+			c, ok := n.(*core.Capture)
+			if !ok {
+				return k.consumesNothing(n)
+			}
+			n = c.Body
+		}
+	}
+	add := func(n core.Node) {
+		consumes = consumes || !nothing(n)
+		core.Walk(n, func(n core.Node) {
+			if c, ok := n.(*core.Capture); ok {
+				names[c.Name] = true
+			}
+		})
+	}
+	var find func(n core.Node) bool
+	find = func(n core.Node) bool {
+		if n == alt {
+			return true
+		}
+		if s, ok := n.(*core.Seq); ok {
+			i := slices.IndexFunc(s.Items, find)
+			if i < 0 {
+				return false
+			}
+			for _, before := range s.Items[:i] {
+				add(before)
+			}
+			return true
+		}
+		if !slices.ContainsFunc(core.Children(n), find) {
+			return false
+		}
+		switch n := n.(type) {
+		case *core.Capture:
+			names[n.Name] = true
+		case *core.Repeat:
+			// An earlier iteration can come before the alternative.
+			consumes = true
+		}
+		return true
+	}
+	if body := k.ruleBody(u.rule); !find(body) {
+		// The alternative stands in a line of an Operators Rule.
+		add(body)
+		consumes = true
+	}
+	return names, consumes
 }

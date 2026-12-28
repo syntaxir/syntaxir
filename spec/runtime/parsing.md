@@ -2340,13 +2340,20 @@ The conditions below use these action expressions.
   alternative is committing for such a path when all of the following hold:
   the alternative makes no left call of the cycle and evaluates its scanning
   sources only inside calls that are memoized at the call and read no
-  variable; the bodies of the rules of the cycle evaluate in the same way
+  variable; when what comes before the alternative in its rule can consume
+  input, no predicate or binding in the alternative reads a capture that
+  begins there; the bodies of the rules of the cycle evaluate in the same way
   every scanning source that they can evaluate before a left call of a leader
   that they always evaluate, at positions that are the same in each step; and
   what follows the call of the leader, through every call of a rule whose body
   it ends, up to the end of the parse, contains no scanning source. The steps
   after the first then find those calls in the memo, and what follows the
-  call examines a bounded amount of the input. Otherwise the path is compared
+  call examines a bounded amount of the input. Without the condition on
+  captures the alternative could make other calls in the growth than before
+  it: in `X = c:"#"? (("c" &{$c != nil})? V ")" / R "+")` with
+  `R = "n" / X "*"`, `V = "c" W / "b" X`, `W = S S` and `S = [-cb#]*`, the call
+  of `X` at the `#` of `#c` calls `V` after the `c`, and the call at the `c`,
+  which the growth of `R` there makes, calls `V` at the `c`. Otherwise the path is compared
   as any other.
   When the path is left out, its paths through the bodies of the rules of the
   cycle take its place. They follow each call of a rule of the cycle that they
@@ -2365,7 +2372,24 @@ The conditions below use these action expressions.
   alternative can begin: where that call consumes input, the path reaches the
   alternative at the next position, which runs again there, as in
   `X = T U ")" / R "+"` with `R = "n" / T X "*"`, `T = "-"?`, `U = V V` and
-  `V = [-]*`. A word with which the alternative begins does not exclude such a
+  `V = [-]*`. It is not committing either when such a call or literal can
+  consume input and what the alternative does after it can depend on something
+  that comes before the end of the last of them, since that can differ when
+  the alternative runs again. This is the case when a predicate or a binding
+  in the alternative reads a capture that begins before that point, whether
+  before the alternative in its rule or inside it, when one in a rule that the
+  alternative calls before that point reads such a capture of that rule, and
+  when the alternative evaluates `^` or `^^` before that point. So
+  `X = c:T ("c" &{text($c) == "-"})? V ")" / R "+"` with
+  `R = "n" / T X "*"`, `T = "-"?`, `V = "c" W / "b" X`, `W = S S` and
+  `S = [-cb]*` is not committing: on `-c` the alternative calls `V` after the
+  `c`, and where it runs again after the `-` it calls `V` at the `c`. With
+  `"c"?` in place of the option it is. When none of the removed calls and
+  literals can consume input, they end at the position where the alternative
+  began, so a run of the alternative after them is one at that position, where
+  each of these reads, a position included, gives what it gave. `^^` counts
+  like `^`, although it can tell the two runs apart only at the beginning of
+  the input. A word with which the alternative begins does not exclude such a
   path once the path has consumed a character of the word: the path reaches
   the alternative at a later position, where the alternative runs again, as in
   `X = "aa" U ")" / R "+"` with `R = "n" / M X "*"`, `M = "a" / ""`, `U = V V`
