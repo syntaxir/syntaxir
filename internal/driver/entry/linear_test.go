@@ -144,6 +144,8 @@ func TestDeclaredLinearRewrites(t *testing.T) {
 	}{
 		{"restarted repetition", head + "@start\nrule main = (a / \"a\")* $$\nrule a = \"a\"* \"c\"\n", "restart"},
 		{"lookahead over a scan", head + "@start\nrule main = (\"a\" !rest)* \"a\"* $$\nrule rest = \"a\"* \"c\"\n", "lookahead"},
+		{"restarted repetition of a class", head + "@start\nrule main = (a / \"a\")* $$\nrule a = [a]* \"c\"\n", "restart"},
+		{"lookahead over a scan of a class", head + "@start\nrule main = (\"a\" !rest)* \"a\"* $$\nrule rest = [a]* \"c\"\n", "lookahead"},
 		{"recovery skip", head + "@start\nrule main = (x / \"a\")* $$\nrule x = (y #recover(skip=s)) \"c\"\nrule y = \"b\"\nrule s = [a]+\n", "skip"},
 		{"left-recursive rule", head + "@start\nrule main = (e \"q\" / \"x\")* $$\nrule e = e \"x\" / \"x\"\n", "regrowth"},
 		{"Operators Rule", head + "@start\nrule main = (e \"q\" / \"x\")* $$\nrule e = #operators {\n    operand \"x\"\n    level add { infix left \"\" }\n}\n", "regrowth"},
