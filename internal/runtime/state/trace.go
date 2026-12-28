@@ -204,7 +204,7 @@ func (p *Parser) CloseTrace() {
 func (p *Parser) tracedCall(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.TraceEnter(r, min)
 	p.Tr.direct = true
-	v, ok := p.Call(r, min)
+	v, ok := p.ThresholdCall(r, min)
 	p.TraceExit(v, ok)
 	return v, ok
 }

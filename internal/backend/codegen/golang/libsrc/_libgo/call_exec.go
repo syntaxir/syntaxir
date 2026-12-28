@@ -18,7 +18,8 @@ const minRecordedRun = 16
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
 // a left-recursion leader. A call that is also the entry of Document
 // parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
-// nodes an observed parse too (tracked).
+// nodes an observed parse too (tracked). It keeps no threshold entry and tests for none: a call of a
+// threshold rule, and a call that does not know its rule, is thresholdCall.
 //
 // Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, units.
 func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
@@ -36,10 +37,6 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
 		p.KeyUnits(r)
-	}
-	if p.ThresholdRule(r) {
-		v, ok = p.callThreshold(r, min)
-		return v, ok
 	}
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
@@ -194,6 +191,60 @@ func (p *TParser) firstCall(r *TRule) bool {
 		return false
 	}
 	return p.memo.first(p.Pos, s)
+}
+
+// ThresholdCall calls rule r at binding level min where r is a threshold rule or the caller does not
+// know that it is none: under the threshold policy if the parse keeps threshold entries of r
+// (rule.threshold), and as call does otherwise.
+//
+// Printed from Exec IR function thresholdCall of internal/ir/code/exec/compose, specialized for document, observe, units.
+func (p *Parser) ThresholdCall(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	if !p.ThresholdRule(r) {
+		v, ok = p.Call(r, min)
+		return v, ok
+	}
+	if p.Observation != nil {
+		v, ok = p.callTracked(r, min)
+		return v, ok
+	}
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
+		p.KeyUnits(r)
+	}
+	v, ok = p.callThreshold(r, min)
+	return v, ok
+}
+
+// thresholdCallBody calls rule r at binding level min where r is a threshold rule or the caller does not
+// know that it is none: under the threshold policy if the parse keeps threshold entries of r
+// (rule.threshold), and as call does otherwise.
+//
+// Printed from Exec IR function thresholdCall of internal/ir/code/exec/compose, specialized for document, observe, typed, units.
+func (p *TParser) thresholdCallBody(r *TRule, min int) (any, bool) {
+	var v any
+	var ok bool
+	if !p.ThresholdRule(r.Rule) {
+		v, ok = p.callBody(r, min)
+		return v, ok
+	}
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		p.KeyUnits(r.Rule)
+	}
+	v, ok = p.callThreshold(r, min)
+	return v, ok
 }
 
 // callThreshold calls the threshold rule r at binding level min in a parse that keeps threshold
@@ -680,7 +731,8 @@ copy:
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
 // a left-recursion leader. A call that is also the entry of Document
 // parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
-// nodes an observed parse too (tracked).
+// nodes an observed parse too (tracked). It keeps no threshold entry and tests for none: a call of a
+// threshold rule, and a call that does not know its rule, is thresholdCall.
 //
 // Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
 func (p *TParser) callBody(r *TRule, min int) (any, bool) {
@@ -698,10 +750,6 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
 		p.KeyUnits(r.Rule)
-	}
-	if p.ThresholdRule(r.Rule) {
-		v, ok = p.callThreshold(r, min)
-		return v, ok
 	}
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r) {
@@ -1083,7 +1131,7 @@ func (p *TParser) callObserved(r *TRule, min int) (any, bool) {
 	var ok bool
 	p.Observation.Enter(r.Name, p.Pos, min)
 	h := p.ExaminedBegin()
-	v, ok = p.callBody(r, min)
+	v, ok = p.thresholdCallBody(r, min)
 	x := p.ExaminedEnd(h)
 	p.Observation.Exit(ok, p.Pos, x)
 	return v, ok

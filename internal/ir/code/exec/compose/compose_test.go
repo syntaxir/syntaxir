@@ -650,6 +650,25 @@ func forEachCall(t *testing.T, test func(t *testing.T, mod *code.Module, f *code
 	}
 }
 
+// thresholdForms are the calls of callForms of a rule that may be a threshold rule.
+var thresholdForms = []struct {
+	name, fn string
+	on       []string
+}{
+	{"call", "thresholdCall", []string{exec.Budget}},
+	{"engine", "engineThresholdCall", []string{exec.Document, exec.Missing, exec.Budget}},
+}
+
+// forEachThresholdCall runs test for each of thresholdForms with its specialization.
+func forEachThresholdCall(t *testing.T, test func(t *testing.T, mod *code.Module, f *code.Func)) {
+	for _, c := range thresholdForms {
+		t.Run(c.name, func(t *testing.T) {
+			mod := Build()
+			test(t, mod, composition(t, mod, c.fn, c.on...))
+		})
+	}
+}
+
 // callAt calls the rule r at the position pos with the composition call specialized for on, and
 // returns its value and success.
 func callAt(t *testing.T, mod *code.Module, m *machine, f *code.Func, r *trule, pos int64) (any, bool) {
