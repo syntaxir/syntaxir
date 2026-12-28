@@ -87,6 +87,15 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   the jobs of a train first. A stack that edits the classifier
   is judged by its own copy: `train.sh` runs the train worktree's `hack/gate-levels.sh`.
   `train.sh land` accepts a gate whose levels cover those (`engine` covers `code`).
+- While one train is in its gate, the next can start: `train.sh stack <name> --on <train> <rev>...` stacks it on the exact
+  tip of the other instead of main. Each train keeps its own gate and its own Actions run, for its own commits, and they
+  land one after the other. The second lands only when main is the tip it was stacked on. When a train below it changes,
+  or main takes any other commit, it cannot land: stack it anew under a new name and gate it again. Use it when the first
+  is likely to land as it is.
+- After a landing that moves alpha-parsers (`--alpha-ref`), `train.sh land` takes an engine stack on it only with an
+  Actions run that tested that commit or a descendant: give the gate of a train stacked with `--on` the same
+  `--alpha-ref`, or a branch that contains it. Each landing passes the commit on in
+  `$SXIR_AGENT_STATE/gates/parsers/<tip of main>`; remove that file only when alpha-parsers drops the commit on purpose.
 - After a fix that changes only tests or test data, gate the new tip again: steps whose inputs are the same carry their
   pass from the earlier run, and the summary names that run. `train.sh land` checks each of them itself and records them in
   the LANDED line. Never edit the records in `gates/passes`. The rule is in
