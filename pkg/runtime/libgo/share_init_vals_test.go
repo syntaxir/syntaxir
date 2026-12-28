@@ -8,7 +8,11 @@ import (
 // TestSharedGrammarInitialValues checks that the rules of a recognizer grammar, whose rule table is
 // set before the variables of the grammar it shares tables with, key their memo entries by the
 // initial values of their variables like the rules of that grammar do: a call made before
-// any binding must find the entry made by a call after the same values were bound.
+// any binding must find the entry made by a call after the same values were bound. The grammars start
+// every parse from one environment: a recovery pass, which can run the rules of another grammar than its
+// strict pass, continues in the environment of the checkpoint, and the memory count takes the environment
+// in use for one that a binding made where it is not the initial one of the grammar (heldBytes,
+// checkpointBytes).
 func TestSharedGrammarInitialValues(t *testing.T) {
 	newRule := func(name string) *Rule { return &Rule{Name: name, Vars: []string{"s", "n", "ghost"}} }
 	base := NewGrammar(0)
@@ -19,6 +23,9 @@ func TestSharedGrammarInitialValues(t *testing.T) {
 	rec.Share(base)
 
 	for name, g := range map[string]*grammar{"base": base, "recognizer": rec} {
+		if g.initEnv == nil || g.initEnv != base.initEnv {
+			t.Errorf("%s: the initial environment is %p; want that of the base grammar, %p", name, g.initEnv, base.initEnv)
+		}
 		r := g.ruleByName("r")
 		want := []any{"x", 3, nil}
 		if !reflect.DeepEqual(r.initVals, want) {
