@@ -809,7 +809,8 @@ rules. Such a parse is an instance of $\mathcal{M}$:
 
 Which evaluations are long only chooses which outcomes to store, which the
 conditions leave free: whether an evaluation is long is known when it ends, it
-is a function of the steps that the evaluation took, and no step inside an
+is a function of the positions where its repetitions, skips, operands and applications of
+operators end, and no step inside an
 evaluation reads it. So the theorem holds of a parse that keeps threshold
 entries, with a table that holds them beside the other entries.
 
