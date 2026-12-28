@@ -316,14 +316,18 @@ entries at the two ends of the edit can stay, since an entry at $p$ examined a
 range $[l, h)$ with $l \le p \le h$: an entry kept unchanged has $h \le a$, so
 $p = a$ among the positions $a$ to $b$ that the edit decides, and an entry that
 moves has $l \ge b$, so $p = b$. They come to one slot when $b + \delta = a$, a
-deletion that inserts nothing. So one edit joins at most two slots. A store of
-a rule that a parse from scratch memoizes too, under a key that the slot holds,
-adds no entry, and by induction on the edits a slot holds at most one entry
-under such a key plus one for each edit that joined slots into it, at most
-$E + 1$. A store of a transient rule, whose results only a Document stores, looks at the first 32
-entries of the chain only, and when the key is not among them it adds an entry
-in front, so a chain of more than 32 entries can hold more entries under such a
-key. Only one entry under a key matters in a parse: a lookup returns the first
+deletion that inserts nothing. So one edit joins at most two slots. A store
+under a key that the slot holds adds no entry, for a transient rule as for one
+that a parse from scratch memoizes, since a lookup and a store find the entry of
+their key however many entries the slot holds
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
+By induction on the edits a slot holds at most one entry
+under a key plus one for each edit that joined slots into it, at most
+$E + 1$. In Documents as it stands, the key of a transient rule holds the assignment
+that bound each of
+its string variables, and an entry of an earlier parse under an assignment is out of reach: no
+lookup finds it, and a walk that meets it removes it, as it removes an entry that
+lags. Only one entry under a key matters in a parse: a lookup returns the first
 entry of the chain under its key, through the chain or the index alike, and a
 store puts in that entry's place the join of it and the new result that
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) describes,
@@ -605,6 +609,36 @@ proof as above.
   same recovered errors, as an entry of a memoized rule does by (I1) of the
   [Memoization](memoization.md#setting) proof.
 
+The theorem needs one more property, of the memo of a Document, which
+[Documents](../runtime/documents.md#work-of-a-document-parse) states of its lookups and
+stores:
+
+- (R5) a lookup of a Document finds the entry of its key, and a store replaces it,
+however many
+  entries stand at the position, for a transient rule as for any other.
+
+Without (R5) the theorem still bounds the units, but 3 of *Resumed repetitions in a
+rule that calls
+no rule* below fails, and with it the bound of the work in Lemma 12. Let a lookup of
+a transient
+rule give up after 32 entries, and let `e = "(" e? (w ")")? ("" z0 ... z39)` with
+`w = ("  ")*` and forty rules `zi = ""`. On `(` $n$ times, $2n$ blanks and one more character,
+the entries of the rules `zi` stand in front of that of `w` when the next level calls
+`w`, so each of the $n$ levels evaluates `w` again and takes its recorded run of $n$
+iterations whole:
+$n^2$ iterations, for which no unit is counted, with $K = 1$ and $L = 0$.
+
+The key by the value of a string variable, above, is needed beside (R5). Documents keys every
+transient rule by the assignment that bound the value. For a threshold rule that
+would leave the
+evaluations from one start without a bound in $K$: in
+`e = "(" e? ({v := "a"} w ")")?` with `w = ("  ")* {v == "a"}` each of the $n$ levels binds
+`v` again, all to one value, so by assignments the $n$ calls of `w` at one position
+have $n$ keys,
+and each would take the run of $n$ iterations whole. The scan-only rules and the
+covered rules read
+no variable, so for them the two keys are one.
+
 These rules give (R4′) for the threshold rules. Of an evaluation that is not long, a **short**
 one, the proof uses two things, for which any constant $T$ will do. (i) It takes at most a
 constant number of steps, and the iterations that records answer in it or that a Document reuses
@@ -740,9 +774,12 @@ of the first evaluation without records. This is (R4).
 
 Let $\rho$ be a threshold rule, with one position, level restriction and
 combination of values. If the parse memoizes $\rho$ at every call, the first
-evaluation that completes in each lookahead state stores an entry that every
-later call there finds: $\rho$ calls no rule, so no result of it reads a
-growth, which alone would drop the entry within the parse. So the evaluations
+evaluation that completes in each lookahead state stores an entry, and every
+later call there finds it by (R5), as the key holds the values of the variables;
+nothing drops it
+within the parse: $\rho$ calls no rule, so no result of it reads a
+growth, which alone would do so, and a store never narrows the calls that the entry
+of its key answers. So the evaluations
 number at most a constant. A covered rule is always of this case. If $\rho$ is a value-less lexical threshold rule, an
 evaluation that is not long takes at most a constant number of steps, and the iterations that it
 reuses are at most a constant number too, by (i) above; by the definition it has
@@ -766,7 +803,9 @@ evaluation, which holds no growth, has at most $J$ of them. So the iterations
 at $q$ number at most $2 J U_q$.
 
 3\. The parse memoizes $\rho$ at every call, or $\rho$ is a value-less lexical threshold rule. In
-the first case the evaluations of $\rho$ from one start number at most a constant, as in 1: this
+the first case the evaluations of $\rho$ from one start with one combination of
+values number at
+most a constant, by (R5) as in 1: this
 holds of a scan-only rule and of a covered rule as well, which a Document memoizes with the other
 transient rules. In the second all of them but a constant number are short, and a short one reuses
 at most a constant number of iterations. So at each start all the evaluations but a
@@ -1161,9 +1200,9 @@ The memo that this lemma counts is that of
 a leader in every parse. A [Document](../runtime/documents.md#reuse-model)
 also stores results of the transient rules, the rules that the first
 exception above leaves out, but this lemma and the ones after it do not take
-those rules as memoized: a lookup of such a rule walks only the first 32
-entries at its position and misses the others, so with more than 32 keys at
-one position every call of the rule there can miss. Such a call is then
+those rules as memoized: a lookup of such a rule compares a string variable by
+the assignment that bound it, so a call under another assignment of an equal
+string misses. Such a call is then
 evaluated as in a parse from scratch, which memoizes none of them, and
 [Lemma 10](#lemma-10-rules-that-are-not-memoized) counts these evaluations by
 the calls, as for every rule that is not memoized; where the Document's memo
@@ -21490,7 +21529,8 @@ bounds and that $C$ does not count, apart from the decoding of characters, which
 the corollary counts with $C$. No compute unit counts them. They are the edits
 that lookups apply; the steps along
 a chain beyond the entries that the lookup of $C$ compares, the removal of
-lagging entries, and the hashing and probing of the indexes of chains; the shifts
+entries that lag or are out of reach, and the hashing and probing of the indexes of
+chains; the shifts
 of reused values; the operations of the runs; and the growth of the slots of the
 memo. The lemma counts each step of the walks along chains, of the removals, of the
 hashing and probing and of the growth of the slots as one Document unit too, so its
@@ -21529,10 +21569,13 @@ consults the index, and comparing a stored key with the key of the call takes
 at most a constant times the size of the latter, since strings are compared only
 when their lengths are equal; this is the lookup of $C$, which the call paid for
 by its key. A lagging entry is removed where a walk meets it, at one unit of work
-and no unit of Compute, and is not compared. The parse
-stores no lagging entry and no entry starts to lag during it, since the log does
-not change, so each entry removed is one that the parse retained, at most $W$
-units in all. Past the 32 entries, a lookup or a store hashes its key, at most a
+and no unit of Compute, and is not compared. An entry that is out of reach is treated
+in the same way. The parse
+stores no such entry, and no entry starts to lag or goes out of reach during it,
+since the log does
+not change and its assignments are its own, so each entry removed is one that the
+parse retained, at
+most $W$ units in all. Past the 32 entries, a lookup or a store hashes its key, at most a
 constant times $L + 1$, and its probe compares at most the $Q$ entries of the
 chain. A store of a key that the chain holds beyond them also passes at most $Q$
 entries to reach it, and a store that replaces one of the first 32 entries of a
@@ -21675,8 +21718,12 @@ call of the parse reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L
 [Open Steps](#open-steps). A chain has at most $E + 1$ entries under one key
 of a rule that a parse from scratch memoizes too ([Setting](#setting)), so $Q$ is
 at most $E + 1$ times the number of such keys at its position, plus the entries
-of the transient rules, which can be several under one key on a
-chain of more than 32 entries; these include keys of earlier texts, which the
+of the transient rules: those of earlier parses whose key holds no assignment, again at most
+$E + 1$ under one key, and those that the parse itself stored, one for each key by
+assignment. The
+entries of earlier parses under an assignment are out of reach, and the walk before
+an index is
+built or probed removes them. The keys of the chain include keys of earlier texts, which the
 $K$ of the parse does not count. $G$ grows with deletions and shrinks with insertions.
 
 **Over a sequence of parses.** Let $P_1, \dots, P_m$ be the Document parses, in
@@ -21755,7 +21802,8 @@ $A\,T$ units, where $A$ counts the calls, the body evaluations and the activatio
 parse, and $A \le c\,K \hat{n}$ by the theorem. So they are a constant times the work of the parse, and the
 constant does not depend on the number of pending edits $E$, up to the 65,536 of the log. This is the
 whole of the constant factor that the proof gives. The other Document units are not a constant factor of
-$K \hat{n}$: the removals of lagging entries, the builds of the indexes and the scans of the records
+$K \hat{n}$: the removals of entries that lag or are out of reach, the builds of the
+indexes and the scans of the records
 cost up to the size $W$ that the Document retains, and the walks, the growth of the slots and $G$ depend on what earlier texts left
 in the memo (step 6 of [Open Steps](#open-steps)). The total of a Document parse is therefore bounded by
 the second displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
