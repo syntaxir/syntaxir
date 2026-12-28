@@ -101,6 +101,9 @@ func TestHeldReads(t *testing.T) {
 		{"an index of a list of a value from outside that the recursion gives on", "var v string\n" + outside + `rule r string = ("(" y:r p:q ")" => $y + $p[0]) / (z:"a" => "a")` + "\n" + `rule q = ("[" z:r "]" => list(v)) / ("" => list(v))` + "\n", ClassPoly, 3},
 		{"a chain of calls that gives one value from outside on", "var v string\n" + outside + `rule r string = ("(" y:r ")" => $y + "c") / (z:"a" => v)` + "\n", ClassPoly, 2},
 		{"a chain of values beside a call that gives a value from outside on", "var v string\n" + outside + `rule r string = ("(" y:r p:q ")" => $y + "c") / (z:"a" => "a")` + "\n" + `rule q = ("[" z:r "]" => $z) / ("" => v)` + "\n", ClassPoly, 2},
+		{"a list of a call and a value from outside", "var v string\n" + outside + `rule r string = ("(" p:q ")" => $p[0] + $p[1]) / (z:"a" => "a")` + "\n" + `rule q = z:r => list($z, v)` + "\n", ClassPoly, 3},
+		{"a list of a call and a value from outside that another rule gives", "var v string\n" + outside + `rule r string = ("(" p:q ")" => $p[0] + $p[1]) / (z:"a" => "a")` + "\n" + `rule q = z:r x:s => list($z, $x)` + "\n" + `rule s = "" => v` + "\n", ClassPoly, 3},
+		{"a struct of a call and a value from outside", "var v string\n" + outside + `rule r string = ("(" p:q ")" => $p.A + $p.B) / (z:"a" => "a")` + "\n" + `rule q P = z:r => P{A: $z, B: v}` + "\n" + `type P = { A string; B string }` + "\n", ClassPoly, 3},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g, err := parser.Parse(c.src)
