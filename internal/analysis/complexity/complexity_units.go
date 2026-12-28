@@ -2031,6 +2031,22 @@ type leftWalkResult struct {
 // or at after. The walk fails when a left call of the cycle is in an expression that it does not
 // follow, such as a lookahead or a repetition.
 func (k *classifier) leftReads(start, after *cont, cycle int) leftWalkResult {
+	return k.leftReadsOf(start, after, cycle, func(string) leaderCall { return leaderRead })
+}
+
+// leaderCall says what leftReadsOf does with a left call of a leader.
+type leaderCall uint8
+
+const (
+	leaderRead    leaderCall = iota // the path ends, and what follows the call is a result
+	leaderEntered                   // the walk goes on in the body of the leader
+	leaderPassed                    // the path ends without a result
+)
+
+// leftReadsOf is leftReads with the left calls of leaders treated as call tells. Where a leader
+// that is entered or passed can match nothing, the walk goes on after the call too. A walk that
+// fails returns what the paths that it can follow gave.
+func (k *classifier) leftReadsOf(start, after *cont, cycle int, call func(leader string) leaderCall) leftWalkResult {
 	var paths []*cont
 	var nullCall core.Node
 	var ends []string
@@ -2047,7 +2063,7 @@ func (k *classifier) leftReads(start, after *cont, cycle int) leftWalkResult {
 	}
 	var visit func(p *cont, depth int)
 	visit = func(p *cont, depth int) {
-		for ok {
+		for {
 			k.control.Poll()
 			budget--
 			if budget < 0 || depth > len(k.rules) {
@@ -2083,17 +2099,27 @@ func (k *classifier) leftReads(start, after *cont, cycle int) leftWalkResult {
 				visit(rest.then(n.Body), depth)
 				p = rest
 			case *core.Call, *core.Nest:
-				if name, call := k.calledRule(n); call && k.an.Cyclic[name] && k.an.Cycle[name] == cycle {
+				if name, called := k.calledRule(n); called && k.an.Cyclic[name] && k.an.Cycle[name] == cycle {
 					if _, plain := k.plainCall(n); !plain {
 						ok = false
 						return
 					}
 					if k.an.Leaders[name] {
-						paths = append(paths, rest)
-						if multi && nullCall == nil && k.nullableOf(n) && k.reachesCycleCall(name, rest) {
-							nullCall = n
+						switch call(name) {
+						case leaderRead:
+							paths = append(paths, rest)
+							if multi && nullCall == nil && k.nullableOf(n) && k.reachesCycleCall(name, rest) {
+								nullCall = n
+							}
+							return
+						case leaderEntered:
+							visit(k.bodyThen(name, rest), depth+1)
 						}
-						return
+						if !k.nullableOf(n) {
+							return
+						}
+						p = rest
+						continue
 					}
 					p = k.bodyThen(name, rest)
 					depth++
@@ -2101,7 +2127,6 @@ func (k *classifier) leftReads(start, after *cont, cycle int) leftWalkResult {
 				}
 				if inCycle(n) {
 					ok = false
-					return
 				}
 				if !k.nullableOf(n) {
 					return
@@ -2110,7 +2135,6 @@ func (k *classifier) leftReads(start, after *cont, cycle int) leftWalkResult {
 			default:
 				if inCycle(n) {
 					ok = false
-					return
 				}
 				if !k.nullableOf(n) {
 					return
