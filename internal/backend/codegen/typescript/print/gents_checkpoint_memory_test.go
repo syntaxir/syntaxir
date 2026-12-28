@@ -289,6 +289,49 @@ func TestGeneratedTSDocumentCheckpointRelease(t *testing.T) {
 	}
 }
 
+// tsDocumentWorkingScript prints the least memory limit under which the first parse of a Document of a
+// long text with an error at its end recovers.
+const tsDocumentWorkingScript = `
+import { createDocument, SyntaxErrors } from "./parser.ts";
+
+const recovers = (memory: number) => {
+  const { document: d, error } = createDocument("ax".repeat(4000) + "cz;");
+  if (d === null) throw error;
+  return d.parse({ limits: { memory } }).error instanceof SyntaxErrors;
+};
+let lo = 1, hi = 1 << 26;
+if (!recovers(hi)) throw new Error("the parse does not recover");
+while (lo < hi) {
+  const m = Math.floor((lo + hi) / 2);
+  if (recovers(m)) hi = m;
+  else lo = m + 1;
+}
+console.log(lo);
+`
+
+// TestGeneratedTSDocumentWorkingRelease checks that the recovery pass of a Document counts the text, which
+// it reads in place as the strict pass did, and the rule tables once: the mutant that keeps those of the
+// strict pass counted needs a higher limit.
+func TestGeneratedTSDocumentWorkingRelease(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	least := func(mutate func(string) string) (n int) {
+		t.Helper()
+		out := strictDocRun(t, checkpointGrammar, tsDocumentWorkingScript, mutate)
+		if _, err := fmt.Sscan(out[0], &n); err != nil {
+			t.Fatalf("%v: %q", err, out)
+		}
+		return n
+	}
+	once := least(nil)
+	twice := least(replaceOnce("control?.releaseWorking(strict.p.inputBytes)", "control?.releaseWorking(0)"))
+	if twice <= once {
+		t.Errorf("a parse that counts the text twice needs %d bytes, the parse %d", twice, once)
+	}
+}
+
 // recoveryParts are texts of the library that only a parser whose grammar recovers has: of the passes
 // of a parse, of the strict results that a recovery pass takes, and of the checkpoints. documentParts
 // and streamParts are those of the parsers of a Document and of a stream.
