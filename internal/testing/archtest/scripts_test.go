@@ -1065,6 +1065,32 @@ func TestAffectedTestsGeneratorDependencies(t *testing.T) {
 	if out, err := runIn(t, w, env, "sh", filepath.Join(w, "hack", "affected-tests.sh"), base, "HEAD"); err == nil {
 		t.Errorf("a module without internal/optcatalog succeeded with %q", out)
 	}
+
+	// The build flags of the tree decide how every package is built, so a change of the file that declares them or
+	// of the script that reads them affects every package, both generators' checks included.
+	mustRun(t, w, env, "git", "checkout", "-q", "--detach", base)
+	all := append(strings.Fields(mustRun(t, w, env, "go", "list", "./...")), "# alpha", "# generate")
+	slices.Sort(all)
+	for file, text := range map[string]string{"goflags": "-trimpath\n", "build-flags.sh": ""} {
+		mustRun(t, w, env, "git", "checkout", "-q", "--detach", base)
+		f := filepath.Join(w, "hack", file)
+		if text == "" {
+			old, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text = string(old) + "# changed\n"
+		}
+		write(t, f, text, 0o755)
+		mustRun(t, w, env, "git", "add", "hack/"+file)
+		mustRun(t, w, env, "git", "commit", "-q", "-m", "Change hack/"+file)
+		out := mustRun(t, w, env, "sh", filepath.Join(w, "hack", "affected-tests.sh"), base, "HEAD")
+		got := strings.Split(strings.TrimSpace(out), "\n")
+		slices.Sort(got)
+		if !slices.Equal(got, all) {
+			t.Errorf("a change of hack/%s selects %q, want every package: %q", file, got, all)
+		}
+	}
 }
 
 // The scratch repositories are steered only by their own configuration: a git variable inherited from the

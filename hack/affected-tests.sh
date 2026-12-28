@@ -13,7 +13,8 @@
 #     it through a copy or a replace directive that the import graph does not show.
 #   - the packages that hold or check a copy of the Go library (COPIES below), when a file of it changed: the
 #     engine's shared copies (internal/runtime/state/sharedsrc) and the embedded copy (libsrc) read it by path.
-# A change of go.mod, go.work, go.sum or this script selects every package and both of the following lines. The output ends with the lines
+# A change of go.mod, go.work, go.sum, the build flags (hack/goflags, or hack/build-flags.sh, which reads them) or this
+# script selects every package and both of the following lines. The output ends with the lines
 # "# generate" and "# alpha" when `go generate ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./internal/frontend/parser ./spec/language/... ./internal/optcatalog` or hack/test-alpha-parsers.sh is affected.
 # Both run the generator, cmd/sxir: a change of a non-test Go file of cmd/sxir or of a package it depends on, or of a
 # file such a package embeds, affects both, besides the paths that the rules below name (the grammars, the generate
@@ -79,7 +80,7 @@ oc = pk.get(mod + "/internal/optcatalog")
 if oc is None: sys.exit("affected-tests: no package internal/optcatalog, the catalog generator")
 odeps = set(oc.get("Deps") or []) | {mod + "/internal/optcatalog", mod + "/internal/optcatalog/gen"}
 for f in files:
-    if f in ("go.mod", "go.work", "go.sum", "hack/affected-tests.sh"):
+    if f in ("go.mod", "go.work", "go.sum", "hack/goflags", "hack/build-flags.sh", "hack/affected-tests.sh"):
         allp = True; gen = True; alpha = True; sel.update({p: f for p in pk}); continue
     d = os.path.dirname(f); own = None
     while d:
