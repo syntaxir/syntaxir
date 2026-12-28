@@ -19924,7 +19924,24 @@ several names hold one call: in `x:(y:r ";") => list($x, $y)` both `x` and `y`
 hold the call of `r`, and where that call is on $\mathcal{S}$, the value would
 double on each level. So the definition counts the reads for each call and not for
 each name: of all the captures around one call on $\mathcal{S}$, an action
-reads at most one, once, either as a value or as text. Write the own span of $m$
+reads at most one, once, either as a value or as text. Where a `map` or a fold
+goes over a capture of a repetition, as `map($l, (e) => e.$a)`, the list and what
+the lambda reads of its element count as one read, the one in the lambda.
+
+One read can still hold a value many times or enlarge each part of it, by where it
+stands. A read is **plain** when it is not in the list of a `map` or a fold,
+whose lambda would work on each element of what is read, and not inside a further
+lambda, which would read it once for each of its own elements. So the read of a
+call on $\mathcal{S}$ is plain, in the action or in the lambda over the capture of a
+repetition that holds the call, and so is the one read that the
+lambda of a fold makes of its first parameter. Both restrictions are used. In
+`foldl(list("x"), $l, (a, e) => map(a, (z) => z + z))` the lambda reads `a`
+once, as the list of a `map`, and the value doubles on each step; with `z + "x"`
+for `z + z` and `concat(a, list("x"))` for `a` it grows with the square of the
+number of steps. In a recursion, a level that builds
+`concat(s, map(i.$a, (z) => list(z, "x")))` from the call `i.$a` adds to each
+element of the levels below it, and the size grows with the square of the depth.
+Write the own span of $m$
 for the input that it consumes outside the matches of the calls on
 $\mathcal{S}$ that it makes, as in Lemma 6. The value of $m$ is built by the
 forms of the definition from literals, ints and Booleans, of constant size,
@@ -19950,11 +19967,12 @@ from captures of $m$, and from the values of the calls that its body makes:
   and a constant. A `map` over an own list whose lambda reads nothing from
   outside it that is not bounded by a constant adds, for each element, at most
   a constant times its size plus a constant, which sum over the elements to at
-  most a constant times the size of the list; a fold over such a list that
-  reads its first parameter at most once adds as much to its initial value.
+  most a constant times the size of the list; a fold over such a list whose
+  lambda reads its first parameter at most once, in a plain read, holds the value
+  of the step before it at most once and unchanged, so it adds as much to its
+  initial value.
 - The value of a call on $\mathcal{S}$, read at most once through all the
-  captures around it and not as the list
-  of a lambda, which would add to each of its elements on every level, is at
+  captures around it, in a plain read, is at
   most $\alpha_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m'))$ for that call $m'$
   by the induction on the depth of the tree. The one read takes either the value
   or the text of what it reads. A node that holds the call has the larger of its
@@ -19963,8 +19981,8 @@ from captures of $m$, and from the values of the calls that its body makes:
   `list(text($x), $y)` would for the captures above. A lambda over the captures of a
   repetition runs once for each element, a distinct match. It holds each call on
   $\mathcal{S}$ in the element at most once when, of the element and its members
-  around that call, it reads at most one, once, and not inside a lambda in
-  it, which would read it once for each of its own elements; members that are
+  around that call, it reads at most one, once, in a plain read: neither in the
+  list of a `map` or a fold in the lambda nor inside a lambda in it. Members that are
   nested, as `e.$a` and `e.$b` over `(b:(a:r ";"))*`, are around the same call. So
   it adds each of their values at most once as well.
 
@@ -19997,10 +20015,10 @@ capture names them or not.
 Let the rules of $\mathcal{S}$ have values that are not own, and let each of
 them hold the value of each call on $\mathcal{S}$ at most once: of all the
 captures around the call, none made in a positive lookahead, the action reads at
-most one, once, as a value or as text, outside lambdas or as the
-list of a lambda over a repetition that holds each call in an element at most
-once, as in *Own values*, and that reads the first parameter of a fold at most
-once; or, in a body without an action, as a
+most one, once, as a value or as text, in a plain read as in *Own values*, outside
+lambdas or in the lambda of a `map` or a fold over the capture of a repetition;
+and the lambda of a fold whose value can hold such a call reads its first
+parameter at most once, in a plain read; or, in a body without an action, as a
 member of the node that the body builds, which holds each match in it once.
 Let one level, the value of a
 match apart from the values of the calls on $\mathcal{S}$ that it holds, have
