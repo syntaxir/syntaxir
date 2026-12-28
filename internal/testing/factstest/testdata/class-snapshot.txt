@@ -370,8 +370,8 @@ cause 29:10 in field: restarted repetition polynomial degree=3: the cost can gro
 # testdata/grammars/cue/cue.sxir every rule a start sha256 dedc064007a11c72edefc89910d57803ae8aedda1df4a697d0f640f85e491dec
 # testdata/grammars/duckdb/duckdb.sxir as written sha256 aeb18166e3c022fd0c4c900a08a52b8dbdf996f8ad4ed80b34ea2a997e6a2868
 # testdata/grammars/duckdb/duckdb.sxir every rule a start sha256 c4b2d40995e71695d0963f8ce8248ed11445426588d7e0eccf333f87a82110f7
-# testdata/grammars/golang/golang.sxir as written sha256 21c5b20c252a2db6cc4c211c5fb142d5fa04beb30c3c20b3562afca825e2bbff
-# testdata/grammars/golang/golang.sxir every rule a start sha256 adb7ab10765e5a1f15ee081945edcf221358b45b87075fd39a5bc26c5c9f493e
+# testdata/grammars/golang/golang.sxir as written sha256 afac232fd128421631511639096cd275b943988609045b05d13ca18abe9e3aa0
+# testdata/grammars/golang/golang.sxir every rule a start sha256 ee51aa383e8ed7d0547ee814b6abefddcf30df88483dbf07b56f81d954284c48
 # testdata/grammars/json/json.sxir as written
 class linear degree=0 witnessed=0 combinations=1
 memoized: member string value
