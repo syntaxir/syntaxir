@@ -673,13 +673,26 @@ func (p *Parser) streamDiscard(keep int) {
 }
 
 // pruneStreamMemo discards the memo entries before pos and makes pos the floor of the memo, below
-// which lookups find nothing and stores keep nothing (memo.prune).
+// which lookups find nothing and stores keep nothing. The strict entries that a recovery pass reads
+// (Parser.strictMemo) before pos go too, as the pass reads none there.
 func (p *Parser) pruneStreamMemo(pos int) {
-	s, t := p.Stream, &p.memo
+	s := p.Stream
 	k := pos - s.memoBase
 	if k <= 0 {
 		return
 	}
+	p.memo.prune(k)
+	s.memoBase = pos
+	if t, n := p.strictMemo, pos-p.strictBase; t != nil && n > 0 {
+		t.prune(n)
+		p.strictBase = pos
+	}
+	p.releaseAtPrune(pos)
+}
+
+// prune discards the entries of the first k slots of the table, which then starts at the slot after
+// them.
+func (t *memoTable) prune(k int) {
 	for _, head := range t.slots[:min(k, len(t.slots))] {
 		for e := head; e != nil; {
 			next := e.next
@@ -711,8 +724,6 @@ func (p *Parser) pruneStreamMemo(pos int) {
 		}
 		t.index = moved
 	}
-	s.memoBase = pos
-	p.releaseAtPrune(pos)
 }
 
 // streamLoaded returns the offset of the end of the input read so far.
