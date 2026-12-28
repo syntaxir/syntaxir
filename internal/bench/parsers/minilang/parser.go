@@ -684,7 +684,7 @@ var rulesSpec = [...]ruleSpec{
 	{"expr", &sh47, rt.RuleMemo | rt.RuleRec, 4, 12, 0},
 	{"operation", nil, rt.RuleMemo | rt.RuleRec, 5, 0, 0},
 	{"args", &sh39, rt.RuleMemo | rt.RuleRec, 6, 11, 0},
-	{"ident", &sh38, rt.RuleMemo, 7, 0, 0},
+	{"ident", &sh38, rt.RuleMemo | rt.RuleAdoptableIns | rt.RuleAnswersDeferredIns, 7, 0, 0},
 	{"name", &sh47, rt.RuleMemo, 8, 13, 0},
 	{"keyword", &sh54, 0, 0, 0, 0},
 	{"idchar", &sh38, 0, 0, 0, 0},
@@ -816,7 +816,7 @@ var recRulesSpec = [...]ruleSpec{
 	{"expr", &sh47, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 4, 0, 0},
 	{"operation", nil, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 5, 0, 0},
 	{"args", &sh39, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 6, 0, 0},
-	{"ident", &sh38, rt.RuleMemo | rt.RuleNovalue, 7, 0, 0},
+	{"ident", &sh38, rt.RuleMemo | rt.RuleNovalue | rt.RuleAdoptableIns | rt.RuleAnswersDeferredIns, 7, 0, 0},
 	{"name", &sh47, rt.RuleMemo | rt.RuleNovalue, 8, 0, 0},
 	{"keyword", &sh54, rt.RuleNovalue, 0, 0, 0},
 	{"idchar", &sh38, rt.RuleNovalue, 0, 0, 0},
@@ -6957,7 +6957,7 @@ func u1(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[1], 0) || !p.FirstCall(rules[1]) {
+	if !p.FirstCall(rules[1]) {
 		return p.CallMemo(trules[1], i1)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -7025,7 +7025,7 @@ func u2(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[2], 0) || !p.FirstCall(rules[2]) {
+	if !p.FirstCall(rules[2]) {
 		return p.CallMemo(trules[2], i2)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -7283,7 +7283,7 @@ func u6(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[6], 0) || !p.FirstCall(rules[6]) {
+	if !p.FirstCall(rules[6]) {
 		return p.CallMemo(trules[6], i6)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -7767,7 +7767,7 @@ func u13(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[13], 0) || !p.FirstCall(rules[13]) {
+	if !p.FirstCall(rules[13]) {
 		return p.CallMemo(trules[13], i13)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -9038,7 +9038,7 @@ func u15(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[15], 0) || !p.FirstCall(rules[15]) {
+	if !p.FirstCall(rules[15]) {
 		return p.CallMemo(trules[15], i15)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -9127,8 +9127,13 @@ fail:
 // rule ident
 func u16(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.StrictHit(rules[16], 0) || !p.FirstCall(rules[16]) {
+	if !p.FirstCall(rules[16]) {
 		return p.CallMemo(trules[16], v16)
+	}
+	if p.AnswersDeferred(rules[16]) {
+		if v, ok, hit := p.DeferredAnswer(rules[16], 0); hit {
+			return v, ok
+		}
 	}
 	return v16(p)
 }
@@ -9215,7 +9220,7 @@ fail:
 // rule name
 func u17(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.StrictHit(rules[17], 0) || !p.FirstCall(rules[17]) {
+	if !p.FirstCall(rules[17]) {
 		return p.CallMemo(trules[17], i17)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -10173,4 +10178,4 @@ fail:
 
 const _ = types.SXIRSchema_3d80f28183f628e3
 
-const _ = rt.Protocol80
+const _ = rt.Protocol81

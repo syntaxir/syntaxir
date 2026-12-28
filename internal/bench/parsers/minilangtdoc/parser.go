@@ -1376,7 +1376,7 @@ type typedDocumentMove struct {
 }
 
 func (c *typedDocumentMove) MemoryBytes() uint64 {
-	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
+	return c.tArrayLit.MemoryBytes() + rt.TCopyTableBytes(c.seenArrayLit) + c.tAssign.MemoryBytes() + rt.TCopyTableBytes(c.seenAssign) + c.tBinary.MemoryBytes() + rt.TCopyTableBytes(c.seenBinary) + c.tBlock.MemoryBytes() + rt.TCopyTableBytes(c.seenBlock) + c.tCall.MemoryBytes() + rt.TCopyTableBytes(c.seenCall) + c.tCond.MemoryBytes() + rt.TCopyTableBytes(c.seenCond) + c.tExprStmt.MemoryBytes() + rt.TCopyTableBytes(c.seenExprStmt) + c.tFunc.MemoryBytes() + rt.TCopyTableBytes(c.seenFunc) + c.tIf.MemoryBytes() + rt.TCopyTableBytes(c.seenIf) + c.tIndex.MemoryBytes() + rt.TCopyTableBytes(c.seenIndex) + c.tLet.MemoryBytes() + rt.TCopyTableBytes(c.seenLet) + c.tMember.MemoryBytes() + rt.TCopyTableBytes(c.seenMember) + c.tProgram.MemoryBytes() + rt.TCopyTableBytes(c.seenProgram) + c.tReturn.MemoryBytes() + rt.TCopyTableBytes(c.seenReturn) + c.tUnary.MemoryBytes() + rt.TCopyTableBytes(c.seenUnary) + c.tWhile.MemoryBytes() + rt.TCopyTableBytes(c.seenWhile) + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes() + c.TableBytes()
 }
 func (c *typedDocumentMove) Finish() {
 	for len(c.Tasks) > 0 {
@@ -2171,7 +2171,7 @@ var rulesSpec = [...]ruleSpec{
 	{"expr", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 4, 12, 0},
 	{"operation", nil, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 5, 0, 0},
 	{"args", &sh39, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 6, 11, 0},
-	{"ident", &sh38, rt.RuleMemo | rt.RuleDocMemo, 7, 0, 0},
+	{"ident", &sh38, rt.RuleMemo | rt.RuleDocMemo | rt.RuleAdoptableIns | rt.RuleAnswersDeferredIns, 7, 0, 0},
 	{"name", &sh56, rt.RuleMemo | rt.RuleDocMemo, 8, 13, 0},
 	{"keyword", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"idchar", &sh38, rt.RuleDocMemo, 0, 0, 0},
@@ -6122,7 +6122,7 @@ func u1(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[1], 0) || !p.FirstCall(rules[1]) {
+	if !p.FirstCall(rules[1]) {
 		return p.CallMemo(trules[1], i1)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -6220,7 +6220,7 @@ func u2(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[2], 0) || !p.FirstCall(rules[2]) {
+	if !p.FirstCall(rules[2]) {
 		return p.CallMemo(trules[2], i2)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -6490,7 +6490,7 @@ func u6(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[6], 0) || !p.FirstCall(rules[6]) {
+	if !p.FirstCall(rules[6]) {
 		return p.CallMemo(trules[6], i6)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -7022,7 +7022,7 @@ func u13(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[13], 0) || !p.FirstCall(rules[13]) {
+	if !p.FirstCall(rules[13]) {
 		return p.CallMemo(trules[13], i13)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -8296,7 +8296,7 @@ func u15(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[15], 0) || !p.FirstCall(rules[15]) {
+	if !p.FirstCall(rules[15]) {
 		return p.CallMemo(trules[15], i15)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -8415,8 +8415,13 @@ func u16(p *rt.TParser) (any, bool) {
 		return p.DocumentCall(trules[16], 0, v16)
 	}
 	p.Units++
-	if p.StrictHit(rules[16], 0) || !p.FirstCall(rules[16]) {
+	if !p.FirstCall(rules[16]) {
 		return p.CallMemo(trules[16], v16)
+	}
+	if p.AnswersDeferred(rules[16]) {
+		if v, ok, hit := p.DeferredAnswer(rules[16], 0); hit {
+			return v, ok
+		}
 	}
 	return v16(p)
 }
@@ -8532,7 +8537,7 @@ func u17(p *rt.TParser) (any, bool) {
 		return p.DocumentCall(trules[17], 0, i17)
 	}
 	p.Units++
-	if p.StrictHit(rules[17], 0) || !p.FirstCall(rules[17]) {
+	if !p.FirstCall(rules[17]) {
 		return p.CallMemo(trules[17], i17)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -9716,4 +9721,4 @@ fail:
 
 const _ = types.SXIRSchema_3d80f28183f628e3
 
-const _ = rt.Protocol80
+const _ = rt.Protocol81

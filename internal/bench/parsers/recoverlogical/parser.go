@@ -844,7 +844,7 @@ fail:
 // rule line
 func u1(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.StrictHit(rules[1], 0) || !p.FirstCall(rules[1]) {
+	if !p.FirstCall(rules[1]) {
 		return p.CallMemo(trules[1], i1)
 	}
 	return v1(p)
@@ -1061,4 +1061,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol80
+const _ = rt.Protocol81

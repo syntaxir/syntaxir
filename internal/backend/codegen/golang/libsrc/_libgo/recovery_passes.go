@@ -10,7 +10,7 @@ import (
 )
 
 // The passes of a parse (spec/runtime/parsing.md#strict-first-recovery). A parse with recovery enabled
-// (recoveryEnabled) first runs its strict pass: the rules of the strict program (forStrict), without
+// (recoveryEnabled) first runs its strict pass: the rules of the strict program (forPass), without
 // insertion and with every #recover inert (Parser.Strict). If the strict pass succeeds, or stops with
 // an error other than a syntax error, its outcome is the parse's. If it fails with a syntax error, the
 // recovery pass runs on a fresh parser over the same input: the rules that the parse runs without the
@@ -58,18 +58,8 @@ func planPasses(r *Rule, o parseOptions) (first passKind, recovers bool) {
 	return passOnly, false
 }
 
-// strictOnly returns the kind of the one pass of a parse that does not fall back to a recovery pass,
-// a stream: a strict pass when its options turn recovery off, and the parse as it runs without passes
-// otherwise.
-func strictOnly(o parseOptions) passKind {
-	if o.noRecovery {
-		return passStrict
-	}
-	return passOnly
-}
-
 // SetStrict makes each rule of rules run as the rule of the same name and value form of strict, the
-// table of the strict program of their grammar, in the strict passes (forStrict), and read the
+// table of the strict program of their grammar, in the strict passes (forPass), and read the
 // entries of that rule in the memo of a strict pass (strictId), as do the rules of the insertion
 // program that the rules run in the missing-token mode (SetInsertion, which the parser sets up
 // first). The strict program is the grammar compiled again with the rule flags of its strict pass
@@ -82,25 +72,15 @@ func strictOnly(o parseOptions) passKind {
 //
 // SetStrict is for generated parsers; not a stable API.
 func SetStrict(rules, strict []*Rule) {
-	type form struct {
-		name    string
-		novalue bool
-	}
-	forms := make(map[form]*Rule, len(strict))
-	named := make(map[string]*Rule, len(strict))
-	for _, s := range strict {
-		forms[form{s.Name, s.Novalue}] = s
-		if _, ok := named[s.Name]; !ok {
-			named[s.Name] = s
-		}
-	}
+	find := variantRules(strict)
 	link := func(r *Rule) {
 		r.strictId = -1
-		s, ok := forms[form{r.Name, r.Novalue}]
-		if ok {
-			r.strictId = s.Id
-		} else if s, ok = named[r.Name]; !ok {
+		s, same := find(r)
+		if s == nil {
 			panic(fmt.Sprintf("internal error: the strict table has no rule %s", r.Name))
+		}
+		if same {
+			r.strictId = s.Id
 		}
 		r.strict = s
 	}
@@ -112,9 +92,34 @@ func SetStrict(rules, strict []*Rule) {
 	}
 }
 
+// variantRules returns the function that finds the rule of table, the table of a variant of a program
+// (SetInsertion, SetStrict), that corresponds to a rule of the program: the one of the same name and
+// value form (same), and otherwise, for a value-free twin that the variant does not have, the one of its
+// name. It returns nil if table has neither.
+func variantRules(table []*Rule) func(r *Rule) (v *Rule, same bool) {
+	type form struct {
+		name    string
+		novalue bool
+	}
+	forms := make(map[form]*Rule, len(table))
+	named := make(map[string]*Rule, len(table))
+	for _, v := range table {
+		forms[form{v.Name, v.Novalue}] = v
+		if _, ok := named[v.Name]; !ok {
+			named[v.Name] = v
+		}
+	}
+	return func(r *Rule) (*Rule, bool) {
+		if v, ok := forms[form{r.Name, r.Novalue}]; ok {
+			return v, true
+		}
+		return named[r.Name], false
+	}
+}
+
 // SetTStrict makes each typed rule of trules run as the typed rule of strict, the typed table of the
 // strict program of their grammar, whose rule its rule runs in the strict passes (SetStrict, which
-// the parser sets up first), in the strict passes of the typed parses (forStrict).
+// the parser sets up first), in the strict passes of the typed parses (forPass).
 //
 // SetTStrict is for generated parsers; not a stable API.
 func SetTStrict(trules, strict []*TRule) {
@@ -214,15 +219,14 @@ func runRecoveryPass(strictErr *sxirvalue.SyntaxError, run func() error) (err er
 }
 
 // strictReads reports, by the rule IDs of the strict program, the rules whose entries of the strict
-// memo the recovery pass of a batch parse reads, which runs the rule rec with the options o: the rules
-// of the strict program for the rules of its table that read them (readsStrict), which compute in the
-// strict pass what they compute in the recovery pass (spec/proofs/strict-first.md, Lemma 2). It
-// returns nil when there is none.
+// memo the recovery pass of a batch or stream parse reads, which runs the rule rec with the options o:
+// the rules of the strict program for the adoptable rules of its table (adopts). It returns nil when
+// there is none.
 func strictReads(rec *Rule, o parseOptions) []bool {
 	inserting := usedFeatures&featureMissing != 0 && o.missingTokens > 0 && rec.g.HasMissing
 	var read []bool
 	for _, r := range rec.g.rules {
-		if r == nil || !readsStrict(r, inserting) {
+		if r == nil || !adopts(r, inserting) {
 			continue
 		}
 		if r.strictId >= len(read) {
@@ -239,8 +243,8 @@ func reads(read []bool, rule int32) bool { return int(rule) < len(read) && read[
 // handStrictEntries gives q, the parser of the recovery pass of a batch or stream parse that runs the
 // rule rec with the options o after the strict pass that ended on p, the entries of p's memo that the
 // recovery pass may read (strictMemo, strictLookup): those of the rules that strictReads reports, at
-// or after the floor of p's memo (memoFloor), which the recovery pass of a stream never reads below:
-// it resumes at the last commit point, past the floor. They are copied into a table of their own,
+// or after the floor of p's memo (memoFloor) and the commit point that the recovery pass resumes at,
+// if p recorded a checkpoint there (resumeFloor), below which the recovery pass reads nothing. They are copied into a table of their own,
 // which q reads and never stores in, with records and sets of expectations of their own, so that the
 // storage of p's memo, of its other entries and of its first-call records goes with p's scratch
 // (release). The dependency memo keeps the results that read a growing seed in the contexts of its
@@ -255,10 +259,11 @@ func (p *Parser) handStrictEntries(q *Parser, rec *Rule, o parseOptions) {
 	if read == nil || !ok {
 		return
 	}
+	from := min(max(p.resumeFloor()-base, 0), len(p.memo.slots))
 	t := &memoTable{}
 	var held handedBytes
 	values := false
-	for i, e := range p.memo.slots { // the slot i holds the entries at base+i
+	for i, e := range p.memo.slots[from:] { // the slot i holds the entries at base+from+i
 		for ; e != nil; e = e.next {
 			if !reads(read, e.rule) {
 				continue
@@ -273,8 +278,17 @@ func (p *Parser) handStrictEntries(q *Parser, rec *Rule, o parseOptions) {
 	if held.entries == 0 {
 		return
 	}
-	q.strictMemo, q.strictBase = t, base
+	q.strictMemo, q.strictBase = t, base+from
 	p.chargeHanded(held.bytes, values)
+}
+
+// resumeFloor returns the commit point that the recovery pass after the strict pass on p resumes at
+// (resumeAt), or 0 when it starts at the beginning of the input.
+func (p *Parser) resumeFloor() int {
+	if ck := p.ckpt.ck; ck != nil && ck.count > 0 {
+		return ck.pos
+	}
+	return 0
 }
 
 // handStrictEntries is Parser.handStrictEntries for a typed batch parse, the only typed parse that
@@ -287,8 +301,9 @@ func (q *TParser) handStrictEntries(p *TParser, rec *Rule, o parseOptions) (valu
 	if base, ok := p.memoFloor(); read == nil || p.TypedDocument != nil || !ok || base != 0 {
 		return false
 	}
+	from := min(p.resumeFloor(), len(p.memoSlots))
 	count := 0
-	for _, e := range p.memoSlots {
+	for _, e := range p.memoSlots[from:] {
 		for ; e != nil; e = e.next {
 			if reads(read, e.rule) {
 				count++
@@ -303,8 +318,8 @@ func (q *TParser) handStrictEntries(p *TParser, rec *Rule, o parseOptions) (valu
 	var held handedBytes
 	var sides memoSides
 	k := 0
-	for pos, e := range p.memoSlots {
-		link := &slots[pos]
+	for i, e := range p.memoSlots[from:] {
+		link := &slots[from+i]
 		for ; e != nil; e = e.next {
 			if !reads(read, e.rule) {
 				continue
@@ -401,14 +416,16 @@ type passUnits struct {
 func (p *Parser) endPassUnits() *passUnits { return &passUnits{units: p.Units, state: p.units} }
 
 // continueUnits makes the counter of q, the parser of a recovery pass, continue from the counter c of
-// the strict pass before it: the units of the passes add up under one compute limit, and the memory
-// that the counter observes is that of q (spec/runtime/parsing.md#compute-units).
+// the strict pass before it: the units of the passes add up, an explicit compute limit caps their sum
+// and the default caps each pass (unitsState.addPass), and the memory that the counter observes is
+// that of q (spec/runtime/parsing.md#compute-units).
 func (q *Parser) continueUnits(c *passUnits) {
 	q.Units, q.units = c.units, c.state
 	if !q.units.on {
 		q.UnitsCheck = math.MaxUint64
 		return
 	}
+	q.units.addPass(c.units)
 	q.units.mem = q.Control.memoryControl()
 	q.setUnitsCheck()
 }
@@ -425,9 +442,25 @@ func (c *BudgetControl) releasePass() {
 	c.memP, c.memT, c.memExt = nil, nil, nil
 }
 
+// holdPassStorage keeps counted under c, across releasePass, the storage that the strict pass of a
+// Document that ended on p built and that its memo, which the recovery pass reads, keeps reachable: the
+// keys of its entries and the recovered error lists that they hold, and the storage of its values, in a
+// typed pass that of its arenas too. The chunks of a typed parser's ext stay attached. The memo itself
+// counts apart (memoryUsed, documentState.retainedBytes). It is safe on a nil c.
+func (c *BudgetControl) holdPassStorage(p *Parser) {
+	if c == nil || c.limits.Memory == 0 || c.memP != p {
+		return
+	}
+	n := saturatingAdd(c.memoHeld, p.strictValueBytes(c))
+	if t := c.memT; t != nil {
+		n = saturatingAdd(n, t.valueBytes())
+	}
+	c.shared, c.sharedValues = saturatingAdd(c.shared, n), true
+}
+
 // passReleaser is implemented by the chunks of the typed values of a generated parser (the generated
-// tslabs): ReleasePass drops the values of a strict pass that failed, which no result refers to,
-// before the recovery pass allocates its own.
+// tslabs) whose grammar has a #recover or a #missing: ReleasePass drops the values of a strict pass that
+// failed, which no result refers to, before the recovery pass allocates its own.
 type passReleaser interface{ ReleasePass() }
 
 // moveReaderInput moves the input of p, the parser of a reader or stream parse whose strict pass has

@@ -255,8 +255,19 @@ type Rule struct {
 	// rules it calls (program.Rule.Recovers): a parse from it with recovery enabled runs a strict pass
 	// first (recoveryEnabled).
 	Recovers bool
+	// adoptable means that a recovery pass of a batch or stream parse that inserts no missing token may
+	// take the results of the rule from the strict pass instead of evaluating it (adopts): the rule is
+	// memoized, computes the same in both passes, and an evaluation of it leaves nothing behind that a
+	// later call could meet but its own memo entry. adoptableIns is the same for a pass that inserts
+	// missing tokens (RuleAdoptable, RuleAdoptableIns).
+	adoptable, adoptableIns bool
+	// deferredAnswers means that such a pass may also take the strict pass's result for a call of the
+	// rule whose memoization is deferred (AnswersDeferred): the rule is adoptable, and it makes no value
+	// or the program has no left-recursion cycle. deferredAnswersIns is the same for a pass that inserts
+	// missing tokens (RuleAnswersDeferred, RuleAnswersDeferredIns).
+	deferredAnswers, deferredAnswersIns bool
 	// strict is the rule of the same name and value form in the table of the strict program, which the
-	// strict pass of a parse runs instead (SetStrict, forStrict); nil for a grammar whose strict pass
+	// strict pass of a parse runs instead (SetStrict, forPass); nil for a grammar whose strict pass
 	// runs the rules of its program, and in the table of the strict program itself.
 	strict *Rule
 	// strictId is the ID under which the memo of the strict pass holds the entries of the rule, which
@@ -264,9 +275,9 @@ type Rule struct {
 	// pass runs the rules of its program, and -1 for a rule that the strict program has no rule of the
 	// same name and value form for, as a twin that only one of the programs has (SetStrict).
 	strictId int
-	// top is the stream body of a start rule with a #stream repetition, which the top call of a pass
-	// that keeps or resumes checkpoints runs (SetStreamBody, forTop): the stream body itself for the
-	// stream body, and nil for any other rule.
+	// top is the stream body of a start rule with a #stream repetition, which the top call of a parse
+	// runs (SetStreamBody, forTop): the stream body itself for the stream body, and nil for a rule
+	// without one.
 	top *Rule
 	// Rec means the rule is on a cycle of calls: its entries count against the nesting limit.
 	Rec bool
@@ -609,7 +620,10 @@ type parseOptions struct {
 	// unitsAdaptive is set for a stream under its default compute limit, which rises with the
 	// furthest position the parse demands.
 	unitsAdaptive bool
-	unitsCtx      context.Context
+	// unitsDefault is set for a parse whose compute limit is the default, which caps each pass on its
+	// own (unitsState.passDefault).
+	unitsDefault bool
+	unitsCtx     context.Context
 	// eagerCount is grammar.EagerInputCount. lazyCount is the input of a parse under the default
 	// compute budget whose code points it has not counted: the budget is that of a lower bound of
 	// them until the units pass it (lazyInputUnits).
@@ -744,6 +758,7 @@ func prepareOptions(o parseOptions, n uint64, stream bool) parseOptions {
 	if !o.prepared {
 		o.prepared = true
 		l, adaptive := o.limits, false
+		o.unitsDefault = l.Compute == 0 && o.controls
 		o.maxInput = int(resolveInput(l.Input))
 		if l.Memory == sxirruntime.Unlimited {
 			l.Memory = 0 // the default of Memory is Unlimited
@@ -893,6 +908,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if !recovers {
 		return nil, strictErr
 	}
+	p.stopReleased()
 	q := acquireParser()
 	p.handStrictEntries(q, r.forPass(o, passRecovery), o)
 	q.resumeAt(p)
@@ -949,13 +965,13 @@ func (p *Parser) startParse(r *Rule, input string, src *ReaderSource, o parseOpt
 		p.setSource(input, o.unit)
 	}
 	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
-	p.Control.Check()
 	if prev != nil {
 		p.continueUnits(prev)
-		return
+	} else {
+		p.startUnits(o)
 	}
-	p.startUnits(o)
-	if src != nil {
+	p.Control.Check() // after the counter starts, which a stop here reports (reportUnits)
+	if src != nil && prev == nil {
 		p.setReaderSource(src, o)
 	}
 }
@@ -1352,8 +1368,10 @@ type documentState struct {
 	// resumes them (document_runs.go). They are dropped with the memo (dropMemo).
 	runs   map[runKey]*runRecord
 	runGen uint32
-	// kids is the stack of repetition values of the last Node parse, empty, kept for the next one, as
-	// a parse from scratch would grow it again.
+	// kids is the stack of repetition values of the last strict pass of a Node parse, empty, kept for
+	// the next one, as a parse from scratch would grow it again. Like the memo, the runs and runGen, it
+	// belongs to the pass: the recovery pass keeps its own (documentRecovery.kids), so that what one
+	// pass holds does not depend on the other.
 	kids []*valueimpl.Node
 }
 
@@ -1367,12 +1385,13 @@ type documentStats struct {
 
 // documentRecovery is the recovery memo of a Document with recovery enabled, with the records kept
 // beside it, as documentState keeps them for the strict memo: the memo of the recovery passes of its
-// Node parses and the runs they recorded after runGen edits, and the memo of the recovery passes of its
-// typed parses (typedDocumentState).
+// Node parses, the runs they recorded after runGen edits and the stack of repetition values they keep,
+// and the memo of the recovery passes of its typed parses (typedDocumentState).
 type documentRecovery struct {
 	memo      memoTable
 	runs      map[runKey]*runRecord
 	runGen    uint32
+	kids      []*valueimpl.Node
 	typedMemo interface{ splice(log []documentEdit) }
 }
 

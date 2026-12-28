@@ -126,7 +126,7 @@ var rulesSpec = [...]ruleSpec{
 	{"expr", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 4, 12, 0},
 	{"operation", nil, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 5, 0, 0},
 	{"args", &sh39, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 6, 11, 0},
-	{"ident", &sh38, rt.RuleMemo | rt.RuleDocMemo, 7, 0, 0},
+	{"ident", &sh38, rt.RuleMemo | rt.RuleDocMemo | rt.RuleAdoptableIns | rt.RuleAnswersDeferredIns, 7, 0, 0},
 	{"name", &sh56, rt.RuleMemo | rt.RuleDocMemo, 8, 13, 0},
 	{"keyword", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"idchar", &sh38, rt.RuleDocMemo, 0, 0, 0},
@@ -3757,4 +3757,4 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	}
 }
 
-const _ = rt.Protocol80
+const _ = rt.Protocol81

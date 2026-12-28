@@ -207,6 +207,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	if !syntax || !recovers {
 		return err
 	}
+	p.stopReleased()
 	// The recovery pass runs on a parser of its own over the input that the stream holds, from the
 	// last commit point that the strict pass checkpointed, or from the start of the input if no
 	// element was committed. The input before the commit point is gone, and so are the memo entries
@@ -300,6 +301,14 @@ func (p *Parser) StreamStart() {
 	// since.
 	p.memKept += p.memUsed
 	p.memUsed = 0
+	if c := p.Control; c != nil && c.values != 0 {
+		// So do the texts, strings and environments counted apart from the chunks, which the first
+		// commit would return as values of the elements (streamRelease). The text snapshot in use is
+		// among them: the elements take one of their own, so that none is counted twice.
+		p.memKept += c.values
+		c.values = 0
+		p.Stream.text = streamTextSnapshot{}
+	}
 }
 
 // streamReport delivers the recovered errors committed since the last report; an error of the
@@ -665,13 +674,26 @@ func (p *Parser) streamDiscard(keep int) {
 }
 
 // pruneStreamMemo discards the memo entries before pos and makes pos the floor of the memo, below
-// which lookups find nothing and stores keep nothing (memo.prune).
+// which lookups find nothing and stores keep nothing. The strict entries that a recovery pass reads
+// (Parser.strictMemo) before pos go too, as the pass reads none there.
 func (p *Parser) pruneStreamMemo(pos int) {
-	s, t := p.Stream, &p.memo
+	s := p.Stream
 	k := pos - s.memoBase
 	if k <= 0 {
 		return
 	}
+	p.memo.prune(k)
+	s.memoBase = pos
+	if t, n := p.strictMemo, pos-p.strictBase; t != nil && n > 0 {
+		t.prune(n)
+		p.strictBase = pos
+	}
+	p.releaseAtPrune(pos)
+}
+
+// prune discards the entries of the first k slots of the table, which then starts at the slot after
+// them.
+func (t *memoTable) prune(k int) {
 	for _, head := range t.slots[:min(k, len(t.slots))] {
 		for e := head; e != nil; {
 			next := e.next
@@ -703,8 +725,6 @@ func (p *Parser) pruneStreamMemo(pos int) {
 		}
 		t.index = moved
 	}
-	s.memoBase = pos
-	p.releaseAtPrune(pos)
 }
 
 // streamLoaded returns the offset of the end of the input read so far.
@@ -721,7 +741,7 @@ func (p *Parser) streamFill(n int) bool {
 	s := p.Stream
 	u := n
 	if p.unit == sxirinput.CodePoints && n > p.posFast &&
-		(p.units.adaptive && defaultBudget(uint64(n)) > p.units.limit || s.maxInput > 0 && n > s.maxInput) {
+		(p.units.adaptive && p.units.passBudget(uint64(n)) > p.units.limit || s.maxInput > 0 && n > s.maxInput) {
 		// A character is at least one byte, so the units demanded are at most n: only a demand
 		// that n would raise the budget for or fail is counted.
 		u = p.streamPosition(n-1) + 1

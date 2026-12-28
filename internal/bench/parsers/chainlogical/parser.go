@@ -236,8 +236,6 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
-func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control} }
-
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -998,7 +996,7 @@ fail:
 // rule z
 func u4(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.StrictHit(rules[4], 0) || !p.FirstCall(rules[4]) {
+	if !p.FirstCall(rules[4]) {
 		return p.CallMemo(trules[4], v4)
 	}
 	return v4(p)
@@ -1108,7 +1106,7 @@ fail:
 // rule u
 func u9(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.StrictHit(rules[9], 0) || !p.FirstCall(rules[9]) {
+	if !p.FirstCall(rules[9]) {
 		return p.CallMemo(trules[9], v9)
 	}
 	return v9(p)
@@ -1191,7 +1189,7 @@ fail:
 // rule item
 func u10(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.StrictHit(rules[10], 0) || !p.FirstCall(rules[10]) {
+	if !p.FirstCall(rules[10]) {
 		return p.CallMemo(trules[10], v10)
 	}
 	return v10(p)
@@ -1253,7 +1251,7 @@ fail:
 // rule inner
 func u11(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.StrictHit(rules[11], 0) || !p.FirstCall(rules[11]) {
+	if !p.FirstCall(rules[11]) {
 		return p.CallMemo(trules[11], v11)
 	}
 	return v11(p)
@@ -1286,7 +1284,7 @@ fail:
 // rule outer
 func u12(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.StrictHit(rules[12], 0) || !p.FirstCall(rules[12]) {
+	if !p.FirstCall(rules[12]) {
 		return p.CallMemo(trules[12], v12)
 	}
 	return v12(p)
@@ -1353,4 +1351,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol80
+const _ = rt.Protocol81
