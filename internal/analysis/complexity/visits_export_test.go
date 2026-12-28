@@ -8,6 +8,8 @@ func SetVisitRule(hook string, on bool) func() {
 	switch hook {
 	case "foldVisits":
 		v = &foldVisitsOn
+	case "castVisits":
+		v = &castVisitsOn
 	case "foldStepFloor":
 		v = &foldStepFloorOn
 	case "convertSize":

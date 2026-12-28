@@ -416,9 +416,8 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		}
 		return "p.nodeElems(" + a[0] + ")", true
 	case "seq.step":
-		// A step over the elements of a list that an action expression makes or checks is no event,
-		// as in the engine: the elements it builds are counted by the units operations of the action.
-		return "", true
+		// The visit of an element that a cast examines, counted and checked before the examination.
+		return "p.unitsSized(1)", true
 	case "units.add":
 		return "p.UnitsSized(" + a[0] + ")", true
 	case "units.items":
@@ -494,9 +493,8 @@ func engineActionError() string {
 func engineValueOp(callee string, a []string) (string, bool) {
 	switch callee {
 	case "seq.step":
-		// A step over the elements of a list that an action expression makes or checks is no event: the elements
-		// it builds are counted by the units operations of the action (units.since, units.items).
-		return "p.stepElem()", true
+		// The visit of an element that a cast examines, counted and checked before the examination.
+		return "p.countUnits(1)", true
 	case "val.kind":
 		return "valKind(" + a[0] + ")", true
 	case "val.unbox":

@@ -124,6 +124,7 @@ call. A unit that bounds neither kind defends against nothing and only costs tim
 | A comparison of strings by an action, a predicate or a binding | The length in bytes of the shorter operand | Repeated comparison of long equal strings |
 | `len` of a string, in either position unit | The length in bytes of the string | Repeated measures of long strings, whose length in code points, or in bytes from another encoding, takes a walk |
 | A list operation that visits elements (`map`, `filter`, folds) | 1 for each element visited | Repeated walks of long lists |
+| A cast that examines the elements of a list or a tuple (amended 2026-12-28) | 1 for each element examined, nested ones included, up to and including the first that does not fit | Repeated checks of long lists, as a cast on each level of a recursion that passes one list on |
 | A suffix copy of a [run site](../../../spec/runtime/parsing.md#run-sites) | 1 for each element copied | Copies that taking a record adds, which no other event bounds |
 | A syntax error built (by recovery, by missing-token insertion, or as the final error of a failed parse) | 1 | Missing-token insertion, which can build errors without consuming input |
 | An entry of recovered errors taken at a store of a memo entry, a growth result or an Operators Rule attempt | 1 | The errors of reused results that missing-token insertion records one by one |

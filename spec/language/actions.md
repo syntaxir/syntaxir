@@ -306,9 +306,10 @@ grammar ([Validation of a Grammar AST](grammar-files.md#validation-of-a-grammar-
 Type, written as in a declaration; a join is written in the parentheses
 directly, as in `$x.(Number | String)`. A value that is not a `T` raises the
 runtime action error `cannot cast <value type> to <T> at input position <N> (line <L>, column <C>)`,
-checked as a field of Type `T` checks a dynamically typed value (see
-[Values and Constructors](#values-and-constructors)), with the same execution
-steps. The position is where the rule that runs the action or predicate started matching (the
+where [Values and Constructors](#values-and-constructors) lists the values that
+each Type admits. To check a list or a tuple, a cast examines its elements in
+order, up to the first that does not fit, and each element that it examines
+counts one [compute unit](../runtime/parsing.md#compute-units). The position is where the rule that runs the action or predicate started matching (the
 position unit is the one used for positions); with source information
 ([source information](../runtime/nodes.md#source-information)) the message ends with `; cast at grammar position <line>:<column>`, the
 position of the cast in the grammar, as in `cannot cast int to string at input position 2 (line 2,

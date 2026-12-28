@@ -5,6 +5,7 @@ import (
 	"math"
 	"unicode/utf8"
 
+	"syntaxir.dev/sxir/internal/frontend/types"
 	"syntaxir.dev/sxir/internal/ir/core"
 )
 
@@ -694,7 +695,8 @@ func (k *classifier) evalAction(ch *actionCharges, t core.ActionExpr, env *actio
 		}
 		return &aval{size: x.deep, text: x.deep, deep: x.deep, elem: undisjoint(x, env.depth).elemOr(x.deep)}, c
 	case *core.Cast:
-		return k.evalAction(ch, t.X, env)
+		v, c := k.evalAction(ch, t.X, env)
+		return v, c.plus(k.castCharge(t, v, env.depth))
 	case *core.Convert:
 		return k.evalAction(ch, t.X, env)
 	case *core.Unary:
@@ -739,6 +741,55 @@ func (k *classifier) evalAction(ch *actionCharges, t core.ActionExpr, env *actio
 		return k.evalBuiltin(ch, t, env)
 	}
 	return infVal(), infForm()
+}
+
+// castCharge returns the charge of the elements that the cast t examines in its operand v, a value at
+// the level depth. Without a checked type, only a cast that is known to examine none has a bound.
+func (k *classifier) castCharge(t *core.Cast, v *aval, depth int) sizeForm {
+	if ty, ok := core.TypeOf(t).(types.Ty); ok {
+		return checkCharge(types.NewFieldType(ty), v, depth)
+	}
+	if k.castElems(t) == noElems {
+		return sizeForm{}
+	}
+	return infForm()
+}
+
+// checkCharge returns the charge of the check of the value v at the level depth against t: one unit
+// for each element of a list or a tuple that it examines, and the charge of the check of that
+// element. Every alternative of a join can be tried.
+func checkCharge(t *types.FieldType, v *aval, depth int) sizeForm {
+	if t == nil {
+		return sizeForm{}
+	}
+	switch t.Kind {
+	case types.FtList:
+		if t.Elem == nil || t.Elem.Kind == types.FtTop {
+			return sizeForm{}
+		}
+		inner := depth + 1
+		el := v.elemOr(v.deep).relabelVal(relLevel, inner)
+		return v.size.plus(sumEach(checkCharge(t.Elem, el, inner), v.size, inner))
+	case types.FtTuple:
+		c := constForm(uint64(len(t.Alts)))
+		for i, a := range t.Alts {
+			el, ok := v.fields[fmt.Sprint(i)]
+			if !ok {
+				el = v.elemOr(v.deep).relabelVal(relLevel, depth)
+			}
+			c = c.plus(checkCharge(a, el, depth))
+		}
+		return c
+	case types.FtOptional, types.FtNodeOf:
+		return checkCharge(t.Elem, v, depth)
+	case types.FtJoin:
+		var c sizeForm
+		for _, a := range t.Alts {
+			c = c.plus(checkCharge(a, v, depth))
+		}
+		return c
+	}
+	return sizeForm{}
 }
 
 // elemOr returns the element of v, or a value each of whose quantities is f.
