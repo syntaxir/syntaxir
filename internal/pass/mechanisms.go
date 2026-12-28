@@ -157,7 +157,7 @@ var mechanisms = []Mechanism{
 	{ID: "M190", Title: "Operator Terminals Built on Application", Page: "M190-operator-terminals-built-on-application.md",
 		Scope: "Span-valued operator lines of an Operators Rule that builds values", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
 	{ID: "M223", Title: "Growth Loops", Page: "M223-growth-loops.md",
-		Scope: "Recognizer and typed growths of left-recursion leaders whose body is a choice of steps", Partial: On(BackendGoRecognizer, BackendTypedGo)},
+		Scope: "Growths of left-recursion leaders whose body is a choice of steps, in generated Go", Partial: GeneratedGo},
 	{ID: "R030", Title: "Sparse Seen-Position Storage", Page: "R030-sparse-seen-position-storage.md",
 		Scope: "Seen positions of deferred memoization", Full: Engines | Generated},
 	{ID: "R060", Title: "Chunked Document Input", Page: "R060-chunked-document-input.md",

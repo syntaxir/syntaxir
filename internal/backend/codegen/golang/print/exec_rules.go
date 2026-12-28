@@ -287,6 +287,21 @@ func (g *Generator) execRecRule(p *primPrinter, l *execdata.Lowered) *flatRule {
 
 // execFramed prints the lowered framed function l as framedFunc does.
 func (g *Generator) execFramed(p *primPrinter, l *execdata.Lowered, slots []irc.Slot, scope *check.Scope, comment string, ruleBody bool) string {
+	body := p.execFramedBody(l)
+	*scope = *check.NewScope()
+	for _, sl := range slots {
+		scope.Slot(sl.Name)
+	}
+	g.FramedRules++
+	if ruleBody {
+		return g.bodyMethod(comment, body)
+	}
+	return g.Method(comment, body)
+}
+
+// execFramedBody prints the lowered framed function l with the primitive printer p as the statements of a
+// method: the declarations of its variables and its body, which returns.
+func (p *primPrinter) execFramedBody(l *execdata.Lowered) string {
 	fn := l.Func
 	res := p.execBody(l)
 	st := res.Stores
@@ -310,13 +325,5 @@ func (g *Generator) execFramed(p *primPrinter, l *execdata.Lowered, slots []irc.
 		fmt.Fprintf(&b, "%s_ = %s\n", strings.Repeat("_, ", len(unread)-1), strings.Join(unread, ", "))
 	}
 	b.WriteString(res.Text)
-	*scope = *check.NewScope()
-	for _, sl := range slots {
-		scope.Slot(sl.Name)
-	}
-	g.FramedRules++
-	if ruleBody {
-		return g.bodyMethod(comment, b.String())
-	}
-	return g.Method(comment, b.String())
+	return b.String()
 }

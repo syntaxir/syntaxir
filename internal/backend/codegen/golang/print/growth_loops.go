@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
 )
 
@@ -15,7 +16,8 @@ import (
 // The function is the growth as the library's call makes it after the entry of the call: the call has
 // counted its unit and holds no nesting level, which each step takes for itself (flow.enterRule), so the
 // method adds no unit, level or rollback around the function's body. A failure leaves the position
-// where the call restores it.
+// where the call restores it. A framed function (lowerdata.FramedLoop) opens and ends the frames of the
+// evaluations that it makes, so its method opens none either.
 func (g *Generator) growthLoop(r *common.Rule) {
 	if g.plan == nil || g.Traced {
 		return
@@ -26,6 +28,16 @@ func (g *Generator) growthLoop(r *common.Rule) {
 	}
 	l := g.planned(spec.Key)
 	g.Cur = r
+	name := g.ruleFunc("g"+g.plainPrefix(), r.ID)
+	m := &g.Methods
+	head := fmt.Sprintf("// %s, growth loop\nfunc %s(p *%s) (%s, bool) {\n", r.Name, name, g.recv(), g.valType())
+	row := fmt.Sprintf("\t%s[%d].Loop = %s\n", g.Table, r.ID, name)
+	if prim.AttrsOf(l.Func).Frame {
+		body := newPrimPrinter(g, true, l).execFramedBody(l)
+		m.WriteString(head + body + "}\n\n")
+		g.Init.WriteString(row)
+		return
+	}
 	p := newPrimPrinter(g, false, l)
 	var d *flatRule
 	if g.typed() {
@@ -40,9 +52,7 @@ func (g *Generator) growthLoop(r *common.Rule) {
 		g.Unprintable("the growth loop of rule " + r.Name)
 		return
 	}
-	name := g.ruleFunc("g"+g.plainPrefix(), r.ID)
-	m := &g.Methods
-	fmt.Fprintf(m, "// %s, growth loop\nfunc %s(p *%s) (%s, bool) {\n", r.Name, name, g.recv(), g.valType())
+	m.WriteString(head)
 	var vs []dvar
 	if d.start {
 		vs = append(vs, dvar{"start", "int"})
@@ -65,5 +75,5 @@ func (g *Generator) growthLoop(r *common.Rule) {
 		m.WriteString("fail:\n\treturn nil, false\n")
 	}
 	m.WriteString("}\n\n")
-	fmt.Fprintf(&g.Init, "\t%s[%d].Loop = %s\n", g.Table, r.ID, name)
+	g.Init.WriteString(row)
 }

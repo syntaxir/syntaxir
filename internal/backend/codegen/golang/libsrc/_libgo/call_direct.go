@@ -91,3 +91,49 @@ func (p *TParser) LeftAnswer(r *TRule) (any, bool) {
 	p.RecAdd(seed.errs)
 	return seed.val, true
 }
+
+// Activation is an evaluation of the body of a rule that a framed growth-loop function makes in place
+// of a call (OpenRule): the capture frame of the rule, the frame that was current before it, and the
+// heights of the capture trail and of the frame stack where it began.
+//
+// Activation is for generated parsers; not a stable API.
+type Activation struct {
+	frame, prev *CaptureFrame
+	trail       int
+	frames      FrameMark
+}
+
+// OpenRule begins an evaluation of the body of r in place, as invoke begins one: it takes a frame of
+// r's scope and makes it the current one. The growth loops, which make the evaluations, keep the nesting
+// level themselves and run no body that binds a variable or cuts outside its own backtracking points,
+// so the environment and the cut flag are the caller's throughout.
+//
+// OpenRule is for generated parsers; not a stable API.
+func (p *Parser) OpenRule(r *Rule) Activation {
+	a := Activation{prev: p.Frame, trail: len(p.Trail), frames: p.FrameTop()}
+	a.frame = p.OpenFrame(len(r.Scope), r.FreshFrame)
+	p.Frame = a.frame
+	return a
+}
+
+// FinishRule ends the evaluation a of the body of r, which matched v from start to the position, and
+// returns the value of r, as invoke ends one (Finish).
+//
+// FinishRule is for generated parsers; not a stable API.
+func (p *Parser) FinishRule(r *Rule, a Activation, v *valueimpl.Node, start int) *valueimpl.Node {
+	p.Frame = a.prev
+	p.Trail = p.Trail[:a.trail]
+	v = p.Finish(r, a.frame, v, start)
+	p.RewindFrames(a.frames)
+	return v
+}
+
+// DropRule ends the evaluation a of a rule's body without a value, as invoke ends one that failed. The
+// position is the caller's to restore.
+//
+// DropRule is for generated parsers; not a stable API.
+func (p *Parser) DropRule(a Activation) {
+	p.Frame = a.prev
+	p.Trail = p.Trail[:a.trail]
+	p.RewindFrames(a.frames)
+}

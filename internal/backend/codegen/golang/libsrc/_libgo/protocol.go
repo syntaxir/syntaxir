@@ -32,8 +32,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // Protocol80 is declared because the library implements protocol version 80. Version 80 adds the
 // growth loops of left-recursion leaders: the field Loop of Rule and of TRule, which the call of a
-// leader runs in place of the growth when the parse takes direct calls. Generated code of version 80
-// sets it, so it does not build against the library of an earlier version.
+// leader runs in place of the growth when the parse takes direct calls; and OpenRule, FinishRule and
+// DropRule of Parser with the type Activation, through which the growth loops of the Node table give
+// the evaluations that they make in place their capture frames. Generated code of version 80 uses them,
+// so it does not build against the library of an earlier version.
 // Version 79 adds the
 // interface of the fast tier of a generated parser (design record 092): StartFast, which takes and
 // starts the host parser of a batch parse for the fast tier or reports that the exact tier must run

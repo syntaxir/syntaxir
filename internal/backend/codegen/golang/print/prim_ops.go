@@ -155,6 +155,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "p.Enter()"
 	case prim.OpLeaveRule:
 		return "p.Depth--"
+	case prim.OpDropRule:
+		return fmt.Sprintf("p.DropRule(%s)", args[0])
 	case prim.OpSetEnv:
 		return "p.Env = " + args[0]
 	case prim.OpSetFrame:
@@ -163,6 +165,10 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return p.appendText(c, args)
 
 	// Expressions.
+	case prim.OpOpenRule:
+		return fmt.Sprintf("p.OpenRule(%s[%d])", g.tableVar(), int(c.Imm.(prim.RuleOf)))
+	case prim.OpFinishRule:
+		return fmt.Sprintf("p.FinishRule(%s[%d], %s, %s, %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), args[0], args[1], args[2])
 	case prim.OpEnv:
 		return "p.Env"
 	case prim.OpFrame:

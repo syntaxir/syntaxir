@@ -20,7 +20,7 @@ func init() {
 			Witnesses: []string{"calculator, left recursion"}},
 		pass.Flag{Name: GrowthLoops, Kind: pass.KindBuild, Default: 0, Experiment: true, Doc: "evaluate the growth of a direct left recursion as one loop over the leader's body, with its step rules inlined and its left calls answered by the loop's current result",
 			Tradeoff:  "A loop function of each eligible leader, in which the current result is a local, against the growth record, the framed body and the generic call of each step rule and left call; more code for each eligible leader",
-			Mechanism: "M223", Record: 236, Backends: pass.On(pass.BackendGoRecognizer, pass.BackendTypedGo),
+			Mechanism: "M223", Record: 236, Backends: pass.GeneratedGo,
 			Witnesses: []string{"calculator, left recursion"}},
 		pass.Flag{Name: OperatorTerminals, Kind: pass.KindBuild, Default: 1, Doc: "build the string node of an operator whose line is span-valued from its range when the operator is applied, and none where the line's action does not read $op",
 			Tradeoff:  "The node of each applied operator built from the range of its attempt, against a node built by every match of the operator's line, applied or not",
