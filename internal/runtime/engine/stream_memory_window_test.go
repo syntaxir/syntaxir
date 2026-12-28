@@ -19,11 +19,12 @@ import (
 const streamPruneWindow = 1024
 
 // streamCommitState is what a stream holds after a commit: the commit point, the floor of its memo
-// (the commit point at which it last dropped its memo entries, slots and records, or 0), and the
-// memory count.
+// (the commit point at which it last dropped its memo entries, slots and records, or 0), the
+// memory count, and the number of seeds of left recursion whose insertions it holds.
 type streamCommitState struct {
 	commit, floor int
 	mem           uint64
+	seeds         int
 }
 
 // streamCommitStates runs the stream parse of ParseStreamWith with the options o under a memory
@@ -46,7 +47,7 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 	p.StreamID = rule.ID
 	p.DiagnosticTail.Limit = o.DiagnosticLimit
 	observe := func() {
-		states = append(states, streamCommitState{p.TextFloor, p.Memo.Floor(), control.MemoryUsed()})
+		states = append(states, streamCommitState{p.TextFloor, p.Memo.Floor(), control.MemoryUsed(), p.MissingSeeds()})
 	}
 	p.Emit = func(*valueimpl.Node) error {
 		observe()
@@ -76,7 +77,8 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 // it moved there from at least that many units back (streamWindowProblem). The count follows the
 // window: the largest count at the commits of a stream of a repeated line rises by at most
 // StreamCountSlack for a stream four times as long, apart from the recovered errors, which a stream
-// without a diagnostic limit retains. Each case whose sites keep records (skip-run, run or scan
+// without a diagnostic limit retains, and the number of seeds whose insertions it holds follows the
+// window too, also in the case of the cycle with two leaders, whose count grows. Each case whose sites keep records (skip-run, run or scan
 // sites) counts otherwise without them (Tuning.SkipOff), so the records it checks are held: more with
 // a record than without, or less where a scan record stands for memo entries of its rule. The
 // generators' tests check the window on generated streams (StreamWindowCases).
@@ -142,6 +144,16 @@ rule e = e "+" [a-z] ";" #missing / [a-z]
 rule line = e [\n]*
 rule e = e "+" [a-z] / [a-z] ";" #missing
 `, "a+b+c\n", 4096, 1, 2, false, false, 1 << 20},
+		// The cycle of e, f and g has two leaders, whose growths run in contexts. The count of the
+		// engine grows with such a stream (Streaming, Memory), but the seeds it holds do not: a step
+		// drops the insertions of the seed it replaces, and a call whose result is stored nowhere
+		// drops those of its result.
+		{"missing two leaders", `rule main = line* #stream !.
+rule line = e [\n]*
+rule e = f "+" [a-z] / [a-z] ";" #missing
+rule f = g / e
+rule g = f "-" [a-z] / e
+`, "a-c+b\n", 1024, 1, 2, true, false, 1 << 20},
 	}
 	for _, c := range cases {
 		prog := mustCompile(t, c.src)
@@ -149,7 +161,7 @@ rule e = e "+" [a-z] / [a-z] ";" #missing
 			for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 				t.Run(fmt.Sprintf("%s/%s/%s", c.name, b, unit), func(t *testing.T) {
 					t.Parallel()
-					most := func(n int, tune state.Tuning) uint64 {
+					most := func(n int, tune state.Tuning) (mem uint64, seeds int) {
 						o := ParseOptions{Backend: b, Unit: unit, DiagnosticLimit: c.limit, DiagnosticLimitSet: c.limit > 0, Tune: tune, MissingTokens: c.missing}
 						states, err := streamCommitStates(t, prog, &lineReader{line: c.line, n: n}, o)
 						if _, ok := err.(value.SyntaxErrors); err != nil && !ok || len(states) != n*c.per+1 {
@@ -158,17 +170,20 @@ rule e = e "+" [a-z] / [a-z] ";" #missing
 						if problem := streamWindowProblem(states); problem != "" {
 							t.Fatalf("%d lines: %s", n, problem)
 						}
-						var m uint64
 						for _, s := range states {
-							m = max(m, s.mem)
+							mem, seeds = max(mem, s.mem), max(seeds, s.seeds)
 						}
-						return m
+						return mem, seeds
 					}
-					short, long := most(c.lines, state.Tuning{}), most(4*c.lines, state.Tuning{})
+					short, shortSeeds := most(c.lines, state.Tuning{})
+					long, longSeeds := most(4*c.lines, state.Tuning{})
+					if longSeeds > shortSeeds {
+						t.Errorf("the stream holds at most %d seeds for %d lines and %d for %d", shortSeeds, c.lines, longSeeds, 4*c.lines)
+					}
 					if c.grows != (long > short+codegentest.StreamCountSlack) || long < short {
 						t.Errorf("the largest count is %d bytes for %d lines and %d for %d", short, c.lines, long, 4*c.lines)
 					}
-					if off := most(c.lines, state.Tuning{SkipOff: true}); c.records != (off != short) {
+					if off, _ := most(c.lines, state.Tuning{SkipOff: true}); c.records != (off != short) {
 						t.Errorf("the largest count is %d bytes with records and %d without", short, off)
 					}
 				})

@@ -311,6 +311,14 @@ func (p *Parser) DropMissingSeed(e *CtxResult) {
 	}
 }
 
+// MissingSeeds returns the number of seeds of left recursion whose insertions the parse holds.
+func (p *Parser) MissingSeeds() int {
+	if p.Missing == nil {
+		return 0
+	}
+	return len(p.Missing.Seeds)
+}
+
 // ReplayMissing restores a chosen seed/candidate. Repeated events already on
 // the path neither cost attempts nor duplicate their insertion diagnostic.
 // Consuming recovery diagnostics remain subject to their existing replay rules.
