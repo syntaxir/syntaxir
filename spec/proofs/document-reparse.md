@@ -44,8 +44,8 @@ Each assumption names the place where it is stated or argued, and what the repos
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
   every other premise under which that theorem gives its bound:
-  - *Exact records and the records of the scan-only rules*, (R1) and (R4) of the
-    [Setting](linear-cost.md#setting) of Linear Cost. That Setting shows both of the parses of the
+  - *Exact records, their steps and the records of the scan-only rules*, (R1), (R3′) and (R4) of the
+    [Setting](linear-cost.md#setting) of Linear Cost. That Setting shows them of the parses of the
     engine without missing-token insertion, so of the parse from scratch.
   - *The threshold entries*, exact by (R1′), which give (R4′) there. No implementation keeps them,
     so the engine's parse from scratch does not meet this premise for a grammar with a scanning
@@ -54,7 +54,7 @@ Each assumption names the place where it is stated or argued, and what the repos
     though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
     for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
     from one, so (R1′) holds of it with nothing to show.
-  - *The hypotheses (H2) and (H4) to (H6)* of [Open Steps](linear-cost.md#open-steps), under which the proof
+  - *The hypotheses (H2), (H5) and (H6)* of [Open Steps](linear-cost.md#open-steps), under which the proof
     of the theorem is complete.
   - *The scan cost of the written grammar.* The theorem bounds the cost of the grammar as written
     apart from its scan cost $S^R_G$, and bounds that only as far as it is bounded over the
