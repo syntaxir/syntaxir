@@ -191,7 +191,7 @@ func missingRandomMismatches(t *testing.T, seeds int, tune state.Tuning) []strin
 			for _, recognize := range []bool{false, true} {
 				o := engine.ParseOptions{Backend: engine.Closure, Recognize: recognize, MissingTokens: 3, Tune: tune}
 				got, err := memo.ParseWith("", in, o)
-				o.ContextMemoOff = true
+				o.Tune.ContextMemoOff = true
 				want, wantErr := ref.ParseWith("", in, o)
 				a, b := codegentest.ResultJSON(got, err), codegentest.ResultJSON(want, wantErr)
 				// Only the compute and memory limits may end the two parses at different points: rules

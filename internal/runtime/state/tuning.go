@@ -30,6 +30,17 @@ const (
 // and the zero value, which every parse outside tests has, selects the charge model and the
 // correct algorithm. Nothing in a parse writes them.
 type Tuning struct {
+	// ContextMemoOff evaluates again every call of a rule of a left-recursion cycle in a context
+	// and every step of a growth there, instead of reusing a result: the reference that tests compare
+	// the dependency memo with.
+	ContextMemoOff bool
+	// ContextMemoExamined makes a parse that reads no Document record examined ranges in contexts of
+	// growths as a Document parse does (docRanges): equal growing results keep the hull of their
+	// ranges, outcomes keep theirs, and a reuse also records the current ranges of what it compared.
+	// Like every parse it compares growing results and outcomes by value alone, so it reuses what any
+	// parse reuses and counts the same units; with it, tests check the ranges that Documents rely on
+	// without a Document. A Document parse records them whatever it is.
+	ContextMemoExamined bool
 	// RunHot, when not 0, replaces the run-site hot span (runHotSpan).
 	RunHot int
 	// ScanHot, when not 0, replaces the scan-site hot span (scanHotSpan).

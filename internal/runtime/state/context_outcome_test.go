@@ -12,7 +12,7 @@ func TestObsOutcomeByValue(t *testing.T) {
 	for _, d := range []int{0, 5, 1 << 30, 1 << 31, 1 << 40} {
 		for _, ok := range []bool{false, true} {
 			for _, r := range [][2]int{{pos + d, pos}, {pos, pos - d}, {pos + d, pos - d}} {
-				p := &Parser{ContextMemoExamined: true}
+				p := &Parser{tune: Tuning{ContextMemoExamined: true}}
 				v, found := lookaheadAt(p, pos, r[0], r[1], ok)
 				if !found {
 					t.Fatalf("ok %v, range [%d, %d): the outcome is not found in its context", ok, r[1]-pos, r[0]-pos)
@@ -42,8 +42,8 @@ func TestObsOutcomeByValueControl(t *testing.T) {
 	const pos = 1 << 20
 	var vs []uint64
 	for _, d := range []int{0, 5} {
-		p := &Parser{ContextMemoExamined: true}
-		p.SetTuning(Tuning{MemoMut: CtxOutcomeRanges})
+		p := &Parser{tune: Tuning{ContextMemoExamined: true}}
+		p.SetTuning(Tuning{ContextMemoExamined: true, MemoMut: CtxOutcomeRanges})
 		v, _ := lookaheadAt(p, pos, pos+d, pos, true)
 		vs = append(vs, v)
 	}

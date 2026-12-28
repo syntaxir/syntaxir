@@ -66,9 +66,9 @@ func checkReferenceLimit(t *testing.T, c codegentest.Case, in, want string) {
 
 // depMemoDiffers compares, on every backend, the results of the grammar with the dependency
 // memo and the results of the grammar compiled without a memo that evaluates every call in a
-// context again (engine.ParseOptions.ContextMemoOff), and returns the differences, ignoring an input that
+// context again (Tuning.ContextMemoOff), and returns the differences, ignoring an input that
 // exhausts a limit in either. With examined, the memo puts examined ranges into identities and
-// outcomes, as a Document parse does (engine.ParseOptions.ContextMemoExamined). It returns false if the grammar does not
+// outcomes, as a Document parse does (Tuning.ContextMemoExamined). It returns false if the grammar does not
 // compile. It stops at the first difference unless parallel: then it runs every comparison
 // concurrently, because the evaluation without a memo of one input can take minutes (without limit
 // controls, no limit ends it) and the comparisons are independent, and returns the differences in
@@ -97,9 +97,10 @@ func depMemoDiffers(t *testing.T, c codegentest.Case, limit int, examined, paral
 		}
 	}
 	compare := func(j job) string {
-		o := engine.ParseOptions{Backend: j.backend, Recognize: j.rec, ContextMemoExamined: examined, Tune: tune}
+		o := engine.ParseOptions{Backend: j.backend, Recognize: j.rec, Tune: tune}
+		o.Tune.ContextMemoExamined = examined
 		got, err := memo.ParseWith("", j.in, o)
-		o.ContextMemoExamined, o.ContextMemoOff = false, true
+		o.Tune.ContextMemoExamined, o.Tune.ContextMemoOff = false, true
 		want, wantErr := ref.ParseWith("", j.in, o)
 		a, b := codegentest.ResultJSON(got, err), codegentest.ResultJSON(want, wantErr)
 		checkReferenceLimit(t, c, j.in, b)
@@ -271,7 +272,7 @@ func TestLeftRecursionDependencyMemoDefaultBudget(t *testing.T) {
 // identities of growth steps and the outcomes of lookaheads, as every parse does
 // (spec/runtime/parsing.md, Evaluations of Rules), changes only what is evaluated: the random
 // grammars give the results of evaluating every call in a context again, and on mutual leaders a
-// parse that records examined ranges (engine.ParseOptions.ContextMemoExamined), as a Document parse
+// parse that records examined ranges (Tuning.ContextMemoExamined), as a Document parse
 // does, takes as many steps as one that does not, and fewer than one that tells growing results
 // apart by their examined ranges (state.CtxSeedRanges).
 func TestLeftRecursionDependencyMemoUnexamined(t *testing.T) {
@@ -293,7 +294,7 @@ func TestLeftRecursionDependencyMemoUnexamined(t *testing.T) {
 		for _, in := range c.Inputs {
 			for _, backend := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 				got, err := memo.ParseWith("", in, engine.ParseOptions{Backend: backend})
-				want, wantErr := ref.ParseWith("", in, engine.ParseOptions{Backend: backend, ContextMemoOff: true})
+				want, wantErr := ref.ParseWith("", in, engine.ParseOptions{Backend: backend, Tune: state.Tuning{ContextMemoOff: true}})
 				a, b := codegentest.ResultJSON(got, err), codegentest.ResultJSON(want, wantErr)
 				checkReferenceLimit(t, c, in, b)
 				if a != b && !endedByResourceLimit(a, b) {
@@ -311,7 +312,7 @@ func TestLeftRecursionDependencyMemoUnexamined(t *testing.T) {
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		evals := func(examined bool, mutation int) int {
 			var pr instrument.Profile
-			o := engine.ParseOptions{Backend: b, Profiles: []*instrument.Profile{&pr}, ContextMemoExamined: examined, Tune: state.Tuning{MemoMut: mutation}}
+			o := engine.ParseOptions{Backend: b, Profiles: []*instrument.Profile{&pr}, Tune: state.Tuning{ContextMemoExamined: examined, MemoMut: mutation}}
 			if _, err := prog.ParseWith("", "mzy", o); err != nil {
 				t.Fatalf("%s: %v", b, err)
 			}

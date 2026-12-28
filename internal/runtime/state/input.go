@@ -61,20 +61,10 @@ type ParseOptions struct {
 	// failure and the messages of @error. Without it, a syntax error has the farthest failure
 	// position, no expectations and no messages. A Document fixes it at construction.
 	Expectations bool
-	// ContextMemoOff evaluates again every call of a rule of a left-recursion cycle where a leader
-	// grows, instead of reusing a result (Parser.ContextMemoOff): the reference that tests compare
-	// the dependency memo with.
-	ContextMemoOff bool
-	// Tune holds the test-only settings of the parse (Tuning). Only tests set it, and
-	// the zero value selects the defaults.
+	// Tune holds the test-only settings of the parse (Tuning), which every kind of parse applies: a batch,
+	// a prefix, a reader and a stream parse and that of a Document. Only tests set it, and the zero value
+	// selects the defaults.
 	Tune Tuning
-	// ContextMemoExamined makes a parse that reads no Document record examined ranges in contexts of
-	// growths as a Document parse does (Parser.ContextMemoExamined): equal growing results keep the
-	// hull of their ranges, outcomes keep theirs, and a reuse also records the current ranges of what
-	// it compared. Like every parse it compares growing results and outcomes by value alone, so it
-	// reuses what any parse reuses and counts the same units; with it, tests check the ranges that
-	// Documents rely on without a Document.
-	ContextMemoExamined bool
 }
 
 // TraceSelection selects the events of a parse that the trace function receives

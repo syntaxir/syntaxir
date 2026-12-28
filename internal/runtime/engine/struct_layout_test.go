@@ -87,7 +87,8 @@ func TestStructContextMemoHits(t *testing.T) {
 	run := func(prog *Program, b Backend, in string, examined bool, tune state.Tuning) instrument.ProfileSnapshot {
 		t.Helper()
 		var pr instrument.Profile
-		o := ParseOptions{Backend: b, ContextMemoExamined: examined, Profiles: []*instrument.Profile{&pr}, Tune: tune}
+		tune.ContextMemoExamined = examined
+		o := ParseOptions{Backend: b, Profiles: []*instrument.Profile{&pr}, Tune: tune}
 		if _, err := prog.ParseWith("main", in, o); err != nil {
 			t.Fatalf("%v %q: %v", b, in, err)
 		}

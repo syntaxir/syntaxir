@@ -91,7 +91,7 @@ func KeepSeedResults(t *MemoTable, p *Parser) {
 
 // strictCtx reports that results in a context are not memoized in this parse.
 func (p *Parser) strictCtx() bool {
-	return p.ContextMemoOff || p.tune.MemoMut == CtxStrictMissing && p.Missing != nil
+	return p.tune.ContextMemoOff || p.tune.MemoMut == CtxStrictMissing && p.Missing != nil
 }
 
 // inserts reports that the results of r depend on the insertions before them in this parse: r
@@ -134,7 +134,7 @@ func (e *MemoEntry) examinedFrom() int { return int(e.From) }
 // (spec/runtime/parsing.md, Evaluations of Rules); one that records ranges keeps the hull of the
 // ranges of equal growing results and of equal outcomes, and a reuse touches the current ranges of
 // what it compared (touchCompared).
-func (p *Parser) docRanges() bool { return p.MemoAll || p.ContextMemoExamined }
+func (p *Parser) docRanges() bool { return p.MemoAll || p.tune.ContextMemoExamined }
 
 // widenExamined widens the examined range of the result to hold [from, examined).
 func (e *MemoEntry) widenExamined(examined, from int) {
@@ -173,7 +173,7 @@ type missingBit = bool
 // recordsIn reports whether evaluations in a context with the present set present record their
 // dependencies, so that their results are kept.
 func (p *Parser) recordsIn(present presentSet) bool {
-	return !p.ContextMemoOff && (p.tune.MemoMut != CtxNarrowPresent || present&presentWide == 0)
+	return !p.tune.ContextMemoOff && (p.tune.MemoMut != CtxNarrowPresent || present&presentWide == 0)
 }
 
 // seedRead counts a read of the seed of a growth, or a reuse of a result that depends on seeds, of

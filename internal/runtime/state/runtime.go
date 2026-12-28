@@ -195,12 +195,6 @@ type Parser struct {
 	interned  map[string]uint64
 	internSeq uint64
 	grown     *MemoEntry
-	// ContextMemoOff evaluates again every call of a rule of a left-recursion cycle in a context
-	// and every step of a growth there, instead of reusing a result (ParseOptions.ContextMemoOff).
-	ContextMemoOff bool
-	// ContextMemoExamined makes a parse that reads no Document record examined ranges in contexts of
-	// growths as a Document parse does (ParseOptions.ContextMemoExamined, docRanges).
-	ContextMemoExamined bool
 	// keptSeedResults are the results that read a seed, for CtxKeepSeedResults.
 	keptSeedResults []keptSeedResult
 	Resumed         int // elements reused by ResumeRepeat (for tests)

@@ -247,9 +247,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
 	p.DeferMemo = true
-	p.ContextMemoOff = o.ContextMemoOff
 	p.SetTuning(o.Tune)
-	p.ContextMemoExamined = o.ContextMemoExamined
 	if o.MissingTokens > 0 && active.HasMissing {
 		p.StartMissing(o.MissingTokens)
 	}

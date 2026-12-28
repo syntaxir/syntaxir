@@ -82,7 +82,7 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 			p = missingProg
 		}
 		parseFn := func(l runtime.Limits) error {
-			_, err := p.ParseWith("e", source, engine.ParseOptions{Backend: r.backend, Recognize: r.recognize, MissingTokens: r.missing, ContextMemoOff: r.ctxOff, Limits: l})
+			_, err := p.ParseWith("e", source, engine.ParseOptions{Backend: r.backend, Recognize: r.recognize, MissingTokens: r.missing, Tune: state.Tuning{ContextMemoOff: r.ctxOff}, Limits: l})
 			return err
 		}
 		got := usage{
