@@ -12,21 +12,31 @@ import (
 // positions of its value then move by the shift of the edits. The values of a typed Document are
 // write-once, since results published earlier share them (TypedDocumentParse), so a move copies the
 // value with its positions moved, and the entry or the element keeps the copy. The copies preserve
-// the sharing of the values that a parse moves: a value that the parse reaches twice, within one
-// reused value or through two of them, is copied once, also where it is reached in its own form and
-// in its public form (a *TMatch in a list and its published node in a struct field), as a Node Document moves
-// a shared node once. Every move of one value in a parse has the same shift: the results that share
-// it lie around it, between the same edits. Moving a value is work of the Document that a parse from
+// the sharing of the values that a parse moves: a value that the parse reaches twice at one shift,
+// within one reused value or through two of them, is copied once, also where it is reached in its own
+// form and in its public form (a *TMatch in a list and its published node in a struct field), as a
+// Node Document moves a shared node once. A value can have two shifts in one parse, and then has a copy
+// for each: an empty value at the point of an insertion belongs to the result that ends there, which
+// stays before the inserted text, and to the result that starts there, which moves behind it. A parse
+// from scratch makes two values there too. Moving a value is work of the Document that a parse from
 // scratch does not do, and counts no unit.
 
 // TMove is the moves of the values of a typed Document parse, each by its Shift. The values of the
 // typed library move here; the struct values of a grammar move in its TMover, which calls back for
-// the values that they hold. Both keep the copies that the parse made until it ends.
+// the values that they hold. Both keep the copies that the parse made until it ends, apart for each
+// shift: a value has at most one copy at each.
 //
 // TMove is for generated parsers; not a stable API.
 type TMove struct {
-	Shift   int
-	p       *TParser
+	Shift int
+	p     *TParser
+	tmoveCopies
+	// others holds the copies of the shifts of the parse other than Shift, nil while it has one.
+	others map[int]tmoveCopies
+}
+
+// tmoveCopies are the copies that a parse made of values at one shift, by value.
+type tmoveCopies struct {
 	matches map[*TMatch]*TMatch
 	pubs    map[*TNode[string]]*TNode[string]
 	errors  map[*TErrorValue]*TError
@@ -45,14 +55,27 @@ type TMover interface {
 }
 
 // tmove returns the copy of the value v with its positions moved by shift, or v if shift is 0 or v
-// holds no position: the copy that the parse made of v before, if it did.
+// holds no position: the copy that the parse made of v at that shift before, if it did.
 func (p *TParser) tmove(v any, shift int) any {
 	if shift == 0 || basicValue(v) {
 		return v
 	}
 	m := &p.move
-	m.p, m.Shift = p, shift
+	m.p = p
+	m.turn(shift)
 	return m.Value(v)
+}
+
+// turn makes shift the shift of the moves that follow, with the copies that the parse made at it.
+func (m *TMove) turn(shift int) {
+	if m.Shift != 0 && m.Shift != shift {
+		if m.others == nil {
+			m.others = map[int]tmoveCopies{}
+		}
+		m.others[m.Shift] = m.tmoveCopies
+		m.tmoveCopies = m.others[shift]
+	}
+	m.Shift = shift
 }
 
 // typedMove makes the value of the memo entry e valid at its position after edits moved it
@@ -113,7 +136,7 @@ func (m *TMove) Value(v any) any {
 	panic(fmt.Sprintf("internal error: a typed Document cannot move a value of type %T", v))
 }
 
-// match returns the moved copy of the match cell x, made once in the parse. The copy links to the
+// match returns the moved copy of the match cell x, made once in the parse at each shift. The copy links to the
 // moved copy of x's published node (pubOf), so a node that a cell and a struct value share stays one
 // node after the move.
 func (m *TMove) match(x *TMatch) *TMatch {
@@ -133,8 +156,8 @@ func (m *TMove) match(x *TMatch) *TMatch {
 	return c
 }
 
-// pubOf returns the moved copy of the published string node n, made once in the parse from the
-// storage of the parse's published nodes (TPubStore).
+// pubOf returns the moved copy of the published string node n, made once in the parse at each
+// shift from the storage of the parse's published nodes (TPubStore).
 func (m *TMove) pubOf(n *TNode[string]) *TNode[string] {
 	if c, ok := m.pubs[n]; ok {
 		return c

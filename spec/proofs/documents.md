@@ -686,8 +686,8 @@ that needs it.
   in one parse that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
   Lemma 6: they resume no run, the `ParseValue` of a generated Go parser copies
-  a reused value once for each distinct value in a parse, and the TypeScript
-  runtime copies it at each reuse.
+  a reused value once for each distinct value and shift in a parse, and the
+  TypeScript runtime copies it at each reuse.
 - **Reads of shifted values.** A read of the elements of a shifted list or of
   the children of a shifted node builds every element at its distance, so its
   work grows with the length of the value, not with the units; Lemma 6 excludes

@@ -200,8 +200,9 @@ holds values.
 - **(D9) Documents and positions.** A typed Document keeps working values in
   its typed memo and repetition records, and never writes to a value that a
   result holds: a reused value whose positions an edit moved is a copy with
-  every range moved by the shift, and a value that the moved values share is
-  copied once. Without positions (R7), a typed struct holds no range and
+  every range moved by the shift, and a value that values moved by one shift
+  share is copied once; a value that two shifts reach has a copy for each, as a
+  parse from scratch makes two values. Without positions (R7), a typed struct holds no range and
   publication gives nodes none; cells hold no range when no action or
   predicate can read the range of a node (S5), and hold it during the parse
   otherwise.
