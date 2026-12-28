@@ -1685,10 +1685,84 @@ over-approximates where it cannot be exact
 ([Classification](../runtime/parsing.md#classification)), checks every unit that
 it cannot show to be unable to fail after a source.
 
+**Units of a copying operation.** The claims of this lemma speak of an
+activation that starts at a position, as an iteration does. The activation of a
+[copying operation](../runtime/parsing.md#conditions-for-linear-cost) that is a
+scanning source is a unit of the input that the operation reads (*Activations* in the
+[Setting](#setting)), and it is read in this way. The same holds of every operation
+that the specification lists as a copying operation, one that visits the elements of
+a list among them, whatever it builds.
+
+Let a body evaluation $e$ evaluate the operation at a position $r$. Its activation at
+$q$ **starts** at $q$, the position of the unit, and it always succeeds. It lies in the
+evaluation of the operation, so it holds no other activation. $e$ is its **reader**, and
+$r$ is where the operation **stands**. The operation reads captures that ended before it
+is evaluated, so $q < r$. The **scope** of the activation is the innermost evaluation in
+$e$ that holds the operation and the captures that it reads: that of the element of a
+repetition, of an operator part or an `operand` item, or of a larger part of the
+body. No repetition lies between the scope and the operation, since the element of a
+repetition sees only the captures made in it, so one scope evaluates the operation at
+most once. The scope starts at or before $q$.
+
+The unit lies in the own span of one of the evaluations that the operation reads
+(Lemma 6). Read them in $\mathcal{R}$, which evaluates every call. They are nested, from
+$e$ down to the evaluation $f$ whose own span holds the unit, at most $D + 1$ of them: the
+**chain** of the activation. As the own spans of nested evaluations of one recursion are
+disjoint, there is one such $f$, and the chain holds every evaluation of the
+recursion of $e$ from $e$ to $f$. The activation is **read through a seed** when $f$ does
+not lie in $e$: the chain then passes a read, made in $e$, of a growth that was in
+progress when $e$ started. That read is made at the position of the growth, so $e$ starts
+there. The **level** of the activation is the number of the evaluations of its chain that
+evaluate the operation and have the unit in their read input, a number from $1$ to
+$D + 1$.
+
+From here on, the activations of one operation that have different levels, or of
+which one is read through a seed and the other is not, count as activations of different
+sources. So an operation stands for at most $2(D + 1)$ sources, each at the same place of
+the grammar. An evaluation that takes the steps of another and reads the same growths has
+activations of the same levels at the same places. For two activations of one source:
+
+1. The reader $e$ of the one is not on the chain of the other, unless they are
+   one activation or both are read through a seed at one position: it would add
+   its own evaluation of the operation to the level of the other.
+2. An activation $\alpha'$ **carries** an earlier one $\alpha$ when both are read through a
+   seed and an evaluation of the chain of $\alpha'$ starts where the reader of $\alpha$ does.
+   The activations that $\alpha'$ carries have readers at no more than $D + 1$ positions.
+   The restarts leave out the pairs of these two and those in which $\alpha'$ **passes over**
+   $\alpha$: a growth that does not hold $\alpha'$ holds $\alpha$ in a kept step, a later kept
+   step of it is a gap (*Gaps* below), and $q$ is before the end of the result of the first of
+   the two steps or at most $c_w$ after the position of the growth. The unit can then be in
+   the match of the growth while the match does not hold $e$.
+3. Let $\alpha$ not be read through a seed, and let the operation follow a read of the
+   seed of a step that holds $e$, in the sense of *Restarts*. Then $q$ is at or after
+   the end of that seed. If the scope starts after the read, it starts there or later.
+   Otherwise the scope holds the read, and starts at the position $p$ of the growth. The
+   rule of $e$ calls the leader of the growth or a rule that leads to it, and it is
+   evaluated in a step, so the call is one on its recursion. The input from $p$ to the
+   end of the seed is the match of the read, so a unit in it lies in the own span of an
+   evaluation outside $e$, and is read through the seed.
+
+*What condition 2 gives.* Let $w$ be a unit that holds $\alpha$ and $\kappa$ a continuation
+from the start of $w$ that holds $\alpha'$, activations of one source at $q$, neither in a
+call that the two share. Let the shared calls and literals end at $t$, and let $w$ be
+committing for $\kappa$ by its first characters or by its words. Then $w$ and $\kappa$ both
+consume the character at $t$ after the shared calls, and by the words $\kappa$ gets to the end
+of the word. For both evaluate the operation after the shared calls, and a word is the first
+thing after them that examines the input. When $q \ge t$, it stands after $q$ in both. When
+$q < t$, both read a capture that holds input of a shared call, as a capture of the input that
+a growing result matched does when the call lies in the step that gave it, and condition 2
+does not let $w$ commit in one of these ways if one of the two can evaluate the operation
+before it consumes input after the shared calls. Nor does it let $w$ commit by its words if
+$\kappa$ can evaluate the operation before the end of the word. The rule is needed: without it
+`r = "a" r? (x:w &{text($x) + "y" == "q"})?` with `w = [b]+`, before another `w`, would be
+linear, where every `r` copies the same input after a call that the option shares with what
+follows it.
+
 **Restarts.** An activation **succeeds** when it consumes input: its iteration
 or its skip expression consumes input, or the outer try of an activation of the
 operators of an Operators Rule consumes input and is not closing (*Operators
-Rules* below). An
+Rules* below). One of a copying operation always succeeds (above), and *Restarts of a
+copying operation* below proves the claim for it. An
 evaluation is **abandoned** when it fails, when it is the expression of a
 lookahead, when it is the step of a growth whose result the growth drops, or
 when it is a unit of an Operators Rule that its round does not select or its
@@ -1698,12 +1772,15 @@ start at one position $q$, with $\alpha$ evaluated first, and let the innermost
 evaluation $N$ that contains both not be a growth, and, when the source is the
 operators of an Operators Rule, let neither activation be nested
 (*Nested activations of the operators* below); *Restarts of the operators* below proves the claim for that
-source. Let the two not form an unchecked pair in the parts of a round (*Restarts in
+source. When the source is a copying operation, let $\alpha'$ neither carry $\alpha$ nor
+pass over it.
+Let the two not form an unchecked pair in the parts of a round (*Restarts in
 the parts of a round* below), which proves the claim, in the form of a shared call
 where it says so, for the other pairs that lie in two parts of one round. Then $\alpha'$ is not inside
 $\alpha$, and on the path from $N$ down to $\alpha$ there is a first abandoned
 evaluation $w$ below $N$. Either $w$ is a dropped step of a growth whose seed
-ends at a position $e \le q$, which *Dropped steps* below treats, or $w$ is an
+ends at a position $e \le q$, or in whose third case $\alpha$ lies, which *Dropped
+steps* below treats, or $w$ is an
 evaluation of a unit that starts at a position $s \le q$, which is committing
 when the source is not a bounded scan. From
 the end of $w$ to the start of $\alpha'$, the parser starts no evaluation at a
@@ -1825,6 +1902,89 @@ because it refuses the part that wins, and outside it only through what
 follows the expression, since the evaluations around it up to $N$ do not fail:
 what follows a refusal. So condition 2 checks $w$ against the continuation that
 holds $\alpha'$, and $w$ is committing for it. $\square$
+
+**Restarts of a copying operation.** The claim *Restarts* holds when the source is a
+copying operation, for activations $\alpha$ and $\alpha'$ of one source in the sense of
+*Units of a copying operation* such that $\alpha'$ neither carries $\alpha$ nor passes over
+it.
+
+*Proof.* No activation lies inside another. Let $e$ and $e'$ be the readers, $X$ and $X'$
+the scopes, and let the innermost evaluation $N$ that contains both activations have the
+children $c_1$ and $c_2$ as in the proof of *Restarts*. Two activations at $q$ are not in
+one evaluation of the operation, so $N$ exists. When $c_1$ and $c_2$ are units of two parts
+of one round or head, *Restarts in the parts of a round* treats the pair. Let $w$ be the
+first abandoned evaluation on the path from $N$ down to $\alpha$, if there is one. It is to
+be shown that $w$ exists and starts at or before $q$, and that the seed ends at or before
+$q$ when $w$ is a dropped step, outside its third case. Suppose not. An evaluation
+that is not abandoned ends at or after the end of each child that is not abandoned and at
+or after the place where its path goes on to an abandoned one.
+
+*$N$ goes on after $q$.* Let first $X$ lie in $c_1$ or be it.
+
+- When $w$ does not exist or starts after $q$, it does not hold $X$, which starts at or
+  before $q$. So the evaluations from $c_1$ down to $X$ are not abandoned, and neither is
+  one between $X$ and the operation that starts at or before $q$. No call lies between $X$
+  and the operation. So the match of $X$, and with it that of $c_1$, holds the unit.
+- When $w$ is a dropped step of a growth $G$ whose seed ends after $q$, $G$ lies in $c_1$,
+  and the evaluations from $c_1$ down to $G$ are not abandoned. $w$ starts at or before
+  $q$, since it holds $e$: the reader is called in it. So the result of $G$, and the match
+  of $c_1$, hold the unit.
+
+So $c_1$ is not abandoned, holds the unit in its match, and $N$ goes on at its end or
+later, after $q$. Let now $X$ hold $N$, or be it. No call lies between $N$ and the
+operation of $\alpha$, so $w$, if it exists, is no dropped step, and it starts after $q$.
+$N$ goes on at the start of $w$, when that is $c_1$, or at the end of $c_1$ or later, which
+is no earlier than the start of $w$ or than $r$. So it goes on after $q$ here too.
+
+*The later activation.* The scope $X'$ starts at or before $q$, so it does not lie in $c_2$
+and is not $c_2$, and $X'$ is $N$ or holds it. If $X$ holds $N$ or is $N$ as well, $N$ lies
+in the bodies of $e$ and $e'$ below every call, so $e = e'$. $X$ and $X'$ are then
+evaluations of one expression in one body evaluation, one in the other, so they are one,
+which evaluates the operation once: a contradiction. So $X$ lies in $c_1$. $N$ lies in $e'$
+below every call. If $e$ were $e'$, $X$ would lie in $X'$, again two evaluations of one
+expression in one body evaluation. So $e$ lies in $e'$, below $c_1$. The match of $c_1$,
+which $e'$ keeps, holds the unit, so the chain of $\alpha'$ goes down from $e'$ into $c_1$,
+to the innermost evaluation of the recursion that holds the unit there.
+
+Let a growth on the path from $c_1$ to $X$ hold $X$ in its step $i$, with no abandoned
+evaluation from $c_1$ down to that step and with the unit in the match of the step. The step
+is kept, and $q$ is before the end of its result. No later kept step is a gap, since $\alpha'$
+does not pass over $\alpha$, so the match of the growth holds that of step $i$ and the
+evaluations in it that are not abandoned.
+
+Let the two not be read through a seed. Then $f$ lies in $e$. In the first case the
+evaluations from $c_1$ down to $X$ are not abandoned, so $e$ is on the chain of $\alpha'$,
+against 1 of *Units of a copying operation*. In the second, $w$ is a dropped step that
+holds $\alpha$, with a seed that ends after $q$. By 3 there $\alpha$ follows no read of that
+seed, so it is in the third case of *Dropped steps*, against the assumption.
+
+Let them be read through a seed: that of a growth $g$ at the position $p$ where $e$ starts,
+a step of which holds $e$. If a step of $g$ holds $N$, it holds $e'$ or lies in $e'$. In the
+second case $g$ would be a call between $e'$ and $N$. So $e'$ lies in a step of $g$ and
+holds $e$, so it starts at $p$, and $\alpha'$ carries $\alpha$. Otherwise $g$ lies in $c_1$.
+When $g$ is not inside $w$, no evaluation from $c_1$ down to $g$ is abandoned. The result
+of $g$ holds the unit, since it is no shorter than the seed that $e$ read, and the chain of
+$\alpha'$ passes the evaluation of a rule body at $p$ that gives it. So $\alpha'$ carries
+$\alpha$. When $g$ lies inside $w$, $w$ starts at or before $p \le q$, so it is a dropped
+step whose seed ends after $q$. $g$ does not start after the end of that seed, so $\alpha$
+follows no read of it that is made before $g$ starts, and neither does it follow one made
+in $g$: such a read is at the position of $w$, which is then $p$, by an evaluation in a step
+of $g$. If the growth of $w$ is not $g$ and $\alpha$ follows such a read, the growth of $w$
+is at $p$, it is not abandoned, its result holds the unit, and the chain of $\alpha'$ passes
+an evaluation at $p$ again. So $\alpha'$ carries $\alpha$, or $\alpha$ is in the third case.
+Each case is against the assumption.
+
+So $w$ exists, with $s \le q$, and it is a unit or a dropped step as the claim says. The
+rest of the proof of *Restarts* reads on from there. It uses that $w$ contains the
+operation, which examines the input that it reads, and that the parser comes back to a
+scope that starts at or before $q$: where it says that an evaluation starts after $q$, no
+scope of $\alpha'$ lies in it. $\square$
+
+*Repeats inside a growth* in Lemma 5 gives the same for a pair whose innermost common
+evaluation is a growth. The claims below on the links between the activations of a parse, on
+which the count that the theorem uses does not rest, are, for a copying operation, claims on the
+pairs that are neither carried nor passed over. *The activation after a dropped step*, on which
+it rests, chooses its pairs so.
 
 **Dropped steps.** Let the evaluation $w$ of the restarts be a dropped step of
 a growth $G$ of a leader $R$ at $p$, whose seed ends at $e \le q$. From the end
@@ -3169,28 +3329,29 @@ with no call between them. Let $E$ be a body evaluation of $R$ that is not a
 growth step. Of two successful activations of $\sigma$ that are direct in $E$
 and start at a position $q$ and that form no unchecked pair (*Restarts in the
 parts of a round*), a path that enters the growth again leads from the
-abandoned unit to the later one (case 5). So, outside case 5, those that start
+abandoned unit to the later one (case 5). For a copying operation this is a claim on the
+activations that are not read through a seed, here and in *Activations in one own region*
+below. So, outside case 5, those that start
 at $q$ are at most $J$: each two of them form an unchecked pair, and all lie in
 distinct parts of one round or head.
 
-*Proof.* Let $\alpha$ and $\alpha'$ be two, $\alpha$ first, that form no
-unchecked pair. The innermost
-evaluation $N$ that contains both lies in the body of $E$, below every call,
-so it is no growth, and the restarts give the abandoned evaluation $w$ on the
-path from $N$ to $\alpha$, which is no growth step, since no call lies on that
-path. So $w$ is a committing unit that starts at $s \le q$, and no call made
-in $w$ contains $\alpha$. From the end of $w$ until $\alpha'$, the parser
-evaluates continuations of $w$ from $s$ and returns to no position before
-$s$, since no growth lies on the path from $N$ to $w$, so that the exception
-of the restarts holds at most the later parts of a round or head on that path,
-which hold no activation of $\sigma$ that is direct in $E$, since $\sigma$ lies in
-the part that holds $\alpha$; let $\kappa$ be the one that it evaluates from $s$ the last time before
-$\alpha'$, whose evaluation contains $\alpha'$. Let $t$ be the position where
-the calls that $w$ and $\kappa$ share end in $w$. They end there in $\kappa$
-too: every path of both that examines the input begins with them, each has the
-same result in both (case 2, which places the two calls of a rule of a cycle in
-the same growths of the cycle), and each starts at the end of the one before.
+*Proof.* Let $\alpha$ and $\alpha'$ be two, $\alpha$ first, that form no unchecked pair. The
+innermost evaluation $N$ that contains both lies in the body of $E$, below every call, so it
+is no growth, no growth lies between $N$ and $\alpha$, and the restarts give the abandoned
+evaluation $w$ on the path from $N$ to $\alpha$, which is no growth step, since no call lies
+on that path. So $w$ is a committing unit that starts at $s \le q$, and no call made in $w$
+contains $\alpha$. From the end of $w$ until $\alpha'$, the parser evaluates continuations of
+$w$ from $s$ and returns to no position before $s$, since no growth lies on the path from $N$
+to $w$, so that the exception of the restarts holds at most the later parts of a round or head
+on that path, which hold no activation of $\sigma$ that is direct in $E$, since $\sigma$ lies
+in the part that holds $\alpha$; let $\kappa$ be the one that it evaluates from $s$ the last
+time before $\alpha'$, whose evaluation contains $\alpha'$. Let $t$ be the position where the
+calls that $w$ and $\kappa$ share end in $w$. They end there in $\kappa$ too: every path of
+both that examines the input begins with them, each has the same result in both (case 2, which
+places the two calls of a rule of a cycle in the same growths of the cycle), and each starts
+at the end of the one before.
 
+Let first $\sigma$ be no copying operation.
 Since $\alpha$ is in no call of $w$, it is not in the shared calls, so
 $q \ge t$, and the input from $t$ to the end of $\alpha$ is consumed in $w$
 after the shared calls: the character at $t$ is a first character of $w$ after
@@ -3206,6 +3367,14 @@ matched its word $W$ from $t$, and $\sigma$ follows the word,
 so $q \ge t + |W|$; on that input every path of $\kappa$ fails, examines
 nothing more or meets a known negative lookahead before $t + |W|$, so the
 parser does not reach $q$.
+
+Let $\sigma$ be a copying operation. $w$ and $\kappa$ evaluate it after the shared calls, in
+no call that they make, and $q$ can be before $t$. In cases 1 and 4 both consume the character
+at $t$, and $\kappa$ reaches the end of the word of the path of $w$ (*Units of a copying
+operation*, what condition 2 gives), which contradicts the case as above. In case 3 the
+operation remains in $w$. Case 6, which follows, uses of $q$ only that the parser gets past
+the parting, and $\sigma$, which ends each path that comes to it, stands after the parting
+wherever its unit starts.
 
 In case 6, let $P$ be the path of $w$ that its evaluation passes and $Q$ the
 path of $\kappa$ that the evaluation of $\kappa$ passes. Under the strict
@@ -3263,7 +3432,9 @@ after them; $\kappa$ reaches $\alpha'$ after its shared calls, which end at
 $t$, so it consumes the character at $t$ after them, in $\alpha'$ or before
 it, and that character is a first character of $\kappa$ after them too; and
 a call of $w$ after the shared calls that contains $\alpha$ contains a
-scanning source, so case 3 does not hold either. In case 6, a lookahead
+scanning source, so case 3 does not hold either. For a copying operation, whose unit can
+start before $t$, the character at $t$ and the end of the word are again as *Units of a
+copying operation* gives them. In case 6, a lookahead
 that only $\kappa$ evaluates contains no scanning source: it has none of its
 own, and no call in it reaches one ([Conditions for Linear
 Cost](../runtime/parsing.md#conditions-for-linear-cost)). So $\alpha'$ lies
@@ -3291,7 +3462,8 @@ the above, $\alpha'$ lies nowhere inside `K`. So the same holds of
 $\alpha'$ on the side of $\kappa$ as of $\alpha$ on the side of $w$, and
 both evaluations get past the
 parting, which contradicts *Decisive symbols*. The call of each case starts
-at or before $q$, since it holds an activation at $q$. $\square$
+at or before $q$, since it holds an activation at $q$; for a copying operation it holds the
+scope, which starts at or before $q$. $\square$
 
 The strict conditions ask that a lookahead that only the continuation
 evaluates contain no scanning source, also inside the rules that it calls.
@@ -8955,7 +9127,11 @@ when one of two things holds.
 - (a) $\beta'$ lies in step $j$, follows no read and is not repeated in $g$, and
   $q > p + c_w$.
 - (b) Step $j$ is kept and does not include its seed, and $\beta'$ comes after a
-  call that is answered with $s_j$.
+  call that is answered with $s_j$. When $\sigma$ is a copying operation and $q$ is before the
+  end of $s_j$, $q > p + c_w$ besides.
+
+An activation of a copying operation comes after a call, or lies on a path, where the
+operation stands, which is after $q$. So what does not get past $q$ does not get to it.
 
 Let step $j$ reach $\beta'$, let $i < j$, and let $x$ be a successful activation
 of $\sigma$ at $q$, the position of $\beta'$. Call $x$ **covered** when it lies in
@@ -8970,14 +9146,13 @@ read the same growths open at their starts.
    covered.
 2. If $x$ lies in step $i$, it is mated with an activation of step $j$ or is
    covered.
-3. Let $x^\ast$ be the activation of step $j$ with which $x$ is mated in 2, or the
-   one at the place of $x$ in $c_j$. In case (a) it starts before $\beta'$ does,
-   and the innermost evaluation that holds both is no growth and no evaluation of
-   an Operators Rule. If a growth $V$ other than $g$ holds $x^\ast$ in its dropped
-   step and $x^\ast$ follows no read of the seed of that step, or $x^\ast$ is loose
-   in $V$ (*Gaps*), then $V$, or an
-   earlier growth with the steps of $V$, holds $x$ in the same way. $x^\ast$ follows no
-   read of the seed of step $j$.
+3. Let $x^\ast$ be the activation of step $j$ with which $x$ is mated in 2, or the one at the
+   place of $x$ in $c_j$. In case (a) it starts before $\beta'$ does, and the innermost
+   evaluation that holds both is no growth and no evaluation of an Operators Rule. If a growth
+   $V$ other than $g$ holds $x^\ast$ in its dropped step and $x^\ast$ follows no read of the
+   seed of that step, or $x^\ast$ is loose in $V$ (*Gaps*), or $V$ holds $x^\ast$ in a kept
+   step that a gap of $V$ follows, then $V$, or an earlier growth with the steps of $V$, holds
+   $x$ in the same way. $x^\ast$ follows no read of the seed of step $j$.
 4. A kept step $j \ge 2$ that does not include its seed has $s_i$ of at most
    $c_w$ characters for each $i < j$. So at most $c_w + 2$ kept steps of $g$ after
    the first do not include their seeds.
@@ -8986,7 +9161,7 @@ read the same growths open at their starts.
 $\beta'$ starts after $p$, and in case (b) $s_j$ is longer than its seed and not
 empty. So step $j$ consumes $a$ on the path on which it reaches $\beta'$ or
 matches, which follows no read, and $a$ is a first character of $R$. In case (b)
-$q$ is at or after the end of $s_j$.
+$q$ is at or after the end of $s_j$, or $s_j$ ends after $q > p + c_w$.
 
 *The turn.* The proofs of 1 and 2 of *Fresh roots at the position of a growth*
 and of *Values that change in a growth* use of the first step only that it comes
@@ -9007,8 +9182,8 @@ nothing after the lookahead consumes input (1 of *Values that change in a
 growth*). So $\kappa_T$, with what follows it, consumes $a$ and leads to
 $\beta'$, with no gap. It does so outside what it shares with $T$ or passes alike
 with it: $\beta'$ is in none of that in case (a), as it is not repeated, and in
-case (b) as it starts after $s_j$ ends, while what is shared or passed alike
-before the read ends at $p$, where $T$ evaluated it.
+case (b) as the operation or the iteration of it starts after $s_j$ ends, while what is
+shared or passed alike before the read ends at $p$, where $T$ evaluated it.
 
 *What the turn is.* Suppose that $T$ examines the input before its first read, or is no
 alternative of a choice. By the proof of 3 of *Fresh roots at the position of a
@@ -9037,7 +9212,7 @@ and a path that reaches its match without examining the input, or that examines 
 first in a lookahead, has no word and does not occur. The word excludes $\kappa_T$:
 every path of it, through what follows it, fails or examines nothing more before
 $p + |w|$. So $q < p + |w|$, and with $|w| \le c_w$ this is case (b), where $s_j$ ends
-before $p + |w|$ too. Hence, for $T$ in the body of $R$:
+before $p + |w|$ too, and so at or before $q$. Hence, for $T$ in the body of $R$:
 
 - If $T$ goes on by itself to a point and examines $a$ before it on its path there,
   $q < p + |w|$ for a word $w$ that the path matches at $p$ before the point.
@@ -9126,32 +9301,32 @@ path that begins with a call of another leader too. Such a path is checked at it
 and has no word, since a path of the body of a leader begins with a left call; so the first
 item above excludes it, as it excludes one that examines $a$ first in a lookahead.
 
-3\. In case (a) $x^\ast$ lies before $T$ is abandoned, so it starts before $\beta'$. Let
-$V$ be a growth or an evaluation of an Operators Rule inside step $j$ that holds
-$x^\ast$. It holds no read of $g$: a rule off $C$ makes none, no rule of $C$ has an
-Operators Rule as its body (condition 3), a growth at another position reads its own seed,
-and a growth at $p$ of another leader that $g$ nests holds none by the remark above. Let
-first $x$ be
-mated with $x^\ast$. Every evaluation of step $j$ that holds $x^\ast$ is mated, so $V$ takes
-the steps of its mate, which holds $x$ at the place of $x^\ast$. If $V$ also held
-$\beta'$, $\beta'$ would be mated, and repeated. Let now $x$ be covered. If $V$ lies in
-$c_j$ or is $c_j$, there is an evaluation with the same steps at its place in $c$ around
-$x$, and $V$ does not hold $\beta'$, which would lie in $c_j$ and be repeated. Otherwise $V$
-holds $c_j$, so it lies on the path of the unit to its first read, which passes it as a
-whole or goes on from one of its kept steps, as it holds no read. So $V$ ends before that
-read, does not hold $\beta'$, and holds $c_j$ in no dropped step. $x^\ast$ is not loose in
-$V$ then. For the path goes on from the end of $c_j$ to the end of the kept step that holds
-it, so no evaluation of the step around $c_j$ is abandoned, and a read of its seed that
-$x^\ast$ follows and that lies outside $c_j$ is in its match. A read inside $c_j$ would make
-$c_j$ a call at the position of $V$ of a rule of its cycle, which the unit and its
-continuation share only in the same growths of the cycle, while $V$ ends inside the unit. A growth $V$ that
-holds $g$ holds $x$ and $x^\ast$ in one step. $g$ holds no read of the seed of $V$: at another
-position it reads no growth of $V$, and at the same position it is not touched, so none of its
-steps reads a growth around it (4 of *Low reads across leaders*). So $x$ follows a read of
-that seed exactly when $x^\ast$ does, and is loose in $V$ exactly when $x^\ast$ is. For the
-last sentence, $c_j$ is made before a first read of step $j$. A mated $x^\ast$ follows no read
-either: an evaluation is mated only when those before it in its parent end as their mates
-do, and a read that succeeds ends in step $j$ where it does in no earlier step.
+3\. In case (a) $x^\ast$ lies before $T$ is abandoned, so it starts before $\beta'$. Let $V$
+be a growth or an evaluation of an Operators Rule inside step $j$ that holds $x^\ast$. It
+holds no read of $g$: a rule off $C$ makes none, no rule of $C$ has an Operators Rule as its
+body (condition 3), a growth at another position reads its own seed, and a growth at $p$ of
+another leader that $g$ nests holds none by the remark above. Let first $x$ be mated with
+$x^\ast$. Every evaluation of step $j$ that holds $x^\ast$ is mated, so $V$ takes the steps of
+its mate, which holds $x$ at the place of $x^\ast$. If $V$ also held $\beta'$, $\beta'$ would
+be mated, and repeated. Let now $x$ be covered. If $V$ lies in $c_j$ or is $c_j$, there is an
+evaluation with the same steps at its place in $c$ around $x$, and $V$ does not hold $\beta'$,
+which would lie in $c_j$ and be repeated. Otherwise $V$ holds $c_j$, so it lies on the path of
+the unit to its first read, which passes it as a whole or goes on from one of its kept steps,
+as it holds no read. So $V$ ends before that read, does not hold $\beta'$, and holds $c_j$ in
+no dropped step. $x^\ast$ is not loose in $V$ then, and no gap of $V$ follows the step that
+holds it, since the path goes on from $c_j$ to the read with no gap. For the path goes on from
+the end of $c_j$ to the end of the kept step that holds it, so no evaluation of the step
+around $c_j$ is abandoned, and a read of its seed that $x^\ast$ follows and that lies outside
+$c_j$ is in its match. A read inside $c_j$ would make $c_j$ a call at the position of $V$ of a
+rule of its cycle, which the unit and its continuation share only in the same growths of the
+cycle, while $V$ ends inside the unit. A growth $V$ that holds $g$ holds $x$ and $x^\ast$ in
+one step. $g$ holds no read of the seed of $V$: at another position it reads no growth of $V$,
+and at the same position it is not touched, so none of its steps reads a growth around it (4
+of *Low reads across leaders*). So $x$ follows a read of that seed exactly when $x^\ast$ does,
+and is loose in $V$ exactly when $x^\ast$ is. For the last sentence, $c_j$ is made before a
+first read of step $j$. A mated $x^\ast$ follows no read either: an evaluation is mated only
+when those before it in its parent end as their mates do, and a read that succeeds ends in
+step $j$ where it does in no earlier step.
 
 4\. Let step $j$ be kept and not include its seed. The parts of the proof before *Where the
 activation lies* and the choice of $T$ use of $\beta'$ in case (b) only that step $j$ consumes $a$ on
@@ -9996,15 +10171,18 @@ treat what the step holds (below). Let $\beta'$ be a fresh activation at $q$. An
 earlier one is **set aside for** $\beta'$ when a growth that does not hold
 $\beta'$ sets it aside, and **loose for** $\beta'$ when it is loose (*Gaps*) in a
 growth that is not touched (*Low reads across leaders* in Lemma 5) and whose step that
-holds it does not hold $\beta'$. The unit that reads the seed before a loose
+holds it does not hold $\beta'$. When $\sigma$ is a copying operation, it is also **left out
+for** $\beta'$ when $\beta'$ carries it (*Units of a copying operation*) or passes over it, with
+a growth that is not touched. The unit that reads the seed before a loose
 activation fails in a step that then matches without its seed, and condition 2
 does not compare that unit, from the end of the seed, with what matches. Let
 $\beta$ be the last activation before $\beta'$ that
-is neither set aside nor loose for $\beta'$ and forms no unchecked pair with $\beta'$
+is neither set aside, loose nor left out for $\beta'$ and forms no unchecked pair with $\beta'$
 (*Restarts in the parts of a round*), if there is one. Say that $\beta'$ is
 **placed** when a step after the first of a growth at a position $p$ holds it,
 it follows no read of the seed of that step or is loose in the growth, and
-$q \le p + c_w$. Its owner call
+$q \le p + c_w$. One of a copying operation is placed also when any step of a growth at $p$ holds
+it and $q \le p + c_w$, whatever it follows. Its owner call
 is then an evaluation of a key at a position from $p$ to $q$: a call of a leader
 is the owner call of no fresh activation, so it is no step of the growth and lies
 in the step. In every step without a cut turn that is a growing unit and an
@@ -10038,47 +10216,48 @@ $\beta'$ that follows no read of its seed and is not placed.
 *Proof.* 1\. Let $\beta'$ not be placed, and let $N$ be the innermost evaluation
 that holds $\beta$ and $\beta'$.
 
-*The later steps of a growth.* Let $g$ be $N$, when it is a growth, or a growth
-below $N$ that holds $\beta$ with no abandoned evaluation from below $N$ down to
-$g$, apart from dropped steps in whose place *Dropped steps* gives a deeper
-evaluation (below). Let $\beta$ lie in a kept step $i$ of $g$. The growths are taken
-from the outermost on, so that $\beta'$ comes after the call that starts $g$ when $g$
-is not $N$; that a dropped step on the way ends where its seed does, as the definition
-of *comes after* asks, is shown below. It is shown here that when $g$ is
-$N$, $\beta'$ follows a read of the seed of its step, and that each kept step of
-$g$ after step $i$ includes its seed, up to the step whose result answers the call
-or the read after which $\beta'$ comes, and step $i$ too when $\beta$ follows a read of
-its seed: that the pair has no gap (*Gaps*). Suppose not, and take the last step $j$
-that fails this. No dropped step lies between $N$ and $g$ then, by the first part of
-the proof of *Gaps in the reference parse*: it uses of a dropped step only that
-$\beta$ follows a read of its seed or that the seed is empty, which is so for those
-in whose place *Dropped steps* gives a deeper evaluation (below). Let first $g$ not be
-touched (*Low reads across leaders*). If $j = i$, $\beta$ is loose for $\beta'$,
-against its choice. Otherwise
-step $j$ reaches $\beta'$ in the sense of *Activations of an earlier step*: when
-$\beta'$ lies in step $j$ and follows no read, $q$ is more than $c_w$ after the
-position of $g$, since $\beta'$ is not placed, and $\beta'$ is fresh and so not
-repeated; otherwise the later steps include their seeds. By 2 there, step $j$ holds
-an activation $\beta^\ast$ of $\sigma$ at $q$ at the place of $\beta$ in the step or
-in a call. It starts after $\beta$ and before $\beta'$, and it is not nested, as
-$\beta$ is not: an activation of the operators at $q$ starts after the position of
-$g$, so one around $\beta^\ast$ would lie with it in the call or would be mated.
-By 3 there, a growth other than $g$ that sets $\beta^\ast$ aside for $\beta'$ would
-set $\beta$ aside too, since the two growths take the same steps, and $g$ holds
-$\beta'$ or keeps step $j$. In the same way $\beta$ would be loose for $\beta'$ if
-$\beta^\ast$ were loose for it in another growth, and $\beta^\ast$ is not loose in $g$,
-since it follows no read of $g$. $\beta^\ast$ and $\beta'$ form no unchecked pair: in
-case (a) no evaluation of an Operators Rule is the innermost that holds both, and in
-case (b) that evaluation is $N$, which holds $\beta$ and $\beta^\ast$ in one part,
-and $\beta$ forms none. So $\beta$ is not the last such activation, a contradiction.
-Let now $g$ be touched. By 5 of *Low reads across leaders* a fresh activation in a
-step after the first that follows no read is placed, so $\beta'$ is not in step $j$.
-Step $j$ is kept and not the first, so its result is not empty and has a barred
-match (3 there), and $\beta'$ would lie in the rest of the continuation, through what
-follows the calls of the leader. That holds no successful activation of $\sigma$ outside
-calls and repetitions that a unit evaluated at the position of $g$ (1 there). Such a call
-starts at that position, while $\beta'$ comes after the match, which consumes input, a
-contradiction.
+*The later steps of a growth.* Let $g$ be $N$, when it is a growth, or a growth below $N$ that
+holds $\beta$ with no abandoned evaluation from below $N$ down to $g$, apart from dropped
+steps in whose place *Dropped steps* gives a deeper evaluation (below). Let $\beta$ lie in a
+kept step $i$ of $g$. The growths are taken from the outermost on, so that $\beta'$ comes
+after the call that starts $g$ when $g$ is not $N$; that a dropped step on the way ends where
+its seed does, as the definition of *comes after* asks, is shown below. It is shown here that
+when $g$ is $N$, $\beta'$ follows a read of the seed of its step, and that each kept step of
+$g$ after step $i$ includes its seed, up to the step whose result answers the call or the read
+after which $\beta'$ comes, and step $i$ too when $\beta$ follows a read of its seed: that the
+pair has no gap (*Gaps*). Suppose not, and take the last step $j$ that fails this. No dropped
+step lies between $N$ and $g$ then, by the first part of the proof of *Gaps in the reference
+parse*: it uses of a dropped step only that $\beta$ follows a read of its seed or that the
+seed is empty, which is so for those in whose place *Dropped steps* gives a deeper evaluation
+(below). Let first $g$ not be touched (*Low reads across leaders*). If $j = i$, $\beta$ is
+loose for $\beta'$, against its choice. If $\sigma$ is a copying operation, $\beta'$ comes
+after a call answered with $s_j$ and $q \le p + c_w$, for the position $p$ of $g$, then
+$\beta'$ passes over $\beta$ or, when $g$ is $N$, is placed, against the choices. Otherwise
+step $j$ reaches $\beta'$ in the sense of *Activations of an earlier step*: when $\beta'$ lies
+in step $j$ and follows no read, $q$ is more than $c_w$ after the position of $g$, since
+$\beta'$ is not placed, and $\beta'$ is fresh and so not repeated; otherwise the later steps
+include their seeds. By 2 there, step $j$ holds an activation $\beta^\ast$ of $\sigma$ at $q$
+at the place of $\beta$ in the step or in a call. It starts after $\beta$ and before $\beta'$,
+and it is not nested, as $\beta$ is not: an activation of the operators at $q$ starts after
+the position of $g$, so one around $\beta^\ast$ would lie with it in the call or would be
+mated. By 3 there, a growth other than $g$ that sets $\beta^\ast$ aside for $\beta'$ would set
+$\beta$ aside too, since the two growths take the same steps, and $g$ holds $\beta'$ or keeps
+step $j$. In the same way $\beta$ would be loose for $\beta'$ if $\beta^\ast$ were loose for
+it in another growth, and $\beta^\ast$ is not loose in $g$, since it follows no read of $g$.
+The same holds of a growth other than $g$ with which $\beta'$ passes over $\beta^\ast$, and in
+$g$ no gap follows step $j$. If $\beta'$ carried $\beta^\ast$, it would carry $\beta$: the
+reader of each lies in $g$ and is made by the same call at the same position. $\beta^\ast$ and
+$\beta'$ form no unchecked pair: in case (a) no evaluation of an Operators Rule is the
+innermost that holds both, and in case (b) that evaluation is $N$, which holds $\beta$ and
+$\beta^\ast$ in one part, and $\beta$ forms none. So $\beta$ is not the last such activation,
+a contradiction. Let now $g$ be touched. By 5 of *Low reads across leaders* a fresh activation
+in a step after the first that follows no read is placed, so $\beta'$ is not in step $j$. Step
+$j$ is kept and not the first, so its result is not empty and has a barred match (3 there),
+and $\beta'$ would lie in the rest of the continuation, through what follows the calls of the
+leader. That holds no successful activation of $\sigma$ outside calls and repetitions that a
+unit evaluated at the position of $g$ (1 there). Such a call starts at that position, while
+$\beta'$ comes after the match, which consumes input, a contradiction. A copying operation
+that comes after the match stands there, whatever its unit, so this holds of it too.
 
 *The unit.* Let $N$ be a growth. $\beta'$ follows a read of the seed of its step,
 and the first case of *Repeats inside a growth* gives the first abandoned
@@ -10166,7 +10345,7 @@ This is a contradiction, so such a path leads from $w$ to $\beta'$.
 2\. Let $\beta^\ast$ be the activation in $e'$ at the place of $\beta$ in $e$.
 It is a successful activation of $\sigma$ at $q$, it starts after $w$ ends, so
 after $\beta$, and before $\beta'$. Let it first not be nested. By the choice
-of $\beta$, it is set aside or loose for $\beta'$ or forms an unchecked pair with
+of $\beta$, it is set aside, loose or left out for $\beta'$ or forms an unchecked pair with
 $\beta'$. In the last case the two lie in two parts $P$ and $P'$ of one
 round or head. $e'$ holds $\beta^\ast$ and not $\beta'$, so it does not hold
 the round or head and lies in $P$. The path of $\kappa$ to $\beta'$ runs, of
@@ -10188,6 +10367,14 @@ evaluation in $h$ around $e'$ is abandoned, apart from dropped steps in whose pl
 the seed of $h$ (the remark on cycles with more than one leader after *Values that
 change in a growth*), so it does not hold $M$. So $\rho^\ast$ lies in no abandoned
 evaluation of $h$, and $h$ includes its seed, a contradiction.
+
+Let $\beta^\ast$ be left out for $\beta'$. If $\beta'$ carries it, it carries $\beta$: $e$ and
+$e'$ start at one position and take the same steps, so the readers of the two start at one
+position. Let $\beta'$ pass over it, in a kept step $h$ of a growth $V$. $V$ is not $e'$ and
+does not start inside it, since $\beta'$ would pass over $\beta$ in the growth at its place in
+$e$. So $h$ holds $e'$. The path of $\kappa$ goes on from $e'$ to $\beta'$, which $V$ does not
+hold, with no gap, so through reads of the seeds of the steps after $h$, and none of them is a
+gap: a contradiction.
 
 So a growth $G'$ that does
 not hold $\beta'$ sets $\beta^\ast$ aside. Let $S$ be its dropped step.
@@ -10268,18 +10455,22 @@ activations* and *Repeats* hold of the two as of a pair to which no path that en
 the growth again leads, and the proof of 1 from there on gives a contradiction, with
 (a) in the place of its last step.
 
-4\. Let $\beta'_1$ and $\beta'_2$ be two that are neither placed nor of the second
-kind, $\beta'_1$ first. By 1 and 3
-there is no $\beta$ for $\beta'_2$. No growth sets $\beta'_1$ aside: it is not
-placed, and as a fresh activation it is not repeated in a growth. It is not loose
-for $\beta'_2$ either. Let it be loose in a step $k$ of a growth at $p$ that is not
-touched. It comes after a read of the seed of step $k$, which is answered with the
-result of step $k - 1$, and step $k$ is kept and does not include its seed. So by the
-proof of 4 of *Activations of an earlier step* it consumes no input after $p + c_w$,
-$q \le p + c_w$, and it would be placed. So the two form
-an unchecked pair. Each two of the others do, so all lie in distinct parts of the one round or head in which the first lies
-in a part that cannot fail and does not overrun (the proof of *Restarts in the
-parts of a round*), at most $J$. $\square$
+4\. Let $\beta'_1$ and $\beta'_2$ be two that are neither placed nor of the second kind,
+$\beta'_1$ first. By 1 and 3 there is no $\beta$ for $\beta'_2$. No growth sets $\beta'_1$
+aside: it is not placed, and as a fresh activation it is not repeated in a growth. It is not
+loose for $\beta'_2$ either. Let it be loose in a step $k$ of a growth at $p$ that is not
+touched. It comes after a read of the seed of step $k$, which is answered with the result of
+step $k - 1$, and step $k$ is kept and does not include its seed. So by the proof of 4 of
+*Activations of an earlier step* it consumes no input after $p + c_w$, and the seed ends there
+or before. So $q \le p + c_w$, and it would be placed. For a copying operation, $\beta'_2$
+does not pass over it with a growth at $p$ that is not touched: $q$ would be at most
+$p + c_w$, since the result of a kept step before a gap ends there or before (4 of that
+claim), and it would be placed. $\beta'_2$ carries nothing, since a fresh activation is not
+read through a seed: its reader would read a growth open at its start, and lie in a step of
+that growth or in an evaluation in its context inside its owner call. So the two form an
+unchecked pair. Each two of the others do, so all lie in distinct parts of the one round or
+head in which the first lies in a part that cannot fail and does not overrun (the proof of
+*Restarts in the parts of a round*), at most $J$. $\square$
 
 **Starts through fresh activations.** This claim bounds the starts of the
 sources of the rules that call no rule (*Starts at a position*) by fresh
@@ -15908,7 +16099,23 @@ included. So condition 2 checks $w$ against it, the parts at $p$ that the
 steps evaluate in between are no part of it, and the arguments of *Direct
 activations* and *Repeats*, which use of the continuation only that the parser
 consumes through it the input from the end of the shared calls to $q$, apply
-to $w$ and that continuation. In the second case $\alpha'$ lies in no part
+to $w$ and that continuation.
+
+A copying operation follows a read where the operation is evaluated. Let $\sigma$ be one, and
+let $\alpha'$ neither carry $\alpha$ nor lie at most $c_w$ after $p$. When the two are not
+read through a seed, $q \ge e_{j'}$ (3 of *Units of a copying operation*) and the proof
+stands: if no evaluation from step $j$ down to the operation of $\alpha$ were abandoned, the
+operation would stand at or before $e_{j+1}$ and after $q$. When they are read through a seed
+and $q < e_{j'}$, the reader $e'$ of $\alpha'$ starts at $p$, since one that starts after the
+read starts after $q$. The reader $e$ of $\alpha$ starts at the position of a growth,
+$p_e \le q$, and not at $p$, since $\alpha'$ would carry $\alpha$. If no evaluation from step
+$j$ down to that growth were abandoned, or the first abandoned one started after $q$, the
+match of step $j$ would hold the unit and an evaluation at $p_e$ on the recursion that holds
+it. The pair has no gap, so the chain of $\alpha'$ would go down through the seeds to that
+evaluation, and $\alpha'$ would carry $\alpha$. So $w$ exists, with $s \le q$ and
+$s \le e_{j+1}$, and the rest of the proof stands.
+
+In the second case $\alpha'$ lies in no part
 that goes on from the end of a read that succeeds, so in a part that step
 $j'$ evaluates at $p$, a lookahead that reads the seed and returns to $p$
 included, through the later
@@ -16328,7 +16535,8 @@ growth at another position.
    comparison ends* and 3 of *The activation after a dropped step* show that an
    activation of $\sigma$ is not fresh, it is not new. One of the second kind of
    *A path that the comparison ends* is not new either.
-6. The new activations of $\sigma$ at $q$ are at most $J$ and those that are new at
+6. The new activations of $\sigma$ at $q$ are at most $J$, or $(2D + 3)J$ for a copying
+   operation, and those that are new at
    one of the $c_w + 1$ positions from $q - c_w$ to $q$. So the
    pairs of positions $p$ and $q$ such that an activation at $q$ is new at $p$
    number at most a constant times $\hat{n}$, and at most a constant times
@@ -16522,9 +16730,22 @@ $\beta'$. So by 4 of that claim the new activations at $q$ are at most $J$,
 the nested ones and those that are placed, which are new at positions from
 $q - c_w$ to $q$.
 
+For a copying operation two things are different. An activation is also placed when a step of
+a growth at $p_g$ holds it and $q \le p_g + c_w$, whatever it follows. The growth $z$ whose
+region holds it lies in that growth or holds it, so $p_g \le p \le q$ again, as in the proof
+of 4. And an activation that is read through a seed can carry earlier ones. The reader of a
+new one starts at the position of a growth that is in progress, inside a step of $z$ or of a
+growth that $z$ nests at $p$, so at $p$. So those that are neither placed nor nested and that
+one of them carries are new at no more than $D + 1$ positions, and as many. Of $n$ such
+activations at $q$, all read through a seed, there are then at least $n/(2D + 3)$ of which
+none carries another: each subset has a member that carries or is carried by at most
+$2(D + 1)$ others, and taking it and leaving those out can be repeated. By 4 of *The
+activation after a dropped step* each two of these form an unchecked pair, so
+$n \le (2D + 3) J$. This takes the place of $J$.
+
 An activation is new at one position, and one activation at $q$ at most is new at
 each. So for each $q$ the positions with a new activation at $q$ are at most
-$J + c_w + 1$. The keys of the leaders at one position number at most a constant
+$(2D + 3)J + c_w + 1$. The keys of the leaders at one position number at most a constant
 times $K$. With 1 this gives the bound. $\square$
 
 The claim needs no first growth of a key, only a first activation for each
@@ -18867,42 +19088,46 @@ $w$ is committing for $\kappa$. Let $a$ be the character at $p$.
 
 *One step.* Let $j$ be any step of $g$. At most a constant number of successful activations of
 $\sigma$ at $q$ in the cycle region lie in step $j$ outside the growths that it nests at $p$.
-Let $\sigma$ first be no copying operation, or let only the activations at or after the end of
-the seed be meant. Split them into those that follow a read of the seed of the step and the
+When $\sigma$ is a copying operation, let only the activations that are not read through a
+seed be meant here. Split them into those that follow a read of the seed of the step and the
 others. Take two of one class, $\alpha$ first, that form no unchecked pair. The innermost
 evaluation that holds both is no growth, since a growth in the cycle region is one of $C$ at
 $p$. No growth lies on the path from there down to $\alpha$ either, so the restarts give a
 unit $w$ and no gap. The arguments of *Direct activations* and *Repeats* apply to $w$ and the
 continuation that leads to $\alpha'$. In the first class, when $w$ is a growing unit that
 holds the read that $\alpha$ follows, both go on from the end of the seed, and condition 2
-compares them from there. Otherwise it compares them from the start of $w$. So $\alpha$ or
-$\alpha'$ lies in a joint call, or a path that enters the growth again leads from $w$. By (F)
-the joint call starts a growth at $p$, which the step nests, and (G) excludes the path. So
-each two of a class form an unchecked pair, and a class has at most $J$.
+compares them from there. In this class $q$ is at or after the end of the seed, for a copying
+operation by 3 of *Units of a copying operation*. Otherwise, and in the second class always,
+it compares them from the start of $w$, which is at or before $q$ also where $q$ is before the
+end of the seed. So $\alpha$ or $\alpha'$ lies in a joint call, or a path that enters the
+growth again leads from $w$. By (F) the joint call starts a growth at $p$, which the step
+nests, and (G) excludes the path. So each two of a class form an unchecked pair, and a class
+has at most $J$.
 
-*Copying operations.* Let $\sigma$ be a copying operation, and let the activations at $q$
-before the end of the seed of step $j$ be meant, those that follow a read of it. An evaluation
-that starts after the read holds none of them, so the operation is in a body evaluation at $p$
-that holds the read, and reads the seed through a capture that holds it. A repetition element
-sees only its own captures, and at most one iteration starts at $p$. So a body evaluation
-evaluates the operation on such a capture at most a constant number of times. The step makes
-at most $c_5$ of these evaluations outside the growths that it nests, so it holds at most a
-constant number of such activations at $q$. When the read is direct, the operation reaches $q$
-through a chain of at most $D$ calls on the recursion (Lemma 6), so through the seeds of at
-most $D$ steps, one inside the other. It ends in a step $i$ with $j - D \le i < j$ whose match
-consumes $q$ after its read of the seed, or is own. At most one step is of the first kind for
-one $q$, and at most $c_w + 3$ steps, the first included, match with no read of their seeds.
-When the read is one across, $j$ is special. So at most a constant number of steps of $g$ hold
-such an activation at $q$.
+*Copying operations.* Let $\sigma$ be a copying operation, and let the activations at $q$ that
+are read through a seed be meant. Their readers are body evaluations at $p$, and the growth
+whose seed they read is $g$ or a growth of $C$ around $g$ at $p$. A repetition element sees
+only its own captures, and at most one iteration that consumes input starts at $p$. So a body
+evaluation evaluates the operation on a capture that holds the read at most a constant number
+of times. The step makes at most $c_5$ of these evaluations outside the growths that it nests,
+so it holds at most a constant number of such activations at $q$, whether they follow a read
+of its own seed or not. When the growth is one around $g$, a step of $g$ reads its seed, so
+$g$ is touched (4 of *Low reads across leaders*) and has at most $c_b + 2$ steps. Let it be
+$g$. When the read is direct, the operation reaches $q$ through a chain of at most $D$ calls
+on the recursion (Lemma 6), so through the seeds of at most $D$ steps, one inside the other.
+It ends in a step $i$ with $j - D \le i < j$ whose match consumes $q$ after its read of the
+seed, or is own. At most one step is of the first kind for one $q$, and at most $c_w + 3$
+steps, the first included, match with no read of their seeds. When the read is one across, $j$
+is special. So at most a constant number of steps of $g$ hold such an activation at $q$.
 
 *Consecutive inner steps.* Let the steps $j < k$ and those between them be inner, and let each
 hold, outside the growths that it nests, a successful activation of $\sigma$ at $q$ in the
-cycle region, at or after the end of its seed. Both follow a read of the seed, since the steps
-are inner. So the pair is in the first case of *Repeats inside a growth*. No growth lies
-between the step and the activation, so $w$ there is a unit, and every step from $j$ to $k$
-includes its seed, so the pair has no gap. *Direct activations* and *Repeats* apply to $w$ and
-its continuation, as that claim states. As in one step, (F) and (G) exclude what they leave.
-So at most one step of each run holds one.
+cycle region that is not read through a seed. Both follow a read of the seed, since the steps
+are inner, and $q$ is at or after the end of it. So the pair is in the first case of *Repeats
+inside a growth*. No growth lies between the step and the activation, so $w$ there is a unit,
+and every step from $j$ to $k$ includes its seed, so the pair has no gap. *Direct activations*
+and *Repeats* apply to $w$ and its continuation, as that claim states. As in one step, (F) and
+(G) exclude what they leave. So at most one step of each run holds one.
 
 *Statement 1.* The runs of consecutive inner steps of $g$ are at most $c_e + 1$. So at most a
 constant number of steps of $g$ hold a successful activation of $\sigma$ at $q$ in the cycle
