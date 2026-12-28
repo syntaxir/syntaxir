@@ -151,9 +151,8 @@ func TestMemguardPlanIsAFixedPoint(t *testing.T) {
 }
 
 // TestReserveAdmitsHistorySizedJobsTogether checks what the planned share buys: a heavy command whose runs kept
-// 1.5 threads busy plans 2 threads, so six of its jobs are admitted together within the 12 threads of a CPU budget
-// of 14 that heavy jobs may hold (2 are the reserve of the light jobs), where jobs planned at the class maximum of
-// 12 admit only one.
+// 1.5 threads busy plans 2 threads, so seven of its jobs are admitted together within a CPU budget of 14 threads, where
+// a job planned at the class maximum of 12 leaves room for only one more, at the least share of 2 threads.
 func TestReserveAdmitsHistorySizedJobsTogether(t *testing.T) {
 	const key = "go test -run TestOne ./internal/cpu"
 	admitted := func(runs string) int {
@@ -173,11 +172,11 @@ func TestReserveAdmitsHistorySizedJobsTogether(t *testing.T) {
 		}
 		return n
 	}
-	if n := admitted("150/12 150/12 150/12"); n != 6 {
-		t.Errorf("jobs planned from runs of 1.5 threads: %d admitted together, want 6", n)
+	if n := admitted("150/12 150/12 150/12"); n != 7 {
+		t.Errorf("jobs planned from runs of 1.5 threads: %d admitted together, want 7", n)
 	}
-	if n := admitted(""); n != 1 {
-		t.Errorf("jobs without runs: %d admitted together, want 1", n)
+	if n := admitted(""); n != 2 {
+		t.Errorf("jobs without runs: %d admitted together, want 2", n)
 	}
 }
 
