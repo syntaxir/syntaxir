@@ -207,12 +207,15 @@ the setting.
 
 **Answers in contexts.** [Evaluations of
 Rules](../runtime/parsing.md#evaluations-of-rules) lets a call in a context
-of growths reuse a memoized result only if the entry records every leader
-whose growth is in its context. The proof asks of a parse that answers a
-call in a context of growths from the memo at all the converse: it answers
-such a call from the entry of its key whenever that entry records every
-leader whose growth is in the context, was computed outside a lookahead or
-in the lookahead state of the call, and is not treated as absent. A parse
+of growths reuse a memoized result only if no leader whose growth is in its
+context is in the called set of the entry. The proof asks of a parse that
+answers a call in a context of growths from the memo at all the converse: it
+answers such a call from the entry of its key whenever no leader whose growth
+is in the context is in the called set of that entry, the entry was computed
+outside a lookahead or in the lookahead state of the call, and it is not
+treated as absent. A context with a growth numbered beyond the 31 that a called
+set can hold is the exception: there the parse keeps the result of the call in
+the context instead, where it answers the calls that the entry would. A parse
 that answers no call in a context from the memo, as the parse
 $\mathcal{P}$ of *Families in every parse* in Lemma 5, meets it too.
 Outside contexts of growths the memo answers every call that the entry of
@@ -582,7 +585,7 @@ gone and no later call is made. $\square$
 The evaluations that the claim leaves out are counted elsewhere: those of
 rules that are not memoized by Lemma 10, and the growth steps and the
 evaluations in a context of growths by Lemma 5. In a context of growths, a
-call that finds neither an entry that records every leader of its context nor
+call that finds neither an entry whose evaluation called no leader of its context nor
 a result computed with the same growing results and the same outcomes of the
 lookaheads it observed is evaluated again, a result that read
 the growing result of an open growth is evaluated again in the steps whose
@@ -608,7 +611,7 @@ Rules](../runtime/parsing.md#evaluations-of-rules), the parse keeps the result
 of each such evaluation other than that of the first call of the variant at
 the position, which may leave no result whether it is in a context or not,
 until the first growth of the context ends: in the
-memo, recording the leaders of the context, if it read no growing result and
+memo, recording the leaders of the cycle that its evaluation called at $p$, if it read no growing result and
 observed no lookahead that read one, and otherwise in the context, with the
 growing results and observations that it read, at most a constant of them
 (*Dependencies of a kept result* in Lemma 5), so that none is left out for
@@ -628,8 +631,9 @@ result; so each observation that
 the kept result recorded equals the one kept there now, each growing result
 that it recorded equals the one there now, and it is the one kept result that
 matches (*Dependencies of a kept result* in Lemma 5). The parse answers the
-call or step from it, or from the memo entry, which records every leader of
-its context. The one exception is that a result kept inside a lookahead
+call or step from it, or from the memo entry, whose evaluation read no growing
+result and so called no leader of the context at $p$, or, with a growth in the context
+that a called set cannot hold, from the context, where the result is kept then. The one exception is that a result kept inside a lookahead
 answers only lookups inside one: the evaluation outside a lookahead of a call
 whose result was kept inside one keeps its result in place of the first,
 which then answers the calls in both states. So each combination has at most
@@ -5509,7 +5513,7 @@ memoization proof](memoization.md#lemma-3-answering-from-a-sound-entry),
 which applies to an entry of an earlier Document parse as to one that this
 parse stored: [Lemma 2 of the Documents
 proof](documents.md#lemma-2-carried-entries) and the remark after it keep
-such an entry sound for the current text, with a present set made as (S)
+such an entry sound for the current text, with a called set made as (S)
 states, and the theorem of that proof gives the conditions of the answer),
 so that $\mathcal{R}(y)$ reads only growths that start inside $y$, after
 the start of $M$; or inside a call or step
@@ -5626,22 +5630,29 @@ its memo only between parses. $\square$
 growths from an entry, of this parse or, in a
 [Document](../runtime/documents.md), of an earlier one, it answers every later
 call with the same key in the same lookahead state or a greater one, outside
-contexts of growths or in a context all of whose leaders the entry recorded
-when it answered, which include the leaders of the context of the answered
-call.
+contexts of growths or in a context none of whose leaders the evaluation of the
+entry called at its position, as in the context of the answered call.
 
-*Proof.* As for *Answered calls*. The entry that answered records every leader
-whose growth was in the context of the call, and was computed outside a
+*Proof.* As for *Answered calls*. The called set of the entry that answered has no
+leader whose growth was in the context of the call, and the entry was computed outside a
 lookahead or in its lookahead state, and the parse treats it as absent at no
 later lookup, by the last sentence of that proof, which covers an entry of an
 earlier parse. A store under the key keeps the join of the entry that a lookup
-finds and the new result, which records the leaders of both and keeps the
-result computed outside a lookahead if one of them was ([Setting](#setting),
+finds and the new result, the one computed outside a lookahead if exactly one of
+them was ([Setting](#setting),
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)); so the
-entry of the key goes on recording every leader that it recorded, and goes on
-answering the calls of every lookahead state that it answered. By *Answers in
+entry of the key goes on answering the calls of every lookahead state that it
+answered. Both are results of the key that read no growth open at their start,
+so their evaluations take the same steps, as in the proof of [Lemma 3 of the
+memoization proof](memoization.md#lemma-3-answering-from-a-sound-entry), and
+call the same leaders at the position. Their called sets differ at most in
+leaders called only within iterations reused from a record. No call of the key
+is made in a context with such a leader and with no leader of the smaller set: it
+would read the growth of that leader in the iteration, against [Lemma 4 of the
+Documents proof](documents.md#lemma-4-recorded-iterations-read-no-open-growth).
+So the entry goes on answering in the contexts in which it answered. By *Answers in
 contexts* in the [Setting](#setting) the memo answers from it every later call
-of the key in a context whose leaders it records, in a lookahead state that it
+of the key in a context none of whose leaders is in its called set, in a lookahead state that it
 answers, since the parse answers a call in a context from the memo at all,
 and by *Answered calls* every later call of the key outside contexts of
 growths. $\square$
@@ -10754,7 +10765,7 @@ at the binding level of the growth reads the growing result and evaluates no
 body; at another level it starts a growth of its own, which is taken below as
 that of another leader. A left call of a rule other
 than a leader evaluates its body, unless the parse answers it: from the memo,
-as the engine's parse does where the entry of its key records every leader
+as the engine's parse does where the evaluation of the entry of its key called no leader
 whose growth is in its context, or from a result kept in the context
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)); a parse
 that answers nothing in contexts (*Reuse in a context*) evaluates every such
@@ -11246,8 +11257,8 @@ step kept in a context, takes no run of steps at once, and stores no result of
 an evaluation in a context of growths. The engine's parse does each of these
 where it can ([Evaluations of
 Rules](../runtime/parsing.md#evaluations-of-rules)): it answers a call in a
-context from an entry that records every leader whose growth is in its
-context, stores there a result that read no growing result, and reuses a kept
+context from an entry whose evaluation called no leader whose growth is in its
+context, stores in the memo a result that read no growing result, and reuses a kept
 result or step when every growing result that it read is equal to the one
 there now and every lookahead that it observed has the same outcome. A parse
 may compare two results by their structure only up to a bound and take results

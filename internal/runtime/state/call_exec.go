@@ -191,6 +191,9 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		}
 		p.Stats.Reused++
 		p.replayRead(e)
+		if r.Cycle != 0 {
+			p.addCalled(p.Pos, int32(r.Cycle), e.Called())
+		}
 		p.MergeExpected(int(e.Far), e.Exps())
 		if e.shift() != 0 {
 			p.shiftResult(e)
@@ -230,6 +233,9 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 	rec := len(p.Recovered)
 	if c.framed {
 		p.pushFrame(p.Pos, c.gp)
+	}
+	if r.Cycle != 0 {
+		c.outer = p.callsBegin(int32(r.Cycle), growthNumber(r, min), r.Leader)
 	}
 	c.outerReads, p.readSeed = p.readSeed, false
 	oldExamined, oldLow := p.Hw, p.lw
@@ -282,10 +288,12 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			entry.SetRecs(p.Memo, p.RecSince(rec))
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
-		entry.setPresent(p.Memo, entry.Present()|uint32(c.present))
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, kept)
+			if r.Cycle != 0 {
+				entry.setCalled(p.Memo, p.calls.set)
+			}
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
 			entry.setReadSeed(p.readSeed)
 			if r.Positional {
@@ -312,6 +320,9 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	}
 	if c.framed {
 		p.mergeDeps(c.ds)
+	}
+	if r.Cycle != 0 {
+		p.callsEnd(c.outer)
 	}
 	p.readSeed = p.readSeed || c.outerReads
 	p.MergeExpected(far, inner)

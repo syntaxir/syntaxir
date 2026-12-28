@@ -2695,10 +2695,10 @@ export interface MemoEntry {
   // silent means the result was computed inside a lookahead without recording expectations;
   // outside lookaheads it is computed again.
   silent: boolean;
-  // present is the set of growths (growthBit), each a leader at a binding level, that were in
-  // progress at the position when the result of a rule of a cycle was evaluated; it answers a call
-  // where no other growth is in progress (memoAllows).
-  present: number;
+  // called is the set of growths (growthBit), each a leader at a binding level, whose leader the
+  // evaluation of the result, of a rule of their cycle, called at the position (Parser.called); it answers
+  // a call where none of them is in progress (memoAllows).
+  called: number;
   // examined is the end of the input that the call examined in a Document or observed parse, and, in
   // a Document parse, from its start: the position of the entry, or the unit before it when the call
   // examined that unit. pinned means that the result depends on positions, so an edit before the entry
@@ -2718,7 +2718,7 @@ export interface MemoEntry {
 }
 
 export function newEntry(node: R, ok: boolean, end: number, silent: boolean, errs: Errs): MemoEntry {
-  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, readSeed: false, pos: 0, vgen: 0, shift: 0 };
+  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, called: 0, examined: 0, from: 0, pinned: false, readSeed: false, pos: 0, vgen: 0, shift: 0 };
 }
 
 export const noExp: number[] = [];
@@ -3144,14 +3144,15 @@ function foldASCII(r: number): number {
 //
 // The result of a call of a rule of a left-recursion cycle at a position is a function of the
 // growths of the cycle in progress there, its context. A result that read no seed and made no
-// observation goes to the memo with its present set; any other result goes to the table of its
+// observation goes to the memo with its called set, the growths whose leader its evaluation called at
+// the position, and holds in every context without them; any other result goes to the table of its
 // context, keyed by the identities of the seeds it read and the outcomes of the lookaheads it
 // observed. See Parser.ctxEnter and the Go runtime's pkg/runtime/libgo/context_memo.go, which this mirrors.
 
 // failSeed is the identity of the failure that every growth starts from.
 const failSeed = 1;
 
-// maxGrowthBits is the number of growths of a cycle that have a bit in present sets, those numbered
+// maxGrowthBits is the number of growths of a cycle that have a bit in present and called sets, those numbered
 // below it (growthNumber), as in the Go library. The sign bit stays clear: a negative present set is
 // the identity of a larger one (Parser.presentOf).
 const maxGrowthBits = 31;
@@ -3163,7 +3164,7 @@ function growthNumber(r: Rule, min: number): number {
   return r.leaderIndex + r.cycleLeaders * min;
 }
 
-// growthBit returns the bit of the growth numbered n in present sets, or 0 if it has none.
+// growthBit returns the bit of the growth numbered n in present and called sets, or 0 if it has none.
 function growthBit(n: number): number {
   return n < maxGrowthBits ? 1 << n : 0;
 }
@@ -3228,10 +3229,11 @@ export function newCtxCall(): CtxCall {
   return { gp: 0, present: 0, ctx: false, framed: false };
 }
 
-// memoAllows reports whether a result in the memo with the present set present answers a call in
-// the context c: every leader that grows there grew when it was evaluated, and did not matter to it.
-export function memoAllows(c: CtxCall, present: number): boolean {
-  return !c.ctx || (c.present & ~present) === 0;
+// memoAllows reports whether a result in the memo with the called set called answers a call in the
+// context c: its evaluation called no leader that grows there. None answers a call in a context with a
+// growth that has no bit (Parser.presentWide), which a called set cannot hold.
+export function memoAllows(c: CtxCall, called: number): boolean {
+  return !c.ctx || c.present >= 0 && (c.present & called) === 0;
 }
 
 // GrowRec is a growth in progress: the leader's key, its position, cycle, number (growthNumber) and
@@ -3303,20 +3305,22 @@ interface CtxSlot {
   examined: number;
   from: number;
   silent: boolean;
+  // called is the called set of the evaluation (Parser.called).
+  called: number;
   env: Binding[] | null;
   deps: Sdep[];
   next: CtxSlot | null;
 }
 
-function newSlot(e: CtxResult | null, id: number, env: Binding[] | null): CtxSlot {
-  return { e, id, far: 0, exp: noExp, examined: 0, from: 0, silent: false, env, deps: noSdeps, next: null };
+function newSlot(e: CtxResult | null, id: number, called: number, env: Binding[] | null): CtxSlot {
+  return { e, id, far: 0, exp: noExp, examined: 0, from: 0, silent: false, called, env, deps: noSdeps, next: null };
 }
 
 // The storage of a slot, of a result, and of a growth in progress (its record, its state and its seed)
 // for the memory limit.
-const ctxSlotBytes = objectBytes(10);
+const ctxSlotBytes = objectBytes(11);
 const ctxResultBytes = objectBytes(10);
-const growHeldBytes = objectBytes(9) + objectBytes(16) + ctxResultBytes;
+const growHeldBytes = objectBytes(9) + objectBytes(17) + ctxResultBytes;
 
 // JumpRec takes a growth from a seed to the seed at the end of a run of steps that read no other
 // seed, with what those steps recorded.
@@ -3328,6 +3332,8 @@ interface JumpRec {
   examined: number;
   from: number;
   silent: boolean;
+  // called is the called set of the evaluation (Parser.called).
+  called: number;
   deps: Sdep[];
 }
 
@@ -3351,7 +3357,7 @@ interface CtxTable {
 
 // GrowState is the state of the growth of a leader: its key, start and recovered errors, its index
 // in gamma and that of the first growth of its cycle at the position, whether it grows in a context
-// (whose steps are memoized with the present set present), the examined range and the expectation mark
+// (whose steps are memoized with the present set present), the examined range, the called set and the expectation mark
 // of the step being evaluated in a context, the steps since the last step that read a seed other than
 // the leader's own, and the step that growKeepStep returned last, until growAdoptStep adopts it: its
 // identity as a seed and what it recorded.
@@ -3372,6 +3378,7 @@ export interface GrowState {
   evaluated: boolean;
   savedExamined: number;
   savedFrom: number;
+  savedCalled: number;
   exp: number;
   run: RunStep[];
   pendID: number;
@@ -3386,6 +3393,8 @@ interface RunStep {
   examined: number;
   from: number;
   silent: boolean;
+  // called is the called set of the evaluation (Parser.called).
+  called: number;
   deps: Sdep[];
 }
 
@@ -3547,6 +3556,17 @@ export class Parser {
   // readSeed notes that the memoized call being evaluated read a seed, for its memo entry
   // (MemoEntry.readSeed).
   readSeed = false;
+  // called is the called set of the memoized call in progress: the growths (growthBit) of the cycle
+  // calledCycle whose leader its evaluation called at calledPos, the start of the call, itself or through
+  // the calls and the answers it took there, in lookaheads and in alternatives that failed too. The result
+  // of the call is the same in a context that has none of these growths, so its memo entry keeps the
+  // set. It is that of the innermost call of a rule of a cycle, as no other rule is on a path from one
+  // call of a cycle to another at a position. Outside every such call calledCycle is 0, and nothing is
+  // added. lookCalled holds it for each lookahead in progress that records what it reads, from before it.
+  called = 0;
+  calledPos = 0;
+  calledCycle = 0;
+  lookCalled: number[] = [];
 
   // scanTables are the records of the walks of scan sites by site, scanCold whether each site is hot,
   // by 2*site, plus 1 in a lookahead, and scanHotNow, scanHit and scanRec the state of the walk that
@@ -3997,19 +4017,15 @@ export class Parser {
     return e;
   }
 
-  // joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
-  // the join of the two, which answers every call that either answers. A store never narrows the
-  // calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x
-  // stays if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes
-  // its present set, to which the caller adds that of e's context. Both read no growing result, so
-  // each is the result of the call outside every context: neither makes a call at the position that
-  // a growth of either present set would answer, and the result holds in every context whose growths
-  // are in their union.
+  // joinStored returns the entry that a store of e keeps under the key of x, the entry stored there (see
+  // "Evaluations of Rules" in spec/runtime/parsing.md). x stays if it was computed outside a lookahead,
+  // where its result answers every call, and e inside one; otherwise e replaces it. Both read no growing
+  // result, so both are the result of the call outside every context, and the called set of either tells
+  // where that result holds.
   // Every entry in the table answers a lookup: an edit removes those it does not keep.
   joinStored(x: MemoEntry, e: MemoEntry): MemoEntry {
     if (x === e) return e;
     if (!x.silent && e.silent) return x;
-    e.present = x.present;
     return e;
   }
 
@@ -5533,6 +5549,30 @@ export class Parser {
     return i;
   }
 
+  // callsBegin starts the called set of a memoized call of r, a rule of a cycle, at the position and level
+  // min, which holds the call itself if r is a leader.
+  callsBegin(r: Rule, min: number): void {
+    this.called = r.leader ? growthBit(growthNumber(r, min)) : 0;
+    this.calledPos = this.pos;
+    this.calledCycle = r.cycle;
+  }
+
+  // callsEnd ends the called set of a call and makes that of the enclosing call, called at pos of the
+  // cycle, the current one, with what the call called if both start at one position and are of one cycle.
+  callsEnd(called: number, pos: number, cycle: number): void {
+    this.called = this.calledPos === pos && this.calledCycle === cycle ? this.called | called : called;
+    this.calledPos = pos;
+    this.calledCycle = cycle;
+  }
+
+  // addCalled adds the growths s, which an evaluation of a rule of the cycle at pos called, to the called
+  // set of the call in progress, if that call is of the cycle and starts there.
+  addCalled(pos: number, cycle: number, s: number): void {
+    if (this.calledPos === pos && this.calledCycle === cycle) {
+      this.called |= s;
+    }
+  }
+
   // gammaFind returns the index of the growth of the leader rule at level min from gp on, in a
   // lookahead of the missing-token mode if ms is set (GrowRec.ms), or -1.
   gammaFind(gp: number, rule: number, min: number, ms: boolean): number {
@@ -5625,6 +5665,7 @@ export class Parser {
       return null;
     }
     this.seedRead();
+    this.addCalled(this.pos, this.gamma[c.gp]!.cycle, s.called);
     this.replayDeps(this.pos, c.gp, c.present, s.deps);
     return s.e;
   }
@@ -5661,7 +5702,7 @@ export class Parser {
   ctxKeep(c: CtxCall, rule: number, start: number, min: number, env: Binding[] | null, res: CtxResult): void {
     const sd = this.stored(this.popped);
     // The result may be a seed, which the table then holds past its growth.
-    this.ctxStore(start, c.gp, headKey(ctxCallKind, rule, min, c.present), sd, newSlot(res, 0, env), ctxResultBytes);
+    this.ctxStore(start, c.gp, headKey(ctxCallKind, rule, min, c.present), sd, newSlot(res, 0, this.called, env), ctxResultBytes);
   }
 
   // ctxDone passes the dependencies that ctxPop ended to the enclosing frame.
@@ -5730,9 +5771,11 @@ export class Parser {
     this.readSeed = true;
   }
 
-  // noteSeedRead records that the evaluation read the seed of gamma[i].
+  // noteSeedRead records that the evaluation called the leader of gamma[i] and read its seed.
   noteSeedRead(i: number): void {
     this.seedRead();
+    const g = this.gamma[i]!;
+    this.addCalled(g.pos, g.cycle, g.bit);
     const n = this.depFrames.length;
     if (n === 0 || i >= this.depFrames[n - 1]!.depth) {
       return;
@@ -5800,6 +5843,9 @@ export class Parser {
       if (s === null) {
         return;
       }
+      // In this context the lookahead calls what the evaluation of this outcome called, which can be more
+      // than what the evaluation that observed it called.
+      this.addCalled(pos, this.gamma[gp]!.cycle, s.called);
       const set = this.foundSet!;
       for (let j = 0; j < set.seeds.length; j += 2) {
         const i = this.gammaFind(gp, set.seeds[j]!, set.seeds[j + 1]!, false);
@@ -6046,6 +6092,8 @@ export class Parser {
     const g = this.gamma.length;
     if (f.pos === this.pos && f.gp < g && this.gamma[g - 1]!.pos === this.pos && this.gamma[g - 1]!.cycle === this.gamma[f.gp]!.cycle) {
       this.looks.push(site);
+      this.lookCalled.push(this.called);
+      this.called = 0;
       if (this.track) {
         // The examined range of the lookahead is part of its observation.
         this.lookExamined.push(this.docExamined);
@@ -6069,6 +6117,8 @@ export class Parser {
       return;
     }
     const { f, deps: ds } = this.popFrame();
+    const called = this.called;
+    this.called |= this.lookCalled.pop()!;
     let examined = f.pos;
     let from = f.pos;
     if (this.track) {
@@ -6093,7 +6143,7 @@ export class Parser {
     const val = this.obsOutcome(ok, f.pos, examined, from);
     const present = this.presentOf(f.gp);
     const sd = this.stored(ds);
-    this.ctxStore(f.pos, f.gp, headKey(ctxLookKind, site, 0, present), sd, newSlot(null, val, null), 0);
+    this.ctxStore(f.pos, f.gp, headKey(ctxLookKind, site, 0, present), sd, newSlot(null, val, called, null), 0);
     const out: Dep[] = [{ kind: depObs, idx: site, d: f.depth, val }];
     for (const d of ds) {
       out.push(d.kind === depSeed ? { kind: depShadow, idx: d.idx, d: f.depth, val: d.val } : d);
@@ -6129,13 +6179,13 @@ export class Parser {
   // returned stays unchanged. A reused state keeps its index, the run that recordJumps emptied when the
   // last growth ended, the present set, which growBegin sets for a growth in a context and only such a growth
   // reads, and the fields that a step of a growth in a context sets before it reads them (savedExamined,
-  // savedFrom, exp, pendID and pendStep).
+  // savedFrom, savedCalled, exp, pendID and pendStep).
   growAt(r: Rule, min: number, ms: boolean, start: number, gi: number, gp: number): GrowState {
     let g = this.growStates[gi];
     let rec = this.growRecs[gi];
     const seed = newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start);
     if (g === undefined || rec === undefined) {
-      g = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, exp: 0, run: [], pendID: 0, pendStep: null };
+      g = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, savedCalled: 0, exp: 0, run: [], pendID: 0, pendStep: null };
       const num = growthNumber(r, min);
       rec = { rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: growthBit(num), num, seed, id: failSeed };
       this.growStates[gi] = g;
@@ -6173,6 +6223,7 @@ export class Parser {
       const j = this.findJump(g, id);
       if (j !== null) {
         this.seedRead();
+        this.called |= j.called;
         this.replayDeps(g.start, g.gp, g.present, j.deps);
         this.mergeKept(j.far, j.exp);
         // The step after the jump reads the seed it lands on, whose examined range is the jump's
@@ -6187,6 +6238,7 @@ export class Parser {
         return null;
       }
       this.seedRead();
+      this.called |= s.called;
       this.replayDeps(g.start, g.gp, g.present, s.deps);
       this.mergeKept(s.far, s.exp);
       // A step taken from the context records what it examined, like every other reuse: the last step
@@ -6197,7 +6249,7 @@ export class Parser {
       if (!this.growGrew(g, s.e)) {
         return s.e!;
       }
-      this.adoptGrownStep(g, s.e!, s.id, { seed: id, far: s.far, exp: s.exp, examined: s.examined, from: s.from, silent: s.silent, deps: s.deps });
+      this.adoptGrownStep(g, s.e!, s.id, { seed: id, far: s.far, exp: s.exp, examined: s.examined, from: s.from, silent: s.silent, called: s.called, deps: s.deps });
     }
   }
 
@@ -6206,6 +6258,8 @@ export class Parser {
   growIsolate(g: GrowState): void {
     g.evaluated = true;
     this.pushFrame(g.start, g.gp);
+    g.savedCalled = this.called;
+    this.called = 0;
     if (this.track) {
       g.savedExamined = this.docExamined;
       g.savedFrom = this.docLow;
@@ -6248,6 +6302,8 @@ export class Parser {
   growKeepStep(g: GrowState, v: R, ok: boolean, errs: Errs): CtxResult {
     const id = this.gamma[g.gi]!.id;
     const ds = this.popFrame().deps;
+    const called = this.called;
+    this.called |= g.savedCalled;
     const far = this.unisolate(g.exp);
     const exp = this.isoIds;
     const examined = this.examinedNow();
@@ -6261,7 +6317,7 @@ export class Parser {
     const c = this.canonicalSeed(g, res);
     res = c.e;
     const sd = this.stored(ds);
-    const slot = newSlot(res, c.id, null);
+    const slot = newSlot(res, c.id, called, null);
     slot.far = far;
     slot.exp = exp;
     slot.examined = examined;
@@ -6270,7 +6326,7 @@ export class Parser {
     this.ctxStore(g.start, g.gp, headKey(ctxStepKind, g.rule, g.min, g.present), sd, slot, ctxResultBytes);
     this.mergeDeps(ds);
     g.pendID = c.id;
-    g.pendStep = { seed: id, far, exp, examined, from, silent: this.silent > 0, deps: sd };
+    g.pendStep = { seed: id, far, exp, examined, from, silent: this.silent > 0, called, deps: sd };
     return res;
   }
 
@@ -6363,7 +6419,7 @@ export class Parser {
       t.jumps = new Map();
     }
     const cur = this.gamma[g.gi]!;
-    let acc: JumpRec = { end: cur.seed, id: cur.id, far: -1, exp: noExp, examined: g.start, from: g.start, silent: false, deps: noSdeps };
+    let acc: JumpRec = { end: cur.seed, id: cur.id, far: -1, exp: noExp, examined: g.start, from: g.start, silent: false, called: 0, deps: noSdeps };
     for (let i = g.run.length - 1; i >= 0; i--) {
       const s = g.run[i]!;
       acc = { ...acc };
@@ -6376,14 +6432,15 @@ export class Parser {
       acc.examined = Math.max(acc.examined, s.examined);
       acc.from = Math.min(acc.from, s.from);
       acc.silent = acc.silent || s.silent;
+      acc.called |= s.called;
       acc.deps = mergeSdeps(acc.deps, s.deps);
       const k = jumpKey(g, s.seed);
       const js = t.jumps.get(k);
       if (js === undefined) {
-        t.bytes += mapEntryBytes + arrayBytes(1) + objectBytes(8);
+        t.bytes += mapEntryBytes + arrayBytes(1) + objectBytes(9);
         t.jumps.set(k, [acc]);
       } else if (!this.jumpShadowed(js, acc)) {
-        t.bytes += 8 + objectBytes(8);
+        t.bytes += 8 + objectBytes(9);
         js.push(acc);
       }
     }

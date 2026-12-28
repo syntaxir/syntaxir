@@ -20,7 +20,8 @@ import (
 // CtxOps are the operations of the dependency memo that cases for the reference model cover.
 var CtxOps = []string{
 	"ctx.enter", "ctx.found", "ctx.ok", "ctx.value", "ctx.end", "ctx.errs", "ctx.far", "ctx.expected",
-	"ctx.allows", "ctx.active", "ctx.lookup", "ctx.push", "ctx.pop", "ctx.storeMemo", "ctx.storeCtx", "memo.setPresent",
+	"ctx.allows", "ctx.active", "ctx.lookup", "ctx.push", "ctx.pop", "ctx.storeMemo", "ctx.storeCtx",
+	"ctx.callsBegin", "memo.setCalled", "ctx.callsEnd", "ctx.replayCalls",
 	"ctx.keep", "ctx.done", "grow.begin", "grow.ctx", "grow.longer", "grow.adopt",
 	"grow.memoStep", "grow.isolate", "grow.keepStep", "grow.grew", "grow.adoptStep", "grow.end",
 }
@@ -199,53 +200,202 @@ func CtxCases() []Case {
 		b.Assert(code.C("ctx.found", code.C("ctx.lookup", c5, rule(ctxMember), i(0), code.C(ValuesOp, i(1)))),
 			"the identity it read holds again")
 	})
-	add("ctx_present", func(b *code.Builder) {
+	// begin starts the evaluation of the call c of the rule r at the level min, as the call protocol does.
+	begin := func(b *code.Builder, c code.Expr, r, min int64) {
+		b.Do("ctx.push", c)
+		b.Do("ctx.callsBegin", c, rule(r), i(min))
+	}
+	// end ends the evaluation of the call c of the rule r at the level min, which goes to the memo under the
+	// key, and returns its entry.
+	end := func(b *code.Builder, name string, c code.Expr, r, min, key int64) code.Expr {
+		b.SetReg(exec.Pos, i(0))
+		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "a result that read no seed goes to the memo")
+		e := b.Let(name, code.C("memo.store", i(r), i(0), i(min), code.C(ValuesOp, i(key)), t, i(1), f, noValue, noErrs, f))
+		b.Do("memo.setCalled", e, rule(r))
+		b.Do("ctx.done", c)
+		b.Do("ctx.callsEnd", c, rule(r))
+		return e
+	}
+	// evaluate is a call of the leader r at the level min in which nothing is called.
+	evaluate := func(b *code.Builder, name string, r, min int64) code.Expr {
+		cs := b.LetN([]string{name, name + "s"}, code.C("ctx.enter", rule(r), i(min)))
+		begin(b, cs[0], r, min)
+		return end(b, name+"e", cs[0], r, min, 0)
+	}
+	add("ctx_called", func(b *code.Builder) {
 		grow(b, ctxLeaderA, 0, true, 3, 7)
 		c, _ := enter(b, "c", ctxMember)
-		b.Do("ctx.push", c)
-		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "a result that read no seed goes to the memo")
-		e := b.Let("e", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(0)), t, i(1), f, noValue, noErrs, f))
-		b.Do("memo.setPresent", e, c)
-		b.Do("ctx.done", c)
+		begin(b, c, ctxMember, 0)
+		evaluate(b, "cb", ctxLeaderB, 0)
+		e := end(b, "e", c, ctxMember, 0, 0)
 		b.Assert(code.C("ctx.allows", c, e), "the context where it was stored reuses it")
 		grow(b, ctxLeaderB, 0, false, 0, 1)
 		c2, _ := enter(b, "c2", ctxMember)
-		b.Assert(code.Not(code.C("ctx.allows", c2, e)), "not where another leader grows")
+		b.Assert(code.Not(code.C("ctx.allows", c2, e)), "not where a leader that its evaluation called grows")
 		b.Do(ref.CtxUngrowOp)
 		c3, _ := enter(b, "c3", ctxPlain)
 		b.Assert(code.C("ctx.allows", c3, e), "a call in no context reuses it")
-		c4, _ := enter(b, "c4", ctxMember)
-		b.Do("ctx.push", c4)
-		b.Assert(eq(code.C("ctx.pop", c4), code.C("ctx.storeMemo")), "a result in both leaders' context")
-		e2 := b.Let("e2", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(1)), t, i(1), f, noValue, noErrs, f))
-		b.Do("memo.setPresent", e2, c4)
-		b.Do("ctx.done", c4)
-		b.Assert(code.C("ctx.allows", c4, e2), "is reused there")
-	})
-	// A growth of a leader at another binding level is another growth of the context: a result stored where
-	// the leader grew at one level answers no call where it grows at two, since the call there may read the
-	// growth at the other level, which the evaluation of the result began afresh.
-	add("ctx_present_levels", func(b *code.Builder) {
-		grow(b, ctxLeaderA, 0, true, 3, 7)
-		c, _ := enter(b, "c", ctxMember)
-		b.Do("ctx.push", c)
-		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "a result that read no seed goes to the memo")
-		e := b.Let("e", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(0)), t, i(1), f, noValue, noErrs, f))
-		b.Do("memo.setPresent", e, c)
-		b.Do("ctx.done", c)
-		grow(b, ctxLeaderA, 1, false, 0, 1)
-		c2, _ := enter(b, "c2", ctxMember)
-		b.Assert(code.Not(code.C("ctx.allows", c2, e)), "not where the leader grows at another binding level too")
-		b.Do("ctx.push", c2)
-		b.Assert(eq(code.C("ctx.pop", c2), code.C("ctx.storeMemo")), "a result in the context of both levels")
-		e2 := b.Let("e2", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(1)), t, i(1), f, noValue, noErrs, f))
-		b.Do("memo.setPresent", e2, c2)
-		b.Do("ctx.done", c2)
-		b.Assert(code.C("ctx.allows", c2, e2), "is reused there")
 		b.Do(ref.CtxUngrowOp)
+		c4, _ := enter(b, "c4", ctxMember)
+		begin(b, c4, ctxMember, 0)
+		evaluate(b, "cb4", ctxLeaderB, 0)
+		e2 := end(b, "e2", c4, ctxMember, 0, 1)
+		grow(b, ctxLeaderA, 0, true, 3, 7)
+		c5, _ := enter(b, "c5", ctxMember)
+		b.Assert(code.C("ctx.allows", c5, e2), "a result made outside every growth holds where a leader grows that it did not call")
+		b.Do(ref.CtxUngrowOp)
+		eb := evaluate(b, "cb5", ctxLeaderB, 0)
+		grow(b, ctxLeaderB, 0, true, 3, 7)
+		c6, _ := enter(b, "c6", ctxMember)
+		b.Assert(code.Not(code.C("ctx.allows", c6, e2)), "but not where the leader that it called grows")
+		b.Assert(code.Not(code.C("ctx.allows", c6, eb)), "and the call of a leader calls it")
+	})
+	// A leader at another binding level is another growth: a result whose evaluation called the leader at one
+	// level holds where it grows at two.
+	add("ctx_called_levels", func(b *code.Builder) {
+		c, _ := enter(b, "c", ctxMember)
+		begin(b, c, ctxMember, 0)
+		evaluate(b, "ca", ctxLeaderA, 1)
+		e := end(b, "e", c, ctxMember, 0, 0)
+		grow(b, ctxLeaderA, 0, true, 3, 7)
+		c2, _ := enter(b, "c2", ctxMember)
+		b.Assert(code.C("ctx.allows", c2, e), "the leader grows at a binding level at which it was not called")
+		grow(b, ctxLeaderA, 1, false, 0, 1)
 		c3, _ := enter(b, "c3", ctxMember)
-		b.Assert(code.C("ctx.allows", c3, e2), "and where the leader grows at one of the levels")
-		b.Assert(code.C("ctx.allows", c3, e), "the first result is reused again where only its level grows")
+		b.Assert(code.Not(code.C("ctx.allows", c3, e)), "it grows at the one at which it was called too")
+	})
+	// What an answer called counts as called by the call that takes it, at the start of that call only.
+	add("ctx_called_answers", func(b *code.Builder) {
+		eb := evaluate(b, "cb", ctxLeaderB, 0)
+		c, _ := enter(b, "c", ctxMember)
+		begin(b, c, ctxMember, 0)
+		b.Do("ctx.replayCalls", rule(ctxLeaderB), eb)
+		e := end(b, "e", c, ctxMember, 0, 0)
+		c2, _ := enter(b, "c2", ctxMember)
+		begin(b, c2, ctxMember, 0)
+		b.SetReg(exec.Pos, i(1))
+		b.Do("ctx.replayCalls", rule(ctxLeaderB), eb)
+		c3, _ := enter(b, "c3", ctxLeaderB)
+		begin(b, c3, ctxLeaderB, 0)
+		b.Assert(eq(code.C("ctx.pop", c3), code.C("ctx.storeMemo")), "a call at a later position")
+		b.Do("ctx.done", c3)
+		b.Do("ctx.callsEnd", c3, rule(ctxLeaderB))
+		e2 := end(b, "e2", c2, ctxMember, 0, 1)
+		grow(b, ctxLeaderB, 0, true, 3, 7)
+		c4, _ := enter(b, "c4", ctxMember)
+		b.Assert(code.Not(code.C("ctx.allows", c4, e)), "the memo entry that answered called the leader")
+		b.Assert(code.C("ctx.allows", c4, e2), "a call at a later position is no call of a leader that grows here")
+	})
+	// The results that a context keeps pass on what their evaluation called: a call that grows the leader
+	// ctxNarrowLead+1 itself reads no seed of its context, and its entry must hold what the results it took
+	// under that growth called.
+	add("ctx_called_kept", func(b *code.Builder) {
+		lead, other := int64(ctxNarrowLead+1), int64(ctxNarrowLead+2)
+		grow(b, ctxNarrowLead, 0, true, 1, 5)
+		c, _ := enter(b, "c", ctxWide)
+		begin(b, c, ctxWide, 0)
+		grow(b, lead, 0, true, 1, 7)
+		in, _ := enter(b, "in", ctxWide)
+		begin(b, in, ctxWide, 0)
+		readSeed(b, "r", lead)
+		evaluate(b, "o", other, 0)
+		b.Assert(eq(code.C("ctx.pop", in), code.C("ctx.storeCtx")), "a result that read a seed goes to the context")
+		keep(b, in, ctxWide, 1, true, 1, noValue, noErrs, code.C("exp.empty"))
+		b.Do("ctx.done", in)
+		b.Do("ctx.callsEnd", in, rule(ctxWide))
+		b.Do(ref.CtxUngrowOp)
+		end(b, "e", c, ctxWide, 0, 2)
+		c2, _ := enter(b, "c2", ctxWide)
+		begin(b, c2, ctxWide, 0)
+		grow(b, lead, 0, true, 1, 7)
+		in2, _ := enter(b, "in2", ctxWide)
+		b.Assert(code.C("ctx.found", code.C("ctx.lookup", in2, rule(ctxWide), i(0), code.C(ValuesOp, i(1)))), "the kept result answers")
+		b.Do(ref.CtxUngrowOp)
+		e2 := end(b, "e2", c2, ctxWide, 0, 3)
+		b.Assert(code.C("ctx.allows", c2, e2), "the entry holds in the context where it was stored")
+		grow(b, other, 0, true, 1, 9)
+		c3, _ := enter(b, "c3", ctxWide)
+		b.Assert(code.Not(code.C("ctx.allows", c3, e2)), "not where a leader grows that the kept result called")
+	})
+	// A kept result that observed a lookahead stands for an evaluation in the current context, where the
+	// lookahead can call more than it called where the result was made.
+	add("ctx_called_observed", func(b *code.Builder) {
+		lead, other := int64(ctxNarrowLead+1), int64(ctxNarrowLead+2)
+		observe := func(name string, key int64, more bool) {
+			c, _ := enter(b, name, ctxWide)
+			begin(b, c, ctxWide, 0)
+			b.Do(ref.CtxLookBeginOp, i(5))
+			readSeed(b, name+"r", lead)
+			if more {
+				evaluate(b, name+"o", other, 0)
+			}
+			b.Do(ref.CtxLookEndOp, t)
+			b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeCtx")), "a result that observed a lookahead goes to the context")
+			keep(b, c, ctxWide, key, true, 1, noValue, noErrs, code.C("exp.empty"))
+			b.Do("ctx.done", c)
+			b.Do("ctx.callsEnd", c, rule(ctxWide))
+		}
+		grow(b, ctxNarrowLead, 0, true, 1, 5)
+		c, _ := enter(b, "c", ctxWide)
+		begin(b, c, ctxWide, 0)
+		grow(b, lead, 0, true, 1, 7)
+		observe("x", 1, false)
+		b.Do(ref.CtxReseedOp, t, i(1), i(8))
+		observe("y", 2, true)
+		b.Do(ref.CtxUngrowOp)
+		end(b, "e", c, ctxWide, 0, 3)
+		c2, _ := enter(b, "c2", ctxWide)
+		begin(b, c2, ctxWide, 0)
+		grow(b, lead, 0, true, 1, 8)
+		in, _ := enter(b, "in", ctxWide)
+		b.Assert(code.C("ctx.found", code.C("ctx.lookup", in, rule(ctxWide), i(0), code.C(ValuesOp, i(1)))), "the outcome is the same under the seed 8")
+		b.Do(ref.CtxUngrowOp)
+		e2 := end(b, "e2", c2, ctxWide, 0, 4)
+		grow(b, other, 0, true, 1, 9)
+		c3, _ := enter(b, "c3", ctxWide)
+		b.Assert(code.Not(code.C("ctx.allows", c3, e2)), "the lookahead called the leader under the seed 8")
+	})
+	// The steps that a growth takes from its context pass on what their evaluation called.
+	add("ctx_called_steps", func(b *code.Builder) {
+		lead, first, last := int64(ctxNarrowLead+1), int64(ctxNarrowLead+2), int64(ctxNarrowLead+3)
+		grow(b, ctxNarrowLead, 0, true, 1, 5)
+		c, _ := enter(b, "c", ctxWide)
+		begin(b, c, ctxWide, 0)
+		g := b.Let("g", code.C("grow.begin", rule(lead), i(0)))
+		b.Assert(code.Not(code.C("ctx.found", code.C("grow.memoStep", g))), "the context keeps no step")
+		b.Do("grow.isolate", g)
+		readSeed(b, "r1", lead)
+		evaluate(b, "o1", first, 0)
+		b.SetReg(exec.Pos, i(1))
+		s1 := b.Let("s1", code.C("grow.keepStep", g, noValue, t, noErrs))
+		b.Assert(code.C("grow.grew", g, s1), "the first step matched")
+		b.Do("grow.adoptStep", g, s1)
+		b.Assert(code.Not(code.C("ctx.found", code.C("grow.memoStep", g))), "nor one from its result")
+		b.Do("grow.isolate", g)
+		readSeed(b, "r2", lead)
+		b.SetReg(exec.Pos, i(0))
+		evaluate(b, "o2", last, 0)
+		s2 := b.Let("s2", code.C("grow.keepStep", g, noValue, f, noErrs))
+		b.Assert(code.Not(code.C("grow.grew", g, s2)), "the second step failed")
+		b.Let("res", code.C("grow.end", g))
+		end(b, "e", c, ctxWide, 0, 1)
+		c2, _ := enter(b, "c2", ctxWide)
+		begin(b, c2, ctxWide, 0)
+		g2 := b.Let("g2", code.C("grow.begin", rule(lead), i(0)))
+		b.Assert(code.C("ctx.found", code.C("grow.memoStep", g2)), "the context gives both steps to the next growth")
+		b.Let("res2", code.C("grow.end", g2))
+		e2 := end(b, "e2", c2, ctxWide, 0, 2)
+		grow(b, first, 0, true, 1, 9)
+		c3, _ := enter(b, "c3", ctxWide)
+		b.Assert(code.Not(code.C("ctx.allows", c3, e2)), "the first step called a leader")
+		b.Do(ref.CtxUngrowOp)
+		grow(b, last, 0, true, 1, 9)
+		c4, _ := enter(b, "c4", ctxWide)
+		b.Assert(code.Not(code.C("ctx.allows", c4, e2)), "and so did the last")
+		b.Do(ref.CtxUngrowOp)
+		grow(b, ctxNarrowLead+4, 0, true, 1, 9)
+		c5, _ := enter(b, "c5", ctxWide)
+		b.Assert(code.C("ctx.allows", c5, e2), "the entry holds where a leader grows that no step called")
 	})
 	// The growths of a cycle are numbered k + n*min for the leader k of n at the binding level min: the second
 	// leader of a cycle of two has a bit at level 14 (29) and none at level 15 (31), and the first leader of a
@@ -854,6 +1004,12 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 				e := pick(entries)
 				call("ctx.allows", []any{c, e.h}, cExpr, e.expr)
 			}
+			if len(entries) > 0 && rng.IntN(8) == 0 {
+				// The call takes the answer of an entry.
+				e := pick(entries)
+				call("ctx.replayCalls", []any{ra, e.h}, rx, e.expr)
+				return
+			}
 			if res, _, _ := call("ctx.active", []any{c}, cExpr); res[0].(bool) {
 				h, hx, _ := call("ctx.lookup", []any{c, ra, int64(0), key}, cExpr, rx, code.Int(0), code.C(ValuesOp, code.Int(key)))
 				if res, _, _ := call("ctx.found", []any{h[0]}, hx[0]); res[0].(bool) {
@@ -869,6 +1025,7 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 				}
 			}
 			call("ctx.push", []any{c}, cExpr)
+			call("ctx.callsBegin", []any{c, ra, int64(0)}, cExpr, rx, code.Int(0))
 			if rng.IntN(2) == 0 {
 				// A read of a seed, so that the result goes to the context.
 				callBlock(depth+1, leaders[rng.IntN(len(leaders))], 0)
@@ -890,10 +1047,25 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 				res, ex, _ := call("memo.store", []any{r, start, int64(0), key, ok, end, false, nil, nil, false},
 					code.Int(r), code.Int(start), code.Int(0), code.C(ValuesOp, code.Int(key)), code.BoolC(ok), code.Int(end),
 					code.BoolC(false), code.Null(code.THandle(exec.Value)), code.Null(code.THandle(exec.Errs)), code.BoolC(false))
-				call("memo.setPresent", []any{res[0], c}, ex[0], cExpr)
+				call("memo.setCalled", []any{res[0], ra}, ex[0], rx)
 				entries = append(entries, ctxEntry{ex[0], res[0]})
 			}
 			call("ctx.done", []any{c}, cExpr)
+			call("ctx.callsEnd", []any{c, ra}, cExpr, rx)
+			if len(entries) == 0 || rng.IntN(2) == 0 {
+				return
+			}
+			// The last entry is asked about where a leader grows, which its call may have called.
+			la, lx := ruleArg(leaders[rng.IntN(len(leaders))])
+			if _, _, allowed := call(ref.CtxGrowOp, []any{la, int64(0), true, start, int64(1)}, lx, code.Int(0), code.BoolC(true), code.Int(start), code.Int(1)); !allowed {
+				return
+			}
+			member, mx := ruleArg(map[int64]int64{ctxLeaderA: ctxMember, ctxOtherLead: ctxOther, ctxWideLead: ctxWide}[cycle[0]])
+			as, ax, _ := call("ctx.enter", []any{member, int64(0)}, mx, code.Int(0))
+			if e := entries[len(entries)-1]; !mirror.Dead(e.h) {
+				call("ctx.allows", []any{as[0], e.h}, ax[0], e.expr)
+			}
+			call(ref.CtxUngrowOp, nil)
 		}
 		// growPos is the position of the innermost growth in progress, or -1: a growth begun there is in a
 		// context, which the steps of the growths in a context need.

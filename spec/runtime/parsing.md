@@ -669,8 +669,7 @@ whether or not it has recovered errors. Whether a call is inside a lookahead or 
 computed outside them. The memo answers a call from one entry of its key. A store under a
 key whose entry the parse can use keeps one entry that answers every call
 that the entry or the new result answered: the result computed outside a
-lookahead if exactly one of the two was, and the new one otherwise, with the
-leaders recorded for both, as the item on contexts below describes. An entry that the
+lookahead if exactly one of the two was, and the new one otherwise. An entry that the
 parse cannot use, as one that lags behind too many edits of a
 [Document](documents.md), is replaced. So a store never narrows the calls
 that the entry of its key answers, and at most one evaluation in each of the
@@ -829,21 +828,27 @@ exceptions are these.
   that they have reached. A growth is of a leader at a binding level: a
   leader that grows at a position at two binding levels has two growths
   there, and a call of the leader there reads only the growth at its own
-  level. A memo entry records the growths, each a leader and a binding
-  level, that formed at its position the context of the call that stored it,
-  none for a call outside every context, and a store that keeps one entry for
-  two results records the growths of both. The memo stores a result only if
-  it read no growing result and observed no lookahead that read one; such a
-  result is the one that the call has outside every context, and its
-  evaluation makes at its position no call of a leader at the binding level
-  of a growth that it records, so it is the result in any context whose
-  growths it records. A call in a context reuses a memoized result only if
-  the entry records every growth in its context, its leader at its binding
-  level. That the entry records the leader at another level does not
-  suffice: the evaluation that stored the result may have started its own
-  growth of the leader at the level that grows in the context now, where the
-  call would read the growing result instead. A call outside every context
-  does not look at the growths.
+  level. The memo stores a result only if it read no growing result and
+  observed no lookahead that read one; such a result is the one that the call
+  has outside every context. A memo entry of a rule of a cycle records its
+  **called set**: the leaders of the cycle, each with the binding level, that
+  its evaluation called at its position, itself or through the calls that it
+  made there, those in lookaheads and in alternatives that failed and the
+  leader of the entry included. An evaluation that reuses a result there calls
+  what the evaluation of that result called, and what the evaluation of the
+  outcome kept now called for each lookahead that the result observed. Only
+  the iterations that a Document parse resumes from a recorded run add
+  nothing: they read no growing result in any context. A call in a context
+  reuses a memoized result exactly when no growth of the context, a leader at
+  a binding level, is in the called set of the entry: the call then takes the
+  steps of the evaluation that stored the result and reads no growing result.
+  If a growth of the context is in the set, the call would read the growing
+  result where that evaluation started its own growth. In a cycle whose leaders
+  have more than 31 pairs of a leader and a binding level, the pairs are
+  numbered by level and then by leader, in declaration order, and a call in a
+  context with a growth numbered beyond the first 31 reuses no memoized result:
+  its own is kept in the context. A call outside every context does not look
+  at the growths.
   Otherwise it reuses a result computed in a context of the same growths only
   if every growing result that it read is equal to the one there now and every
   such lookahead has the same outcome. In a parse of a
@@ -1589,7 +1594,7 @@ The conditions below use these action expressions.
   leader at that position reads the seed that the growth has reached. A call
   of another rule of the cycle evaluates its body, unless it reuses a memoized
   result, which a call inside a growth at its position does only from an
-  entry that records every leader whose growth is in its context, or a
+  entry whose evaluation called no leader whose growth is in its context, or a
   result kept in a context of the same growths (see
   [Evaluations of Rules](#evaluations-of-rules)), and its left calls reach a
   leader, which grows there. A call that is not a left call is outside every

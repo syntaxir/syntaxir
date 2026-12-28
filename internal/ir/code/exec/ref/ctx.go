@@ -24,8 +24,8 @@ type CtxRule struct {
 	Leader bool
 }
 
-// CtxGrowthBits is the number of growths of a cycle that have a bit in a word of bits of present
-// sets, the same on every backend: those whose number (growthNumber) is below it. A context with
+// CtxGrowthBits is the number of growths of a cycle that have a bit in a word of bits of present and
+// called sets, the same on every backend: those whose number (growthNumber) is below it. A context with
 // another growth has as its present set an identity that names the set of its growths
 // (presentWide): a memo entry holds a word of bits, so no entry answers a call in such a context and
 // every result there goes to the table of the context. A binding gives the same growths a bit.
@@ -74,6 +74,8 @@ type CtxState struct {
 	gp          int
 	present     uint64
 	ctx, framed bool
+	// outer is the called set of the enclosing call, which ctx.callsBegin set aside.
+	outer callSet
 	// ds are the dependencies that ctx.pop ended, and sd those that ctx.keep stores.
 	ds []ctxDep
 	sd []ctxSDep
@@ -82,6 +84,14 @@ type CtxState struct {
 	pushed, done bool
 	popped       int64
 	frame        int
+}
+
+// callSet is the called set of the evaluation of a call in progress: the bits of the growths of the
+// cycle whose leader it called at pos, the start of the call. It is of cycle 0, to which nothing is added,
+// outside every call.
+type callSet struct {
+	set        uint64
+	pos, cycle int64
 }
 
 type depKind uint8
@@ -135,6 +145,8 @@ type GrowState struct {
 	evaluating, missed bool
 	frame              int
 	exp                *ExpMark
+	// called is the called set of the call in progress before the step being evaluated.
+	called uint64
 	// pending is the step that grow.keepStep returned last, with its identity as a seed, until
 	// grow.adoptStep adopts it or grow.grew reports that it did not grow.
 	pending   *CtxResult
@@ -168,6 +180,8 @@ type ctxSlot struct {
 	key     int64
 	outcome uint64
 	deps    []ctxSDep
+	// called is the called set of the evaluation that made the result or the outcome.
+	called uint64
 }
 
 type ctxSet struct {
@@ -190,6 +204,8 @@ type lookRec struct {
 	examined int64
 	// frame is the number of frames after the lookahead began.
 	frame int
+	// called is the called set of the call around the lookahead before it.
+	called uint64
 }
 
 // ctxModel is the state of the component growth.
@@ -198,7 +214,11 @@ type ctxModel struct {
 	frames  []ctxFrame
 	tables  []*ctxTable
 	looks   []lookRec
-	guard   []int64
+	// calls is the called set of the call in progress, and open the calls that ctx.callsBegin began and
+	// that have not ended.
+	calls callSet
+	open  []*CtxState
+	guard []int64
 	// wide holds the identities of the present sets with a growth that has no bit, by their growths,
 	// while a growth is in progress.
 	wide map[string]uint64
@@ -313,6 +333,14 @@ func (s *ctxModel) presentWide(gp int) uint64 {
 	return v
 }
 
+// addCalled adds the set called at pos by an evaluation of a rule of the cycle to that of the call in
+// progress, if that call is of the cycle and starts there.
+func (s *ctxModel) addCalled(pos, cycle int64, set uint64) {
+	if s.calls.cycle != 0 && s.calls.cycle == cycle && s.calls.pos == pos {
+		s.calls.set |= set
+	}
+}
+
 func (s *ctxModel) addDep(d ctxDep) {
 	f := &s.frames[len(s.frames)-1]
 	for _, x := range f.deps {
@@ -340,6 +368,7 @@ func (s *ctxModel) mergeDeps(ds []ctxDep) {
 }
 
 func (s *ctxModel) noteSeedRead(i int) {
+	s.addCalled(s.growths[i].pos, s.growths[i].cycle, s.growths[i].bit)
 	if len(s.frames) == 0 || i >= s.frames[len(s.frames)-1].depth {
 		return
 	}
@@ -488,6 +517,7 @@ func (s *ctxModel) replayDeps(pos int64, gp int, present uint64, ds []ctxSDep) {
 	var buf []ctxDep
 	for _, d := range ds {
 		if d.kind == depObs {
+			// The lookahead calls in the current context what the evaluation of its outcome there called.
 			buf = append(buf, ctxDep{kind: depObs, idx: int(d.site), d: depth, val: d.val})
 			buf = s.replayObs(buf, pos, gp, present, d.site, depth)
 			continue
@@ -509,6 +539,7 @@ func (s *ctxModel) replayObs(buf []ctxDep, pos int64, gp int, present uint64, si
 	if slot == nil {
 		return buf
 	}
+	s.addCalled(pos, s.growths[gp].cycle, slot.called)
 	for _, k := range set.seeds {
 		if i := s.gammaFind(gp, k); i >= 0 {
 			buf = append(buf, ctxDep{kind: depShadow, idx: i, d: depth, val: s.growths[i].id})
@@ -570,6 +601,10 @@ func (m *Model) allowsCtx(o *code.Op, args []any) bool {
 	case "ctx.done":
 		c := args[0].(*CtxState)
 		return c.popped >= 0 && !c.done
+	case "memo.setCalled":
+		return len(s.open) > 0
+	case "ctx.callsEnd":
+		return len(s.open) > 0 && s.open[len(s.open)-1] == args[0].(*CtxState)
 	case "grow.memoStep", "grow.isolate", "grow.keepStep", "grow.grew", "grow.adoptStep", "grow.end":
 		allowed, _ := m.allowsGrow(o, args)
 		return allowed
@@ -672,7 +707,8 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 					m.doc.examined = pos
 				}
 				s.frames = append(s.frames, ctxFrame{pos: pos, gp: f.gp, depth: len(s.growths)})
-				s.looks = append(s.looks, lookRec{site: args[0].(int64), examined: examined, frame: len(s.frames)})
+				s.looks = append(s.looks, lookRec{site: args[0].(int64), examined: examined, frame: len(s.frames), called: s.calls.set})
+				s.calls.set = 0
 				return nil, true
 			}
 		}
@@ -685,6 +721,8 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 			return nil, true
 		}
 		f, ds := s.popFrame()
+		called := s.calls.set
+		s.calls.set |= l.called
 		examined := f.pos
 		if m.cfg.Document {
 			examined = m.doc.examined
@@ -697,7 +735,7 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		val := obsOutcome(args[0].(bool), f.pos, examined)
 		present := s.present(f.gp)
 		sd, _ := s.stored(ds)
-		s.store(f.pos, f.gp, ctxHead{look: true, id: l.site, present: present}, sd, &ctxSlot{outcome: val})
+		s.store(f.pos, f.gp, ctxHead{look: true, id: l.site, present: present}, sd, &ctxSlot{outcome: val, called: called})
 		out := []ctxDep{{kind: depObs, idx: int(l.site), d: f.depth, val: val}}
 		for _, d := range ds {
 			if d.kind == depSeed {
@@ -753,7 +791,7 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		return []any{ctxRes(args[0]).from < args[1].(int64)}, true
 	case "ctx.allows":
 		c, e := args[0].(*CtxState), args[1].(*Entry)
-		return []any{!c.ctx || c.present&presentWide == 0 && c.present&^e.present == 0}, true
+		return []any{!c.ctx || c.present&presentWide == 0 && c.present&e.called == 0}, true
 	case "ctx.active":
 		return []any{args[0].(*CtxState).ctx}, true
 	case "ctx.lookup":
@@ -767,6 +805,7 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		if slot == nil || slot.res.silent && !m.silent() {
 			return []any{nil}, true
 		}
+		s.addCalled(pos, m.ctxRule(r).Cycle, slot.called)
 		s.replayDeps(pos, c.gp, c.present, slot.deps)
 		return []any{slot.res}, true
 	case "ctx.push":
@@ -785,8 +824,31 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		return []any{CtxStoreMemo}, true
 	case "ctx.storeCtx":
 		return []any{CtxStoreCtx}, true
-	case "memo.setPresent":
-		args[0].(*Entry).present |= args[1].(*CtxState).present
+	case "ctx.callsBegin":
+		c, r := args[0].(*CtxState), args[1].(RuleRef)
+		c.outer = s.calls
+		if cycle := m.ctxRule(r).Cycle; cycle != 0 {
+			s.calls = callSet{set: m.growthBit(r, args[2].(int64)), pos: m.pos(), cycle: cycle}
+		}
+		s.open = append(s.open, c)
+		return nil, true
+	case "memo.setCalled":
+		e := args[0].(*Entry)
+		e.called = 0
+		if m.ctxRule(args[1].(RuleRef)).Cycle != 0 {
+			e.called = s.calls.set
+		}
+		return nil, true
+	case "ctx.callsEnd":
+		if m.ctxRule(args[1].(RuleRef)).Cycle != 0 {
+			own := s.calls
+			s.calls = args[0].(*CtxState).outer
+			s.addCalled(own.pos, own.cycle, own.set)
+		}
+		s.open = s.open[:len(s.open)-1]
+		return nil, true
+	case "ctx.replayCalls":
+		s.addCalled(m.pos(), m.ctxRule(args[0].(RuleRef)).Cycle, args[1].(*Entry).called)
 		return nil, true
 	case "ctx.keep":
 		c, r := args[0].(*CtxState), args[1].(RuleRef)
@@ -798,13 +860,13 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 			res.far, res.kept = args[10].(int64), args[11].(*ExpKept)
 			s.grown = nil
 			s.store(args[2].(int64), c.gp, ctxHead{id: r.Index, min: args[3].(int64), present: c.present}, c.sd,
-				&ctxSlot{res: res, key: args[4].(int64)})
+				&ctxSlot{res: res, key: args[4].(int64), called: s.calls.set})
 			return nil, true
 		}
 		res := &CtxResult{ok: args[5].(bool), end: args[6].(int64), silent: args[7].(bool), value: args[8], errs: args[9],
 			far: args[10].(int64), kept: args[11].(*ExpKept), examined: m.doc.examined, from: m.doc.low}
 		s.store(args[2].(int64), c.gp, ctxHead{id: r.Index, min: args[3].(int64), present: c.present}, c.sd,
-			&ctxSlot{res: res, key: args[4].(int64)})
+			&ctxSlot{res: res, key: args[4].(int64), called: s.calls.set})
 		return nil, true
 	case "ctx.done":
 		c := args[0].(*CtxState)
@@ -847,7 +909,7 @@ func (m *Model) ctxPop(c *CtxState) int64 {
 
 // clone returns a copy of s that operations change apart from s.
 func (s *ctxModel) clone() ctxModel {
-	c := ctxModel{growths: slices.Clone(s.growths), looks: slices.Clone(s.looks), guard: slices.Clone(s.guard), keyCost: s.keyCost,
+	c := ctxModel{growths: slices.Clone(s.growths), looks: slices.Clone(s.looks), calls: s.calls, open: slices.Clone(s.open), guard: slices.Clone(s.guard), keyCost: s.keyCost,
 		wide: maps.Clone(s.wide), serials: s.serials, seeds: s.seeds, grown: s.grown, grownRule: s.grownRule}
 	for _, f := range s.frames {
 		f.deps = slices.Clone(f.deps)

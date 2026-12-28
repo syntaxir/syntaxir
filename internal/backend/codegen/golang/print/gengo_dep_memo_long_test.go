@@ -23,7 +23,7 @@ import (
 // depMemoMutations are the changes of the embedded library for the negative controls of
 // TestGeneratedLeftRecursionDependencyMemoControls, each a list of replacements: a reuse that does
 // not compare the identities of the seeds read, that does not check observations, a result in the
-// memo reused whatever its present set, equal step results given the same identity without
+// memo reused whatever its called set, equal step results given the same identity without
 // comparing them, a jump that uses observations whose outcomes read the growing seed, a reused
 // result that replays the seeds its observations read where it was made, and one that passes on only
 // those seeds of its observations with current identities, a result with more dependencies than a
@@ -33,8 +33,8 @@ import (
 var depMemoMutations = map[string][][2]string{
 	"seed identities": {ctxMutant("ctxMutIgnoreSeeds")},
 	"observations":    {ctxMutant("ctxMutIgnoreObs")},
-	"present growths": {
-		{"return !c.ctx || c.present&^present == 0\n", "return true\n"},
+	"called leaders": {
+		{"return !c.ctx || c.present&presentWide == 0 && c.present&called == 0\n", "return true\n"},
 	},
 	"canonical seeds": {ctxMutant("ctxMutNoCanonical")},
 	"jumps over observations of the growing seed": {ctxMutant("ctxMutJumpAnySeed")},

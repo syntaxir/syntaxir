@@ -1191,6 +1191,8 @@ type Parser struct {
 	// readSeed notes that the memoized call being evaluated read a seed, for its memo entry
 	// (memoSide.readSeed).
 	readSeed bool
+	// calls is the called set of the memoized call in progress, of a rule of a cycle (callsBegin).
+	calls callSet
 	// interned and internSeq number keys too large for a word while a growth is in progress (intern).
 	// They come last, away from the fields of every parse.
 	interned  map[string]uint64
@@ -1412,10 +1414,10 @@ const sparseMemo = true
 //     key's slice and its length, which keep its array alive and count its bytes as the slice did;
 //   - the expectations at far, in place when there is one, which every memoized failure of the
 //     corpus grammars has (form);
-//   - the present set of left recursion, in place when its growths are among the first 16 of their
+//   - the called set of left recursion, in place when its growths are among the first 16 of their
 //     cycles (form);
 //   - in memoExt, the edits of a Document that the entry accounts for;
-//   - in memoRare, the errors recovered in the call, a set of more than one expectation, and a present
+//   - in memoRare, the errors recovered in the call, a set of more than one expectation, and a called
 //     set of other growths.
 //
 // An entry without a record reads each of its fields as zero, and a setter that writes zero to an
@@ -1439,33 +1441,33 @@ type memoSide struct {
 	far      int32
 	rule     int32
 	min      int32
-	// present is the present set when form has no memoWidePresent (presentSet).
-	present uint16
-	ok      bool
+	// called is the called set when form has no memoWideCalled (calledSet).
+	called uint16
+	ok     bool
 	// silent means the result was computed inside a lookahead without recording expectations;
 	// outside lookaheads it is computed again.
 	silent bool
 	// pinned keeps the entry from moving with an edit (memo.pin).
 	pinned bool
-	// form says where the expectations at far are (memoExps), whether the present set is in the rare
-	// part (memoWidePresent) and whether the evaluation read a seed (memoReadSeed).
+	// form says where the expectations at far are (memoExps), whether the called set is in the rare
+	// part (memoWideCalled) and whether the evaluation read a seed (memoReadSeed).
 	form uint8
 }
 
-// The bits of memoSide.form: where the entry keeps its expectations at far and its present set, and
+// The bits of memoSide.form: where the entry keeps its expectations at far and its called set, and
 // what its evaluation read.
 const (
-	memoExpNone     = 0 // the empty set
-	memoExpInline   = 1 // the one expectation memoSide.exp
-	memoExpRare     = 2 // memoRare.expp and memoRare.expN, of more than one
-	memoExps        = 3 // the bits that hold one of the above
-	memoWidePresent = 4 // the present set is memoRare.present, not memoSide.present
-	memoReadSeed    = 8 // the evaluation read the seed of a growth (readSeed)
+	memoExpNone    = 0 // the empty set
+	memoExpInline  = 1 // the one expectation memoSide.exp
+	memoExpRare    = 2 // memoRare.expp and memoRare.expN, of more than one
+	memoExps       = 3 // the bits that hold one of the above
+	memoWideCalled = 4 // the called set is memoRare.called, not memoSide.called
+	memoReadSeed   = 8 // the evaluation read the seed of a growth (readSeed)
 )
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
 type memoExt struct {
-	// rare holds the errors, the expectations and the present set when the entry has one of them.
+	// rare holds the errors, the expectations and the called set when the entry has one of them.
 	rare *memoRare
 	// vgen is the number of edits of the Document that the positions of the entry (end, examined,
 	// from, far, and its position in the table) and shift account for (advanceEntry); a parse from
@@ -1477,14 +1479,14 @@ type memoExt struct {
 
 // memoRare holds what few memo entries keep: the errors recovered in the call, recorded again on
 // reuse; a set of more than one expectation at far, recorded again on reuse, as the pointer to its
-// first element and its length, which share the array of the kept set (Keep's arena); and a present
-// set with a leader of 16 or more. The errors are one pointer to an error or to a list, which the top
+// first element and its length, which share the array of the kept set (Keep's arena); and a called
+// set with a growth of 16 or more. The errors are one pointer to an error or to a list, which the top
 // bit of expN tells apart.
 type memoRare struct {
-	errp    unsafe.Pointer // *sxirvalue.SyntaxError, or *errList if expN&sideErrList != 0
-	expp    *ExpID
-	expN    uint32
-	present uint32
+	errp   unsafe.Pointer // *sxirvalue.SyntaxError, or *errList if expN&sideErrList != 0
+	expp   *ExpID
+	expN   uint32
+	called uint32
 }
 
 // sideErrList is the bit of memoRare.expN that says errp points to an errList. An expectation set
@@ -1621,44 +1623,43 @@ func (m *memoSide) setVgenExt(s *memoSides, g uint32) {
 	m.ext(s).vgen = g
 }
 
-// presentSet returns the present set of the entry: the set of growths (growRec.growthBit), each a
-// leader at a binding level, that were in progress at the position when a result of a rule of their
-// cycle was evaluated; it is reused only where every growth in progress there is in the set
-// (ctxCallState.memoAllows). Its bits are below 32; one of 16 or
-// more puts it in the rare part.
-func (m *memoSide) presentSet() uint32 {
-	if m.form&memoWidePresent != 0 {
-		return m.x.rare.present
+// calledSet returns the called set of the entry: the set of growths (growRec.growthBit), each a
+// leader at a binding level, whose leader the evaluation of the result, of a rule of their cycle,
+// called at the position; the result is reused only where none of them is in progress
+// (ctxCallState.memoAllows). Its bits are below 32; one of 16 or more puts it in the rare part.
+func (m *memoSide) calledSet() uint32 {
+	if m.form&memoWideCalled != 0 {
+		return m.x.rare.called
 	}
-	return uint32(m.present)
+	return uint32(m.called)
 }
 
-// setPresentSet sets the present set of the entry to p. The common store, of a set below bit 16 in
+// setCalledSet sets the called set of the entry to c. The common store, of a set below bit 16 in
 // an entry whose set is not in the rare part, is done here, so that it inlines into the store;
-// setPresentSetRare does the rest.
-func (m *memoSide) setPresentSet(s *memoSides, p uint32) {
-	if p <= 0xffff && m.form&memoWidePresent == 0 {
-		m.present = uint16(p)
+// setCalledSetRare does the rest.
+func (m *memoSide) setCalledSet(s *memoSides, c uint32) {
+	if c <= 0xffff && m.form&memoWideCalled == 0 {
+		m.called = uint16(c)
 		return
 	}
-	m.setPresentSetRare(s, p)
+	m.setCalledSetRare(s, c)
 }
 
-// setPresentSetRare is setPresentSet for a set that the rare part holds or held.
+// setCalledSetRare is setCalledSet for a set that the rare part holds or held.
 //
 //go:noinline
-func (m *memoSide) setPresentSetRare(s *memoSides, p uint32) {
-	if p <= 0xffff {
-		m.present = uint16(p)
-		if m.form&memoWidePresent != 0 {
-			m.x.rare.present = 0
-			m.form &^= memoWidePresent
+func (m *memoSide) setCalledSetRare(s *memoSides, c uint32) {
+	if c <= 0xffff {
+		m.called = uint16(c)
+		if m.form&memoWideCalled != 0 {
+			m.x.rare.called = 0
+			m.form &^= memoWideCalled
 		}
 		return
 	}
-	m.present = 0
-	m.rareOf(s).present = p
-	m.form |= memoWidePresent
+	m.called = 0
+	m.rareOf(s).called = c
+	m.form |= memoWideCalled
 }
 
 // readSeed reports whether the evaluation that made the result of the entry, a result of a Document

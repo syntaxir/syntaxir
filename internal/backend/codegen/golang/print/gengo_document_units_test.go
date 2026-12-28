@@ -44,6 +44,25 @@ func TestGeneratedDocumentUnitsAgreeWithEngineOnDocumentMemo(t *testing.T) {
 	}
 }
 
+// A generated Document counts the units of the engine's where the calls after an edit come in another
+// order than from scratch (codegentest.DocumentOrderCases), so its parses too count at most those of a
+// parse from scratch, which TestDocumentUnitsDoNotDependOnCallOrder checks of the engine.
+func TestGeneratedDocumentUnitsAgreeWithEngineInAnyCallOrder(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, c := range codegentest.DocumentOrderCases() {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			s := documentScript{Initial: c.Initial}
+			for _, e := range c.Edits {
+				s.Edits = append(s.Edits, documentEditStep{Start: e.Start, End: e.End, Text: e.Text})
+			}
+			documentUnitsAgree(t, goBin, c.Src, []documentScript{s})
+		})
+	}
+}
+
 // Which results a later parse of a Document reuses is normative and the same on every backend
 // (spec/runtime/documents.md, Reuse), so the compute units of each parse after edits are the engine's.
 // The scripts edit and parse again:

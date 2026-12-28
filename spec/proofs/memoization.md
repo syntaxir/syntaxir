@@ -118,22 +118,24 @@ evaluating it, under these conditions:
 
 - **(S) Storing.** A call that reads a growth that was open when the call
   started is not stored in the table. This applies to every rule, including a
-  leader that grew inside the growth of another leader. An entry records a
-  present set $P$: that of the call that stored it, or the union of the
-  present sets of several calls of its key that $\mathcal{M}$ or an earlier
-  parse evaluated and that read no growth open at their start, the call that
-  stored it among them. For a call of an earlier parse, a
-  [Document](documents.md) parse on an earlier text, the
+  leader that grew inside the growth of another leader. An entry of a rule of
+  a cycle records a **called set** $C$: every leader of the cycle that the
+  evaluation in $\mathcal{R}$ of the call that stored it calls at the position
+  of the entry, itself or at any depth, in lookaheads and failed alternatives
+  too, the leader of the entry included, except that it may leave out a leader
+  that this evaluation calls there only within iterations that a
+  [Document](documents.md) parse reused from a record. For a call of an
+  earlier parse, a Document parse on an earlier text, the
   [Documents proof](documents.md#lemma-2-carried-entries) carries this over
-  to the current text. The second is how the engine keeps one entry for a key when a later
-  call of the key stores: it keeps the outcome computed outside a lookahead,
-  or the later one, with the union of the two present sets
+  to the current text. When a later call of the key stores, the engine keeps
+  one entry, with the outcome computed outside a lookahead, or the later one,
+  and with the called set of the evaluation of that outcome
   ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 - **(L) Lookahead state.** An entry stored in state $\lambda$ answers a call in
   state $\lambda'$ only if $\lambda \le \lambda'$.
 - **(C) Contexts.** A call of a rule of a left-recursion cycle with the present
-  set $P'$ is answered from an entry with the present set $P$ only if
-  $P' \subseteq P$.
+  set $P'$ is answered from an entry with the called set $C$ only if
+  $P' \cap C = \emptyset$.
 - **(D) Dependent results.** While a growth is open at $p$, $\mathcal{M}$ may
   also keep, apart from the table, the outcome and range of a call at $p$ that
   read open growths, with its key, state and present set $P$, the current
@@ -494,22 +496,23 @@ that contains the range of the call in $\mathcal{R}$.
 
 *Proof.* Suppose that the call reads a growth open at its start. By Lemma 2
 it is a call, at the position $p$ of an open growth, of a rule of its cycle, so
-by (C) its present set $P'$ is a subset of the present set $P$ of the entry,
-the union of the present sets of calls of its key that read no growth open at
-their start, by (S). Two evaluations in $\mathcal{R}$ of one key at $p$
-take the same steps from their start until one of them is answered with a
-current result, apart from the lookahead state, which as in Lemma 1 changes
-no decision. A growth that started within one started within the other too,
-so the first difference is a call of a leader $L$ at $p$ that one of them
-makes and that is answered there with the current result of a growth open at
-its start, which by Lemma 2 is on the cycle of the rule. Two of the calls
-whose present sets make up $P$ therefore take the same steps throughout: at
-their first difference one of them would read a growth open at its start.
-So none of them calls at $p$ a leader of $P$: the one whose present set holds
-that leader would read its current result, the call being made in it too.
-Now compare the call with one of them. At the first difference the call reads
-the current result of a growth of a leader $L \in P' \subseteq P$, and the
-other makes the same call of $L$ at $p$, which none of them makes. So
+by (C) its present set $P'$ has no leader in common with the called set $C$ of
+the entry. Compare its evaluation in $\mathcal{R}$ with that of the call that
+stored the entry, which reads no growth open at its start, by (S). Two
+evaluations in $\mathcal{R}$ of one key at $p$ take the same steps from their
+start until one of them is answered with a current result with which the other
+is not, apart from the lookahead state, which as in Lemma 1 changes no
+decision. A growth that started within one started within the other too, so the
+first difference is a call of a leader $L$ at $p$ that both make and that the
+call reads from a growth open at its start, which by Lemma 2 is on the cycle of
+the rule. So $L \in P'$. The other evaluation makes that call too, so
+$L \in C$ by (S), unless it lies within an iteration that a Document parse
+reused from a record; but such an iteration reads no growth open at its start
+in either evaluation
+([Lemma 4 of the Documents proof](documents.md#lemma-4-recorded-iterations-read-no-open-growth),
+whose argument asks of the second evaluation only that it is one of the
+iteration on a text that agrees in the recorded range). Both cases contradict
+$P' \cap C = \emptyset$ or that lemma, so
 the call reads no growth open at its start, and by Lemma 1 its outcome in
 $\mathcal{R}$ is $F(\kappa, \lambda')$, with the range that Lemma 1 gives for
 $\kappa$, which $\rho$ contains.

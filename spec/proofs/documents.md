@@ -118,15 +118,14 @@ in $\mathcal{R}$ on $t_{k-1}$. Let edit $k$ be $[a, b)$ with $\delta$.
 Applying the edits when an entry is looked up applies the same rule in the
 same order, so it gives the same entry. $\square$
 
-The present set of a carried entry can be the union of the present sets of
-calls evaluated on earlier texts ((S) of the memoization proof), which
+The called set of a carried entry holds the leaders that a call evaluated on an
+earlier text called at the key position ((S) of the memoization proof), which
 [Lemma 3 of that proof](memoization.md#lemma-3-answering-from-a-sound-entry)
-uses through the steps of those calls: none of them calls at the key position
-a leader of the union. The edits that keep the entry keep that too. In both
-cases above, Lemma 1 matches the steps of the evaluation of each such call on
-$t_{k-1}$ one to one with those of an evaluation of the same call on $t_k$,
-calls included, at the position shifted by $\delta$, so a call that called no
-leader of the union at $p$ on $t_{k-1}$ calls none at $p + \delta$ on $t_k$.
+uses through the steps of that call. The edits that keep the entry keep that
+too. In both cases above, Lemma 1 matches the steps of the evaluation of the
+call on $t_{k-1}$ one to one with those of an evaluation of the same call on
+$t_k$, calls included, at the position shifted by $\delta$, so the leaders that
+the two call at $p$ on $t_{k-1}$ and at $p + \delta$ on $t_k$ are the same.
 
 ## Lemma 3 (Resumed Runs)
 
@@ -515,8 +514,8 @@ of that evaluation depend on the calls within it that kept entries answer.
 
 Results kept in a context of growths never reach a later parse
 ([Reuse Model](../runtime/documents.md#reuse-model)), so a call in a context
-of growths is answered only by an entry stored outside every context that
-records every leader of the context, or by a result that $P$ itself keeps
+of growths is answered only by an entry whose evaluation called no leader of
+the context at its position, or by a result that $P$ itself keeps
 there ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 
 ## Lemma 6 (Work Beyond the Units)

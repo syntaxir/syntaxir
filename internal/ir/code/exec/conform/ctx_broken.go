@@ -10,7 +10,7 @@ func CtxBrokenOps() []OprBroken {
 	ignore := func(op string) {
 		add(op+" is ignored", op, func(call func(string, ...any) []any, a []any) []any { return nil })
 	}
-	add("ctx.allows ignores the present set", "ctx.allows", func(call func(string, ...any) []any, a []any) []any {
+	add("ctx.allows ignores the called set", "ctx.allows", func(call func(string, ...any) []any, a []any) []any {
 		return []any{true}
 	})
 	add("ctx.allows is negated", "ctx.allows", func(call func(string, ...any) []any, a []any) []any {
@@ -109,6 +109,9 @@ func CtxBrokenOps() []OprBroken {
 	ignore("grow.adopt")
 	ignore("ctx.keep")
 	ignore("ctx.done")
-	ignore("memo.setPresent")
+	ignore("ctx.callsBegin")
+	ignore("memo.setCalled")
+	ignore("ctx.callsEnd")
+	ignore("ctx.replayCalls")
 	return bs
 }

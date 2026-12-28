@@ -176,6 +176,8 @@ type Parser struct {
 	// readSeed notes that the memoized call being evaluated read a seed, for its memo entry
 	// (MemoEntry.readSeed).
 	readSeed bool
+	// calls is the called set of the memoized call in progress, of a rule of a cycle (callsBegin).
+	calls callSet
 	// seedReadLog lists, under RunOpenGrowthsOnly, the index in gamma of the outermost growth that
 	// each read may concern (seedRead).
 	seedReadLog []int
@@ -556,8 +558,9 @@ type GrowState struct {
 	// every step from the context memo evaluated nothing, and its call reuses that memo (GrowEnd). A
 	// growth outside a context evaluates every step and does not set it.
 	evaluated bool
-	// The step being evaluated in a context: the examined range and expectation record it is kept
-	// apart from.
+	// The step being evaluated in a context: the called set, the examined range and the expectation
+	// record it is kept apart from.
+	savedCalled              growthSet
 	savedExamined, savedFrom int
 	exp                      ExpMark
 	// run holds the steps since the last step that read a seed other than the leader's own.

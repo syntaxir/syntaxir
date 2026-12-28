@@ -131,11 +131,38 @@ func (p *Parser) confCtxStoreCtx() int {
 	return r
 }
 
-// confMemoSetPresent runs memo.setPresent for the conformance suite.
-// Printed from Exec IR function confMemoSetPresent of internal/ir/code/exec/compose.
-func (p *Parser) confMemoSetPresent(e *MemoEntry, c CtxState) CtxState {
-	e.setPresent(p.Memo, e.Present()|uint32(c.present))
+// confCtxCallsBegin runs ctx.callsBegin for the conformance suite.
+// Printed from Exec IR function confCtxCallsBegin of internal/ir/code/exec/compose.
+func (p *Parser) confCtxCallsBegin(c CtxState, r *Rule, min int) CtxState {
+	if r.Cycle != 0 {
+		c.outer = p.callsBegin(int32(r.Cycle), growthNumber(r, min), r.Leader)
+	}
 	return c
+}
+
+// confMemoSetCalled runs memo.setCalled for the conformance suite.
+// Printed from Exec IR function confMemoSetCalled of internal/ir/code/exec/compose.
+func (p *Parser) confMemoSetCalled(e *MemoEntry, r *Rule) {
+	if r.Cycle != 0 {
+		e.setCalled(p.Memo, p.calls.set)
+	}
+}
+
+// confCtxCallsEnd runs ctx.callsEnd for the conformance suite.
+// Printed from Exec IR function confCtxCallsEnd of internal/ir/code/exec/compose.
+func (p *Parser) confCtxCallsEnd(c CtxState, r *Rule) CtxState {
+	if r.Cycle != 0 {
+		p.callsEnd(c.outer)
+	}
+	return c
+}
+
+// confCtxReplayCalls runs ctx.replayCalls for the conformance suite.
+// Printed from Exec IR function confCtxReplayCalls of internal/ir/code/exec/compose.
+func (p *Parser) confCtxReplayCalls(r *Rule, e *MemoEntry) {
+	if r.Cycle != 0 {
+		p.addCalled(p.Pos, int32(r.Cycle), e.Called())
+	}
 }
 
 // confCtxKeep runs ctx.keep for the conformance suite.
@@ -252,7 +279,10 @@ func confCtxBindings(p *Parser) map[string]any {
 		"ctx.pop":         p.confCtxPop,
 		"ctx.storeMemo":   p.confCtxStoreMemo,
 		"ctx.storeCtx":    p.confCtxStoreCtx,
-		"memo.setPresent": p.confMemoSetPresent,
+		"ctx.callsBegin":  p.confCtxCallsBegin,
+		"memo.setCalled":  p.confMemoSetCalled,
+		"ctx.callsEnd":    p.confCtxCallsEnd,
+		"ctx.replayCalls": p.confCtxReplayCalls,
 		"ctx.keep":        p.confCtxKeep,
 		"ctx.done":        p.confCtxDone,
 		"grow.begin":      p.confGrowBegin,

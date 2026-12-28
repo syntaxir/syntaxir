@@ -679,7 +679,7 @@ func goTarget(s goSpec) *print.Target {
 		case "ctx.before":
 			return a[0] + ".from < " + a[1]
 		case "ctx.allows":
-			return fmt.Sprintf("%s.memoAllows(%s.presentSet())", a[0], a[1])
+			return fmt.Sprintf("%s.memoAllows(%s.calledSet())", a[0], a[1])
 		case "ctx.active":
 			return a[0] + ".ctx"
 		case "ctx.lookup":
@@ -700,8 +700,14 @@ func goTarget(s goSpec) *print.Target {
 			return "storeMemo"
 		case "ctx.storeCtx":
 			return "storeCtx"
-		case "memo.setPresent":
-			return fmt.Sprintf("%[1]s.setPresentSet(%[3]s, %[1]s.presentSet()|%[2]s.present)", a[0], a[1], sides)
+		case "ctx.callsBegin":
+			return fmt.Sprintf("if %[2]s.Cycle != 0 {\n%[1]s.outer = p.callsBegin(%[2]s.Cycle, growthNumber(%[4]s, int32(%[3]s)), %[2]s.Leader)\n}", a[0], a[1], a[2], rule(a[1]))
+		case "memo.setCalled":
+			return fmt.Sprintf("if %[2]s.Cycle != 0 {\n%[1]s.setCalledSet(%[3]s, p.calls.set)\n}", a[0], a[1], sides)
+		case "ctx.callsEnd":
+			return fmt.Sprintf("if %[2]s.Cycle != 0 {\np.callsEnd(%[1]s.outer)\n}", a[0], a[1])
+		case "ctx.replayCalls":
+			return fmt.Sprintf("if %[1]s.Cycle != 0 {\np.addCalled(p.Pos, %[1]s.Cycle, %[2]s.calledSet())\n}", a[0], a[1])
 		case "ctx.keep":
 			return fmt.Sprintf("p.ctxKeep(&%s, %s.Id, %s, %s, %s, &ctxResult{%s: %s, ok: %s, end: %s, examined: p.examinedNow(), from: p.fromNow(), silent: %s, errs: %s, far: %s, expected: %s})",
 				a[0], a[1], a[2], a[3], a[4], valueField, a[8], a[5], a[6], a[7], a[9], a[10], a[11])

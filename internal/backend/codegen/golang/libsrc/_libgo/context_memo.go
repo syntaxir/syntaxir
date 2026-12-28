@@ -28,9 +28,10 @@ import (
 //     of those seeds;
 //   - which growths were in progress at p (the present set), each a leader at a binding level.
 //
-// A result that read no seed and made no observation is stored in the memo with its present set
-// (memoEntry.present) and is reused in any context whose growths it includes. Any other result is
-// kept in the table of the context (ctxTable), which exists while its first growth lasts, and is
+// A result that read no seed and made no observation is stored in the memo with its called set
+// (memoSide.called): the growths whose leader its evaluation called at p, itself or through the results
+// it reused. It is reused in any context that has none of them, where the evaluation would
+// take the same steps. Any other result is kept in the table of the context (ctxTable), which exists while its first growth lasts, and is
 // reused in a context with the same present set where the seeds it read have the same identities
 // and the lookaheads it observed have the same outcomes there. An observation is checked against
 // the outcome memoized for the lookahead in the current context; when there is none, the check
@@ -44,7 +45,7 @@ import (
 // The examined input of a result is the Document examined range [from, examined) (Parser.docLow,
 // Parser.docExamined); outside a Document parse it is not tracked and is 0.
 
-// maxGrowthBits is the number of growths of a cycle that have a bit in present sets, those numbered
+// maxGrowthBits is the number of growths of a cycle that have a bit in present and called sets, those numbered
 // below it (growthNumber), the same on every backend (program.MaxGrowthBits in the engine). A
 // context holds growths of one cycle only, so the bits are given for each cycle. The present set of
 // a context with any other growth is the identity that intern gives its words of bits, tagged
@@ -106,11 +107,12 @@ type growRec struct {
 
 // ctxCallState is the context of a memoized call of a rule of a cycle (ctxEnter).
 type ctxCallState struct {
-	gp         int    // the index in gamma of the first growth of the context
-	present    uint32 // the present set
-	ctx        bool   // the call is in a context
-	framed     bool   // the call records its dependencies
-	outerReads bool   // Parser.readSeed of the enclosing call
+	gp         int     // the index in gamma of the first growth of the context
+	present    uint32  // the present set
+	ctx        bool    // the call is in a context
+	framed     bool    // the call records its dependencies
+	outerReads bool    // Parser.readSeed of the enclosing call
+	outer      callSet // the called set of the enclosing call (callsBegin)
 }
 
 // numberLeaders numbers the leaders of each cycle of rules (Rule.leaderIndex) and gives each the
@@ -247,11 +249,11 @@ func (p *Parser) ctxEnter(c *ctxCallState, r *Rule, min int) *ctxResult {
 	return nil
 }
 
-// memoAllows reports whether a result in the memo with the present set present answers a call
-// in the context c: every growth in progress there, a leader at a binding level, was in progress
-// when it was evaluated, and did not matter to it.
-func (c *ctxCallState) memoAllows(present uint32) bool {
-	return !c.ctx || c.present&^present == 0
+// memoAllows reports whether a result in the memo with the called set called answers a call in the
+// context c: its evaluation called no leader that grows there. None answers a call in a context
+// with a growth that has no bit (presentWide), which a called set cannot hold.
+func (c *ctxCallState) memoAllows(called growthSet) bool {
+	return !c.ctx || c.present&presentWide == 0 && c.present&called == 0
 }
 
 // ctxLookup returns the result kept in the context c for a call of rule at level min with the
@@ -265,6 +267,7 @@ func (p *Parser) ctxLookup(c *ctxCallState, rule, min int, env []any) *ctxResult
 		return nil
 	}
 	p.seedRead(c.gp)
+	p.addCalled(p.Pos, p.gamma[c.gp].cycle, s.called)
 	p.replayDeps(p.Pos, c.gp, c.present, s.deps)
 	return s.e
 }
@@ -279,7 +282,7 @@ func (p *Parser) ctxPush(c *ctxCallState) {
 
 // The ways a memoized call stores its result (ctxPop).
 const (
-	storeMemo = iota // in the memo, with the present set of the call
+	storeMemo = iota // in the memo, with the called set of the call
 	storeCtx         // in the table of the context (ctxKeep)
 )
 
@@ -307,7 +310,7 @@ func (p *Parser) ctxPop(c *ctxCallState) int {
 // env in the table of the context c, with the dependencies that ctxPop ended.
 func (p *Parser) ctxKeep(c *ctxCallState, rule, start, min int, env []any, res *ctxResult) {
 	sd, _ := p.stored(p.popped)
-	p.ctxStore(start, c.gp, ctxHeadKey{kind: ctxCall, id: int32(rule), min: int32(min), present: c.present}, sd, &ctxSlot{e: res, env: env})
+	p.ctxStore(start, c.gp, ctxHeadKey{kind: ctxCall, id: int32(rule), min: int32(min), present: c.present}, sd, &ctxSlot{e: res, called: p.calls.set, env: env})
 }
 
 // ctxDone passes the dependencies that ctxPop ended to the enclosing frame.
@@ -359,8 +362,9 @@ type growState struct {
 	// took every step from the context memo evaluated nothing, and its call reuses that memo (growEnd). A
 	// growth outside a context evaluates every step and does not set it.
 	evaluated bool
-	// The step being evaluated in a context: the Document examined range and the expectation record it
-	// is kept apart from.
+	// The step being evaluated in a context: the called set, the Document examined range and the
+	// expectation record it is kept apart from.
+	savedCalled              growthSet
 	savedExamined, savedFrom int
 	exp                      ExpMark
 	// run holds the steps since the last step that read a seed other than the leader's own.

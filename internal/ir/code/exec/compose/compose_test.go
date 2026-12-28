@@ -97,7 +97,7 @@ type ctxModel struct {
 	store      int64
 	ops        []string
 	kept       []*result
-	present    map[*ref.Entry]bool
+	called     map[*ref.Entry]bool
 	// reads is the note of the evaluation in progress (ctx.readsBegin), outerReads those of the
 	// evaluations around it, and entryReads the notes kept with the entries.
 	reads      bool
@@ -148,7 +148,7 @@ func resultOf(x any) *result {
 
 func newMachine() *machine {
 	return &machine{Model: ref.New(ref.Config{Rules: 4, MaxDepth: 100}), exps: map[*ref.Entry]record{},
-		ctx: ctxModel{store: 1, present: map[*ref.Entry]bool{}, entryReads: map[*ref.Entry]bool{}}, examined: map[*ref.Entry]int64{}}
+		ctx: ctxModel{store: 1, called: map[*ref.Entry]bool{}, entryReads: map[*ref.Entry]bool{}}, examined: map[*ref.Entry]int64{}}
 }
 
 func (m *machine) UseRegisters(regs map[string]any) { m.regs = regs }
@@ -451,7 +451,7 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	case "ctx.lookup":
 		m.ctx.ops = append(m.ctx.ops, "lookup")
 		return []any{m.ctx.held}
-	case "ctx.push", "ctx.done":
+	case "ctx.push", "ctx.done", "ctx.callsBegin", "ctx.callsEnd", "ctx.replayCalls":
 		m.ctx.ops = append(m.ctx.ops, strings.TrimPrefix(o.Name, "ctx."))
 		return nil
 	case "ctx.pop":
@@ -461,8 +461,8 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{int64(1)}
 	case "ctx.storeCtx":
 		return []any{int64(2)}
-	case "memo.setPresent":
-		m.ctx.present[entryOf(args[0])] = true
+	case "memo.setCalled":
+		m.ctx.called[entryOf(args[0])] = true
 		return nil
 	case "ctx.readsBegin":
 		m.ctx.outerReads, m.ctx.reads = append(m.ctx.outerReads, m.ctx.reads), false
@@ -1209,10 +1209,10 @@ func TestGrowth(t *testing.T) {
 		if r.runs != 3 || m.steps != 3 {
 			t.Errorf("%d evaluations and %d growth steps, want 3 and 3", r.runs, m.steps)
 		}
-		// The call stores the result of the growth in the memo, with its present set, and reuses it.
+		// The call stores the result of the growth in the memo, with its called set, and reuses it.
 		e := m.lastEntry(t)
-		if !m.ctx.present[e] {
-			t.Error("the entry of the growth has no present set")
+		if !m.ctx.called[e] {
+			t.Error("the entry of the growth has no called set")
 		}
 		if v, ok := callAt(t, mod, m, f, r, 2); !ok || v != "v2" || m.pos() != 5 || r.runs != 3 {
 			t.Errorf("the reuse gives %v %v at %d after %d evaluations, want v2 true at 5 after 3", v, ok, m.pos(), r.runs)
@@ -1256,7 +1256,7 @@ func TestCallContext(t *testing.T) {
 				if v, ok := callAt(t, mod, m, f, r, 3); !ok || v != "v" || m.pos() != 5 {
 					t.Fatalf("%v %v at %d", v, ok, m.pos())
 				}
-				if want := []string{"enter", "lookup", "push", "pop", "done"}; !slices.Equal(m.ctx.ops, want) {
+				if want := []string{"enter", "lookup", "push", "callsBegin", "pop", "done", "callsEnd"}; !slices.Equal(m.ctx.ops, want) {
 					t.Errorf("context operations %v, want %v", m.ctx.ops, want)
 				}
 				if (m.last != nil) != c.stored || len(m.ctx.kept) != c.kept {

@@ -9,10 +9,10 @@ import (
 // outside every context of growths and in contexts of growths of its cycle, inside and outside
 // lookaheads, and with different leaders growing. A store never narrows the calls that the entry of
 // a key answers ("Evaluations of Rules" in spec/runtime/parsing.md): an entry computed inside a
-// lookahead does not replace one computed outside, and an entry stored in a context keeps the
-// leaders of the entry it replaces. So the evaluations of k at the position are the same in every
-// run of the family, however many calls of k it makes. A store that replaced the entry evaluated k
-// again after the lookahead, and in each step of the sibling growths.
+// lookahead does not replace one computed outside, and an entry answers in every context that has
+// none of the growths whose leader its evaluation called, whatever other leaders grow there. So the
+// evaluations of k at the position are the same in every run of the family, however many calls of k
+// it makes.
 type MemoJoinCase struct {
 	Name string
 	// Runs are the grammars and inputs of the family, each making more calls of k than the one
@@ -41,14 +41,14 @@ func MemoJoinCases() []MemoJoinCase {
 		return MemoJoinRun{"@start\nrule s = " + strings.Join(alts, " / ") + "\nrule l = l \"x\" / &(k) \"a\" / \"c\"\nrule k = \"a\" / l \"k\"\n", "a."}
 	}
 	// Each step of the growth of a grows b or c at the position, whose sets of growing leaders are
-	// not comparable, and both call k there. A store in one replaced the entry stored in the other,
-	// so k was evaluated in each step.
+	// not comparable, and both call k there. The evaluation of k matches its first alternative and calls
+	// no leader, so its entry answers in both.
 	const siblings = "@start\nrule s = a \"#\"\nrule a = b \"x\" / c \"y\" / \"a\"\n" +
 		"rule b = k \"kb\" / k \"ke\" / b \"q\" / a \"b\"\nrule c = k \"kc\" / k \"kd\" / c \"r\" / a \"c\"\n" +
 		"rule k = \"a\" [^#]* / a \"z\"\n"
 	sib := func(m int) MemoJoinRun { return MemoJoinRun{siblings, "a" + strings.Repeat("cy", m) + "#"} }
 	return []MemoJoinCase{
 		{Name: "lookahead in a growth", Runs: []MemoJoinRun{lookahead(1), lookahead(3), lookahead(6)}, Evals: 3, Recognized: 3},
-		{Name: "sibling growths", Runs: []MemoJoinRun{sib(5), sib(20), sib(40)}, Evals: 3, Recognized: 3},
+		{Name: "sibling growths", Runs: []MemoJoinRun{sib(5), sib(20), sib(40)}, Evals: 2, Recognized: 2},
 	}
 }
