@@ -675,6 +675,8 @@ func TestClassifyMemoizedMembers(t *testing.T) {
 		{"member called outside its growth", "rule main = s $$\nrule s = \"(\" c \")\" \"y\" / \"(\" c \")\" \"z\"\nrule a = c \"+\" / \"n\" / \"[\" s \"]\"\nrule c = a\n", ClassLinear, ""},
 		{"memoized call after a shared literal", "rule main = x $$\nrule x = \"(\" y \")\" \"a\" / \"(\" y \")\" \"b\" / \"n\"\nrule y = \"z\"+ / x\n", ClassLinear, ""},
 		{"growing unit restarted by the next step after a shared literal", "rule main = a $$\nrule a = c \"+\" [^!]* \"!\" / c \"+\" / \"n\"\nrule c = a\n", ClassUnknown, "against the later alternative c \"+\" at 2:28 in rule a from its left call"},
+		// The later alternative makes no left call itself: the one after the choice reads the seed.
+		{"growing unit restarted by a left call after its choice", "rule main = E $$\nrule E = (E R \"!\" / \"\") (E \"a\" / \"x\")\nrule R = R \"a\" / \"a\"\n", ClassUnknown, "against the later alternative \"\" at 2:21 in rule E from its left call"},
 		// The left call of a in c starts a growth when the call of c after "(" evaluates it, and
 		// what follows that growth, "+", restarts the growing unit; so through b.
 		{"growth started by a member, restarted after it", "rule main = a $$\nrule a = c \"+\" [^!]* \"!\" / \"(\" c \"+\" / \"n\"\nrule c = a\n", ClassUnknown, ""},
