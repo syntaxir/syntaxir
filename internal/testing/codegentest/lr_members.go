@@ -278,6 +278,31 @@ rule l = r "?" / "x"+ "?" "z"
 rule r = x*
 rule x = &l "x"`,
 		Inputs: []string{xs + "?z", xs + "xxx?z", xs + "?", xs + "!"},
+	}, {
+		Name: "run of entries whose evaluation reused an entry that read a seed",
+		// Each element reaches l through m, so the note of the entry of l has to pass to that of m.
+		Src: `rule main = &r r "!" / l $$
+rule l = r "?" / "x"+ "?" "z"
+rule r = x*
+rule x = &m "x"
+rule m = l / "w"`,
+		Inputs: []string{xs + "?z", xs + "xxx?z", xs + "?", xs + "!"},
+	}}
+}
+
+// LeftRecursionResumedRunCases returns grammars whose repetition is not seeded and starts where a
+// growth of the rule that holds it is open: the first step of the growth records the run, whose
+// elements are left-recursive themselves, and a later step resumes it inside the growth, already in
+// the first Document parse.
+func LeftRecursionResumedRunCases() []Case {
+	es := strings.Repeat("xy", 16)
+	return []Case{{
+		Name: "run resumed inside another growth",
+		// The step after the last "+" fails in the first alternative and evaluates the second again.
+		Src: `rule main = g $$
+rule g = g "+" / e* "?"
+rule e = e "y" / "x"`,
+		Inputs: []string{es + "?++", es + "?", es + "xyy?+", es + "+"},
 	}}
 }
 
