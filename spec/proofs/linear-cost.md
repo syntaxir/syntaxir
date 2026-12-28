@@ -18292,9 +18292,9 @@ the symbols that the comparison passes alike, joint, and let $t$ be the position
 the paths that the two evaluations pass, that of $w$ going on along the trail of $\beta$ when it reaches the
 call of $g$, and that of $\kappa$ along the trail of $\beta'$ when it reaches the call of $g'$.
 
-- *The call of $g'$ in a joint one.* $w$ evaluated the joint call at the same position with the same steps, and in the
+- *A joint call holds the later growth.* The call of $g'$ is in it. $w$ evaluated the joint call at the same position with the same steps, and in the
   same growths, so $g'$ is not new, by 1.
-- *The call of $g$ in a joint one.* Let $e$ be the evaluation of that call in $w$ and $e'$ the one that $\kappa$ makes.
+- *A joint call holds the earlier growth.* The call of $g$ is in it. Let $e$ be the evaluation of that call in $w$ and $e'$ the one that $\kappa$ makes.
   If $e'$ does not hold $y'$, it holds a copy of $\beta$ that comes after $\beta$ and before $\beta'$, so the copy is set aside, and
   the proof of 2 of *The activation after a dropped step* and the last paragraph of the proof of 1
   there give a contradiction. If $e'$ holds $y'$ and not the call of $g'$, it lies in $g'$ and so
@@ -18325,7 +18325,7 @@ body it is in before it examines input or after symbols that can match nothing.
 - *It does not stop.* The comparison above holds of $w$ and $\Pi$, with one difference. When a growth of $C$ is
   in progress at $s$, $\rho_0$ reads its result, and $\Pi$ passes evaluations that were made before $w$. So a joint call that holds the call of
   $g$ gives an evaluation $e'$ on $\Pi$ whose copy of $\beta$ need not come after $\beta$. The next paragraph treats this case.
-- *It stops at $A$.* No trail passes an evaluation $A''$ of $A$ at $s$. If $A''$ reads the values
+- *It stops at the alternative.* No trail passes an evaluation $A''$ of $A$ at $s$. If $A''$ reads the values
   that $A$ read, it fails as $A$ does. By 4 and 5 of *The growth that an entering path starts* and the condition on captures it can
   read others only when what comes before $A$ in $X$ makes a call of the leader at $s$ in a positive lookahead, whose capture it reads. Then an $A''$ that succeeds
   consumes no input (*Values bound from a growing result*, second case, since $A$ contains a source), and $A$ can match nothing
@@ -18334,7 +18334,7 @@ body it is in before it examines input or after symbols that can match nothing.
   $\rho_0$ repeats that growth and $g'$ is not new. Otherwise $A''$ takes the steps of $A$, and $g'$ is not new, by 1.
 - *It stops after symbols that can match nothing.* The place is an end at some $a_i$ in the sense of *A path that the
   comparison ends*. 1 to 5 there hold of the marks $y$ and $y'$ and the path $\Pi$. They ask that no evaluation in $A$ that holds $y$ have a counterpart
-  on it, which is the item on the call of $g$ in a joint one. They end with $y'$ in a call that $A$ evaluates at
+  on it, which is the item on a joint call that holds the earlier growth. They end with $y'$ in a call that $A$ evaluates at
   the same position with the same steps, or in an evaluation of $A$ from the end $u_i$. The first holds the call of
   $g'$, by (ii) for $\beta$, and $g'$ is not new. The second fails as $A$ does after $a_i$, so no trail passes it, and $\Pi$ goes down in it
   to the call of $g'$, which has the place, the position, the values and the steps of one in $A$, also where it is a
