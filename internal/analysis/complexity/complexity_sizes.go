@@ -744,9 +744,13 @@ func (w *ownWalk) readsRec(t core.ActionExpr) bool {
 		if v, ok := x.(*core.VarRef); ok {
 			found = found || w.k.varHolds(v.Name, w.rule, w.rule)
 		}
-		if name, param, ok := capRef(x); ok && !param && w.recCapture(name) {
-			found = true
+		name, param, ok := capRef(x)
+		if !ok || param {
+			return
 		}
+		found = found || w.recCapture(name) || slices.ContainsFunc(w.k.captured(w.rule, name), func(e core.Node) bool {
+			return w.k.calleeVarHolds(e, w.rule)
+		})
 	})
 	return found
 }
