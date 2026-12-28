@@ -42,11 +42,12 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   any whole long tier, on the machine: the integrator runs the full long tier once per train on GitHub Actions.
   `run-gate.sh` refuses those levels unless `train.sh` runs it (it sets `SXIR_TRAIN`). When the generator
   changed, diff the `sxir gen` output of the affected grammars against main. The next item is an exception to the
-  `code` gate.
-- Two or more branches that land in one train skip the `code` gate of their own; the train's gate checks the combined
-  tip once. Each branch must meet these conditions first:
+  `code` gate and the long-tier tests.
+- Two or more branches that land in one train skip the `code` gate and the long-tier tests of their own. The train's
+  gate checks the combined tip once, and the long tier runs on it once, on GitHub Actions (`train.sh actions`); it must
+  pass there before the landing. Each branch must meet these conditions first:
   - It is reviewed, with a verdict to land.
-  - The default and long-tier tests of the packages it changed pass on its own tip.
+  - The default tests of the packages it changed pass on its own tip.
   - Its instruction counts at default settings are level with main, or lower. If it is known to cost more under another
     setting, the READY line says so. A change that cannot reach the code of a parser or a VM (docs, scripts, tests)
     needs no count.
@@ -55,8 +56,10 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   1. The leader gives a go for each branch by its SHA, on the evidence above.
   2. The integrator stacks the branches as separate revisions (`train.sh stack <name> <rev>...`) and gates the train.
   3. When the gate has passed, push a named branch at the train's tip and run `ready.sh` on it. The READY line names
-     each branch with its verdict. It rests on the local gate only; `train.sh land` still requires the Actions run where
-     the stack needs one.
+     each branch with its verdict. It rests on the local gate only; the Actions run must pass
+     before the landing as well. For a stack at `code`, `train.sh gate` starts no Actions run and `train.sh land` does not
+     check for one: the integrator runs `train.sh actions <name> full` and lands only when its ACTIONS line names this tip
+     with `success`.
   4. Land that same train. Don't stack the combined branch again: the clean-up after a landing would miss the lanes.
 - A change under the golden paths (`hack/gate-paths.sh`: `testdata/grammars/`, the engine, state and document
   code, the generators, `internal/analysis/lint/`) needs a `code` gate to pass on the exact tip first (`engine`
@@ -68,8 +71,8 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 - A change to evaluation charges, emitted code or generated output runs the golden and
   mutant tests that pin them, even if they sit in the long tier. Run them targeted:
   `-tags sxir_long -run 'ActionCharges|OutputManifest|Mutant|DetectsMutation|Charges'` in the
-  affected packages. Updated goldens land in the commit that changed them, with the reason in
-  its body.
+  affected packages; a branch that shares the long tier of its train (above) may leave them to it.
+  Updated goldens land in the commit that changed them, with the reason in its body.
 - A new or changed test that asserts charges, budgets or limits runs under
   `hack/test-reference-tags.sh`. Budget controls compile out in the reference build, so skip
   only the charge assertion there and keep the behavior checks. Missing this once failed a
@@ -125,8 +128,9 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   [lanes and worktrees](lanes-and-worktrees.md)); read `landing-cleanup-pending.md` for
   the branches it kept (bundled in the archive) and decide each with the owner.
 - On a failure: bisect with targeted checks. Send the failure to the owning lane, or fold
-  a small fix into its owning commit with the lane's agreement. In a train whose branches had no `code` gate of their
-  own, take the branch at fault out and gate the new stack. It comes back in a later train, once it meets the
+  a small fix into its owning commit with the lane's agreement. In a train whose branches had no `code` gate or
+  long-tier tests of their own, take the branch at fault out, also when only the Actions run failed. The new stack needs
+  a gate and an Actions run of its own tip. The branch comes back in a later train, once it meets the
   conditions again on its new tip.
 - Trains run about twice a day and take every READY item with a go. After every train, list
   the READY items it left out, and give each one a rebase owner in the same step. Items left
