@@ -19917,7 +19917,14 @@ components, from those that call no other, that the value of a match $m$ of
 a rule of $\mathcal{S}$ has size at most
 $\alpha_{\mathcal{S}}(|m| + N_{\mathcal{S}}(m))$, for a constant
 $\alpha_{\mathcal{S}}$; by the bound on $N$, this is at most a constant times
-$|m| + 1$. Write the own span of $m$
+$|m| + 1$. The captures **around** a call are those whose match contains the
+match of the call: captures of the rule, and members of an element of a
+repetition, such as `e.$a`, with the element itself. They can be nested, and then
+several names hold one call: in `x:(y:r ";") => list($x, $y)` both `x` and `y`
+hold the call of `r`, and where that call is on $\mathcal{S}$, the value would
+double on each level. So the definition counts the reads for each call and not for
+each name: of all the captures around one call on $\mathcal{S}$, an action
+reads at most one, once, either as a value or as text. Write the own span of $m$
 for the input that it consumes outside the matches of the calls on
 $\mathcal{S}$ that it makes, as in Lemma 6. The value of $m$ is built by the
 forms of the definition from literals, ints and Booleans, of constant size,
@@ -19931,9 +19938,10 @@ from captures of $m$, and from the values of the calls that its body makes:
   is a zero value, which holds no input (see below). A match of a rule outside $\mathcal{S}$
   lies in the own span, since a call on $\mathcal{S}$ inside it would put its
   rule in $\mathcal{S}$; by the induction its value is at most a constant
-  times its input plus one, and distinct captures of one expression hold
-  disjoint parts of the input. A capture can be read several times, at most a
-  constant number of times by the grammar, which multiplies it by a constant;
+  times its input plus one. Captures of one expression hold disjoint parts of the
+  input or are nested, and each can be read several times, so an action takes a
+  part of the own span at most a constant number of times by the grammar, which
+  multiplies it by a constant;
   the chain of such readings through rules outside $\mathcal{S}$ is no longer
   than the grammar, so the constants do not compound. The list of a repetition
   of such matches has one element for each iteration, at most one more than
@@ -19944,22 +19952,30 @@ from captures of $m$, and from the values of the calls that its body makes:
   a constant times its size plus a constant, which sum over the elements to at
   most a constant times the size of the list; a fold over such a list that
   reads its first parameter at most once adds as much to its initial value.
-- The value of a call on $\mathcal{S}$, read at most once and not as the list
+- The value of a call on $\mathcal{S}$, read at most once through all the
+  captures around it and not as the list
   of a lambda, which would add to each of its elements on every level, is at
   most $\alpha_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m'))$ for that call $m'$
-  by the induction on the depth of the tree. A lambda over the captures of a
-  repetition that reads each member of each of its other parameters at most
-  once, distinct members being disjoint parts of a match, holds each part of
-  each element, a distinct match, at most once, and the calls on
-  $\mathcal{S}$ in it with them, so it adds each of their values at most once
-  as well.
+  by the induction on the depth of the tree. The one read takes either the value
+  or the text of what it reads. A node that holds the call has the larger of its
+  text and the values of its members as its size, so the read adds for the call
+  the larger of its value and its input, and not both, as
+  `list(text($x), $y)` would for the captures above. A lambda over the captures of a
+  repetition runs once for each element, a distinct match. It holds each call on
+  $\mathcal{S}$ in the element at most once when, of the element and its members
+  around that call, it reads at most one, once, and not inside a lambda in
+  it, which would read it once for each of its own elements; members that are
+  nested, as `e.$a` and `e.$b` over `(b:(a:r ";"))*`, are around the same call. So
+  it adds each of their values at most once as well.
 
 So the value of $m$ is at most a constant $\beta$ times one more than its own
 span, plus the sum of $\alpha_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m'))$ over
 the calls $m'$ on $\mathcal{S}$ that it holds, which are disjoint matches
-inside $m$. A call whose value it does not hold but whose input is part of a text that it
-holds, as that of the node of `x:(-e ";")`, counts among them: that input, taken a constant
-number of times, is at most the same term, with $\beta$ taken at least that number. With $\alpha_{\mathcal{S}} \ge \beta$, and since $|m|$ is the own
+inside $m$. A call whose value no capture holds, since it is discarded
+or inside `#atomic`, but whose input is part of a text that the value of $m$
+holds, as that of the node of `x:(-e ";")`, counts among them: that input, taken a
+constant number of times, is at most the same term, with $\beta$ taken at least
+that number. With $\alpha_{\mathcal{S}} \ge \beta$, and since $|m|$ is the own
 span plus the sum of the $|m'|$, and $N_{\mathcal{S}}(m)$ is one plus the sum
 of the $N_{\mathcal{S}}(m')$, the value is at most
 $\alpha_{\mathcal{S}}(|m| + N_{\mathcal{S}}(m))$. Distinct matches that are
@@ -19979,9 +19995,12 @@ repetition makes are elements of its list, and that list is one member. So its s
 has the largest of the degrees of its members and 1, that of its text, whether a
 capture names them or not.
 Let the rules of $\mathcal{S}$ have values that are not own, and let each of
-them hold the value of each call on $\mathcal{S}$ at most once: as a capture
-not made in a positive lookahead that is read once, outside lambdas or as the
-list of such a lambda over a repetition, or, in a body without an action, as a
+them hold the value of each call on $\mathcal{S}$ at most once: of all the
+captures around the call, none made in a positive lookahead, the action reads at
+most one, once, as a value or as text, outside lambdas or as the
+list of a lambda over a repetition that holds each call in an element at most
+once, as in *Own values*, and that reads the first parameter of a fold at most
+once; or, in a body without an action, as a
 member of the node that the body builds, which holds each match in it once.
 Let one level, the value of a
 match apart from the values of the calls on $\mathcal{S}$ that it holds, have
@@ -20427,7 +20446,9 @@ a variable is an `int`, a `bool` or a `string` and holds no element; put a
 literal of size 1 in its place, which changes no number of elements, and what
 remains is anchored. By *Sizes in the read input* with $d \le 1$, its size is at
 most a constant times $\rho$. That bound is one of the whole size. For an own value,
-*Own values* in Lemma 7 bounds the sizes of all its parts together. For a node that a
+*Own values* in Lemma 7 bounds the sizes of all its parts together, since its
+premise counts the reads of a call over all the captures around it, nested ones
+included. For a node that a
 match $m$ builds, the matches and iterations inside $m$ number at most a
 constant times $|m| + 1$ (*Matches nested in one match* there), and each adds a
 constant number of elements beside the values that actions build in the calls
@@ -21268,18 +21289,26 @@ From these:
   repetitions in it (*Size degrees* in Lemma 7). Compare the value that $G$
   gives a capture of the body inside $m$ with the value built from the same
   leaves in the shape of $V$, where a call counts, in $V$, as the larger of its
-  value in $G$ and one more than its input. The first exceeds the second by at
-  most $c_0 I$, for a constant $c_0 \ge 1$ of the grammar. Every member, named by a
-  capture or not, is built from these leaves: a call is one of them, and the list of a
+  value in $G$ and one more than its input, and a capture in a positive lookahead,
+  whose match is outside $m$, counts on both sides with its value in $G$. Let $D$
+  be the set of the calls on $\mathcal{S}$ inside the capture whose value
+  neither side holds, since they are discarded or inside `#atomic`, but whose input
+  is part of a text in the value of $G$. The first exceeds the second by at most
+  $c_0 I + \sum_{m' \in D} |m'|$, for a constant $c_0 \ge 1$ of the grammar. The
+  sum is needed: where N1 replaces the tuple of an iteration of `(";" / -e)*`,
+  the tuple in $G$ has the input of `e` in its text, and $V$ has nothing of it.
+  The input of such a call outside $\mathcal{S}$ is part of the own span.
+  Every member, named by a capture or not, is built from these leaves: a call is one of them, and the list of a
   repetition is an internal node. A node that only $G$ has, as the tuple that N1
   or N6 replaces by its element, can have a text longer than its members, and
   that text can include the input of calls on $\mathcal{S}$. By induction on the
   nodes, from the inside out, a node of $G$ has a size of at most the sum of its
-  calls, counted so, of the own span in it, and of a constant for each internal
-  node, each leaf and each element in it: its text is the input of its calls and
-  the part of the own span between them, and its members cover disjoint parts of
-  both. A node that $V$ has as well has the same text there. The own span is counted
-  once, since the members are disjoint, so it adds at most $\sigma \le I$, and the leaves
+  calls, counted so, of its captures in positive lookaheads, of the inputs of the
+  calls of $D$ in it, of the own span in it, and of a constant for each internal
+  node, each other leaf and each element in it: its text is the input of its calls,
+  discarded ones included, and the part of the own span between them, and its
+  members cover disjoint parts of both. A node that $V$ has as well has the same
+  text there. The own span is counted once, since the members are disjoint, so it adds at most $\sigma \le I$, and the leaves
   and elements number at most a constant times $I$. The number of the elements
   of the value, when it is a list, exceeds that of
   $V$ by at most one (*Sizes* below).
@@ -21293,13 +21322,17 @@ From these:
   $G$ and so holds of $G$. That proof bounds the value of $m$ by forms that
   add the sizes of their parts and a constant, or, for a `map` or a fold over
   an own list, a constant times the sizes and the number of the elements of
-  the list plus a constant, from the captures of $m$, each read at most $\mu$
+  the list plus a constant, from the captures of $m$, with each part of the own span and
+  each call whose value no capture holds taken at most $\mu$
   times for a constant $\mu$ of the grammar, the values of the calls outside
   $\mathcal{S}$, at most a constant times their input plus one by the
   induction on components, and the values of the calls on $\mathcal{S}$ that
-  it holds. Every form is a sum with constant coefficients, so in $G$, where
-  the captures exceed those of $V$ by at most $c_0 I$ in size and one in
-  number of elements, the forms give at most $\gamma I$ more for a constant
+  it holds, each once, since of all the captures around such a call the action
+  reads at most one, once, as a value or as text; no capture in a positive
+  lookahead is among the parts. Every form is a sum with constant coefficients, so
+  in $G$, where the captures exceed those of $V$ by at most $c_0 I$ in size, apart
+  from the inputs of the calls of $D$, and one in number of elements, the forms
+  give, apart from those inputs, at most $\gamma I$ more for a constant
   $\gamma$ of the grammar, the product of $\mu$, $c_0 + 1$ and the largest
   coefficient of a form and number of forms of one action. With the constant
   $\beta$ of that proof, taken with the constants that this induction gives
@@ -21307,9 +21340,10 @@ From these:
   $c = \gamma|B|^2$, the value of $m$ in $G$ is at most
   $$\beta(\sigma + 1) + c(2\sigma + k_{\mathcal{S}} + 1) + \sum_{m' \in H} \bigl(\alpha'_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m')) - c\bigr)$$
   by the induction on the depth of the tree, where $H$ is the set of the calls
-  on $\mathcal{S}$ whose value, or whose input as part of a text, it holds, a call
-  counting as the larger of the two as above. The bound of a call covers its input, taken up to
-  $\mu$ times, as well:
+  on $\mathcal{S}$ whose value, or whose input as part of a text, it holds, those
+  of $D$ included. A call whose value a capture holds counts once, as the larger
+  of the two as above; of any other only the input counts, up to $\mu$ times. The
+  bound of a call covers both:
   $\alpha'_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m')) - c \ge \mu (|m'| + 1)$, since
   $N_{\mathcal{S}}(m') \ge 1$ and $\alpha'_{\mathcal{S}} - c \ge \beta \ge \mu$ for the
   $\alpha'_{\mathcal{S}}$ below. The set has $h$ of the $k_{\mathcal{S}}$ disjoint calls
@@ -21331,8 +21365,8 @@ From these:
   of $\mathcal{S}$ that are not own one level at a time: a level, the value of
   a match apart from the values of the calls on $\mathcal{S}$ that it holds,
   has size at most $\delta \hat{n}^d$ for a constant $\delta$, with $d \ge 1$,
-  and each call is held at most once. The forms of condition 4 that build a
-  level are sums, with constant coefficients, of products of the sizes of its
+  and each call is held at most once, counted over all the captures around it. The
+  forms of condition 4 that build a level are sums, with constant coefficients, of products of the sizes of its
   parts, with $\hat{n}^{e_i}$ for a part of degree $e_i$, of degree at most $d$
   together; a lambda over a list that is not bounded is such a product, its
   body taken once for each of at most $\hat{n} + 1$ elements, a factor of degree
@@ -21340,19 +21374,26 @@ From these:
   inside a capture, the calls outside $\mathcal{S}$ and the repetitions that no
   capture names. The value of such a call has in $G$ a size of the degree $e$
   that it has in $V$, by the induction on the components, and it is the same leaf
-  on both sides, so what follows for a capture holds of every part.
+  on both sides, so what follows for a capture holds of every part. A capture in a
+  positive lookahead holds no call on $\mathcal{S}$ here. *The excess of a
+  level*, with its own match in place of $m$, bounds what it has in $G$ beyond its
+  size in the shape of $V$ by a constant times $\hat{n}$, so it keeps its degree
+  $e \ge 1$ in $G$, with another constant, which changes only $\delta$.
   In $G$ a capture of degree $e \ge 1$ exceeds its size in the shape of $V$
-  by at most $c_0 I$ (*The excess of a level*) and the list of a repetition its
-  number of elements by at most one, and a product that holds it has its other
+  by at most $c_0 I$ and the inputs of the calls of $D$ (*The excess of a level*)
+  and the list of a repetition its number of elements by at most one, and a product that holds it has its other
   factors of degree at most $d - e \le d - 1$, so it adds at most a constant
-  times $I \hat{n}^{d-1}$. A product of several such captures, expanded, adds
+  times $I \hat{n}^{d-1}$, and for the calls of $D$, which are disjoint parts of $m$
+  with at most $n$ units of input together, at most a constant times $\hat{n}^d$,
+  which changes only $\delta$. A product of several such captures, expanded, adds
   terms that each hold at least one excess, the others bounded as in $V$ or by
   their own excesses, and $I$ is at most a constant times $\hat{n}$, since
   $\sigma \le n$ and, by *Internal nodes* with $u \le n$ and $k^+ \le n$, each
   call expression of the body succeeds inside $m$ at most $|B|(2n + 1)$ times,
   so that $k_{\mathcal{S}} \le |B|^2(2n + 1)$; so each excess beyond the first
   counts as a factor of degree 1, so these add a constant times
-  $I \hat{n}^{d-1}$ as well; a capture of degree 0 is bounded in $G$ too
+  $I \hat{n}^{d-1}$, or $\hat{n}^d$ for the calls of $D$, as well; a capture of
+  degree 0 is bounded in $G$ too
   (*Boundedness*), which changes only $\delta$. So, with $\gamma$ now also
   bounding the number of such products of a level and their coefficients, a
   level has size at most
