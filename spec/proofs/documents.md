@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-29
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -453,7 +453,12 @@ unless one of the following holds:
    $\varepsilon$ is then out of reach
    ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 
-So the calls that $P$ evaluates are the calls whose key no earlier completed
+Where the memo does not answer a call of a threshold rule whose key holds a string variable, a
+[threshold entry](../runtime/parsing.md#threshold-entries) that $P$ itself stored can still
+answer it, by the values of the variables. $P$ starts with none, so none comes from an earlier
+parse.
+
+So the calls that $P$ evaluates are among the calls whose key no earlier completed
 parse since the last drop of the memo stored, the calls made in contexts of
 growths that no entry answers there, and the calls whose entries fall under
 1, 2 or 3. A call that the memo answers counts one unit and its key if an
@@ -604,6 +609,14 @@ come to at most $256\,A$, however often an entry is found again.
 index, and a store walks as its lookup does; a comparison costs at most a constant plus the
 length of the key of the call, which the call counts as units when an ordinary
 parse memoizes its rule, and a constant for each variable of a transient rule.
+$P$ keeps [threshold entries](../runtime/parsing.md#threshold-entries) for the threshold rules
+whose key holds a string variable, in chains that it builds alone. Their keys hold the strings,
+and $P$ reads the strings of a key only at a call at a marked start and at a store of a threshold
+entry, which each count the length of the key as units. A call makes at most one such lookup and
+one such store, also when the memo answers it with the result of a long evaluation, so the first
+32 comparisons of each cost at most a constant times those units, and what goes beyond them is
+part of $X_{\text{chain}}$. A binding gives its variable the number of the assignment, a constant,
+and reads no string for a key.
 So these come to at most $c \cdot U$. The rest of the work on chains is
 $X_{\text{chain}}$.
 
@@ -654,7 +667,8 @@ parses left is not touched
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 A parse that does not complete drops its memo entries and runs
 ([Interruption](../runtime/documents.md#interruption)); the engine replaces the
-table and the records of the Document by empty ones, a constant.
+table and the records of the Document by empty ones, a constant. Every parse drops its threshold
+entries and its marks in the same way when it ends.
 
 Summing the terms gives the bound. $\square$
 
