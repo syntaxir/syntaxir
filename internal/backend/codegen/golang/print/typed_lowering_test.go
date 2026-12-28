@@ -17,11 +17,26 @@ import (
 // typedLoweringOn turns typed-lowering on.
 var typedLoweringOn = map[string]int{typedlower.TypedLowering: 1}
 
+// castLists casts a list in a rule whose struct a register holds: once where the static type already says that every
+// element fits, and once where an element may not. Both casts count a unit for each element that they examine.
+var castLists = codegentest.Case{Name: "casts of lists in lowered rules", Src: `type W = node[string]
+type N = { V W }
+type R = { Items node[[]W]; K int }
+type S = { First R; Last R }
+@start
+rule main S = a:list ";" b:mixed $$ => S{First: $a, Last: $b}
+rule list R = xs:word* => R{Items: $xs, K: len($xs.(node[[]W]))}
+rule mixed R = xs:(word / num)* => R{Items: $xs.(node[[]W]), K: len($xs)}
+rule num N = v:digit => N{V: $v}
+rule word W = ([a-z]) #atomic
+rule digit W = ([0-9]) #atomic`, Inputs: []string{";", "a;", "abc;", "abcdefgh;ijkl", ";a1", "ab;cd1e", ";1", "ab;c-", ""}}
+
 // typedLoweringCases are grammars for the registers of static types: rules that make a struct with and without the
 // context of their action, pass on the struct of another rule, join two struct types in a choice, are memoized,
 // called in loops, as options and in predicates, and fail after a part that made a struct.
 var typedLoweringCases = []codegentest.Case{
 	stringNodes,
+	castLists,
 	splitMemoHits,
 	splitContextHits,
 	splitMemoErrors,
