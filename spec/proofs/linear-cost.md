@@ -13102,14 +13102,34 @@ at one position, and *Memoized links* bounds the links of one leader at one
 position and level; the sum over the positions is step 4 of [Open
 Steps](#open-steps).
 
-After a growing unit fails in a step, a later growing unit of the step can
-succeed. The step then ends with a longer result, and the next step reads it
-as the seed and evaluates the growing units again from its end, which can lie
-inside the input that the failed unit examined. Condition 2 therefore checks
-the failed unit against the later growing unit continued, at the end of the
+After a growing unit fails in a step, a later alternative of the step can
+succeed after a left call. The step then ends with a longer result, and the next
+step reads it as the seed and evaluates the growing units again from its end,
+which can lie inside the input that the failed unit examined. Condition 2
+therefore checks the failed unit against each later alternative that can make a
+left call before it consumes input, from that call, continued, at the end of the
 rule body, through every call of the rule, the reads of the seed included, and
 not only through the calls that start the growth, which continue only after
-the growth ends. With that continuation the cases of Lemma 4 apply to the
+the growth ends. These are all the ways in which the step can go on past the end
+of the seed and include it. For let a growing unit $U$ that starts at the
+position $p$ of the growth fail in a step with a seed that is not empty, and let
+the step match and include its seed through a read $\rho$. $\rho$ lies in no
+abandoned evaluation and $U$ does, so $\rho$ is outside $U$. It does not come
+before $U$: it ends at the end of the seed, after $p$, and the parser goes on from
+there and does not go back to $p$, since $\rho$ is not abandoned. So $\rho$ comes after $U$, and between the failure of
+$U$ and $\rho$ the parser is at $p$ at the start of each part of the match, which
+has consumed nothing. The parser goes on from the failure with the alternatives after
+$U$, or after a unit around it that fails too, and with what follows their choice,
+through the ends of the bodies of rules of the cycle. So the call that makes
+$\rho$ is a left call that such an alternative makes before it consumes input, or
+that follows it before input is consumed. What was examined at $p$ on the way, as
+by the lookahead of `&"x" (E "a" / "x")`, does not matter: the position after
+$\rho$ is the end of the seed all the same. The check takes the paths from each
+such call, also when the alternative is no growing unit because it examines input
+first, and a grammar where the call lies in an expression that the check does not
+follow is not classified linear. A step that matches without including its seed is
+a gap between the two evaluations (*Gaps* in Lemma 4); *Results that do not
+include the seed* below counts these steps. With that continuation the cases of Lemma 4 apply to the
 failed unit as to any other: what the parser evaluates next, in this step or
 the next, includes everything that can examine again the input that the unit
 examined.
