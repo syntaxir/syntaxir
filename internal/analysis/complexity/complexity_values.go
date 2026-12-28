@@ -19,6 +19,8 @@ type actionCtx struct {
 	c      wctx
 	pred   core.Node // the node of the predicate or binding that holds the action expression, or nil for an action
 	action bool
+	// reader is the rule that reads the variable whose value the action expression is, or "".
+	reader string
 	// value reports an action expression whose value the value of the rule holds: an action of the rule, and
 	// the parts of such an action expression that its value holds.
 	value  bool
@@ -108,6 +110,9 @@ type content struct {
 	// level is the degree of the size that one level of the recursion adds to the value that a copy
 	// builds, when it can add up to more than the input over the levels, or 0.
 	level int
+	// free is the size degree of the values from outside the level of the recursion that the value
+	// holds through variables, or 0 (freeDegree).
+	free int
 }
 
 // bounded reports whether the value is bounded in size by a constant of the grammar.
@@ -120,7 +125,7 @@ func (c *content) add(d content) {
 	c.vars = c.vars || d.vars
 	c.outer = c.outer || d.outer
 	c.look = c.look || d.look
-	c.sum = max(c.sum, d.sum)
+	c.sum, c.free = max(c.sum, d.sum), max(c.free, d.free)
 	for n, v := range d.rec {
 		if c.rec == nil {
 			c.rec = map[string]int{}
@@ -139,7 +144,7 @@ func (c *content) add(d content) {
 // join returns what either c or d can hold: a part of either, with the larger count.
 func (c content) join(d content) content {
 	j := content{unbounded: c.unbounded || d.unbounded, vars: c.vars || d.vars, outer: c.outer || d.outer, look: c.look || d.look,
-		sum: max(c.sum, d.sum)}
+		sum: max(c.sum, d.sum), free: max(c.free, d.free)}
 	j.rec, j.held, j.acc = maxCounts(c.rec, d.rec), c.held.join(d.held), maxCounts(c.acc, d.acc)
 	j.reads = c.reads.join(d.reads)
 	return j
@@ -158,7 +163,7 @@ func (c content) atMostTwo() content {
 }
 
 func (c content) equal(d content) bool {
-	return c.unbounded == d.unbounded && c.vars == d.vars && c.outer == d.outer && c.look == d.look && c.sum == d.sum &&
+	return c.unbounded == d.unbounded && c.vars == d.vars && c.outer == d.outer && c.look == d.look && c.sum == d.sum && c.free == d.free &&
 		maps.Equal(c.rec, d.rec) && maps.Equal(c.held, d.held) && maps.Equal(c.reads, d.reads) && maps.Equal(c.acc, d.acc)
 }
 
@@ -629,7 +634,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 			}
 			c.add(p.elem)
 			if parts, ok := k.partsOf(t, tc); ok {
-				c.held, c.reads = k.readsOf(parts, tc, mode), k.coveredBy(parts, tc)
+				c.held, c.reads = k.readsOf(parts, tc, mode), k.coveredBy(parts, tc, mode)
 			}
 			c.held, c.reads = c.held.eachTime(t, tc), c.reads.eachTime(t, tc)
 			c.sum = max(c.sum, p.sum)
@@ -650,8 +655,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 			c.add(k.exprSize(e, tc, mode, "$"+name))
 		}
 		if parts, ok := k.partsOf(t, tc); ok {
-			held, reads := k.readsOf(parts, tc, mode), k.coveredBy(parts, tc)
-			c.held, c.reads = k.othersOf(c.held, reads, tc.rule).plus(held), k.othersOf(c.reads, reads, tc.rule).plus(reads)
+			c.held, c.reads = k.readsOf(parts, tc, mode), k.coveredBy(parts, tc, mode)
 		}
 		// A capture in a lookahead whose size is not bounded holds input that the match does not
 		// consume.
@@ -686,8 +690,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 			c.add(k.exprSize(e, tc, mode, name))
 		}
 		if parts, ok := k.partsOf(t, tc); ok {
-			held, reads := k.readsOf(parts, tc, mode), k.coveredBy(parts, tc)
-			c.held, c.reads = k.othersOf(c.held, reads, tc.rule).plus(held), k.othersOf(c.reads, reads, tc.rule).plus(reads)
+			c.held, c.reads = k.readsOf(parts, tc, mode), k.coveredBy(parts, tc, mode)
 		}
 		// The member can be a capture in a lookahead of the value it is taken from, or a part of
 		// a value captured in one.
@@ -1024,15 +1027,7 @@ func (k *classifier) exprSize(n core.Node, tc actionCtx, mode sizeMode, name str
 	if k.onRecursion(tc.rule, callee) && k.includes(callee, mode) {
 		c.rec = map[string]int{name: 1}
 	}
-	// The value of a call holds what the variables that its rule reads hold.
-	for _, v := range k.vars[callee] {
-		d := k.varSize(v, actionCtx{rule: callee}, mode)
-		d.vars, d.unbounded = false, false
-		if !k.heldVar(v) {
-			d.held = nil
-		}
-		c.add(d)
-	}
+	c.add(k.calleeSize(n, tc, mode))
 	return c
 }
 
@@ -1051,6 +1046,7 @@ func (k *classifier) deepSize(n core.Node, tc actionCtx, name string) content {
 	if found {
 		c.rec = map[string]int{name: 1}
 	}
+	walkNodes(n, func(x core.Node) { c = c.join(k.calleeSize(x, tc, textSize)) })
 	return c
 }
 
@@ -1143,7 +1139,7 @@ func (k *classifier) foldedValue(ops *core.OperatorsRule, rule string, mode size
 	// $lhs and $rhs in the action of a part stand for the values of parts, which the other
 	// values of parts already describe: they hold earlier applications in the same call, not
 	// calls on a recursion.
-	c := content{unbounded: true, vars: parts.vars, look: parts.look, sum: parts.sum}
+	c := content{unbounded: true, vars: parts.vars, look: parts.look, sum: parts.sum, free: parts.free}
 	if hasOtherThanOperands(parts.rec) {
 		c.rec = map[string]int{name: 1}
 	}
@@ -1224,12 +1220,19 @@ func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all 
 		k.cause(CauseSelfGrowingValue, ClassPoly, all.sum, tc.rule, pos, "%s: %s at %s %s elements whose sizes add up to more than the input",
 			degreeText(ClassPoly, all.sum), text, at(tc.rule, pos), verb)
 	}
+	// The bound of the copies of a fold accumulator and that of the copies of the value of a call on
+	// the recursion both hold for a copy of both, so the larger degree counts.
+	accDegree := 0
 	if n, count := worst(all.acc); count > 0 {
 		// The fold copies its accumulator on each of its steps, and runs once for each evaluation
 		// of the lambdas around it.
 		class, degree := ClassPoly, addDeg(2, tc.params[n].runs)
 		if count > 1 {
 			class, degree = ClassExp, 0
+		}
+		accDegree = degree
+		if class == ClassExp || degree >= unknownDeg {
+			accDegree = unknownDeg
 		}
 		if class == ClassPoly && degree >= unknownDeg {
 			k.reason(tc.rule, pos, "%s at %s %s the fold accumulator %s in runs whose number the classifier does not bound",
@@ -1238,7 +1241,8 @@ func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all 
 			k.cause(CauseSelfGrowingValue, class, degree, tc.rule, pos, "%s: %s at %s %s the fold accumulator %s%s",
 				degreeText(class, degree), text, at(tc.rule, pos), verb, n, times(count))
 		}
-	} else if n, count := worst(all.rec); count > 0 && !doubles {
+	}
+	if n, count := worst(all.rec); count > 0 && !doubles {
 		// A copy of the value of a call on the recursion costs its size, which adds up over the
 		// levels of the recursion to at most its size degree plus one, however many times it is
 		// copied, unless the copies double the value itself (below).
@@ -1254,8 +1258,10 @@ func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all 
 				degree = max(degree, all.level+2)
 			}
 		}
-		k.cause(CauseSelfGrowingValue, ClassPoly, degree, tc.rule, pos, "%s: %s at %s %s %s, which holds a call on a recursion with rule %s%s",
-			degreeText(ClassPoly, degree), text, at(tc.rule, pos), verb, n, tc.rule, times(count))
+		if degree > accDegree {
+			k.cause(CauseSelfGrowingValue, ClassPoly, degree, tc.rule, pos, "%s: %s at %s %s %s, which holds a call on a recursion with rule %s%s",
+				degreeText(ClassPoly, degree), text, at(tc.rule, pos), verb, n, tc.rule, times(count))
+		}
 	}
 	if doubles {
 		k.cause(CauseSelfGrowingValue, ClassExp, 0, tc.rule, pos, "%s: %s at %s copies %s%s into the value of rule %s, and %s holds a call on a recursion whose value holds the value of rule %s, so the value can double on each level of the recursion",
