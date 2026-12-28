@@ -153,7 +153,7 @@ remains to show, and ends with the hypothesis under which the theorem is
 stated for it: a statement about the grammar or about its parses that
 can be checked without the proof. The steps of the outlines that are
 open without an example are in [Open Steps](#open-steps), which begins
-with the list of all the hypotheses of the theorem.
+with the hypotheses of the theorem.
 
 1. **A path that does not reach the alternative** (Lemma 4, *The activation
    that an entering path leads to*). `main = X $$ / "?" K "?" K` with
@@ -847,8 +847,8 @@ single character without an upper bound outside the reused skips and the
 `#stream` repetitions, in the engine or in a generated parser. A parse that
 walks such a site is covered, with the site among the sources without
 records: its successful iterations are in $A_u$ of Lemma 17, and their bound
-rests on the count of Lemma 4 and on the parts of it that step 1 of
-[Open Steps](#open-steps) leaves open. Where such a site keeps records, as a
+rests on the count of Lemma 4, under the hypotheses (H2) of
+[Open Steps](#open-steps). Where such a site keeps records, as a
 scan site does in every implementation, part 3 of Lemma 17 bounds the steps
 that its walks make outside their iterations, from (R3′).
 
@@ -19568,8 +19568,7 @@ insertion. A repetition of a single character without an upper bound
 outside the reused skips and the `#stream` repetitions, in any
 implementation, is not shown to be recorded, so for a
 parse that walks one the bound rests on the count of Lemma 4 for
-that repetition, with the parts that step 1 of [Open Steps](#open-steps)
-leaves open.
+that repetition, under the hypotheses (H2) of [Open Steps](#open-steps).
 
 The theorem rests on Lemmas 4 and 5, which are outlines, and on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps). For the sources
@@ -20686,7 +20685,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    $m(p)$ times the activations of the evaluation from $p$. A bound on the
    sum of the $m(p)$ alone, which Lemma 10 gives, is not enough, since the
    evaluations from one start can each walk to the end of the input. The
-   theorem inherits this open count for every such rule. When $R$ reads a
+   theorem does not need this count, since part (S′) gives it from (R4′).
+   When $R$ reads a
    variable, no call of it is shared, so no leaf link passes through it, a
    memoized evaluation holds at most one of its successful activations at
    $q$ (*Consecutive activations in one own region*, 2), and the start

@@ -42,7 +42,7 @@ Each assumption names the place where it is stated or argued, and what the repos
 
 - **A1, item 1 (open).** $U \le U_0$. [Open Parts of Documents](documents.md#open-parts) lists it,
   and no lemma of the repository's proofs shows it.
-- **A2, the Linear Cost hypotheses (outlined, with premises that no implementation meets).** Every
+- **A2, the premises of Linear Cost (outlined, with premises that no implementation meets).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
   every other premise under which that theorem gives its bound:
