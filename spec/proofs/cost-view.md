@@ -79,13 +79,10 @@ it makes, which $C$ counts as a constant and the lookup of its key whether or no
 the memo answers it. The own cost of a call includes the evaluation of the body of
 a rule that is not memoized, since that body is evaluated at every call. The own
 cost of a growth run is the sum of the own costs of its steps and of its
-evaluations in context. A body evaluation costs at least 1. The comparison that a binding of a
-string variable makes with the value that the variable holds counts here as one step, whatever its
-length, in $C$ and in the units, since the key does not have the value held where the rule does not
-read the variable. The parse makes at most a constant times $K \hat{n}$ of these comparisons, by
-the reading after [Lemma 5](#lemma-5-leaf-rules) that counts each operation as one step, and each
-costs at most $L$, so their lengths add at most a constant times $K L \hat{n}$ to the bounds that
-rest on the theorem below.
+evaluations in context. A body evaluation costs at least 1. A binding of a
+string variable counts the length of the new value, which the key and the input decide, as they
+decide the other values that predicates build, and not the length of the value that the variable
+holds.
 
 ## Rewrites That Change Values
 

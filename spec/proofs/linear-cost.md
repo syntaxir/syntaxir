@@ -231,9 +231,9 @@ the hypotheses of the theorem.
 
 Fix a grammar and a start rule such that every rule that the start rule
 reaches satisfies conditions 1 to 5, and an input of length $n$. Let $K$ and
-$L$ be as in [Classification](../runtime/parsing.md#classification), where $L$ covers the values
-of variables that are copied, those that a lookup compares and those that a binding compares with
-the new value, and
+$L$ be as in [Classification](../runtime/parsing.md#classification), where $L$ is the largest
+size of a value that a string variable holds, its initial value and every value that a binding
+gives it included, and
 $\hat{n} = n + 1$. The parse is the memoized parse of the
 [memoization proof](memoization.md#setting) with the memoization of
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules), whose
@@ -319,15 +319,13 @@ a lookup. What a [Document](../runtime/documents.md) parse does beyond them, at 
 elsewhere, is no part of $C$: Lemma 12 counts it as **Document units**, apart from the extra
 units of decoding the characters of its text, which the corollary of Lemma 12 counts with $C$.
 
-*Comparisons of bindings.* A binding of a string variable compares the new value with the one that
-the variable holds, since an equal binding changes nothing. It counts as a comparison of two
-strings, by the length of the shorter one
-([Compute Units](../runtime/parsing.md#compute-units)), and is part of $C_{\mathrm{val}}$. The
-value held need not be one that the rule reads, so it is not part of the key of the evaluation. For
-this reason the lemmas below read each of these comparisons as one step of constant cost, and so do
-(R4), (R4′) and every claim that evaluations with one key cost the same. The proof of the
-[theorem](#theorem-linear-cost) adds their lengths at its end: each is at most $L$, since the
-shorter operand is no longer than the value held, and the parse makes at most a constant times
+*Bindings of strings.* A binding of a string variable compares the new value with the one that the
+variable holds, since an equal binding changes nothing. It counts the length of the new value,
+whatever the variable holds, and the comparison examines no more than that. These lengths are part
+of $C_{\mathrm{val}}$. The key of an evaluation and the input decide the new values of its bindings,
+so evaluations with one key count the same for them. The lemmas below read each of these
+comparisons as one step of constant cost, and the proof of the [theorem](#theorem-linear-cost) adds
+their lengths at its end: each is at most $L$, and the parse makes at most a constant times
 $K \hat{n}$ of them.
 
 **Pending edits of a Document.** A lookup in the memo of a Document parse of
@@ -21732,10 +21730,10 @@ costs at most a constant times $L + 1$.
 The scanned cost, the suffix copies included, is at most a constant times the
 activations and the recorded walks by Lemmas 4 and 17, plus
 what Lemma 5 adds, the walk cost is bounded by Lemma 9, and the values by
-Lemma 6. These lemmas read the comparison of a binding with the value that its variable holds as one
+Lemma 6. These lemmas read the comparison that a binding of a string variable makes as one
 step ([Setting](#setting)). A binding is a step of a body, so the parse evaluates at most a constant
 times as many bindings as body evaluations and activations, by the argument of Lemma 2, and the
-lengths of these comparisons add at most $L$ for each. Each bound is a constant times
+lengths of the new values add at most $L$ for each. Each bound is a constant times
 $K (L + 1) \hat{n}$, so the sum is too.
 $\square$
 
@@ -21811,7 +21809,7 @@ length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
    comparison and the bytes of a string that `len` measures are at most four times
    what $C_{\mathrm{val}}$ counts, which Lemma 6 bounds, and what Lemma 1 bounds of
    the operations of constant cost and of the values of variables. Each binding of a string variable
-   also counts the comparison with the value that the variable holds, at most $4L$ units, and the
+   also counts the length of the new value, at most $4L$ units, and the
    bindings are at most a constant times $A$, as above. The comparison of the values of a key
    charges nothing beyond the key that 2 and 3 count ([Cost](../runtime/parsing.md#cost)).
 6. *Visits.* One unit for each element that an operation visits, that of a cast included
@@ -22019,19 +22017,14 @@ least one, and none otherwise. The stores that only a Document makes, those of t
 in its memo or in a context of growths, count none ([Compute
 Units](../runtime/parsing.md#compute-units)).
 
-Two cases escape the argument. In the first, that earlier evaluation can stand outside a
-lookahead, where its entry answers the calls of both states, while the Document parse evaluates
-the key first inside a lookahead and then outside. It evaluates the body twice, so all the units
-of that evaluation count twice, and not only the key. The factor is at most 2 and does not
-multiply over nested calls: in each of the two lookahead states a key is evaluated at most as
-often as from scratch. The same can happen to a rule that a parse from scratch memoizes. The
-contexts of growths are left out here. In the second, the evaluation of a key binds a string
-variable that the rule does not read. Its comparison counts by the value that the variable holds
-at the call, which the key does not have. So where the Document parse evaluates the key at another
-call than the parse from scratch, the comparison can count more there, by at most the length of
-the value held. Both cases need an entry of an earlier parse. Where an entry of the same parse
-answers a call, this parse has evaluated the calls inside it before, in a state whose results
-answer the call too.
+One case escapes the argument. That earlier evaluation can stand outside a lookahead, where its
+entry answers the calls of both states, while the Document parse evaluates the key first inside a
+lookahead and then outside. It evaluates the body twice, so all the units of that evaluation count
+twice, and not only the key. The factor is at most 2 and does not multiply over nested calls: in
+each of the two lookahead states a key is evaluated at most as often as from scratch. The same can
+happen to a rule that a parse from scratch memoizes. The contexts of growths are left out here.
+The case needs an entry of an earlier parse. Where an entry of the same parse answers a call, this
+parse has evaluated the calls inside it before, in a state whose results answer the call too.
 
 A first parse
 of a Document counts at most the total of the parse from scratch,
