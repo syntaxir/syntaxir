@@ -250,7 +250,7 @@ sxir lsp</code></pre>
 
       <article class="lp-case lp-case-third">
         <figure class="lp-case-figure">
-          <svg viewBox="0 0 320 96" role="img" aria-label="Cost against input size: a super-linear parse would grow without bound, but the compute limit stops it; a grammar that the cost analysis proves linear stays below the limit.">
+          <svg viewBox="0 0 320 96" role="img" aria-label="Cost against input size: a super-linear parse would grow without bound, but the compute limit stops it; the cost of a grammar of the class linear grows in proportion to the input.">
             <path class="d-line-soft" d="M18 82 H188 M18 12 V82"/>
             <path class="d-line s-red d-dashed" d="M 18 80 Q 92 78, 112 40"/>
             <path class="d-line-soft d-dashed" d="M 112 40 Q 120 26, 126 14"/>
@@ -262,11 +262,11 @@ sxir lsp</code></pre>
             <line class="d-line s-orange d-dashed" x1="196" y1="42" x2="210" y2="42"/>
             <text class="d-label d-small" x="216" y="46">Compute limit</text>
             <line class="d-line-bold s-green" x1="196" y1="66" x2="210" y2="66"/>
-            <text class="d-label d-small" x="216" y="70">Proved linear</text>
+            <text class="d-label d-small" x="216" y="70">Class linear</text>
           </svg>
         </figure>
         <h3>Safe parsing for untrusted input</h3>
-        <p>Cost analysis proves linear time for grammars that meet its conditions and flags super-linear rules before you ship. Compute and nesting limits, on by default, stop hostile input.</p>
+        <p>Cost analysis tells you whether a grammar meets the conditions for linear cost, and shows what can make it grow faster, before you ship. Compute and nesting limits, on by default, stop hostile input.</p>
       </article>
 
       <article class="lp-case">
