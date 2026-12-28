@@ -495,7 +495,8 @@ bytes of a Document ([Parsing](../../../spec/runtime/documents.md#parsing)):
 
 - **Chunked lists.** A chunk node counts its entries once, when it is created, and a node that a later list shares
   counts nothing again. A join creates at most 2Δ+3 nodes and a take of a suffix at most 2h+1 (linear-cost proof,
-  Joins in every parse), and every created node is a node of the result. A list that the Document retains counts its
+  Joins in every parse), and every created node is a node of the result. An element counts the slot that holds it: a
+  pointer in a list of nodes, an interface value in a list of generated Go's typed values. A list that the Document retains counts its
   nodes once, however many lists and records share them.
 - **Typed values.** A typed value holds the chunked form during the parse. Its list is converted to a contiguous
   slice once, when the result is returned, which charges no unit and takes time in proportion to the output.

@@ -64,7 +64,7 @@ type Items struct {
 type itemsView struct {
 	p      *Parser
 	flat   []*valueimpl.Node
-	finger valueimpl.Finger[valueimpl.Node]
+	finger valueimpl.Finger[*valueimpl.Node]
 	dist   int32
 }
 

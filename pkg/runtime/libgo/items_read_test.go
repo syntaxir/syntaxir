@@ -9,10 +9,9 @@ import (
 // lazyTestNode returns a lazy list node of n children, the ints 0 to n-1, held in a chunked list as the
 // walk of a keyed run holds them.
 func lazyTestNode(n int) *TSeq {
-	elems := make([]*any, n)
+	elems := make([]any, n)
 	for i := range elems {
-		v := any(i)
-		elems[i] = &v
+		elems[i] = i
 	}
 	x := &TSeq{Typ: "list"}
 	x.setLazy(&lazyKids{list: valueimpl.NewChunked(elems)})

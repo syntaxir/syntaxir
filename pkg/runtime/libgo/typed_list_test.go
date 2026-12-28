@@ -22,16 +22,10 @@ func TestTypedListSplitJoinAtZeroDistance(t *testing.T) {
 		return out
 	}
 	list := func(vals []any) *valueimpl.Chunked[any] {
-		c, _ := valueimpl.NewChunkedCounted(typedPtrs(vals))
+		c, _ := valueimpl.NewChunkedCounted(vals)
 		return c
 	}
-	elems := func(c *valueimpl.Chunked[any]) []any {
-		var out []any
-		for _, p := range c.AppendTo(nil, typedShift) {
-			out = append(out, *p)
-		}
-		return out
-	}
+	elems := func(c *valueimpl.Chunked[any]) []any { return c.AppendTo(nil, typedShift) }
 	for range 200 {
 		n := 1 + rng.IntN(600)
 		vals := values(n, 0)
@@ -80,8 +74,7 @@ func TestTypedShiftPanicsOnAnyDistance(t *testing.T) {
 					t.Fatalf("typedShift by %d did not panic", d)
 				}
 			}()
-			v := any(1)
-			typedShift(&v, d)
+			typedShift(1, d)
 		}()
 	}
 }
@@ -94,7 +87,7 @@ func TestTypedLazyKidsMaterializeOnce(t *testing.T) {
 	for i := range vals {
 		vals[i] = i
 	}
-	c, _ := valueimpl.NewChunkedCounted(typedPtrs(vals))
+	c, _ := valueimpl.NewChunkedCounted(vals)
 	node := &TSeq{x: &seqExt{lazy: &lazyKids{list: c}}}
 	var calls atomic.Int32
 	kidsMaterialized = func(int) { calls.Add(1) }

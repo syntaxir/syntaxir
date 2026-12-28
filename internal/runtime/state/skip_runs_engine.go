@@ -35,14 +35,14 @@ func (p *Parser) PruneSkipRecords(pos int) { p.pruneSkipRecords(pos) }
 
 // recVals are the elements of a record: a list of the nodes of its walk, from the element at.
 type recVals struct {
-	list *valueimpl.Chunked[valueimpl.Node]
+	list *valueimpl.Chunked[*valueimpl.Node]
 	at   int
 }
 
 // valBytes returns the bytes of the chunk nodes of the elements of r that seen does not have, and adds
 // them to seen (recountSkipBytes).
 func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 {
-	return uint64(r.vals.list.Unseen(seen)) * ptrBytes
+	return r.vals.list.Unseen(seen).Bytes
 }
 
 // skipVals are the elements of a walk: the nodes of the engine's values, which the walk keeps as its own
@@ -50,7 +50,7 @@ func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 {
 type skipVals struct {
 	vals   []*valueimpl.Node
 	placed bool
-	list   *valueimpl.Chunked[valueimpl.Node]
+	list   *valueimpl.Chunked[*valueimpl.Node]
 }
 
 // valBegin resets the elements of the walk that begins.
@@ -78,11 +78,11 @@ func (w *skipWalk) valPlace(p *Parser, hit bool) {
 		return
 	}
 	own, made := valueimpl.NewChunkedCounted(w.vals.vals)
-	p.skipBytes += uint64(made.Entries) * ptrBytes
+	p.skipBytes += made.Bytes
 	list := own
 	if taken > 0 {
 		tail, cut := rn.list.SuffixCounted(rn.at, p.shift)
-		p.skipBytes += uint64(cut.Entries) * ptrBytes
+		p.skipBytes += cut.Bytes
 		list = p.joinNodes(own, tail)
 	}
 	w.vals.list = list
@@ -90,21 +90,21 @@ func (w *skipWalk) valPlace(p *Parser, hit bool) {
 }
 
 // joinNodes joins the chunked lists a and b, and counts the nodes that the join creates in skipBytes.
-func (p *Parser) joinNodes(a, b *valueimpl.Chunked[valueimpl.Node]) *valueimpl.Chunked[valueimpl.Node] {
+func (p *Parser) joinNodes(a, b *valueimpl.Chunked[*valueimpl.Node]) *valueimpl.Chunked[*valueimpl.Node] {
 	j, made := valueimpl.JoinCounted(a, b, p.shift)
-	p.skipBytes += uint64(made.Entries) * ptrBytes
+	p.skipBytes += made.Bytes
 	return j
 }
 
 // copySuffix is the mutant of SkipCopySuffix: the elements of the walk and the suffix of the record it
 // took are copied flat into a new list, and each element of the suffix copied is charged a unit.
-func (p *Parser) copySuffix(vals, tail []*valueimpl.Node) *valueimpl.Chunked[valueimpl.Node] {
+func (p *Parser) copySuffix(vals, tail []*valueimpl.Node) *valueimpl.Chunked[*valueimpl.Node] {
 	elems := append(append([]*valueimpl.Node(nil), vals...), tail...)
 	if p.controlled() {
 		p.Control.Charge(uint64(len(tail)))
 	}
 	list, made := valueimpl.NewChunkedCounted(elems)
-	p.skipBytes += uint64(made.Entries) * ptrBytes
+	p.skipBytes += made.Bytes
 	return list
 }
 
@@ -115,8 +115,9 @@ func (w *skipWalk) valLink(r *skipRecord, vi int) {
 	}
 }
 
-// valCap returns the capacity of the elements of the walk, which the memory limit counts.
-func (w *skipWalk) valCap() int { return cap(w.vals.vals) }
+// valStackBytes returns the size of the stacks that collect the elements of the walk, which the memory
+// limit counts.
+func (w *skipWalk) valStackBytes() uint64 { return uint64(cap(w.vals.vals)) * ptrBytes }
 
 // valEnd drops the elements of the walk that ended.
 func (w *skipWalk) valEnd() {

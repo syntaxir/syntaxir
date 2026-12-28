@@ -124,22 +124,22 @@ func TestSkipRunsShareElements(t *testing.T) {
 	}
 	// Counted once: the suffix adds only the nodes that the take made, not the shared ones.
 	seen := map[any]struct{}{}
-	wholeEntries := whole.Unseen(seen)
-	tailNew := tail.Unseen(seen)
+	wholeEntries := whole.Unseen(seen).Entries
+	tailNew := tail.Unseen(seen).Entries
 	if tailNew > cut.Entries {
 		t.Fatalf("the suffix adds %d entries to the whole list, the take made %d", tailNew, cut.Entries)
 	}
 	fresh := map[any]struct{}{}
-	tailAlone := tail.Unseen(fresh)
+	tailAlone := tail.Unseen(fresh).Entries
 	if tailNew >= tailAlone || tailNew+wholeEntries < tailAlone {
 		t.Fatalf("the suffix shares nothing with the whole list: %d new of %d entries", tailNew, tailAlone)
 	}
 	// A copy of the suffix holds new nodes for all its elements, so it adds more than the take.
 	copied, _ := valueimpl.NewChunkedCounted(append([]*valueimpl.Node(nil), ns[at:]...))
-	if n := copied.Unseen(map[any]struct{}{}); n == 0 {
+	if n := copied.Unseen(map[any]struct{}{}).Entries; n == 0 {
 		t.Fatalf("a copy of the suffix counts no entries")
 	}
-	copyNew := copied.Unseen(seen)
+	copyNew := copied.Unseen(seen).Entries
 	if copyNew <= tailNew {
 		t.Fatalf("a copy adds %d entries to the whole list, not more than the shared suffix's %d", copyNew, tailNew)
 	}
@@ -157,11 +157,11 @@ func TestUnseenCountsEachListOnce(t *testing.T) {
 	whole, _ := valueimpl.NewChunkedCounted(ns)
 	late, _ := whole.SuffixCounted(900, p.shift)
 	early, _ := whole.SuffixCounted(0, p.shift)
-	total := func(lists ...*valueimpl.Chunked[valueimpl.Node]) int {
+	total := func(lists ...*valueimpl.Chunked[*valueimpl.Node]) int {
 		seen := map[any]struct{}{}
 		n := 0
 		for _, l := range lists {
-			n += l.Unseen(seen)
+			n += l.Unseen(seen).Entries
 		}
 		return n
 	}

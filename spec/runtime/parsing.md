@@ -1335,6 +1335,8 @@ Besides what a record of a skip-run site holds, it holds
 
   Each created node has at most 32 entries and is a node of the result, so a
   take and a join are constant work. The linear-cost proof derives the bounds.
+  A leaf holds its own elements and no storage of the leaf it was cut from, so a
+  list keeps alive its own elements and no others.
 
   No read of the elements of a list within the parse materializes it: indexing,
   iteration, concatenation, a cast that checks the elements, a conversion, the
@@ -3603,7 +3605,8 @@ limit; generated TypeScript counts by a model of the sizes of its objects, as
 [Generated Parsers](generated-parsers.md) states.
 
 A chunk node of a list counts its entries once, when it is created, in the size
-model of its backend. A join and a take of a suffix count the nodes they create,
+model of its backend: an element of a leaf at the size of the slot that holds
+it, and a child of an inner node at the size of a reference. A join and a take of a suffix count the nodes they create,
 and each of them is a node of the result, so a node that several lists share
 counts once and no list counts per element of the lists that share it. The
 memory of a set of lists is the sum of the entries of the nodes that they reach,

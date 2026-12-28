@@ -64,7 +64,7 @@ func TestNodesEqualChunkDistances(t *testing.T) {
 		stored = append(stored, shiftLeaf(i, "x"))
 		moved = append(moved, shiftLeaf(i+7, "x"))
 	}
-	list := func(c *valueimpl.Chunked[valueimpl.Node], start, end int32) *valueimpl.Node {
+	list := func(c *valueimpl.Chunked[*valueimpl.Node], start, end int32) *valueimpl.Node {
 		d := new(valueimpl.NewData(valueimpl.ListKind, start, end, 0))
 		d.SetChunked(c)
 		return nodeOfData(d)

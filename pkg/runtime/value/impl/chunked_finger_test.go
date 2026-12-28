@@ -7,7 +7,7 @@ import (
 
 // checkFinger fails unless one finger on c reads the elements of want in order, then from the last to
 // the first, then at random, each at its distance: a finger reads right wherever its last read left it.
-func checkFinger(t *testing.T, c *Chunked[elem], want []eref) {
+func checkFinger(t *testing.T, c *Chunked[*elem], want []eref) {
 	t.Helper()
 	f := c.Finger()
 	if f.Len() != len(want) {
@@ -45,7 +45,7 @@ func TestFingerOutOfRange(t *testing.T) {
 			f.At(i)
 		}()
 	}
-	var empty *Chunked[elem]
+	var empty *Chunked[*elem]
 	f := empty.Finger()
 	if f.Len() != 0 {
 		t.Fatalf("the finger of an empty list has %d elements", f.Len())

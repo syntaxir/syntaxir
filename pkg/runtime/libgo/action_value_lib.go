@@ -49,7 +49,7 @@ func (s TItems) At(i int) any {
 	// The list of a typed walk is never shifted during the parse, so every element is at its own
 	// distance (typedShift).
 	x, _ := s.view.finger.At(i)
-	return *x
+	return x
 }
 
 // Slice returns the elements of s as a slice: s's own, or, for elements read in place, a new slice

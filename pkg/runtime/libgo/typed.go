@@ -669,7 +669,7 @@ func (n *TSeq) kidsLen() int {
 func (n *TSeq) kidAt(i int) any {
 	if c := n.lazyCell(); c != nil {
 		x, _ := c.list.Elem(i)
-		return *x
+		return x
 	}
 	return n.Kids[i]
 }
@@ -718,7 +718,7 @@ func chunkKids(c *valueimpl.Chunked[any]) []any {
 		if r.Dist != 0 {
 			typedShift(r.Node, r.Dist)
 		}
-		out = append(out, *r.Node)
+		out = append(out, r.Node)
 	}
 	return out
 }

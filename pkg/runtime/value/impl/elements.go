@@ -20,11 +20,11 @@ import (
 
 // Chunked returns the tree of the elements of d if d is a chunked list or list value, and nil
 // otherwise.
-func (d *Data[N]) Chunked() *Chunked[N] {
+func (d *Data[N]) Chunked() *Chunked[*N] {
 	if d.form() != formChunked {
 		return nil
 	}
-	return (*Chunked[N])(d.payload())
+	return (*Chunked[*N])(d.payload())
 }
 
 // IsBox reports whether d is a box node holding a value.
@@ -63,14 +63,14 @@ func (d *Data[N]) chunkedElem(i int) (*N, int32) { return d.Chunked().Elem(i) }
 
 // All returns the elements of d in order, with the index of each and the distance of its path: a chunked list in constant time
 // per element, where Elem takes time logarithmic in its length for each.
-func (d *Data[N]) All() iter.Seq2[int, Ref[N]] {
+func (d *Data[N]) All() iter.Seq2[int, Ref[*N]] {
 	if d.form() == formChunked {
 		return d.chunkedAll()
 	}
 	children := d.flat()
-	return func(yield func(int, Ref[N]) bool) {
+	return func(yield func(int, Ref[*N]) bool) {
 		for i, c := range children {
-			if !yield(i, Ref[N]{Node: c}) {
+			if !yield(i, Ref[*N]{Node: c}) {
 				return
 			}
 		}
@@ -78,17 +78,17 @@ func (d *Data[N]) All() iter.Seq2[int, Ref[N]] {
 }
 
 //go:noinline
-func (d *Data[N]) chunkedAll() iter.Seq2[int, Ref[N]] { return d.Chunked().All() }
+func (d *Data[N]) chunkedAll() iter.Seq2[int, Ref[*N]] { return d.Chunked().All() }
 
 // Backward returns the elements of d from the last to the first, with the index of each.
-func (d *Data[N]) Backward() iter.Seq2[int, Ref[N]] {
+func (d *Data[N]) Backward() iter.Seq2[int, Ref[*N]] {
 	if d.form() == formChunked {
 		return d.chunkedBackward()
 	}
 	children := d.flat()
-	return func(yield func(int, Ref[N]) bool) {
+	return func(yield func(int, Ref[*N]) bool) {
 		for i := len(children) - 1; i >= 0; i-- {
-			if !yield(i, Ref[N]{Node: children[i]}) {
+			if !yield(i, Ref[*N]{Node: children[i]}) {
 				return
 			}
 		}
@@ -96,12 +96,12 @@ func (d *Data[N]) Backward() iter.Seq2[int, Ref[N]] {
 }
 
 //go:noinline
-func (d *Data[N]) chunkedBackward() iter.Seq2[int, Ref[N]] { return d.Chunked().Backward() }
+func (d *Data[N]) chunkedBackward() iter.Seq2[int, Ref[*N]] { return d.Chunked().Backward() }
 
 // Cursor returns a cursor at the first element of d, which reads a flat or a chunked list alike.
-func (d *Data[N]) Cursor() ElemCursor[N] {
+func (d *Data[N]) Cursor() ElemCursor[*N] {
 	if d.form() != formChunked {
-		return ElemCursor[N]{leaf: d.flat()}
+		return ElemCursor[*N]{leaf: d.flat()}
 	}
 	return d.Chunked().Cursor()
 }
@@ -140,7 +140,7 @@ func (d *Data[N]) First() (*N, bool) {
 // MaterializeElems returns the elements of d as a slice: the node's own if they are flat, and a
 // new slice, built in time proportional to the length, if d is a chunked list, where an element
 // under a distance is the shift that shift makes of it.
-func (d *Data[N]) MaterializeElems(shift Shifter[N]) []*N {
+func (d *Data[N]) MaterializeElems(shift Shifter[*N]) []*N {
 	if d.form() != formChunked {
 		return d.flat()
 	}
@@ -150,7 +150,7 @@ func (d *Data[N]) MaterializeElems(shift Shifter[N]) []*N {
 // MaterializeElemsAt is MaterializeElems for d reached at the distance dist: each element is the
 // shift that shift makes of it under dist plus the distance its list places it at. At a distance
 // other than 0 the slice is new.
-func (d *Data[N]) MaterializeElemsAt(dist int32, shift Shifter[N]) []*N {
+func (d *Data[N]) MaterializeElemsAt(dist int32, shift Shifter[*N]) []*N {
 	if dist == 0 {
 		return d.MaterializeElems(shift)
 	}
@@ -163,7 +163,7 @@ func (d *Data[N]) MaterializeElemsAt(dist int32, shift Shifter[N]) []*N {
 // It reads the elements without the iterator of All: the body of a loop over that iterator is a
 // function value that the iterator keeps, which would hold shift and so make the caller allocate
 // the shifter it passes, on every call and also at the distance 0, where no element is shifted.
-func (d *Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[N]) []*N {
+func (d *Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[*N]) []*N {
 	if dist == 0 {
 		return d.AppendElems(dst, shift)
 	}
@@ -177,12 +177,12 @@ func (d *Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[N]) []*N {
 }
 
 //go:noinline
-func (d *Data[N]) chunkedAppendAt(dst []*N, dist int32, shift Shifter[N]) []*N {
+func (d *Data[N]) chunkedAppendAt(dst []*N, dist int32, shift Shifter[*N]) []*N {
 	return d.Chunked().AppendToAt(dst, dist, shift)
 }
 
 //go:noinline
-func (d *Data[N]) chunkedAppend(dst []*N, shift Shifter[N]) []*N {
+func (d *Data[N]) chunkedAppend(dst []*N, shift Shifter[*N]) []*N {
 	c := d.Chunked()
 	if dst == nil {
 		dst = make([]*N, 0, c.Len())
@@ -200,7 +200,7 @@ func (d *Data[N]) SetElems(elems []*N) {
 // SetChunked makes c the elements of the list or list value d, replacing those it held. An empty
 // c makes them flat and empty. It panics if d is not a list or a list value, or if c has more than
 // MaxLen elements.
-func (d *Data[N]) SetChunked(c *Chunked[N]) {
+func (d *Data[N]) SetChunked(c *Chunked[*N]) {
 	if s := ShapeOfKind(d.kind, d.Terminal()); s != ShapeList && s != ShapeListValue {
 		panic("valueimpl: a chunked list in a node that is not a list")
 	}
@@ -236,7 +236,7 @@ func (d Data[N]) WithElems(elems []*N) Data[N] {
 // form src holds them, sharing the slice or the tree. d is chunked only if src is and d is a list
 // or a list value; a node of another shape gets the elements of a chunked src as a new flat slice,
 // as MaterializeElems makes it with shift.
-func (d *Data[N]) InitElemsOf(src *Data[N], shift Shifter[N]) {
+func (d *Data[N]) InitElemsOf(src *Data[N], shift Shifter[*N]) {
 	if src.form() != formChunked {
 		d.InitElems(src.flat())
 		return
@@ -248,7 +248,7 @@ func (d *Data[N]) InitElemsOf(src *Data[N], shift Shifter[N]) {
 // enough to be inlined.
 //
 //go:noinline
-func (d *Data[N]) initChunkedOf(src *Data[N], shift Shifter[N]) {
+func (d *Data[N]) initChunkedOf(src *Data[N], shift Shifter[*N]) {
 	if s := ShapeOfKind(d.kind, d.Terminal()); s == ShapeList || s == ShapeListValue {
 		d.setPayload(formChunked, src.payload(), src.n, 0)
 		return
@@ -258,7 +258,7 @@ func (d *Data[N]) initChunkedOf(src *Data[N], shift Shifter[N]) {
 
 // AppendElems appends the elements of d to dst in order, as MaterializeElems makes them with
 // shift.
-func (d *Data[N]) AppendElems(dst []*N, shift Shifter[N]) []*N {
+func (d *Data[N]) AppendElems(dst []*N, shift Shifter[*N]) []*N {
 	if d.form() != formChunked {
 		return append(dst, d.flat()...)
 	}
@@ -269,7 +269,7 @@ func (d *Data[N]) AppendElems(dst []*N, shift Shifter[N]) []*N {
 // and by a new path in the tree if d is a chunked list, whose chunks other lists may share, where
 // shift makes the shift of x under the distance of the path. It panics if i is out of the range
 // [0, Len()).
-func (d *Data[N]) SetElem(i int, x *N, shift Shifter[N]) {
+func (d *Data[N]) SetElem(i int, x *N, shift Shifter[*N]) {
 	if d.form() != formChunked {
 		d.flat()[i] = x
 		return
@@ -278,6 +278,6 @@ func (d *Data[N]) SetElem(i int, x *N, shift Shifter[N]) {
 }
 
 //go:noinline
-func (d *Data[N]) chunkedSet(i int, x *N, shift Shifter[N]) {
+func (d *Data[N]) chunkedSet(i int, x *N, shift Shifter[*N]) {
 	d.setPayload(formChunked, unsafe.Pointer(d.Chunked().With(i, x, shift)), d.n, 0)
 }

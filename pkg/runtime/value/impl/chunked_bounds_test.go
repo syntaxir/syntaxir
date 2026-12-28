@@ -8,23 +8,23 @@ import (
 // sharedChunked returns a list of height h whose nodes share one physical node per level, so that
 // heights up to 7 have the logical size of the list of the bound without its storage. The inner
 // nodes hold 16 children and the root 2; each leaf holds 16 elements.
-func sharedChunked(h int) *Chunked[elem] {
+func sharedChunked(h int) *Chunked[*elem] {
 	leaf := make([]*elem, chunkMin)
 	for k := range leaf {
 		leaf[k] = &elem{v: k}
 	}
-	n := newLeaf(nil, leaf)
+	n := newLeaf(nil, leaf, nil)
 	for range h {
-		kids := make([]*chunkNode[elem], chunkMin)
+		kids := make([]*chunkNode[*elem], chunkMin)
 		for k := range kids {
 			kids[k] = n
 		}
 		n = newInner(kids)
 	}
 	if h > 0 {
-		n = newInner([]*chunkNode[elem]{n.kids[0], n.kids[0]})
+		n = newInner([]*chunkNode[*elem]{n.kids[0], n.kids[0]})
 	}
-	return &Chunked[elem]{root: n, height: h}
+	return &Chunked[*elem]{root: n, height: h}
 }
 
 // splitBound is the number of nodes that Split creates at height h: 4h+2, with only the nodes it
@@ -55,7 +55,7 @@ func TestChunkedNodeBounds(t *testing.T) {
 			}
 			l, r, madeS := c.SplitCounted(at, shiftElem)
 			created := madeS.Nodes
-			if reach := fresh([]*Chunked[elem]{c}, []*Chunked[elem]{l, r}); created != reach {
+			if reach := fresh([]*Chunked[*elem]{c}, []*Chunked[*elem]{l, r}); created != reach {
 				t.Fatalf("Split(%d) at height %d creates %d nodes, %d of them reachable from its results", at, h, created, reach)
 			}
 			if created > splitBound(h) {
@@ -63,7 +63,7 @@ func TestChunkedNodeBounds(t *testing.T) {
 			}
 			maxSplit = max(maxSplit, created)
 			tail, madeT := c.SuffixCounted(at, shiftElem)
-			if reach := fresh([]*Chunked[elem]{c}, []*Chunked[elem]{tail}); madeT.Nodes != reach {
+			if reach := fresh([]*Chunked[*elem]{c}, []*Chunked[*elem]{tail}); madeT.Nodes != reach {
 				t.Fatalf("SuffixCounted(%d) at height %d creates %d nodes, %d of them reachable from its result", at, h, madeT.Nodes, reach)
 			}
 			if madeT.Nodes > suffixBound(h) {
@@ -73,14 +73,14 @@ func TestChunkedNodeBounds(t *testing.T) {
 			if l != nil && r != nil {
 				for g := 0; g <= 7; g++ {
 					other := sharedChunked(g)
-					for _, pair := range [][2]*Chunked[elem]{{l, other}, {other, r}} {
+					for _, pair := range [][2]*Chunked[*elem]{{l, other}, {other, r}} {
 						j, madeJ := JoinCounted(pair[0], pair[1], shiftElem)
 						jc := madeJ.Nodes
 						d := height(pair[0]) - height(pair[1])
 						if d < 0 {
 							d = -d
 						}
-						if reach := fresh(pair[:], []*Chunked[elem]{j}); jc != reach {
+						if reach := fresh(pair[:], []*Chunked[*elem]{j}); jc != reach {
 							t.Fatalf("Join at heights %d and %d creates %d nodes, %d reachable", height(pair[0]), height(pair[1]), jc, reach)
 						}
 						if jc > joinBound(d) {
@@ -114,14 +114,14 @@ func TestChunkedSplitContents(t *testing.T) {
 // chainedSplit is the split that the list had before the O(height) split: at each level it joins the
 // parts on each side with the parts from below, which makes up to 2h^2+10h+2 nodes. It is the mutant
 // that the bound test must reject.
-func chainedSplit(made *Made, c *Chunked[elem], i int, shift Shifter[elem]) (*Chunked[elem], *Chunked[elem]) {
+func chainedSplit(made *Made, c *Chunked[*elem], i int, shift Shifter[*elem]) (*Chunked[*elem], *Chunked[*elem]) {
 	return chainedSplitAt(made, sub[elem]{c.root, c.dist}, c.height, i, shift)
 }
 
-func chainedSplitAt(made *Made, s sub[elem], height, i int, shift Shifter[elem]) (*Chunked[elem], *Chunked[elem]) {
+func chainedSplitAt(made *Made, s sub[elem], height, i int, shift Shifter[*elem]) (*Chunked[*elem], *Chunked[*elem]) {
 	n := s.n
 	if n.kids == nil {
-		return chunkedOf(newLeaf(made, n.elems[:i:i]), 0, s.d), chunkedOf(newLeaf(made, n.elems[i:]), 0, s.d)
+		return chunkedOf(newLeaf(made, n.elems[:i], nil), 0, s.d), chunkedOf(newLeaf(made, n.elems[i:], nil), 0, s.d)
 	}
 	ks := subs(n, s.d)
 	j := 0
@@ -129,7 +129,7 @@ func chainedSplitAt(made *Made, s sub[elem], height, i int, shift Shifter[elem])
 		i -= ks[j].n.size
 		j++
 	}
-	var left, right *Chunked[elem]
+	var left, right *Chunked[*elem]
 	if i > 0 {
 		left, right = chainedSplitAt(made, ks[j], height-1, i, shift)
 	} else {
@@ -138,7 +138,7 @@ func chainedSplitAt(made *Made, s sub[elem], height, i int, shift Shifter[elem])
 	return join(made, chainedOfKids(made, ks[:j], height, s.d), left, shift), join(made, right, chainedOfKids(made, ks[j+1:], height, s.d), shift)
 }
 
-func chainedOfKids(made *Made, kids []sub[elem], height int, base int32) *Chunked[elem] {
+func chainedOfKids(made *Made, kids []sub[elem], height int, base int32) *Chunked[*elem] {
 	switch len(kids) {
 	case 0:
 		return nil
