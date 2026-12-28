@@ -118,12 +118,12 @@ func tl0(a *tslabs, v any) []*types.Line {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Line{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Line{}
+		}
 	}
-	kids := n.TItems()
-	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
+	for i, c := range n.Kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Line](c)
 	}
@@ -1074,6 +1074,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_8235c66f38fd80eb
+const _ = types.SXIRSchema_75e57c36df5c90c4
 
 const _ = rt.Protocol79

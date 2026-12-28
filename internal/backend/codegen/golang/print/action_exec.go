@@ -68,10 +68,22 @@ func (g *Generator) typedActionStmts(i int, start, scratch string) (string, stri
 
 // siteBody prints the body of the function f of the Action module m.
 func (g *Generator) siteBody(m *code.Module, f *code.Func, s *check.Scope, locals map[string]string) string {
-	res := Body(m, f, g.actionTarget(s, locals), nil)
+	res := Body(m, f, g.actionTarget(s, locals, g.viewsItems(f)), nil)
 	g.LoweredActions++
 	return res.Text
 }
+
+// viewsItems reports whether the loops of the action expression f read the elements of a list in place
+// (libgo.ActionView): a failure in one ends a predicate or a binding and not the parse, so many of them may begin over
+// a list that the run sites of the grammar share, and none may copy it first.
+func (g *Generator) viewsItems(f *code.Func) bool {
+	at := action.SiteOf(f)
+	return at != nil && (at.Kind == action.SitePred || at.Kind == action.SiteBind) && len(g.Exec.IR.M.RunLists) != 0
+}
+
+// viewExports are the functions of ActionExports over the elements of a list for a loop that reads them in place
+// (viewsItems).
+var viewExports = map[string]string{"items": "ActionItemsView", "itemAt": "ActionViewAt", "enter": "ActionEnterView"}
 
 // leaf returns the expression that reads the capture (or, if variable is set, the variable) name of
 // an action: a local that holds it (a parameter or $lhs, $rhs and $op, which may hold boxes that
@@ -91,11 +103,11 @@ func (g *Generator) leaf(name string, variable bool, s *check.Scope, locals map[
 }
 
 // actionTarget returns the Go implementation of the operations of a lowered action expression whose leaves the scope
-// s and the locals resolve.
-func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Target {
+// s and the locals resolve. With views, the elements that a loop visits are read in place (viewsItems).
+func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views bool) *Target {
 	handles := map[string]string{exec.Datum: "any", action.Fail: "any", action.Str: "string", action.Name: "string",
 		action.Act: "*" + g.ctxType(), action.FType: "*FieldType", action.NodeType: g.pick("*nodeTypeKinds", "uint16"),
-		action.Seq: g.pick("Items", "TItems"), action.Obj: g.pick("*StoredNode", "TVal"), action.Operand: "TOperand"}
+		action.Seq: g.pick("[]*StoredNode", "[]any"), action.Obj: g.pick("*StoredNode", "TVal"), action.Operand: "TOperand"}
 	return &Target{
 		Control: g.params.Control,
 		Handle:  func(name string) string { return handles[name] },
@@ -103,6 +115,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 			n, ok := ActionExports[name]
 			if !ok {
 				panic("gogen: the library does not export the composition " + name)
+			}
+			if view, ok := viewExports[name]; ok && views {
+				n = view
 			}
 			if g.Logical && name == "hull" {
 				// The list or tuple built counts one unit for each element.
@@ -134,6 +149,10 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				n := a[0] + ".Len()"
 				if len(a) > 1 {
 					n = a[len(a)-1] + ".End-" + a[0] + ".Start"
+				}
+				if g.typedGen.held(g.listType(list).Elem) {
+					// The elements are values of the parse, which the conversion of the result converts.
+					return fmt.Sprintf("%s.%s.Take(p.NewVals(%s), %s.Start)", g.scratch, g.stackOf(list), n, a[0])
 				}
 				return fmt.Sprintf("%s.%s.Take(astSlice(&%[1]s.%[3]sChunk, %[4]s), %[5]s.Start)", g.scratch, g.stackOf(list), g.listName(list), n, a[0])
 			case tval.OpNew:
@@ -178,7 +197,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 			case "action.kids":
 				return "len(c.P.KidStack)"
 			case action.OpActionElemsAbove:
-				return g.pick("ItemsOf(", "TItemsOf(") + "c.P.Kids(" + a[0] + "))"
+				return "c.P.Kids(" + a[0] + ")"
 			case "units.add":
 				if g.scratch != "" {
 					return "p.UnitsSized(" + a[0] + ")" // the function opens no context
@@ -194,12 +213,18 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				// Only the visits of logical units step (ActionOptions.Visits): each is one unit.
 				return "c.P.Units++"
 			case "seq.len":
-				return a[0] + ".Len()"
+				if views {
+					return a[0] + ".Len()"
+				}
+				return "len(" + a[0] + ")"
 			case "val.unbox":
 				// A parameter may hold a box, which stands for its value.
 				return g.pick("UnboxValue(", "(") + a[0] + ")"
 			case action.OpActionKeep:
-				return fmt.Sprintf("c.P.KidStack = append(c.P.KidStack, %s.At(%s))", a[0], a[1])
+				if views {
+					return "c.P.ActionKeepView(" + a[0] + ", " + a[1] + ")"
+				}
+				return fmt.Sprintf("c.P.KidStack = append(c.P.KidStack, %s[%s])", a[0], a[1])
 			case action.OpActionFieldOperand:
 				return fmt.Sprintf("c.ActionFieldOperand(%s, %q)", a[0], c.Imm.(string))
 			case action.OpActionOperand:
@@ -215,6 +240,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				}
 				return "(" + strings.Join(eqs, " || ") + ")"
 			case action.OpActionCopyList:
+				if views {
+					a = []string{"c.P.ActionViewSlice(" + a[0] + ")"}
+				}
 				return g.pick("any(c."+g.pickLogical("NewList")+"(", "(c."+g.pickLogical("NewList")+"(") + a[0] + "))"
 			case action.OpActionStruct:
 				t := c.Imm.(action.New)
@@ -269,7 +297,10 @@ func loweredActionNames() []string {
 	for _, n := range ActionExports {
 		names = append(names, n)
 	}
-	return names
+	for _, n := range viewExports {
+		names = append(names, n)
+	}
+	return append(names, "ActionKeepView", "ActionViewSlice")
 }
 
 // structKind returns the name of the package variable that holds the kind, with its layout, of the

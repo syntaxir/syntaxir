@@ -70,6 +70,8 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple2[*types.TNode[[]*types.TNode
 		out := &types.TNode[types.Tuple2[*types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]], *types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]]]{Span: x.Span}
 		out.Value = tv2(a, x)
 		return out
+	case *rt.TRun:
+		return tv1(a, rt.TFlat(x))
 	case *rt.TError:
 		return nil
 	case rt.TVal:
@@ -92,10 +94,12 @@ func tv2(a *tslabs, v any) types.Tuple2[*types.TNode[[]*types.TNode[types.Tuple1
 	var out types.Tuple2[*types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]], *types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]]
 	x, _ := v.(*rt.TSeq)
 	if x == nil {
-		return out
+		if x = rt.TFlat(v); x == nil {
+			return out
+		}
 	}
-	out.E0 = tv3(a, rt.TKid(x.TKids(), 0))
-	out.E1 = tv4(a, rt.TKid(x.TKids(), 1))
+	out.E0 = tv3(a, rt.TKid(x.Kids, 0))
+	out.E1 = tv4(a, rt.TKid(x.Kids, 1))
 	return out
 }
 
@@ -109,6 +113,8 @@ func tv3(a *tslabs, v any) *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode
 		out := &types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]{Span: x.Span}
 		out.Value = tl0(a, x)
 		return out
+	case *rt.TRun:
+		return tv3(a, rt.TFlat(x))
 	case *rt.TError:
 		return nil
 	case rt.TVal:
@@ -136,6 +142,8 @@ func tv4(a *tslabs, v any) *types.TNode[types.Tuple2[*types.TNode[string], *type
 		out := &types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]{Span: x.Span}
 		out.Value = tv5(a, x)
 		return out
+	case *rt.TRun:
+		return tv4(a, rt.TFlat(x))
 	case *rt.TError:
 		return nil
 	case rt.TVal:
@@ -158,10 +166,12 @@ func tv5(a *tslabs, v any) types.Tuple2[*types.TNode[string], *types.TNode[[]*ty
 	var out types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]
 	x, _ := v.(*rt.TSeq)
 	if x == nil {
-		return out
+		if x = rt.TFlat(v); x == nil {
+			return out
+		}
 	}
-	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.TKids(), 0)))
-	out.E1 = tv3(a, rt.TKid(x.TKids(), 1))
+	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 0)))
+	out.E1 = tv3(a, rt.TKid(x.Kids, 1))
 	return out
 }
 
@@ -172,12 +182,12 @@ func tl0(a *tslabs, v any) []*types.TNode[types.Tuple1[*types.TNode[string]]] {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.TNode[types.Tuple1[*types.TNode[string]]]{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.TNode[types.Tuple1[*types.TNode[string]]]{}
+		}
 	}
-	kids := n.TItems()
-	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
+	for i, c := range n.Kids {
 		a.spend()
 		out[i] = tv6(a, c)
 	}
@@ -199,6 +209,8 @@ func tv7(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[string]]] {
 		out := &types.TNode[types.Tuple1[*types.TNode[string]]]{Span: x.Span}
 		out.Value = tv8(a, x)
 		return out
+	case *rt.TRun:
+		return tv7(a, rt.TFlat(x))
 	case *rt.TError:
 		return nil
 	case rt.TVal:
@@ -221,9 +233,11 @@ func tv8(a *tslabs, v any) types.Tuple1[*types.TNode[string]] {
 	var out types.Tuple1[*types.TNode[string]]
 	x, _ := v.(*rt.TSeq)
 	if x == nil {
-		return out
+		if x = rt.TFlat(v); x == nil {
+			return out
+		}
 	}
-	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.TKids(), 0)))
+	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 0)))
 	return out
 }
 

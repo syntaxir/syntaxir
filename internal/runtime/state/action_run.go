@@ -13,13 +13,59 @@ import (
 type actionRegs struct {
 	a []any
 	n []int
-	s []Items
+	s [][]*valueimpl.Node
 	t []string
+	// lists holds, for a register of s that is empty, the list whose elements it stands for and that is read in place,
+	// because gathering them would copy them (elemsGathered). It is empty until an evaluation reads such a list.
+	lists []*valueimpl.Node
+	one   [1]*valueimpl.Node // the element of a list that is read in place, for enter
+}
+
+// setList makes n, or no list if nil, the list of the register i of the evaluation whose registers are s.
+func (r *actionRegs) setList(s [][]*valueimpl.Node, i int32, n *valueimpl.Node) {
+	k := len(r.s) - len(s) + int(i)
+	if k >= len(r.lists) {
+		if n == nil {
+			return
+		}
+		r.lists = append(r.lists, make([]*valueimpl.Node, k+1-len(r.lists))...)
+	}
+	r.lists[k] = n
+}
+
+// list returns the list of the register i of the evaluation whose registers are s, or nil.
+func (r *actionRegs) list(s [][]*valueimpl.Node, i int32) *valueimpl.Node {
+	if k := len(r.s) - len(s) + int(i); k < len(r.lists) {
+		return r.lists[k]
+	}
+	return nil
+}
+
+// seqLen returns the number of elements of the register i of s.
+func (r *actionRegs) seqLen(s [][]*valueimpl.Node, i int32) int {
+	if k := len(s[i]); k != 0 {
+		return k
+	}
+	if x := r.list(s, i); x != nil {
+		return nodeCount(x)
+	}
+	return 0
+}
+
+// seqAll returns the elements of the register i of s, for a reader of all of them.
+func (p *Parser) seqAll(s [][]*valueimpl.Node, i int32) []*valueimpl.Node {
+	if len(s[i]) == 0 {
+		if x := p.actionExprs.list(s, i); x != nil {
+			return p.nodeElems(x)
+		}
+	}
+	return s[i]
 }
 
 func (r *actionRegs) bytes() uint64 {
 	return uint64(cap(r.a))*anyBytes + uint64(cap(r.n))*intBytes +
-		uint64(cap(r.s))*uint64(unsafe.Sizeof(Items{})) + uint64(cap(r.t))*uint64(unsafe.Sizeof(""))
+		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof("")) +
+		uint64(cap(r.lists))*uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 }
 
 // growRegs extends s by n registers. The registers above the tops are zero: Eval clears what it
@@ -44,6 +90,10 @@ func (t *ActionProgram) Eval(c *EvalCtx) (any, error) {
 	clear(a)
 	clear(s)
 	clear(ts)
+	if len(r.lists) > sb {
+		clear(r.lists[sb:])
+		r.lists = r.lists[:sb]
+	}
 	r.a, r.n, r.s, r.t = r.a[:ab], r.n[:nb], r.s[:sb], r.t[:tb]
 	return v, err
 }
@@ -69,7 +119,7 @@ func b2i(b bool) int {
 	return 0
 }
 
-func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []Items, ts []string) (any, error) {
+func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node, ts []string) (any, error) {
 	p := c.P
 	code := t.Code
 	var err error
@@ -87,6 +137,9 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []Items, ts []string
 			n[in.Dst] = n[in.A]
 		case TMoveS:
 			s[in.Dst] = s[in.A]
+			if r := &p.actionExprs; len(r.lists) != 0 {
+				r.setList(s, in.Dst, r.list(s, in.A))
+			}
 		case TMoveT:
 			ts[in.Dst] = ts[in.A]
 		case TCap:
@@ -164,11 +217,24 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []Items, ts []string
 				return nil, err
 			}
 		case TAbove:
-			s[in.Dst] = ItemsOf(p.ElemsAbove(n[in.A]))
+			s[in.Dst] = p.ElemsAbove(n[in.A])
+			if r := &p.actionExprs; len(r.lists) != 0 {
+				r.setList(s, in.Dst, nil)
+			}
 		case THull:
-			p.countUnits(s[in.A].Len())
-			a[in.Dst] = p.actionHull(c, in.B != 0, s[in.A])
+			kids := p.seqAll(s, in.A)
+			p.countUnits(len(kids))
+			a[in.Dst] = p.actionHull(c, in.B != 0, kids)
 		case TItems:
+			if x, ok := a[in.A].(*valueimpl.Node); ok && x != nil && !elemsGathered(x) {
+				// A loop over the elements may end at any of them, and many may read one list: it is read in place.
+				s[in.Dst] = nil
+				p.actionExprs.setList(s, in.Dst, x)
+				continue
+			}
+			if r := &p.actionExprs; len(r.lists) != 0 {
+				r.setList(s, in.Dst, nil)
+			}
 			if s[in.Dst], err = p.actionItems(t.Names[in.B], a[in.A]); err != nil {
 				return nil, err
 			}
@@ -176,16 +242,27 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []Items, ts []string
 			// The loader cannot prove the index (it is not a loop index in general), so the module may hold a
 			// wrong one, and the parse ends with the error of invalid bytecode. The check is here and not in
 			// actionItemAt, which the generated parsers also use, from code that the compiler made.
-			if i := n[in.B]; uint(i) >= uint(s[in.A].Len()) {
-				p.Fail("invalid bytecode: ITEMAT at %d: index %d of %d elements", pc, i, s[in.A].Len())
+			if i := n[in.B]; uint(i) >= uint(len(s[in.A])) {
+				if x := p.actionExprs.list(s, in.A); x != nil && uint(i) < uint(nodeCount(x)) {
+					if in.C != 0 {
+						i = nodeCount(x) - 1 - i
+					}
+					a[in.Dst] = nodes.UnboxNode(p.nodeItem(x, i))
+					continue
+				}
+				p.Fail("invalid bytecode: ITEMAT at %d: index %d of %d elements", pc, i, p.actionExprs.seqLen(s, in.A))
 			}
 			a[in.Dst] = p.actionItemAt(s[in.A], n[in.B], in.C != 0)
 		case TSeqLen:
-			n[in.Dst] = s[in.A].Len()
+			n[in.Dst] = p.actionExprs.seqLen(s, in.A)
 		case TStep:
 			p.Spend()
 		case TKeep:
-			p.KidStack = append(p.KidStack, s[in.A].At(n[in.B]))
+			if x := p.actionExprs.list(s, in.A); x != nil {
+				p.KidStack = append(p.KidStack, p.nodeItem(x, n[in.B]))
+				continue
+			}
+			p.KidStack = append(p.KidStack, s[in.A][n[in.B]])
 		case TFilter:
 			var b bool
 			if b, err = p.actionFilterKeep(a[in.A]); err != nil {
@@ -194,8 +271,9 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []Items, ts []string
 			n[in.Dst] = b2i(b)
 		case TCopy:
 			// The elements that map visits and those of the list that it builds.
-			p.countUnits(2 * s[in.A].Len())
-			a[in.Dst] = c.NewList(s[in.A])
+			items := p.seqAll(s, in.A)
+			p.countUnits(2 * len(items))
+			a[in.Dst] = c.NewList(items)
 		case TStruct:
 			st := &t.Structs[in.A]
 			a[in.Dst] = p.NewStruct(st.Kind, st.Fields)
@@ -216,7 +294,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []Items, ts []string
 				pc = int(in.Dst) - 1
 			}
 		case TLoop:
-			n[in.C], n[in.B] = s[in.A].Len(), 0
+			n[in.C], n[in.B] = p.actionExprs.seqLen(s, in.A), 0
 			if n[in.C] == 0 {
 				pc = int(in.Dst) - 1
 			}
@@ -226,6 +304,13 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []Items, ts []string
 				pc = int(in.Dst) - 1
 			}
 		case TEnter:
+			if x := p.actionExprs.list(s, in.A); x != nil {
+				one := &p.actionExprs.one
+				one[0] = p.nodeItem(x, n[in.B])
+				n[in.Dst], n[in.C] = p.actionEnter(c, one[:], 0)
+				one[0] = nil
+				continue
+			}
 			n[in.Dst], n[in.C] = p.actionEnter(c, s[in.A], n[in.B])
 		case TLeave:
 			c.setSpan(n[in.A], n[in.B])

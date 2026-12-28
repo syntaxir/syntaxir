@@ -208,27 +208,13 @@ func (v *ArrayLit) TSetFresh(bool)          {}
 func (v *ArrayLit) TField(name string) (any, bool) {
 	switch name {
 	case "Elems":
-		if v.Elems == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Elems == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Elems))
-			for i, x := range v.Elems {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *ArrayLit) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Elems":
-		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -244,9 +230,9 @@ func (v *Assign) TSetFresh(bool)          {}
 func (v *Assign) TField(name string) (any, bool) {
 	switch name {
 	case "Target":
-		return rt.TBack(SXIRHooks, v.Target), true
+		return nil, true
 	case "Value":
-		return rt.TBack(SXIRHooks, v.Value), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -268,11 +254,11 @@ func (v *Binary) TSetFresh(bool)          {}
 func (v *Binary) TField(name string) (any, bool) {
 	switch name {
 	case "Left":
-		return rt.TBack(SXIRHooks, v.Left), true
+		return nil, true
 	case "Op":
 		return rt.TBack(SXIRHooks, v.Op), true
 	case "Right":
-		return rt.TBack(SXIRHooks, v.Right), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -294,27 +280,13 @@ func (v *Block) TSetFresh(bool)          {}
 func (v *Block) TField(name string) (any, bool) {
 	switch name {
 	case "Body":
-		if v.Body == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Body == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Body))
-			for i, x := range v.Body {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Block) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Body":
-		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -330,29 +302,15 @@ func (v *Call) TSetFresh(bool)          {}
 func (v *Call) TField(name string) (any, bool) {
 	switch name {
 	case "Fn":
-		return rt.TBack(SXIRHooks, v.Fn), true
+		return nil, true
 	case "Args":
-		if v.Args == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Args == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Args))
-			for i, x := range v.Args {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Call) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Args":
-		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -368,11 +326,11 @@ func (v *Cond) TSetFresh(bool)          {}
 func (v *Cond) TField(name string) (any, bool) {
 	switch name {
 	case "Cond":
-		return rt.TBack(SXIRHooks, v.Cond), true
+		return nil, true
 	case "Then":
-		return rt.TBack(SXIRHooks, v.Then), true
+		return nil, true
 	case "Else":
-		return rt.TBack(SXIRHooks, v.Else), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -394,7 +352,7 @@ func (v *ExprStmt) TSetFresh(bool)          {}
 func (v *ExprStmt) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -418,34 +376,15 @@ func (v *Func) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Params":
-		if v.Params == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Params == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Params))
-			for i, x := range v.Params {
-				kids[i] = tb0(x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	case "Body":
-		if v.Body == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Body), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Func) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Params":
-		return c.NewList(rt.TItems{}), true
-	case "Body":
-		return c.MadeOf(new(Block)), true
 	}
 	return nil, false
 }
@@ -461,22 +400,17 @@ func (v *If) TSetFresh(bool)          {}
 func (v *If) TField(name string) (any, bool) {
 	switch name {
 	case "Cond":
-		return rt.TBack(SXIRHooks, v.Cond), true
+		return nil, true
 	case "Then":
-		if v.Then == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Then), true
+		return nil, true
 	case "Else":
-		return rt.TBack(SXIRHooks, v.Else), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *If) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Then":
-		return c.MadeOf(new(Block)), true
 	}
 	return nil, false
 }
@@ -492,9 +426,9 @@ func (v *Index) TSetFresh(bool)          {}
 func (v *Index) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Index":
-		return rt.TBack(SXIRHooks, v.Index), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -518,7 +452,7 @@ func (v *Let) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Value":
-		return rt.TBack(SXIRHooks, v.Value), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -540,7 +474,7 @@ func (v *Member) TSetFresh(bool)          {}
 func (v *Member) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Name":
 		return tb0(v.Name), true
 	}
@@ -564,27 +498,13 @@ func (v *Program) TSetFresh(bool)          {}
 func (v *Program) TField(name string) (any, bool) {
 	switch name {
 	case "Body":
-		if v.Body == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Body == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Body))
-			for i, x := range v.Body {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Program) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Body":
-		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -600,7 +520,7 @@ func (v *Return) TSetFresh(bool)          {}
 func (v *Return) TField(name string) (any, bool) {
 	switch name {
 	case "Value":
-		return rt.TBack(SXIRHooks, v.Value), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -624,7 +544,7 @@ func (v *Unary) TField(name string) (any, bool) {
 	case "Op":
 		return rt.TBack(SXIRHooks, v.Op), true
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -646,20 +566,15 @@ func (v *While) TSetFresh(bool)          {}
 func (v *While) TField(name string) (any, bool) {
 	switch name {
 	case "Cond":
-		return rt.TBack(SXIRHooks, v.Cond), true
+		return nil, true
 	case "Body":
-		if v.Body == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Body), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *While) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Body":
-		return c.MadeOf(new(Block)), true
 	}
 	return nil, false
 }
@@ -713,7 +628,7 @@ func tb3(v *String) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [5]uint16
 
-// SXIRSchema_0f593caedd510c34 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_fa66cc0b5b578f51 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_0f593caedd510c34 = 0
+const SXIRSchema_fa66cc0b5b578f51 = 0

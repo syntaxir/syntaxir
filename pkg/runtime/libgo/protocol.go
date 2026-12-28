@@ -33,7 +33,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol79 is declared because the library implements protocol version 79. Version 79 lets a walk of
 // a Node parse end in a list node that shares the chunked list of the walk and of the record it took
 // (flow.skipList, SkipList), in place of a flat child list, and the node representation of valueimpl
-// is that of version 57, which holds the chunked lists of walks. Version 78 adds
+// is that of version 57, which holds the chunked lists of walks. A typed walk that shares its list ends in
+// a TRun, which TFlat reads as a list of its own; ListCheck checks the length of a list that an action is
+// about to build; and TConversion makes the lists of the structs that a result reaches, whose values in
+// the parse are boxes (TBox) where a field can hold a shared list. Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
 // lends the stacks of an earlier parse to the storage of the typed values and keeps them after it.

@@ -172,6 +172,11 @@ func coreModule(prog Program, origin, project bool, control *cancel.Control, dec
 			b.m.Types[name] = k.ResolveNamed(name, ast.Pos{})
 		}
 		b.m.Statics = statics(b.m.Rules, in.Types, k)
+		for i, t := range b.m.RunLists {
+			if t, ok := t.(types.Ty); ok {
+				b.m.RunLists[i] = valueOf(t, ruleTypes(b.m.Rules))
+			}
+		}
 	}
 	if in.Vars != nil {
 		for _, d := range in.Vars.List {
@@ -887,6 +892,13 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 	if !stream {
 		n.Run = b.prog.RunSite(e)
 		n.RunEnvFree = n.Run != 0 && b.prog.EnvFree(n.Run)
+		if n.Run != 0 && build && field == "" && b.rec != nil {
+			var elem core.Type
+			if t, ok := b.rec.RepeatElems[e]; ok {
+				elem = t
+			}
+			b.m.RunLists = append(b.m.RunLists, elem)
+		}
 	}
 	// A skip-run site is never resumed, nor is a value-free repetition of one character outside a
 	// stream, which matches as a scan. A projected repetition is resumed as the repetition it was

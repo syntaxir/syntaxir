@@ -11,8 +11,8 @@ import (
 )
 
 // elemsNew returns the call of the constructor of the final struct t whose fields of a bit of t.Elems are given
-// as the elements of a list (go-list-fields), with the arguments a. A field that is a list and keeps no range
-// converts the elements (elemsField), in the constructor tmk_T_eM of the mask M of such fields, which elemCtors
+// as the elements of a list (go-list-fields), with the arguments a. A list field without a range takes the
+// elements (elemsField), in the constructor tmk_T_eM of the mask M of such fields, which elemCtors
 // records for typedLib; any other field takes the list value of its elements, made as hull makes it but charging
 // nothing, since the lowering charged the units where the elements were made.
 func (t *TypedGen) elemsNew(n action.New, a []string) string {
@@ -43,11 +43,11 @@ func (t *TypedGen) elemsNew(n action.New, a []string) string {
 	return fmt.Sprintf("tmk_%s_e%x(%s)", n.Type, direct, strings.Join(append([]string{"c"}, args...), ", "))
 }
 
-// elemsField reports whether the field name of type x converts from the elements of a list: it is a list,
-// whose converter (tlistOrder) takes the elements, and the struct keeps no range of it.
+// elemsField reports whether the constructor takes the elements of the field name of type x (setElems): it is a
+// list, and the struct keeps no range of it, nor its box, whose list has the range that an action reads.
 func (t *TypedGen) elemsField(name string, x types.Ty) bool {
 	_, ok := x.(types.ListTy)
-	return ok && t.rangeKind(name, x) == rangeNone
+	return ok && t.rangeKind(name, x) == rangeNone && !(t.held(x) && t.reads[name])
 }
 
 // elemsConv returns the Go expression that converts the elements kids to the list type x, with the chunks a: the
@@ -76,32 +76,31 @@ func (t *TypedGen) elemCtorsDecls(b *strings.Builder) {
 }
 
 // elemCtorDecl writes the constructor of the struct name whose fields of mask are given as the elements of lists: it
-// converts those fields from the elements and the others as tmk_T does. A field converted from elements takes the
-// conversion steps (spend) that the converter from its list value took: one for the list, then one for each element.
+// sets those fields from the elements (setElems) and the others as tmk_T does.
 func (t *TypedGen) elemCtorDecl(b *strings.Builder, name string, mask uint64) {
 	fields := t.Info.Fields[name]
 	params := []string{"c *TActCtx"}
 	for i := range fields {
 		if mask&(1<<i) != 0 {
-			params = append(params, fmt.Sprintf("f%d TItems", i))
+			params = append(params, fmt.Sprintf("f%d []any", i))
 		} else {
 			params = append(params, fmt.Sprintf("f%d any", i))
 		}
 	}
-	fmt.Fprintf(b, "// tmk_%[1]s_e%[2]x makes the %[1]s that is the result of a rule, of whose fields of the mask %#[2]x it\n// is given the elements of the lists.\nfunc tmk_%[1]s_e%[2]x(%[3]s) any {\n\ta := c.P.Ext.(*tslabs)\n\tv := astNew(&a.t%[1]s)\n", name, mask, strings.Join(params, ", "))
+	fmt.Fprintf(b, "// tmk_%[1]s_e%[2]x makes the %[1]s that is the result of a rule, of whose fields of the mask %#[2]x it\n// is given the elements of the lists.\nfunc tmk_%[1]s_e%[2]x(%[3]s) any {\n\ta := c.P.Ext.(*tslabs)\n", name, mask, strings.Join(params, ", "))
+	stmts, self := t.newStruct(name)
+	b.WriteString(stmts)
 	for i, f := range fields {
-		conv := t.dconv(f.T, fmt.Sprintf("f%d", i), "a")
+		value := fmt.Sprintf("f%d", i)
 		if mask&(1<<i) != 0 {
-			// The step that the converter from a list value takes for the list before those of its
-			// elements, so that the conversion takes the steps it took from the list value.
-			b.WriteString("\ta.spend()\n")
-			conv = t.elemsConv(f.T.(types.ListTy), fmt.Sprintf("f%d", i), "a")
+			b.WriteString(t.setElems(i, t.fieldGo(f.Name), f.T.(types.ListTy), value, "c.P"))
+			continue
 		}
-		fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), conv)
+		b.WriteString(t.setField(i, t.fieldGo(f.Name), f.T, value))
 	}
 	b.WriteString(t.rangeStatements(name))
 	if !t.spanless() {
 		b.WriteString("\ts, e := c.Range()\n\tv.Span = Span{Start: int32(s), End: int32(e)}\n")
 	}
-	b.WriteString("\treturn v\n}\n\n")
+	b.WriteString("\treturn " + self + "\n}\n\n")
 }

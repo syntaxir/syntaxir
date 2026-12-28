@@ -181,18 +181,18 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 		fmt.Fprintf(&entries, `%s// It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...ParseOption) (%s, error) {
 	a := &tslabs{}
-		return TParse(trules[%d], input, opts, a, func(v any) %s { a.result = true; return %s })
+		return TParse(trules[%d], input, opts, a, func(v any) %s { %s })
 }
 
-`, doc, t.goType(st), start.ID, t.goType(st), result)
+`, doc, t.goType(st), start.ID, t.goType(st), t.convertResult(result))
 		for _, f := range valueReaderForms {
 			entries.WriteString(f.doc)
 			fmt.Fprintf(&entries, `func %s(%s, opts ...ParseOption) (%s, error) {
 	a := &tslabs{}
-	return TParseSource(trules[%d], %s, opts, a, func(v any) %s { a.result = true; return %s })
+	return TParseSource(trules[%d], %s, opts, a, func(v any) %s { %s })
 }
 
-`, f.name, f.params, t.goType(st), start.ID, f.source, t.goType(st), result)
+`, f.name, f.params, t.goType(st), start.ID, f.source, t.goType(st), t.convertResult(result))
 		}
 	} else {
 		result := t.conv(st, "n")
@@ -329,7 +329,7 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 		}
 		if e.starts[r.ID] {
 			result := t.dconv(x, "v", "a")
-			fmt.Fprintf(&named, "\t\ta := &tslabs{}\n\t\treturn TParseResolved(trules[%d], input, o, a, func(v any) %s { a.result = true; return %s })\n", r.ID, t.goType(x), result)
+			fmt.Fprintf(&named, "\t\ta := &tslabs{}\n\t\treturn TParseResolved(trules[%d], input, o, a, func(v any) %s { %s })\n", r.ID, t.goType(x), t.convertResult(result))
 		} else {
 			result := t.conv(x, "n")
 			fmt.Fprintf(&named, "\t\treturn RunParseConverted(rules[%d], input, o, func(n *StoredNode, c *BudgetControl, err error) %s {\n", r.ID, t.goType(x))
@@ -424,10 +424,7 @@ func (d *Document) ParseValue(opts ...ParseOption) (%s, error) {
 %s o, err := d.doc.ResolveParseOptions(opts)
  if err != nil { var zero %s; return zero, err }
  a := &tslabs{}
- return TypedDocumentParse(d.doc, trules[%d], o, a, &a.move, func(v any) %s {
-  a.result = true
-  return %s
- })
+ return TypedDocumentParse(d.doc, trules[%d], o, a, &a.move, func(v any) %s { %s })
 }
 
 // CloneValue returns a copy of a value that ParseValue returned. The copy shares nothing with the
@@ -439,7 +436,7 @@ func CloneValue(value %s) %s {
  c.Release()
  return out
 }
-`, t.goType(st), generatedDocumentParseGuard(t.goType(st)), t.goType(st), start.ID, t.goType(st), result, t.goType(st), t.goType(st), publication)
+`, t.goType(st), generatedDocumentParseGuard(t.goType(st)), t.goType(st), start.ID, t.goType(st), t.convertResult(result), t.goType(st), t.goType(st), publication)
 	}
 	if len(t.NodeTypes) > 0 {
 		// Registered by tinit when the typed library is used; the value helpers compare with it.
@@ -520,6 +517,12 @@ type TypedGen struct {
 	reads     map[string]bool
 	rfuncs    map[string]string
 	rfuncList []listConv
+	// boxes holds the struct types whose values are boxes during a typed parse (boxed).
+	boxes map[string]bool
+	// shared holds the types of the elements of the lists that run sites share, once asked for (runLists).
+	shared []types.Ty
+	// holding holds the named node types whose values held is looking through.
+	holding map[string]bool
 }
 
 type listConv struct {
@@ -1511,9 +1514,10 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 		fmt.Fprintf(b, "func (v *%[1]s) TFresh() bool { return false }\nfunc (v *%[1]s) TSetFresh(bool) {}\n", g)
 		fmt.Fprintf(b, "func (v *%s) TField(name string) (any, bool) {\n\tswitch name {\n", g)
 		for _, f := range t.Info.Fields[name] {
-			if t.representable(f.T) {
+			if t.representable(f.T) && !t.held(f.T) {
 				fmt.Fprintf(b, "\tcase %q:\n%s\t\treturn %s, true\n", f.Name, t.unsetField(f.Name, f.T), t.readField(f.Name, f.T, "v"))
 			} else {
+				// The box of the struct holds the field (boxDecl), or no typed parse makes the struct.
 				fmt.Fprintf(b, "\tcase %q:\n\t\treturn nil, true\n", f.Name)
 			}
 		}
@@ -1533,12 +1537,12 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 		}
 		fmt.Fprintf(b, "func (v *%s) TZeroField(c *"+libAlias+".TActCtx, name string) (any, bool) {\n\tswitch name {\n", g)
 		for _, f := range t.Info.Fields[name] {
-			if !t.representable(f.T) {
-				continue
+			if !t.representable(f.T) || t.held(f.T) {
+				continue // the box of the struct has the zero of a field that it holds (boxDecl)
 			}
 			switch t.zeroKind(f.T) {
 			case "list":
-				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.NewList("+libAlias+".TItems{}), true\n", f.Name)
+				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.NewList(nil), true\n", f.Name)
 			case "struct":
 				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.MadeOf(new(%s)), true\n", f.Name, t.ref(f.T.(types.NamedTy).Name))
 			}
@@ -1580,14 +1584,14 @@ func (t *TypedGen) zeroKind(ty types.Ty) string {
 func (t *TypedGen) backNodeTypes(b *strings.Builder) {
 	var cases strings.Builder
 	for _, name := range t.NodeTypes {
-		if n, ok := t.G.Prog.Check.NodeTypeOf(name); ok {
+		if n, ok := t.G.Prog.Check.NodeTypeOf(name); ok && !t.held(n) {
 			fmt.Fprintf(&cases, "\t\tcase *%s:\n\t\t\treturn %s\n", name, t.back(n, "x"))
 		}
 	}
 	seen := map[string]bool{"*TNode[string]": true, "*TNode[any]": true}
 	for _, name := range t.aliases {
 		for _, m := range t.joinOf(name).Alts {
-			if n, ok := m.(types.NodeTy); ok && n.Name == "" && !seen[t.goType(n)] && t.representable(n) {
+			if n, ok := m.(types.NodeTy); ok && n.Name == "" && !seen[t.goType(n)] && t.representable(n) && !t.held(n) {
 				seen[t.goType(n)] = true
 				fmt.Fprintf(&cases, "\t\tcase %s:\n\t\t\treturn %s\n", t.goType(n), t.back(n, "x"))
 			}
@@ -1687,6 +1691,9 @@ func (t *TypedGen) dconv(x types.Ty, v, a string) string {
 		if x.Kind == 'c' {
 			return "(*Missing)(TPubMissing(" + v + "))"
 		}
+		if t.held(x) {
+			return boxConv(x.Name) + "(" + a + ", " + v + ")"
+		}
 		return "TAs[" + t.goType(x) + "](" + v + ")"
 	case types.JoinTy:
 		if _, ok := t.Joins[x.String()]; !ok {
@@ -1745,7 +1752,11 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	if len(t.NodeTypes) > 0 {
 		// The public forms of the nodes of the named node types, and their registration
 		// (nodeTypesName holds the registered indexes, nt, by the generated index).
-		reg.WriteString("\ttnamedPub := func(a any, x TVal) any {\n\ts, _ := a.(*tslabs)\n\tif s == nil {\n\t\ts = &tslabs{}\n\t}\n\tswitch x.TName() {\n")
+		finish := ""
+		if t.hasBoxes() {
+			finish = "\t\tdefer s.Finish(s)\n"
+		}
+		reg.WriteString("\ttnamedPub := func(a any, x TVal) any {\n\ts, _ := a.(*tslabs)\n\tif s == nil {\n\t\ts = &tslabs{}\n" + finish + "\t}\n\tswitch x.TName() {\n")
 		for _, name := range t.NodeTypes {
 			n, _ := t.G.Prog.Check.NodeTypeOf(name)
 			fmt.Fprintf(&reg, "\tcase %q:\n\t\treturn %s\n", name, t.dconv(n, "x", "s"))
@@ -1774,15 +1785,17 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		for i := range fields {
 			params = append(params, fmt.Sprintf("f%d any", i))
 		}
-		fmt.Fprintf(&cons, "// tmk_%s makes a %s in an action (newStruct in the typed library).\nfunc tmk_%s(%s) any {\n\ta := c.P.Ext.(*tslabs)\n\tv := astNew(&a.t%s)\n", name, name, name, strings.Join(params, ", "), name)
+		fmt.Fprintf(&cons, "// tmk_%s makes a %s in an action (newStruct in the typed library).\nfunc tmk_%s(%s) any {\n\ta := c.P.Ext.(*tslabs)\n", name, name, name, strings.Join(params, ", "))
+		stmts, self := t.newStruct(name)
+		cons.WriteString(stmts)
 		for i, f := range fields {
-			fmt.Fprintf(&cons, "\tv.%s = %s\n", t.fieldGo(f.Name), t.dconv(f.T, fmt.Sprintf("f%d", i), "a"))
+			cons.WriteString(t.setField(i, t.fieldGo(f.Name), f.T, fmt.Sprintf("f%d", i)))
 		}
 		cons.WriteString(t.rangeStatements(name))
 		if t.spanless() {
-			cons.WriteString("\tif final {\n\t\treturn v\n\t}\n\treturn c.MadeOf(v")
+			fmt.Fprintf(&cons, "\tif final {\n\t\treturn %[1]s\n\t}\n\treturn c.MadeOf(%[1]s", self)
 		} else {
-			fmt.Fprintf(&cons, "\tif final {\n\t\ts, e := c.Range()\n\t\tv.%[1]s = %[1]s{Start: int32(s), End: int32(e)}\n\t\treturn v\n\t}\n\treturn c.MadeOf(v", span)
+			fmt.Fprintf(&cons, "\tif final {\n\t\ts, e := c.Range()\n\t\tv.%[1]s = %[1]s{Start: int32(s), End: int32(e)}\n\t\treturn %[2]s\n\t}\n\treturn c.MadeOf(%[2]s", span, self)
 		}
 		for i := range fields {
 			fmt.Fprintf(&cons, ", f%d", i)
@@ -1791,6 +1804,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	t.elemCtorsDecls(&cons)
 	t.staticCtorsDecls(&cons)
+	t.boxDecls(&cons)
 	// List converters and the helpers of value-model types (more may be added while writing them,
 	// for lists of lists).
 	var convs strings.Builder
@@ -1801,11 +1815,11 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 			elem := t.goType(l.elem)
 			if t.elemLists[l.name] {
 				// The converter from the elements of a list, which the constructors of elemCtorsDecls call too.
-				fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t}\n\treturn %[1]se(a, n.TItems())\n}\n\n", l.name, elem)
-				fmt.Fprintf(&convs, "func %[1]se(a *tslabs, kids TItems) []%[2]s {\n\tout := astSlice(&a.%[1]sChunk, kids.Len())\n\tfor i := range out {\n\t\tc := kids.At(i)\n\t\ta.spend()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, t.dconv(l.elem, "c", "a"))
+				fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\tif n = TFlat(v); n == nil {\n\t\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t\t}\n\t}\n\treturn %[1]se(a, n.Kids)\n}\n\n", l.name, elem)
+				fmt.Fprintf(&convs, "func %[1]se(a *tslabs, kids []any) []%[2]s {\n\tout := astSlice(&a.%[1]sChunk, len(kids))\n\tfor i, c := range kids {\n\t\ta.spend()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, t.dconv(l.elem, "c", "a"))
 				continue
 			}
-			fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t}\n\tkids := n.TItems()\n\tout := astSlice(&a.%sChunk, kids.Len())\n\tfor i := range out {\n\t\tc := kids.At(i)\n\t\ta.spend()\n\t\tout[i] = %s\n\t}\n\treturn out\n}\n\n", l.name, elem, l.name, t.dconv(l.elem, "c", "a"))
+			fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\tif n = TFlat(v); n == nil {\n\t\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t\t}\n\t}\n\tout := astSlice(&a.%sChunk, len(n.Kids))\n\tfor i, c := range n.Kids {\n\t\ta.spend()\n\t\tout[i] = %s\n\t}\n\treturn out\n}\n\n", l.name, elem, l.name, t.dconv(l.elem, "c", "a"))
 		}
 		if !t.typedHelpers(&convs, &helpers) && i == len(t.tlistOrder) {
 			break
@@ -1816,9 +1830,16 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	b.WriteString("// tinit sets up the typed rules (called at the end of init, after the rule tables).\nfunc tinit() {\n" + reg.String() + "}\n\n")
 	b.WriteString(cons.String())
 	b.WriteString(convs.String())
-	b.WriteString("// tslabs holds the chunks the typed values of a parse are allocated from.\ntype tslabs struct {\n\tcontrol *BudgetControl\n\t// result is set when the parse is over and its result is converted, which charges no compute\n\t// units (the values a parse builds charge nothing); steps counts the steps of that conversion.\n\tresult bool\n\tsteps  uint64\n")
+	conversion := ""
+	if t.hasBoxes() {
+		conversion = "\t// TConversion is what the conversion of the result has left to do.\n\tTConversion\n"
+	}
+	b.WriteString("// tslabs holds the chunks the typed values of a parse are allocated from.\ntype tslabs struct {\n" + conversion + "\tcontrol *BudgetControl\n\t// result is set when the parse is over and its result is converted, which charges no compute\n\t// units (the values a parse builds charge nothing); steps counts the steps of that conversion.\n\tresult bool\n\tsteps  uint64\n")
 	for _, name := range t.structs {
 		fmt.Fprintf(b, "\tt%s astChunk[%s]\n", name, t.ref(name))
+		if t.boxed(name) {
+			fmt.Fprintf(b, "\tb%s astChunk[%s]\n", name, boxName(name))
+		}
 	}
 	// The string nodes that publication hands to the result (TPubStore): the match cells of the
 	// parse are scratch of the parser, so the result holds these copies of their nodes.
@@ -1869,8 +1890,14 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		return
 	}
 	chunks := []string{"a.pubMatch.MemoryBytes()", "a.pubMatchV.MemoryBytes()"}
+	if t.hasBoxes() {
+		chunks = append(chunks, "a.TConversion.MemoryBytes()")
+	}
 	for _, name := range t.structs {
 		chunks = append(chunks, "a.t"+name+".MemoryBytes()")
+		if t.boxed(name) {
+			chunks = append(chunks, "a.b"+name+".MemoryBytes()")
+		}
 	}
 	for _, name := range remembered {
 		chunks = append(chunks, "a.t"+name+".MemoryBytes()")

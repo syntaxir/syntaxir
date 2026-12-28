@@ -59,7 +59,7 @@ func KindOfNode(n *valueimpl.Node) *valueimpl.Kind { return D(valueimpl.Target(n
 // NodeRef is the identity of a value: the stored node and the distance it stands at (record 082).
 //
 // NodeRef is for generated parsers; not a stable API.
-type NodeRef = valueimpl.Ref[valueimpl.Node]
+type NodeRef = valueimpl.Ref[*valueimpl.Node]
 
 // RefOf returns the identity of the slot value n, which two slots that hold the same stored node
 // at the same distance share, whether either holds a shift object of it.

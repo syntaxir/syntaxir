@@ -33,3 +33,4 @@ shiftedMoves
 kidsMaterialized
 placedHook
 recordedHook
+elemsCopied

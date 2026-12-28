@@ -634,14 +634,14 @@ func (p *Parser) MakeErrorLogical(pos int, expected []ExpID) *sxirvalue.SyntaxEr
 // ActionHullLogical is ActionHull that counts one unit for each element of the list or tuple it builds.
 //
 // ActionHullLogical is for generated parsers; not a stable API.
-func (p *Parser) ActionHullLogical(c *ActCtx, tuple bool, kids Items) *valueimpl.Node {
-	p.unitsSized(kids.Len())
+func (p *Parser) ActionHullLogical(c *ActCtx, tuple bool, kids []*valueimpl.Node) *valueimpl.Node {
+	p.unitsSized(len(kids))
 	return p.ActionHull(c, tuple, kids)
 }
 
 // ActionHullLogical is the typed ActionHull that counts one unit for each element it builds.
-func (p *TParser) ActionHullLogical(c *TActCtx, tuple bool, kids TItems) TVal {
-	p.unitsSized(kids.Len())
+func (p *TParser) ActionHullLogical(c *TActCtx, tuple bool, kids []any) TVal {
+	p.unitsSized(len(kids))
 	return p.ActionHull(c, tuple, kids)
 }
 
@@ -657,14 +657,14 @@ func (p *Parser) TextEqualLogical(l, r string) bool {
 // map visits and those of the list it builds.
 //
 // NewListLogical is for generated parsers; not a stable API.
-func (c *ActCtx) NewListLogical(items Items) *valueimpl.Node {
-	c.P.unitsSized(2 * items.Len())
+func (c *ActCtx) NewListLogical(items []*valueimpl.Node) *valueimpl.Node {
+	c.P.unitsSized(2 * len(items))
 	return c.NewList(items)
 }
 
 // NewListLogical is the typed NewList that counts as ActCtx.NewListLogical does.
-func (c *TActCtx) NewListLogical(items TItems) any {
-	c.P.unitsSized(2 * items.Len())
+func (c *TActCtx) NewListLogical(items []any) any {
+	c.P.unitsSized(2 * len(items))
 	return c.NewList(items)
 }
 
@@ -684,7 +684,6 @@ func (p *Parser) UnitsOfItems(v any, k int) {
 
 // UnitsOfItems is the typed Parser.UnitsOfItems.
 func (p *TParser) UnitsOfItems(v any, k int) {
-	// The number is read without materializing the elements (spec/runtime/parsing.md#run-sites).
 	if n, ok := tvalLen(v); ok {
 		p.unitsSized(k * n)
 	}

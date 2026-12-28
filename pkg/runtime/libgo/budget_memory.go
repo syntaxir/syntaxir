@@ -177,7 +177,7 @@ func (p *Parser) heldBytes() uint64 {
 
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
 func (p *TParser) heldBytes() uint64 {
-	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
+	n := p.nodes.bytes() + p.runs.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
 	n += uint64(cap(p.KidStack)+cap(p.Saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))

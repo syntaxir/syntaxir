@@ -368,6 +368,11 @@ export function nodeItems(n: Node): Items {
 }
 
 // itemsLen returns the number of elements of x.
+// nodeGathered is the operation node.gathered: whether the elements of the node n are an array.
+export function nodeGathered(n: Node): boolean {
+  return isItemsArray(nodeItems(n));
+}
+
 export function itemsLen(x: Items): number {
   return isItemsArray(x) ? x.length : x.root.size;
 }
@@ -9879,6 +9884,22 @@ export function seqItems(x: Value): [Items, boolean] {
     return [nodeItems(x), true];
   }
   return [noNodes, false];
+}
+
+// seqCount is the operation seq.count.
+export function seqCount(x: Value): [number, boolean] {
+  if (x === null) {
+    return [0, true];
+  }
+  if (x instanceof Node) {
+    return [x.childCount, true];
+  }
+  return [0, false];
+}
+
+// seqElem is the operation seq.elem.
+export function seqElem(x: Value, i: number): Value {
+  return unboxValue(itemAt(nodeItems(x as Node), i));
 }
 
 

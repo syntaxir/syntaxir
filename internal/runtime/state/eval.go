@@ -211,28 +211,26 @@ func (c *EvalCtx) NewStruct(typ string, names []string, vals []any) (*valueimpl.
 	return n, nil
 }
 
-func (c *EvalCtx) NewList(items Items) *valueimpl.Node {
-	kids := c.P.Nodes(items.Len())
-	for i := range kids {
-		kids[i] = items.At(i)
-	}
+func (c *EvalCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
+	kids := c.P.Nodes(len(items))
+	copy(kids, items)
 	return c.ListNode(kids)
 }
 
 // ListNode returns a list value with the child slice kids (which it takes over). Its range,
 // which the value model does not show, covers the elements that are nodes.
 func (c *EvalCtx) ListNode(kids []*valueimpl.Node) *valueimpl.Node {
-	return c.P.actionHull(c, false, ItemsOf(kids))
+	return c.P.actionHull(c, false, kids)
 }
 
 // TupleNode is ListNode for a tuple value.
 func (c *EvalCtx) TupleNode(kids []*valueimpl.Node) *valueimpl.Node {
-	return c.P.actionHull(c, true, ItemsOf(kids))
+	return c.P.actionHull(c, true, kids)
 }
 
 // ValueListItems returns the items of the list node v that the built-in fn reads: none for nil, and
 // an error for a value that is not a list.
-func (p *Parser) ValueListItems(fn string, v any) (Items, error) {
+func (p *Parser) ValueListItems(fn string, v any) ([]*valueimpl.Node, error) {
 	return p.actionItems(fn, v)
 }
 

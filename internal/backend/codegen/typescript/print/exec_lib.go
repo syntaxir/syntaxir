@@ -791,6 +791,10 @@ var tsTarget = &Target{
 			return "this.str" + strings.ToUpper(c.Callee[4:5]) + c.Callee[5:] + "(" + strings.Join(a, ", ") + ")"
 		case "seq.items":
 			return "seqItems(" + a[0] + ")"
+		case "seq.count":
+			return "seqCount(" + a[0] + ")"
+		case "seq.elem":
+			return "seqElem(" + a[0] + ", " + a[1] + ")"
 		case "seq.len":
 			return "itemsLen(" + a[0] + ")"
 		case "seq.at":
@@ -805,7 +809,7 @@ var tsTarget = &Target{
 			return a[0] + ".terminal"
 		case "node.width":
 			return "(" + a[0] + ".end - " + a[0] + ".start)"
-		case "node.count":
+		case "node.count", "node.size":
 			return a[0] + ".childCount"
 		case "node.rangeText":
 			// The text of a node in a stream is an event (Parser.heldText, Parser.rangeText).
@@ -850,6 +854,10 @@ var tsTarget = &Target{
 			return "(" + a[0] + ".type === " + a[1] + ".name)"
 		case "node.isMissing":
 			return "(" + a[0] + `.type === "missing")`
+		case "node.gathered":
+			return "nodeGathered(" + a[0] + ")"
+		case "node.item":
+			return "unboxValue(itemAt(nodeItems(" + a[0] + "), " + a[1] + "))"
 		case "node.children":
 			return "nodeItems(" + a[0] + ")"
 		case "seq.step":

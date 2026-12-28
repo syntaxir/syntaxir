@@ -35,6 +35,10 @@ type Module struct {
 	// and the joins of struct types that the value of a rule, or a field of one of them, has. It is
 	// empty unless Typed.
 	Statics []*Static
+	// RunLists holds the types of the elements of the lists that the run sites build (Repeat.Run), whose walks
+	// share them with the records of the site; a nil type is one that the inference did not give. It is empty
+	// unless Typed.
+	RunLists []Type
 	// Vars holds the declared variables, in declaration order.
 	Vars []*VarDecl
 	// Calls holds, for each rule, the rules its body calls (Call nodes), in increasing order.

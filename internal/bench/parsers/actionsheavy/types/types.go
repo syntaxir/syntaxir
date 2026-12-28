@@ -87,7 +87,7 @@ func (v *Doc) TField(name string) (any, bool) {
 func (v *Doc) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Lines":
-		return c.NewList(rt.TItems{}), true
+		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -130,7 +130,7 @@ func (v *Line) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	return nil, false
 }
 
-// SXIRSchema_66573302b64b23d4 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_1725152233c3da6d ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_66573302b64b23d4 = 0
+const SXIRSchema_1725152233c3da6d = 0

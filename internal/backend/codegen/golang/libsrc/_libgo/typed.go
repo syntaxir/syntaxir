@@ -305,6 +305,10 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 			return tnodeTypeOf(x.nt).pub(a, x)
 		}
 		return tpubElems(h, a, x)
+	case *TRun:
+		return TPubIn(h, a, x.flat())
+	case TBox:
+		return x.TPublic(a)
 	}
 	return v
 }
@@ -347,10 +351,16 @@ func tpubElems(h *TPubHooks, a any, x *TSeq) any {
 	return h.Node(&TNode[any]{elems, x.Span})
 }
 
-// tpubKids returns the public forms of the elements of x.
+// tpubKids returns the public forms of the elements of x, which the conversion a, if it is a TConversion, fills
+// later.
 func tpubKids(h *TPubHooks, a any, x *TSeq) []any {
-	elems := make([]any, len(x.TKids()))
-	for i, k := range x.TKids() {
+	elems := make([]any, len(x.Kids))
+	if s, ok := a.(tconverting); ok {
+		c := s.tconversion()
+		c.elems = append(c.elems, telemsFill{h, elems, x.Kids})
+		return elems
+	}
+	for i, k := range x.Kids {
 		elems[i] = TPubIn(h, a, k)
 	}
 	return elems
@@ -375,6 +385,8 @@ func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
 			return &TNode[any]{tpubKids(h, a, x), x.Span}
 		}
+	case *TRun:
+		return TPubNodeIn(h, a, x.flat())
 	}
 	return nil
 }
@@ -405,6 +417,8 @@ func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
 			return node(tpubKids(h, a, x), x.Span)
 		}
+	case *TRun:
+		return TPubNodeVIn(h, a, x.flat())
 	}
 	return nil
 }
@@ -573,154 +587,11 @@ func (m *TMissing) TField(name string) (any, bool) {
 // TSeq is for generated parsers; not a stable API.
 type TSeq struct {
 	sxirinput.Span
-	Typ string
-	// Kids are the children of a node that holds its children. A node made by a typed walk (SkipList)
-	// holds its children as lazy: the chunked list of the walk, in a cell that the node and its copies
-	// share. The parse reads them in place (TItems, kidsLen, kidAt); only the conversion of the result
-	// materializes them, once, through TKids, which charges nothing (spec/runtime/parsing.md#run-sites).
-	Kids  []any
-	x     *seqExt
-	fresh bool
-	nt    uint16
-}
-
-// seqExt holds the rarely set parts of a TSeq: the fields of a record (a tuple with names) and the
-// lazy children of a node made by a typed walk. One pointer keeps TSeq at 64 bytes.
-type seqExt struct {
+	Typ    string
+	Kids   []any
 	fields []tfield
-	lazy   *lazyKids
-}
-
-// recFields returns the fields of the record n, if it has any.
-func (n *TSeq) recFields() []tfield {
-	if n.x == nil {
-		return nil
-	}
-	return n.x.fields
-}
-
-// setRecFields sets the fields of the record n.
-func (n *TSeq) setRecFields(f []tfield) {
-	if n.x == nil {
-		n.x = &seqExt{}
-	}
-	n.x.fields = f
-}
-
-// lazyCell returns the lazy children of n, or nil when n holds its children.
-func (n *TSeq) lazyCell() *lazyKids {
-	if n.x == nil {
-		return nil
-	}
-	return n.x.lazy
-}
-
-// setLazy makes the children of n lazy through the cell c.
-func (n *TSeq) setLazy(c *lazyKids) {
-	if n.x == nil {
-		n.x = &seqExt{}
-	}
-	n.x.lazy = c
-}
-
-// lazyKids is the children of a lazy node: its chunked list and, once materialized, the slice of the
-// children. The node and its copies made by a conversion (tretype) share one cell, so every reader gets
-// the same slice, concurrent or not (sync.Once), and no copy is left without its children.
-type lazyKids struct {
-	list *valueimpl.Chunked[any]
-	once sync.Once
-	kids []any
-}
-
-// TKids returns the children of n as a slice. A lazy node materializes them on first use, which only
-// the conversion of the result may do: a read within the parse uses TItems, kidsLen or kidAt.
-func (n *TSeq) TKids() []any {
-	if c := n.lazyCell(); c != nil {
-		c.once.Do(func() {
-			c.kids = chunkKids(c.list)
-			if kidsMaterialized != nil {
-				kidsMaterialized(len(c.kids))
-			}
-		})
-		return c.kids
-	}
-	return n.Kids
-}
-
-// kidsMaterialized, if set, is told the number of children that a lazy node materializes. It is a test
-// hook: the tests of the lazy children count the materializations of a parse (the fixtures read it through
-// X_kidsMaterialized); it is nil in production, so it costs a nil check.
-var kidsMaterialized func(n int)
-
-// placedHook, if set, is told each time a walk's values are placed as a typed list (valPlace). It is a test
-// hook like kidsMaterialized (the fixtures read it through X_placedHook): it is nil in production.
-var placedHook func()
-
-// kidsLen is the number of children of n, read without materializing them.
-func (n *TSeq) kidsLen() int {
-	if c := n.lazyCell(); c != nil {
-		return c.list.Len()
-	}
-	return len(n.Kids)
-}
-
-// kidAt returns the child i of n, read without materializing the children of a lazy node: in
-// O(height) of its chunked list. i is in [0, kidsLen()).
-func (n *TSeq) kidAt(i int) any {
-	if c := n.lazyCell(); c != nil {
-		x, _ := c.list.Elem(i)
-		return *x
-	}
-	return n.Kids[i]
-}
-
-// shareKidsOf gives n, made with no children, the children of v without materializing them: the lazy
-// cell of a lazy node, which the two share, or the slice of v.
-func (n *TSeq) shareKidsOf(v TVal) {
-	if t, ok := v.(*TSeq); ok {
-		if c := t.lazyCell(); c != nil {
-			n.setLazy(c)
-			return
-		}
-	}
-	n.Kids = v.TKids()
-}
-
-// TAppendKids appends the children of the value x to vals in order, reading those of a lazy node in
-// place: the spread of flow.append.
-//
-// TAppendKids is for generated parsers; not a stable API.
-func TAppendKids(vals []any, x any) []any {
-	s := titemsOf(AsTval(x))
-	if s.view == nil {
-		return append(vals, s.flat...)
-	}
-	for i := range s.Len() {
-		vals = append(vals, s.At(i))
-	}
-	return vals
-}
-
-// tkidsLen is the number of children of v for an error message, which must not materialize a lazy
-// node: a failed branch that names a value's type reads only its length.
-func tkidsLen(v TVal) int {
-	if n, ok := v.(*TSeq); ok {
-		return n.kidsLen()
-	}
-	return len(v.TKids())
-}
-
-// chunkKids returns the elements of the chunked list c as a new slice, in order. The list of a typed
-// walk is never shifted during the parse, so its elements are read at their own distance (typedShift).
-func chunkKids(c *valueimpl.Chunked[any]) []any {
-	out := make([]any, 0, c.Len())
-	for _, r := range c.All() {
-		if r.Dist != 0 {
-			typedShift(r.Node, r.Dist)
-		}
-		out = append(out, *r.Node)
-	}
-	return out
+	fresh  bool
+	nt     uint16
 }
 
 type tfield struct {
@@ -737,11 +608,12 @@ func (n *TSeq) TName() string {
 func (n *TSeq) TSpan() (int, int)       { return n.Range() }
 func (n *TSeq) TSetSpan(start, end int) { n.Span = tspan(start, end) }
 func (n *TSeq) TText() (string, bool)   { return "", false }
+func (n *TSeq) TKids() []any            { return n.Kids }
 func (n *TSeq) TStruct() bool           { return false }
 func (n *TSeq) TFresh() bool            { return n.fresh }
 func (n *TSeq) TSetFresh(f bool)        { n.fresh = f }
 func (n *TSeq) TField(name string) (any, bool) {
-	for _, f := range n.recFields() {
+	for _, f := range n.fields {
 		if f.name == name {
 			return f.val, true
 		}
@@ -750,14 +622,13 @@ func (n *TSeq) TField(name string) (any, bool) {
 }
 
 func (n *TSeq) set(name string, v any) {
-	f := n.recFields()
-	for i := range f {
-		if f[i].name == name {
-			f[i].val = v
+	for i := range n.fields {
+		if n.fields[i].name == name {
+			n.fields[i].val = v
 			return
 		}
 	}
-	n.setRecFields(append(f, tfield{name, v}))
+	n.fields = append(n.fields, tfield{name, v})
 }
 
 // tshape is Node.shape for the values of the typed library that are TVal.
@@ -775,6 +646,8 @@ func tshape(n TVal) valueimpl.Shape {
 			return valueimpl.ShapeListValue
 		}
 		return valueimpl.ShapeTuple
+	case *TRun:
+		return tshape(&x.TSeq)
 	}
 	if n.TStruct() {
 		return valueimpl.ShapeStruct
@@ -797,6 +670,9 @@ func tisNode(n TVal) bool {
 	if t, ok := n.(*TSeq); ok {
 		return t.Typ == "tuple" || t.Typ == "list"
 	}
+	if r, ok := n.(*TRun); ok {
+		return tisNode(&r.TSeq)
+	}
 	return !n.TStruct()
 }
 
@@ -810,9 +686,10 @@ func (p *TParser) nodeValue(n TVal) any {
 	typ := TypeTupleValue
 	if t, ok := n.(*TSeq); ok && t.Typ == "list" {
 		typ = TypeListValue
+	} else if r, ok := n.(*TRun); ok {
+		return p.newRun(TSeq{Span: r.Span, Typ: r.valueType()}, r.list)
 	}
-	v := p.newNodeAt(typ, s, e, nil)
-	v.shareKidsOf(n)
+	v := p.newNodeAt(typ, s, e, n.TKids())
 	v.fresh = false
 	return v
 }
@@ -1095,9 +972,7 @@ func tnodeValue(n *TSeq) any {
 	if n.Typ == "list" {
 		typ = TypeListValue
 	}
-	v := &TSeq{Span: n.Span, Typ: typ}
-	v.shareKidsOf(n)
-	return v
+	return &TSeq{Span: n.Span, Typ: typ, Kids: n.Kids}
 }
 
 func tbackAll(h *TPubHooks, vs []any) []any {
@@ -1289,6 +1164,7 @@ func (p *TParser) recycle() {
 	p.memoSlab.reset(&b)
 	p.memoSides = memoSides{} // the cleared entries refer to none of its records
 	p.nodes.reset(&b)
+	p.runs.reset(&b)
 	p.vals.reset(&b)
 	p.frames.reset(&b)
 	p.fields.reset(&b)
@@ -1313,7 +1189,7 @@ func (p *TParser) recycle() {
 	*q = Parser{idx: idx, exp: exp, arena: arena}
 	q.memo = memo
 	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
-		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free, stacks: stacks}
+		nodes: p.nodes, runs: p.runs, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free, stacks: stacks}
 }
 
 // arena allocates values of type T in chunks that are kept from one parse to the next (tpool):
@@ -1409,6 +1285,7 @@ type TParser struct {
 	// Scratch memory, kept for the next parse (recycle).
 	stacks   any // the scratch stacks of the generated parser (StackSet)
 	nodes    tarena[TSeq]
+	runs     tarena[TRun]
 	vals     tarena[any]
 	frames   tarena[TCaptureFrame]
 	fields   tarena[tfield]
@@ -2136,6 +2013,15 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 		}
 		return &TMatchV{TValue: x.TValue, Nt: nt}
 	}
+	if r, ok := n.(*TRun); ok {
+		if r.nt == nt {
+			return r
+		}
+		c := p.newRun(r.TSeq, r.list)
+		c.nt, c.fresh = nt, false
+		c.fields = append([]tfield(nil), r.fields...)
+		return c
+	}
 	x := n.(*TSeq)
 	if x.nt == nt {
 		return x
@@ -2143,19 +2029,11 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 	c := p.nodes.one()
 	*c = *x
 	c.nt, c.fresh = nt, false
-	// The copy has its own extension: its record fields are its own, and its lazy cell is shared,
-	// since the chunked list of a lazy node never changes.
-	lz := x.lazyCell()
-	c.x = nil
-	if f := x.recFields(); len(f) > 0 {
-		c.setRecFields(append([]tfield(nil), f...))
+	if x.fresh {
+		// The rule that made x may still change it; the copy keeps what it holds now.
+		c.Kids = append([]any(nil), x.Kids...)
 	}
-	if lz != nil {
-		c.setLazy(lz)
-	} else if x.fresh {
-		// The rule that made x may still change it; the copy keeps what it holds now, in its own slice.
-		c.Kids = append([]any(nil), x.TKids()...)
-	}
+	c.fields = append([]tfield(nil), x.fields...)
 	return c
 }
 
@@ -2178,6 +2056,8 @@ func TSetNodeType(v any, nt uint16) any {
 	case *TMatchV:
 		x.Nt = nt
 	case *TSeq:
+		x.nt = nt
+	case *TRun:
 		x.nt = nt
 	}
 	return v
@@ -2233,20 +2113,29 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 		return v
 	}
 	t, isNode := n.(*TSeq)
+	if r, ok := n.(*TRun); ok && !wrap {
+		p.attachFields(&r.TSeq, names, vals)
+		return r
+	}
 	if wrap || !isNode {
 		kids := p.NewVals(1)
 		kids[0] = v
 		t = p.NewNode("tuple", start, end, kids)
 	}
-	if t.recFields() == nil {
-		t.setRecFields(p.tfields(len(names)))
+	p.attachFields(t, names, vals)
+	return t
+}
+
+// attachFields sets the non-nil captures vals (named names) as fields of t.
+func (p *TParser) attachFields(t *TSeq, names []string, vals []any) {
+	if t.fields == nil {
+		t.fields = p.tfields(len(names))
 	}
 	for i, name := range names {
 		if vals[i] != nil {
 			t.set(name, vals[i])
 		}
 	}
-	return t
 }
 
 // --- Shapes of values (see lib.go) ---
@@ -2255,9 +2144,10 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	if s.Elems {
 		if n, _ := v.(*TSeq); s.Shared && n != nil {
-			t := p.newNodeAt("tuple", int(n.Start), int(n.End), nil)
-			t.shareKidsOf(n)
-			return t
+			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids)
+		}
+		if r, _ := v.(*TRun); s.Shared && r != nil {
+			return p.newRun(TSeq{Span: r.Span, Typ: "tuple", fresh: true}, r.list)
 		}
 		return v
 	}
@@ -2273,10 +2163,16 @@ func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 func tone(s Shaper, v any) any {
 	if s.Elems {
 		n, _ := v.(*TSeq)
-		if n == nil || n.kidsLen() == 0 {
+		if n == nil {
+			if r, _ := v.(*TRun); r != nil {
+				return r.at(0) // (a list that records share is never empty)
+			}
 			return nil
 		}
-		return n.kidAt(0)
+		if len(n.Kids) == 0 {
+			return nil
+		}
+		return n.Kids[0]
 	}
 	return v
 }
@@ -2607,14 +2503,15 @@ func (c *TActCtx) MadeOf(n TVal, fields ...any) any {
 	return n
 }
 
-func (c *TActCtx) NewList(items TItems) any {
-	kids := appendTItemsSpend(c.P.Parser, c.P.NewVals(items.Len())[:0], items)
+func (c *TActCtx) NewList(items []any) any {
+	kids := c.P.NewVals(len(items))
+	copySpend(c.P.Parser, kids, items)
 	return c.listNode(kids)
 }
 
 // listNode returns a list value with the child list kids (which it takes over). Its range, which
 // the value model does not show, covers the elements that are nodes.
-func (c *TActCtx) listNode(kids []any) TVal { return c.P.ActionHull(c, false, TItemsOf(kids)) }
+func (c *TActCtx) listNode(kids []any) TVal { return c.P.ActionHull(c, false, kids) }
 
 // newSeq is the operation val.seq: the value that the action expression makes.
 func (c *TActCtx) newSeq(tuple bool, kids []any) TVal {
@@ -2874,7 +2771,7 @@ func (p *TParser) OperatorsRuleBuild(r *TRule, a *TOperatorsRuleAttempt, lhs any
 	}
 	n := p.newNodeAt("tuple", start, end, kids)
 	n.fresh = false
-	n.setRecFields(fields)
+	n.fields = fields
 	n.nt = r.OpNt // made with the named node type of the operators, if any
 	return n, p.offsetOf(start)
 }

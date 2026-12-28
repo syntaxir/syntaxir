@@ -207,9 +207,9 @@ func engineActionOp(callee string, a []string, qual string) (string, bool) {
 	case "action.dropKids":
 		return "p.DropKids(" + a[0] + ")", true
 	case "action.elemsAbove":
-		return "ItemsOf(p.ElemsAbove(" + a[0] + "))", true
+		return "p.ElemsAbove(" + a[0] + ")", true
 	case "action.keep":
-		return fmt.Sprintf("p.KidStack = append(p.KidStack, %s.At(%s))", a[0], a[1]), true
+		return fmt.Sprintf("p.KidStack = append(p.KidStack, %s[%s])", a[0], a[1]), true
 	}
 	return "", false
 }
@@ -249,7 +249,7 @@ func engineTarget() *print.Target {
 		exec.Ctx: "CtxState", exec.Res: "*MemoEntry", exec.Grow: "GrowState", exec.CallState: "*CallState",
 		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
-		action.Seq: "Items", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
+		action.Seq: "[]*valueimpl.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
 	}

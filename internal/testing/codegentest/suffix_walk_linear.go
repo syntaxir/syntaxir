@@ -526,5 +526,5 @@ func CopyWalkSuffixSpec(typed bool) string {
 			New:  "tail, _ := valueimpl.NewChunkedCounted(rn.list.AppendTo(nil, typedShift)[rn.at:])\n\t\t\tvar cut valueimpl.Made",
 		}
 	}
-	return libEditSpec(e)
+	return LibEditSpec(e)
 }

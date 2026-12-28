@@ -34,32 +34,21 @@ type recTvals struct {
 // the distances of its slots stay 0, because a typed value that a Document moves is a moved copy (tmove)
 // that the record holds, not a shifted slot. So typedShift is reached only by a bug in the chunk
 // algorithms, and it panics then; it never checks user input.
-func typedShift(x *any, d int32) *any {
+func typedShift(x any, d int32) any {
 	panic("typed list: a value moved by a non-zero distance during the parse")
-}
-
-// typedPtrs returns pointers to copies of vals, held in one slice, which a chunked list of typed values holds, so
-// that the list does not share the walk's slice that the end of the walk clears.
-func typedPtrs(vals []any) []*any {
-	held := append([]any(nil), vals...)
-	out := make([]*any, len(held))
-	for i := range held {
-		out[i] = &held[i]
-	}
-	return out
 }
 
 // recNodes are the nodes of a record: the suffix of the chunked list of its walk from the element at.
 // Its walk and every record of the walk share that list, so a record takes no copy.
 type recNodes struct {
-	list *valueimpl.Chunked[valueimpl.Node]
+	list *valueimpl.Chunked[*valueimpl.Node]
 	at   int
 }
 
 // valBytes returns the bytes of the nodes of the elements of r that seen does not have, and adds them
 // to seen (recountSkipBytes): the entries of the chunk nodes that hold the suffix of the record.
 func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 {
-	return uint64(r.vals.nodes.list.Unseen(seen))*ptrBytes + uint64(r.vals.tvals.list.Unseen(seen))*ptrBytes
+	return r.vals.nodes.list.Unseen(seen).Bytes + r.vals.tvals.list.Unseen(seen).Bytes
 }
 
 // walkVals are the elements that a walk collected (vals). placed reports that the walk placed its list, so that the
@@ -83,7 +72,7 @@ func endVals[T any](wv *walkVals[T], alloc func(int) []T) []T {
 // are the walk's own, vals, and once placed the chunked list of them and the suffix of the record it took.
 type skipVals struct {
 	nodes walkVals[*valueimpl.Node]
-	list  *valueimpl.Chunked[valueimpl.Node]
+	list  *valueimpl.Chunked[*valueimpl.Node]
 	tvals walkVals[any]
 	tlist *valueimpl.Chunked[any]
 	typed bool
@@ -115,14 +104,14 @@ func (w *skipWalk) valPlace(p *Parser, hit bool) {
 			taken = rn.list.Len() - rn.at
 		}
 		p.checkListLen(len(w.vals.tvals.vals) + taken)
-		own, made := valueimpl.NewChunkedCounted(typedPtrs(w.vals.tvals.vals))
-		p.skipBytes += uint64(made.Entries) * ptrBytes
+		own, made := valueimpl.NewChunkedCounted(w.vals.tvals.vals)
+		p.skipBytes += made.Bytes
 		list := own
 		if taken > 0 {
 			tail, cut := rn.list.SuffixCounted(rn.at, typedShift)
-			p.skipBytes += uint64(cut.Entries) * ptrBytes
+			p.skipBytes += cut.Bytes
 			j, joined := valueimpl.JoinCounted(own, tail, typedShift)
-			p.skipBytes += uint64(joined.Entries) * ptrBytes
+			p.skipBytes += joined.Bytes
 			list = j
 		}
 		w.vals.tlist = list
@@ -138,11 +127,11 @@ func (w *skipWalk) valPlace(p *Parser, hit bool) {
 	}
 	p.checkListLen(len(w.vals.nodes.vals) + taken)
 	own, made := valueimpl.NewChunkedCounted(w.vals.nodes.vals)
-	p.skipBytes += uint64(made.Entries) * ptrBytes
+	p.skipBytes += made.Bytes
 	list := own
 	if taken > 0 {
 		tail, cut := rn.list.SuffixCounted(rn.at, p.shift)
-		p.skipBytes += uint64(cut.Entries) * ptrBytes
+		p.skipBytes += cut.Bytes
 		list = p.joinNodes(own, tail)
 	}
 	w.vals.list = list
@@ -163,9 +152,9 @@ func (p *Parser) checkListLen(n int) {
 }
 
 // joinNodes joins the chunked lists a and b, and counts the nodes that the join creates in skipBytes.
-func (p *Parser) joinNodes(a, b *valueimpl.Chunked[valueimpl.Node]) *valueimpl.Chunked[valueimpl.Node] {
+func (p *Parser) joinNodes(a, b *valueimpl.Chunked[*valueimpl.Node]) *valueimpl.Chunked[*valueimpl.Node] {
 	j, made := valueimpl.JoinCounted(a, b, p.shift)
-	p.skipBytes += uint64(made.Entries) * ptrBytes
+	p.skipBytes += made.Bytes
 	return j
 }
 
@@ -179,8 +168,11 @@ func (w *skipWalk) valLink(r *skipRecord, vi int) {
 	}
 }
 
-// valCap returns the capacity of the elements of the walk, which the memory limit counts.
-func (w *skipWalk) valCap() int { return cap(w.vals.nodes.vals) + cap(w.vals.tvals.vals) }
+// valStackBytes returns the size of the stacks that collect the elements of the walk, which the memory
+// limit counts.
+func (w *skipWalk) valStackBytes() uint64 {
+	return uint64(cap(w.vals.nodes.vals))*ptrBytes + uint64(cap(w.vals.tvals.vals))*anyBytes
+}
 
 // valEnd drops the elements of the walk that ended.
 func (w *skipWalk) valEnd() {
@@ -312,19 +304,16 @@ func (p *Parser) SkipList(start int) *valueimpl.Node {
 	return p.NewNode(nd)
 }
 
-// SkipList is flow.skipList in a typed parse: it ends a walk begun with SkipBeginList as SkipEnd does, and
-// returns the list node from start to the current position. A walk that placed its list returns a lazy
-// node: the node shares the chunked list of the walk and materializes its children on their first read
-// (TSeq.TKids), so a walk whose enclosing branch fails never materializes them. Materializing charges
-// nothing and adds no memory count; the chunk nodes were counted when the walk created them. A walk that
-// placed nothing returns the node of its own values.
-func (p *TParser) SkipList(start int) *TSeq {
+// SkipList is flow.skipList in a typed parse: it ends a walk begun with RunBegin as SkipEnd does, and returns the
+// list node from start to the current position. The list of a walk that placed it is a TRun, which shares the
+// chunked list of the walk, whose chunks were counted when the walk made them. A walk that placed nothing returns
+// a TSeq of its own values, as Kids does.
+func (p *TParser) SkipList(start int) any {
 	p.skipEnd()
 	w := p.walk()
-	var n *TSeq
+	var n TVal
 	if w.vals.tvals.placed {
-		n = p.NewNode(valueimpl.TypeList, start, p.Pos, nil)
-		n.setLazy(&lazyKids{list: w.vals.tlist})
+		n = p.newRun(TSeq{Span: tspan(p.position(start), p.position(p.Pos)), Typ: valueimpl.TypeList, fresh: true}, w.vals.tlist)
 	} else {
 		n = p.NewNode(valueimpl.TypeList, start, p.Pos, endVals(&w.vals.tvals, p.NewVals))
 	}

@@ -47,110 +47,29 @@ func intIndex(x any, n int) (int, bool) {
 	return k, true
 }
 
-// Items is the elements of a list or a tuple as the operations of action expressions read and gather
-// them: the Seq handle of the action IR. The elements that an action gathers, and those of a flat list
-// at distance 0, are a slice; those of a chunked list, or of a list reached at a distance, are read in
-// place, one at a time, and never materialized (spec/runtime/parsing.md#run-sites): an element in
-// O(height) of the list, and the elements in order in amortized constant time each.
-//
-// Items is for generated parsers; not a stable API.
-type Items struct {
-	flat []*valueimpl.Node
-	view *itemsView
-}
-
-// itemsView is the elements of a list that Items reads in place: a chunked list, or flat elements,
-// reached at the distance dist. The finger keeps its place between the reads of a loop.
-type itemsView struct {
-	p      *Parser
-	flat   []*valueimpl.Node
-	finger valueimpl.Finger[*valueimpl.Node]
-	dist   int32
-}
-
-// ItemsOf returns the elements elems as Items, which hold the slice.
-//
-// ItemsOf is for generated parsers; not a stable API.
-func ItemsOf(elems []*valueimpl.Node) Items { return Items{flat: elems} }
-
-// Len returns the number of the elements of s.
-func (s Items) Len() int {
-	if s.view == nil {
-		return len(s.flat)
-	}
-	return s.view.len()
-}
-
-// At returns the element i of s, at the distance it is reached at, as a list holds it: nil, a node,
-// or a box. i is in [0, Len()).
-func (s Items) At(i int) *valueimpl.Node {
-	if s.view == nil {
-		return s.flat[i]
-	}
-	return s.view.at(i)
-}
-
-// Slice returns the elements of s as a slice: s's own, or, for elements read in place, a new slice
-// built in time proportional to them, for a caller that makes a value of all of them and does that
-// work anyway.
-func (s Items) Slice() []*valueimpl.Node {
-	if s.view == nil {
-		return s.flat
-	}
-	out := make([]*valueimpl.Node, s.view.len())
-	for i := range out {
-		out[i] = s.view.at(i)
-	}
-	return out
-}
-
-func (v *itemsView) len() int {
-	if v.flat != nil {
-		return len(v.flat)
-	}
-	return v.finger.Len()
-}
-
-func (v *itemsView) at(i int) *valueimpl.Node {
-	if v.flat != nil {
-		return v.p.shift(v.flat[i], v.dist)
-	}
-	x, d := v.finger.At(i)
-	return v.p.shift(x, d+v.dist)
-}
-
-// appendItemsSpend appends the elements of s to dst, as appendSpend appends a slice: elements read in
-// place are appended one at a time, never materialized first.
-func appendItemsSpend(p *Parser, dst []*valueimpl.Node, s Items) []*valueimpl.Node {
-	if s.view == nil {
-		return appendSpend(p, dst, s.flat)
-	}
-	n := s.view.len()
-	for off := 0; off < n; {
-		k := min(spendValueChunk, n-off)
-		if p.countsMemory() {
-			p.spendValue(k)
-		}
-		for i := off; i < off+k; i++ {
-			dst = append(dst, s.view.at(i))
-		}
-		off += k
-	}
-	return dst
-}
-
-// valItems is the operation seq.items in the node library: the elements of x without materializing them.
-func (p *Parser) valItems(x any) (Items, bool) {
+// valItems is the operation seq.items in the node library.
+func (p *Parser) valItems(x any) ([]*valueimpl.Node, bool) {
 	switch x := x.(type) {
 	case nil:
-		return Items{}, true
+		return nil, true
 	case *valueimpl.Node:
 		if x == nil {
-			return Items{}, true
+			return nil, true
 		}
-		return p.nodeItems(x), true
+		// The operations on the elements take a slice, so a chunked list, or a list at a distance, is
+		// materialized here.
+		t, d := valueimpl.Follow(x, 0)
+		// A flat list at distance 0 is its own slice: MaterializeElems returns it without calling the Shifter,
+		// which is nil here, so no shifter (a function value that escapes at each call) is made for it.
+		if d == 0 && D(t).Chunked() == nil {
+			return D(t).MaterializeElems(nil), true
+		}
+		if elemsCopied != nil {
+			elemsCopied(D(t).Len())
+		}
+		return D(t).MaterializeElemsAt(d, p.shift), true
 	}
-	return Items{}, false
+	return nil, false
 }
 
 // valLen is the number of the elements that valItems returns for x, and whether it returns them,
@@ -166,6 +85,10 @@ func valLen(x any) (int, bool) {
 	}
 	return D(valueimpl.Target(n)).Len(), true
 }
+
+// elemsCopied, if set, is told the number of elements that valItems or nodeElems copies out of a list. It is a test
+// hook, nil in production.
+var elemsCopied func(n int)
 
 // nodeOf is the operation node.of in the node library: x as a node, list, tuple or struct.
 func nodeOf(x any) (*valueimpl.Node, bool) {
@@ -212,21 +135,35 @@ func nodeWidth(n *valueimpl.Node) int {
 // nodeCount is the operation node.count: the number of the elements of the node n.
 func nodeCount(n *valueimpl.Node) int { return D(valueimpl.Target(n)).Len() }
 
-// nodeItems is the operation node.children: the elements of the node n at its distance, which a flat
-// list at distance 0 holds as its own slice and any other list gives in place (Items).
-func (p *Parser) nodeItems(n *valueimpl.Node) Items {
+// valElem returns the element i of x, a list or a tuple, for i in [0, valLen(x)), at the distance of x: the operation
+// seq.elem, before a box is opened.
+func (p *Parser) valElem(x any, i int) *valueimpl.Node { return p.nodeItem(x.(*valueimpl.Node), i) }
+
+// nodeItem returns the element i of n, a list or a tuple, at its distance: the operation node.item, before a box is
+// opened. It takes time proportional to the height of a chunked list.
+func (p *Parser) nodeItem(n *valueimpl.Node, i int) *valueimpl.Node {
 	t, d := valueimpl.Follow(n, 0)
-	c := D(t).Chunked()
-	if d == 0 && c == nil {
-		return Items{flat: D(t).MaterializeElems(nil)}
+	e, dist := D(t).Elem(i)
+	return p.shift(e, d+dist)
+}
+
+// elemsGathered is the operation node.gathered: whether valItems and nodeElems return the elements of n without
+// copying them, which they do for a flat list at distance 0.
+func elemsGathered(n *valueimpl.Node) bool {
+	t, d := valueimpl.Follow(n, 0)
+	return d == 0 && D(t).Chunked() == nil
+}
+
+// nodeElems is the operation node.children: the elements of the node n at its distance.
+func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
+	t, d := valueimpl.Follow(n, 0)
+	if d == 0 && D(t).Chunked() == nil {
+		return D(t).MaterializeElems(nil)
 	}
-	v := &itemsView{p: p, dist: d}
-	if c != nil {
-		v.finger = c.Finger()
-	} else {
-		v.flat = D(t).MaterializeElems(nil)
+	if elemsCopied != nil {
+		elemsCopied(D(t).Len())
 	}
-	return Items{view: v}
+	return D(t).MaterializeElemsAt(d, p.shift)
 }
 
 // nodeField is the operation node.field: the field name of the node n, read at the distance of n

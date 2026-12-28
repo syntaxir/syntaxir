@@ -304,19 +304,16 @@ func (p *Parser) SkipList(start int) *valueimpl.Node {
 	return p.NewNode(nd)
 }
 
-// SkipList is flow.skipList in a typed parse: it ends a walk begun with SkipBeginList as SkipEnd does, and
-// returns the list node from start to the current position. A walk that placed its list returns a lazy
-// node: the node shares the chunked list of the walk and materializes its children on their first read
-// (TSeq.TKids), so a walk whose enclosing branch fails never materializes them. Materializing charges
-// nothing and adds no memory count; the chunk nodes were counted when the walk created them. A walk that
-// placed nothing returns the node of its own values.
-func (p *TParser) SkipList(start int) *TSeq {
+// SkipList is flow.skipList in a typed parse: it ends a walk begun with RunBegin as SkipEnd does, and returns the
+// list node from start to the current position. The list of a walk that placed it is a TRun, which shares the
+// chunked list of the walk, whose chunks were counted when the walk made them. A walk that placed nothing returns
+// a TSeq of its own values, as Kids does.
+func (p *TParser) SkipList(start int) any {
 	p.skipEnd()
 	w := p.walk()
-	var n *TSeq
+	var n TVal
 	if w.vals.tvals.placed {
-		n = p.NewNode(valueimpl.TypeList, start, p.Pos, nil)
-		n.setLazy(&lazyKids{list: w.vals.tlist})
+		n = p.newRun(TSeq{Span: tspan(p.position(start), p.position(p.Pos)), Typ: valueimpl.TypeList, fresh: true}, w.vals.tlist)
 	} else {
 		n = p.NewNode(valueimpl.TypeList, start, p.Pos, endVals(&w.vals.tvals, p.NewVals))
 	}

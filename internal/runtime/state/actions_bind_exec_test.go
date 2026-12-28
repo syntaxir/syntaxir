@@ -12,8 +12,8 @@ func (p *Parser) confActPush(c *EvalCtx, e *valueimpl.Node) {
 
 // confActPushAll runs act.pushAll for the conformance suite.
 // Printed from Exec IR function confActPushAll of internal/ir/code/exec/compose.
-func (p *Parser) confActPushAll(c *EvalCtx, items Items) {
-	p.KidStack = appendItemsSpend(p, p.KidStack, items)
+func (p *Parser) confActPushAll(c *EvalCtx, items []*valueimpl.Node) {
+	p.KidStack = appendSpend(p, p.KidStack, items)
 }
 
 // confActionKids runs action.kids for the conformance suite.
@@ -32,16 +32,16 @@ func (p *Parser) confActionDropKids(mark int) {
 
 // confActionElemsAbove runs action.elemsAbove for the conformance suite.
 // Printed from Exec IR function confActionElemsAbove of internal/ir/code/exec/compose.
-func (p *Parser) confActionElemsAbove(mark int) Items {
-	var r Items
-	r = ItemsOf(p.ElemsAbove(mark))
+func (p *Parser) confActionElemsAbove(mark int) []*valueimpl.Node {
+	var r []*valueimpl.Node
+	r = p.ElemsAbove(mark)
 	return r
 }
 
 // confActionKeep runs action.keep for the conformance suite.
 // Printed from Exec IR function confActionKeep of internal/ir/code/exec/compose.
-func (p *Parser) confActionKeep(items Items, i int) {
-	p.KidStack = append(p.KidStack, items.At(i))
+func (p *Parser) confActionKeep(items []*valueimpl.Node, i int) {
+	p.KidStack = append(p.KidStack, items[i])
 }
 
 // confActMade runs act.made for the conformance suite.

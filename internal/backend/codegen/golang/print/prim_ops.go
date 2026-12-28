@@ -342,8 +342,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case tval.OpPush:
 		list := string(c.Imm.(tval.Type))
 		x := args[1]
-		if !p.isStatic(c.Args[1]) {
-			x = g.typedGen.dconv(g.listType(list).Elem, x, args[0])
+		if elem := g.listType(list).Elem; !p.isStatic(c.Args[1]) && !g.typedGen.held(elem) {
+			x = g.typedGen.dconv(elem, x, args[0])
 		}
 		return args[0] + "." + g.stackOf(list) + ".Push(" + x + ")"
 	case tval.OpRange:
@@ -374,7 +374,7 @@ func (p *primPrinter) appendText(c *code.Call, args []string) string {
 	if spread && p.untyped() {
 		return fmt.Sprintf("%s = p.AppendElemsOf(%s, %s)", vals, vals, x)
 	} else if spread {
-		return fmt.Sprintf("%s = TAppendKids(%s, %s)", vals, vals, x)
+		x = fmt.Sprintf("AsTval(%s).TKids()...", x)
 	}
 	return fmt.Sprintf("%s = append(%s, %s)", vals, vals, x)
 }

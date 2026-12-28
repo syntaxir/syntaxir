@@ -59,6 +59,7 @@ func tinit() {
 		s, _ := a.(*tslabs)
 		if s == nil {
 			s = &tslabs{}
+			defer s.Finish(s)
 		}
 		switch x.TName() {
 		case "AttValue":
@@ -134,29 +135,33 @@ func tinit() {
 func tmk_AttDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttDef)
+	b := rt.Alloc(&a.bAttDef)
+	b.AttDef = v
 	v.Name = tv9(a, f0)
-	v.Type = tv18(a, f1)
+	b.h1 = f1
 	v.Default = tv8(a, f2)
 	v.Value = tv0(a, f3)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3)
+	return c.MadeOf(b, f0, f1, f2, f3)
 }
 
 func tmk_AttlistDecl(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttlistDecl)
+	b := rt.Alloc(&a.bAttlistDecl)
+	b.AttlistDecl = v
 	v.Name = tv9(a, f0)
-	v.Defs = tl0(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Attribute(c *rt.TActCtx, final bool, f0 any, f1 any) any {
@@ -175,7 +180,7 @@ func tmk_Attribute(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Choice(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tChoice)
-	v.Items = tl1(a, f0)
+	v.Items = tl0(a, f0)
 	v.Occur = tv11(a, f1)
 	if final {
 		s, e := c.Range()
@@ -188,58 +193,66 @@ func tmk_Choice(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Doctype(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDoctype)
+	b := rt.Alloc(&a.bDoctype)
+	b.Doctype = v
 	v.Name = tv9(a, f0)
 	v.ExternalID = rt.TAs[*types.ExternalID](f1)
-	v.Subset = tl2(a, f2)
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_Document(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDocument)
+	b := rt.Alloc(&a.bDocument)
+	b.Document = v
 	v.Decl = rt.TAs[*types.XMLDecl](f0)
-	v.Prolog = tl3(a, f1)
-	v.Doctype = rt.TAs[*types.Doctype](f2)
-	v.Root = rt.TAs[*types.Element](f3)
-	v.Epilog = tl3(a, f4)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_Element(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tElement)
+	b := rt.Alloc(&a.bElement)
+	b.Element = v
 	v.Name = tv9(a, f0)
-	v.Attrs = tl4(a, f1)
-	v.Content = tl5(a, f2)
+	v.Attrs = tl1(a, f1)
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_ElementDecl(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tElementDecl)
+	b := rt.Alloc(&a.bElementDecl)
+	b.ElementDecl = v
 	v.Name = tv9(a, f0)
-	v.Content = tv19(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_EntityDecl(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
@@ -261,13 +274,15 @@ func tmk_EntityDecl(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f
 func tmk_Enumeration(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tEnumeration)
-	v.Values = tl6(a, f0)
+	b := rt.Alloc(&a.bEnumeration)
+	b.Enumeration = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_ExternalID(c *rt.TActCtx, final bool, f0 any, f1 any) any {
@@ -286,13 +301,15 @@ func tmk_ExternalID(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Mixed(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMixed)
-	v.Names = tl7(a, f0)
+	b := rt.Alloc(&a.bMixed)
+	b.Mixed = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_NameParticle(c *rt.TActCtx, final bool, f0 any, f1 any) any {
@@ -324,13 +341,15 @@ func tmk_NotationDecl(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_NotationType(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tNotationType)
-	v.Names = tl7(a, f0)
+	b := rt.Alloc(&a.bNotationType)
+	b.NotationType = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_PI(c *rt.TActCtx, final bool, f0 any, f1 any) any {
@@ -349,7 +368,7 @@ func tmk_PI(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Sequence(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSequence)
-	v.Items = tl1(a, f0)
+	v.Items = tl0(a, f0)
 	v.Occur = tv11(a, f1)
 	if final {
 		s, e := c.Range()
@@ -373,262 +392,690 @@ func tmk_XMLDecl(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	return c.MadeOf(v, f0, f1, f2)
 }
 
-func tmk_Choice_e1(c *rt.TActCtx, f0 rt.TItems, f1 any) any {
+func tmk_Choice_e1(c *rt.TActCtx, f0 []any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tChoice)
 	a.spend()
-	v.Items = tl1e(a, f0)
+	v.Items = tl0e(a, f0)
 	v.Occur = tv11(a, f1)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tmk_Doctype_e4(c *rt.TActCtx, f0 any, f1 any, f2 rt.TItems) any {
+func tmk_Doctype_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDoctype)
+	b := rt.Alloc(&a.bDoctype)
+	b.Doctype = v
 	v.Name = tv9(a, f0)
 	v.ExternalID = rt.TAs[*types.ExternalID](f1)
-	a.spend()
-	v.Subset = tl2e(a, f2)
+	b.h2 = c.P.NewListValue(f2)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
-func tmk_Document_e2(c *rt.TActCtx, f0 any, f1 rt.TItems, f2 any, f3 any, f4 any) any {
+func tmk_Document_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDocument)
+	b := rt.Alloc(&a.bDocument)
+	b.Document = v
 	v.Decl = rt.TAs[*types.XMLDecl](f0)
 	a.spend()
-	v.Prolog = tl3e(a, f1)
-	v.Doctype = rt.TAs[*types.Doctype](f2)
-	v.Root = rt.TAs[*types.Element](f3)
-	v.Epilog = tl3(a, f4)
+	v.Prolog = tl2e(a, f1)
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
-func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 rt.TItems) any {
+func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tElement)
+	b := rt.Alloc(&a.bElement)
+	b.Element = v
 	v.Name = tv9(a, f0)
-	v.Attrs = tl4(a, f1)
-	a.spend()
-	v.Content = tl5e(a, f2)
+	v.Attrs = tl1(a, f1)
+	b.h2 = c.P.NewListValue(f2)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
-func tmk_Enumeration_e1(c *rt.TActCtx, f0 rt.TItems) any {
+func tmk_Enumeration_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tEnumeration)
+	b := rt.Alloc(&a.bEnumeration)
+	b.Enumeration = v
 	a.spend()
-	v.Values = tl6e(a, f0)
+	v.Values = tl3e(a, f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
-func tmk_Mixed_e1(c *rt.TActCtx, f0 rt.TItems) any {
+func tmk_Mixed_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMixed)
+	b := rt.Alloc(&a.bMixed)
+	b.Mixed = v
 	a.spend()
-	v.Names = tl7e(a, f0)
+	v.Names = tl4e(a, f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
-func tmk_NotationType_e1(c *rt.TActCtx, f0 rt.TItems) any {
+func tmk_NotationType_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tNotationType)
+	b := rt.Alloc(&a.bNotationType)
+	b.NotationType = v
 	a.spend()
-	v.Names = tl7e(a, f0)
+	v.Names = tl4e(a, f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
-func tmk_Sequence_e1(c *rt.TActCtx, f0 rt.TItems, f1 any) any {
+func tmk_Sequence_e1(c *rt.TActCtx, f0 []any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSequence)
 	a.spend()
-	v.Items = tl1e(a, f0)
+	v.Items = tl0e(a, f0)
 	v.Occur = tv11(a, f1)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tl0(a *tslabs, v any) []*types.AttDef {
+type tbox_AttDef struct {
+	*types.AttDef
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_AttDef)(nil)
+
+func (b *tbox_AttDef) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	}
+	return b.AttDef.TField(name)
+}
+
+func (b *tbox_AttDef) TPublic(s any) any { return tpub_AttDef(s.(*tslabs), b) }
+
+func (b *tbox_AttDef) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.AttDef.Type = tv18(a, b.h1)
+	}
+}
+
+func tpub_AttDef(a *tslabs, v any) *types.AttDef {
+	a.spend()
+	b, _ := v.(*tbox_AttDef)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.AttDef
+}
+
+type tbox_AttlistDecl struct {
+	*types.AttlistDecl
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_AttlistDecl)(nil)
+
+func (b *tbox_AttlistDecl) TField(name string) (any, bool) {
+	switch name {
+	case "Defs":
+		return b.h1, b.h1 != nil
+	}
+	return b.AttlistDecl.TField(name)
+}
+
+func (b *tbox_AttlistDecl) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Defs":
+		return c.NewList(nil), true
+	}
+	return b.AttlistDecl.TZeroField(c, name)
+}
+
+func (b *tbox_AttlistDecl) TPublic(s any) any { return tpub_AttlistDecl(s.(*tslabs), b) }
+
+func (b *tbox_AttlistDecl) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.AttlistDecl.Defs = tl5(a, b.h1)
+	}
+}
+
+func tpub_AttlistDecl(a *tslabs, v any) *types.AttlistDecl {
+	a.spend()
+	b, _ := v.(*tbox_AttlistDecl)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.AttlistDecl
+}
+
+type tbox_Doctype struct {
+	*types.Doctype
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Doctype)(nil)
+
+func (b *tbox_Doctype) TField(name string) (any, bool) {
+	switch name {
+	case "Subset":
+		return b.h2, b.h2 != nil
+	}
+	return b.Doctype.TField(name)
+}
+
+func (b *tbox_Doctype) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Subset":
+		return c.NewList(nil), true
+	}
+	return b.Doctype.TZeroField(c, name)
+}
+
+func (b *tbox_Doctype) TPublic(s any) any { return tpub_Doctype(s.(*tslabs), b) }
+
+func (b *tbox_Doctype) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h2 != nil {
+		b.Doctype.Subset = tl6(a, b.h2)
+	}
+}
+
+func tpub_Doctype(a *tslabs, v any) *types.Doctype {
+	a.spend()
+	b, _ := v.(*tbox_Doctype)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Doctype
+}
+
+type tbox_Document struct {
+	*types.Document
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Document)(nil)
+
+func (b *tbox_Document) TField(name string) (any, bool) {
+	switch name {
+	case "Prolog":
+		return b.h1, b.h1 != nil
+	case "Doctype":
+		return b.h2, true
+	case "Root":
+		return b.h3, b.h3 != nil
+	case "Epilog":
+		return b.h4, b.h4 != nil
+	}
+	return b.Document.TField(name)
+}
+
+func (b *tbox_Document) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Prolog":
+		return c.NewList(nil), true
+	case "Root":
+		return c.MadeOf(&tbox_Element{Element: new(types.Element)}), true
+	case "Epilog":
+		return c.NewList(nil), true
+	}
+	return b.Document.TZeroField(c, name)
+}
+
+func (b *tbox_Document) TPublic(s any) any { return tpub_Document(s.(*tslabs), b) }
+
+func (b *tbox_Document) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Document.Prolog = tl2(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Document.Doctype = tpub_Doctype(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.Document.Root = tpub_Element(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.Document.Epilog = tl2(a, b.h4)
+	}
+}
+
+func tpub_Document(a *tslabs, v any) *types.Document {
+	a.spend()
+	b, _ := v.(*tbox_Document)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Document
+}
+
+type tbox_Element struct {
+	*types.Element
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Element)(nil)
+
+func (b *tbox_Element) TField(name string) (any, bool) {
+	switch name {
+	case "Content":
+		return b.h2, b.h2 != nil
+	}
+	return b.Element.TField(name)
+}
+
+func (b *tbox_Element) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Content":
+		return c.NewList(nil), true
+	}
+	return b.Element.TZeroField(c, name)
+}
+
+func (b *tbox_Element) TPublic(s any) any { return tpub_Element(s.(*tslabs), b) }
+
+func (b *tbox_Element) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h2 != nil {
+		b.Element.Content = tl7(a, b.h2)
+	}
+}
+
+func tpub_Element(a *tslabs, v any) *types.Element {
+	a.spend()
+	b, _ := v.(*tbox_Element)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Element
+}
+
+type tbox_ElementDecl struct {
+	*types.ElementDecl
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ElementDecl)(nil)
+
+func (b *tbox_ElementDecl) TField(name string) (any, bool) {
+	switch name {
+	case "Content":
+		return b.h1, true
+	}
+	return b.ElementDecl.TField(name)
+}
+
+func (b *tbox_ElementDecl) TPublic(s any) any { return tpub_ElementDecl(s.(*tslabs), b) }
+
+func (b *tbox_ElementDecl) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.ElementDecl.Content = tv19(a, b.h1)
+	}
+}
+
+func tpub_ElementDecl(a *tslabs, v any) *types.ElementDecl {
+	a.spend()
+	b, _ := v.(*tbox_ElementDecl)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ElementDecl
+}
+
+type tbox_Enumeration struct {
+	*types.Enumeration
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Enumeration)(nil)
+
+func (b *tbox_Enumeration) TField(name string) (any, bool) {
+	switch name {
+	case "Values":
+		return b.h0, b.h0 != nil
+	}
+	return b.Enumeration.TField(name)
+}
+
+func (b *tbox_Enumeration) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Values":
+		return c.NewList(nil), true
+	}
+	return b.Enumeration.TZeroField(c, name)
+}
+
+func (b *tbox_Enumeration) TPublic(s any) any { return tpub_Enumeration(s.(*tslabs), b) }
+
+func (b *tbox_Enumeration) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Enumeration.Values = tl3(a, b.h0)
+	}
+}
+
+func tpub_Enumeration(a *tslabs, v any) *types.Enumeration {
+	a.spend()
+	b, _ := v.(*tbox_Enumeration)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Enumeration
+}
+
+type tbox_Mixed struct {
+	*types.Mixed
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Mixed)(nil)
+
+func (b *tbox_Mixed) TField(name string) (any, bool) {
+	switch name {
+	case "Names":
+		return b.h0, b.h0 != nil
+	}
+	return b.Mixed.TField(name)
+}
+
+func (b *tbox_Mixed) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Names":
+		return c.NewList(nil), true
+	}
+	return b.Mixed.TZeroField(c, name)
+}
+
+func (b *tbox_Mixed) TPublic(s any) any { return tpub_Mixed(s.(*tslabs), b) }
+
+func (b *tbox_Mixed) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Mixed.Names = tl4(a, b.h0)
+	}
+}
+
+func tpub_Mixed(a *tslabs, v any) *types.Mixed {
+	a.spend()
+	b, _ := v.(*tbox_Mixed)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Mixed
+}
+
+type tbox_NotationType struct {
+	*types.NotationType
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_NotationType)(nil)
+
+func (b *tbox_NotationType) TField(name string) (any, bool) {
+	switch name {
+	case "Names":
+		return b.h0, b.h0 != nil
+	}
+	return b.NotationType.TField(name)
+}
+
+func (b *tbox_NotationType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Names":
+		return c.NewList(nil), true
+	}
+	return b.NotationType.TZeroField(c, name)
+}
+
+func (b *tbox_NotationType) TPublic(s any) any { return tpub_NotationType(s.(*tslabs), b) }
+
+func (b *tbox_NotationType) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.NotationType.Names = tl4(a, b.h0)
+	}
+}
+
+func tpub_NotationType(a *tslabs, v any) *types.NotationType {
+	a.spend()
+	b, _ := v.(*tbox_NotationType)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.NotationType
+}
+
+func tl0(a *tslabs, v any) []types.Particle {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.AttDef{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.Particle{}
+		}
 	}
-	kids := n.TItems()
-	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
-		a.spend()
-		out[i] = rt.TAs[*types.AttDef](c)
-	}
-	return out
+	return tl0e(a, n.Kids)
 }
 
-func tl1(a *tslabs, v any) []types.Particle {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.Particle{}
-	}
-	return tl1e(a, n.TItems())
-}
-
-func tl1e(a *tslabs, kids rt.TItems) []types.Particle {
-	out := rt.AllocSlice(&a.tl1Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+func tl0e(a *tslabs, kids []any) []types.Particle {
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv20(a, c)
 	}
 	return out
 }
 
-func tl2(a *tslabs, v any) []types.Decl {
+func tl1(a *tslabs, v any) []*types.Attribute {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.Decl{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Attribute{}
+		}
 	}
-	return tl2e(a, n.TItems())
-}
-
-func tl2e(a *tslabs, kids rt.TItems) []types.Decl {
-	out := rt.AllocSlice(&a.tl2Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
-		a.spend()
-		out[i] = tv21(a, c)
-	}
-	return out
-}
-
-func tl3(a *tslabs, v any) []types.Misc {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.Misc{}
-	}
-	return tl3e(a, n.TItems())
-}
-
-func tl3e(a *tslabs, kids rt.TItems) []types.Misc {
-	out := rt.AllocSlice(&a.tl3Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
-		a.spend()
-		out[i] = tv22(a, c)
-	}
-	return out
-}
-
-func tl4(a *tslabs, v any) []*types.Attribute {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []*types.Attribute{}
-	}
-	kids := n.TItems()
-	out := rt.AllocSlice(&a.tl4Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
+	for i, c := range n.Kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Attribute](c)
 	}
 	return out
 }
 
-func tl5(a *tslabs, v any) []types.Content {
+func tl2(a *tslabs, v any) []types.Misc {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.Content{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.Misc{}
+		}
 	}
-	return tl5e(a, n.TItems())
+	return tl2e(a, n.Kids)
 }
 
-func tl5e(a *tslabs, kids rt.TItems) []types.Content {
-	out := rt.AllocSlice(&a.tl5Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+func tl2e(a *tslabs, kids []any) []types.Misc {
+	out := rt.AllocSlice(&a.tl2Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
-		out[i] = tv23(a, c)
+		out[i] = tv21(a, c)
 	}
 	return out
 }
 
-func tl6(a *tslabs, v any) []*types.Nmtoken {
+func tl3(a *tslabs, v any) []*types.Nmtoken {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Nmtoken{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Nmtoken{}
+		}
 	}
-	return tl6e(a, n.TItems())
+	return tl3e(a, n.Kids)
 }
 
-func tl6e(a *tslabs, kids rt.TItems) []*types.Nmtoken {
-	out := rt.AllocSlice(&a.tl6Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+func tl3e(a *tslabs, kids []any) []*types.Nmtoken {
+	out := rt.AllocSlice(&a.tl3Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv10(a, c)
 	}
 	return out
 }
 
-func tl7(a *tslabs, v any) []*types.Name {
+func tl4(a *tslabs, v any) []*types.Name {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Name{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Name{}
+		}
 	}
-	return tl7e(a, n.TItems())
+	return tl4e(a, n.Kids)
 }
 
-func tl7e(a *tslabs, kids rt.TItems) []*types.Name {
-	out := rt.AllocSlice(&a.tl7Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+func tl4e(a *tslabs, kids []any) []*types.Name {
+	out := rt.AllocSlice(&a.tl4Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv9(a, c)
+	}
+	return out
+}
+
+func tl5(a *tslabs, v any) []*types.AttDef {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []*types.AttDef{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl5Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = tpub_AttDef(a, c)
+	}
+	return out
+}
+
+func tl6(a *tslabs, v any) []types.Decl {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []types.Decl{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl6Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = tv22(a, c)
+	}
+	return out
+}
+
+func tl7(a *tslabs, v any) []types.Content {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []types.Content{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl7Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = tv23(a, c)
 	}
 	return out
 }
@@ -797,10 +1244,10 @@ func tv17(a *tslabs, v any) *types.YesNo {
 
 func tv18(a *tslabs, v any) types.AttType {
 	switch x := v.(type) {
-	case *types.Enumeration:
-		return x
-	case *types.NotationType:
-		return x
+	case *tbox_Enumeration:
+		return tpub_Enumeration(a, x)
+	case *tbox_NotationType:
+		return tpub_NotationType(a, x)
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[9]:
@@ -812,8 +1259,8 @@ func tv18(a *tslabs, v any) types.AttType {
 
 func tv19(a *tslabs, v any) types.ContentSpec {
 	switch x := v.(type) {
-	case *types.Mixed:
-		return x
+	case *tbox_Mixed:
+		return tpub_Mixed(a, x)
 	case *types.Choice:
 		return x
 	case *types.Sequence:
@@ -839,12 +1286,25 @@ func tv20(a *tslabs, v any) types.Particle {
 	return rt.TAs[types.Particle](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
-func tv21(a *tslabs, v any) types.Decl {
+func tv21(a *tslabs, v any) types.Misc {
 	switch x := v.(type) {
-	case *types.ElementDecl:
+	case *types.PI:
 		return x
-	case *types.AttlistDecl:
-		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[5]:
+			return tv4(a, v)
+		}
+	}
+	return rt.TAs[types.Misc](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv22(a *tslabs, v any) types.Decl {
+	switch x := v.(type) {
+	case *tbox_ElementDecl:
+		return tpub_ElementDecl(a, x)
+	case *tbox_AttlistDecl:
+		return tpub_AttlistDecl(a, x)
 	case *types.EntityDecl:
 		return x
 	case *types.NotationDecl:
@@ -862,23 +1322,10 @@ func tv21(a *tslabs, v any) types.Decl {
 	return rt.TAs[types.Decl](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
-func tv22(a *tslabs, v any) types.Misc {
-	switch x := v.(type) {
-	case *types.PI:
-		return x
-	case *rt.TMatch:
-		switch x.Nt {
-		case types.SXIRNodeTypes[5]:
-			return tv4(a, v)
-		}
-	}
-	return rt.TAs[types.Misc](rt.TPubIn(types.SXIRHooks, a, v))
-}
-
 func tv23(a *tslabs, v any) types.Content {
 	switch x := v.(type) {
-	case *types.Element:
-		return x
+	case *tbox_Element:
+		return tpub_Element(a, x)
 	case *types.PI:
 		return x
 	case *rt.TMatch:
@@ -899,37 +1346,47 @@ func tv23(a *tslabs, v any) types.Content {
 }
 
 type tslabs struct {
+	rt.TConversion
 	control       *rt.BudgetControl
 	result        bool
 	steps         uint64
 	tAttDef       rt.Chunk[types.AttDef]
+	bAttDef       rt.Chunk[tbox_AttDef]
 	tAttlistDecl  rt.Chunk[types.AttlistDecl]
+	bAttlistDecl  rt.Chunk[tbox_AttlistDecl]
 	tAttribute    rt.Chunk[types.Attribute]
 	tChoice       rt.Chunk[types.Choice]
 	tDoctype      rt.Chunk[types.Doctype]
+	bDoctype      rt.Chunk[tbox_Doctype]
 	tDocument     rt.Chunk[types.Document]
+	bDocument     rt.Chunk[tbox_Document]
 	tElement      rt.Chunk[types.Element]
+	bElement      rt.Chunk[tbox_Element]
 	tElementDecl  rt.Chunk[types.ElementDecl]
+	bElementDecl  rt.Chunk[tbox_ElementDecl]
 	tEntityDecl   rt.Chunk[types.EntityDecl]
 	tEnumeration  rt.Chunk[types.Enumeration]
+	bEnumeration  rt.Chunk[tbox_Enumeration]
 	tExternalID   rt.Chunk[types.ExternalID]
 	tMixed        rt.Chunk[types.Mixed]
+	bMixed        rt.Chunk[tbox_Mixed]
 	tNameParticle rt.Chunk[types.NameParticle]
 	tNotationDecl rt.Chunk[types.NotationDecl]
 	tNotationType rt.Chunk[types.NotationType]
+	bNotationType rt.Chunk[tbox_NotationType]
 	tPI           rt.Chunk[types.PI]
 	tSequence     rt.Chunk[types.Sequence]
 	tXMLDecl      rt.Chunk[types.XMLDecl]
 	pubMatch      rt.Chunk[rt.TNode[string]]
 	pubMatchV     rt.Chunk[rt.TValue[string]]
-	tl0Chunk      rt.Chunk[*types.AttDef]
-	tl1Chunk      rt.Chunk[types.Particle]
-	tl2Chunk      rt.Chunk[types.Decl]
-	tl3Chunk      rt.Chunk[types.Misc]
-	tl4Chunk      rt.Chunk[*types.Attribute]
-	tl5Chunk      rt.Chunk[types.Content]
-	tl6Chunk      rt.Chunk[*types.Nmtoken]
-	tl7Chunk      rt.Chunk[*types.Name]
+	tl0Chunk      rt.Chunk[types.Particle]
+	tl1Chunk      rt.Chunk[*types.Attribute]
+	tl2Chunk      rt.Chunk[types.Misc]
+	tl3Chunk      rt.Chunk[*types.Nmtoken]
+	tl4Chunk      rt.Chunk[*types.Name]
+	tl5Chunk      rt.Chunk[*types.AttDef]
+	tl6Chunk      rt.Chunk[types.Decl]
+	tl7Chunk      rt.Chunk[types.Content]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -961,7 +1418,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tAttDef.MemoryBytes() + a.tAttlistDecl.MemoryBytes() + a.tAttribute.MemoryBytes() + a.tChoice.MemoryBytes() + a.tDoctype.MemoryBytes() + a.tDocument.MemoryBytes() + a.tElement.MemoryBytes() + a.tElementDecl.MemoryBytes() + a.tEntityDecl.MemoryBytes() + a.tEnumeration.MemoryBytes() + a.tExternalID.MemoryBytes() + a.tMixed.MemoryBytes() + a.tNameParticle.MemoryBytes() + a.tNotationDecl.MemoryBytes() + a.tNotationType.MemoryBytes() + a.tPI.MemoryBytes() + a.tSequence.MemoryBytes() + a.tXMLDecl.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.tl3Chunk.MemoryBytes() + a.tl4Chunk.MemoryBytes() + a.tl5Chunk.MemoryBytes() + a.tl6Chunk.MemoryBytes() + a.tl7Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.TConversion.MemoryBytes() + a.tAttDef.MemoryBytes() + a.bAttDef.MemoryBytes() + a.tAttlistDecl.MemoryBytes() + a.bAttlistDecl.MemoryBytes() + a.tAttribute.MemoryBytes() + a.tChoice.MemoryBytes() + a.tDoctype.MemoryBytes() + a.bDoctype.MemoryBytes() + a.tDocument.MemoryBytes() + a.bDocument.MemoryBytes() + a.tElement.MemoryBytes() + a.bElement.MemoryBytes() + a.tElementDecl.MemoryBytes() + a.bElementDecl.MemoryBytes() + a.tEntityDecl.MemoryBytes() + a.tEnumeration.MemoryBytes() + a.bEnumeration.MemoryBytes() + a.tExternalID.MemoryBytes() + a.tMixed.MemoryBytes() + a.bMixed.MemoryBytes() + a.tNameParticle.MemoryBytes() + a.tNotationDecl.MemoryBytes() + a.tNotationType.MemoryBytes() + a.bNotationType.MemoryBytes() + a.tPI.MemoryBytes() + a.tSequence.MemoryBytes() + a.tXMLDecl.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.tl3Chunk.MemoryBytes() + a.tl4Chunk.MemoryBytes() + a.tl5Chunk.MemoryBytes() + a.tl6Chunk.MemoryBytes() + a.tl7Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -970,7 +1427,7 @@ func (a *tslabs) MemoryBytes() uint64 {
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.Document, error) {
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) *types.Document { a.result = true; return rt.TAs[*types.Document](v) })
+	return rt.TParse(trules[0], input, opts, a, func(v any) *types.Document { a.result = true; r := tpub_Document(a, v); a.Finish(a); return r })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -980,7 +1437,7 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.Document,
 // the input that it reads.
 func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.Document, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.Document { a.result = true; return rt.TAs[*types.Document](v) })
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.Document { a.result = true; r := tpub_Document(a, v); a.Finish(a); return r })
 }
 
 // ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
@@ -989,7 +1446,7 @@ func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.Docu
 // that it reads.
 func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*types.Document, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.Document { a.result = true; return rt.TAs[*types.Document](v) })
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.Document { a.result = true; r := tpub_Document(a, v); a.Finish(a); return r })
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
@@ -1006,7 +1463,7 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	switch name {
 	case "main", "":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.Document { a.result = true; return rt.TAs[*types.Document](v) })
+		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.Document { a.result = true; r := tpub_Document(a, v); a.Finish(a); return r })
 	default:
 		return nil, sxirGrammar.StartError(name)
 	}
@@ -1330,7 +1787,7 @@ func init() {
 		if tf4 != nil {
 			return nil, tf4
 		}
-		tk5 := rt.ItemsOf(c.P.Kids(tm2))
+		tk5 := c.P.Kids(tm2)
 		tn6 := c.P.ActionHullLogical(c, false, tk5)
 		tf7 := any(tn6)
 		tf8 := c.Cap(2)
@@ -1414,7 +1871,7 @@ func init() {
 		if tf4 != nil {
 			return nil, tf4
 		}
-		tk5 := rt.ItemsOf(c.P.Kids(tm3))
+		tk5 := c.P.Kids(tm3)
 		tn6 := c.P.ActionHullLogical(c, false, tk5)
 		tf7 := any(tn6)
 		tn8 := c.ActionStruct(structKind155, 3)
@@ -1490,7 +1947,7 @@ func init() {
 			return nil, tf2
 		}
 		tj3 := 0
-		for ; tj3 < ti2.Len(); tj3++ {
+		for ; tj3 < len(ti2); tj3++ {
 			c.P.Units++
 			tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
 			tp6 := c.P.ActionItemAt(ti2, tj3, false)
@@ -1505,7 +1962,7 @@ func init() {
 			}
 			c.ActionSetSpan(tbs5, tbe5)
 		}
-		tk10 := rt.ItemsOf(c.P.Kids(tm1))
+		tk10 := c.P.Kids(tm1)
 		tn11 := c.P.ActionHullLogical(c, false, tk10)
 		tf12 := any(tn11)
 		tn13 := c.ActionStruct(structKind159, 1)
@@ -1528,7 +1985,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := rt.ItemsOf(c.P.Kids(tm1))
+		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
@@ -1554,7 +2011,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := rt.ItemsOf(c.P.Kids(tm1))
+		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
@@ -1630,7 +2087,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := rt.ItemsOf(c.P.Kids(tm1))
+		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind165, 1)
@@ -1653,7 +2110,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := rt.ItemsOf(c.P.Kids(tm1))
+		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind166, 1)
@@ -1745,7 +2202,7 @@ func init() {
 		if tf5 != nil {
 			return nil, tf5
 		}
-		tk6 := rt.ItemsOf(c.P.Kids(tm4))
+		tk6 := c.P.Kids(tm4)
 		tn7 := c.P.ActionHullLogical(c, false, tk6)
 		tf8 := any(tn7)
 		tn9 := c.ActionStruct(structKind170, 3)
@@ -7146,7 +7603,7 @@ L19:
 				c.ActionRaise(tf3)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk4 := rt.TItemsOf(c.P.Kids(tm1))
+			tk4 := c.P.Kids(tm1)
 			tv5 := tmk_Document_e2(c, k4, tk4, k14, k24, k27)
 			tr36 = tv5
 		}
@@ -8453,7 +8910,7 @@ L15:
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := rt.TItemsOf(c.P.Kids(tm1))
+			tk3 := c.P.Kids(tm1)
 			tv4 := tmk_Doctype_e4(c, k1, k5, tk3)
 			tr45 = tv4
 		}
@@ -9540,7 +9997,7 @@ L19:
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < ti2.Len(); tj3++ {
+			for ; tj3 < len(ti2); tj3++ {
 				c.P.Units++
 				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
 				tp6 := c.P.ActionItemAt(ti2, tj3, false)
@@ -9556,7 +10013,7 @@ L19:
 				c.ActionSetSpan(tbs5, tbe5)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk10 := rt.TItemsOf(c.P.Kids(tm1))
+			tk10 := c.P.Kids(tm1)
 			tv11 := tmk_Mixed_e1(c, tk10)
 			tr53 = tv11
 		}
@@ -9689,7 +10146,7 @@ L19:
 				c.ActionRaise(tf3)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk4 := rt.TItemsOf(c.P.Kids(tm1))
+			tk4 := c.P.Kids(tm1)
 			tv5 := tmk_Choice_e1(c, tk4, k14)
 			tr54 = tv5
 		}
@@ -9819,7 +10276,7 @@ L19:
 				c.ActionRaise(tf3)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk4 := rt.TItemsOf(c.P.Kids(tm1))
+			tk4 := c.P.Kids(tm1)
 			tv5 := tmk_Sequence_e1(c, tk4, k14)
 			tr55 = tv5
 		}
@@ -10493,7 +10950,7 @@ func i44(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf3)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk4 := rt.TItemsOf(c.P.Kids(tm1))
+			tk4 := c.P.Kids(tm1)
 			tv5 := tmk_NotationType_e1(c, tk4)
 			tr59 = tv5
 		}
@@ -10603,7 +11060,7 @@ func i45(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf3)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk4 := rt.TItemsOf(c.P.Kids(tm1))
+			tk4 := c.P.Kids(tm1)
 			tv5 := tmk_Enumeration_e1(c, tk4)
 			tr60 = tv5
 		}
@@ -11455,7 +11912,7 @@ L21:
 				c.ActionRaise(tf4)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
-			tk5 := rt.TItemsOf(c.P.Kids(tm3))
+			tk5 := c.P.Kids(tm3)
 			tv6 := tmk_Element_e4(c, k1, tv2, tk5)
 			tr67 = tv6
 		}
@@ -13007,6 +13464,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_178d45c442b151f3
+const _ = types.SXIRSchema_cf1e863a64e4a5d2
 
 const _ = rt.Protocol79

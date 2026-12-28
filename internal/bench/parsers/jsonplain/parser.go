@@ -116,7 +116,7 @@ func tmk_Object(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
-func tmk_Array_e1(c *rt.TActCtx, f0 rt.TItems) any {
+func tmk_Array_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tArray)
 	a.spend()
@@ -126,7 +126,7 @@ func tmk_Array_e1(c *rt.TActCtx, f0 rt.TItems) any {
 	return v
 }
 
-func tmk_Object_e1(c *rt.TActCtx, f0 rt.TItems) any {
+func tmk_Object_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tObject)
 	a.spend()
@@ -143,15 +143,16 @@ func tl0(a *tslabs, v any) []types.Value {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.Value{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.Value{}
+		}
 	}
-	return tl0e(a, n.TItems())
+	return tl0e(a, n.Kids)
 }
 
-func tl0e(a *tslabs, kids rt.TItems) []types.Value {
-	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+func tl0e(a *tslabs, kids []any) []types.Value {
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv0(a, c)
 	}
@@ -165,15 +166,16 @@ func tl1(a *tslabs, v any) []*types.Member {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Member{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Member{}
+		}
 	}
-	return tl1e(a, n.TItems())
+	return tl1e(a, n.Kids)
 }
 
-func tl1e(a *tslabs, kids rt.TItems) []*types.Member {
-	out := rt.AllocSlice(&a.tl1Chunk, kids.Len())
-	for i := range out {
-		c := kids.At(i)
+func tl1e(a *tslabs, kids []any) []*types.Member {
+	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Member](c)
 	}
@@ -445,7 +447,7 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tk3 := rt.ItemsOf(c.P.Kids(tm1))
+		tk3 := c.P.Kids(tm1)
 		tn4 := c.P.ActionHull(c, false, tk3)
 		tf5 := any(tn4)
 		tn6 := c.ActionStruct(structKind34, 1)
@@ -466,7 +468,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := rt.ItemsOf(c.P.Kids(tm1))
+		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		return any(tn5), nil
 	}
@@ -490,7 +492,7 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tk3 := rt.ItemsOf(c.P.Kids(tm1))
+		tk3 := c.P.Kids(tm1)
 		tn4 := c.P.ActionHull(c, false, tk3)
 		tf5 := any(tn4)
 		tn6 := c.ActionStruct(structKind36, 1)
@@ -511,7 +513,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := rt.ItemsOf(c.P.Kids(tm1))
+		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		return any(tn5), nil
 	}
@@ -1619,7 +1621,7 @@ L6:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tk3 := rt.TItemsOf(c.P.Kids(tm1))
+			tk3 := c.P.Kids(tm1)
 			tv4 := tmk_Object_e1(c, tk3)
 			tr8 = tv4
 		}
@@ -1700,7 +1702,7 @@ func i3(p *rt.TParser) (any, bool) {
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := rt.TItemsOf(c.P.Kids(tm1))
+			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHull(c, false, tk4)
 			tr9 = any(tn5)
 		}
@@ -1833,7 +1835,7 @@ L6:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tk3 := rt.TItemsOf(c.P.Kids(tm1))
+			tk3 := c.P.Kids(tm1)
 			tv4 := tmk_Array_e1(c, tk3)
 			tr11 = tv4
 		}
@@ -1914,7 +1916,7 @@ func i6(p *rt.TParser) (any, bool) {
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := rt.TItemsOf(c.P.Kids(tm1))
+			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHull(c, false, tk4)
 			tr12 = any(tn5)
 		}
@@ -2485,6 +2487,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_3b6244969f336813
+const _ = types.SXIRSchema_c70711e4fe421783
 
 const _ = rt.Protocol79

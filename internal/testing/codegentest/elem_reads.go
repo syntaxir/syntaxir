@@ -215,8 +215,8 @@ func ElemReadsUntypedCheck(t *testing.T) (passed bool, out string) {
 	return libraryCheck(t, "elemreads", ElemReadGrammar(), elemReadsSource(elemReadsUntypedTest, ElemReadSizes), ElemReadSizes, common.GenOptions{})
 }
 
-// libEditSpec returns the GoLibPatchEnv value of the edit e.
-func libEditSpec(e mutanttest.Edit) string {
+// LibEditSpec returns the GoLibPatchEnv value of the edit e.
+func LibEditSpec(e mutanttest.Edit) string {
 	b, err := json.Marshal(e)
 	if err != nil {
 		panic(err)
@@ -228,7 +228,7 @@ func libEditSpec(e mutanttest.Edit) string {
 // at a distance or in chunks into a new slice, as a read that materializes its walk does. Applied
 // through GoLibPatchEnv.
 func CopyItemsSpec() string {
-	return libEditSpec(mutanttest.Edit{
+	return LibEditSpec(mutanttest.Edit{
 		File: "pkg/runtime/libgo/action_value.go",
 		Old:  "\tv := &itemsView{p: p, dist: d}\n",
 		New:  "\treturn Items{flat: D(t).MaterializeElemsAt(d, p.shift)}\n\tv := &itemsView{p: p, dist: d}\n",
@@ -238,7 +238,7 @@ func CopyItemsSpec() string {
 // MaterializeTItemsSpec is the edit that makes the typed library read the children of a lazy node by
 // materializing them (TKids). Applied through GoLibPatchEnv.
 func MaterializeTItemsSpec() string {
-	return libEditSpec(mutanttest.Edit{
+	return LibEditSpec(mutanttest.Edit{
 		File: "pkg/runtime/libgo/action_value_lib.go",
 		Old:  "\t\treturn TItems{view: &titemsView{finger: c.list.Finger()}}\n",
 		New:  "\t\treturn TItems{flat: n.TKids()}\n",
@@ -248,7 +248,7 @@ func MaterializeTItemsSpec() string {
 // MaterializeRetypeSpec is the edit that makes a conversion of a lazy node materialize its children
 // instead of sharing them. Applied through GoLibPatchEnv.
 func MaterializeRetypeSpec() string {
-	return libEditSpec(mutanttest.Edit{
+	return LibEditSpec(mutanttest.Edit{
 		File: "pkg/runtime/libgo/typed.go",
 		Old:  "\tif lz != nil {\n\t\tc.setLazy(lz)\n\t} else if x.fresh {\n",
 		New:  "\tif lz != nil {\n\t\tc.Kids = x.TKids()\n\t} else if x.fresh {\n",

@@ -22,12 +22,9 @@ func statics[S any](rules []*core.Rule, specs map[string]S, k *check.TypeResolve
 		}
 		return check.DefFields(spec)
 	}, resolve: k.Resolve}
-	byName := map[string]types.Ty{}
+	byName := ruleTypes(rules)
 	for _, r := range rules {
 		r.Static = s.of(r.Type)
-		if t, ok := r.Type.(types.Ty); ok {
-			byName[r.Name] = t
-		}
 	}
 	for _, r := range rules {
 		l, ok := elementsOf(r.Type)
@@ -44,6 +41,17 @@ func statics[S any](rules []*core.Rule, specs map[string]S, k *check.TypeResolve
 	}
 	slices.SortFunc(out, func(a, b *core.Static) int { return strings.Compare(a.Name, b.Name) })
 	return out
+}
+
+// ruleTypes returns the value types of the rules by name.
+func ruleTypes(rules []*core.Rule) map[string]types.Ty {
+	byName := map[string]types.Ty{}
+	for _, r := range rules {
+		if t, ok := r.Type.(types.Ty); ok {
+			byName[r.Name] = t
+		}
+	}
+	return byName
 }
 
 // elementsOf returns the type of the list whose elements a value of the type t has: t itself, or the
