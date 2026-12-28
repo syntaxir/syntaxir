@@ -15,15 +15,9 @@ type BelowMinimumCase struct {
 	// that taking the record as one of enough iterations changes the result. Empty reports that in some
 	// parse only the last iteration of a record, which matched the empty string, reaches the minimum.
 	Short, Empty bool
-}
-
-// Edits returns the edits of all rounds in order, for a driver that parses after each.
-func (c BelowMinimumCase) Edits() []DocumentEdit {
-	var es []DocumentEdit
-	for _, r := range c.Rounds {
-		es = append(es, r...)
-	}
-	return es
+	// Both reports that in the first parse a walk that builds values reaches a position that a walk
+	// without values recorded, whose record it does not take, so that both evaluate the element there.
+	Both bool
 }
 
 // belowMinimumLetters is the literal of BelowMinimumLag, long enough that evaluating one iteration
@@ -95,6 +89,8 @@ func BelowMinimumEvery(n int) BelowMinimumCase {
 // empty string, and one of a recovery skip.
 func BelowMinimumCases() []BelowMinimumCase {
 	const values = "@start\nrule main = PRE L \"!\" / L \"?\" / . R\nrule R = [xabce!?]*\n"
+	// A repetition whose element is no pure scan is a run site only under a loop that can walk it again.
+	const loop = "@start\nrule main = (PRE L \"!\" / L \"?\" / .)* !.\n"
 	const free = "@start\nrule main = &(PRE L \"!\") R / &(L \"?\") . R / . . R\nrule R = [xabce!?]*\n"
 	families := []struct {
 		name, head, main, l, element string
@@ -102,8 +98,8 @@ func BelowMinimumCases() []BelowMinimumCase {
 	}{
 		{"values", "", values, `rule L = ("x" / "ab")#repeat(3,)`, "ab", false},
 		{"value-free", "", free, `rule L = ("x" / "ab")#repeat(3,)`, "ab", false},
-		{"keyed", "var v int = 0\n", values, `rule L = ({ v != 3 } ("x" / "ab"))#repeat(3,)`, "ab", false},
-		{"recovered", "", values, `rule L = ("x" / "a" ("b" @error("need b") #recover(skip=[c])))#repeat(3,)`, "ac", false},
+		{"keyed", "var v int = 0\n", loop, `rule L = ({ v != 3 } ("x" / "ab"))#repeat(3,)`, "ab", false},
+		{"recovered", "", loop, `rule L = ("x" / "a" ("b" #recover(skip=[c])))#repeat(3,)`, "ac", false},
 		{"empty last", "", values, `rule L = ("x"? "ab"?)#repeat(3,)`, "ab", true},
 	}
 	var cs []BelowMinimumCase
@@ -137,6 +133,53 @@ rule main = (y "!" / [ac])* !.
 rule y = ("b" #recover(skip=([a] X)#repeat(3,))) "c"
 rule X = ""`, Text: strings.Repeat("a", 6) + "c",
 			Rounds: [][]DocumentEdit{{{Start: 0, End: 1}}, {{Start: 5, End: 6}}}})
+	for _, n := range []int{2, 3} {
+		cs = append(cs, BelowMinimumCase{Name: fmt.Sprintf("skip run/%d", n), Grammar: skipBelow, Text: strings.Repeat("a", n) + "c?",
+			Rounds: [][]DocumentEdit{{{Start: 0, End: 0, Text: "a"}}, {{Start: 0, End: 1}}}, Short: n == 2})
+	}
+	// The record that the second walk takes after one iteration of its own holds 69,999, more than 16 bits
+	// count: with them the walk has exactly its minimum, and after the last edit one less.
+	const long = 70000
+	text := "x" + strings.Repeat("ab", long-1) + "?"
+	cs = append(cs, BelowMinimumCase{Name: "long", Grammar: strings.ReplaceAll(values, "PRE", `"x"`) + fmt.Sprintf(`rule L = ("x" / "ab")#repeat(%d,)`, long), Text: text,
+		Rounds: [][]DocumentEdit{
+			{{Start: len(text) - 1, End: len(text), Text: "!"}},
+			{{Start: len(text) - 1, End: len(text), Text: "?"}},
+			{{Start: 1, End: 3}},
+		}, Short: true})
+	return append(cs, valueFreeFirstCases()...)
+}
+
+// skipBelow walks the skip of y from the second "a" and then from the first, which takes the record of
+// the first walk after one iteration of its own. With two "a" the skip stays below its minimum and y
+// fails, and with three it has it, by the iterations of the record alone.
+const skipBelow = `@start
+rule main = ("a" y "!" / y "?" / [ac?])* !.
+rule y = ("b" #recover(skip=([a] X)#repeat(3,))) "c"
+rule X = ""`
+
+// valueFreeFirst walks the site of L without values from the second element, for F, whose action uses
+// none, and then with values from the first. The second walk takes no record of the first, below its
+// minimum too: a walk that took a rest without values would hold fewer values than iterations.
+const valueFreeFirst = `@start
+rule main = ("x" F "!" / L "?")* !.
+rule F = L => 1
+rule L = ("x" / "ab")#repeat(3,)`
+
+// valueFreeFirstCases returns the Documents of valueFreeFirst with n elements "x". The walk with values
+// has fewer than its minimum of 3 at n = 2, and the one without values up to n = 3. The first parse
+// fails, as the text has not the end that the second alternative needs; the edits add it, and add and
+// take away an element.
+func valueFreeFirstCases() []BelowMinimumCase {
+	var cs []BelowMinimumCase
+	for n := 2; n <= 4; n++ {
+		cs = append(cs, BelowMinimumCase{Name: fmt.Sprintf("value-free first/%d", n), Grammar: valueFreeFirst, Text: strings.Repeat("x", n),
+			Rounds: [][]DocumentEdit{
+				{{Start: n, End: n, Text: "?"}},
+				{{Start: 0, End: 0, Text: "x"}},
+				{{Start: 1, End: 2}},
+			}, Both: true})
+	}
 	return cs
 }
 

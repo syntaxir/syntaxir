@@ -602,8 +602,11 @@ func (p *Parser) skipEnd() {
 			r.exp = mergeExp(v.exp, next.exp)
 		}
 		p.skipLink(w, &r, v, next.errs)
-		if dv := p.docVisitOf(i); !dv.seg && !dv.plain {
-			p.skipPut(v.pos, v.key, r, seq, i)
+		if dv := p.docVisitOf(i); !dv.seg {
+			p.noteVisit(w, v.pos, v.key)
+			if !dv.plain {
+				p.skipPut(v.pos, v.key, r, seq, i)
+			}
 		}
 		next, nextKey = r, keyOf(i, v)
 	}

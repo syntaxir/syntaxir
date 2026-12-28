@@ -80,6 +80,20 @@ type Tuning struct {
 	// runs take from the records of run sites and scan sites, for tests that check a parse reaches the
 	// hot paths. Nothing in a parse reads it.
 	Stats *HotStats
+	// Visits, when not nil, counts in a parse the iterations that the recording walks of run sites and
+	// skip runs evaluated and went on after, by the slot of the iteration and the kind of the walk. A
+	// Document evaluates at most one for each (spec/runtime/parsing.md, Run Sites). Nothing in a parse
+	// reads it, and one parse at a time may carry it.
+	Visits map[SkipVisitKey]int
+}
+
+// SkipVisitKey is a slot of a run site or skip run and a kind of walk (Tuning.Visits): the index of the
+// slots of the site inside or outside lookaheads, the position, the hash of the values of the variables
+// that key the site's records, 0 for none, and whether the walk builds values.
+type SkipVisitKey struct {
+	Table, Pos int
+	Key        uint64
+	Build      bool
 }
 
 // HotStats counts what the hot paths of the parses that share it did (Tuning.Stats). The counters

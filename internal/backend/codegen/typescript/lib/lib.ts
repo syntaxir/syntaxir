@@ -9295,9 +9295,8 @@ export class DocumentParser extends TrackedParser {
       (r.j >= 0 ? r.post : r.mid).push({ start, end, from: it.from, examined: it.examined, far: it.far, exp: it.exp, v });
       if (r.build) this.kidStack.push(v);
     }
-    // The iterations of the record decide whether the run has its minimum. They may be one more than the
-    // elements taken: a run without values takes no element for a last iteration that matched the empty
-    // string.
+    // The count of iterations that the record holds decides whether the run has its minimum, not the
+    // number of elements taken.
     r.count += rec.iters;
     r.done = true;
     return true;

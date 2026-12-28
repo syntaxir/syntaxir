@@ -169,14 +169,17 @@ func TestGeneratedDocumentBelowMinimumAgreesWithEngine(t *testing.T) {
 	t.Parallel()
 	goBin := skipRunsGoBin(t)
 	codegentest.NeedsBudgetControls(t)
-	for _, c := range append(codegentest.BelowMinimumCases(), codegentest.BelowMinimumEvery(5)) {
+	for _, c := range append(codegentest.BelowMinimumCases(), codegentest.BelowMinimumEvery(5),
+		codegentest.BelowMinimumLag(1, 50), codegentest.BelowMinimumLag(2, 50)) {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()
-			var edits []contextEdit
-			for _, e := range c.Edits() {
-				edits = append(edits, contextEdit{e.Start, e.End, e.Text})
+			rounds := make([][]contextEdit, len(c.Rounds))
+			for i, r := range c.Rounds {
+				for _, e := range r {
+					rounds[i] = append(rounds[i], contextEdit{e.Start, e.End, e.Text})
+				}
 			}
-			contextUnitsAgree(t, goBin, c.Grammar, c.Text, edits)
+			contextRoundsAgree(t, goBin, c.Grammar, c.Text, rounds)
 		})
 	}
 }

@@ -74,12 +74,24 @@ func TestGeneratedDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 	}
 }
 
-// contextUnitsAgree runs a generated Go Document of grammar over text and edits, and an engine
+// contextUnitsAgree is contextRoundsAgree with a parse after each of the edits.
+func contextUnitsAgree(t *testing.T, goBin, grammar, text string, edits []contextEdit) {
+	t.Helper()
+	rounds := make([][]contextEdit, len(edits))
+	for i := range edits {
+		rounds[i] = edits[i : i+1]
+	}
+	contextRoundsAgree(t, goBin, grammar, text, rounds)
+}
+
+// contextRoundsAgree runs a generated Go Document of grammar over text and rounds of edits, which it
+// makes without a parse between the edits of a round, and an engine
 // Document on each engine backend, and compares their units, outcomes, counts and trees parse by
 // parse, and the runs that each parse recorded with the input that their elements examined, which
 // decide what the next parse reuses (document.RunRanges; the generated runtime renders them under
 // the test tag that codegentest.GoFlagsEnv sets).
-func contextUnitsAgree(t *testing.T, goBin, grammar, text string, edits []contextEdit) {
+func contextRoundsAgree(t *testing.T, goBin, grammar, text string, rounds [][]contextEdit) {
+	t.Helper()
 	g, err := parseTest(grammar)
 	if err != nil {
 		t.Fatal(err)
@@ -105,8 +117,12 @@ func contextUnitsAgree(t *testing.T, goBin, grammar, text string, edits []contex
 		write("g/"+f.Path, f.Content)
 	}
 	var editList strings.Builder
-	for _, e := range edits {
-		fmt.Fprintf(&editList, "{%d, %d, %q}, ", e.start, e.end, e.text)
+	for _, r := range rounds {
+		editList.WriteString("{")
+		for _, e := range r {
+			fmt.Fprintf(&editList, "{%d, %d, %q}, ", e.start, e.end, e.text)
+		}
+		editList.WriteString("}, ")
 	}
 	write("main.go", []byte(fmt.Sprintf(`package main
 
@@ -139,12 +155,14 @@ func main() {
 		fmt.Printf("%%d %%v %%d %%d %%s runs[%%s]\n", n, err == nil, s.Evaluated, s.Reused, tree, runs)
 	}
 	parse()
-	for _, e := range []struct {
+	for _, r := range [][]struct {
 		start, end int
 		text       string
 	}{%s} {
-		if err := d.Edit(e.start, e.end, e.text); err != nil {
-			panic(err)
+		for _, e := range r {
+			if err := d.Edit(e.start, e.end, e.text); err != nil {
+				panic(err)
+			}
 		}
 		parse()
 	}
@@ -158,8 +176,8 @@ func main() {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	if len(got) != len(edits)+1 {
-		t.Fatalf("%d lines for %d parses:\n%s", len(got), len(edits)+1, out)
+	if len(got) != len(rounds)+1 {
+		t.Fatalf("%d lines for %d parses:\n%s", len(got), len(rounds)+1, out)
 	}
 	// A generated Go node keeps no source information: neither the name of its rule nor where its
 	// captures are. The engine's program is compiled without it, so that the trees compare whole.
@@ -173,9 +191,10 @@ func main() {
 		}
 		for i := range got {
 			if i > 0 {
-				e := edits[i-1]
-				if err := d.Edit(e.start, e.end, e.text); err != nil {
-					t.Fatal(err)
+				for _, e := range rounds[i-1] {
+					if err := d.Edit(e.start, e.end, e.text); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 			var n uint64

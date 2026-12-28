@@ -52,7 +52,7 @@ var documentContextEdits = []contextEdit{
 	{Start: 3, End: 4, Text: ""}, {Start: 0, End: 2, Text: "1"}, {Start: 6, End: 6, Text: "+2-2"},
 }
 
-// documentContextScript parses a Document of TEXT, then after each edit of EDITS, and reports for
+// documentContextScript parses a Document of TEXT, then after each round of edits of ROUNDS, and reports for
 // each parse its compute units, whether it succeeded, and the results it evaluated and reused, and
 // the runs that it recorded, which the next parse resumes, as the engine's document.RunRanges renders
 // them: the key of each run, then the start of each element and the input [from, examined) that it
@@ -81,9 +81,11 @@ const documentContextScript = `
     out.push(r.units + " " + (res.error === null) + " " + s.evaluated + " " + s.reused + " runs[" + runRanges() + "]");
   };
   parse();
-  for (const [start, end, text] of EDITS as [number, number, string][]) {
-    const err = document!.edit(start, end, text);
-    if (err !== null) throw err;
+  for (const round of ROUNDS as [number, number, string][][]) {
+    for (const [start, end, text] of round) {
+      const err = document!.edit(start, end, text);
+      if (err !== null) throw err;
+    }
     parse();
   }
   console.log(out.join("\n"));
@@ -116,10 +118,20 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 	}
 }
 
-// tsDocumentParsesAgree holds a TypeScript Document of grammar over text and edits to the engine's
-// Document: each parse counts the same compute units, succeeds or fails alike, evaluates and reuses as
-// many results, and records the same runs, whose elements examined the same input.
+// tsDocumentParsesAgree is tsDocumentRoundsAgree with a parse after each of the edits.
 func tsDocumentParsesAgree(t *testing.T, node, grammar, text string, edits []contextEdit) {
+	t.Helper()
+	rounds := make([][]contextEdit, len(edits))
+	for i := range edits {
+		rounds[i] = edits[i : i+1]
+	}
+	tsDocumentRoundsAgree(t, node, grammar, text, rounds)
+}
+
+// tsDocumentRoundsAgree holds a TypeScript Document of grammar over text and rounds of edits, made
+// without a parse between the edits of a round, to the engine's Document: each parse counts the same compute units, succeeds or fails alike, evaluates and reuses as
+// many results, and records the same runs, whose elements examined the same input.
+func tsDocumentRoundsAgree(t *testing.T, node, grammar, text string, rounds [][]contextEdit) {
 	t.Helper()
 	g, err := parseTest(grammar)
 	if err != nil {
@@ -131,11 +143,12 @@ func tsDocumentParsesAgree(t *testing.T, node, grammar, text string, edits []con
 		t.Fatal(err)
 	}
 	var want []string
-	for i := 0; i <= len(edits); i++ {
+	for i := 0; i <= len(rounds); i++ {
 		if i > 0 {
-			e := edits[i-1]
-			if err := d.Edit(e.Start, e.End, e.Text); err != nil {
-				t.Fatal(err)
+			for _, e := range rounds[i-1] {
+				if err := d.Edit(e.Start, e.End, e.Text); err != nil {
+					t.Fatal(err)
+				}
 			}
 		}
 		var units uint64
@@ -151,14 +164,18 @@ func tsDocumentParsesAgree(t *testing.T, node, grammar, text string, edits []con
 	}
 	// An empty list, not null, which the script iterates over.
 	wire := []any{}
-	for _, e := range edits {
-		wire = append(wire, []any{e.Start, e.End, e.Text})
+	for _, r := range rounds {
+		round := []any{}
+		for _, e := range r {
+			round = append(round, []any{e.Start, e.End, e.Text})
+		}
+		wire = append(wire, round)
 	}
 	quoted, err := json.Marshal(wire)
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := strings.NewReplacer("TEXT", string(quotedText), "EDITS", string(quoted)).Replace(documentContextScript)
+	script := strings.NewReplacer("TEXT", string(quotedText), "ROUNDS", string(quoted)).Replace(documentContextScript)
 	run := func() string {
 		// The library mutants of the observation tests come through codegentest.TSLibPatchEnv.
 		code, err := codegentest.GenerateTSBundle(g, codegentest.MutantOptions(common.GenOptions{Start: "main", Document: true}))

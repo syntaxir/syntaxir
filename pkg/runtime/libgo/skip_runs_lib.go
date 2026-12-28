@@ -115,6 +115,10 @@ func (p *Parser) skipMut(int) bool { return false }
 // mutateSkipRecord breaks the record r reused at pos as the parse's mutant names: none for the library.
 func (p *Parser) mutateSkipRecord(*skipRecord, int) {}
 
+// noteVisit notes, for the engine's tests, that the walk w evaluated an iteration at pos with the key k,
+// after which it went on: the library notes nothing.
+func (p *Parser) noteVisit(*skipWalk, int, walkKey) {}
+
 // dropsRecord reports whether the parse drops the slot mark or record of pos instead of storing it,
 // one below the commit point of a reader parse: the library has no commit points yet.
 func (p *Parser) dropsRecord(int) bool { return false }

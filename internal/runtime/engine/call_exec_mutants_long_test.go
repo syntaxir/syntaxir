@@ -95,14 +95,21 @@ func TestWalkKeyMutantsFail(t *testing.T) {
 }
 
 // TestBelowMinimumMutantsFail is the negative control of the tests of the lookups before the minimum of a
-// walk, on the closure backend: a Document's walks look up a slot before their minimum, and those of
-// other parses do not.
+// walk, on the closure backend: a Document's walks of run sites and skip runs look up a slot before their
+// minimum, and those of other parses do not.
 func TestBelowMinimumMutantsFail(t *testing.T) {
 	const (
 		look = "\t\t\t// A walk of a Document parse takes a record before its minimum too (skipRepeat).\n\t\t\tif (count >= min || p.Runs != nil) && p.SkipHit() {"
+		skip = "\t\t\t// decide whether it reaches it.\n\t\t\tif (count >= min || p.Runs != nil) && p.SkipHit() {"
 		doc  = "syntaxir.dev/sxir/internal/runtime/document"
 	)
 	runPrintedMutants(t, "internal/backend/closure/builder.go", []printedMutant{
+		{"a Document's walk of a skip run looks up no slot before its minimum",
+			[]printedEdit{{skip, "\t\t\tif count >= min && p.SkipHit() {"}},
+			"^TestDocumentEvaluatesASlotOnceForEachKindOfWalk$", []string{doc}},
+		{"a walk of a skip run that takes a record does not count its iterations",
+			[]printedEdit{{skip + "\n\t\t\t\tcount += p.SkipTaken()", skip}},
+			"^TestDocumentTakesRecordsBelowTheMinimum$", []string{doc}},
 		{"a Document's walk looks up no slot before its minimum",
 			[]printedEdit{{look, "\t\t\tif count >= min && p.SkipHit() {"}},
 			"^TestDocumentTakesRecordsBelowTheMinimum$", []string{doc}},

@@ -154,6 +154,14 @@ func (p *Parser) noteWalkHit(build, list bool) {
 	}
 }
 
+// noteVisit counts, for a parse with Tuning.Visits, that the walk w evaluated an iteration at pos with the
+// key k, after which it went on: every iteration but the one that ended the walk.
+func (p *Parser) noteVisit(w *skipWalk, pos int, k walkKey) {
+	if m := p.tune.Visits; m != nil {
+		m[SkipVisitKey{Table: w.table, Pos: pos, Key: k.h, Build: w.build}]++
+	}
+}
+
 // noteHot counts a run site that turned hot.
 func (p *Parser) noteHot() {
 	if st := p.tune.Stats; st != nil {
