@@ -3111,7 +3111,8 @@ const memoScan = 32;
 
 /**
  * memoKeyHash hashes a memo key deterministically, so that the work of a parse does not vary between
- * runs. Values that are not hashed (nodes) all hash alike and are told apart by the key comparison.
+ * runs. Equal keys have equal hashes. A variable holds an int, a string or a bool, whose whole value is
+ * hashed; other values (nodes) would all hash alike and be told apart by the key comparison.
  */
 function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
   let h = 0x811c9dc5;
@@ -3131,9 +3132,13 @@ function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
           mix(v.charCodeAt(i));
         }
       } else if (typeof v === "number") {
-        mix(v | 0); // +0 and -0 are equal
+        // Ints have 64 bits: the high half is mixed in where the low one is not the whole value, so
+        // that ints that differ by a multiple of 2^32 differ in the hash. +0 and -0 are equal.
+        mix(v | 0);
+        if (v !== (v | 0)) mix(Math.floor(v / 2 ** 32));
       } else if (typeof v === "bigint") {
         mix(Number(BigInt.asIntN(32, v)));
+        mix(Number(BigInt.asIntN(32, v >> 32n)));
       } else if (typeof v === "boolean") {
         mix(v ? 1 : 0);
       } else if (v instanceof Assigned) {

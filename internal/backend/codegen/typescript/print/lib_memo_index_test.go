@@ -103,6 +103,39 @@ function fill(entries: number): number {
 const f1 = fill(2000), f2 = fill(4000);
 if (f2 > 2.5 * f1) throw new Error("storing 4000 entries costs " + f2 + " units, 2000 cost " + f1 + ": not linear");
 
+// The index tells apart the keys of every kind of value that a variable holds: the entries stand at the
+// slot of their hash or a few above it. Hashes that ignored a part of a value would put the entries that
+// differ only there one behind the other, about n * n / 2 slots for n entries.
+function displaced(what: string, vals: Binding[]): void {
+  const p = parser(0);
+  const stored = vals.map((v) => p.memoPut(1, 0, 0, [v], entry()));
+  if (vals.some((v, i) => p.memoGet(1, 0, 0, [v]) !== stored[i])) throw new Error(what + ": an entry is not found");
+  const ix = p.memoIndex!.get(0)!;
+  let slots = 0;
+  vals.forEach((v, i) => {
+    for (let s = memoKeyHash(1, 0, [v]); ix.get(s) !== stored[i]; s = (s + 1) >>> 0) slots++;
+  });
+  if (slots > vals.length) throw new Error(what + ": " + vals.length + " entries are displaced by " + slots + " slots");
+}
+const numbers = Array.from({ length: 500 }, (_, i) => i);
+// Ints are 64-bit: a number in the safe range and a bigint outside it (intOf). The steps set the bits of
+// either half and of both, from 0, across 0 and near the least int.
+for (let bit = 0; bit <= 54; bit++) {
+  for (const odd of [0n, 1n]) {
+    const step = (1n << BigInt(bit)) + (bit === 0 ? 0n : odd);
+    for (const from of [0n, -250n * step, -(2n ** 63n)]) {
+      displaced("ints from " + from + " by " + step, numbers.map((i) => intOf(from + BigInt(i) * step)));
+    }
+  }
+}
+displaced("strings that differ at the end", numbers.map((i) => "x".repeat(20) + i));
+displaced("strings that differ at the start", numbers.map((i) => i + "x".repeat(20)));
+displaced("strings that differ in length", numbers.map((i) => "x".repeat(i)));
+displaced("strings that differ in the high byte of a unit", numbers.map((i) => String.fromCharCode((i & 0xff) << 8, i >> 8)));
+for (const step of [1, 2 ** 32]) {
+  displaced("assignments by " + step, numbers.map((i) => new Assigned("x", (i + 1) * step)));
+}
+
 // A Document parse as run starts it, over the memo that the parses before left, with a count of memory.
 function documentParser(memo: DocumentMemo): DocumentParser {
   const control = new BudgetControl({ signal: null, budget: 0, memory: 2 ** 40, profiles: [] } as any);
