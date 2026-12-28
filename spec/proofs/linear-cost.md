@@ -71,7 +71,9 @@ Lemmas 4 and 5 are proved together at the end of Lemma 5, by
 *Growth steps and contexts of growths* and *Successful activations over the positions*,
 and Lemma 6 from the count of activations that they give. The theorem is
 proved from the others, so the promise of the class Linear rests on the premises
-of the theorem alone. Lemma 12
+of the theorem alone. Lemma 19 bounds the
+[compute units](../runtime/parsing.md#compute-units) of a parse, a parse of a
+Document after edits included, in the form of the theorem. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
@@ -80,7 +82,7 @@ retains drops out, and the lengths of its chains and the gap of its memo
 remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
 Lemma 12 an argument, not a proof, shows that the units
 which a Compute limit counts for a Document parse are at most those of a
-parse of the same text from scratch.
+parse of the same text from scratch; the bound of Lemma 19 does not rest on it.
 Lemma 14 bounds the work of the recovered errors, which $C$ does not count, by a
 constant times $C$, and Lemma 16 bounds the number of the recovered errors of an
 outcome by a constant times the input, so that listing them outside a Document
@@ -275,7 +277,13 @@ the rule bodies evaluated with each growth step counted, the input that
 terminals, repetitions of character classes and lookaheads examine, the
 iterations of repetitions and the operators applied, and the size of the
 values that actions and predicates build, with the strings whose length `len`
-measures. A step of a rule body includes the
+measures. This proof counts in $C_{\mathrm{val}}$ also the operands that a
+comparison of strings examines and one for each element that `map`, `filter`,
+`foldl` or `foldr` visits, whether or not the call keeps anything of the element:
+it reads each call of these functions as a
+[copying operation](../runtime/parsing.md#conditions-for-linear-cost) of the list
+that it visits, so condition 4 applies to that list, and condition 2 to the call
+where the list is not bounded. A step of a rule body includes the
 calls it makes, so $C_{\mathrm{body}}$ counts each call: a constant, and the
 lookup of its key, which costs in proportion to the size of the key
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The call
@@ -19360,7 +19368,9 @@ proves Lemma 5.
 ## Lemma 6 (Values and Copies)
 
 Under conditions 1, 2 and 4, the size of the values that actions and
-predicates build is at most a constant times $K(L + 1)\hat{n}$, by the
+predicates build, with the strings that they measure or compare and the elements
+that `map`, `filter`, `foldl` and `foldr` visit, is at most a constant times
+$K(L + 1)\hat{n}$, by the
 count of activations of Lemma 4 (*Successful activations over the positions*).
 
 For a body evaluation $e$ of a rule $R$ whose match succeeds, the **own span**
@@ -19375,7 +19385,12 @@ outer one makes on the recursion.
 operation of an action or a predicate that is not a copying operation builds
 a value of constant size, and a copying operation costs at most a constant
 times the size that it copies or examines, plus a constant; taking the text
-of a node is no copying operation. The operations of constant cost, and the
+of a node is no copying operation. A call of `map`, `filter`, `foldl` or `foldr`
+visits each element of its list once and is a copying operation of that list
+([Setting](#setting)), so its visits are at most the elements that it copies in
+this sense. A fold builds nothing of its list by visiting it, but the lemma counts
+the visit as the copy of the element, and what its lambda builds as the
+operations of the lambda. The operations of constant cost, and the
 copying operations that are no
 [scanning source](../runtime/parsing.md#conditions-for-linear-cost), whose
 operands are bounded in size by a constant or are values of variables, are
@@ -19418,6 +19433,19 @@ $\rho + L$. A value read through a lambda over a bounded list is copied a
 constant number of times, by Lemma 7, so the same bound holds for the copies in
 such a lambda, with a larger constant.
 
+A fold that no lambda holds is one of these operations. Its list is built as the
+operand of any copying operation is, so its elements number at most a constant
+times $\rho + L$, and the fold visits each once. Without the reading of a fold as a
+copying operation of its list, nothing would bound the visits. The rule
+
+```text
+rule p T = "(" x:e {foldl(0, $x.L, (s, c) => s + 1) != 3} ")" => T{L: $x.L}
+```
+
+in `rule e T = p / l`, with `rule l T = y:c* => T{L: $y}`, passes the list of `l`
+up a nest and copies no string and no list, and its fold visits every element
+again at each level of the nest: about $k^2$ visits on $k$ parentheses around $k$ elements.
+
 *Inside lambdas over lists that are not bounded.* By condition 4, such a lambda
 copies nothing from outside it that is not bounded in size by a constant, nor
 its fold accumulator, so each of its copies copies a constant or parts of the
@@ -19442,7 +19470,9 @@ evaluations cost, by the sums after the proof of Lemma 7, at most a constant
 times $\rho^d$, with $d$ the degree of its cost plus the size degrees of the
 numbers of elements of the lists of those lambdas that condition 4 adds. Each
 step costs at least a constant, whatever the type of the first parameter, an int
-included, so the degree of the cost is at least that of the number of steps,
+included, so the bound on the cost of the steps bounds the elements that the fold
+visits, one for each step, and the degree of the cost is at least that of the
+number of steps,
 and the class Linear admits the fold only when $d$ is at most 1: a fold over a
 capture of the input inside a lambda over another list that is not bounded has
 $d = 2$, though each of its steps costs a constant. The number of steps of a
@@ -21297,7 +21327,8 @@ $\square$
 The theorem holds for a parse of a [Document](../runtime/documents.md) as for
 any other, in the units of $C$, whatever runs it resumes: where a resumed run
 is not growth-free ([Setting](#setting)), the counts of Lemmas 4 and 5 above
-are read as *Activations in every parse* in Lemma 5 gives them. That parse also does the Document units, which no
+are read as *Activations in every parse* in Lemma 5 gives them. Lemma 19 bounds
+the compute units of that parse. The parse also does the Document units, which no
 Compute limit counts and the corollary of Lemma 12 bounds.
 
 The classifier reports the two classes only when the conditions hold, and it
@@ -21307,22 +21338,104 @@ property of its implementation, checked by its tests; this proof covers the
 step from the conditions to the bound, and [Correspondence](#correspondence)
 names the check that decides each condition.
 
+## Lemma 19 (Units of a Parse)
+
+Let a parse meet the premises of the [theorem](#theorem-linear-cost), on any
+implementation. It may be a parse of a [Document](../runtime/documents.md) after
+any sequence of edits, whatever entries and runs of earlier parses it reuses. It
+is no stream, and it inserts no missing token. Then the total of its
+[compute units](../runtime/parsing.md#compute-units) is at most
+
+$$c \cdot K (L + 1) \hat{n}$$
+
+for a constant $c$, with the $K$ and the $L$ that the theorem has for this parse.
+No term of the bound depends on the edits, on their number or on what the Document
+retains.
+
+*Proof.* Let $A$ be the sum of the calls, the body evaluations and the
+activations of the parse. As the proof of the theorem shows, $A$ is at most a
+constant times $K \hat{n}$: Lemmas 2 to 5, 10, 13 and 17 count the parse itself,
+and in a Document an iteration that a resumed run reuses is an activation
+([Setting](#setting)). By the argument of Lemma 2, which holds of any step in place
+of a call, a step of a body that lies outside the scanning sources of the body is
+made at most a constant number of times for each body evaluation, and one inside
+them at most a constant number of times for each activation of the innermost that
+holds it. So the parse makes at most a constant times $A$ evaluations of
+repetitions, of recoveries, and of actions, predicates and bindings. A string of
+length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
+[Compute Units](../runtime/parsing.md#compute-units) are bounded in turn.
+
+1. *Calls.* One unit for each call and each step of a growth: at most a constant
+   times $A$.
+2. *Keys of calls.* A rule reads at most a constant number of variables, so the key
+   of a call counts at most a constant times $L + 1$ units, and the keys of all the
+   calls at most a constant times $A (L + 1)$. This holds whichever calls count
+   their keys. A call of a rule that only a Document memoizes counts none. Whether a
+   Document counts the key of a call of a [threshold rule](#setting), which would
+   have an entry in a parse from scratch, is a question about rules that this proof
+   assumes and the specification does not state; the bound holds either way.
+3. *Keys of walks.* A walk of a [run site](../runtime/parsing.md#run-sites) keyed by
+   variables counts its key when it starts, or at each of its lookups where the
+   element binds a variable of the key. The walks are evaluations of repetitions,
+   and a walk makes at most a constant number of lookups besides one for each
+   iteration that it evaluates, which is an activation. Each key counts at most a
+   constant times $L + 1$, so these units are at most a constant times
+   $A (L + 1)$. The bound holds as well with a rule that counts at most one unit
+   and the size of the key of the walk for a record that a walk takes, since a walk
+   takes at most one.
+4. *Terminals.* The input that a terminal advances over is input that it examines,
+   which $C_{\mathrm{in}}$ counts, with at most a constant number of position units
+   for each character.
+5. *Values, comparisons and `len`.* The elements and the bytes of the values that
+   actions, predicates and bindings build, the bytes of the shorter operand of a
+   comparison and the bytes of a string that `len` measures are at most four times
+   what $C_{\mathrm{val}}$ counts, which Lemma 6 bounds, and what Lemma 1 bounds of
+   the operations of constant cost and of the values of variables. The comparison
+   of the values of a key charges nothing beyond the key that 2 and 3 count
+   ([Cost](../runtime/parsing.md#cost)).
+6. *Visits.* One unit for each element that `map`, `filter`, `foldl` or `foldr`
+   visits. Lemma 6 bounds the visits as copies of the list, and those of a call over
+   a bounded list, a constant for each evaluation of the call, are in Lemmas 1 and 7.
+7. *Suffix copies.* $C$ counts them, and the proof of the theorem bounds them.
+8. *Errors.* A recovery builds at most one error in an evaluation, and a failed parse
+   one more: at most a constant times $A + 1$.
+9. *Entries of recovered errors.* By Lemma 14 these units are at most a constant
+   times $C$.
+10. *Insertions and texts of a stream.* None, since the parse inserts no token and is
+    no stream.
+
+The iterations of a recorded run that a repetition of a Document resumes count no
+unit, though $A$ counts them. No other work counts a unit, the work of a Document
+included ([Compute Units](../runtime/parsing.md#compute-units)). By the theorem $C$
+is at most a constant times $K (L + 1) \hat{n}$, and so is each of the rows.
+$\square$
+
+A parse that an error or a limit ends counts at most the units of the steps up to
+there, which the same rows bound. The lemma is read of the grammar as the
+theorem reads it. For the grammar as written the same rows hold with its own $C$ and
+its own $A$. The [Cost View](cost-view.md#theorem-cost-view) proof and Lemma 18 bound
+its $C$ in the same form, and its $A$ by a constant times $K \hat{n}$: that is the
+theorem of that proof with each operation on a value counted as one step, as the
+paragraphs after [Lemma 5](cost-view.md#lemma-5-leaf-rules) there read it.
+
+The lemma compares no two parses. It does not show that the units of a Document parse
+are at most those of a parse of its text from scratch, which stays argued below.
+
 ## Lemma 12 (Document Units)
 
 Let a [Document](../runtime/documents.md) parse of the engine as built for
-release, on any of its backends, satisfy the setting. Its **Document units** are the units of Compute
-that it charges for the work that
+release, on any of its backends, satisfy the setting. Its **Document units** are the units of the work
+that
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
 bounds and that $C$ does not count, apart from the decoding of characters, which
-the corollary counts with $C$: the edits that lookups apply; the steps along
+the corollary counts with $C$. No compute unit counts them. They are the edits
+that lookups apply; the steps along
 a chain beyond the entries that the lookup of $C$ compares, the removal of
 lagging entries, and the hashing and probing of the indexes of chains; the shifts
 of reused values; the operations of the runs; and the growth of the slots of the
-memo. The steps along chains, the removals, the hashing and probing and the
-growth of the slots charge no unit of Compute, since the call paid for its key
-([Cost](../runtime/parsing.md#cost)); the lemma counts each step of them as one
-Document unit of work, so its bound covers the units that the parse charges and
-the time of that work alike.
+memo. The lemma counts each step of the walks along chains, of the removals, of the
+hashing and probing and of the growth of the slots as one Document unit too, so its
+bound covers the time of all of that work.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus
 the size of the key of each memo entry and the number of iterations of the run
@@ -21441,10 +21554,11 @@ stands. Under the threshold entries that the [Setting](#setting) assumes, a pars
 stores entries of the threshold rules, and a Document compares string variables by interned
 value and stores the entries of the value-less lexical threshold rules only for long
 evaluations; the argument below is not repeated for those rules, as step 9 of
-[Open Steps](#open-steps) says. So the counted units of a
+[Open Steps](#open-steps) says, while Lemma 19 covers them. So the counted units of a
 Document parse depend on the grammar and the text, not on what the Document retains: the
 comparisons with the entries of earlier texts charge nothing, and their work is bounded by the
-window of 128 edits (step 6 of [Open Steps](#open-steps)). The claim that the counted units of a
+window of 128 edits (step 6 of [Open Steps](#open-steps)). Lemma 19 bounds them by a constant
+times $K (L + 1) \hat{n}$. The claim that the counted units of a
 Document parse are at most the units that a parse of the same text from scratch reserves is
 argued here, not proved by a lemma, and the tests of the repository check it on random edits.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
@@ -21465,15 +21579,14 @@ evaluates a call again where an entry lagged behind by more than 128 edits. This
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
 the default budget is argued not to fail where the parse from scratch of its text does not. Its
-default budget, raised by the Document units, is at most that budget plus the bound on the
-Document units above (the terms $W$, $G$ and $Q$ are bounded by the retained state, not by
-$n$, $K$ and $L$, as step 6 leaves open). A grammar whose counted units alone pass the default is
+default budget counts none of the Document units, whose bound above depends on the retained state
+through $W$, $G$ and $Q$, as step 6 leaves open. A grammar whose counted units alone pass the default is
 stopped by it, whatever the Document retains: the operations on the recovered errors count
 (Lemma 14), and the tests run a grammar of recovered errors at lengths that a parse from scratch
 completes and expect a Document parse to complete with a constant factor of its units. A grammar
 whose cost is high only in work that is left out of the count (the walks of the chains, the
 growth of the table, the edits, the shifts, and the retained state of step 6) is not stopped by
-the default in proportion to that work. $\square$
+the default in proportion to that work.
 
 *Capture.* A `Snapshot`, and a `Parse` of a Document with change notifications,
 also capture the output of the parse once it completes
@@ -21556,18 +21669,22 @@ and the total size that the Document retains enters no term.
 
 ## Corollary (Compute of a Document Parse)
 
-Under the conditions of the theorem, a parse of a
-Document on a backend of the engine as built for release, outside the missing-token mode, charges at
+Under the premises of the theorem, a parse of a
+Document on a backend of the engine as built for release, outside the missing-token mode, counts at
 most
+
+$$c \cdot K (L + 1) \hat{n}$$
+
+compute units and does at most
 
 $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
 
-units of Compute, for a constant $c$, whether or not it recovers errors. Here a
-parse is the run of the grammar over the text, up to its outcome. Of these
-units, the calls and their lookups, with the edits that the lookups apply, take
-at most $c \cdot K (L + T + 1) \hat{n}$ when no chain exceeds 32 entries. That
-part is linear in $n$ whatever the log; the other terms
-depend on what the Document retains, so the whole bound has the form of a
+units of work, the compute units included, for a constant $c$, whether or not it recovers errors.
+Here a parse is the run of the grammar over the text, up to its outcome. The first bound has no term
+for the edits or for what the Document retains. Of the work, the calls and their lookups, with the
+edits that the lookups apply, take at most $c \cdot K (L + T + 1) \hat{n}$ when no chain exceeds 32
+entries. That part is linear in $n$ whatever the log; the other terms of the work
+depend on what the Document retains, so the bound of the work has the form of a
 constant times $K \hat{n}$ for a given retained state.
 
 *What the limit on the edits of a lookup bounds.* The edits that lookups apply come to at most
@@ -21578,20 +21695,20 @@ whole of the constant factor that the proof gives. The other Document units are 
 $K \hat{n}$: the removals of lagging entries, the builds of the indexes and the scans of the records
 cost up to the size $W$ that the Document retains, and the walks, the growth of the slots and $G$ depend on what earlier texts left
 in the memo (step 6 of [Open Steps](#open-steps)). The total of a Document parse is therefore bounded by
-the displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
+the second displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
 the part of the lookups and their edits only. The tests of the repository measure the
 whole for a grammar of 20,000 lines with 0 to 65,536 pending edits spread over the text: at most 4.3
 times the units of a parse from scratch on each backend, and 2.2 at 6,000 edits and above, where most
 entries lag behind by more than $T$ edits; the test enforces 6, and fails when a lookup applies the edits
 without the limit.
 
-*Proof.* The units of Compute of a parse are those of the steps that $C$ counts,
-those of the recovered errors, which $C$ does not count, the extra units of
+*Proof.* The first bound is Lemma 19. The work of a parse is that of the steps that $C$ counts, that
+of the recovered errors, which $C$ does not count, the extra work of
 decoding the characters of the text, and the Document units. The theorem bounds
 the first by a constant times $K (L + 1) \hat{n}$. Lemma 14
-bounds the second by a constant times $C$, and so by the same bound: they are
-the units that the takes charge, and no list moves in a Document. Decoding a
-character charges at most three units beyond the examination of the input that
+bounds the second by a constant times $C$, and so by the same bound: it is
+the entries that the takes read, and no list moves in a Document. Decoding a
+character takes at most three units of work beyond the examination of the input that
 $C$ counts for it
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
 so the third is at most $3C$. Lemma 12 bounds the fourth.
@@ -21605,8 +21722,9 @@ the parse matched, which a Document parse need not examine. In the
 missing-token mode, the parse records the errors of every reused result one by
 one, and no lemma bounds those units.
 
-That these four are all the units of a parse is a reading of the charges of the
-engine, not a derivation: no lemma relates a charge to $C$ in general.
+That these four are all the work of a parse is a reading of the engine, not a
+derivation: no lemma relates a step of an implementation to $C$ in general. The first
+bound does not rest on it, since it counts the events that the specification defines.
 A store of a key that a chain holds walks the chain to relink it. Here $Q$ counts
 that walk; outside a Document no bound of this proof does, and it has not been
 measured. It matters only where $K$ grows with the input, since otherwise a chain
@@ -21984,7 +22102,8 @@ names a definition or condition of the specification and the lemmas that use it.
   through $K$, and *Values of variables* in Lemma 11. The variables with
   finite values and the guards of bindings: Lemma 8.
 - Condition 4 (Copies), with the copying operations, string values and nodes
-  for `len`, bounded lists, calls on a recursion, `$lhs`, `$rhs` and
+  for `len`, the lists that `map`, `filter` and the folds visit, bounded lists,
+  calls on a recursion, `$lhs`, `$rhs` and
   `$value` of an Operators Rule, fold accumulators, values from outside a
   lambda, values of variables, captures in a positive
   lookahead and the elements that a lambda copies: Lemmas 6, 7 and 11. The
@@ -22094,7 +22213,8 @@ theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
 quantities that depend on the history of the Document, and no bound of
-them by the input is claimed. Steps 3, 5, 7 and 9 are proved. The steps
+them by the input is claimed; the compute units have the bound of Lemma 19.
+Steps 3, 5, 7 and 9 are proved. The steps
 also record a second route to the count of Lemma 4, through the links
 between the activations and the heads of the classes: the first three
 parts of step 1 belong to it, and so do the claims that the fifth and
@@ -22935,7 +23055,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    condition 4 excludes. *Every route* there shows that *Moves* lists every
    route by which a value reaches a later evaluation, so that *Feedback*
    covers them all.
-6. **What a Document parse retains in Lemma 12.** The bound of Lemma 12 is in
+6. **What a Document parse retains in Lemma 12.** The units of a Document parse are
+   not open: Lemma 19 bounds them by a constant times $K (L + 1) \hat{n}$, with no term
+   for the edits. Open is the work. The bound of Lemma 12 is in
    terms of $W$, $G$ and $Q$, which depend on the history of the Document.
    *Over a sequence of parses* removes the total retained size $W$: over the
    parses since the memo was last dropped, a removed entry counts where a parse
@@ -22965,8 +23087,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    of the run on a backend that takes them one at a time;
    make a read of the elements of a shifted list or of the children of a
    shifted node take constant work, where today it builds every element at its
-   distance; prove the units claim, that the counted units of a Document parse
-   are at most those of a parse from scratch, which the argument after
+   distance; prove the comparison of the units, that the counted units of a Document
+   parse are at most those of a parse from scratch, which Lemma 19 does not give, since
+   it bounds each of the two and does not compare them, and which the argument after
    Lemma 12 leaves unproved because the memo entries that a parse stores, the
    evaluations of a key that it keeps and the records and walks of its run
    sites differ between the two parses; count the resumed iterations and the
@@ -23341,4 +23464,5 @@ records of scan sites is outside the theorem, which asks (R4) of the
    these entries is not covered: the argument after Lemma 12 that
    the counted units of a Document parse are at most those of a parse from
    scratch reads the memo of [Documents](../runtime/documents.md) as it
-   stands and is not repeated with threshold entries.
+   stands and is not repeated with threshold entries. Lemma 19 does not use that
+   argument and holds with them.
