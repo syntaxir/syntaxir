@@ -18,7 +18,7 @@ Export the machine's `SXIR_AGENT_STATE` and run the scripts from
 | Command | Use |
 |:--|:--|
 | `$Q/queue-status.sh [--json]` | The queue, the budget, the window and the power. It exits 1 when something needs attention. |
-| `$Q/release.sh --why '<reason>' <seq>...` | Release pending jobs. It releases nothing when a number is not a pending job. |
+| `$Q/release.sh --why '<reason>' [--threads N] <seq>...` | Release pending jobs, each with at most N CPU threads. It releases nothing when a number is not a pending job or N does not suit one. |
 | `$Q/release.sh --standing light on\|off --why '<reason>'` | Let light jobs start on arrival, or stop doing so. |
 | `$Q/release.sh --log '<decision>'` | Record a decision that releases nothing. |
 | `$Q/queue-watch.sh [seconds]` | Wait for the next event and print it, or `quiet` after the time (default 1500). |
@@ -43,6 +43,14 @@ present in `queue-status.sh`, which reports the dispatcher absent after 5 minute
 - Pack: release jobs while their memory and minimum threads fit the free budget. Jobs released
   together start in no set order, and each takes free threads up to its plan, so release one that must
   go first on its own.
+- Fill free room with short jobs: a job that usually runs a few minutes goes as soon as it fits, heavy
+  or light, when it delays the job next in order by no more than that. Don't leave 2 threads free
+  while one waits.
+- Give a job the threads it uses. A command with `no earlier run` plans up to 12 threads and keeps them
+  for its whole run, though a test that mostly builds or runs one program at a time keeps about 2 busy.
+  When other jobs wait, release it with `--threads 4` unless its owner says it runs in parallel; the
+  next plan follows what it used. A job held back by its limit plans its class maximum next time.
+  Leave the steps of a landing gate and a command with runs on record to their plan.
 - Don't let a stream of small jobs starve a large or timed one. When the job next in order doesn't
   fit, hold the releases that would delay it and let the machine drain for it.
 - A timed (`exclusive`) job needs an empty machine: release it only then. Release no other job while

@@ -5,6 +5,7 @@ package archtest
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -175,7 +176,8 @@ func TestReleaseRefusesWhatIsNotPending(t *testing.T) {
 	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(out, "not pending: 000000000077; nothing was released") {
 		t.Errorf("release.sh with an unknown job: %v: %s", err, out)
 	}
-	for _, args := range [][]string{{}, {"x"}, {"--standing", "heavy", "on"}, {"--standing", "light", "maybe"}, {"--log", ""}, {"--log", "a", seq}, {"--why"}} {
+	for _, args := range [][]string{{}, {"x"}, {"--standing", "heavy", "on"}, {"--standing", "light", "maybe"}, {"--log", ""}, {"--log", "a", seq}, {"--why"},
+		{"--threads", seq}, {"--threads", "0", seq}, {"--threads", "x", seq}, {"--threads", "4"}, {"--threads", "4", "--log", "a"}} {
 		if out, err := runIn(t, ".", env, "bash", append([]string{release}, args...)...); err == nil || !strings.Contains(out, "usage:") {
 			t.Errorf("release.sh %q: %v: %s", args, err, out)
 		}
@@ -191,6 +193,73 @@ func TestReleaseRefusesWhatIsNotPending(t *testing.T) {
 	mustRun(t, ".", env, "bash", release, seq)
 	if code := waitExit(t, job); code != 0 {
 		t.Errorf("the job exited %d", code)
+	}
+}
+
+// TestReleaseLimitsTheThreadsOfAJob checks release.sh --threads: the job runs with that many threads and not with the
+// free ones, the release and its limit are shown and logged, and a limit that does not suit one of the jobs releases none.
+func TestReleaseLimitsTheThreadsOfAJob(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	mem := filepath.Join(state, "mem")
+	env := append(queueEnv(t, state), "SXIR_MEM_CLASS=heavy")
+	release := scriptPath(t, "release.sh")
+	got := filepath.Join(state, "threads")
+	job := startScript(t, env, scriptPath(t, "testslot.sh"), "sh", "-c", `echo "$SXIR_CPU_BUDGET" > "$1"`, "sh", got)
+	seq := waitPending(t, mem, 1)[0]
+	timed := startScript(t, env, scriptPath(t, "benchlock.sh"), "x", "true")
+	timedSeq := waitPending(t, mem, 2)[1]
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--threads", "1", seq}, seq + " needs at least 2 threads; nothing was released"},
+		{[]string{"--threads", "3", seq, timedSeq}, timedSeq + " runs alone (exclusive) and takes no limit of threads; nothing was released"},
+	} {
+		out, err := runIn(t, ".", env, "bash", append([]string{release}, c.args...)...)
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(out, c.want) {
+			t.Errorf("release.sh %q: %v: %s", c.args, err, out)
+		}
+	}
+	if left, _ := filepath.Glob(filepath.Join(mem, "queue", "release", "*")); len(left) != 0 {
+		t.Fatalf("a refused call of release.sh left %v", left)
+	}
+	mustRun(t, ".", env, "bash", release, "--why", "small", "--threads", "3", seq)
+	if code := waitExit(t, job); code != 0 {
+		t.Errorf("the released job exited %d", code)
+	}
+	if n := strings.TrimSpace(readFile(t, got)); n != "3" {
+		t.Errorf("the job ran with %q threads, want the 3 of its release", n)
+	}
+	if log := readFile(t, filepath.Join(state, "leader", "dispatch-log.md")); !strings.Contains(log, "release "+seq+" testslot with at most 3 threads: small\n") {
+		t.Errorf("the dispatch log lacks the limit: %q", log)
+	}
+	mustRun(t, ".", env, "bash", release, timedSeq)
+	if code := waitExit(t, timed); code != 0 {
+		t.Errorf("the timed job exited %d", code)
+	}
+}
+
+// TestQueueStatusShowsTheUsualRun checks what queue-status.sh says of a pending job's command: the medians of the runs
+// in its history, or that it has none, and the limit of a release that the job has not read yet.
+func TestQueueStatusShowsTheUsualRun(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	mem := filepath.Join(state, "mem")
+	env := queueEnv(t, state)
+	pid, start := liveJob(t)
+	for seq, key := range map[string]string{"000000000001": "go test ./a", "000000000002": "go test ./b"} {
+		write(t, filepath.Join(mem, "queue", "pending", seq), fmt.Sprintf("seq=%s\npid=%s\nstart=%s\ntag=j\nclass=heavy\nbytes=0\ncpu_min=2\ncpu_max=12\nkey=%s\nqueued=%d\n", seq, pid, start, key, time.Now().Unix()), 0o644)
+	}
+	write(t, filepath.Join(mem, "queue", "release", "000000000001"), "3\n", 0o644)
+	write(t, filepath.Join(mem, "reserve", "history", historyName("go test ./a")), "100 go test ./a\nclass heavy\npeak 100/heavy\ncpu 150/12 230/4 900/12\nwall 60 80 4000\n", 0o644)
+	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	for _, want := range []string{`000000000001 .*, 2-12 threads, usually 1m20s with 2\.3 threads busy, waited .*released with at most 3 threads`, `000000000002 .*, 2-12 threads, no earlier run, waited `} {
+		if !regexp.MustCompile(want).MatchString(out) {
+			t.Errorf("queue-status.sh lacks %q:\n%s", want, out)
+		}
 	}
 }
 
