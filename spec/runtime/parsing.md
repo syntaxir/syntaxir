@@ -1650,10 +1650,17 @@ The conditions below use these action expressions.
   variable is not own. An own value has size degree 1. A capture
   or a call has the size degree of its value, the list of a repetition one
   more than its elements unless they are own, a variable the largest of the
-  values that the bindings which can reach the read bind, or an unknown one
-  when its value can depend on its own earlier value, and a value built by an
-  action the degree that the forms of condition 4 give it from the size degrees of
-  what it reads. The values of the rules of a recursion that are not own have
+  values that the bindings which can reach the read bind, and a value built by an
+  action the degree that the forms of condition 4 give it from the size degrees
+  of what it reads. A variable whose value can depend on its own earlier value
+  has a known size degree only when each binding on the cycle of variables that
+  leads back to it holds at most one value of these variables, once, read as a
+  variable and passed on or joined with other values by `+`, `list` or
+  `concat`, and no such binding is in a positive lookahead. Each match then
+  binds a constant number of them, so the variable has one more than the
+  largest degree of the values that these bindings join, or, when they join
+  none, the largest degree of the values that the variables of the cycle start
+  from. The values of the rules of a recursion that are not own have
   one more than the degree of what one level of the recursion adds, when each
   of them holds the value of each call on the recursion at most once: by the
   one read that an action building an own value may make of it, not from a
@@ -1671,8 +1678,11 @@ The conditions below use these action expressions.
   the parameter of a lambda hold what the part of the value that they take
   holds: that element or field of a list, a tuple or a struct built in the
   action itself, and otherwise any part that the value can have, the value of
-  each call in a captured sequence or repetition included. A read of a
-  variable holds what the values that the bindings which can reach it bind
+  each call in a captured sequence or repetition included. The first parameter
+  of the lambda of a fold holds what the initial value and the values of the
+  lambda hold. The value of a call holds also what the variables that its rule
+  reads hold. A read of a variable holds what the values that the bindings
+  which can reach it bind
   hold: the bindings of the variable in the body of the rule that reads it
   that can be evaluated before it, a later one in a repetition included, and
   those in the rules that can call that rule, directly or indirectly. A
@@ -1692,7 +1702,12 @@ The conditions below use these action expressions.
   is not known exactly, as `$z[len($z) - 1]`, can hold every call of the
   value that it is taken from. A read of a variable, in the rule or in a rule
   that it calls, is a read of what the bindings that can reach it bind, but
-  outside a repetition the value of a match never holds itself. A read inside
+  outside a repetition the value of a match never holds itself. A read of the
+  parameter of a lambda is a read of what the elements of its list hold, by
+  whatever name, and one of the first parameter of a fold a read of what the
+  initial value and the values of the lambda hold: where `q` is a call that
+  returns a variable that holds the value of a call,
+  `map(list($q), (s) => s + s)` reads that call twice. A read inside
   a lambda over a list that is not bounded, of a value from outside the
   lambda, is made once for each element and counts as two. All reads of one call add up, whatever names, indexes and members they go
   through: with `x:(y:r ";")`, `$x[0] + $y` reads the call of `r` twice. The
@@ -2918,7 +2933,10 @@ bound by these conditions, and has to say so.
    the text is joined or compared, while a list of nodes of the recursion, as
    built by `list($x)`, has one element per node whatever the node contains;
    `concat(list($x), $t)` with `t` the list of the rule's own recursion
-   includes it. A read of a variable includes what the values that the
+   includes it. The parameter of a lambda is an element of its list and
+   includes what that element includes, and the first parameter of the lambda
+   of a fold includes what the initial value and the value of the lambda
+   include. A read of a variable includes what the values that the
    bindings which can reach it bind include, as **holds** defines those
    bindings. A read sees a binding only while the evaluation of the rule that
    made the binding runs, so an operation that copies such a read is checked
@@ -3391,7 +3409,9 @@ reason:
   the input of the level even when d is 1. Then the copy gives d + 2 when the
   value of the rule holds it with the value of the level inside, and d + 1
   otherwise, so that `$y + v` gives 3 where `v` holds a text bound before the
-  recursion. When that degree is not known, the class is unknown. A scanning
+  recursion. When that degree is not known, the class is unknown. A copy that
+  holds both the value of such a call and a fold accumulator takes the larger
+  of their degrees. A scanning
   source evaluated in each step of a growth gives 2. A fold over a list that
   is not bounded gives the degree in the size of the input of the cost of all its steps, which the step matrix of
   condition 4 bounds, when that is 3 or more: a term of the cost adds the

@@ -383,13 +383,14 @@ type classifier struct {
 	feedsMemo       map[feedKey]bool
 	heldMemo        map[sizeKey][]sizeKey
 	onceMemo        map[heldOnceKey]bool
-	heldVars        map[string]bool    // see heldVar
-	growingVars     map[string]bool    // see varGrows
-	varHolding      int                // the reads that varHolds follows
-	sizes           sizeMemo           // the size degrees of the values of rules (complexity_sizes.go)
-	srcNodes        map[core.Node]bool // the nodes that are scanning sources
-	failRule        map[string]bool    // rules that can fail after a scanning source examined input
-	neverFail       map[string]bool    // Operators Rules that cannot fail (operatorsNeverFail)
+	heldVars        map[string]bool            // see heldVar
+	varDeps         map[string]map[string]bool // see boundVars
+	grownShapes     map[string]growthShape     // see grownShape
+	varHolding      int                        // the reads that varHolds follows
+	sizes           sizeMemo                   // the size degrees of the values of rules (complexity_sizes.go)
+	srcNodes        map[core.Node]bool         // the nodes that are scanning sources
+	failRule        map[string]bool            // rules that can fail after a scanning source examined input
+	neverFail       map[string]bool            // Operators Rules that cannot fail (operatorsNeverFail)
 	srcMemo         map[core.Node]bool
 	scanOnlyRules   map[string]bool                   // the rules for which scanOnly holds, once computed
 	again           map[*core.Repeat]*core.Repeat     // the rest of each repetition (againOf)
