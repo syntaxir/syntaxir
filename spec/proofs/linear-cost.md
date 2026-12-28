@@ -8,12 +8,16 @@ are exact, that keeps the records of the scan-only rules and of the rules covere
 by records and that keeps the threshold entries of the threshold rules, in the
 sense of its [Setting](#setting), so that the
 classes Linear and Linear Given an Environment Bound of
-[Classification](../runtime/parsing.md#classification) hold their promise. It
+[Classification](../runtime/parsing.md#classification) hold their promise for
+the grammars that meet the premise (EG) of the theorem, on the growths that a
+later alternative starts. The conditions do not imply that premise, so a
+grammar that meets them, which the classifier calls linear, can still cost
+more: case 6 of [Open Cases](#open-cases) is one. The proof
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
-one, without changing the others. The proof is complete under the
-hypothesis (H2) that [Open Steps](#open-steps) states, which is not
-known to fail ([Open Cases](#open-cases)).
+one, without changing the others. Under (EG) the proof is complete given the
+hypothesis (H2) that [Open Steps](#open-steps) states. Its one part, (H2k), is
+open: it is not proved, and no example is known where it fails.
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -145,7 +149,8 @@ position where it grows.
 
 ## Open Cases
 
-The cases below have an example grammar, and each is closed. Condition 2
+The cases below have an example grammar. Cases 1 to 5 are closed, and case 6
+is not: its grammar meets the conditions and its cost is quadratic. Condition 2
 refuses the grammars of cases 1 to 4, and the claims of Lemma 4 on a path
 that enters a growth again and on a cut turn are built on them; the
 grammar of case 5 is classified linear, and is. Each case names the claim
@@ -205,6 +210,18 @@ with the hypotheses of the theorem.
    its own, that the growth takes at most a constant number of steps in
    every parse, and that the fresh roots of *Fresh roots at the position of
    a growth* in those steps lie where they do in the other growths.
+6. **The later steps of a growth that a path starts** (Lemma 5, *Second outer
+   growths*). `main = X $$` with `X = "ab" X "!" / L "z"` and
+   `L = L [ab] / "a" / X "y"` meets the conditions, so it is classified linear,
+   and costs in proportion to $k^2$ on `ab` $k$ times and `z`. The first
+   alternative of each `X` reads the rest of the input in the `X` after the
+   `ab` and fails at the `"!"`. The path of the last alternative enters the
+   growth again, and its call of `L` starts a growth at the same position,
+   whose steps after the first read the rest of the input again with `[ab]`.
+   Condition 2 compares the alternative with the first step of that growth
+   and with what follows the growth, here `"a" "z"`, which the word `ab`
+   excludes, and leaves out what the later steps read after the seed. This
+   case is open. The theorem leaves such grammars out by its premise (EG).
 
 ## Setting
 
@@ -17731,6 +17748,9 @@ follows, each step being one body evaluation of its leader.
      enters the growth again repeats (case 5), which that claim places among
      the activations of second outer growths, also in the first step of the
      growth that the path enters;
+   - the steps of a growth that such a path itself starts, which need be of no
+     second outer growth: (EG) of the [theorem](#theorem-linear-cost) bounds
+     them by a constant times $K\hat{n}$, and nothing here does;
    - those that a dropped step at the position of its growth leads to, which
      *Dropped steps* and *Restarts of growth activations* charge to the
      activations that the dropped step evaluates at that position;
@@ -17889,6 +17909,12 @@ first, which evaluate the bodies of the cycle again before the left call at
 the same positions, the memo answers each call that started an outer growth
 before, in the same lookahead state or a greater one, so a growth activation
 that the path repeats there is of the second outer growth of its key.
+This is on the growths that the alternative started. The steps of the growth
+that the path itself starts are activations of that growth, which can be the
+first outer growth of its key, and they can end where activations in the
+alternative ended, as in case 6 of [Open Cases](#open-cases). No claim of this
+proof bounds them, and they are counted by the premise (EG) of the
+[theorem](#theorem-linear-cost).
 
 The first step of the growth that the path enters repeats what the path left
 only when the path starts that growth: when a growth of the cycle is in
@@ -20147,7 +20173,8 @@ backend charges for each unit of the cost at most $u_b$ units.
 
 ## Theorem (Linear Cost)
 
-When every rule that the start rule reaches satisfies conditions 1 to 5, every
+When every rule that the start rule reaches satisfies conditions 1 to 5 and the
+grammar meets (EG) below, every
 parse from the start rule whose records are exact, (R1) of the
 [Setting](#setting), and add at most a constant number of steps to a walk
 and to each of its iterations, (R3′), that keeps the records of the
@@ -20170,8 +20197,24 @@ When no variable holds a string and every
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
+- **(EG)** *Entered growths.* Let an alternative of a rule of a left-recursion
+  cycle fail, and let the path of a later alternative that [enters the growth
+  again](../runtime/parsing.md#conditions-for-linear-cost) from it, and that
+  condition 2 leaves out, reach a call of a leader that starts a growth. In
+  every parse that the theorem covers, the successful growth activations that
+  are steps of such growths number at most a constant times $K\hat{n}$, for a
+  constant of the grammar.
+
+(EG) is a premise on the grammar that the conditions do not imply, and the
+classifier does not check it. It holds with nothing to show when condition 2
+leaves out no path that enters a growth again, as in every grammar without a
+left-recursion cycle. It fails for the grammar of case 6 of
+[Open Cases](#open-cases), whose cost is quadratic although the classifier
+calls it linear.
+
 The proof below is complete under the hypothesis (H2) of
-[Open Steps](#open-steps), which is not known to fail.
+[Open Steps](#open-steps), whose one part (H2k) is open: it is not proved, and
+no example is known where it fails.
 
 The theorem covers every parse whose records are exact and meet (R3′) and
 that keeps the records of the scan-only rules and the covered rules, which the
@@ -20201,13 +20244,14 @@ there, which the specification does not state and no implementation keeps.
 What step 8 lists of the parses that keep records comes under the
 hypothesis (H2) of that section. So
 the promises of the classes Linear and Linear Given an Environment Bound
-rest on these too.
+rest on these too, and on (EG), without which they are not shown and can fail.
 
 *Proof, given Lemmas 4 to 6.* Each unit of $C$ is the local cost of
 a body evaluation, the scanned cost of one, a call, or the walk cost. The body
 evaluations of memoized rules are at most a constant times $K \hat{n}$: by
 Lemma 3 outside the growth steps and the contexts of growths, and by Lemma 5
-for the growth steps and the evaluations in a context of growths. By Lemmas 4
+for the growth steps and the evaluations in a context of growths, with (EG)
+for the steps of the growths that it names. By Lemmas 4
 and 13 the successful activations other than the iterations of recorded
 walks are at most a constant times $K \hat{n}$, and by Lemma 17 so are the iterations of the recorded
 walks and the recorded walks, and the steps that they and the walks of the
@@ -20972,7 +21016,7 @@ A new condition enters the proof in one of two ways.
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
 lemmas under the hypothesis (H2), which has the
-one part (H2k). It is a statement about the
+one part (H2k), for the grammars that meet its premise (EG). (H2) is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved of
@@ -21077,7 +21121,9 @@ records are exact, (R1), and cost a walk what (R3′) allows, that keep the
 records of the scan-only rules, (R4), and of the covered rules, and that keep
 the threshold entries. These are premises of the
 theorem and no hypotheses of its proof; the [Setting](#setting) says of
-which implementations they are shown. Step 6 states no hypothesis of the
+which implementations they are shown. (EG) is a premise on the grammar, which
+the conditions do not imply and which fails for the grammar of case 6 of
+[Open Cases](#open-cases). Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
 quantities that depend on the history of the Document, and no bound of
 them by the input is claimed. Steps 3, 5, 7 and 9 are proved. The steps
@@ -21950,7 +21996,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    shape bounds the element of the written grammar.
 8. **What the records leave.** The theorem assumes that the records are
    exact, (R1) of the [Setting](#setting). Eight parts follow, and none
-   leaves the theorem open beyond the hypothesis (H2) above. The
+   leaves the theorem open beyond the hypothesis (H2) above and its premise (EG). The
    sources of the first, the third and the sixth part are sources
    without records, which step 1 counts under (H2). The second and the
    fourth part are shown. The fifth part reads the claims of the second

@@ -2434,7 +2434,16 @@ The conditions below use these action expressions.
   enters the growth again is not left out. The first step of that growth
   evaluates them at the position, and they can examine the input that the
   alternative examined, as `K X "*"` does in `X = "(" X ")" / R "+"` with
-  `R = "n" / K X "*"`, `K = W W` and `W = [(]*`. A path that ends where it
+  `R = "n" / K X "*"`, `K = W W` and `W = [(]*`. At the end of the body of a
+  leader that it entered, a path goes on with what follows the call. When the
+  path that enters the growth again starts that growth, the comparison so leaves
+  out what the later steps of the growth read after the seed, and a grammar that
+  meets the conditions can still cost more than its class promises. In
+  `X = "ab" X "!" / L "z"` with `L = L [ab] / "a" / X "y"`, the first step and
+  what follows the growth, `"a" "z"`, part from the word `ab`, but on `ab` n
+  times and `z` the first alternative of each `X` reads the rest of the input
+  and fails at the `"!"`, and the growth of `L` then reads it again, so the cost
+  grows as n^2 although the grammar is classified linear. A path that ends where it
   reaches the alternative again or such a leader is not committing when a call
   or literal that the comparison removes from it as shared with the
   alternative can begin with a character with which the rest of the
@@ -3122,6 +3131,17 @@ budget, because no constant of the grammar bounds its cost.
 | Unknown | None; the classifier cannot bound the cost |
 | Exponential | None; an estimate |
 
+The conditions leave one case out, so the promises of the first two classes do
+not hold for every grammar in them. The case arises when, after an
+alternative of a rule of a left-recursion cycle failed, a later alternative
+[enters the growth again](#conditions-for-linear-cost) and starts a growth of a
+leader at the same position. The later steps of that growth can then read again
+the input that the failed alternative read, which the conditions do not check. A
+grammar that has this case, with a path that the conditions leave out as one
+that enters the growth again, can cost more than its class promises, and the
+classification does not report it. The promises are stated for the other
+grammars.
+
 In a [stream](streaming.md), where `text` costs the length of its result (see
 [Cost](#cost)), the promises of the first two classes add the total length of
 the results of `text`.
@@ -3147,7 +3167,8 @@ a threshold rule too, as `ws string = [ ]* => "s"`, whose action keeps it from
 being covered: which rules are threshold rules does not depend on the
 conditions. For a scan-only rule the records above are enough. The [linear cost
 proof](../proofs/linear-cost.md#theorem-linear-cost) shows the two promises,
-under what its [Open Steps](../proofs/linear-cost.md#open-steps) state, for a
+under its premise on the case above and the hypothesis (H2k) of its [Open
+Steps](../proofs/linear-cost.md#open-steps), which is not proved, for a
 parse that keeps the records above and in which, besides, all but a constant
 number of the evaluations of a threshold rule from one position, with one level
 restriction and one combination of the values of the variables that it reads,
@@ -3160,7 +3181,7 @@ calls of a threshold rule from a position where an evaluation charged many units
 ([Setting](../proofs/linear-cost.md#setting)). This specification does not
 define such entries, and no implementation keeps them. For an implementation
 that keeps the records and not the entries, the proof shows this, under the same
-Open Steps:
+premise and hypothesis:
 
 - When the start rule calls no threshold rule but scan-only ones, directly or
   through other rules, the promises hold as the table states them. This includes
@@ -3211,7 +3232,8 @@ is a constant of the grammar, but a large one shows that the memo can keep that
 many results for one rule at one position: until the input is long enough for
 the parse to reach them all, the cost can grow faster than n.
 
-The first two classes are guarantees under the memoization that
+Outside the case of a later alternative that starts a growth, stated above, the
+first two classes are guarantees under the memoization that
 [Evaluations of Rules](#evaluations-of-rules) describes, the skip runs that
 [Skip Runs](#skip-runs) describes and the scan sites that
 [Scan Sites](#scan-sites) describes; an implementation or a parse that keeps
