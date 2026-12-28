@@ -56,10 +56,10 @@ Each assumption names the place where it is stated or argued, and what the repos
     from one, so (R1′) holds of it with nothing to show.
     The parse from scratch here is one that builds the tree of $t$, so the bound of a recognition does
     not give the assumption: for
-    a [list rule](run-sites.md#lemma-9-rules-covered-by-records), as `("a" / "-")+`, the records give (R4′)
-    only where its value is not used, and a parse from scratch that builds the value breaks (R4′) where
-    calls of the rule meet at one start without a constant bound, since each copies the rest of the recorded
-    list. For a grammar in which that happens A2 is false of the engine's parse from scratch, and this proof
+    a [list rule](run-sites.md#lemma-9-rules-covered-by-records), as `("a" / "-")+`, the records are shown
+    to give (R4′) only where its value is not used, and a parse from scratch that builds the value can break
+    (R4′): it does where calls of the rule meet at one start without a constant bound and the recorded lists
+    there have no constant bound either, since each call copies the rest of the list. For a grammar in which that happens A2 is false of the engine's parse from scratch, and this proof
     says nothing of it. Whether conditions 1 to 5 exclude every such grammar is open
     ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
 
@@ -215,7 +215,7 @@ counterexample shows that A4 does not hold without A2.
   with degree 3. None is known that the
   conditions admit. A grammar without such a rule is not concerned, as those of JSON, CSV, XML,
   TypeScript and CEL in the corpus; those of Go, Python, YAML, CUE and DuckDB there have some. The
-  question closes when a parse from scratch keeps the threshold entries that
+  question no longer matters for a parse from scratch that keeps the threshold entries that
   the [Setting](linear-cost.md#setting) of Linear Cost assumes, since they give (R4′).
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
