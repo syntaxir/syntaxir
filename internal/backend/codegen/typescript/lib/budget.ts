@@ -213,6 +213,16 @@ export class BudgetControl {
     this.heldPeak = 0;
   }
 
+  /**
+   * releaseWorking returns the memory that the count holds for the working storage of the strict pass of
+   * a Document parse, before its recovery pass starts on a parser of its own: the peak of its stacks and
+   * the bytes n of its input and tables. What the memos of the Document keep stays counted.
+   */
+  releaseWorking(n: number): void {
+    this.mem -= n;
+    this.heldPeak = 0;
+  }
+
   /** memoryLimited reports whether a memory limit is set. */
   memoryLimited(): boolean { return this.memory !== 0; }
 
