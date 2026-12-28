@@ -113,6 +113,46 @@ func TestThresholdStoresLongEvaluations(t *testing.T) {
 	}
 }
 
+// TestThresholdNest checks the nest of design record 097: every level of e calls r at one start, and
+// the units for each character stay the same as the nest deepens. A threshold rule and its value-free
+// twin store one entry for all the levels, and a rule covered by records stores none.
+func TestThresholdNest(t *testing.T) {
+	t.Parallel()
+	for _, r := range []struct {
+		name, body string
+		stores     int64
+	}{
+		{"a list with a minimum", `("a" / "-")+`, 1},
+		{"a nested repetition", `([a-y]+ / "-" [a-y])*`, 0},
+		{"a nested repetition in an #atomic", `(([a-y]+ / "-" [a-y])+) #atomic`, 0},
+	} {
+		prog := mustCompile(t, "\nrule main = e $$\nrule e = \"(\" e? (r \")\")?\nrule r = "+r.body+"\n")
+		rec, err := prog.Recognizer()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range []struct {
+			name string
+			prog *Program
+		}{{"tree", prog}, {"recognizer", rec}} {
+			for _, b := range engineBackends {
+				var per []float64
+				for _, k := range []int{100, 400} {
+					input := strings.Repeat("(", k) + strings.Repeat("a", 4*k)
+					_, _, units, stores := thresholdParse(t, p.prog, input, b, sxirinput.CodePoints)
+					if stores != r.stores {
+						t.Errorf("%s, %s, %v, %d levels: %d threshold entries stored, want %d", r.name, p.name, b, k, stores, r.stores)
+					}
+					per = append(per, float64(units)/float64(len(input)))
+				}
+				if per[1] > per[0]*1.05 {
+					t.Errorf("%s, %s, %v: %.2f units for each character at 100 levels, %.2f at 400", r.name, p.name, b, per[0], per[1])
+				}
+			}
+		}
+	}
+}
+
 // emptyIterationGrammars are grammars whose threshold rule w advances 18 position units with
 // literals and then repeats an element that can match nothing. A repetition makes an evaluation long
 // only if it consumed input, so over an input where the element matches nothing the evaluation is not
