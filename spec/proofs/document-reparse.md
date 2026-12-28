@@ -105,8 +105,8 @@ Under A2, $U_0 \le c \cdot K_s (L_s + 1) \hat{n}$ for a constant $c$.
 premises of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost). So
 [Lemma 19 of Linear Cost](linear-cost.md#lemma-19-units-of-a-parse) bounds its units, with the $K_s$
 and the $L_s$ of that parse. That lemma goes through the rows of the
-[Compute Units](../runtime/parsing.md#compute-units) table, the visits of lists by `map`, `filter`,
-`foldl` and `foldr` and the entries of recovered errors among them. Where A2 assumes (R4′) in place
+[Compute Units](../runtime/parsing.md#compute-units) table, the visits of lists by the operations of
+actions and the entries of recovered errors among them. Where A2 assumes (R4′) in place
 of the threshold entries, the lemma holds as the theorem does, since it takes from the entries only
 what the theorem takes. $\square$
 
