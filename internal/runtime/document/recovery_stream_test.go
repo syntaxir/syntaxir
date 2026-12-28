@@ -378,6 +378,73 @@ func TestDocumentRecoveryStreamMemoryOrder(t *testing.T) {
 	}
 }
 
+// TestDocumentRecoveryStreamMemoryRequested checks Requested of the memory stop of a Document whose
+// strict pass dropped the checkpoint (spec/runtime/parsing.md#memory-limit): what the count rose by
+// since the previous check. The caches of the Document count from the start of the parse, which checks
+// the count before the strict pass runs, so they are no part of the increase. The strict memo holds the
+// first half of the text.
+func TestDocumentRecoveryStreamMemoryRequested(t *testing.T) {
+	needsControls(t)
+	t.Parallel()
+	const items = 1000
+	prog := mustCompile(t, streamDocCases[0].grammar)
+	for _, b := range docBackends {
+		edited := func() (*document.Document, ParseOptions) {
+			o := docRecovering(b, state.Tuning{})
+			d, err := prog.NewDocumentWith("", ax(items), o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Edit(2*items, 2*items, ax(items)+"b"); err != nil {
+				t.Fatal(err)
+			}
+			return d, o
+		}
+		limit := leastMemoryOf(func(limit uint64) error {
+			d, o := edited()
+			return strictStopOf(d, o, limit)
+		}) - 1
+		d, o := edited()
+		caches := d.RetainedBytes() - d.RecoveryHeldBytes()
+		if caches > limit {
+			t.Fatalf("%s: the caches count %d bytes, over the limit %d, so the Document drops them before the parse", b, caches, limit)
+		}
+		stop := memoryStopOf(strictStopOf(d, o, limit))
+		if stop == nil || stop.Requested == 0 || stop.Requested+caches > stop.Used {
+			t.Errorf("%s: at limit %d the parse stopped with %+v; want an increase without the %d bytes of the caches", b, limit, stop, caches)
+		}
+	}
+}
+
+// TestDocumentMemoryAtStart checks that the count of a Document parse holds every cache before the
+// pass runs, the registers that a backend keeps among them: under a limit that the caches alone just
+// fit, the parse stops for the text before it executes, so the statistics of the parse before stay.
+func TestDocumentMemoryAtStart(t *testing.T) {
+	needsControls(t)
+	t.Parallel()
+	prog := mustCompile(t, streamDocCases[0].grammar)
+	for _, b := range docBackends {
+		o := docRecovering(b, state.Tuning{})
+		o.NoRecovery = true
+		d, err := prog.NewDocumentWith("", ax(20), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Parse(); err != nil {
+			t.Fatal(err)
+		}
+		before, caches := d.Stats(), d.RetainedBytes()
+		o.Limits.Memory = caches
+		_, err = d.ParseWith(o)
+		if stop := memoryStopOf(err); stop == nil || stop.Used <= caches || d.Stats() != before {
+			t.Errorf("%s: with caches of %d bytes the parse returned %v and counted %+v; want a memory stop before it executes, after %+v", b, caches, err, d.Stats(), before)
+		}
+	}
+}
+
 // TestDocumentStreamTopCallUnits checks that a Document of a valid text counts the same units with
 // recovery enabled and without it where nested calls of a recursive start rule turn the run site of
 // its #stream repetition hot (spec/runtime/parsing.md#run-sites): the call of the start rule walks a

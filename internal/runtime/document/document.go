@@ -454,11 +454,16 @@ func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, 
 		p.SetTrace(o.Trace, o.Profiles)
 		p.SelectTrace(o.TraceSelection)
 	}
-	c.Check()
-	if reuseDocumentVMValues && pm.machine != nil {
+	kept := reuseDocumentVMValues && pm.machine != nil
+	if kept {
+		// The stacks that the backend keeps are caches of the Document, which count from the start of
+		// the parse (spec/runtime/parsing.md#memory-limit), so the check below sees them.
 		pm.machine.Keep(d.in.Loaded(), false)
-		pm.machine.Attach(p)
 		p.Backend = pm.machine
+	}
+	c.Check()
+	if kept {
+		pm.machine.Attach(p) // after the check, whose stop leaves the machine without a parser
 	}
 	return p
 }
