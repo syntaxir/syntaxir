@@ -1790,7 +1790,8 @@ var growStartOn = true
 
 // checkGrowingUnit checks a growing unit. In each step of a growth after the first its left call
 // reads the seed, and it examines the input from the end of the seed; its continuations are the
-// later growing alternatives and what follows the calls that start the growth.
+// later alternatives that can make a left call before they consume input, from that call
+// (laterLeftPaths), and what follows the calls that start the growth.
 func (k *classifier) checkGrowingUnit(u *unit) {
 	grower := ""
 	if k.an.Leaders[u.rule] {
@@ -1805,20 +1806,20 @@ func (k *classifier) checkGrowingUnit(u *unit) {
 	var conts []contSpec
 	for _, alt := range u.choice.Alts[u.index+1:] {
 		later := alt.Body
-		if !k.startsWithLeftCall(u.rule, later, leftExamine) {
+		paths, ok := k.laterLeftPaths(u, later)
+		if ok && len(paths) == 0 {
 			continue
 		}
-		paths, _, ok := k.leftPaths(u.after.then(later), u.cycle, "")
 		if !ok {
 			k.reason(u.rule, u.pos, "the growing alternative at %s contains %s, and the classifier cannot follow its left calls",
 				at(u.rule, u.pos), u.src)
 			return
 		}
-		// A later growing alternative that succeeds ends the step with a longer result, and the
-		// next step reads it as the seed: past the end of the rule body it continues after the
-		// seed reads too, so it reads the FOLLOW sets with them.
+		// A later alternative that succeeds after its left call ends the step with a longer result,
+		// and the next step reads it as the seed: past the end of the rule body it continues after
+		// the seed reads too, so it reads the FOLLOW sets with them.
 		conts = append(conts, contSpec{paths: paths,
-			what: fmt.Sprintf("the later growing alternative %s at %s", k.showOf(later), at(u.rule, k.posOf(later)))})
+			what: fmt.Sprintf("the later alternative %s at %s from its left call", k.showOf(later), at(u.rule, k.posOf(later)))})
 	}
 	starts, ok := k.growthStarts(u.cycle)
 	if !ok {
@@ -1863,6 +1864,52 @@ func (k *classifier) checkGrowingUnit(u *unit) {
 			u.nc, u.witness = true, what
 		}
 	}
+}
+
+// laterLeftCallsOn makes the check of a growing unit count every later alternative that can make a
+// left call before it consumes input as a continuation (laterLeftPaths). It is on by default; the
+// variable is a test hook, whose off setting is the check that counted only the later alternatives
+// that make the left call before they examine the input, which classified the quadratic grammar
+// E = E R "!" / &"x" (E "a" / "x"); R = R "a" / "a" linear.
+var laterLeftCallsOn = true
+
+// laterLeftPaths returns what follows the left calls that a step can make, before it consumes
+// input, once the growing unit u failed and the step goes on to the alternative later of its
+// choice. Such a call reads the seed, whatever the step examined before it at the position of the
+// growth, and what follows it examines the input from the end of the seed, where u examined it.
+// A path that reaches the end of the body of a rule that is not a leader goes on after the left
+// calls of the rule. It reports false when a left call is in an expression that the walk does not
+// follow.
+func (k *classifier) laterLeftPaths(u *unit, later core.Node) (paths []*cont, ok bool) {
+	if !laterLeftCallsOn {
+		if !k.startsWithLeftCall(u.rule, later, leftExamine) {
+			return nil, true
+		}
+		paths, _, ok = k.leftPaths(u.after.then(later), u.cycle, "")
+		return paths, ok
+	}
+	ended := map[string]bool{}
+	work := []*cont{u.after.then(later)}
+	for len(work) > 0 {
+		walk := k.leftReads(work[0], nil, u.cycle)
+		work = work[1:]
+		if !walk.ok {
+			return nil, false
+		}
+		paths = append(paths, walk.paths...)
+		for _, rule := range walk.ends {
+			if ended[rule] || k.an.Leaders[rule] {
+				continue
+			}
+			ended[rule] = true
+			for _, s := range k.sites {
+				if s.callee == rule && s.mayStart && k.sameCycle(s.caller, rule) {
+					work = append(work, s.cont)
+				}
+			}
+		}
+	}
+	return paths, true
 }
 
 // startsGrowth reports whether the rule, a rule of a left-recursion cycle other than a leader, can
@@ -1961,7 +2008,33 @@ func (k *classifier) memberStarts(rule string, after *cont, cycle int) (paths []
 // can run before input is consumed, in the same body or after the ends of the bodies of the rules
 // of the cycle that the path entered on the way (reachesCycleCall).
 func (k *classifier) memberStartsOf(rule string, after *cont, cycle int) (paths []*cont, nullCall core.Node, ok bool) {
-	ok = true
+	// after marks the end of the body itself when it is the end of rule (the step tails of a
+	// leader, or the start rule); otherwise the path marks it.
+	start := &cont{items: []core.Node{k.ruleBody(rule)}, next: after}
+	if after.next != nil || after.end != endRule || after.rule != rule {
+		start = k.bodyThen(rule, after)
+	}
+	walk := k.leftReads(start, after, cycle)
+	return walk.paths, walk.nullCall, walk.ok
+}
+
+// leftWalkResult is the result of leftReads.
+type leftWalkResult struct {
+	paths    []*cont   // what follows the left calls of leaders
+	nullCall core.Node // as memberStartsOf returns it
+	ends     []string  // the rules at the end of whose bodies a path arrived without such a call
+	ok       bool      // whether the walk followed every left call of the cycle
+}
+
+// leftReads follows the path start, as long as it can go on without consuming input, through the
+// left calls of members of the cycle to the left calls of leaders. A path ends where start does,
+// or at after. The walk fails when a left call of the cycle is in an expression that it does not
+// follow, such as a lookahead or a repetition.
+func (k *classifier) leftReads(start, after *cont, cycle int) leftWalkResult {
+	var paths []*cont
+	var nullCall core.Node
+	var ends []string
+	ok := true
 	multi := k.leaderCount(cycle) > 1
 	budget := leadBudget
 	inCycle := func(n core.Node) bool {
@@ -1982,6 +2055,9 @@ func (k *classifier) memberStartsOf(rule string, after *cont, cycle int) (paths 
 				return
 			}
 			if len(p.items) == 0 {
+				if p.next == nil && p.end == endRule {
+					ends = append(ends, p.rule)
+				}
 				if p.next == nil || p.next == after {
 					return
 				}
@@ -2043,14 +2119,8 @@ func (k *classifier) memberStartsOf(rule string, after *cont, cycle int) (paths 
 			}
 		}
 	}
-	// after marks the end of the body itself when it is the end of rule (the step tails of a
-	// leader, or the start rule); otherwise the path marks it.
-	start := &cont{items: []core.Node{k.ruleBody(rule)}, next: after}
-	if after.next != nil || after.end != endRule || after.rule != rule {
-		start = k.bodyThen(rule, after)
-	}
 	visit(start, 0)
-	return paths, nullCall, ok
+	return leftWalkResult{paths: paths, nullCall: nullCall, ends: ends, ok: ok}
 }
 
 // bodyThen returns the path that evaluates the body of rule and then after, which follows the call
