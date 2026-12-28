@@ -27,7 +27,7 @@ import (
 // The defaults make a deterministic test; a longer search sets another seed and more grammars.
 var (
 	growthSeed     = flag.Uint64("growth-seed", 20261228, "seed of TestGrowthSearch and TestRuleOrder")
-	growthGrammars = flag.Int("growth-grammars", 3000, "grammars that TestGrowthSearch generates")
+	growthGrammars = flag.Int("growth-grammars", 600, "grammars of each shape that TestGrowthSearch generates")
 )
 
 // growthShapes are the shapes of growthGrammar.
@@ -46,8 +46,19 @@ var growthShapes = []string{"steps", "around", "later", "reads", "leaders"}
 //   - "reads": as "steps", with an alternative whose predicates read captures and whose first call
 //     the path into the growth shares;
 //   - "leaders": two leaders that call each other, one of which can scan and fail in its steps.
+//
+// Except in "later", half of the grammars stay near a known quadratic one and take most of their
+// parts from it: few of the others are quadratic.
 func growthGrammar(r *rand.Rand, shape string) string {
 	pick := func(of ...string) string { return of[r.IntN(len(of))] }
+	near := r.IntN(2) == 0
+	// like returns known, or one of the others where the grammar does not follow the known one.
+	like := func(known string, others ...string) string {
+		if other := pick(others...); !near || r.IntN(8) == 0 {
+			return other
+		}
+		return known
+	}
 	var rules []string
 	rule := func(name string, alts ...string) {
 		rules = append(rules, "rule "+name+" = "+strings.Join(alts, " / "))
@@ -61,13 +72,13 @@ func growthGrammar(r *rand.Rand, shape string) string {
 	case "steps":
 		main = "X $$"
 		tail := func() string {
-			return pick(`"a"`, `"b"`, `[ab]`, `[ab]`, `"x"`, `"a" "b"`, `"b" "a"`, `"y"`, `[ab]?  "y"`)
+			return like(`[ab]`, `"a"`, `"b"`, `[ab]`, `[ab]`, `"x"`, `"a" "b"`, `"b" "a"`, `"y"`, `[ab]?  "y"`)
 		}
 		seed := func() string {
-			return pick(`"a"`, `"a"`, `"b"`, `"x"`, `"a" "b"`, `"ab"`, `T "a"`, `""`, `"q"`, `&"a" .`, `!"b" [ab]`)
+			return like(`"a"`, `"a"`, `"a"`, `"b"`, `"x"`, `"a" "b"`, `"ab"`, `T "a"`, `""`, `"q"`, `&"a" .`, `!"b" [ab]`)
 		}
-		head := pick(`"ab"`, `"a" "b"`, `"a"`, `"aba"`, `"a" !"c"`, `&"a" "ab"`, `T "ab"`, `"a" [ab]`, `"a" &"b" .`, `!"b" "ab"`, `("a" / "x") "b"`)
-		alts := []string{"L " + tail(), seed(), "X " + pick(`"y"`, `"y"`, `"b"`, `"a"`)}
+		head := like(`"ab"`, `"ab"`, `"a" "b"`, `"a"`, `"aba"`, `"a" !"c"`, `&"a" "ab"`, `T "ab"`, `"a" [ab]`, `"a" &"b" .`, `!"b" "ab"`, `("a" / "x") "b"`)
+		alts := []string{"L " + tail(), seed(), "X " + like(`"y"`, `"y"`, `"y"`, `"b"`, `"a"`)}
 		switch r.IntN(4) {
 		case 0:
 			alts[0] = "M"
@@ -76,13 +87,15 @@ func growthGrammar(r *rand.Rand, shape string) string {
 			alts = append(alts, pick("L "+tail(), seed()))
 		}
 		rule("L", shuffled(alts...)...)
-		rule("X", head+pick(" X ", " X ", " X ", " L ")+pick(`"!"`, `"!"`, `")"`, `"z"`), pick("L ", "L ", "L ", "T L ")+pick(`"z"`, `"z"`, `[ab]`, `""`))
+		rule("X", head+like(" X ", " X ", " X ", " X ", " L ")+like(`"!"`, `"!"`, `"!"`, `")"`, `"z"`),
+			like("L ", "L ", "L ", "L ", "T L ")+like(`"z"`, `"z"`, `"z"`, `[ab]`, `""`))
 	case "around":
 		main = "L $$"
-		tail := func() string { return pick(`"a"`, `"b"`, `[ab]`, `[ab]`, `"x"`, `[cd]`, `"b" "a"`) }
+		tail := func() string { return like(`[ab]`, `"a"`, `"b"`, `[ab]`, `[ab]`, `"x"`, `[cd]`, `"b" "a"`) }
 		rule("L", shuffled("L "+tail(), "X")...)
-		rule("X", pick(`"ab"`, `"a" "b"`, `"a"`, `"aba"`, `"xb"`, `T "ab"`)+" L "+pick(`"!"`, `")"`, `"z"`), "R "+pick(`"a"`, `"a"`, `"z"`, `[ab]`, `""`))
-		rule("R", shuffled("R "+pick(`"b"`, `"b"`, `[ab]`, `"x"`), pick(`"a"`, `"a"`, `"b"`, `"q"`), "X "+pick(`"y"`, `"y"`, `"b"`))...)
+		rule("X", like(`"ab"`, `"ab"`, `"a" "b"`, `"a"`, `"aba"`, `"xb"`, `T "ab"`)+" L "+like(`"!"`, `"!"`, `")"`, `"z"`),
+			"R "+like(`"a"`, `"a"`, `"a"`, `"z"`, `[ab]`, `""`))
+		rule("R", shuffled("R "+like(`"b"`, `"b"`, `"b"`, `[ab]`, `"x"`), like(`"a"`, `"a"`, `"a"`, `"b"`, `"q"`), "X "+like(`"y"`, `"y"`, `"y"`, `"b"`))...)
 	case "later":
 		pre := func() string {
 			return pick(`&"x" `, `&"x" `, `!"-" `, `!"-" `, `&"x" !"-" `, `"y"? `, "T ", `{true} `, "")
@@ -105,47 +118,48 @@ func growthGrammar(r *rand.Rand, shape string) string {
 		rule("R", pick(`R "a" / "a"`, `R [az] / "a"`, `"a" R / "a"`, `S S`))
 	case "reads":
 		main = `X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$ / "5" P "?" P`
-		first := pick("T", "T", "P", `""`)
-		pred := pick(`text($c) == "-"`, `text($c) == "c"`, "len(text($c)) > 0")
+		first := like("T", "T", "T", "P", `""`)
+		pred := like(`text($c) == "-"`, `text($c) == "-"`, `text($c) == "c"`, "len(text($c)) > 0")
 		if first == `""` {
 			// Only a value that cannot be nil has a position.
 			pred = pick("$c.End % 3 == 1", "$c.Start % 3 == 0")
 		}
-		decide := pick(`("c" &{`+pred+`})?`, `(&{`+pred+`} "c" / T)`, `"c"?`, `("c" / "")`, `(^ "c")?`)
-		unit := "c:" + first + " " + pick("", "", "T ") + decide + ` V ")"`
-		rest := pick("", "", "T ") + `R "+"`
+		decide := like(`("c" &{`+pred+`})?`, `("c" &{`+pred+`})?`, `(&{`+pred+`} "c" / T)`, `"c"?`, `("c" / "")`, `(^ "c")?`)
+		unit := "c:" + first + " " + like("", "", "", "T ") + decide + ` V ")"`
+		rest := like("", "", "", "T ") + `R "+"`
 		if r.IntN(3) == 0 {
 			rule("X", "c:"+first+" ("+decide+` V ")" / `+rest+")")
 		} else {
 			rule("X", unit, rest)
 		}
-		rule("R", shuffled(`"n"`, pick("", "T ", "T ", "P ")+`X "*"`)...)
-		rule("V", `"c" W`, pick(`"b" X`, `"b" X`, `"-" X`))
+		rule("R", shuffled(`"n"`, like("", "", "T ", "T ", "P ")+`X "*"`)...)
+		rule("V", `"c" W`, like(`"b" X`, `"b" X`, `"b" X`, `"-" X`))
 	case "leaders":
 		main = "L $$"
-		tail := func() string {
-			return pick(`"a"`, `"b"`, `"c"`, `"y"`, `"z"`, `"w"`, `[ab]`, `[bc]`, `"b"?`, `"b" "z"`)
+		tail := func(known string) string {
+			return like(known, `"a"`, `"b"`, `"c"`, `"y"`, `"z"`, `"w"`, `[ab]`, `[bc]`, `"b"?`, `"b" "z"`)
 		}
-		seed := func() string { return pick(`"a"`, `"a"`, `"x"`, `"c"`, `"s"`) }
-		read := pick("", "", "", "T ") + "L " + tail()
+		seed := func(known string) string { return like(known, `"a"`, `"a"`, `"x"`, `"c"`, `"s"`) }
+		read := like("", "", "", "", "T ") + "L " + tail(`"b"`)
 		if r.IntN(4) == 0 {
 			read = "M"
-			rule("M", "L "+tail(), pick("Q ", "L ")+tail())
+			rule("M", "L "+tail(`"b"`), pick("Q ", "L ")+tail(`"b"`))
 		}
-		alts := []string{"Q " + tail(), seed()}
+		alts := []string{"Q " + tail(`"a"`), seed(`"z"`)}
 		if r.IntN(2) == 0 {
-			alts = append(alts, "L "+tail())
+			alts = append(alts, "L "+tail(`"w"`))
 		}
 		rule("L", shuffled(alts...)...)
-		alts = []string{"Q " + tail(), read}
+		scan := `Q R "!"`
+		alts = []string{like(scan, "Q "+tail(`"b"`)), read}
 		if r.IntN(2) == 0 {
-			alts = append(alts, seed())
+			alts = append(alts, seed(`"x"`))
 		}
 		if r.IntN(4) == 0 {
-			alts = append(alts, `Q R "!"`)
+			alts = append(alts, like("Q "+tail(`"b"`), scan))
 		}
 		rule("Q", shuffled(alts...)...)
-		rule("R", pick(`"a" [ab]*`, `"b" [ab]*`, "[ab]+", `"c"+`))
+		rule("R", like(`"a" [ab]*`, `"a" [ab]*`, `"b" [ab]*`, "[ab]+", `"c"+`))
 	}
 	rule("T", `"-"?`)
 	rule("P", pick(`"c"?`, `"b"?`))
@@ -262,38 +276,40 @@ func TestGrowthSearch(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("budget controls are unavailable in the reference build")
 	}
-	r := rand.New(rand.NewPCG(*growthSeed, 1))
 	seen := map[string]bool{}
 	linear, missed, found := map[string]int{}, map[string]int{}, map[string]int{}
-	for i := range *growthGrammars {
-		shape := growthShapes[i%len(growthShapes)]
-		src := growthGrammar(r, shape)
-		if seen[src] {
-			continue
-		}
-		seen[src] = true
-		if classifySearched(t, src).Class == complexity.ClassLinear {
-			linear[shape]++
-			if hit := growsFaster(t, src); hit != "" {
-				t.Errorf("called linear, but on %s\n%s", hit, src)
-			}
-			continue
-		}
-		if shape == "leaders" {
-			if missed[shape] == refusedLeaders {
+	for i, shape := range growthShapes {
+		// Each shape has its own numbers, so that another shape leaves its grammars as they are.
+		r := rand.New(rand.NewPCG(*growthSeed, uint64(i)))
+		for range *growthGrammars {
+			src := growthGrammar(r, shape)
+			if seen[src] {
 				continue
 			}
-		} else {
-			restore := complexity.SetGrowthHook(shape, false)
-			class := classifySearched(t, src).Class
-			restore()
-			if class != complexity.ClassLinear {
+			seen[src] = true
+			if classifySearched(t, src).Class == complexity.ClassLinear {
+				linear[shape]++
+				if hit := growsFaster(t, src); hit != "" {
+					t.Errorf("called linear, but on %s\n%s", hit, src)
+				}
 				continue
 			}
-		}
-		missed[shape]++
-		if growsFaster(t, src) != "" {
-			found[shape]++
+			if shape == "leaders" {
+				if missed[shape] == refusedLeaders {
+					continue
+				}
+			} else {
+				restore := complexity.SetGrowthHook(shape, false)
+				class := classifySearched(t, src).Class
+				restore()
+				if class != complexity.ClassLinear {
+					continue
+				}
+			}
+			missed[shape]++
+			if growsFaster(t, src) != "" {
+				found[shape]++
+			}
 		}
 	}
 	for _, shape := range growthShapes {
