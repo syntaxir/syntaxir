@@ -497,7 +497,7 @@ without limit controls counts no units.
 | The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up, and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list or a tuple and each byte of a string that it builds |
-| A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
+| A comparison of two strings by an action, a predicate or a binding | The length in bytes of the shorter operand |
 | `len` of a string, in either position unit | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
 | A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
