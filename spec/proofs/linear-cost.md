@@ -12,8 +12,8 @@ classes Linear and Linear Given an Environment Bound of
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
 one, without changing the others. The proof is complete under the
-hypotheses (H2) that [Open Steps](#open-steps) lists; none of
-them is known to fail ([Open Cases](#open-cases)).
+hypothesis (H2) that [Open Steps](#open-steps) states, which is not
+known to fail ([Open Cases](#open-cases)).
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -20138,8 +20138,8 @@ When no variable holds a string and every
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-The proof below is complete under the hypotheses (H2) of
-[Open Steps](#open-steps), none of which is known to fail.
+The proof below is complete under the hypothesis (H2) of
+[Open Steps](#open-steps), which is not known to fail.
 
 The theorem covers every parse whose records are exact and meet (R3′) and
 that keeps the records of the scan-only rules, which the
@@ -21913,7 +21913,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    shape bounds the element of the written grammar.
 8. **What the records leave.** The theorem assumes that the records are
    exact, (R1) of the [Setting](#setting). Eight parts follow, and none
-   leaves the theorem open beyond the hypotheses of the list above. The
+   leaves the theorem open beyond the hypothesis (H2) above. The
    sources of the first, the third and the sixth part are sources
    without records, which step 1 counts under (H2). The second and the
    fourth part are shown. The fifth part reads the claims of the second

@@ -584,8 +584,8 @@ skips, and less the values that actions build from
 [reshaped](#rewrites-that-change-values) values. Then $S^R_G$ is at most a constant times $K (L + 1) \hat{n}$, with the $K$ and the $L$
 of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a
 constant times the number $N_G$ of the calls of leaf rules that the parse of $G$
-makes. In a grammar with a left-recursion cycle this rests on (H2a) of
-[Open Steps](linear-cost.md#open-steps); without one it rests on no hypothesis.
+makes. This rests on no hypothesis of the
+[Open Steps](linear-cost.md#open-steps) of that proof.
 
 *Proof.* A **start** of a leaf rule $\rho$ is a position, a level restriction and
 a combination of the values of the variables that $\rho$ reads in $G$; for a
@@ -633,7 +633,7 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    the source at $q$, summed over $q$, number at most a constant times
    $\hat{n}$ in a grammar without a left-recursion cycle, by that claim, and at
    most a constant times $K \hat{n}$ in one with a cycle, by *Starts through
-   fresh activations* there, under (H2a) of its Open Steps. The activations of the
+   fresh activations* there. The activations of the
    bounded scans of $\rho$ in these evaluations number at most a constant times
    $K \hat{n}$ by [Lemma 13](linear-cost.md#lemma-13-bounded-scans), read of the
    parse of $V$ that keeps no records and no threshold entries: that lemma needs
