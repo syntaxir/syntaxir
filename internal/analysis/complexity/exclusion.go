@@ -331,9 +331,10 @@ func (x excl) paths(n core.Node, item int) (paths [][]sym, ok bool) {
 	one := func(s sym) ([][]sym, bool) { return [][]sym{{s}}, true }
 	if x.strict {
 		switch n.(type) {
-		case *core.Pred, *core.BindNode:
-			// A predicate or a binding is passed over as a symbol that consumes nothing, but a
-			// copying operation in it can examine as much input as the path has consumed.
+		case *core.Pred, *core.BindNode, *core.Succeed:
+			// A predicate, a binding or the mark of an action (actionMark) is passed over as a
+			// symbol that consumes nothing, but a copying operation in it can examine as much
+			// input as the path has consumed.
 			if copyStopsOn && x.k.srcNodes[n] {
 				return one(sym{symStop, n, item})
 			}
@@ -559,7 +560,7 @@ var (
 // copyStops reports whether the strict analysis ends a path at the end of the body of rule, whose
 // action, or an action of whose Operators Rule, is a scanning source (copyStopsOn).
 func (x excl) copyStops(rule string) bool {
-	return x.strict && copyStopsOn && x.k.actionSource[rule]
+	return x.strict && copyStopsOn && x.k.actionSource[rule] != nil
 }
 
 // stopped returns the paths ps, each followed by a stop at a copying action.
