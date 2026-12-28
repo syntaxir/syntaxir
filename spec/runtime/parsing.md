@@ -2202,6 +2202,31 @@ The conditions below use these action expressions.
   continuation pays for the shared calls no more than the unit paid, so a
   restart repeats no scan but a bounded one, whose iterations at each position
   are a constant however often it restarts.
+  A copying operation costs the size of what it copies, which the captures it
+  reads can hold from before the character at which the two part. So a unit is
+  committing for a continuation in none of these ways, nor by its words
+  (below), when both **repeat a copy**: a copying operation that is a scanning
+  source stands in both after a shared call, in both it can read a capture
+  that holds input of a shared call, and in one of them it can be evaluated
+  before input is consumed after the last shared call, as one between two
+  shared calls is. In `r = "a" r? (x:w &{text($x) + "y" == "q"})?` with
+  `w = [b]+`, followed by `w`, the levels of `r` end at one position, and each
+  copies there the text that the memo gives to all of them, so the cost grows
+  as n^2, although no level examines input after `w`. The operation stands in
+  the unit or in the continuation where a rule between them, an option or a
+  lookahead holds it, and the action of a rule stands after the body of the
+  rule and an inline action after its expression. A shared literal is a shared
+  call here too. A capture holds the input of a shared call when the call is
+  evaluated inside it, also where the operation reaches that input only through
+  results that the capture holds: a capture in a rule that the captured
+  expression calls, as `$z.$x` with `z:n` and `n = x:w`, or the result of a
+  growth, which holds the seeds of its steps. An operation that both can
+  evaluate only after they consumed input there is evaluated by at most one of
+  them, since the characters at which they part differ. In
+  `main = (x:w &{text($x) + "y" == "q"} "a" / w "b") $$` the later alternative
+  evaluates no copy, and the first is committing. This holds for each path that
+  the comparison follows, also for the paths that take the place of one that
+  enters the growth again (below), up to where such a path ends.
   A unit is also committing for a continuation that its **words exclude**. The
   word of a path of a unit is the text with which the path begins after the
   shared calls, through groups, captures, discarded expressions `-e`,
@@ -2233,7 +2258,13 @@ The conditions below use these action expressions.
   excluded. So does a continuation whose paths these steps do not end within
   a bound on their number that depends on the grammar alone, as when a path
   comes back to a call of the same rule through the left calls of a
-  left-recursion cycle; the bound may leave a long path not excluded.
+  left-recursion cycle; the bound may leave a long path not excluded. Nor is
+  a continuation excluded when, before the end of `w`, it can evaluate a
+  copying operation that the unit can evaluate too: the word does not bound
+  what that copy costs. In `main = (k n "!" / n "?") $$` with `k = "aa"` and
+  `n = x:(k "a"? "c"*) &{text($x) + "y" != "q"}`, the word of the first
+  alternative after the shared `k` is `aa`, and the second evaluates the
+  predicate before the end of that word, on a capture that begins with `k`.
   `K` is evaluated only when it is a choice of
   case-sensitive literals that are not empty, or one such literal, optionally
   followed by a negative lookahead of a character class, reached through

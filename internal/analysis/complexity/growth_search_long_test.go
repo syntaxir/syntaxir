@@ -31,11 +31,11 @@ var (
 )
 
 // growthShapes are the shapes of growthGrammar.
-var growthShapes = []string{"steps", "around", "later", "reads", "leaders"}
+var growthShapes = []string{"steps", "around", "later", "reads", "leaders", "copies", "actions"}
 
-// growthGrammar returns a small grammar with a left-recursion cycle and several rules on it, in a
-// random order, whose start rule is main. The shapes put together what a growth can evaluate after
-// a unit failed at its position:
+// growthGrammar returns a small grammar with a recursion and several rules on it, in a random order,
+// whose start rule is main. The shapes put together what the parser can evaluate after a unit failed
+// at its position, in the first five after a growth of a left-recursion cycle:
 //
 //   - "steps": a rule tries an alternative that begins with one or more characters and calls the
 //     rule again, and then a rule of the cycle, whose growth it enters;
@@ -45,7 +45,10 @@ var growthShapes = []string{"steps", "around", "later", "reads", "leaders"}
 //     that make a left call after a lookahead, an option or a predicate;
 //   - "reads": as "steps", with an alternative whose predicates read captures and whose first call
 //     the path into the growth shares;
-//   - "leaders": two leaders that call each other, one of which can scan and fail in its steps.
+//   - "leaders": two leaders that call each other, one of which can scan and fail in its steps;
+//   - "copies": the levels of a right recursion, or the steps of growths, end at one position and
+//     each try a call that what follows calls too, with a predicate that copies what it matched;
+//   - "actions": as "copies", with an action that copies.
 //
 // Except in "later", half of the grammars stay near a known quadratic one and take most of their
 // parts from it: few of the others are quadratic.
@@ -160,6 +163,54 @@ func growthGrammar(r *rand.Rand, shape string) string {
 		}
 		rule("Q", shuffled(alts...)...)
 		rule("R", like(`"a" [ab]*`, `"a" [ab]*`, `"b" [ab]*`, "[ab]+", `"c"+`))
+	case "copies", "actions":
+		scan := like("B", "B", "B", "N", "D")
+		shared := like("", "", "", ` "c"`, ` "c"`, ` "cd"`)
+		main = "X " + scan + pick(shared, shared, shared, ` "c"`, "") + pick("", "", "", ` "e"`, ` "z"`) + " $$"
+		text := "text($x)"
+		capture := "x:" + scan
+		if scan == "N" && r.IntN(2) == 0 {
+			text = "text($x.$y)"
+		}
+		copying := like(text+` + "y"`, text+` + "y"`, text+" + "+text, text, `"y"`)
+		fail := like(`"q"`, `"q"`, `"q"`, `"z"`)
+		pred := "&{" + copying + pick(" == ", " == ", " == ", " != ") + fail + "}"
+		pred = like(pred, pred, pred, "!("+pred+` / "")`, "("+pred+")", "&{len("+copying+") == 0}")
+		end := pick("", "", "", ` "f"`, ` "z"`, " "+scan)
+		var try string
+		if shape == "copies" {
+			try = capture + like(shared, shared, ` "c"`, ` "f"`, "") + " " + pred + end
+			if r.IntN(6) == 0 {
+				// The copy stands before the shared literal.
+				try = capture + " " + pred + shared + end
+			}
+		} else {
+			value := "(" + capture + shared + " => " + copying + ")"
+			if r.IntN(2) == 0 {
+				value = "A"
+				rule("A", capture+shared+" => "+copying)
+			}
+			try = pick("", "z:") + value + like(` "f"`, ` "f"`, " &{false}", ` "c" "f"`, "", end)
+		}
+		try = pick("("+try+")?", "("+try+` / "")`, "("+try+` / "g")?`, "("+scan+` "g" / `+try+")?")
+		if r.IntN(4) == 0 {
+			rule("U", try)
+			try = "U"
+		}
+		switch r.IntN(6) {
+		case 0:
+			// The steps of the growths copy.
+			rule("X", "X "+strings.TrimSuffix(try, "?"), like(`"a" X`, `"a" X`, `"a"`), `"a"`)
+		case 1:
+			rule("X", `"a" Y? `+try)
+			rule("Y", `"a" X? `+like("", "", try))
+		default:
+			rule("X", like(`"a" X? `, `"a" X? `, `"a"+ `, `"a" X `)+try)
+		}
+		rule("B", like("[b]+", "[b]+", "[b]*", "C+", "[bc]+"))
+		rule("C", "[b]")
+		rule("D", `"b"`)
+		rule("N", "y:B")
 	}
 	rule("T", `"-"?`)
 	rule("P", pick(`"c"?`, `"b"?`))
@@ -170,9 +221,16 @@ func growthGrammar(r *rand.Rand, shape string) string {
 }
 
 // growthInputs returns inputs of a length that n gives: repetitions of short strings, after a
-// prefix and before an end, among them inputs that the shapes of growthGrammar match.
-func growthInputs() []func(n int) string {
+// prefix and before an end, among them inputs that the shape of growthGrammar matches.
+func growthInputs(shape string) []func(n int) string {
 	var in []func(n int) string
+	if shape == "copies" || shape == "actions" {
+		// The levels, then what each of them copies.
+		for _, end := range []string{"", "c", "cd", "ce", "e", "z", "f", "cf"} {
+			in = append(in, func(n int) string { return strings.Repeat("a", n/2) + strings.Repeat("b", n/2) + end })
+		}
+		return in
+	}
 	for _, unit := range []string{"a", "b", "x", "ab", "az", "aba", "ax", "-", "c", "cb", "-cb", "-c", "c-"} {
 		for _, prefix := range []string{"", "x", "z"} {
 			for _, end := range []string{"", "z", "n", "a"} {
@@ -212,14 +270,14 @@ func tracedCost(p *engine.Parser, input string) (uint64, error) {
 // growsFaster returns an input on which the cost of the grammar grows faster than the length, or
 // "": four times the length costs more than six times as much, in a traced parse and again, at
 // four times those lengths, in an ordinary one.
-func growsFaster(t *testing.T, src string) string {
+func growsFaster(t *testing.T, shape, src string) string {
 	t.Helper()
 	p, err := complexitytest.Compile(src)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, src)
 	}
 	const n, factor = 60, 6
-	for _, in := range growthInputs() {
+	for _, in := range growthInputs(shape) {
 		var traced [2]uint64
 		for i, size := range []int{n, 4 * n} {
 			if traced[i], err = tracedCost(p, in(size)); err != nil {
@@ -285,7 +343,7 @@ func TestGrowthSearch(t *testing.T) {
 			seen[src] = true
 			if classifySearched(t, src).Class == complexity.ClassLinear {
 				linear[shape]++
-				if hit := growsFaster(t, src); hit != "" {
+				if hit := growsFaster(t, shape, src); hit != "" {
 					t.Errorf("called linear, but on %s\n%s", hit, src)
 				}
 				continue
@@ -303,7 +361,7 @@ func TestGrowthSearch(t *testing.T) {
 				}
 			}
 			missed[shape]++
-			if growsFaster(t, src) != "" {
+			if growsFaster(t, shape, src) != "" {
 				found[shape]++
 			}
 		}
