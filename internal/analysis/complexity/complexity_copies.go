@@ -6,6 +6,12 @@ import (
 	"syntaxir.dev/sxir/internal/ir/core"
 )
 
+// copyOp is a copying operation that is a scanning source.
+type copyOp struct {
+	expr core.ActionExpr // the operation: a concatenation, a comparison or a call of a built-in function
+	src  *source
+}
+
 // --- Copying actions in paths ---
 //
 // The action of a rule runs where its body ends, and an inline action is the action of a hidden
@@ -28,7 +34,7 @@ func (k *classifier) actionMark(rule string) *core.Succeed {
 	if m == nil {
 		m = &core.Succeed{}
 		k.actionMarks[rule] = m
-		k.markRules[m], k.copyRules[m] = rule, rule
+		k.markRules[m] = rule
 		k.srcNodes[m] = true
 		k.spell(m, k.spelling(k.ruleBody(rule)))
 	}
@@ -85,10 +91,10 @@ type sharedCaptures struct {
 
 // pass records what the paths of the unit and of the continuation pass up to a call or literal that
 // is removed from both (leads).
-func (h *sharedCaptures) pass(unit, cont map[core.Node]bool, copyRules map[core.Node]string) {
+func (h *sharedCaptures) pass(unit, cont map[core.Node]bool, copyOps map[core.Node][]*copyOp) {
 	record := func(passed, captures, copies map[core.Node]bool) {
 		for n := range passed {
-			if _, ok := copyRules[n]; ok && h.removed {
+			if len(copyOps[n]) > 0 && h.removed {
 				copies[n] = true
 			}
 			captures[n] = true
@@ -100,18 +106,20 @@ func (h *sharedCaptures) pass(unit, cont map[core.Node]bool, copyRules map[core.
 }
 
 // newSharedCaptures returns the sharedCaptures of the comparison of owner with a continuation, or
-// nil when the grammar has no copying operation that is a scanning source. The continuation starts
-// where the unit does, inside the captures around the unit; a step of a growth, and what follows
-// the growth, start after a call of a rule of the cycle, inside the captures around that call.
+// nil when the grammar has no copying operation that is a scanning source. A step of a growth, and
+// what follows the growth, start after a call of a rule of the cycle, whose result holds the seeds of
+// the steps, so the captures around that call can hold input of a removed call. A step reaches them
+// too where its path ends (copiesOn); the path of a growing alternative ends with the alternative.
+//
+// The captures around the unit in its rule are not among them. Such a capture is made after the unit
+// ends, so an operation that the unit evaluates can read a capture of that name only in another
+// evaluation of the rule, one that the unit calls, and then copiesOn finds it around that call.
 func (k *classifier) newSharedCaptures(owner *unit) *sharedCaptures {
-	if !sharedCopiesOn || len(k.copyRules) == 0 {
+	if !sharedCopiesOn || len(k.copyOps) == 0 {
 		return nil
 	}
 	h := &sharedCaptures{unit: map[core.Node]bool{}, cont: map[core.Node]bool{},
 		unitCopies: map[core.Node]bool{}, contCopies: map[core.Node]bool{}}
-	for _, c := range owner.caps {
-		h.cont[c] = true
-	}
 	if owner.kind == unitStep || owner.growing {
 		for _, s := range k.sites {
 			if k.an.Cyclic[s.callee] && k.an.Cycle[s.callee] == owner.cycle {
@@ -128,7 +136,7 @@ func (k *classifier) newSharedCaptures(owner *unit) *sharedCaptures {
 // continuation paths c can both evaluate after a call that they share, each on input of the shared
 // calls (h), and that one of the two can evaluate before it consumes input after those calls. An
 // operation between two shared calls is one of these.
-func (k *classifier) repeatedCopy(u, c []*cont, h *sharedCaptures) core.Node {
+func (k *classifier) repeatedCopy(u, c []*cont, h *sharedCaptures) *copyOp {
 	if h == nil || !h.removed {
 		return nil
 	}
@@ -137,11 +145,11 @@ func (k *classifier) repeatedCopy(u, c []*cont, h *sharedCaptures) core.Node {
 		return nil
 	}
 	inCont := k.copiesOn(c, h.cont, h.contCopies)
-	var copied core.Node
-	for n, first := range inUnit {
-		again, ok := inCont[n]
-		if ok && (first || again) && (copied == nil || k.copySource(n).before(k.copySource(copied))) {
-			copied = n
+	var copied *copyOp
+	for op, first := range inUnit {
+		again, ok := inCont[op]
+		if ok && (first || again) && (copied == nil || op.src.before(copied.src)) {
+			copied = op
 		}
 	}
 	return copied
@@ -150,7 +158,7 @@ func (k *classifier) repeatedCopy(u, c []*cont, h *sharedCaptures) core.Node {
 // copiesOf returns the copying operations that the paths of a unit can evaluate, those of the rules
 // that they call included, whatever their captures hold.
 func (k *classifier) copiesOf(unit []*cont) map[core.Node]bool {
-	if !sharedCopiesOn || len(k.copyRules) == 0 {
+	if !sharedCopiesOn || len(k.copyOps) == 0 {
 		return nil
 	}
 	found, seen := map[core.Node]bool{}, map[string]bool{}
@@ -176,7 +184,7 @@ func (k *classifier) copiesBelow(n core.Node, start bool, seen map[string]bool, 
 		return
 	}
 	k.control.Poll()
-	if _, ok := k.copyRules[n]; ok {
+	if len(k.copyOps[n]) > 0 {
 		add(n)
 		return
 	}
@@ -202,12 +210,13 @@ func (k *classifier) copiesBelow(n core.Node, start bool, seen map[string]bool, 
 }
 
 // copiesOn returns the copying operations that the paths can evaluate, up to the end of the parse,
-// on what one of the captures in held holds: the nodes of predicates and bindings, and the marks of
-// actions (actionMark). The value of each tells whether a path can evaluate it before it consumes
-// input. An operation in a rule that a path calls is left out, as the captures there begin with the
-// call. It adds to held the captures around the calls after which the paths go on. passed are
-// operations that the paths evaluated before their start.
-func (k *classifier) copiesOn(paths []*cont, held, passed map[core.Node]bool) map[core.Node]bool {
+// on what one of the captures in held holds. The value of each tells whether a path can evaluate it
+// before it consumes input. An operation in a rule that a path calls is left out, as the captures
+// there begin with the call, and so is one in an operator part after the end of a path, which reads
+// only captures of that part; the actions of all the parts stand at that end. It adds to held the
+// captures around the calls after which the paths go on. passed are the predicates, bindings and
+// marks of actions (actionMark) with a copying operation that the paths evaluated before their start.
+func (k *classifier) copiesOn(paths []*cont, held, passed map[core.Node]bool) map[*copyOp]bool {
 	found := maps.Clone(passed)
 	type key struct {
 		endKey
@@ -235,9 +244,6 @@ func (k *classifier) copiesOn(paths []*cont, held, passed map[core.Node]bool) ma
 			if k.actionSource[p.rule] != nil {
 				add(k.actionMark(p.rule), early)
 			}
-			if p.end == endOps {
-				k.opsLeads(p.rule, p.inner, func(c *cont) { visit(c, early) })
-			}
 			k.endLeads(p.rule, func(c *cont, s *site) {
 				if s != nil {
 					for _, n := range s.caps {
@@ -251,12 +257,15 @@ func (k *classifier) copiesOn(paths []*cont, held, passed map[core.Node]bool) ma
 	for _, p := range paths {
 		visit(p, true)
 	}
-	for n := range found {
-		if !k.readsHeld(n, held) {
-			delete(found, n)
+	ops := map[*copyOp]bool{}
+	for n, early := range found {
+		for _, op := range k.copyOps[n] {
+			if k.readsHeld(op, held) {
+				ops[op] = early
+			}
 		}
 	}
-	return found
+	return ops
 }
 
 // copiesIn calls add for the predicates, bindings and actions in n, outside the rules that it
@@ -264,7 +273,7 @@ func (k *classifier) copiesOn(paths []*cont, held, passed map[core.Node]bool) ma
 // n can reach each before it consumes input, early being whether one can reach n so.
 func (k *classifier) copiesIn(n core.Node, early bool, add func(core.Node, bool)) {
 	k.control.Poll()
-	if _, ok := k.copyRules[n]; ok {
+	if len(k.copyOps[n]) > 0 {
 		add(n, early)
 		return
 	}
@@ -280,54 +289,58 @@ func (k *classifier) copiesIn(n core.Node, early bool, add func(core.Node, bool)
 	}
 }
 
-// readsHeld reports whether the copying operation n reads a capture in held, or an operand or
-// operator of an Operators Rule, which can hold what the captures of its rule do.
-func (k *classifier) readsHeld(n core.Node, held map[core.Node]bool) bool {
-	rule := k.copyRules[n]
+// readsHeld reports whether op reads a capture in held, or an operand or operator of an Operators
+// Rule, which can hold what the captures of its rule do. Only what op copies counts, not what the
+// rest of its predicate or action reads: the visits of a fold copy the list alone, and a lambda
+// parameter stands for what the call of its lambda passes to it.
+func (k *classifier) readsHeld(op *copyOp, held map[core.Node]bool) bool {
 	names := map[string]bool{}
-	body := k.ruleBody(rule)
-	walkNodes(body, func(x core.Node) {
+	walkNodes(k.ruleBody(op.src.rule), func(x core.Node) {
 		if c, ok := x.(*core.Capture); ok && held[c] {
 			names[c.Name] = true
 		}
 	})
-	reads := false
-	read := func(t core.ActionExpr) {
-		if t == nil {
-			return
-		}
+	reads, seen := false, map[*core.Lambda]bool{}
+	var read func(t core.ActionExpr)
+	read = func(t core.ActionExpr) {
 		core.WalkActionExpr(t, func(t core.ActionExpr) {
 			switch t := t.(type) {
 			case *core.SlotRef:
 				reads = reads || names[t.Name]
 			case *core.Local:
-				reads = reads || t.Kind != core.LocalParam
+				if t.Kind != core.LocalParam {
+					reads = true
+				} else if !seen[t.Lambda] {
+					seen[t.Lambda] = true
+					k.lambdaInputs(t.Lambda, read)
+				}
 			}
 		})
 	}
-	switch n := n.(type) {
-	case *core.Pred:
-		read(n.Action)
-	case *core.BindNode:
-		read(n.Action)
-	default:
-		read(k.ruleAction(rule))
-		if pr := k.operatorsOf(rule); pr != nil {
-			for _, l := range valueLines(pr) {
-				read(l.Action)
-			}
-		}
+	if call, ok := op.expr.(*core.Builtin); ok && isFold(call) {
+		read(call.Args[1])
+	} else {
+		read(op.expr)
 	}
 	return reads
 }
 
-// copySource returns the scanning source that the copying operation n is.
-func (k *classifier) copySource(n core.Node) *source {
-	if s := k.predicateSource[n]; s != nil {
-		return s
+// lambdaInputs calls read for the action expressions whose values the parameters of lam can hold:
+// the other arguments of its call and, for the accumulator of a fold, the body of lam.
+func (k *classifier) lambdaInputs(lam *core.Lambda, read func(core.ActionExpr)) {
+	call := k.lambdaCalls[lam]
+	for _, a := range call.Args {
+		if a != core.ActionExpr(lam) {
+			read(a)
+		}
 	}
-	return k.actionSource[k.copyRules[n]]
+	if isFold(call) {
+		read(lam.Body)
+	}
 }
+
+// isFold reports whether call is a call of foldl or foldr.
+func isFold(call *core.Builtin) bool { return call.Func == "foldl" || call.Func == "foldr" }
 
 // before orders sources by their position.
 func (s *source) before(t *source) bool {
