@@ -182,12 +182,16 @@ func (p *Parser) heldBytes() uint64 {
 
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
 func (p *TParser) heldBytes() uint64 {
-	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes + p.strictIndexBytes
-	n += p.matches.bytes() + p.matchesV.bytes()
+	n := p.valueBytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes + p.strictIndexBytes
 	n += uint64(cap(p.KidStack)+cap(p.Saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))
 	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(tundo{}))
 	return n
+}
+
+// valueBytes returns the bytes of the arenas of p in use that hold values.
+func (p *TParser) valueBytes() uint64 {
+	return p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.matches.bytes() + p.matchesV.bytes()
 }
 
 // bytes returns the bytes of the chunks of a in use and of its large allocations.

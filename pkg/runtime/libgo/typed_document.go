@@ -80,14 +80,14 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	defer a.SetBudgetControl(nil)
 	st.passStats = [2]documentStats{}
 	first := st.firstPass()
-	p, v, parseErr := st.runTypedPass(root, o, a, mover, first, nil, nil)
+	p, v, parseErr := st.runTypedPass(root, o, a, mover, first, nil, nil, checkpoints{})
 	if strictErr := st.fallsBack(first, p.Parser, parseErr); strictErr != nil && !p.stopped {
 		// The strict pass failed with a syntax error: the recovery pass runs on the recovery memo,
 		// and the values of the strict pass stay in the strict memo.
-		units := p.endPassUnits()
+		units, resume := p.endPassUnits(), p.takeTypedCheckpoints()
 		p.releaseObservation()
 		o.control.releasePass()
-		p, v, parseErr = st.runTypedPass(root, o, a, mover, passRecovery, strictErr, units)
+		p, v, parseErr = st.runTypedPass(root, o, a, mover, passRecovery, strictErr, units, resume)
 		if !p.stopped {
 			var keep bool
 			if parseErr, keep = passOutcome(strictErr, parseErr); !keep {
@@ -123,10 +123,11 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 
 // runTypedPass runs the pass of the kind k of a typed parse of the Document with the options o, as
 // runNodePass does for a Node parse, and returns its parser, its value and its error. The recovery
-// pass follows a strict pass that failed with strictErr and whose counter ended as prev; when the
+// pass follows a strict pass that failed with strictErr and whose counter ended as prev, and
+// resumes from the checkpoint that resume holds, if any (takeTypedCheckpoints); when the
 // missing-token limit stops it, it drops the recovery memo alone. A pass that completes keeps its memo
 // and runs for the next parse.
-func (d *documentState) runTypedPass(root *TRule, o parseOptions, a budgetControlSetter, mover TMover, k passKind, strictErr *sxirvalue.SyntaxError, prev *passUnits) (*TParser, any, error) {
+func (d *documentState) runTypedPass(root *TRule, o parseOptions, a budgetControlSetter, mover TMover, k passKind, strictErr *sxirvalue.SyntaxError, prev *passUnits, resume checkpoints) (*TParser, any, error) {
 	memo, pass := &d.typedMemo, 0
 	if k == passRecovery {
 		memo, pass = &d.recovery.typedMemo, 1
@@ -140,7 +141,9 @@ func (d *documentState) runTypedPass(root *TRule, o parseOptions, a budgetContro
 	if k == passRecovery {
 		p.strictTyped, _ = d.typedMemo.(*typedDocumentState)
 		p.StrictError = strictErr
+		p.ckpt = resume
 	}
+	p.keepCheckpoints(root.forPass(o, k), k == passStrict && d.recovers)
 	// The runs of the last parse: the records of the same text, which this parse takes over, or those
 	// of the text before the edits since, which it may resume once (Document.Parse).
 	p.edits, p.gen = d.edits, uint32(len(d.edits))
