@@ -2000,6 +2000,7 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
       }
       const d = new DocumentParser(g, prepared, u, entry.seen, maxDepth, control);
       d.memoState = document;
+      d.storedNodes = document.storedNodes;
       d.slots = memo.slots;
       d.gap = memo.gap;
       d.gapLen = memo.gapLen;
@@ -2244,6 +2245,77 @@ interface StoredAt {
   readonly distance: number;
 }
 
+// StoredNodes tells, over the life of a Document that can have a recovery pass, which nodes are one stored
+// node at one distance, though two passes or parses copied it: they are one value
+// (spec/runtime/documents.md#recovery). places holds the place of each node that a parse moved and of
+// each copy that it made, and keeps no node alive; count is the number of the stored nodes in it.
+interface StoredNodes {
+  readonly places: WeakMap<Node, StoredAt>;
+  count: number;
+}
+
+// storedAt returns the place of n, which is a stored node of its own at the distance 0 if nothing moved it
+// yet.
+function storedAt(s: StoredNodes, n: Node): StoredAt {
+  let at = s.places.get(n);
+  if (at === undefined) {
+    at = { id: s.count++, distance: 0 };
+    s.places.set(n, at);
+  }
+  return at;
+}
+
+// sameStored reports whether the nodes a and b are one stored node at one distance.
+function sameStored(s: StoredNodes, a: Node, b: Node): boolean {
+  const x = s.places.get(a), y = s.places.get(b);
+  return x !== undefined && y !== undefined && x.id === y.id && x.distance === y.distance;
+}
+
+// MovedNodes maps the nodes that a pass of a Document moved by one shift to their copies
+// (DocumentParser.copiesAt).
+interface MovedNodes {
+  get(n: Node): Node | undefined;
+  set(n: Node, c: Node): unknown;
+}
+
+// StoredCopies is MovedNodes for the moves by shift in a pass of a Document with StoredNodes: a stored node
+// has one copy at a distance in the pass, whichever entries, elements of runs or other nodes hold it. The
+// copies and their records count toward the memory limit. A set follows the get of the same node.
+class StoredCopies implements MovedNodes {
+  private readonly p: DocumentParser;
+  private readonly nodes: StoredNodes;
+  private readonly shift: number;
+  private id = 0;
+  private distance = 0;
+
+  constructor(p: DocumentParser, nodes: StoredNodes, shift: number) {
+    this.p = p;
+    this.nodes = nodes;
+    this.shift = shift;
+  }
+
+  get(n: Node): Node | undefined {
+    const at = storedAt(this.nodes, n);
+    this.id = at.id;
+    this.distance = at.distance + this.shift;
+    return this.p.moved.get(this.distance)?.get(this.id);
+  }
+
+  set(n: Node, c: Node): void {
+    const p = this.p;
+    let at = p.moved.get(this.distance);
+    if (at === undefined) {
+      at = new Map();
+      p.moved.set(this.distance, at);
+      p.alloc(mapEntryBytes + mapBytes);
+    }
+    at.set(this.id, c);
+    this.nodes.places.set(c, { id: this.id, distance: this.distance });
+    p.alloc(nodeBytes + 2 * mapEntryBytes + objectBytes(2) +
+      (n.children.length === 0 ? 0 : arrayBytes(n.children.length)) + (n.vals.length === 0 ? 0 : fieldBytes(n.vals.length)));
+  }
+}
+
 /**
  * DocumentMemo is what a Document keeps from one parse to the next: its memos, with the log of the
  * edits since they were last dropped. A Document keeps two memos (spec/runtime/documents.md#recovery):
@@ -2268,20 +2340,19 @@ export class DocumentMemo {
   // stamp them (DocumentParser.binding): over the life of the Document, so that no two assignments
   // whose bindings the memo's keys hold share a stamp.
   assignments = 0;
-  // stored holds, for each node that a parse moved and each copy that it made (DocumentParser.moveNode),
-  // the stored node that it is at which distance. It keeps no node alive.
-  readonly stored: WeakMap<Node, StoredAt> = new WeakMap();
-  private storedNodes = 0;
+  // storedNodes tells which nodes of the parses are one value (Parser.storedNodes); null in a Document
+  // whose start rule reaches neither a #recover nor a #missing, which never has a recovery pass.
+  readonly storedNodes: StoredNodes | null;
 
-  // storedAt returns what stored holds for n, which is a stored node of its own at the distance 0 if
-  // nothing moved it yet.
-  storedAt(n: Node): StoredAt {
-    let at = this.stored.get(n);
-    if (at === undefined) {
-      at = { id: this.storedNodes++, distance: 0 };
-      this.stored.set(n, at);
+  // recovers is whether the start rule reaches a #recover or a #missing. The options of the Document do
+  // not matter: the strict pass counts the same units with recovery off.
+  constructor(recovers = false) {
+    let nodes: StoredNodes | null = null;
+    if ((usedFeatures & featureRecovery) !== 0 && recovers) {
+      nodes = { places: new WeakMap(), count: 0 };
     }
-    return at;
+    void recovers;
+    this.storedNodes = nodes;
   }
 
   clear(): void {
@@ -2623,9 +2694,10 @@ export class DocumentBase {
   // input is the current text, as the parses read it (DocumentText).
   private readonly input: DocumentText;
   private parsing = false;
-  private readonly memo = new DocumentMemo();
+  private readonly memo: DocumentMemo;
 
   constructor(g: Grammar, start: Rule, seen: number, input: Uint8Array, defaults: ParseOptions | undefined, resolved: ResolvedParseOptions) {
+    this.memo = new DocumentMemo(start.recovers || start.missing);
     this.g = g;
     this.start = start;
     this.seen = seen;
@@ -5893,7 +5965,7 @@ export class Parser {
   resumeEnded = false;
   // evalTop is whether the next memo lookup of a Document parse is that of the top call of a strict pass
   // that keeps checkpoints, which evaluates the call unless the memo holds a success that reaches the end
-  // of the input (DocumentParser.docLookup): a failure, or a success that the end of input then rejects,
+  // of the input (DocumentParser.passEntry): a failure, or a success that the end of input then rejects,
   // leaves the recovery pass that follows no checkpoint to resume from.
   evalTop = false;
 
@@ -7419,12 +7491,9 @@ export class Parser {
     return rec;
   }
 
-  // sameStored reports whether two distinct nodes are one value by what a Document stored
-  // (DocumentParser.sameStored); a parse without a Document has no such nodes.
-  sameStored(a: Node, b: Node): boolean {
-    void [a, b];
-    return false;
-  }
+  // storedNodes tells, in a parse of a Document that can have a recovery pass, which nodes are one stored
+  // node at one distance (StoredNodes). It is null in every other parse, which has no such nodes to tell.
+  storedNodes: StoredNodes | null = null;
 
   // nodesEqual reports whether two trees are equal, comparing at most budget.n pairs of distinct
   // nodes (false beyond: two results that are not shown equal get different identities, which costs
@@ -7437,7 +7506,7 @@ export class Parser {
     if (a === null || b === null) {
       return false;
     }
-    if ((usedFeatures & featureDocument) !== 0 && this.sameStored(a, b)) {
+    if ((usedFeatures & featureDocument) !== 0 && (usedFeatures & featureRecovery) !== 0 && this.storedNodes !== null && sameStored(this.storedNodes, a, b)) {
       return true;
     }
     if (--budget.n < 0) {
@@ -9791,34 +9860,33 @@ export class DocumentParser extends TrackedParser {
   // pass and in a parse without recovery enabled.
   strictSlots: MemoSlots | null = null;
   strictIndex: Map<number, Map<number, MemoEntry>> | null = null;
-  // moved holds the copies of the stored nodes that the pass moved (movedValue): for each distance, the
+  // moved holds the copies of the stored nodes that the pass moved (StoredCopies): for each distance, the
   // copies at it by the stored node (StoredAt.id).
   moved: Map<number, Map<number, Node>> = new Map();
+  // copies holds the copies that the pass made in a Document without StoredNodes: for each shift, the copy
+  // of each node moved by it.
+  private readonly copies: Map<number, Map<Node, Node>> = new Map();
 
-  // docLookup returns the entry of the call of r at pos with the level min and the key env that a
-  // lookup of the Document parse finds (memo.lookup), with the pending edits applied to it
-  // (memoAdvance), or null: the entry of the memo of the pass, or, in a recovery pass, where that memo
-  // has no valid entry and r is pass-independent (Rule.strictId), that of the strict memo (strictGet).
+  // passEntry returns what a memo lookup (memo.lookup) finds in a pass of a Document that can have a
+  // recovery pass (storedNodes) for the call of r at pos with the level min and the key env, or null,
+  // where e is the entry of the memo of the pass, with the pending edits applied to it (memoAdvance), or
+  // null if that memo has no valid entry. In a recovery pass without one it is the entry of the strict
+  // memo (strictGet), if r is pass-independent (Rule.strictId).
   // The read leaves the strict entry as the strict pass left it: its positions, ranges, value shift and
   // the edits it accounts for, from which its lag counts, so the units of a later strict pass do not
   // depend on whether recovery passes ran (spec/runtime/documents.md). An entry that does not account
   // for every edit, or whose value is not moved yet, is therefore read through a copy, which takes the
   // pending edits and the move of its value (documentMove). Every read of the entry returns one value
   // (movedValue). No memo stores the copy.
-  docLookup(r: Rule, pos: number, min: number, env: Binding[] | null, docOnly: boolean): MemoEntry | null {
-    const log = this.memoState.edits;
-    const top = this.evalTop;
-    this.evalTop = false;
-    const e = this.memoGet(r.id, pos, min, env, docOnly);
-    if ((usedFeatures & featureRecovery) !== 0 && top) {
-      return e !== null && (e.vgen === log.length || this.memoAdvance(e, log)) && e.ok && e.end === this.n ? e : null;
+  passEntry(e: MemoEntry | null, r: Rule, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+    if (this.evalTop) {
+      this.evalTop = false;
+      return e !== null && e.ok && e.end === this.n ? e : null;
     }
-    void top;
-    if (e !== null && (e.vgen === log.length || this.memoAdvance(e, log))) return e;
-    if ((usedFeatures & featureRecovery) !== 0 && this.strictSlots !== null && r.strictId >= 0) {
+    if (e === null && this.strictSlots !== null && r.strictId >= 0) {
       return this.docStrict(r, pos, min, env);
     }
-    return null;
+    return e;
   }
 
   // docStrict is the lookup of the pass-independent rule r in the strict memo by a recovery pass.
@@ -9834,7 +9902,7 @@ export class DocumentParser extends TrackedParser {
   // the first memoScan entries of the chain that do not lag behind, unlinking the lagging ones that it
   // passes, as any lookup may, and then misses, without the hash index of the chain, whether the strict
   // pass built one or not, so that what it finds is the same on every backend (spec/runtime/documents.md).
-  // It stores nothing: the recovery pass stores its results in its own memo, and docLookup applies the
+  // It stores nothing: the recovery pass stores its results in its own memo, and docStrict applies the
   // pending edits to a copy of the entry it finds.
   strictGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
     const m = this.strictSlots!;
@@ -10040,20 +10108,29 @@ export class DocumentParser extends TrackedParser {
   }
 
   // movedValue returns a copy of the node n moved by shift, or undefined if it cannot move (movable). The
-  // pass copies a stored node to a distance at most once (moved), whichever entries, elements of runs or
-  // other nodes hold it, and its later reads there return that copy.
+  // pass copies a node by a shift at most once, whichever entries, elements of runs or other nodes hold
+  // it, and its later moves return that copy.
   movedValue(n: Node, shift: number): Node | undefined {
-    const at = this.memoState.storedAt(n);
-    const done = this.moved.get(at.distance + shift)?.get(at.id);
+    const moved = this.copiesAt(shift);
+    const done = moved.get(n);
     if (done !== undefined) return done;
-    return this.movable(n, new Set()) ? this.moveNode(n, shift) : undefined;
+    return this.movable(n, new Set()) ? this.moveNode(n, shift, moved) : undefined;
   }
 
-  // sameStored reports whether the nodes a and b are one stored node at one distance, which are one value
-  // though two passes or parses copied it (spec/runtime/documents.md#recovery).
-  override sameStored(a: Node, b: Node): boolean {
-    const x = this.memoState.stored.get(a), y = this.memoState.stored.get(b);
-    return x !== undefined && y !== undefined && x.id === y.id && x.distance === y.distance;
+  // copiesAt returns the copies of the nodes that the pass moved by shift. In a Document that can have a
+  // recovery pass they are those of the stored nodes at a distance (StoredCopies), since the two passes
+  // read one value through entries that took different edits; the one pass of any other Document moves
+  // each entry once.
+  copiesAt(shift: number): MovedNodes {
+    if ((usedFeatures & featureRecovery) !== 0 && this.storedNodes !== null) {
+      return new StoredCopies(this, this.storedNodes, shift);
+    }
+    let at = this.copies.get(shift);
+    if (at === undefined) {
+      at = new Map();
+      this.copies.set(shift, at);
+    }
+    return at;
   }
 
   // movable reports whether moveNode can move n: its fields and box hold only nodes and basic values.
@@ -10081,29 +10158,18 @@ export class DocumentParser extends TrackedParser {
   }
 
   // moveNode returns a copy of the movable node n with its positions and those of its descendants
-  // moved by shift, with the copies that the pass has made already (moved), so that a node that occurs
-  // more than once is copied once and its copies are shared as it was. It keeps its own stack of the nodes
-  // whose children remain to be copied, as the trees it moves are as deep as the nesting of the input. The
-  // copies and their records count toward the memory limit.
-  moveNode(n: Node, shift: number): Node {
+  // moved by shift. moved maps the nodes copied so far to their copies, so that a node that occurs more
+  // than once is copied once and its copies are shared as it was. It keeps its own stack of the nodes whose
+  // children remain to be copied, as the trees it moves are as deep as the nesting of the input.
+  moveNode(n: Node, shift: number, moved: MovedNodes): Node {
     const todo: [Node, Node][] = [];
     const copy = (k: Node): Node => {
-      const { id, distance } = this.memoState.storedAt(k);
-      let at = this.moved.get(distance + shift);
-      if (at === undefined) {
-        at = new Map();
-        this.moved.set(distance + shift, at);
-        this.alloc(mapEntryBytes + mapBytes);
-      }
-      const done = at.get(id);
+      const done = moved.get(k);
       if (done !== undefined) return done;
       const c: Node = Object.assign(Object.create(Object.getPrototypeOf(k)), k);
       // The copy makes its own records of its fields when they are read.
       c.cache = null;
-      at.set(id, c);
-      this.memoState.stored.set(c, { id, distance: distance + shift });
-      this.alloc(nodeBytes + 2 * mapEntryBytes + objectBytes(2) +
-        (k.children.length === 0 ? 0 : arrayBytes(k.children.length)) + (k.vals.length === 0 ? 0 : fieldBytes(k.vals.length)));
+      moved.set(k, c);
       c.start += shift;
       c.end += shift;
       todo.push([k, c]);
@@ -10328,7 +10394,9 @@ export class DocumentParser extends TrackedParser {
     this.docLow = this.pos;
     try {
       if (!r.docMemo) {
-        this.evalTop = false;
+        if ((usedFeatures & featureRecovery) !== 0) {
+          this.evalTop = false;
+        }
         const v = this.callUnmemoized(r, min);
         return v;
       }

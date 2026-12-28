@@ -201,8 +201,8 @@ func TestGeneratedTSDocumentStrictReadOneValue(t *testing.T) {
 // read, in place of keeping the copies of the nodes that they moved (DocumentParser.movedValue), and
 // that takes no two copies for one value.
 func movesEachRead(src string) string {
-	src = strings.Replace(src, "      const done = at.get(id);\n", "      const done = todo.length === 0 ? undefined : at.get(id);\n", 1)
-	src = strings.Replace(src, "this.moved.get(at.distance + shift)?.get(at.id)", "undefined as Node | undefined", 1)
+	src = strings.Replace(src, "      const done = moved.get(k);\n", "      const got = moved.get(k), done = todo.length === 0 ? undefined : got;\n", 1)
+	src = strings.Replace(src, "      const done = moved.get(n);\n", "      const done = undefined as Node | undefined;\n", 1)
 	return strings.Replace(src, "return x !== undefined && y !== undefined && ", "return false && ", 1)
 }
 
