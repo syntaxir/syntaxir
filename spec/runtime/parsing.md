@@ -439,8 +439,9 @@ The **cost** of a parse is the sum of the following:
   examine, counted again each time it is examined;
 - the iterations of repetitions and the operators that an Operators Rule
   applies;
-- the size of the values that actions and predicates build, and the strings
-  whose length `len` measures;
+- the size of the values that actions and predicates build, the strings
+  whose length `len` measures, and the elements that `map`, `filter`, `foldl`
+  and `foldr` visit;
 - the elements that a walk of a [run site](#run-sites) copies from the record
   it takes behind its own values (its suffix copies).
 
@@ -1575,23 +1576,28 @@ The conditions below use these action expressions.
 
 - A **copying operation** is an operation of an action, predicate or binding
   whose cost the classifier counts in proportion to the size of the values it
-  builds or examines: joining strings, converting a value to a string, building a list with `list`, `concat`, `map`
-  or `filter`, taking the length of a string value with `len`, and comparing
-  two strings. The size of a string is its number of characters,
+  builds or examines: joining strings, converting a value to a string, building
+  a list with `list`, `concat`, `map` or `filter`, visiting the elements of a
+  list with `foldl` or `foldr`, taking the length of a string value with `len`,
+  and comparing two strings. The size of a string is its number of characters,
   and the size of a list its number of elements; the elements themselves are
-  shared, not copied. So `list` copies one element for each argument, which
-  the grammar bounds; `concat`, `map` and `filter` copy the elements of the
-  lists they read, and the list of a repetition has one element for each
-  iteration; `len` of a string value is counted as copying all of it, whatever
-  the position unit, a conservative reading, since the engine can take some of
-  these lengths in constant time, while `len` of a node or a list is not
-  counted, since it takes constant time; the classifier tells a string value
-  from a node by the types of the checker, and counts an operand whose type it
-  does not know as a string value; and a comparison examines no more than the shorter string,
-  so it is counted as copying only one of its operands, and comparing with a
-  literal costs a constant. Taking the text of a node is not a copying
-  operation, since it costs a constant (see [Cost](#cost)); its result has
-  the size of the range, which counts where another operation copies it.
+  shared, not copied. So `list` copies one element for each argument, which the
+  grammar bounds; `concat`, `map` and `filter` copy the elements of the lists
+  they read, and the list of a repetition has one element for each iteration; a
+  fold visits each element of its list once, whatever its lambda does, so it
+  counts as copying the elements of that list, as `filter` does, but it builds
+  nothing from them: its value holds only what its initial value and the value
+  of its lambda hold; `len` of a string value is counted as copying all of it,
+  whatever the position unit, a conservative reading, since the engine can take
+  some of these lengths in constant time, while `len` of a node or a list is
+  not counted, since it takes constant time; the classifier tells a string
+  value from a node by the types of the checker, and counts an operand whose
+  type it does not know as a string value; and a comparison examines no more
+  than the shorter string, so it is counted as copying only one of its
+  operands, and comparing with a literal costs a constant. Taking the text of a
+  node is not a copying operation, since it costs a constant (see
+  [Cost](#cost)); its result has the size of the range, which counts where
+  another operation copies it.
 - The **size degree** of a value is the degree, in the size n of the input,
   of the bound on its size that the classifier knows, where the size of a
   list is one more than its number of elements plus the sizes of its
@@ -2818,7 +2824,8 @@ bound by these conditions, and has to say so.
    size is the one that the operation copies: the
    characters of a string, or the elements of a list. A value includes the
    value of such a call when it is the value of the call, passes it on, as `$x`
-   does, is an element of it, as `$x[0]` is, or is built from it by `+`,
+   does and as `N{$x}`, its conversion to a named node type, does, is an
+   element of it, as `$x[0]` is, or is built from it by `+`,
    `text`, `concat`, `map` or `filter`, or by a fold over a bounded list whose
    initial value or lambda includes it. So the text of a capture of the
    recursion includes the text of the calls nested in it, which counts where
@@ -3290,7 +3297,8 @@ reason:
   condition 4 bounds, when that is 3 or more: a term of the cost adds the
   degrees of the quantities that it multiplies, the size degrees of the values
   read from outside, and the degree of the number of steps, or of the sum of
-  the powers of the element, for the sum over the steps. A fold inside
+  the powers of the element, for the sum over the steps. Each step costs at
+  least a constant, so the cost is at least the number of steps. A fold inside
   lambdas over lists that are not bounded adds to either degree the size
   degrees of the numbers of elements of those lists, as condition 4
   describes, and gives the sum when it is 2 or more, so that

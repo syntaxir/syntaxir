@@ -271,6 +271,7 @@ func (k *classifier) walkAction(t core.ActionExpr, tc actionCtx) {
 		}
 		if lam, ok := lambdaArg(t, 2); ok && (t.Func == "foldl" || t.Func == "foldr") && len(lam.Params) > 0 {
 			k.checkFoldGrowth(t, lam, tc)
+			k.foldVisits(t, tc)
 		}
 		switch {
 		case t.Func == "len":
@@ -615,11 +616,16 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 		return c
 	}
 	switch t := t.(type) {
-	case nil, *core.Const, *core.Unary, *core.Lambda, *core.New, *core.Convert, *core.Tuple:
+	case nil, *core.Const, *core.Unary, *core.Lambda, *core.New, *core.Tuple:
 		// Numbers, Booleans and structs are not strings or lists; a list literal has as many
 		// elements as it has items.
 	case *core.Cast:
 		return k.sizeOf(t.X, tc, mode)
+	case *core.Convert:
+		// A conversion keeps the range and the content of the node.
+		if convertSizeOn {
+			return k.sizeOf(t.X, tc, mode)
+		}
 	case *core.VarRef:
 		c = k.varSize(t.Name, tc, mode)
 	case *core.Member:
@@ -1131,6 +1137,12 @@ func (k *classifier) copyOp(t core.ActionExpr, pos ast.Pos, tc actionCtx) {
 
 // copied checks the copying operation t, which copies a value of the size all.
 func (k *classifier) copied(t core.ActionExpr, pos ast.Pos, tc actionCtx, all content) {
+	k.copiedAs(t, pos, tc, all, "copies")
+}
+
+// copiedAs is copied for the copying operation t whose work on the value of the size all the
+// messages call by verb: a fold visits the elements of its list.
+func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all content, verb string) {
 	text := k.showAction(t)
 	worst := func(m map[string]int) (string, int) {
 		names := make([]string, 0, len(m))
@@ -1152,13 +1164,13 @@ func (k *classifier) copied(t core.ActionExpr, pos ast.Pos, tc actionCtx, all co
 	_, held := worst(all.held)
 	doubles := held > 1 && tc.value
 	if all.sum >= unknownDeg {
-		k.reason(tc.rule, pos, "%s at %s copies, for each element, a value whose size the classifier does not bound",
-			text, at(tc.rule, pos))
+		k.reason(tc.rule, pos, "%s at %s %s, for each element, a value whose size the classifier does not bound",
+			text, at(tc.rule, pos), verb)
 	} else if all.sum >= 2 {
 		// The copies of the elements of a list over the evaluations of the lambda add up to the
 		// sum of their sizes.
-		k.cause(CauseSelfGrowingValue, ClassPoly, all.sum, tc.rule, pos, "%s: %s at %s copies elements whose sizes add up to more than the input",
-			degreeText(ClassPoly, all.sum), text, at(tc.rule, pos))
+		k.cause(CauseSelfGrowingValue, ClassPoly, all.sum, tc.rule, pos, "%s: %s at %s %s elements whose sizes add up to more than the input",
+			degreeText(ClassPoly, all.sum), text, at(tc.rule, pos), verb)
 	}
 	if n, count := worst(all.acc); count > 0 {
 		// The fold copies its accumulator on each of its steps, and runs once for each evaluation
@@ -1168,18 +1180,18 @@ func (k *classifier) copied(t core.ActionExpr, pos ast.Pos, tc actionCtx, all co
 			class, degree = ClassExp, 0
 		}
 		if class == ClassPoly && degree >= unknownDeg {
-			k.reason(tc.rule, pos, "%s at %s copies the fold accumulator %s in runs whose number the classifier does not bound",
-				text, at(tc.rule, pos), n)
+			k.reason(tc.rule, pos, "%s at %s %s the fold accumulator %s in runs whose number the classifier does not bound",
+				text, at(tc.rule, pos), verb, n)
 		} else {
-			k.cause(CauseSelfGrowingValue, class, degree, tc.rule, pos, "%s: %s at %s copies the fold accumulator %s%s",
-				degreeText(class, degree), text, at(tc.rule, pos), n, times(count))
+			k.cause(CauseSelfGrowingValue, class, degree, tc.rule, pos, "%s: %s at %s %s the fold accumulator %s%s",
+				degreeText(class, degree), text, at(tc.rule, pos), verb, n, times(count))
 		}
 	} else if n, count := worst(all.rec); count > 0 && !doubles {
 		// A copy of the value of a call on the recursion costs its size, which adds up over the
 		// levels of the recursion to at most its size degree plus one, however many times it is
 		// copied, unless the copies double the value itself (below).
-		k.cause(CauseSelfGrowingValue, ClassPoly, 2, tc.rule, pos, "%s: %s at %s copies %s, which holds a call on a recursion with rule %s%s",
-			degreeText(ClassPoly, 2), text, at(tc.rule, pos), n, tc.rule, times(count))
+		k.cause(CauseSelfGrowingValue, ClassPoly, 2, tc.rule, pos, "%s: %s at %s %s %s, which holds a call on a recursion with rule %s%s",
+			degreeText(ClassPoly, 2), text, at(tc.rule, pos), verb, n, tc.rule, times(count))
 	}
 	if doubles {
 		n, count := worst(all.held)
@@ -1187,17 +1199,17 @@ func (k *classifier) copied(t core.ActionExpr, pos ast.Pos, tc actionCtx, all co
 			degreeText(ClassExp, 0), text, at(tc.rule, pos), n, times(count), tc.rule, n, tc.rule)
 	}
 	if all.outer {
-		k.reason(tc.rule, pos, "%s at %s copies, for each element, a value from outside its lambda that is not bounded by a constant",
-			text, at(tc.rule, pos))
+		k.reason(tc.rule, pos, "%s at %s %s, for each element, a value from outside its lambda that is not bounded by a constant",
+			text, at(tc.rule, pos), verb)
 	}
 	if all.vars {
-		k.envCause(tc.rule, pos, "%s at %s copies the value of a variable", text, at(tc.rule, pos))
+		k.envCause(tc.rule, pos, "%s at %s %s the value of a variable", text, at(tc.rule, pos), verb)
 	}
 	// A capture in a positive lookahead holds input that the match does not consume, so its value
 	// can be as large at every position, and a copy of it repeats over that input.
 	if all.look && all.unbounded {
-		k.reason(tc.rule, pos, "%s at %s copies a value that can hold a capture in a positive lookahead, which the input that the match consumes does not bound",
-			text, at(tc.rule, pos))
+		k.reason(tc.rule, pos, "%s at %s %s a value that can hold a capture in a positive lookahead, which the input that the match consumes does not bound",
+			text, at(tc.rule, pos), verb)
 	}
 	if all.unbounded || len(all.rec) > 0 || len(all.acc) > 0 {
 		s := &source{rule: tc.rule, pos: pos, what: "the copying operation " + text}
