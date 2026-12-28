@@ -47,7 +47,8 @@ $\mathcal{B}$ (U), so the two can differ in which evaluations are long.
 $\mathcal{B}_s$ takes the decision of a stream here too: it stores the result of
 an evaluation of a threshold rule exactly when the units of the evaluation, with
 the length of the result of each text that it takes, reach that number. The
-decision reads only the steps of the evaluation. Threshold entries are memo
+decision reads only the steps of the evaluation. A parse with insertion keeps no
+threshold entry, so this paragraph asks nothing of it. Threshold entries are memo
 entries in all that follows: a stream drops them with the others (P), and a call
 looks its key up at its own position. A rule with `#stream` in its body is a
 threshold rule at every call but the top call, which stores nothing (A).
@@ -602,7 +603,9 @@ fail.
 $\mathcal{B}_s$, not of $\mathcal{B}$: an ordinary parse leaves no result for
 the first evaluation of a memoized rule at a position, which a later call
 evaluates again, while a stream stores every result
-([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Neither
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). When the
+parses keep threshold entries, the two can also differ in which evaluations are
+long, and so in which entries answer later calls ([Setting](#setting)). Neither
 counts the units of the action of $S$ at the top call, nor those of the
 entries of recovered errors that `Parse` takes where it stores the result of
 that call when $S$ is memoized; `Parse` counts both.
