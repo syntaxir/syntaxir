@@ -167,9 +167,30 @@ func (d *documentState) dropRecoveryMemo() {
 // the parse releases the recovery memos first (dropRecoveryMemo), and then the whole history if they
 // still do (resetHistory).
 func (d *documentState) retainedBytes() uint64 {
-	n := saturatingAdd(d.memo.chargedBytes(), saturatingAdd(d.historyBytes(), d.kidsBytes()))
-	if d.recovery != nil {
-		n = saturatingAdd(n, d.recovery.memo.chargedBytes())
+	n := saturatingAdd(d.memo.chargedBytes(), saturatingAdd(d.historyBytes(), stackBytes(d.kids)))
+	return saturatingAdd(n, d.recoveryBytes())
+}
+
+// recoveryBytes returns the part of retainedBytes that the recovery memos take, which dropRecoveryMemo
+// releases: those of Node parses and of typed parses, with their runs and the value stack.
+func (d *documentState) recoveryBytes() uint64 {
+	r := d.recovery
+	if r == nil {
+		return 0
+	}
+	return saturatingAdd(r.memo.chargedBytes(), d.recoveryRecordBytes())
+}
+
+// recoveryRecordBytes returns recoveryBytes without the memo table of Node parses, which their recovery
+// pass counts itself (heldBytes).
+func (d *documentState) recoveryRecordBytes() uint64 {
+	r := d.recovery
+	if r == nil {
+		return 0
+	}
+	n := saturatingAdd(runBytes(r.runs), stackBytes(r.kids))
+	if t, ok := r.typedMemo.(interface{ retainedBytes() uint64 }); ok {
+		n = saturatingAdd(n, t.retainedBytes())
 	}
 	return n
 }
@@ -180,43 +201,28 @@ func (d *documentState) retainedBytes() uint64 {
 // strict pass counts the recovery memo here, and each pass the value stack kept for the other: the
 // pass took its own stack before this count (runNodePass).
 func (d *documentState) retainedBesides(recovery bool) uint64 {
-	n := saturatingAdd(d.historyBytes(), d.kidsBytes())
-	if !recovery && d.recovery != nil {
-		n = saturatingAdd(n, d.recovery.memo.chargedBytes())
+	n := saturatingAdd(d.historyBytes(), stackBytes(d.kids))
+	if recovery {
+		return saturatingAdd(n, d.recoveryRecordBytes())
 	}
-	return n
+	return saturatingAdd(n, d.recoveryBytes())
 }
 
-// kidsBytes returns the bytes of the kept stacks of repetition values, those of the strict pass and of
-// the recovery pass of Node parses. A pass holds its own stack and counts it itself (heldBytes).
-func (d *documentState) kidsBytes() uint64 {
-	n := stackBytes(d.kids)
-	if d.recovery != nil {
-		n += stackBytes(d.recovery.kids)
-	}
-	return n
-}
-
-// stackBytes returns the bytes of a kept stack of repetition values.
+// stackBytes returns the bytes of a kept stack of repetition values. A pass of a Node parse holds its
+// stack and counts it itself (heldBytes).
 func stackBytes(kids []*valueimpl.Node) uint64 {
 	return uint64(cap(kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 }
 
-// historyBytes returns what the Document keeps beside the memo tables of Node parses: the run
-// records, the estimate of the typed memos' slots and entries, and the edit log, which all memos
-// share. A Node parse reads the memo tables of its pass whole as it counts (attachMemory), so the
-// count of its control starts at these bytes and the memo it does not read (retainedBesides); a
-// typed parse starts at all of retainedBytes.
+// historyBytes returns what the Document keeps beside the strict memo table and value stack of Node
+// parses, apart from the recovery memos (recoveryBytes): the run records, the estimate of the typed
+// memo's slots and entries, and the edit log, which all memos share. A Node parse reads the memo tables
+// of its pass whole as it counts (attachMemory), so the count of its control starts at the rest
+// (retainedBesides); a typed parse starts at all of retainedBytes.
 func (d *documentState) historyBytes() uint64 {
 	n := saturatingAdd(runBytes(d.runs), uint64(cap(d.edits))*uint64(unsafe.Sizeof(documentEdit{})))
 	if t, ok := d.typedMemo.(interface{ retainedBytes() uint64 }); ok {
 		n = saturatingAdd(n, t.retainedBytes())
-	}
-	if r := d.recovery; r != nil {
-		n = saturatingAdd(n, runBytes(r.runs))
-		if t, ok := r.typedMemo.(interface{ retainedBytes() uint64 }); ok {
-			n = saturatingAdd(n, t.retainedBytes())
-		}
 	}
 	return n
 }
@@ -587,6 +593,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	}
 	o = prepareUnits(o, uint64(d.units()))
 	d.releaseOverLimit(o)
+	d.armRelease(o)
 	// Once a pass can begin, a parse that stops on a panic keeps none of the memos: one that stops
 	// in a pass, or later, in the copy of its diagnostics or in the conversion.
 	completed := false
@@ -609,8 +616,10 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 		// The strict pass failed with a syntax error: it is complete, and the recovery pass runs from
 		// fresh state on the recovery memo. The memory that the strict pass held, apart from what the
 		// Document retains, is no longer reachable.
-		units, resume := p.endPassUnits(), p.takeCheckpoints()
+		units := p.endPassUnits()
 		p.releaseObservation()
+		o.control.endStrictPass(p)
+		resume := p.takeCheckpoints()
 		o.control.releasePass()
 		p, n, err = d.runNodePass(o, passRecovery, strictErr, units, resume, &last)
 		var keep bool
@@ -647,6 +656,36 @@ func (d *documentState) releaseOverLimit(o parseOptions) {
 	if d.retainedBytes() > o.control.limits.Memory {
 		d.resetHistory()
 	}
+}
+
+// armRelease makes the memory check of a parse with the options o release the recovery memos before it
+// stops the parse (BudgetControl.release), when the Document has recovery enabled: they come from
+// earlier parses, and neither the strict pass nor the publication of a parse that it decides reads
+// them, so the parse stops on a valid text only where that of a Document with recovery off does.
+// Recovery stays on. They go as a whole, with their runs and the value stack, since entries share the
+// storage of their values. The recovery pass, which reads them, releases nothing (endStrictPass).
+func (d *documentState) armRelease(o parseOptions) {
+	c := o.control
+	if c == nil || c.limits.Memory == 0 || !d.recovers {
+		return
+	}
+	c.release = func() {
+		c.retained -= min(c.retained, d.recoveryBytes())
+		d.dropRecoveryMemo()
+	}
+}
+
+// endStrictPass ends the strict pass on p of a Document parse under c that failed with a syntax error,
+// before its recovery pass: the parse stops if the pass released its checkpoint (Parser.stopReleased),
+// the recovery pass releases nothing, and the storage of the strict memo's values stays counted
+// (holdPassStorage). It is safe on a nil c.
+func (c *BudgetControl) endStrictPass(p *Parser) {
+	if c == nil {
+		return
+	}
+	p.stopReleased()
+	c.release = nil
+	c.holdPassStorage(p)
 }
 
 // firstPass returns the kind of the first pass of a parse of the Document: the strict pass of a

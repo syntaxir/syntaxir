@@ -107,14 +107,22 @@ type BudgetControl struct {
 	memP   *Parser
 	memT   *TParser
 	memExt memoryCounter
-	// shared is the memory of a batch parse's strict pass that its recovery pass keeps reachable
-	// through the entries the strict pass handed to it (Parser.handStrictEntries): their keys and
-	// expectations, the records of a typed table, and the storage of the strict pass's values when an
-	// entry holds one. sharedValues reports that the parse counts the storage of the strict pass's
+	// shared is the memory of the strict pass that the recovery pass keeps reachable through strict
+	// entries: in a batch or stream parse those that the strict pass handed to it
+	// (Parser.handStrictEntries), their keys and expectations, the records of a typed table, and the
+	// storage of the strict pass's values when an entry holds one, and in a Document what the strict
+	// memo refers to (holdPassStorage). sharedValues reports that the parse counts the storage of the strict pass's
 	// values (strictValueBytes), which the handed entries and the checkpoint the recovery pass resumes
 	// from (Parser.strictKept) may both keep, once. releasePass keeps both.
 	shared       uint64
 	sharedValues bool
+	// memSeen is the memory count that the last memory check left, after what it released, or the count
+	// at the start of the parse before the first (memoryRise).
+	memSeen uint64
+	// release, when not nil, drops caches of the parse that it may do without rather than stop for
+	// memory: the recovery memo of a Document during its strict pass (documentState.armRelease). The
+	// first check above the limit calls it, once.
+	release func()
 }
 
 // newBudgetControl returns the control of the resolved limits, or nil when they set no compute or

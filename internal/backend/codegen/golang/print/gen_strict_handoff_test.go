@@ -56,7 +56,7 @@ var handoffMutants = []struct {
 	name    string
 	replace map[string][2]string
 }{
-	{"fresh memo", map[string][2]string{"recovery_passes.go": {"\tq.strictMemo, q.strictBase = t, base\n", "\tq.strictBase = base\n"}}},
+	{"fresh memo", map[string][2]string{"recovery_passes.go": {"\tq.strictMemo, q.strictBase = t, base+from\n", "\tq.strictBase = base + from\n"}}},
 	{"typed fresh memo", map[string][2]string{"recovery_passes.go": {"\tq.strictTyped = &typedDocumentState{slots: slots}\n", "\n"}}},
 	{"dependent entries", map[string][2]string{"budget.go": {
 		"\treturn r.strictId >= 0 && (inserting && r.adoptableIns || !inserting && r.adoptable)\n",
