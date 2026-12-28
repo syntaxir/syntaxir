@@ -13106,12 +13106,16 @@ After a growing unit fails in a step, a later alternative of the step can
 succeed after a left call. The step then ends with a longer result, and the next
 step reads it as the seed and evaluates the growing units again from its end,
 which can lie inside the input that the failed unit examined. Condition 2
-therefore checks the failed unit against each later alternative that can make a
+therefore checks the failed unit, which is an alternative of a choice, since one
+that is not and contains a scanning source fails the condition, against each
+later alternative that can make a
 left call before it consumes input, from that call, continued, at the end of the
 rule body, through every call of the rule, the reads of the seed included, and
 not only through the calls that start the growth, which continue only after
-the growth ends. These are all the ways in which the step can go on past the end
-of the seed and include it. For let a growing unit $U$ that starts at the
+the growth ends. When the seed is not empty and no growth of another leader reads
+it, these are all the ways in which the step can go on past the end of the seed and
+include it. The seed is empty after the first step only in the second step of a
+growth whose first result is empty, one step of each growth. For let a growing unit $U$ that starts at the
 position $p$ of the growth fail in a step with a seed that is not empty, and let
 the step match and include its seed through a read $\rho$. $\rho$ lies in no
 abandoned evaluation and $U$ does, so $\rho$ is outside $U$. It does not come
@@ -13125,11 +13129,34 @@ $\rho$ is a left call that such an alternative makes before it consumes input, o
 that follows it before input is consumed. What was examined at $p$ on the way, as
 by the lookahead of `&"x" (E "a" / "x")`, does not matter: the position after
 $\rho$ is the end of the seed all the same. The check takes the paths from each
-such call, also when the alternative is no growing unit because it examines input
+such call, when $\rho$ is made by the call itself, also when the alternative is no growing unit because it examines input
 first, and a grammar where the call lies in an expression that the check does not
 follow is not classified linear. A step that matches without including its seed is
 a gap between the two evaluations (*Gaps* in Lemma 4); *Results that do not
-include the seed* below counts these steps. With that continuation the cases of Lemma 4 apply to the
+include the seed* below counts these steps.
+
+There remains a read $\rho$ that lies in a growth $H$ of another leader, which the
+step starts at $p$, as `P "a"` in `P = P R "!" / Q "z" / "x"` with
+`Q = P "a" / Q "b" / "y"`. The check takes the path after the call that starts
+$H$, while the parser goes on after $\rho$ inside $H$. The growths in which a step
+with a seed that is not empty holds such a read take a constant number of steps. For
+the cycle has more than one leader then, so the values of the variables do not change
+in its growths (*Values bound from a growing result*), and *Reads across leaders*
+and *Low reads across leaders* below apply. Let $G$ be the growth whose seed $\rho$
+reads, and suppose that its first step evaluates no read of the growing result of $G$
+inside a growth that it nests. The outward call of the step that starts the growth
+that holds $\rho$ is then made in the first step too, and starts a growth with the
+same steps there (2 of *Reads across leaders*), which holds a read of $G$ at the place
+of $\rho$, a contradiction. So the first step holds such a read, which fails, $G$ is
+touched, and it takes at most $c_b + 2$ steps in every parse (3 and 4 of *Low reads
+across leaders*). Its results that are not empty have a barred match, so what follows
+a read of such a seed holds no successful activation of a scanning source after $p$
+(1 there), and no pair of the first case of *Repeats inside a growth* has its later
+activation there. The proofs of these claims use the checks of condition 2 from the
+start of each unit, as the check of `Q "z"` against `"x"`, which refuses this grammar,
+and nothing of this paragraph or the one before.
+
+With that continuation the cases of Lemma 4 apply to the
 failed unit as to any other: what the parser evaluates next, in this step or
 the next, includes everything that can examine again the input that the unit
 examined.
