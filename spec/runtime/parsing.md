@@ -229,9 +229,9 @@ the recovery pass reads it again from the source.
 A finite `Memory` is a hard bound, and what is kept only for a possible recovery
 pass counts against it. The kept entries are a cache: under `Memory` the parse
 releases them before the retained input, and recovery stays on without them.
-When keeping the input would pass `Memory`, the parse releases it, which lowers
-the [memory count](#memory-limit), and goes on
-[strict-only](#strict-only-parses), dropping input and entries by the window
+When the count is still above `Memory`, the parse releases the input, together with the
+checkpoint of a `#stream` start rule, as the [Memory Limit](#memory-limit) states, and
+goes on [strict-only](#strict-only-parses), dropping input and entries by the window
 above. A success is not affected. A syntax failure then returns a `LimitError`
 of kind `LimitMemory` whose `Pass` is recovery, since the recovery pass cannot
 run, and not the syntax error of the strict pass. A source with a size keeps no
@@ -3892,7 +3892,8 @@ where a value keeps the whole of it, and not at all when neither the checkpoint 
 kept entry holds a value, as in a recognition. The memory of the parse is the
 larger of the peak of the strict pass and the peak during the recovery pass,
 which holds what was kept, until the parse ends, with the recovery memo and the working
-state. The recovery pass releases nothing to stay within `Memory`: a count above it
+state. In a parse of any kind, a stream and a Document included, the recovery pass
+releases nothing to stay within `Memory`: a count above it
 there fails the parse with a `LimitError` whose `Requested` is zero and whose `Pass` is
 recovery.
 
@@ -3907,7 +3908,8 @@ adds none.
 A check that finds the count above `Memory` in the strict pass releases what is kept
 only for the recovery pass, in this order, and counts again after each step:
 
-1. The memo entries. They are a cache, so recovery stays on without them.
+1. The memo entries, with the values that only they hold. They are a cache, so recovery
+   stays on without them.
 2. If the count is still above `Memory`, the input and the checkpoint together, since
    the recovery pass needs both. The parse goes on [strict-only](#strict-only-parses)
    and keeps no input, entry or checkpoint for a recovery pass from then on.

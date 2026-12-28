@@ -168,16 +168,17 @@ it uses them.
   is (D8). A call that takes a strict entry counts the units of a memo hit. No
   result that (D) of the [memoization proof](memoization.md#setting) keeps in a
   context passes from one pass to the other. In a batch parse the storage of the
-  strict pass, apart from the entries of adoptable rules, is released before the
-  recovery pass starts. A rule $A$ is **adoptable** in the pass when it is
-  pass-independent, has a strict identity and is memoized by the pass, and is
-  **quiet**: the bodies of $A$ and of the rules that it reaches through calls of
-  rules that the pass does not memoize, every expression of them counted, hold
-  no call of a rule that the pass memoizes and, when the pass does not insert,
-  no repetition. When the recovery analysis has a left-recursion cycle anywhere
-  in $G$, $A$ is also quiet in the strict program, with no repetition, whether
-  the pass inserts or not. The recovery pass starts at the beginning of the
-  input, except as (D6) states.
+  strict pass is released before the recovery pass starts, apart from the entries
+  of adoptable rules, what (D6) keeps, and the storage that the values of both
+  keep alive, which is the whole storage of values where a value keeps all of it.
+  A rule $A$ is **adoptable** in the pass when it is pass-independent, has a
+  strict identity and is memoized by the pass, and is **quiet**: the bodies of $A$
+  and of the rules that it reaches through calls of rules that the pass does not
+  memoize, every expression of them counted, hold no call of a rule that the pass
+  memoizes and, when the pass does not insert, no repetition. When the recovery
+  analysis has a left-recursion cycle anywhere in $G$, $A$ is also quiet in the
+  strict program, with no repetition, whether the pass inserts or not. The
+  recovery pass starts at the beginning of the input, except as (D6) states.
 - **(D4) Units and checks.** An inert `#recover` counts the units of its
   expression and no unit of its own, whether its expression matches or
   fails, on every backend; its node adds the constant of work of a node.
@@ -204,9 +205,11 @@ it uses them.
   entries would have answered, reading the strict memo for pass-independent
   rules (D8). A reader parse releases the strict entries that it retains
   (D6) in the same way, and recovery stays on: they are a cache, and its
-  recovery pass evaluates the calls that they would have answered. Any other
-  part, the input that a reader of chunks retains and the checkpoint, is
-  released as a whole, and the release lowers the count. Then the
+  recovery pass evaluates the calls that they would have answered. If the count is
+  still above the limit, the rest, the input that a reader of chunks retains and
+  the checkpoint, is released together, as the
+  [Memory Limit](../runtime/parsing.md#memory-limit) states, and the release
+  lowers the count. Then the
   strict pass goes on unchanged. If that pass then fails with a syntax error,
   no recovery pass runs, and the parse ends with the error of the memory
   limit, marked as a stop of the recovery pass, with the units of the strict
@@ -1387,8 +1390,12 @@ are events of the strict pass or of the recovery pass.
 
 ### Theorem 8 (Cost of the Recovery Pass)
 
-Let (A-r) hold, and let $K_r$ and $L_r$ be the $K$ and $L$ of the recovery
-pass.
+Let (A-r) hold. Let $K_r$ and $L_r$ be the $K$ and $L$ of the recovery pass from
+the beginning of the input that reads no strict entry, and $K_c$ and $L_c$ those
+of the pass from the checkpoint that reads none, on which (Q) and (V) are read
+here. A pass that takes strict entries can make fewer calls and build fewer
+values, so its own $K$ and $L$ can be smaller, and the bounds are not stated
+with them.
 
 1. A recovery pass from the beginning of the input that finds no strict
    entry costs at most $B(K_r, L_r, n)$.
@@ -1447,7 +1454,9 @@ $\mathcal{F}$ the same pass when it reads nothing of the strict memo. Let
 neither be ended by a limit (`Compute`, `Memory`, or the nesting limit), a
 cancellation or an error of the reader, and let nothing be released under
 `Memory` during them. Then $\mathcal{D}$ and $\mathcal{F}$ have the same
-outcome, end with the same memo and the same records, and
+outcome, up to which nodes of the result are one stored node
+([Identity](../runtime/nodes.md#identity)), end with the same memo and the same
+records, and
 
 $$U_{\mathcal{D}} = U_{\mathcal{F}} - \sum_{e} u(e),$$
 
@@ -1464,12 +1473,13 @@ what the pass keeps for later calls, which is
 - (A1) for each variant of a memoized rule in an ordinary parse, its counts of
   calls and of repeated calls and the positions where it was called;
 - (A2) the memo, each entry with its key, result, lookahead state and the
-  growths that it records, and the results kept in contexts of growths;
+  growths that it records, and what a context of growths keeps: results, those
+  recorded for the end of a step, and the outcomes of observed lookaheads;
 - (A3) in a pass that does not insert, the records of skip runs, run sites and
   scan sites, and for each site what decides whether it keeps records. A pass
   that inserts keeps none;
-- (A4) which values are one value, built once, which only the comparison of
-  growing results reads
+- (A4) which values are one value, built once. In a parse only the comparison
+  of growing results reads it
   ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 
 The proof takes this list from the specification. A new kind of state that
@@ -1559,8 +1569,11 @@ counts the call, its key and $u(e)$, and $\mathcal{D}$ the call and its key.
 Claim 1 it changes nothing. $\mathcal{D}$ changes nothing either, and the
 outcomes agree as above. The returned value can be handed out again by a later
 adoption of $\kappa$, where $\mathcal{F}$ builds two values. (D3) allows a
-deferred answer only where the program has no cycle, so that nothing reads
-(A4), or where the call returns no value.
+deferred answer only where the program has no cycle, so that nothing in the
+parse reads (A4), or where the call returns no value. The caller of the parse can
+see the difference: two `Node` values of the result can be equal where those
+of $\mathcal{F}$ are not. No unit depends on it, and every backend takes strict
+entries at the same calls.
 
 *Skips.* A skip by the next character in $\mathcal{F}$ counts, marks and stores
 what the evaluation of the alternative would. Let the first call on the way
@@ -1635,16 +1648,17 @@ Take a Document with recovery enabled and its recovery pass (D8).
    position, binding level and combination of the values of the variables that
    the rule reads: at most twice in all.
 3. **Cost.** Let (A-r) hold and let the records of the pass be exact. Given
-   (S), the pass costs at most $B(K_r, L_r, n)$, where $K_r$ is at most that of
-   the recovery pass of a parse of the text from scratch. Under (A3) its units
-   are at most a constant times that bound. The constant does not depend on
-   what the two memos hold.
+   (S), the pass costs at most $B(K, L, n)$ with its own $K$ and $L$, where $K$
+   is at most that of the recovery pass of a parse of the text from scratch. Under
+   (A3) its units are at most a constant times that bound. The constant does not
+   depend on what the two memos hold.
 4. **Uncounted work.** Besides the Document units of
    [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units) for the
    recovery memo, the pass does for each of its calls at most one read of the
    strict memo: at most 32 comparisons of keys, 128 pending edits and one
-   shift. The removals of lagging strict entries come to at most the number
-   of the entries that the strict memo retains; where a backend does not
+   shift, or, on a backend that copies reused values, one copy for each stored
+   value and distance. The removals of lagging strict entries come to at most the
+   number of the entries that the strict memo retains; where a backend does not
    remove them, each read passes the lagging entries of its chain again.
 5. **No comparison.** The pass can count more than a recovery pass from the
    same recovery memo that reads no strict entry, and more than the recovery
@@ -1853,7 +1867,8 @@ no input: its recovery pass reads the input again.
    counts: the peak of $M_0 + X$ in the strict pass, and, during the recovery
    pass, the strict entries of adoptable rules (D3) that are held, the
    resume state, in a parse of a `#stream` start rule the values of
-   iterations $1$ to $k$, and the storage of the recovery pass.
+   iterations $1$ to $k$, the storage of the strict pass that these values keep
+   alive, counted once, and the storage of the recovery pass.
 4. **In terms of the cost.** For such a parse the peak is at most a constant
    times $C_s + n$ for a valid input and, when the recovery pass does not
    insert, $C_s + C_r + n$ for an invalid one, where $C_s$ and $C_r$ are the
@@ -1886,8 +1901,9 @@ the entries of adoptable rules, is released before the recovery pass
 starts (D3), and (D6) keeps the values of iterations $1$ to $k$. The strict
 entries that a reader parse retains are entries of adoptable rules
 (D6), so they are among the entries that the recovery pass may read. So
-during the recovery pass the count holds those, the resume state and what
-the recovery pass takes into use. (4) The memory that a parse without missing-token insertion allocates is
+during the recovery pass the count holds those, the resume state, the storage
+that the values of both keep alive (D3), and what the recovery pass takes into
+use. (4) The memory that a parse without missing-token insertion allocates is
 at most proportional to its cost plus the input
 ([Cost](../runtime/parsing.md#cost)); a parse with it is the exception
 that the specification states there, so the item leaves out a recovery
@@ -1896,7 +1912,8 @@ pass is a parse of $G^k$ (Lemma 1), and the recovery pass builds each memo
 entry, node and value by a step that its cost counts. The strict entries
 that the recovery pass may read, those that a reader parse retains included,
 and the values of iterations $1$ to $k$ were built by steps of the strict
-pass, so they take at most a constant times $C_s$. The retained input is at
+pass, and so was all value storage that they keep alive, so together they take at
+most a constant times $C_s$. The retained input is at
 most $n$ units. The checkpoint holds a constant number of entries of the
 start rule's frame, with values that the frame already holds, and in a
 reader parse the start of that frame and of each capture, group, `@error`

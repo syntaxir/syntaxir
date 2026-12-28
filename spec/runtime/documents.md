@@ -759,14 +759,14 @@ Then, for a constant c:
 2. **Work.** When the parse meets the
    [conditions for linear cost](parsing.md#conditions-for-linear-cost), the work of P
    is at most c · K · (L + 1) · (n + 1) (not implemented), the form of the bound of a
-   parse from scratch, with the K of [Classification](parsing.md#classification) for
-   t and the K and L of P as the
-   [linear cost proof](../proofs/linear-cost.md#theorem-linear-cost) defines
+   parse from scratch. K is the greater of the K of
+   [Classification](parsing.md#classification) for t and the K_R of P, and L is that of
+   P, as the [linear cost proof](../proofs/linear-cost.md#theorem-linear-cost) defines
    them. In the class Linear it is at most c · (n + 1). The bound compares P with no
-   other parse. [Document Reparse Cost](../proofs/document-reparse.md) proves it
-   under the assumptions that it lists, for a parse without a recovery pass. That the
-   bound holds with a recovery pass is not proved. A parse whose recovery pass
-   inserts is outside the conditions, and item 3 is its bound.
+   other parse. [Document Reparse Cost](../proofs/document-reparse.md) proves it under
+   the assumptions that it lists, for the reference engine and a parse without a
+   recovery pass. That the bound holds with a recovery pass is not proved. A parse whose
+   recovery pass inserts is outside the conditions, and item 3 is its bound.
 3. **Work after edits.** The work of P is at most c · (U + R + D + J)
    (not implemented). R is at most U₀ where the parse from scratch evaluates
    each iteration that P reuses, or copies it as a suffix copy of a run site,
