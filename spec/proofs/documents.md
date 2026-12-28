@@ -730,7 +730,7 @@ lemmas take as given for the backend:
   constant number of expressions outside the iterations of its repetitions. An event that counts
   a length has work of at most a constant times one plus that length. One such event is the
   comparison that a binding of a string variable makes between the new value and the one that the
-  variable holds, which counts as a comparison of two strings, by the length of the shorter one.
+  variable holds: the event counts the length of the new value, and the comparison examines no more.
 - **(W2) Document work.** The work of a Document does at most what each bound
   of [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
   allows, for the operation that the bound names.
