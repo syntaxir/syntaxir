@@ -328,8 +328,9 @@ records](../runtime/parsing.md#rules-covered-by-records) and keeps no threshold
 entry. So no entry is missing after such a skip. A scan rule with an action is a
 threshold rule, and a parse that keeps the entries evaluates an alternative
 whose way ends in one. Lemma 6 below reads the memo as the specification fixes
-it. Whether an evaluation is long is a function of the units that it charges,
-which are the same on every backend, so the threshold entries are the same on
+it. Whether an evaluation is long is a function of the positions where its repetitions, skips,
+operands and applications of operators end, which are the same on every backend, so the
+threshold entries are the same on
 every backend as well, and its proof holds with them.
 
 In the grammar
