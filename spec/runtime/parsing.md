@@ -2362,7 +2362,9 @@ The conditions below use these action expressions.
   whose body it is already in, before it examines input is left out; each
   other path is compared with the alternative as any other path. One that has
   examined only what can match nothing ends where it reaches the alternative
-  again or a leader whose body it is already in. The first step of that growth
+  again or a leader whose body it is already in. When one reaches a call of a
+  rule of the cycle in this way inside a repetition or a lookahead, the path that
+  enters the growth again is not left out. The first step of that growth
   evaluates them at the position, and they can examine the input that the
   alternative examined, as `K X "*"` does in `X = "(" X ")" / R "+"` with
   `R = "n" / K X "*"`, `K = W W` and `W = [(]*`. A path that ends where it
