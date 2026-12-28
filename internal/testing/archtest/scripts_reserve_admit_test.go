@@ -77,7 +77,7 @@ func admit(t *testing.T, mem string, p admitParams) string {
 // reservation until the file P_HOLD exists, when that is set.
 const admitScript = `set -u
 source "$1"
-mg_time_limit=${P_TLIM:-600} mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-}
+mg_time_limit=${P_TLIM:-600} mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-} mg_cpu_cap=${P_CAP:-}
 if mg_res_admit; then
   echo "admitted cpu=$mg_cpu"
   while [ -n "${P_HOLD:-}" ] && [ ! -e "$P_HOLD" ]; do sleep 0.05; done
@@ -195,6 +195,32 @@ func TestReserveAdmitsAtPlanOnlyWithThePlannedThreads(t *testing.T) {
 	p.max, p.env = "12", nil
 	if got := admit(t, mem, p); got != "admitted cpu=11" {
 		t.Errorf("a job without SXIR_CPU_AT_PLAN with 11 threads free of 12 planned: got %q, want admitted cpu=11", got)
+	}
+}
+
+// TestReserveKeepsToTheThreadsOfTheRelease checks the limit of a release (release.sh --threads, mg_cpu_cap): it bounds
+// the share from above only, and a limit below the least threads of the job refuses it.
+func TestReserveKeepsToTheThreadsOfTheRelease(t *testing.T) {
+	pid, start := liveJob(t)
+	for _, c := range []struct {
+		name, held, max, limit, want string
+		env                          []string
+	}{
+		{name: "below the plan and the free threads", max: "12", limit: "3", want: "admitted cpu=3"},
+		{name: "above the plan", max: "4", limit: "6", want: "admitted cpu=4"},
+		{name: "above the free threads", held: "12", max: "12", limit: "6", want: "admitted cpu=2"},
+		{name: "too few free threads", held: "13", max: "12", limit: "6", want: "refused: the reservations hold 13 of the 14 CPU threads, leaving 1, and this job needs at least 2"},
+		{name: "below the least threads", max: "12", limit: "1", want: "refused: its release gives it at most 1 CPU threads, and this job needs at least 2"},
+		{name: "below the plan of a job that needs it", max: "6", limit: "4", env: []string{"P_AT_PLAN=1"}, want: "refused: its release gives it at most 4 CPU threads, and this job needs at least 6"},
+	} {
+		mem := t.TempDir()
+		if c.held != "" {
+			hold(t, mem, pid, start, strconv.Itoa(gbytes), c.held, "heavy")
+		}
+		got := admit(t, mem, admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: c.max, total: "14", env: append(c.env, "P_CAP="+c.limit)})
+		if got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

@@ -9,11 +9,13 @@
 #   budget         the memory and the CPU threads that the live reservations hold, of SXIR_MEM_BUDGET_GB (default 44) and
 #                  of the CPU budget (SXIR_CPU_BUDGET, default the CPUs less 4)
 #   running        the jobs that hold a reservation: their class, share, time since the admission and to the deadline.
-#                  A holder without a queue record (seq -) registered none
-#   pending        the jobs that wait for their release, in arrival order: class, memory, threads (least-most), time
-#                  waited, gate and train, branch and head. "moved": the HEAD of the job's worktree is not the one it
-#                  queued at, so its result may no longer be wanted. "released": its release waits for the job's next
-#                  poll. "refused": why its last release did not start it
+#                  A holder without a queue record (seq -) registered none. "usually" is the median, over the last 10
+#                  runs of the same command, of the time a run took and of the threads it kept busy
+#   pending        the jobs that wait for their release, in arrival order: class, memory, threads (least-most), what
+#                  its command usually takes ("no earlier run" when none is on record), time waited, gate and train,
+#                  branch and head. "moved": the HEAD of the job's worktree is not the one it queued at, so its result
+#                  may no longer be wanted. "released": its release waits for the job's next poll, with the most
+#                  threads it gives (release.sh --threads). "refused": why its last release did not start it
 #   stopped        a pending or running job that a signal stopped (ps state T)
 #   stops          the last lines of events.log: the jobs that memory or their time limit stopped
 #   power          the power of the machine (sxir_power in lib.sh); a timed run does not start on a power refused here

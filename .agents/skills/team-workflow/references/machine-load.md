@@ -24,11 +24,13 @@ by the rules of the [queue-dispatch skill](../../queue-dispatch/SKILL.md).
 1. A job of `testslot.sh` or `benchlock.sh` (and so every step of `run-gate.sh`, and
    `alpha-check.sh`) plans its reservation, registers as pending
    (`mem/queue/pending/<seq>`) and waits, holding nothing.
-2. The dispatcher releases it (`release.sh`).
+2. The dispatcher releases it (`release.sh`), with a limit of its CPU threads when it needs fewer than its
+   plan (`--threads`).
 3. The job starts only when the safety rules allow it at that moment:
    - its memory fits the budget beside the live reservations;
    - the free CPU threads cover its minimum (2, 1 when the budget is 1, or every planned thread for a
-     job with `SXIR_CPU_AT_PLAN=1`), and it takes the free threads up to its plan;
+     job with `SXIR_CPU_AT_PLAN=1`), and it takes the free threads up to its plan and
+     the limit of its release;
    - a timed run, or a rerun alone, starts only when nothing holds a reservation, and nothing starts
      beside one;
    - while a measurement window is open, only a timed run starts;

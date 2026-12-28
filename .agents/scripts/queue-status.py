@@ -1,7 +1,8 @@
 """The state of the run queue, for queue-status.sh, release.sh and queue-watch.sh (which pass the arguments).
 
 The records are those of hack/memguard-lib.sh: queue/pending/<seq> and queue/running/<seq> (key=value lines),
-queue/release, queue/refused, queue/standing/light, queue/dispatcher, reserve/holders/<pid> and reserve/times/<pid>.
+queue/release, queue/refused, queue/standing/light, queue/dispatcher, reserve/holders/<pid>, reserve/times/<pid> and
+reserve/history/<sha1 of the command's key>.
 A record names its job's pid and the start time of that process, which tells the job from a later process that took
 its pid. Nothing is written here, except that --clean removes the records of the jobs that are gone.
 """
@@ -9,8 +10,10 @@ its pid. Nothing is written here, except that --clean removes the records of the
 import argparse
 import fcntl
 import glob
+import hashlib
 import json
 import os
+import statistics
 import subprocess
 import sys
 import time
@@ -74,6 +77,21 @@ def worktree_head(cwd, cache):
     return cache[cwd]
 
 
+def usual(reserve, key):
+    """What the last runs of a command took: the median of their wall times and of the threads they kept busy, or None
+    without a run on record (the cpu and wall lines of its history, mg_history_cpu and mg_history_wall)."""
+    walls, busy = [], []
+    for line in (read(os.path.join(reserve, "history", hashlib.sha1(key.encode()).hexdigest())) or "").splitlines()[1:]:
+        field, *runs = line.split() or [""]
+        if field == "wall":
+            walls = [number(r) for r in runs]
+        elif field == "cpu":
+            busy = [number(r.partition("/")[0]) / 100 for r in runs]
+    if not walls:
+        return None
+    return {"runs": len(walls), "wall_s": round(statistics.median(walls)), "threads": round(statistics.median(busy), 1) if busy else None}
+
+
 def collect(a):
     now = int(time.time())
     queue, reserve = os.path.join(a.mem, "queue"), os.path.join(a.mem, "reserve")
@@ -98,7 +116,7 @@ def collect(a):
             "cpu_min": number(r.get("cpu_min")), "cpu_max": number(r.get("cpu_max")), "time_limit_s": number(r.get("time_limit")),
             "cwd": r.get("cwd", ""), "branch": r.get("branch", ""), "head": r.get("head", ""),
             "train": r.get("train", ""), "gate": r.get("gate", ""), "rerun": r.get("rerun") == "1",
-            "key": r.get("key", ""), "cmd": r.get("cmd", ""),
+            "key": r.get("key", ""), "cmd": r.get("cmd", ""), "usual": usual(reserve, r["key"]) if r.get("key") else None,
             "stopped": bool(procs) and procs.get(pid, ("",))[0].startswith("T"),
         }
 
@@ -111,7 +129,9 @@ def collect(a):
             continue
         j = job(seq, r)
         j["waited_s"] = max(0, now - number(r.get("queued")))
-        j["released"] = os.path.exists(os.path.join(queue, "release", seq))
+        release = read(os.path.join(queue, "release", seq))
+        j["released"] = release is not None
+        j["threads_given"] = number((release or "").strip()) or None
         at, _, why = (read(os.path.join(queue, "refused", seq)) or "").strip().partition(" ")
         j["refused"] = {"ago_s": max(0, now - number(at)), "why": why} if why else None
         j["moved"] = bool(j["head"]) and worktree_head(j["cwd"], heads) != j["head"]
@@ -186,6 +206,14 @@ def where(j):
     return ", ".join(out)
 
 
+def usually(j):
+    """How long a run of the job's command usually takes, and the threads it keeps busy."""
+    u = j["usual"]
+    if not u:
+        return "no earlier run"
+    return f"usually {dur(u['wall_s'])}" + (f" with {u['threads']:g} threads busy" if u["threads"] is not None else "")
+
+
 def problems(q):
     out = []
     if q["pending"] and not q["dispatcher"]["present"]:
@@ -209,13 +237,13 @@ def text(q):
     print(f"running: {len(q['running'])}")
     for j in q["running"]:
         stop = "; STOPPED by a signal" if j["stopped"] else ""
-        print(f"  {j['seq']} {j['tag']} pid {j['pid']}: {j['class']}, {j['gb']} GB, {j['cpu']} threads, runs {dur(j['ran_s'])}, deadline in {dur(j['deadline_s'])}; {where(j) or 'no queue record'}{stop}")
+        print(f"  {j['seq']} {j['tag']} pid {j['pid']}: {j['class']}, {j['gb']} GB, {j['cpu']} threads, runs {dur(j['ran_s'])}{' (' + usually(j) + ')' if j['key'] else ''}, deadline in {dur(j['deadline_s'])}; {where(j) or 'no queue record'}{stop}")
     print(f"pending: {len(q['pending'])}")
     for j in q["pending"]:
-        notes = [n for n, on in (("moved", j["moved"]), ("released", j["released"]), ("a rerun", j["rerun"]), ("STOPPED by a signal", j["stopped"])) if on]
+        notes = [n for n, on in (("moved", j["moved"]), (f"released with at most {j['threads_given']} threads" if j["threads_given"] else "released", j["released"]), ("a rerun", j["rerun"]), ("STOPPED by a signal", j["stopped"])) if on]
         if j["refused"]:
             notes.append(f"refused {dur(j['refused']['ago_s'])} ago: {j['refused']['why']}")
-        print(f"  {j['seq']} {j['tag']} pid {j['pid']}: {j['class']}, {j['gb']} GB, {j['cpu_min']}-{j['cpu_max']} threads, waited {dur(j['waited_s'])}; {where(j)}{'; ' if notes else ''}{'; '.join(notes)}")
+        print(f"  {j['seq']} {j['tag']} pid {j['pid']}: {j['class']}, {j['gb']} GB, {j['cpu_min']}-{j['cpu_max']} threads, {usually(j)}, waited {dur(j['waited_s'])}; {where(j)}{'; ' if notes else ''}{'; '.join(notes)}")
         print(f"    {j['cmd'][:160]}")
     if q["stops"]:
         print("stops (last 5 of events.log):")
