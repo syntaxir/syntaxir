@@ -66,11 +66,16 @@ if [ -n "$threads" ]; then
   for s in "${seqs[@]}"; do
     class=$(sed -n 's/^class=//p' "$q/pending/$s" 2>/dev/null || true)
     least=$(sed -n 's/^cpu_min=//p' "$q/pending/$s" 2>/dev/null || true)
-    case $class in exclusive | alone) bad+=("$s runs alone ($class) and takes no limit of threads") ;; esac
-    [ "$threads" -ge "${least:-2}" ] || bad+=("$s needs at least $least threads")
+    if [ "$class" = exclusive ] || [ "$class" = alone ]; then
+      bad+=("$s runs alone ($class) and takes no limit of threads")
+    elif ! grep -qx 'limits=1' "$q/pending/$s" 2>/dev/null; then
+      bad+=("$s runs an older hack/memguard-lib.sh, which reads no limit of threads")
+    elif [ "$threads" -lt "${least:-2}" ]; then
+      bad+=("$s needs at least $least threads")
+    fi
   done
   if [ ${#bad[@]} -gt 0 ]; then
-    printf 'release.sh: --threads %s: %s\n' "$threads" "${bad[@]/%/; nothing was released}" >&2
+    for b in "${bad[@]}"; do echo "release.sh: --threads $threads: $b; nothing was released" >&2; done
     exit 1
   fi
 fi
