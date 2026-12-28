@@ -204,8 +204,14 @@ func TestCacheTrimKeepsWhatRunningJobsUse(t *testing.T) {
 			t.Errorf("without the limit of the running jobs %q is left: the check above does not see the limit", got)
 		}
 	})
+	t.Run("a holder of a reservation without a record in the queue", func(t *testing.T) {
+		c := entries()
+		c.record("mem/reserve/times/"+me, strconv.FormatInt(time.Now().Add(-20*time.Hour).Unix(), 10)+" 0 start\n", 0)
+		wantEntries(t, c.trim(script, 1), "aa", "bb")
+	})
 	t.Run("no running job", func(t *testing.T) {
 		c := entries()
+		c.record("mem/reserve/times/999999999", strconv.FormatInt(time.Now().Add(-20*time.Hour).Unix(), 10)+" 0 start\n", 0)
 		c.running("000000000001", "999999999", 20*time.Hour)
 		c.record("mem/queue/pending/000000000002", "pid="+me+"\n", 20*time.Hour)
 		wantEntries(t, c.trim(script, 1), "bb")
@@ -484,7 +490,8 @@ func TestCacheTrimRunsAloneHourlyAndNotBesideATimedRun(t *testing.T) {
 }
 
 // TestAShortDiskStartsNoJob checks that a job released while the disk has less free than SXIR_DISK_FLOOR_GB does not
-// start, says why, starts the trim of the build cache, and starts once there is room; and that queue-status.sh reports it.
+// start, says why, starts the trim of the build cache and repeats it after its one release was refused, and starts when it
+// is released with room; and that queue-status.sh and queue-watch.sh report it.
 func TestAShortDiskStartsNoJob(t *testing.T) {
 	c := newTrimCache(t)
 	// A df that reports 59 GiB free until the file room exists, and 60 GiB then.
@@ -494,9 +501,9 @@ free=$((60 * 1048576 - 1)); [ ! -e "`+room+`" ] || free=$((60 * 1048576))
 echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
 echo "/dev/disk1 971298980 1 $free 99% /a mount point"
 `, 0o755)
-	env := append(scriptEnv(t, c.state), "GOCACHE="+c.cache, "SXIR_CACHE_CAP_GB=1", "SXIR_DISK_FLOOR_GB=60",
+	env := append(queueEnv(t, c.state), "GOCACHE="+c.cache, "SXIR_CACHE_CAP_GB=1", "SXIR_DISK_FLOOR_GB=060",
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	const why = "the disk has 59 GiB free, less than the 60 GiB that a job needs to start (SXIR_DISK_FLOOR_GB)"
+	why := "the disk of " + filepath.Join(c.state, "mem") + " has 59 GiB free, less than the 60 GiB that a job needs to start (SXIR_DISK_FLOOR_GB)"
 	ran := filepath.Join(t.TempDir(), "ran")
 	job := exec.Command("bash", scriptPath(t, "testslot.sh"), "touch", ran)
 	var out bytes.Buffer
@@ -512,6 +519,12 @@ echo "/dev/disk1 971298980 1 $free 99% /a mount point"
 			}
 		}
 	}
+	mem := filepath.Join(c.state, "mem")
+	seq := waitPending(t, mem, 1)[0]
+	if got := mustRun(t, c.state, env, scriptPath(t, "queue-watch.sh"), "20"); !strings.Contains(got, "disk short: "+why) {
+		t.Errorf("queue-watch.sh does not report the short disk: %q", got)
+	}
+	mustRun(t, c.state, env, scriptPath(t, "release.sh"), seq)
 	wait("refusal", func() bool {
 		found, _ := filepath.Glob(filepath.Join(c.state, "mem", "queue", "refused", "[0-9]*"))
 		if len(found) == 0 {
@@ -524,14 +537,25 @@ echo "/dev/disk1 971298980 1 $free 99% /a mount point"
 	if !isExit(err, 1) || !strings.Contains(status, "DISK: no job starts: "+why) {
 		t.Errorf("queue-status.sh: %v, want exit 1 and the reason in\n%s", err, status)
 	}
-	wait("trim", func() bool {
-		_, err := os.Stat(filepath.Join(c.cache, "sxir-trim.stamp"))
-		return err == nil
-	})
+	// Of the trims that run, one comes from the start of testslot.sh and one from the refusal: the third is a repetition.
+	for range 3 {
+		stamp := filepath.Join(c.cache, "sxir-trim.stamp")
+		wait("trim", func() bool {
+			_, err := os.Stat(stamp)
+			return err == nil
+		})
+		if err := os.Remove(stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := os.Stat(ran); err == nil {
 		t.Error("the job ran on a short disk")
 	}
 	write(t, room, "", 0o644)
+	if got := mustRun(t, c.state, env, scriptPath(t, "queue-watch.sh"), "20"); !strings.Contains(got, "disk ok") {
+		t.Errorf("queue-watch.sh does not report the room: %q", got)
+	}
+	mustRun(t, c.state, env, scriptPath(t, "release.sh"), seq)
 	if err := job.Wait(); err != nil {
 		t.Fatalf("the job after there was room: %v\n%s", err, out.String())
 	}
@@ -544,9 +568,10 @@ echo "/dev/disk1 971298980 1 $free 99% /a mount point"
 // without a queue has no floor.
 func TestDiskFloorOfAnAdmission(t *testing.T) {
 	for name, c := range map[string]struct{ df, state, floor, want string }{
-		"below the floor":     {"echo h; echo d 1 1 1048575 9% /", "s", "1", "refused: the disk has 0 GiB free"},
+		"below the floor":     {"echo h; echo d 1 1 1048575 9% /", "s", "1", "refused: the disk of "},
 		"at the floor":        {"echo h; echo d 1 1 1048576 9% /", "s", "1", "admitted"},
-		"the smallest counts": {"echo h; echo d 1 1 9999999 9% /; echo e 1 1 5 9% /", "s", "1", "refused: the disk has 0 GiB free"},
+		"the smallest counts": {"echo h; echo d 1 1 9999999 9% /; echo e 1 1 5 9% /", "s", "1", "refused: the disk of "},
+		"a leading zero":      {"echo h; echo d 1 1 9437183 9% /", "s", "09", "refused: the disk of "},
 		"unreadable":          {"exit 1", "s", "1", "refused: the free disk space cannot be read"},
 		"rule off":            {"exit 1", "s", "0", "admitted"},
 		"no queue":            {"exit 1", "", "1", "admitted"},

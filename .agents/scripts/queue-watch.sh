@@ -9,6 +9,7 @@
 #   ended <seq> <tag>     a running job ended, and its room is free
 #   refused <seq> <why>   the safety checks refused a release
 #   window open|closed    the measurement window changed
+#   disk short: <why>     the free disk space lets no job start (hack/memguard-lib.sh mg_res_disk), or: disk ok
 # Light jobs that start and end under the standing release are not decisions: "new" and "started" leave them out while it
 # is on, and "ended" counts only while another job is pending.
 # While it runs it keeps the dispatcher present (queue-status.sh) and removes the records of jobs that are gone. One watch
@@ -22,6 +23,7 @@ poll=${SXIR_WATCH_POLL:-3}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 mem=${SXIR_MEM_DIR:-$sxir_state/mem}
 q=$mem/queue
+SXIR_MEM_DIR=$mem
 mkdir -p "$q/pending" "$q/running" "$q/release" "$q/refused" "$q/standing"
 exec 9>> "$q/.watch.lock"
 perl -e 'use Fcntl ":flock"; open(my $f, ">&=", 9) or exit 2; flock($f, LOCK_EX | LOCK_NB) or exit 3' || {
@@ -50,9 +52,11 @@ snapshot() {
   done
   if [ -f "$q/standing/light" ]; then echo "standing - - on"; fi
   if sxir_window_live; then echo "window - - open"; else echo "window - - closed"; fi
+  # The amounts change all the time: the state is only whether the disk is short.
+  if mg_res_disk; then echo "disk - - short"; else echo "disk - - ok"; fi
 }
 changes() {
-  awk '
+  awk -v why="${mg_res_why:-}" '
     { k = $1; s = $2; c = $3; t = $0; sub(/^[^ ]* [^ ]* [^ ]* /, "", t) }
     # By its name and not by FNR == NR, which takes the second file for the first when the first is empty.
     FILENAME == ARGV[1] { old[k, s] = t; if (k == "pending" || k == "running") { oc[s] = c; ot[s] = t; ok[s] = k } next }
@@ -66,6 +70,7 @@ changes() {
         # A light job under the standing release is refused again at every poll: that asks for no decision.
         if (k == "refused" && old[k, s] != t && !lightly) { sub(/^[0-9]* /, "", t); print "refused", s, t }
         if (k == "window" && (k, s) in old && old[k, s] != t) print "window", t
+        if (k == "disk" && ((k, s) in old ? old[k, s] : "ok") != t) print "disk", (t == "ok" ? t : "short: " why)
       }
       for (s in ok) {
         if ((("pending", s) in new) || (("running", s) in new)) continue
