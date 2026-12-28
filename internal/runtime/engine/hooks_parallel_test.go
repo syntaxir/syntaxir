@@ -44,7 +44,7 @@ func TestParallelTestsDoNotWriteProcessHooks(t *testing.T) {
 		}
 	}
 	hooks := map[string]bool{
-		"corepass.EnvFreeMutation": true, "corepass.RunKeyMutation": true, "state.ChargeLog": true,
+		"corepass.EnvFreeMutation": true, "corepass.RunKeyMutation": true, "corepass.NoCaptureBetween": true, "state.ChargeLog": true,
 	}
 	isHook := func(e ast.Expr) bool {
 		sel, ok := e.(*ast.SelectorExpr)

@@ -215,6 +215,10 @@ type Look struct {
 	base
 	Body Node
 	Neg  bool
+	// Captures reports that the grammar writes a capture in the body outside its nested repetitions
+	// (check.HasCaptures). The body of a positive lookahead then builds the values that the place of the
+	// lookahead asks for; without such a capture, the lookahead is value-free.
+	Captures bool
 	// Site numbers the lookahead from 1 among the lookaheads of the module: an observation of its
 	// outcome in a left-recursion context is recorded by it (Parser.LookBegin). It is 0 for a
 	// lookahead that records no observation (check.LookKeepsState).
