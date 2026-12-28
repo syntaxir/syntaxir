@@ -115,6 +115,13 @@ rule main = X $$
 rule L = L [ab] / "a" / X "y"
 rule X = "ab" X "!" / L "z"
 `, ClassUnknown, -1, -1},
+	// The same rules with X first: X is then the leader of the cycle, and its growth is the one
+	// that the check follows. The order of the rules must not make the grammar linear.
+	{"growing", "word that the steps of an entered growth match, with the other leader", `@start
+rule main = X $$
+rule X = "ab" X "!" / L "z"
+rule L = L [ab] / "a" / X "y"
+`, ClassUnknown, -1, -1},
 	{"growing", "literals that the steps of an entered growth match", `@start
 rule main = X $$
 rule L = L [ab] / "a" / X "y"
