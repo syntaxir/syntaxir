@@ -33,7 +33,8 @@ func liveJob(t *testing.T) (string, string) {
 // own time zone.
 func startTime(t *testing.T, pid string) string {
 	t.Helper()
-	cmd := exec.Command("env", "-u", "TZ", "LC_ALL=C", "ps", "-o", "lstart=", "-p", pid)
+	cmd := exec.Command("ps", "-o", "lstart=", "-p", pid)
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "TZ=") }), "LC_ALL=C")
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
@@ -72,10 +73,9 @@ func admit(t *testing.T, mem string, p admitParams) string {
 	return out
 }
 
-// admitOut is admit without a test, for jobs that try at once: an error comes back as "error: <...>". An admitted job
-// holds its reservation until the file P_HOLD exists, when that is set.
-func admitOut(mem string, p admitParams) string {
-	const script = `set -u
+// admitScript tries the reservation of one job, planned by the P_ variables of admitEnv. An admitted job holds its
+// reservation until the file P_HOLD exists, when that is set.
+const admitScript = `set -u
 source "$1"
 mg_time_limit=${P_TLIM:-600} mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-}
 if mg_res_admit; then
@@ -84,18 +84,25 @@ if mg_res_admit; then
 else
   echo "refused: $mg_res_why"
 fi`
+
+// admitEnv is the environment of admitScript.
+func admitEnv(mem string, p admitParams) []string {
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_AGENT_STATE=") || strings.HasPrefix(kv, "SXIR_TRAIN=")
 	})
 	env = append(env, "SXIR_MEM_DIR="+mem, "P_CLASS="+p.class, "P_RES="+p.res, "P_BUDGET="+p.budget,
 		"P_MAX="+p.max, "P_TOTAL="+p.total)
-	env = append(env, p.env...)
+	return append(env, p.env...)
+}
+
+// admitOut is admit without a test: an error comes back as "error: <...>".
+func admitOut(mem string, p admitParams) string {
 	lib, err := filepath.Abs(filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	cmd := childexec.Command("bash", "-c", script, "bash", lib)
-	cmd.Env = env
+	cmd := childexec.Command("bash", "-c", admitScript, "bash", lib)
+	cmd.Env = admitEnv(mem, p)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Sprintf("error: mg_res_admit: %v: %s", err, out)
