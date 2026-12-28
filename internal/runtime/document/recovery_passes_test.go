@@ -558,8 +558,8 @@ func TestDocumentRecoveryMemoryRelease(t *testing.T) {
 // the strict memo only when it alone still passes the limit, as a Document without recovery drops
 // its one memo. After an edit that makes the text valid, under the limit that the caches without the
 // recovery memo just fit and under one byte less, the parse has the outcome and the strict pass
-// the counts of the parse without recovery, which reuses its memo under the first limit alone. The
-// mutant that drops both memos at once is caught.
+// the counts of the parse without recovery, which keeps its memo under the first limit alone and so
+// counts fewer units there. The mutant that drops both memos at once is caught.
 func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 	needsControls(t)
 	t.Parallel()
@@ -567,6 +567,7 @@ func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 	valid := strings.Repeat("ab\n", 300)
 	broken := valid[:897] + "1" + valid[898:]
 	for _, b := range docBackends {
+		var units uint64 // of the last parse
 		// parse returns the outcome and the strict counts of the parse of the valid text, after a
 		// parse of the invalid one, under the limit limit(retained), and the bytes retained before it.
 		parse := func(noRecovery bool, mut int, limit func(retained uint64) uint64) (outcome string, strict runtime.PassStats, retained uint64) {
@@ -583,14 +584,14 @@ func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 			retained = d.RetainedBytes()
-			o.Limits.Memory = limit(retained)
+			o.Limits.Memory, o.ComputeReport = limit(retained), &units
 			outcome = resultJSON(d.ParseWith(o))
 			return outcome, d.Stats().Strict, retained
 		}
-		var evaluated [2]int
+		var counted [2]uint64
 		for less := range uint64(2) {
 			want, counts, alone := parse(true, 0, func(retained uint64) uint64 { return retained - less })
-			evaluated[less] = counts.Evaluated
+			counted[less] = units
 			for _, mut := range []int{0, state.DocPassReleaseBoth} {
 				got, strict, both := parse(false, mut, func(uint64) uint64 { return alone - less })
 				if both <= alone {
@@ -602,9 +603,60 @@ func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 				}
 			}
 		}
-		if evaluated[0] >= evaluated[1] {
-			t.Errorf("%s: without recovery the parse evaluated %d calls with its memo and %d after the drop; want fewer with it", b, evaluated[0], evaluated[1])
+		if counted[0] >= counted[1] {
+			t.Errorf("%s: without recovery the parse counted %d units with its memo and %d after the drop; want fewer with it", b, counted[0], counted[1])
 		}
+	}
+}
+
+// TestDocumentRecoveryReleaseKeepsStrictCount checks that a strict pass which releases the recovery memo
+// counts its own caches as a Document without recovery does, also after it took the record of the run
+// of lines that it resumes: from the limit that the strict caches just fit upwards, the two Documents
+// stop at the same check with the same count, or both parse the valid text.
+func TestDocumentRecoveryReleaseKeepsStrictCount(t *testing.T) {
+	needsControls(t)
+	t.Parallel()
+	prog := mustCompile(t, linesGrammar)
+	valid := strings.Repeat("ab\n", 300)
+	broken := valid[:897] + "1" + valid[898:]
+	running, parsed := 0, 0 // the stops after the pass counted units, and the parses that ended
+	for _, b := range docBackends {
+		var units uint64
+		parse := func(noRecovery bool, limit func(retained uint64) uint64) (string, runtime.PassStats, uint64) {
+			o := docRecovering(b, state.Tuning{})
+			o.NoRecovery = noRecovery
+			d, err := prog.NewDocumentWith("main", broken, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(); err == nil {
+				t.Fatal("the invalid text parsed")
+			}
+			if err := d.Edit(897, 898, "a"); err != nil {
+				t.Fatal(err)
+			}
+			retained := d.RetainedBytes()
+			o.Limits.Memory, o.ComputeReport = limit(retained), &units
+			n, err := d.ParseWith(o)
+			switch {
+			case err == nil:
+				parsed++
+			case units > 0:
+				running++
+			}
+			return resultJSON(n, err), d.Stats().Strict, retained
+		}
+		for more := uint64(0); more <= 48<<10; more += 1 << 10 {
+			want, counts, alone := parse(true, func(retained uint64) uint64 { return retained + more })
+			wantUnits := units
+			got, strict, _ := parse(false, func(uint64) uint64 { return alone + more })
+			if got != want || strict != counts || units != wantUnits {
+				t.Errorf("%s, %d bytes more than the strict caches: got %s, strict pass %+v, %d units; without recovery %s, %+v, %d", b, more, got, strict, units, want, counts, wantUnits)
+			}
+		}
+	}
+	if running == 0 || parsed == 0 {
+		t.Errorf("%d parses stopped while they ran and %d ended; want some of each", running, parsed)
 	}
 }
 

@@ -244,10 +244,15 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		// During the strict pass, which never reads the recovery memo, and the publication of a
 		// parse that it decides, the Document releases that memo before it reports a memory stop,
 		// so that it stops on a valid text only where a Document without recovery does. Recovery
-		// stays on.
+		// stays on. The release lowers the count by what it releases and leaves the rest as the pass
+		// counted it at its start: the pass takes the records of the runs that it resumes out of the
+		// history, still holds them, and a parse without recovery counts them to its end.
+		mut := o.Tune.DocPassMut
+		start := d.retainedBesides(&d.strict, false, mut)
 		c.SetRelease(func() {
+			before := d.retainedBesides(&d.strict, false, mut)
 			d.invalidatePass(&d.recovery.pass)
-			c.SetRetained(d.retainedBesides(&d.strict, false, o.Tune.DocPassMut))
+			c.SetRetained(start - (before - d.retainedBesides(&d.strict, false, mut)))
 		})
 	}
 	if o.Tune.DocPassMut == state.DocPassStatsBeforeSetup {
