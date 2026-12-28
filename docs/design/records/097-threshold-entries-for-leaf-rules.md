@@ -505,8 +505,9 @@ No longer threshold rules are the `field` of CSV, `char_data`, `comment_text`, `
 `sp` and `rawTemplateCharacters` of TypeScript, `ws` of CEL, `raw_str_body` and `raw_bytes_body` of Python,
 `nb_single_one_line` of YAML, and `sq_cont` and `u_string` of DuckDB.
 
-No rule of these grammars is scan-only and not covered, and none that calls no rule has a `#stream`, so the second
-and the third change add no rule here.
+The second change adds two of these rules, `dirNum` and `dirUint` of Go: the classifier finds them scan-only, and their
+predicates keep them from being covered. Every other scan-only rule of these grammars that has a repetition without an
+upper bound is covered. The third change adds none, since no rule that calls no rule has a `#stream`.
 
 **(R4′).** The property holds of the threshold rules by their entries, as above, and of the covered rules by the
 records of their sites. All but at most `N` of the evaluations of a covered rule from one start cost at most a
