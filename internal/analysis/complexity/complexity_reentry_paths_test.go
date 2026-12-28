@@ -538,3 +538,62 @@ func TestReentryReads(t *testing.T) {
 		}
 	}
 }
+
+// TestLaterLeftPaths checks the paths that laterLeftPaths finds for the first alternative of the
+// rule F, or of E without one, and the alternative after it: what follows each left call that the
+// step can still make before it consumes input. A class does not show the end of a member's body or
+// the refusal alone, since other checks refuse such grammars too.
+func TestLaterLeftPaths(t *testing.T) {
+	for _, tc := range []struct {
+		name, src string
+		rule      string
+		want      []string
+		refused   bool
+	}{
+		{"after a lookahead", `rule E = E R "!" / &"x" (E "a" / "x")`, "E", []string{`"a" end E`}, false},
+		{"after the choice", `rule E = (E R "!" / "") (E "a" / "x")`, "E", []string{`"a" end E`}, false},
+		{"after the end of a member's body",
+			`rule E = F (E "a" / "x")` + "\n" + `rule F = E R "!" / &"x"`, "F", []string{`"a" end E`}, false},
+		{"repetition with a fixed count", `rule E = E R "!" / (E "b"){2} / "x"`, "E", []string{`"b" E "b" end E`}, false},
+		{"no left call", `rule E = E R "!" / "x"`, "E", nil, false},
+		{"left call in a repetition", `rule E = E R "!" / (E "b")+ / "x"`, "E", nil, true},
+		{"left call in a lookahead", `rule E = E R "!" / &(E "b") "x" / "x"`, "E", nil, true},
+	} {
+		g, err := parser.Parse(tc.src + "\nrule R = R \"a\" / \"a\"\n@start\nrule main = E $$\n")
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		k, _, err := prepareBaseClassifier(starttest.MarkAll(g), "", nil)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		k.collect()
+		i := slices.IndexFunc(k.units, func(u *unit) bool {
+			return u.kind == unitAlt && u.rule == tc.rule && u.index == 0
+		})
+		if i < 0 {
+			t.Fatalf("%s: no unit for the alternative", tc.name)
+		}
+		u := k.units[i]
+		paths, ok := k.laterLeftPaths(u, u.choice.Alts[1].Body)
+		if ok == tc.refused {
+			t.Errorf("%s: followed %v, want %v", tc.name, ok, !tc.refused)
+		}
+		var got []string
+		for _, p := range paths {
+			var path []string
+			for ; p != nil; p = p.next {
+				for _, n := range p.items {
+					path = append(path, k.showOf(n))
+				}
+				if p.next == nil {
+					path = append(path, "end "+p.rule)
+				}
+			}
+			got = append(got, strings.Join(path, " "))
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: paths %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
