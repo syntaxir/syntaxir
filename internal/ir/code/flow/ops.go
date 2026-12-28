@@ -433,7 +433,9 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 position for its key; it then takes the rest of the walk from the record, which moves the position to its
 end, records the recorded expectations again, binds the variables that the element of a keyed run site
 binds to the recorded values, and the walk stops. A walk begun with Build takes no record without values.
-In a recording walk it charges a unit for the lookup and one more when the slot is recorded
+A take charges the units of the site's key, and at least one, but at most the bound of the record; a lookup
+without a record charges nothing.
+In a recording walk its work is one step for the lookup and one more when the slot is recorded
 (spec/runtime/parsing.md#skip-runs), besides the expectations and the key.`})
 	op(&code.Op{Name: OpSkipTaken, Results: []code.Type{i}, Laws: []string{pure},
 		Contract: `Returns the number of iterations of the record that the walk took, those of the rest of the walk from the

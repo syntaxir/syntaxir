@@ -74,23 +74,29 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 	})
 }
 
-// TestWalkKeyMutantsFail is the negative control of the tests that hold the first parse of a Document
-// to the units of the parse from scratch where walks of keyed run sites take records: the engine's
-// walks (internal/runtime/state/skip_walks.go, copied from the library) count the key of a walk that
-// takes a record only then, and at most at the record's bound on what a walk that evaluates the rest
+// TestTakeMutantsFail is the negative control of the tests that hold the first parse of a Document
+// to the units of the parse from scratch where walks of run sites take records: the engine's walks
+// (internal/runtime/state/skip_walks.go, copied from the library) count the key of a walk that takes a
+// record, and at least one unit, at most at the record's bound on what a walk that evaluates the rest
 // counts.
-func TestWalkKeyMutantsFail(t *testing.T) {
+func TestTakeMutantsFail(t *testing.T) {
 	const (
-		take = "p.countWalkKey(min(w.hitKey, uint64(r.rest)))"
-		rest = "rest: restAfter(next, n, nextKey), "
+		take = "p.countTake(min(w.hitBound, uint64(r.rest)))"
+		rest = "rest: restAfter(next, n, nextBound), "
 	)
 	runPrintedMutants(t, "internal/runtime/state/skip_walks.go", []printedMutant{
 		{"a walk that takes a record counts its whole key",
-			[]printedEdit{{take, "p.countWalkKey(w.hitKey)"}},
-			"^TestDocumentFirstParseCountsWalkKeysAtMostTheRest$", []string{"."}},
+			[]printedEdit{{take, "p.countTake(w.hitBound)"}},
+			"^TestDocumentFirstParseCountsTakesAtMostTheRest$", []string{"."}},
 		{"a record counts each iteration of its rest twice",
-			[]printedEdit{{rest, "rest: restAfter(next, 2*n, nextKey), "}},
-			"^TestDocumentFirstParseCountsWalkKeysAtMostTheRest$", []string{"."}},
+			[]printedEdit{{rest, "rest: restAfter(next, 2*n, nextBound), "}},
+			"^TestDocumentFirstParseCountsTakesAtMostTheRest$", []string{"."}},
+		{"a walk of a site without a key takes a record at no unit",
+			[]printedEdit{{"return max(1, walkKeyUnits(k.vals))", "return walkKeyUnits(k.vals)"}},
+			"^TestDocumentFirstParseCountsTakesAtMostTheRest$", []string{"."}},
+		{"a walk counts its key where nothing is left to take",
+			[]printedEdit{{take, "p.countTake(min(w.hitBound, max(1, uint64(r.rest))))"}},
+			"^TestDocumentFirstParseCountsTakesAtMostTheRest$", []string{"."}},
 	})
 }
 

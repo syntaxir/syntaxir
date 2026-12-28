@@ -976,8 +976,8 @@ var flowFactHookList = []flowFactHook{
 	{"a call of a skip", "units.go", "\tr := rules[0]\n", "\tr := rules[0]\n\tconfFact(\"call\", 1, nil)\n", 2},
 	{"a suffix copy", "skip_vals.go", "copySpend(p, a[slack+n:], tail.buf.a[tail.i:])",
 		"confFact(\"suffix\", len(tail.buf.a)-tail.i, nil)\ncopySpend(p, a[slack+n:], tail.buf.a[tail.i:])", 1},
-	{"the key of a walk that takes a record", "skip_walks.go", "\tp.skipStep()\n\tp.mutateSkipRecord(&r, p.Pos)\n",
-		"\tif w.key != nil {\n\t\tconfFact(\"walkTake\", int(r.rest), p.envSlotValues(w.key.vars))\n\t}\n\tp.skipStep()\n\tp.mutateSkipRecord(&r, p.Pos)\n", 1},
+	{"a walk that takes a record", "skip_walks.go", "\tp.skipStep()\n\tp.mutateSkipRecord(&r, p.Pos)\n",
+		"\tvar confKey []any\n\tif w.key != nil {\n\t\tconfKey = p.envSlotValues(w.key.vars)\n\t}\n\tconfFact(\"walkTake\", int(r.rest), confKey)\n\tp.skipStep()\n\tp.mutateSkipRecord(&r, p.Pos)\n", 1},
 	{"a copy of the insertions of a result", "missing.go", "\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n",
 		"\tconfFact(\"insertion\", len(s.path)-n, nil)\n\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n", 1},
 	{"the insertions that a reused result records again", "missing.go", "\tfor _, t := range seed {\n\t\tif !p.installMissing(t, charge) {\n",
@@ -1015,10 +1015,9 @@ func flowKeyUnits(vals []any) int {
 	return n
 }
 
-// flowFactUnits returns the units that the event table assigns to the facts of e: a memo key and a walk
-// key their size, the key of a walk that takes a record its size but at most the iterations of the
-// rest that the record holds, an entry taken, a growth step and a call one each, and a suffix
-// copy one per element.
+// flowFactUnits returns the units that the event table assigns to the facts of e: a memo key its size, a
+// walk that takes a record the size of its key and at least one, but at most the bound of the record, an
+// entry taken, a growth step and a call one each, and a suffix copy one per element.
 func flowFactUnits(e *flowEvent) int {
 	n := 0
 	for _, f := range e.Facts {
@@ -1026,7 +1025,7 @@ func flowFactUnits(e *flowEvent) int {
 		case "key":
 			n += flowKeyUnits(f.Vals)
 		case "walkTake":
-			n += min(flowKeyUnits(f.Vals), f.N)
+			n += min(max(1, flowKeyUnits(f.Vals)), f.N)
 		case "taken", "step", "call", "suffix", "insertion", "replayedError":
 			n += f.N
 		default:
@@ -1055,7 +1054,8 @@ const flowUnbounded = 1 << 30
 //     that a stored result takes, the insertions that it copies and that a reused result records
 //     again, and the errors that a reused result records one by one;
 //   - flow.skippedCalls counts the calls that the skip makes, and their keys;
-//   - flow.runBegin, flow.skipHit and flow.skipKids count the keys and the suffix copies of run walks;
+//   - flow.skipHit and flow.resumeHit count a walk that takes a record, and flow.skipKids the suffix copies
+//     of run walks;
 //   - every other operation makes no event and counts nothing.
 //
 // flow.pred, flow.bind and flow.eval run action code that the probes do not wrap, whose events

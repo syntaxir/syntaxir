@@ -179,6 +179,28 @@ min(K, B) = min(K, iterations). The change closes a step of the proof, not a mea
 tried, a parse from scratch took no record at a site whose element binds a variable of the key and walked it again
 instead, counting more than either bound.)
 
+(Amended 2026-12-28: every walk of a skip run or a run site that takes a record counts at least one unit, in every
+kind of parse: min(max(1, K), B), with K = 0 for a site without a key, and B = 1 + min(max(1, K'), B') for a position
+whose iteration advanced, K' and B' being those of the next position. B is 0 where the walk ended, at an iteration that
+failed or that matched the empty string. Before, a take at a site without a key counted nothing, and an iteration that
+advances only by such a take broke the step above that each iteration counts at least one unit. A `Document` could then
+count more than a parse from scratch: it took the record of a keyed outer site for its key where the parse from scratch
+evaluated the same iterations over the records of the inner sites for nothing, one unit more for each segment of a text
+in one grammar and up to 15 more in another, with a key of 16 units. The rule also makes it true that an iteration
+advances by a counted event: a repetition around nested sites, walked from every position, made a number of steps
+quadratic in the input at no unit.
+
+Resuming a run of a `Document` is no take and counts nothing: at one unit, a walk that resumes a prefix and then takes a
+record would count two where a parse from scratch counts one. Its steps are bounded apart, and each recorded run is resumed
+at most once in a parse. Scan sites are outside the rule: a walk there has matched 16 characters before it takes a record.
+When a site turns hot becomes normative with the rule, since the takes that a parse makes depend on it.
+
+Two alternatives were rejected. Letting an iteration that counted nothing add 0 to B restores the bound, but leaves those
+steps uncounted and makes B depend on which walk made the record. Counting the takes in Documents alone leaves the steps
+of the other parses uncounted, and a Document would count takes that the parse from scratch makes for nothing. Over
+the inputs of the benchmarks, the samples and the backend corpus no total changed; a grammar built to nest takes from
+every position passes the default limit at about 8,200 characters, as its work is quadratic.)
+
 This changes the Go library, whose skip runs read, hash and charge the key at every hit and every visit today,
 whatever the site. The prototype of step 2 implements the change.
 
@@ -192,7 +214,7 @@ proofs update carries.
   and a hit counts only the call and its key. The total is therefore defined by the plain evaluation together with
   the store policy of the memo, which becomes normative (see [Memo Policy](#memo-policy)).
 - **Iterations of repetitions.** Every iteration but the last of each repetition advances the position. It does so by
-  a terminal or a call, which are counted, or by the take of a record, which ends the walk. The last
+  a terminal, a call or a nested take of a record, which are counted, or ends the walk by the take of a record. The last
   iteration happens once for each time the repetition is entered. Entries are bounded by the evaluations and
   iterations of the enclosing expression, whose nesting is a constant of the grammar.
 - **Operators of an Operators Rule.** They are tried and applied at most a constant of the grammar times for each

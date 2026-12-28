@@ -245,17 +245,18 @@ limit is zero.
 Reuse never changes a result: every parse that completes returns what a parse
 of the current text from scratch returns, run with no compute, memory or
 nesting limit. The limits bound the work of the Document parse itself, not that
-of the parse from scratch: a result that a parse reuses counts fewer units than
-its evaluation, and a call that a reuse answers does not nest, so a Document
-parse can complete where a parse of its text from scratch is stopped by the
-compute limit or the [nesting limit](parsing.md#limits). Its tree can then nest
-deeper than the nesting limit, so code that recurses over the tree must not rely
-on that limit to bound its own depth. The other way round, a Document parse
-can be stopped by the nesting limit where the parse from scratch is not: a call
-that no kept entry answers, such as one whose entry lags, is evaluated on a
-deeper path than in the parse from scratch, whose own memo answers it. Such a
-parse is stopped by its limit as any parse is, and returns no result to
-compare. Reuse does change the
+of the parse from scratch: a result that a parse reuses counts at most the
+units of its evaluation, and a call that a reuse answers does not nest, so a
+Document parse can complete where a parse of its text from scratch is stopped
+by the compute limit or the [nesting limit](parsing.md#limits). Its tree can
+then nest deeper than the nesting limit, so code that recurses over the tree
+must not rely on that limit to bound its own depth. The other way round, a
+Document parse can be stopped by the nesting limit where the parse from scratch
+is not: a call that no kept entry answers, such as one whose entry lags, is
+evaluated on a deeper path than in the parse from scratch, whose own memo
+answers it. Such a parse is stopped by its limit as any parse is, and returns
+no result to compare.
+Reuse does change the
 [compute units](parsing.md#compute-units) of a parse. A later parse counts
 only the events that it performs: a result that it reuses counts one call, and
 its key if the rule is memoized, and a result that it evaluates again counts
@@ -708,7 +709,12 @@ Then, for a constant c:
    store that the parse from scratch would not make at that call, of a rule
    that only a Document memoizes or of a rule whose memoization the parse
    from scratch may defer to its second call at a position, takes its recovered errors at
-   no unit ([Compute Units](parsing.md#compute-units)).
+   no unit ([Compute Units](parsing.md#compute-units)). A walk of a run site or
+   a skip run that takes a record, which P may do where the walks of the parse
+   from scratch evaluate, since its sites keep records from the start, counts at
+   most what the parse from scratch counts for the same rest, also where the
+   iterations of a keyed site advance only by the records of the sites inside it;
+   and resuming a run counts nothing.
    This is argued and checked by the tests on random edits, not proved: which
    calls a parse evaluates also depends on the state of that parse, the memo
    entries that it stores, the evaluations of a key that it keeps and the

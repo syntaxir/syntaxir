@@ -444,7 +444,7 @@ other instructions does, a test of the input that leaves the block when it fails
 | 55 | `RUNBEGIN` | – | – | `flow.runBegin` of the walk of the immediate: its run site, whether its iterations have values and whether its records are keyed by the variables of the site's run key. It is also `flow.skipBegin` of a skip-run site, whose iterations have no values and whose records are keyed by the variables of the site's run key when the immediate says so, as those of a run site are; skip-run sites and run sites share one numbering. |
 | 56 | `RUNWALKED` | – | int | `flow.runWalked` of the run site of the immediate, for the walk that began at the integer argument. |
 | 57 | `SKIPVISIT` | – | – | `flow.skipVisit`. |
-| 58 | `SKIPHIT` | bool | – | `flow.skipHit`. |
+| 58 | `SKIPHIT` | bool | – | `flow.skipHit`. A walk that takes a record charges the units of the take: those of the site's key and at least 1, but at most the bound of the record ([Compute Units](../runtime/parsing.md#compute-units)). |
 | 59 | `SKIPVALUE` | – | node | `flow.skipValue` of the argument. |
 | 60 | `SKIPEND` | – | – | `flow.skipEnd`. |
 | 61 | `SKIPKIDS` | vals | – | `flow.skipKids`. |

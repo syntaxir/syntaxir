@@ -45,6 +45,18 @@ func TestWalksTurnHotInCharacters(t *testing.T) {
 			return len(p.scanCold) > 0 && p.scanCold[0].hot
 		}},
 	} {
+		// A walk shorter than the span leaves the site as it is, however many bytes it has: a later walk
+		// below its end is not hot.
+		if c.name == "run site" {
+			p := &Parser{Expectations: true}
+			p.setSource(in, sxirinput.CodePoints)
+			p.Pos = (c.span + 1) * len("日")
+			c.walk(p, 2*len("日"))
+			c.walk(p, 0)
+			if c.hot(p) {
+				t.Errorf("%s: a walk of %d characters below the end of one of %d turns the site hot", c.name, c.span+1, c.span-1)
+			}
+		}
 		for _, chars := range []int{c.span - 1, c.span} {
 			p := &Parser{Expectations: true}
 			p.setSource(in, sxirinput.CodePoints)

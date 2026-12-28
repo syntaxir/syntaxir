@@ -496,7 +496,7 @@ without limit controls counts no units.
 |:--|:--|
 | A call of a rule: every call, one that the memo or a growing seed answers included, a call of a value-free twin, the entry of the parse into its start rule and each step of a growing left-recursive rule that evaluates the rule's body | 1 |
 | The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
-| The key of a walk of a [run site](#run-sites) keyed by variables that takes a record (below) | The units of the key, counted as those of a call, but at most the bound of the record (below) |
+| A walk of a [skip run](#skip-runs) or a [run site](#run-sites) that takes a record | The units of the site's key, counted as those of a call, and at least 1, but at most the bound of the record (below) |
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list or a tuple and each byte of a string that it builds |
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
@@ -520,49 +520,75 @@ input without advancing counts nothing. Input that the parse advances over
 again after backtracking counts again, each time a terminal advances over it.
 A walk of a [skip run](#skip-runs), a [run site](#run-sites) or a [scan
 site](#scan-sites) that takes the rest of the walk from a record neither
-performs nor counts the iterations and the input that it skips. Likewise, a
+performs nor counts the iterations and the input that it skips; the take itself
+is an event of a skip run and a run site (below). A
 repetition of a [Document](documents.md) parse that resumes a recorded run
 ([Runs](documents.md#reuse-model)) neither performs nor counts the elements
-that it reuses. A level of an Operators Rule that takes the settled outcome or
+that it reuses, and resuming the run is no event. A level of an Operators Rule that takes the settled outcome or
 the failure of a right operand that the carry of its evaluation holds
 ([Expressions That Repeat Cost](#expressions-that-repeat-cost)) neither performs
 nor counts the events of the `skip`, the operator parts or the right operand
 that it takes. Taking it is not a reuse of a stored result: the insertions
 copied into the carried attempt and its entries of recovered errors count once,
 where the level that evaluated the operator parts stores the attempt, and
-applying the attempt records them as the application of any attempt does. The key of a
-walk of a run site is counted only by a walk that takes a record, once, when it
-takes it: a lookup that finds none counts nothing. It counts at most the bound
-of the record, which bounds from below what a walk from the record's position
-counts when it evaluates the rest instead. The record of the position where the
-last iteration failed or matched nothing has bound 0, as that iteration may
-count nothing. The record of a position whose iteration matched, and after which
-the walk went on at a next position, has bound 1 plus the lesser of the units
-of the key at that next position and the bound of its record, whether the walk
-evaluated the rest from there or took that record: such an iteration counts at
-least one unit, since it advances by a terminal or a call, and a walk that
-evaluates it then evaluates the rest from the next position too, counting at
-least that bound, or takes the record there, counting the key at the next
-position but at most that bound. A segment of iterations that a `Document` run
-reuses counts one for each of its iterations in place of the 1. A walk that
-takes a record therefore never counts more than one that evaluates the same
-rest, in any parse, even where the element binds a variable of the key, so that
-the key at a later position is shorter.
+applying the attempt records them as the application of any attempt does.
+
+A walk of a skip run or a run site that takes a record counts for the take,
+once, in every kind of parse: min(max(1, K), B) units, where K is the units of
+the key of the site at the position of the record, 0 for a site without a key,
+and B is the **bound** of the record. A lookup that finds no record counts
+nothing. The bound is a lower bound of what a walk from the record's position
+counts when it evaluates the rest instead:
+
+- B is 0 for the record of the position where the walk ended: at an iteration
+  that failed, or at one that matched the empty string. Such an iteration may
+  count nothing, so the take of a record with no other iteration left counts
+  nothing, whatever its evaluation counted. An iteration that matched the empty
+  string still counts toward the minimum of the repetition.
+- B is 1 + min(max(1, K′), B′) for the record of a position whose iteration
+  advanced and after which the walk went on at a next position, where K′ is the
+  units of the key there and B′ the bound of the record there.
+
+The bound does not depend on how the walk that made the record got its
+iterations. One that it took from another record or that a
+[Document](documents.md) run resumed adds what an evaluated one adds: 1 where it
+advanced and 0 where it matched the empty string. A run is resumed only at a site
+without a key, since its element reads no variable
+([Reuse Model](documents.md#reuse-model)), so for k resumed iterations that
+advanced a record may keep k + min(max(1, K′), B′) in place of the bound: a take
+there counts 1 with either, or 0 where nothing is left.
+
+An iteration that advances does so by a terminal, by a call or by a walk inside
+it that takes a record with an iteration that advanced, and each of them counts
+at least one unit. A walk that evaluates the iteration then evaluates the rest
+from the next position too, counting at least B′, or takes the record there,
+counting min(max(1, K′), B′). So a walk that takes a record counts at most what a
+walk that evaluates the same rest counts in a parse that resumes no run: also where
+the element binds a variable of the key, so that the key at a later position is
+shorter, and where the iterations of a keyed site advance only by the records of
+sites inside it. The bound is at most the number of iterations that the take
+skips and that advanced, and it is that number where the key is the same all along
+the walk and has at least as many units.
+
+Resuming a recorded run of a Document is not a take: it counts nothing, whether
+or not the walk then takes a record. A walk of a scan site counts nothing for the
+record that it takes, since its terminals have advanced over the 16 characters
+after which it looks one up ([Scan Sites](#scan-sites)).
 
 Every other piece of work is at most a constant of the grammar for each event,
 so it counts nothing:
 
 - the evaluations of rule bodies, which follow calls and steps of growths;
 - the iterations of repetitions: each iteration but the last advances the
-  position, by a terminal or a call, or ends the walk by taking a record, and
-  the last one happens once each time the repetition is entered;
+  position, by a terminal, a call or a take that skips an iteration that
+  advanced, or ends the walk by taking a record, and the last one happens once each time the repetition is entered;
 - the operators of an Operators Rule, tried and applied at most a constant of
   the grammar times for each operand;
 - the retries of alternatives, the tests of the next character by which a
   parser skips an alternative, the entries of lookaheads, cuts and `#atomic`
   frames;
 - the lookups and records of skip runs, run sites and scan sites, other than
-  the key of a walk that takes a record;
+  the takes of skip runs and run sites;
 - finding and keeping the results of left-recursion contexts and the steps of
   growths, with their dependencies, taking the steps that a context keeps,
   one at a time or as a run, instead of evaluating the body, and comparing
@@ -1280,8 +1306,9 @@ missing-token insertion keeps no slots.
 A walk counts the [compute units](#compute-units) of the events of its
 iterations and nothing for the site: looking up a slot, marking it, recording
 it with its expectations, keeping the expectations of an iteration and storing
-or taking a record count no unit, and a walk that takes a record counts none
-for the iterations and the input that it skips.
+a record count no unit. A walk that takes a record counts the units of the take
+([Compute Units](#compute-units)), and none for the iterations and the input that
+it skips.
 
 Per site and lookahead state, the element of a site is evaluated at each
 position at most once while its slot is fresh and once more before it is
@@ -1400,18 +1427,19 @@ Besides what a record of a skip-run site holds, it holds
 - the errors that the rest of the walk recovered: a walk that reuses the
   record recovers them again, as a memoized result does.
 
-An implementation may keep records only once the walks of a site have shown
-that they restart. One way: the site keeps the furthest position that its
-walks of a minimum length (a constant) reached, and keeps records from the
-first walk that begins below that position and walks at least that constant
-length of input below it. Until then the site is an ordinary repetition. Each
-walk then costs its length, of which the part below the furthest position is
-shorter than the constant, so the walks of the site cost in total at most the
-input length plus the constant for each walk, however the walks alternate
-between positions. A site whose walks never go back, as a list that a parse
-reads once, keeps nothing. A parse of an [incremental document](documents.md)
-is the exception: there every site keeps records from the start of the parse
-(below).
+A site keeps records only once its walks have shown that they restart. When
+that happens is normative, as a walk that takes a record counts for it
+([Compute Units](#compute-units)): the site keeps the furthest position that
+its matching walks of at least 64 characters reached, separately in each
+lookahead state, and turns **hot** when a walk matches that began below that
+position and walked at least 64 characters below it. Its walks that begin after
+that keep records. Until then the site is an ordinary repetition. Each walk
+then costs its length, of which the part below the furthest position is shorter
+than the constant, so the walks of the site cost in total at most the input
+length plus the constant for each walk, however the walks alternate between
+positions. A site whose walks never go back, as a list that a parse reads once,
+keeps nothing. A parse of an [incremental document](documents.md) is the
+exception: there every site keeps records from the start of the parse (below).
 Under [compute limits](#cancellation-and-compute-limits), testing whether a
 site keeps records and noting the end of a walk at a site that does not yet
 keep them are free, as marking a slot is.

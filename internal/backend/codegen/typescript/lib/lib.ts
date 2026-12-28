@@ -2830,12 +2830,13 @@ interface SkipRecord {
   starts: StartBuf | null;
   si: number;
   // rest bounds from below what a walk from the position that evaluates the rest instead counts, at
-  // most 2^32 - 1: what a walk that takes the record counts its key against (skipHit). The failed
-  // iteration that ends a walk counts nothing, so its record has 0; an evaluated iteration counts at
-  // least one unit, and the walk then goes on at the next position, where it evaluates the rest too
-  // or takes the record there with that position's key, so its record has 1 plus the lesser of that
-  // key's units and the next record's rest (restAfter). A segment of a Document run counts its
-  // iterations, one for each.
+  // most 2^32 - 1: the most that a walk that takes the record counts (skipHit). The iteration that
+  // ends a walk, which failed or matched the empty string, may count nothing, so its record has 0;
+  // any other iteration counts at least one unit, for a terminal, a call or a take that advances, and
+  // the walk then goes on at the next position, where it evaluates the rest too or takes the record
+  // there, so its record has 1 plus the lesser of what a take there counts at most (takeBound) and
+  // the next record's rest (restAfter). A segment of a Document run counts its iterations, one for
+  // each that did not match the empty string.
   rest: number;
   // iters is the number of iterations of the rest of the walk from the position, from which a walk that
   // takes the record before it has the minimum of its site tells whether it reaches it (skipTaken). The
@@ -2845,10 +2846,10 @@ interface SkipRecord {
 }
 
 // restAfter returns the rest (SkipRecord.rest) of the record of a position whose n iterations end at
-// the position of next, whose key has key units (keyBound): n plus the lesser of key and next's rest,
-// at most 2^32 - 1.
-function restAfter(next: SkipRecord, n: number, key: number): number {
-  return Math.min(n + Math.min(key, next.rest), 0xffffffff);
+// the position of next, of which a take counts at most bound (takeBound): n plus the lesser of bound
+// and next's rest, at most 2^32 - 1.
+function restAfter(next: SkipRecord, n: number, bound: number): number {
+  return Math.min(n + Math.min(bound, next.rest), 0xffffffff);
 }
 
 // IterElem is an iteration that a walk of a Document parse collected: its start, the input range
@@ -3127,8 +3128,8 @@ class SkipWalk {
   savedLow = 0;
   savedExamined = 0;
   hit: SkipRecord | null = null;
-  // hitKey is the units of the key that the walk took hit with (keyBound).
-  hitKey = 0;
+  // hitBound is the most that the walk counted for the record hit that it took (takeBound).
+  hitBound = 0;
   // build reports that the walk collects the values of its iterations in vals; placed reports that
   // the end of the walk placed its list in buf from lo on, so that the records share it.
   build = false;
@@ -4723,14 +4724,13 @@ export class Parser {
     this.walkBegin(site, build, key);
   }
 
-  // keyBound returns the units of the key with the values vals of a position of the walk in use,
-  // which a walk that takes the position's record counts at most (SkipRecord.rest): one for each
-  // variable, and one for each byte of the UTF-8 encoding of each string value among them. A parse
-  // without limit controls counts no key, and a site free of the environment has none: no bound,
-  // Infinity, for them.
-  keyBound(vals: Value[] | null): number {
-    if (this.control === null || vals === null || this.walk().key === null) {
-      return Infinity;
+  // takeBound returns the most that a walk that takes the record of a position whose key has the values
+  // vals counts, whatever the record holds: the units of the key, one for each variable and one for
+  // each byte of the UTF-8 encoding of each string value among them, and 1 where the key has none, as
+  // at a site without a key. The record's own bound (SkipRecord.rest) can make it less.
+  takeBound(vals: Value[] | null): number {
+    if (this.control === null || vals === null) {
+      return 1;
     }
     let n = vals.length;
     for (const v of vals) {
@@ -4738,7 +4738,7 @@ export class Parser {
         n += utf8Len(v);
       }
     }
-    return n;
+    return Math.max(1, n);
   }
 
   walkBegin(site: number, build: boolean, key: RunKey | null): void {
@@ -4833,12 +4833,12 @@ export class Parser {
     if (r === undefined || (w.build && !r.list)) {
       return false;
     }
-    w.hitKey = this.keyBound(k.vals);
-    if (w.hitKey !== Infinity) {
-      // A walk that takes a record counts its key, but no more than the record's bound on what a
-      // walk that evaluates the rest instead counts (SkipRecord.rest, spec/runtime/parsing.md,
-      // Compute Units).
-      this.unitsSized(Math.min(w.hitKey, r.rest));
+    w.hitBound = this.takeBound(k.vals);
+    if (this.control !== null) {
+      // A walk that takes a record counts its key, and at least one unit, but no more than the
+      // record's bound on what a walk that evaluates the rest instead counts (SkipRecord.rest,
+      // spec/runtime/parsing.md, Compute Units).
+      this.unitsSized(Math.min(w.hitBound, r.rest));
     }
     this.documentTouch(r.examined);
     this.documentTouchFrom(r.from);
@@ -4983,21 +4983,23 @@ export class Parser {
       this.placeStarts(w, hit);
     }
     let next = hit;
-    // nextKey is the units of the key of the position of next (keyBound); a segment, whose key no walk
-    // looks up, has no bound.
-    let nextKey = hit !== null ? w.hitKey : 0;
+    // nextBound is the bound of a take of next (takeBound); a segment, whose record no walk looks up,
+    // has none.
+    let nextBound = hit !== null ? w.hitBound : 0;
     if (next === null && n > 0) {
       // The last iteration failed or matched nothing: the walk ended at its start. A segment that a
       // Document run reused last ends the walk where its last iteration ended.
       const v = vs[--n]!;
-      next = { end: v.seg ? v.end : v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: v.seg ? v.n : 0, iters: v.seg ? v.n : w.empty ? 1 : 0 };
+      // An iteration of a segment that matched the empty string, the last of the walk, may count nothing.
+      const empty = v.seg && w.starts[w.starts.length - 1]!.start === v.end;
+      next = { end: v.seg ? v.end : v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: v.seg ? v.n - (empty ? 1 : 0) : 0, iters: v.seg ? v.n : w.empty ? 1 : 0 };
       this.skipLink(w, next, v, null);
       if (!v.seg) this.skipPut(v.pos, v.key, next);
-      nextKey = v.seg ? Infinity : this.keyBound(v.key.vals);
+      nextBound = v.seg ? Infinity : this.takeBound(v.key.vals);
     }
     for (let i = n - 1; i >= 0; i--) {
       const v = vs[i]!;
-      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: restAfter(next!, v.n, nextKey), iters: next!.iters + v.n };
+      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: restAfter(next!, v.n, nextBound), iters: next!.iters + v.n };
       if (v.far > r.far) {
         r.far = v.far;
         r.exp = v.exp;
@@ -5007,7 +5009,7 @@ export class Parser {
       this.skipLink(w, r, v, next!.errs);
       if (!v.seg) this.skipPut(v.pos, v.key, r);
       next = r;
-      nextKey = v.seg ? Infinity : this.keyBound(v.key.vals);
+      nextBound = v.seg ? Infinity : this.takeBound(v.key.vals);
     }
     truncate(vs, 0);
   }

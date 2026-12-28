@@ -69,12 +69,13 @@ type skipRecord struct {
 	// it.
 	doc uint32
 	// rest bounds from below what a walk from the position that evaluates the rest instead counts, at
-	// most math.MaxUint32: what a walk that takes the record counts its key against (SkipHit). The
-	// failed iteration that ends a walk counts nothing, so its record has 0; an evaluated iteration
-	// counts at least one unit, and the walk then goes on at the next position, where it evaluates
-	// the rest too or takes the record there with that position's key, so its record has 1 plus the
-	// lesser of that key's units and the next record's rest (restAfter). A segment of a Document run
-	// counts its iterations, one for each.
+	// most math.MaxUint32: the most that a walk that takes the record counts (SkipHit). The iteration
+	// that ends a walk, which failed or matched the empty string, may count nothing, so its record has
+	// 0; any other iteration counts at least one unit, for a terminal, a call or a take that advances,
+	// and the walk then goes on at the next position, where it evaluates the rest too or takes the
+	// record there, so its record has 1 plus the lesser of what a take there counts at most (takeBound)
+	// and the next record's rest (restAfter). A segment of a Document run counts its iterations, one for
+	// each that did not match the empty string.
 	rest uint32
 	// iters is the number of iterations of the rest of the walk from the position, at most
 	// math.MaxUint32, from which a walk that takes the record before it has the minimum of its site
@@ -114,10 +115,10 @@ var (
 )
 
 // restAfter returns the rest (skipRecord.rest) of the record of a position whose n iterations end at
-// the position of next, whose key has key units (keyBound): n plus the lesser of key and next's rest,
-// at most math.MaxUint32.
-func restAfter(next skipRecord, n int, key uint64) uint32 {
-	return uint32(min(uint64(n)+min(key, uint64(next.rest)), math.MaxUint32))
+// the position of next, of which a take counts at most bound (takeBound): n plus the lesser of bound and
+// next's rest, at most math.MaxUint32.
+func restAfter(next skipRecord, n int, bound uint64) uint32 {
+	return uint32(min(uint64(n)+min(bound, uint64(next.rest)), math.MaxUint32))
 }
 
 // itersAfter returns the iterations (skipRecord.iters) of the record of a position whose n iterations
