@@ -301,6 +301,9 @@ mg_res_unlock() { exec 8>&-; }
 #   to its plan;
 # - alone: a timed run (exclusive) or a rerun alone starts only with no holder at all, and no job starts beside one;
 # - window: no job but a timed one starts while a measurement window is open (benchwindow.sh).
+# - disk: no job starts while a disk that the jobs write to has less free than SXIR_DISK_FLOOR_GB (default 60 GiB; 0
+#   turns the rule off). A full disk fails every running job, and looks to the memory guards like a memory shortage.
+#   The rule holds on a machine with a queue only (SXIR_AGENT_STATE): a CI runner has less disk than that.
 # The light reserves of the plan (SXIR_MEM_LIGHT_RESERVE_GB, SXIR_CPU_LIGHT_RESERVE) bound only how much one heavy job
 # may plan (hack/memguard.sh plan); they hold nothing back at admission.
 
@@ -365,6 +368,26 @@ mg_res_window() {
   [ -n "$lim" ] && [ "$(date +%s)" -lt "$lim" ]
 }
 
+# mg_res_disk returns 0 with the reason in mg_res_why while the free disk space is below SXIR_DISK_FLOOR_GB: on the disk
+# of the queue's state, of the Go build cache (GOCACHE, or the home directory, which holds its default) or of TMPDIR.
+# Free space that cannot be read refuses too, since nothing then shows that a job has room.
+mg_res_disk() {
+  local floor=${SXIR_DISK_FLOOR_GB:-60} free dirs=("$SXIR_MEM_DIR") p
+  [ -n "${SXIR_AGENT_STATE:-}" ] || return 1
+  case $floor in '' | *[!0-9]*) mg_die "SXIR_DISK_FLOOR_GB must be a whole number of GiB, not '$floor'" ;; esac
+  [ "$floor" -gt 0 ] || return 1
+  for p in "${GOCACHE:-${HOME:-}}" "${TMPDIR:-/tmp}"; do [ ! -d "$p" ] || dirs+=("$p"); done
+  free=$(df -Pk "${dirs[@]}" 2>/dev/null | awk 'NR > 1 { for (i = NF; i > 1; i--) if ($i ~ /%$/) break
+    if (i > 1) { v = $(i - 1); if (!n++ || v < m) m = v } } END { if (n) printf "%d", m }') || free=
+  if [ -z "$free" ]; then
+    mg_res_why="the free disk space cannot be read (df ${dirs[*]})"
+  elif [ "$free" -lt $((floor * 1048576)) ]; then
+    mg_res_why="the disk has $((free / 1048576)) GiB free, less than the $floor GiB that a job needs to start (SXIR_DISK_FLOOR_GB)"
+  else
+    return 1
+  fi
+}
+
 # mg_res_admit makes the reservation of this job under the reservation lock: the planned memory (mg_res_bytes) and
 # a CPU share (mg_cpu), when the safety rules above allow them now. It returns 0 when the job holds the reservation
 # (reserve/holders/<pid>: "<pid> <bytes> <threads> <tag> <class> <start>"; reserve/times/<pid>: "<admitted>
@@ -372,6 +395,8 @@ mg_res_window() {
 mg_res_admit() {
   local d=$SXIR_MEM_DIR/reserve n=$$ me used cpus holders alone free need want rcl
   rcl=${mg_res_class:-$mg_plan_class}
+  mg_res_why= mg_res_short=
+  if mg_res_disk; then mg_res_short=1; return 1; fi
   mg_res_lock
   mg_res_snap
   me=${mg_ps_start[$n]:-}
@@ -550,10 +575,11 @@ mg_q_forget() {
 # mg_q_wait waits, holding nothing, until the job is released and its reservation admitted (mg_res_admit). It polls
 # every SXIR_QUEUE_POLL seconds (default 1), and five times slower after a refusal under the standing release, so that
 # many light jobs that do not fit do not keep the reservation lock busy. Between polls it returns 143 when the caller's
-# TERM handler set mg_q_term. It says once that it waits for the dispatcher, and why when a release was refused.
+# TERM handler set mg_q_term. A job that the free disk space refused starts the trim of the build cache (sxir_cache_trim
+# of the queue scripts' lib.sh, when the caller sourced it), at most once a minute. It says once that it waits for the dispatcher, and why when a release was refused.
 mg_q_term=
 mg_q_wait() {
-  local said= own nap poll=${SXIR_QUEUE_POLL:-1}
+  local said= own nap trimmed= poll=${SXIR_QUEUE_POLL:-1}
   case $poll in '' | *[!0-9.]* | *.*.* | .*) mg_die "SXIR_QUEUE_POLL must be a number of seconds, not '$poll'" ;; esac
   while :; do
     [ -z "$mg_q_term" ] || return 143
@@ -571,6 +597,10 @@ mg_q_wait() {
         return 0
       fi
       mg_q_refused
+      if [ -n "$mg_res_short" ] && [ $((SECONDS - ${trimmed:--60})) -ge 60 ] && declare -F sxir_cache_trim > /dev/null; then
+        trimmed=$SECONDS
+        sxir_cache_trim
+      fi
       [ -n "$own" ] || nap=$(awk -v p="$poll" 'BEGIN { print p * 5 }')
     elif [ -z "$said" ]; then
       echo "${0##*/}: queued as $mg_q_seq; waits for its release by the dispatcher (queue-status.sh)" >&2

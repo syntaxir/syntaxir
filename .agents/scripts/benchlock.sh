@@ -151,7 +151,11 @@ on_term() {
 trap on_term TERM INT HUP
 # The job registers as pending (hack/memguard-lib.sh mg_q_register) and waits for its release by the dispatcher.
 seq=nested
-if [ -z "$nested" ]; then mg_q_register benchlock "$@"; seq=$mg_q_seq; fi
+if [ -z "$nested" ]; then
+  [ "$class" = exclusive ] || sxir_cache_trim
+  mg_q_register benchlock "$@"
+  seq=$mg_q_seq
+fi
 recline="state=queued seq=$seq class=$class tag=$tag wrapper=$$ cwd=$PWD start=$(date +%FT%T) cmd=$*"
 printf '%s\n' "$recline" > "$rec"
 # A wrapper is live only if its PID still runs this script with its own tag: PIDs are reused.
