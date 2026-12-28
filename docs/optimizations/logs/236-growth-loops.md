@@ -14,17 +14,16 @@ general growth of the library: a framed evaluation of the leader's body for each
 own frame, and the left call answered by a lookup of the growth in progress
 ([design record 103](../../design/records/103-growth-loops.md)).
 
-The setting `growth-loops` makes the build mark such leaders, and the plan of the generated Go recognizer and typed
-tables gives each a growth-loop function: the leader's body in a loop, with the step rules lowered in place and the left
-call read from the current result ([Growth Loops](../mechanisms/M223-growth-loops.md)). The leader's call keeps its
-memo door and runs the loop in place of the growth when the parse takes direct calls.
+The setting `growth-loops` makes the build mark such leaders, and the plan of the generated Go tables gives each a
+growth-loop function: the leader's body in a loop, with the step rules lowered in place and the left call read from the
+current result. In the Node table each evaluation made in place has a frame of the runtime
+([Growth Loops](../mechanisms/M223-growth-loops.md)). The leader's call keeps its memo door and runs the loop in place of the growth when the parse takes direct calls.
 
 ## Applicability
 
 | Execution profile | Status | Reason |
 |:--|:--|:--|
-| Generated Go recognizer and typed parses | Partial | Leaders of the step shape whose body reaches no recovery and no binding |
-| Generated Go Node parses | Not applied | The Node table refuses its loop functions, which keep the elements of their nodes in value variables; they grow every leader |
+| Generated Go recognizer, typed and Node parses | Partial | Leaders of the step shape whose body reaches no recovery and no binding |
 | Documents, observed parses, parses that insert missing tokens | Not applied | They take the growth, as for `direct-left-calls` |
 | Closure engine, VMs, TypeScript | Not applicable | Not built yet; they grow every leader |
 

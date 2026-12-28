@@ -117,14 +117,16 @@ leader needs the growth as a loop, with a typed local for the seed. The growth l
 
 ### Eligible Leaders
 
-A leader L is **loop-eligible** when it has the shape of mechanism M180 (design record 083, Mechanism C, and
-`DecideSteps` of the elaboration), with the inline form that record 098
-adds:
+A leader L is **loop-eligible** when it has the shape of mechanism M180 (design record 083, Mechanism C), with the
+inline form that record 098 adds. One analysis of the Core IR, `core.Module.GrowthShapes`, decides the shape for M180,
+for this loop and for the fast tier of record 098, so the three cannot disagree on it; each adds only the conditions of
+its own. The shape is:
 
 - L is a leader, reads no variables, is not nullable, is not an Operators Rule, and its body is a choice.
 - Each alternative of the body is one of these:
   - a **step alternative**: a call at level 0 of a step rule Bi, possibly captured, or (inline form) a sequence whose
-    first item is the left call of L at level 0, possibly captured. A step rule is not memoized in an ordinary parse,
+    first item is the left call of L at level 0, possibly captured; the sequence as a whole may be captured too, since
+    the capture reads the value of the step and not the growing result. A step rule is not memoized in an ordinary parse,
     is no leader, reads no variables, is called from that alternative only, and its body is such a sequence. The rest
     of the sequence, its **suffix**, makes no left call that reaches L.
   - a **base alternative**: an expression none of whose left calls reaches L.
@@ -136,6 +138,9 @@ uses; a parse that inserts missing tokens keeps the growth ([Parses That Keep th
 A cut in L's body, in a suffix or in a base alternative, needs no condition: the loop evaluates the body's own choice,
 so a cut that commits the choice in a step ends that step as it ends the growth's step. A step rule that is also a start
 rule needs no condition either: its own function, kept for the fallback, serves a parse that enters it as its start rule.
+The order of the declarations does matter: the leader of a cycle is its first declared rule. A grammar that declares the
+step rule before the rule of the choice makes the step rule the leader, whose body is a sequence and no choice, and
+such a cycle keeps the growth.
 
 ### The Loop
 
@@ -257,7 +262,7 @@ each step of a growth. A few additions, compare-and-branch pairs and nesting upd
   entered fewer levels because it left out the entries of L's body and of the step rules.
 - **Memory.** The count follows the storage taken into use, which depends on the generated artifact
   ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)). The loop takes no growth record and no seed
-  identity; the memo entry of the leader is stored as before. So `Memory` falls by the growth records of the eligible
+  identity, and its framed form takes the frames of the growth's evaluations and no other; the memo entry of the leader is stored as before. So `Memory` falls by the growth records of the eligible
   leaders, by an amount that depends on the backend, and nothing new is counted: the loop's locals live in the
   function's own frame, counted as the frames of any function are on that backend. A parse that fails `LimitMemory`
   near the limit may therefore succeed with the loop, which the specification allows for any change of the artifact.
@@ -298,7 +303,7 @@ flowchart LR
   fallback, as the plan already holds a framed body in place of a refused flat function. The step rules keep their
   functions for the fallback.
 - **Flow stage.** `flowlower` lowers the loop from L's body with the step rules inlined, which needs five Flow
-  operations: the step of a growth (one unit and a check, `flow.growStep`), the units and check of a call made in
+  operations, and three more in the Node table ([Stage 2 as Implemented](#stage-2-as-implemented)): the step of a growth (one unit and a check, `flow.growStep`), the units and check of a call made in
   place (`flow.callUnits`, for an inlined step rule, and `flow.leftRead`, for the left read), and a rule's nesting level
   taken and given back in place (`flow.enterRule`, `flow.leaveRule`). The left read is `flow.leftRead` of L followed by
   a branch on whether there is a current result. The loop's locals are ordinary registers. The verifier accepts the
@@ -342,8 +347,6 @@ All backends, in two stages:
    row is measured, and where record 102 types the current result.
 2. **The engines (closures, recursive and iterative VM) and TypeScript**, with the door in the engine state and in the
    TypeScript runtime. The Flow function is the same; each runtime gains the choice between the loop and the growth.
-   On the heap-stack form of TypeScript, the loop's locals are part of a resumable function's state, as any locals
-   are.
 
 Until stage 2 lands, the registry lists the mechanism as partial on the Go backends only. One Flow form for every
 backend keeps the conformance of units across backends a property of one lowering rather than of several.
@@ -355,8 +358,10 @@ backend keeps the conformance of units across backends a property of one lowerin
   fallback.
 - **Record 098.** Its growth loop for the fast tier is this loop
   without the expectations and the nesting entries, which the fast tier leaves to its bail-outs. Its Lemmas A1 and A2
-  and Theorem A are facts 1 and 2 and the induction above. When the fast tier is built, it prints this Flow function with
-  its own target instead of lowering the loop again.
+  and Theorem A are facts 1 and 2 and the induction above. The two share the shape
+  ([Eligible Leaders](#eligible-leaders)), not the function: the fast tier prints its own loop, for `Recognize` only,
+  since it leaves out events that this function makes. A fast tier that builds values would take this Flow function
+  under a target of its own instead of a second lowering of the values.
 - **[Record 102](102-typed-lowering.md).** Its boundary at framed bodies is why the typed left-recursive row needs the
   loop. With the loop, the leader is a local function behind a memo door, which record 102's selection handles as it
   handles any memoized rule.
@@ -403,17 +408,24 @@ stays exact on every grammar.
 
 - **Plan.** The plan keeps the leader's own function and adds the growth-loop function beside it under a use of its
   own; the leader's row holds both, and the call runs the loop when the parse takes direct calls and the row has one. A
-  loop function that the plan refuses is dropped rather than replaced, since the leader's own function is the fallback.
-- **Node table.** The local functions of the Node table hold no values, so its loop function is refused as a flat
-  function that holds values is. Its loop keeps the elements of the nodes in value variables, and no grammar tried, a
-  hidden leader whose items are all discarded included, keeps a Node loop: Go Node parses grow every leader, and the
-  registry lists the setting for the recognizer and typed Go only. Values in the Node table's loop need a framed form
-  of the loop function.
+  loop function has two forms. The local form keeps the captures of L and of its step rules in variables. Where the
+  table refuses it, the plan takes the framed form, if the table can give L and each of its step rules a frame. A loop
+  that neither form can hold is dropped, since the leader's own function is the fallback.
+- **Node table.** Actions and node values of the Node runtime read their captures from a frame of the runtime, and a
+  local function of its table holds no values, so its loops take the framed form. The form is the same loop with an
+  **activation** around each evaluation that the loop makes in place, of L's body and of a step rule's: `flow.openRule`
+  takes a frame and the marks of the capture trail as an invocation does, after the units and before the nesting level;
+  `flow.finishRule` finishes the rule's value from the frame and gives both back; `flow.dropRule` gives them back for an
+  evaluation that fails. So each frame, trail entry and finish of the growth is made at its point, and Theorem 3 covers
+  the form with the frames as part of the state. What the framed loop saves is the growth record, the generic call of
+  the step rule and the lookup of the left call; it saves neither frames nor finishes. In both
+  forms the loop is one function: no part of L's or a step rule's body is outlined from it, since the left calls read
+  its variables.
 - **Memory limit.** The outcome of a parse under a `Memory` limit may differ with the setting on, as
   [Memory and the Nesting Limit](#memory-and-the-nesting-limit) allows, since the loop takes no growth record. The
   generator tests compare values, errors, units, compute limits, nesting limits, expectations, both position units,
   observed parses and Documents, and leave the `Memory` limit untested.
-- **Door tests.** Mutants of the five operations' units and of the record's listed shapes each change a parse; a call
+- **Door tests.** Mutants of the operations' units and of the record's listed shapes each change a parse; a call
   protocol that never runs the loop leaves them all unnoticed, which fails the mutant test. A protocol that runs the
   loop in a Document parse, the only parse with a growth-loop table that takes no direct calls, changes no parse of
   the test grammars, before or after an edit: that part of the door is not tested. It stays, since Theorem 3 does not
@@ -478,7 +490,7 @@ Proposed for stage 2 and after:
   equal-units corpus and the conformance cases of left recursion, in both position units, with `Compute` sweeps,
   `Depth` sweeps and expectations;
 - grammars with a `#recover` reached from a suffix and from a base alternative, a cut in a step alternative, a base
-  alternative that comes first, a step rule that is a start rule, and a leader called inside another leader's growth
+  alternative that comes first, a step rule that is a start rule, a step alternative captured as a whole, and a leader called inside another leader's growth
   at the same position;
 - the mutants above, and a mutant that folds the three units at a step's head into one check;
 - Document, observed and inserting parses, which must take the fallback;

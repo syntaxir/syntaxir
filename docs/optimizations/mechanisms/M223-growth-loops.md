@@ -24,9 +24,9 @@ calls of step rules Bi (each called only there, no leader, memoized only by Docu
 a step in place), or bases that make no left call reaching L. Neither L nor any Bi holds a recovery, a `#missing`
 literal, a predicate, a binding or a `#stream` repetition.
 
-The plan of a table that asks for growth loops gives each marked leader a growth-loop function, a local function
-lowered at the Flow stage ([Growth Loops](../../../spec/flow-ir/lowering.md#growth-loops)), beside the leader's own
-function, which the other parses keep. The function evaluates the growth from the failure: each iteration counts the
+The plan of a table that asks for growth loops gives each marked leader a growth-loop function, lowered at
+the Flow stage ([Growth Loops](../../../spec/flow-ir/lowering.md#growth-loops)), beside the leader's own function, which
+the other parses keep. The function evaluates the growth from the failure: each iteration counts the
 step of the growth, takes L's nesting level and evaluates L's body with the calls of the Bi in place and the left calls
 answered from the current result, and the loop stops at the first step that fails or ends no further than the current
 result. Each inlined Bi counts the units of its call and takes its own nesting level, so every event of the growth's
@@ -34,15 +34,20 @@ evaluation of the body is made in the same order with the same checks, and the v
 units and the points where a limit stops the parse are those of the growth
 ([Growth Loop](../../../spec/proofs/left-recursion.md#theorem-3-growth-loop)).
 
+In the recognizer and typed tables the function is local: the captures of L and of the Bi are its variables. The Node
+table, whose actions and values read their captures from a frame of the runtime, takes the framed form: the same loop,
+which opens and closes such a frame around each evaluation that it makes in place, as an invocation does.
+
 The leader's call keeps its door: the memo lookup, the isolation of expectations, the left-recursion context and the
 store of the result. Only the growth inside it becomes the loop, when the parse takes direct calls: not a Document, not
 observed, and inserting no missing tokens. The other parses grow the leader.
 
 ## Scope
 
-The generated Go recognizer and typed Go. The Node table plans a growth-loop function too, but refuses it as it refuses
-a flat function that holds values: its loop keeps the elements of the nodes in value variables, and no grammar tried,
-a hidden leader whose items are all discarded included, keeps a Node loop. Go Node parses grow every leader.
+The three tables of generated Go: recognizer, typed and Node. In the Node table the loop saves the growth record, the
+generic call of a step rule and the lookup of the left call, and keeps the frame and the finish of every evaluation.
+The leader of a cycle is its first declared rule, so a grammar that declares a step rule before the rule of the choice
+keeps the growth.
 A loop is not planned when a rule that L's body reaches can recover errors, which the growth takes as the list of each
 adopted step. The engines, the VMs and TypeScript grow every leader.
 
@@ -59,8 +64,9 @@ Record [236](../logs/236-growth-loops.md) introduces the setting. The design is
 [design record 103](../../design/records/103-growth-loops.md).
 
 The elaboration decides the leaders, the flow plan adds the function under a use of its own, the Flow lowering lowers it
-with the operations `flow.growStep`, `flow.callUnits`, `flow.leftRead`, `flow.enterRule` and `flow.leaveRule`, and the
-Go printer prints it into the leader's row, which the library's calls run in place of the growth.
+with the operations `flow.growStep`, `flow.callUnits`, `flow.leftRead`, `flow.enterRule` and `flow.leaveRule`, and in
+the framed form `flow.openRule`, `flow.finishRule` and `flow.dropRule`, and the Go printer prints it into the leader's
+row, which the library's calls run in place of the growth.
 
 Related mechanisms: [Direct Left-Recursion Steps](M180-direct-left-recursion-steps.md),
 [Left-Recursion Growth State](M060-left-recursion-growth.md).
