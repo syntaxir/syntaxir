@@ -53,7 +53,11 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 	// growth of a case keeps the records, and with them those seeds, where they are.
 	m.p.gamma = make([]growRec, 0, 64)
 	for i, cr := range cfg.CtxRules {
-		m.ctxRules = append(m.ctxRules, &Rule{Id: i, Cycle: int32(cr.Cycle), Leader: cr.Leader})
+		m.ctxRules = append(m.ctxRules, &Rule{Id: i, Cycle: int32(cr.Cycle), Leader: cr.Leader,
+			Missing: i < len(cfg.MissingRules) && cfg.MissingRules[i]})
+	}
+	if cfg.Missing {
+		m.p.missing = &missingState{limit: 1 << 30}
 	}
 	numberLeaders(m.ctxRules)
 	if maxGrowthBits != ref.CtxGrowthBits {
@@ -96,7 +100,7 @@ func (m *ctxMachine) Call(o *code.Op, args []any) []any {
 	if silent, ok := m.regs[exec.Silent].(int64); ok {
 		p.Silent = int(silent)
 	}
-	if strings.HasPrefix(o.Name, "test.") && o.Name != conform.OprNodeOp && slices.Contains(conform.CtxTestOps, o.Name) {
+	if strings.HasPrefix(o.Name, "test.") && o.Name != conform.OprNodeOp && (slices.Contains(conform.CtxTestOps, o.Name) || slices.Contains(conform.CtxMissingOps, o.Name)) {
 		// The conformance operations count no unit.
 		units := p.Units
 		defer func() { p.Units = units }()
@@ -139,7 +143,7 @@ func (m *ctxMachine) testOp(name string, args []any) {
 	switch name {
 	case ref.CtxGrowOp:
 		r := args[0].(*Rule)
-		p.gamma = append(p.gamma, growRec{rule: int32(r.Id), min: int32(args[1].(int64)), pos: p.Pos, cycle: r.Cycle,
+		p.gamma = append(p.gamma, growRec{rule: int32(r.Id), min: int32(args[1].(int64)), ms: p.missingSilent(r), pos: p.Pos, cycle: r.Cycle,
 			num: growthNumber(r, int32(args[1].(int64))), seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64))})
 	case ref.CtxReseedOp:
 		g := &p.gamma[len(p.gamma)-1]
@@ -152,6 +156,9 @@ func (m *ctxMachine) testOp(name string, args []any) {
 			clear(p.interned)
 			p.internSeq = 0
 		}
+	case ref.CtxInsertedOp:
+		s := p.seedAt(len(p.gamma) - 1)
+		s.ins = append(s.ins, missingToken{})
 	case ref.CtxLookBeginOp:
 		p.LookBegin(int(args[0].(int64)))
 	case ref.CtxLookEndOp:
@@ -288,6 +295,61 @@ func TestExecConformanceCtxDetectsBrokenLib(t *testing.T) {
 			if fails, _ := ctxConformanceFailures(s, 60, 250); len(fails) == 0 {
 				t.Fatal("no case detected the broken library")
 			}
+		})
+	}
+}
+
+// missingBrokenCtx is the library whose operation op runs as outside a lookahead or, with plain, as if no
+// rule could insert a token.
+type missingBrokenCtx struct {
+	*ctxMachine
+	op    string
+	plain bool
+}
+
+func (b missingBrokenCtx) Call(o *code.Op, args []any) []any {
+	if o.Name != b.op {
+		return b.ctxMachine.Call(o, args)
+	}
+	if b.plain {
+		for _, r := range b.ctxRules {
+			defer func(missing bool) { r.Missing = missing }(r.Missing)
+			r.Missing = false
+		}
+	} else if silent, ok := b.regs[exec.Silent]; ok {
+		defer func() { b.regs[exec.Silent] = silent }()
+		b.regs[exec.Silent] = int64(0)
+	}
+	return b.ctxMachine.Call(o, args)
+}
+
+// TestExecConformanceCtxDetectsBrokenMissing is the negative control of the cases in the missing-token
+// mode: the library that treats a rule that can insert as another rule, or a lookahead as no lookahead,
+// where a call or a growth begins, fails one of them.
+func TestExecConformanceCtxDetectsBrokenMissing(t *testing.T) {
+	for _, br := range []struct {
+		name, op string
+		plain    bool
+	}{
+		{"a lookahead reads a seed that holds a token", "ctx.enter", false},
+		{"a context keeps a result of a rule that can insert", "ctx.enter", true},
+		{"a growth in a lookahead is the one outside", "grow.begin", false},
+		{"a growth of a rule that can insert memoizes its steps", "grow.begin", true},
+	} {
+		t.Run(br.name, func(t *testing.T) {
+			s := ctxSuites()[0]
+			s.New = func(c ref.Config) conform.Impl {
+				return missingBrokenCtx{newCtxMachine(c, false).(*ctxMachine), br.op, br.plain}
+			}
+			for _, c := range conform.CtxCases() {
+				if !c.Config.Missing {
+					continue
+				}
+				if _, err := conform.Run(s, c); err != nil {
+					return
+				}
+			}
+			t.Fatal("no case detected the broken library")
 		})
 	}
 }

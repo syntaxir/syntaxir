@@ -35,6 +35,8 @@ type Config struct {
 	NoExpectations bool `json:"noExpectations"`
 	// CtxRules are the left-recursion shapes of the rules.
 	CtxRules []CtxRule `json:"ctxRules"`
+	// Missing makes a parse in the missing-token mode.
+	Missing bool `json:"missing"`
 	// Observed makes a parse that is observed.
 	Observed bool `json:"observed"`
 	// Document makes a Document parse.
@@ -70,10 +72,11 @@ type Eval struct {
 	Captures []int64 `json:"captures"`
 }
 
-// CtxRule is the cycle of a rule and whether it is a leader.
+// CtxRule is the cycle of a rule, whether it is a leader, and whether it can insert a missing token.
 type CtxRule struct {
-	Cycle  int64 `json:"cycle"`
-	Leader bool  `json:"leader"`
+	Cycle   int64 `json:"cycle"`
+	Leader  bool  `json:"leader"`
+	Missing bool  `json:"missing"`
 }
 
 // OprOp is an operator of an Operators Rule.
@@ -167,7 +170,7 @@ func oprRules(rs []ref.OprRule) []OprRule {
 
 // ConfigOf returns the part of cfg that the bindings read.
 func ConfigOf(cfg ref.Config) Config {
-	return Config{Rules: cfg.Rules, Limit: cfg.Limit, MaxDepth: cfg.MaxDepth, Vars: cfg.Vars, RuleVars: cfg.RuleVars, NoExpectations: cfg.NoExpectations, CtxRules: ctxRules(cfg.CtxRules), RuleSpecs: ruleSpecs(cfg), Observed: cfg.Observed, Document: cfg.Document, Oprs: oprRules(cfg.Oprs),
+	return Config{Rules: cfg.Rules, Limit: cfg.Limit, MaxDepth: cfg.MaxDepth, Vars: cfg.Vars, RuleVars: cfg.RuleVars, NoExpectations: cfg.NoExpectations, CtxRules: ctxRules(cfg), Missing: cfg.Missing, RuleSpecs: ruleSpecs(cfg), Observed: cfg.Observed, Document: cfg.Document, Oprs: oprRules(cfg.Oprs),
 		SourceInfo: cfg.SourceInfo, FieldNames: ref.OprFieldNames}
 }
 
@@ -328,10 +331,10 @@ func clip(s string) string {
 	return s
 }
 
-func ctxRules(rs []ref.CtxRule) []CtxRule {
+func ctxRules(cfg ref.Config) []CtxRule {
 	var out []CtxRule
-	for _, r := range rs {
-		out = append(out, CtxRule{Cycle: r.Cycle, Leader: r.Leader})
+	for i, r := range cfg.CtxRules {
+		out = append(out, CtxRule{Cycle: r.Cycle, Leader: r.Leader, Missing: i < len(cfg.MissingRules) && cfg.MissingRules[i]})
 	}
 	return out
 }

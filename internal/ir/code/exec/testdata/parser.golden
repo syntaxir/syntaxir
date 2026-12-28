@@ -1012,16 +1012,20 @@ op memo.setExpected(e Entry, far int, k ExpKept)
 
 op ctx.enter(r Rule, min int) (Ctx, CtxResult)
   component growth
-  reads growth, rules
+  reads growth, rules, silent
   writes growth
   noreturn
   cost <= 1 + 1*present
   contract:
     // Begins a memoized call of the rule at the position: returns its context state and, if the
     // rule is a leader that grows at the position, its current seed, which the call reads (with the
-    // dependency on its identity); otherwise the null result. The context of a call of a rule of a
+    // dependency on its identity); otherwise the null result. In a lookahead or the skip of an Operators
+    // Rule, a call of a leader for which missing.recompute holds reads the seed of the leader's growth that began
+    // in one or, without such a growth, of the growth that began outside, if that seed holds no inserted token at
+    // the call; otherwise the call grows the leader on its own. The context of a call of a rule of a
     // left-recursive cycle is the growths of its cycle in progress at the position; another call has
-    // none.
+    // none. The context records the dependencies of the call, unless missing.recompute holds for the rule or the
+    // parse keeps no results in contexts.
 
 op ctx.found(s CtxResult) bool
   component growth
@@ -1122,7 +1126,8 @@ op ctx.push(c Ctx)
   writes growth
   cost <= 0
   contract:
-    // Starts recording the dependencies of the evaluation of the call, if it is in a context.
+    // Starts recording the dependencies of the evaluation of the call, if it is in a context that
+    // records them (ctx.enter).
 
 op ctx.pop(c Ctx) int
   component growth
@@ -1182,7 +1187,7 @@ op ctx.done(c Ctx)
 
 op grow.begin(r Rule, min int) Grow
   component growth
-  reads growth, rules, pos
+  reads growth, rules, pos, silent
   writes growth
   noreturn
   cost <= 1 + 1*present
@@ -1191,11 +1196,15 @@ op grow.begin(r Rule, min int) Grow
     // at a cost of one step, and present for naming the present set of its context when it is in one: the growth
     // becomes the innermost, with a failed seed that ends at the position. Every failed seed has the same
     // identity, and every seed that grow.adopt or grow.adoptStep adopts has a new one. The growth is in a context
-    // when other growths of its cycle are in progress at the position, of other leaders or of the leader at
-    // other binding levels.
+    // when other growths of its cycle are in progress at the position, of other leaders, of the leader at
+    // other binding levels or, where missing.recompute holds for the leader, of the leader outside the
+    // lookahead or the skip of an Operators Rule: a growth of such a leader that begins in one is another than the
+    // one that began outside.
   requires:
     // r is a leader that does not grow at the position at the binding level min among the growths of
-    // its cycle there, and no growth of another cycle at the position is the innermost.
+    // its cycle there, where missing.recompute holds for r among those that began in a lookahead or the skip of an
+    // Operators Rule if the parse is in one, and otherwise among those that began outside; and no growth of
+    // another cycle at the position is the innermost.
 
 op grow.ctx(g Grow) bool
   component growth
@@ -1203,8 +1212,9 @@ op grow.ctx(g Grow) bool
   cost <= 0
   contract:
     // Reports whether the growth g memoizes its steps in its context (grow.memoStep and grow.keepStep): when
-    // other growths of its cycle are in progress at its position, unless the parse keeps no results in contexts. A
-    // growth that does not takes its steps with grow.longer and grow.adopt.
+    // other growths of its cycle are in progress at its position, unless missing.recompute holds for its leader or
+    // the parse keeps no results in contexts. A growth that does not takes its steps with grow.longer and
+    // grow.adopt.
   requires:
     // g is the innermost growth.
 
@@ -1768,8 +1778,8 @@ host op run.init(r Run, site int, min int, max int, shiftable bool, seeded bool)
   contract:
     // Starts the run r of the repetition site at the position: its fields are the zero values except min, max,
     // shiftable and seeded, j is -1, editStart and editEnd are the greatest int; it has no old run and no new
-    // elements. It notes the recovered errors so far, for run.clean, and the reads of growing results, for
-    // run.readSeed.
+    // elements. It notes the recovered errors and the #missing literals that failed to match so far, for
+    // run.clean, and the reads of growing results, for run.readSeed.
 
 host op run.takeHere(r Run) bool
   component runs
@@ -1914,8 +1924,10 @@ host op run.clean(r Run) bool
   features document
   cost <= 0
   contract:
-    // Reports whether, since run.init(r), no recovered error remains and no element depends on the insertion
-    // of a missing token.
+    // Reports whether, since run.init(r), no recovered error remains and, in a parse that inserts missing
+    // tokens, no #missing literal failed to match its text and no insertion was restored. A literal that failed
+    // counts whether it then inserted, found its insertion on the current path or failed, inside a lookahead or
+    // the skip of an Operators Rule too, and also on a path that backtracking left.
 
 host op run.readSeed(r Run) bool
   component runs

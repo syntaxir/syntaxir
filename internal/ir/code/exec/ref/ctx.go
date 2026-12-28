@@ -55,8 +55,8 @@ type CtxResult struct {
 	silent         bool
 	far            int64
 	kept           *ExpKept
-	// seed is the tokens that the call of the result inserted in the missing-token mode, which no
-	// operation of the model records yet: a result replays only its errors.
+	// seed is the tokens that the steps of a growth inserted in the missing-token mode (grow.adopt). A
+	// result kept in a context has none, since a context keeps no result of a rule that can insert.
 	seed []missingToken
 	// dead marks a seed that grow.adopt replaced: an implementation may reuse its storage.
 	dead bool
@@ -103,12 +103,18 @@ type ctxDep struct {
 
 // ctxSDep is a stored dependency: a seed or shadow by the leader's key, or an observation by site.
 type ctxSDep struct {
-	kind            depKind
-	rule, min, site int64
-	val             uint64
+	kind depKind
+	key  growKey
+	site int64
+	val  uint64
 }
 
-type growKey struct{ rule, min int64 }
+// growKey names a growth at a position. ms marks a growth that a leader for which missing.recompute holds
+// began in a lookahead, which is another than the one it began outside.
+type growKey struct {
+	rule, min int64
+	ms        bool
+}
 
 type growthRec struct {
 	pos, cycle int64
@@ -127,6 +133,8 @@ type GrowState struct {
 	gi, gp int
 	start  int64
 	serial uint64
+	// missing is the number of tokens on the path when the growth began (missing.mark).
+	missing int
 	// present is the present set of the context of a growth in one.
 	present uint64
 	// evaluating is set while a step is between grow.isolate and grow.keepStep, with the number of
@@ -363,8 +371,7 @@ func (s *ctxModel) stored(ds []ctxDep) ([]ctxSDep, bool) {
 			read = true
 			continue
 		}
-		k := s.growths[d.idx].key
-		out = append(out, ctxSDep{kind: d.kind, rule: k.rule, min: k.min, val: d.val})
+		out = append(out, ctxSDep{kind: d.kind, key: s.growths[d.idx].key, val: d.val})
 		read = read || d.kind == depSeed
 	}
 	return out, read
@@ -443,7 +450,7 @@ func (s *ctxModel) store(pos int64, gp int, h ctxHead, ds []ctxSDep, slot *ctxSl
 	for _, d := range ds {
 		switch d.kind {
 		case depSeed:
-			seeds, v = append(seeds, growKey{d.rule, d.min}), append(v, d.val)
+			seeds, v = append(seeds, d.key), append(v, d.val)
 		case depObs:
 			obs, ov = append(obs, d.site), append(ov, d.val)
 		}
@@ -492,7 +499,7 @@ func (s *ctxModel) replayDeps(pos int64, gp int, present uint64, ds []ctxSDep) {
 			buf = s.replayObs(buf, pos, gp, present, d.site, depth)
 			continue
 		}
-		if i := s.gammaFind(gp, growKey{d.rule, d.min}); i >= 0 {
+		if i := s.gammaFind(gp, d.key); i >= 0 {
 			buf = append(buf, ctxDep{kind: d.kind, idx: i, d: depth, val: s.growths[i].id})
 		}
 	}
@@ -540,6 +547,8 @@ const (
 	CtxUngrowOp    = "test.ungrow"
 	CtxLookBeginOp = "test.lookBegin"
 	CtxLookEndOp   = "test.lookEnd"
+	// CtxInsertedOp makes the seed of the innermost growth hold an inserted token.
+	CtxInsertedOp = "test.inserted"
 )
 
 // allowsCtx reports whether a call of a ctx operation or of a conformance operation of the growths
@@ -582,17 +591,19 @@ func (m *Model) allowsCtx(o *code.Op, args []any) bool {
 		if n := len(s.growths); n > 0 && s.growths[n-1].pos == pos && s.growths[n-1].cycle != cr.Cycle {
 			return false
 		}
-		return s.gammaFind(s.gammaAt(pos, cr.Cycle), growKey{r.Index, args[1].(int64)}) < 0
+		return s.gammaFind(s.gammaAt(pos, cr.Cycle), m.growKey(r, args[1].(int64))) < 0
 	case "grow.ctx":
 		return s.innermost(args[0].(*GrowState))
 	case "grow.longer":
 		g := args[0].(*GrowState)
-		return s.innermost(g) && g.gp == g.gi
+		return s.innermost(g) && !m.growCtx(g)
 	case "grow.adopt":
 		g := args[0].(*GrowState)
-		return s.innermost(g) && g.gp == g.gi && m.pos() >= g.start && s.longer(g, true, m.pos())
+		return s.innermost(g) && !m.growCtx(g) && m.pos() >= g.start && s.longer(g, true, m.pos())
 	case CtxReseedOp:
 		return len(s.growths) > 0
+	case CtxInsertedOp:
+		return m.cfg.Missing && len(s.growths) > 0
 	case CtxUngrowOp:
 		n := len(s.growths)
 		return n > 0 && !slices.ContainsFunc(s.frames, func(f ctxFrame) bool { return f.depth >= n })
@@ -613,7 +624,7 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		r := args[0].(RuleRef)
 		pos := m.pos()
 		s.serials++
-		s.growths = append(s.growths, growthRec{pos: pos, cycle: m.ctxRule(r).Cycle, key: growKey{r.Index, args[1].(int64)},
+		s.growths = append(s.growths, growthRec{pos: pos, cycle: m.ctxRule(r).Cycle, key: m.growKey(r, args[1].(int64)),
 			bit: m.growthBit(r, args[1].(int64)), num: m.growthNumber(r, args[1].(int64)), id: uint64(args[4].(int64)), serial: s.serials,
 			seed: &CtxResult{ok: args[2].(bool), end: args[3].(int64), examined: args[3].(int64), from: pos}})
 		return nil, true
@@ -621,11 +632,11 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		r := args[0].(RuleRef)
 		pos, cr := m.pos(), m.ctxRule(r)
 		s.serials++
-		g := &GrowState{gi: len(s.growths), gp: s.gammaAt(pos, cr.Cycle), start: pos, serial: s.serials}
-		s.growths = append(s.growths, growthRec{pos: pos, cycle: cr.Cycle, key: growKey{r.Index, args[1].(int64)},
+		g := &GrowState{gi: len(s.growths), gp: s.gammaAt(pos, cr.Cycle), start: pos, serial: s.serials, missing: len(m.missing.path)}
+		s.growths = append(s.growths, growthRec{pos: pos, cycle: cr.Cycle, key: m.growKey(r, args[1].(int64)),
 			bit: m.growthBit(r, args[1].(int64)), num: m.growthNumber(r, args[1].(int64)), id: failSeed, serial: g.serial,
 			seed: &CtxResult{end: pos, examined: pos, from: pos}})
-		if g.gp < g.gi {
+		if m.growCtx(g) {
 			// The growth names the present set of its context, its own growth included.
 			g.present = s.present(g.gp)
 		}
@@ -634,7 +645,7 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		return m.callGrow(o, args)
 	case "grow.ctx":
 		g := args[0].(*GrowState)
-		return []any{g.gp < g.gi}, true
+		return []any{m.growCtx(g)}, true
 	case "grow.longer":
 		return []any{s.longer(args[0].(*GrowState), args[1].(bool), m.pos())}, true
 	case "grow.adopt":
@@ -642,7 +653,8 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		s.seeds++
 		rec := &s.growths[g.gi]
 		rec.seed.dead = true
-		rec.seed = &CtxResult{ok: true, end: m.pos(), value: args[1], errs: args[2], examined: m.doc.examined, from: m.doc.low}
+		rec.seed = &CtxResult{ok: true, end: m.pos(), value: args[1], errs: args[2], examined: m.doc.examined, from: m.doc.low,
+			seed: slices.Clone(m.missing.path[g.missing:])}
 		rec.id = failSeed + s.seeds
 		m.regs[exec.Pos] = g.start
 		return nil, true
@@ -650,6 +662,10 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		g := &s.growths[len(s.growths)-1]
 		g.seed = &CtxResult{ok: args[0].(bool), end: args[1].(int64), examined: args[1].(int64), from: g.pos}
 		g.id = uint64(args[2].(int64))
+		return nil, true
+	case CtxInsertedOp:
+		g := &s.growths[len(s.growths)-1]
+		g.seed.seed = append(g.seed.seed, missingToken{err: &Err{}})
 		return nil, true
 	case CtxUngrowOp:
 		i := len(s.growths) - 1
@@ -720,14 +736,14 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 			return []any{c, nil}, true
 		}
 		if cr.Leader {
-			if i := s.gammaFind(gp, growKey{r.Index, args[1].(int64)}); i >= 0 {
+			if i := m.growthRead(gp, r, args[1].(int64)); i >= 0 {
 				s.noteSeedRead(i)
 				return []any{c, s.growths[i].seed}, true
 			}
 		}
 		c.ctx = true
 		c.present = s.present(gp)
-		c.framed = true
+		c.framed = !m.recomputes(r.Index)
 		return []any{c, nil}, true
 	case "ctx.found":
 		return []any{ctxRes(args[0]) != nil}, true
@@ -815,6 +831,34 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		return nil, true
 	}
 	return nil, false
+}
+
+// growKey returns the key of a growth of the leader r at the binding level min that begins now.
+func (m *Model) growKey(r RuleRef, min int64) growKey {
+	return growKey{rule: r.Index, min: min, ms: m.recomputes(r.Index) && m.silent()}
+}
+
+// growthRead returns the index of the growth, from gp on, whose seed a call of the leader r at the
+// binding level min reads, or -1: the growth of its key, and in a lookahead of the missing-token mode with
+// none, the growth that began outside, while its seed holds no token.
+func (m *Model) growthRead(gp int, r RuleRef, min int64) int {
+	s := &m.ctx
+	k := m.growKey(r, min)
+	if i := s.gammaFind(gp, k); i >= 0 || !k.ms {
+		return i
+	}
+	k.ms = false
+	i := s.gammaFind(gp, k)
+	if i >= 0 && len(s.growths[i].seed.seed) != 0 {
+		return -1
+	}
+	return i
+}
+
+// growCtx reports whether the growth g memoizes its steps in its context (grow.ctx): a growth of a rule
+// that can insert does not.
+func (m *Model) growCtx(g *GrowState) bool {
+	return g.gp < g.gi && !m.recomputes(m.ctx.growths[g.gi].key.rule)
 }
 
 // innermost reports whether g is the innermost growth in progress.

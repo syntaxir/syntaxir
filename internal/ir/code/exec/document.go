@@ -179,8 +179,8 @@ recorded so far in this parse.`)
 		Reads:  []string{Runs, Growth, Pos, Rec},
 		Contract: `Starts the run r of the repetition site at the position: its fields are the zero values except min, max,
 shiftable and seeded, j is -1, editStart and editEnd are the greatest int; it has no old run and no new
-elements. It notes the recovered errors so far, for run.clean, and the reads of growing results, for
-run.readSeed.`})
+elements. It notes the recovered errors and the #missing literals that failed to match so far, for
+run.clean, and the reads of growing results, for run.readSeed.`})
 	host(&code.Op{Name: "run.takeHere", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Writes: []string{Runs},
 		Contract: `Takes over as the old run of r the record that this parse holds for the site of r at its start, and
 reports whether there is one. The records that this parse holds are those it made, and those of the parse
@@ -223,8 +223,10 @@ and in its count of resumed elements.`})
 with the expectations kept at far and the value v. It belongs to the new elements before the old elements
 after the edit that r reuses, or, with after, to those after them.`})
 	host(&code.Op{Name: "run.clean", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Rec},
-		Contract: `Reports whether, since run.init(r), no recovered error remains and no element depends on the insertion
-of a missing token.`})
+		Contract: `Reports whether, since run.init(r), no recovered error remains and, in a parse that inserts missing
+tokens, no #missing literal failed to match its text and no insertion was restored. A literal that failed
+counts whether it then inserted, found its insertion on the current path or failed, inside a lookahead or
+the skip of an Operators Rule too, and also on a path that backtracking left.`})
 	host(&code.Op{Name: "run.readSeed", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Growth},
 		Contract: `Reports whether, since run.init(r), a call read the current result of a growth, directly or by reusing
 the result of an entry whose evaluation read one, even of a growth that started and ended within the run.`})

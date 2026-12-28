@@ -47,10 +47,14 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 		em = x.expMachine
 	}
 	m := &ctxMachine{expMachine: em}
+	if cfg.Missing {
+		m.p.StartMissing(1 << 30)
+	}
 	leaders := map[int64]int{}
 	for i, cr := range cfg.CtxRules {
 		r := &Rule{}
 		r.ID, r.Cycle, r.Leader = i, int(cr.Cycle), cr.Leader
+		r.Missing = i < len(cfg.MissingRules) && cfg.MissingRules[i]
 		if cr.Leader && cr.Cycle != 0 {
 			// The growths have their bits from their numbers (growRec.growthBit), so that the model,
 			// whose growths from ref.CtxGrowthBits on have none, checks that width too.
@@ -101,7 +105,7 @@ func (m *ctxMachine) Call(o *code.Op, args []any) []any {
 	if silent, ok := m.regs[exec.Silent].(int64); ok {
 		p.Silent = int(silent)
 	}
-	if strings.HasPrefix(o.Name, "test.") && o.Name != conform.OprNodeOp && slices.Contains(conform.CtxTestOps, o.Name) {
+	if strings.HasPrefix(o.Name, "test.") && o.Name != conform.OprNodeOp && (slices.Contains(conform.CtxTestOps, o.Name) || slices.Contains(conform.CtxMissingOps, o.Name)) {
 		// The conformance operations charge nothing.
 		control := p.Control
 		p.Control = nil
@@ -141,7 +145,7 @@ func (m *ctxMachine) testOp(name string, args []any) {
 	switch name {
 	case ref.CtxGrowOp:
 		r := args[0].(*Rule)
-		p.gamma = append(p.gamma, growRec{key: MemoKey{Rule: r.ID, Pos: p.Pos, Min: int(args[1].(int64))},
+		p.gamma = append(p.gamma, growRec{key: p.GrowKey(r, int(args[1].(int64))),
 			seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64)), num: growthNumber(r, int(args[1].(int64))), cycle: int32(r.Cycle)})
 	case ref.CtxReseedOp:
 		g := &p.gamma[len(p.gamma)-1]
@@ -156,6 +160,12 @@ func (m *ctxMachine) testOp(name string, args []any) {
 			clear(p.interned) // as GrowEnd does
 			p.internSeq = 0
 		}
+	case ref.CtxInsertedOp:
+		e := p.gamma[len(p.gamma)-1].seed
+		if p.Missing.Seeds == nil {
+			p.Missing.Seeds = map[*MemoEntry][]MissingTokenEvent{}
+		}
+		p.Missing.Seeds[e] = append(p.Missing.Seeds[e], MissingTokenEvent{})
 	case ref.CtxLookBeginOp:
 		p.LookBegin(int(args[0].(int64)))
 	case ref.CtxLookEndOp:
@@ -299,6 +309,61 @@ func (b brokenCtx) Call(o *code.Op, args []any) []any {
 	}
 	mod := conform.CtxModule()
 	return b.edit(func(op string, a ...any) []any { return b.ctxMachine.Call(mod.Op(op), a) }, args)
+}
+
+// missingBrokenCtx is the engine whose operation op runs as outside a lookahead or, with plain, as if no
+// rule could insert a token.
+type missingBrokenCtx struct {
+	*ctxMachine
+	op    string
+	plain bool
+}
+
+func (b missingBrokenCtx) Call(o *code.Op, args []any) []any {
+	if o.Name != b.op {
+		return b.ctxMachine.Call(o, args)
+	}
+	if b.plain {
+		for _, r := range b.ctxRules {
+			defer func(missing bool) { r.Missing = missing }(r.Missing)
+			r.Missing = false
+		}
+	} else if silent, ok := b.regs[exec.Silent]; ok {
+		defer func() { b.regs[exec.Silent] = silent }()
+		b.regs[exec.Silent] = int64(0)
+	}
+	return b.ctxMachine.Call(o, args)
+}
+
+// TestEngineCtxConformanceDetectsBrokenMissing is the negative control of the cases in the missing-token
+// mode: the engine that treats a rule that can insert as another rule, or a lookahead as no lookahead,
+// where a call or a growth begins, fails one of them.
+func TestEngineCtxConformanceDetectsBrokenMissing(t *testing.T) {
+	for _, br := range []struct {
+		name, op string
+		plain    bool
+	}{
+		{"a lookahead reads a seed that holds a token", "ctx.enter", false},
+		{"a context keeps a result of a rule that can insert", "ctx.enter", true},
+		{"a growth in a lookahead is the one outside", "grow.begin", false},
+		{"a growth of a rule that can insert memoizes its steps", "grow.begin", true},
+	} {
+		t.Run(br.name, func(t *testing.T) {
+			s := ctxSuites()[0]
+			s.New = func(c ref.Config) conform.Impl {
+				return missingBrokenCtx{newCtxMachine(c, false).(*ctxMachine), br.op, br.plain}
+			}
+			for _, c := range conform.CtxCases() {
+				if !c.Config.Missing {
+					continue
+				}
+				if _, err := conform.Run(s, c); err != nil {
+					return
+				}
+			}
+			t.Fatal("no case detected the broken engine")
+		})
+	}
 }
 
 // TestEngineCtxConformanceDetectsBrokenEngine is the negative control: the engine with one operation
