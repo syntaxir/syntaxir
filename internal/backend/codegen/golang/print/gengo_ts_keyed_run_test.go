@@ -200,7 +200,7 @@ func keyedRunInputs() []string {
 const keptWalksGrammar = "rule main = item* $$\nrule item = &(t:tail) e => $t\nrule tail = e*\nrule e = c:\"a\""
 
 // tsKeyedRunCases are the grammars whose walks take the records of others, with their sizes and inputs: the keyed
-// run, which drops the lists it takes, and keptWalksGrammar, whose result holds them.
+// run and the failed groups, which drop the lists they take, and keptWalksGrammar, whose result holds them.
 var tsKeyedRunCases = []struct {
 	name, grammar string
 	sizes         []int
@@ -208,6 +208,7 @@ var tsKeyedRunCases = []struct {
 }{
 	{"keyed run", complexitytest.KeyedRunSource(), complexitytest.KeyedRunSizes, keyedRunInputs()},
 	{"kept walks", keptWalksGrammar, codegentest.SuffixWalkPlainSizes, aInputs(codegentest.SuffixWalkPlainSizes)},
+	{"failed groups", codegentest.FailedGroupsGrammar, codegentest.SuffixWalkPlainSizes, aInputs(codegentest.SuffixWalkPlainSizes)},
 }
 
 // copyRejection names what a broken take violates in the reports, or "" when none is violated: an input that
@@ -265,7 +266,7 @@ func TestTSKeyedRunBrokenCopiesRejected(t *testing.T) {
 		{"eager", "      const [, shared, cut] = chunkSplit(hit.chunk, hit.at, false);\n" +
 			"      const tail = chunkNewList(null, chunkChildren(shared).map(x =>\n" +
 			"        Object.assign(new Node(x!.type, x!.rule, x!.start, x!.end, x!.text, noNodes, noFields, x!.fresh, x!.terminal), x!)));\n",
-			"not linear", []string{"keyed run", "kept walks"}},
+			"not linear", []string{"keyed run", "kept walks", "failed groups"}},
 	}
 	for _, b := range broken {
 		t.Run(b.name, func(t *testing.T) {

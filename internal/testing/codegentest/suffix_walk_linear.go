@@ -457,10 +457,15 @@ func LenPlainCheck(t *testing.T) (passed bool, out string) {
 	return libraryCheck(t, "lenpath", LenGrammar, lenPlainTest, LenPlainSizes, common.GenOptions{Types: true})
 }
 
-// keptWalkGrammar keeps the list of every walk that takes a record: item i is the list of the elements from i on.
-const keptWalkGrammar = "rule main = item* $$\nrule item = &(t:tail) e => $t\nrule tail = e*\nrule e = c:\"a\""
+// KeptWalkGrammar keeps the list of every walk that takes a record: item i is the list of the elements from i on.
+const KeptWalkGrammar = "rule main = item* $$\nrule item = &(t:tail) e => $t\nrule tail = e*\nrule e = c:\"a\""
 
-// walkBytesTest measures the bytes that a parse of keptWalkGrammar allocates and requires them to at most triple
+// FailedGroupsGrammar walks the rest of the input at each position of a^n, fails at the missing "!" and takes one a:
+// the walks at the later positions take the records of the earlier ones, and their lists, whose elements are the
+// sequences of a group, are dropped with the branch.
+const FailedGroupsGrammar = "rule main = r* $$\nrule r = (\"a\" \"b\"?)* \"!\" / \"a\""
+
+// walkBytesTest measures the bytes that a parse of its grammar allocates and requires them to at most triple
 // when n doubles: linear growth doubles them, and walks that copied their suffixes would make it approach 4.
 const walkBytesTest = `package generatedcheck
 
@@ -495,15 +500,15 @@ func TestWalkBytes(t *testing.T) {
 var WalkBytesSizes = []int{1000, 2000, 4000}
 
 // WalkBytesCheck reports whether the bytes that a generated parser (typed with ParseValue, or untyped with Parse)
-// allocates for walks that take each other's records grow linearly in the input. It counts no units, so a library
-// whose walks copy their suffixes and charge nothing fails it.
-func WalkBytesCheck(t *testing.T, typed bool) (passed bool, out string) {
+// allocates for the walks of grammar, on a^n, that take each other's records grow linearly in the input. It counts
+// no units, so a library whose walks copy their suffixes and charge nothing fails it.
+func WalkBytesCheck(t *testing.T, grammar string, typed bool) (passed bool, out string) {
 	t.Helper()
 	parse := "Parse"
 	if typed {
 		parse = "ParseValue"
 	}
-	return GeneratedCheck(t, keptWalkGrammar, strings.ReplaceAll(walkBytesTest, "PARSE", parse), WalkBytesSizes, common.GenOptions{Types: typed})
+	return GeneratedCheck(t, grammar, strings.ReplaceAll(walkBytesTest, "PARSE", parse), WalkBytesSizes, common.GenOptions{Types: typed})
 }
 
 // CopyWalkSuffixSpec is the edit that makes a walk of the library copy the suffix of the record it takes, of typed

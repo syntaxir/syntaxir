@@ -101,15 +101,20 @@ func TestFailedBranchBrokenCopyRejected(t *testing.T) {
 // library whose walks copy their suffixes without a charge must fail the check.
 func TestWalkAllocatesLinearly(t *testing.T) {
 	for _, c := range []struct {
-		name  string
-		typed bool
-	}{{"nodes", false}, {"typed", true}} {
+		name, grammar string
+		typed         bool
+	}{
+		{"kept walks/nodes", codegentest.KeptWalkGrammar, false},
+		{"kept walks/typed", codegentest.KeptWalkGrammar, true},
+		{"failed groups/nodes", codegentest.FailedGroupsGrammar, false},
+		{"failed groups/typed", codegentest.FailedGroupsGrammar, true},
+	} {
 		t.Run(c.name, func(t *testing.T) {
-			if passed, out := codegentest.WalkBytesCheck(t, c.typed); !passed {
+			if passed, out := codegentest.WalkBytesCheck(t, c.grammar, c.typed); !passed {
 				t.Fatalf("the walks copy their suffixes:\n%s", out)
 			}
 			t.Setenv(codegentest.GoLibPatchEnv, codegentest.CopyWalkSuffixSpec(c.typed))
-			passed, out := codegentest.WalkBytesCheck(t, c.typed)
+			passed, out := codegentest.WalkBytesCheck(t, c.grammar, c.typed)
 			if passed {
 				t.Fatalf("the library that copies the suffixes passed; the check proves nothing:\n%s", out)
 			}
