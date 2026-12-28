@@ -72,25 +72,15 @@ func planPasses(r *Rule, o parseOptions) (first passKind, recovers bool) {
 //
 // SetStrict is for generated parsers; not a stable API.
 func SetStrict(rules, strict []*Rule) {
-	type form struct {
-		name    string
-		novalue bool
-	}
-	forms := make(map[form]*Rule, len(strict))
-	named := make(map[string]*Rule, len(strict))
-	for _, s := range strict {
-		forms[form{s.Name, s.Novalue}] = s
-		if _, ok := named[s.Name]; !ok {
-			named[s.Name] = s
-		}
-	}
+	find := variantRules(strict)
 	link := func(r *Rule) {
 		r.strictId = -1
-		s, ok := forms[form{r.Name, r.Novalue}]
-		if ok {
-			r.strictId = s.Id
-		} else if s, ok = named[r.Name]; !ok {
+		s, same := find(r)
+		if s == nil {
 			panic(fmt.Sprintf("internal error: the strict table has no rule %s", r.Name))
+		}
+		if same {
+			r.strictId = s.Id
 		}
 		r.strict = s
 	}
@@ -99,6 +89,31 @@ func SetStrict(rules, strict []*Rule) {
 		if r.ins != nil {
 			link(r.ins)
 		}
+	}
+}
+
+// variantRules returns the function that finds the rule of table, the table of a variant of a program
+// (SetInsertion, SetStrict), that corresponds to a rule of the program: the one of the same name and
+// value form (same), and otherwise, for a value-free twin that the variant does not have, the one of its
+// name. It returns nil if table has neither.
+func variantRules(table []*Rule) func(r *Rule) (v *Rule, same bool) {
+	type form struct {
+		name    string
+		novalue bool
+	}
+	forms := make(map[form]*Rule, len(table))
+	named := make(map[string]*Rule, len(table))
+	for _, v := range table {
+		forms[form{v.Name, v.Novalue}] = v
+		if _, ok := named[v.Name]; !ok {
+			named[v.Name] = v
+		}
+	}
+	return func(r *Rule) (*Rule, bool) {
+		if v, ok := forms[form{r.Name, r.Novalue}]; ok {
+			return v, true
+		}
+		return named[r.Name], false
 	}
 }
 
