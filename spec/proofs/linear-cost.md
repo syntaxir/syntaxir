@@ -10,9 +10,9 @@ sense of its [Setting](#setting), so that the
 classes Linear and Linear Given an Environment Bound of
 [Classification](../runtime/parsing.md#classification) hold their promise for
 the grammars that meet the premise (EG) of the theorem, on the growths that a
-later alternative starts. The conditions do not imply that premise, so a
-grammar that meets them, which the classifier calls linear, can still cost
-more: case 6 of [Open Cases](#open-cases) is one. The proof
+later alternative starts. That the conditions imply this premise is not proved
+(case 6 of [Open Cases](#open-cases)), and no grammar is known that meets them
+and fails it. The proof
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
 one, without changing the others. Under (EG) the proof is complete given the
@@ -214,17 +214,17 @@ with the hypotheses of the theorem.
 6. **The later steps of a growth that a path starts** (Lemma 5, *Second outer
    growths*). `main = X $$` with `L = L [ab] / "a" / X "y"` and
    `X = "ab" X "!" / L "z"`, where `L` is declared before `X` and so is the
-   leader, meets the conditions, so it is classified linear, and costs in
-   proportion to $k^2$ on `ab` $k$ times and `z`. With `X` declared first, `X`
-   is the leader and condition 2 refuses the grammar. The first
+   leader, costs in proportion to $k^2$ on `ab` $k$ times and `z`. The first
    alternative of each `X` reads the rest of the input in the `X` after the
    `ab` and fails at the `"!"`. The path of the last alternative enters the
    growth again, and its call of `L` starts a growth at the same position,
    whose steps after the first read the rest of the input again with `[ab]`.
-   Condition 2 compares the alternative with the first step of that growth
-   and with what follows the growth, here `"a" "z"`, which the word `ab`
-   excludes, and leaves out what the later steps read after the seed. This
-   case is open. The theorem leaves such grammars out by its premise (EG).
+   Condition 2 compares the alternative with what the later steps read too: a
+   path that ends the body of a leader goes on after every call of the leader,
+   here with the `[ab]` after the seed as well as with the `"z"`, and
+   `"a" [ab]` can match the word `ab`. So it refuses this grammar. This case is
+   open: that condition 2 refuses every grammar whose entered growths have too
+   many steps is not proved, and the theorem takes it as its premise (EG).
 
 ## Setting
 
@@ -20324,12 +20324,12 @@ Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
   are steps of such growths number at most a constant times $K\hat{n}$, for a
   constant of the grammar.
 
-(EG) is a premise on the grammar that the conditions do not imply, and the
+(EG) is a premise on the grammar that the conditions are not proved to imply, and the
 classifier does not check it. It holds with nothing to show when condition 2
 leaves out no path that enters a growth again, as in every grammar without a
 left-recursion cycle. It fails for the grammar of case 6 of
-[Open Cases](#open-cases), whose cost is quadratic although the classifier
-calls it linear.
+[Open Cases](#open-cases), whose cost is quadratic and which condition 2
+refuses.
 
 The proof below is complete under the hypothesis (H2) of
 [Open Steps](#open-steps), whose one part (H2k) is open: it is not proved, and
@@ -20363,7 +20363,7 @@ there, which the specification does not state and no implementation keeps.
 What step 8 lists of the parses that keep records comes under the
 hypothesis (H2) of that section. So
 the promises of the classes Linear and Linear Given an Environment Bound
-rest on these too, and on (EG), without which they are not shown and can fail.
+rest on these too, and on (EG), without which they are not shown.
 
 *Proof, given Lemmas 4 to 6.* Each unit of $C$ is the local cost of
 a body evaluation, the scanned cost of one, a call, or the walk cost. The body
@@ -21245,8 +21245,8 @@ records of the scan-only rules, (R4), and of the covered rules, and that keep
 the threshold entries. These are premises of the
 theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. (EG) is a premise on the grammar, which
-the conditions do not imply and which fails for the grammar of case 6 of
-[Open Cases](#open-cases). Step 6 states no hypothesis of the
+the conditions are not proved to imply (case 6 of
+[Open Cases](#open-cases)). Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
 quantities that depend on the history of the Document, and no bound of
 them by the input is claimed. Steps 3, 5, 7 and 9 are proved. The steps

@@ -57,8 +57,8 @@ Each assumption names the place where it is stated or argued, and what the repos
     though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
     for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
     from one, so (R1′) holds of it with nothing to show.
-  - *The premise on entered growths*, (EG) of the theorem, on the grammar. Conditions 1 to 5 do
-    not imply it, and the classifier does not check it.
+  - *The premise on entered growths*, (EG) of the theorem, on the grammar. Conditions 1 to 5 are
+    not proved to imply it, and the classifier does not check it.
   - *The hypothesis (H2)* of [Open Steps](linear-cost.md#open-steps), under which the proof
     of the theorem is complete.
 
