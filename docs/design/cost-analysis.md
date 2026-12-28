@@ -52,10 +52,14 @@ The classifier works with three notions.
   the next iteration of the enclosing repetition, what follows an option.
 
 A unit is **committing** for a continuation if abandoning it means that nothing the parser evaluates next can read what
-the scan read again. It can be committing in four ways: its first characters and those of the continuation differ
+the scan read again, and nothing copies again what the two matched together. It can be committing in four ways: its first characters and those of the continuation differ
 once the calls that both make first are set aside; all its scans lie inside those shared calls, which the continuation
 reuses; the word it begins with, such as a keyword, rules out the continuation before the end of the word; or the
-[exclusion analysis](#the-exclusion-analysis) shows that the two part within a few symbols. A grammar whose units are all committing, and whose other conditions hold, is linear. A unit that contains a
+[exclusion analysis](#the-exclusion-analysis) shows that the two part within a few symbols. The first three do not hold when both evaluate one copying operation on
+the input of the shared calls: a copy costs the size of what its captures hold, which lies before the character at
+which the two part. Nor does a word rule out a continuation that can evaluate a copying operation of the unit before the
+end of the word. The paths that the classifier compares therefore keep the predicates, the bindings and the actions
+of the rules that they look into. A grammar whose units are all committing, and whose other conditions hold, is linear. A unit that contains a
 scanning source and is not committing, because a continuation can start again inside the input the source examined, is a
 cause. Causes nested in one another through rule calls
 raise the degree: a repetition restarted inside a restarted repetition is cubic.

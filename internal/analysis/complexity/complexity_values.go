@@ -1219,10 +1219,12 @@ func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all 
 		}
 		if tc.pred != nil {
 			k.srcNodes[tc.pred] = true
+			k.copyRules[tc.pred] = tc.rule
 		}
 		if tc.pred == nil {
 			if k.actionSource[tc.rule] == nil {
 				k.actionSource[tc.rule] = s
+				k.actionMark(tc.rule)
 			}
 		}
 	}
