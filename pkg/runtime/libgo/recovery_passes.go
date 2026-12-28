@@ -6,6 +6,7 @@ import (
 	"unsafe"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -162,6 +163,10 @@ func (r *TRule) forPass(o parseOptions, k passKind) *TRule {
 func (p *Parser) startPass(o parseOptions, k passKind) {
 	p.Strict = k == passStrict
 	p.recovery = k == passRecovery
+	p.pass = sxirinstrument.PassStrict
+	if p.recovery {
+		p.pass = sxirinstrument.PassRecovery
+	}
 	if k != passStrict {
 		p.startMissing(o)
 	}
@@ -421,6 +426,7 @@ func (p *Parser) endPassUnits() *passUnits { return &passUnits{units: p.Units, s
 // that of q (spec/runtime/parsing.md#compute-units).
 func (q *Parser) continueUnits(c *passUnits) {
 	q.Units, q.units = c.units, c.state
+	q.units.strict = c.units // what the report gives the strict pass of a recovery pass
 	if !q.units.on {
 		q.UnitsCheck = math.MaxUint64
 		return

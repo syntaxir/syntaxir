@@ -13,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -61,7 +62,7 @@ function errorsOf(err: Error | null): string[] {
 
 const lines: string[] = [];
 for (const input of inputs) {
-  const report = { units: 0 };
+  const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
   const r = parseWithOptions(input, { ...options, computeReport: report });
   const v = parseValueWithOptions(input, options);
   const typed = v.value === null ? null : v.value.Items.map((x) => JSON.stringify(x));
@@ -98,7 +99,7 @@ func engineCheckpointBatch(t *testing.T, prog *engine.Program, in string) (strin
 // errors as tsCheckpointScript writes them, and its compute units, inserting up to 8 missing tokens.
 func engineRuleBatch(t *testing.T, prog *engine.Program, rule, in string) (string, []string, uint64) {
 	t.Helper()
-	var units uint64
+	var units sxirruntime.ComputeReport
 	n, err := prog.ParseWith(rule, in, engine.ParseOptions{Unit: input.CodePoints, Expectations: true, MissingTokens: 8, ComputeReport: &units})
 	b, merr := json.Marshal(n)
 	if merr != nil {
@@ -118,7 +119,7 @@ func engineRuleBatch(t *testing.T, prog *engine.Program, rule, in string) (strin
 	case err != nil:
 		errs = append(errs, "error: "+err.Error())
 	}
-	return node, errs, units
+	return node, errs, units.Units
 }
 
 // tsCheckpointMismatches generates the TypeScript parser of checkpointGrammar, with a stream if

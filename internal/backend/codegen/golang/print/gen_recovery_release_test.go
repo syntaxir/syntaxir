@@ -272,8 +272,9 @@ func strictCount(typed bool) {
 	run := func(limit uint64, opts ...option) (err error, strict sxirruntime.PassStats, units, retained uint64) {
 		d, parse := document(broken, typed, func(d *l.Document) { check(d.Edit(897, 898, "a")) }, opts...)
 		retained = d.CacheStats().EstimatedBytes
-		err = parse(memory(limit), sxirruntime.WithComputeReport(&units))
-		return err, d.Stats().Strict, units, retained
+		var report sxirruntime.ComputeReport
+		err = parse(memory(limit), sxirruntime.WithComputeReport(&report))
+		return err, d.Stats().Strict, report.Units, retained
 	}
 	enough := least(func(limit uint64) bool { err, _, _, _ := run(limit, l.WithoutRecovery()); return err == nil })
 	_, _, _, low := run(enough, l.WithoutRecovery())

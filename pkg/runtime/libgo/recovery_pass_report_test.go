@@ -10,7 +10,7 @@ import (
 )
 
 // The report of a parse splits its units by pass: all are the strict pass's until the driver
-// starts the recovery pass (startRecoveryPass), and the units counted after it are the recovery
+// starts the recovery pass (startPass, continueUnits), and the units counted after it are the recovery
 // pass's.
 func TestReportUnitsByPass(t *testing.T) {
 	var r sxirruntime.ComputeReport
@@ -21,9 +21,9 @@ func TestReportUnitsByPass(t *testing.T) {
 	if r != (sxirruntime.ComputeReport{Units: 10, StrictUnits: 10}) {
 		t.Errorf("the strict pass alone: %+v", r)
 	}
-	p.startRecoveryPass()
-	p.Units = 25
-	p.reportUnits()
+	q := recoveryParser(p)
+	q.Units = 25
+	q.reportUnits()
 	if r != (sxirruntime.ComputeReport{Units: 25, StrictUnits: 10, RecoveryUnits: 15}) {
 		t.Errorf("both passes: %+v", r)
 	}
@@ -48,7 +48,7 @@ func TestLimitStopPass(t *testing.T) {
 	for _, pass := range []sxirinstrument.Pass{sxirinstrument.PassStrict, sxirinstrument.PassRecovery} {
 		p := &Parser{}
 		if pass == sxirinstrument.PassRecovery {
-			p.startRecoveryPass()
+			p = recoveryParser(p)
 		}
 		p.units.limit, p.Units = 5, 6
 		compute := stop(p, p.unitsExceeded)
@@ -60,4 +60,12 @@ func TestLimitStopPass(t *testing.T) {
 			}
 		}
 	}
+}
+
+// recoveryParser returns the parser of the recovery pass that follows the strict pass on p.
+func recoveryParser(p *Parser) *Parser {
+	q := &Parser{}
+	q.startPass(parseOptions{}, passRecovery)
+	q.continueUnits(p.endPassUnits())
+	return q
 }

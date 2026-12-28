@@ -1913,7 +1913,10 @@ function runPasses(g: Grammar, r: Rule, own: TableEntry, limit: number, only: bo
   }
   // Under the default compute limit the recovery pass has a cap of its own; an explicit limit caps
   // the sum of the passes.
-  if (strict.p !== null) control?.addPass(strict.p.units);
+  if (strict.p !== null) {
+    control?.addPass(strict.p.units);
+    control?.startRecoveryPass(strict.p.units); // a stop while the recovery pass is set up is its pass's
+  }
   const ins = forMissing(r, limit);
   const rec = runPass(g, ins ?? own, false, ins !== null ? limit : 0, input, u, maxDepth, control, traceOptions, document, es, strict.p, false);
   if (rec.stop !== null && rec.stop.err instanceof InsertionLimit) return passResult(strict, null, document);
@@ -2039,6 +2042,7 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
     // site (DocumentParser.runClean), so a later parse reuses no insertion and no attempt of this one.
     if (limit > 0) p.startMissing(limit);
     if (observed) p.observation = new Observation(traceOptions!, p);
+    if ((usedFeatures & featureRecovery) !== 0 && from !== null) p.startRecoveryPass();
     if ((usedFeatures & featureDocument) !== 0 && document !== null) {
       const d = p as DocumentParser;
       const res = result(d, d.callTop(r), es);
@@ -9462,6 +9466,7 @@ export class Stream<E = Node | null> {
       // again (Parser.holdStrict).
       control?.releasePass();
       control?.addPass(p.units);
+      control?.startRecoveryPass(p.units);
       let q: StreamParser;
       if ((usedFeatures & featureObserve) !== 0 && (o.traces.length !== 0 || o.profiles.length !== 0)) {
         q = new ObservedStreamParser(this.p.g, o.unit, entry.seen, o.maxDepth, control, entry.rule.id);
@@ -9471,6 +9476,7 @@ export class Stream<E = Node | null> {
       }
       q.bodyGens = entry.bodyGens!;
       q.continueUnits(p);
+      q.startRecoveryPass();
       const at = q.resumeAt(p);
       q.takeInput(p, Math.max(at, 0));
       q.holdStrict(p, entry.rule, q.memoFloor);
@@ -9517,7 +9523,7 @@ export class Stream<E = Node | null> {
     o.traces = noTraces;
     o.traceRules = [];
     const report = this.o.report;
-    if (report !== null) report.units = p.control?.counted?.() ?? 0;
+    if (report !== null) p.control?.report(report, p.control.counted?.() ?? 0);
     return { elements: p.delivered as E[], state: this.state, error: fatal ?? error };
   }
 }
