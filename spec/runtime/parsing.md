@@ -2002,7 +2002,11 @@ The conditions below use these action expressions.
   that is not empty when every path of both that examines the input begins
   with it, and the literal has the same case sensitivity in both: both consume
   it or both fail where they begin, so the calls after it are made at the same
-  position in both. Below, a shared literal counts among the shared calls.
+  position in both. Below, a shared literal counts among the shared calls. A
+  path that comes back, before it examines the input, to a call of a rule whose
+  body it has entered there, as through the left calls of a left-recursion cycle,
+  begins with no call and no literal, so a unit or a continuation with such a
+  path shares none that the path has not passed before.
   Calls of one rule with different level restrictions, such as `e` and
   `level(e, hi)`, are different calls with different results. An
   Operators Rule evaluates its `skip` before anything else at its start,
@@ -2198,7 +2202,10 @@ The conditions below use these action expressions.
   character classes, and a literal and a class that contains its first
   character are passed by the characters that they have in common, each step
   counting as one symbol; a call that is not alike stands for the paths of the
-  body of its rule, each of which must part. Every decision expands calls
+  body of its rule, each of which must part. A call of a rule of a
+  left-recursion cycle stands for no paths, here and in the form of `!K` below:
+  unless it is the decisive symbol, the unit decides nothing on a path that
+  reaches it. Every decision expands calls
   finitely: where the expansion of a call comes back to a call of the same
   rule, directly or through other calls, the comparison stops there and the
   unit decides nothing on that path.
@@ -2544,6 +2551,8 @@ bound by these conditions, and has to say so.
    calls. An Operators Rule expression that contains a scanning source counts
    as one that can fail after it: this condition checks the units of the rule
    on their own, below, and does not look into the rule from a unit around it.
+   A call that is a scanning source, one that starts the growth of a
+   left-recursion cycle, counts as one that can fail after it too.
    A source that is a copying operation in a predicate can make the predicate
    itself fail. A unit that
    fails only before its sources have examined input, such as an iteration of
