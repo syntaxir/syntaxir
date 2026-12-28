@@ -1450,7 +1450,7 @@ func (rr *resumeRun) list(l *lowerer, v, start string, plain code.Expr) {
 		Else: &code.Block{Stmts: []code.Stmt{code.Assign(v, plain)}}})
 }
 
-// finish emits the record of the run of a resuming walk that matched.
+// finish emits the end of the run of a resuming walk (flow.resumeFinish), which records it if it matched.
 func (rr *resumeRun) finish(l *lowerer) {
 	if rr != nil {
 		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpResumeFinish, nil, use(rr.r))}}})
@@ -1662,6 +1662,8 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	if !build {
 		l.emit(l.scanEnd(site, start, count, rr))
 	}
+	// The walk of a run ends here too, before the test of the minimum: it records itself either way.
+	rr.finish(l)
 	if n.Min > 0 {
 		var drop []code.Stmt
 		if build {
@@ -1674,7 +1676,6 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 		}
 		l.failIf(nil, code.Bin("<", use(count), num(n.Min)), fail, drop...)
 	}
-	rr.finish(l)
 	if !build {
 		return null()
 	}

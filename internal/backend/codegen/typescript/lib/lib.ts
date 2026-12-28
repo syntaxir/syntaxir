@@ -9260,12 +9260,13 @@ export class DocumentParser extends TrackedParser {
     this.runElemEnd(r, ok, v);
   }
 
-  // resumeFinish records the run r of a repetition that matched, and keeps r for the next run that
-  // starts, unless the repetition builds its list from r (resumeList).
+  // resumeFinish ends the run r of a repetition: it records the walk of its scan site, and the run if it
+  // has its minimum. It keeps r for the next run that starts, unless the repetition builds its list from r
+  // (resumeList).
   override resumeFinish(r: RunState): void {
     this.scanFinish(r);
     this.runFinish(r);
-    if (!r.build) this.freeRun(r);
+    if (!r.build || r.count < r.min) this.freeRun(r);
   }
 
   // resumeScan is called before each element that the run r of a repetition that is the scan site
@@ -9322,16 +9323,17 @@ export class DocumentParser extends TrackedParser {
     return decodedSize;
   }
 
-  // scanFinish ends the walk of the scan site of the run r of a repetition that matched: unless it took
-  // the rest from a record, a walk that looked for one at a hot site records itself, with the input that
-  // the last element the run evaluated examined, the test that ended the walk, as an ordinary walk
-  // records it.
+  // scanFinish ends the walk of the scan site of the run r, before the test of the minimum of the
+  // repetition: unless it took the rest from a record, a walk that looked for one at a hot site records
+  // itself, with the input that the last element the run evaluated examined, the test that ended the walk,
+  // as an ordinary walk records it. Where the repetition falls short of its minimum, the record holds no
+  // elements.
   scanFinish(r: RunState): void {
     const w = r.scan;
     r.scan = null;
     if (w === null || !w.looked || !w.hot || w.hit) return;
     let kids: (Node | null)[] | null = null;
-    if (r.build) {
+    if (r.build && r.count >= r.min) {
       for (const k of w.kids) {
         if (k !== null) k.fresh = false;
       }

@@ -117,10 +117,10 @@ func (e RunElem) Shifted(delta int) RunElem {
 // internal/ir/code/exec/compose) read and write its exported fields, which are the fields of the
 // Run record of the Exec IR (exec.RunFields); the rest is the engine's own.
 type RunState struct {
-	Min, Max               int
-	Shiftable, Seeded      bool
-	Done, Moved            bool
-	Prefixed               bool
+	Min, Max          int
+	Shiftable, Seeded bool
+	Done, Moved       bool
+	Prefixed          bool
 	// Build tells that the repetition builds a list: the values of the elements that it evaluates are
 	// on the stack of kids from base on, and the run records the list of its values. The caller sets it
 	// after RunStart.
@@ -500,11 +500,11 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	if hot {
 		p.SkipEnd()
 	}
+	p.ScanFinish(&r)
 	if r.Count < rs.Min {
 		p.TruncateKids(r.base)
 		return nil, false
 	}
-	p.ScanFinish(&r)
 	p.RunFinish(&r)
 	if !rs.Build {
 		return nil, true
@@ -629,10 +629,11 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 	return n
 }
 
-// ScanFinish ends the walk of the scan site of the run r of a repetition that matched: unless it took
-// the rest from a record, a walk that looked for one at a hot site records itself, with the input that
-// the last element the run evaluated examined, the test that ended the walk, as an ordinary walk
-// records it (ScanStore of the high-water mark).
+// ScanFinish ends the walk of the scan site of the run r, before the test of the minimum of the
+// repetition: unless it took the rest from a record, a walk that looked for one at a hot site records
+// itself, with the input that the last element the run evaluated examined, the test that ended the walk,
+// as an ordinary walk records it (ScanStore of the high-water mark). Where the repetition falls short of
+// its minimum, the record holds no elements.
 func (p *Parser) ScanFinish(r *RunState) {
 	w := r.scan
 	if w == nil {
@@ -641,7 +642,7 @@ func (p *Parser) ScanFinish(r *RunState) {
 	r.scan = nil
 	if w.looked && w.hot && !w.hit {
 		var kids []*valueimpl.Node
-		if r.Build {
+		if r.Build && r.Count >= r.Min {
 			kids = w.kids
 		}
 		p.ScanStore(w.site, w.start, max(w.examined, r.LastExamined), w.count, kids)

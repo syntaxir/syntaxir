@@ -558,8 +558,10 @@ expectations are recorded apart from those of the enclosing call (runBegin).`})
 value x, before a failed element resets the state: it adds the element's examined input and expectations to
 those of the enclosing call, and records the element if it matched (runEnd).`})
 	op(&code.Op{Name: OpResumeFinish, Params: []code.Param{P("r", run)}, Writes: []string{State},
-		Contract: `Records the run r of a repetition that matched, before its value is built (runFinish). A repetition that
-fails drops its run without a call.`})
+		Contract: `Ends the run r of a repetition, before its value is built: records the walk of its scan site, whether or not
+the repetition has its minimum, and the run if it has (runFinish). It is called before the test of the minimum
+of a scan site and after that of any other repetition; a repetition that fails otherwise drops its run without
+a call.`})
 	withImm(op(&code.Op{Name: OpHasLit, Results: []code.Type{b}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: per(QLit),
 		Contract: `Reports that the input at the position begins with the literal, read in place without recording
 anything; false where the input cannot be read in place.`, Laws: []string{"implies flow.matchLit: where it holds, flow.matchLit of the literal matches."}}),

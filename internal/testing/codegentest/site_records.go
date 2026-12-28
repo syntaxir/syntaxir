@@ -100,6 +100,10 @@ rule M = ("ab" "c"?)*`
 //   - scan in place replaces a character that a run took from the record of the scan site, in the
 //     parse right after the takes: the element of that character examined from its start, so the run
 //     that reaches it evaluates it again and stops at "!";
+//   - scan below the minimum shortens the text below the minimum of the repetition: the first run resumed
+//     at the edit fails and records its walk without elements, and the runs resumed at the positions after
+//     it take that record and fail too; the next edits give the repetition its minimum again and take it
+//     away;
 //   - growths resumes the repetition of L, whose iterations grow F and so read seeds: L calls a rule of
 //     a left-recursion cycle, so it is no run site and keeps no walk records, and a Document run of it
 //     is not recorded, as one that read seeds is not;
@@ -126,6 +130,8 @@ rule D = "ab" D "!" / L`),
 		[]DocumentEdit{{0, 0, "abcde"}, {100, 100, "x!"}, {100, 102, ""}, {150, 150, "x!"}}, SiteRecordTakes{Walk: true, Run: true}},
 	{"scan in place", "@start\nrule main = L \"c\" !.\nrule L = ([a]* \"!\" / [a])*", strings.Repeat("a", 40) + "c",
 		[]DocumentEdit{{20, 20, strings.Repeat("a", 30)}, {60, 60, strings.Repeat("a", 25)}, {90, 91, "!"}, {90, 91, "a"}, {75, 76, "!"}}, SiteRecordTakes{Scan: true}},
+	{"scan below the minimum", "@start\nrule main = L \"c\" !.\nrule L = ([a] #repeat(60,) \"!\" / [a])*", strings.Repeat("a", 80) + "c",
+		[]DocumentEdit{{20, 60, strings.Repeat("a", 19)}, {20, 39, strings.Repeat("a", 30)}, {20, 50, strings.Repeat("a", 18)}, {0, 0, "aaa"}}, SiteRecordTakes{Scan: true}},
 	{"growths", "@start\nrule main = A / B\nrule A = L \"x\"\nrule B = l:L !. => $l\nrule L = (F \";\")*\nrule F = F \"+\" \"a\" / \"a\"",
 		strings.Repeat("a+a;a;", 20),
 		[]DocumentEdit{{6, 6, "a+a;"}, {30, 34, ""}, {0, 0, "a;"}, {50, 50, "+a"}, {119, 119, "x"}, {119, 120, ""}}, SiteRecordTakes{}},

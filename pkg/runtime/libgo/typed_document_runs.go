@@ -43,7 +43,8 @@ func (el *trunElem) shift(shift int) {
 // TRunState is for generated parsers; not a stable API.
 type TRunState struct {
 	Min, Max                      int
-	Shiftable, Done, Moved        bool
+	Shiftable, Seeded             bool
+	Done, Moved                   bool
 	Prefixed                      bool
 	Count                         int
 	EditStart, EditEnd, EditDelta int
@@ -100,12 +101,12 @@ func (p *TParser) ResumeStart(site, min, max int, shiftable, seeded, build bool)
 	return r
 }
 
-// ResumeFinish records the run r of a repetition that matched (flow.resumeFinish), and keeps r for the
-// next run that starts.
+// ResumeFinish ends the run r of a repetition (flow.resumeFinish): it records the walk of its scan site,
+// and the run if it has its minimum, and keeps r for the next run that starts.
 //
 // ResumeFinish is for generated parsers; not a stable API.
 func (p *TParser) ResumeFinish(r *TRunState) {
-	p.scanFinish(r.scan, r.build, r.LastExamined)
+	p.scanFinish(r.scan, r.build && r.Count >= r.Min, r.LastExamined)
 	r.scan = nil
 	p.runFinish(r)
 	clear(r.mid)

@@ -193,7 +193,8 @@ node of the gathered values.
   (`flow.resumeOn`); a resuming walk reuses the elements of the run that its record holds, by spans in a Node function
   (`flow.resumeTake`, which advances the count of a bounded repetition by the span) and one at a time in a typed one
   (`flow.resumeNext`), evaluates each other element between `flow.resumeBegin` and `flow.resumeEnd`, and records the
-  run when it matched (`flow.resumeFinish`). A Node repetition that builds a list builds it from the run
+  run when it matched (`flow.resumeFinish`). A scan site ends the run so before the test of its minimum, which
+  records the walk whether or not it reached the minimum, and the run only if it did. A Node repetition that builds a list builds it from the run
   (`flow.resumeList`), which shares the spans it took with the record. A walk that does not resume is the repetition's ordinary walk.
 - A **projected** repetition ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)) gathers, for each
   element, the value that the capture it projects takes there; in a framed function it makes one frame for its

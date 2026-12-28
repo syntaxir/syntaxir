@@ -146,15 +146,17 @@ func (p *Parser) ResumeStart(site, min, max int, shiftable, seeded, build bool) 
 	return r
 }
 
-// ResumeFinish records the run r of a repetition that matched (flow.resumeFinish). A run that builds no
-// list is kept for the next run that starts; one that builds a list is kept once ResumeList made it.
+// ResumeFinish ends the run r of a repetition (flow.resumeFinish): it records the walk of its scan site,
+// and the run if it has its minimum. A run that builds no list, or has none to build because it falls
+// short, is kept for the next run that starts; one that builds a list is kept once ResumeList made it.
 //
 // ResumeFinish is for generated parsers; not a stable API.
 func (p *Parser) ResumeFinish(r *RunState) {
-	p.scanFinish(r.scan, r.build, r.LastExamined)
+	met := r.Count >= r.Min
+	p.scanFinish(r.scan, r.build && met, r.LastExamined)
 	r.scan = nil
 	p.runFinish(r)
-	if !r.build {
+	if !r.build || !met {
 		p.freeRun(r)
 	}
 }

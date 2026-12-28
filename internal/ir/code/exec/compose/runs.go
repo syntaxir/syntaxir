@@ -255,14 +255,16 @@ its state if it failed: it adds the element's examined input and expectations to
 call, and records the element if it matched.`
 
 	finish := m.AddFunc("runFinish", []Param{P("r", run)}, nil, feats, func(b *Builder) {
+		// A scan site ends its walk before the test of the minimum.
+		b.If(Lt(field("count"), field("min")), func(b *Builder) { b.Return() })
 		b.If(Bin("||", Lt(field("count"), C("run.minimum")), Not(C("run.clean", r))), func(b *Builder) { b.Return() })
 		// Only an element of a seeded repetition can read a growth that is open where the run resumes, and
 		// one that does reads there what it grew itself where it was recorded.
 		b.If(And(field("seeded"), C("run.readSeed", r)), func(b *Builder) { b.Return() })
 		b.Do("run.record", r)
 	})
-	finish.Doc = `runFinish records the run r of a repetition that matched, for the rest of this parse and the next one,
-unless it has fewer elements than the least a Document records, an element recovered an error or depends
+	finish.Doc = `runFinish records the run r of a repetition that ended, for the rest of this parse and the next one,
+unless it has fewer elements than its minimum, so that the repetition fails, or than the least a Document records, an element recovered an error or depends
 on the insertion of a missing token, or the repetition is seeded and a call in the run read the current
 result of a growth.`
 }

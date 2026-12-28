@@ -298,15 +298,17 @@ func (p *Parser) scanElems(end int, elem func(x, start, end int)) {
 	}
 }
 
-// scanFinish ends the walk w of the scan site of a run that matched: unless it took the rest from a
-// record, a walk that looked for one at a hot site records itself, with last, the examined end of the
-// last element the run evaluated, the test that ended the walk, as an ordinary walk records it.
-func (p *Parser) scanFinish(w *runScan, build bool, last int) {
+// scanFinish ends the walk w of the scan site of a run, before the test of the minimum of the repetition:
+// unless it took the rest from a record, a walk that looked for one at a hot site records itself, with
+// last, the examined end of the last element the run evaluated, the test that ended the walk, as an
+// ordinary walk records it. keep tells whether the record holds the elements: those of a run that builds
+// a list and has its minimum.
+func (p *Parser) scanFinish(w *runScan, keep bool, last int) {
 	if w == nil || !w.looked || !w.hot || w.hit {
 		return
 	}
 	rec := scanRecord{end: p.Pos, count: w.count, examined: max(w.examined, last)}
-	if build {
+	if keep {
 		for _, k := range w.kids {
 			if k != nil {
 				D(k).SetFresh(false)
