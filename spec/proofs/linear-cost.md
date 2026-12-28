@@ -2985,7 +2985,9 @@ above.
   $\hat{d}$ holds the unit: it starts at or before $q$ and ends after $q$. The other
   activation lies in the part of $\hat{d}$ and not in $\hat{d}$. Its operation stands after
   $q$, and what the part evaluates before $\hat{d}$ ends where $\hat{d}$ starts, at or before
-  $q$, so the operation comes after $\hat{d}$. It is not read through a seed, and its scope
+  $q$, apart from the lookaheads there, which can examine input after $q$. A lookahead that a
+  compared path passes holds no scanning source, so the operation is in none of them, and it
+  comes after $\hat{d}$. It is not read through a seed, and its scope
   starts at or before $q$, before the end of $\hat{d}$, so the scope holds $\hat{d}$.
   $\hat{d}$ lies on the path on which the part gets to the operation, so nothing abandoned
   holds it there. So its chain goes down through $\hat{d}$ to the innermost evaluation that
@@ -16244,7 +16246,10 @@ $j$ down to that growth were abandoned, or the first abandoned one started after
 match of step $j$ would hold the unit and an evaluation at $p_e$ on the recursion that holds
 it. The chain of $\alpha'$ would go from the seed of step $j'$ down through the seeds that the
 steps include to step $j$ and to that evaluation, and $\alpha'$ would carry $\alpha$. So $w$
-exists, with $s \le q$ and $s \le e_{j+1}$, and the rest of the proof stands.
+exists, with $s \le q$ and $s \le e_{j+1}$. It is no dropped step whose seed ends after $q$
+while $\alpha$ follows a read of that seed: as in the second case at the end of the proof of
+*Restarts of a copying operation* in Lemma 4, the growth of $w$ would then be at $p_e$, its
+result would hold the unit, and $\alpha'$ would carry $\alpha$. The rest of the proof stands.
 
 In the second case $\alpha'$ lies in no part
 that goes on from the end of a read that succeeds, so in a part that step
@@ -18499,6 +18504,9 @@ grammar alone. Write $c^\ast = 2c_d + c_w + c_W + 2$.
    activations in all, over all the calls and the positions $q$.
 3. So the outer growths of every parse that the theorem covers have at most a
    constant times $K\hat{n}$ successful growth activations.
+4. Each key of a leader, up to the variant, has a number $r \ge 0$ such that every free growth
+   of the key takes at most $c\,(1 + r)$ steps, for a constant $c$, and the sum of $r$ over all
+   the keys is at most a constant times $\hat{n}$, without the factor $K$.
 
 *Proof.* 1\. Let $g$ be a new growth that is $e$ or lies in it, and $g_1$ the
 growth at its place in $e_1$, with the leader, the position and the values of
@@ -18590,6 +18598,14 @@ It is enough, then, that for each $\sigma$ and $q$ at most one new growth has a 
 activation at $q$. For the regular activations of the new growths of $\sigma$, taken for each growth
 and $q$ once for kind (a) and once for kind (b), are then at most $2\hat{n}$, over all the keys together, and the new growths
 are at most one for each key. There are a constant number of sources, so 2 follows.
+
+4 follows too. For a key with a new growth $g$, let $r$ be the number of the $q$ at which $g$ has
+a regular activation, counted once for each kind, and let $r$ be $0$ for any other key, which has
+no free growth. A free growth of the key takes the steps of $g$. These are the first step, at most
+one dropped step and the successful growth activations of $g$, each at a $q$ of its own, the end
+of its seed. Those that are regular of kind (a) are at most $r$, and the others are at most a
+constant times $1 + r$, as shown. The sum of $r$ over the keys is at most the $2\hat{n}$ above for
+each source.
 
 *Two new growths.* Suppose that two new growths of $\sigma$ have regular activations
 at $q$. Order regular activations by the starts of their marks in $\mathcal{R}$, let
@@ -19287,12 +19303,10 @@ every evaluation in a context of growths lies in a step of these, at most $c_5$ 
 counterparts in the growth $z$ of $\mathcal{R}$ that is its counterpart, whose call reads no
 growth open at its start.
 
-A growth $g$ of $\mathcal{R}$ whose call reads no growth open at its start takes the steps of
-the new growth of its key (*Growth activations of the reference parse*). Let $r(g)$ be the
-number of the $q$ at which that one has a regular activation, counted once for each kind. By
-the proof of 2 there, $g$ takes at most $c\,(1 + r(g))$ steps for a constant $c$, and the sum
-of $r$ over all the keys of the leaders is at most a constant times $\hat{n}$, since at each
-$q$ at most one new growth of a source has a regular activation.
+A growth $g$ of $\mathcal{R}$ whose call reads no growth open at its start is free. Let $r(g)$ be
+the number that 4 of *Growth activations of the reference parse* gives its key: $g$ takes at most
+$c\,(1 + r(g))$ steps for a constant $c$, and the sum of $r$ over all the keys of the leaders is at
+most a constant times $\hat{n}$.
 
 When the leader of $z$ contains no scanning source other than bounded scans, it is the only
 leader of its cycle and its steps nest no growth (*Leaders without a scanning source*), so the
@@ -21247,8 +21261,9 @@ The proof uses three rules of condition 2, (P1) and (P2) of
 operation* in Lemma 4: a path that it
 compares goes on, at the end of the body of a leader, after every call of that
 leader; the call of a rule of a cycle that can run after input was consumed is a
-scanning source; and a unit does not commit by its first characters or its words for a
-continuation that can repeat its copy of the input of a call that the two share. Without (P1)
+scanning source; and a unit does not commit by its first characters, by its words or since no
+scanning source remains in it for a continuation that can repeat its copy of the input of a
+call that the two share. Without (P1)
 the theorem fails, as case 6 of [Open Cases](#open-cases) shows, and without (P3) it fails for
 the grammar that *Units of a copying operation* gives.
 
