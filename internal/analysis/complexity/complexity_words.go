@@ -29,14 +29,16 @@ const wordBudget = leadBudget
 // word bounds: it fails on the text of the word, or it evaluates a negative lookahead of a rule
 // that is proven to match there. Either way the continuation repeats no scan of u.
 //
-// ended marks paths of c that reentryPaths ended (wordExcludes).
-func (k *classifier) excludedByWord(u, c []*cont, ended bool) bool {
+// ended marks paths of c that reentryPaths ended, and unit are the paths of the whole unit,
+// before the calls that it shares with c were removed from u.
+func (k *classifier) excludedByWord(u, c []*cont, ended bool, unit []*cont) bool {
 	words, ok := k.unitWords(u)
 	if !ok {
 		return false
 	}
+	copies := k.copiesOf(unit)
 	for _, w := range words {
-		if !k.wordExcludes(c, w, ended) {
+		if !k.wordExcludes(c, w, ended, copies) {
 			return false
 		}
 	}
@@ -88,6 +90,13 @@ func (k *classifier) unitWords(u []*cont) ([]word, bool) {
 					return
 				}
 				p = rest.then(k.ruleBody(k.rules[n.Rule].Name))
+			case *core.Succeed:
+				// An action examines no input (actionMark).
+				if _, mark := k.markedRule(n); !mark {
+					ok = false
+					return
+				}
+				p = rest
 			case *core.Lit:
 				if n.Text == "" || n.Fold {
 					ok = false
@@ -190,7 +199,18 @@ type wordKey struct {
 // nothing more only at the position where the path started: after the path consumed a character
 // of the word, it reaches the alternative at a later position, where the alternative runs again,
 // so the path is not excluded.
-func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
+//
+// copies are the copying operations that the unit can evaluate (copiesOf). The word does not bound
+// what they cost, so a path that can evaluate one of them before it reaches the end of the word is
+// not excluded.
+func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool, copies map[core.Node]bool) bool {
+	repeats := func(n core.Node) bool {
+		found := false
+		if len(copies) > 0 {
+			k.copiesBelow(n, true, map[string]bool{}, func(n core.Node) { found = found || copies[n] })
+		}
+		return found
+	}
 	budget := wordBudget
 	live := false
 	ended := map[wordKey]bool{}
@@ -222,6 +242,10 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 						return
 					}
 					ended[key] = true
+					if m := k.actionMarks[p.rule]; m != nil && copies[m] {
+						live = true
+						return
+					}
 				}
 				next := func(c *cont) { visit(c, at, cyc) }
 				switch p.end {
@@ -248,6 +272,10 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 			// here nor examines more than that character: it fails, or it continues at the same
 			// position.
 			if !k.firstOf(n).intersects(charOf(w.text[at])) {
+				if repeats(n) {
+					live = true
+					return
+				}
 				if !k.nullableOf(n) {
 					return
 				}
@@ -337,7 +365,7 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 					k.operatorsLeads(pr, name, func(c *cont) { visit(c, at, cyc) })
 					return
 				}
-				p = rest.then(k.ruleBody(name))
+				p = rest.then(k.bodyItems(name)...)
 			default:
 				live = true
 				return

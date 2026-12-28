@@ -8,6 +8,8 @@ func SetSharedCopyRule(hook string, on bool) func() {
 	switch hook {
 	case "actionMarks":
 		v = &actionMarksOn
+	case "sharedCopies":
+		v = &sharedCopiesOn
 	default:
 		panic("unknown hook " + hook)
 	}
