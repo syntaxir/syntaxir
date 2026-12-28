@@ -719,9 +719,11 @@ in any parse:
   ([Built-In Functions](../language/actions.md#built-in-functions));
 - `[]` on a list or a tuple, which takes the one element it indexes without
   visiting the others, whatever their number: a backend that keeps a list as
-  a tree of shared parts descends the tree, whose depth grows with the
-  logarithm of the number of its elements, not with the input: lists that
-  actions build can hold more elements than the input has positions;
+  a tree of shared parts descends the tree, whose depth is at most a constant
+  of the backend, because it grows with the logarithm of the number of
+  elements and a list has at most 2^32 − 1 of them. The input does not bound
+  that number: lists that actions build can hold more elements than the input
+  has positions;
 - preparing the input (validating UTF-8, indexing code points, encoding it for
   a TypeScript host), which is linear in the input once and which the
   [`Input` limit](#default-limits) bounds;
