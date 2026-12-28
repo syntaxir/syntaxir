@@ -377,6 +377,15 @@ export function itemAt(x: Items, i: number): Node | null {
   return isItemsArray(x) ? x[i]! : chunkElem(x, i);
 }
 
+// itemsEach calls f with each element of x, in order, without materializing the list.
+export function itemsEach(x: Items, f: (it: Node | null) => void): void {
+  if (isItemsArray(x)) {
+    for (const it of x) f(it);
+  } else {
+    chunkEach(x.root, f);
+  }
+}
+
 // itemsArray returns the elements of x as an array: x itself, or a new array of the elements of the chunked
 // list, which takes time proportional to them; its callers do work proportional to them.
 export function itemsArray(x: Items): readonly (Node | null)[] {
@@ -9214,9 +9223,7 @@ export class DocumentParser extends TrackedParser {
       if (x === null || visited.has(x)) continue;
       visited.add(x);
       if (!basicValue(x.box)) return false;
-      for (const c of x.children) {
-        todo.push(c);
-      }
+      itemsEach(nodeItems(x), c => todo.push(c));
       for (const v of x.vals) {
         if (v instanceof Node) {
           todo.push(v);
@@ -9254,7 +9261,12 @@ export class DocumentParser extends TrackedParser {
     while (todo.length !== 0) {
       const k = todo.pop()!;
       const c = moved.get(k)!;
-      if (k.children.length !== 0) c.kids = k.children.map(x => (x === null ? null : copy(x)));
+      // The list of k is read in place: moving a value materializes no list of the values it moves.
+      if (k.childCount !== 0) {
+        const kids: (Node | null)[] = [];
+        itemsEach(nodeItems(k), x => kids.push(x === null ? null : copy(x)));
+        c.kids = kids;
+      }
       if (k.vals.length !== 0) {
         c.vals = k.vals.map(v => (v instanceof Node ? copy(v) : v));
         keepFieldRecords(c);

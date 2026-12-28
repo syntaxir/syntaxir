@@ -26,7 +26,8 @@ import (
 // tsMaterializeMain parses each input of inputs.json as a fresh Document (or, with the argument plain, with
 // parse) and reports, per input, its error, the children that the parse materialized, and the reuses of the
 // parse (DocumentStats.reused, 0 for plain): a keyed run's records are reused by the walks before them,
-// which the suffix check requires.
+// which the suffix check requires. With the argument edit, the report is of the parse after an insertion of
+// "x" at the front of a parsed Document.
 const tsMaterializeMain = `import { readFileSync } from "node:fs";
 
 const m = await import("./g0.ts");
@@ -45,6 +46,7 @@ Object.defineProperty(m.Node.prototype, "children", {
 });
 
 const plain = process.argv[3] === "plain";
+const edited = process.argv[3] === "edit";
 for (const x of inputs) {
   if (plain) {
     materialized = 0;
@@ -59,6 +61,14 @@ for (const x of inputs) {
     continue;
   }
   const d = made.document;
+  if (edited) {
+    d.parse();
+    const e = d.edit(0, 0, "x");
+    if (e !== null) {
+      console.log(JSON.stringify({ err: String(e.message), materialized: 0, reused: 0 }));
+      continue;
+    }
+  }
   materialized = 0;
   const r = d.parse();
   const mat = materialized;
@@ -98,7 +108,7 @@ func runTSMaterialize(t *testing.T, node, grammar string, inputs []string) []tsM
 	return runTSMaterializeIn(t, node, grammar, inputs, "document")
 }
 
-// runTSMaterializeIn is runTSMaterialize in the mode of tsMaterializeMain: "document" or "plain".
+// runTSMaterializeIn is runTSMaterialize in the mode of tsMaterializeMain: "document", "plain" or "edit".
 func runTSMaterializeIn(t *testing.T, node, grammar string, inputs []string, mode string) []tsMaterialize {
 	t.Helper()
 	g, err := parseTest(grammar)

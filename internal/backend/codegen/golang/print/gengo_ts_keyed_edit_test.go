@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/complexitytest"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
@@ -140,5 +141,63 @@ func TestTSKeyedEditReusesWithBoundedWork(t *testing.T) {
 				n, r.Evaluated, complexitytest.KeyedRunSizes[0], reports[0].Evaluated)
 		}
 		t.Logf("n=%d reused=%d evaluated=%d", n, r.Reused, r.Evaluated)
+	}
+}
+
+// movedListGrammar keeps, for each a of the input, the list of the letters from it on, which the walks of tail
+// build. An insertion of x at the front moves every item, whose value holds such a list, so the reparse moves
+// lists that no reader materialized.
+const movedListGrammar = "rule main = \"x\"* item* $$\nrule item = &(t:tail) e => $t\nrule tail = e*\nrule e = c:\"a\"\n"
+
+// movedListMutants read the children of the nodes that a reparse moves, in each function that visits them.
+var movedListMutants = map[string]mutanttest.Edit{
+	"movable": {File: tsLibFile, Old: "      itemsEach(nodeItems(x), c => todo.push(c));\n",
+		New: "      for (const c of x.children) todo.push(c);\n"},
+	"moveNode": {File: tsLibFile, Old: "        itemsEach(nodeItems(k), x => kids.push(x === null ? null : copy(x)));\n",
+		New: "        for (const x of k.children) kids.push(x === null ? null : copy(x));\n"},
+}
+
+// movedListSizes are the lengths of the runs whose lists the reparse moves: past the length at which the run site
+// of tail turns hot, and small, since a moved value is copied whole.
+var movedListSizes = []int{100, 200}
+
+// TestTSMovedListsMaterializeNothing checks that a reparse moves the lists that reused values hold without
+// materializing a child of them, so that no list of a parse becomes an array before the caller reads it.
+func TestTSMovedListsMaterializeNothing(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	for i, r := range runTSMaterializeIn(t, node, movedListGrammar, aInputs(movedListSizes), "edit") {
+		n := movedListSizes[i]
+		if r.Err != "" {
+			t.Fatalf("n=%d: %s", n, r.Err)
+		}
+		if r.Reused < n {
+			t.Errorf("n=%d: the reparse reused %d results, fewer than its %d items: it moves no list", n, r.Reused, n)
+		}
+		if r.Materialized != 0 {
+			t.Errorf("n=%d: the reparse materialized %d children, want 0", n, r.Materialized)
+		}
+	}
+}
+
+// TestTSMovedListsMutantsRejected is the control of TestTSMovedListsMaterializeNothing: a library that reads the
+// children of the nodes it moves must materialize some.
+func TestTSMovedListsMutantsRejected(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	for name, m := range movedListMutants {
+		t.Run(name, func(t *testing.T) {
+			data, err := json.Marshal(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(codegentest.TSLibPatchEnv, string(data))
+			for i, r := range runTSMaterializeIn(t, node, movedListGrammar, aInputs(movedListSizes), "edit") {
+				if r.Err != "" {
+					t.Fatalf("n=%d: %s", movedListSizes[i], r.Err)
+				}
+				if r.Materialized == 0 {
+					t.Errorf("n=%d: the mutant materialized no child", movedListSizes[i])
+				}
+			}
+		})
 	}
 }
