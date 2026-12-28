@@ -16,9 +16,9 @@ import (
 type Class int
 
 const (
-	// Linear promises a cost of at most c · (n + 1).
+	// Linear promises a cost of at most c · (n + 1), where the promise holds (see above).
 	Linear Class = iota
-	// LinearEnv promises a cost of at most c · K · (L + 1) · (n + 1).
+	// LinearEnv promises a cost of at most c · K · (L + 1) · (n + 1), where the promise holds (see above).
 	LinearEnv
 	// Polynomial estimates a cost that grows as n^Degree: every condition for linear cost that
 	// fails has a witnessed cause, and Degree bounds them all.

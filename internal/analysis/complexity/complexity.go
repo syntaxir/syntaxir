@@ -25,9 +25,9 @@ import (
 type ComplexityClass int
 
 const (
-	// ClassLinear promises a cost of at most c · (n + 1).
+	// ClassLinear promises a cost of at most c · (n + 1), where the promise holds (see above).
 	ClassLinear ComplexityClass = iota
-	// ClassLinearEnv promises a cost of at most c · K · (L + 1) · (n + 1).
+	// ClassLinearEnv promises a cost of at most c · K · (L + 1) · (n + 1), where the promise holds (see above).
 	ClassLinearEnv
 	// ClassPoly estimates a cost that grows as n^Degree: every condition for linear cost that
 	// fails has a witnessed cause, and Degree bounds them all.
