@@ -758,7 +758,10 @@ func (b *Builder) skipRepeat(min int, m state.Matcher, skip int) state.Matcher {
 		p.SkipBegin(skip, keyEnv)
 		count := 0
 		for {
-			if count >= min && p.SkipHit() {
+			// A walk of a Document parse takes a record before its minimum too, whose iterations then
+			// decide whether it reaches it.
+			if (count >= min || p.Runs != nil) && p.SkipHit() {
+				count += p.SkipTaken()
 				break
 			}
 			p.SkipVisit()
@@ -774,6 +777,9 @@ func (b *Builder) skipRepeat(min int, m state.Matcher, skip int) state.Matcher {
 			count++
 			if p.Pos == m0.Pos {
 				// Stop a repetition that consumes no input.
+				if min > 0 {
+					p.SkipEmpty()
+				}
 				break
 			}
 		}
@@ -797,7 +803,9 @@ func (b *Builder) runRepeat(min int, m state.Matcher, elemValue func(*state.Pars
 		}
 		count := 0
 		for {
-			if count >= min && p.SkipHit() {
+			// A walk of a Document parse takes a record before its minimum too (skipRepeat).
+			if (count >= min || p.Runs != nil) && p.SkipHit() {
+				count += p.SkipTaken()
 				break
 			}
 			p.SkipVisit()
@@ -825,6 +833,9 @@ func (b *Builder) runRepeat(min int, m state.Matcher, elemValue func(*state.Pars
 			count++
 			if p.Pos == m0.Pos {
 				// Stop a repetition that consumes no input.
+				if min > 0 {
+					p.SkipEmpty()
+				}
 				break
 			}
 		}

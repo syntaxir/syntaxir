@@ -42,6 +42,24 @@ func TestTSDocumentFirstParseUnitsAgreeWithEngine(t *testing.T) {
 	}
 }
 
+// TestTSDocumentBelowMinimumAgreesWithEngine holds TypeScript Documents whose walks reach records before
+// they have their minimum to the engine's Documents, which take them there
+// (codegentest.BelowMinimumCases). The engine holds the cases to the results and the units of the parse
+// from scratch.
+func TestTSDocumentBelowMinimumAgreesWithEngine(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, c := range append(codegentest.BelowMinimumCases(), codegentest.BelowMinimumEvery(5)) {
+		t.Run(c.Name, func(t *testing.T) {
+			var edits []contextEdit
+			for _, e := range c.Edits() {
+				edits = append(edits, contextEdit(e))
+			}
+			tsDocumentParsesAgree(t, node, c.Grammar, c.Text, edits)
+		})
+	}
+}
+
 // TestTSDocumentLookaheadEntriesAgreeWithEngine holds TypeScript Documents whose memoized rules are
 // called inside lookaheads to the engine's Documents, which store for such a call an entry that answers
 // the calls outside the lookahead too: over the edits after which an entry that lagged is dropped and

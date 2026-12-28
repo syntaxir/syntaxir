@@ -98,6 +98,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "p.SkipVisit()"
 	case prim.OpSkipValue:
 		return fmt.Sprintf("p.SkipValue(%s)", args[0])
+	case prim.OpSkipEmpty:
+		return "p.SkipEmpty()"
 	case prim.OpSkipEnd:
 		return "p.SkipEnd()"
 	case prim.OpRunWalked:
@@ -166,6 +168,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.StreamsIn(%d, %v)", g.Cur.ID, g.Cur.Rec)
 	case prim.OpSkipHit:
 		return "p.SkipHit()"
+	case prim.OpSkipTaken:
+		return "p.SkipTaken()"
 	case prim.OpRunHot:
 		return fmt.Sprintf("p.RunHot(%d)", c.Imm.(prim.Site))
 	case prim.OpSkipKids:

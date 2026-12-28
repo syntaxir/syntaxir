@@ -82,15 +82,36 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 func TestWalkKeyMutantsFail(t *testing.T) {
 	const (
 		take = "p.countWalkKey(min(w.hitKey, uint64(r.rest)))"
-		rest = "rest: restAfter(next, its(i), nextKey)}"
+		rest = "rest: restAfter(next, n, nextKey), "
 	)
 	runPrintedMutants(t, "internal/runtime/state/skip_walks.go", []printedMutant{
 		{"a walk that takes a record counts its whole key",
 			[]printedEdit{{take, "p.countWalkKey(w.hitKey)"}},
 			"^TestDocumentFirstParseCountsWalkKeysAtMostTheRest$", []string{"."}},
 		{"a record counts each iteration of its rest twice",
-			[]printedEdit{{rest, "rest: restAfter(next, 2*its(i), nextKey)}"}},
+			[]printedEdit{{rest, "rest: restAfter(next, 2*n, nextKey), "}},
 			"^TestDocumentFirstParseCountsWalkKeysAtMostTheRest$", []string{"."}},
+	})
+}
+
+// TestBelowMinimumMutantsFail is the negative control of the tests of the lookups before the minimum of a
+// walk, on the closure backend: a Document's walks look up a slot before their minimum, and those of
+// other parses do not.
+func TestBelowMinimumMutantsFail(t *testing.T) {
+	const (
+		look = "\t\t\t// A walk of a Document parse takes a record before its minimum too (skipRepeat).\n\t\t\tif (count >= min || p.Runs != nil) && p.SkipHit() {"
+		doc  = "syntaxir.dev/sxir/internal/runtime/document"
+	)
+	runPrintedMutants(t, "internal/backend/closure/builder.go", []printedMutant{
+		{"a Document's walk looks up no slot before its minimum",
+			[]printedEdit{{look, "\t\t\tif count >= min && p.SkipHit() {"}},
+			"^TestDocumentTakesRecordsBelowTheMinimum$", []string{doc}},
+		{"a walk of an ordinary parse looks up slots before its minimum",
+			[]printedEdit{{look, "\t\t\tif p.SkipHit() {"}},
+			"^TestOrdinaryParseTakesNoRecordBelowTheMinimum$", []string{doc}},
+		{"a walk that takes a record does not count its iterations",
+			[]printedEdit{{look + "\n\t\t\t\tcount += p.SkipTaken()", look}},
+			"^TestDocumentTakesRecordsBelowTheMinimum$", []string{doc}},
 	})
 }
 

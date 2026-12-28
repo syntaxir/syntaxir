@@ -124,6 +124,7 @@ const (
 	OpStreamStart       = "flow.streamStart"
 	OpSkipBegin         = "flow.skipBegin"
 	OpSkipVisit         = "flow.skipVisit"
+	OpSkipEmpty         = "flow.skipEmpty"
 	OpSkipEnd           = "flow.skipEnd"
 	OpRunBegin          = "flow.runBegin"
 	OpRunWalked         = "flow.runWalked"
@@ -149,6 +150,7 @@ const (
 	OpKidsLen           = "flow.kidsLen"
 	OpStreamOn          = "flow.streamOn"
 	OpSkipHit           = "flow.skipHit"
+	OpSkipTaken         = "flow.skipTaken"
 	OpRunHot            = "flow.runHot"
 	OpSkipKids          = "flow.skipKids"
 	OpSkipList          = "flow.skipList"
@@ -323,7 +325,7 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 	op(&code.Op{Name: OpSkipUnits, Params: []code.Param{P("n", i), P("from", i)}, Writes: []string{State}, NoReturn: true,
 		Contract: "Counts the units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: n, one for each call on the way, and the position units of the run of the trivia, the input from the position from to the current position, none of them of a memoized rule, and checks the counter. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
 	op(&code.Op{Name: OpInDocument, Results: []code.Type{b}, Laws: []string{pure},
-		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). It counts no event and charges nothing."})
+		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). A walk of a site with a minimum takes a record before it has the minimum only in a Document parse (spec/runtime/parsing.md#run-sites). It counts no event and charges nothing."})
 	op(&code.Op{Name: OpUntrackedInPlace, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse reads its whole input in place and does not track the input it examines: neither a stream nor a Document or observed parse. There a literal that flow.hasLit does not find at the position and that has no U+FFFD, which an invalid byte of the input decodes to, does not match, and flow.matchLit of it only records its expectation. It counts no event and charges nothing."})
 	op(&code.Op{Name: OpRestore, Params: []code.Param{P("pos", i), P("rec", i)}, Writes: []string{State, prim.Pos},
@@ -361,6 +363,11 @@ key of the walk at the position (spec/runtime/parsing.md#skip-runs, #run-sites).
 node, as no longer owned by its maker: the records of the walk share it. Adding the value charges nothing;
 flow.skipKids charges for it (spec/runtime/parsing.md#run-sites).`,
 		Requires: "the walk in progress was begun with Build."})
+	op(&code.Op{Name: OpSkipEmpty, Writes: []string{State},
+		Contract: `Tells the walk that the iteration that just matched, its last, matched the empty string: the records of
+the walk count it as an iteration (flow.skipTaken), where an iteration that fails and ends a walk is none. It
+counts no event and charges nothing (spec/runtime/parsing.md#skip-runs).`,
+		Requires: "the walk in progress is of a site with a minimum; flow.skipEnd, flow.skipKids or flow.skipList ends it next."})
 	op(&code.Op{Name: OpSkipEnd, NoReturn: true, Reads: pos, Writes: []string{State},
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}, {Coef: 1, Quantity: QRecords}, {Coef: 1, Quantity: QWalkVals}}},
 		Contract: `Ends the iteration of the walk before, if any, ends the walk and records the rest of it from each
@@ -428,6 +435,11 @@ end, records the recorded expectations again, binds the variables that the eleme
 binds to the recorded values, and the walk stops. A walk begun with Build takes no record without values.
 In a recording walk it charges a unit for the lookup and one more when the slot is recorded
 (spec/runtime/parsing.md#skip-runs), besides the expectations and the key.`})
+	op(&code.Op{Name: OpSkipTaken, Results: []code.Type{i}, Laws: []string{pure},
+		Contract: `Returns the number of iterations of the record that the walk took, those of the rest of the walk from the
+position where it took it: with the iterations of the walk before it they decide whether the walk reaches the
+minimum of its site (spec/runtime/parsing.md#run-sites).`,
+		Requires: "the last flow.skipHit or flow.resumeHit of the walk in progress returned true."})
 	withImm(op(&code.Op{Name: OpRunHot, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: `Reports whether the walks of the run site keep records, separately inside and outside lookaheads. A
 walk of a site that is not hot is an ordinary repetition, which flow.runWalked ends. Testing whether the

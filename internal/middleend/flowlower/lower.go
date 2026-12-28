@@ -1299,7 +1299,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	if build {
 		l.emit(run.push(do(flow.OpPushKid, nil, v), v))
 	}
-	l.emit(&code.If{Cond: code.Bin("==", pos(), use(m.pos)), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+	l.emit(&code.If{Cond: code.Bin("==", pos(), use(m.pos)), Then: &code.Block{Stmts: run.empty(l, lp)}})
 	l.commit(n)
 	if l.used[f] {
 		l.cont(lp.Label)
@@ -1495,25 +1495,70 @@ func (r *runSite) walk() prim.RunWalk {
 	return prim.RunWalk{Site: r.n.Run, Build: r.build, KeyEnv: !r.n.RunEnvFree}
 }
 
-// visit emits the beginning of an iteration of a hot walk, after the charge of the iteration: from
-// the minimum on, the walk takes the rest from the record of the position, if there is one, and
-// leaves the loop lp; otherwise the iteration is a visit of the walk.
+// takeRest returns the statements before an iteration of a walk of the site n, whose iterations count
+// holds, that take the rest of the walk from the record of the position, if there is one, and leave
+// the loop lp: from the minimum on, and in a Document parse from the first iteration, where the
+// iterations of the record then decide whether the walk reaches the minimum.
+func (l *lowerer) takeRest(n *core.Repeat, count string, lp *code.Loop) []code.Stmt {
+	hit := &code.If{Cond: call(flow.OpSkipHit, nil), Then: &code.Block{Stmts: l.taken(n, count, lp)}}
+	if n.Min == 0 {
+		return []code.Stmt{hit}
+	}
+	looks := code.Bin(">=", use(count), num(n.Min))
+	if l.belowMin(n) {
+		looks = code.Bin("||", looks, call(flow.OpInDocument, nil))
+	}
+	return []code.Stmt{&code.If{Cond: looks, Then: &code.Block{Stmts: []code.Stmt{hit}}}}
+}
+
+// belowMin reports whether a walk of the site n may take a record before it has its minimum: in a
+// function lowered for Documents, a site with a minimum.
+func (l *lowerer) belowMin(n *core.Repeat) bool { return l.opts.Document && n.Min > 0 }
+
+// taken returns the statements of a walk of the site n that took a record: they leave the loop lp,
+// with the iterations of the record added to count where the test of the minimum needs them.
+func (l *lowerer) taken(n *core.Repeat, count string, lp *code.Loop) []code.Stmt {
+	leave := []code.Stmt{l.jump(lp.Label)}
+	if !l.belowMin(n) {
+		return leave
+	}
+	return append([]code.Stmt{code.Assign(count, code.Bin("+", use(count), call(flow.OpSkipTaken, nil)))}, leave...)
+}
+
+// tellsEmpty reports whether a walk of the site n tells its records of a last iteration that matched
+// the empty string (flow.skipEmpty): where the iterations of a record decide a minimum and the
+// element can match it.
+func (l *lowerer) tellsEmpty(n *core.Repeat) bool {
+	at := n.Body.Attrs()
+	return l.belowMin(n) && (at.Nullable || at.NullableIns)
+}
+
+// empty returns the statements that leave the loop lp after an iteration that matched the empty string:
+// a hot walk of a site with a minimum tells its records of it.
+func (r *runSite) empty(l *lowerer, lp *code.Loop) []code.Stmt {
+	leave := []code.Stmt{l.jump(lp.Label)}
+	if r == nil || !l.tellsEmpty(r.n) {
+		return leave
+	}
+	return append([]code.Stmt{&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpSkipEmpty, nil)}}}}, leave...)
+}
+
+// visit emits the beginning of an iteration of a hot walk, after the charge of the iteration: the walk
+// takes the rest from the record of the position, if there is one (takeRest), and leaves the loop lp;
+// otherwise the iteration is a visit of the walk.
 func (r *runSite) visit(l *lowerer, count string, lp *code.Loop) {
 	if r == nil {
 		return
 	}
-	hit := []code.Stmt{&code.If{Cond: call(flow.OpSkipHit, nil), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}}}
-	if r.n.Min > 0 {
-		hit = []code.Stmt{&code.If{Cond: code.Bin(">=", use(count), num(r.n.Min)), Then: &code.Block{Stmts: hit}}}
-	}
+	hit := l.takeRest(r.n, count, lp)
 	if r.rr != nil {
 		// A repetition that resumes its run begins its walk at the first element it evaluates, and the
-		// run takes the rest from a record that the walk reaches (flow.resumeHit tests the minimum).
+		// run takes the rest from a record that the walk reaches, before its minimum too.
 		begin := &code.If{Cond: code.Not(use(r.hot)), Then: &code.Block{Stmts: []code.Stmt{
 			code.Assign(r.hot, call(flow.OpRunHot, prim.Site(r.n.Run))),
 			&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpRunBegin, r.walk())}}},
 		}}}
-		resumed := []code.Stmt{begin, &code.If{Cond: code.And(use(r.hot), call(flow.OpResumeHit, nil, use(r.rr.r))), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}}}
+		resumed := []code.Stmt{begin, &code.If{Cond: code.And(use(r.hot), call(flow.OpResumeHit, nil, use(r.rr.r))), Then: &code.Block{Stmts: l.taken(r.n, count, lp)}}}
 		l.emit(&code.If{Cond: use(r.rr.on), Then: &code.Block{Stmts: resumed}, Else: &code.Block{Stmts: []code.Stmt{&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: hit}}}}})
 		hit = nil
 	}
@@ -1715,8 +1760,8 @@ func (l *lowerer) scanEnd(site int, start, count string, rr *resumeRun) code.Stm
 }
 
 // skipRepeat lowers the skip-run site n, a value-free repetition without a maximum or a scope of
-// its own, whose iterations are the visits of a walk (SkipBegin): from the minimum on, an iteration
-// first takes the rest of the walk from the record of the position, if there is one.
+// its own, whose iterations are the visits of a walk (SkipBegin): an iteration first takes the rest of
+// the walk from the record of the position, if there is one (takeRest).
 func (l *lowerer) skipRepeat(n *core.Repeat, s *scope, fail string) code.Expr {
 	if n.Max >= 0 || n.Scope != nil {
 		panic("flow: a skip-run site has no maximum and no scope of its own")
@@ -1726,11 +1771,7 @@ func (l *lowerer) skipRepeat(n *core.Repeat, s *scope, fail string) code.Expr {
 	l.set(count, num(0))
 	l.countOf(n, count)
 	lp := l.newLoop(-1, func(lp *code.Loop) {
-		hit := []code.Stmt{&code.If{Cond: call(flow.OpSkipHit, nil), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}}}
-		if n.Min > 0 {
-			hit = []code.Stmt{&code.If{Cond: code.Bin(">=", use(count), num(n.Min)), Then: &code.Block{Stmts: hit}}}
-		}
-		for _, st := range hit {
+		for _, st := range l.takeRest(n, count, lp) {
 			l.emit(st)
 		}
 		l.demandChar()
@@ -1741,7 +1782,11 @@ func (l *lowerer) skipRepeat(n *core.Repeat, s *scope, fail string) code.Expr {
 	bf := l.open(f)
 	_, cut := l.cutNode(n.Body, s, false, f)
 	l.emit(inc(count))
-	l.emit(&code.If{Cond: code.Bin("==", pos(), m.at()), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+	leave := []code.Stmt{l.jump(lp.Label)}
+	if l.tellsEmpty(n) {
+		leave = append([]code.Stmt{do(flow.OpSkipEmpty, nil)}, leave...)
+	}
+	l.emit(&code.If{Cond: code.Bin("==", pos(), m.at()), Then: &code.Block{Stmts: leave}})
 	l.commit(n)
 	if l.used[f] {
 		l.cont(lp.Label)
@@ -2231,7 +2276,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	if build {
 		l.emit(run.push(do(flow.OpPushKid, nil, v), v))
 	}
-	l.emit(&code.If{Cond: code.Bin("==", pos(), m.at()), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+	l.emit(&code.If{Cond: code.Bin("==", pos(), m.at()), Then: &code.Block{Stmts: run.empty(l, lp)}})
 	l.commit(n)
 	if l.used[f] {
 		l.cont(lp.Label)

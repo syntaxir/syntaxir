@@ -174,6 +174,47 @@ func TestLowerResumeRunSite(t *testing.T) {
 	}
 }
 
+// TestLowerBelowMinimum checks that only a function lowered for Documents looks up the record of a walk
+// before its minimum, in a Document's parse, and adds the iterations of the record to its count, for a
+// run site that resumes its run or not and for a skip-run site; that it tells the walk of an empty last
+// iteration only where the element can match the empty string; and that a site without a minimum has none
+// of it.
+func TestLowerBelowMinimum(t *testing.T) {
+	lit := func() core.Node { return &core.Lit{Text: "ab"} }
+	opt := func() core.Node { return &core.Repeat{Min: 0, Max: 1, Body: lit()} }
+	for _, c := range []struct {
+		name   string
+		body   *core.Repeat
+		framed bool
+		opts   lowerdata.Options
+		// The calls of flow.skipTaken, flow.inDocument and flow.skipEmpty.
+		taken, inDoc, empty int
+	}{
+		{"run site", &core.Repeat{Min: 2, Max: -1, Body: lit(), Run: 1}, true, resumeOptions, 1, 1, 0},
+		{"run site of a nullable element", &core.Repeat{Min: 2, Max: -1, Body: opt(), Run: 1}, true, resumeOptions, 1, 1, 1},
+		{"resumed run site", &core.Repeat{Min: 2, Max: -1, Body: lit(), Run: 1, Resume: 1, Shiftable: true}, true, resumeOptions, 2, 1, 0},
+		{"skip-run site", &core.Repeat{Min: 2, Max: -1, Body: opt(), Site: 1}, false, resumeOptions, 1, 1, 1},
+		{"no minimum", &core.Repeat{Min: 0, Max: -1, Body: opt(), Run: 1}, true, resumeOptions, 0, 0, 0},
+		{"without Document", &core.Repeat{Min: 2, Max: -1, Body: opt(), Run: 1}, true, lowerdata.Options{Logical: true, Node: true}, 0, 0, 0},
+		{"skip-run site without Document", &core.Repeat{Min: 2, Max: -1, Body: opt(), Site: 1}, false, lowerdata.Options{Logical: true, Node: true}, 0, 0, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, got := lowerResume(t, c.body, c.framed, c.opts)
+			if !strings.Contains(got, flow.OpSkipHit+"(") {
+				t.Fatalf("no walk of a site in\n%s", got)
+			}
+			for _, op := range []struct {
+				name string
+				want int
+			}{{flow.OpSkipTaken, c.taken}, {flow.OpInDocument, c.inDoc}, {flow.OpSkipEmpty, c.empty}} {
+				if n := strings.Count(got, op.name+"("); n != op.want {
+					t.Errorf("%s called %d times, want %d, in\n%s", op.name, n, op.want, got)
+				}
+			}
+		})
+	}
+}
+
 // TestVerifyResume checks that the Flow verifier keeps the operations of runs in functions lowered for
 // Documents, the span takes and run lists in Node functions and the hand-out of elements in typed ones,
 // and that a run starts at a positive site.

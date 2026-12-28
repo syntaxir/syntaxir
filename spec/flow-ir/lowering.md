@@ -180,6 +180,10 @@ node of the gathered values.
 - A **skip-run site** begins its walk with `flow.skipBegin`, visits each iteration with `flow.skipVisit`, and once it has
   its minimum takes the rest of the walk from a record when one answers (`flow.skipHit`); it ends the walk with
   `flow.skipEnd` ([Skip Runs](../runtime/parsing.md#skip-runs)).
+- A walk of a skip-run site or run site with a minimum, in a function lowered for Documents, also takes a record before
+  it has its minimum where the parse is a Document's (`flow.inDocument`). It adds the iterations of the record it took to
+  its count (`flow.skipTaken`), so that the test of the minimum after the loop decides whether the repetition fails, and
+  where its element can match the empty string it tells its records that its last iteration did (`flow.skipEmpty`).
 - A **run site** begins and ends its walk with the operations of its walks (`flow.runBegin`, `flow.skipVisit`,
   `flow.skipValue`, `flow.skipEnd`, `flow.runWalked`), and the list of a walk that took a record is the list of the
   record (`flow.skipKids`; in a Node function lowered for Documents `flow.skipList`, whose list shares the record's

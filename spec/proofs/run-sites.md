@@ -372,7 +372,20 @@ sites, in every kind of parse they run, and the generated parsers:
   rest of the walk from each visit is otherwise the same either way. A site that is hot
   from the start only adds walks that keep records, and a walk that records from
   its first iteration only records more positions, so Lemmas 2 and 3 hold with
-  the term for the walks before the site turns hot set to zero. A walk that
+  the term for the walks before the site turns hot set to zero. A walk there
+  also looks up the slots that it reaches before it has matched $c_{\min}$
+  iterations. The record of a position $r$ holds the number $m$ of iterations of
+  the walk that evaluates on from $r$, an iteration that matched the empty string
+  and ended it included. So a walk that has matched $k$ iterations and takes the
+  record at $r$ has $k + m$, as the walk that evaluates on has at its end: both
+  succeed, or both fail for having fewer than $c_{\min}$. The outcome and the
+  range that the record leaves in the enclosing result are those of the
+  iterations either way, by the same associativity as in Lemma 1 of the
+  [Skip Runs](skip-runs.md#lemma-1-exactness) proof, and a repetition that fails
+  drops the values of its walk. No walk that a record can answer then evaluates
+  an iteration at a recorded slot, before the minimum or after it, so the term of
+  Lemma 2 for the iterations before the minimum at recorded slots is zero there.
+  A walk that
   takes a record there shares the recorded suffix of values and counts no unit
   for it, so the copies of [Values](#values) add nothing to the units of a
   Document parse.

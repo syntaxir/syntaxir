@@ -114,7 +114,7 @@ func (p *tsPrimPrinter) isRead(name string) bool {
 func tsPrimPure(c *code.Call) bool {
 	switch c.Callee {
 	case prim.OpEnv, prim.OpFrame, prim.OpRecLen, prim.OpKidsLen, prim.OpNewVals, prim.OpStr, prim.OpMarkPos,
-		prim.OpFrameVal, prim.OpInClass, prim.OpGuardFails, prim.OpResumeOn, prim.OpResumeMore, prim.OpInDocument,
+		prim.OpFrameVal, prim.OpInClass, prim.OpGuardFails, prim.OpResumeOn, prim.OpResumeMore, prim.OpInDocument, prim.OpSkipTaken,
 		prim.OpMissingLen, prim.OpMissingActivation:
 		return true
 	}
@@ -242,6 +242,8 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.write("p.skipVisit();\n")
 	case prim.OpSkipValue:
 		p.write(fmt.Sprintf("p.skipValue(%s);\n", args()[0]))
+	case prim.OpSkipEmpty:
+		p.write("p.skipEmpty();\n")
 	case prim.OpSkipEnd:
 		p.write("p.skipEnd();\n")
 	case prim.OpRunWalked:
@@ -286,6 +288,8 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("%s.streamsIn(%d, %t)", p.streamParser(), g.Cur.ID, g.Cur.Rec)
 	case prim.OpSkipHit:
 		return "p.skipHit()"
+	case prim.OpSkipTaken:
+		return "p.skipTaken()"
 	case prim.OpRunHot:
 		return fmt.Sprintf("p.runHot(%d)", c.Imm.(prim.Site))
 	case prim.OpSkipKids:

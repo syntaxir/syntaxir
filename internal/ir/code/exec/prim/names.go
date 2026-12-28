@@ -32,6 +32,7 @@ const (
 	OpStreamStart       = "runtime.streamStart"
 	OpSkipBegin         = "runtime.skipBegin"
 	OpSkipVisit         = "runtime.skipVisit"
+	OpSkipEmpty         = "runtime.skipEmpty"
 	OpSkipEnd           = "runtime.skipEnd"
 	OpRunBegin          = "runtime.runBegin"
 	OpRunWalked         = "runtime.runWalked"
@@ -57,6 +58,7 @@ const (
 	OpKidsLen           = "runtime.kidsLen"
 	OpStreamOn          = "runtime.streamOn"
 	OpSkipHit           = "runtime.skipHit"
+	OpSkipTaken         = "runtime.skipTaken"
 	OpRunHot            = "runtime.runHot"
 	OpSkipKids          = "runtime.skipKids"
 	OpSkipList          = "runtime.skipList"
@@ -157,6 +159,7 @@ var imms = map[string]reflect.Type{
 	OpStreamStart:       nil,
 	OpSkipBegin:         reflect.TypeFor[Site](),
 	OpSkipVisit:         nil,
+	OpSkipEmpty:         nil,
 	OpSkipEnd:           nil,
 	OpRunBegin:          reflect.TypeFor[RunWalk](),
 	OpRunWalked:         reflect.TypeFor[Site](),
@@ -182,6 +185,7 @@ var imms = map[string]reflect.Type{
 	OpKidsLen:           nil,
 	OpStreamOn:          nil,
 	OpSkipHit:           nil,
+	OpSkipTaken:         nil,
 	OpRunHot:            reflect.TypeFor[Site](),
 	OpSkipKids:          nil,
 	OpSkipList:          nil,

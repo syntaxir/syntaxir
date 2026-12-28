@@ -319,7 +319,7 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
 	if r.Walk && end == start {
-		p.skipEmpty()
+		p.SkipEmpty()
 	}
 	if w := r.scan; w != nil && !w.hit {
 		w.count++
@@ -553,7 +553,8 @@ func (p *Parser) runTakeRecord(r *RunState) {
 	if !r.Build {
 		r.tailList = nil
 	}
-	r.Count += r.tail.Len()
+	// The iterations of the record decide whether the run has its minimum.
+	r.Count += p.SkipTaken()
 	r.Done = true
 	if st := p.tune.Stats; st != nil {
 		st.RunTakes.Add(int64(r.tail.Len()))
@@ -561,12 +562,12 @@ func (p *Parser) runTakeRecord(r *RunState) {
 }
 
 // ResumeHit is flow.resumeHit: in the walk of the run r, a walk of its run site that is the innermost
-// walk in progress, it reports whether the run has its minimum and the walk takes the rest from a record
-// of the position (SkipHit), and the run then takes the iterations of the record as its rest
+// walk in progress, it reports whether the walk takes the rest from a record of the position (SkipHit),
+// with the minimum of the run or before it, and the run then takes the iterations of the record as its rest
 // (runTakeRecord). From the first call on, the spans that the run reuses are segments of the walk.
 func (p *Parser) ResumeHit(r *RunState) bool {
 	r.Walk = true
-	if r.Count < r.Min || !p.SkipHit() {
+	if !p.SkipHit() {
 		return false
 	}
 	p.runTakeRecord(r)

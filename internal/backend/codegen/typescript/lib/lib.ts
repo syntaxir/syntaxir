@@ -2837,6 +2837,11 @@ interface SkipRecord {
   // key's units and the next record's rest (restAfter). A segment of a Document run counts its
   // iterations, one for each.
   rest: number;
+  // iters is the number of iterations of the rest of the walk from the position, from which a walk that
+  // takes the record before it has the minimum of its site tells whether it reaches it (skipTaken). The
+  // failed iteration that ends a walk is none of them; a last iteration that matched the empty string is
+  // one, where the walk told of it (skipEmpty), as the walks of a site with a minimum do.
+  iters: number;
 }
 
 // restAfter returns the rest (SkipRecord.rest) of the record of a position whose n iterations end at
@@ -2938,7 +2943,7 @@ const noKey: WalkKey = { vals: null, h: 0 };
 
 // skipRecordBytes returns the storage of a record with its map entry, for the memory limit. (A
 // function: the bundle may define mapEntryBytes after this module's constants.)
-function skipRecordBytes(): number { return objectBytes(11) + mapEntryBytes; }
+function skipRecordBytes(): number { return objectBytes(12) + mapEntryBytes; }
 
 // SkipSlots holds the slots of a site: a bit for each position from base on in the 32-bit words
 // marks, set when the slot is not fresh, and the records of the recorded slots by the hash of the
@@ -3096,6 +3101,8 @@ class SkipWalk {
   // depend on the insertions before them, as the reference parser does. A walk that is not on is an
   // ordinary repetition.
   on = true;
+  // empty reports that the last iteration matched the empty string and ended the walk (skipEmpty).
+  empty = false;
   // key holds the slots of the variables that key the records of the site (RunKey), null for a
   // site whose element reads or binds no variable, directly or in the rules it calls: its records
   // hold for every environment, which a walk keeps. A walk that reuses the record of a keyed site
@@ -4736,7 +4743,7 @@ export class Parser {
 
   walkBegin(site: number, build: boolean, key: RunKey | null): void {
     if (this.skipN === this.skips.length) {
-      this.alloc(objectBytes(20));
+      this.alloc(objectBytes(21));
       this.skips.push(new SkipWalk());
     }
     this.skipN++;
@@ -4756,6 +4763,7 @@ export class Parser {
     w.recording = false;
     w.prev = -1;
     w.open = false;
+    w.empty = false;
     w.hit = null;
   }
 
@@ -4809,9 +4817,11 @@ export class Parser {
     }
   }
 
-  // skipHit is called before an iteration after the minimum. It ends the iteration before and, in a
-  // recording walk, reports whether the current position has a record, which it then reuses. The
-  // walk then stops.
+  // skipHit is called before each iteration that may take the rest of the walk from a record: those
+  // after the minimum, and in a Document parse every one. It ends the iteration before and, in a
+  // recording walk, reports whether the current position has a record, which it then reuses. The walk
+  // then stops, with the iterations of the record (skipTaken) after its own: it fails if they do not
+  // reach the minimum, as it does where it evaluates them.
   skipHit(): boolean {
     const w = this.walk();
     if (!w.on || !this.skipRecords()) {
@@ -4842,6 +4852,19 @@ export class Parser {
     this.recAdd(r.errs);
     w.hit = r;
     return true;
+  }
+
+  // skipTaken returns the number of iterations of the record that the walk took at its last skipHit
+  // (SkipRecord.iters).
+  skipTaken(): number {
+    return this.walk().hit!.iters;
+  }
+
+  // skipEmpty tells the walk of a site with a minimum that its last iteration matched the empty string,
+  // which ends the walk: the records of the walk count it (SkipRecord.iters), as the walk does, where
+  // the iteration that fails and ends a walk at the same position is none.
+  skipEmpty(): void {
+    this.walk().empty = true;
   }
 
   // skipVisit begins an iteration at the current position: in a plain walk it marks the position of
@@ -4967,14 +4990,14 @@ export class Parser {
       // The last iteration failed or matched nothing: the walk ended at its start. A segment that a
       // Document run reused last ends the walk where its last iteration ended.
       const v = vs[--n]!;
-      next = { end: v.seg ? v.end : v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: v.seg ? v.n : 0 };
+      next = { end: v.seg ? v.end : v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: v.seg ? v.n : 0, iters: v.seg ? v.n : w.empty ? 1 : 0 };
       this.skipLink(w, next, v, null);
       if (!v.seg) this.skipPut(v.pos, v.key, next);
       nextKey = v.seg ? Infinity : this.keyBound(v.key.vals);
     }
     for (let i = n - 1; i >= 0; i--) {
       const v = vs[i]!;
-      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: restAfter(next!, v.n, nextKey) };
+      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: restAfter(next!, v.n, nextKey), iters: next!.iters + v.n };
       if (v.far > r.far) {
         r.far = v.far;
         r.exp = v.exp;
@@ -9249,14 +9272,14 @@ export class DocumentParser extends TrackedParser {
   }
 
   // resumeHit reports, in the walk of the run r, a walk of its run site that is the innermost walk in
-  // progress, whether the run has its minimum and the walk takes the rest from a record of the position
-  // (flow.resumeHit, skipHit); the run then takes each iteration of the record as an element, with its
+  // progress, whether the walk takes the rest from a record of the position (flow.resumeHit, skipHit),
+  // with the minimum of the run or before it; the run then takes each iteration of the record as an element, with its
   // start, end and value and the input that it examined, its farthest failure and expectations, pushes
   // the values of a run that builds a list, and ends. From the first call on, the spans
   // that the run takes are segments of the walk.
   override resumeHit(r: RunState): boolean {
     r.walk = true;
-    if (r.count < r.min || !this.skipHit()) return false;
+    if (!this.skipHit()) return false;
     const rec = this.walk().hit!;
     const sb = rec.starts;
     const n = sb === null ? 0 : sb.a.length - rec.si;
@@ -9272,7 +9295,10 @@ export class DocumentParser extends TrackedParser {
       (r.j >= 0 ? r.post : r.mid).push({ start, end, from: it.from, examined: it.examined, far: it.far, exp: it.exp, v });
       if (r.build) this.kidStack.push(v);
     }
-    r.count += n;
+    // The iterations of the record decide whether the run has its minimum. They may be one more than the
+    // elements taken: a run without values takes no element for a last iteration that matched the empty
+    // string.
+    r.count += rec.iters;
     r.done = true;
     return true;
   }

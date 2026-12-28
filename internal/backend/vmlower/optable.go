@@ -346,6 +346,15 @@ func init() {
 		{Op: flowpkg.OpSkipHit, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowSkipHit, c, dst, nil)
 		}},
+		{Op: flowpkg.OpSkipTaken, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowSkipTaken, c, dst, nil)
+		}},
+		{Op: flowpkg.OpSkipEmpty, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowSkipEmpty, c, dst, nil)
+		}},
+		{Op: flowpkg.OpInDocument, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowInDocument, c, dst, nil)
+		}},
 		{Op: flowpkg.OpSkipValue, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowSkipValue, c, dst, nil)
 		}},

@@ -274,7 +274,7 @@ func (p *TParser) runHandOut(r *TRunState) any {
 // runAdd is run.add.
 func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any) {
 	if r.walk && end == start {
-		p.skipEmpty()
+		p.SkipEmpty()
 	}
 	if r.scan.add(1, examined) && r.build {
 		r.scan.tkids = append(r.scan.tkids, v)
@@ -325,7 +325,7 @@ func trunBytes(runs map[runKey]*trunRecord) uint64 {
 // ResumeHit is for generated parsers; not a stable API.
 func (p *TParser) ResumeHit(r *TRunState) bool {
 	r.walk = true
-	if r.Count < r.Min || !p.SkipHit() {
+	if !p.SkipHit() {
 		return false
 	}
 	rec := p.SkipHitRecord()
@@ -345,7 +345,7 @@ func (p *TParser) ResumeHit(r *TRunState) bool {
 		}
 		r.addElem(r.J >= 0, trunElem{start: el.start, end: el.end, from: el.from, examined: el.examined, far: el.far, exp: el.exp, v: v})
 	}
-	r.Count += tail.Len()
+	r.Count += p.SkipTaken()
 	r.Done = true
 	return true
 }

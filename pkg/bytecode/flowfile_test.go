@@ -135,6 +135,9 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowScanClassCommitIf, Dst: []int{5, -1, 6, 1}, Args: []int{1, 1, 1, 1, 2},
 			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Site: 5, Span: 3}},
 		{Op: bytecode.FlowResumeList, Dst: []int{0}, Args: []int{4, 1}},
+		{Op: bytecode.FlowInDocument, Dst: []int{2}},
+		{Op: bytecode.FlowSkipTaken, Dst: []int{1}},
+		{Op: bytecode.FlowSkipEmpty},
 		{Op: bytecode.FlowReturn, Args: []int{0, 3}},
 	}}
 	return &bytecode.Module{

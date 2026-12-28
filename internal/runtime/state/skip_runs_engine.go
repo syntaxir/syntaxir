@@ -24,6 +24,8 @@ const (
 	SkipDocCold      = skipDocCold
 	SkipDocCopy      = skipDocCopy
 	SkipDocWhole     = skipDocWhole
+	SkipNoMinimum    = skipNoMinimum
+	SkipNoEmptyLast  = skipNoEmptyLast
 )
 
 // PruneSkipRecords drops the records of the positions before pos, where a stream that committed at pos

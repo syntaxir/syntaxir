@@ -625,6 +625,12 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			p.SkipVisit()
 		case bytecode.FlowSkipHit:
 			*at(w, r[0]) = b2i(p.SkipHit())
+		case bytecode.FlowSkipTaken:
+			*at(w, r[0]) = p.SkipTaken()
+		case bytecode.FlowSkipEmpty:
+			p.SkipEmpty()
+		case bytecode.FlowInDocument:
+			*at(w, r[0]) = b2i(p.Runs != nil)
 		case bytecode.FlowSkipValue:
 			p.SkipValue(*at(n, r[0]))
 		case bytecode.FlowSkipEnd:

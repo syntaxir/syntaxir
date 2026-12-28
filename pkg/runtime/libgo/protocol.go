@@ -47,6 +47,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Generated code of a Node Document parse ends a walk of a run site that builds values with SkipList,
 // which returns the list node of the walk and shares the values of the record it took, in place of
 // building the node of SkipKids.
+// A walk of a site with a minimum in a Document parse takes a record before it has the minimum:
+// generated code calls SkipHit and ResumeHit there too, adds the iterations of the record (SkipTaken)
+// to its count, by which the walk reaches the minimum or fails, and tells the walk of a last iteration
+// that matched the empty string (SkipEmpty).
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser

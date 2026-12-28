@@ -161,6 +161,26 @@ func TestGeneratedDocumentFirstParseUnitsAgreeWithEngine(t *testing.T) {
 	}
 }
 
+// TestGeneratedDocumentBelowMinimumAgreesWithEngine holds generated Go Documents whose walks reach
+// records before they have their minimum to the engine's Documents, which take them there
+// (codegentest.BelowMinimumCases). The engine holds the cases to the results and the units of the parse
+// from scratch.
+func TestGeneratedDocumentBelowMinimumAgreesWithEngine(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, c := range append(codegentest.BelowMinimumCases(), codegentest.BelowMinimumEvery(5)) {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			var edits []contextEdit
+			for _, e := range c.Edits() {
+				edits = append(edits, contextEdit{e.Start, e.End, e.Text})
+			}
+			contextUnitsAgree(t, goBin, c.Grammar, c.Text, edits)
+		})
+	}
+}
+
 // TestGeneratedDocumentLookaheadEntriesAgreeWithEngine holds generated Go Documents whose memoized
 // rules are called inside lookaheads to the engine's Documents, which store for such a call an entry
 // that answers the calls outside the lookahead too: over the edits after which an entry that lagged is

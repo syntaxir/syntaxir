@@ -453,6 +453,13 @@ const (
 	// Document parse the list shares the record's values and the spans that the walk's run reused
 	// (flow.skipList).
 	FlowSkipList
+	// FlowInDocument sets Dst[0] to whether the parse is a Document's (flow.inDocument).
+	FlowInDocument
+	// FlowSkipTaken sets Dst[0] to the number of iterations of the record that the walk took
+	// (flow.skipTaken).
+	FlowSkipTaken
+	// FlowSkipEmpty tells the walk that its last iteration matched the empty string (flow.skipEmpty).
+	FlowSkipEmpty
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -677,6 +684,9 @@ var FlowShapes = [...]FlowShape{
 	FlowResumeHit:         {Name: "RESUMEHIT", Dst: 1, Args: 1, DstTypes: []FlowType{tb}, ArgTypes: []FlowType{tu}},
 	FlowResumeScan:        {Name: "RESUMESCAN", Dst: 1, Args: 1, Imm: FlowImmScanSite, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{tu}},
 	FlowSkipList:          {Name: "SKIPLIST", Dst: 1, Args: 1, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti}},
+	FlowInDocument:        {Name: "INDOCUMENT", Dst: 1, DstTypes: []FlowType{tb}},
+	FlowSkipTaken:         {Name: "SKIPTAKEN", Dst: 1, DstTypes: []FlowType{ti}},
+	FlowSkipEmpty:         {Name: "SKIPEMPTY"},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.

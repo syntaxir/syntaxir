@@ -1299,6 +1299,11 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 			fail("took a record that moved the position from %d to %d and the farthest failure from %d to %d", e.Pos, e.PosAfter, e.Far, e.FarAfter)
 		}
 	},
+	flow.OpSkipTaken: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		if e.PosAfter != e.Pos || len(flowChanged(e)) != 0 {
+			fail("changed the state (%v), it is pure", flowChanged(e))
+		}
+	},
 	flow.OpRunHot: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		if _, known := resBool(e, 0); !known && len(e.Results) != 0 {
 			fail("returned %v, not a bool", e.Results[0])
@@ -1361,6 +1366,7 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 	flow.OpRunBegin:  checkWalkOnly,
 	flow.OpSkipVisit: checkWalkOnly,
 	flow.OpSkipValue: checkWalkOnly,
+	flow.OpSkipEmpty: checkWalkOnly,
 	flow.OpSkipEnd:   checkWalkOnly,
 	flow.OpRunWalked: checkWalkOnly,
 	flow.OpScanEnd:   checkWalkOnly,

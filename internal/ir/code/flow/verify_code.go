@@ -33,7 +33,7 @@ import (
 //     branch whose alternative records the read (matchLit);
 //   - the operations of the runs that a Document parse resumes are in functions lowered for
 //     Documents only, and a run starts at a positive site;
-//   - flow.inDocument is in functions lowered for Documents only;
+//   - flow.inDocument, flow.skipTaken and flow.skipEmpty are in functions lowered for Documents only;
 //   - the module's attributes are its tables (prim.Tables) or none, and each immediate that indexes
 //     them indexes an entry (prim.VerifyTables).
 func VerifyModule(m *code.Module) error {
@@ -217,7 +217,7 @@ func (v *flowVerifier) call(c *code.Call) {
 		if r, ok := c.Imm.(prim.Resume); c.Callee == OpResumeStart && (!ok || r.Site <= 0) {
 			v.fail("%s site %d", c.Callee, r.Site)
 		}
-	case OpInDocument:
+	case OpInDocument, OpSkipTaken, OpSkipEmpty:
 		if !a.Document {
 			v.fail("%s outside a function lowered for Documents", c.Callee)
 		}

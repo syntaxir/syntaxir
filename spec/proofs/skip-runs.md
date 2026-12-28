@@ -101,7 +101,9 @@ $r_{m+1} > r_m$, the product is $\mathrm{Rest}(r_m)$ by the second case of the
 definition. This proves the first claim.
 
 A walk looks up a slot only after it has matched the minimum number of
-iterations $c_{\min}$. The walk that evaluates on from $r$ ends where
+iterations $c_{\min}$; a walk in a parse of an incremental document, which looks
+one up before that too, is covered with the
+[Run Sites](run-sites.md#scope). The walk that evaluates on from $r$ ends where
 $\mathrm{Rest}(r)$ ends, with at least $c_{\min}$ iterations, so it succeeds;
 so does the walk that reuses the record. The evaluating walk records the
 outcome and range of each iteration into the enclosing result in order, which
