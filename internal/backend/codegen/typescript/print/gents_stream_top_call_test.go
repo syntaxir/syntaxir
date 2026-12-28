@@ -28,6 +28,14 @@ rule item = "a" ";"? / "b" ";" #missing
 rule main = ("a" main "!")? xs:item* #stream $$
 rule item = "a" ";"? / "b" ";"
 `
+	// topCallVariableGrammar is topCallGrammar with a repetition whose element reads a variable, which a
+	// Document cannot resume.
+	topCallVariableGrammar = `var k int = 0
+@start
+rule main = ("a" main "!")? xs:zero* #stream $$
+rule zero = item {k == 0}
+rule item = "a" ";"? / "b" ";" #missing
+`
 )
 
 // topCallInputs are the inputs of the comparisons, which every grammar accepts without recovery. Those
@@ -224,5 +232,25 @@ func TestGeneratedTSStreamTopCallUnits(t *testing.T) {
 	nested := replaceOnce("return r === this.topRule ? r.streamGen :", "return r.streamGen !== null ? r.streamGen :")
 	if m := topCallProblems(tsTopCallUnits(t, topCallGrammar, options, codegentest.GenerateTSStreamBundle, false, nested)); len(m["stream"]) == 0 {
 		t.Errorf("the nested calls of a stream walk outside the run site: mutant not caught: %v", m)
+	}
+}
+
+// TestGeneratedTSDocumentTopCallVariable checks that the start call of a Document walks a #stream
+// repetition that the Document cannot resume outside its run site, with recovery enabled or not: the
+// units of every form of a parse are the engine's with every option.
+func TestGeneratedTSDocumentTopCallVariable(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	got := tsTopCallUnits(t, topCallVariableGrammar, "[{ withoutRecovery: true }, {}, { missingTokens: 8 }]", codegentest.GenerateTSBundle, true, nil)
+	if len(got["document"]) != len(topCallInputs) {
+		t.Fatalf("%d Documents, want %d", len(got["document"]), len(topCallInputs))
+	}
+	want := engineTopCallUnits(t, topCallVariableGrammar, []engine.ParseOptions{{NoRecovery: true}, {}, {MissingTokens: 8}})
+	for way, units := range got {
+		if fmt.Sprint(units) != fmt.Sprint(want[way]) {
+			t.Errorf("%s: units %v, the engine's %v", way, units, want[way])
+		}
 	}
 }
