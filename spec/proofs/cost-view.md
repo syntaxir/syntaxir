@@ -663,12 +663,15 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    many for each iteration that it evaluates, by (R3), (R3′) and, for the units
    of its take, (T4) of the [Setting](linear-cost.md#setting); a walk of a reused
    skip has no key and makes at most one. An evaluation of a leaf rule makes at
-   most a constant number of walks outside its iterations and at most a constant
-   number in each iteration. So $H_G$ is at most a constant times $L + 1$ for each
-   evaluation and for each iteration that one evaluates, and it remains to count
-   the iterations, each of which costs at least 1. By 1, an evaluation whose cost
-   is at most a constant evaluates at most a constant number of them, and each of
-   the others, a constant number for each start, evaluates at most those of the
+   most a constant number of walks outside the activations of its scanning sources
+   (an iteration, a tried operator of an Operators Rule, an evaluation of a skip
+   that is not reused, as the [Setting](linear-cost.md#setting) defines them) and
+   at most a constant number in each activation outside those nested in it. So
+   $H_G$ is at most a constant times $L + 1$ for each
+   evaluation and for each activation in one, and it remains to count
+   the activations, each of which costs at least 1. By 1, an evaluation whose cost
+   is at most a constant makes at most a constant number of them, and each of
+   the others, a constant number for each start, makes at most those of the
    evaluation from that start without records and entries. Read $F_G$ and $F_V$
    for the latter with each operation on a value, a copying operation included,
    counted as one step whatever the length of the value. Then 3 holds with the
@@ -676,7 +679,7 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    again of expressions that $G_{i+1}$ evaluates in the same states, which make
    the same steps, or a number of steps that no length of a value enters. And 4
    holds with 1 in place of $L + 1$, since $L$ enters it only through those
-   operations. So these iterations number at most a constant times
+   operations. So these activations number at most a constant times
    $\sum_{(\rho, s) \in T} F_V(\rho, s)$ in this reading, at most a constant times
    $K \hat{n}$, which gives the bound on $H_G$.
 

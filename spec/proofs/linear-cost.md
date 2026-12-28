@@ -19901,8 +19901,10 @@ it did before it stopped.
    $C_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
    without records: `ws = [ ]*` in `e = "(" e? (ws ")")?` costs about $n^2$
    there. The scan cost $S^R$ that the parse of $G^{\mathrm{nil}}$ makes, with
-   its records and entries, is bounded by [Lemma
-   5](cost-view.md#lemma-5-leaf-rules) of that proof.
+   its records and entries, and the key steps $H$ of the walks in those
+   evaluations, which $S^R$ leaves out, are bounded by [Lemma
+   5](cost-view.md#lemma-5-leaf-rules) of that proof, $H$ by a constant times
+   $K (L + 1) \hat{n}$ under the hypotheses of the theorem.
 4. *One evaluation for each.* Every evaluation of an action that the parse of
    $G$ makes in the own cost of a keyed evaluation, a growth run or the start
    ([Own cost](cost-view.md#setting)) is an evaluation of the same action, over
@@ -20238,8 +20240,9 @@ $\square$
 *Proof of 6.* Split $C_G$ by 2 into $C_{G^{\mathrm{nil}}}$ and
 $C^{\Omega}_G$. Of $C_{G^{\mathrm{nil}}}$, the part outside the scan cost is
 bounded by 3 and the theorem, through
-$3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$, and the scan cost
-that the parse makes with its records and entries by 3. An evaluation of an action of $\Omega$ in $G$
+$3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$, and the scan cost $S^R$
+that the parse makes with its records and entries and the key steps $H$ beside it
+by 3. An evaluation of an action of $\Omega$ in $G$
 that stops with a run-time error charges no more than the same operations
 would up to that point, so it suffices to bound the evaluations as if each ran
 to its end. Take first those outside the evaluations of the scan-only rules, the
@@ -20280,7 +20283,9 @@ for $C_G$. $\square$
 
 The same argument bounds the compute units of each backend, with the factor
 $u_b$ of the [Cost View](cost-view.md#theorem-cost-view) theorem, since a
-backend charges for each unit of the cost at most $u_b$ units.
+backend charges for each unit of the cost at most $u_b$ units, and for a take at
+most the iterations that it skips outside the leaf rules and the key steps that
+$H$ counts inside them, as the proof of that theorem says.
 
 ## Theorem (Linear Cost)
 
