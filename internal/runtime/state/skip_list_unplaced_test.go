@@ -30,7 +30,9 @@ func TestSkipListUnplacedContents(t *testing.T) {
 		for i := range want {
 			want[i] = fmt.Sprint(n - i)
 		}
-		if w := "[" + strings.Join(want, ",") + "]"; string(got) != w {
+		// The node of main holds the list node of the repetition.
+		w := fmt.Sprintf(`{"start":0,"end":%[1]d,"value":[{"start":0,"end":%[1]d,"value":[%[2]s]}],"rule":"main"}`, n, strings.Join(want, ","))
+		if string(got) != w {
 			t.Fatalf("n=%d: got %s, want %s", n, got, w)
 		}
 	}

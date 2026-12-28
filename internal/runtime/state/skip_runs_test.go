@@ -143,6 +143,46 @@ func TestSkipRunsShareElements(t *testing.T) {
 	if copyNew <= tailNew {
 		t.Fatalf("a copy adds %d entries to the whole list, not more than the shared suffix's %d", copyNew, tailNew)
 	}
+
+	// Walks that place their own elements before the same suffix each hold their own list, and change neither the
+	// suffix, the whole list nor each other's.
+	el := func(s string) (ns []*valueimpl.Node) {
+		for _, c := range s {
+			ns = append(ns, p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 0, string(c), 0)))
+		}
+		return ns
+	}
+	place := func(own string, list *valueimpl.Chunked[*valueimpl.Node], at int) *valueimpl.Chunked[*valueimpl.Node] {
+		w := &skipWalk{}
+		w.vals.vals = el(own)
+		w.hit.vals = recVals{list: list, at: at}
+		w.valPlace(p, true)
+		return w.vals.list
+	}
+	x := place("x", whole, at)
+	y := place("y", x, 0)
+	z := place("z", x, 0)
+	for _, c := range []struct {
+		name, want string
+		list       *valueimpl.Chunked[*valueimpl.Node]
+	}{
+		{"x before the suffix", "x" + texts(ns[at:]), x},
+		{"y before that list", "yx" + texts(ns[at:]), y},
+		{"z before that list", "zx" + texts(ns[at:]), z},
+		{"the suffix", texts(ns[at:]), tail},
+		{"the whole list", texts(ns), whole},
+	} {
+		if got := texts(c.list.AppendTo(nil, p.shift)); got != c.want {
+			t.Fatalf("%s holds %q, want %q", c.name, got, c.want)
+		}
+	}
+	// No elements of its own: the walk takes the suffix as it is, without a copy.
+	if taken := place("", whole, 0); taken != whole {
+		t.Fatalf("a walk without elements of its own copies the list that it takes whole")
+	}
+	if n := place("", whole, at).Unseen(seen).Entries; n > cut.Entries {
+		t.Fatalf("a walk without elements of its own adds %d entries, more than the %d of the take", n, cut.Entries)
+	}
 }
 
 // TestUnseenCountsEachListOnce checks the memory count of a set of lists: every node counts once,
