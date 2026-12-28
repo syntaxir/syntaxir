@@ -351,15 +351,17 @@ func (g *Generator) genParser() string {
 func CheckpointStarts(start string, progs []*common.Program, recognizeOnly bool) map[string]bool {
 	var out map[string]bool
 	add := func(name string) {
-		for _, pr := range progs {
-			if r := pr.ByName[name]; r != nil && r.Stream && (r.Recovers || r.Missing) {
-				if out == nil {
-					out = map[string]bool{}
-				}
-				out[name] = true
-				return
-			}
+		streams := slices.ContainsFunc(progs, func(pr *common.Program) bool {
+			r := pr.ByName[name]
+			return r != nil && r.Stream
+		})
+		if !streams || !common.StartRecovers(name, progs...) {
+			return
 		}
+		if out == nil {
+			out = map[string]bool{}
+		}
+		out[name] = true
 	}
 	add(start)
 	if !recognizeOnly {
@@ -375,15 +377,13 @@ func CheckpointStarts(start string, progs []*common.Program, recognizeOnly bool)
 // TopBodies returns the rules of prog, the program of the table table, whose stream body the table
 // has, which the top call of a pass runs: the rules that a parse enters the table at, the start rule
 // start and, in a Node table of a parser with parseRule (not recognizeOnly), the other start rules,
-// that are in starts (CheckpointStarts), whose passes keep and resume checkpoints, or that have a
-// #stream repetition and are on a cycle of calls, since the top call walks the repetition outside the
-// run site that the nested calls walk (spec/runtime/parsing.md#run-sites). Without a nested call the
-// one walk of a pass leaves the site cold, so the rule's own body does the same. They are in the
-// order of the rules.
+// whose top call runs the stream body in every form of a parse (common.TopCallStreams), where starts
+// (CheckpointStarts) holds those whose passes keep and resume checkpoints. They are in the order of the
+// rules.
 func TopBodies(table string, prog *common.Program, start string, starts map[string]bool, recognizeOnly bool) []*common.Rule {
 	var out []*common.Rule
 	for _, r := range prog.RuleList {
-		if (starts[r.Name] || r.Stream && r.Rec) && (r.Name == start || !recognizeOnly && NodeTable(table) && slices.Contains(prog.StartRules, r.Name)) {
+		if common.TopCallStreams(r, starts[r.Name]) && (r.Name == start || !recognizeOnly && NodeTable(table) && slices.Contains(prog.StartRules, r.Name)) {
 			out = append(out, r)
 		}
 	}
