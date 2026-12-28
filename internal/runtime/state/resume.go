@@ -23,8 +23,9 @@ import (
 //
 // An element's result must depend only on the input it examined, as for a memo result: repetitions
 // whose elements have predicates or call rules that read variables are not resumed, nor is a run
-// that recovered errors, reached a #missing insertion site (reachedInsertionIn) or read the seed of
-// a growing left recursion, even of a growth that started and ended within the run (readSeedIn).
+// that recovered errors or reached a #missing insertion site (reachedInsertionIn), nor a run of a seeded
+// repetition (RunSite.Seeded) that read the seed of a growing left recursion, even of a growth that
+// started and ended within the run (readSeedIn).
 // Elements are moved past an edit only if their values contain no position values.
 
 // RunSite is a repetition that can be resumed (compiler.repeat, and compiler.projectRepeat for a
@@ -36,6 +37,7 @@ type RunSite struct {
 	OwnScope, Build bool
 	Min, Max        int
 	Shiftable       bool // the elements' values contain no position values
+	Seeded          bool // an element may read the seed of a growth that is open where it starts
 	// Value makes an element's value from the value of the element expression.
 	Value func(p *Parser, v *valueimpl.Node, start int) *valueimpl.Node
 	// Projected marks a projected repetition: its elements, in their own scope of Frame slots,
@@ -68,7 +70,8 @@ type RunElem struct {
 // Run record of the Exec IR (exec.RunFields); the rest is the engine's own.
 type RunState struct {
 	Min, Max                      int
-	Shiftable, Done, Moved        bool
+	Shiftable, Seeded             bool
+	Done, Moved                   bool
 	Prefixed                      bool
 	Count                         int
 	EditStart, EditEnd, EditDelta int
@@ -92,9 +95,9 @@ type RunState struct {
 
 // RunInit is run.init: it starts the run r of the site at the position, keeping the capacity of its
 // lists of new elements.
-func (p *Parser) RunInit(r *RunState, site, min, max int, shiftable bool) {
+func (p *Parser) RunInit(r *RunState, site, min, max int, shiftable, seeded bool) {
 	const maxInt = int(^uint(0) >> 1)
-	*r = RunState{Key: RunKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, J: -1,
+	*r = RunState{Key: RunKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, J: -1,
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.SeedReads,
 		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid[:0], Post: r.Post[:0]}
 	if p.Missing != nil {
@@ -154,7 +157,7 @@ func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far
 
 // runClean is run.clean.
 func (p *Parser) runClean(r *RunState) bool {
-	return len(p.Recovered) == r.rec0 && !p.readSeedIn(r) && !p.reachedInsertionIn(r)
+	return len(p.Recovered) == r.rec0 && !p.reachedInsertionIn(r)
 }
 
 // RunIgnoresInsertions records a run whose elements reached an insertion site (Tuning.RunMut).
@@ -186,10 +189,11 @@ const RunOpenGrowthsOnly = 1
 // reuse read none (Tuning.RunMut).
 const RunForgetsEntryReads = 4
 
-// readSeedIn reports whether a call of the run r read the seed of a growth, directly or by reusing
-// a result that depends on one, including a growth that started and ended within the run: an
-// iteration that grew a leader where it started and read its seed would, resumed at the position of
-// an open growth of that leader, stand for an evaluation that reads that growth.
+// readSeedIn is run.readSeed: it reports whether a call of the run r read the seed of a growth,
+// directly or by reusing a result that depends on one, including a growth that started and ended within
+// the run. In a seeded repetition, an iteration that grew a leader where it started and read its seed
+// would, resumed at the position of an open growth of that leader, stand for an evaluation that reads
+// that growth.
 func (p *Parser) readSeedIn(r *RunState) bool {
 	if p.tune.RunMut == RunOpenGrowthsOnly {
 		for _, i := range p.seedReadLog[r.log0:] {
@@ -209,7 +213,7 @@ func (p *Parser) readSeedIn(r *RunState) bool {
 func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	start := p.Pos
 	var r RunState
-	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable)
+	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable, rs.Seeded)
 	base := len(p.KidStack)
 	if rs.Build {
 		p.KidStack = slices.Grow(p.KidStack, len(r.Old))

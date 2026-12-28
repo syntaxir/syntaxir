@@ -190,10 +190,20 @@ rule key = [a-z_]+ #atomic
 rule value = [^\n]+ #atomic
 rule blank = "\n"`,
 			strings.Repeat("key_a = value 1\n\nkey_b = value 22\n", 12),
-			[]string{"7", "x", "\n", "key_c = v\n", " = ", "q"}}}
-	resumed := 0
+			[]string{"7", "x", "\n", "key_c = v\n", " = ", "q"}},
+		// The elements use left recursion and the repetition lies on none, so that its runs are
+		// recorded.
+		{"left-recursive elements", `@start
+rule main = (e ";")* $$
+rule e = f "+" t / t
+rule f = e
+rule t = t "*" n / n
+rule n = [0-9]+ #atomic / "(" e ")"`,
+			strings.Repeat("1+2*3;(4);5+6;", 12),
+			[]string{"7", "+", "*", ";", "8*9;", "(1)", "1+1;"}}}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			resumed := 0
 			g, err := parser.Parse(c.src)
 			if err != nil {
 				t.Fatal(err)
@@ -229,10 +239,10 @@ rule blank = "\n"`,
 			}
 			compareDocumentStats(t, "engine", b.String(), "Go", goOut, "evaluated reused memo-hits resumed end failed")
 			compareDocumentStats(t, "engine", b.String(), "TypeScript", tsOut, "evaluated reused memo-hits resumed end failed")
+			if resumed == 0 {
+				t.Fatal("the Documents resumed no element of a repetition")
+			}
 		})
-	}
-	if resumed == 0 {
-		t.Fatal("the Documents of the long run resumed no element of a repetition")
 	}
 }
 

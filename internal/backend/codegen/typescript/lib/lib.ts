@@ -2069,6 +2069,7 @@ export class RunState {
   min = 0;
   max = 0;
   shiftable = false;
+  seeded = false;
   count = 0;
   done = false;
   moved = false;
@@ -3541,7 +3542,7 @@ export class Parser {
   docExamined = 0;
   docLow = 0;
   // seedReads counts the reads of growing seeds and the reuses of results that depend on them: a run of
-  // a repetition in which one happens is not recorded (DocumentParser.runClean).
+  // a seeded repetition in which one happens is not recorded (DocumentParser.runReadSeed).
   seedReads = 0;
   // readSeed notes that the memoized call being evaluated read a seed, for its memo entry
   // (MemoEntry.readSeed).
@@ -4257,8 +4258,8 @@ export class Parser {
     return false;
   }
 
-  resumeStart(site: number, min: number, max: number, shiftable: boolean): RunState {
-    void [site, min, max, shiftable];
+  resumeStart(site: number, min: number, max: number, shiftable: boolean, seeded: boolean): RunState {
+    void [site, min, max, shiftable, seeded];
     throw new Error(noRunsMessage);
   }
 
@@ -8870,10 +8871,11 @@ export class DocumentParser extends TrackedParser {
 
   // resumeStart starts the run of the repetition site at the position, with at least min and at most
   // max elements (max -1 for no bound). shiftable tells whether the values of its elements hold no
-  // position values.
-  override resumeStart(site: number, min: number, max: number, shiftable: boolean): RunState {
+  // position values, and seeded whether an element may read the current result of a growth of left
+  // recursion that is open where the element starts.
+  override resumeStart(site: number, min: number, max: number, shiftable: boolean, seeded: boolean): RunState {
     const r = this.freeRuns.pop() ?? new RunState();
-    this.runStart(r, site, min, max, shiftable);
+    this.runStart(r, site, min, max, shiftable, seeded);
     return r;
   }
 
@@ -8905,10 +8907,11 @@ export class DocumentParser extends TrackedParser {
 
   // runInit is run.init: it starts the run r of the site at the position, keeping its lists of new
   // elements.
-  runInit(r: RunState, site: number, min: number, max: number, shiftable: boolean): void {
+  runInit(r: RunState, site: number, min: number, max: number, shiftable: boolean, seeded: boolean): void {
     r.min = min;
     r.max = max;
     r.shiftable = shiftable;
+    r.seeded = seeded;
     r.count = 0;
     r.done = false;
     r.moved = false;
@@ -8993,13 +8996,18 @@ export class DocumentParser extends TrackedParser {
     (after ? r.post : r.mid).push({ start, end, from, examined, far, exp, v: v as Node | null });
   }
 
-  // runClean is run.clean: the run recovered no error, read no seed of a growth, directly or by
-  // reusing a result that depends on one, and reached no insertion site. An element that reached one
-  // depends on the insertions before it and takes the attempts of the limit, both of which a later
+  // runClean is run.clean: the run recovered no error and reached no insertion site. An element that
+  // reached one depends on the insertions before it and takes the attempts of the limit, both of which a later
   // parse has anew, even where it recovered no error: its insertion backtracked, or the site had
   // inserted at the position already.
   runClean(r: RunState): boolean {
-    return this.recovered.length === r.rec0 && this.seedReads === r.seedReads0 && this.missingReached() === r.reached0;
+    return this.recovered.length === r.rec0 && this.missingReached() === r.reached0;
+  }
+
+  // runReadSeed is run.readSeed: a call of the run read the seed of a growth, directly or by reusing a
+  // result that depends on one.
+  runReadSeed(r: RunState): boolean {
+    return this.seedReads !== r.seedReads0;
   }
 
   // runRecord is run.record.
@@ -9018,7 +9026,7 @@ export class DocumentParser extends TrackedParser {
   // record that a run takes over, runMore tells whether it may take another element, runNext reuses
   // the next old element (runPrefix, runResync, runTail and runReuse), runElemBegin and runElemEnd
   // (runBegin and runEnd) bracket an element that the parse evaluates, and runFinish records the run.
-  runStart(r: RunState, site: number, min: number, max: number, shiftable: boolean): void {
+  runStart(r: RunState, site: number, min: number, max: number, shiftable: boolean, seeded: boolean): void {
     throw new Error("the printed method replaces this one");
   }
 

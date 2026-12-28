@@ -108,12 +108,13 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 // delta came since the parse before, the record of that parse here when the position is at most a, or at
 // the position less delta when it is at least b + delta. Between them no record is taken. shiftable tells
 // whether the values of the elements hold no position, so that the run may reuse old elements that the
-// edit moved.
+// edit moved; seeded tells whether an element may read the current result of a growth that is open where
+// the element starts, which runFinish asks.
 //
 // Printed from Exec IR function runStart of internal/ir/code/exec/compose, specialized for document, budget.
-func (p *Parser) RunStart(r *RunState, site int, min int, max int, shiftable bool) {
+func (p *Parser) RunStart(r *RunState, site int, min int, max int, shiftable bool, seeded bool) {
 	var at int
-	p.RunInit(r, site, min, max, shiftable)
+	p.RunInit(r, site, min, max, shiftable, seeded)
 	if p.runTakeHere(r) {
 		return
 	}
@@ -313,12 +314,16 @@ func (p *Parser) RunEnd(r *RunState, ok bool, v *valueimpl.Node) {
 }
 
 // RunFinish records the run r of a repetition that matched, for the rest of this parse and the next one,
-// unless it has fewer elements than the least a Document records, a recovered error remains, or a call in it
-// read the current result of a growth.
+// unless it has fewer elements than the least a Document records, an element recovered an error or depends
+// on the insertion of a missing token, or the repetition is seeded and a call in the run read the current
+// result of a growth.
 //
 // Printed from Exec IR function runFinish of internal/ir/code/exec/compose, specialized for document, budget.
 func (p *Parser) RunFinish(r *RunState) {
 	if r.Count < p.tune.minRecorded() || !p.runClean(r) {
+		return
+	}
+	if r.Seeded && p.readSeedIn(r) {
 		return
 	}
 	p.runRecord(r)

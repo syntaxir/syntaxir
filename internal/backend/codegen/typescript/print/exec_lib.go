@@ -1501,6 +1501,8 @@ func tsRunOp(callee string, a []string) (string, bool) {
 		return "this.runAdd(" + strings.Join(a, ", ") + ")", true
 	case "clean":
 		return "this.runClean(" + a[0] + ")", true
+	case "readSeed":
+		return "this.runReadSeed(" + a[0] + ")", true
 	case "minimum":
 		return "minRecordedRun", true
 	case "record":

@@ -43,7 +43,7 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 		on := p.ResumeOn()
 		var r *RunState
 		if on {
-			r = p.ResumeStart(1, 0, max, true)
+			r = p.ResumeStart(1, 0, max, true, false)
 		}
 		for max < 0 || len(children) < max {
 			if on {

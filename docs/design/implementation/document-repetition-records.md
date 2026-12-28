@@ -12,7 +12,8 @@ suffix.
 Repetitions of at least 16 elements record the positions, examined ranges, expectations and values of their elements.
 After an edit, a resumption restarts near the affected element and rejoins the record where the new and old boundaries
 of elements align. Reused Nodes move under the Document contract; the eligibility of captures, variables and errors
-stays conservative. A projected repetition, a list that its action reads only as one field of each element, is resumed
+stays conservative. A list whose elements use left recursion is recorded like any other; only a
+[seeded repetition](#seeded-repetitions) needs a run in which no call read a growing result. A projected repetition, a list that its action reads only as one field of each element, is resumed
 as the repetition as written: its records hold the projected value of each element, so the projection changes neither
 the elements a reparse reuses nor its units. Several edits without a parse between them, an aborted parse and a reset
 or rollover of the edit log invalidate the saved runs. The VMs find the run sites of their bytecode from the module.
@@ -20,6 +21,27 @@ or rollover of the edit log invalidate the saved runs. The VMs find the run site
 Only an edit advances the generation of the runs. A parse without an edit since the last parse keeps the map of runs
 of that parse, and a rebuilt repetition can replace a record in it; a parse after an edit makes the next map. No record
 and no map is copied when nothing changed.
+
+### Seeded Repetitions
+
+A run is reusable where its elements depend on nothing but the input that they examined. The result of a growing left
+recursion is another dependency: it changes with each step of the growth. A growth that starts and ends inside an
+element is part of that element, which reads the same results from the same input. Only a growth that was open when the
+run started can answer an element differently the next time. It is open at the start of the run, so an element can read
+it only if the rule of the repetition is on the cycle of that recursion and can reach the repetition before it consumes
+input, and if the element makes a left call into the same cycle. The grammar decides this, so the Core IR marks such a
+repetition `seeded` once, and every backend reads the mark.
+
+Two other conditions were weighed:
+
+- To refuse every run in which a call read a growing result needs no analysis, but it refuses each list of statements
+  that contain left-recursive expressions, the main case that the records serve: a reparse then looks up every element.
+- To count, in a seeded repetition, only the reads of the leaders of its own cycle would record a few more runs. It
+  needs each memo entry to name the cycles that its evaluation read, not one bit, which is memory and work for every
+  call of a Document in exchange for repetitions that a left recursion itself starts with.
+
+The [Documents proof](../../../spec/proofs/documents.md) shows that a run recorded under the condition is reused only
+with the result of a parse from scratch.
 
 ## Scope
 

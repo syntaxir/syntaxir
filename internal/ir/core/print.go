@@ -174,6 +174,9 @@ func (p *printer) node(n Node, d int) {
 			if n.Shiftable {
 				p.b.WriteString(" shiftable")
 			}
+			if n.Seeded {
+				p.b.WriteString(" seeded")
+			}
 		}
 	case *Look:
 		if n.Neg {

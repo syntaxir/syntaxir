@@ -20,7 +20,7 @@ value is converted to a node type. The rule's body follows, indented one level.
 | `Any`, `Cut`, `Succeed`, `FailNode`, `Seq`, `Opt`, `Text`, `Drop`, `Recover`, `Stream`, `Terminal` | `any`, `cut`, `succeed`, `fail`, `seq`, `opt`, `text`, `drop`, `recover`, `stream`, `terminal` |
 | `Anchor` | `anchor begin-input`, `end-input`, `begin-line` or `end-line` |
 | `Choice` | `choice`, with each alternative as an `alt` line, followed by ` guard=` and the first terminal, and ` class` for a guarded class |
-| `Repeat` | `repeat min max`, then ` scope=[names]`, ` project=name`, ` site=n`, ` scan-site=n`, ` run=n` and ` resume=n` if present, and ` shiftable` after a resume number whose elements may move |
+| `Repeat` | `repeat min max`, then ` scope=[names]`, ` project=name`, ` site=n`, ` scan-site=n`, ` run=n` and ` resume=n` if present, and ` shiftable` after a resume number whose elements may move and ` seeded` after one of a seeded repetition |
 | `Look` | `and` or, if negative, `not` |
 | `Call` | `call id:name`, then ` level=n` if not 0 |
 | `Nest` | `nest id:name` |

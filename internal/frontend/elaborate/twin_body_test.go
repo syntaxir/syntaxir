@@ -20,9 +20,9 @@ func TestTwinBodies(t *testing.T) {
 	callee := regexp.MustCompile(`call \d+:`)
 	// Resume numbers count the repetitions as built, so they differ. A value-free repetition of
 	// one character matches as a scan and is never resumed, so a repetition of the twin may lack
-	// the resume facts of the rule's; where both are resumed, they agree on shiftable.
+	// the resume facts of the rule's; where both are resumed, they agree on shiftable and seeded.
 	resume := regexp.MustCompile(` resume=\d+`)
-	resumeFacts := regexp.MustCompile(` resume=\d+( shiftable)?`)
+	resumeFacts := regexp.MustCompile(` resume=\d+( shiftable)?( seeded)?`)
 	normalize := func(body, twin string) (string, string) {
 		bl, tl := strings.Split(callee.ReplaceAllString(body, "call "), "\n"), strings.Split(callee.ReplaceAllString(twin, "call "), "\n")
 		for i := range min(len(bl), len(tl)) {

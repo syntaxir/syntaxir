@@ -141,14 +141,15 @@ enclosing evaluation the outcome that the iterations record in $\mathcal{R}$
 and a range that contains theirs.
 
 *Proof.* When the record was stored, its iterations were evaluations of
-$\mathcal{M}$ that completed and recovered no error, and by (R) none of them
-read a current result, directly or through an entry. By (I1) and (I2) of the
+$\mathcal{M}$ that completed and recovered no error, or were reused from an
+earlier record, for which this proof holds by induction over the records in
+the order in which they were stored. By (I1) and (I2) of the
 parse that stored it, each recorded outcome is the outcome in $\mathcal{R}$ on
-that text, each recorded range contains the range in $\mathcal{R}$, and the
-evaluation in $\mathcal{R}$ reads no current result either, since a call that
-$\mathcal{M}$ answered from an entry is in $\mathcal{R}$ the evaluation that
-stored it. By Lemma 4 below, each reused iteration reads no growth open at its
-start in $\mathcal{R}$ when the run resumes. The element reads
+that text, and each recorded range contains the range in $\mathcal{R}$. By
+Lemma 4 below, each iteration reads no growth open at its start in
+$\mathcal{R}$, neither on the text on which it was recorded nor when the run
+resumes; a growth that starts within the iteration is a part of its
+evaluation, which Lemma 1 of the memoization proof covers. The element reads
 no variable and no capture from outside, its cut decides only between its own
 alternatives and whether the repetition fails, and its level does not change
 within the repetition, so by Lemma 1 of the memoization proof its outcome
@@ -193,49 +194,110 @@ enclosing evaluation with the same record. $\square$
 ## Lemma 4 (Recorded Iterations Read No Open Growth)
 
 Let an iteration $I$ of a record that (R) allows to be reused be evaluated in
-$\mathcal{R}$ at its start $r$ when the run resumes. Then it reads no growth
-open at its start.
+$\mathcal{R}$ at its start $r$, on the text on which it was recorded or when
+the run resumes. Then it reads no growth open at its start.
 
-*Proof.* Call $A$ the evaluation of $I$ in $\mathcal{R}$ on the text on which
-it was recorded, which reads no current result at all, as the proof of Lemma 3
-shows, and $B$ its evaluation when the run resumes. Every slot that $A$
+*Proof.* Let $\rho$ be the repetition, in the body of a rule $R$, and suppose
+that an evaluation of its element at $r$, on any text, reads a growth of a
+leader $L$ that was open when the element started. By [Lemma 2 of the
+memoization proof](memoization.md#lemma-2-reading-an-open-growth), that
+growth is at $r$. Positions do not go back within an evaluation outside a
+lookahead, and a lookahead starts where it is called, so every
+evaluation on the path from the body of $L$ down to $\rho$ and on to the
+element starts at $r$: the calls on it from $L$ to $R$ are left calls or
+there are none, $R$ evaluates $\rho$ before it consumes input, and the
+element is the first iteration that $\rho$ evaluates there or follows
+iterations that consumed nothing. The read is a call of $L$ at $r$ that the
+element reaches in the same way, through left calls, the first of them made
+by the element. So $L$ reaches $R$, and the rule $K$ of that first call
+reaches $L$, by left calls, or is $L$; $R$ makes the left call of $K$, since
+it evaluates $\rho$ before it consumes input. Hence $L$, $R$ and $K$ are on
+one cycle $C$, and $\rho$ is seeded: the left calls are complete for the
+parse with token insertion and for the one without it ((A1) of the
+[left-recursion proof](left-recursion.md)). So
+
+- **(S)** when an evaluation of the element of a repetition of a rule $R$
+  reads a growth open at its start, the repetition is seeded, and the leader
+  of the growth is on the cycle of $R$.
+
+If $\rho$ is not seeded, the claim is (S). It holds for every position and
+text, so also for an iteration that is a later one where it was recorded and
+the first one when the run resumes.
+
+Let $\rho$ be seeded, with $R$ on the cycle $C$. Call $A$ the evaluation of
+$I$ in $\mathcal{R}$ on the text on which it was recorded, and $B$ its
+evaluation when the run resumes.
+
+*$A$ reads no current result of a growth at $r$ of a leader of $C$.* By (R),
+the evaluation of $I$ in the parse that recorded it made no read, directly or
+through an entry, and a call answered from an entry is in $\mathcal{R}$ the
+evaluation that stored it. What (R) does not count are the reads inside the
+iterations that a repetition $\rho'$ reused from a record, within $I$ or
+within the evaluation that stored such an entry. If
+$\rho'$ is seeded, its record satisfies (R) and the claim holds of its
+iterations by induction over the records in the order in which they were
+stored, for the cycle of its rule. If such an iteration makes a read at $r$
+of a leader $L$ of $C$, then it starts at $r$, so $\rho'$ is evaluated at $r$
+within $I$, by a rule $R'$ that $\rho$'s element reaches by left calls or by
+$R$ itself, and its element reaches $L$ by left calls. $R'$ is on $C$, since
+$R$ reaches it and it reaches $L$. So $\rho'$ is seeded, in a rule of $C$,
+and the induction excludes the read. When $I$ itself was reused from an
+earlier record of $\rho$, the claim holds by the same induction, since this
+lemma for that record shows that the evaluation takes the steps of the one
+recorded there. The current
+result that a call outside such iterations reads is one that (R) counts.
+
+Every slot that $A$
 examines lies in the recorded range of $I$, where the two texts agree, shifted
 for an iteration after the edit, as in the cases of Lemma 3. Two segments of
 evaluation that start with the same expression at corresponding positions in
 the same state therefore take the same steps, examining corresponding slots,
-until one of them is answered with a current result.
+until one of them is answered with a current result that the other is not
+answered with. A growth that starts within both segments at corresponding
+calls has corresponding current results in both, so a read of it is no
+difference.
 
-Suppose that $B$ reads a growth open at its start. As in
-[Lemma 2 of the memoization proof](memoization.md#lemma-2-reading-an-open-growth),
-that growth is at $r$. Let $G_1, \dots, G_m$ be the growths open at $r$ when
-$I$ starts, of leaders $L_1, \dots, L_m$, in the order in which they started.
+Suppose that $B$ reads a growth open at its start. By (S), that growth is at
+$r$ and its leader is on $C$. Let $G_1, \dots, G_m$ be the growths open at $r$
+when $I$ starts whose leaders $L_1, \dots, L_m$ are on $C$, in the order in
+which they started.
 
-1. Compare $B$ with $A$ from their start. $A$ is never answered with a current
-   result, so the first difference is a call $x$ of $B$ that is. A growth that
-   started within $I$ before $x$ started in $A$ too, where reading it would be
-   a difference in $A$, so $x$ reads some $G_j$, and is a call of $L_j$ at
+1. Compare $B$ with $A$ from their start. By (S), $A$ reads no growth open at
+   its start other than one at $r$ of a leader of $C$, and it reads none of
+   those, so the first difference is a call $x$ of $B$ that reads some $G_j$,
+   and is a call of $L_j$ at
    $r$. In $A$, the corresponding call of $L_j$ at $r$ finds no growth of
-   $L_j$ open, so $A$ grows $L_j$ there, and its first step evaluates the body
-   of $L_j$ at $r$ with a failing seed.
+   $L_j$ open, or it would read it, so $A$ grows $L_j$ there, and its first
+   step evaluates the body of $L_j$ at $r$ with a failing seed.
 2. In $B$, $I$ and $x$ lie within the current step of $G_j$, which evaluated
    the body of $L_j$ at $r$ and reached $x$ through calls that consume no
-   input. Compare that segment of $B$ with the first step of $L_j$ in $A$. The
-   variables do not enter, since no rule that $I$ calls reads variables. If $B$
-   is not answered with a current result before $x$, then $A$ reaches the
+   input. Every rule on that way is on $C$, since $L_j$ reaches it and it
+   reaches $L_j$ by left calls. Compare that segment of $B$ with the first
+   step of $L_j$ in $A$. The
+   variables do not enter, since no rule that $I$ calls reads variables. If
+   the two do not differ before $x$, then $A$ reaches the
    corresponding call of $L_j$ at $r$ while it grows $L_j$ there, and reads
    its current result, which $A$ never does. Otherwise let $z$ be the first
-   call of the segment of $B$ that is. It cannot read a growth that started
-   within the segment, nor $G_j$, because $A$ would read the corresponding
-   growth, which is open in $A$ too. So $z$ reads some $G_i$ with $i < j$, and
+   call at which they differ. The step of $L_j$ in $B$ may have a seed that
+   did not fail, but $z$ is not a read of $G_j$, because $A$ would read the
+   corresponding growth of $L_j$, which is open in $A$ too. So $z$ reads in
+   $B$ a growth that was open when the segment started, at $r$ and other than
+   $G_j$. Its leader is on $C$: the body of $L_j$ reaches it by left
+   calls, and it was open at $r$ when $L_j$ was called there, so it reaches
+   $L_j$. So $z$ reads some $G_i$ with $i < j$, and
    in $A$ the corresponding call of $L_i$ at $r$ grows $L_i$.
 3. Repeat step 2 with $i$ and $z$ in place of $j$ and $x$. The index decreases
-   each time, and no growth at $r$ started before $G_1$, so the repetition
-   ends in the contradiction of step 2.
+   each time, and no growth at $r$ of a leader of $C$ started before $G_1$,
+   so the repetition ends in the contradiction of step 2.
 
-So $B$ reads no growth open at its start. $\square$
+So $B$ reads no growth open at its start, and takes the steps of $A$. For the
+evaluation of $I$ on the
+text on which it was recorded, which is $A$, (S) and the claim on $A$ give
+the same. $\square$
 
-The argument uses the recording condition of (R) for the growths that start
-and end within the run: a run that grew a leader within its first iteration
+For a seeded repetition, the recording condition of (R) also excludes the
+growths that start and end within the run: a run that grew a leader within
+its first iteration
 and read that leader's current result is not recorded, and that is the case
 that reusing it at the position of an open growth would get wrong. The
 condition is needed. In the grammar
@@ -248,7 +310,8 @@ rule r = x*
 rule x = l "c" / "c"
 ```
 
-on the text `clc?`, `main` first evaluates `r` at 0 outside any growth, and
+the repetition `x*` is seeded: `r`, `x` and `l` are on one cycle, and the
+element calls `x`. On the text `clc?`, `main` first evaluates `r` at 0 outside any growth, and
 its first iteration grows a leader of the cycle of `m`, `l`, `r` and `x` at 0
 and reads the current result of that growth. `main` then evaluates `m` at 0,
 which reaches `r` at 0 again within a growth at 0 that is open, so the first

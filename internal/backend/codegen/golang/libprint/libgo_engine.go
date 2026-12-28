@@ -910,6 +910,8 @@ func engineRunOp(callee string, a []string) (string, bool) {
 		return "p.runAdd(" + strings.Join(a, ", ") + ")", true
 	case "clean":
 		return "p.runClean(" + a[0] + ")", true
+	case "readSeed":
+		return "p.readSeedIn(" + a[0] + ")", true
 	case "minimum":
 		return "p.tune.minRecorded()", true
 	case "record":

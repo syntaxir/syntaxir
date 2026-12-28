@@ -1186,7 +1186,7 @@ type Parser struct {
 	runs, lastRuns map[runKey]*runRecord
 	freeRuns       []*RunState
 	// seedReads counts the reads of growing seeds and the reuses of results that depend on them, in a
-	// Document parse: a run in which one happens is not recorded (runClean).
+	// Document parse: a run of a seeded repetition in which one happens is not recorded (runReadSeed).
 	seedReads int
 	// readSeed notes that the memoized call being evaluated read a seed, for its memo entry
 	// (memoSide.readSeed).

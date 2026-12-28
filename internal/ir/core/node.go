@@ -205,9 +205,12 @@ type Repeat struct {
 	// Resume, if not 0, numbers the repetition among those of the module that an engine Document
 	// can resume: a later parse reuses the elements that an edit leaves intact. Shiftable reports
 	// that no rule the element calls reads positions, so that reused elements may move with an
-	// edit.
+	// edit. Seeded reports that an element may read the current result of a growth of left
+	// recursion that is open where the element starts (corepass.Facts.SeededRepeats): a Document
+	// then records a run only if no call in it read the result of a growth.
 	Resume    int
 	Shiftable bool
+	Seeded    bool
 }
 
 // Look is a lookahead: a silent scope that restores the position.

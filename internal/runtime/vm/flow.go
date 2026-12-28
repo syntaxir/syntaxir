@@ -703,7 +703,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			// of their own, so each has its own state.
 			run := &state.RunState{}
 			s := &vm.resumes[in.k]
-			p.RunStart(run, s.Site, s.Min, s.Max, s.Shiftable)
+			p.RunStart(run, s.Site, s.Min, s.Max, s.Shiftable, s.Seeded)
 			*at(fr.u, r[0]) = run
 		case bytecode.FlowResumeMore:
 			*at(w, r[0]) = b2i(p.RunMore(*at(fr.u, r[1])))

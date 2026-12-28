@@ -52,7 +52,8 @@ type (
 // RunStateOf is for generated parsers; not a stable API.
 type RunStateOf[V any] struct {
 	Min, Max                      int
-	Shiftable, Done, Moved        bool
+	Shiftable, Seeded             bool
+	Done, Moved                   bool
 	Prefixed                      bool
 	Count                         int
 	EditStart, EditEnd, EditDelta int
@@ -89,10 +90,11 @@ func (p *Parser) ResumeOn() bool { return p.runs != nil && p.Silent == 0 }
 
 // ResumeStart starts the run of the repetition site at the position, with at least min and at most
 // max elements (max -1 for no bound) (flow.resumeStart). shiftable tells whether the values of its
-// elements hold no position values.
+// elements hold no position values, and seeded whether an element may read the current result of a
+// growth of left recursion that is open where the element starts.
 //
 // ResumeStart is for generated parsers; not a stable API.
-func (p *Parser) ResumeStart(site, min, max int, shiftable bool) *RunState {
+func (p *Parser) ResumeStart(site, min, max int, shiftable, seeded bool) *RunState {
 	var r *RunState
 	if n := len(p.freeRuns); n > 0 {
 		r = p.freeRuns[n-1]
@@ -100,7 +102,7 @@ func (p *Parser) ResumeStart(site, min, max int, shiftable bool) *RunState {
 	} else {
 		r = new(RunState)
 	}
-	p.runStart(r, site, min, max, shiftable)
+	p.runStart(r, site, min, max, shiftable, seeded)
 	return r
 }
 
@@ -118,13 +120,13 @@ func (p *Parser) ResumeFinish(r *RunState) {
 
 // runInit is run.init: it starts the run r of the site at the position, keeping the capacity of its
 // lists of new elements.
-func (p *Parser) runInit(r *RunState, site, min, max int, shiftable bool) {
-	runInitOf(p, r, site, min, max, shiftable)
+func (p *Parser) runInit(r *RunState, site, min, max int, shiftable, seeded bool) {
+	runInitOf(p, r, site, min, max, shiftable, seeded)
 }
 
-func runInitOf[V any](p *Parser, r *RunStateOf[V], site, min, max int, shiftable bool) {
+func runInitOf[V any](p *Parser, r *RunStateOf[V], site, min, max int, shiftable, seeded bool) {
 	const maxInt = int(^uint(0) >> 1)
-	*r = RunStateOf[V]{key: runKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, J: -1,
+	*r = RunStateOf[V]{key: runKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, J: -1,
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.seedReads,
 		reached0: p.missingReached(), mid: r.mid[:0], post: r.post[:0]}
 }
@@ -195,16 +197,21 @@ func (r *RunStateOf[V]) add(after bool, start, end, from, examined, far int, exp
 	}
 }
 
-// runClean is run.clean: the run recovered no error, read no seed of a growth, directly or by
-// reusing a result that depends on one, and reached no insertion site. An element that reached one
-// depends on the insertions before it and takes the attempts of the limit, both of which a later
+// runClean is run.clean: the run recovered no error and reached no insertion site. An element that
+// reached one depends on the insertions before it and takes the attempts of the limit, both of which a later
 // parse has anew, even where it recovered no error: its insertion backtracked, or the site had
 // inserted at the position already.
 func (p *Parser) runClean(r *RunState) bool { return runCleanOf(p, r) }
 
 func runCleanOf[V any](p *Parser, r *RunStateOf[V]) bool {
-	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0
+	return len(p.Recovered) == r.rec0 && p.missingReached() == r.reached0
 }
+
+// runReadSeed is run.readSeed: a call of the run read the seed of a growth, directly or by reusing a
+// result that depends on one.
+func (p *Parser) runReadSeed(r *RunState) bool { return runReadSeedOf(p, r) }
+
+func runReadSeedOf[V any](p *Parser, r *RunStateOf[V]) bool { return p.seedReads != r.seedReads0 }
 
 // runRecord is run.record.
 func (p *Parser) runRecord(r *RunState) { p.runs[r.key] = recordOf(r, p.gen) }
@@ -221,8 +228,8 @@ func recordOf[V any](r *RunStateOf[V], gen uint32) *runRecordOf[V] {
 }
 
 // seedRead counts a read of the seed of a growth, or a reuse of a result that depends on seeds, of
-// the growths from gamma[i] on: a run in which one happens is not recorded (runClean). The engine
-// also logs i for a test; the library needs only the count.
+// the growths from gamma[i] on: a run of a seeded repetition in which one happens is not recorded
+// (runReadSeed). The engine also logs i for a test; the library needs only the count.
 func (p *Parser) seedRead(int) {
 	p.seedReads++
 	p.readSeed = true
