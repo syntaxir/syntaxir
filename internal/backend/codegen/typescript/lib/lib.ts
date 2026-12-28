@@ -1940,8 +1940,14 @@ function runPasses(g: Grammar, r: Rule, own: TableEntry, limit: number, only: bo
     return passResult({ res: { node: null, error: lost }, stopped: true, stop: new Fatal(lost), p: strict.p }, control, document);
   }
   // The strict pass's storage is no longer held but for what the recovery pass keeps, which counts it
-  // again (Parser.holdStrict). A Document keeps its strict memo, which the recovery pass reads.
-  if (document === null) control?.releasePass();
+  // again (Parser.holdStrict). A Document keeps its strict memo, which the recovery pass reads, with the
+  // values, and the count of these; the text, which both passes read in place, and the rule tables count
+  // once, for the recovery pass.
+  if (document === null) {
+    control?.releasePass();
+  } else if (strict.p !== null) {
+    control?.releaseWorking(strict.p.inputBytes);
+  }
   // Under the default compute limit the recovery pass has a cap of its own; an explicit limit caps
   // the sum of the passes.
   if (strict.p !== null) control?.addPass(strict.p.units);
@@ -4257,6 +4263,9 @@ export class Parser {
     }
   }
 
+  // inputBytes is what the memory count holds for the input and the per-rule tables of the parser.
+  readonly inputBytes: number;
+
   constructor(g: Grammar, input: string | Uint8Array | DocumentText | PreparedInput, unit: Unit, stride: number, maxDepth: number, control: BudgetControl | null = null) {
     this.g = g;
     this.sourceInfo = g.sourceInfo;
@@ -4314,7 +4323,8 @@ export class Parser {
       this.unitsCheck = control.unitsCheck();
     }
     // The decoded input, its offsets, and the per-rule tables of the parse.
-    this.alloc(typedBytes(this.cps.byteLength) + (this.offs === null ? 0 : typedBytes((this.offs as Int32Array).byteLength)) + 2 * typedBytes(stride * 4) + typedBytes(stride));
+    this.inputBytes = typedBytes(this.cps.byteLength) + (this.offs === null ? 0 : typedBytes((this.offs as Int32Array).byteLength)) + 2 * typedBytes(stride * 4) + typedBytes(stride);
+    this.alloc(this.inputBytes);
     this.sparse = g.sparse && stride > 64 && this.n > 1024;
   }
 
