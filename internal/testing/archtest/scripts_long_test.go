@@ -793,10 +793,15 @@ func runBenchlock(t *testing.T, env []string, args ...string) (int, string) {
 	return code, stderr.String()
 }
 
-// waitExit waits for a started command and returns its exit status.
+// waitExit waits for a started command and returns its exit status. It fails the test when the command does not end,
+// since a job that nobody releases waits for ever.
 func waitExit(t *testing.T, cmd *exec.Cmd) int {
 	t.Helper()
+	late := time.AfterFunc(3*time.Minute, func() { _ = cmd.Process.Kill() })
 	err := cmd.Wait()
+	if !late.Stop() {
+		t.Fatalf("%v did not end within 3 minutes", cmd.Args)
+	}
 	if ee, ok := err.(*exec.ExitError); ok {
 		return ee.ExitCode()
 	} else if err != nil {
