@@ -108,8 +108,8 @@ func tsTopCallUnits(t *testing.T, src, options string, generate func(*ast.Gramma
 	return units
 }
 
-// engineTopCallUnits returns the units of the engine's batch parse, recognition and stream parse of src, in the
-// order of tsTopCallUnits, with each of opts.
+// engineTopCallUnits returns the units of the engine's batch parse, recognition, stream parse and Document
+// parse of src, in the order of tsTopCallUnits, with each of opts.
 func engineTopCallUnits(t *testing.T, src string, opts []engine.ParseOptions) map[string][][]uint64 {
 	t.Helper()
 	prog := compileBare(t, src, check.Options{})
@@ -125,6 +125,14 @@ func engineTopCallUnits(t *testing.T, src string, opts []engine.ParseOptions) ma
 		},
 		"stream": func(in string, o engine.ParseOptions) error {
 			return prog.ParseStreamWith("main", strings.NewReader(in), func(value.Node) error { return nil }, o)
+		},
+		"document": func(in string, o engine.ParseOptions) error {
+			d, err := prog.NewDocumentWith("main", in, o)
+			if err != nil {
+				return err
+			}
+			_, err = d.Parse()
+			return err
 		},
 	}
 	units := map[string][][]uint64{}
@@ -164,8 +172,8 @@ func topCallProblems(units map[string][][]uint64) map[string][]string {
 // repetition outside the run site in every form of a parse of a generated TypeScript parser, with
 // recovery enabled or not and with a grammar that cannot recover, so that a valid input counts the same
 // units in each (spec/runtime/parsing.md#run-sites), and that every other call walks it as the run site,
-// so that the units grow in proportion to the input. The units of the batch parse, the recognition and the
-// stream equal the engine's with every option. The mutants whose strict-only top call walks the
+// so that the units grow in proportion to the input. The units of every form equal the engine's with
+// every option. The mutants whose strict-only top call walks the
 // site and whose nested calls of a stream do not are caught.
 func TestGeneratedTSStreamTopCallUnits(t *testing.T) {
 	t.Parallel()
@@ -186,12 +194,11 @@ func TestGeneratedTSStreamTopCallUnits(t *testing.T) {
 		}
 	}
 	want := engineTopCallUnits(t, topCallGrammar, []engine.ParseOptions{{NoRecovery: true}, {}, {MissingTokens: 8}})
-	for way, rows := range want {
-		if got := stream[way]; fmt.Sprint(got) != fmt.Sprint(rows) {
-			t.Errorf("%s of the parser with a stream: units %v, the engine's %v", way, got, rows)
-		}
-		if got := document[way]; got != nil && fmt.Sprint(got) != fmt.Sprint(rows) {
-			t.Errorf("%s of the parser with Documents: units %v, the engine's %v", way, got, rows)
+	for name, units := range map[string]map[string][][]uint64{"a stream": stream, "Documents": document} {
+		for way, got := range units {
+			if fmt.Sprint(got) != fmt.Sprint(want[way]) {
+				t.Errorf("%s of the parser with %s: units %v, the engine's %v", way, name, got, want[way])
+			}
 		}
 	}
 	// The grammar without #missing has no "b" without ";", which the last input has none of.
