@@ -2,7 +2,6 @@ package common_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -103,32 +102,15 @@ func runTSCasts(t *testing.T, controlled bool, mutate func(string) string) [][2]
 }
 
 // checkTSCasts runs the cast table with the results of the TypeScript library, which come in the order of
-// the cases that it runs. A cast counts no compute units (the elements it examines are no event), so
-// controlled, every check must have counted none.
+// the cases that it runs: whether the value is of the type and, controlled, the units counted, one for
+// each element that the cast examines.
 func checkTSCasts(controlled bool, results [][2]any) error {
 	i := 0
-	if err := conform.RunCasts("typescript", false, func(*conform.CastType, conform.CastValue) (bool, int) {
+	return conform.RunCasts("typescript", controlled, func(*conform.CastType, conform.CastValue) (bool, int) {
 		r := results[i]
 		i++
-		return r[0].(bool), 0
-	}); err != nil || !controlled {
-		return err
-	}
-	var counted []string
-	i = 0
-	for _, c := range conform.CastCases {
-		if c.Only != "" && c.Only != "typescript" {
-			continue
-		}
-		if n := int(results[i][1].(float64)); n != 0 {
-			counted = append(counted, fmt.Sprintf("typescript: %s is %s: counted %d units, want none", c.Value, c.Type, n))
-		}
-		i++
-	}
-	if len(counted) > 0 {
-		return fmt.Errorf("cast table:\n%s", strings.Join(counted, "\n"))
-	}
-	return nil
+		return r[0].(bool), int(r[1].(float64))
+	})
 }
 
 // TestValueCastTableTypeScript runs the cast table (conform.CastCases) on the TypeScript library.
@@ -151,8 +133,9 @@ func TestPrintedCastMutantsTypeScript(t *testing.T) {
 	}
 	t.Parallel()
 	mutants := []struct{ name, sig, old, new string }{
-		{"the check of a list counts units", "elemsConform(t: FieldType", "): boolean {", "): boolean { this.units++;"},
-		{"the check of a tuple counts units", "tupleConform(t: FieldType", "): boolean {", "): boolean { this.units++;"},
+		{"the check of a list counts no units", "elemsConform(t: FieldType", "this.unitsSized(1);", ""},
+		{"the element that does not fit counts no unit", "elemsConform(t: FieldType", "return false;", "{ this.units--; return false; }"},
+		{"the check of a tuple counts no units", "tupleConform(t: FieldType", "this.unitsSized(1);", ""},
 		{"a tuple of another length conforms", "tupleConform(t: FieldType", "if (count !== t.alts.length) {", "if (count > t.alts.length) {"},
 		{"a list type takes any value", "fieldConforms(t: FieldType", "if (!(shape === 6)) {", "if (false) {"},
 		{"a tuple type takes a list value", "fieldConforms(t: FieldType", "if (!(shape === 5)) {", "if (!(shape === 5 || shape === 6)) {"},

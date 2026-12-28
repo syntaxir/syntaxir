@@ -223,6 +223,7 @@ func (k *classifier) walkAction(t core.ActionExpr, tc actionCtx) {
 		k.walkAction(t.X, tc.part(false))
 	case *core.Cast:
 		k.walkAction(t.X, tc)
+		k.castVisits(t, tc)
 	case *core.Convert:
 		k.walkAction(t.X, tc)
 	case *core.Unary:
@@ -1142,7 +1143,7 @@ func (k *classifier) copied(t core.ActionExpr, pos ast.Pos, tc actionCtx, all co
 }
 
 // copiedAs is copied for the copying operation t whose work on the value of the size all the
-// messages call by verb: a fold visits the elements of its list.
+// messages call by verb: a fold visits the elements of its list, and a cast examines them.
 func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all content, verb string) {
 	text := k.showAction(t)
 	worst := func(m map[string]int) (string, int) {

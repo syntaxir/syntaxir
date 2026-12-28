@@ -377,7 +377,17 @@ func (k *classifier) growthOf(t core.ActionExpr, env growthEnv, tc actionCtx) (g
 		el := sized(outsideLin)
 		return growthShape{S: outsideLin, N: outsideLin, El: &el}, nil
 	case *core.Cast:
-		return k.growthOf(t.X, env, tc)
+		g, c := k.growthOf(t.X, env, tc)
+		if castVisitsOn {
+			// The cast examines the elements of a list, and those of the lists inside the value.
+			switch k.castElems(t) {
+			case listElems:
+				c = c.plus(g.N)
+			case nestedElems:
+				c = c.plus(g.S)
+			}
+		}
+		return g, c
 	case *core.Member:
 		// A field or a part of the value, at most the value.
 		g, c := k.growthOf(t.X, env, tc)
