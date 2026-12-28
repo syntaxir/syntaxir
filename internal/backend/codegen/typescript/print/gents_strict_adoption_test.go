@@ -314,7 +314,7 @@ func TestGeneratedTSStrictAdoptionMemory(t *testing.T) {
 		return n
 	}
 	counted := least(nil)
-	if free := least(replaceOnce("    this.alloc(this.strictMemo.bytes);\n", "")); free >= counted {
+	if free := least(replaceOnce("    if (this.strictMemo !== null) this.alloc(this.strictMemo.bytes);\n", "")); free >= counted {
 		t.Errorf("a parse that does not count the entries needs %d bytes, the parse %d", free, counted)
 	}
 }

@@ -1406,6 +1406,21 @@ class StreamCheckpoint {
   // elems holds, in a batch parse, the values of the elements before the commit point, which the list
   // of the repetition holds again when the recovery pass resumes. A stream delivered them.
   elems: (Node | null)[] = [];
+  // bytes is what the memory count holds for the checkpoint: the record, its lists and the variables,
+  // from the first commit point on. The values in the lists are values of the strict pass, which counts
+  // them itself.
+  bytes = 0;
+
+  // size returns the bytes of the checkpoint whose variables take env bytes.
+  size(env: number): number {
+    return objectBytes(10) + arrayBytes(this.items.length) + this.items.length * objectBytes(2) + arrayBytes(this.slots.length) + arrayBytes(this.elems.length) + env;
+  }
+
+  // holdsValue reports whether the checkpoint holds a value that the strict pass built, which it does
+  // not in a recognition.
+  holdsValue(): boolean {
+    return this.elems.length !== 0 && this.elems.some(v => v !== null) || this.items.some(it => it.v !== null) || this.slots.some(v => v !== null);
+  }
 }
 
 // TableEntry is the entry point of a rule in another table of the parser: in the table of the
@@ -1842,11 +1857,11 @@ function observers<T>(value: T | readonly (T | null)[] | null | undefined, is: (
 // strict pass: the entry point of r in the table of the insertion program with a positive
 // missing-token limit in traceOptions (forMissing), in the missing-token mode, or r itself. A recovery
 // pass that succeeds returns its value, with the strict pass's error before the errors it recovered,
-// less the first of those equal to it (withoutFirstEqual);
-// one that fails with a syntax error or stops at the missing-token limit leaves the strict pass's
-// error; any other stop is the parse's. A strict-only parse (ParseOptions.withoutRecovery) runs the
-// strict pass alone, and any other parse runs as its own pass, the entry point of r in the insertion
-// table with a positive limit.
+// less the first of those equal to it (withoutFirstEqual); one that fails with a syntax error or stops at the missing-token limit leaves the strict pass's
+// error; any other stop is the parse's. No recovery pass follows a strict pass that released its
+// checkpoint for the memory limit: its syntax error becomes a memory stop (BudgetControl.lost). A
+// strict-only parse (ParseOptions.withoutRecovery) runs the strict pass alone, and any other parse runs
+// as its own pass, the entry point of r in the insertion table with a positive limit.
 export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Array | DocumentText, unit: Unit | undefined, maxDepth = g.maxDepth, control: BudgetControl | null = null, traceOptions: ResolvedParseOptions | null = null, document: DocumentMemo | null = null): ParseResult {
   const u = unit === Bytes ? Bytes : CodePoints;
   const limit = traceOptions?.missingTokens ?? 0;
@@ -1855,19 +1870,31 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
     document.startParse();
   }
   const own: TableEntry = { rule: r, seen, bodyGens: null };
-  if (!only && !recoveryEnabled(r, limit)) {
-    const ins = forMissing(r, limit);
-    const end = runPass(g, ins ?? own, false, ins !== null ? limit : 0, input, u, maxDepth, control, traceOptions, document, null, null, false);
-    return passResult(end, control, document);
+  if ((usedFeatures & featureRecovery) !== 0 && (only || recoveryEnabled(r, limit))) {
+    return runPasses(g, r, own, limit, only, input, u, maxDepth, control, traceOptions, document);
   }
-  const strict = runPass(g, strictEntry(r, seen, null), true, 0, input, u, maxDepth, control, traceOptions, document, null, null, !only);
+  void only;
+  const ins = forMissing(r, limit);
+  const end = runPass(g, ins ?? own, false, ins !== null ? limit : 0, input, u, maxDepth, control, traceOptions, document, null, null, false);
+  return passResult(end, control, document);
+}
+
+// runPasses is run for a parse from the entry point own of r with recovery enabled, or for a
+// strict-only parse if only.
+function runPasses(g: Grammar, r: Rule, own: TableEntry, limit: number, only: boolean, input: string | Uint8Array | DocumentText, u: Unit, maxDepth: number, control: BudgetControl | null, traceOptions: ResolvedParseOptions | null, document: DocumentMemo | null): ParseResult {
+  const strict = runPass(g, strictEntry(r, own.seen, null), true, 0, input, u, maxDepth, control, traceOptions, document, null, null, !only);
   const es = strict.res.error;
   if (only || strict.stopped || !(es instanceof SyntaxError)) return passResult(strict, control, document);
-  // The strict pass's storage is no longer held but for the entries of its memo that the recovery pass
-  // can read, which that pass counts again (Parser.handStrictMemo), unless the recovery pass resumes from
-  // its checkpoint, which holds the strict pass's values until the parse ends. A Document
-  // keeps its strict memo, which the recovery pass reads.
-  if (document === null && !(strict.p?.resumable() ?? false)) control?.releasePass();
+  const lost = control?.lost ?? null;
+  if (lost !== null) {
+    // The strict pass released its checkpoint to stay within the memory limit, so the recovery pass
+    // cannot run: the parse stops for memory there.
+    document?.clear();
+    return passResult({ res: { node: null, error: lost }, stopped: true, stop: new Fatal(lost), p: strict.p }, control, document);
+  }
+  // The strict pass's storage is no longer held but for what the recovery pass keeps, which counts it
+  // again (Parser.holdStrict). A Document keeps its strict memo, which the recovery pass reads.
+  if (document === null) control?.releasePass();
   // Under the default compute limit the recovery pass has a cap of its own; an explicit limit caps
   // the sum of the passes.
   if (strict.p !== null) control?.addPass(strict.p.units);
@@ -1925,8 +1952,10 @@ function passResult(end: PassEnd, control: BudgetControl | null, document: Docum
 // is set (Parser.strict), in the missing-token mode with a positive limit. A recovery pass follows the
 // strict pass that ran on from and failed with the syntax error es, whose units it continues and whose
 // input it reads without decoding it again; when the recovery pass fails with a syntax error, its
-// result has es, and it builds no syntax error of its own, which the parse would not return. In a Document parse the strict pass reads and stores the strict memo of
-// the Document, and the recovery pass its recovery memo, reading the strict memo's entries of
+// result has es, and it builds no syntax error of its own, which the parse would not return. The
+// recovery pass of a parse without a Document takes over the strict entries that it can read
+// (Parser.holdStrict). In a Document parse the strict pass reads and stores the strict memo of the
+// Document, and the recovery pass its recovery memo, reading the strict memo's entries of
 // pass-independent rules (DocumentParser.strictSlots); a pass that stops clears both, except at the
 // missing-token limit, which clears the recovery memo alone. A strict pass that a recovery pass may
 // follow (recovers) keeps the checkpoints of the start rule's #stream repetition, from which the
@@ -1936,11 +1965,14 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
   const r = entry.rule;
   const recovery = es !== null;
   // Only a Document parse tells its passes apart by recovery.
-  void recovery;
+  void [recovery, from, recovers];
   try {
     // Made inside the try, so that decoding the input fails as parsing does.
     const observed = traceOptions !== null && (traceOptions.traces.length !== 0 || traceOptions.profiles.length !== 0);
-    const prepared = from === null || input instanceof DocumentText ? input : from.preparedInput();
+    let prepared: string | Uint8Array | DocumentText | PreparedInput = input;
+    if ((usedFeatures & featureRecovery) !== 0 && from !== null && !(input instanceof DocumentText)) {
+      prepared = from.preparedInput();
+    }
     if ((usedFeatures & featureDocument) !== 0 && document !== null) {
       const memo = recovery ? document.recovery : document.strict;
       // Under a memory limit the count starts at what the Document keeps (DocumentMemo.retainFor);
@@ -1957,7 +1989,7 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
       d.gap = memo.gap;
       d.gapLen = memo.gapLen;
       d.memoEntries = memo.entries;
-      if (recovery) {
+      if ((usedFeatures & featureRecovery) !== 0 && recovery) {
         d.strictSlots = document.strict;
         d.strictIndex = (from as DocumentParser).memoIndex;
       }
@@ -1975,16 +2007,14 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
     } else {
       p = new Parser(g, prepared, u, entry.seen, maxDepth, control);
     }
-    if (from !== null) {
+    if ((usedFeatures & featureRecovery) !== 0 && from !== null) {
       p.continueUnits(from);
-      const released = !from.resumable();
       const at = p.resumeAt(from);
-      if ((usedFeatures & featureRecovery) !== 0 && document === null) {
-        p.handStrictMemo(from, r, Math.max(at, 0), released);
-      }
-      void [released, at];
+      if (document === null) p.holdStrict(from, r, Math.max(at, 0));
     }
-    if (strict) p.keepCheckpoints(r, recovers);
+    if ((usedFeatures & featureRecovery) !== 0 && strict) {
+      p.keepCheckpoints(r, recovers);
+    }
     p.expectations = traceOptions?.expectations === true;
     p.strict = strict;
     // A Document parse has the whole limit, as a parse from scratch of the text has: the memo keeps
@@ -2013,7 +2043,7 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
     // so its memo is sound, and the parse returns its error (run). The recovery memo can hold the
     // entries of an unfinished evaluation, such as a growth in progress.
     let kept = false;
-    if ((usedFeatures & featureDocument) !== 0 && document !== null && recovery && x instanceof Fatal && x.err instanceof InsertionLimit) {
+    if ((usedFeatures & featureDocument) !== 0 && (usedFeatures & featureRecovery) !== 0 && document !== null && recovery && x instanceof Fatal && x.err instanceof InsertionLimit) {
       kept = true;
       document.recovery.clear();
       const d = p as DocumentParser;
@@ -2268,8 +2298,8 @@ export class DocumentMemo {
    * retainFor starts the memory count of a parse under control at what the Document keeps, before
    * its strict pass (spec/runtime/documents.md#recovery). The recovery memo, which comes from earlier
    * parses and which no strict pass reads, is a cache: when the count with it passes the limit, the
-   * Document releases it first, and while the strict pass runs the count releases it before it reports
-   * a memory stop (BudgetControl.releasable). When what is left alone passes the limit, the Document
+   * Document drops it before the parse, and while the strict pass runs the count releases it before it
+   * reports a memory stop (BudgetControl.releasable). When what is left alone passes the limit, the Document
    * drops it all and the parse runs from scratch, as a Document with recovery off does.
    */
   retainFor(control: BudgetControl): void {
@@ -3044,6 +3074,16 @@ export class Assigned {
 
 // Binding is what the slot of a variable holds, and what the key of a call holds for it.
 export type Binding = Value | Assigned;
+
+// envBytes returns the bytes of the arrays of an environment of n variables (newEnv).
+function envBytes(n: number): number {
+  let bytes = 0;
+  do {
+    n = Math.ceil(n / envWidth);
+    bytes += n * arrayBytes(envWidth);
+  } while (n > 1);
+  return bytes;
+}
 
 // envGet returns the value of the variable in slot i.
 export function envGet(e: Env, i: number, depth: number): Value {
@@ -4369,14 +4409,14 @@ export class Parser {
   // handStrictMemo gives this parser, that of a recovery pass from the entry point r, the entries that it
   // can read of the memo of p, the parser of its strict pass: those of the rules of r.adopts at the
   // positions from from on. It takes them out of the chains of p, whose other entries go with p. The
-  // results kept in the contexts of growths are in no memo, so none is handed over. released says that
-  // the memory count no longer holds the storage of the strict pass (BudgetControl.releasePass): the
-  // count then takes the slots, the entries, their keys and expectations and, if an entry holds a value,
-  // the values that the strict pass built, since a value can reach others.
-  handStrictMemo(p: Parser, r: Rule, from: number, released: boolean): void {
-    if (r.adopts === null) return;
+  // results kept in the contexts of growths are in no memo, so none is handed over. The size of the
+  // memo (StrictMemo.bytes) covers the slots, the entries, their keys and expectations and, if an entry
+  // holds a value, the values that the strict pass built, since a value can reach others. It reports
+  // whether an entry holds a value.
+  handStrictMemo(p: Parser, r: Rule, from: number): boolean {
+    if (r.adopts === null) return false;
     const read = new Set(r.adopts);
-    const count = released && this.memControl !== null;
+    const count = this.memControl !== null;
     const slots: (MemoEntry | null)[] = [];
     const keys = new Set<Binding[]>();
     let bytes = 0;
@@ -4405,11 +4445,30 @@ export class Parser {
       while (slots.length < pos - from) slots.push(null);
       slots.push(head);
     }
-    if (slots.length === 0) return;
+    if (slots.length === 0) return false;
     this.strictMemo = new StrictMemo(slots, from);
-    if (!count) return;
-    this.strictMemo.bytes = bytes + arrayBytes(slots.length) + (values ? p.valuesHeld() : 0);
-    this.alloc(this.strictMemo.bytes);
+    if (count) this.strictMemo.bytes = bytes + arrayBytes(slots.length) + (values ? p.valuesHeld() : 0);
+    return values;
+  }
+
+  // holdStrict makes this parser, that of a recovery pass from the entry point r at the position from,
+  // hold what it keeps of the strict pass on p until the parse ends, and counts it under a memory limit,
+  // whose count the storage of the strict pass left (BudgetControl.releasePass): the entries of the
+  // adoptable rules, the checkpoint from which it resumes, and the values that these hold, once.
+  holdStrict(p: Parser, r: Rule, from: number): void {
+    const values = this.handStrictMemo(p, r, from);
+    if (this.strictMemo !== null) this.alloc(this.strictMemo.bytes);
+    const ck = this.ck;
+    if (ck === null) return;
+    this.alloc(ck.bytes);
+    if (ck.holdsValue()) this.alloc(p.checkpointValues(values));
+  }
+
+  // checkpointValues returns the bytes of the values that the checkpoint of this strict pass keeps beside
+  // those that the strict entries keep: all that the pass built, unless entries hold values, which then
+  // keep them all (valuesHeld).
+  checkpointValues(entries: boolean): number {
+    return entries ? 0 : this.values;
   }
 
   // valuesHeld returns the bytes that the memory count holds for the values that the pass built.
@@ -5758,12 +5817,18 @@ export class Parser {
     this.ck = new StreamCheckpoint();
     this.ckMode = ckRecord;
     this.ckStart = r.id;
+    if (this.memControl !== null) this.memControl.dropCheckpoint = () => this.dropCheckpoint();
   }
 
-  // resumable reports whether a recovery pass after this strict pass resumes from its checkpoint: an
-  // element of the #stream repetition matched (resumeAt).
-  resumable(): boolean {
-    return this.ck !== null && this.ck.count > 0;
+  // dropCheckpoint releases the checkpoint for the memory limit (BudgetControl.dropCheckpoint) and
+  // returns the bytes that the count held for it. The pass records no checkpoint from then on. Before the
+  // first commit point there is nothing to release, and a recovery pass would start at the beginning.
+  dropCheckpoint(): number {
+    const ck = this.ck;
+    if (ck === null || ck.count === 0) return 0;
+    this.ck = null;
+    this.ckMode = ckNone;
+    return ck.bytes;
   }
 
   // resumeAt makes this parser, that of the recovery pass after the strict pass on p, resume the top
@@ -5771,6 +5836,7 @@ export class Parser {
   // before the strict pass failed, and leaves p without it. It returns the commit point, or -1 when the
   // recovery pass starts at the beginning of the input.
   resumeAt(p: Parser): number {
+    if (p.memControl !== null) p.memControl.dropCheckpoint = null;
     const ck = p.ck;
     const start = p.ckStart;
     p.ck = null;
@@ -5792,8 +5858,14 @@ export class Parser {
   // which no later call of the start rule at the start of the input could read either. A failure of
   // the resumed call fails the pass, which returns the strict pass's error, so it restores no state.
   callTop(r: Rule): R {
-    if (this.ckMode === ckNone) return this.call(r, 0);
-    r = topOf(r);
+    if ((usedFeatures & featureRecovery) !== 0 && this.ckMode !== ckNone) {
+      return this.callCheckpointed(topOf(r));
+    }
+    return this.call(r, 0);
+  }
+
+  // callCheckpointed is callTop for the rule r (topOf) in a pass that keeps or resumes checkpoints.
+  callCheckpointed(r: Rule): R {
     if (this.ckMode !== ckResume) {
       this.evalTop = true;
       try {
@@ -5828,13 +5900,13 @@ export class Parser {
   // checkpointItem is flow.checkpointItem: it records v, the value of an item that a sequence on the
   // path matched before the item on the path, and its end, the position.
   checkpointItem(v: R): void {
-    this.ck!.items.push({ v: v ?? null, end: this.pos });
+    this.ck?.items.push({ v: v ?? null, end: this.pos });
   }
 
   // checkpointSlot is flow.checkpointSlot: it records v, the value of a capture that the item recorded
   // last made.
   checkpointSlot(v: Node | null): void {
-    this.ck!.slots.push(v);
+    this.ck?.slots.push(v);
   }
 
   // restoreItem is flow.restoreItem: it returns the value of the next item that the resume replays and
@@ -5856,13 +5928,20 @@ export class Parser {
   // end of the count-th element v of the repetition, which matched the empty string if empty. A parse
   // that builds the value of the repetition (keep) and does not deliver its elements keeps v, for the
   // list of the repetition that the recovery pass continues; a stream delivered it (StreamParser).
+  // It does nothing once the memory limit released the checkpoint (dropCheckpoint).
   checkpoint(count: number, empty: boolean, v: R, keep: boolean): void {
-    const ck = this.ck!;
+    const ck = this.ck;
+    if (ck === null) return;
     ck.pos = this.pos;
     ck.count = count;
     ck.empty = empty;
     ck.env = this.env;
     if (keep) ck.elems.push(v ?? null);
+    if (this.memControl !== null) {
+      const n = ck.size(this.env === this.g.initEnv || this.env === null ? 0 : envBytes(this.g.initialVars.length));
+      this.alloc(n - ck.bytes);
+      ck.bytes = n;
+    }
   }
 
   // resumeStream is flow.resumeStream: the repetition takes the state of the commit point of the
@@ -8272,9 +8351,11 @@ export class StreamParser extends Parser {
   // callTopGen is Parser.callTop for the top call of the start rule r of a stream, whose resumable
   // body is its stream body (bodyGens).
   *callTopGen(r: Rule): Generator<number, R, void> {
-    if (this.ckMode !== ckResume) return yield* this.callBodyGen(r, 0);
-    if (r.scope.length === 0 && !r.freshFrame) return yield* this.invokePlainBodyGen(r, 0);
-    return yield* this.invokeGen(r, 0);
+    if ((usedFeatures & featureRecovery) !== 0 && this.ckMode === ckResume) {
+      if (r.scope.length === 0 && !r.freshFrame) return yield* this.invokePlainBodyGen(r, 0);
+      return yield* this.invokeGen(r, 0);
+    }
+    return yield* this.callBodyGen(r, 0);
   }
 
   // A stream delivers the elements of its #stream repetition, so its checkpoints keep none of them.
@@ -8581,6 +8662,17 @@ export class StreamParser extends Parser {
     return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env, docOnly);
   }
 
+  // prefix is what the count holds for the values built before the #stream repetition (streamStart),
+  // which a stream keeps to its end and which no strict entry that a recovery pass reads counts.
+  prefix = 0;
+
+  // The checkpoint of a stream keeps the values before the repetition alone, since the elements were
+  // delivered.
+  override checkpointValues(entries: boolean): number {
+    void entries;
+    return this.prefix;
+  }
+
   // The values of a stream are those built since the last release and those of the commits whose values
   // a memo entry or a skip record may still hold.
   override valuesHeld(): number {
@@ -8750,6 +8842,7 @@ export class StreamParser extends Parser {
   // before it belong to the start rule's call, which stays active for the whole stream, so the count
   // keeps them and no release returns them.
   streamStart(): void {
+    this.prefix = this.values;
     this.values = 0;
     this.trailFloor = this.trail.length;
   }
@@ -9108,6 +9201,10 @@ export class Stream<E = Node | null> {
           return this.end(error, null);
         }
         if (this.recovery !== null && error instanceof SyntaxError) {
+          // A strict pass that released its checkpoint to stay within the memory limit leaves no recovery
+          // pass: the stream stops for memory there.
+          const lost = control?.lost ?? null;
+          if (lost !== null) return this.end(null, lost);
           this.startRecovery(error);
           continue;
         }
@@ -9141,39 +9238,38 @@ export class Stream<E = Node | null> {
   // pass, or at its end when it delivers none; the errors that the recovery pass recovers leave out the
   // first one equal to it (StreamParser.skipsStrict, withoutFirstEqual).
   private startRecovery(strictError: SyntaxError): void {
-    const p = this.p;
-    const entry = this.recovery!;
-    this.recovery = null;
-    this.strictError = strictError;
-    const o = this.o;
-    const control = p.control;
-    p.observation?.release();
-    p.observation = null;
-    // A recovery pass that resumes from the checkpoint holds the strict pass's values of the path
-    // until the parse ends, so the strict pass's storage stays counted.
-    if (!p.resumable()) control?.releasePass();
-    control?.addPass(p.units);
-    let q: StreamParser;
-    if ((usedFeatures & featureObserve) !== 0 && (o.traces.length !== 0 || o.profiles.length !== 0)) {
-      q = new ObservedStreamParser(this.p.g, o.unit, entry.seen, o.maxDepth, control, entry.rule.id);
-      q.observation = new Observation(o, q);
-    } else {
-      q = new StreamParser(this.p.g, o.unit, entry.seen, o.maxDepth, control, entry.rule.id);
-    }
-    q.bodyGens = entry.bodyGens!;
-    q.continueUnits(p);
-    const released = !p.resumable();
-    const at = q.resumeAt(p);
-    q.takeInput(p, Math.max(at, 0));
     if ((usedFeatures & featureRecovery) !== 0) {
-      q.handStrictMemo(p, entry.rule, q.memoFloor, released);
+      const p = this.p;
+      const entry = this.recovery!;
+      this.recovery = null;
+      this.strictError = strictError;
+      const o = this.o;
+      const control = p.control;
+      p.observation?.release();
+      p.observation = null;
+      // The strict pass's storage is no longer held but for what the recovery pass keeps, which counts it
+      // again (Parser.holdStrict).
+      control?.releasePass();
+      control?.addPass(p.units);
+      let q: StreamParser;
+      if ((usedFeatures & featureObserve) !== 0 && (o.traces.length !== 0 || o.profiles.length !== 0)) {
+        q = new ObservedStreamParser(this.p.g, o.unit, entry.seen, o.maxDepth, control, entry.rule.id);
+        q.observation = new Observation(o, q);
+      } else {
+        q = new StreamParser(this.p.g, o.unit, entry.seen, o.maxDepth, control, entry.rule.id);
+      }
+      q.bodyGens = entry.bodyGens!;
+      q.continueUnits(p);
+      const at = q.resumeAt(p);
+      q.takeInput(p, Math.max(at, 0));
+      q.holdStrict(p, entry.rule, q.memoFloor);
+      if (this.limit > 0) q.startMissing(this.limit);
+      q.strictError = strictError;
+      this.p = q;
+      this.start = entry.rule;
+      this.gen = null;
     }
-    void released;
-    if (this.limit > 0) q.startMissing(this.limit);
-    q.strictError = strictError;
-    this.p = q;
-    this.start = entry.rule;
-    this.gen = null;
+    void [strictError, this.limit];
   }
 
   // finish returns the error of a parse whose start rule returned v, ok if the input ends after it:
@@ -9271,7 +9367,9 @@ export function createStreamBase<E = Node | null>(g: Grammar, start: Rule, seen:
   p.expectations = o.expectations;
   p.bodyGens = bodyGens;
   p.strict = only || recovers;
-  p.keepCheckpoints(start, recovers);
+  if ((usedFeatures & featureRecovery) !== 0) {
+    p.keepCheckpoints(start, recovers);
+  }
   if (!only && !recovers && ins !== null) p.startMissing(limit);
   p.maxInput = resolveInput(snapshot?.limits?.input ?? 0);
   // A stream under the default compute limit starts at its floor, which rises with the input that the
@@ -9614,9 +9712,20 @@ export class DocumentParser extends TrackedParser {
     const top = this.evalTop;
     this.evalTop = false;
     const e = this.memoGet(r.id, pos, min, env, docOnly);
-    if (top) return e !== null && (e.vgen === log.length || this.memoAdvance(e, log)) && e.ok && e.end === this.n ? e : null;
+    if ((usedFeatures & featureRecovery) !== 0 && top) {
+      return e !== null && (e.vgen === log.length || this.memoAdvance(e, log)) && e.ok && e.end === this.n ? e : null;
+    }
+    void top;
     if (e !== null && (e.vgen === log.length || this.memoAdvance(e, log))) return e;
-    if (this.strictSlots === null || r.strictId < 0) return null;
+    if ((usedFeatures & featureRecovery) !== 0 && this.strictSlots !== null && r.strictId >= 0) {
+      return this.docStrict(r, pos, min, env);
+    }
+    return null;
+  }
+
+  // docStrict is the lookup of the pass-independent rule r in the strict memo by a recovery pass.
+  docStrict(r: Rule, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+    const log = this.memoState.edits;
     const s = this.strictGet(r.strictId, pos, min, env);
     if (s === null || s.vgen === log.length && s.shift === 0) return s;
     const c: MemoEntry = { ...s, next: null };

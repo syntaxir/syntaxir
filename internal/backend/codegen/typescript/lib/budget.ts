@@ -113,6 +113,22 @@ export class BudgetControl {
    * is nothing to release.
    */
   releasable: (() => number) | null = null;
+  /**
+   * dropCheckpoint releases, for a strict pass that a recovery pass may follow, the checkpoint from
+   * which that pass would resume, and returns the bytes that the count held for it, zero while there is
+   * none: a memory check that the count still passes without what releasable releases calls it before it
+   * reports a memory stop. The parse then goes on strict-only (lost). It is null when no checkpoint can
+   * be released.
+   */
+  dropCheckpoint: (() => number) | null = null;
+  /**
+   * lost is the memory stop that a parse returns in place of the syntax error of its strict pass once
+   * the checkpoint was released, since its recovery pass cannot run, and null before.
+   */
+  lost: ParseInterruptionError | null = null;
+  // left is the memory count that the last check left after its releases, or the count at the start of
+  // the parse before the first check.
+  private left = 0;
 
   // pending is whether the limit is the floor of the default limit, which settle raises to that of the length of the input.
   private pending: boolean;
@@ -150,35 +166,47 @@ export class BudgetControl {
     }
     if (this.memory !== 0) {
       let used = this.memoryUsed();
+      const found = used;
       if (used > this.memory && this.releasable !== null) {
         const release = this.releasable;
         this.releasable = null;
         this.mem -= release();
         used = this.memoryUsed();
       }
+      if (used > this.memory && this.dropCheckpoint !== null) {
+        const n = this.dropCheckpoint();
+        if (n !== 0) {
+          this.dropCheckpoint = null;
+          this.lost = new ParseInterruptionError("memory-limit", this.memory, used, found - this.left);
+          this.mem -= n;
+          used = this.memoryUsed();
+        }
+      }
+      this.left = used;
       if (used > this.memory) throw new Fatal(new ParseInterruptionError("memory-limit", this.memory, used, 0));
     }
   }
 
   /**
-   * retain starts the memory count at the bytes that a Document retains from earlier parses, which
-   * retained returns; it reads them only under a finite memory limit. It reports false, counting
-   * nothing, when they alone exceed the limit: the Document then drops them and parses from scratch
-   * (spec/runtime/documents.md).
+   * retain adds to the memory count, before the parse starts, the bytes that a Document retains from
+   * earlier parses, which retained returns; it reads them only under a finite memory limit. It reports
+   * false, counting nothing, when the count would exceed the limit with them: the Document then drops
+   * them (spec/runtime/documents.md).
    */
   retain(retained: () => number): boolean {
     if (this.memory === 0) return true;
     const n = retained();
-    if (n > this.memory) return false;
+    if (this.mem + n > this.memory) return false;
     this.mem += n;
+    this.left += n;
     return true;
   }
 
   /**
    * releasePass returns the memory that the count holds for the strict pass of a batch parse, before
    * its recovery pass starts on a parser of its own: the values, the memo and the records that the
-   * strict pass built are no longer reachable. It changes no compute count: the units of the passes
-   * add up.
+   * strict pass built are no longer reachable, but for what the recovery pass keeps, which it counts
+   * again (Parser.holdStrict). It changes no compute count: the units of the passes add up.
    */
   releasePass(): void {
     this.mem = 0;
