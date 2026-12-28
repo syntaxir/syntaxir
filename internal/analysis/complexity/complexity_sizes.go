@@ -2,6 +2,7 @@ package complexity
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/core"
@@ -305,13 +306,13 @@ func (k *classifier) levelShape(r *core.Rule) growthShape {
 }
 
 // recOnce reports whether the value of each of the rules of a recursion holds the value of each
-// call on the recursion at most once: no capture of such a call is read twice, read inside a
-// lambda or as the list of a lambda, which adds to each of its elements, or made in a positive
-// lookahead, where it can be the value that another capture holds too.
+// call on the recursion at most once: of the captures around such a call at most one is read, once,
+// not inside a lambda nor as the list of a lambda, which adds to each of its elements, and none is
+// made in a positive lookahead, where it can be the value that another capture holds too.
 func (k *classifier) recOnce(rules []string) bool {
 	for _, name := range rules {
 		r := k.byName[name]
-		w := &ownWalk{k: k, rule: name, rec: map[string]int{}, ok: true}
+		w := &ownWalk{k: k, rule: name, rec: map[recRead]int{}, ok: true}
 		look := k.lookCaptures(name)
 		for n := range look {
 			if w.recCapture(n) {
@@ -340,9 +341,10 @@ func (k *classifier) recOnce(rules []string) bool {
 	return true
 }
 
-// recUses counts in w.rec the reads of captures that can hold a call on a recursion with the rule
-// in t, and reports false for such a read inside a lambda or in the list of a lambda, unless the
-// list is a capture of a repetition and the lambdas hold each element at most once.
+// recUses counts in w.rec the reads in t of each call on a recursion with the rule, through the
+// captures around it, and reports false for such a read inside a lambda or in the list of a lambda,
+// unless the list is a capture of a repetition and the lambda holds each part of its element at most
+// once, and for a fold over or from such a call that does not hold its accumulator once.
 func (w *ownWalk) recUses(t core.ActionExpr, inLambda bool) bool {
 	ok := true
 	var visit func(t core.ActionExpr, inLambda bool)
@@ -350,7 +352,7 @@ func (w *ownWalk) recUses(t core.ActionExpr, inLambda bool) bool {
 		if name, param, isRef := capRef(t); isRef {
 			if !param && w.recCapture(name) {
 				ok = ok && !inLambda
-				w.rec["$"+name]++
+				w.countRead(name)
 			}
 			return
 		}
@@ -368,7 +370,11 @@ func (w *ownWalk) recUses(t core.ActionExpr, inLambda bool) bool {
 				}
 				if (t.Func == "map" || t.Func == "foldl" || t.Func == "foldr") && i == fi-1 && w.readsRec(a) {
 					lam, isLam := lambdaArg(t, fi)
-					ok = ok && w.repCapture(a) && isLam && paramsOnce(lam, t.Func != "map")
+					ok = ok && w.repCapture(a) && isLam && w.paramsOnce(lam, t.Func != "map")
+				}
+				if fi == 2 && i == 0 && slices.ContainsFunc(t.Args, w.readsRec) && !w.k.isInt(a, actionCtx{rule: w.rule}) {
+					lam, isLam := lambdaArg(t, fi)
+					ok = ok && isLam && accOnce(lam)
 				}
 				visit(a, inLambda)
 			}
@@ -617,14 +623,23 @@ func (k *classifier) actionLooks(t core.ActionExpr, rule string) bool {
 
 // ownWalk checks that an action expression builds an own value. Each part of an own value is at most a constant
 // times the input it consumes; a part that holds the value of a call on a recursion with the rule
-// may appear once, so that the parts do not double over the levels of the recursion, and a lambda
-// reads nothing unbounded from outside it, which it would hold once for each element.
+// may appear once, so that the parts do not double over the levels of the recursion: when one
+// capture is inside another, both hold the calls in the inner one, and the value of the inner one is
+// part of the text of the outer one, so an action reads at most one of them. A lambda reads
+// nothing unbounded from outside it, which it would hold once for each element.
 type ownWalk struct {
 	k    *classifier
 	rule string
 	own  map[string]bool
-	rec  map[string]int // the uses of the captures that hold a call on a recursion with the rule
+	rec  map[recRead]int // the reads of the calls on a recursion with the rule
 	ok   bool
+}
+
+// recRead is what a read of a capture reads of a recursion: a call on it inside the capture, or an
+// operand value of an Operators Rule, which has a name and no capture.
+type recRead struct {
+	call    core.Node
+	operand string
 }
 
 // ownLam is the lambda around an action expression in the walk.
@@ -637,7 +652,7 @@ type ownLam struct {
 
 // ownAction reports whether the action expression t in rule builds an own value when the rules in own are.
 func (k *classifier) ownAction(t core.ActionExpr, rule string, own map[string]bool) bool {
-	w := &ownWalk{k: k, rule: rule, own: own, rec: map[string]int{}, ok: true}
+	w := &ownWalk{k: k, rule: rule, own: own, rec: map[recRead]int{}, ok: true}
 	w.actionExpr(t, nil)
 	for _, n := range w.rec {
 		if n > 1 {
@@ -650,19 +665,55 @@ func (k *classifier) ownAction(t core.ActionExpr, rule string, own map[string]bo
 // recCapture reports whether the capture name of the rule can hold a call on a recursion with it.
 // The operand values of an Operators Rule are values of the rule itself.
 func (w *ownWalk) recCapture(name string) bool {
-	exprs := w.k.captured(w.rule, name)
-	if len(exprs) == 0 {
-		return true
-	}
-	found := false
-	for _, e := range exprs {
+	return len(w.k.captured(w.rule, name)) == 0 || len(w.recCalls(w.rule, name)) > 0
+}
+
+// recCalls returns the calls on a recursion with the rule of the walk inside the captures name of
+// rule, a rule of that recursion.
+func (w *ownWalk) recCalls(rule, name string) map[core.Node]bool {
+	calls := map[core.Node]bool{}
+	for _, e := range w.k.captured(rule, name) {
 		walkNodes(e, func(x core.Node) {
 			if callee, ok := w.k.calledRule(x); ok && w.k.byName[callee] != nil && w.k.onRecursion(w.rule, callee) {
-				found = true
+				calls[x] = true
 			}
 		})
 	}
-	return found
+	return calls
+}
+
+// countRead counts a read of the capture name of the rule, for each call that recCapture finds.
+func (w *ownWalk) countRead(name string) {
+	if len(w.k.captured(w.rule, name)) == 0 {
+		w.rec[recRead{operand: name}]++
+		return
+	}
+	for call := range w.recCalls(w.rule, name) {
+		w.rec[recRead{call: call}]++
+	}
+}
+
+// nested reports whether the members a and b of one value can hold the same call on a recursion
+// with the rule: a rule of the recursion, whose node or whose repetition elements have these
+// members, has a capture a and a capture b around one call.
+func (w *ownWalk) nested(a, b string) bool {
+	a, isCapA := strings.CutPrefix(a, "$")
+	b, isCapB := strings.CutPrefix(b, "$")
+	if !isCapA || !isCapB {
+		return false
+	}
+	for _, r := range w.k.rules {
+		if !w.k.onRecursion(w.rule, r.Name) {
+			continue
+		}
+		in := w.recCalls(r.Name, b)
+		for call := range w.recCalls(r.Name, a) {
+			if in[call] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // readsRec reports whether t reads a capture that can hold a call on a recursion with the rule.
@@ -744,11 +795,20 @@ func (w *ownWalk) actionExpr(t core.ActionExpr, lam *ownLam) {
 			// additions add up over its levels. The elements of a repetition are distinct matches
 			// instead, so a lambda that holds each of them at most once holds the value of each
 			// call on the recursion in them at most once.
-			if w.readsRec(t.Args[li]) && !(w.repCapture(t.Args[li]) && paramsOnce(f, fold)) {
+			if w.readsRec(t.Args[li]) && !(w.repCapture(t.Args[li]) && w.paramsOnce(f, fold)) {
 				w.ok = false
 				return
 			}
+			before := 0
+			if lam != nil {
+				before = lam.uses
+			}
 			w.actionExpr(t.Args[li], lam)
+			if lam != nil && lam.uses != before {
+				// This lambda adds to each element of the accumulator of the fold around it, on every
+				// step of that fold.
+				w.ok = false
+			}
 			inner := &ownLam{params: f.Params}
 			if lam != nil {
 				inner.outer = append(append(inner.outer, lam.outer...), lam.params...)
@@ -804,7 +864,7 @@ func (w *ownWalk) captureRef(name string, param bool, lam *ownLam) {
 		w.ok = w.ok && w.own[w.rule]
 	}
 	if w.recCapture(name) {
-		w.rec["$"+name]++
+		w.countRead(name)
 	}
 }
 
@@ -826,9 +886,13 @@ func (w *ownWalk) repCapture(t core.ActionExpr) bool {
 
 // paramsOnce reports whether lam and every lambda inside it read each part of each of their
 // parameters other than the accumulator of a fold at most once: no member path of a parameter,
-// such as x or x.$a, is read twice or read with a path inside it. Distinct members of an element
-// of a repetition are disjoint parts of its match. fold says whether lam is the lambda of a fold.
-func paramsOnce(lam *core.Lambda, fold bool) bool {
+// such as x or x.$a, is read twice or read with a path inside it, or with one that takes another
+// member of the same value which can hold the same call (nested). Other distinct members of an
+// element of a repetition are disjoint parts of its match. A part that can hold a call on a recursion
+// with the rule is not read in the list of a map or a fold in lam, whose lambda adds to each element
+// of the value of the call on every level, nor inside a lambda in lam, which holds it once for each of
+// its elements. fold says whether lam is the lambda of a fold.
+func (w *ownWalk) paramsOnce(lam *core.Lambda, fold bool) bool {
 	var params []string
 	for i, n := range lam.Params {
 		if i > 0 || !fold {
@@ -837,10 +901,11 @@ func paramsOnce(lam *core.Lambda, fold bool) bool {
 	}
 	var paths []string
 	ok := true
-	var visit func(t core.ActionExpr)
-	visit = func(t core.ActionExpr) {
+	var visit func(t core.ActionExpr, plain bool)
+	visit = func(t core.ActionExpr, plain bool) {
 		if p, isPath := paramPath(t, params); isPath {
 			paths = append(paths, p)
+			ok = ok && (plain || !w.pathHolds(p))
 			return
 		}
 		if c, isCall := t.(*core.Builtin); isCall {
@@ -849,22 +914,98 @@ func paramsOnce(lam *core.Lambda, fold bool) bool {
 				fi = 2
 			}
 			if inner, isLam := lambdaArg(c, fi); isLam {
-				ok = ok && paramsOnce(inner, fi == 2)
+				ok = ok && w.paramsOnce(inner, fi == 2)
 			}
 		}
 		for _, x := range core.ActionExprChildren(t) {
-			visit(x)
+			visit(x, plain && plainPart(t, x))
 		}
 	}
-	visit(lam.Body)
+	visit(lam.Body, true)
 	for i, p := range paths {
 		for _, q := range paths[i+1:] {
-			if p == q || strings.HasPrefix(q, p+".") || strings.HasPrefix(p, q+".") {
+			if w.pathsMeet(p, q) {
 				ok = false
 			}
 		}
 	}
 	return ok
+}
+
+// plainPart reports whether the part x of the action expression t is evaluated once and passed on
+// as it is: it is no lambda, and not the list of a map or a fold.
+func plainPart(t, x core.ActionExpr) bool {
+	if _, isLam := x.(*core.Lambda); isLam {
+		return false
+	}
+	c, isCall := t.(*core.Builtin)
+	if !isCall {
+		return true
+	}
+	switch c.Func {
+	case "map":
+		return x != c.Args[0]
+	case "foldl", "foldr":
+		return len(c.Args) < 2 || x != c.Args[1]
+	}
+	return true
+}
+
+// accOnce reports whether lam, the lambda of a fold, reads its accumulator at most once, neither
+// in the list of a map or a fold nor inside a lambda, so that the value of a step holds the value of
+// the step before it at most once and unchanged.
+func accOnce(lam *core.Lambda) bool {
+	if len(lam.Params) == 0 {
+		return true
+	}
+	acc := lam.Params[0]
+	reads, ok := 0, true
+	var visit func(t core.ActionExpr, plain bool)
+	visit = func(t core.ActionExpr, plain bool) {
+		if name, param, isRef := capRef(t); isRef {
+			if param && name == acc {
+				reads++
+				ok = ok && plain
+			}
+			return
+		}
+		if in, isLam := t.(*core.Lambda); isLam && containsName(in.Params, acc) {
+			// The parameter of the inner lambda has the name.
+			return
+		}
+		for _, x := range core.ActionExprChildren(t) {
+			visit(x, plain && plainPart(t, x))
+		}
+	}
+	visit(lam.Body, true)
+	return ok && reads <= 1
+}
+
+// pathHolds reports whether the member path p of a lambda parameter, whose list holds a call on a
+// recursion with the rule, can hold one: each capture that it takes a member of is around such a
+// call in a rule of the recursion.
+func (w *ownWalk) pathHolds(p string) bool {
+	for _, m := range strings.Split(p, ".")[1:] {
+		name, isCap := strings.CutPrefix(m, "$")
+		if isCap && !slices.ContainsFunc(w.k.rules, func(r *core.Rule) bool {
+			return w.k.onRecursion(w.rule, r.Name) && len(w.recCalls(r.Name, name)) > 0
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// pathsMeet reports whether the member paths p and q can read a part of the same value: one is
+// inside the other, or they part at two members that nested finds.
+func (w *ownWalk) pathsMeet(p, q string) bool {
+	ps, qs := strings.Split(p, "."), strings.Split(q, ".")
+	for i := range min(len(ps), len(qs)) {
+		if ps[i] != qs[i] {
+			return i > 0 && w.nested(ps[i], qs[i])
+		}
+	}
+	return true
 }
 
 // paramPath returns the member path of t, such as x.$a, when t is one of the parameters names or

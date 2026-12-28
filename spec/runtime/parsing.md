@@ -1634,24 +1634,30 @@ The conditions below use these action expressions.
   literals, ints, Booleans and own captures that are not in a positive
   lookahead, by `+`, `text`, `list`, `concat`, `filter`, constructors,
   members and elements, and by `map` and folds over own lists whose lambdas
-  read nothing from outside them that is not bounded by a constant and read
-  the first parameter of a fold at most once, when it reads a capture that
-  holds a call on a recursion with its rule at most once, and as the list of
-  a lambda only when it is a capture of a repetition, whose elements are
-  distinct matches, and that lambda and every lambda in it read each member
-  of each of their other parameters at most once, where distinct members of
-  an element, such as `x.$a` and `x.$b`, are disjoint parts of its match; the
-  value of a variable is not own. An own value has size degree 1. A capture
+  read nothing from outside them that is not bounded by a constant, when the
+  action reads each call on a recursion with its rule at most once and the
+  lambda of each fold reads its first parameter at most once. An action reads
+  a call when it reads a name that holds its value: of all the captures around
+  one call, which are nested captures, the elements of a repetition and the
+  members of an element, it reads at most one, once, as a value or as text.
+  So it does not read both `$x` and `$y` of `x:(y:r ";")`, but may read both
+  `x.$a` and `x.$b` of elements `a:r b:r`. The read of such a call or of the
+  first parameter of a fold is neither in the list of a `map` or a fold nor
+  inside a further lambda, which would add to each element of the value on
+  every level or step. The one exception is a `map` or a fold directly over a
+  capture of a repetition, whose elements are distinct matches: the list and
+  the read of its element in the lambda are one read. The value of a
+  variable is not own. An own value has size degree 1. A capture
   or a call has the size degree of its value, the list of a repetition one
   more than its elements unless they are own, and a value built by an action
   the degree that the forms of condition 4 give it from the size degrees of
   what it reads. The values of the rules of a recursion that are not own have
   one more than the degree of what one level of the recursion adds, when each
-  of them holds the value of each call on the recursion at most once: as a
-  capture not made in a positive lookahead that is read once, outside
-  lambdas or as the list of such a lambda over a repetition, or, in a rule
-  without an action, as the value of its match or a member of it, where the
-  call needs no capture, as that of `r` in `"(" r ")"`. Such a value is
+  of them holds the value of each call on the recursion at most once: by the
+  one read that an action building an own value may make of it, not from a
+  positive lookahead, or, in a rule without an action, as the value of its
+  match or a member of it, where the call needs no capture, as that of `r` in
+  `"(" r ")"`. Such a value is
   a tree whose nodes are distinct matches, at most a constant times n of
   them. Otherwise their size degree is not known.
 - A value **holds** another when it is that value, passes it on, or builds a
