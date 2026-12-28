@@ -140,7 +140,8 @@ func TestBudgetActionCharges(t *testing.T) {
 	}
 	// A cast counts the elements that it examines: 2 per byte and 1 more for a list of xs, whose
 	// elements have a byte or more each, none for a list of any elements, three times as many for a list
-	// of lists of two elements, and 2 for a tuple, beside what making the value counts.
+	// of lists of two elements, and 2 for a tuple, beside what making the value counts. A join counts
+	// every alternative, as each can be tried.
 	for _, c := range []struct {
 		action string
 		per    uint64
@@ -150,6 +151,8 @@ func TestBudgetActionCharges(t *testing.T) {
 		{"$xs.(node[[]_])", 3 * 17},
 		{"map($xs, (e) => list(e.$x, e.$x))", 87},
 		{"map($xs, (e) => list(e.$x, e.$x)).([][]node[string])", 87 + 3*3*(1+2)},
+		{"map($xs, (e) => e.$x)", 69},
+		{"map($xs, (e) => e.$x).([]int | []node[string])", 69 + 2*3*(1+2)},
 		{"($xs, 1)", 3 * (17 + 2)},
 		{"($xs, 1).((node[[]node[_]], int))", 3 * (17 + 2 + 2 + 1 + 2)},
 	} {

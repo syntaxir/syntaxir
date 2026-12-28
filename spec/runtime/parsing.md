@@ -440,8 +440,9 @@ The **cost** of a parse is the sum of the following:
 - the iterations of repetitions and the operators that an Operators Rule
   applies;
 - the size of the values that actions and predicates build, the strings
-  whose length `len` measures, the elements that `map`, `filter`, `foldl`
-  and `foldr` visit, and the elements that casts examine;
+  whose length `len` measures, the operands of comparisons of two strings, as
+  far as the length of the shorter one, the elements that `map`, `filter`,
+  `foldl` and `foldr` visit, and the elements that casts examine;
 - the elements that a walk of a [run site](#run-sites) copies from the record
   it takes behind its own values (its suffix copies).
 
@@ -1599,10 +1600,12 @@ The conditions below use these action expressions.
   nothing from them: its value holds only what its initial value and the value
   of its lambda hold; a cast counts as copying what it examines, though it
   builds nothing: a cast to a list type whose element Type has no list type in
-  it counts as copying the elements of the list, and a cast to another Type
-  with a list type in it, as a list of lists or a tuple with a list, as copying
-  the whole value, where a list that the value holds several times counts each
-  time. A list type whose elements every value fits, as `[]_`, does not count as
+  it counts as copying the elements of the list, and so does a cast to an
+  optional Type of such a list type, to the Type of a node with such a value, or
+  to a join in which each alternative is one of these or has no list type in it;
+  a cast to any other Type with a list type in it, as a list of lists, a tuple
+  with a list or a join with one of them, counts as copying the whole value,
+  where a list that the value holds several times counts each time. A list type whose elements every value fits, as `[]_`, does not count as
   a list type here, nor do the fields of a struct type or the value of a named
   node type, which a cast does not examine, so a cast to a Type without another
   list type is not a copying operation: it examines at most a constant number
@@ -1621,7 +1624,7 @@ The conditions below use these action expressions.
   of the bound on its size that the classifier knows, where the size of a
   list is one more than its number of elements plus the sizes of its
   elements, and a node has the size of its text or of the values of the
-  captures in it, whichever is larger. A value is **own** when its size is at
+  captures, calls and repetitions in it, whichever is larger. A value is **own** when its size is at
   most a constant times one more than the input that its match consumes, so
   that the own values of distinct matches, such as the elements of a
   repetition, add up to at most a constant times n. The value of a match is
@@ -2912,6 +2915,14 @@ bound by these conditions, and has to say so.
    the input, and so it does in `A = "a" y:L => text($y) + "!"` with
    `L = &(x:W) => $x`, a rule that consumes nothing; the classification
    reports the class unknown for such a copy.
+   A cast that counts as copying the whole value examines a list as often as
+   the value holds it, which can be more than the input though no operation
+   copied the list: in `map($l, (e) => $l).([][]node[string])` the lambda
+   copies nothing, and the cast examines about k² elements for a list `l` of k
+   elements. So the value that such a cast takes needs a size degree of at most
+   1, outside the lambdas and inside one, as in
+   `(e) => map(e.$l, (z) => e.$l).([][]node[string])`: a greater one fails this
+   condition, and so does one that is not known.
    A copying operation in the lambda of `map`, `filter`, `foldl` or
    `foldr` over a list that is not bounded runs once for each element, as in a
    repetition: it copies nothing from outside the lambda that is not bounded in
@@ -3358,7 +3369,8 @@ reason:
   constant, gives 2. A copying operation in such a lambda whose copies of elements add
   up to more than linear size gives the degree of their sum, as condition 4
   describes, so that `map(map($b, (q) => text($b)), (y) => y + "x")` gives
-  2.
+  2, and a cast that condition 4 refuses for the size of its operand gives at
+  least the size degree of the operand, when that is known.
 - **Exponential.** A binding that makes a variable depend on its own earlier
   value; a copying operation that copies a fold accumulator more than once,
   as `s + s` does; a copying operation whose result the value of its rule
