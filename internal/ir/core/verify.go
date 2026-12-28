@@ -443,6 +443,9 @@ func (v *verifier) node(n Node, scope []Slot) error {
 		if n.Site < 0 || n.Site != 0 && n.Max >= 0 {
 			return fmt.Errorf("scan site %d with maximum %d", n.Site, n.Max)
 		}
+		if n.Resume < 0 {
+			return fmt.Errorf("scan resume number %d", n.Resume)
+		}
 		if n.Class != nil {
 			if err := v.class(n.Class); err != nil {
 				return err

@@ -73,5 +73,6 @@ records the same expectations at the same positions as the expression it replace
 
 A `Scan` records the expectation of the character where it stops, and fails only if it matched fewer than its minimum.
 A `Scan` that replaces a repetition that is a scan site keeps its number as Site and its records as the repetition
-would.
+would. It keeps the repetition's Resume and Shiftable too: a Document parse resumes its run as it resumes the run of
+the repetition, with each character an iteration.
 No Core node charges a budget step on entry: a generated rule charges one compute unit when it is entered, a left-recursion leader charges one before each evaluation of its body and a repetition charges one on each iteration, while a `Scan` and a `ClassRun` charge one unit for each character they read.
