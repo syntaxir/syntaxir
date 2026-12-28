@@ -74,6 +74,18 @@ func sharedCopyCases() []sharedCopyCase {
 			src: "@start\nrule main = s w $$\nrule w = [b]+\nrule s = s x:w &{text($x) + \"y\" == \"q\"} / \"a\" s / \"a\"\n"},
 		{name: "step of a growth through another rule", hook: "sharedCopies",
 			src: "@start\nrule main = s w $$\nrule w = [b]+\nrule s = t / \"a\" s / \"a\"\nrule t = s x:w &{text($x) + \"y\" == \"q\"}\n"},
+		{name: "action on the value of an Operators Rule", hook: "sharedCopies",
+			src: g(`w`, `(e {false})?`, "rule e = #operators {\n\toperand w\n\tlevel l { infix left _|_ }\n} => text($value) + \"y\"")},
+		{name: "action of an operand", hook: "sharedCopies",
+			src: g(`w`, `(e {false})?`, "rule e = #operators {\n\toperand x:w => text($x) + \"y\"\n\tlevel l { infix left _|_ }\n}")},
+		{name: "element of a list in a lambda", hook: "sharedCopies",
+			src: g(`w`, `(x:w {foldl(false, list($x), (a, e) => a || text(e) + "y" == "q")})?`)},
+		{name: "accumulator of a fold in a lambda", hook: "sharedCopies",
+			src: g(`w`, `(x:w {foldl(text($x), list("y"), (a, e) => a + e) == "q"})?`)},
+		// The copy reads the accumulator alone, which holds $x from the second step on.
+		{name: "value of the body of a fold in its accumulator", hook: "sharedCopies",
+			src: "type T = {\n\tA node[_]\n\tB string\n}\n@start\nrule main = r w $$\nrule w = [b]+\nrule r = z:\"z\"* \"a\" r? (x:w " +
+				"{foldl(T{A: $z, B: \"\"}, list(\"1\", \"2\"), (a, e) => T{A: $x, B: text(a.A) + \"y\"}).B == \"q\"})?\n"},
 
 		{name: "predicate that the continuation does not evaluate", end: "c",
 			src: g(`(x:w &{text($x) + "y" != "q"} "d" / w "c")`, `""`)},
@@ -83,6 +95,15 @@ func sharedCopyCases() []sharedCopyCase {
 			src: g(`w`, `(x:w &{text($x) == "q"})?`)},
 		{name: "predicate on a capture before the shared call",
 			src: "@start\nrule main = r w $$\nrule w = [b]+\nrule r = x:([c]+)? &{text($x) + \"y\" != \"q\"} \"a\" r? (w \"d\")?\n"},
+		{name: "predicate that copies a capture before the shared call and reads another",
+			src: "@start\nrule main = r w $$\nrule w = [b]+\nrule r = y:\"z\"* \"a\" r? (x:w {text($x) != \"\" && text($y) + \"q\" == \"r\"})?\n"},
+		{name: "fold over a list before the shared call that reads another capture",
+			src: "@start\nrule main = r w $$\nrule w = [b]+\nrule r = y:\"z\"* \"a\" r? (x:w {foldl(text($x) == \"q\", $y, (a, e) => a)})?\n"},
+		{name: "predicate that both evaluate before the shared call",
+			src: "@start\nrule main = r w $$\nrule w = [b]+\nrule r = \"a\" y:[c]* r? ({text($y) + \"q\" != \"\"} y:w \"d\")?\n"},
+		{name: "predicates that both evaluate only after other input",
+			src: "@start\nrule main = r $$\nrule w = [b]+\n" +
+				"rule r = (\"a\"+ (x:w \"c\" {text($x) + \"y\" != \"q\"} \"d\" / x:w {text($x) + \"y\" != \"q\"}))*\n"},
 		{name: "action that copies nothing", end: "ce",
 			src: g(`w "ce"`, `(s "d" / "")`, `rule s = x:(w "c") => text($x)`)},
 		{name: "action in an alternative that does not nest", end: "e",
@@ -135,6 +156,35 @@ rule t = x:T => text($x) + "y"
 rule T = S
 rule S = [b]*
 `},
+		{"action at the end of a rule before the end of the word", `@start
+rule main = r $$
+rule k = [b]+
+rule r = x:k ("aa" r "!" / "a"?) => text($x) + "y"
+`},
+		// The step of the growth ends its path at the end of s, whose action copies.
+		{"action at the end of the rule of a step", `@start
+rule main = s $$
+rule s = (s y:("ab" [c]*) "!" / "x" s "a" / "x") => text($y) + "y"
+`},
+		// $x holds the growth of s, and with it the calls of w in its steps.
+		{"capture around a growth", `@start
+rule main = x:s w {text($x) + "y" != "q"} $$
+rule w = [b]+
+rule s = s w "z" / "a"
+`},
+		// $x holds the first of the two shared calls, which p evaluates after s.
+		{"capture that ends between two shared calls", `@start
+rule main = x:p "c" {text($x) + "y" != "q"} $$
+rule w = [b]+
+rule p = s w
+rule s = s w "c" "z" / "a"
+`},
+		// $x holds the call of w of the inner evaluation of r, though the value of r is a constant.
+		{"capture around a call in which the continuation starts", `@start
+rule main = r $$
+rule w = [b]+
+rule r = "a" x:r? (y:w {text($x) + text($y) == "q"} "z" / w "c") => "1"
+`},
 	} {
 		if c := visitClass(t, g.src); c.Class == complexity.ClassLinear {
 			t.Errorf("%s: linear, want refused", g.name)
@@ -144,6 +194,22 @@ rule S = [b]*
 		restore()
 		if c.Class != complexity.ClassLinear {
 			t.Errorf("%s without the rule: class %v, want linear", g.name, c.Class)
+		}
+	}
+}
+
+// TestSharedCopyMessages checks that a cause that comes from a copy names what is copied again, not
+// input that is examined again.
+func TestSharedCopyMessages(t *testing.T) {
+	want := map[string]string{
+		"actionMarks":  "copied, which can then be copied again",
+		"sharedCopies": "again, which again copies what the calls or literals that the two share matched",
+	}
+	for _, g := range sharedCopyCases() {
+		for _, c := range visitClass(t, g.src).Causes {
+			if !strings.Contains(c.Message, want[g.hook]) || strings.Contains(c.Message, "examined") {
+				t.Errorf("%s: cause %q, want it to contain %q", g.name, c.Message, want[g.hook])
+			}
 		}
 	}
 }

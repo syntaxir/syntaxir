@@ -565,6 +565,10 @@ func TestCallsReadAsWritten(t *testing.T) {
 		{"calls no rule", plain + "rule r = \"a\"+\n", ClassLinear},
 		{"a dead alternative without a call", plain + "rule r = \"a\"+ / _|_ \"z\"\n", ClassLinear},
 		{"calls a rule only as written", plain + "rule r = \"a\"+ / _|_ X\n", ClassUnknown},
+		{"calls a rule only in a lookahead that the view drops", plain + "rule r = \"a\"+ !(_|_ X)\n", ClassUnknown},
+		{"calls a rule only in the skip of a recovery that the view drops", plain + "rule r = \"a\"+ (\"\" #recover(skip=X))\n", ClassUnknown},
+		// The view keeps a repetition with a count of zero, so its call counts in both readings.
+		{"calls a rule only in a repetition with a count of zero", plain + "rule r = \"a\"+ X{0}\n", ClassUnknown},
 		{"calls a rule only as written, memoized", plain + "rule r = \"a\"+ / _|_ X\nrule Z = r\n", ClassLinear},
 		{"reads a variable, calls no rule", env + "rule r = \"a\"+ { v >= 0 }\n", ClassLinearEnv},
 		{"reads a variable, calls a rule only as written", env + "rule r = \"a\"+ { v >= 0 } / _|_ X\n", ClassUnknown},
