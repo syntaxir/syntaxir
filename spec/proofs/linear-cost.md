@@ -8,16 +8,11 @@ are exact, that keeps the records of the scan-only rules and of the rules covere
 by records and that keeps the threshold entries of the threshold rules, in the
 sense of its [Setting](#setting), so that the
 classes Linear and Linear Given an Environment Bound of
-[Classification](../runtime/parsing.md#classification) hold their promise for
-the grammars that meet the premise (EG) of the theorem, on the growths that a
-later alternative starts. That the conditions imply this premise is not proved
-(case 6 of [Open Cases](#open-cases)), and no grammar is known that meets them
-and fails it. The proof
+[Classification](../runtime/parsing.md#classification) hold their promise. The proof
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
-one, without changing the others. Under (EG) the proof is complete given the
-hypothesis (H2) that [Open Steps](#open-steps) states. Its one part, (H2k), is
-open: it is not proved, and no example is known where it fails.
+one, without changing the others. No hypothesis of [Open Steps](#open-steps) is left:
+the theorem rests on its premises on the records and on the outlines of Lemmas 4 and 5.
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -123,8 +118,8 @@ the first, and by comparing the two evaluations of each memoized link in the
 reference parse of the memoization proof, in either lookahead state, either
 variant and through the growths that the later one makes again, apart from the
 activations that a path that enters the growth again, or a dropped step in a
-part at the position of its growth, repeats, which Lemma 5 counts before it, with
-the premise (EG) of the theorem for the steps of a growth that such a path starts, and with no count of the
+part at the position of its growth, repeats, which Lemma 5 counts before it, with the steps of a growth that such a path starts
+(*Growth activations of the reference parse*), and with no count of the
 evaluations in a context of growths. For a grammar without a
 left-recursion cycle the sum needs none of this: *Sources in a grammar
 without a left-recursion cycle* bounds the successful activations of such
@@ -150,9 +145,8 @@ position where it grows.
 
 ## Open Cases
 
-The cases below have an example grammar. Cases 1 to 5 are closed, and case 6
-is not: its grammar meets the conditions and its cost is quadratic. Condition 2
-refuses the grammars of cases 1 to 4, and the claims of Lemma 4 on a path
+The cases below have an example grammar. All of them are closed. Condition 2
+refuses the grammars of cases 1 to 4 and of case 6, and the claims of Lemma 4 on a path
 that enters a growth again and on a cut turn are built on them; the
 grammar of case 5 is classified linear, and is. Each case names the claim
 that holds the example. The steps of the outlines that are
@@ -213,18 +207,19 @@ with the hypotheses of the theorem.
    a growth* in those steps lie where they do in the other growths.
 6. **The later steps of a growth that a path starts** (Lemma 5, *Second outer
    growths*). `main = X $$` with `L = L [ab] / "a" / X "y"` and
-   `X = "ab" X "!" / L "z"`, where `L` is declared before `X` and so is the
-   leader, costs in proportion to $k^2$ on `ab` $k$ times and `z`. The first
+   `X = "ab" X "!" / L "z"`, where `L` is declared before `X` and so is the leader, costs in proportion to $k^2$ on `ab` $k$ times and `z`. The first
    alternative of each `X` reads the rest of the input in the `X` after the
    `ab` and fails at the `"!"`. The path of the last alternative enters the
    growth again, and its call of `L` starts a growth at the same position,
    whose steps after the first read the rest of the input again with `[ab]`.
-   Condition 2 compares the alternative with what the later steps read too: a
-   path that ends the body of a leader goes on after every call of the leader,
-   here with the `[ab]` after the seed as well as with the `"z"`, and
-   `"a" [ab]` can match the word `ab`. So it refuses this grammar. This case is
-   open: that condition 2 refuses every grammar whose entered growths have too
-   many steps is not proved, and the theorem takes it as its premise (EG).
+   A comparison with the first step of that growth
+   and with what follows the growth alone, here `"a" "z"`, which the word `ab`
+   excludes, does not see what the later steps read after the seed. So condition 2
+   lets a path go on, at the end of the body of a leader, after every call of
+   that leader, the calls that read the seed included. The path `"a" [ab]` then
+   starts as the word `ab` does, and the condition refuses the grammar, in either
+   order of the two rules. *Growth activations of the reference parse* in
+   Lemma 5 rests on this part of the condition.
 
 ## Setting
 
@@ -903,8 +898,7 @@ single character without an upper bound outside the reused skips and the
 `#stream` repetitions, in the engine or in a generated parser. A parse that
 walks such a site is covered, with the site among the sources without
 records: its successful iterations are in $A_u$ of Lemma 17, and their bound
-rests on the count of Lemma 4, under the hypothesis (H2) of
-[Open Steps](#open-steps). Where such a site keeps records, as a
+rests on the count of Lemma 4. Where such a site keeps records, as a
 scan site does in every implementation, part 3 of Lemma 17 bounds the steps
 that its walks make outside their iterations, from (R3′).
 
@@ -1307,9 +1301,9 @@ The proof keeps this order:
   bounds the activations at each position by the links and by the six
   memoized evaluations of a class, with no count of the evaluations in a
   context of growths or of the rules that are not memoized (the remark after
-  *Replayed activations*). For the parts of the count that step 1 of
-  [Open Steps](#open-steps) leaves open, the theorem takes the hypothesis (H2)
-  of that section. It is a statement on the evaluations of the
+  *Replayed activations*). The rest of the count that the theorem takes, *Fresh roots* in Lemma 4 and
+  *Growth activations of the reference parse* in
+  Lemma 5, is on the evaluations of the
   reference parse and is not stated in terms of $A_r$, of the
   activations that do not succeed or of the evaluations of the rules
   that are not memoized; so it keeps the order. The
@@ -1362,8 +1356,9 @@ times $K$, by the keys. Those that lie inside the one before them are
 bounded by part 3 of *Growths at many positions* through the number of
 outer growths. Those of the second outer growth of a key are matched to
 those of the first (*Second outer growths*). Those that are steps of a growth
-that a path that enters the growth again starts are bounded by the premise (EG)
-of the [theorem](#theorem-linear-cost), a count of growth activations. *Restarts of growth
+that a path that enters the growth again starts, those that are not plain and those
+after a gap are bounded with all the others by
+*Growth activations of the reference parse*, which uses no links. *Restarts of growth
 activations* and *Direct growth activations* give the others the restarts,
 *Direct activations* and *Repeats* of Lemma 4, which count nothing, and so
 a sequence of them, at most two direct in one body evaluation, joined by
@@ -1614,8 +1609,7 @@ it is a source without records in the list above.
 
 ## Lemma 4 (Scanned Cost)
 
-*Outline.* Under condition 2 and the premise (EG) of the
-[theorem](#theorem-linear-cost), the activations of the scanning sources of all
+*Outline.* Under condition 2, the activations of the scanning sources of all
 body evaluations, other than the iterations of the recorded walks, which
 Lemma 17 counts, and the bounded scans that Lemma 13 counts, number at
 most a constant times $K\hat{n}$, and the scanned cost of all body evaluations,
@@ -2932,9 +2926,8 @@ growths. Second, Lemma 5 bounds $B$, the evaluations in a context of growths,
 the activations that growth steps and those evaluations own, and the successful
 activations that a dropped step at the position of its growth (the third case
 of *Dropped steps*) or a path that enters the growth again (case 5 below)
-repeats, from those claims, Lemmas 1 to 3, conditions 3
-and 5 and, for the steps of a growth that such a path starts, the premise (EG) of
-the [theorem](#theorem-linear-cost); it must not use the bounds that come after it (step 4 of [Open
+repeats, from those claims, Lemmas 1 to 3, and conditions 2, 3
+and 5; it must not use the bounds that come after it (step 4 of [Open
 Steps](#open-steps)). Third, *Activations held by heads* bounds the successful
 activations owned by memoized evaluations from Lemma 3, *Replayed activations*
 and *Links to heads*, with no
@@ -12995,9 +12988,7 @@ of step 8 of [Open Steps](#open-steps) say how those are counted.
 
 ## Lemma 5 (Growth)
 
-*Outline.* Under conditions 2, 3 and 5 and the premise (EG) of the
-[theorem](#theorem-linear-cost), which bounds the steps of the growths that a path
-that enters the growth again starts and which no condition implies, and with the growths at the calls
+*Outline.* Under conditions 2, 3 and 5, and with the growths at the calls
 that are scanning sources, those that are not left calls and the calls of a
 leader in the body of another rule, bounded as scanning sources by the claims of Lemma 4
 that count nothing, the
@@ -14254,11 +14245,9 @@ bodies that all started at $p$, since positions do not decrease, so a call
 at $p$ of a rule of a cycle is a call of $R$, which grows at $p$ and reads
 the growing result. Growths nest at $p$ only within one cycle, with distinct
 pairs of a leader and a binding level (*Calls in a context of growths*), and
-the cycle of $R$ has one. A call of $R$ at a position after $p$, as `E` in
-`E = "a"? E "b" / "c"` after an `a`, grows $R$ there or is answered there;
-its evaluation reads no growing result at $p$, since positions do not
-decrease, so the memo answers it alike in every step after the first that
-makes it.
+the cycle of $R$ has one. A call of $R$ in its own body that can run after input was consumed, as `E` in
+`E = "a"? E "b" / "c"` after an `a`, is a scanning source too, although it is
+also a left call: it starts a growth there. So a step of $G$ calls $R$ only at $p$.
 
 1. A step after the first is kept only when its result is longer than its
 seed ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
@@ -14269,7 +14258,7 @@ evaluations at $p$ on its match outside lookaheads call no rule of a cycle at
 $p$. They evaluate alike in every step, with the values of the variables,
 which do not change (*Evaluations that read no growing result*); what follows
 them starts after $p$ and reads no growing result at $p$, so it evaluates
-alike too, the calls of $R$ after $p$ included, up to the calls that one
+alike too, up to the calls that one
 step answers where another evaluates them, which give the same results
 ([Memoization Never Changes the
 Result](memoization.md#theorem-memoization-never-changes-the-result)). A
@@ -14284,8 +14273,7 @@ the result of at most one kept step after the first. With the first step and the
 last one, which is not kept, the steps whose result does not include the
 seed number at most that constant plus two. This holds whatever the step
 reads: an alternative that calls another rule reads no growing result at
-$p$, since only $R$ reads one and only in its own body; an alternative that
-calls $R$ after $p$ reads the growth there, as above; and one that reads a
+$p$, since only $R$ reads one and only in its own body; and one that reads a
 variable bound by the call that starts $G$ reads the same value in every
 step. The values change in a growth only through a binding at $p$ from a
 growing result, which part 1 does not cover; no claim needs such a bound
@@ -17060,8 +17048,7 @@ growth activations, the successful growth activations at $q$ of all
 sources that $\mathcal{P}$ makes, whatever the parse answers in contexts.
 The count of Lemma 5 read in $\mathcal{P}$, which answers nothing in
 contexts, bounds the former, and the latter where a growth step or an
-evaluation in a context of growths owns them, and *Descent in the
-reference parse* with the frame of (H2) in [Open Steps](#open-steps),
+evaluation in a context of growths owns them, and *Descent in the reference parse* and *Fresh roots*,
 which rest on no bound of this lemma, where a memoized evaluation owns
 them, apart from the kinds and the parts that these counts leave.
 Those counts are in terms of the $K$ of $\mathcal{P}$, which can
@@ -17814,16 +17801,16 @@ continuation can hold, before it, plain activations that the sequence
 leaves out: the second one direct in a body evaluation, those whose growth
 starts after $q - c_W$, and those of the kinds that part 1 of *Steps of
 the growths of a cycle* lists. For those $\alpha_i$ the reference link is
-not shown, nor is it for the activations that are not plain: for both it
-is the hypothesis (H2k) of [Open Steps](#open-steps), which step 4
-reads. A growth activation $\alpha_i$ whose pair with $\alpha_{i-1}$ has a gap is
+not shown, nor is it for the activations that are not plain: the count of
+*Growth activations of the reference parse* below, which takes all
+successful growth activations together, needs no link for them. A growth activation $\alpha_i$ whose pair with $\alpha_{i-1}$ has a gap is
 free too, and its reference link is not shown either: *Gaps in the reference
 parse* is a claim on activations that start at $q$, and is not carried here to
-steps, which start before $q$. The second part of (H2k) bounds these.
+the links of steps, which start before $q$. The same count bounds these.
 
 So the successful growth activations of $\sigma$ at $q$, outside those that
 start after $q - c_W$, case 5, the steps of a growth that a path that enters the
-growth again starts, which (EG) of the [theorem](#theorem-linear-cost) bounds, the dropped steps at the position of their
+growth again starts, the dropped steps at the position of their
 growth, those of second outer growths, the second case of
 *Repeats inside a growth* and those of part 3, are at most two for each body
 evaluation in which they are direct, and the first of each, in the order in
@@ -17869,8 +17856,8 @@ follows, each step being one body evaluation of its leader.
      the activations of second outer growths, also in the first step of the
      growth that the path enters;
    - the steps of a growth that such a path itself starts, which need be of no
-     second outer growth: (EG) of the [theorem](#theorem-linear-cost) bounds
-     them by a constant times $K\hat{n}$, and nothing here does;
+     second outer growth: *Growth activations of the reference parse*
+     bounds them, with all the others, by a constant times $K\hat{n}$;
    - those that a dropped step at the position of its growth leads to, which
      *Dropped steps* and *Restarts of growth activations* charge to the
      activations that the dropped step evaluates at that position;
@@ -18032,9 +18019,8 @@ that the path repeats there is of the second outer growth of its key.
 This is on the growths that the alternative started. The steps of the growth
 that the path itself starts are activations of that growth, which can be the
 first outer growth of its key, and they can end where activations in the
-alternative ended, as in case 6 of [Open Cases](#open-cases). No claim of this
-proof bounds them, and they are counted by the premise (EG) of the
-[theorem](#theorem-linear-cost).
+alternative ended, as in case 6 of [Open Cases](#open-cases). The next claim
+counts them.
 
 The first step of the growth that the path enters repeats what the path left
 only when the path starts that growth: when a growth of the cycle is in
@@ -18122,6 +18108,258 @@ so the growth of $\alpha'$ is the second outer growth of its key. The claim
 below takes the pairs where $\alpha'$ lies outside that evaluation, and
 replaces the repeat of $\alpha$ by the call that the memo answers in its
 place.
+
+**Growth activations of the reference parse.** This claim is on $\mathcal{R}$
+and counts the successful growth activations of *Growths at many positions*
+with no link between them. It takes two facts from the
+[conditions](../runtime/parsing.md#conditions-for-linear-cost).
+
+- (P1) At the end of the body of a leader, a path that condition 2 compares goes
+  on with whatever can follow a call of that leader, the left calls that read the
+  seed included, and not only with what follows the call through which it
+  entered the body. This holds of the paths through the bodies of the cycle
+  that take the place of a path that enters the growth again as well.
+- (P2) The growth of a cycle is a scanning source at every call that can start
+  one: a call of a rule of the cycle that can run after input was consumed,
+  a left call that can run both before and after included, and a call of a
+  leader in the body of another rule.
+
+A growth is **free** when its call reads no growth open at its start, and **new**
+when it is the first free growth of its key in $\mathcal{R}$, up to the variant.
+Free growths of one key take the same steps up to the variants of their calls,
+since they start at one position with the same values and no call in them reads a
+growth open at their start. Let $c_W$ be the length of the longest word of a unit
+that commits by its words, and $c_d \ge 17$ a constant that is no less than the
+number of symbols that a comparison of condition 2 passes on one path before the
+two paths part or it stops, the symbols that the parting reads and the characters
+of their literals included, and no less than the constant $c_b$ of *Low reads
+across leaders*. It exists because every comparison is finite and depends on the
+grammar alone. Write $c^\ast = 2c_d + c_w + c_W + 2$.
+
+1. Let $e$ be the evaluation of a call or of a repetition, and let $e_1$ end
+   before $e$ starts, take the steps of $e$ up to the variants of the calls, and
+   read a growth open at its start exactly where $e$ reads one open at its
+   start. Then $e$ is no new growth and holds none.
+2. The new growths have at most a constant times $K\hat{n}$ successful growth
+   activations in all, over all the calls and the positions $q$.
+3. So the outer growths of every parse that the theorem covers have at most a
+   constant times $K\hat{n}$ successful growth activations.
+
+*Proof.* 1\. Let $g$ be a new growth that is $e$ or lies in it, and $g_1$ the
+growth at its place in $e_1$, with the leader, the position and the values of
+$g$. If the call of $g_1$ read a growth open at its start, that growth would have
+started inside $e_1$, and $g$ would read the one at its place in $e$, or it would
+be open at the start of $e_1$, and $g$ would read one open at the start of $e$. So
+$g_1$ is free, has the key of $g$ and starts before it: $g$ is not new.
+
+3\. The counterpart in $\mathcal{R}$ of an outer growth of a key is free (the proof
+of 1 of *New activations of a position*), so the key has a new growth, with the
+same steps, and the outer growth has the successful activations of the new one.
+A key has at most two outer growths (*Second outer growths*), so 2 gives the bound.
+
+2\. *Trails.* Let a growth $g$ at $p$ have a kept step $j$. Go back from step $j$ to the
+step whose result the match of $j$ includes through a read, to the step whose result
+that one includes, and so on, up to a step whose match holds no read; do so for the
+growths that the steps nest at $p$ too. The matches of these steps, each from the end of
+the read in it on, are the **trail** of step $j$. It starts at $p$, consumes the
+input from $p$ to the end of the result of step $j$ with no gap, and by (P1) its
+symbols, in order, are those of a path that condition 2 follows from the call of
+$g$: from the body of the leader, at its end, to what follows the left call that
+read the result, and at the end of a nested leader to what follows any call of it.
+
+*Regular activations.* Let $g$ be a growth, $\sigma$ the scanning source at its call
+(P2), and call a kept step after the first **own** when it does not include its seed (*Gaps* in
+Lemma 4). Two kinds of activation of $g$ are **regular**. Each has a **mark**, the
+evaluation of a terminal that starts at a position $q$, consumes input and lies in
+no abandoned evaluation of its step. A growth that is touched (*Low reads across
+leaders*) has none.
+
+- (a) A successful growth activation at $q$, a step $j$, when the steps from
+  $j - c^\ast$ to $j + c^\ast$ are all kept, come after the first and are not own. Its mark is the
+  first terminal evaluation after the read of the seed in the match of $j$ that
+  consumes input.
+- (b) Let the leader of $g$ contain no scanning source other than bounded scans,
+  and let step $j$ be own. An expression is **varied** when it holds a predicate, a
+  binding or a call of a rule that reads a variable whose value changes in the growth, and so
+  is a call of such a rule. Unroll the match of the step: replace each varied call by the match of
+  the body of its rule and each varied repetition by its iterations, again and again, until no varied
+  call and no varied repetition is left. This gives a sequence of
+  terminals, calls and repetitions that are not varied, its **parts**. When more than
+  $2c^\ast$ of them consume input, the step gives an activation for the
+  part that comes $c^\ast$ before the last of these. Its mark is the first terminal evaluation in
+  that part that consumes input.
+
+Every regular activation of $g$ at $q$ has three properties. (i) $q \ge p + c_w + c_W + 1$: at
+least $c^\ast$ steps or parts before it consume input. (ii) Go
+along the trail of its step from $p$, past at most $c_d$ symbols that a comparison removes as
+shared or passes alike. They end at or before $q - c_W$, and none of them holds the mark. For
+(a), each of the steps before $j$ consumes input after its read, so it passes at least one
+symbol, and one such symbol lies in one step. When the trail begins with an own step,
+that step can itself be long, but the comparison leaves it after at most $c_d$ symbols,
+or goes on into the steps after it, and in both cases at least $c_W + 1$ of the steps before $j$
+come after the end of those symbols. For (b), no varied call is among the symbols: a call that a
+unit and a continuation share reads no variable, and one that reads a variable, or a repetition
+that holds a predicate, a binding or such a call, is passed alike only
+while neither side has passed a binding, and the step has bound the changed value at $p$ before
+it. So each of the symbols lies in one part, and at least $c_W + 1$ parts that consume
+input come after them and before the mark. (iii) After the mark the trail, or for
+(a) the trail of step $j + c^\ast$, passes at least $c_d$ further symbols that consume input.
+
+*The others are few.* Let $\nu(g)$ be one plus the number of own steps of $g$. The
+successful growth activations of $g$ that are not regular of kind (a) are at most
+$(2c^\ast + 1)(\nu(g) + 1)$, or at most $c_b + 2$ when $g$ is touched. When the leader contains a
+scanning source other than bounded scans and $g$ is not touched, $\nu(g) \le c_w + 3$ (4 of
+*Activations of an earlier step*, whether or not the values of the variables
+change). Let it contain none. By *Leaders without a scanning source* it is the only
+leader of its cycle and its steps start no growth. The match of an own step reads no growing
+result. A part of it evaluates alike in every step that evaluates it at the same position, so the
+position where it starts and its place in the grammar fix its end. Between two parts that consume input the
+match passes a bounded number of others, since an iteration without a bound consumes input and
+a call that reaches itself before it consumes input is on a left-recursion cycle, which
+no varied call here is. So the parts from a position on that
+hold at most $2c^\ast$ that consume input have one of a constant number of ends. The own steps with at most
+$2c^\ast$ such parts then end at a constant number of positions, and each kept step after the first ends
+at a position of its own, so they are a constant number. In the same way the $q$ of the activation that
+(b) gives any other own step leaves a constant number of ends for the step.
+So $\nu(g)$ is at most a constant times one plus the number of the $q$ at which $g$ has a
+regular activation of kind (b).
+
+It is enough, then, that for each $\sigma$ and $q$ at most one new growth has a regular
+activation at $q$. For the regular activations of the new growths of $\sigma$, taken for each growth
+and $q$ once for kind (a) and once for kind (b), are then at most $2\hat{n}$, and the new growths
+are at most one for each key. There are a constant number of sources, so 2 follows.
+
+*Two new growths.* Suppose that two new growths of $\sigma$ have regular activations
+at $q$. Order regular activations by the starts of their marks in $\mathcal{R}$, let
+$\beta'$ be the first of the later growth $g'$, at $p'$, with the mark $y'$, and let the
+other growth have one before it. A growth $V$ that does not hold $y'$ **sets aside** a regular
+activation when its dropped step holds the mark, the mark follows no read of the seed of
+that step, the step fails or its seed is not empty, and the mark is repeated in $V$
+(*Activations of an earlier step*). No activation of a new growth is set aside: the
+growth would lie in an evaluation that $V$ made before with the same steps, against
+1. So there is a last regular activation $\beta$ of $\sigma$ at $q$ before
+$\beta'$ that is not set aside, of a growth $g$ at $p$, in its step $j$, with the mark $y$. It is of
+another growth than $g'$.
+
+*What the claims of Lemma 4 use.* *Activations of an earlier step*, *Gaps in the
+reference parse* and 1 and 2 of *The activation after a dropped step* are stated for
+activations of a source that start at $q$. Their proofs use of an activation that it starts at
+$q$ and consumes input there, that the parser reaches it with no gap, and that a unit that holds it holds
+a scanning source; of a fresh one, that no earlier evaluation of its place took the same
+steps. They hold of marks. An abandoned evaluation that holds $y$ holds the call of $g$,
+since nothing in step $j$ around $y$ is abandoned and step $j$ is kept, and so it holds $\sigma$; and
+1 stands for the freshness of $\beta'$. Of the positions they use that $q$ lies more than $c_w$ after the
+position of a growth around the activation, which (i) gives, so $\beta'$ is not placed. No regular
+activation $\beta$ is loose in a growth $V$ that is not touched. It would come after a read of the seed
+of an own step of $V$, and by the proof of 4 of *Activations of an earlier step* what comes after
+that read consumes no input more than $c_w$ after the position of $V$, against (i).
+
+*The growths apart or one in the other.* $g'$ does not lie in step $j$ of $g$: after $y$ every
+evaluation there starts after $q$, since $y$ is not abandoned, and $p' \le q$; before $y$ or
+around it, $y'$ would come before $y$ or be $y$, and then $g'$ would start at or after the read of the
+seed in step $j$, at $q$, against (i); and in case (b) $g$ holds no growth. Let $g'$ lie in a later step $k$ of $g$. Then
+$g$ is of kind (a) and its leader contains $\sigma$. $y'$ follows no read of the seed of $k$, which ends after
+$q$, so it is repeated in $g$, or step $k$ reaches it (*Activations of an earlier step*). In
+the second case $y$ is mated with an evaluation of step $k$ or covered, by 2 there. A mated
+one follows no read that succeeds (3 there), while $y$ does, and a covered one lies in a call
+that starts at $p$ and holds no read, and that ends before the read or starts after it, at $q > p$. In
+the first case every evaluation of step $k$ that holds $y'$ is mated, $g'$ too, or $y'$ lies in the
+evaluation at $p$ of a call that a unit made before. $g'$ then lies in that evaluation, or it is a growth
+at $p$ that step $k$ nests and that is mated (2 of *Reads across leaders*). So $g'$ is not new, by 1.
+What is left is that neither growth holds the other, or that $g'$ holds $g$. In the second case $p' < p$: at $p'$ a call of
+the leader in a step of $g'$ reads its growing result.
+
+*The unit.* Let $N$ be the innermost evaluation that holds $y$ and $y'$. By the last paragraph it is
+not $g$ and does not lie in $g$. No evaluation of an Operators Rule holds the two in parts that form an
+unchecked pair (*Restarts of growth activations*). Were nothing on the way from $N$ down to
+$y$ abandoned, the parser would go on from a position after $q$, and it reaches $y'$ at $q$ with $g'$
+holding $g$ or starting at or before $q$. So the proof of 1 of *The activation after a dropped
+step* gives an abandoned unit $w$ that holds $y$, and with it the call of $g$, and the
+continuation $\kappa$ of $w$ that leads to $y'$, both from a position $s$. For a growing unit that
+reads its seed before the call of $g$, $s$ is here the end of the seed. That proof excludes the gaps: a last own
+step $k$ of a growth $V$ around $w$, after the step that holds $y$, reaches $y'$, so it holds a
+copy of $\beta$, which is regular as $\beta$ is, comes after it and before $\beta'$, and is set aside only if
+$\beta$ is (3 of *Activations of an earlier step*), against the choice of $\beta$. When $V$ is touched, its result has a barred
+match (3 of *Low reads across leaders*), and the match that goes on from it through $y'$ and what (iii) names
+is barred too (fact (iii) of the proof there), but it ends beyond the $c_b$ positions at which a barred match
+can end (fact (i) there). A step after the first of a touched growth holds $y'$ on no path that follows no
+read, by the proof of 5 there and (i). So $\kappa$ consumes the input from $s$ through $y'$, and past it as in (iii), with
+no gap.
+
+*The comparison.* Let first no path that enters the growth again lead from $w$ to $y'$. Condition 2 makes
+$w$ committing for $\kappa$. Call the calls and literals that the two share, and in case 6
+the symbols that the comparison passes alike, joint, and let $t$ be the position where the joint ones end on
+the paths that the two evaluations pass, that of $w$ going on along the trail of $\beta$ when it reaches the
+call of $g$, and that of $\kappa$ along the trail of $\beta'$ when it reaches the call of $g'$.
+
+- *The call of $g'$ in a joint one.* $w$ evaluated the joint call at the same position with the same steps, and in the
+  same growths, so $g'$ is not new, by 1.
+- *The call of $g$ in a joint one.* Let $e$ be the evaluation of that call in $w$ and $e'$ the one that $\kappa$ makes.
+  If $e'$ does not hold $y'$, it holds a copy of $\beta$ that comes after $\beta$ and before $\beta'$, so the copy is set aside, and
+  the proof of 2 of *The activation after a dropped step* and the last paragraph of the proof of 1
+  there give a contradiction. If $e'$ holds $y'$ and not the call of $g'$, it lies in $g'$ and so
+  $g'$ holds $g$. The copy in $e'$ of the mark $y$ starts before $y'$: after $y'$ every evaluation in the step of
+  $\beta'$ starts beyond $q$, and it is not $y'$, since the copy of $g$ would hold $y'$ and start after the read
+  of the seed, at $q$, against (i). The same argument applies.
+- *Neither.* Then $w$ goes from $s$ to the call of $g$ and along its trail to $y$, and $t \le q - c_W$, by (ii)
+  or because $t \le p$, with (i). No joint evaluation holds $y'$: it would end after $q$, and it ends at or before
+  $t$. So both $w$ and $\kappa$ consume the character at $t$ after the joint calls, which excludes case 1.
+  The source $\sigma$ at the call of $g$ is in no shared call, which excludes case 3. In case 4 the path of $w$
+  matched its word from $t$, and $\kappa$ gets beyond $q \ge t + c_W$ on that input, where the
+  word lets no path of it get. In case 6 the paths part, since one that stops before it parts decides
+  nothing. The parting starts at $t \le q$, and its symbols are at most $c_d$. Both evaluations
+  pass them, by (iii), where the paths do not end before them with an evaluation that consumes the
+  character at $t$. So both get past the parting, against *Decisive symbols*.
+
+*A path that enters the growth again.* Let one lead from $w$ to $y'$ and be left out. $w$ is then an alternative
+$A$ of a rule $X$ of a cycle $C$, in a body evaluation $E_X$, and $\kappa$ reaches at $s$ a call $\rho_0$ of a leader of $C$ before it
+examines input. $A$ makes no left call of $C$, and the call of $g$ lies in it inside a call that is memoized at
+the call and reads no variable. Let $\Pi$ be the path on which $\kappa$ gets from $\rho_0$ to $y'$: the trail of
+the result of $\rho_0$ and what follows it when $\rho_0$ ends before $y'$, and otherwise the way down to the call of $g'$ in
+the step that holds it, through the calls of the cycle that it reaches (*The activation that an
+entering path leads to*), and then the trail of $\beta'$. By (P1) and the
+rule that puts the paths through the bodies of the cycle in the place of the one left out, $\Pi$ is a path that
+condition 2 compares with $A$ by case 1, 3, 4 or 6, unless it comes back to $A$ or to a leader whose
+body it is in before it examines input or after symbols that can match nothing.
+
+- *It does not stop.* The comparison above holds of $w$ and $\Pi$, with one difference. When a growth of $C$ is
+  in progress at $s$, $\rho_0$ reads its result, and $\Pi$ passes evaluations that were made before $w$. So a joint call that holds the call of
+  $g$ gives an evaluation $e'$ on $\Pi$ whose copy of $\beta$ need not come after $\beta$. The next paragraph treats this case.
+- *It stops at $A$.* No trail passes an evaluation $A''$ of $A$ at $s$. If $A''$ reads the values
+  that $A$ read, it fails as $A$ does. By 4 and 5 of *The growth that an entering path starts* and the condition on captures it can
+  read others only when what comes before $A$ in $X$ makes a call of the leader at $s$ in a positive lookahead, whose capture it reads. Then an $A''$ that succeeds
+  consumes no input (*Values bound from a growing result*, second case, since $A$ contains a source), and $A$ can match nothing
+  and is committing for no path that consumes input at $s$ by case 1, 3 or 4, nor by case 6, since the path of $A$ that
+  matches nothing does not part. So $\Pi$ goes down into $A''$, to the call of $g'$. When $E_X$ made a call of the leader at $s$ before $A$,
+  $\rho_0$ repeats that growth and $g'$ is not new. Otherwise $A''$ takes the steps of $A$, and $g'$ is not new, by 1.
+- *It stops after symbols that can match nothing.* The place is an end at some $a_i$ in the sense of *A path that the
+  comparison ends*. 1 to 5 there hold of the marks $y$ and $y'$ and the path $\Pi$. They ask that no evaluation in $A$ that holds $y$ have a counterpart
+  on it, which is the item on the call of $g$ in a joint one. They end with $y'$ in a call that $A$ evaluates at
+  the same position with the same steps, or in an evaluation of $A$ from the end $u_i$. The first holds the call of
+  $g'$, by (ii) for $\beta$, and $g'$ is not new. The second fails as $A$ does after $a_i$, so no trail passes it, and $\Pi$ goes down in it
+  to the call of $g'$, which has the place, the position, the values and the steps of one in $A$, also where it is a
+  call that the comparison looks into before the end of $a_i$ (the last part of the proof of 3 there). So $g'$ is not new.
+
+A leader whose body a trail is in is reached by no call on it at the same position, since the trail goes on at the end of the body in the place of a
+read; and the way down reaches none, since the call would read a growing result and hold nothing.
+
+*Copies on the trail.* What is left is a growth in progress at $s$, a joint call and its evaluation $e'$, passed by
+$\Pi$ and made before $w$. $\Pi$ is a sequence of evaluations, each from the end of the one before, up to $y'$. Of the evaluations that it
+passes and that end before $y'$, the body evaluation of the step with which a trail begins and the evaluations nested in passed ones that end
+without being abandoned included, take those that hold a regular activation of $\sigma$ at $q$; $e'$ is one. Of these let
+$z$ be one that begins last on $\Pi$, and of those that begin there an innermost one. When a growth inside $z$ sets the
+activation in $z$ aside, that growth holds, in an earlier step, which it kept, the one that it repeats; so, going from the outermost
+growth in, $z$ holds one that none sets aside. Let $\hat{\beta}$ be the last such in $z$, with the mark $\hat{y}$. $\Pi$ goes on from the
+end of $z$ to $y'$ with no gap, so the paragraphs on the unit and on the comparison apply to
+$\hat{\beta}$ and $\beta'$, with $\Pi$ after $z$ for what the parser evaluates after it. They give
+a unit $\hat{w}$ in $z$ and a continuation that leaves $z$ at its end and follows $\Pi$, and they lead to a contradiction, except where they give a copy of
+$\hat{\beta}$: in an own step of a growth in $z$, or in the evaluation $\hat{e}$ of a joint call on the
+continuation, made after $\hat{w}$ or, by the path of a growth in progress at the start of $\hat{w}$, before it. Each lies in an evaluation that $\Pi$ passes, inside $z$
+and not $z$, or after $z$, against the choice of $z$. So no two new growths of $\sigma$ have regular
+activations at $q$. $\square$
+
+The proof uses (P1) where a trail has more than one step. Without it, the steps of a growth that a
+later alternative starts could read again what the alternative read, as in case 6 of [Open Cases](#open-cases).
 
 **Answered places.** Let $g$, $\sigma$ and $q$ be as in *Repeats inside a
 family*. A **stand-in** at $q$ is a call of the leader at a call whose
@@ -18260,10 +18498,10 @@ at $q$ in an earlier step of the same growth, which $\alpha$ is, or it lies
 in the second step of a growth whose first result is empty, a single step of
 each growth, which the count lists with the steps that hold such an activation. The count after that claim then applies to them as written, apart from those
 that a gap leaves out. That claim excludes the gaps by *Gaps in the reference
-parse*, which is not carried to growth activations, so for these no constant is
+parse*, which is not carried to the links of growth activations, so for these no constant is
 shown for each family; their number, in the family regions as in the sequences of
-growth activations, is left to the second part of (H2k) in [Open
-Steps](#open-steps). For the pairs of the first kind, which the claim leaves where the later
+growth activations, is bounded by
+*Growth activations of the reference parse*. For the pairs of the first kind, which the claim leaves where the later
 activation lies in a growth that starts after the earlier one, it uses of a
 pair only that both lie in one step of the innermost growth at $p$ that
 contains them and that the earlier one lies in a growth at $p$ that the step
@@ -20292,8 +20530,7 @@ backend charges for each unit of the cost at most $u_b$ units.
 
 ## Theorem (Linear Cost)
 
-When every rule that the start rule reaches satisfies conditions 1 to 5 and the
-grammar meets (EG) below, every
+When every rule that the start rule reaches satisfies conditions 1 to 5, every
 parse from the start rule whose records are exact, (R1) of the
 [Setting](#setting), and add at most a constant number of steps to a walk
 and to each of its iterations, (R3′), that keeps the records of the
@@ -20316,24 +20553,11 @@ When no variable holds a string and every
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-- **(EG)** *Entered growths.* Let an alternative of a rule of a left-recursion
-  cycle fail, and let the path of a later alternative that [enters the growth
-  again](../runtime/parsing.md#conditions-for-linear-cost) from it, and that
-  condition 2 leaves out, reach a call of a leader that starts a growth. In
-  every parse that the theorem covers, the successful growth activations that
-  are steps of such growths number at most a constant times $K\hat{n}$, for a
-  constant of the grammar.
-
-(EG) is a premise on the grammar that the conditions are not proved to imply, and the
-classifier does not check it. It holds with nothing to show when condition 2
-leaves out no path that enters a growth again, as in every grammar without a
-left-recursion cycle. It fails for the grammar of case 6 of
-[Open Cases](#open-cases), whose cost is quadratic and which condition 2
-refuses.
-
-The proof below is complete under the hypothesis (H2) of
-[Open Steps](#open-steps), whose one part (H2k) is open: it is not proved, and
-no example is known where it fails.
+Condition 2 is read here with (P1) and (P2) of
+*Growth activations of the reference parse* in Lemma 5: a path that it
+compares goes on, at the end of the body of a leader, after every call of that
+leader, and the call of a rule of a cycle that can run after input was consumed is a
+scanning source. Without (P1) the theorem fails, as case 6 of [Open Cases](#open-cases) shows.
 
 The theorem covers every parse whose records are exact and meet (R3′) and
 that keeps the records of the scan-only rules and the covered rules, which the
@@ -20352,7 +20576,7 @@ insertion. A repetition of a single character without an upper bound
 outside the reused skips and the `#stream` repetitions, in any
 implementation, is not shown to be recorded, so for a
 parse that walks one the bound rests on the count of Lemma 4 for
-that repetition, under the hypothesis (H2) of [Open Steps](#open-steps).
+that repetition.
 
 The theorem rests on Lemmas 4 and 5, which are outlines, and on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps). For the sources
@@ -20360,18 +20584,15 @@ of the threshold rules, step 1 counts the activations over the positions
 from (R4′) of the [Setting](#setting), part (S′) there, which the threshold
 entries give; the proof assumes those rules of the language as stated
 there, which the specification does not state and no implementation keeps.
-What step 8 lists of the parses that keep records comes under the
-hypothesis (H2) of that section. So
+So
 the promises of the classes Linear and Linear Given an Environment Bound
-rest on these too, and on (EG), without which they are not shown.
+rest on these too.
 
 *Proof, given Lemmas 4 to 6.* Each unit of $C$ is the local cost of
 a body evaluation, the scanned cost of one, a call, or the walk cost. The body
 evaluations of memoized rules are at most a constant times $K \hat{n}$: by
 Lemma 3 outside the growth steps and the contexts of growths, and by Lemma 5
-for the growth steps and the evaluations in a context of growths, with (EG)
-for the steps of the growths that it names. By Lemma 4, with (EG) for those
-steps, which are activations of the calls that start the growths, and Lemma 13 the successful activations other than the iterations of recorded
+for the growth steps and the evaluations in a context of growths. By Lemma 4 and Lemma 13 the successful activations other than the iterations of recorded
 walks are at most a constant times $K \hat{n}$, and by Lemma 17 so are the iterations of the recorded
 walks and the recorded walks, and the steps that they and the walks of the
 other sites that keep records make outside their
@@ -21136,20 +21357,14 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypothesis (H2), which has the
-one part (H2k), for the grammars that meet its premise (EG). (H2) is a statement about the
-grammar or about the parses that the theorem covers, in the terms of the
-[Setting](#setting), and does not refer to a proof. The cases of
-[Open Cases](#open-cases) and the steps below record what is proved of
-each of them and what is not; a part that they record as proved is no
-hypothesis.
+lemmas with no hypothesis of its own. The cases of
+[Open Cases](#open-cases) and the steps below record what is proved and what is
+not. Two counts carry the parts of Lemmas 4 and 5 that rest on condition 2 in a grammar
+with a left-recursion cycle, both on the evaluations of the reference parse
+$\mathcal{R}$, the parse of the same grammar and input that stores nothing.
 
-- (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
-  hypothesis is the part (H2k) below, and its frame is proved. Let
-  $\mathcal{R}$ be the reference parse of the
-  [memoization proof](memoization.md#setting), the parse of the same
-  grammar and input that stores nothing, and $\sigma$ a scanning source,
-  no bounded scan, of a rule that calls a rule or is memoized at its
+- *The fresh roots of the reference parse* (steps 1, 4 and 8). Let $\sigma$ be a
+  scanning source, no bounded scan, of a rule that calls a rule or is memoized at its
   calls. A successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is
   a **root** when it is the first one at $q$ or has no reference link of
   a rule that the parse memoizes, and **fresh** when the innermost
@@ -21175,78 +21390,35 @@ hypothesis.
   bodies are Operators Rules, which Lemmas 3, 5 and 10 bound. In a
   grammar without a left-recursion cycle only the first two kinds occur, and
   the count of Lemma 4 is proved (*Sources in a grammar without a
-  left-recursion cycle*). In a grammar with one, the count follows when
+  left-recursion cycle*). In a grammar with one, the count follows since
   the fresh roots of the third kind, over all the positions, number at
   most a constant times $K\hat{n}$, which *Fresh roots at the position of a
   growth*, *Activations of an earlier step* and *The activation after a
   dropped step* in Lemma 4 prove. *Starts through fresh activations* reads
   this for the rules that the parse memoizes and, for each rule that calls no
   rule, for those rules with it and its twin added, and bounds the starts of
-  the sources of that rule, on which parts (S) and (S′) of step 1 rest. What
-  is left concerns the activations that growths own. The part is a statement
-  on the evaluations of $\mathcal{R}$; it is not stated in terms of the
+  the sources of that rule, on which parts (S) and (S′) of step 1 rest. The count
+  is not stated in terms of the
   iterations of the recorded walks, of the activations that do not
   succeed or of the evaluations of the rules that are not memoized, so
   the order that *Order* in Lemma 17 asks is kept.
-- (H2k) *A decided continuation between two growth activations* (step
-  4). A growth of a leader at a position is outer when no growth of its
-  cycle is in progress there where its call is made. A step of an outer
-  growth whose result is longer than its seed is a successful growth
-  activation, at the end of its seed, of the call that starts the growth; it is plain when the step
-  passes, outside the lookaheads, a left call of its leader that reads
-  its seed. In $\mathcal{R}$, let $\beta$ and $\beta'$ be successful
-  growth activations of one call at $q$, in different body evaluations
-  whose innermost common evaluation is no growth, $\beta$ in the
-  evaluation of a unit $w$ that is abandoned and $\beta'$ in the
-  evaluation of a continuation of $w$ that $w$ decides
-  ([Conditions for Linear
-  Cost](../runtime/parsing.md#conditions-for-linear-cost)). Then the
-  continuation evaluates, at the position, with the level restriction
-  and with the values of the variables with which $w$ evaluated it, a
-  call that the comparison of the two passes alike. That evaluation
-  $e'$ takes the steps of the evaluation $e$ of the call inside $w$, up
-  to the variants of its calls; no evaluation inside $e$ reads a growth
-  that is open where $e$ starts, and none inside $e'$ one that is open
-  where $e'$ starts; and $\beta'$ lies in $e'$ at the place of a
-  successful growth activation at $q$ in $e$. The two activations lie
-  in evaluations $d'$ and $d$ of a call of a rule that the parse
-  memoizes at the call, $e'$ and $e$ themselves or evaluations made at
-  one place inside them, and a read inside $d$ of a growth that is open
-  where $d$ starts is, at the same place in $d'$, a read of a growth
-  that is open where $d'$ starts. *Reference links of a decided growth
-  activation* proves it when $\beta$ and $\beta'$ are plain and
-  $\beta'$ is the first plain activation in the evaluation of the
-  continuation; the hypothesis is the same conclusion for the
-  activations that are not plain and for a later activation of the
-  continuation. No example is known.
-
-  The second part concerns two successful growth activations $\beta$ and
-  $\beta'$ of one call at $q$ in $\mathcal{R}$, $\beta'$ the next one after
-  $\beta$, where a growth holds $\beta$ in a kept step, and that step, when
-  $\beta$ comes after a read of its seed in it, or a later kept step that ends
-  before $\beta'$ starts, matches on a path that passes no read of its seed
-  (*Gaps* in Lemma 4). Such $\beta'$, over all the calls and the positions
-  $q$, number at most a constant times $K\hat{n}$. *Gaps in the reference
-  parse* proves the like for the activations of the other sources, which start
-  at $q$; a growth activation starts before it.
-
-  What is open of the count of Lemma 5, the growth
+- *The growth activations of the reference parse* (step 4). A growth of a leader
+  at a position is outer when no growth of its cycle is in progress there where its
+  call is made. The steps of the outer growths whose result is longer than their seed
+  number at most a constant times $K\hat{n}$
+  (*Growth activations of the reference parse* in Lemma 5), whether
+  or not they read their seeds, follow a gap, or belong to a growth that a path that
+  enters the growth again starts. With it the count of Lemma 5 holds: the growth
   steps and the body evaluations of memoized rules in a context of
-  growths, at most a constant times $K\hat{n}$, with a cost of at most a
-  constant times $K(L + 1)\hat{n}$ more than the activations carry, is
-  what its claims share with the count of Lemma 4: the parts of step 4
-  that rest on step 1, and (H2k). The steps of the growths that (EG) names are
-  not among them: the count takes their number from that premise of the
-  [theorem](#theorem-linear-cost), and without it the count can fail.
+  growths are at most a constant times $K\hat{n}$, with a cost of at most a
+  constant times $K(L + 1)\hat{n}$ more than the activations carry.
 
 The statement of the theorem names the parses that it covers: those whose
 records are exact, (R1), and cost a walk what (R3′) allows, that keep the
 records of the scan-only rules, (R4), and of the covered rules, and that keep
 the threshold entries. These are premises of the
 theorem and no hypotheses of its proof; the [Setting](#setting) says of
-which implementations they are shown. (EG) is a premise on the grammar, which
-the conditions are not proved to imply (case 6 of
-[Open Cases](#open-cases)). Step 6 states no hypothesis of the
+which implementations they are shown. Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
 quantities that depend on the history of the Document, and no bound of
 them by the input is claimed. Steps 3, 5, 7 and 9 are proved. The steps
@@ -21257,7 +21429,7 @@ the eighth part of step 8 read for a parse that keeps records or
 resumes runs, from *Heads in a parse that keeps records* to *Breaks,
 frames and own regions in a parse that keeps records or resumes runs*.
 That route is no part of the proof of the theorem, and the parts that
-are open on it alone are no hypotheses. (H2) takes the route through
+are open on it alone are no hypotheses. The proof takes the route through
 the fresh roots. Of a parse that keeps records or resumes runs it
 reads *Counterparts in the reference parse*, *Descent in the reference
 parse* and *Fresh roots* in Lemma 4, which use of the records only that
@@ -21410,8 +21582,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    fresh root, or one of a kind whose number the other fresh roots bound (*The
    activation that an entering path leads to* and *A path that the comparison
    ends*). This is on the activations that start at the position, not on the
-   steps of the growth that the path starts, whose number the premise (EG) of
-   the [theorem](#theorem-linear-cost) bounds. For the first, condition 2 compares the paths of the bodies of
+   steps of the growth that the path starts, whose number
+   *Growth activations of the reference parse* bounds. For the first, condition 2 compares the paths of the bodies of
    the cycle that examine input before they reach the alternative again
    with it; the grammars between the two claims
    show why the condition asks it, and why it does not take a path for committing where a shared
@@ -21994,8 +22166,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the order that it states: the growth steps, the evaluations in a context of
    growths, the activations that they own and the successful activations that
    a dropped step at the position of its growth or a path that enters the growth again repeats must be bounded
-   from the claims of Lemma 4 that count nothing, Lemmas 1 to 3, the memo,
-   conditions 3 and 5 and the premise (EG) of the [theorem](#theorem-linear-cost), and not from the count of Lemma 4 on the activations
+   from the claims of Lemma 4 that count nothing, Lemmas 1 to 3, the memo and
+   conditions 2, 3 and 5, and not from the count of Lemma 4 on the activations
    owned by memoized evaluations. The claims that count nothing are *Failure
    after a source*, the restarts, *Direct activations*, *Repeats*, *Memoized
    links*, *Calls that call no rule*, *Nesting at one end*, *Seed reads*, *Own regions*, *Counterparts in the
@@ -22030,8 +22202,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    a path that enters the growth again repeats, in the first step of that
    growth as well, where the alternative reads the values of its variables
    that it read when the path left it. It does not place the steps of the growth
-   that the path itself starts, which the premise (EG) of the
-   [theorem](#theorem-linear-cost) bounds and the conditions do not. *Dropped steps* and *Restarts of growth activations* give a
+   that the path itself starts, which
+   *Growth activations of the reference parse* counts. *Dropped steps* and *Restarts of growth activations* give a
    dropped step on the path of a restart, ordinary or of growth activations,
    a unit at the end of its seed or below it, and charge the repeats after a
    part that it evaluates at the position of its growth to the activations
@@ -22049,20 +22221,20 @@ records of scan sites is outside the theorem, which asks (R4) of the
    conclusion for growth activations, apart from the second step of a growth
    whose first result is empty, which the count takes with the first steps, and
    from those that form a pair with a gap with the one before them or with an
-   answered call between the two, in a family region as elsewhere, which (H2k)
-   stands for.
+   answered call between the two, in a family region as elsewhere, which
+   *Growth activations of the reference parse* counts.
    Where the later activation lies in a later step of a growth that starts
    after the earlier activation, with the answered call in an earlier step,
    the pair lies in one step of the innermost growth that contains it, and
    the count charges it to the earlier activation as it does the first kind
    of *Repeats inside a family*. *New activations of a position* counts the
-   second. One hypothesis of the list above stands for what these counts leave:
-   (H2k) for the reference
-   links of the growth activations of the third where *Reference links
-   of a decided growth activation* shows none, those of the activations
-   that are not plain and of the later ones in the evaluation of a
-   continuation, and for the number of those that follow one with a gap between
-   the two.
+   second. What these counts leave is the growth activations of the third where
+   *Reference links of a decided growth activation* shows no link, those that are
+   not plain and the later ones in the evaluation of a
+   continuation, and those that follow one with a gap between
+   the two. *Growth activations of the reference parse* bounds the
+   number of all successful growth activations with no use of links, so
+   these too.
 5. **Values of variables in Lemma 11.** Proved. *Values of variables* in
    Lemma 11 proves the bound $L = O(n)$ that
    [Classification](../runtime/parsing.md#classification) states, which the
@@ -22131,14 +22303,14 @@ records of scan sites is outside the theorem, which asks (R4) of the
    shape bounds the element of the written grammar.
 8. **What the records leave.** The theorem assumes that the records are
    exact, (R1) of the [Setting](#setting). Eight parts follow, and none
-   leaves the theorem open beyond the hypothesis (H2) above and its premise (EG). The
+   leaves the theorem open. The
    sources of the first, the third and the sixth part are sources
-   without records, which step 1 counts under (H2). The second and the
+   without records, which step 1 counts. The second and the
    fourth part are shown. The fifth part reads the claims of the second
    route to the count of Lemma 4 for a parse that keeps records, on
    which the theorem does not rest. The seventh part is shown for the
-   steps outside the iterations, by part 3 of Lemma 17, and is under (H2)
-   for the iterations. The eighth part is under (H2) through
+   steps outside the iterations, by part 3 of Lemma 17, and rests on the count of step 1
+   for the iterations. The eighth part rests on it through
    *Descent in the reference parse* and *Families in every parse* for a
    parse that resumes runs. First,
    (R2) and (R3) are shown only for the sites
@@ -22176,9 +22348,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    recorded walks, of the activations that do not succeed or of the
    evaluations of the rules that are not memoized. *The bound on the memoized evaluations counts
    no iterations* shows it of the bounds that Lemmas 3 and 5 state, and
-   Lemma 13 and *Activations held by heads* state no such count; the
-   hypothesis (H2), which stands for the part that step 4
-   leaves open, is a statement on the evaluations of the reference parse,
+   Lemma 13 and *Activations held by heads* state no such count;
+   the two counts of *Hypotheses* above are on the evaluations of the reference parse,
    so the order is
    kept and is no hypothesis of the theorem. Fifth,
    the claims of Lemma 4 that count nothing in a parse that keeps records:
