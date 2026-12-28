@@ -214,21 +214,20 @@ with the list of all the hypotheses of the theorem.
    and the cost is constant there. *Low reads across leaders* shows that a
    later step of such a growth consumes no input, unless a unit decides its
    continuation through a negative lookahead of its own, and that the growth
-   takes at most a constant number of steps in any case. To show: the cost of
-   those steps, and the count of the fresh roots of *Fresh roots at the
-   position of a growth* for them. *Hypothesis:* in a left-recursion cycle
+   takes at most a constant number of steps in every parse. To show: the
+   count of the fresh roots of *Fresh roots at the position of a growth* for
+   those steps. *Hypothesis:* in a left-recursion cycle
    with more than one leader, let the first step of a growth at $p$ of a
    leader of the cycle match nothing and hold, in itself or in a growth that
    it nests, a read across that fails: a call at $p$, inside a growth at $p$,
    of the leader of a growth around it that is still in its first step. Then
-   in every parse that the theorem covers the second step of the growth costs
-   at most a constant times what the first step costs, which is (H3b) of
-   [Open Steps](#open-steps); and in the reference parse every fresh
-   activation in it of a scanning source whose rule the parse memoizes or
+   in the reference parse every fresh
+   activation in the second step of the growth of a scanning source whose
+   rule the parse memoizes or
    that calls a rule, that follows no read of the seed, as *Fresh roots at
    the position of a growth* defines it, starts at a position
    $q \le p + c_w$, with its owner call at a position from $p$ to $q$, which
-   is (H2g).
+   is (H2g) of [Open Steps](#open-steps).
 
 ## Setting
 
@@ -13824,6 +13823,13 @@ when its first step is.
    When no unit decides a continuation through a `!K` of its own, the result
    is failed or empty, and a second step consumes no input.
 
+4. Every read across at $p$ is low. So a growth of $C$ at $p$ is touched, or
+   none of its steps reads the growing result of a growth around it. In
+   every parse that the theorem covers, with records and resumed runs or
+   without, a growth whose counterpart in $\mathcal{R}$ is touched takes at
+   most $c_b + 2$ steps. Each makes at most $c_5$ evaluations in the context
+   outside the growths that it nests (*Calls in a context of growths*).
+
 The barred match arises in a grammar that meets condition 2:
 
 ```sxir
@@ -14065,13 +14071,26 @@ barred only when a unit decides a continuation through a `!K` of its own,
 and a second step that consumed input would be kept with that match.
 $\square$
 
-So the results that a read across can leave behind are bounded in number at
-each position, and only a `!K` lets one consume input. For a growth of $C$
-at $p$ there are two cases. If its first step evaluates no read across of
-it, 2 of *Reads across leaders* holds of it, and no step evaluates one.
-Otherwise it is touched, and it takes at most $c_b + 2$ steps. A growth that
-one of its steps nests and that reads it across is touched too, and takes at
-most as many.
+*Statement 4.* Let $\lambda$ read across the growing result of a growth $H$.
+In the first step of $H$ that result is the failed seed. In a later step, by
+2 of *Reads across leaders*, the first step of $H$ evaluates a read across
+of $H$ too. That one is low, so $H$ is touched, and by the proof of 3 its
+kept steps have empty or barred matches. So $\lambda$ is low. A growth of
+which a step, or a growth that the step nests, reads the growing result of a
+growth around it holds a low read, and is touched by *Touched growths*. A
+growth of a parse has the results of its counterpart, step by step
+(*Counterparts in the reference parse*). Its number of steps follows from
+them, and a run of steps that the parse takes at once makes no more. $\square$
+
+The bound of 4 is one on the number of steps and of evaluations in the
+context, and not on the cost of a later step in terms of the cost of the
+first. The latter does not hold. In `S = S "w" / R "z"` with
+`R = R &P "b" / (&"q" S "y")?` and `P = "q" P "c" / "q"`, on `q` $n$ times,
+the first step of `R` costs a constant, and the second one reads the empty
+seed and evaluates `P`, which costs in proportion to $n$. What such a step
+evaluates is counted as that of every other step is, by the keys of the memo
+and by the activations of Lemma 4. The number of the steps is what these
+counts need.
 
 **Open parts of the kept steps.** The following are not shown, and the
 claims of this lemma that rest on them hold apart from them:
@@ -14127,10 +14146,16 @@ by 2 and 3 of that claim, in a growth whose first step evaluates no read
 across of it, the steps after the first that nest a
 growth of another leader with a result that is not empty are at most one,
 the last, so the steps whose nested step reaches the evaluation are at
-most two. What stays open of the three parts is a growth whose first step
-matches nothing after a read across fails: the cost of its later steps,
-whose reads across succeed. By 3 of *Low reads across leaders* they are at
-most a constant number.
+most two. In a growth whose
+first step evaluates a read across of it, 4 of *Low reads across leaders*
+closes the three parts, whatever unit decides a continuation. A seed or a
+result of a nested growth that includes the growing result of the leader of
+the step belongs to a growth that is touched, as is the growth that it reads
+across. Each of the two takes at most $c_b + 2$ steps, so 1 and 2 leave out
+at most a constant number of steps of each growth, and in 3 the steps of the
+outer growth whose nested step reaches the evaluation are a constant number.
+The claims that count the steps of a nested growth count those of a touched
+one with this constant in the place of a bound by its result.
 
 The first two bear on every claim that applies *Steps that
 begin anew*:
@@ -16072,8 +16097,9 @@ follows, each step being one body evaluation of its leader.
      than the length by which the result passes the end of the seed of the
      step (the second kind), at most two steps more than the length of one of
      a constant number of results (the third kind), or the steps of an
-     earlier growth of $R$ in the context again (the first kind). The growths
-     of the second kind that the steps keep take at most
+     earlier growth of $R$ in the context again (the first kind). A touched
+     growth (*Low reads across leaders*) takes at most $c_b + 2$ steps. The
+     growths of the second kind that the steps keep take at most
      $3t + \ell_a + 2c_5$ steps: a step whose seed is not empty keeps at most
      one of them, and the second step of a growth whose first result is empty
      can keep up to $c_5$, all but the last with an empty result, as two
@@ -16120,7 +16146,10 @@ step of $S$ the growing result of $S$ is the failure that starts the growth,
 and a growth of $R$ whose result the step
 keeps has a result inside that of the step, at most $\ell$ units long. In a
 later step, the kinds are those of *Growths inside a step*, whose hypotheses
-part 2 states. Two growths that a step starts at $p$, neither nested in the
+part 2 states. The bound of a touched growth is 4 of *Low reads across
+leaders*; a step starts at most $c_5$ of them that no other nests, so they
+add a constant to each step of $S$. Two growths that a step starts at $p$,
+neither nested in the
 other, follow one another in the result of the step when the step keeps
 both, so all but the last have an empty result, and a growth with an empty
 result takes at most two steps. A growth of the second kind includes the
@@ -19253,7 +19282,7 @@ A new condition enters the proof in one of two ways.
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
 lemmas under the hypotheses (H2) to (H6), of which (H2) is in eleven
-parts and (H3) in two. Each is a statement about the
+parts and (H3) is one. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved of
@@ -19466,16 +19495,6 @@ hypothesis.
   continuation; the hypothesis is the same conclusion for the
   activations that are not plain and for a later activation of the
   continuation. No example is known.
-- (H3b) *The cost of the second step after a first step that matches
-  nothing* (steps 2 and 4; case 5 of [Open Cases](#open-cases)). In every
-  parse that the theorem covers, with records and resumed runs or without,
-  in a growth $G$ as in (H2g), the second step
-  costs at most a constant times what the
-  first step costs, the growths that the two nest at $p$ included. The
-  claims of Lemma 5 bound the first steps, and the later steps of the
-  growths whose first step evaluates no read across; no claim treats
-  this step, whose reads across succeed with the empty seed. No example
-  of such a step that costs more is known.
 - (H3c) *A negative lookahead on the side of a unit that reads across*
   (step 2). In a cycle with more than one leader, let a unit $D$ of a
   body of the cycle reach a left call of a leader before it consumes
@@ -19490,7 +19509,7 @@ hypothesis.
   the units that do not decide in this way, as its statements 1 and 3,
   and its statement 2 for every unit. No example is known.
 
-  With (H3b) and (H3c), what is open of the count of Lemma 5, the growth
+  With (H3c), what is open of the count of Lemma 5, the growth
   steps and the body evaluations of memoized rules in a context of
   growths, at most a constant times $K\hat{n}$, with a cost of at most a
   constant times $K(L + 1)\hat{n}$ more than the activations carry, is
@@ -20166,8 +20185,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    across leaders that fails and matches nothing, apart from a match that a
    unit leaves which decides its continuation through a negative lookahead
    of its own; such a match ends at one of a constant number of positions.
-   What *Open parts of the kept steps* lists is closed with (H3b) of the list
-   above for the cost of those steps and (H3c) for such a unit.
+   Such a growth takes a constant number of steps in every parse, so the
+   counts that rest on those parts take its steps with a constant. What *Open
+   parts of the kept steps* lists is closed with (H3c) of the list above for
+   the remaining case of such a unit, a growth whose result is not empty that
+   a later step starts inside it.
 3. **Operators Rules.** Proved.
    *Operators Rules* in Lemma 4 makes every operator tried a part of an
    activation, groups the tries at one position, bounds the activations that
@@ -20225,11 +20247,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    scanning sources (*Steps that begin anew*, *Growths inside a step*), and
    shows that these bounds hold in every parse, whatever it answers in a
    context (*Reuse in a context*). These bounds hold of the parts
-   that *Open parts of the kept steps* lists under the hypotheses (H3b)
-   and (H3c) (step 2). The claims that use these
+   that *Open parts of the kept steps* lists under the hypothesis (H3c)
+   (step 2). The claims that use these
    bounds, *Results that do not include the seed*, *Failures at the
    position of the growth*, *Suffix copies in every parse* and *Growths at
-   many positions* among them, rest on the same hypotheses. The bound
+   many positions* among them, rest on the same hypothesis. The bound
    $c_5$ of *Calls in a context of growths* needs the bodies of the cycle to
    be no Operators Rule, which condition 3 gives, so that restriction leaves
    nothing open. It also relates two activations at one position whose innermost
