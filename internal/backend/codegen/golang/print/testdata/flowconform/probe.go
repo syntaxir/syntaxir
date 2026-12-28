@@ -36,11 +36,13 @@ type ConfEvent struct {
 	// Created is the number of structs that the action being evaluated has made (the length of the
 	// parser's list of them), and Fresh whether the first argument, if a node, is still owned by its
 	// maker ("true" or "false", "" for any other value).
-	// Trail is the length of the capture trail; Streaming whether the parse delivers the elements of
+	// Trail is the length of the capture trail and Frames the number of frames on the stack of capture
+	// frames; Streaming whether the parse delivers the elements of
 	// its #stream repetition (a stream parse with a callback) and Depth the depth of the rule calls;
 	// Emits the number of elements delivered to the callback so far and EmitLast the last one;
 	// MemKept and MemUsed the bytes the allocators account for.
 	Trail, TrailAfter       int
+	Frames, FramesAfter     int
 	Streaming               bool
 	Depth                   int
 	Emits, EmitsAfter       int
@@ -152,6 +154,7 @@ type confSnap struct {
 	vals       []any
 	created    int
 	trail      int
+	frames     int
 	streaming  bool
 	depth      int
 	emits      int
@@ -192,6 +195,7 @@ func confState(p any) (s confSnap) {
 		panic(fmt.Sprintf("probe: parser %T", p))
 	}
 	s.counting, s.used = q.units.on, q.Units
+	s.frames = q.FrameTop().frames
 	if q.Stream != nil && q.Stream.Emit != nil {
 		s.streaming = true
 		if confEmitting != q.Stream {
@@ -218,6 +222,7 @@ func ConfPre[P any](p P, k int) P {
 	e.Pos, e.Counting, e.Used, e.Kids, e.Rec, e.Silent = s.pos, s.counting, s.used, s.kids, s.rec, s.silent
 	e.Far, e.Exps, e.Frame, e.Env, e.Vals = s.far, s.exps, s.frame, s.env, s.vals
 	e.Created = s.created
+	e.Frames = s.frames
 	e.Trail, e.Streaming, e.Depth, e.Emits, e.EmitLast, e.MemKept, e.MemUsed = s.trail, s.streaming, s.depth, s.emits, s.emitLast, s.memKept, s.memUsed
 	if n := len(confStack); n > 0 {
 		e.Parent, e.Up = confStack[n-1].K, confStack[n-1].idx
@@ -249,6 +254,7 @@ func ConfPost(xs ...any) {
 	e.PosAfter, e.UsedAfter, e.KidsAfter, e.RecAfter, e.SilentAfter = s.pos, s.used, s.kids, s.rec, s.silent
 	e.FarAfter, e.ExpsAfter, e.FrameAfter, e.EnvAfter, e.ValsAfter = s.far, s.exps, s.frame, s.env, s.vals
 	e.CreatedAfter = s.created
+	e.FramesAfter = s.frames
 	e.TrailAfter, e.EmitsAfter, e.EmitLastAfter, e.MemKeptAfter, e.MemUsedAfter = s.trail, s.emits, s.emitLast, s.memKept, s.memUsed
 	if e.argFrame != nil {
 		e.ArgFrameSetAfter, _, _ = confFrame(e.argFrame)
@@ -342,7 +348,8 @@ func confFresh(x any) string {
 // ":made:" and their number, an error
 // as "err:" and its message, a node value as "val:" and its type, start, end, number of children
 // and, for a string or an error, its text (separated by colons, the text last), and any other value
-// as its type, or nil.
+// as its type, or nil. An activation is "activation:", the heights of the trail and of the frame stack
+// where it began, and its frame and the one before it, separated by spaces.
 func confVal(x any) any {
 	switch v := x.(type) {
 	case nil:
@@ -363,6 +370,8 @@ func confVal(x any) any {
 		return confPtr(v)
 	case *TCaptureFrame:
 		return confPtr(v)
+	case Activation:
+		return fmt.Sprintf("activation:%d:%d %s %s", v.trail, v.frames.frames, confPtr(v.frame), confPtr(v.prev))
 	case *Env:
 		return confPtr(v)
 	case *TActCtx:

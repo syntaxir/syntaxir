@@ -405,7 +405,8 @@ var flowArgOps = []string{flow.OpRestore, flow.OpDropKids, flow.OpKids, flow.OpI
 	flow.OpExpect, flow.OpSetFrame, flow.OpSetEnv, flow.OpSetCapture, flow.OpFrameVal,
 	flow.OpScanReach, flow.OpScanKids, flow.OpCtxFinish, flow.OpFreshNode,
 	flow.OpDropCreated, flow.OpUnfresh, flow.OpShapeSingle, flow.OpShapeCapture, flow.OpScopeValue, flow.OpAttachCaptures,
-	flow.OpAttachFrame, flow.OpClearVals, flow.OpDropTrail, flow.OpFreeFrame, flow.OpEmitStream}
+	flow.OpAttachFrame, flow.OpClearVals, flow.OpDropTrail, flow.OpFreeFrame, flow.OpEmitStream,
+	flow.OpFinishRule, flow.OpDropRule}
 
 func (pr *flowProbe) add(c *code.Call, tab *prim.Tables) int {
 	pr.mu.Lock()
@@ -533,6 +534,7 @@ type flowEvent struct {
 	ResultFrameSet      bool
 	ArgFrameLen         int
 	Trail, TrailAfter   int
+	Frames, FramesAfter int
 	Streaming           bool
 	Depth               int
 	Emits, EmitsAfter   int
@@ -1018,8 +1020,8 @@ const flowUnbounded = 1 << 30
 //   - flow.runBegin, flow.skipHit and flow.skipKids count the keys and the suffix copies of run walks;
 //   - every other operation makes no event and counts nothing.
 //
-// flow.pred, flow.bind and flow.eval run action code that the probes do not wrap, whose events
-// action_charges_test.go checks: they count at least their facts.
+// flow.pred, flow.bind, flow.eval and flow.finishRule run action code that the probes do not wrap, whose
+// events action_charges_test.go checks: they count at least their facts.
 func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 	if !e.Counting {
 		return 0, 0
@@ -1037,7 +1039,7 @@ func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 		if ok, known := resBool(e, 1); ok || !known {
 			n++
 		}
-	case flow.OpPred, flow.OpBind, flow.OpEval:
+	case flow.OpPred, flow.OpBind, flow.OpEval, flow.OpFinishRule:
 		return n, flowUnbounded
 	}
 	return n, n
@@ -1105,6 +1107,43 @@ func markTrail(x any) (int, bool) {
 	var pos, n int
 	_, err := fmt.Sscanf(s, "mark:%d:%d", &pos, &n)
 	return n, err == nil
+}
+
+// flowActivation is the recorded form of an activation (confVal): the frame that it opened, the one that
+// was current before it, and the heights of the capture trail and of the frame stack where it began.
+type flowActivation struct {
+	frame, prev   string
+	trail, frames int
+}
+
+func activationOf(x any) (flowActivation, bool) {
+	s, ok := x.(string)
+	if !ok {
+		return flowActivation{}, false
+	}
+	var a flowActivation
+	_, err := fmt.Sscanf(s, "activation:%d:%d %s %s", &a.trail, &a.frames, &a.frame, &a.prev)
+	return a, err == nil
+}
+
+// checkActivationEnd checks that the call e ended the activation of its first argument: the frame that
+// was current before it is current again, and the capture trail and the frame stack are as high as where
+// it began.
+func checkActivationEnd(e *flowEvent, fail failFunc) {
+	a, ok := activationOf(e.Args[0])
+	if !ok {
+		fail("ended %v, which is no activation", e.Args[0])
+		return
+	}
+	if e.Frame != a.frame {
+		fail("ended the activation of the frame %s, the current one is %s", a.frame, e.Frame)
+	}
+	if e.FrameAfter != a.prev {
+		fail("left the frame %s current, not %s", e.FrameAfter, a.prev)
+	}
+	if e.TrailAfter != a.trail || e.FramesAfter != a.frames {
+		fail("left a trail of %d entries and %d frames, not %d and %d", e.TrailAfter, e.FramesAfter, a.trail, a.frames)
+	}
 }
 
 func listLen(x any) (int, bool) {
@@ -1636,6 +1675,37 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 	flow.OpFrame: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		if got := idOf(firstResult(e)); got != e.Frame {
 			fail("returned the frame %s, the current one is %s", got, e.Frame)
+		}
+	},
+	flow.OpOpenRule: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		a, ok := activationOf(firstResult(e))
+		if !ok {
+			fail("returned %v, which is no activation", firstResult(e))
+			return
+		}
+		if e.FrameAfter != a.frame || a.prev != e.Frame {
+			fail("made %s current after %s, for an activation of %s after %s", e.FrameAfter, e.Frame, a.frame, a.prev)
+		}
+		if a.trail != e.Trail || a.frames != e.Frames {
+			fail("began at a trail of %d entries and %d frames, not %d and %d", a.trail, a.frames, e.Trail, e.Frames)
+		}
+		for _, v := range e.ValsAfter {
+			if v != nil {
+				fail("opened a frame with a slot set")
+				break
+			}
+		}
+	},
+	flow.OpFinishRule: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		checkActivationEnd(e, fail)
+		if e.PosAfter != e.Pos || e.Kids != e.KidsAfter || e.Rec != e.RecAfter || e.Env != e.EnvAfter {
+			fail("changed the state (%v)", flowChanged(e))
+		}
+	},
+	flow.OpDropRule: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		checkActivationEnd(e, fail)
+		if e.Kids != e.KidsAfter || e.Rec != e.RecAfter || e.Env != e.EnvAfter {
+			fail("changed the state (%v)", flowChanged(e))
 		}
 	},
 	flow.OpClearVals: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {

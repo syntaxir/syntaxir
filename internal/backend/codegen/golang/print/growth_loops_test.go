@@ -20,8 +20,9 @@ var growthLoopsOn = map[string]int{elaborate.GrowthLoops: 1}
 
 // growthLoopCases are grammars of the shapes of growth loops: a leader whose alternatives call step
 // rules (the calculator), a leader with steps in place, a value-free leader, a leader that a predicate
-// calls, and leaders whose growth a step's failure, a step that ends no further and the end of the
-// input stop at each point.
+// calls, leaders whose growth a step's failure, a step that ends no further and the end of the
+// input stop at each point, leaders whose step alternatives are captured as a whole, and a step rule
+// that is also a start rule, declared after its leader and before it.
 var growthLoopCases = []codegentest.Case{
 	{Name: "steps in place", Src: `package p
 type N = node[string]
@@ -35,7 +36,9 @@ rule num N = ([0-9]+) #atomic
 `, Inputs: []string{"1;1", "1+2;3", "1-2+3*;4,5,6", "1**+2;1,", "1+;1", "1+2", ";1", "", "1+2-3+4-5+6;7,8,9,10", "12+x;1", "1;1,,2"}},
 	{Name: "cuts and predicates in steps", Src: growthLoopCuts, Inputs: growthLoopAtoms(growthLoopCutsAtoms, 40)},
 	{Name: "a step rule that is a leader's base", Src: growthLoopNested, Inputs: growthLoopAtoms(growthLoopNestedAtoms, 40)},
-	{Name: growthLoopStartStepName, Src: growthLoopStartStep, Inputs: growthLoopAtoms(growthLoopStartStepAtoms, 40)},
+	{Name: "steps captured as a whole", Src: growthLoopCaptured, Inputs: growthLoopAtoms(growthLoopCapturedAtoms, 60)},
+	{Name: "a step rule that is also a start rule", Src: growthLoopStartStep, Inputs: growthLoopAtoms(growthLoopStartStepAtoms, 40)},
+	{Name: growthLoopStepLeaderName, Src: growthLoopStepLeader, Inputs: growthLoopAtoms(growthLoopStartStepAtoms, 40)},
 }
 
 // growthLoopCuts is a grammar whose growth loops have cuts in step alternatives and in a step rule, a
@@ -81,12 +84,42 @@ rule base E = (&"1" n:num => $n) / (!"~" &[0-9] n:num => $n) / (&(num "$") n:num
 rule num N = ([0-9]+) #atomic
 `
 
-// growthLoopStartStepName names the case of growthLoopStartStep, whose leader plans no growth loop (see TestGrowthLoops).
-const growthLoopStartStepName = "a step rule that is also a start rule"
+// growthLoopCaptured is a grammar whose step alternatives are captured as a whole: in place, without a
+// capture inside and with one, and through the step rule b. The leader a has no action, so its value
+// carries the captures as fields.
+const growthLoopCaptured = `package p
+@start
+rule main = s:a ";" $$
+rule a = x:(a "x") / y:(l:a "y" n:num) / z:b / num
+rule b = a "z" num
+rule num = ([0-9]+) #atomic
+`
+
+// growthLoopCapturedAtoms are the pieces of the inputs of growthLoopCaptured.
+var growthLoopCapturedAtoms = []string{"1", "22", "x", "y3", "z4", "y", "z", "x", ";"}
 
 // growthLoopStartStep is a grammar whose step rule add is also a start rule: add is a step of the leader expr,
-// and a parse that starts at add evaluates the leader's growth from its own call.
+// which is declared before it, and a parse that starts at add evaluates the leader's growth from its own
+// call.
 const growthLoopStartStep = `package p
+type N = node[string]
+type B = { L E; R N }
+type E ~ N | B
+@start(default)
+rule main E = s:expr ";" $$ => $s
+rule expr E = add / num
+@start
+rule add E = l:expr "+" r:num => B{L: $l, R: $r}
+rule num N = ([0-9]+) #atomic
+`
+
+// growthLoopStepLeaderName names the case of growthLoopStepLeader, whose leader has no growth loop (see TestGrowthLoops).
+const growthLoopStepLeaderName = "a step rule declared before its leader"
+
+// growthLoopStepLeader is the grammar growthLoopStartStep with add declared before expr. The leader of a cycle
+// is its rule declared first, so add, whose body is no choice, leads the cycle, and no rule has the
+// shape of a growth loop.
+const growthLoopStepLeader = `package p
 type N = node[string]
 type B = { L E; R N }
 type E ~ N | B
@@ -189,8 +222,7 @@ func TestGrowthLoops(t *testing.T) {
 		}
 	}
 	cases := append([]codegentest.Case{calc}, growthLoopCases...)
-	loops := regexp.MustCompile(`(?m)^\t(trules|recRules)\[\d+\]\.Loop = `)
-	nodeLoops := regexp.MustCompile(`(?m)^\trules\[\d+\]\.Loop = `)
+	loops := regexp.MustCompile(`(?m)^\t(rules|trules|recRules)\[\d+\]\.Loop = `)
 	for _, c := range cases {
 		g, err := compiletest.Parse(c.Src)
 		if err != nil {
@@ -204,18 +236,13 @@ func TestGrowthLoops(t *testing.T) {
 		for _, m := range loops.FindAllStringSubmatch(string(code), -1) {
 			tables[m[1]] = true
 		}
-		if c.Name == growthLoopStartStepName {
-			// The loop is refused when a step rule is a start rule (not yet decided); this pins the refusal,
-			// and the comparison above still holds the parse of the growth in place.
+		if c.Name == growthLoopStepLeaderName {
+			// The leader has not the shape; the comparison below holds the parses of its growth in place.
 			if len(tables) != 0 {
-				t.Errorf("%s: the loops are planned (%v); update the refusal this case pins", c.Name, tables)
+				t.Errorf("%s: a leader whose body is no choice has a growth loop (%v)", c.Name, tables)
 			}
-		} else if !tables["trules"] || !tables["recRules"] {
-			t.Errorf("%s: the typed table and the recognizer hold no growth loops (%v)", c.Name, tables)
-		}
-		// The Node table refuses its growth loops (M223), so that Go Node parses grow every leader.
-		if nodeLoops.Match(code) {
-			t.Errorf("%s: the Node table holds a growth loop", c.Name)
+		} else if !tables["rules"] || !tables["trules"] || !tables["recRules"] {
+			t.Errorf("%s: not all of the Node table, the typed table and the recognizer hold growth loops (%v)", c.Name, tables)
 		}
 		off, err := codegentest.GenerateCode(t, g, common.GenOptions{Types: true, Recognize: true})
 		if err != nil {
@@ -250,6 +277,7 @@ func TestGrowthLoopsLimits(t *testing.T) {
 			"1", "1+2", "(1)", "-1", "1^-2", "x", "1+", "(1", "1 )", "", "((((1))))+2*3", "1-2-3-4-5-6-7-8-9")},
 		{Name: "cuts", Src: growthLoopCuts, Inputs: growthLoopAtoms(growthLoopCutsAtoms, 2*n)},
 		{Name: "nested", Src: growthLoopNested, Inputs: growthLoopAtoms(growthLoopNestedAtoms, 2*n)},
+		{Name: "captured", Src: growthLoopCaptured, Inputs: growthLoopAtoms(growthLoopCapturedAtoms, 2*n)},
 	} {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()
