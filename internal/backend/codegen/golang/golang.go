@@ -279,11 +279,8 @@ func (d *Decision) hasTable(table string) bool {
 // of the program's start rules. The Node tables of a stream parser run that of the start rule of
 // ParseStream: the Node table, the insertion table, which a stream parse with missing-token insertion
 // enabled runs, and the strict table, which a strict-only stream parse runs. Every table that a batch
-// parse of a start rule with a #stream repetition runs has its stream body when that parse may
-// recover, as its recovery pass resumes from the checkpoint of the strict pass
-// (spec/runtime/streaming.md#recovery-in-a-stream), or when a rule calls the start rule again, as the
-// parse's own call walks the repetition outside the run site that the nested calls walk
-// (spec/runtime/parsing.md#run-sites): the typed tables and the Node tables of a parser
+// parse of a start rule runs has its stream body when the parse's own call runs it in every form of a
+// parse (common.TopCallStreams): the typed tables and the Node tables of a parser
 // with Node parses for every such start rule, which ParseRule and ParseRuleValue parse, and the tables
 // of the recognizer, which record and replay the checkpoints alone, for the start rule of Recognize.
 func (d *Decision) streamStarts(s tableSpec) []*common.Rule {
@@ -292,7 +289,7 @@ func (d *Decision) streamStarts(s tableSpec) []*common.Rule {
 		if !d.Prog.ByName[name].Stream {
 			continue
 		}
-		start, runs := name == d.Start.Name, d.startRecovers(name) || s.prog.ByName[name].Rec
+		start, runs := name == d.Start.Name, common.TopCallStreams(s.prog.ByName[name], d.startRecovers(name))
 		if !start && d.defaultStreamOnly {
 			continue
 		}
@@ -348,15 +345,7 @@ func (d *Decision) checkpoints(s tableSpec) bool {
 // startRecovers reports whether a batch parse of the start rule name may run a recovery pass: the rule
 // or a rule it calls has a #recover, or a #missing site, with or without insertion.
 func (d *Decision) startRecovers(name string) bool {
-	for _, prog := range []*common.Program{d.Prog, d.Ins} {
-		if prog == nil {
-			continue
-		}
-		if r := prog.ByName[name]; r != nil && (r.Recovers || r.Missing) {
-			return true
-		}
-	}
-	return false
+	return common.StartRecovers(name, d.Prog, d.Ins)
 }
 
 // typedTable reports whether the rule table table is a typed one: the typed table, or that of the
