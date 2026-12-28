@@ -105,6 +105,49 @@ rule main = E $$
 rule E = E "+" R "!" / &"x" (E "a" / "x")
 rule R = R "a" / "a"
 `, ClassLinear, 0, -1},
+	// The last alternative of X enters the growth of L, which goes on past the "a" with [ab]: on n
+	// times "ab" and "z" the first alternative of each X reads "ab" and the rest of the input in
+	// the X after it and fails at the "!", and the growth of L then reads the rest again, one
+	// character in each step, so the cost grows as n^2. Neither the word "ab" nor the shared "a"
+	// tells the two apart.
+	{"growing", "word that the steps of an entered growth match", `@start
+rule main = X $$
+rule L = L [ab] / "a" / X "y"
+rule X = "ab" X "!" / L "z"
+`, ClassUnknown, -1, -1},
+	{"growing", "literals that the steps of an entered growth match", `@start
+rule main = X $$
+rule L = L [ab] / "a" / X "y"
+rule X = "a" "b" X "!" / L "z"
+`, ClassUnknown, -1, -1},
+	{"growing", "word that the steps of an entered growth match after a shared call", `@start
+rule main = X $$
+rule L = L [ab] / T "a" / X "y"
+rule X = T "ab" X "!" / L "z"
+rule T = "-"?
+`, ClassUnknown, -1, -1},
+	{"growing", "word that the steps of an entered growth match through a member", `@start
+rule main = X $$
+rule L = M / "a" / X "y"
+rule M = L [ab]
+rule X = "ab" X "!" / L "z"
+`, ClassUnknown, -1, -1},
+	// Quadratic on n times "a" and "z".
+	{"growing", "literal and lookahead that the steps of an entered growth pass", `@start
+rule main = X $$
+rule L = L [ab] / "a" / X "y"
+rule X = "a" !"c" X "!" / L "z"
+`, ClassUnknown, -1, -1},
+	{"growing", "word that the steps of an entered growth do not match, control", `@start
+rule main = X $$
+rule L = L [ac] / "a" / X "y"
+rule X = "ab" X "!" / L "z"
+`, ClassLinear, 0, -1},
+	{"growing", "entered growth with another first character, control", `@start
+rule main = X $$
+rule L = L "x" / "q" / X "y"
+rule X = "x" X "!" / L "z"
+`, ClassLinear, 0, -1},
 	{"growing", "predicate before the left call (off-cycle empty call)", `@start
 rule s = E $$
 rule E = Z E R "!" / E "+" "x" / "x"
@@ -941,6 +984,14 @@ var classifierSoundnessMutants = []struct {
 		"growing/later left call after a negative lookahead",
 		"growing/later left call after a lookahead in a member rule",
 	}, ClassLinear},
+	// A path that entered the body of a leader goes on after the call when the first step ends.
+	{"grownEnd", []string{
+		"growing/word that the steps of an entered growth match",
+		"growing/literals that the steps of an entered growth match",
+		"growing/word that the steps of an entered growth match after a shared call",
+		"growing/word that the steps of an entered growth match through a member",
+		"growing/literal and lookahead that the steps of an entered growth pass",
+	}, ClassLinear},
 	// A read of a variable that holds only the variable's own value hides the call value that the
 	// binding binds.
 	{"varReads", []string{
@@ -1057,6 +1108,8 @@ func setSoundnessHooks(hook string, on bool) {
 		wrappedTupleOn = on
 	case "laterLeftCalls":
 		laterLeftCallsOn = on
+	case "grownEnd":
+		grownEndOn = on
 	case "leadingPass+leaderSource":
 		leadingPassOn, leaderSourceOn = on, on
 	default:

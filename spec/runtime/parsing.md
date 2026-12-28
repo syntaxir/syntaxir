@@ -2434,24 +2434,24 @@ The conditions below use these action expressions.
   reach before they consume input into the body of its rule, the call of the
   leader included. A path that reaches the alternative again, or a leader
   whose body it is already in, before it examines input is left out; each
-  other path is compared with the alternative as any other path. One that has
-  examined only what can match nothing ends where it reaches the alternative
-  again or a leader whose body it is already in. When one reaches a call of a
-  rule of the cycle in this way inside a repetition or a lookahead, the path that
-  enters the growth again is not left out. The first step of that growth
-  evaluates them at the position, and they can examine the input that the
-  alternative examined, as `K X "*"` does in `X = "(" X ")" / R "+"` with
-  `R = "n" / K X "*"`, `K = W W` and `W = [(]*`. At the end of the body of a
-  leader that it entered, a path goes on with what follows the call. When the
-  path that enters the growth again starts that growth, the comparison so leaves
-  out what the later steps of the growth read after the seed, and a grammar that
-  meets the conditions can still cost more than its class promises. In
-  `L = L [ab] / "a" / X "y"` and `X = "ab" X "!" / L "z"`, with `L` declared
-  first and so the leader, the first step and
-  what follows the growth, `"a" "z"`, part from the word `ab`, but on `ab` n
-  times and `z` the first alternative of each `X` reads the rest of the input
-  and fails at the `"!"`, and the growth of `L` then reads it again, so the cost
-  grows as n^2 although the grammar is classified linear. A path that ends where it
+  other path is compared with the alternative as any other path. At the end of
+  the body of a leader, a path goes on with whatever can follow a call of that
+  leader, the left calls that read the seed included, as at the end of any rule
+  body, and not only with what follows the call that it entered: the step ends
+  there and the growth does not, and the next step goes on after its read of
+  the seed. In `X = "ab" X "!" / L "z"` with `L = L [ab] / "a" / X "y"`, the
+  path through `"a"` goes on with `[ab]` as well as with `"z"`. On `ab` n times
+  and `z`, the first alternative of each `X` reads the rest of the input and
+  fails at the `"!"`, and the growth of `L` then reads it again step by step,
+  so the cost grows as n^2, although neither `"a" "z"` nor the first step of
+  that growth matches the word `ab`. A path that has examined only what can
+  match nothing ends where it reaches the alternative again or a leader whose
+  body it is already in. When one reaches a call of a rule of the cycle in this
+  way inside a repetition or a lookahead, the path that enters the growth again
+  is not left out. The first step of that growth evaluates them at the
+  position, and they can examine the input that the alternative examined, as
+  `K X "*"` does in `X = "(" X ")" / R "+"` with `R = "n" / K X "*"`,
+  `K = W W` and `W = [(]*`. A path that ends where it
   reaches the alternative again or such a leader is not committing when a call
   or literal that the comparison removes from it as shared with the
   alternative can begin with a character with which the rest of the
