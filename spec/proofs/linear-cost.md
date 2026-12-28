@@ -617,12 +617,14 @@ stores:
   entries stand at the position, for a transient rule as for any other.
 
 Without (R5) the theorem still bounds the units, but 3 of *Resumed repetitions in a rule that
-calls no rule* below fails, and with it the bound of the work in Lemma 12. Let a lookup of a
-transient rule give up after 32 entries, and let `e = "(" e? (w ")")? ("" z0 ... z39)` with
-`w = ("  ")*` and forty rules `zi = ""`. On `(` $n$ times, $2n$ blanks and one more character,
-the entries of the rules `zi` stand in front of that of `w` when the next level calls `w`, so
-each of the $n$ levels evaluates `w` again and takes its recorded run of $n$ iterations whole:
-$n^2$ iterations, for which no unit is counted, with $K = 1$ and $L = 0$.
+calls no rule* below fails, and with it the proof of Lemma 12, whose $A$ holds the iterations
+of the whole reuses. Let a lookup of a transient rule give up after 32 entries, and let `e =
+"(" e? (w ")")? ("" z0 ... z39)` with `w = ("  ")*` and forty rules `zi = ""`. On `(` $n$
+times, $2n$ blanks and one more character, the entries of the rules `zi` stand in front of that
+of `w` when the next level calls `w`, so each of the $n$ levels evaluates `w` again and takes
+its recorded run of $n$ iterations whole: $n^2$ iterations, for which no unit is counted, with
+$K = 1$ and $L = 0$. The bound that Lemma 12 displays still holds for this grammar, through
+$Q$, since each miss adds an entry to the chain, but its proof does not show that.
 
 *The key of a string variable.* The rules above key a transient rule by the value of a string
 variable. [Documents](../runtime/documents.md#reuse-model) keys it by the assignment that bound
@@ -21727,18 +21729,16 @@ take one unit for each byte, error and string. So the capture comes to at most
 a constant times $N + V + D$. No lemma bounds $V$ by the counted units: the
 graph includes the values that the Document reused.
 
-An entry counts in $W$ whichever text it was stored for, and whether or not a
-call of the parse reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of
-[Open Steps](#open-steps). A chain has at most $E + 1$ entries under one key
-of a rule that a parse from scratch memoizes too ([Setting](#setting)), so $Q$ is
-at most $E + 1$ times the number of such keys at its position, plus the entries
-of the transient rules: those of earlier parses whose key holds no assignment, again at most
-$E + 1$ under one key, and those that the parse itself stored, one for each key by
-assignment. The
-entries of earlier parses under an assignment are out of reach, and the walk before
-an index is
-built or probed removes them. The keys of the chain include keys of earlier texts, which the
-$K$ of the parse does not count. $G$ grows with deletions and shrinks with insertions.
+An entry counts in $W$ whichever text it was stored for, and whether or not a call of the parse
+reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of [Open
+Steps](#open-steps). A chain has at most $E + 1$ entries under one key of a rule that a parse
+from scratch memoizes too ([Setting](#setting)), so $Q$ is at most $E + 1$ times the number of
+such keys at its position, plus the entries of the transient rules: those of earlier parses
+whose key holds no assignment, again at most $E + 1$ under one key, and those that the parse
+itself stored, one for each key by assignment. The entries of earlier parses under an
+assignment are out of reach, and the full walk that a parse makes before it builds the index of
+a position removes them. The keys of the chain include keys of earlier texts, which the $K$ of
+the parse does not count. $G$ grows with deletions and shrinks with insertions.
 
 **Over a sequence of parses.** Let $P_1, \dots, P_m$ be the Document parses, in
 order, that follow the last drop of the memo entries and the run records of a
