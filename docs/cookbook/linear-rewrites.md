@@ -14,21 +14,22 @@ rewrite that keeps the result.
 | Cause | Class reported | Rewrite | What changes |
 |:--|:--|:--|:--|
 | [A repetition restarted after backtracking](#a-repetition-restarted-after-backtracking) | polynomial | Scan once: put the scan and what may follow it in one alternative | The elements of the repetition |
-| [A lookahead over a scan](#a-lookahead-over-a-scan) | polynomial | Check once after the scan instead of at every iteration | Where the repetition is split |
+| [A lookahead over a scan](#a-lookahead-over-a-scan) | unknown, with a polynomial witness | Check once after the scan instead of at every iteration | Where the repetition is split |
 | [A recovery skip followed by failure](#a-recovery-skip-followed-by-failure) | polynomial | Write the repetition inside `skip=` | Nothing |
 | [A left-recursive rule or an Operators Rule called again and again](#a-left-recursive-rule-or-an-operators-rule-called-again-and-again) | polynomial | Call the rule once at a position: factor the caller | The tree of runs the choice used to split |
+| [A value copied at each level](#a-value-copied-at-each-level) | polynomial | Return the node and take its text once | The value of the inner rules |
+| [A variable that holds input text](#a-variable-that-holds-input-text) | linear-env | Bind the fact that the grammar tests, not the text | What the variable holds |
 | [Diverging variable bindings](#diverging-variable-bindings) | exponential | Bind a value that does not depend on the earlier value | What the variable holds |
 | [Self-growing values](#self-growing-values) | exponential | Count instead of doubling | No rewrite keeps the value |
 
 Every input in the sections is the character the section names, repeated `n` times, except where it says otherwise. The
-cost is the number of steps that [compute limits](../../spec/runtime/parsing.md#cancellation-and-compute-limits) count,
-measured on the closure backend; the bytecode backends give the same orders. The steps do not depend on the machine.
+cost is the number of [compute units](../../spec/runtime/parsing.md#compute-units) of the parse: the smallest
+`-max-compute` with which `sxir parse` does not stop at the limit. The number is the same on every backend, in
+generated parsers and on every machine.
 
-The closure and bytecode backends keep [run records](../../spec/runtime/parsing.md#run-sites) for a repetition that a
-parse walks again from a position inside an earlier walk, so the first two patterns, which restart such a repetition,
-cost linear steps there even before the rewrite. The linter classifies a grammar from the grammar alone and does not
-count those records, and generated Go parsers keep none, so the class reported and the cost of a generated parser are
-those of the rewrite's original. The rewrites also cost fewer steps on the interpreting backends.
+A parser keeps [run records](../../spec/runtime/parsing.md#run-sites) for some repetitions, so that a walk from a
+position inside an earlier walk takes the rest from the record. The linter does not count on them for a repetition that
+restarts, so a class can be worse than the cost that you measure. The first section shows a case.
 
 ## A Repetition Restarted After Backtracking
 
@@ -37,7 +38,7 @@ those of the rewrite's original. The rewrites also cost fewer steps on the inter
 @start
 rule main = (a / "a")* $$
 
-rule a = "a"* "c"
+rule a = [a]* "c"
 ```
 
 On `a` repeated `n` times, every iteration tries `a`, which scans to the end of the input, finds no `c` and fails; the
@@ -58,8 +59,11 @@ The linter reports `the cost from start rule main is linear`.
 
 | `n` | 100 | 200 | 400 |
 |:--|--:|--:|--:|
-| `scan.sxir` | 3,078 | 6,178 | 12,378 |
-| `scan-fast.sxir` | 616 | 1,216 | 2,416 |
+| `scan.sxir` | 5,252 | 20,502 | 81,002 |
+| `scan-fast.sxir` | 103 | 203 | 403 |
+
+Written with a literal, `rule a = "a"* "c"`, the same grammar costs 2,396 units at `n` = 400: a repetition of a literal
+is a run site, and a repetition of one character class is not. The linter reports polynomial (n^2) for both.
 
 **What changes.** The two grammars accept the same strings of `a` and `c`. The elements of the repetition differ. In
 `scan.sxir` an `a` that no `c` follows is an element by itself, so a run of `a` is one element for each character, and a
@@ -73,11 +77,12 @@ is one element, and so is a lone `c`. A tree that must have one node for each `a
 @start
 rule main = ("a" !rest)* "a"* $$
 
-rule rest = "a"* "c"
+rule rest = [a]* "c"
 ```
 
 The lookahead `!rest` scans the rest of the run of `a` at every iteration, so the loop costs the sum of the lengths of
-the remainders. The linter reports polynomial (n^2). When the lookahead scans the input that the loop consumes
+the remainders. The linter reports `unknown (witnessed n^2)`: it has a witness of quadratic growth, and a reason that the
+witness does not account for. When the lookahead scans the input that the loop consumes
 anyway, the question it asks is a question about what follows the run, and one check after the run answers it:
 
 ```sxir
@@ -90,8 +95,8 @@ The linter reports linear.
 
 | `n` | 100 | 200 | 400 |
 |:--|--:|--:|--:|
-| `look.sxir` | 2,078 | 4,178 | 8,378 |
-| `look-fast.sxir` | 608 | 1,207 | 2,410 |
+| `look.sxir` | 5,151 | 20,301 | 80,601 |
+| `look-fast.sxir` | 101 | 201 | 401 |
 
 **What changes.** Both grammars accept the same strings. In `look.sxir` the lookahead decides where the first repetition
 ends and the second begins; in `look-fast.sxir` the run is one repetition. A grammar that needs the two parts as separate
@@ -130,8 +135,8 @@ rule y = "b"
 
 | `n` | 100 | 200 | 400 |
 |:--|--:|--:|--:|
-| `skip.sxir` | 13,648 | 47,392 | 174,976 |
-| `skip-fast.sxir` | 4,504 | 9,112 | 18,304 |
+| `skip.sxir` | 5,554 | 21,104 | 82,204 |
+| `skip-fast.sxir` | 700 | 1,400 | 2,800 |
 
 **What changes.** Nothing: the skip matches the same text, so the tree, the errors and the extent of the recovery
 are the same. The linter reports polynomial (n^2) for `skip.sxir` and linear for `skip-fast.sxir`. The repetition must have
@@ -188,15 +193,107 @@ rule e = #operators {
 
 | `n` | 100 | 200 | 400 |
 |:--|--:|--:|--:|
-| `lr.sxir` | 48,160 | 186,496 | 733,696 |
-| `lr-fast.sxir` | 1,141 | 2,242 | 4,444 |
-| `ops.sxir` | 21,232 | 82,432 | 325,120 |
-| `ops-fast.sxir` | 614 | 1,216 | 2,416 |
+| `lr.sxir` | 15,654 | 61,304 | 242,604 |
+| `lr-fast.sxir` | 308 | 608 | 1,208 |
+| `ops.sxir` | 5,252 | 20,502 | 81,002 |
+| `ops-fast.sxir` | 103 | 203 | 403 |
 
 **What changes.** The grammars accept the same strings. The associativity of `e` is unchanged: it is still the rule that
 groups to the left. What changes is where the groups end: in the original, a run of `x` that no `q` follows is read one
 character at a time by the alternative `"x"`; in the rewrite it is one `e` that groups the whole run. A grammar that
 needs those characters as separate nodes cannot use this rewrite.
+
+## A Value Copied at Each Level
+
+```sxir
+// copy.sxir
+@start
+rule main = r $$
+
+rule r string = ("(" x:r ")" => "(" + $x + ")") / ("." => ".")
+```
+
+No input is scanned twice here. Each level of `r` builds a string that contains the whole string of the level inside
+it, so the copies add up to the sum of the lengths. The linter reports `polynomial (n^2)`, with the witness
+`"(" + $x + ")"`. Taking the text of a node copies nothing outside a stream, so let the rule return its node and take the text once, at the
+top:
+
+```sxir
+// copy-fast.sxir
+@start
+rule main = (x:r $$ => text($x))
+
+rule r = "(" r ")" / "."
+```
+
+A fold that joins strings copies its accumulator at each step, and is quadratic for the same reason:
+
+```sxir
+// join.sxir
+@start
+rule main = xs:item* => foldl("", $xs, (acc, x) => acc + text(x))
+
+rule item = [a-z] / " "
+```
+
+```sxir
+// join-fast.sxir
+@start
+rule main = (xs:item*) => text($xs)
+
+rule item = [a-z] / " "
+```
+
+The linter reports `polynomial (n^2)` for `join.sxir` and linear for both rewrites. The input of the first two rows is
+`(` `n` times, `.`, then `)` `n` times, and that of the last two is `a` `n` times.
+
+| `n` | 100 | 200 | 400 |
+|:--|--:|--:|--:|
+| `copy.sxir` | 20,705 | 81,405 | 322,805 |
+| `copy-fast.sxir` | 304 | 604 | 1,204 |
+| `join.sxir` | 5,352 | 20,702 | 81,402 |
+| `join-fast.sxir` | 202 | 402 | 802 |
+
+**What changes.** The value of `main` is the same string. In `copy-fast.sxir` the inner levels of `r` have nodes as
+values, not strings. The rewrite works because the string that the action builds is the text that the rule matched. When
+it is not, return the parts as nodes and build the string in the program that reads the tree.
+
+## A Variable That Holds Input Text
+
+```sxir
+// env.sxir
+var mark string
+
+@start
+rule main = m:[a-z]+ {mark := text($m)} item* $$
+
+rule item = "," {len(mark) > 0}
+```
+
+The linter reports `the cost from start rule main is linear-env`. That class allows a factor for the length of the
+strings that variables hold, and this grammar uses it: `mark` holds the whole word, and every `item` pays for its length
+again. A long word before many commas costs quadratic steps. The predicate asks only whether there is a word, so bind
+that:
+
+```sxir
+// env-fast.sxir
+var marked bool
+
+@start
+rule main = m:[a-z]+ {marked := true} item* $$
+
+rule item = "," {marked}
+```
+
+The linter reports `the cost from start rule main is linear (K <= 2)`: a `bool` variable takes at most two values.
+
+| input: `a` `n`/2 times, then `,` `n`/2 times | `n` = 100 | `n` = 200 | `n` = 400 |
+|:--|--:|--:|--:|
+| `env.sxir` | 2,652 | 10,302 | 40,602 |
+| `env-fast.sxir` | 152 | 302 | 602 |
+
+**What changes.** The variable holds a fact about the text, not the text. A grammar that compares later input with the
+word itself, as a closing tag with its opening tag, needs the string and stays `linear-env`.
 
 ## Diverging Variable Bindings
 
@@ -225,8 +322,8 @@ rule main = r $$
 rule r = "(" {v := "0"} r ")" "y" / "(" {v := "1"} r ")" "z" / "n" {len(v) >= 0}
 ```
 
-The linter reports `the cost from start rule main is linear-env`: linear, given a bound on the values the variable
-takes (two here).
+The linter reports `the cost from start rule main is linear-env`: the cost is linear when the number and the length of
+the values that the variables take have a bound. Here they do: `v` holds its initial value, `"0"` or `"1"`.
 
 When the variable must depend on its earlier value, bound it with a test right after the binding, with only
 predicates between them: in `"(" {d := d + 1} {d <= 3} r ")"` the test rejects a value before any call sees it, so
@@ -236,8 +333,8 @@ language when it can fail on an input that the grammar should accept.
 
 | input: `(` `n` times, `n`, then `)z` `n` times | `n` = 4 | `n` = 8 | `n` = 400 |
 |:--|--:|--:|--:|
-| `var.sxir` | 3,352 | 1,512,448 | stopped at 20,000,000 |
-| `var-fast.sxir` | 428 | 896 | 46,816 |
+| `var.sxir` | 414 | 11,774 | stopped at 20,000,000 |
+| `var-fast.sxir` | 108 | 240 | 13,176 |
 
 **What changes.** In `var.sxir` the variable is the path from the root to the current level, handed down the recursion;
 in `var-fast.sxir` it is the marker of the innermost level only. No rewrite keeps both the path and the cost when a
@@ -286,10 +383,10 @@ rule main = xs:"x"* => foldl(0, $xs, (acc, x) => acc + 1)
 
 | `n` | 4 | 8 | 400 |
 |:--|--:|--:|--:|
-| `grow.sxir` | 205 | 1,690 | stopped at 20,000,000 |
-| `grow-fast.sxir` | 109 | 145 | 3,676 |
-| `fold.sxir` | 209 | 1,768 | stopped at 20,000,000 |
-| `fold-fast.sxir` | 89 | 173 | 8,416 |
+| `grow.sxir` | 92 | 1,304 | stopped at 20,000,000 |
+| `grow-fast.sxir` | 16 | 28 | 1,204 |
+| `fold.sxir` | 55 | 783 | stopped at 20,000,000 |
+| `fold-fast.sxir` | 9 | 17 | 801 |
 
 **What changes.** The value is a count, not a string. `grow-fast.sxir` carries the count in the value of the rule, which each
 level builds from the value of the level below, once; a variable cannot do that, because a binding in a called rule is
@@ -305,33 +402,37 @@ sxir lint -g scan-fast.sxir -classify
 ```
 
 ```text
-scan.sxir:5:10: hint: the cost can grow as n^2: after the alternative at 3:14 in rule main fails, the later alternative "a" at 3:18 in rule main can start again inside the input that the repetition "a"* at 5:10 in rule a examined; this repeats in the repetition (a / "a")* at 3:13 in rule main [super-linear]
+scan.sxir:5:10: hint: the cost can grow as n^2: after the alternative at 3:14 in rule main fails, the later alternative "a" at 3:18 in rule main can start again inside the input that the repetition [a]* at 5:10 in rule a examined; this repeats in the repetition (a / "a")* at 3:13 in rule main [super-linear]
 scan.sxir: the cost from start rule main is polynomial (n^2)
-	witness: scan.sxir:5:10: the cost can grow as n^2: after the alternative at 3:14 in rule main fails, the later alternative "a" at 3:18 in rule main can start again inside the input that the repetition "a"* at 5:10 in rule a examined; this repeats in the repetition (a / "a")* at 3:13 in rule main
+	witness: scan.sxir:5:10: the cost can grow as n^2: after the alternative at 3:14 in rule main fails, the later alternative "a" at 3:18 in rule main can start again inside the input that the repetition [a]* at 5:10 in rule a examined; this repeats in the repetition (a / "a")* at 3:13 in rule main
 scan-fast.sxir: the cost from start rule main is linear
 	budget: at most 30 * n + 32 compute units for an input of n position units (derived; not applied as the default limit)
 ```
 
+The class linear comes with a budget, a bound on the compute units. It is an upper bound with room: the parse of 400
+characters above counts 403 units, and the budget allows 12,032.
+
 ## How It Works
 
 - The memo shares the result of a rule at one position. It does not share the cost inside a rule body or between
-  positions, so a scan that runs again from a later position pays again, except where a run record covers it
-  (closure and bytecode backends, repetitions that a parse restarts). The rewrites for repetitions, lookaheads and
+  positions, so a scan that runs again from a later position pays again, except where a run record covers it. The rewrites for repetitions, lookaheads and
   called rules make every position scan at most once.
 - Left recursion and Operators Rules are linear when called once at a position. The growth restarts when the caller
   fails after the rule has grown and tries the same position range again.
 - A rule that reads a variable is memoized per value of the variables it reads. Rewrites that keep the number of values
   bounded, a literal or a count, keep the memo effective.
-- Values that grow from their own earlier value cost their size, whatever the memo shares.
+- A value costs its size each time an action builds it, whatever the memo shares, and so does a string that a predicate
+  compares or measures. Outside a stream, the text of a node is a range of the input and costs a constant.
 
 ## Variations and Limits
 
 - The measurement depends on the input shape. These inputs are the worst case of each pattern; a real input may not
-  trigger the growth, and the class that the linter reports is an estimate with a witness
+  trigger the growth. The classes `linear` and `linear-env` are promises with premises; the others are estimates
   (see [Classifying the Parse Cost](../guide/linting.md#classifying-the-parse-cost)).
 - A rewrite changes only what the section says. Compare the trees of the old and the new grammar on real inputs
   before replacing one with the other; the [testing guide](../guide/testing-grammars.md) shows how.
-- The runtime does not share the scan of a repetition between positions, so the first two patterns need the rewrite.
+- Where a run record covers the repetition, as in the literal form of `scan.sxir`, a parse costs linear steps without
+  the rewrite, but the class stays polynomial and `@linear` refuses the grammar.
   Recovery skips written in the skip expression, a left-recursive rule called once at a position, and right recursion
   are already linear and need none.
 - To find which rule spends the steps in a real grammar, use `sxir profile`; see

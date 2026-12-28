@@ -1011,6 +1011,15 @@ cause 4:15 in c: restarted repetition polynomial degree=2: the cost can grow as 
 class polynomial degree=2 witnessed=0 combinations=1
 memoized: e ws
 cause 3:11 in ws: restarted repetition polynomial degree=2: the cost can grow as n^2: after the alternative at 2:15 in rule e fails, the later alternative "" at 2:24 in rule e can start again inside the input that the repetition [ ]* (c [ ]*)* at 3:11 in rule ws examined; this repeats in the recursion of rule e
+# control Repetition of a character class after backtracking
+class polynomial degree=2 witnessed=0 combinations=1
+memoized: 
+cause 2:10 in a: restarted repetition polynomial degree=2: the cost can grow as n^2: after the alternative at 1:14 in rule main fails, the later alternative "a" at 1:18 in rule main can start again inside the input that the repetition [a]* at 2:10 in rule a examined; this repeats in the repetition (a / "a")* at 1:13 in rule main
+# control Lookahead over scans of a character class
+class unknown degree=0 witnessed=2 combinations=1
+memoized: 
+cause 2:13 in rest: lookahead scan polynomial degree=2: the cost can grow as n^2: after the lookahead at 1:18 in rule main fails, what follows the lookahead !rest can start again inside the input that the repetition [a]* at 2:13 in rule rest examined; this repeats in the repetition ("a" !rest)* at 1:13 in rule main
+reason 1:13 in main: other unknown degree=0: an iteration of the repetition at 1:13 in rule main contains the repetition [a]* at 2:13 in rule rest and is not committing against what follows the repetition ("a" !rest)*
 # control Rewrite: scan once, not per alternative
 class linear degree=0 witnessed=0 combinations=1
 memoized: 
@@ -1025,6 +1034,20 @@ cause 0:0 in x: recovery skip polynomial degree=2: the cost can grow as n^2: aft
 class linear degree=0 witnessed=0 combinations=1
 memoized: e
 # control Rewrite: call the Operators Rule once
+class linear degree=0 witnessed=0 combinations=1
+memoized: 
+# control Copy of the inner value at each level
+class polynomial degree=2 witnessed=0 combinations=1
+memoized: r
+cause 2:42 in r: self-growing value polynomial degree=2: the cost can grow as n^2: "(" + $x + ")" at 2:42 in the inline action in rule r copies $x, which holds a call on a recursion with the inline action in rule r
+# control Rewrite: take the text once at the top
+class linear degree=0 witnessed=0 combinations=1
+memoized: r
+# control Copy of the accumulator at each step
+class polynomial degree=2 witnessed=0 combinations=1
+memoized: 
+cause 1:56 in main: self-growing value polynomial degree=2: the cost can grow as n^2: acc + text(x) at 1:56 in rule main copies the fold accumulator acc
+# control Rewrite: take the text of the list once
 class linear degree=0 witnessed=0 combinations=1
 memoized: 
 # control Rewrite: carry the count in the value
