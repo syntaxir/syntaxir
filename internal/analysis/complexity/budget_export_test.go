@@ -15,3 +15,11 @@ func SetMemoCount(on bool) func() {
 	memoCountOn = on
 	return func() { memoCountOn = true }
 }
+
+// SetThresholdKeys sets whether the keys of the threshold rules count (thresholdKeysOn), for the tests
+// of package complexity_test, and returns a function that restores the default. The off setting is the
+// mutant that counts the keys of the memoized rules only.
+func SetThresholdKeys(on bool) func() {
+	thresholdKeysOn = on
+	return func() { thresholdKeysOn = true }
+}
