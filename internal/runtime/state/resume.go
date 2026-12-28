@@ -575,7 +575,8 @@ func (p *Parser) ResumeHit(r *RunState) bool {
 // site begins at the first, and once it has matched ScanHotSpan characters, at a hot site, it looks for
 // the record of its start. A record that it finds moves the run to its end: the run takes the
 // characters that the walk had not matched as elements, with the values of the record, and evaluates the
-// next element, whose test fails there as it did when the walk was recorded. It returns the number of
+// next element, whose test fails there as it did when the walk was recorded. A run that builds a list
+// takes a record without elements only where it stays below its minimum, and takes no element then. It returns the number of
 // elements that the run took. The lookup and the elements that the run takes count nothing.
 func (p *Parser) ResumeScan(r *RunState, site int) int {
 	w := r.scan
@@ -594,13 +595,24 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 	if !ok {
 		return 0
 	}
+	n := max(rec.Count()-w.count, 0)
+	var kids []*valueimpl.Node
+	if r.Build {
+		if kids = rec.Kids(); kids == nil {
+			// A walk below the minimum recorded no elements. The run needs them if it has the minimum with
+			// the elements before the walk: it then walks on, and its record replaces this one.
+			if r.Count+n >= r.Min {
+				return 0
+			}
+			w.hit = true
+			p.ScanJump(rec)
+			r.Count += n
+			return n
+		}
+	}
 	w.hit = true
 	pos := p.Pos
 	p.ScanJump(rec)
-	var kids []*valueimpl.Node
-	if r.Build {
-		kids = rec.Kids()
-	}
 	for x := w.count; x < rec.Count(); x++ {
 		// A record holds no starts: each element is one character, which the run decodes again.
 		_, size, _, _ := p.Decode(pos)
@@ -612,9 +624,9 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 		r.Count++
 	}
 	if st := p.tune.Stats; st != nil {
-		st.ScanTakes.Add(int64(max(rec.Count()-w.count, 0)))
+		st.ScanTakes.Add(int64(n))
 	}
-	return max(rec.Count()-w.count, 0)
+	return n
 }
 
 // ScanFinish ends the walk of the scan site of the run r of a repetition that matched: unless it took

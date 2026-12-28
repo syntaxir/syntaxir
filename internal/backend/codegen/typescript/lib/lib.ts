@@ -9273,7 +9273,8 @@ export class DocumentParser extends TrackedParser {
   // SCAN_HOT_SPAN characters, at a hot site, it looks for the record of its start. A record that it finds
   // moves the run to its end: the run takes the characters that the walk had not matched as elements,
   // with the values of the record, and evaluates the next element, whose test fails there as it did when
-  // the walk was recorded. It returns the number of elements that the run took. The lookup and the
+  // the walk was recorded. A run that builds a list takes a record without elements only where it stays
+  // below its minimum, and takes no element then. It returns the number of elements that the run took. The lookup and the
   // elements that the run takes count no units.
   override resumeScan(r: RunState, site: number): number {
     const w = r.scan;
@@ -9287,9 +9288,18 @@ export class DocumentParser extends TrackedParser {
     if (!w.hot) return 0;
     const rec = this.scanTables[site]?.get(w.start);
     if (rec === undefined) return 0;
+    const n = rec.count - w.count;
+    // A walk below the minimum recorded no elements. A run that builds a list needs them if it has the
+    // minimum with the elements before the walk: it then walks on, and its record replaces this one.
+    const bare = r.build && rec.kids === null;
+    if (bare && r.count + n >= r.min) return 0;
     w.hit = true;
     this.documentTouch(rec.examined);
-    const n = rec.count - w.count;
+    if (bare) {
+      this.pos = rec.end;
+      r.count += n;
+      return n;
+    }
     // A record holds no starts: each element is one character, which the run decodes again.
     for (let x = 0; this.pos < rec.end; x++) {
       const start = this.pos;

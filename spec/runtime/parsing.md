@@ -1525,7 +1525,13 @@ iterations that it evaluates instead are a walk of the scan site that begins at
 the first of them, which looks for the record of its start once it has matched
 `T` characters, and in which the iterations that the document reuses are a
 segment that gives the matched characters, the elements and the examined range
-that they give, the walk going on after it. That affects only cost and reuse, since every record
+that they give, the walk going on after it. Such a walk can begin after the
+start of the repetition and find a record without elements, of a walk that began
+there and fell short of the minimum. If the repetition builds a value and has the
+minimum with the iterations before the walk, it needs the elements: the walk then
+goes on as if there were no record, and its own record, which holds them, takes the
+place of the other. Otherwise the repetition fails, and the walk takes the record.
+That affects only cost and reuse, since every record
 is exact (see the proof). The records of scan
 sites last for one parse. A parse with missing-token insertion keeps no records
 of scan sites.

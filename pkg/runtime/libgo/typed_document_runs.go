@@ -350,12 +350,17 @@ func (p *TParser) ResumeHit(r *TRunState) bool {
 //
 // ResumeScan is for generated parsers; not a stable API.
 func (p *TParser) ResumeScan(r *TRunState, site int) int {
-	rec, ok := p.resumeScan(&r.scan, site)
+	rec, ok := p.resumeScan(&r.scan, site, r.build, r.Min-r.Count)
 	if !ok {
 		return 0
 	}
 	p.documentTouch(rec.examined)
 	n := rec.count - r.scan.count
+	if r.build && rec.tkids == nil { // the run stays below its minimum
+		p.Pos = rec.end
+		r.Count += n
+		return n
+	}
 	p.scanElems(rec.end, func(x, start, end int) {
 		var v any
 		if r.build {

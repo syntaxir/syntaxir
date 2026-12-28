@@ -494,7 +494,13 @@ never what a record holds, so none changes the result of a parse. In a
 [document](../runtime/documents.md) parse a repetition that resumes a run walks the site from the first
 iteration that it evaluates, and the iterations that it reuses after that are a segment of the walk, which
 give what evaluating them would ([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)), so
-its records are those of a walk that evaluates every iteration. The records last for one parse.
+its records are those of a walk that evaluates every iteration. Such a walk can begin at a position $s$
+after $m > 0$ iterations of the repetition, and then a record at $s$ without elements, of $k < c_{\min}$
+characters, does not tell that the repetition fails. If the repetition builds a value and
+$m + k \ge c_{\min}$, the walk does not take the record, matches the $k$ characters itself and records
+them with their elements at $s$; since a record with elements answers every walk that one without them
+answers, the exchange loses nothing. If $m + k < c_{\min}$, the walk takes the record and the repetition
+fails, as the walk that goes on does, and no element is read. The records last for one parse.
 
 ## Lemma 5 (Cost of Scan Records)
 

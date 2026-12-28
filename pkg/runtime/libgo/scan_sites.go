@@ -262,8 +262,10 @@ func (w *runScan) add(n, examined int) bool {
 
 // resumeScan is ResumeScan for the walk *pw of the run of the scan site site: it begins the walk, or
 // looks for the record of its start once the walk has matched scanHotSpan characters, at a hot site. It
-// returns the record that it found.
-func (p *Parser) resumeScan(pw **runScan, site int) (scanRecord, bool) {
+// returns the record that it found. A run that builds a list (build) and needs need more elements for
+// its minimum takes a record without elements, of a walk below the minimum, only if it stays below the
+// minimum with it: otherwise it walks on, and its record replaces that one.
+func (p *Parser) resumeScan(pw **runScan, site int, build bool, need int) (scanRecord, bool) {
 	p.use(featureScanSites)
 	w := *pw
 	if w == nil {
@@ -278,7 +280,7 @@ func (p *Parser) resumeScan(pw **runScan, site int) (scanRecord, bool) {
 		return scanRecord{}, false
 	}
 	rec, ok := p.scanTables[site][w.start]
-	if !ok {
+	if !ok || build && rec.kids == nil && rec.tkids == nil && rec.count-w.count >= need {
 		return scanRecord{}, false
 	}
 	w.hit = true
