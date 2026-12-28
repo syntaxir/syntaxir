@@ -1156,8 +1156,11 @@ var tsTarget = &Target{
 			return name
 		}
 		key := func() string { return strings.Join(a[:4], ", ") }
+		// The argument docOnly of memo.lookup and memo.store has no place in the library: the key of a rule
+		// that only a Document memoizes holds the bindings of its strings (DocumentParser.memoKey), which
+		// the comparison of keys tells apart by assignment.
 		entry := func(e, node, ok, end, silent, errs string) string {
-			return fmt.Sprintf("%s = this.memoPut(%s, newEntry(%s, %s, %s, %s, %s), %s);", lhs(e), key(), node, ok, end, silent, errs, a[9])
+			return fmt.Sprintf("%s = this.memoPut(%s, newEntry(%s, %s, %s, %s, %s));", lhs(e), key(), node, ok, end, silent, errs)
 		}
 		// absent prints an operation whose result is undefined where it has none as its two results.
 		absent := func(call string) string {
@@ -1244,7 +1247,7 @@ var tsTarget = &Target{
 			}
 			return fmt.Sprintf("%s = this.takeCarry(%s);\n%s = %s ? this.carry!.a : null;", lhs(took), a[0], lhs(dst[0]), took), true
 		case "memo.lookup":
-			s := fmt.Sprintf("%s = this.memoGet(%s, %s);", lhs(dst[0]), key(), a[4])
+			s := fmt.Sprintf("%s = this.memoGet(%s);", lhs(dst[0]), key())
 			if dst[1] != "_" {
 				s += fmt.Sprintf("\n%s = %s !== null;", lhs(dst[1]), dst[0])
 			}
