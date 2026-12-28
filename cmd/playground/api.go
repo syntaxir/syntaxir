@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/diagnostic"
 	"syntaxir.dev/sxir/internal/driver/entry"
 	gensrc "syntaxir.dev/sxir/internal/driver/generate"
 	"syntaxir.dev/sxir/internal/frontend/parser"
@@ -114,6 +115,9 @@ type syntaxError struct {
 	Expected []string `json:"expected,omitempty"`
 	Messages []string `json:"messages,omitempty"`
 	Message  string   `json:"message"`
+	// Repeats reports that the error is of the mistake of the first one (diagnostic.Repeats), so that
+	// the page shows one error for the two.
+	Repeats bool `json:"repeats,omitempty"`
 }
 
 type parseResult struct {
@@ -492,8 +496,9 @@ func runParse(req parseRequest) parseResult {
 		var one *value.SyntaxError
 		switch {
 		case errors.As(err, &list):
-			for _, e := range list {
+			for i, e := range list {
 				res.Errors = append(res.Errors, convertError(e))
+				res.Errors[i].Repeats = i > 0 && diagnostic.Repeats(list[0], e)
 			}
 			res.Recovered = res.Matched
 		case errors.As(err, &one):
