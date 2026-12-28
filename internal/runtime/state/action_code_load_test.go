@@ -85,7 +85,7 @@ func TestLoadActionRejectsEachCheck(t *testing.T) {
 			if bad {
 				in.B = 2
 			}
-			*x = actionExpr(in)
+			*x = actionExpr(bytecode.ActionInstr{Op: uint8(TAbove)}, in)
 		}, "invalid operand"},
 		{"boolean constant", func(x *bytecode.Action, bad bool) {
 			*x = actionExpr(bytecode.ActionInstr{Op: uint8(TConst)})

@@ -64,6 +64,7 @@ func TestActionCodeRoundTrip(t *testing.T) {
 	cases := codegentest.CorpusWithParsers(t)
 	type result struct {
 		actionExprs int
+		hulls       int
 		pools       [6]bool
 		err         string
 	}
@@ -110,6 +111,11 @@ func TestActionCodeRoundTrip(t *testing.T) {
 				return
 			}
 			t := &m.Actions[k]
+			for _, in := range t.Code {
+				if in.Op == uint8(state.THull) {
+					r.hulls++
+				}
+			}
 			for j, n := range []int{len(t.Consts), len(t.Names), len(t.Members), len(t.NodeTypes), len(t.Casts), len(t.Structs)} {
 				r.pools[j] = r.pools[j] || n > 0
 			}
@@ -117,19 +123,23 @@ func TestActionCodeRoundTrip(t *testing.T) {
 		r.actionExprs = len(m.Actions)
 		return
 	})
-	actionExprs := 0
+	actionExprs, hulls := 0, 0
 	var pools [6]bool
 	for _, r := range results {
 		if r.err != "" {
 			t.Error(r.err)
 		}
 		actionExprs += r.actionExprs
+		hulls += r.hulls
 		for j := range pools {
 			pools[j] = pools[j] || r.pools[j]
 		}
 	}
 	if actionExprs < 100 {
 		t.Fatalf("%d action expressions in the corpus", actionExprs)
+	}
+	if hulls < 100 {
+		t.Fatalf("%d HULL instructions in the corpus", hulls)
 	}
 	for j, ok := range pools {
 		if !ok {
@@ -333,6 +343,19 @@ func TestActionCodeValidation(t *testing.T) {
 				t.Fatal("first instruction is a return")
 			}
 		}, "does not end"},
+		{"elements of a list", func(m *bytecode.Module) {
+			// The list keeps the elements of a sequence register in place of those that ABOVE gathered.
+			for i := range m.Actions {
+				code := m.Actions[i].Code
+				for j := range code {
+					if code[j].Op == uint8(state.THull) {
+						code[j-1] = bytecode.ActionInstr{Op: uint8(state.TMoveS), Dst: code[j].A}
+						return
+					}
+				}
+			}
+			t.Fatal("no HULL in the action code")
+		}, "without an ABOVE"},
 		{"empty", func(m *bytecode.Module) {
 			m.Actions[0].Code = nil
 		}, "empty action code"},

@@ -350,7 +350,29 @@ func loadAction(t *ActionProgram, x *bytecode.Action, strs []string, vars int, t
 	default:
 		return fmt.Errorf("action code does not end with a return")
 	}
-	return checkActionLoops(t.Code)
+	if err := checkActionLoops(t.Code); err != nil {
+		return err
+	}
+	return checkActionHulls(t.Code)
+}
+
+// checkActionHulls checks that every list or tuple that code builds has elements of its own. THull
+// keeps the slice s[A] in the value it builds, and only TAbove makes a slice that nothing else holds:
+// TItems may give the slice of the list it reads, and TMoveS a slice that another register holds too.
+// So the instruction before a THull is the TAbove that writes its s[A], and no jump goes to the THull:
+// each run of a THull follows a run of its TAbove at once and takes a slice that no other THull takes.
+func checkActionHulls(code []ActionInstr) error {
+	for pc, in := range code {
+		switch {
+		case in.Op == THull:
+			if pc == 0 || code[pc-1].Op != TAbove || code[pc-1].Dst != in.A {
+				return fmt.Errorf("action HULL at %d without an ABOVE of its elements just before it", pc)
+			}
+		case actionOperands[in.Op][0] == oJump && code[in.Dst].Op == THull:
+			return fmt.Errorf("action jump from %d to the HULL at %d, past the ABOVE of its elements", pc, in.Dst)
+		}
+	}
+	return nil
 }
 
 // actionLoop is the body of a counted loop: from start to the TEndLoop at end.
