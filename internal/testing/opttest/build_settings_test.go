@@ -54,6 +54,24 @@ func TestBuildSettingsKeepTheEngines(t *testing.T) {
 // engine with its statistics, before and after an edit.
 func engineRuns(t *testing.T, c codegentest.Case, s pass.Settings) string {
 	t.Helper()
+	prog := compileCase(t, c, s)
+	var out []byte
+	for _, in := range c.Inputs {
+		for _, b := range enginesRun {
+			for _, run := range engineRun(prog, in, b) {
+				out = fmt.Appendf(out, "\n%q %v %s", in, b, run)
+			}
+		}
+	}
+	return string(out)
+}
+
+// enginesRun lists the engines whose results engineRuns returns.
+var enginesRun = []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative}
+
+// compileCase compiles the grammar of c under s.
+func compileCase(t *testing.T, c codegentest.Case, s pass.Settings) *engine.Program {
+	t.Helper()
 	g, err := compiletest.Parse(c.Src)
 	if err != nil {
 		t.Fatalf("%s: %v", c.Name, err)
@@ -62,30 +80,32 @@ func engineRuns(t *testing.T, c codegentest.Case, s pass.Settings) string {
 	if err != nil {
 		t.Fatalf("%s: %v", c.Name, err)
 	}
-	var out []byte
-	for _, in := range c.Inputs {
-		for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-			for _, recognize := range []bool{false, true} {
-				var units uint64
-				n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize, ComputeReport: &units})
-				out = fmt.Appendf(out, "\n%q %v recognize=%t: %s units=%d", in, b, recognize, codegentest.ResultJSON(n, err), units)
-			}
-			var units uint64
-			events := 0
-			n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, ComputeReport: &units, Trace: func(engine.TraceEvent) { events++ }})
-			out = fmt.Appendf(out, "\n%q %v traced: %s units=%d events=%d", in, b, codegentest.ResultJSON(n, err), units, events)
-			d, err := prog.NewDocumentWith("", in, engine.ParseOptions{Backend: b})
-			if err != nil {
-				out = fmt.Appendf(out, "\n%q %v document: %v", in, b, err)
-				continue
-			}
-			n, err = d.Parse()
-			out = fmt.Appendf(out, "\n%q %v document: %s %+v", in, b, codegentest.ResultJSON(n, err), d.Stats())
-			if err := d.Edit(0, 0, in); err == nil {
-				n, err := d.Parse()
-				out = fmt.Appendf(out, "\n%q %v document edited: %s %+v", in, b, codegentest.ResultJSON(n, err), d.Stats())
-			}
-		}
+	return prog
+}
+
+// engineRun returns what engineRuns records of one input on one engine: a line for each parse.
+func engineRun(prog *engine.Program, in string, b engine.Backend) []string {
+	var out []string
+	add := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
+	for _, recognize := range []bool{false, true} {
+		var units uint64
+		n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize, ComputeReport: &units})
+		add("recognize=%t: %s units=%d", recognize, codegentest.ResultJSON(n, err), units)
 	}
-	return string(out)
+	var units uint64
+	events := 0
+	n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, ComputeReport: &units, Trace: func(engine.TraceEvent) { events++ }})
+	add("traced: %s units=%d events=%d", codegentest.ResultJSON(n, err), units, events)
+	d, err := prog.NewDocumentWith("", in, engine.ParseOptions{Backend: b})
+	if err != nil {
+		add("document: %v", err)
+		return out
+	}
+	n, err = d.Parse()
+	add("document: %s %+v", codegentest.ResultJSON(n, err), d.Stats())
+	if err := d.Edit(0, 0, in); err == nil {
+		n, err := d.Parse()
+		add("document edited: %s %+v", codegentest.ResultJSON(n, err), d.Stats())
+	}
+	return out
 }

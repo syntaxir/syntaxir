@@ -124,19 +124,16 @@ rule pre = sp ("-" / [+~]) unary
 rule atom = sp ([0-9]+ / "(" unary sp ")")
 rule sp = [ ]*
 `, Inputs: []string{"1", "-1", " -1", "  ", "", "-", "~+-1", "( -1 )", "x"}},
-		{Name: "trivia rules with actions", Src: `rule main = (fail "a" / fail "b" / "x" / count "c" / constant "d" / way / ws "e" / "y" fail)* $$
+		{Name: "failing action of a trivia rule", Src: `rule main = (fail "a" / fail "b" / "x")* $$
+rule fail int = [ ]* => 1 / 0
+`, Inputs: []string{"", "x", "a", " b", "z"}},
+		{Name: "trivia rules with actions", Src: `rule main = (count "c" / constant "d" / way / ws "e" / "y" fail "a" / "x")* $$
 rule way int = ws "f" => 1 / 0
 rule fail int = [ ]* => 1 / 0
 rule count string = [ ]* => "k" + "l"
 rule constant string = [ ]* => "k"
 rule ws = [ ]*
-`, Inputs: []string{"", "x", "a", " a", "xx", "c", "xd", " e", "f", "xy", "z"}},
-		{Name: "trivia rules that count units", Src: `rule main = (count "c" / constant "d" / way / ws "e" / "x")* $$
-rule way int = ws "f" => 1 / 0
-rule count string = [ ]* => "k" + "l"
-rule constant string = [ ]* => "k"
-rule ws = [ ]*
-`, Inputs: []string{"", "x", "c", " d", "e  e", "x" + strings.Repeat(" ", 20) + "e", "f", " c", "z"}},
+`, Inputs: []string{"", "x", "c", " d", "e  e", "x" + strings.Repeat(" ", 20) + "e", "f", " c", "z", "y", "xy a"}},
 		{Name: "shared leading call", Src: `rule main = p:power (";" q:power)* $$
 rule power = pow / primary
 rule pow = l:primary ws op:"^" r:power
