@@ -88,6 +88,10 @@ The definition reads the grammar as written and uses no result of the classifier
 generator finds the same rules. `w = ("  " @error("pair"))*` is a threshold rule: its repetition repeats two
 characters under an attribute, so it is neither a scan site nor a run site, and no record covers it.
 
+(Amended 2026-12-28: a rule whose repetitions are all scan sites and run sites is covered by records also when one
+of them holds another, and also with a minimum above 0 where its walks build no list. Such a rule is no threshold
+rule. See [Amendment: Rules Covered by Records](#amendment-rules-covered-by-records).)
+
 ### Long Evaluations
 
 An evaluation of a threshold rule from a start `s` is **long** when one of these ends at `s + T` or later, with
@@ -435,3 +439,92 @@ The owner decided the questions of the proposal as recommended:
   Linear Given an Environment Bound already counts that factor.
 - A long evaluation is found by where a repetition ends. An evaluation whose lookahead examines far through
   literals alone is not long, and it costs a constant.
+
+## Amendment: Rules Covered by Records
+
+2026-12-28. This amendment narrows the threshold rules. The text above is kept as it was accepted; where it says
+which rules are threshold rules, or gives figures for a grammar whose rules are now covered, this section decides.
+
+**Reason.** The record gave entries to every rule that calls no rule and has a repetition inside the element of
+another, since the proof of the records asked of the element of a run site that it has no repetition without an
+upper bound. The proof does not need that: the records of the inner repetition bound what one iteration of the outer
+one costs again, and so on outward
+([Lemma 9](../../../spec/proofs/run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites proof). An entry for
+such a rule buys nothing for the bound, and costs the isolation of the call, the test for long, the store and the
+start table. The first builds of the policy ran up to 29% more instructions for the recognition of CSV, whose only
+threshold rule was of this kind.
+
+**Definition.** A threshold rule is a rule that calls no rule, whose body has a repetition without an upper bound, a
+`#recover` or is an Operators Rule, and that is not covered by records. A rule is **covered by records** when
+
+- it reads and binds no variable, it has no action, inline action or predicate, and its body has no `#recover` and no
+  `#stream` and is no Operators Rule; and
+- each repetition without an upper bound in its body, at any depth, is a scan site or a run site, and each of the run
+  sites has a minimum of 0 or stands in the expression of an `#atomic`, a discard or a lookahead with no capture
+  between, so that its walks build no list.
+
+The definition reads the body of the rule and the numbering of the sites, no caller and no result of the classifier.
+It is stated in [Rules Covered by Records](../../../spec/runtime/parsing.md#rules-covered-by-records). A repetition
+that no iteration and no recursion reaches is no run site unless its rule is a pure scan rule, so a rule that has
+one is a threshold rule still, unless the repetition is a scan site.
+
+**Threshold rules of the corpus grammars under this definition.**
+
+| Grammar | Threshold rules | Why |
+|:--|:--|:--|
+| JSON, CSV, XML, TypeScript, CEL | None | |
+| Go | `ws`, `sp`, `dirNum`, `dirUint` | Predicates |
+| Python | `ws` | Reads a variable |
+| Python | `hex_lit`, `oct_lit`, `bin_lit` | A minimum of 1 and a list |
+| YAML | `s_indent`, `s_flow_line_prefix` | Read a variable |
+| CUE | `g_interp_open`, `gs_quote` | Read a variable |
+| DuckDB | `quoted_ident` | A minimum of 1 and a list |
+
+No longer threshold rules are the `field` of CSV, `char_data`, `comment_text`, `cdata` and `pi_data` of XML, `ws`,
+`sp` and `rawTemplateCharacters` of TypeScript, `ws` of CEL, `raw_str_body` and `raw_bytes_body` of Python,
+`nb_single_one_line` of YAML, and `sq_cont` and `u_string` of DuckDB.
+
+**(R4′).** The property holds of the threshold rules by their entries, as above, and of the covered rules by the
+records of their sites. All but at most `N` of the evaluations of a covered rule from one start cost at most a
+constant `D`, and each of the `N` costs at most a constant times the first evaluation there without records. `N` and
+`D` depend only on the rule. The proof reads the starts of both kinds of rule alike.
+
+**Compute units.** A covered rule counts the units that it counts without the policy, on every backend alike, since
+the records and their units are part of the language. Compared with entries for the same rule the units can be
+higher, where a call would have taken an entry: at most `N` evaluations from each start walk again, and each other
+evaluation there counts at most a constant.
+
+**Memory.** A covered rule has no entry and marks no start. A grammar with no threshold rule has no start table, so
+the `Memory` count and the allocations of its parses are those without the policy. The CSV grammar is one: figures
+that this record gives for CSV under the policy are of the definition before this amendment.
+
+**Unchanged.** Results, errors, expectations and the classes that the classifier reports. In a Document the covered
+rules are memoized at every call, as before. The policy itself, the test for long, the start table and the keys are
+unchanged for the rules that remain.
+
+**Measured.** In `e = "(" e? (r ")")?` on `(` k times and 4k characters that `r` matches, every level of the nest
+calls `r` at one start. The least `Compute` limit under which the parse completes, for each character, without the
+policy:
+
+| `r` | k = 100 | k = 200 | k = 400 |
+|:--|--:|--:|--:|
+| `field` of the CSV grammar, covered | 6.65 | 6.65 | 6.66 |
+| `([a-y]+ / "-" [a-y])*`, covered | 5.41 | 5.40 | 5.40 |
+| `(([a-y]+ / "-" [a-y])+) #atomic`, covered | 5.79 | 5.79 | 5.80 |
+| `("a" / "-")+`, a threshold rule: a minimum of 1 and a list | 82.2 | 162.2 | 322.2 |
+| The same, recognized without values | 5.60 | 5.60 | 5.60 |
+
+The fourth row is what an entry is for. The classifier does not call that grammar Linear today.
+
+**Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
+rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
+repetition from being a run site, and rules with predicates or variables keep their entries, so the wider class is
+taken for the rules that it does cover. The scan-only rules of the classifier are not widened. Two others were
+considered:
+
+- *Rules that are called a bounded number of times from one start.* They need no entry either. The test follows the
+  callers, the repetitions and the end of the input, and depends on which calls the memo answers, and on the corpus it
+  adds no rule that the definition above does not cover.
+- *Predicates and actions that copy nothing.* `len($d) < 4` costs a constant, so a rule with it could be covered. The
+  proof for covered rules uses that nothing but the position decides what an evaluation does; a capture that a
+  predicate reads needs its own argument, which is left open.
