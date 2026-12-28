@@ -61,6 +61,15 @@ type param struct {
 	// of a bounded list has an elem that is never bounded, since it is anything that the list can
 	// hold, so large tells whether what the list reads is bounded.
 	large bool
+	// lam is the lambda of the parameter, parts are the matches whose values an element can be, when
+	// they are known, and calls the values of calls on a recursion with the rule that the parts of
+	// the list hold, for heldCalls when elems are not known.
+	lam   *core.Lambda
+	parts []valuePart
+	calls []sizeKey
+	// step is set for the element of a fold over a bounded list that holds no value twice, so that
+	// each step reads another value (see stepReads).
+	step bool
 	// reshaped is set when a value of the parameter can include a value that the view reshapes
 	// (reshapedValue).
 	reshaped bool
@@ -83,15 +92,22 @@ type content struct {
 	unbounded bool           // larger than a constant of the grammar, other than through variables
 	vars      bool           // the value of a variable
 	rec       map[string]int // captures that hold a call on a recursion with the rule, with counts
-	// held are the captures of rec whose values hold the value of the rule in turn (see feeds), so
-	// that holding one twice in the value of the rule doubles it on each level of the recursion.
-	held  map[string]int
+	// held are the calls on a recursion with the rule whose values the value holds and which hold
+	// the value of the rule in turn (see feeds), so that holding one twice in the value of the rule
+	// doubles it on each level of the recursion.
+	held heldReads
+	// reads are the calls on a recursion with the rule whose input the value covers: the calls of
+	// held, and those in a node whose text it holds or in a list that it holds the elements of.
+	reads heldReads
 	acc   map[string]int // fold accumulators, with counts
 	outer bool           // from outside a lambda that repeats, and unbounded
 	look  bool           // can hold a capture made in a positive lookahead
 	// sum is the largest degree of the sum of the sizes of the elements of a list that is not
 	// bounded, over the evaluations of its lambda, that the value can hold one of.
 	sum int
+	// level is the degree of the size that one level of the recursion adds to the value that a copy
+	// builds, when it can add up to more than the input over the levels, or 0.
+	level int
 }
 
 // bounded reports whether the value is bounded in size by a constant of the grammar.
@@ -111,12 +127,7 @@ func (c *content) add(d content) {
 		}
 		c.rec[n] += v
 	}
-	for n, v := range d.held {
-		if c.held == nil {
-			c.held = map[string]int{}
-		}
-		c.held[n] += v
-	}
+	c.held, c.reads = c.held.plus(d.held), c.reads.plus(d.reads)
 	for n, v := range d.acc {
 		if c.acc == nil {
 			c.acc = map[string]int{}
@@ -129,14 +140,16 @@ func (c *content) add(d content) {
 func (c content) join(d content) content {
 	j := content{unbounded: c.unbounded || d.unbounded, vars: c.vars || d.vars, outer: c.outer || d.outer, look: c.look || d.look,
 		sum: max(c.sum, d.sum)}
-	j.rec, j.held, j.acc = maxCounts(c.rec, d.rec), maxCounts(c.held, d.held), maxCounts(c.acc, d.acc)
+	j.rec, j.held, j.acc = maxCounts(c.rec, d.rec), c.held.join(d.held), maxCounts(c.acc, d.acc)
+	j.reads = c.reads.join(d.reads)
 	return j
 }
 
 // atMostTwo caps the counts of c at 2: a count only says whether a part is copied more than once.
 func (c content) atMostTwo() content {
-	c.rec, c.held, c.acc = maxCounts(c.rec, nil), maxCounts(c.held, nil), maxCounts(c.acc, nil)
-	for _, m := range []map[string]int{c.rec, c.held, c.acc} {
+	c.rec, c.held, c.acc = maxCounts(c.rec, nil), c.held.atMostTwo(), maxCounts(c.acc, nil)
+	c.reads = c.reads.atMostTwo()
+	for _, m := range []map[string]int{c.rec, c.acc} {
 		for n, v := range m {
 			m[n] = min(v, 2)
 		}
@@ -146,7 +159,7 @@ func (c content) atMostTwo() content {
 
 func (c content) equal(d content) bool {
 	return c.unbounded == d.unbounded && c.vars == d.vars && c.outer == d.outer && c.look == d.look && c.sum == d.sum &&
-		maps.Equal(c.rec, d.rec) && maps.Equal(c.held, d.held) && maps.Equal(c.acc, d.acc)
+		maps.Equal(c.rec, d.rec) && maps.Equal(c.held, d.held) && maps.Equal(c.reads, d.reads) && maps.Equal(c.acc, d.acc)
 }
 
 // maxCounts returns a new map with the larger count of each name in a or b, or nil for none.
@@ -209,6 +222,7 @@ func (k *classifier) walkPredicate(n core.Node, c wctx) {
 		k.walkAction(n.Action, tc)
 	case *core.BindNode:
 		k.binds = append(k.binds, &binding{rule: c.rule, n: n, c: c})
+		tc.value = k.heldVar(n.Var)
 		k.walkAction(n.Action, tc)
 	}
 }
@@ -220,7 +234,7 @@ func (k *classifier) walkAction(t core.ActionExpr, tc actionCtx) {
 	k.control.Poll()
 	switch t := t.(type) {
 	case *core.Member:
-		k.walkAction(t.X, tc.part(false))
+		k.walkProjected(t, t.X, tc)
 	case *core.Cast:
 		k.walkAction(t.X, tc)
 		k.castVisits(t, tc)
@@ -243,6 +257,11 @@ func (k *classifier) walkAction(t core.ActionExpr, tc actionCtx) {
 			for _, x := range k.joined(t, nil) {
 				k.walkAction(x, tc)
 			}
+			return
+		}
+		if t.Op == "[]" {
+			k.walkProjected(t, t.L, tc)
+			k.walkAction(t.R, tc.part(false))
 			return
 		}
 		// A comparison or an arithmetic operation builds an int or a Boolean, which holds none of
@@ -421,7 +440,7 @@ func (k *classifier) lambdaCtx(call *core.Builtin, i int, lam *core.Lambda, tc a
 	}
 	ld := shapeDegs(listShape)
 	for j, n := range lam.Params {
-		p := param{}
+		p := param{lam: lam}
 		if fold && j == 0 {
 			p.reshaped = k.reshapedValue(call, tc)
 			p.acc = !bounded
@@ -435,6 +454,17 @@ func (k *classifier) lambdaCtx(call *core.Builtin, i int, lam *core.Lambda, tc a
 			p.reshaped = listArg != nil && k.reshapedValue(listArg, tc)
 			p.look = listArg != nil && k.inLook(listArg, tc)
 			p.shape = listShape.elem()
+			if listArg != nil {
+				p.parts = k.elemParts(listArg, partBase{lam: lam, name: n}, tc)
+			}
+			if fold && bounded && !k.repeatsRead(listArg, tc) {
+				p.step = true
+				base := partBase{lam: lam, name: n}
+				p.elem.held, p.elem.reads = p.elem.held.ofStep(base), p.elem.reads.ofStep(base)
+				for i := range p.parts {
+					p.parts[i].path = thisStep
+				}
+			}
 			if !bounded {
 				// The lambda takes each element once in each of its runs.
 				p.sum = addDeg(runs, ld[0])
@@ -473,6 +503,7 @@ func (k *classifier) lambdaCtx(call *core.Builtin, i int, lam *core.Lambda, tc a
 					delete(body.acc, n)
 				}
 			}
+			body.held, body.reads = body.held.afterStep(lam), body.reads.afterStep(lam)
 			next := acc.elem.join(body.atMostTwo())
 			if next.equal(acc.elem) {
 				break
@@ -583,6 +614,9 @@ type sizeMode uint8
 const (
 	textSize sizeMode = iota
 	listSize
+	// partSize stands for any part of a value, in either measure: what an index or a member that is
+	// not a known capture can take from it. Only the values that a value holds are followed in it.
+	partSize
 )
 
 // sizeOf describes what the size of the value of t, measured in mode, can depend on.
@@ -594,6 +628,9 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 				c.acc = map[string]int{name: 1}
 			}
 			c.add(p.elem)
+			if parts, ok := k.partsOf(t, tc); ok {
+				c.held, c.reads = k.readsOf(parts, tc, mode), k.coveredBy(parts, tc)
+			}
 			c.sum = max(c.sum, p.sum)
 			c.outer = c.outer || tc.repeat && p.outside && p.large
 			c.unbounded = true
@@ -610,6 +647,10 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 		}
 		for _, e := range exprs {
 			c.add(k.exprSize(e, tc, mode, "$"+name))
+		}
+		if parts, ok := k.partsOf(t, tc); ok {
+			held, reads := k.readsOf(parts, tc, mode), k.coveredBy(parts, tc)
+			c.held, c.reads = k.othersOf(c.held, reads, tc.rule).plus(held), k.othersOf(c.reads, reads, tc.rule).plus(reads)
 		}
 		// A capture in a lookahead whose size is not bounded holds input that the match does not
 		// consume.
@@ -633,7 +674,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 	case *core.Member:
 		exprs, param, ok := k.actionExprs(t, tc)
 		if !ok {
-			return k.sizeOfAny(t, tc)
+			return k.sizeOfPart(t, tc, mode)
 		}
 		name := "$" + strings.TrimPrefix(t.Name, "$")
 		if len(exprs) == 0 {
@@ -641,6 +682,10 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 		}
 		for _, e := range exprs {
 			c.add(k.exprSize(e, tc, mode, name))
+		}
+		if parts, ok := k.partsOf(t, tc); ok {
+			held, reads := k.readsOf(parts, tc, mode), k.coveredBy(parts, tc)
+			c.held, c.reads = k.othersOf(c.held, reads, tc.rule).plus(held), k.othersOf(c.reads, reads, tc.rule).plus(reads)
 		}
 		// The member can be a capture in a lookahead of the value it is taken from, or a part of
 		// a value captured in one.
@@ -657,7 +702,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 			// An int or a Boolean.
 		default:
 			// An element of a list, as x[i], can hold anything that the list can.
-			return k.sizeOfAny(t, tc)
+			return k.sizeOfPart(t, tc, mode)
 		}
 	case *core.Builtin:
 		switch t.Func {
@@ -729,8 +774,23 @@ var varReadsOn = true
 // the binding, so that a call on a recursion with it is a call on a recursion with that rule.
 func (k *classifier) varSize(v string, tc actionCtx, mode sizeMode) content {
 	c := content{vars: true}
+	k.eachBinding(v, tc, func(b varBind) {
+		d := k.sizeOf(b.n.Action, actionCtx{rule: b.rule}, mode)
+		if tc.pred == core.Node(b.n) && !k.inRepetition(b.n, b.rule) {
+			// A binding outside a repetition binds once for each match of its rule, so what it reads of
+			// its variable holds no value of a call of this match that it bound itself.
+			d.held = nil
+		}
+		c.add(d)
+	})
+	return c
+}
+
+// eachBinding calls f with each binding of the variable v that can reach a read of it in the rule
+// of tc, unless a read of v is being followed.
+func (k *classifier) eachBinding(v string, tc actionCtx, f func(b varBind)) {
 	if !varReadsOn || k.readingVars[v] {
-		return c
+		return
 	}
 	if k.readingVars == nil {
 		k.readingVars = map[string]bool{}
@@ -741,9 +801,8 @@ func (k *classifier) varSize(v string, tc actionCtx, mode sizeMode) content {
 		if from, to := k.holder(b.rule), k.holder(tc.rule); from != to && !k.reachable(from)[to] && !k.reachable(b.rule)[tc.rule] {
 			continue
 		}
-		c.add(k.sizeOf(b.n.Action, actionCtx{rule: b.rule}, mode))
+		f(b)
 	}
-	return c
 }
 
 // holder returns the rule as written that holds rule: the rule itself, or the rule that holds the
@@ -753,6 +812,16 @@ func (k *classifier) holder(rule string) string {
 		return h
 	}
 	return rule
+}
+
+// sizeOfPart is sizeOfAny for an index or a member. Where the matches whose value it can be are
+// known, it holds what their values hold in mode: the text of a node holds only input.
+func (k *classifier) sizeOfPart(t core.ActionExpr, tc actionCtx, mode sizeMode) content {
+	c := k.sizeOfAny(t, tc)
+	if parts, ok := k.partsOf(t, tc); ok {
+		c.held = k.readsOf(parts, tc, mode)
+	}
+	return c
 }
 
 // sizeOfAny describes the size of the value of t without looking at how it is built: anything
@@ -800,6 +869,7 @@ func (k *classifier) sizeOfAny(t core.ActionExpr, tc actionCtx) content {
 		c.unbounded = true
 		c.outer = tc.repeat && outer
 	}
+	c.held, c.reads = k.partReads(t, tc, false), k.partReads(t, tc, true)
 	return c
 }
 
@@ -981,14 +1051,14 @@ func (k *classifier) exprSize(n core.Node, tc actionCtx, mode sizeMode, name str
 	c := content{unbounded: !k.boundedOf(n) || look, look: look}
 	if k.onRecursion(tc.rule, callee) && k.includes(callee, mode) {
 		c.rec = map[string]int{name: 1}
-		if k.feeds(callee, mode, tc.rule) {
-			c.held = map[string]int{name: 1}
-		}
 	}
 	// The value of a call holds what the variables that its rule reads hold.
 	for _, v := range k.vars[callee] {
 		d := k.varSize(v, actionCtx{rule: callee}, mode)
 		d.vars, d.unbounded = false, false
+		if !k.heldVar(v) {
+			d.held = nil
+		}
 		c.add(d)
 	}
 	return c
@@ -1074,7 +1144,7 @@ func (k *classifier) operandValue(rule, name string, mode sizeMode) (c content, 
 	if name == "value" {
 		return k.foldedValue(r.Body.(*core.OperatorsRule), rule, mode, n), true
 	}
-	return content{unbounded: true, rec: map[string]int{n: 1}, held: map[string]int{n: 1}}, true
+	return content{unbounded: true, rec: map[string]int{n: 1}, held: readOf(heldKey{operand: n}, n)}, true
 }
 
 // foldedValue describes the size, measured in mode, of the folded value of the Operators Rule ops
@@ -1089,6 +1159,7 @@ func (k *classifier) foldedValue(ops *core.OperatorsRule, rule string, mode size
 			parts.add(k.sizeOf(o.Action, tc, mode))
 		} else {
 			parts.add(k.exprSize(o.Body, tc, mode, name))
+			parts.held = parts.held.plus(k.readsOf([]valuePart{{n: o.Body, name: name}}, tc, mode))
 		}
 	}
 	for _, op := range ops.Ops {
@@ -1104,8 +1175,11 @@ func (k *classifier) foldedValue(ops *core.OperatorsRule, rule string, mode size
 	if hasOtherThanOperands(parts.rec) {
 		c.rec = map[string]int{name: 1}
 	}
-	if hasOtherThanOperands(parts.held) {
-		c.held = map[string]int{name: 1}
+	for h := range parts.held {
+		if h.operand != "$lhs" && h.operand != "$rhs" {
+			c.held = readOf(heldKey{operand: name}, name)
+			break
+		}
 	}
 	return c
 }
@@ -1134,7 +1208,11 @@ type sizeKey struct {
 // copyChecked checks a copying operation (condition 4) and records it as a scanning source when an
 // operand can be larger than a constant of the grammar.
 func (k *classifier) copyChecked(t core.ActionExpr, pos ast.Pos, tc actionCtx) {
-	k.copied(t, pos, tc, k.sizeOf(t, tc, textSize))
+	c := k.sizeOf(t, tc, textSize)
+	if len(c.rec) > 0 {
+		c.level = k.levelDegree(t, c, tc)
+	}
+	k.copied(t, pos, tc, c)
 }
 
 // copied checks the copying operation t, which copies a value of the size all.
@@ -1163,7 +1241,7 @@ func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all 
 	// A copy that the value of the rule holds and that holds the value of a call on the recursion
 	// more than once, where that value holds the value of the rule in turn, makes the value of
 	// each level at least twice the value of the level inside it, and the copy costs that size.
-	_, held := worst(all.held)
+	heldName, held := k.worstRead(all.held, tc.rule)
 	doubles := held > 1 && tc.value
 	if all.sum >= unknownDeg {
 		k.reason(tc.rule, pos, "%s at %s %s, for each element, a value whose size the classifier does not bound",
@@ -1192,13 +1270,24 @@ func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all 
 		// A copy of the value of a call on the recursion costs its size, which adds up over the
 		// levels of the recursion to at most its size degree plus one, however many times it is
 		// copied, unless the copies double the value itself (below).
-		k.cause(CauseSelfGrowingValue, ClassPoly, 2, tc.rule, pos, "%s: %s at %s %s %s, which holds a call on a recursion with rule %s%s",
-			degreeText(ClassPoly, 2), text, at(tc.rule, pos), verb, n, tc.rule, times(count))
+		degree := 2
+		if all.level >= unknownDeg {
+			k.reason(tc.rule, pos, "%s at %s %s, on each level of a recursion, a value whose size the classifier does not bound",
+				text, at(tc.rule, pos), verb)
+		} else if all.level > 0 {
+			// The copies of what each level adds add up to one degree more, and to two when the value
+			// of the rule holds the copy and that holds the value of the level inside it.
+			degree = max(degree, all.level+1)
+			if held > 0 && tc.value {
+				degree = max(degree, all.level+2)
+			}
+		}
+		k.cause(CauseSelfGrowingValue, ClassPoly, degree, tc.rule, pos, "%s: %s at %s %s %s, which holds a call on a recursion with rule %s%s",
+			degreeText(ClassPoly, degree), text, at(tc.rule, pos), verb, n, tc.rule, times(count))
 	}
 	if doubles {
-		n, count := worst(all.held)
 		k.cause(CauseSelfGrowingValue, ClassExp, 0, tc.rule, pos, "%s: %s at %s copies %s%s into the value of rule %s, and %s holds a call on a recursion whose value holds the value of rule %s, so the value can double on each level of the recursion",
-			degreeText(ClassExp, 0), text, at(tc.rule, pos), n, times(count), tc.rule, n, tc.rule)
+			degreeText(ClassExp, 0), text, at(tc.rule, pos), heldName, times(held), tc.rule, heldName, tc.rule)
 	}
 	if all.outer {
 		k.reason(tc.rule, pos, "%s at %s %s, for each element, a value from outside its lambda that is not bounded by a constant",
