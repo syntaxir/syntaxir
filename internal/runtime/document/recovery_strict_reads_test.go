@@ -143,7 +143,7 @@ const skipText = "zz;-?;+abcdefgh%;"
 
 // TestDocumentRecoveryReadsKeepStrictLag checks that the reads of a recovery pass do not keep a strict
 // entry from lagging. Every parse but the last follows an edit of the ";" at 16, after which the strict
-// pass finds a at 6 and only the recovery pass reads k at 7. After more than 128 such edits an edit of
+// pass finds item at 6 and only the recovery pass reads k at 7. After more than 128 such edits an edit of
 // the "+" drops a, and the strict pass evaluates k again, as a Document with recovery off does: the
 // strict passes of the two count the same units, and their memos hold the same entries, seen at the
 // same parses, in no more memory with recovery on. The mutant whose reads apply the edits in place finds
@@ -211,10 +211,12 @@ func TestDocumentRecoveryReadsKeepStrictMemory(t *testing.T) {
 }
 
 // TestDocumentRecoveryTransitionCost pins what the edit that makes a valid text invalid costs after
-// earlier edits with a parse each. The recovery pass evaluates line on every line and reads word from
-// the strict memo while its entries are within 128 edits. The strict passes before it resumed the run of
-// lines, which finds no entry of the iterations it keeps, so with one more edit the entries of every
-// untouched line lag and the recovery pass evaluates word there too.
+// earlier edits with a parse each. The recovery pass evaluates line on every line and at the end of the
+// text, where the repetition ends, and reads word from the strict memo while its entries are within 128
+// edits. The strict passes before it resumed the run of lines, which finds no entry of the iterations it
+// keeps, and answered the call at the end of the text with the entry of line, so with one more edit the
+// entries of word at all these positions but the last line lag and the recovery pass evaluates word
+// there too.
 func TestDocumentRecoveryTransitionCost(t *testing.T) {
 	t.Parallel()
 	const lines = 300
@@ -234,10 +236,11 @@ func TestDocumentRecoveryTransitionCost(t *testing.T) {
 			c.edit(t, last, last+1, "1")
 			c.parse(t)
 			c.checkBound(t)
-			evaluated, hits := 1+lines, lines // main and every line; word from the strict memo
+			const calls = lines + 1           // of line, and of word in it: the last is at the end of the text
+			evaluated, hits := 1+calls, calls // main and every line; word from the strict memo
 			if edits > state.PendingEditLimit {
 				// The strict pass has just stored the failure of word on the last line.
-				evaluated, hits = evaluated+lines-1, 1
+				evaluated, hits = evaluated+calls-1, 1
 			}
 			if s := c.on.Stats().Recovery; s.Evaluated != evaluated || s.MemoHits != hits {
 				t.Errorf("%s: after %d edits the recovery pass counted %+v; want %d evaluations and %d results of the memos", b, edits, s, evaluated, hits)
@@ -246,28 +249,31 @@ func TestDocumentRecoveryTransitionCost(t *testing.T) {
 	}
 }
 
-// TestDocumentRecoveryPartlyLaggingEntries checks a recovery pass that finds the strict entry of a rule,
-// a at 6, while the entry of the rule that it calls, k at 7, lags: a is answered without the store of k,
-// so the skip evaluates k inside its lookahead and again outside. The parse keeps its result, the units
-// of its strict pass and the bound of one evaluation in each lookahead state.
+// TestDocumentRecoveryPartlyLaggingEntries checks a recovery pass after a strict pass that found the
+// entry of a rule, a at 6, while the entry of the rule that it calls, k at 7, lags: no evaluation of a
+// stores k, so the skip evaluates k inside its lookahead and again outside. An edit at 16 before each
+// parse drops the results of item and stmt at 6, which read the character there, and not that of a, so
+// the strict pass looks a up. The parse keeps its result, the units of its strict pass and the bound of
+// one evaluation in each lookahead state.
 func TestDocumentRecoveryPartlyLaggingEntries(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, skipGrammar)
-	text := skipText + strings.Repeat("yy;", 50)
+	text := "zz;-?;+abcdefgh!%;" + strings.Repeat("yy;", 50)
 	far := len(text) - 2
 	for _, b := range docBackends {
 		c := newRecoveryPair(t, prog, text, docRecovering(b, state.Tuning{}), 0)
 		c.parse(t)
 		c.checkBound(t)
-		for i := 0; i < 100; i++ {
+		for i := 0; i < 99; i++ {
 			c.edit(t, far, far+1, string(rune('a'+i%2)))
 		}
+		c.edit(t, 16, 17, "%")
 		c.parse(t)
 		c.checkBound(t)
 		for i := 0; i < 99; i++ {
 			c.edit(t, far, far+1, string(rune('c'+i%2)))
 		}
-		c.edit(t, 16, 17, ";")
+		c.edit(t, 16, 17, "%")
 		c.parse(t)
 		c.checkBound(t)
 		if in, out, a := c.evals[evalKey("k", 7, true)], c.evals[evalKey("k", 7, false)], c.evals[evalKey("a", 6, false)]; in != 1 || out != 1 || a != 0 {
@@ -319,11 +325,13 @@ rule w = [a-z]+`)
 
 // growthGrammar has two leaders at one position, s and r: each step of s grows r again, whose steps hold
 // the value of big or that of alias, which is the same node. s and r reach a #recover, so the recovery
-// pass evaluates them, and reads big and alias from the strict memo.
+// pass evaluates them, and reads big and alias from the strict memo. Results of a growth in a Document
+// are equal only when they examined the same range, so each step of r first reads the rest of the text.
 const growthGrammar = `rule main = head s $$
 rule head = ("a"* ":") #recover(skip=[^:]* ":")
 rule s = r "!" / s "q" u? / alias
-rule r = r ("q" / "r") / s "t" / s / big
+rule r = rest "?" / r ("q" / "r") / s "t" / s / big
+rule rest = .+
 rule u = "!" #recover(skip="?")
 rule alias = big
 rule big = item+
