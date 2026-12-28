@@ -1071,7 +1071,8 @@ export class SyntaxErrors extends Error {
 
 /**
  * TruncatedSyntaxErrors is the incomplete result of a stream with a positive diagnosticLimit that
- * recovered from more errors than the limit: errors holds the latest ones, in the order they occurred.
+ * recovered from more errors than the limit: errors holds the syntax error that started the recovery,
+ * first, and the latest of the others, in the order they occurred.
  * total counts every recovered error and dropped those left out; with countsSaturated set both stopped
  * at Number.MAX_SAFE_INTEGER and are lower bounds, while errors stays exact. It is SyntaxErrors, so
  * a caller that handles the recovered errors handles the retained ones.
@@ -1649,8 +1650,8 @@ export interface StreamOptions extends ParseOptions {
    */
   diagnostic?: ((e: SyntaxError) => Error | null | void) | null;
   /**
-   * Retains only the latest diagnosticLimit recovered errors for the result of the stream when positive;
-   * zero retains every error. When errors are left out, the stream ends with TruncatedSyntaxErrors
+   * Retains at most diagnosticLimit recovered errors for the result of the stream when positive: the syntax
+   * error that started the recovery and the latest of the others; zero retains every error. When errors are left out, the stream ends with TruncatedSyntaxErrors
    * instead of SyntaxErrors.
    */
   diagnosticLimit?: number;
@@ -9067,7 +9068,10 @@ export class StreamParser extends Parser {
     }
     const tail = this.tail;
     if (tail !== null) {
-      const dropped = tail.add(e);
+      // The recovery pass reports the strict pass's error by the object that it was given.
+      let dropped: SyntaxError | null = null;
+      if (e === this.strictError) tail.addStrict(e);
+      else dropped = tail.add(e);
       // The tail counts the errors it retains: memo entries may still hold the error, which their
       // count keeps (memoHeld), and the tail returns only its own count of one it no longer retains.
       const c = this.memControl;
@@ -9201,10 +9205,12 @@ export class StreamParser extends Parser {
   }
 }
 
-// DiagnosticTail retains the latest limit recovered errors of a stream, in a ring, and counts them all;
-// the counts saturate at Number.MAX_SAFE_INTEGER.
+// DiagnosticTail retains limit recovered errors of a stream and counts them all: the strict pass's error,
+// which the recovery pass reports first and which is never dropped, and the latest of the others, in a ring.
+// The counts saturate at Number.MAX_SAFE_INTEGER.
 class DiagnosticTail {
   private readonly limit: number;
+  private strict: SyntaxError | null = null;
   private readonly errors: SyntaxError[] = [];
   private head = 0;
   private total = 0;
@@ -9216,30 +9222,45 @@ class DiagnosticTail {
     this.limit = limit;
   }
 
-  // add retains e, and returns the error it no longer retains for it, or null.
-  add(e: SyntaxError): SyntaxError | null {
+  // addStrict retains the strict pass's error e, before any other error.
+  addStrict(e: SyntaxError): void {
+    this.strict = e;
+    this.count();
+  }
+
+  // count counts an error in total.
+  private count(): void {
     if (this.total === Number.MAX_SAFE_INTEGER) this.countsSaturated = true;
     else this.total++;
-    if (this.errors.length < this.limit) {
+  }
+
+  // add retains e, and returns the error it no longer retains for it, or null; that is e itself when the
+  // strict pass's error takes the only place.
+  add(e: SyntaxError): SyntaxError | null {
+    this.count();
+    const room = this.strict === null ? this.limit : this.limit - 1;
+    if (this.errors.length < room) {
       this.errors.push(e);
       return null;
     }
     this.truncated = true;
     if (this.dropped === Number.MAX_SAFE_INTEGER) this.countsSaturated = true;
     else this.dropped++;
+    if (room === 0) return e;
     const out = this.errors[this.head]!;
     this.errors[this.head] = e;
     this.head++;
-    if (this.head === this.limit) this.head = 0;
+    if (this.head === room) this.head = 0;
     return out;
   }
 
   // result returns the retained errors in order: null for none, SyntaxErrors when none was left out,
   // and TruncatedSyntaxErrors otherwise.
   result(): SyntaxErrors | null {
-    if (this.errors.length === 0) return null;
-    if (!this.truncated) return new SyntaxErrors(this.errors.slice());
-    const ordered = [...this.errors.slice(this.head), ...this.errors.slice(0, this.head)];
+    const lead = this.strict === null ? [] : [this.strict];
+    const ordered = [...lead, ...this.errors.slice(this.head), ...this.errors.slice(0, this.head)];
+    if (ordered.length === 0) return null;
+    if (!this.truncated) return new SyntaxErrors(ordered);
     return new TruncatedSyntaxErrors(ordered, this.total, this.dropped, this.countsSaturated);
   }
 }
