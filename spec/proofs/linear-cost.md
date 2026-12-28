@@ -272,28 +272,29 @@ degrees of an element taken by index from a reshaped capture included (step 7
 of [Open Steps](#open-steps)).
 
 **Cost.** By [Cost](../runtime/parsing.md#cost), the cost of a parse is
-$C = C_{\mathrm{body}} + C_{\mathrm{in}} + C_{\mathrm{it}} + C_{\mathrm{val}}$:
-the rule bodies evaluated with each growth step counted, the input that
-terminals, repetitions of character classes and lookaheads examine, the
-iterations of repetitions and the operators applied, and the size of the
-values that actions and predicates build, with the strings whose length `len`
-measures. This proof counts in $C_{\mathrm{val}}$ also the operands that a
-comparison of strings examines and one for each element that `map`, `filter`,
-`foldl` or `foldr` visits, whether or not the call keeps anything of the element:
-it reads each call of these functions as a
-[copying operation](../runtime/parsing.md#conditions-for-linear-cost) of the list
-that it visits, so condition 4 applies to that list, and condition 2 to the call
-where the list is not bounded. A step of a rule body includes the
-calls it makes, so $C_{\mathrm{body}}$ counts each call: a constant, and the
-lookup of its key, which costs in proportion to the size of the key
-([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The call
-pays for its key whatever the lookup compares, and walking, comparing, hashing
-and storing in the memo charge no further unit ([Cost](../runtime/parsing.md#cost)).
-In every parse $C$ counts these and nothing else of a lookup. What a
-[Document](../runtime/documents.md) parse does beyond them, at a lookup or
-elsewhere, is no part of $C$: Lemma 12 counts it as **Document units**, apart
-from the extra units of decoding the characters of its text, which the corollary
-of Lemma 12 counts with $C$.
+$C = C_{\mathrm{body}} + C_{\mathrm{in}} + C_{\mathrm{it}} + C_{\mathrm{val}}$: the rule
+bodies evaluated with each growth step counted, the input that terminals, repetitions of
+character classes and lookaheads examine, the iterations of repetitions and the operators
+applied, and the size of the values that actions and predicates build, with the strings whose
+length `len` measures. This proof counts in $C_{\mathrm{val}}$ also the operands that a
+comparison of strings examines and one for each element that an operation **visits**, whether
+or not the operation keeps anything of the element. The operations that visit a list are
+`map`, `filter`, `foldl` and `foldr`, and a cast whose Type has a list type in it, which
+checks each element of the lists that the value has there. The proof reads each of them as a
+[copying operation](../runtime/parsing.md#conditions-for-linear-cost) of the lists that it
+visits, a list inside a list included, so condition 4 applies to those lists, and condition 2
+to the operation where they are not bounded. This is a rule that the proof needs of the units,
+of the conditions and of the class: a fold or a cast that repeats over one list at each level
+of a recursion does more than linear work. A conversion `N{x}` to a named node type copies
+nothing and passes the value `x` on, so an operation on its result is one on `x`. A step of a
+rule body includes the calls it makes, so $C_{\mathrm{body}}$ counts each call: a constant,
+and the lookup of its key, which costs in proportion to the size of the key ([Evaluations of
+Rules](../runtime/parsing.md#evaluations-of-rules)). The call pays for its key whatever the
+lookup compares, and walking, comparing, hashing and storing in the memo charge no further
+unit ([Cost](../runtime/parsing.md#cost)). In every parse $C$ counts these and nothing else of
+a lookup. What a [Document](../runtime/documents.md) parse does beyond them, at a lookup or
+elsewhere, is no part of $C$: Lemma 12 counts it as **Document units**, apart from the extra
+units of decoding the characters of its text, which the corollary of Lemma 12 counts with $C$.
 
 **Pending edits of a Document.** A lookup in the memo of a Document parse of
 the engine also applies to the entry it finds the edits of the log that the
@@ -19369,7 +19370,7 @@ proves Lemma 5.
 
 Under conditions 1, 2 and 4, the size of the values that actions and
 predicates build, with the strings that they measure or compare and the elements
-that `map`, `filter`, `foldl` and `foldr` visit, is at most a constant times
+that their operations visit ([Setting](#setting)), is at most a constant times
 $K(L + 1)\hat{n}$, by the
 count of activations of Lemma 4 (*Successful activations over the positions*).
 
@@ -19380,23 +19381,21 @@ with $R$. The own spans of two matches of rules of one recursion, one nested
 in the other, are disjoint, since the inner match is part of a call that the
 outer one makes on the recursion.
 
-*Proof.* By [Cost](../runtime/parsing.md#cost) and the definition of a
-[copying operation](../runtime/parsing.md#conditions-for-linear-cost), an
-operation of an action or a predicate that is not a copying operation builds
-a value of constant size, and a copying operation costs at most a constant
-times the size that it copies or examines, plus a constant; taking the text
-of a node is no copying operation. A call of `map`, `filter`, `foldl` or `foldr`
-visits each element of its list once and is a copying operation of that list
-([Setting](#setting)), so its visits are at most the elements that it copies in
-this sense. A fold builds nothing of its list by visiting it, but the lemma counts
-the visit as the copy of the element, and what its lambda builds as the
-operations of the lambda. The operations of constant cost, and the
-copying operations that are no
-[scanning source](../runtime/parsing.md#conditions-for-linear-cost), whose
-operands are bounded in size by a constant or are values of variables, are
-part of the local cost, which Lemma 1 bounds with the factor $L + 1$. What
-remains are the copying operations that are scanning sources. Let one of them
-be in the action or a predicate of $e$.
+*Proof.* By [Cost](../runtime/parsing.md#cost) and the definition of a [copying
+operation](../runtime/parsing.md#conditions-for-linear-cost), an operation of an action or a
+predicate that is not a copying operation builds a value of constant size, and a copying
+operation costs at most a constant times the size that it copies or examines, plus a constant;
+taking the text of a node is no copying operation. An operation that visits a list visits each
+element at most a constant number of times, once for each alternative of the Type of a cast at
+most, and is a copying operation of that list ([Setting](#setting)), so its visits are at most
+a constant times the elements that it copies in this sense. A fold and a cast build nothing of
+the list by visiting it, but the lemma counts the visit as the copy of the element, and what a
+lambda builds as the operations of the lambda. The operations of constant cost, and the
+copying operations that are no [scanning
+source](../runtime/parsing.md#conditions-for-linear-cost), whose operands are bounded in size
+by a constant or are values of variables, are part of the local cost, which Lemma 1 bounds
+with the factor $L + 1$. What remains are the copying operations that are scanning sources.
+Let one of them be in the action or a predicate of $e$.
 
 *Outside lambdas.* By condition 4, the size that the operation copies does not
 include the value of a call on a recursion with $R$, nor a fold accumulator, nor
@@ -21393,9 +21392,10 @@ length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
    the operations of constant cost and of the values of variables. The comparison
    of the values of a key charges nothing beyond the key that 2 and 3 count
    ([Cost](../runtime/parsing.md#cost)).
-6. *Visits.* One unit for each element that `map`, `filter`, `foldl` or `foldr`
-   visits. Lemma 6 bounds the visits as copies of the list, and those of a call over
-   a bounded list, a constant for each evaluation of the call, are in Lemmas 1 and 7.
+6. *Visits.* One unit for each element that an operation visits, that of a cast included
+   ([Setting](#setting)). Lemma 6 bounds the visits as copies of the list, and those of an
+   operation over a bounded list, a constant for each evaluation of the operation, are in
+   Lemmas 1 and 7.
 7. *Suffix copies.* $C$ counts them, and the proof of the theorem bounds them.
 8. *Errors.* A recovery builds at most one error in an evaluation, and a failed parse
    one more: at most a constant times $A + 1$.
