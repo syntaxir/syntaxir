@@ -145,6 +145,27 @@ rule main = X $$
 rule L = L [ab] / "a" / X "y"
 rule X = "a" !"c" X "!" / L "z"
 `, ClassUnknown, -1, -1},
+	// The path from the last alternative of X enters the growth of R, and at the end of the body
+	// of X the growth of L around it goes on past the "a" with [ab]: on n times "ab" and "a" the
+	// steps of L read again what the first alternative of X read.
+	{"growing", "word that the steps of a growth around the entered one match", `@start
+rule main = L $$
+rule R = R "b" / "a" / X "y"
+rule X = "ab" L "!" / R "a"
+rule L = L [ab] / X
+`, ClassUnknown, -1, -1},
+	{"growing", "word that the steps of a growth around the entered one match, with the other rule first", `@start
+rule main = L $$
+rule X = "ab" L "!" / R "a"
+rule R = R "b" / "a" / X "y"
+rule L = L [ab] / X
+`, ClassUnknown, -1, -1},
+	{"growing", "word with another first character than the entered growth, control", `@start
+rule main = L $$
+rule R = R "b" / "a" / X "y"
+rule X = "xb" L "!" / R "a"
+rule L = L [ab] / X
+`, ClassLinear, 0, -1},
 	{"growing", "word that the steps of an entered growth do not match, control", `@start
 rule main = X $$
 rule L = L [ac] / "a" / X "y"
