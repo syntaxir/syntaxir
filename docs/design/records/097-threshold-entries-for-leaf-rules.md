@@ -368,8 +368,13 @@ the variables, at most one evaluation in each of the two states and of each vari
 every later call there takes the entry. An evaluation that is not long takes a number of steps bounded by the grammar
 and `T`, each at most a constant times `L + 1`, by [Long Evaluations](#long-evaluations). A long evaluation makes the
 walks of the first evaluation, or takes records that its sites keep, so its steps and its cost are at most a constant
-factor of the first. In a Document the rule is memoized at every call, and the caveat of (R4) on resumed repetitions
-carries over as it stands.
+factor of the first.
+
+In a Document the rule is memoized at every call, as [Documents](../../../spec/runtime/documents.md#reuse-model)
+requires of every transient rule, and the caveat of (R4) on resumed repetitions carries over as it stands. This
+argument needs the memo at every call. It does not cover a Document that leaves the twins that build no value out of
+its memo ([Limitations](#limitations-and-open-questions)). If such a Document keeps the entries of the long
+evaluations of these twins, the argument outside a Document covers them.
 
 **Lemma A (Calls of a Rule That Calls No Rule).** The calls of a threshold rule at a position are the same in the
 parse with the policy and in the parse without it.
@@ -499,11 +504,11 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 ## Limitations and Open Questions
 
 - Time is not measured. The estimate of entries is static and uses approximations of the trivia rules.
-- If Documents stop memoizing the transient rules that build no value, those rules have no bound on their
-  evaluations from one start in a Document. A threshold on the examined length was rejected for Documents because
-  it depends on the input and is hard to keep normative. The threshold of this record also depends on the input,
-  though it is exact, so this record proposes nothing for Documents; that change has to state how a Document bounds
-  those evaluations.
+- If Documents stop memoizing the twins of lexical rules that build no value, those twins have no bound on their
+  evaluations from one start in a Document, unless the Document keeps the entries of their long evaluations, as an
+  ordinary parse does. The threshold is exact, unlike a threshold on the examined length, which was rejected for
+  Documents because it is hard to keep normative. This record changes nothing for Documents: the change that takes
+  these twins out of the memo has to specify those entries, or another bound.
 - With the classifier change, the bound on the starts that reach one position has to be read again for the nests
   that the change admits, as it was for scan-only rules.
 - A threshold rule that reads variables keeps one entry for each combination of values at a start. The class
