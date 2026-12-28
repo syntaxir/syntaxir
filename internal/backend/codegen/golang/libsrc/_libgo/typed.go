@@ -1549,33 +1549,40 @@ func tentryHash(e *tmemoEntry) uint64 { return keyHash(e.rule, e.min, e.key()) }
 // charges nothing: the call paid for the lookup of its key (keySize).
 func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *tmemoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
-	// the strings of keys (identEqual) and walks docOnlyScan entries (see there).
-	// The walk unlinks the entries that lag behind (unlinkLagged), as Parser.memoGetControlled does.
+	// the strings of keys (identEqual).
+	// The walk unlinks the stale entries (unlinkStale), as Parser.memoGetControlled does.
 	i := p.memoGap.slot(pos)
 	if i >= len(p.memoSlots) {
 		return nil
 	}
-	scan := memoScan
-	if ident {
-		scan = docOnlyScan
-	}
-	link := p.unlinkLagged(i, &p.memoSlots[i], scan)
+	link := p.unlinkStale(&p.memoSlots[i], memoScan)
 	for e := p.memoSlots[i]; e != nil && e != *link; e = e.next {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
 			return e
 		}
 	}
-	if *link == nil || ident {
+	ix := p.memoChainIndex(i, link)
+	if ix == nil {
 		return nil
 	}
-	p.unlinkLagged(i, link, -1)
+	_, x := ix.probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
+		return x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
+	})
+	return x
+}
+
+// memoChainIndex is Parser.memoChainIndex for the typed memo, whose indexes are fields of the parser.
+func (p *TParser) memoChainIndex(i int, link **tmemoEntry) memoIndex[tmemoEntry] {
 	if *link == nil {
 		return nil
 	}
-	_, x := p.memoIndexAt(i).probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
-		return x.rule == int32(rule) && x.min == int32(min) && keysEqual(x.key(), key)
-	})
-	return x
+	if ix := p.memoIndexes[i]; ix != nil {
+		return ix
+	}
+	if p.unlinkStale(link, -1); *link == nil {
+		return nil
+	}
+	return p.memoIndexAt(i)
 }
 
 // lagged is Parser.lagged for a typed entry.
@@ -1583,20 +1590,16 @@ func (p *TParser) lagged(e *tmemoEntry) bool {
 	return p.gen-e.vgen() > pendingEditLimit
 }
 
-// unlinkLagged is Parser.unlinkLagged for the typed memo. An entry it removes is not reused: the slab
+// unlinkStale is Parser.unlinkStale for the typed memo. An entry it removes is not reused: the slab
 // that holds it belongs to the parse that stored it; it is released (releaseTEntry).
-func (p *TParser) unlinkLagged(i int, link **tmemoEntry, limit int) **tmemoEntry {
+func (p *TParser) unlinkStale(link **tmemoEntry, limit int) **tmemoEntry {
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
-		if !p.lagged(e) {
+		if !p.lagged(e) && !p.outOfReach(e.key()) {
 			link, kept = &e.next, kept+1
 			continue
 		}
 		*link = e.next
-		if ix := p.memoIndexes[i]; ix != nil {
-			p.memoIndexBytes -= min(p.memoIndexBytes, indexBytes(ix))
-			delete(p.memoIndexes, i)
-		}
 		releaseTEntry(e)
 	}
 	return link
@@ -1689,7 +1692,7 @@ func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
 }
 
 // memoPutControlled is memoPut under a memory limit. As in Parser.memoPutControlled, the store
-// charges nothing, and its walk unlinks the entries that lag behind (unlinkLagged).
+// charges nothing, and its walk unlinks the stale entries (unlinkStale).
 func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
 	i := p.memoGap.slot(pos)
 	slots := p.memoSlots
@@ -1705,11 +1708,7 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	same := func(x *tmemoEntry) bool {
 		return x == e || x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
 	}
-	scan := memoScan
-	if ident {
-		scan = docOnlyScan
-	}
-	end := p.unlinkLagged(i, link, scan)
+	end := p.unlinkStale(link, memoScan)
 	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
 		if same(x) {
 			replaced = x
@@ -1718,12 +1717,11 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	}
 	var ix memoIndex[tmemoEntry]
 	var ixSlot uint64
-	if replaced == nil && *link != nil && !ident {
-		// A long chain: the index finds the entry to replace.
-		p.unlinkLagged(i, link, -1)
+	if replaced == nil {
+		// Past the first entries of a long chain, the index finds the entry to replace.
+		ix = p.memoChainIndex(i, link)
 	}
-	if replaced == nil && *link != nil && !ident {
-		ix = indexAt(&p.memoIndexes, &p.memoIndexBytes, i, slots[i], func(e *tmemoEntry) *tmemoEntry { return e.next }, tentryHash)
+	if ix != nil {
 		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)
 		if replaced != nil {
 			link = &slots[i]

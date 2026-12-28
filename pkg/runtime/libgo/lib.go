@@ -1032,6 +1032,10 @@ type Parser struct {
 	// A parse from scratch has none.
 	edits []documentEdit
 	gen   uint32
+	// reach is the number of assignments that the Document had stamped when the parse started
+	// (documentState.assignments), 0 outside a Document and in its first parse: an entry whose key holds
+	// one of them is out of reach (outOfReach).
+	reach uint64
 	// copies holds the copies of reused values in the build of the reference control of relative
 	// positions, and nothing otherwise (placeAt).
 	copies documentCopies
@@ -1814,6 +1818,11 @@ func (t *memoTable) indexAt(pos int) memoIndex[memoEntry] {
 	return indexAt(&t.index, &t.indexBytes, pos, t.slots[pos], func(e *memoEntry) *memoEntry { return e.next },
 		func(e *memoEntry) uint64 { h, _ := memoKeyHash(e.rule, e.min, false, e.key()); return h })
 }
+
+// dropIndexes drops the hash indexes of the table: a Document parse that ends drops its own, so that the
+// index of a position tells that this parse removed the stale entries of the chain (memoChainIndex), and a
+// Document holds none between parses.
+func (t *memoTable) dropIndexes() { t.index, t.indexBytes = nil, 0 }
 
 // reindex makes the index of pos, if it has one, hold e where it held x, which has the key of e
 // and is replaced by it in the chain.

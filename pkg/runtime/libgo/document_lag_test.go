@@ -5,7 +5,7 @@ import (
 )
 
 // A lookup treats an entry that lags behind more than pendingEditLimit edits as a miss (advanceEntry), and
-// a walk of its chain drops it (unlinkLagged): the entries of earlier texts that a Document retains stay
+// a walk of its chain drops it (unlinkStale): the entries of earlier texts that a Document retains stay
 // bounded by that many edits, in both libraries.
 func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 	const epoch = 200
