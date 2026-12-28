@@ -6,12 +6,12 @@ import "strings"
 // independent reference (package examinedref), besides the generated corpus: growths of left
 // recursion, Operators Rules, recovery, token insertion, predicates and variables, values of actions,
 // #ignorecase, inline actions, input that is not valid UTF-8, the bytes that literals and anchors
-// examine, and walks of hot scan sites. Each mutant of the reference must fail one of them.
+// examine, walks of hot scan sites, and calls answered by the failure of a call that a guard skipped. Each mutant of the reference must fail one of them.
 func ExaminedShapes() []Case {
 	const ops = "rule e = #operators {\n skip \" \"*\n operand [0-9]+ #atomic\n operand \"(\" e \" \"* \")\"\n" +
 		" level add { infix left \"+\" / \"-\" }\n level cmp { infix none \"<\" }\n level neg { prefix \"-\" }\n" +
 		" level mul { infix left \"*\" }\n level pow { infix right \"**\" }\n level post { postfix \"!\"; postfix \"[\" e \"]\" }\n}"
-	return []Case{
+	return append(SkippedCallShapes(), []Case{
 		{Name: "direct growth", Src: "rule main = e $$\nrule e = e \"+\" n / n\nrule n = [0-9]+",
 			Inputs: []string{"1", "1+2", "1+2+3", "1+2+", "1x"}},
 		{Name: "indirect growth", Src: "rule main = a $$\nrule a = b \"1\" / b \"2\" / \"a\"\nrule b = a \"x\" / b \"y\" / \"b\"",
@@ -119,5 +119,5 @@ func ExaminedShapes() []Case {
 				strings.Repeat("x", 22) + "z" + strings.Repeat("x", 18) + strings.Repeat("y", 6) + "!",
 				strings.Repeat("x", 18) + "yyz",
 			}},
-	}
+	}...)
 }

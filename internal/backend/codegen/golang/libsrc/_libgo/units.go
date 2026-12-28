@@ -6,8 +6,10 @@ import (
 	"math"
 	"strings"
 	"sync/atomic"
+	"unicode/utf8"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -300,9 +302,59 @@ func (p *Parser) SkipCalls(exp ExpID, rules ...*Rule) {
 	p.skipCalls(rules, exp)
 }
 
+// SkipCallsTraced is SkipCalls in a traced rule body: the entries it stores hold the end of the input
+// that the skipped calls would examine. want is the first character of their first terminal if that is
+// a literal, and -1 if it is a class. The calls are all at the position, and each examines only what
+// the terminal examines to fail (failEnd), so one end is that of every call. The guard examined that
+// input at the position, so the enclosing call has recorded it.
+//
+// SkipCallsTraced is for generated parsers; not a stable API.
+func (p *Parser) SkipCallsTraced(exp ExpID, want rune, rules ...*Rule) {
+	enclosing := p.docExamined
+	p.docExamined = p.failEnd(want)
+	p.skipCalls(rules, exp)
+	p.docExamined = enclosing
+}
+
+// failEnd returns the end of the input that a terminal which fails at its first character at the
+// position examined: a literal that begins with want, or a class if want is -1. A class decodes the
+// character. A literal compares it (compareChar): in code points it examines the character, and in
+// bytes the bytes up to the first that differs, except for U+FFFD, which it decodes. The end of the
+// input counts as the unit at its position. The guard that rejected the character has read this input,
+// so failEnd reads what is loaded and demands nothing of a stream.
+func (p *Parser) failEnd(want rune) int {
+	var b []byte
+	var in string
+	if s := p.Stream; s != nil {
+		b = s.bs[p.Pos-s.base:]
+	} else {
+		in = p.Src[p.Pos:p.n]
+	}
+	if len(b)+len(in) == 0 {
+		return p.Pos + 1
+	}
+	if want < 0 || want == utf8.RuneError || p.unit == sxirinput.CodePoints {
+		if b != nil {
+			_, size := utf8.DecodeRune(b)
+			return p.readEndBytes(b, p.Pos, size)
+		}
+		_, size := utf8.DecodeRuneInString(in)
+		return p.readEnd(in, p.Pos, size)
+	}
+	var enc [utf8.UTFMax]byte
+	n := utf8.EncodeRune(enc[:], want)
+	k := 0
+	for k < n-1 && (k < len(b) && b[k] == enc[k] || k < len(in) && in[k] == enc[k]) {
+		k++
+	}
+	return p.Pos + k + 1
+}
+
 // skipCalls makes the effects that the calls of rules make when the first terminal of the last
-// fails at the position with the expectation exp, as the evaluation makes them (Call): each call counts its unit, and a call of a memoized rule the units of its key, checked
-// where the evaluation checks them. A memoized rule records its first call (FirstCall). Unless that
+// fails at the position with the expectation exp, as the evaluation makes them (Call): each call
+// counts its unit, and a call of a memoized rule the units of its key, checked where the evaluation
+// checks them. In an observed parse docExamined is the end that the calls examine (SkipCallsTraced),
+// which the entries they store hold. A memoized rule records its first call (FirstCall). Unless that
 // defers its memoization, an entry that answers the call ends it, merging the entry's expectations,
 // and the calls it would make are not made; otherwise the rest of the calls run in a record of
 // their own, and the call stores the failure entry with that record's expectations, after those of
@@ -345,6 +397,9 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	if !(p.Silent > 0) || entry.silent {
 		entry.far = int32(far)
 		entry.setExps(&p.memo.sides, kept)
+		if usedFeatures&featureObserve != 0 && p.track {
+			entry.examined = uint32(p.docExamined)
+		}
 	}
 	p.MergeExpected(far, inner)
 }
@@ -357,6 +412,14 @@ func (p *TParser) SkipCall(r *Rule, exp ExpID) {
 // SkipCalls is Parser.SkipCalls for the typed library, whose memo it stores in.
 func (p *TParser) SkipCalls(exp ExpID, rules ...*Rule) {
 	p.skipCalls(rules, exp)
+}
+
+// SkipCallsTraced is Parser.SkipCallsTraced for the typed library, whose memo it stores in.
+func (p *TParser) SkipCallsTraced(exp ExpID, want rune, rules ...*Rule) {
+	enclosing := p.docExamined
+	p.docExamined = p.failEnd(want)
+	p.skipCalls(rules, exp)
+	p.docExamined = enclosing
 }
 
 // skipCalls is Parser.skipCalls for the typed library, as the entries of typed rules and CallMemo
@@ -398,6 +461,9 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	if !(p.Silent > 0) || entry.silent {
 		entry.far = int32(far)
 		entry.setExps(&p.memoSides, kept)
+		if usedFeatures&featureObserve != 0 && p.track {
+			entry.examined = uint32(p.docExamined)
+		}
 	}
 	p.MergeExpected(far, inner)
 }

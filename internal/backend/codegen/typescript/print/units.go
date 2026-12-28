@@ -22,7 +22,9 @@ const tsUnitsCheck = "if (p.units > p.unitsCheck) {\n  p.pollUnits();\n}\n"
 // the effects of the memo too, which the library makes in every parser (Parser.skipCalls). A rule that
 // the parse does not memoize is given by whether it is on a cycle of the call graph, all that its call's
 // unit needs, as its plain function does: such a rule may be entered only through that function, which
-// leaves its constant out (tableRow).
+// leaves its constant out (tableRow). A parser with observability also gives the first character of the
+// terminal, from which an observed parse tells how far the calls examine the input, which the entries
+// they store hold (Parser.skipCallsObserved).
 func (p *tsPrimPrinter) skippedCalls(x prim.SkippedCalls) string {
 	g := p.g
 	memo := false
@@ -41,6 +43,9 @@ func (p *tsPrimPrinter) skippedCalls(x prim.SkippedCalls) string {
 			return ""
 		}
 		return fmt.Sprintf("p.skipUnits(%d);\n", len(x.Rules))
+	}
+	if g.Observability {
+		return fmt.Sprintf("p.skipCallsObserved([%s], %s, %d);\n", strings.Join(rules, ", "), p.exp(x.Exp), x.Want())
 	}
 	return fmt.Sprintf("p.skipCalls([%s], %s);\n", strings.Join(rules, ", "), p.exp(x.Exp))
 }

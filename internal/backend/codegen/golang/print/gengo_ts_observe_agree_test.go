@@ -63,6 +63,9 @@ for (let i = 0; i < inputs.length; i++) {
     ["parse", (x, defaults, call) => m.parseWithOptions(x, { ...defaults, ...call }).error, true],
     ["recognize", (x, defaults, call) => m.recognizeWithOptions(x, { ...defaults, ...call }), true],
   ];
+  if (typeof m.parseValueWithOptions === "function") {
+    entries.push(["value", (x, defaults, call) => m.parseValueWithOptions(x, { ...defaults, ...call }).error, true]);
+  }
   if (typeof m.createStream === "function") {
     entries.push(["stream", (x, defaults, call) => {
       const { stream, error } = m.createStream({ ...defaults, ...call });
@@ -140,6 +143,13 @@ type tsAgreeInput struct {
 // tsAgreeConsumer.
 func runTSAgreeProbes(t *testing.T, node string, cases []codegentest.Case) []agreeReport {
 	t.Helper()
+	return runTSAgreeProbesWith(t, node, cases, false)
+}
+
+// runTSAgreeProbesWith is runTSAgreeProbes with the typed library and its entry value if types is set,
+// where the values of the grammar have static types, and without the optimizations noOpt.
+func runTSAgreeProbesWith(t *testing.T, node string, cases []codegentest.Case, types bool, noOpt ...string) []agreeReport {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name string, content []byte) {
 		if err := os.WriteFile(filepath.Join(dir, name), content, 0o644); err != nil {
@@ -153,7 +163,7 @@ func runTSAgreeProbes(t *testing.T, node string, cases []codegentest.Case) []agr
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		o := common.GenOptions{Start: "main", Recognize: true, Observability: true, Document: true, Stream: true}
+		o := common.GenOptions{Start: "main", Recognize: true, Observability: true, Document: true, Stream: true, Types: types, NoOpt: noOpt}
 		code, err := codegentest.GenerateTSBundle(g, codegentest.MutantOptions(o))
 		if err != nil && strings.Contains(err.Error(), "needs a #stream repetition") {
 			o.Stream = false

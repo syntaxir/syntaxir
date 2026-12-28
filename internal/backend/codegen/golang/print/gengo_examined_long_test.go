@@ -51,6 +51,11 @@ var examinedMutants = []examinedMutant{
 		old:     "(!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(int(e.examined))\n",
 		new:     "(!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(0)\n",
 		entries: []string{"value"}},
+	// The entry that a guard stores for a skipped call; the hit that it answers records its end.
+	{name: "a skipped call stores no examined end", file: "units.go", copies: 2, old: "entry.examined = uint32(p.docExamined)", new: "_ = p.docExamined",
+		entries: []string{"value", "parse", "recognize", "stream"}},
+	{name: "a skipped call stores what the enclosing call examined", file: "units.go", copies: 2, old: "p.docExamined = p.failEnd(want)", new: "p.failEnd(want)",
+		entries: []string{"value", "parse", "recognize", "stream"}},
 	{name: "a context replay records nothing", file: "call_exec.go", copies: 5, old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)",
 		entries: []string{"parse"}},
 	{name: "a seed replay records nothing", file: "call_exec.go", copies: 5, old: "p.documentTouch(seed.examined)", new: "p.documentTouch(0)",
@@ -139,8 +144,8 @@ func TestObservedExaminedEndsMutants(t *testing.T) {
 var examinedMutantShapes = regexp.MustCompile(`(?i)leader|recurs|look|recover|memo|cut|LR`)
 
 // examinedMutantCases are the cases the mutants run on: those of the generated corpus that
-// examinedMutantShapes selects, the shapes of the observation tests, examinedExtras
-// and the stream grammars, fewer than the exactness test runs, as each mutant builds every case again.
+// examinedMutantShapes selects, the shapes of the observation tests, examinedExtras,
+// the shapes of skipped calls and the stream grammars, fewer than the exactness test runs, as each mutant builds every case again.
 func examinedMutantCases(t *testing.T) []codegentest.Case {
 	t.Helper()
 	var cases []codegentest.Case
@@ -151,6 +156,7 @@ func examinedMutantCases(t *testing.T) []codegentest.Case {
 	}
 	cases = append(cases, observeShapes...)
 	cases = append(cases, examinedExtras()...)
+	cases = append(cases, codegentest.SkippedCallShapes()...)
 	for _, c := range streamCases(t) {
 		if strings.Contains(c.Src, "#stream") && len(c.Inputs) > 0 {
 			cases = append(cases, c)

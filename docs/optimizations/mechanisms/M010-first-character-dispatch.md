@@ -36,7 +36,10 @@ with or without limit controls, since a call that the memo answers does not
 nest, and under limit controls the compute units too, so an alternative whose
 evaluation calls rules before its first terminal is skipped only where the skip
 can make the effects of those calls: the generated parsers store the failures
-of the memoized calls and count the units under limit controls, the closure
+of the memoized calls and count the units under limit controls, and in an observed
+parse they store with each failure the input that the first terminal examines to
+fail, which is all that each skipped call examines, so a later call that the
+failure answers reports the examined end it has without the guard; the closure
 backend skips only over unmemoized rules and counts them, and the Flow bodies
 of the VMs keep only the guards whose skip makes no call. Alternatives
 that pass still execute in their original order.
