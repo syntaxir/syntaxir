@@ -299,7 +299,15 @@ the missing-token mode.
 The loop is lowered with five Flow operations: `flow.growStep` for the unit of
 each iteration, `flow.leftRead` for the units of each read of $r$,
 `flow.callUnits` for those of each replaced call of $B_i$, and `flow.enterRule`
-and `flow.leaveRule` for the nesting levels. The proof relies on two facts of
+and `flow.leaveRule` for the nesting levels. In its framed form, each
+evaluation of $b$ and of a $B_i$ also opens an activation of the rule
+(`flow.openRule`) and ends it with the rule's value (`flow.finishRule`) or
+without one (`flow.dropRule`): the frame, the trail and the finish of an
+invocation of the rule, taken and given back where the invocation takes and
+gives them. The activation holds state that only the body it encloses and the
+rule's finish read. Opening and dropping one make no event, and the finish
+makes those that the finish of the invocation makes, so the proof below is of
+both forms. The proof relies on two facts of
 their placement, which the Flow verifier checks
 ([Invariants](../flow-ir/invariants.md)): each iteration counts exactly one
 step, first, and each read of $r$ is in the loop of $L$'s own function. Without

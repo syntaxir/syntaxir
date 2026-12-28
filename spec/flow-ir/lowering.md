@@ -64,8 +64,8 @@ scope.
 - The frame layout of each rule MUST be the one that every backend uses for the rule's frame: a backend that runs a
   framed function of the rule checks its frame against it.
 - A growth-loop function is refused as a flat function is, except that its entry position, the start of the growth,
-  does not refuse it, and it has no fallback: a leader whose growth-loop function is refused has none, and grows. The
-  growth-loop functions of a typed table are never refused. A backend runs a growth-loop function only if its table's
+  does not refuse it. In a table of the node runtime its fallback is the framed growth-loop function of the same leader,
+  if the leader and its step rules have framed functions; a leader with neither has none, and grows; the growth-loop functions of a typed table are never refused and have none. A backend runs a growth-loop function only if its table's
   options ask for it, and MUST then count the compute units, raise the errors and reach the limits of the growth that
   it replaces.
 
@@ -119,8 +119,9 @@ the module before any pass sees it, and a function that it rejects is an interna
   has no entry variables, and returns its value and true on success, and nil and false on failure. If its node cuts,
   its outermost scope reads the cut flag from the register `cut` on entry and publishes it to that register on both
   returns.
-- A **growth loop** is a local function of a left-recursion leader, with the entry variables of one, that evaluates the
-  leader's growth at its start ([Growth Loops](#growth-loops)).
+- A **growth loop** is a function of a left-recursion leader that evaluates the leader's growth at the position: a local
+  function, with the entry variables of one, or a framed one, which opens the frames of the evaluations that it makes
+  and returns the leader's value ([Growth Loops](#growth-loops)).
 
 A node that begins at a point that no reachable statement leads to is not lowered.
 
@@ -299,7 +300,7 @@ shared.
 
 ### Growth Loops
 
-A growth-loop function is a local function of a left-recursion leader whose body is a choice of alternatives of three
+A growth-loop function is a function of a left-recursion leader whose body is a choice of alternatives of three
 kinds: a step in place, a sequence that begins with a left call of the leader at binding level 0; a step through a
 rule, a call of a step rule, which is no leader, has no variables, is called nowhere else, is memoized only by Documents and has a step
 in place as its body; and a base, which reaches no left call of the leader. The leader has no variables and is not
@@ -318,6 +319,17 @@ the first step that fails or that ends no further than the current result, and o
 result and evaluates the body again from the start. The function then moves the position to the end of the current
 result and returns its value, or fails if no step matched. So it makes the events of the growth in its order: the units,
 the checks, the nesting levels and the expectations of each evaluation of the body.
+
+A growth-loop function is local or framed. A local one keeps the captures of the leader and of its step rules in
+variables, a scope of variables for each rule, and makes their values with their finishes. A framed one is for the node
+runtime, whose actions and values read the captures of a rule from a frame. It opens an activation of the rule
+(`flow.openRule`) before each evaluation of the leader's body and of a step rule's, after the units of the step or of
+the call and before the nesting level, so that the captures of the body are in the frame of the activation. It ends the
+activation after the level is given back: with the rule's value (`flow.finishRule`), or, where the body failed or the
+rule makes no value, without one (`flow.dropRule`). These are the frame, the trail and the finish that the runtime
+gives an invocation of the rule, at the same points, so each evaluation holds the frames that the growth's holds.
+Between the activations the current frame is that of the function's caller. The current result is in variables in both
+forms.
 
 **Current choice.** The leaders that the build setting growth-loops marks, off by default, in the Go tables that are not
 traced and do not insert missing tokens.

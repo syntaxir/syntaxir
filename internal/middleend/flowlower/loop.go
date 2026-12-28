@@ -27,6 +27,13 @@ import (
 // the units of a call of L that the growth's result answers, and fails in the first step. Every other
 // node is lowered as in a flat function, so each event of the growth's evaluation of the body is made
 // in the same order, with the same checks.
+//
+// The function has two forms. In a local one (lowerdata.Loop) the captures of the rules are variables,
+// and each rule's value is made as a flat rule's end makes it. In a framed one (lowerdata.FramedLoop),
+// for the table of the Node runtime, whose actions read their captures from a frame, each evaluation of
+// the leader's body and of a step rule's opens an activation of the rule (flow.openRule), whose frame
+// holds the captures, and ends it with the rule's value (flow.finishRule) or without one
+// (flow.dropRule), as an invocation of the rule does. The current result is in variables in both.
 
 // growthLoop is the loop being lowered: its leader, the step rules that its alternatives call and
 // the left calls, which the current result answers.
@@ -118,7 +125,8 @@ func LowerLoop(m *core.Module, r *core.Rule, name string, opts lowerdata.Options
 	return verified(lowerFunc(m, core.ActionSitesOf(m), newTables(m), lowerdata.Func{Form: lowerdata.Loop, Rule: r, Name: name}, opts))
 }
 
-func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, name string, opts lowerdata.Options) (*code.Module, error) {
+// lowerLoop lowers the growth-loop function name of the leader r of m, framed or local.
+func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, name string, framed bool, opts lowerdata.Options) (*code.Module, error) {
 	shape, ok := tb.shapes[r.ID]
 	if !ok || !opts.Loops {
 		return nil, fmt.Errorf("rule %s is not lowered to a growth-loop function", r.Name)
@@ -127,14 +135,25 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	if !ok {
 		return nil, fmt.Errorf("rule %s is not lowered to a growth-loop function", r.Name)
 	}
-	l := newLowerer(m, sites, tb, opts, name, &flow.Attrs{Rule: r.ID, Start: "start", Result: "v", Ctx: "c", Loop: true,
-		Node: opts.Node, Document: opts.Document, Traced: opts.Traced, Suspend: opts.Suspend})
-	l.growth = g
-	l.regions = corepass.TerminalRegions(r)
+	if framed && !opts.Node {
+		return nil, fmt.Errorf("rule %s: a framed growth-loop function builds the values of the Node runtime", r.Name)
+	}
+	at := &flow.Attrs{Rule: r.ID, Loop: true, Frame: framed,
+		Node: opts.Node, Document: opts.Document, Traced: opts.Traced, Suspend: opts.Suspend}
+	if !framed {
+		at.Start, at.Result, at.Ctx = "start", "v", "c"
+	}
+	l := newLowerer(m, sites, tb, opts, name, at)
+	l.growth, l.frame = g, framed
+	if !framed {
+		l.regions = corepass.TerminalRegions(r)
+	}
 	bodies := []core.Node{r.Body}
 	for _, b := range g.steps {
 		bodies = append(bodies, b.Body)
-		maps.Copy(l.regions, corepass.TerminalRegions(b))
+		if !framed {
+			maps.Copy(l.regions, corepass.TerminalRegions(b))
+		}
 	}
 	for _, n := range bodies {
 		core.Walk(n, func(n core.Node) {
@@ -143,8 +162,12 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 			}
 		})
 	}
-	l.act = l.at.Start
 	start := l.at.Start
+	if framed {
+		start = l.decl("x", prim.TypeInt)
+		l.set(start, pos())
+	}
+	l.act = start
 	g.end, g.ok = l.decl("g", prim.TypeInt), l.decl("g", prim.TypeBool)
 	if valued(r) {
 		// A value-free leader keeps no value of its result, so that the tables that hold no values in
@@ -160,6 +183,7 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	if opts.Logical {
 		l.emit(do(flow.OpGrowStep, nil))
 	}
+	act := l.openRule(r)
 	if r.Policy.Rec {
 		l.emit(do(flow.OpEnterRule, prim.RuleOf(r.ID)))
 	}
@@ -172,11 +196,16 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 		if r.Policy.Rec {
 			l.emit(do(flow.OpLeaveRule, prim.RuleOf(r.ID)))
 		}
-		l.finish(r, s, body)
+		result := l.at.Result
+		if framed {
+			result = l.closeRule(r, act, body, start)
+		} else {
+			l.finish(r, s, body)
+		}
 		// The step stops the growth when it ends no further than the current result (G1).
 		l.failIf(nil, code.And(use(g.ok), code.Bin("<=", pos(), use(g.end))), stop)
 		if g.cur != "" {
-			l.set(g.cur, use(l.at.Result))
+			l.set(g.cur, use(result))
 		}
 		l.set(g.end, pos())
 		l.set(g.ok, code.BoolC(true))
@@ -184,20 +213,58 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 		l.cont(lp.Label)
 	}
 	l.close(bf)
-	if !l.dead && r.Policy.Rec {
-		l.emit(do(flow.OpLeaveRule, prim.RuleOf(r.ID)))
+	if !l.dead {
+		if r.Policy.Rec {
+			l.emit(do(flow.OpLeaveRule, prim.RuleOf(r.ID)))
+		}
+		l.dropRule(act)
 	}
 	l.close(bs)
 	l.exit(lp.Label)
 	l.endLoop()
 	l.setPos(use(g.end))
 	l.failIf(nil, code.Not(use(g.ok)), l.at.Fail)
+	v := null()
 	if g.cur != "" {
-		l.set(l.at.Result, use(g.cur))
-	} else {
-		l.set(l.at.Result, null())
+		v = use(g.cur)
 	}
+	if framed {
+		return l.module(v)
+	}
+	l.set(l.at.Result, v)
 	return l.module(nil)
+}
+
+// openRule begins an evaluation of the body of the rule r in a framed growth-loop function and returns
+// the variable of its activation. In a local function, whose captures are variables, it emits nothing
+// and returns "".
+func (l *lowerer) openRule(r *core.Rule) string {
+	if !l.frame {
+		return ""
+	}
+	act := l.decl("a", prim.TypeActivation)
+	l.set(act, call(flow.OpOpenRule, prim.RuleOf(r.ID)))
+	return act
+}
+
+// closeRule ends the activation act of the rule r, whose body matched body from start, and returns the
+// variable of the rule's value, or "" for a rule that makes none (valued), whose activation ends
+// without one.
+func (l *lowerer) closeRule(r *core.Rule, act string, body code.Expr, start string) string {
+	if !valued(r) {
+		l.dropRule(act)
+		return ""
+	}
+	v := l.decl("v", prim.TypeValue)
+	l.set(v, call(flow.OpFinishRule, prim.RuleOf(r.ID), use(act), body, use(start)))
+	return v
+}
+
+// dropRule ends the activation act without a value; act is "" in a local function, which has none.
+func (l *lowerer) dropRule(act string) {
+	if act != "" {
+		l.emit(do(flow.OpDropRule, nil, use(act)))
+	}
 }
 
 // valued reports whether the evaluation of the rule r makes a value: its body's value is wanted or its
@@ -245,6 +312,7 @@ func (l *lowerer) inlineStep(b *core.Rule, build bool, fail string) code.Expr {
 	if l.opts.Logical {
 		l.emit(do(flow.OpCallUnits, prim.RuleOf(b.ID)))
 	}
+	act := l.openRule(b)
 	if b.Policy.Rec {
 		l.emit(do(flow.OpEnterRule, prim.RuleOf(b.ID)))
 	}
@@ -256,8 +324,10 @@ func (l *lowerer) inlineStep(b *core.Rule, build bool, fail string) code.Expr {
 	// tables that hold no values in their flat functions keep the loop. Its action runs in the
 	// function's context variable, which the printers name the actions' context by: the context is
 	// opened and finished within the step's end, before the leader's end opens it again.
-	at.Start, at.Result, at.Ctx = start, "", ""
-	if valued(b) {
+	if !l.frame {
+		at.Start, at.Result, at.Ctx = start, "", ""
+	}
+	if !l.frame && valued(b) {
 		at.Result = l.decl("v", prim.TypeValue)
 		if b.Finish.Kind == core.FinishAction {
 			at.Ctx = prevCtx
@@ -274,7 +344,9 @@ func (l *lowerer) inlineStep(b *core.Rule, build bool, fail string) code.Expr {
 		if b.Policy.Rec {
 			l.emit(do(flow.OpLeaveRule, prim.RuleOf(b.ID)))
 		}
-		if at.Result != "" {
+		if l.frame {
+			result = l.closeRule(b, act, body, start)
+		} else if at.Result != "" {
 			l.finish(b, s, body)
 		}
 		l.exit(done)
@@ -284,6 +356,7 @@ func (l *lowerer) inlineStep(b *core.Rule, build bool, fail string) code.Expr {
 		if b.Policy.Rec {
 			l.emit(do(flow.OpLeaveRule, prim.RuleOf(b.ID)))
 		}
+		l.dropRule(act)
 		l.setPos(use(start))
 		l.exit(fail)
 	}

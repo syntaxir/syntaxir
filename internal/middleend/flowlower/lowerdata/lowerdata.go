@@ -21,8 +21,12 @@ const (
 	Outline
 	// Loop is the growth-loop function of a left-recursion leader (flowlower.LowerLoop): a local
 	// function of the rule Rule, which core.Policy.Loop marks, that evaluates the growth of the rule
-	// at the position as one loop over its body. Node, Slots and Build are unused.
+	// at the position as one loop over its body. Body, Slots and Build are unused.
 	Loop
+	// FramedLoop is the function of Loop with the captures of the leader and of its step rules in frames
+	// of the Node runtime, which the function opens for each evaluation of their bodies: the fallback
+	// of a Loop whose captures or values a table keeps in no variables.
+	FramedLoop
 )
 
 // Func is one function to lower, as the planner of a table (plandata.FuncSpec) lists it: the rule
@@ -53,10 +57,10 @@ type Unit struct {
 	Module *core.Module
 	Opts   Options
 	Funcs  []Func
-	// Refuse, if not nil, decides on each flat or growth-loop function right after it is lowered, before any pass:
-	// it is called with the index of the function in Funcs and the function as the lowering wrote
-	// it, and a function that it refuses is replaced in the module by its lowered Fallback, or left
-	// out if it has none. The planner of the table decides (flowplan.Refused).
+	// Refuse, if not nil, decides on each flat or local growth-loop function right after it is lowered,
+	// before any pass: it is called with the index of the function in Funcs and the function as the
+	// lowering wrote it, and a function that it refuses is replaced in the module by its lowered
+	// Fallback, or left out if it has none. The planner of the table decides (flowplan.Refused).
 	Refuse func(i int, f *code.Func) bool
 }
 

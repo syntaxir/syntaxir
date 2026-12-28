@@ -92,9 +92,9 @@ func (p *Plan) CheckLayout(rule int, name string, slots []string) error {
 	return nil
 }
 
-// Refusing returns the plan p with the decisions of its lowering taken: each flat or growth-loop function of refused
-// is replaced by its fallback, or left out if its rule has none. p is unchanged, and is returned if
-// refused is empty.
+// Refusing returns the plan p with the decisions of its lowering taken: each flat or growth-loop
+// function of refused is replaced by its fallback, or left out if its rule has none. p is unchanged,
+// and is returned if refused is empty.
 func (p *Plan) Refusing(refused []*FuncSpec) *Plan {
 	if len(refused) == 0 {
 		return p

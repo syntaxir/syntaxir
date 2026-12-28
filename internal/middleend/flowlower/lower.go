@@ -2339,9 +2339,10 @@ func (l *lowerer) observedSkip(a core.Node) (prim.ObservedSkip, bool) {
 	}
 }
 
-// outlines reports whether the node n runs as a function of its own.
+// outlines reports whether the node n runs as a function of its own. No node of a growth loop does: its
+// left calls and the calls of its step rules read and write the variables of the loop.
 func (l *lowerer) outlines(n core.Node) bool {
-	return l.opts.Outlined[n] && n != l.top && !l.opts.Observe && l.streaming == nil &&
+	return l.opts.Outlined[n] && n != l.top && !l.opts.Observe && l.streaming == nil && l.growth == nil &&
 		(l.frame && len(l.carried) == 0 || noCaptures(n)) && !l.holdsAnchor(n)
 }
 

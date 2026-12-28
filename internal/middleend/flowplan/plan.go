@@ -74,13 +74,21 @@ func PlanTyped(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) 
 // flowlower.Loops returns (plandata.GrowthLoop), after the other functions, when the table lowers them
 // (lowerdata.Options.Loops). The leader keeps its body (plandata.RuleBody), which the parses that keep
 // the growth run. A growth-loop function of the Node or recognizer table that flowplan.Refused rejects
-// is left out (Unit), and the leader grows in every parse; one of the typed table is never refused.
+// (Unit), such as one that keeps the elements of nodes in variables, is replaced by its framed form
+// (lowerdata.FramedLoop), which it has if the framed bodies of the leader and of its step rules run in
+// the table (NodeFrameOK), and is left out otherwise; one of the typed table is never refused.
 func growthLoops(p *plandata.Plan, t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) bool) {
 	if !t.Opts.Loops {
 		return
 	}
 	names := funcNames(rules)
-	loops := flowlower.Loops(t.M, t.Opts)
+	loops, shapes := flowlower.Loops(t.M, t.Opts), t.M.GrowthShapes(true)
+	// framed reports whether the bodies of the leader and of its step rules run in the frames that their
+	// invocations take, as the framed bodies of the table do.
+	framed := func(leader int) bool {
+		ok := func(id int) bool { return NodeFrameOK(rules[id], t.M.Rules[id]) }
+		return t.Opts.Node && ok(leader) && !slices.ContainsFunc(shapes[leader].Steps, func(id int) bool { return !ok(id) })
+	}
 	for i, r := range rules {
 		if live != nil && !live(r.ID) || !loops[r.ID] {
 			continue
@@ -88,7 +96,13 @@ func growthLoops(p *plandata.Plan, t *plandata.TableIR, rules []*plandata.Rule, 
 		if _, ok := p.Func(plandata.Key{Use: plandata.RuleBody, Rule: r.ID}); !ok {
 			continue
 		}
-		p.Add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.GrowthLoop, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Loop, Rule: t.M.Rules[r.ID], Name: names[i] + "/loop"}})
+		s := &plandata.FuncSpec{Key: plandata.Key{Use: plandata.GrowthLoop, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Loop, Rule: t.M.Rules[r.ID], Name: names[i] + "/loop"}}
+		if framed(r.ID) {
+			f := *s
+			f.Form = lowerdata.FramedLoop
+			s.Fallback = &f
+		}
+		p.Add(s)
 	}
 }
 

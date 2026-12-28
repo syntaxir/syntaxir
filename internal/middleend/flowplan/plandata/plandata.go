@@ -30,7 +30,8 @@ const (
 	// (flow.CallOutline), which the lowering of the table adds after the planned functions; Line
 	// numbers the outlined nodes of a rule in the order the lowering reaches them.
 	Outlined
-	// GrowthLoop is the growth-loop function of a left-recursion leader (lowerdata.Loop), which the
+	// GrowthLoop is the growth-loop function of a left-recursion leader (lowerdata.Loop or
+	// lowerdata.FramedLoop), which the
 	// leader's call runs in place of its growth when the parse takes direct calls; the leader's body
 	// keeps its own function (RuleBody) for the other parses.
 	GrowthLoop
@@ -49,8 +50,9 @@ type Key struct {
 type FuncSpec struct {
 	Key Key
 	lowerdata.Func
-	// Fallback is the framed body of the rule of a flat function, or nil if the rule has none. The plan
-	// holds it in place of a flat function that flowplan.Refused rejects.
+	// Fallback is the framed body of the rule of a flat function, or the framed form of a growth-loop
+	// function (lowerdata.FramedLoop), or nil if the rule has none. The plan holds it in place of a
+	// function that flowplan.Refused rejects.
 	Fallback *FuncSpec
 }
 

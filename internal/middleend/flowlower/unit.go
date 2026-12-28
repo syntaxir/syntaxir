@@ -66,7 +66,9 @@ func lowerFunc(m *core.Module, sites *core.ActionSites, tb *tables, f lowerdata.
 	case lowerdata.Flat:
 		return lowerFlat(m, sites, tb, f.Rule, f.Name, opts)
 	case lowerdata.Loop:
-		return lowerLoop(m, sites, tb, f.Rule, f.Name, opts)
+		return lowerLoop(m, sites, tb, f.Rule, f.Name, false, opts)
+	case lowerdata.FramedLoop:
+		return lowerLoop(m, sites, tb, f.Rule, f.Name, true, opts)
 	case lowerdata.Frame, lowerdata.Outline:
 		return lowerFrameBody(m, sites, tb, f.Rule, f.Body, f.Slots, f.Build, f.Stream, f.Form == lowerdata.Outline, f.Name, opts)
 	}
