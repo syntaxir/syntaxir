@@ -19,8 +19,9 @@ import (
 
 // ComplexityClass is the class of the cost of a parse from a start rule (see "Classification" in
 // spec/runtime/parsing.md). The classes are ordered from the strongest claim to the weakest:
-// Linear and LinearEnv are guarantees, Poly estimates a bound, Unknown is no bound, and Exp is an
-// estimate of growth that no polynomial bounds.
+// Linear and LinearEnv are guarantees, under the conditions that section states, which the class
+// alone does not tell; Poly estimates a bound, Unknown is no bound, and Exp is an estimate of
+// growth that no polynomial bounds.
 type ComplexityClass int
 
 const (

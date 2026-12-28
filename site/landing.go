@@ -116,7 +116,7 @@ var compareRows = []compareRow{
 		{Text: "pigeon: an expression count limit; participle: not documented"},
 	}},
 	{"Complexity classification", []compareCell{
-		{Kind: "pos", Text: "<code>sxir lint -classify</code> proves linear cost, or names the growth and its cause"},
+		{Kind: "pos", Text: "<code>sxir lint -classify</code> classifies cost as linear, or names the growth and its cause"},
 		{Kind: "neg", Text: "Not documented"},
 		{Kind: "neg", Text: "Not documented per grammar; O(n⁴) in theory"},
 		{Kind: "neg", Text: "Not documented; pigeon is exponential without memoization"},

@@ -31,6 +31,9 @@ are estimates that come with a witness.
 | Unknown | no claim: a condition of the proof fails that no witness accounts for; witnesses of growth it has give only a lower estimate |
 | Exponential | an estimate of growth, with a witness |
 
+The two promises hold under the conditions that [Classification](../../spec/runtime/parsing.md#classification) states,
+which include conditions on a parse that the class alone does not tell.
+
 The asymmetry is deliberate. A promise that is wrong costs a user an outage; an estimate that is pessimistic costs a
 user a look at a grammar. Where the analysis cannot be exact it over-approximates: it assumes that every predicate can
 both succeed and fail and that every continuation is reachable.
@@ -52,7 +55,7 @@ A unit is **committing** for a continuation if abandoning it means that nothing 
 the scan read again. It can be committing in four ways: its first characters and those of the continuation differ
 once the calls that both make first are set aside; all its scans lie inside those shared calls, which the continuation
 reuses; the word it begins with, such as a keyword, rules out the continuation before the end of the word; or the
-[exclusion analysis](#the-exclusion-analysis) shows that the two part within a few symbols. A grammar whose units are all committing, and whose other conditions hold, is linear. A unit that contains a
+[exclusion analysis](#the-exclusion-analysis) shows that the two part within a few symbols. A grammar whose units are all committing, and whose other conditions hold, is classified linear. A unit that contains a
 scanning source and is not committing, because a continuation can start again inside the input the source examined, is a
 cause. Causes nested in one another through rule calls
 raise the degree: a repetition restarted inside a restarted repetition is cubic.

@@ -527,9 +527,10 @@ first. How a parse selects its start rule is described in
 
 ## Declared Linear Cost
 
-`@linear` declares that parsing costs at most proportional to the length of the
-input: the [class Linear](../runtime/parsing.md#classification). It takes no
-arguments and MUST appear at most once on a declaration.
+`@linear` declares that parsing is of the
+[class Linear](../runtime/parsing.md#classification), whose promise is a cost at
+most proportional to the length of the input where its conditions hold. It takes
+no arguments and MUST appear at most once on a declaration.
 
 - On the package clause, it declares the cost of parsing from every start rule.
 - On a rule, it declares the cost of parsing that begins at the rule, as if the
@@ -544,9 +545,10 @@ rule reaches, wherever the rule is defined. The declaration is a check of the
 grammar and changes neither matching nor values nor cost.
 
 The promise is that of the class Linear, so it holds under the conditions of
-[Classification](../runtime/parsing.md#classification): a parse with
-missing-token insertion is outside it, and a grammar declared `@linear` can cost
-more than linear time in such a parse.
+[Classification](../runtime/parsing.md#classification), not all of which the
+check of the declaration decides. A parse with missing-token insertion is
+outside the promise, and a grammar declared `@linear` can cost more than linear
+time in such a parse.
 
 The grammar is valid only if the [classification](../runtime/parsing.md#classification)
 from each declared rule is Linear. Otherwise each cause of the classification,

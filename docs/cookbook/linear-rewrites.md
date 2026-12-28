@@ -6,6 +6,10 @@ grammar to cost the same per character on a long input as on a short one. You ne
 [specification names](../../spec/runtime/parsing.md#classes-of-growth), a rewrite, its measured effect, and what it changes in the
 parse.
 
+The class `linear` carries a promise under the
+[conditions that the specification states](../../spec/runtime/parsing.md#classification), not all of which the linter
+checks.
+
 Find the cause in the witness that the linter prints, find its row in the table, and apply the rewrite of that section.
 Each section shows the grammar that grows, the grammar that replaces it, the cost of both, and what the replacement
 changes. A rewrite that accepts the same language can still change the tree; the sections say how. One pattern has no

@@ -494,7 +494,7 @@ frame and links to the pinned board version. */}}
 
 <section class="board-section syntaxir-only" aria-labelledby="promise">{{template "section-head" (index .SectionMap "promise")}}
 <p class="syntaxir-only-note">SyntaxIR only. Other tools have no compute units.</p>
-{{if .Version}}{{with .Promise}}<details class="detail"><summary>How the classes are read</summary><p>The <a href="{{.Source}}">classification of the specification</a> at the measured commit sorts every grammar into these classes. Only the first two are promises; they bound the cost in compute units, not time, and the conditions that place a grammar in them are sufficient, not necessary. The compute limit stops what no promise bounds. Nothing here states or implies linear time for every grammar.</p></details>
+{{if .Version}}{{with .Promise}}<details class="detail"><summary>How the classes are read</summary><p>The <a href="{{.Source}}">classification of the specification</a> at the measured commit sorts every grammar into these classes. Only the first two are promises, <a href="{{$.Root}}spec/runtime/parsing/#classification">under conditions that the current specification states</a>; they bound the cost in compute units, not time, and the conditions that place a grammar in them are sufficient, not necessary. The compute limit stops what no promise bounds. Nothing here states or implies linear time for every grammar.</p></details>
 <table class="board-table">
   <thead><tr><th>Class</th><th>Promise</th></tr></thead>
   <tbody>{{range .Classes}}<tr><th scope="row" data-label="Class">{{.Class}}</th><td data-label="Promise">{{.Promise}}</td></tr>{{end}}</tbody>
@@ -502,7 +502,7 @@ frame and links to the pinned board version. */}}
 <div class="proof-status">
   <h3>Proof status</h3>
   {{.ProofStatus}}
-  <p class="card-sub">Quoted from <a href="{{.ProofSource}}">Linear Cost</a> at the measured commit. Until its open steps close, the promise rests on the checks below.</p>
+  <p class="card-sub">Quoted from <a href="{{.ProofSource}}">Linear Cost</a> at the measured commit. Until its open steps close, and wherever the proof's conditions are not met, the promise rests on the checks below.</p>
 </div>
 <h3>The controls</h3>
 <p class="headline-number"><span class="num">{{.Held}}</span> of <span class="num">{{.Total}}</span> controls hold their predicted class.</p>

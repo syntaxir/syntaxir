@@ -268,10 +268,11 @@ planned to reach them.
     as timely as the caller's clock, and a blocked reader or callback cannot be interrupted.
   - The input-length and memory caps are off by default; a whole parse of 27 MiB of CSV peaked at about 1.0 GB. Set
     `Input` or `Memory`, or the `-max-input` and `-max-memory` flags of the commands that run a parse, to bound them.
-- **No linear-time guarantee.** Some grammars take quadratic, cubic or exponential time. `sxir lint -classify` proves
-  linear cost only for grammars that meet the
+- **No linear-time guarantee.** Some grammars take quadratic, cubic or exponential time. `sxir lint -classify` classifies
+  a grammar as linear only when it meets the
   [sufficient conditions](../spec/runtime/parsing.md#conditions-for-linear-cost), and estimates the growth of the
-  others; of the ready-made parsers, only JSON is classified linear today.
+  others; the [promise of the class](../spec/runtime/parsing.md#classification) has a condition that the class does not
+  check. Of the ready-made parsers, only JSON is classified linear today.
 - **Not the fastest yet.** Generated Go is slower than Go's hand-written parsers on every comparable workload
   measured, and no benchmark against another parser framework exists yet (see [Measured Today](#measured-today)).
 - **Two targets and one engine language.** Parsers are generated for Go and TypeScript only, and only the Go VMs

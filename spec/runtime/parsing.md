@@ -2435,7 +2435,8 @@ The conditions below use these action expressions.
 A grammar's cost from a start rule is at most proportional to n, times a
 constant that depends only on the grammar, when every rule that the start rule
 reaches satisfies all of the following. The conditions are sufficient, not
-necessary. The bound also needs the memo to store results as
+necessary. [Classification](#classification) states where this bound is promised
+and what else it asks of a parse. The bound also needs the memo to store results as
 [Evaluations of Rules](#evaluations-of-rules) describes: of the evaluations of
 a memoized rule, or of its twin, at a position outside every context of
 growths, only the first may leave no result.

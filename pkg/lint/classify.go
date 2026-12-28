@@ -10,8 +10,9 @@ import (
 
 // Class is the class of the cost of a parse from a start rule (see "Classification" in the parsing
 // specification). The classes are ordered from the strongest claim to the weakest: Linear and
-// LinearEnv are guarantees, Polynomial estimates a bound, Unknown is no bound, and Exponential is
-// an estimate of growth that no polynomial bounds.
+// LinearEnv are guarantees, under the conditions that section states, which the class alone does
+// not tell; Polynomial estimates a bound, Unknown is no bound, and Exponential is an estimate of
+// growth that no polynomial bounds.
 type Class int
 
 const (
@@ -107,8 +108,9 @@ type Classification struct {
 // Budget bounds the compute units of a parse of a grammar of the class Linear: a parse of n
 // position units of the input costs at most PerUnit * n + Fixed units, where n counts bytes for
 // the position unit Bytes and code points for CodePoints. The units are the logical events of
-// the compute limit. The constants wait for the proof of linear cost to confirm them, so the
-// bound is a report and is not the default of Limits.Compute.
+// the compute limit. The bound holds where the promise of the class holds (see Class). The
+// constants wait for the proof of linear cost to confirm them, so the bound is a report and is not
+// the default of Limits.Compute.
 type Budget struct {
 	PerUnit, Fixed uint64
 }
