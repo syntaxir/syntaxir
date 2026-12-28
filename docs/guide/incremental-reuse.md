@@ -185,7 +185,7 @@ variable read in each line   evaluated 3004     evaluated 3     reused 1002
 .Start in an action          evaluated 3004     evaluated 1004  reused 1002
 right-recursive list         evaluated 4004     evaluated 503   reused 501
 lookahead to the end of text evaluated 3004     evaluated 502   reused 1501
-#recover, bad line 900       evaluated 3003     evaluated 4     reused 1002
+#recover, bad line 900       evaluated 3906     evaluated 6     reused 1905
 everything in one rule       evaluated 1        evaluated 1     reused 999
 ```
 
@@ -194,8 +194,9 @@ everything in one rule       evaluated 1        evaluated 1     reused 999
 - **Use a repetition for a list, not recursion.** With `lines = line lines?`, the call at each line examines everything
   after it, so every call before the edit is dropped (503 evaluations for an edit in the middle). `line*` keeps the
   list flat, and only the one rule that contains the repetition runs again.
-- `^`, variables and `#recover` cost nothing noticeable (`#recover` costs one extra evaluation for a bad line after the
-  edit).
+- `^` and variables cost nothing noticeable. `#recover` costs nothing while the text is valid. While it has an error, a
+  parse has a second pass, which recovers and reuses results of its own: here it ran 3 more rule bodies after the edit
+  and about 900 more in the first parse.
 - **Avoid `.Start` and `.End` in rules that appear in every line.** Here the edit made every `line` after it, and
   its `num`, run again (1,004 evaluations). Take positions from the nodes instead (`Node.Start()`, `Node.End()`, shifted
   for you) when you walk the tree.
