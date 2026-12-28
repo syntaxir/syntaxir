@@ -238,8 +238,8 @@ func reads(read []bool, rule int32) bool { return int(rule) < len(read) && read[
 // handStrictEntries gives q, the parser of the recovery pass of a batch or stream parse that runs the
 // rule rec with the options o after the strict pass that ended on p, the entries of p's memo that the
 // recovery pass may read (strictMemo, strictLookup): those of the rules that strictReads reports, at
-// or after the floor of p's memo (memoFloor), which the recovery pass of a stream never reads below:
-// it resumes at the last commit point, past the floor. They are copied into a table of their own,
+// or after the floor of p's memo (memoFloor) and the commit point that the recovery pass resumes at,
+// if p recorded a checkpoint there (resumeFloor), below which the recovery pass reads nothing. They are copied into a table of their own,
 // which q reads and never stores in, with records and sets of expectations of their own, so that the
 // storage of p's memo, of its other entries and of its first-call records goes with p's scratch
 // (release). The dependency memo keeps the results that read a growing seed in the contexts of its
@@ -254,10 +254,11 @@ func (p *Parser) handStrictEntries(q *Parser, rec *Rule, o parseOptions) {
 	if read == nil || !ok {
 		return
 	}
+	from := min(max(p.resumeFloor()-base, 0), len(p.memo.slots))
 	t := &memoTable{}
 	var held handedBytes
 	values := false
-	for i, e := range p.memo.slots { // the slot i holds the entries at base+i
+	for i, e := range p.memo.slots[from:] { // the slot i holds the entries at base+from+i
 		for ; e != nil; e = e.next {
 			if !reads(read, e.rule) {
 				continue
@@ -272,8 +273,17 @@ func (p *Parser) handStrictEntries(q *Parser, rec *Rule, o parseOptions) {
 	if held.entries == 0 {
 		return
 	}
-	q.strictMemo, q.strictBase = t, base
+	q.strictMemo, q.strictBase = t, base+from
 	p.chargeHanded(held.bytes, values)
+}
+
+// resumeFloor returns the commit point that the recovery pass after the strict pass on p resumes at
+// (resumeAt), or 0 when it starts at the beginning of the input.
+func (p *Parser) resumeFloor() int {
+	if ck := p.ckpt.ck; ck != nil && ck.count > 0 {
+		return ck.pos
+	}
+	return 0
 }
 
 // handStrictEntries is Parser.handStrictEntries for a typed batch parse, the only typed parse that
@@ -286,8 +296,9 @@ func (q *TParser) handStrictEntries(p *TParser, rec *Rule, o parseOptions) (valu
 	if base, ok := p.memoFloor(); read == nil || p.TypedDocument != nil || !ok || base != 0 {
 		return false
 	}
+	from := min(p.resumeFloor(), len(p.memoSlots))
 	count := 0
-	for _, e := range p.memoSlots {
+	for _, e := range p.memoSlots[from:] {
 		for ; e != nil; e = e.next {
 			if reads(read, e.rule) {
 				count++
@@ -302,8 +313,8 @@ func (q *TParser) handStrictEntries(p *TParser, rec *Rule, o parseOptions) (valu
 	var held handedBytes
 	var sides memoSides
 	k := 0
-	for pos, e := range p.memoSlots {
-		link := &slots[pos]
+	for i, e := range p.memoSlots[from:] {
+		link := &slots[from+i]
 		for ; e != nil; e = e.next {
 			if !reads(read, e.rule) {
 				continue
