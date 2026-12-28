@@ -47,7 +47,9 @@ rule s = xs:[ ]+ => text($xs)`, Inputs: []string{strings.Repeat(unit, 50), strin
 
 // scanSiteMutations are the changes of the embedded library for the negative controls: walks that
 // never take a record, lists of walks that took a record that start one element late, and walks that keep one record, at
-// their start, in place of the records of their crossings.
+// their start, in place of the records of their crossings. In "reads are units" each character that
+// the library reads counts a unit, to measure the reads of a parse, and in "guards read on" the
+// guards through trivia take no record as well.
 var scanSiteMutations = map[string][][2]string{
 	"never reuse": {{
 		"	if rec, ok := p.strideTable(site)[off]; ok {\n",
@@ -61,6 +63,16 @@ var scanSiteMutations = map[string][][2]string{
 		"p.skipMut(scanStartRecords)",
 		"!p.skipMut(scanStartRecords)",
 	}},
+	"reads are units": readsAreUnits,
+	"guards read on": append([][2]string{{
+		"	if rec, ok := p.strideTable(site)[p.Pos]; ok {\n",
+		"	if rec, ok := p.strideTable(site)[p.Pos]; ok && site < 0 {\n",
+	}}, readsAreUnits...),
+}
+
+var readsAreUnits = [][2]string{
+	{"func (p *Parser) Peek() (rune, int, bool) {\n", "func (p *Parser) Peek() (rune, int, bool) {\n\tp.Units++\n"},
+	{"func (p *Parser) PeekOrdinary() (rune, int, bool) {\n", "func (p *Parser) PeekOrdinary() (rune, int, bool) {\n\tp.Units++\n"},
 }
 
 // scanSiteSpends builds the parsers of the sources with the embedded library changed by mutation
@@ -91,7 +103,7 @@ func scanSiteSpends(t *testing.T, goBin string, sources []string, inputs [][]str
 		}
 		for _, f := range files {
 			content := string(f.Content)
-			if strings.HasSuffix(f.Path, "libgo/scan_strides.go") && mutation != "" {
+			if strings.Contains(f.Path, "libgo/") && mutation != "" {
 				// The library of a parser holds only what the parser uses, so a mutation of the lists of
 				// walks applies only to the parsers whose walks build values.
 				for _, r := range scanSiteMutations[mutation] {
@@ -299,6 +311,42 @@ func testStrideRecordsGeneratedLinear(t *testing.T) {
 	for i := range results {
 		if results[i] != plain[i] {
 			t.Errorf("input %d: stride records change the result\n got  %s\n want %s", i, results[i], plain[i])
+		}
+	}
+}
+
+// TestTriviaGuardReadsGeneratedLinear checks that the characters that generated parsers read are linear
+// in the input where a guard through trivia is evaluated over one long run again and again: the
+// guard takes the stride record that the scan's walk after it takes. Guards that take no record read
+// a number of characters quadratic in the input, with the same results.
+func TestTriviaGuardReadsGeneratedLinear(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	var sources []string
+	var inputs [][]string
+	for _, c := range codegentest.TriviaGuardWorkCases {
+		sources = append(sources, c.Src)
+		inputs = append(inputs, []string{c.Input(400), c.Input(800), c.Input(1600)})
+	}
+	growth := func(row []uint64) float64 { return float64(row[2]) / float64(row[1]) }
+	spends, results := scanSiteSpends(t, goBin, sources, inputs, "reads are units")
+	t.Logf("units and reads: %v", spends)
+	for i, row := range spends {
+		if growth(row) > 2.4 {
+			t.Errorf("%q: the units and reads %v grow faster than linearly", sources[i], row)
+		}
+	}
+	spends, plain := scanSiteSpends(t, goBin, sources, inputs, "guards read on")
+	t.Logf("units and reads of guards that take no record: %v", spends)
+	for i, row := range spends {
+		if growth(row) < 3 {
+			t.Errorf("%q, guards that take no record: the units and reads %v are not quadratic", sources[i], row)
+		}
+	}
+	for i := range results {
+		if results[i] != plain[i] {
+			t.Errorf("input %d: the records that guards take change the result\n got  %s\n want %s", i, results[i], plain[i])
 		}
 	}
 }

@@ -344,3 +344,17 @@ func NestingLimitInputs(limit int) []string {
 	}
 	return ins
 }
+
+// TriviaGuardWorkCases are the grammars of the tests of the work of guards through trivia, whose
+// parses evaluate a guard over one long run again and again: Input returns the input for the size n.
+// The characters of the runs are not ASCII, so that a generated parser reads each of them through its
+// library.
+var TriviaGuardWorkCases = []struct {
+	Name, Src string
+	Input     func(n int) string
+}{
+	{"one start, once for each level of a nest", "rule main = e \"é\" ws $$\nrule e = \"(\" e? (ws \")\")?\nrule ws = [é]*",
+		func(n int) string { return strings.Repeat("(", n) + strings.Repeat("é", n) }},
+	{"every start of a run", "rule main = (a / \"é\")* $$\nrule a = x \"c\"\nrule x = [é]*",
+		func(n int) string { return strings.Repeat("é", n) }},
+}

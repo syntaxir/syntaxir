@@ -78,6 +78,9 @@ type HotStats struct {
 	RunHotTurns atomic.Int64
 	// ScanHits counts the walks answered from a record.
 	ScanHits atomic.Int64
+	// GuardReads counts the characters of the runs that guards through trivia read ahead of a scan's
+	// walk (NoteGuardRun), which count no unit.
+	GuardReads atomic.Int64
 }
 
 // MissingLimitPerElement gives each element of a stream the whole missing-token limit, rather

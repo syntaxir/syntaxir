@@ -90,6 +90,15 @@ func (p *Parser) ScanReach(site, start, count int) (int, int) {
 	return p.scanReach(site, start, count)
 }
 
+// ScanAhead is called by a guard that reads the run of the class of the scan site ahead of the walk,
+// as a walk calls ScanReach: it moves the position to the end of a stride record that the walk would
+// take, returns the characters of the run read or skipped and the next due, and changes nothing else
+// (scanAhead).
+func (p *Parser) ScanAhead(site, count int) (int, int) {
+	p.use(featureScanSites)
+	return p.scanAhead(site, count)
+}
+
 // ScanEnd ends a value-free walk of the scan site that began at start, matched count characters
 // (at least ScanHotSpan) and ended at the position: at a hot site it records the crossings that it
 // passed without a record, and at a site that is not hot it notes that it walked.

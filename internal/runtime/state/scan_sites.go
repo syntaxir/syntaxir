@@ -88,6 +88,13 @@ func (p *Parser) noteScanHit() {
 	}
 }
 
+// NoteGuardRun counts the n characters that a guard through trivia read of the run of its class.
+func (p *Parser) NoteGuardRun(n int) {
+	if st := p.tune.Stats; st != nil {
+		st.GuardReads.Add(int64(n))
+	}
+}
+
 // PruneStrideRecords drops the stride records of the crossings before pos, where a stream that
 // committed at pos never parses again.
 func (p *Parser) PruneStrideRecords(pos int) { p.pruneStrideRecords(pos) }
@@ -104,6 +111,10 @@ func (p *Parser) ScanFirst() int { return p.Pos + p.tune.ScanHotSpan() }
 // walk takes raises, and the next due (scanReach). The lookup counts nothing, and the characters
 // that a record skips are not counted.
 func (p *Parser) ScanReach(site, start, count int) (int, int) { return p.scanReach(site, start, count) }
+
+// ScanAhead is flow.scanAhead: scanReach for a guard that reads the run of the class of the scan site
+// ahead of the walk, which changes nothing but the position (scanAhead).
+func (p *Parser) ScanAhead(site, count int) (int, int) { return p.scanAhead(site, count) }
 
 // ScanEnd is flow.scanEnd: it ends a value-free walk of the scan site that began at start and
 // matched count characters, at least the hot span: at a hot site it records the crossings that the

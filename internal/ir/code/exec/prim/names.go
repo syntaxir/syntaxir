@@ -65,6 +65,7 @@ const (
 	OpMinReached        = "runtime.minReached"
 	OpScanHot           = "runtime.scanHot"
 	OpScanFirst         = "runtime.scanFirst"
+	OpScanAhead         = "runtime.scanAhead"
 	OpAnchor            = "runtime.anchor"
 	OpUnanchor          = "runtime.unanchor"
 	OpResumeOn          = "runtime.resumeOn"
@@ -186,6 +187,7 @@ var imms = map[string]reflect.Type{
 	OpMinReached:        nil,
 	OpScanHot:           reflect.TypeFor[Site](),
 	OpScanFirst:         nil,
+	OpScanAhead:         reflect.TypeFor[Site](),
 	OpAnchor:            reflect.TypeFor[Keep](),
 	OpUnanchor:          nil,
 	OpResumeOn:          nil,

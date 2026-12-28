@@ -157,6 +157,7 @@ const (
 	OpMinReached        = "flow.minReached"
 	OpScanHot           = "flow.scanHot"
 	OpScanFirst         = "flow.scanFirst"
+	OpScanAhead         = "flow.scanAhead"
 	OpAnchor            = "flow.anchor"
 	OpUnanchor          = "flow.unanchor"
 	OpResumeOn          = "flow.resumeOn"
@@ -460,6 +461,15 @@ counts no compute unit: the values that the parse gathers are not an item of the
 	op(&code.Op{Name: OpScanFirst, Results: []code.Type{i}, Reads: pos, Laws: []string{pure},
 		Contract: `Returns the first due of a walk of a scan site that begins at the position: the position plus
 ScanHotSpan, which no walk reaches before it has matched ScanHotSpan characters (flow.scanReach).`})
+	withImm(op(&code.Op{Name: OpScanAhead, Params: []code.Param{P("count", i)}, Results: []code.Type{i, i}, Reads: pos, Writes: []string{State, prim.Pos},
+		NoReturn: true, Cost: code.Cost{Const: 1},
+		Contract: `For a guard that reads the run of the class of the scan site ahead of the walk, has read count
+characters of it and whose position has reached its due, as flow.scanReach for the walk: it returns the count
+and the next due. At a crossing of a hot site whose position has a stride record it moves the position to the
+recorded end and returns count plus the recorded count and a due that the guard never reaches. It is no walk:
+it notes no crossing, makes no record, and does not change the state of the site. It counts no compute unit.
+Only the realization of flow.triviaSkips makes the call (execlower.TriviaSkips).`,
+		Requires: "the position is at or past the due, count is the number of characters read, and no walk of a scan site is in progress."}), "the site (Site)", immOf[prim.Site]())
 	// Commit points of a parse from a reader of chunks. Each tests whether the frame is committed
 	// first and does nothing in a frame that is not, so a parse of a string, which commits no frame,
 	// pays a branch for each.
@@ -553,7 +563,8 @@ scan reads it, and the character after the run, as each term reads it; where no 
 one unit for each call on the way, walks the run as the scan walks it, with the records and the state of the scan site of the immediate if it
 has one (flow.scanReach, flow.scanEnd), counting its position units as flow.advance does, records the
 expectation of the class and of each term in order where the run stops, checks the counter, and reports true. It
-leaves the position where it was. A function lowered without logical units counts no units. Every target takes
+leaves the position where it was. Where the scan's walk takes a stride record, the reading before it takes the
+same record (flow.scanAhead), so it reads no more characters than the walk. A function lowered without logical units counts no units. Every target takes
 it: the VM decides at run time which parses take it, and the printed parsers realize it in place
 (execlower.TriviaSkips), whose traced copies keep no guard through trivia. In a suspended stream it demands
 each character before it reads it, as the scan's walk does, so it needs no demand before it and is not one of
@@ -726,7 +737,7 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 // demand before it can cover, so it demands each character itself and is not one of them.
 var readsInput = map[string]bool{
 	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpGuardLitFails: true,
-	OpSkipTerminal: true, OpSkipClasses: true, OpSkipVisit: true, OpScanReach: true, OpAtEnd: true,
+	OpSkipTerminal: true, OpSkipClasses: true, OpSkipVisit: true, OpScanReach: true, OpScanAhead: true, OpAtEnd: true,
 }
 
 // Attrs are the attributes of a function of grammar code at the Flow stage, which code.Func.Attrs

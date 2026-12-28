@@ -296,8 +296,8 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return "p.skipKids()"
 	case prim.OpScanFirst:
 		return "p.pos + SCAN_HOT_SPAN"
-	case prim.OpScanReach, prim.OpScanKids:
-		// scanReach has two results, which scanReach prints, and the elements of a walk are printed
+	case prim.OpScanReach, prim.OpScanAhead, prim.OpScanKids:
+		// scanReach and scanAhead have two results, which scanReach prints, and the elements of a walk are printed
 		// with the list node that takes them (OpNewBranchNode) or as a statement (stmtOp).
 		panic("tsgen: " + c.Callee + " is printed with the statement that takes its results")
 	case prim.OpResumeOn:
@@ -646,8 +646,8 @@ func (p *tsPrimPrinter) testedCond(call *code.Call, v string, expr func(code.Exp
 }
 
 // peek writes the read of the next character into the places of s.
-// scanReach prints the assignment s of the two results of runtime.scanReach, the count and the due
-// of a walk of a scan site: the library returns the count and leaves the due in scanDue.
+// scanReach prints the assignment s of the two results of runtime.scanReach or runtime.scanAhead, the
+// count and the due of a walk of a scan site or of the guard that reads ahead of one: the library returns the count and leaves the due in scanDue.
 func (p *tsPrimPrinter) scanReach(s *code.Set, c *code.Call, expr func(code.Expr) string) {
 	if p.dead {
 		return
@@ -656,7 +656,13 @@ func (p *tsPrimPrinter) scanReach(s *code.Set, c *code.Call, expr func(code.Expr
 		panic("tsgen: a walk of a scan site whose count or due is no local")
 	}
 	p.read(c.Args...)
-	p.write(fmt.Sprintf("%s = p.scanReach(%d, %s, %s);\n%s = p.scanDue;\n", s.Dst[0].Name, c.Imm.(prim.Site), expr(c.Args[0]), expr(c.Args[1]), s.Dst[1].Name))
+	var call string
+	if c.Callee == prim.OpScanAhead {
+		call = fmt.Sprintf("p.scanAhead(%d, %s)", c.Imm.(prim.Site), expr(c.Args[0]))
+	} else {
+		call = fmt.Sprintf("p.scanReach(%d, %s, %s)", c.Imm.(prim.Site), expr(c.Args[0]), expr(c.Args[1]))
+	}
+	p.write(fmt.Sprintf("%s = %s;\n%s = p.scanDue;\n", s.Dst[0].Name, call, s.Dst[1].Name))
 }
 
 func (p *tsPrimPrinter) peek(s *code.Set) {

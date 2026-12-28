@@ -266,3 +266,45 @@ func TestStrideWalkDropsCrossingsBelowTheCommitPoint(t *testing.T) {
 		}
 	}
 }
+
+// TestScanAheadReadsAsTheWalk checks the guard's reading of a run (scanAhead) against the walk of the
+// site: from every start it tests as many characters as the walk after it, comes to the same count
+// and the same end, over a site that is not hot, one that has no record and one that has records, and
+// it leaves the hot state, the records, the examined range and the walk's own results as they
+// are without it.
+func TestScanAheadReadsAsTheWalk(t *testing.T) {
+	const end = 120
+	ahead := func(p *Parser, start, width int) (count, tests int) {
+		p.Pos = start
+		due := p.ScanFirst()
+		for p.Pos < end {
+			p.Pos += width
+			count++
+			tests++
+			if p.Pos >= due {
+				count, due = p.ScanAhead(2, count)
+			}
+		}
+		return count, tests
+	}
+	for _, width := range []int{1, 3} {
+		p, plain := &Parser{Eof: true}, &Parser{Eof: true}
+		for _, start := range []int{0, 0, 0, 0, 60, 60, 3, 3, 48, 51, 102, 117, 120, 6, 0} {
+			hot, records, hw := p.ScanHot(2), len(p.strideTable(2)), p.Hw
+			count, tests := ahead(p, start, width)
+			if p.Pos != end || p.ScanHot(2) != hot || len(p.strideTable(2)) != records || p.Hw != hw {
+				t.Fatalf("width %d: reading ahead from %d ended at %d and changed the site, its records or the examined range", width, start, p.Pos)
+			}
+			walked, walkTests := strideWalk(p, start, end, width, nil)
+			if count != walked || tests != walkTests {
+				t.Errorf("width %d: reading ahead from %d read %d characters of %d, the walk tested %d of %d", width, start, tests, count, walkTests, walked)
+			}
+			if n, k := strideWalk(plain, start, end, width, nil); n != walked || k != walkTests || !slices.Equal(strideOffsets(p), strideOffsets(plain)) {
+				t.Errorf("width %d: the walk from %d differs from the walk without reading ahead", width, start)
+			}
+		}
+		if len(p.strideTable(2)) == 0 {
+			t.Errorf("width %d: no walk made a record", width)
+		}
+	}
+}
