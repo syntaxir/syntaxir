@@ -9488,19 +9488,19 @@ steps and equal places. So $\beta'$ is not fresh, against the hypothesis.
 of a joint call, and $\beta$ lies in the evaluation $e$ inside $w$ of a
 joint call $c$. The path of $\kappa$ to $\beta'$ examines the input, so it
 passes the joint calls before it goes on to $\beta'$: let $e'$ be the
-evaluation of $c$ on it, which ends before $\beta'$ starts, and $\beta^*$
-the activation in $e'$ at the place of $\beta$ in $e$. $\beta^*$ is a
+evaluation of $c$ on it, which ends before $\beta'$ starts, and $\beta^\ast$
+the activation in $e'$ at the place of $\beta$ in $e$. $\beta^\ast$ is a
 successful activation of $\sigma$ at $q$, it starts after $w$ ends, so after
-$\beta$, and before $\beta'$. Some growth sets $\beta^*$ aside. When $\beta$
+$\beta$, and before $\beta'$. Some growth sets $\beta^\ast$ aside. When $\beta$
 is the last one before $\beta'$ that none sets aside, this is its choice.
-When it is at the partner, a $\beta^*$ that no growth sets aside forms an
+When it is at the partner, a $\beta^\ast$ that no growth sets aside forms an
 unchecked pair with $\beta'$, so the two lie in two parts $P$ and $P'$ of
-one round or head; $e'$ lies on the path to $\beta'$ and holds $\beta^*$
+one round or head; $e'$ lies on the path to $\beta'$ and holds $\beta^\ast$
 and not $\beta'$, so it lies neither in $P$, which that path does not pass,
 nor in $P'$, and it does not hold the round or head, which holds $\beta'$:
-there is no such $\beta^*$.
+there is no such $\beta^\ast$.
 
-Let $G$ be a growth at $p$ that sets $\beta^*$ aside, and $S$ its dropped
+Let $G$ be a growth at $p$ that sets $\beta^\ast$ aside, and $S$ its dropped
 step. $G$ is not $e'$ and does not start inside it: $e$ would hold at the
 same place a growth with the same steps, whose dropped step would hold
 $\beta$ on a path that follows no read, and that growth would set $\beta$
@@ -9512,33 +9512,33 @@ passes the kept steps of $G$ and not $S$, where $e'$ lies, unless $w$ lies in
 $S$. Let it lie there. When $S$ fails, *Dropped steps* takes for $w$ a tail of
 $S$ or of a step around it, and $\kappa$ goes on after that step, so $e'$ does
 not lie in $S$. So $S$ succeeds, and its seed is not empty, since $G$ sets
-$\beta^*$ aside. $G$ does not set $\beta$ aside, so $\beta$ follows a read
-$\rho$ of the seed of $S$. $\beta^*$ follows none, so $\rho$ lies in a unit
-$U$ that is in progress when $\beta$ starts and is abandoned before $\beta^*$
+$\beta^\ast$ aside. $G$ does not set $\beta$ aside, so $\beta$ follows a read
+$\rho$ of the seed of $S$. $\beta^\ast$ follows none, so $\rho$ lies in a unit
+$U$ that is in progress when $\beta$ starts and is abandoned before $\beta^\ast$
 starts. The units between $S$ and $w$ on the path to $\beta$ succeed, and a
 dropped step between them lies in a growth that $S$ nests, which holds no read
 of the seed of $S$ (the remark on cycles with more than one leader). So $U$ is
 $w$ or lies in it, and $w$ evaluates $\rho$ before $c$ or in $c$. If $\rho$
 lies in $e$ or in a joint call that $w$ evaluates before $c$, $\kappa$ makes
-the read at the same place, and $\beta^*$ follows it. Otherwise $\rho$
+the read at the same place, and $\beta^\ast$ follows it. Otherwise $\rho$
 consumes the character at its position, since the seed is not empty, before
 $w$ evaluates $c$ and outside the joint calls, and then $c$ is not joint: a
 unit evaluates a call that it shares before anything else that examines the
 input, and a left call is passed alike with nothing. Both are contradictions.
 
 $\beta'$ is not set aside, so it follows a read of the seed of $S$, and that
-read starts after $\beta^*$ does, since every read made before $\beta^*$ lies
-in a unit abandoned before $\beta^*$ starts, on which $\beta'$ follows
+read starts after $\beta^\ast$ does, since every read made before $\beta^\ast$
+lies in a unit abandoned before $\beta^\ast$ starts, on which $\beta'$ follows
 nothing. The owner call $O$ of $\beta'$ is the innermost evaluation that a
 call of a memoized rule makes around it, and is made by no call of a leader,
 since $\beta'$ is fresh; $G$ is made by a call of a leader and holds $\beta'$,
 so $O$ lies inside $S$ and starts at a position from $p$ to $q$. This gives:
 
-(P) If $q \le p + c_w$ for a growth that sets $\beta^*$ aside, the
+(P) If $q \le p + c_w$ for a growth that sets $\beta^\ast$ aside, the
 conclusion holds.
 
-Let $q > p + c_w$ for each of those growths. Then $\beta^*$ has a **mate**
-in the first step of each: if $\beta^*$ is mated, its mate takes its steps
+Let $q > p + c_w$ for each of those growths. Then $\beta^\ast$ has a **mate**
+in the first step of each: if $\beta^\ast$ is mated, its mate takes its steps
 (1 of *Fresh roots at the position of a growth*), so it is a successful
 activation of $\sigma$ at $q$. If it is not, by 2 and 3 there it lies in a
 continuation of a turn $W$ or in what follows one, it follows no read, and
@@ -9546,15 +9546,15 @@ $q > p + c_w$, so it lies in a call or a repetition that the continuation
 shares with $W$ or passes alike with it. $W$ evaluated that symbol at $p$
 before its read, with the same steps, in a part of $S$ that holds no read
 and is mated as $W$ is, so the first step holds an evaluation of the symbol
-with a successful activation of $\sigma$ at $q$ at the place of $\beta^*$;
+with a successful activation of $\sigma$ at $q$ at the place of $\beta^\ast$;
 take that one as the mate. $W$ holds a read of the seed of $S$, so no growth
 that $S$ nests holds $W$, and none that the first step nests holds this mate
 outside the symbol. Neither the evaluation of the symbol in $S$ nor
 its mate holds a read, and a growth inside the symbol lies at the same
 place in both.
 
-The growths that set $\beta^*$ aside hold one another, since the dropped
-step of each holds $\beta^*$. Two of them do not read across: a step after
+The growths that set $\beta^\ast$ aside hold one another, since the dropped
+step of each holds $\beta^\ast$. Two of them do not read across: a step after
 the first of one evaluates no read of its growing result inside a growth
 that it nests (the remark on cycles with more than one leader). So the mate
 in the first step of the outer one lies in a growth at the place of the
@@ -9562,39 +9562,39 @@ inner one with the same steps up to it, and has in turn a mate in the first
 step of that growth, or it is the mate from a unit $W$ and the inner growth
 holds the symbol: then no growth at the place of the inner one holds the mate,
 and the inner one is passed over. For a set $\mathcal{G}$ of the growths that
-set $\beta^*$ aside, let $\beta^*_{\mathcal{G}}$ be the activation that taking
-the first step in each growth of $\mathcal{G}$ gives, from the outermost in.
-It starts before $\beta^*$, a growth of $\mathcal{G}$ does not set it aside,
-and neither does a growth inside the outermost of $\mathcal{G}$ that does not
-correspond in this way to one that sets $\beta^*$ aside. A growth $H$ that
-holds the outermost growth $G_1$ of $\mathcal{G}$ in a step sets
-$\beta^*_{\mathcal{G}}$ aside only when it sets $\beta^*$ aside: a read of the
-seed of that step that $\beta^*$ follows starts before $G_1$ does, since $G_1$
-holds no read of the growing result of $H$, and lies in no unit abandoned
-before $\beta^*$ starts, so in none abandoned before $\beta^*_{\mathcal{G}}$
-does.
+set $\beta^\ast$ aside, let $\beta^\ast_{\mathcal{G}}$ be the activation that
+taking the first step in each growth of $\mathcal{G}$ gives, from the
+outermost in. It starts before $\beta^\ast$, a growth of $\mathcal{G}$ does
+not set it aside, and neither does a growth inside the outermost of
+$\mathcal{G}$ that does not correspond in this way to one that sets
+$\beta^\ast$ aside. A growth $H$ that holds the outermost growth $G_1$ of
+$\mathcal{G}$ in a step sets $\beta^\ast_{\mathcal{G}}$ aside only when it
+sets $\beta^\ast$ aside: a read of the seed of that step that $\beta^\ast$
+follows starts before $G_1$ does, since $G_1$ holds no read of the growing
+result of $H$, and lies in no unit abandoned before $\beta^\ast$ starts, so in
+none abandoned before $\beta^\ast_{\mathcal{G}}$ does.
 
-*Growths that start after $w$ ends.* Let every growth that sets $\beta^*$
-aside start after $w$ ends, and let $\mathcal{G}$ be all of them.
-$\beta^*_{\mathcal{G}}$ lies in the outermost of them, so it starts after
-$w$ ends and after $\beta$, it starts before $\beta^*$ and before $\beta'$,
+*Growths that start after the unit ends.* Let every growth that sets
+$\beta^\ast$ aside start after $w$ ends, and let $\mathcal{G}$ be all of them.
+$\beta^\ast_{\mathcal{G}}$ lies in the outermost of them, so it starts after
+$w$ ends and after $\beta$, it starts before $\beta^\ast$ and before $\beta'$,
 and no growth sets it aside. When $\beta$ is the last such before $\beta'$,
 this is a contradiction. When $\beta$ is at the partner,
-$\beta^*_{\mathcal{G}}$ would lie with $\beta'$ in two parts of one round or
-head, while the innermost evaluation that holds both is a growth of
+$\beta^\ast_{\mathcal{G}}$ would lie with $\beta'$ in two parts of one round
+or head, while the innermost evaluation that holds both is a growth of
 $\mathcal{G}$, in its first step and its dropped one, or lies in one around
 which both are at places of one path; a round or head that holds the two in
 two parts holds that growth in neither, a contradiction as well.
 
-*A growth that holds $w$.* Let a growth $G$ at $p$ that sets $\beta^*$
+*A growth that holds the unit.* Let a growth $G$ at $p$ that sets $\beta^\ast$
 aside start before $w$ ends. It does not start inside $w$, where it would
-end before $\beta^*$, so it holds $w$. If $w$ lies in a step before $S$,
+end before $\beta^\ast$, so it holds $w$. If $w$ lies in a step before $S$,
 $\kappa$ goes on through the reads of the seeds of the later steps
 (*Repeats inside a growth*), so $e'$ follows a read of the seed of $S$ and
-$G$ does not set $\beta^*$ aside. So $w$ lies in $S$. $\beta$ is not set
-aside, and $\beta^*$ is, so $\beta$ follows a read $\rho$ of the seed of $S$,
+$G$ does not set $\beta^\ast$ aside. So $w$ lies in $S$. $\beta$ is not set
+aside, and $\beta^\ast$ is, so $\beta$ follows a read $\rho$ of the seed of $S$,
 which lies in no unit abandoned before $\beta$ starts, and it lies in a unit
-$U$ that is abandoned before $\beta^*$ starts. $U$ is so in progress when
+$U$ that is abandoned before $\beta^\ast$ starts. $U$ is so in progress when
 $\beta$ starts, and holds $\beta$ and not $\beta'$. It is not above $w$ on the
 path from $N$, where $w$, or the dropped step in whose place *Dropped steps*
 gives $w$, is the first abandoned evaluation; that step is not $S$ or a step
@@ -9602,8 +9602,8 @@ around it, since $S$ holds $\beta'$; a unit between $S$ and $w$ succeeds, and
 a dropped step between them holds no read of the seed of $S$, as above. So $U$
 is $w$ or lies in it, and $w$ holds $\rho$. $w$ starts at $p$ then, as $\rho$
 does. If $\rho$ lies in a joint call that $w$ evaluates before $c$, or in $e$,
-then $\kappa$ makes the read at the same place before $\beta^*$, in no unit
-abandoned before $\beta^*$ starts, and $G$ does not set $\beta^*$ aside.
+then $\kappa$ makes the read at the same place before $\beta^\ast$, in no unit
+abandoned before $\beta^\ast$ starts, and $G$ does not set $\beta^\ast$ aside.
 Otherwise the evaluation of $w$ passes $\rho$ before $c$ outside the joint
 calls. A unit evaluates a call that it shares before anything else that
 examines the input, and a left call is passed alike with nothing, so a seed
@@ -9612,16 +9612,16 @@ no joint call. So the seed of $S$ is empty: $S$ is the second step of $G$, and
 the last, and its seed ends at $p$.
 
 *Growths with an empty seed.* Let $\mathcal{E}$ be the growths that set
-$\beta^*$ aside and hold $w$, each with $w$ in its second step and with an
+$\beta^\ast$ aside and hold $w$, each with $w$ in its second step and with an
 empty seed, let $G_1$ at $p$ be the outermost of them and $S$ its second
-step, and let $\mathcal{G}$ be all the growths that set $\beta^*$ aside. A
+step, and let $\mathcal{G}$ be all the growths that set $\beta^\ast$ aside. A
 growth of $\mathcal{G}$ outside $\mathcal{E}$ starts after $w$ ends, so it
 does not hold $w$ and lies inside every growth of $\mathcal{E}$. Let
 $\gamma$ be the last successful activation of $\sigma$ at $q$ in the first
 step of $G_1$ that no growth sets aside; there is one, since
-$\beta^*_{\mathcal{G}}$ lies in that step and no growth sets it aside.
+$\beta^\ast_{\mathcal{G}}$ lies in that step and no growth sets it aside.
 $\beta'$ follows a read $\rho'$ of the seed of $S$ that starts after
-$\beta^*$. So the innermost evaluation that holds $\gamma$ and $\beta'$ is
+$\beta^\ast$. So the innermost evaluation that holds $\gamma$ and $\beta'$ is
 $G_1$, the two form no unchecked pair, and they are in the first case of
 *Repeats inside a growth*. As for $\beta$, this gives a unit $w_\gamma$ in the
 first step of $G_1$, a continuation $\kappa_\gamma$ that goes on, at the end
@@ -9629,36 +9629,36 @@ of that step, through the read $\rho'$, and either $\beta'$ in the evaluation
 that $\kappa_\gamma$ makes of a joint call, so that $\beta'$ is not fresh, or,
 for a joint call $c_\gamma$ whose evaluation inside $w_\gamma$ holds $\gamma$,
 an evaluation $e'_\gamma$ of it on the path to $\beta'$, with an activation
-$\gamma^*$ at the place of $\gamma$. $\gamma^*$ starts after $w_\gamma$ ends,
-so after $\gamma$, and before $\beta'$. What $\kappa_\gamma$ evaluates is what
-follows $w_\gamma$ in the first step of $G_1$ and then what follows $\rho'$ in
-$S$, the second and last step. So $e'_\gamma$ lies in the first step, or it
-starts after $\rho'$ ends.
+$\gamma^\ast$ at the place of $\gamma$. $\gamma^\ast$ starts after $w_\gamma$
+ends, so after $\gamma$, and before $\beta'$. What $\kappa_\gamma$ evaluates
+is what follows $w_\gamma$ in the first step of $G_1$ and then what follows
+$\rho'$ in $S$, the second and last step. So $e'_\gamma$ lies in the first
+step, or it starts after $\rho'$ ends.
 
-Let a growth $H$ set $\gamma^*$ aside. As above for $\beta^*$, $H$ does not
-start inside $e'_\gamma$, where the growth at its place in $w_\gamma$ would
-set $\gamma$ aside, and its dropped step holds $e'_\gamma$ and $\beta'$; the
-argument uses of $\beta$ only that no growth sets it aside. $H$ does not hold
-$G_1$: its dropped step would hold $G_1$, which holds $\beta'$, and $H$ would
-set $\beta^*$ aside, since a read of the seed of its dropped step that
-$\beta^*$ follows starts before $G_1$ does, and $\gamma^*$ would follow it
-too; $H$ holds $w$, so it would be in $\mathcal{E}$, against the choice of
-$G_1$ as the outermost.
+Let a growth $H$ set $\gamma^\ast$ aside. As above for $\beta^\ast$, $H$ does
+not start inside $e'_\gamma$, where the growth at its place in $w_\gamma$
+would set $\gamma$ aside, and its dropped step holds $e'_\gamma$ and $\beta'$;
+the argument uses of $\beta$ only that no growth sets it aside. $H$ does not
+hold $G_1$: its dropped step would hold $G_1$, which holds $\beta'$, and $H$
+would set $\beta^\ast$ aside, since a read of the seed of its dropped step
+that $\beta^\ast$ follows starts before $G_1$ does, and $\gamma^\ast$ would
+follow it too; $H$ holds $w$, so it would be in $\mathcal{E}$, against the
+choice of $G_1$ as the outermost.
 
 *The joint call in the first step.* Let $e'_\gamma$ lie in the first step of
-$G_1$. $\gamma^*$ lies there after $\gamma$, so by the choice of $\gamma$ some
-growth $H$ sets it aside. $H$ is not $G_1$, whose dropped step is $S$, and
-does not hold $G_1$, so it lies in the first step of $G_1$, which does not
+$G_1$. $\gamma^\ast$ lies there after $\gamma$, so by the choice of $\gamma$
+some growth $H$ sets it aside. $H$ is not $G_1$, whose dropped step is $S$,
+and does not hold $G_1$, so it lies in the first step of $G_1$, which does not
 hold $\beta'$. But the dropped step of $H$ holds $\beta'$: a contradiction.
 
 *The joint call after the read.* Let $e'_\gamma$ start after $\rho'$ ends.
-Then $\gamma^*$ starts after $\beta^*$ and after $\beta$, and before
+Then $\gamma^\ast$ starts after $\beta^\ast$ and after $\beta$, and before
 $\beta'$. In the first of the two choices of $\beta$ some growth sets
-$\gamma^*$ aside; in the second too, by the argument for $\beta^*$. Such a
-growth $H$ is not $G_1$, since $\gamma^*$ follows $\rho'$, and does not hold
+$\gamma^\ast$ aside; in the second too, by the argument for $\beta^\ast$. Such a
+growth $H$ is not $G_1$, since $\gamma^\ast$ follows $\rho'$, and does not hold
 $G_1$. So every such $H$ lies in $S$. It holds no read of the seed of $S$, so
 it starts after $\rho'$ ends or ended before $\rho'$ started, and it holds
-$\gamma^*$: it starts after $\rho'$ and after $\beta$. If $q \le p_H + c_w$
+$\gamma^\ast$: it starts after $\rho'$ and after $\beta$. If $q \le p_H + c_w$
 for the position $p_H$ of one of them, the conclusion holds as in (P).
 Otherwise taking the first step in each of them gives an activation of
 $\sigma$ at $q$ that starts after $\rho'$, so after $\beta$, and before
