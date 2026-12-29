@@ -78,10 +78,11 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 // window: the largest count at the commits of a stream of a repeated line rises by at most
 // StreamCountSlack for a stream four times as long, apart from the recovered errors, which a stream
 // without a diagnostic limit retains, and the number of seeds whose insertions it holds follows the
-// window too, also in the case of the cycle with two leaders, whose count grows. Each case whose sites keep records (skip-run, run or scan
-// sites) counts otherwise without them (Tuning.SkipOff), so the records it checks are held: more with
-// a record than without, or less where a scan record stands for memo entries of its rule. The
-// generators' tests check the window on generated streams (StreamWindowCases).
+// window too, also in the case of the cycle with two leaders, whose count grows. Each case whose
+// sites keep records (skip-run, run or scan sites) counts otherwise without them (Tuning.SkipOff), so
+// the records it checks are held: more with a record than without, or less where a scan record stands
+// for memo entries of its rule. The generators' tests check the window on generated streams
+// (StreamWindowCases).
 func TestStreamMemoryWindow(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("the memory count is unavailable in the reference build")

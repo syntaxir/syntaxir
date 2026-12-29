@@ -1129,4 +1129,5 @@ during it is outside the scope, as one during the parse is.
   conformance of each backend, with the exceptions that
   [Streaming](../runtime/streaming.md#memory) states: the engine's count of a
   left-recursive cycle with more than one leader that inserts missing tokens or
-  recovers errors does not follow it.
+  recovers errors, in its own rules or in rules that they call, does not follow
+  it.

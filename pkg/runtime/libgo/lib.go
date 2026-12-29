@@ -2070,7 +2070,7 @@ func (p *Parser) variable(slot int) any {
 // Mark is for generated parsers; not a stable API.
 type Mark struct {
 	Pos, Trail, Recovered int
-	// Missing is the number of insertions on the path of the Missing-token mode (MissingLen).
+	// Missing is the length in entries of the path of the Missing-token mode (MissingLen).
 	Missing int
 	env     *Env
 }
