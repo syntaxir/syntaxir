@@ -383,13 +383,13 @@ var hackGoCommand = regexp.MustCompile(`(^|[;&|(]|\bexec|\bif|\bGOWORK=\S+|\bGOF
 func TestScriptsTakeBuildFlags(t *testing.T) {
 	needTools(t)
 	var scripts []string
-	for _, dir := range []string{"hack", "bench", "site"} {
-		in, err := filepath.Glob(filepath.Join(moduleRoot, dir, "*.sh"))
+	for _, glob := range []string{"hack/*.sh", "bench/*.sh", "site/*.sh"} { // hack/affected-tests.sh reads these literals
+		in, err := filepath.Glob(filepath.Join(moduleRoot, glob))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(in) == 0 {
-			t.Fatalf("%s/ holds no script", dir)
+			t.Fatalf("%s matches no script", glob)
 		}
 		scripts = append(scripts, in...)
 	}

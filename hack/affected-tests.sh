@@ -6,9 +6,14 @@
 #
 # The set is the reverse closure, over imports, test imports and external test imports, of
 #   - the packages that contain a changed Go or assembly file, or embed a changed file;
-#   - the packages whose Go files name a parent directory, at least two levels deep (testdata/grammars, spec/language,
-#     ...), of a changed file that is no Go file or lies in no package, or that contain a changed file that is no Go
-#     file: tests read such files by path.
+#   - the packages that a file outside every package, or a file of a package that is not one of its Go files, reaches by
+#     path, because tests read such files: the package whose directory holds it, and those whose Go files name its path,
+#     a directory above it (testdata/grammars, hack, ...) or the files of its kind beside it (site/*.sh). The literals
+#     of a filepath.Join are read as the path that they form, a line that is only a comment is not read, and a name of
+#     one level counts only as a whole literal: that of a file as it is, that of a directory, an ordinary word, only
+#     from the root of the repository (../hack, or Join(root, "hack", name)). When there is none, and the docs level
+#     does not cover the file (GATE_DOCS_PATHS in hack/gate-paths.sh), it is internal/testing/archtest, which checks
+#     the tree.
 #     They are selected without their importers, unless they also import, directly or not, a package of another item;
 #   - the packages that build generated programs (HEAVY below), when a file of the Go or TypeScript library
 #     of generated parsers, of core or of the generator test helpers changed, because those programs reach
@@ -30,6 +35,7 @@ head=${2:-HEAD}
 # A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
 GOFLAGS=$("$(dirname "$0")/build-flags.sh" merge "$(dirname "$0")/..") || exit 2
 export GOFLAGS
+. "$(dirname "$0")/gate-paths.sh"
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 tmp=${TMPDIR:-/tmp}/affected.$$
@@ -39,7 +45,7 @@ git diff --no-renames --name-only "$base" "$head" > "$tmp.files"
 # must fail the script, not leave an empty package set that selects nothing.
 go list -json ./... > "$tmp.pkgs"
 python3 -I -c '
-import json, sys, os, re, subprocess
+import functools, json, sys, os, re, subprocess
 why = int(sys.argv[1]); files = [l.strip() for l in open(sys.argv[2]) if l.strip()]
 root = os.getcwd(); mod = "syntaxir.dev/sxir"
 dec = json.JSONDecoder(); s = open(sys.argv[3]).read(); i = 0; pk = {}
@@ -64,7 +70,14 @@ for p, o in pk.items():
         if f.endswith(".go"):
             try: t += open(os.path.join(o["Dir"], f), errors="replace").read()
             except OSError: pass
-    text[p] = t
+    t = re.sub(r"(?m)^\s*// .*$", "", t)
+    # Join("..", "hack", "x.sh") names ../hack/x.sh, and Join(root, "hack", name) the directory ../hack.
+    text[p] = re.sub(r"Join\((?:[^()]|\([^()]*\))*\)", lambda m: re.sub(r",\s*\"", ", \"../", re.sub(r"\"\s*,\s*\"", "/", m.group())), t)
+@functools.lru_cache(maxsize=None)
+def names(a, isfile):
+    if "/" in a: return [p for p, t in text.items() if a in t]
+    whole = re.compile(r"(?:\.\./|[\"`]" + ("/?" if isfile else "/") + ")" + re.escape(a) + r"/?[\"`]")
+    return [p for p, t in text.items() if whole.search(t)]
 embed = {}
 for p, o in pk.items():
     for f in (o.get("EmbedFiles") or []) + (o.get("TestEmbedFiles") or []) + (o.get("XTestEmbedFiles") or []):
@@ -91,13 +104,14 @@ for f in files:
     if own and f.endswith((".go", ".s")): add(own, f, True)
     for p in embed.get(f, ()): add(p, f, True)
     if own and not f.endswith(".go"): add(own, f)
-    if not f.endswith(".go") or own is None:
-        parts = f.split("/")
-        for k in range(1, len(parts)):
-            a = "/".join(parts[:k])
-            if k == 1: continue
-            for p, t in text.items():
-                if a in t: add(p, f)
+    if not f.endswith(".go") or own is None or os.path.dirname(f) != rel[own]:
+        parts = f.split("/"); found = own is not None
+        for k in range(1, len(parts) + 1):
+            for p in names("/".join(parts[:k]), k == len(parts)): add(p, f); found = True
+        kind = os.path.splitext(f)[1]
+        if len(parts) > 1 and kind:
+            for p in names(os.path.dirname(f) + "/*" + kind, True): add(p, f); found = True
+        if not found and not re.search(sys.argv[4], f): add(mod + "/internal/testing/archtest", f)
     if (own in gdeps and f.endswith((".go", ".s")) and not f.endswith("_test.go")) or any(p in gdeps for p in embed.get(f, ())):
         gen = True; alpha = True
     if (own in odeps and f.endswith(".go") and not f.endswith("_test.go")) or f.startswith(("docs/optimizations/", "docs/guide/code-generation.md")):
@@ -122,4 +136,4 @@ for p in sorted(p for p in sel if p in pk):
     print((p + "\t" + sel[p]) if why else p)
 if gen: print("# generate")
 if alpha: print("# alpha")
-' "$why" "$tmp.files" "$tmp.pkgs"
+' "$why" "$tmp.files" "$tmp.pkgs" "$GATE_DOCS_PATHS"

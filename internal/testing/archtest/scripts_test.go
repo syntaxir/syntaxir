@@ -995,6 +995,7 @@ func TestAffectedTestsDeletedPackages(t *testing.T) {
 	const mod = "syntaxir.dev/sxir"
 	write(t, filepath.Join(w, "hack", "affected-tests.sh"), string(b), 0o755)
 	copyHackFile(t, w, "build-flags.sh")
+	copyHackFile(t, w, "gate-paths.sh")
 	write(t, filepath.Join(w, "go.mod"), "module "+mod+"\n\ngo 1.21\n", 0o644)
 	write(t, filepath.Join(w, "pkg", "runtime", "libgo", "g.go"), "package libgo\n", 0o644)
 	write(t, filepath.Join(w, "codegen", "c.go"), "package codegen\n", 0o644)
@@ -1061,6 +1062,7 @@ func TestAffectedTestsImportersOfNamedPath(t *testing.T) {
 	const mod = "syntaxir.dev/sxir"
 	write(t, filepath.Join(w, "hack", "affected-tests.sh"), string(b), 0o755)
 	copyHackFile(t, w, "build-flags.sh")
+	copyHackFile(t, w, "gate-paths.sh")
 	write(t, filepath.Join(w, "go.mod"), "module "+mod+"\n\ngo 1.21\n", 0o644)
 	write(t, filepath.Join(w, "cmd", "sxir", "main.go"), "package main\n\nfunc main() {}\n", 0o644)
 	write(t, filepath.Join(w, "internal", "optcatalog", "c.go"), "package optcatalog\n", 0o644)
@@ -1111,6 +1113,89 @@ func TestAffectedTestsImportersOfNamedPath(t *testing.T) {
 	}
 }
 
+// TestAffectedTestsPathsByName runs hack/affected-tests.sh in a scratch module whose packages name files outside every
+// package in the forms that the tests of this repository use. A change of such a file selects the packages that name the
+// file or a directory above it, also one directly in the root or in a top-level directory, and a file that no package
+// names selects the package that checks the tree. Only a file that the docs level covers can leave the set empty.
+func TestAffectedTestsPathsByName(t *testing.T) {
+	needTools(t)
+	for _, tool := range []string{"go", "python3"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not installed", tool)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "affected-tests.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := t.TempDir()
+	env := append(scriptEnv(t, t.TempDir()), "GOFLAGS=-mod=mod", "GOWORK=off", "GOTOOLCHAIN=local")
+	const mod = "syntaxir.dev/sxir"
+	write(t, filepath.Join(w, "hack", "affected-tests.sh"), string(b), 0o755)
+	copyHackFile(t, w, "build-flags.sh")
+	copyHackFile(t, w, "gate-paths.sh")
+	write(t, filepath.Join(w, "go.mod"), "module "+mod+"\n\ngo 1.21\n", 0o644)
+	write(t, filepath.Join(w, "cmd", "sxir", "main.go"), "package main\n\nfunc main() {}\n", 0o644)
+	write(t, filepath.Join(w, "internal", "optcatalog", "c.go"), "package optcatalog\n", 0o644)
+	write(t, filepath.Join(w, "internal", "testing", "archtest", "a.go"), "package archtest\n", 0o644)
+	pkg := func(name, expr string) {
+		imp := ""
+		if strings.Contains(expr, "filepath.") {
+			imp = "import \"path/filepath\"\n\n"
+		}
+		write(t, filepath.Join(w, name, "p.go"), "package "+name+"\n\n"+imp+"func root() string { return \"..\" }\n\nfunc path(name string) string {\n\treturn "+expr+"\n}\n", 0o644)
+	}
+	pkg("joined", `filepath.Join("..", "tools", "a.sh")`)
+	pkg("slash", `"../tools/a.sh"`)
+	pkg("whole", `filepath.Join(root(), "tools", name)`)
+	pkg("wholeslash", `"../tools/" + name`)
+	pkg("word", `"tools"`)
+	pkg("rootslash", `root() + "/NOTES.md"`)
+	pkg("comment", "\"\"\n\t// The path is ../tools/a.sh.\n")
+	pkg("rootfile", `filepath.Join(root(), "NOTES.md")`)
+	pkg("rootbare", `"NOTES.md"`)
+	pkg("glob", `"misc/*.sh"`)
+	pkg("deep", `filepath.Join("..", "tools", "sub", name)`)
+	pkg("data", `"testdata/" + name`)
+	pkg("dataother", `"../data/testdata/x.go"`)
+	pkg("dataimporter", `"" // no path`)
+	write(t, filepath.Join(w, "dataimporter", "i.go"), "package dataimporter\n\nimport _ \""+mod+"/data\"\n", 0o644)
+	files := []string{"tools/a.sh", "tools/b.sh", "tools/sub/c.txt", "NOTES.md", "OTHER.md", "misc/d.txt", "misc/f.sh", "docs/a.md", "data/testdata/x.go"}
+	for _, f := range files {
+		write(t, filepath.Join(w, f), "// a\n", 0o644)
+	}
+	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
+	base := strings.TrimSpace(mustRun(t, w, env, "git", "rev-parse", "HEAD"))
+
+	for i, want := range [][]string{
+		{"joined", "slash", "whole", "wholeslash"},
+		{"whole", "wholeslash"},
+		{"deep", "whole", "wholeslash"},
+		{"rootbare", "rootfile", "rootslash"},
+		{"internal/testing/archtest"},
+		{"internal/testing/archtest"},
+		{"glob"},
+		nil,
+		{"data", "dataimporter", "dataother"},
+	} {
+		t.Run(files[i], func(t *testing.T) {
+			mustRun(t, w, env, "git", "checkout", "-q", "--detach", base)
+			write(t, filepath.Join(w, files[i]), "// b\n", 0o644)
+			mustRun(t, w, env, "git", "commit", "-q", "-a", "-m", "Change")
+			out := mustRun(t, w, env, "sh", filepath.Join(w, "hack", "affected-tests.sh"), base, "HEAD")
+			var got []string
+			for _, l := range strings.Fields(out) {
+				got = append(got, strings.TrimPrefix(l, mod+"/"))
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("the change of %s selects %q, want %q", files[i], got, want)
+			}
+		})
+	}
+}
+
 // TestAffectedTestsGeneratorDependencies runs hack/affected-tests.sh in a scratch module whose generator, cmd/sxir,
 // imports a middle-end package and whose catalog generator, internal/optcatalog, imports the registry package. A change
 // of a non-test file of the middle-end package, or of a file it embeds, changes what the generator prints, so it
@@ -1134,6 +1219,7 @@ func TestAffectedTestsGeneratorDependencies(t *testing.T) {
 	const mod = "syntaxir.dev/sxir"
 	write(t, filepath.Join(w, "hack", "affected-tests.sh"), string(b), 0o755)
 	copyHackFile(t, w, "build-flags.sh")
+	copyHackFile(t, w, "gate-paths.sh")
 	write(t, filepath.Join(w, "go.mod"), "module "+mod+"\n\ngo 1.21\n", 0o644)
 	write(t, filepath.Join(w, "cmd", "sxir", "main.go"), "package main\n\nimport _ \""+mod+"/internal/middleend/flowlower\"\n\nfunc main() {}\n", 0o644)
 	write(t, filepath.Join(w, "internal", "middleend", "flowlower", "l.go"), "package flowlower\n\nimport _ \"embed\"\n\n//go:embed t.txt\nvar T string\n", 0o644)
