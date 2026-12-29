@@ -38,6 +38,10 @@ const (
 	// (ruleFunc and typedAction).
 	invokeFuncs = "inv"
 	actionFuncs = "action"
+	// fastRuleFuncs are the functions of the fast tier that call a rule, and fastBodyFuncs those of its body
+	// (fastRuleFunc and fastBodyFunc).
+	fastRuleFuncs = "fast"
+	fastBodyFuncs = "fastBody"
 )
 
 // ordinaryHelperName reports whether the library has an Ordinary form of the method name, which

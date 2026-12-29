@@ -112,8 +112,8 @@ type fastFn struct {
 
 // fastRuleFunc names the function of the fast tier that calls rule id, and fastBodyFunc the one of
 // its body.
-func fastRuleFunc(id int) string { return "fast" + strconv.Itoa(id) }
-func fastBodyFunc(id int) string { return "fastBody" + strconv.Itoa(id) }
+func fastRuleFunc(id int) string { return fastRuleFuncs + strconv.Itoa(id) }
+func fastBodyFunc(id int) string { return fastBodyFuncs + strconv.Itoa(id) }
 
 // fastGrown is the parameter of the body of an eligible leader, and of the functions of its step rules,
 // that holds the end of the current result of the growth in progress, or -1 while it is a failure.
