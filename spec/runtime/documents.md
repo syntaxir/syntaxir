@@ -734,7 +734,14 @@ Then, for a constant c:
    from scratch takes from a record. A
    [grammar](../proofs/linear-cost.md#lemma-12-document-units) traced by hand,
    and not measured, scans a long literal 34 times in a segment of the text
-   where the parse from scratch scans it 19 times.
+   where the parse from scratch scans it 19 times. Nor is it expected to hold
+   where a repetition of a [scan site](parsing.md#scan-sites) resumes a run and
+   ends below a minimum above 16: its walk records the position after the
+   resumed iterations, and nothing records the start of the repetition, so a
+   later walk from that start evaluates again characters that the parse from
+   scratch takes from a record. A second grammar in the same place, also traced
+   by hand and not measured, advances over 2957 characters where the parse from
+   scratch advances over 2014.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost

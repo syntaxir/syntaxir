@@ -20862,8 +20862,17 @@ kinds of walks in a different order. In `s = "A" "." o ";" / "B" "." (o "!" / v 
 `o = r "!" / e r "!" / e e r`, `v = e e r "?" => 1`, `r = e*`, `e = T c`, `c = "q"?` and a long
 literal `T`, a parse after edits in which the entry of `o` answers and those of `r` and `e` lag scans
 `T` 34 times in a segment `B.`, 17 times `T`, `;`, where the parse from scratch scans it 19 times once
-the site `e*` keeps records, traced by hand and not measured. The argument leaves these two
-cases out.
+the site `e*` keeps records, traced by hand and not measured. Nor is it expected to hold for a
+repetition of a [scan site](../runtime/parsing.md#scan-sites) that resumes a run and then ends below
+its minimum. Its walk begins after the resumed iterations and records that position, and the
+repetition leaves no run record, so nothing records its own start. A later walk from that start
+evaluates the characters after the resumed run again, where the walk of the parse from scratch takes
+the record of the earlier walk. This needs a minimum above 16, and neither left recursion nor walks
+without values. In `s = (i ";")*` with `i = {v := "a"} f "!" / {v := "b"} f "!" / [xy]*`, a variable
+`v` of type `string` and `f = [xy] #repeat(1000,) {v != ""}`, let the text be 20 letters `x`, `;`, 1000 letters `x`
+and `;`, and let an edit replace the last 980 letters `x` by 979 letters `y`. The walks in the second
+item then advance over 2957 characters in the Document parse and over 2014 in the parse from scratch,
+traced by hand and not measured. The argument leaves these three cases out.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
 entry. Outside them the Document parse makes each of these for the text at most as often as the parse from
@@ -20890,7 +20899,7 @@ evaluates a call again where an entry lagged behind by more than 128 edits. This
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
 the default budget is argued not to fail where the parse from scratch of its text does not, outside
-the two cases above. Its
+the three cases above. Its
 default budget, raised by the Document units, is at most that budget plus the bound on the
 Document units above (the terms $W$, $G$ and $Q$ are bounded by the retained state, not by
 $n$, $K$ and $L$, as step 6 leaves open). A grammar whose counted units alone pass the default is
@@ -22431,8 +22440,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    left-recursion cycle with nested growths until an entry records the leaders
    that its evaluation called
    ([Nested growths](documents.md#example-nested-growths)), nor where walks with and
-   without values use the records of one run site, by the grammar that the argument after
-   Lemma 12 gives, and which that argument leaves unproved elsewhere because the memo entries that a parse stores, the
+   without values use the records of one run site, nor where a repetition of a scan site
+   resumes a run and ends below a minimum above 16, by the grammars that the argument after
+   Lemma 12 gives for the two, and which that argument leaves unproved elsewhere because the memo entries that a parse stores, the
    evaluations of a key that it keeps and the records and walks of its run
    sites differ between the two parses; count the resumed iterations and the
    publication of reused errors, which the units do not count; remove the work that the capacity left

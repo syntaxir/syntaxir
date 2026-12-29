@@ -775,7 +775,13 @@ that needs it.
   grammar traced by hand, and not measured, scans a long literal 34 times in a
   segment of the text in $P$ and 19 times in the parse from scratch (after
   [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units), *The
-  units that a limit counts*), so the item is not expected to hold there. On a
+  units that a limit counts*), so the item is not expected to hold there. Nor is it
+  where a repetition of a scan site resumes a run and ends below a minimum above
+  16: its walk records the position after the resumed iterations, and nothing
+  records its own start, so a later walk from there evaluates again what the parse
+  from scratch takes from a record. A second grammar there, also traced by hand and
+  not measured, advances over 2957 characters in $P$ and over 2014 in the parse
+  from scratch. On a
   left-recursion cycle it is not expected to hold either as the rules stand:
   [Nested growths](#example-nested-growths) below gives a grammar with two
   leaders on which, by an argument by hand that no measurement checks, $U$ is
