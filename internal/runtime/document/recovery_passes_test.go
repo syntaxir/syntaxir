@@ -843,6 +843,58 @@ func TestDocumentRecoveryDefaultBudget(t *testing.T) {
 	t.Fatal("no grammar has passes that each fit the default and together pass it")
 }
 
+// TestDocumentRecoveryLimitError checks that a default compute limit that stops the recovery pass of a
+// Document reports the default budget and the units of that pass alone, as in a batch parse, in its first
+// parse and in one after an edit, whose passes also do work that only a Document does and that counts
+// in neither, and that an explicit limit reports the units of both passes.
+func TestDocumentRecoveryLimitError(t *testing.T) {
+	needsControls(t)
+	t.Parallel()
+	prog := mustCompile(t, "rule main = c* end d* $$\nrule c = "+strings.Repeat("&[a-z] ", 600)+"[a-z]\n"+
+		"rule end = \".\" #recover(skip=\"!\")\nrule d = "+strings.Repeat("&[a-z] ", 4000)+"[a-z]")
+	text := strings.Repeat("a", 300) + "!" + strings.Repeat("a", 700)
+	const small = "ab.c"
+	budget := max(uint64(1<<20), uint64(1024*len(text))) // the default of the text
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		var strict uint64
+		so := docRecovering(b, state.Tuning{})
+		so.NoRecovery, so.ComputeReport = true, &strict
+		prog.ParseWith("main", text, so)
+		if strict < 100_000 || strict > budget {
+			t.Fatalf("%v: the strict pass spends %d units, the default is %d", b, strict, budget)
+		}
+		for _, first := range []string{text, small} {
+			for _, explicit := range []uint64{0, strict + budget/2} {
+				o := docRecovering(b, state.Tuning{})
+				o.Limits.Compute = explicit
+				d, err := prog.NewDocumentWith("main", first, o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if first != text {
+					if _, err := d.Parse(); err != nil {
+						t.Fatal(err)
+					}
+					if err := d.Edit(0, len(first), text); err != nil {
+						t.Fatal(err)
+					}
+				}
+				limit := budget
+				if explicit != 0 {
+					limit = explicit
+				}
+				_, err = d.Parse()
+				var le *runtime.LimitError
+				if !errors.As(err, &le) || le.Kind != runtime.LimitCompute {
+					t.Errorf("%v, limit %d: %v, want a compute limit", b, explicit, err)
+				} else if le.Limit != limit || le.Used <= limit || le.Used-limit >= strict/2 {
+					t.Errorf("%v, edited %v: limit %d, used %d, want the limit %d and a use just past it; the strict pass spent %d", b, first != text, le.Limit, le.Used, limit, strict)
+				}
+			}
+		}
+	}
+}
+
 // pollCtx is a context that is canceled from its at-th poll on, which counts the polls in n.
 type pollCtx struct{ n, at int }
 
