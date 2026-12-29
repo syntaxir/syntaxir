@@ -82,17 +82,19 @@ rule r = [x]* [y]* "!" / ` + f.Alt + ` / [x] / [y] / [z]`
 }
 
 // ScanBelowMinimumUnits is a grammar whose rule r walks its scan site from one start five times, short
-// of the minimum of the site when the input has fewer than 100 x.
+// of the minimum of the site when the input has fewer than 100 x. The rule has no action, which would
+// make it a threshold rule, whose entry would answer the walks after the first.
 const ScanBelowMinimumUnits = `rule main = r "a" / r "b" / r "c" / r "d" / r "e"
-rule r = t:[x] #repeat(100,) => len(text($t))
+rule r = t:[x] #repeat(100,)
 `
 
 // ScanPastBelowMinimum is a grammar whose rule r walks its scan site from the 13th x first, in
 // lookaheads and outside them, and then from the first x: on 30 x the walks from the 13th fall short
-// of the minimum and leave a record, and those from the first pass its start and match.
+// of the minimum and leave a record, and those from the first pass its start and match. The rule has no
+// action, as in ScanBelowMinimumUnits.
 const ScanPastBelowMinimum = `rule main = &(xs r "a") "x" / &(xs r "b") "x" / &(xs r "c") "x" / &(xs r "d") "x" / xs r "a" / xs r "b" / xs r "c" / xs r "d" / r "a" / r "b" / r "c" / r "d" / n:r "w" => $n
 rule xs = "xxxxxxxxxxxx"
-rule r = t:[x] #repeat(20,) => len(text($t))
+rule r = t:[x] #repeat(20,)
 `
 
 // ScanSiteInputs returns the inputs a grammar of ScanSiteGrammars is parsed with: n random strings
