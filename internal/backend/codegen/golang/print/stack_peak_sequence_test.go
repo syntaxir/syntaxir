@@ -97,10 +97,11 @@ var (
 )
 
 // The negative controls: a library that cuts its stacks without a record, and one whose typed parser does
-// not give the capture frames back.
+// not give the capture frames back, neither the frame taken last at once nor the frames of a call as it ends.
 var (
-	sequenceNoRecord = [2]string{"\t*peak = max(*peak, len(s))\n\treturn s[:n]", "\treturn s[:n]"}
-	sequenceNoRewind = [2]string{"\ta.used = m\n", ""}
+	sequenceNoRecord = [][2]string{{"\t*peak = max(*peak, len(s))\n\treturn s[:n]", "\treturn s[:n]"}}
+	sequenceNoRewind = [][2]string{{"\ta.used = m\n", ""},
+		{"func (p *TParser) FreeFrame(f *TCaptureFrame) { p.cframes.free(f) }", "func (p *TParser) FreeFrame(f *TCaptureFrame) {}"}}
 )
 
 // TestGeneratedStacksCountOneCallAsMany checks that generated Go, with nodes and with typed values, holds
@@ -114,6 +115,9 @@ func TestGeneratedStacksCountOneCallAsMany(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated parsers")
 	}
+	// The cases give the peaks of parses that ask for no expectations, as those of the engine are: with
+	// them a record also holds what the calls before it left expected at its position.
+	codegentest.OmitExpectations(t)
 	for _, c := range sequencePeaks() {
 		name := "node " + c.Name
 		if c.typed {
@@ -127,7 +131,7 @@ func TestGeneratedStacksCountOneCallAsMany(t *testing.T) {
 			// Each control fails for the stacks that it is about.
 			recorded := slices.DeleteFunc(slices.Clone(c.Stacks), func(s string) bool { return s == sequenceCaptureFrames })
 			for _, control := range []struct {
-				edit   [2]string
+				edits  [][2]string
 				stacks []string
 			}{{sequenceNoRecord, recorded}, {sequenceNoRewind, c.Stacks[len(recorded):]}} {
 				if len(control.stacks) == 0 {
@@ -135,7 +139,7 @@ func TestGeneratedStacksCountOneCallAsMany(t *testing.T) {
 				}
 				only := c
 				only.Stacks = control.stacks
-				if got := sequenceProblems(t, only, &control.edit); len(got) != len(control.stacks) {
+				if got := sequenceProblems(t, only, control.edits); len(got) != len(control.stacks) {
 					t.Errorf("the control fails for %q, want each of %q", got, control.stacks)
 				}
 			}
@@ -144,8 +148,8 @@ func TestGeneratedStacksCountOneCallAsMany(t *testing.T) {
 }
 
 // sequenceProblems returns, for each stack of the case c that does not hold what
-// TestGeneratedStacksCountOneCallAsMany states with the library changed by edit, what it holds.
-func sequenceProblems(t *testing.T, c sequencePeak, edit *[2]string) []string {
+// TestGeneratedStacksCountOneCallAsMany states with the library changed by change, what it holds.
+func sequenceProblems(t *testing.T, c sequencePeak, change [][2]string) []string {
 	t.Helper()
 	// peaks builds the parser of side and returns the peaks of the parse of each number of calls.
 	peaks := func(side codegentest.StackSide, calls ...int) []map[string]int {
@@ -162,9 +166,7 @@ func sequenceProblems(t *testing.T, c sequencePeak, edit *[2]string) []string {
 		if c.typed {
 			edits, entry = [][2]string{sequenceTypedNote}, "ParseValue"
 		}
-		if edit != nil {
-			edits = append(edits, *edit)
-		}
+		edits = append(edits, change...)
 		if c.MissingTokens {
 			options = ", peak.WithMissingTokens(100)"
 		}

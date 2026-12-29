@@ -110,7 +110,8 @@ func StackSameCases() []StackSequenceCase {
 	return []StackSequenceCase{
 		// The infix operator is one capture deep in the trail.
 		side("trail", stackInfix, "1+1+1;", map[string]int{"trail": 1}, "trail"),
-		// The two operators that may follow are expected at one position, inside one growth.
+		// The parses ask for no expectations, so a record holds one entry at its farthest position: that of the
+		// parse and that of the growth inside it.
 		side("expectations and growths", stackRecursion, "1+1-1;", map[string]int{"exp": 2, "gamma": 1}, "exp", "gamma"),
 		// The one error that r recovers.
 		side("recovered", stackRecovery, "ax;", map[string]int{"recovered": 1}, "recovered"),

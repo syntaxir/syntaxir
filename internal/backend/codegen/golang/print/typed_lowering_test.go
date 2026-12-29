@@ -571,6 +571,8 @@ var captureCostChecks = []struct {
 	name, grammar, consumer string
 	// mutant matches what the mutant changes in the parser on, and new is its replacement.
 	mutant, new string
+	// noExpectations generates the parsers of the check without expectations.
+	noExpectations bool
 }{
 	{
 		// The texts of reader input are copies, of which short ones share a snapshot of up to 1024 bytes where they
@@ -708,8 +710,10 @@ rule word W = ([a-z]+ {n := 2} ";") #atomic`,
 	{
 		// Two alternatives capture the same and differ only in the character after the capture: items that take
 		// the second need the least Memory of items that take the first, so that the capture of the failed
-		// alternative leaves no match cell. The mutant makes the cell at the match as well.
-		name: "cells", grammar: `type P = { K node[string]; V node[string] }
+		// alternative leaves no match cell. The mutant makes the cell at the match as well. The parsers record no
+		// expectations: a failed alternative expects one more thing at its position than a matching one, and the
+		// memory count holds the expectations at the most there have been at once.
+		name: "cells", noExpectations: true, grammar: `type P = { K node[string]; V node[string] }
 type Out = { Ps []P }
 @start
 rule main Out = ps:(p:item ";")* $$ => Out{Ps: map($ps, (e) => e.$p)}
@@ -839,7 +843,7 @@ func TestTypedLoweringCaptureCosts(t *testing.T) {
 		t.Skip("builds generated typed parsers")
 	}
 	files := map[string]string{"go.mod": codegentest.GoMod("capcosts")}
-	gen := func(grammar string) (on, off string) {
+	gen := func(grammar string, noExpectations bool) (on, off string) {
 		t.Helper()
 		g, err := parseTest(grammar)
 		if err != nil {
@@ -847,7 +851,11 @@ func TestTypedLoweringCaptureCosts(t *testing.T) {
 		}
 		one := func(opt map[string]int) string {
 			t.Helper()
-			out, err := codegentest.Generate(t, g, common.GenOptions{Package: "capcosts", Module: "capcosts", Start: "main", Lib: common.LibImport, Types: true, Opt: opt})
+			generate := codegentest.Generate
+			if noExpectations {
+				generate = codegentest.GenerateRaw
+			}
+			out, err := generate(t, g, common.GenOptions{Package: "capcosts", Module: "capcosts", Start: "main", Lib: common.LibImport, Types: true, Opt: opt})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -864,7 +872,7 @@ func TestTypedLoweringCaptureCosts(t *testing.T) {
 		files[name+"/"+pkg+"/cost_test.go"] = strings.ReplaceAll(test, "SAME", fmt.Sprint(same))
 	}
 	for _, c := range captureCostChecks {
-		on, off := gen(c.grammar)
+		on, off := gen(c.grammar, c.noExpectations)
 		mutant := regexp.MustCompile(c.mutant).ReplaceAllString(on, c.new)
 		if mutant == on {
 			t.Fatalf("%s: the mutant changes nothing", c.name)
@@ -874,7 +882,7 @@ func TestTypedLoweringCaptureCosts(t *testing.T) {
 		add(c.name, "mutant", mutant, c.consumer, false)
 	}
 	for _, c := range readerMemoryCases {
-		on, off := gen(c.Src)
+		on, off := gen(c.Src, false)
 		files[c.Name+"/off/parser.go"] = off
 		add(c.Name, "on", on, fmt.Sprintf("func TestCost(t *testing.T) { atMost(t, %#v...) }", c.Inputs), true)
 	}
