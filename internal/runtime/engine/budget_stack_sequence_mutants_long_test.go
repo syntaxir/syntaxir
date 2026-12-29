@@ -13,7 +13,7 @@ import (
 )
 
 // TestStackSequenceMutantsFail is the negative control of TestStacksCountOneCallAsMany: with stacks cut
-// without a record of what they held, the test fails.
+// without a record of what they held, the test fails for every stack that a case lists.
 func TestStackSequenceMutantsFail(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	edit := mutanttest.Edit{File: "internal/runtime/state/budget_peaks.go",
@@ -35,7 +35,11 @@ func TestStackSequenceMutantsFail(t *testing.T) {
 	if err == nil {
 		t.Fatalf("%s passes with stacks cut without a record:\n%s", test, out)
 	}
-	if !strings.Contains(string(out), " holds 0 after one call") {
-		t.Fatalf("the tests failed for another reason than a stack that holds nothing:\n%s", out)
+	for _, c := range append(codegentest.StackSequenceCases(), codegentest.StackSameCases()...) {
+		for _, s := range c.Stacks {
+			if !strings.Contains(string(out), " "+s+" holds 0 after one call") {
+				t.Errorf("the test does not fail for %s holding nothing:\n%s", s, out)
+			}
+		}
 	}
 }
