@@ -162,9 +162,9 @@ storage at a point it controls:
 
   *Amendment (2026-12-24, owner decision):* every working stack counts by the most elements it has held at once, each
   at its backend's element size, on the engine, in generated Go and in generated TypeScript, never by its capacity or
-  its chunks: the stacks above, the registers of the virtual machines, the capture frames of typed generated Go, and
-  the walks in progress with the elements they gather. So the count depends on the parse alone, not on how storage
-  grows. Where this record says that a working stack is counted by its capacity, this amendment replaces it.
+  its chunks: the stacks above, the registers of the virtual machines, the capture frames of typed generated Go
+  and of generated TypeScript, and the walks in progress with the elements they gather. So the count depends on the
+  parse alone, not on how storage grows. Where this record says that a working stack is counted by its capacity, this amendment replaces it.
 - *Returned*: a stream's commit, for the storage it no longer holds: the variable environments of the elements it
   delivered, the memo slots it prunes, and, with a diagnostic limit, the recovered errors it hands to the diagnostic
   tail. The nodes, lists, copied text and concatenated strings of the delivered elements are returned when the memo

@@ -43,7 +43,8 @@ export function truncatePeak<T>(a: T[], n: number, peak: number): number {
 
 /**
  * @internal StackPeaks holds the most entries that each working stack of a parse has held at once, and
- * walks the most bytes that the walks in progress have held at once (Parser.heldBytes). A stack shrinks
+ * walks and frames the most bytes that the walks in progress and the capture frames in use have held at
+ * once (Parser.heldBytes). A stack shrinks
  * only where the parse records its length first (truncatePeak, or before a pop), and the count records
  * the lengths when it reads them, so each mark is the most that its stack has held.
  */
@@ -65,6 +66,7 @@ export class StackPeaks {
   obsGuard = 0;
   path = 0;
   walks = 0;
+  frames = 0;
 }
 
 /**
@@ -3582,6 +3584,10 @@ export class Parser {
   frame: Frame = emptyFrame;
   // closedFrames[n] are the frames of n slots that freeFrame closed, all empty, for slotFrame to give out.
   closedFrames: Frame[][] = [];
+  // frameTop is the bytes of the capture frames in use: those opened since the calls in progress began,
+  // which each call gives back when it ends (frame.top and frame.rewind). Only a parse with a finite
+  // memory limit counts them (memControl); it is 0 in every other.
+  frameTop = 0;
   trail: { f: Frame; slot: number; old: Node | null }[] = [];
   cut = false;
 
@@ -3741,8 +3747,8 @@ export class Parser {
   alloc(n: number): void { const c = this.memControl; if (c !== null) c.mem += n; }
   // values counts the bytes of the values counted since a stream last released them (allocValue).
   values = 0;
-  // allocValue is alloc for the storage of a value: a node, a list, copied text, a variable
-  // environment or a capture frame. A stream returns it once no memo entry or skip record can
+  // allocValue is alloc for the storage of a value: a node, a list, copied text or a variable
+  // environment. A stream returns it once no memo entry or skip record can
   // reference the element it was built for (StreamParser.streamRelease and memoPrune); the memory
   // count of a stream bounds its window.
   allocValue(n: number): void { const c = this.memControl; if (c !== null) { c.mem += n; this.values += n; } }
@@ -3780,7 +3786,8 @@ export class Parser {
     // tables of the run and scan sites and the stack of walks only grow.
     const slots = k.kids + k.saved + k.created + k.trail + this.exp.length + k.iso + k.recovered + k.gamma + k.depFrames + k.deps + k.popped +
       k.ctxs + k.looks + k.lookExamined + k.lookFrom + k.obsGuard + this.scanCold.length + this.runCold.length;
-    let n = 8 * (slots + this.skips.length) + this.noteWalks() + k.gamma * growHeldBytes + k.depFrames * objectBytes(4);
+    k.frames = Math.max(k.frames, this.frameTop);
+    let n = 8 * (slots + this.skips.length) + this.noteWalks() + k.frames + k.gamma * growHeldBytes + k.depFrames * objectBytes(4);
     for (const t of this.ctxs) n += t.bytes;
     const m = this.missing;
     if (m !== null) {
@@ -4316,18 +4323,26 @@ export class Parser {
     return this.slotFrame(0);
   }
 
-  // slotFrame allocates a frame of n slots, a closed one of that size if there is one (freeFrame).
+  // slotFrame allocates a frame of n slots, a closed one of that size if there is one (freeFrame). The
+  // memory count holds the frames in use at the most they have been at once, as every working stack
+  // (StackPeaks.frames), so it is the same whether a frame is new or a closed one.
   slotFrame(n: number): Frame {
+    if (this.memControl !== null) this.frameTop += arrayBytes(n);
     const closed = this.closedFrames[n];
     if (closed !== undefined && closed.length > 0) {
-      this.allocValue(arrayBytes(n));
       return closed.pop()!;
     }
     const f: Frame = new Array(n);
-    this.allocValue(arrayBytes(n));
     // Opening a frame counts no units: captures are no event of the parse.
     f.fill(null);
     return f;
+  }
+
+  // rewindFrames is frame.rewind: it gives back the frames opened since frameTop was top, which nothing
+  // refers to any more, and records the most that the frames in use have been first.
+  rewindFrames(top: number): void {
+    if (this.frameTop > this.pk.frames) this.pk.frames = this.frameTop;
+    this.frameTop = top;
   }
 
   // freeFrame ends the frame f of a rule's invocation (frame.close), which nothing refers to any more:
@@ -4335,7 +4350,8 @@ export class Parser {
   // opening of f and the end of its body, so after the trail had the length that the invocation took at its
   // start; the invocation truncated the trail to that length and made the caller's frame current before
   // it closes f, and the value of the rule holds the captures, not the frame. The frame, emptied, serves a
-  // later frame of its size, at the same cost in counted memory as a new one (slotFrame).
+  // later frame of its size (slotFrame). The count of the frames in use is not its business: the end of
+  // the invocation gives back every frame the invocation opened (rewindFrames), kept here or not.
   freeFrame(f: Frame): void {
     const n = f.length;
     if (n === 0 || n > maxClosedSlots) {
@@ -4750,7 +4766,7 @@ export class Parser {
 
   walkBegin(site: number, build: boolean, key: RunKey | null): void {
     if (this.skipN === this.skips.length) {
-      this.alloc(objectBytes(20));
+      this.alloc(objectBytes(21));
       this.skips.push(new SkipWalk());
     }
     const below = this.walkBytes();
@@ -8162,10 +8178,13 @@ export class StreamParser extends Parser {
   streamStart(): void {
     this.values = 0;
     this.trailFloor = this.trail.length;
+    this.frameFloor = this.frameTop;
   }
 
   // trailFloor is the length of the trail when the repetition began (streamStart); a release truncates to it.
   trailFloor = 0;
+  // frameFloor is the bytes of the frames in use then (frameTop), to which a release gives them back.
+  frameFloor = 0;
 
   // streamCheck is stream.check: it observes the signal, then the memory count, around a delivery.
   streamCheck(): void {
@@ -8256,6 +8275,8 @@ export class StreamParser extends Parser {
   // its end (frame.close, freeFrame).
   streamRelease(): void {
     this.pk.trail = truncatePeak(this.trail, this.trailFloor, this.pk.trail);
+    // The frames of the committed elements are dead with their calls.
+    this.rewindFrames(this.frameFloor);
     // The values built since the last release belong to the elements delivered since: a stream hands
     // them over, but a memo entry or skip record that a prune keeps may still reference them, so the
     // count keeps them until a prune discards every holder stored by now (releaseRetired).

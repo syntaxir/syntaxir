@@ -2634,8 +2634,9 @@ op frame.open(n int, fresh bool) Frame
   writes frames
   cost <= 0
   contract:
-    // Returns a new frame of n empty slots, which lives until the parse ends. A frame of no slots is
-    // never written, so it is shared unless fresh, which asks for a frame of its own; fresh is false for
+    // Returns a new frame of n empty slots, which is in use until the call that opened it gives it
+    // back (frame.rewind) or, in an implementation without that stack, until the parse ends. A frame of no
+    // slots is never written, so it is shared unless fresh, which asks for a frame of its own; fresh is false for
     // n > 0, and an implementation reads it only for n = 0. Opening it costs nothing: n and fresh are
     // constants of the grammar for the call that opens it.
 
@@ -2659,6 +2660,26 @@ op frame.close(f Frame)
     // reuse it, and one without a pool of frames does nothing.
   requires:
     // No trail entry and no current frame refer to f.
+
+op frame.top() int
+  component frames
+  reads frames
+  cost <= 0
+  contract:
+    // Returns the top of the stack of the capture frames in use, for frame.rewind. The number has no
+    // other meaning: an implementation may count the frames, their slots or their bytes.
+
+op frame.rewind(top int)
+  component frames
+  writes frames
+  cost <= 0
+  contract:
+    // Gives back the capture frames opened since frame.top returned top, as a rule's call does when it
+    // ends, whether frame.close ended them or not. The memory count holds the frames in use at the most they
+    // have been at once.
+  requires:
+    // frame.top returned top, no frame.rewind has gone below it since, and nothing refers to a
+    // frame opened since.
 
 op frame.slots(f Frame) int
   component frames

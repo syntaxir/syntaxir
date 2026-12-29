@@ -18,6 +18,11 @@ a pool. The library keeps the closed frames of each size up to 16 slots, at most
 closed, and the opening of a frame gives out a closed frame of the size if there is one. The counted memory of a frame is the
 same whether it is new or reused, so units and limits do not change.
 
+*Correction (2026-12-29):* the count held every opening of a frame, so a frame that served many calls was counted once
+for each. The capture frames are a working stack, which counts at the most it has held at once
+([record 066](../../design/records/066-limits-by-purpose.md)): the count now holds the frames in use at their peak, with the
+setting on and off alike.
+
 With `ts-frame-reuse` off, the library is assembled without the call of `freeFrame` and without the lookup of a
 closed frame, the reference form. The printed parser is the same text either way.
 
