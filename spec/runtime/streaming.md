@@ -242,11 +242,11 @@ it discards, and recounts the memo keys and the lists of recovered errors that
 the remaining entries hold. The missing-token insertions of a left-recursion
 seed count as long as the seed is kept.
 What the start rule built before its `#stream` repetition stays counted for the
-whole stream. The count keeps the input window `[base, min(d, loaded))`, from
-the first position `base` the buffer still holds to the end `d` of the furthest
-input the stream demanded, or to the end `loaded` of the input read so far where
+whole stream. The count keeps the input window `[base, min(examined, loaded))`, from
+the first position `base` the buffer still holds to the end `examined` of the furthest
+input the stream examined, or to the end `loaded` of the input read so far where
 that is less; its read buffer at its fixed size, the memo
-entries and the working stacks the stream holds; input read ahead of `d` is not
+entries and the working stacks the stream holds; input read ahead of `examined` is not
 counted ([Memory Limit](parsing.md#memory-limit)). A finite `Memory` therefore
 bounds the largest window, not the length of the stream, with one exception: recovered errors. Without a diagnostic limit
 they are retained for the result, so the count grows with every recovered error
