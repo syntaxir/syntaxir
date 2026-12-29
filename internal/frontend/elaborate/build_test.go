@@ -167,7 +167,7 @@ rule inner = "b"* #stream
 		"    capture 0 x\n      stream\n        repeat 0 -1 resume=1 shiftable\n",
 		"      seq\n        lit \"a\"\n        missing site=1\n          lit \";\"\n",
 		"        missing site=2\n          error \"colon\" missing-scope\n            lit \":\"\n",
-		"  stream\n    repeat 0 -1 resume=2 shiftable\n",
+		"  stream\n    repeat 0 -1 run=1 env-free resume=2 shiftable\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("Print does not contain %q:\n%s", want, got)
