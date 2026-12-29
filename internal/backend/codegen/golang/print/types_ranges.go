@@ -173,7 +173,7 @@ func (t *TypedGen) rangeFunc(x types.Ty) string {
 	if name, ok := t.rfuncs[key]; ok {
 		return name
 	}
-	name := fmt.Sprintf("tr%d", len(t.rfuncs))
+	name := fmt.Sprintf("%s%d", rangesFuncs, len(t.rfuncs))
 	t.rfuncs[key] = name
 	t.rfuncList = append(t.rfuncList, listConv{name, x})
 	return name

@@ -89,7 +89,7 @@ func tmk_Item(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tItem)
 	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
-	v.Children = tl0(a, f1)
+	v.Children = convList0(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -98,18 +98,18 @@ func tmk_Item(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
-func tmk_Item_e2(c *rt.TActCtx, f0 any, f1 []any) any {
+func tmk_e2_Item(c *rt.TActCtx, f0 any, f1 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tItem)
 	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
 	a.spend()
-	v.Children = tl0e(a, f1)
+	v.Children = convList0e(a, f1)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tl0(a *tslabs, v any) []*types.Item {
+func convList0(a *tslabs, v any) []*types.Item {
 	a.spend()
 	if v == nil {
 		return nil
@@ -118,11 +118,11 @@ func tl0(a *tslabs, v any) []*types.Item {
 	if n == nil {
 		return []*types.Item{}
 	}
-	return tl0e(a, n.Kids)
+	return convList0e(a, n.Kids)
 }
 
-func tl0e(a *tslabs, kids []any) []*types.Item {
-	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+func convList0e(a *tslabs, kids []any) []*types.Item {
+	out := rt.AllocSlice(&a.convList0Chunk, len(kids))
 	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Item](c)
@@ -130,24 +130,24 @@ func tl0e(a *tslabs, kids []any) []*types.Item {
 	return out
 }
 
-func tv0(a *tslabs, v any) []*types.Item {
+func conv0(a *tslabs, v any) []*types.Item {
 	a.spend()
-	return tv1(a, v)
+	return conv1(a, v)
 }
 
-func tv1(a *tslabs, v any) []*types.Item {
+func conv1(a *tslabs, v any) []*types.Item {
 	a.spend()
-	return tl0(a, v)
+	return convList0(a, v)
 }
 
 type tslabs struct {
-	control   *rt.BudgetControl
-	result    bool
-	steps     uint64
-	tItem     rt.Chunk[types.Item]
-	pubMatch  rt.Chunk[rt.TNode[string]]
-	pubMatchV rt.Chunk[rt.TValue[string]]
-	tl0Chunk  rt.Chunk[*types.Item]
+	control        *rt.BudgetControl
+	result         bool
+	steps          uint64
+	tItem          rt.Chunk[types.Item]
+	pubMatch       rt.Chunk[rt.TNode[string]]
+	pubMatchV      rt.Chunk[rt.TValue[string]]
+	convList0Chunk rt.Chunk[*types.Item]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -179,7 +179,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tItem.MemoryBytes() + a.tl0Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tItem.MemoryBytes() + a.convList0Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -188,7 +188,7 @@ func (a *tslabs) MemoryBytes() uint64 {
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) ([]*types.Item, error) {
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) []*types.Item { a.result = true; return tv0(a, v) })
+	return rt.TParse(trules[0], input, opts, a, func(v any) []*types.Item { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -198,7 +198,7 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) ([]*types.Item, e
 // the input that it reads.
 func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) ([]*types.Item, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) []*types.Item { a.result = true; return tv0(a, v) })
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) []*types.Item { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
@@ -207,7 +207,7 @@ func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) ([]*types.It
 // that it reads.
 func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) ([]*types.Item, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) []*types.Item { a.result = true; return tv0(a, v) })
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) []*types.Item { a.result = true; return conv0(a, v) })
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
@@ -224,7 +224,7 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	switch name {
 	case "main", "":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[0], input, o, a, func(v any) []*types.Item { a.result = true; return tv0(a, v) })
+		return rt.TParseResolved(trules[0], input, o, a, func(v any) []*types.Item { a.result = true; return conv0(a, v) })
 	default:
 		return nil, sxirGrammar.StartError(name)
 	}
@@ -1492,7 +1492,7 @@ L12:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tv4 := tmk_Item_e2(c, k4, tk3)
+			tv4 := tmk_e2_Item(c, k4, tk3)
 			tr16 = tv4
 		}
 		v = tr16

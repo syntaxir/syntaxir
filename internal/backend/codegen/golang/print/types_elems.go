@@ -12,7 +12,7 @@ import (
 
 // elemsNew returns the call of the constructor of the final struct t whose fields of a bit of t.Elems are given
 // as the elements of a list (go-list-fields), with the arguments a. A field that is a list and keeps no range
-// converts the elements (elemsField), in the constructor tmk_T_eM of the mask M of such fields, which elemCtors
+// converts the elements (elemsField), in the constructor tmk_eM_T of the mask M of such fields, which elemCtors
 // records for typedLib; any other field takes the list value of its elements, made as hull makes it but charging
 // nothing, since the lowering charged the units where the elements were made.
 func (t *TypedGen) elemsNew(n action.New, a []string) string {
@@ -40,7 +40,7 @@ func (t *TypedGen) elemsNew(n action.New, a []string) string {
 		t.elemCtorDecl(&t.lateCtors, n.Type, direct)
 	}
 	t.elemCtors[n.Type][direct] = true
-	return fmt.Sprintf("tmk_%s_e%x(%s)", n.Type, direct, strings.Join(append([]string{"c"}, args...), ", "))
+	return fmt.Sprintf("tmk_e%x_%s(%s)", direct, n.Type, strings.Join(append([]string{"c"}, args...), ", "))
 }
 
 // elemsField reports whether the field name of type x converts from the elements of a list: it is a list,
@@ -88,7 +88,7 @@ func (t *TypedGen) elemCtorDecl(b *strings.Builder, name string, mask uint64) {
 			params = append(params, fmt.Sprintf("f%d any", i))
 		}
 	}
-	fmt.Fprintf(b, "// tmk_%[1]s_e%[2]x makes the %[1]s that is the result of a rule, of whose fields of the mask %#[2]x it\n// is given the elements of the lists.\nfunc tmk_%[1]s_e%[2]x(%[3]s) any {\n\ta := c.P.Ext.(*tslabs)\n\tv := astNew(&a.t%[1]s)\n", name, mask, strings.Join(params, ", "))
+	fmt.Fprintf(b, "// tmk_e%[2]x_%[1]s makes the %[1]s that is the result of a rule, of whose fields of the mask %#[2]x it\n// is given the elements of the lists.\nfunc tmk_e%[2]x_%[1]s(%[3]s) any {\n\ta := c.P.Ext.(*tslabs)\n\tv := astNew(&a.t%[1]s)\n", name, mask, strings.Join(params, ", "))
 	for i, f := range fields {
 		conv := t.dconv(f.T, fmt.Sprintf("f%d", i), "a")
 		if mask&(1<<i) != 0 {

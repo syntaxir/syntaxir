@@ -90,7 +90,7 @@ func tinit() {
 		}
 		switch x.TName() {
 		case "Number":
-			return tv1(s, x)
+			return conv1(s, x)
 		}
 		return nil
 	}
@@ -103,9 +103,9 @@ func tinit() {
 func tmk_Binary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tBinary)
-	v.Left = tv0(a, f0)
+	v.Left = conv0(a, f0)
 	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f1))
-	v.Right = tv0(a, f2)
+	v.Right = conv0(a, f2)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -118,7 +118,7 @@ func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tUnary)
 	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f0))
-	v.X = tv0(a, f1)
+	v.X = conv0(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -127,7 +127,7 @@ func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
-func tv0(a *tslabs, v any) types.Expr {
+func conv0(a *tslabs, v any) types.Expr {
 	switch x := v.(type) {
 	case *types.Binary:
 		return x
@@ -136,13 +136,13 @@ func tv0(a *tslabs, v any) types.Expr {
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[1]:
-			return tv1(a, v)
+			return conv1(a, v)
 		}
 	}
 	return rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
-func tv1(a *tslabs, v any) *types.Number {
+func conv1(a *tslabs, v any) *types.Number {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
@@ -199,7 +199,7 @@ func (a *tslabs) MemoryBytes() uint64 {
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (types.Expr, error) {
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) types.Expr { a.result = true; return tv0(a, v) })
+	return rt.TParse(trules[0], input, opts, a, func(v any) types.Expr { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -209,7 +209,7 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (types.Expr, erro
 // the input that it reads.
 func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (types.Expr, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) types.Expr { a.result = true; return tv0(a, v) })
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) types.Expr { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
@@ -218,7 +218,7 @@ func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (types.Expr,
 // that it reads.
 func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (types.Expr, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) types.Expr { a.result = true; return tv0(a, v) })
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) types.Expr { a.result = true; return conv0(a, v) })
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
@@ -235,7 +235,7 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	switch name {
 	case "main", "":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[0], input, o, a, func(v any) types.Expr { a.result = true; return tv0(a, v) })
+		return rt.TParseResolved(trules[0], input, o, a, func(v any) types.Expr { a.result = true; return conv0(a, v) })
 	default:
 		return nil, sxirGrammar.StartError(name)
 	}
@@ -2011,12 +2011,12 @@ func u5(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	if !p.FirstCall(rules[5]) {
-		return p.CallMemo(trules[5], v5)
+		return p.CallMemo(trules[5], inv5)
 	}
-	return v5(p)
+	return inv5(p)
 }
 
-func v5(p *rt.TParser) (any, bool) {
+func inv5(p *rt.TParser) (any, bool) {
 	var start, x1, x10, x11, x13 int
 	var v, v2, v6, v8 any
 	var ok, x14 bool
@@ -2554,6 +2554,6 @@ func s13(p *rt.TParser) (any, bool) {
 	return v, true
 }
 
-const _ = types.SXIRSchema_a22eb28b5ee4c961
+const _ = types.SXIRSchema_15122a5dba5822a8
 
 const _ = rt.Protocol84

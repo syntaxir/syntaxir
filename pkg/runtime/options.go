@@ -128,9 +128,9 @@ func WithTrace(f func(instrument.TraceEvent)) ParseOption {
 // rules and the calls nested in them. A name that is not a rule matches no call; with no names,
 // every call is selected. The last WithTraceFilter of a parse applies. It does not change the
 // parse or what WithProfile records.
-func WithTraceFilter(rules ...string) ParseOption {
-	names := slices.Clone(rules)
-	return func(o *ParseOptions) { o.traceSelection().Rules = names }
+func WithTraceFilter(names ...string) ParseOption {
+	selected := slices.Clone(names)
+	return func(o *ParseOptions) { o.traceSelection().Rules = selected }
 }
 
 // WithTraceMaxDepth limits the events that the trace functions receive to the calls at most n

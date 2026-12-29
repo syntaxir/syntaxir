@@ -94,7 +94,7 @@ func tinit() {
 func tmk_Doc(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDoc)
-	v.Lines = tl0(a, f0)
+	v.Lines = convList0(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -119,7 +119,7 @@ func tmk_Line(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any)
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
 }
 
-func tl0(a *tslabs, v any) []*types.Line {
+func convList0(a *tslabs, v any) []*types.Line {
 	a.spend()
 	if v == nil {
 		return nil
@@ -128,7 +128,7 @@ func tl0(a *tslabs, v any) []*types.Line {
 	if n == nil {
 		return []*types.Line{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
+	out := rt.AllocSlice(&a.convList0Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Line](c)
@@ -137,14 +137,14 @@ func tl0(a *tslabs, v any) []*types.Line {
 }
 
 type tslabs struct {
-	control   *rt.BudgetControl
-	result    bool
-	steps     uint64
-	tDoc      rt.Chunk[types.Doc]
-	tLine     rt.Chunk[types.Line]
-	pubMatch  rt.Chunk[rt.TNode[string]]
-	pubMatchV rt.Chunk[rt.TValue[string]]
-	tl0Chunk  rt.Chunk[*types.Line]
+	control        *rt.BudgetControl
+	result         bool
+	steps          uint64
+	tDoc           rt.Chunk[types.Doc]
+	tLine          rt.Chunk[types.Line]
+	pubMatch       rt.Chunk[rt.TNode[string]]
+	pubMatchV      rt.Chunk[rt.TValue[string]]
+	convList0Chunk rt.Chunk[*types.Line]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -176,7 +176,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.tl0Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.convList0Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered

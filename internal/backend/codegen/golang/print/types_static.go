@@ -135,19 +135,21 @@ type staticCtor struct {
 	ctx           bool
 }
 
+// name returns the name of the constructor. The masks stand before the type, whose name starts with an uppercase
+// letter, so no type takes the name of another's constructor.
 func (c staticCtor) name() string {
 	s := "tnew"
 	if c.ctx {
 		s = "tnewc"
 	}
-	s += "_" + c.typ
+	s += "_"
 	if c.static != 0 {
-		s += fmt.Sprintf("_s%x", c.static)
+		s += fmt.Sprintf("s%x_", c.static)
 	}
 	if c.elems != 0 {
-		s += fmt.Sprintf("_e%x", c.elems)
+		s += fmt.Sprintf("e%x_", c.elems)
 	}
-	return s
+	return s + c.typ
 }
 
 // staticNew returns the call of the constructor that the call c of tval.new with the arguments a stands for, in a
@@ -357,10 +359,11 @@ func (t *TypedGen) joinReg(m *code.Module, name, goType string) string {
 func joinHelper(kind, reg string) string { return strings.Replace(reg, "tjoin_", "tjoin"+kind+"_", 1) }
 
 // joinUp returns the name of the function that converts a value of the held join of the register type from to the
-// held join of the register type to, which holds it, recording the pair.
+// held join of the register type to, which holds it, recording the pair. The name gives the length of to, so that
+// no two pairs join to one name.
 func (t *TypedGen) joinUp(to, from string) string {
 	t.joinUps[[2]string{to, from}] = true
-	return joinHelper("Up", to) + strings.TrimPrefix(from, "tjoin")
+	return joinHelper(fmt.Sprintf("Up%d", len(to)), to) + strings.TrimPrefix(from, "tjoin")
 }
 
 // joinHold returns the value of the register type reg of a held join that holds the offsets o of the string node

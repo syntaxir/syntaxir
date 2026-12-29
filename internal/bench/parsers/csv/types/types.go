@@ -111,7 +111,7 @@ func (v *Record) TField(name string) (any, bool) {
 			}
 			kids := make([]any, len(v.Fields))
 			for i, x := range v.Fields {
-				kids[i] = tb0(x)
+				kids[i] = back0(x)
 			}
 			return rt.TListOf(kids)
 		}(), true
@@ -132,13 +132,13 @@ func init() {
 	SXIRHooks.Back = func(v any) any {
 		switch x := v.(type) {
 		case *Field:
-			return tb0(x)
+			return back0(x)
 		}
 		return back(v)
 	}
 }
 
-func tb0(v *Field) any {
+func back0(v *Field) any {
 	if v == nil {
 		return nil
 	}
@@ -149,7 +149,7 @@ func tb0(v *Field) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [2]uint16
 
-// SXIRSchema_e196bb263166aa3c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_f642248a58815d5c ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_e196bb263166aa3c = 0
+const SXIRSchema_f642248a58815d5c = 0

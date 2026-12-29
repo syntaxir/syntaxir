@@ -19,13 +19,13 @@ var listFieldsOff = []string{gopass.PassListFields}
 
 // listFieldsCharge matches the charge that go-list-fields leaves for the elements of a list it gives to a
 // constructor, before they are taken, and the call of that constructor.
-var listFieldsCharge = regexp.MustCompile(`c\.P\.UnitsSized\(len\(c\.P\.KidStack\) - (tm\d+)\)\n(\s*tk\d+ := c\.P\.Kids\((tm\d+)\)\n\s*tv\d+ := tmk_\w+_e[0-9a-f]+\()`)
+var listFieldsCharge = regexp.MustCompile(`c\.P\.UnitsSized\(len\(c\.P\.KidStack\) - (tm\d+)\)\n(\s*tk\d+ := c\.P\.Kids\((tm\d+)\)\n\s*tv\d+ := tmk_e[0-9a-f]+_\w+\()`)
 
-// elemsFieldConv matches the conversion of a field from elements in a constructor tmk_T_eM, and steppedElemsFieldConv
+// elemsFieldConv matches the conversion of a field from elements in a constructor tmk_eM_T, and steppedElemsFieldConv
 // such a conversion after the step of its list.
 var (
-	elemsFieldConv        = regexp.MustCompile(`\tv\.\w+ = tl\d+e\(a, f\d+\)\n`)
-	steppedElemsFieldConv = regexp.MustCompile(`\ta\.spend\(\)\n\tv\.\w+ = tl\d+e\(a, f\d+\)\n`)
+	elemsFieldConv        = regexp.MustCompile(`\tv\.\w+ = convList\d+e\(a, f\d+\)\n`)
+	steppedElemsFieldConv = regexp.MustCompile(`\ta\.spend\(\)\n\tv\.\w+ = convList\d+e\(a, f\d+\)\n`)
 )
 
 // TestTypedListFields compares the typed Go parsers of codegentest.ListFieldsCases with the engine, values and
@@ -57,7 +57,7 @@ func TestTypedListFields(t *testing.T) {
 }
 
 // TestTypedListFieldsShape checks the code that go-list-fields leaves in a parser that counts logical units: a final
-// struct whose list fields keep no range takes their elements (tmk_T_eM), charged where they are taken, and a field
+// struct whose list fields keep no range takes their elements (tmk_eM_T), charged where they are taken, and a field
 // whose range an action reads gets the list value made of its elements; a struct that is not its rule's result keeps
 // its list. Off, nothing of it is printed, and a parser that the pass does not change is the same byte for byte
 // with the pass on and off.
@@ -89,7 +89,7 @@ func testTypedListFieldsShape(t *testing.T, logical bool) {
 		}
 		return string(code)
 	}
-	artifacts := regexp.MustCompile(`tmk_\w+_e[0-9a-f]+\(|func tl\d+e\(`)
+	artifacts := regexp.MustCompile(`tmk_e[0-9a-f]+_\w+\(|func convList\d+e\(`)
 	for _, c := range codegentest.ListFieldsCases {
 		on := gen(t, c.Src, common.GenOptions{})
 		off := gen(t, c.Src, common.GenOptions{NoOpt: listFieldsOff})
@@ -112,11 +112,11 @@ func testTypedListFieldsShape(t *testing.T, logical bool) {
 	}
 	on := gen(t, codegentest.ListFieldsCases[0].Src, common.GenOptions{})
 	// Doc reads Items, whose range Wrap takes: Items gets the list value, Tags (field 1) the elements.
-	if !strings.Contains(on, "tmk_Doc_e2(c, any(c.P.ActionHull(c, false, ") {
+	if !strings.Contains(on, "tmk_e2_Doc(c, any(c.P.ActionHull(c, false, ") {
 		t.Errorf("the field whose range is read does not get the list value of its elements, or the other field is not converted from them")
 	}
 	inner := gen(t, codegentest.ListFieldsCases[2].Src, common.GenOptions{})
-	if !strings.Contains(inner, "tmk_In(c, false, ") || !strings.Contains(inner, "tmk_Out_e2(c, ") {
+	if !strings.Contains(inner, "tmk_In(c, false, ") || !strings.Contains(inner, "tmk_e2_Out(c, ") {
 		t.Errorf("the inner struct does not keep its list, or the final one does not take its elements")
 	}
 	for _, c := range codegentest.GeneratedTypesCases(t) {

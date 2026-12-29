@@ -60,13 +60,13 @@ func tinit() {
 		}
 		switch x.TName() {
 		case "Bool":
-			return tv1(s, x)
+			return conv1(s, x)
 		case "Null":
-			return tv2(s, x)
+			return conv2(s, x)
 		case "Number":
-			return tv3(s, x)
+			return conv3(s, x)
 		case "String":
-			return tv4(s, x)
+			return conv4(s, x)
 		}
 		return nil
 	}
@@ -82,7 +82,7 @@ func tinit() {
 func tmk_Array(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tArray)
-	v.Elements = tl0(a, f0)
+	v.Elements = convList0(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -94,8 +94,8 @@ func tmk_Array(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Member(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMember)
-	v.Key = tv4(a, f0)
-	v.Value = tv0(a, f1)
+	v.Key = conv4(a, f0)
+	v.Value = conv0(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -107,7 +107,7 @@ func tmk_Member(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Object(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tObject)
-	v.Members = tl1(a, f0)
+	v.Members = convList1(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -116,27 +116,27 @@ func tmk_Object(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
-func tmk_Array_e1(c *rt.TActCtx, f0 []any) any {
+func tmk_e1_Array(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tArray)
 	a.spend()
-	v.Elements = tl0e(a, f0)
+	v.Elements = convList0e(a, f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tmk_Object_e1(c *rt.TActCtx, f0 []any) any {
+func tmk_e1_Object(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tObject)
 	a.spend()
-	v.Members = tl1e(a, f0)
+	v.Members = convList1e(a, f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tl0(a *tslabs, v any) []types.Value {
+func convList0(a *tslabs, v any) []types.Value {
 	a.spend()
 	if v == nil {
 		return nil
@@ -145,19 +145,19 @@ func tl0(a *tslabs, v any) []types.Value {
 	if n == nil {
 		return []types.Value{}
 	}
-	return tl0e(a, n.Kids)
+	return convList0e(a, n.Kids)
 }
 
-func tl0e(a *tslabs, kids []any) []types.Value {
-	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+func convList0e(a *tslabs, kids []any) []types.Value {
+	out := rt.AllocSlice(&a.convList0Chunk, len(kids))
 	for i, c := range kids {
 		a.spend()
-		out[i] = tv0(a, c)
+		out[i] = conv0(a, c)
 	}
 	return out
 }
 
-func tl1(a *tslabs, v any) []*types.Member {
+func convList1(a *tslabs, v any) []*types.Member {
 	a.spend()
 	if v == nil {
 		return nil
@@ -166,11 +166,11 @@ func tl1(a *tslabs, v any) []*types.Member {
 	if n == nil {
 		return []*types.Member{}
 	}
-	return tl1e(a, n.Kids)
+	return convList1e(a, n.Kids)
 }
 
-func tl1e(a *tslabs, kids []any) []*types.Member {
-	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+func convList1e(a *tslabs, kids []any) []*types.Member {
+	out := rt.AllocSlice(&a.convList1Chunk, len(kids))
 	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Member](c)
@@ -178,7 +178,7 @@ func tl1e(a *tslabs, kids []any) []*types.Member {
 	return out
 }
 
-func tv0(a *tslabs, v any) types.Value {
+func conv0(a *tslabs, v any) types.Value {
 	switch x := v.(type) {
 	case *types.Object:
 		return x
@@ -187,19 +187,19 @@ func tv0(a *tslabs, v any) types.Value {
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[4]:
-			return tv4(a, v)
+			return conv4(a, v)
 		case types.SXIRNodeTypes[3]:
-			return tv3(a, v)
+			return conv3(a, v)
 		case types.SXIRNodeTypes[1]:
-			return tv1(a, v)
+			return conv1(a, v)
 		case types.SXIRNodeTypes[2]:
-			return tv2(a, v)
+			return conv2(a, v)
 		}
 	}
 	return rt.TAs[types.Value](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
-func tv1(a *tslabs, v any) *types.Bool {
+func conv1(a *tslabs, v any) *types.Bool {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
@@ -208,7 +208,7 @@ func tv1(a *tslabs, v any) *types.Bool {
 	return rt.TMatchAs[types.Bool](a, x)
 }
 
-func tv2(a *tslabs, v any) *types.Null {
+func conv2(a *tslabs, v any) *types.Null {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[2] {
@@ -217,7 +217,7 @@ func tv2(a *tslabs, v any) *types.Null {
 	return rt.TMatchAs[types.Null](a, x)
 }
 
-func tv3(a *tslabs, v any) *types.Number {
+func conv3(a *tslabs, v any) *types.Number {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[3] {
@@ -226,7 +226,7 @@ func tv3(a *tslabs, v any) *types.Number {
 	return rt.TMatchAs[types.Number](a, x)
 }
 
-func tv4(a *tslabs, v any) *types.String {
+func conv4(a *tslabs, v any) *types.String {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[4] {
@@ -236,16 +236,16 @@ func tv4(a *tslabs, v any) *types.String {
 }
 
 type tslabs struct {
-	control   *rt.BudgetControl
-	result    bool
-	steps     uint64
-	tArray    rt.Chunk[types.Array]
-	tMember   rt.Chunk[types.Member]
-	tObject   rt.Chunk[types.Object]
-	pubMatch  rt.Chunk[rt.TNode[string]]
-	pubMatchV rt.Chunk[rt.TValue[string]]
-	tl0Chunk  rt.Chunk[types.Value]
-	tl1Chunk  rt.Chunk[*types.Member]
+	control        *rt.BudgetControl
+	result         bool
+	steps          uint64
+	tArray         rt.Chunk[types.Array]
+	tMember        rt.Chunk[types.Member]
+	tObject        rt.Chunk[types.Object]
+	pubMatch       rt.Chunk[rt.TNode[string]]
+	pubMatchV      rt.Chunk[rt.TValue[string]]
+	convList0Chunk rt.Chunk[types.Value]
+	convList1Chunk rt.Chunk[*types.Member]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -277,7 +277,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArray.MemoryBytes() + a.tMember.MemoryBytes() + a.tObject.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArray.MemoryBytes() + a.tMember.MemoryBytes() + a.tObject.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -286,7 +286,7 @@ func (a *tslabs) MemoryBytes() uint64 {
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (types.Value, error) {
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) types.Value { a.result = true; return tv0(a, v) })
+	return rt.TParse(trules[0], input, opts, a, func(v any) types.Value { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -296,7 +296,7 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (types.Value, err
 // the input that it reads.
 func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (types.Value, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) types.Value { a.result = true; return tv0(a, v) })
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) types.Value { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
@@ -305,7 +305,7 @@ func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (types.Value
 // that it reads.
 func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (types.Value, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) types.Value { a.result = true; return tv0(a, v) })
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) types.Value { a.result = true; return conv0(a, v) })
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
@@ -322,7 +322,7 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	switch name {
 	case "main", "":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[0], input, o, a, func(v any) types.Value { a.result = true; return tv0(a, v) })
+		return rt.TParseResolved(trules[0], input, o, a, func(v any) types.Value { a.result = true; return conv0(a, v) })
 	default:
 		return nil, sxirGrammar.StartError(name)
 	}
@@ -1470,12 +1470,12 @@ fail:
 // rule value
 func u1(p *rt.TParser) (any, bool) {
 	if !p.FirstCall(rules[1]) {
-		return p.CallMemo(trules[1], v1)
+		return p.CallMemo(trules[1], inv1)
 	}
-	return v1(p)
+	return inv1(p)
 }
 
-func v1(p *rt.TParser) (any, bool) {
+func inv1(p *rt.TParser) (any, bool) {
 	var start, x1 int
 	var v, v2, v6, v9, v12, v14, v16, v19 any
 	var ok bool
@@ -1620,7 +1620,7 @@ L6:
 				c.ActionRaise(tf2)
 			}
 			tk3 := c.P.Kids(tm1)
-			tv4 := tmk_Object_e1(c, tk3)
+			tv4 := tmk_e1_Object(c, tk3)
 			tr8 = tv4
 		}
 		v = tr8
@@ -1834,7 +1834,7 @@ L6:
 				c.ActionRaise(tf2)
 			}
 			tk3 := c.P.Kids(tm1)
-			tv4 := tmk_Array_e1(c, tk3)
+			tv4 := tmk_e1_Array(c, tk3)
 			tr11 = tv4
 		}
 		v = tr11
@@ -2485,6 +2485,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_c70711e4fe421783
+const _ = types.SXIRSchema_6bfdc81d8eebe81c
 
 const _ = rt.Protocol84

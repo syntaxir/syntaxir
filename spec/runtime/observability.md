@@ -21,7 +21,7 @@ Generated parsers accept them only when generated with observability (see
 |:--|:--|
 | `WithTrace(f)` | Calls `f` with every event of the parse that the trace filter and the depth limit select |
 | `WithProfile(prof)` | Adds every call of the parse to the `Profile` `prof` |
-| `WithTraceFilter(rules...)` | Selects the calls of the named rules and the calls nested in them |
+| `WithTraceFilter(names...)` | Selects the calls of the named rules and the calls nested in them |
 | `WithTraceMaxDepth(n)` | Selects the calls at most `n` deep; the start rule has depth 1 |
 
 Several `WithTrace` options compose: each function receives every selected

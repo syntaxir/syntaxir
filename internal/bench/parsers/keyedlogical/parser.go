@@ -55,12 +55,12 @@ func ParseRule(name, input string, opts ...sxirruntime.ParseOption) (sxirvalue.N
 func tinit() {
 }
 
-func tv0(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
+func conv0(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
 	a.spend()
-	return tv1(a, v)
+	return conv1(a, v)
 }
 
-func tv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
+func conv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
 	a.spend()
 	switch x := v.(type) {
 	case *rt.TSeq:
@@ -68,7 +68,7 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode
 			return nil
 		}
 		out := &types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]]{Span: x.Span}
-		out.Value = tv2(a, x)
+		out.Value = conv2(a, x)
 		return out
 	case *rt.TError:
 		return nil
@@ -81,24 +81,24 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
-		out.Value = tv2(a, text)
+		out.Value = conv2(a, text)
 		return out
 	}
 	return nil
 }
 
-func tv2(a *tslabs, v any) types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]] {
+func conv2(a *tslabs, v any) types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]] {
 	a.spend()
 	var out types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]
 	x, _ := v.(*rt.TSeq)
 	if x == nil {
 		return out
 	}
-	out.E0 = tv3(a, rt.TKid(x.Kids, 0))
+	out.E0 = conv3(a, rt.TKid(x.Kids, 0))
 	return out
 }
 
-func tv3(a *tslabs, v any) *types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]] {
+func conv3(a *tslabs, v any) *types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]] {
 	a.spend()
 	switch x := v.(type) {
 	case *rt.TSeq:
@@ -106,7 +106,7 @@ func tv3(a *tslabs, v any) *types.TNode[[]*types.TNode[types.Tuple5[*types.TNode
 			return nil
 		}
 		out := &types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]{Span: x.Span}
-		out.Value = tl0(a, x)
+		out.Value = convList0(a, x)
 		return out
 	case *rt.TError:
 		return nil
@@ -119,13 +119,13 @@ func tv3(a *tslabs, v any) *types.TNode[[]*types.TNode[types.Tuple5[*types.TNode
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
-		out.Value = tl0(a, text)
+		out.Value = convList0(a, text)
 		return out
 	}
 	return nil
 }
 
-func tl0(a *tslabs, v any) []*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]] {
+func convList0(a *tslabs, v any) []*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]] {
 	a.spend()
 	if v == nil {
 		return nil
@@ -134,20 +134,20 @@ func tl0(a *tslabs, v any) []*types.TNode[types.Tuple5[*types.TNode[string], *ty
 	if n == nil {
 		return []*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
+	out := rt.AllocSlice(&a.convList0Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = tv4(a, c)
+		out[i] = conv4(a, c)
 	}
 	return out
 }
 
-func tv4(a *tslabs, v any) *types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]] {
+func conv4(a *tslabs, v any) *types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]] {
 	a.spend()
-	return tv5(a, v)
+	return conv5(a, v)
 }
 
-func tv5(a *tslabs, v any) *types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]] {
+func conv5(a *tslabs, v any) *types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]] {
 	a.spend()
 	switch x := v.(type) {
 	case *rt.TSeq:
@@ -155,7 +155,7 @@ func tv5(a *tslabs, v any) *types.TNode[types.Tuple5[*types.TNode[string], *type
 			return nil
 		}
 		out := &types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]{Span: x.Span}
-		out.Value = tv6(a, x)
+		out.Value = conv6(a, x)
 		return out
 	case *rt.TError:
 		return nil
@@ -168,13 +168,13 @@ func tv5(a *tslabs, v any) *types.TNode[types.Tuple5[*types.TNode[string], *type
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
-		out.Value = tv6(a, text)
+		out.Value = conv6(a, text)
 		return out
 	}
 	return nil
 }
 
-func tv6(a *tslabs, v any) types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]] {
+func conv6(a *tslabs, v any) types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]] {
 	a.spend()
 	var out types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]
 	x, _ := v.(*rt.TSeq)
@@ -182,19 +182,19 @@ func tv6(a *tslabs, v any) types.Tuple5[*types.TNode[string], *types.TNode[[]*ty
 		return out
 	}
 	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 0)))
-	out.E1 = tv7(a, rt.TKid(x.Kids, 1))
+	out.E1 = conv7(a, rt.TKid(x.Kids, 1))
 	out.E2 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 2)))
-	out.E3 = tv8(a, rt.TKid(x.Kids, 3))
+	out.E3 = conv8(a, rt.TKid(x.Kids, 3))
 	out.E4 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 4)))
 	return out
 }
 
-func tv7(a *tslabs, v any) *types.TNode[[]*types.TNode[string]] {
+func conv7(a *tslabs, v any) *types.TNode[[]*types.TNode[string]] {
 	a.spend()
-	return tv9(a, v)
+	return conv9(a, v)
 }
 
-func tv8(a *tslabs, v any) *types.TNode[[]any] {
+func conv8(a *tslabs, v any) *types.TNode[[]any] {
 	a.spend()
 	switch x := v.(type) {
 	case *rt.TSeq:
@@ -202,7 +202,7 @@ func tv8(a *tslabs, v any) *types.TNode[[]any] {
 			return nil
 		}
 		out := &types.TNode[[]any]{Span: x.Span}
-		out.Value = tl1(a, x)
+		out.Value = convList1(a, x)
 		return out
 	case *rt.TError:
 		return nil
@@ -215,13 +215,13 @@ func tv8(a *tslabs, v any) *types.TNode[[]any] {
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[[]any]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
-		out.Value = tl1(a, text)
+		out.Value = convList1(a, text)
 		return out
 	}
 	return nil
 }
 
-func tv9(a *tslabs, v any) *types.TNode[[]*types.TNode[string]] {
+func conv9(a *tslabs, v any) *types.TNode[[]*types.TNode[string]] {
 	a.spend()
 	switch x := v.(type) {
 	case *rt.TSeq:
@@ -229,7 +229,7 @@ func tv9(a *tslabs, v any) *types.TNode[[]*types.TNode[string]] {
 			return nil
 		}
 		out := &types.TNode[[]*types.TNode[string]]{Span: x.Span}
-		out.Value = tl2(a, x)
+		out.Value = convList2(a, x)
 		return out
 	case *rt.TError:
 		return nil
@@ -242,13 +242,13 @@ func tv9(a *tslabs, v any) *types.TNode[[]*types.TNode[string]] {
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[[]*types.TNode[string]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
-		out.Value = tl2(a, text)
+		out.Value = convList2(a, text)
 		return out
 	}
 	return nil
 }
 
-func tl1(a *tslabs, v any) []any {
+func convList1(a *tslabs, v any) []any {
 	a.spend()
 	if v == nil {
 		return nil
@@ -257,15 +257,15 @@ func tl1(a *tslabs, v any) []any {
 	if n == nil {
 		return []any{}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
+	out := rt.AllocSlice(&a.convList1Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = tv10(a, c)
+		out[i] = conv10(a, c)
 	}
 	return out
 }
 
-func tl2(a *tslabs, v any) []*types.TNode[string] {
+func convList2(a *tslabs, v any) []*types.TNode[string] {
 	a.spend()
 	if v == nil {
 		return nil
@@ -274,7 +274,7 @@ func tl2(a *tslabs, v any) []*types.TNode[string] {
 	if n == nil {
 		return []*types.TNode[string]{}
 	}
-	out := rt.AllocSlice(&a.tl2Chunk, len(n.Kids))
+	out := rt.AllocSlice(&a.convList2Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
 		out[i] = (*types.TNode[string])(rt.TPubMatch(a, c))
@@ -282,20 +282,20 @@ func tl2(a *tslabs, v any) []*types.TNode[string] {
 	return out
 }
 
-func tv10(a *tslabs, v any) any {
+func conv10(a *tslabs, v any) any {
 	a.spend()
 	return rt.TPubIn(types.SXIRHooks, a, v)
 }
 
 type tslabs struct {
-	control   *rt.BudgetControl
-	result    bool
-	steps     uint64
-	pubMatch  rt.Chunk[rt.TNode[string]]
-	pubMatchV rt.Chunk[rt.TValue[string]]
-	tl0Chunk  rt.Chunk[*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]
-	tl1Chunk  rt.Chunk[any]
-	tl2Chunk  rt.Chunk[*types.TNode[string]]
+	control        *rt.BudgetControl
+	result         bool
+	steps          uint64
+	pubMatch       rt.Chunk[rt.TNode[string]]
+	pubMatchV      rt.Chunk[rt.TValue[string]]
+	convList0Chunk rt.Chunk[*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]
+	convList1Chunk rt.Chunk[any]
+	convList2Chunk rt.Chunk[*types.TNode[string]]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -327,7 +327,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -338,7 +338,7 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.TNode[typ
 	a := &tslabs{}
 	return rt.TParse(trules[0], input, opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
 		a.result = true
-		return tv0(a, v)
+		return conv0(a, v)
 	})
 }
 
@@ -351,7 +351,7 @@ func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.TNod
 	a := &tslabs{}
 	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
 		a.result = true
-		return tv0(a, v)
+		return conv0(a, v)
 	})
 }
 
@@ -363,7 +363,7 @@ func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOpti
 	a := &tslabs{}
 	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
 		a.result = true
-		return tv0(a, v)
+		return conv0(a, v)
 	})
 }
 
@@ -383,7 +383,7 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 		a := &tslabs{}
 		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
 			a.result = true
-			return tv0(a, v)
+			return conv0(a, v)
 		})
 	default:
 		return nil, sxirGrammar.StartError(name)
@@ -1280,12 +1280,12 @@ func u4(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[4])
 	if !p.FirstCall(rules[4]) {
-		return p.CallMemo(trules[4], v4)
+		return p.CallMemo(trules[4], inv4)
 	}
-	return v4(p)
+	return inv4(p)
 }
 
-func v4(p *rt.TParser) (any, bool) {
+func inv4(p *rt.TParser) (any, bool) {
 	var start, x1, x3 int
 	var v, v4, v5, v6 any
 	var x2 []any

@@ -53,7 +53,7 @@ func testTypedJoinConversionIsDirect(t *testing.T) {
 			}
 			var helper string
 			for _, part := range strings.Split(src, "\nfunc ")[1:] {
-				if strings.HasPrefix(part, "tv") && strings.Contains(part[:strings.Index(part, "\n")], ") J {") {
+				if strings.HasPrefix(part, "conv") && strings.Contains(part[:strings.Index(part, "\n")], ") J {") {
 					helper = part
 				}
 			}

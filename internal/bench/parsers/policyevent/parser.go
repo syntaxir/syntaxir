@@ -55,12 +55,12 @@ func ParseRule(name, input string, opts ...sxirruntime.ParseOption) (sxirvalue.N
 func tinit() {
 }
 
-func tv0(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
+func conv0(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
 	a.spend()
-	return tv1(a, v)
+	return conv1(a, v)
 }
 
-func tv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
+func conv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
 	a.spend()
 	switch x := v.(type) {
 	case *rt.TSeq:
@@ -68,7 +68,7 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
 			return nil
 		}
 		out := &types.TNode[types.Tuple1[*types.TNode[[]any]]]{Span: x.Span}
-		out.Value = tv2(a, x)
+		out.Value = conv2(a, x)
 		return out
 	case *rt.TError:
 		return nil
@@ -81,24 +81,24 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[types.Tuple1[*types.TNode[[]any]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
-		out.Value = tv2(a, text)
+		out.Value = conv2(a, text)
 		return out
 	}
 	return nil
 }
 
-func tv2(a *tslabs, v any) types.Tuple1[*types.TNode[[]any]] {
+func conv2(a *tslabs, v any) types.Tuple1[*types.TNode[[]any]] {
 	a.spend()
 	var out types.Tuple1[*types.TNode[[]any]]
 	x, _ := v.(*rt.TSeq)
 	if x == nil {
 		return out
 	}
-	out.E0 = tv3(a, rt.TKid(x.Kids, 0))
+	out.E0 = conv3(a, rt.TKid(x.Kids, 0))
 	return out
 }
 
-func tv3(a *tslabs, v any) *types.TNode[[]any] {
+func conv3(a *tslabs, v any) *types.TNode[[]any] {
 	a.spend()
 	switch x := v.(type) {
 	case *rt.TSeq:
@@ -106,7 +106,7 @@ func tv3(a *tslabs, v any) *types.TNode[[]any] {
 			return nil
 		}
 		out := &types.TNode[[]any]{Span: x.Span}
-		out.Value = tl0(a, x)
+		out.Value = convList0(a, x)
 		return out
 	case *rt.TError:
 		return nil
@@ -119,13 +119,13 @@ func tv3(a *tslabs, v any) *types.TNode[[]any] {
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[[]any]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
-		out.Value = tl0(a, text)
+		out.Value = convList0(a, text)
 		return out
 	}
 	return nil
 }
 
-func tl0(a *tslabs, v any) []any {
+func convList0(a *tslabs, v any) []any {
 	a.spend()
 	if v == nil {
 		return nil
@@ -134,26 +134,26 @@ func tl0(a *tslabs, v any) []any {
 	if n == nil {
 		return []any{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
+	out := rt.AllocSlice(&a.convList0Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = tv4(a, c)
+		out[i] = conv4(a, c)
 	}
 	return out
 }
 
-func tv4(a *tslabs, v any) any {
+func conv4(a *tslabs, v any) any {
 	a.spend()
 	return rt.TPubIn(types.SXIRHooks, a, v)
 }
 
 type tslabs struct {
-	control   *rt.BudgetControl
-	result    bool
-	steps     uint64
-	pubMatch  rt.Chunk[rt.TNode[string]]
-	pubMatchV rt.Chunk[rt.TValue[string]]
-	tl0Chunk  rt.Chunk[any]
+	control        *rt.BudgetControl
+	result         bool
+	steps          uint64
+	pubMatch       rt.Chunk[rt.TNode[string]]
+	pubMatchV      rt.Chunk[rt.TValue[string]]
+	convList0Chunk rt.Chunk[any]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -185,7 +185,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tl0Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.convList0Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -194,7 +194,7 @@ func (a *tslabs) MemoryBytes() uint64 {
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.TNode[types.Tuple1[*types.TNode[[]any]]], error) {
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return tv0(a, v) })
+	return rt.TParse(trules[0], input, opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -204,7 +204,7 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.TNode[typ
 // the input that it reads.
 func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.TNode[types.Tuple1[*types.TNode[[]any]]], error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return tv0(a, v) })
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
@@ -213,7 +213,7 @@ func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.TNod
 // that it reads.
 func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*types.TNode[types.Tuple1[*types.TNode[[]any]]], error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return tv0(a, v) })
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return conv0(a, v) })
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
@@ -230,7 +230,7 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	switch name {
 	case "doc", "":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return tv0(a, v) })
+		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return conv0(a, v) })
 	default:
 		return nil, sxirGrammar.StartError(name)
 	}
@@ -773,12 +773,12 @@ fail:
 func u3(p *rt.TParser) (any, bool) {
 	p.Units++
 	if !p.FirstCall(rules[3]) {
-		return p.CallMemo(trules[3], v3)
+		return p.CallMemo(trules[3], inv3)
 	}
-	return v3(p)
+	return inv3(p)
 }
 
-func v3(p *rt.TParser) (any, bool) {
+func inv3(p *rt.TParser) (any, bool) {
 	var start, x1, x3 int
 	var v, v4, v5, v6 any
 	var x2 []any

@@ -365,7 +365,7 @@ rule a A = "a" => A{X: "a"}
 				t.Errorf("limit %d: the parser declares the constructor %s) %d times", limit, c, declared[c])
 			}
 		}
-		late = late || declared["tmk_P_e1("] == 1 && declared["tnewc_P_e1("] == 1
+		late = late || declared["tmk_e1_P("] == 1 && declared["tnewc_e1_P("] == 1
 	}
 	if !late {
 		t.Error("at no limit do the two tables call the constructors of both forms of a struct with a list field")

@@ -517,7 +517,7 @@ func (g *Generator) operatorsApply(r *common.Rule, co *core.OperatorsRule, v *St
 // (staticValues), whose function parse runs the rule: u<id>, which every call of the rule in the table names
 // with its binding level, and which returns the register. It does what the library's call does for the rule
 // (callBody): the unit of the call, the split memo door of a memoized rule (splitDoor), which only calls
-// without a binding level reach (typed-rules selects no other memoized rule), and the invocation v<id> as
+// without a binding level reach (typed-rules selects no other memoized rule), and the invocation inv<id> as
 // invokePlainBody runs it. The value of the rule is that of its lines as it is.
 func (g *Generator) operatorsDoor(r *common.Rule, parse string, v *StaticValues) {
 	m := &g.Methods
@@ -525,7 +525,7 @@ func (g *Generator) operatorsDoor(r *common.Rule, parse string, v *StaticValues)
 	if v.held {
 		d.str = v.static
 	}
-	name, inv := g.ruleFunc("u", r.ID), g.ruleFunc("v", r.ID)
+	name, inv := g.ruleFunc("u", r.ID), g.ruleFunc(invokeFuncs, r.ID)
 	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser, min int) (%s, bool) {\n", r.Name, name, v.Type)
 	memo := r.Memo && !r.Transient && !(g.inserts() && r.Missing)
 	m.WriteString(g.callUnit("\tp", r))

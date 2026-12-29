@@ -129,7 +129,7 @@ func (v *Member) TSetFresh(bool)          {}
 func (v *Member) TField(name string) (any, bool) {
 	switch name {
 	case "Key":
-		return tb0(v.Key), true
+		return back0(v.Key), true
 	case "Value":
 		return rt.TBack(SXIRHooks, v.Value), true
 	}
@@ -183,40 +183,40 @@ func init() {
 	SXIRHooks.Back = func(v any) any {
 		switch x := v.(type) {
 		case *Bool:
-			return tb1(x)
+			return back1(x)
 		case *Null:
-			return tb2(x)
+			return back2(x)
 		case *Number:
-			return tb3(x)
+			return back3(x)
 		case *String:
-			return tb0(x)
+			return back0(x)
 		}
 		return back(v)
 	}
 }
 
-func tb0(v *String) any {
+func back0(v *String) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
 }
 
-func tb1(v *Bool) any {
+func back1(v *Bool) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
 }
 
-func tb2(v *Null) any {
+func back2(v *Null) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
 }
 
-func tb3(v *Number) any {
+func back3(v *Number) any {
 	if v == nil {
 		return nil
 	}
@@ -227,7 +227,7 @@ func tb3(v *Number) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [5]uint16
 
-// SXIRSchema_c70711e4fe421783 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_6bfdc81d8eebe81c ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_c70711e4fe421783 = 0
+const SXIRSchema_6bfdc81d8eebe81c = 0

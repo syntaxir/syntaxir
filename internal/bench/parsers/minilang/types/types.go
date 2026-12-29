@@ -416,7 +416,7 @@ func (v *Func) TSetFresh(bool)          {}
 func (v *Func) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return back0(v.Name), true
 	case "Params":
 		if v.Params == nil {
 			return nil, false
@@ -427,7 +427,7 @@ func (v *Func) TField(name string) (any, bool) {
 			}
 			kids := make([]any, len(v.Params))
 			for i, x := range v.Params {
-				kids[i] = tb0(x)
+				kids[i] = back0(x)
 			}
 			return rt.TListOf(kids)
 		}(), true
@@ -516,7 +516,7 @@ func (v *Let) TSetFresh(bool)          {}
 func (v *Let) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return back0(v.Name), true
 	case "Value":
 		return rt.TBack(SXIRHooks, v.Value), true
 	}
@@ -542,7 +542,7 @@ func (v *Member) TField(name string) (any, bool) {
 	case "X":
 		return rt.TBack(SXIRHooks, v.X), true
 	case "Name":
-		return tb0(v.Name), true
+		return back0(v.Name), true
 	}
 	return nil, false
 }
@@ -669,40 +669,40 @@ func init() {
 	SXIRHooks.Back = func(v any) any {
 		switch x := v.(type) {
 		case *Bool:
-			return tb1(x)
+			return back1(x)
 		case *Ident:
-			return tb0(x)
+			return back0(x)
 		case *Number:
-			return tb2(x)
+			return back2(x)
 		case *String:
-			return tb3(x)
+			return back3(x)
 		}
 		return back(v)
 	}
 }
 
-func tb0(v *Ident) any {
+func back0(v *Ident) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
 }
 
-func tb1(v *Bool) any {
+func back1(v *Bool) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
 }
 
-func tb2(v *Number) any {
+func back2(v *Number) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
 }
 
-func tb3(v *String) any {
+func back3(v *String) any {
 	if v == nil {
 		return nil
 	}
@@ -713,7 +713,7 @@ func tb3(v *String) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [5]uint16
 
-// SXIRSchema_3d80f28183f628e3 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_0aceccb5ad4f4d0c ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_3d80f28183f628e3 = 0
+const SXIRSchema_0aceccb5ad4f4d0c = 0

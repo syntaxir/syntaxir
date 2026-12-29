@@ -126,7 +126,7 @@ func (t *TypedGen) vdconvHelper(x types.Ty) string {
 	if r, ok := x.(common.Vrule); ok {
 		key = "rule " + r.Name
 	}
-	return t.dhelpers.get("tv", key, x)
+	return t.dhelpers.get(convFuncs, key, x)
 }
 
 // nodeHelpers writes the pending astConv helpers, and reports whether it wrote any.
@@ -255,7 +255,7 @@ func (t *TypedGen) backHelper(x types.Ty) string {
 	if r, ok := x.(common.Vrule); ok {
 		key = "rule " + r.Name
 	}
-	return t.bhelpers.get("tb", key, x)
+	return t.bhelpers.get(backFuncs, key, x)
 }
 
 // backRangedHelper returns the name of the function converting a tuple that a field holds into a value of the
@@ -263,7 +263,7 @@ func (t *TypedGen) backHelper(x types.Ty) string {
 func (t *TypedGen) backRangedHelper(x types.Ty) string {
 	key := "ranged " + t.goType(x)
 	before := len(t.bhelpers.order)
-	name := t.bhelpers.get("tbr", key, x)
+	name := t.bhelpers.get(backRangedFuncs, key, x)
 	if len(t.bhelpers.order) > before {
 		t.bhelpers.order[before].ranged = true
 	}

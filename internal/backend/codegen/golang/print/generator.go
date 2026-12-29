@@ -1207,7 +1207,7 @@ func (g *Generator) joinStr(d *flatRule) bool {
 // directly and finishes the value as the rule's kind requires (what finish does), so a call goes
 // through no rule table entry or function value.
 //
-// For a flat rule (d, see rule_shapes.go), the method that runs the body (s<id>, v<id> or i<id>)
+// For a flat rule (d, see rule_shapes.go), the method that runs the body (s<id>, inv<id> or i<id>)
 // has it inlined, with the action.
 func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *flatRule) {
 	if _, operatorsRule := r.Def.Expr.(*ast.OperatorsRule); operatorsRule || r.Leader {
@@ -1302,7 +1302,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	merged := d != nil && ncaps == 0
 	iname := g.ruleFunc("i", r.ID)
 	if merged {
-		iname = g.ruleFunc("v", r.ID)
+		iname = g.ruleFunc(invokeFuncs, r.ID)
 	}
 	// The calls below name the row of the typed table (trules or insTrules), also in the traced pass:
 	// they read only its analysis (Seen, Id, Memo, Scope), which the traced copy shares, and run the
@@ -1326,14 +1326,14 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
 	}
 	if ncaps == 0 {
-		fmt.Fprintf(m, "\treturn %s(p)\n}\n\n", g.ruleFunc("v", r.ID))
-		plain(g.ruleFunc("v", r.ID), false)
+		fmt.Fprintf(m, "\treturn %s(p)\n}\n\n", g.ruleFunc(invokeFuncs, r.ID))
+		plain(g.ruleFunc(invokeFuncs, r.ID), false)
 	} else {
 		fmt.Fprintf(m, "\t%s := %s\n\tv, ok := %s(p)\n\tif !ok {\n\t\t%s\n\t}\n\treturn v, ok\n}\n\n", g.saveRec(""), g.saveRecValues(""), g.ruleFunc("i", r.ID), g.restoreRec("start", "rec"))
 	}
 	// i<id>: the invocation (also used by the memo).
 	if merged {
-		return // v<id>
+		return // inv<id>
 	}
 	if d != nil {
 		g.flatMethod(r, d, g.ruleFunc("i", r.ID), "invoked as by invoke", false, false)
@@ -1476,13 +1476,13 @@ func (g *Generator) ruleFunc(prefix string, id int) string {
 }
 
 // typedAction names the function of the action of the typed rule r, which the rows of the typed table
-// being generated and its traced copy share: ta<id>, or mta<id> in the typed table of the insertion
+// being generated and its traced copy share: actionFuncs<id>, with m before it in the typed table of the insertion
 // program.
 func (g *Generator) typedAction(r *common.Rule) string {
 	if g.Table == "insTrules" {
-		return "mta" + strconv.Itoa(r.ID)
+		return "m" + actionFuncs + strconv.Itoa(r.ID)
 	}
-	return "ta" + strconv.Itoa(r.ID)
+	return actionFuncs + strconv.Itoa(r.ID)
 }
 
 // typed reports whether the table being generated is a table of the typed library: the typed table

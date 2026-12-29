@@ -5,6 +5,30 @@ import (
 	"unicode/utf8"
 )
 
+// The families of numbered functions that the printer declares in the package of a parser and whose
+// names no other rule sets apart from locals: a name is the family and a number.
+//
+// A local shadows a declaration of the package with its name, so the two never share a family. The
+// numbered locals are those of the lowered functions: a single letter or cut (Exec IR), and t with at
+// most a few letters (Action IR, action.LocalName, and the registers of typed-lowering). A numbered
+// function therefore has a prefix that does not start with t and is not one of those letters or cut.
+// TestGeneratedNamesApart checks the families that generated parsers hold.
+const (
+	// convFuncs convert values of the typed library to a public Go type, and convListFuncs lists of them.
+	convFuncs     = "conv"
+	convListFuncs = "convList"
+	// backFuncs convert public values to those of the typed library, and backRangedFuncs do with the ranges
+	// that a field holds.
+	backFuncs       = "back"
+	backRangedFuncs = "backRanged"
+	// rangesFuncs append the ranges of the lists and tuples in a value.
+	rangesFuncs = "ranges"
+	// invokeFuncs invoke a typed rule without its memo, and actionFuncs are the actions of typed rules
+	// (ruleFunc and typedAction).
+	invokeFuncs = "inv"
+	actionFuncs = "act"
+)
+
 // ordinaryHelperName reports whether the library has an Ordinary form of the method name, which
 // a parser without budget controls and Documents calls instead (the library writes them by hand).
 func ordinaryHelperName(name string) bool {

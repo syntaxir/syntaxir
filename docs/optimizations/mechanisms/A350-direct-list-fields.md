@@ -31,7 +31,7 @@ argument, the pass:
 The printer then handles each marked field in one of two ways:
 
 - A list field whose range the struct does not keep is converted from the elements by the list's converter from
-  elements (`tlNe`). The call goes to a constructor that takes those fields as elements (`tmk_T_eM`, M the mask
+  elements (`convListNe`). The call goes to a constructor that takes those fields as elements (`tmk_eM_T`, M the mask
   of the fields).
 - Any other marked field is given the list value of its elements, made as `hull` makes it but charging nothing.
 

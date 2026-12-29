@@ -1721,7 +1721,7 @@ func (t *TypedGen) dconv(x types.Ty, v, a string) string {
 		goType := t.goType(x)
 		name, ok := t.tlists[goType]
 		if !ok {
-			name = fmt.Sprintf("tl%d", len(t.tlists))
+			name = fmt.Sprintf("%s%d", convListFuncs, len(t.tlists))
 			t.tlists[goType] = name
 			t.tlistOrder = append(t.tlistOrder, listConv{name, x.Elem})
 		}

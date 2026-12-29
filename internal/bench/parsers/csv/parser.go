@@ -90,7 +90,7 @@ func tinit() {
 		}
 		switch x.TName() {
 		case "Field":
-			return tv0(s, x)
+			return conv0(s, x)
 		}
 		return nil
 	}
@@ -103,7 +103,7 @@ func tinit() {
 func tmk_File(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFile)
-	v.Records = tl0(a, f0)
+	v.Records = convList0(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -115,7 +115,7 @@ func tmk_File(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Record(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRecord)
-	v.Fields = tl1(a, f0)
+	v.Fields = convList1(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -124,17 +124,17 @@ func tmk_Record(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
-func tmk_Record_e1(c *rt.TActCtx, f0 []any) any {
+func tmk_e1_Record(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRecord)
 	a.spend()
-	v.Fields = tl1e(a, f0)
+	v.Fields = convList1e(a, f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tl0(a *tslabs, v any) []*types.Record {
+func convList0(a *tslabs, v any) []*types.Record {
 	a.spend()
 	if v == nil {
 		return nil
@@ -143,7 +143,7 @@ func tl0(a *tslabs, v any) []*types.Record {
 	if n == nil {
 		return []*types.Record{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
+	out := rt.AllocSlice(&a.convList0Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Record](c)
@@ -151,7 +151,7 @@ func tl0(a *tslabs, v any) []*types.Record {
 	return out
 }
 
-func tl1(a *tslabs, v any) []*types.Field {
+func convList1(a *tslabs, v any) []*types.Field {
 	a.spend()
 	if v == nil {
 		return nil
@@ -160,19 +160,19 @@ func tl1(a *tslabs, v any) []*types.Field {
 	if n == nil {
 		return []*types.Field{}
 	}
-	return tl1e(a, n.Kids)
+	return convList1e(a, n.Kids)
 }
 
-func tl1e(a *tslabs, kids []any) []*types.Field {
-	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+func convList1e(a *tslabs, kids []any) []*types.Field {
+	out := rt.AllocSlice(&a.convList1Chunk, len(kids))
 	for i, c := range kids {
 		a.spend()
-		out[i] = tv0(a, c)
+		out[i] = conv0(a, c)
 	}
 	return out
 }
 
-func tv0(a *tslabs, v any) *types.Field {
+func conv0(a *tslabs, v any) *types.Field {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
@@ -182,15 +182,15 @@ func tv0(a *tslabs, v any) *types.Field {
 }
 
 type tslabs struct {
-	control   *rt.BudgetControl
-	result    bool
-	steps     uint64
-	tFile     rt.Chunk[types.File]
-	tRecord   rt.Chunk[types.Record]
-	pubMatch  rt.Chunk[rt.TNode[string]]
-	pubMatchV rt.Chunk[rt.TValue[string]]
-	tl0Chunk  rt.Chunk[*types.Record]
-	tl1Chunk  rt.Chunk[*types.Field]
+	control        *rt.BudgetControl
+	result         bool
+	steps          uint64
+	tFile          rt.Chunk[types.File]
+	tRecord        rt.Chunk[types.Record]
+	pubMatch       rt.Chunk[rt.TNode[string]]
+	pubMatchV      rt.Chunk[rt.TValue[string]]
+	convList0Chunk rt.Chunk[*types.Record]
+	convList1Chunk rt.Chunk[*types.Field]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -222,7 +222,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tFile.MemoryBytes() + a.tRecord.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tFile.MemoryBytes() + a.tRecord.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -1463,7 +1463,7 @@ L2:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
-			tv5 := tmk_Record_e1(c, tk4)
+			tv5 := tmk_e1_Record(c, tk4)
 			tr3 = tv5
 		}
 		v = tr3
@@ -1795,6 +1795,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_e196bb263166aa3c
+const _ = types.SXIRSchema_f642248a58815d5c
 
 const _ = rt.Protocol84
