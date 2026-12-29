@@ -454,6 +454,11 @@ unless one of the following holds:
    bound a string variable of its key, or the lookup passes 32 entries of the
    chain that do not lag before it reaches $\varepsilon$
    ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
+4. **Another entry hides it.** The call is outside every lookahead, $\varepsilon$ was computed
+   outside one, and an entry of the same key that was computed inside a lookahead stands before
+   $\varepsilon$ in the chain. Then an edit among $e_1, \dots, e_k$ deleted text without putting
+   any in its place and so joined the entries of two positions, and neither of the two
+   evaluations examined a slot.
 
 Where the memo does not answer a call of a threshold rule whose key holds a string variable, a
 [threshold entry](../runtime/parsing.md#threshold-entries) that $P$ itself stored can still
@@ -463,7 +468,7 @@ parse.
 So the calls that $P$ evaluates are among the calls whose key no earlier completed
 parse since the last drop of the memo stored, the calls made in contexts of
 growths that no entry answers there, and the calls whose entries fall under
-1, 2 or 3. A call that the memo answers counts one unit and its key if an
+1, 2, 3 or 4. A call that the memo answers counts one unit and its key if an
 ordinary parse memoizes its rule, and an evaluated call counts the events of
 its evaluation ([Reuse](../runtime/documents.md#reuse)).
 
@@ -501,9 +506,27 @@ chain of its position, through the index once the chain holds more than 32
 entries that do not lag; a lookup of a transient rule compares at most 32 such
 entries and its string variables by the assignments that bound them
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
-which is case 3. Outside every context of growths a lookup does not look at the
-leaders that an entry records, so these are all the ways in which the call can
-miss $\varepsilon$. The units are those of
+which is case 3.
+
+A store replaces the entry of its key, so two entries of one key stand at one position only
+after an edit joined two positions. Let the edit replace $[a, b)$ with $m$ units, $a < b$. An entry
+at a position strictly between $a$ and $b$ is dropped, since its range $[l, h)$ has $l < b$ and
+$h > a$. One at $a$ has $l \le a < b$, so it remains only if $h \le a$, and it stays at $a$. One at
+$b$ has $h \ge b > a$, so it remains only if $l \ge b$, and it moves to $a + m$. So positions are
+joined only when $m = 0$, and they are $a$ and $b$; an insertion joins none. Let two entries of one
+key be joined so. Up to the first slot that either examines, the two evaluations make the same
+steps, since they have the same rule, level and values of the variables, and the lookahead state
+changes no step ((A1) of [Memoization](memoization.md#assumptions)). So if one examines a slot,
+both examine first a slot at the same distance $d$ from their positions. The entry at $a$ allows
+only $d < 0$ and the one at $b$ only $d \ge 0$, so neither examines a slot. The later edits keep
+both or join more entries of that kind. A lookup takes the first entry of the key. If that one was
+computed inside a lookahead, it does not answer a call outside, which is case 4. The evaluation
+that the call then makes matches no terminal, and each of its repetitions ends at its first
+iteration, so its length does not depend on the length of the text, but for the strings that its
+variables hold, and its store replaces the entry that hid $\varepsilon$.
+
+Outside every context of growths a lookup does not look at the leaders that an entry records, so
+these are all the ways in which the call can miss $\varepsilon$. The units are those of
 [Reuse](../runtime/documents.md#reuse). $\square$
 
 For one edit $[a, b)$ by $\delta$ after $P'$, case 1 reads: $P$ evaluates again
