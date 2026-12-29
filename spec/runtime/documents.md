@@ -779,7 +779,11 @@ This exceeds item 2 for some grammars without linear cost:
 
 - the iterations that a parse reuses from recorded runs that overlap, one run
   for each position at which a repetition started: they are part of R, and the
-  parse from scratch can take them from the records of a run site.
+  parse from scratch can take them from the records of a run site;
+- the iterations that a rule that only a Document memoizes reuses when a parse
+  evaluates it again at one position under another assignment of an equal
+  string: each evaluation can take one recorded run whole. They are part of R
+  too.
 
 These exceed items 2 and 3, since they grow with the length of a reused value:
 

@@ -691,7 +691,8 @@ scan-only. (R5) does not replace the assumed rules of threshold entries: they al
 variable by its value and bound the value-less lexical threshold rules. Without them, as the backends
 are, the theorem and Lemma 19 bound the cost and the units of a Document parse apart from the
 evaluations of the threshold rules that are not scan-only, which is what
-[Classification](../runtime/parsing.md#classification) promises.
+[Classification](../runtime/parsing.md#classification) promises. Lemma 12 and its corollary need them
+for the work too, wherever the parse evaluates such a rule.
 
 The work needs (R5) for the scan-only rules and the covered rules as well: without it 3 of *Resumed
 repetitions in a rule that calls no rule* would fail, and with it the proof of Lemma 12, whose $A$ holds
