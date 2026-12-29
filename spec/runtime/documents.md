@@ -512,8 +512,9 @@ compares. The work of a lookup stays bounded by that payment:
   is removed once, after the counted call that stored it. A generated TypeScript
   parser takes the storage of the entry off the count of the
   [`Memory` limit](parsing.md#memory-limit), which held it as a part of what the
-  Document retained. The engine and a generated Go parser keep that storage with
-  the memo, and count it until the memo is dropped;
+  Document retained. The engine, and `Parse` of a generated Go parser, keep that
+  storage with the memo, and count it until the memo is dropped. `ParseValue` of
+  a generated Go parser counts it until the parse that removes the entry ends;
 - it compares at most 32 of the entries that stay. On a chain that holds more, it
   goes on to the **index** of the position, hashes its own key and probes the
   index, comparing its key with at most as many entries as the chain holds.
