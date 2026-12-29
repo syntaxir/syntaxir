@@ -27,7 +27,8 @@ func defaultStopLook(char string, n int) string {
 
 // TestGeneratedDefaultStopOfAPass checks what the error of a compute stop in the recovery pass
 // reports, in every form of a parse: under the default limit the budget and the units of that pass
-// alone, and under an explicit limit that limit and the sum of both passes. A mutant that reports the
+// alone, and under an explicit limit that limit and the sum of both passes. The default of an input in
+// code points is settled late or, with lazy-input-count off, before the parse. A mutant that reports the
 // sum under the default is caught in every form.
 func TestGeneratedDefaultStopOfAPass(t *testing.T) {
 	t.Parallel()
@@ -36,8 +37,10 @@ func TestGeneratedDefaultStopOfAPass(t *testing.T) {
 		t.Skip("builds generated code")
 	}
 	goBin := "go"
-	for _, f := range defaultStopFindings(t, goBin, codegentest.LibCopy()) {
-		t.Error(f)
+	for _, noOpt := range [][]string{nil, {"lazy-input-count"}} {
+		for _, f := range defaultStopFindings(t, goBin, codegentest.LibCopy(), noOpt...) {
+			t.Errorf("without %q: %s", noOpt, f)
+		}
 	}
 	sum := libWith(t, "sum", map[string][2]string{"units.go": {
 		"Limit: p.units.limit - p.units.passBase, Used: p.Units - p.units.passBase,", "Limit: p.units.limit, Used: p.Units,"}})
@@ -53,9 +56,10 @@ func TestGeneratedDefaultStopOfAPass(t *testing.T) {
 	}
 }
 
-// defaultStopFindings generates the parser of defaultStopGrammar against the library copy lib and
-// returns what is wrong with the errors of its stops, one line for each form and limit.
-func defaultStopFindings(t *testing.T, goBin, lib string) []string {
+// defaultStopFindings generates the parser of defaultStopGrammar against the library copy lib,
+// without the settings noOpt, and returns what is wrong with the errors of its stops, one line for each
+// form and limit.
+func defaultStopFindings(t *testing.T, goBin, lib string, noOpt ...string) []string {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name, content string) {
@@ -71,7 +75,7 @@ func defaultStopFindings(t *testing.T, goBin, lib string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "s", Start: "main", Types: true, Document: true, Stream: true})
+	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "s", Start: "main", Types: true, Document: true, Stream: true, NoOpt: noOpt})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +90,7 @@ import (
 	"strings"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 
 	"stops/s"
 )
@@ -145,6 +150,7 @@ func main() {
 			}
 		}
 		check("default", budget, strict)
+		check("default in code points", budget, strict, sxirruntime.WithUnit(sxirinput.CodePoints))
 		check("explicit", strict+50_000, 0, compute(strict+50_000))
 	}
 	out, err := json.Marshal(findings)
