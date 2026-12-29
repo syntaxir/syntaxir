@@ -182,7 +182,9 @@ evaluating it, under these conditions:
 (S) is the last item of
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) that
 concerns the table, and (C) and (D) state the item on contexts; (L) is
-assumption (A2) below, which applies to what (D) keeps as to an entry. (N) is
+assumption (A2) below, which applies to what (D) keeps as to an entry. (O) is the
+rule of the same section for a memoized call that a Document parse makes inside a
+lookahead or a `skip`, with (A1) below. (N) is
 the rule of the same section for a parse with missing-token insertion: it
 memoizes no rule that contains `#missing`, directly or through the rules it
 calls, grows a leader that contains one at every call, and keeps in a context
@@ -736,9 +738,9 @@ following.
    does.
 
    This compares evaluations in one state. Where $\mathcal{M}$ makes the call in
-   state $1$ and evaluates it in state $0$ by (O), it gives the outcome and the
-   range that $\mathcal{R}$ has for the call in state $0$, with the current
-   results of $\mathcal{M}$. In $\mathcal{R}$ the call is in state $1$, and (I1)
+   state $1$ and evaluates it in state $0$ by (O), it gives the outcome that
+   $\mathcal{R}$ has for the call in state $0$ with the current results of
+   $\mathcal{M}$, and a range that contains the one there. In $\mathcal{R}$ the call is in state $1$, and (I1)
    asks that the two outcomes agree. If the call reads no growth open at its
    start, they are $F(\kappa, 0)$ and $F(\kappa, 1)$, which agree by Lemma 1, with
    the same range. Otherwise the current results that it reads agree in the
