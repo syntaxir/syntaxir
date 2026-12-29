@@ -21038,7 +21038,10 @@ that reuses recorded or that stores took. A **list** is an error alone, or the
 entries that one store took; it never changes once made, and entries anywhere
 may share it. A **take** of the entries after a mark $m$, made where a memo
 entry, a result of a growth or an attempt of an Operators Rule is stored,
-charges one unit for each entry after $m$. When there is none it gives an empty
+charges at most one unit for each entry after $m$: one, except where a
+[Document](../runtime/documents.md) parse stores a result that a parse from
+scratch would not store at that call, which charges none
+([Compute Units](../runtime/parsing.md#compute-units)). When there is none it gives an empty
 list, when there is one it gives that entry, and otherwise it makes a list of
 the entries after $m$ and puts it in their place. Recording a list that is not
 empty adds it as one entry, an empty one not at all, and charges nothing. A
@@ -21053,8 +21056,9 @@ counted where it occurs.
 
 **Lemma 14.** In every parse:
 
-1. the units that the takes charge add up to at most $P + A + S$, and so do
-   the entries of the lists that they make;
+1. the entries that the takes read add up to at most $P + A + S$, those of
+   takes that charge no unit included, and so do the units that the takes
+   charge and the entries of the lists that they make;
 2. a list of $k \ge 1$ errors, an error counted as often as it occurs, has an
    unrolled size of at most $2k - 1$, and listing $k$ recovered errors visits
    at most $2k$ lists.
@@ -21062,13 +21066,14 @@ counted where it occurs.
 *Proof.* (1) Let $\Phi$ be the number of entries, 0 at the start of the parse
 and never negative. Recording an error, and recording a list that is not
 empty, add one entry each, and nothing else adds one. A take
-with $s$ entries after its mark charges $s$ units. With $s \le 1$ it leaves the
-entries as they are and charges at most 1. With $s \ge 2$ it puts one entry in
-place of $s$, so that $\Phi$ falls by $s - 1$, and it charges
+with $s$ entries after its mark reads $s$ entries and charges at most $s$
+units. With $s \le 1$ it leaves the
+entries as they are and reads at most 1. With $s \ge 2$ it puts one entry in
+place of $s$, so that $\Phi$ falls by $s - 1$, and it reads
 $1 + (s - 1)$. The falls of $\Phi$ add up to at most its rises, which are at
-most $P + A$, so the charges add up to at most $S + P + A$. A list that
-a take makes holds the $s$ entries it charged for, so its entries add up
-to the same bound.
+most $P + A$, so the entries read add up to at most $S + P + A$, and with them
+the charges. A list that a take makes holds the $s$ entries that it read, so
+its entries add up to the same bound.
 
 (2) By induction on the order in which the lists are made. An error is a list
 of $k = 1$ with unrolled size $1 = 2k - 1$. A list that a take makes holds

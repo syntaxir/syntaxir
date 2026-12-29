@@ -609,7 +609,16 @@ $I \le B \cdot (d \cdot (U + R) + A) \le B (d + 1) \cdot (U + R)$.
 Document is at most a constant for each event, and the evaluations of bodies,
 the retries, the entries of lookaheads and the examinations of the input are
 at most a constant for each body evaluation and each iteration, so at most
-$c \cdot (U + R)$.
+$c \cdot (U + R)$. One kind of work has no event of its own: a store that a
+parse from scratch would not make takes the recovered errors of its result at no
+unit ([Compute Units](../runtime/parsing.md#compute-units)), and it reads each
+entry that it takes. By 1 of
+[Lemma 14 of the linear cost proof](linear-cost.md#lemma-14-shared-recovered-errors)
+the entries that all the takes of $P$ read number at most the errors recorded,
+the lists recorded and the takes. Each error recorded is an event of one unit,
+and the lists and the takes number at most a constant for each call, each step
+of a growth, each body evaluation and each evaluated iteration, so this work too
+is at most $c \cdot (U + R)$.
 
 *Edits applied.* A lookup applies edits only to the entry that it returns as
 the entry of the key of its call, and a store only to the entry that it finds
