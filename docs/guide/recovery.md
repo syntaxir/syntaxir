@@ -83,7 +83,8 @@ after the elements that already matched, in a stream and in every other parse al
   also when every recovery was made inside a lookahead, which keeps no error of its own.
 - If both passes fail, or recovery needs more tokens than `WithMissingTokens` allows, the error is the strict pass's:
   the first place where the input stops matching.
-- An invalid input costs the strict pass up to its failure and the recovery pass. Both count against one compute limit
+- An invalid input costs the strict pass up to its failure and the recovery pass. A compute limit that
+  you set covers both together, and the default limit applies to each pass on its own
   ([Cancellation and Limits](cancellation-and-limits.md)).
 
 To ask only whether an input is valid, turn recovery off: `runtime.WithoutRecovery()` in Go, `withoutRecovery: true`
