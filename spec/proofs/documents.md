@@ -775,8 +775,8 @@ that needs it.
   grammar traced by hand, and not measured, scans a long literal 34 times in a
   segment of the text in $P$ and 19 times in the parse from scratch (after
   [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units), *The
-  units that a limit counts*). On a
-  left-recursion cycle the item is not expected to hold as the rules stand:
+  units that a limit counts*), so the item is not expected to hold there. On a
+  left-recursion cycle it is not expected to hold either as the rules stand:
   [Nested growths](#example-nested-growths) below gives a grammar with two
   leaders on which, by an argument by hand that no measurement checks, $U$ is
   nearly three times $U_0$, and more leaders on one cycle give more. An

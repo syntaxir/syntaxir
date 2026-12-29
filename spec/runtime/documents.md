@@ -727,7 +727,14 @@ Then, for a constant c:
    again in a growth where an entry answers the parse from scratch. An
    [example](../proofs/documents.md#example-nested-growths), argued by hand
    and not measured, gives nearly three times U₀ with two leaders, and more
-   with more.
+   with more. Nor is it expected to hold where walks with and without values
+   use the records of one run site: a walk inside a call that an entry answers
+   leaves no record, and a walk without values takes a record that a walk with
+   values made but not the reverse, so P can evaluate iterations that the parse
+   from scratch takes from a record. A
+   [grammar](../proofs/linear-cost.md#lemma-12-document-units) traced by hand,
+   and not measured, scans a long literal 34 times in a segment of the text
+   where the parse from scratch scans it 19 times.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost
