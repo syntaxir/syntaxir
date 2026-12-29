@@ -390,7 +390,7 @@ $c \cdot (U + R + D + J)$ (item 3), where $J$, $R$ and $D$ are the
 copied text, the reused recorded iterations and the published
 recovered errors defined there. That section marks items 2 and 3 as not
 implemented and lists the work by which the implementation exceeds them, and it
-marks item 1 as argued, not proved. The lemmas below prove what the
+marks item 1 as proved in part. The lemmas below prove what the
 specification and the implementation of the engine support today:
 
 - which calls $P$ evaluates again, in terms of the edits and the examined
@@ -402,7 +402,7 @@ specification and the implementation of the engine support today:
 - item 2 given item 1 and the bound on $R$ that item 3 sets as
   targets (Corollary).
 
-[Open Parts](#open-parts) lists what remains: item 1, the bound on $R$,
+[Open Parts](#open-parts) lists what remains: the rest of item 1, the bound on $R$,
 and the terms of Lemma 6 that grow with what the Document retains.
 
 ## Setting of the Cost
@@ -757,40 +757,33 @@ named by the item of
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 that needs it.
 
-- **Item 1, $U \le U_0$.** No lemma shows it. Lemma 5 shows which calls $P$
-  evaluates again, and each call that a kept entry answers counts at most what
-  its evaluation counts. But how often $P$ evaluates a call also depends on
-  state that $P$ builds during the parse and that differs from that of the
-  parse from scratch: the entries that it stores, the records of run sites and
-  scan sites, and the results kept in contexts of growths
-  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Every
-  site of $P$ is hot from the start of the parse and every walk records from its
-  first iteration, a walk of a resumed repetition included
-  ([Run Sites](../runtime/parsing.md#run-sites)), so no walk that a kept entry
-  or a resumed run spares $P$ delays the position from which a later walk of the
-  site records. But a walk that a kept entry spares leaves no record in $P$, so a
-  later walk can evaluate a rest for which the parse from scratch takes a record.
-  A walk without values takes a record that a walk with values made, and not the
-  reverse, and the two parses can meet the two kinds of walks in a different order. A
-  grammar traced by hand, and not measured, scans a long literal 34 times in a
-  segment of the text in $P$ and 19 times in the parse from scratch (after
-  [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units), *The
-  units that a limit counts*), so the item is not expected to hold there. On a
-  left-recursion cycle it is not expected to hold either as the rules stand:
-  [Nested growths](#example-nested-growths) below gives a grammar with two
-  leaders on which, by an argument by hand that no measurement checks, $U$ is
-  nearly three times $U_0$, and more leaders on one cycle give more. An
-  entry records the leaders of the growths in which its call was made, not those
-  that its evaluation called, so it does not answer a call in another growth
-  even when the evaluation did not depend on that growth. An entry that records
-  the leaders that its evaluation called would answer the calls of the example;
-  the specification has no such rule. Elsewhere a proof needs
-  a simulation of the parse from scratch by $P$ that bounds these effects, or a
-  rule of the specification that excludes them. The item is open for the first parse
-  of a Document too. It stores every evaluation and memoizes the transient
-  rules, where the ordinary parse defers the first memoization of a rule at a
-  position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
-  which makes it count less.
+- **Item 1, $U \le U_0$.** The [Units of a Document
+  Parse](document-units.md#theorem-1-without-left-recursion) proof shows it for
+  a text whose parse reaches no rule on a left-recursion cycle, in a parse
+  without missing-token insertion in which no memory limit drops entries, and
+  without two kinds of units: the comparisons of key strings in lookups and the
+  entries of recovered errors that a store takes. Those entries are open: a walk
+  of $P$ can evaluate iterations that recover errors where the parse from
+  scratch takes a record and with it one entry for the whole rest ([Recovered
+  Errors](document-units.md#recovered-errors)). On a left-recursion cycle the
+  item is not expected to hold as the rules stand: [Nested
+  growths](#example-nested-growths) below gives a grammar with two leaders on
+  which, by an argument by hand that no measurement checks, $U$ is nearly three
+  times $U_0$, and more leaders on one cycle give more. An entry records the
+  leaders of the growths in which its call was made, not those that its
+  evaluation called, so it does not answer a call in another growth even when
+  the evaluation did not depend on that growth. An entry that records the
+  leaders that its evaluation called would answer the calls of the example. The
+  specification has no such rule, nor the one that keeps the results of a growth
+  under the order of the growths around it. With both, the
+  [proof](document-units.md#theorem-2-with-left-recursion) shows the item there
+  too under a condition on lookaheads, if growing results are compared without a
+  cap and the parse from scratch follows the rules on the order and the
+  comparison as well. The same holds of the first parse of a Document. It stores
+  every evaluation and memoizes the transient rules, where the ordinary parse
+  defers the first memoization of a rule at a position ([Evaluations of
+  Rules](../runtime/parsing.md#evaluations-of-rules)), which makes it count
+  less.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another

@@ -1,6 +1,6 @@
 # Interruptions
 
-Arata Furukawa · Last revised 2026-12-26
+Arata Furukawa · Last revised 2026-12-29
 
 This proof shows what an interruption of a parse decides, exposes and leaves
 behind. An interruption is a
@@ -749,9 +749,10 @@ not an interruption of this proof; [Errors](errors.md) treats it.
 
 **The units of a Document.** That the first parse of a Document counts at
 most the total of a parse of its text from scratch, and a later parse no more
-than that parse, is argued in the
-[linear cost proof](linear-cost.md#lemma-12-document-units) and not shown
-here. The work of the Document itself is no unit (U), so no check bounds it;
+than that parse, is not shown here. The
+[Units of a Document Parse](document-units.md) proof shows it in part, and the
+[linear cost proof](linear-cost.md#lemma-12-document-units) argues it outside
+one case. The work of the Document itself is no unit (U), so no check bounds it;
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
 does.
 

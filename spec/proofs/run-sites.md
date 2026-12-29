@@ -1,6 +1,6 @@
 # Run Sites
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 This proof covers the records of [run sites](../runtime/parsing.md#run-sites).
 A reused record gives what the rest of the walk would have given, in the
@@ -559,9 +559,9 @@ inside a lookahead and whether it builds a value. Every other walk of $\sigma$ f
 $\max(T + 3, m_\sigma + 2)$ steps.
 
 *Proof.* A walk that falls short of the minimum matches fewer than $m_\sigma$ characters, so with the
-test that ends it and the two steps of Lemma 5 it costs at most $m_\sigma + 2$ steps. It is counted
-apart, since one that builds a value fails before it makes its record or notes itself in the cold
-state, in every parse, so each such walk from $s$ can go its whole length. All the walks from $s$ match
+test that ends it and the two steps of Lemma 5 it costs at most $m_\sigma + 2$ steps, also when each
+such walk from $s$ goes its whole length. It is counted apart, and nothing here needs the record that
+it makes or takes. All the walks from $s$ match
 the same number of characters, so when one falls short, all do, and nothing more is to show. Let them
 reach the minimum.
 
@@ -671,11 +671,12 @@ recorded, so whatever such a walk notes and records there can only let the other
 sooner, which the counts of the proofs allow. The other walks of
 the site from a start therefore meet the hot states, slots and records that the proofs follow, and
 the bounds hold of them as in a parse that resumes nothing. A walk of a scan site that falls short of
-its minimum stores no record in any parse when it builds a value, and neither a run nor a record when
-the document may resume a run at it. Lemma 6 counts such walks apart: each costs at most the minimum
-and two steps, a constant, however often it is made. *Resumed repetitions in a rule that calls no
-rule* in the [Setting](linear-cost.md#setting) of the linear-cost proof bounds the evaluations that
-resume a repetition. Walks from different starts each pay their own length, which these lemmas do not bound:
+its minimum stores no run, and its record holds no elements ([Scan
+Sites](../runtime/parsing.md#scan-sites)). Lemma 6 counts such walks apart: each costs at most the
+minimum and two steps, a constant, however often it is made. *Resumed repetitions in a rule that
+calls no rule* in the [Setting](linear-cost.md#setting) of the linear-cost proof bounds the
+evaluations that resume a repetition. Walks from different starts each pay their own length, which
+these lemmas do not bound:
 (R2) of the [linear-cost proof](linear-cost.md) counts them, which Lemmas 2 and 3 show for run sites.
 
 ## Lemma 9 (Rules Covered by Records)
