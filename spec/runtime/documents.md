@@ -232,7 +232,9 @@ collections.
 ### Interruption
 
 A cancellation or option error detected before execution touches reusable state
-preserves valid caches and the last statistics. Once execution starts, an
+preserves valid caches and the last statistics. A memory stop there keeps the
+statistics too, but clears the caches, which the limit does not fit together with
+the text ([Memory Limit](parsing.md#memory-limit)). Once execution starts, an
 interruption clears memo and repetition state before the next attempt, because
 entries can depend on unfinished left-recursion work. Fully completed input
 tables MAY be retained; incomplete tables are never published. The text and

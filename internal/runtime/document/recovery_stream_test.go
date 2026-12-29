@@ -486,25 +486,52 @@ func TestDocumentRecoveryStreamMemoryRequested(t *testing.T) {
 // TestDocumentMemoryAtStart checks that the count of a Document parse holds every cache before the
 // pass runs, the registers that a backend keeps among them: under a limit that the caches alone just
 // fit, the parse stops for the text before it executes, so the statistics of the parse before stay.
+// The stop clears the caches, here those of a long text of which an edit left one item, so the next
+// parse under the limit succeeds (spec/runtime/parsing.md#memory-limit); the mutant that keeps them
+// stops again. A Document with recovery can release its recovery memo at that check instead of
+// stopping, and its next parse succeeds too.
 func TestDocumentMemoryAtStart(t *testing.T) {
 	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, streamDocCases[0].grammar)
+	const items = 2000
 	for _, b := range docBackends {
-		o := docRecovering(b, state.Tuning{})
-		o.NoRecovery = true
-		d, err := prog.NewDocumentWith("", ax(20), o)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := d.Parse(); err != nil {
-			t.Fatal(err)
-		}
-		before, caches := d.Stats(), d.RetainedBytes()
-		o.Limits.Memory = caches
-		_, err = d.ParseWith(o)
-		if stop := memoryStopOf(err); stop == nil || stop.Used <= caches || d.Stats() != before {
-			t.Errorf("%s: with caches of %d bytes the parse returned %v and counted %+v; want a memory stop before it executes, after %+v", b, caches, err, d.Stats(), before)
+		for _, noRecovery := range []bool{true, false} {
+			for _, mut := range []int{0, state.DocPassStartKeeps} {
+				at := fmt.Sprintf("%s, without recovery %v, mutant %d", b, noRecovery, mut)
+				o := docRecovering(b, state.Tuning{DocPassMut: mut})
+				o.NoRecovery = noRecovery
+				d, err := prog.NewDocumentWith("", ax(items), o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := d.Parse(); err != nil {
+					t.Fatal(err)
+				}
+				if err := d.Edit(2, 2*items, ""); err != nil {
+					t.Fatal(err)
+				}
+				before, caches := d.Stats(), d.RetainedBytes()
+				o.Limits.Memory = caches
+				_, err = d.ParseWith(o)
+				stop := memoryStopOf(err)
+				if noRecovery && stop == nil {
+					t.Errorf("%s: with caches of %d bytes the parse returned %v; want a memory stop", at, caches, err)
+				}
+				if stop != nil && (stop.Used <= caches || d.Stats() != before) {
+					t.Errorf("%s: with caches of %d bytes the parse returned %v and counted %+v; want a stop before it executes, after %+v", at, caches, err, d.Stats(), before)
+				}
+				n, err := d.ParseWith(o)
+				if mut != 0 {
+					if noRecovery && memoryStopOf(err) == nil {
+						t.Errorf("%s: the parse after the stop returned %v; want the mutant to stop again", at, err)
+					}
+					continue
+				}
+				if got, want := resultJSON(n, err), resultJSON(prog.ParseWith("", d.Text(), docRecovering(b, state.Tuning{}))); err != nil || got != want {
+					t.Errorf("%s: the parse after the stop returned %s; from scratch %s", at, got, want)
+				}
+			}
 		}
 	}
 }

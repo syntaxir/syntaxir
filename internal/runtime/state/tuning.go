@@ -284,6 +284,9 @@ const (
 	// DocPassTopRunSite makes the call of a start rule with a #stream repetition in a Document that keeps
 	// no checkpoint walk the repetition as every other call of the rule does (Parser.CallTop).
 	DocPassTopRunSite
+	// DocPassStartKeeps keeps the caches of a Document when the check at the start of its strict pass
+	// stops the parse for memory.
+	DocPassStartKeeps
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch

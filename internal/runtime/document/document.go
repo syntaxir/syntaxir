@@ -180,8 +180,16 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	// its execution: an interruption or a setup error there ends a parse whose execution started,
 	// which clears both memos (spec/runtime/documents.md#recovery).
 	between := false
+	starting := false // the strict pass is being set up, up to the check at its start
 	defer func() {
 		x := recover()
+		if f, ok := x.(state.Fatal); ok && starting && o.Tune.DocPassMut != state.DocPassStartKeeps {
+			if stop, ok := f.Err.(*runtime.LimitError); ok && stop.Kind == runtime.LimitMemory {
+				// The caches fit the limit alone, but not with the text. The next parse starts without
+				// them, or every later one would stop here (spec/runtime/parsing.md#memory-limit).
+				d.ResetHistory()
+			}
+		}
 		if p != nil {
 			p.CloseTrace()
 			if executionStarted {
@@ -267,7 +275,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	// inert. A Document without recovery enabled runs its one pass as a parse from scratch would.
 	strict := o.NoRecovery || d.recovery != nil
 	strictActive := active
+	starting = true
 	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil)
+	starting = false
 	if d.recovery != nil && o.Tune.PassMut != state.PassNoCheckpoints {
 		// The recovery pass of a start rule with a #stream repetition resumes at the last commit
 		// point of the strict pass, as in a batch parse (spec/runtime/documents.md#recovery).
