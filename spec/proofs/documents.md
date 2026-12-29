@@ -464,7 +464,8 @@ unless one of the following holds:
 Where the memo does not answer a call of a threshold rule whose key holds a string variable, a
 [threshold entry](../runtime/parsing.md#threshold-entries) that $P$ itself stored can still
 answer it, by the values of the variables. $P$ starts with none, so none comes from an earlier
-parse.
+parse, and a long result that reads an assigned string is evaluated again in each later parse
+that calls the rule, at most once for each key and lookahead state.
 
 So the calls that $P$ evaluates are among the calls whose key no earlier completed
 parse since the last drop of the memo stored, the calls made in contexts of
@@ -631,23 +632,26 @@ it, but each application ends at 128 edits by the rule on lag, one unit each by
 (W2). There is at most one lookup and one store for each call and step, so these
 come to at most $256\,A$, however often an entry is found again.
 
-*Chains.* A lookup compares at most 32 entries that stay before it goes on to the
-index, and a store walks as its lookup does; a comparison costs at most a constant plus the
-length of the key of the call, which the call counts as units when an ordinary
-parse memoizes its rule, and a constant for each variable of a transient rule.
-$P$ keeps [threshold entries](../runtime/parsing.md#threshold-entries) for the threshold rules
-whose key holds a string variable, in chains that it builds alone. Their keys hold the strings,
-and $P$ reads the strings of a key only at a call at a marked start and at a store of a threshold
-entry, which each count the length of the key as units. A call makes at most one such lookup and
-one such store, also when the memo answers it with the result of a long evaluation, so the first
-32 comparisons of each cost at most a constant times those units, and what goes beyond them is
-part of $X_{\text{chain}}$. The storage that finds these entries by their starts grows with the
-stores and not with $t$. Its growths add up to a constant for each store, and each store belongs to
-a call, so they come to at most $c \cdot U$; $P$ starts with none, so nothing of an earlier parse
-is cleared. A binding reads no string for a key: it compares the new value with the one that the
-variable holds, an event of (W1), and gives the variable the number of the assignment, a constant.
-So these come to at most $c \cdot U$. The rest of the work on chains is
-$X_{\text{chain}}$.
+*Chains.* A lookup compares at most 32 entries that stay before it goes on to the index, and a
+store walks as its lookup does; a comparison costs at most a constant plus the length of the key
+of the call, which the call counts as units when an ordinary parse memoizes its rule, and a
+constant for each variable of a transient rule. $P$ keeps
+[threshold entries](../runtime/parsing.md#threshold-entries) for the threshold rules whose key
+holds a string variable, in chains that it builds alone. Their keys hold a number for each
+string, so a comparison costs a constant for each variable. A call makes at most one such lookup
+and one such store, also when the memo answers it with the result of a long evaluation, so the
+first 32 comparisons of each cost a constant for each call, and what goes beyond them is part of
+$X_{\text{chain}}$. $P$ numbers the string of an assignment at most once, when such a lookup or
+store first needs it, at a cost of at most a constant times the length of the string and one
+(*The key of a string variable* in the [Linear Cost](linear-cost.md#setting) proof). The binding
+of $P$ that made the assignment counted that length, or the string is a literal of the grammar,
+so the numbering comes to at most $c \cdot (U + 1)$. The storage that finds these entries by
+their starts grows with the stores and not with $t$. Its growths add up to a constant for each
+store, and each store belongs to a call, so they come to at most $c \cdot U$; $P$ starts with
+none, so nothing of an earlier parse is cleared. A binding numbers nothing: it compares the new
+value with the one that the variable holds, an event of (W1), and gives the variable the number
+of the assignment, a constant. So these come to at most $c \cdot U$. The rest of the work on
+chains is $X_{\text{chain}}$.
 
 *Shifts.* By (W2) a lookup that returns an entry whose value an edit shifted
 places the value under one shift, at one unit, once, after which the entry
@@ -691,18 +695,16 @@ to an event, so to at most $c \cdot U$. Making texts constant takes $J$ by (W3).
 
 *Slots.* The growth of the slots is $X_{\text{slots}}$.
 
-*End of the parse.* At its end the engine clears the slots of the stack of
-repetition values that still hold values, so that the Document keeps no node of
-the parse. Every truncation of that stack clears the slots that it drops, so
-these are the slots that the parse pushed and did not take off, at most one for
-each push, which is work of (W1) and the runs above; the capacity that earlier
-parses left is not touched
-([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
-A parse that does not complete drops its memo entries and runs
-([Interruption](../runtime/documents.md#interruption)); the engine replaces the
-table and the records of the Document by empty ones, a constant. Every parse drops its threshold
-entries in the same way when it ends, and its marks with them, which are the starts of these
-entries.
+*End of the parse.* At its end the engine clears the slots of the stack of repetition values
+that still hold values, so that the Document keeps no node of the parse. Every truncation of
+that stack clears the slots that it drops, so these are the slots that the parse pushed and did
+not take off, at most one for each push, which is work of (W1) and the runs above; the capacity
+that earlier parses left is not touched
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)). A parse that
+does not complete drops its memo entries and runs
+([Interruption](../runtime/documents.md#interruption)); the engine replaces the table and the
+records of the Document by empty ones, a constant. Every parse drops its threshold entries in
+the same way when it ends, and the numbers of its strings with them.
 
 Summing the terms gives the bound. $\square$
 

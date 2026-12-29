@@ -664,17 +664,18 @@ proof as above.
 - *In a Document* ([Reuse Model](../runtime/documents.md#reuse-model)), the memo holds the
   results of the threshold rules and their twins at every call, long or short, with those of the
   other transient rules, under keys that hold the assignment of each string variable and not its
-  value. A **string rule** is here a threshold rule, or a twin, whose own key holds a variable of
-  type `string`. A Document parse keeps threshold entries and marks for the string rules alone, as
-  a parse outside a Document keeps them for every threshold rule. They belong to that parse,
-  which starts with none, and no later parse finds one. A call of a string rule looks in the memo
-  first. When the memo answers it with the result of a long evaluation, the parse stores that
-  result as a threshold entry, in the lookahead state of the entry of the memo, unless a threshold
-  entry answers the call too. When the memo does not answer it, the call goes on as outside a
-  Document. The marked starts are those at which the parse holds a threshold entry, so it keeps
-  no table over its input. A threshold rule
-  that is no string rule neither looks up nor stores a threshold entry there, marks no start and
-  counts no key, whichever starts are marked.
+  value. A **string rule** is here a threshold rule, or a twin, whose own key holds a variable
+  of type `string`. A Document parse keeps threshold entries for the string rules alone. They
+  belong to that parse, which starts with none, and no later parse finds one. A call of a string
+  rule looks in the memo first. When the memo answers it with the result of a long evaluation,
+  the parse stores that result as a threshold entry, in the lookahead state of the entry of the
+  memo, unless a threshold entry answers the call too. When the memo does not answer it, the
+  call takes the threshold entry of its key, if the parse holds one, and otherwise evaluates the
+  rule, and a long evaluation stores its result as a threshold entry too. The key of such an
+  entry holds the number that the parse gave to each string (*The key of a string variable*
+  below) and not the string. A Document parse marks no start and counts no key for these
+  entries. A threshold rule that is no string rule neither looks up nor stores a threshold entry
+  there.
 - (R1′) a call that an entry of a threshold rule answers leaves what the
   evaluation that stored the entry would leave if the call evaluated it: the
   same outcome and end, the same value, the same farthest failure and
@@ -703,15 +704,29 @@ $Q$, since each miss adds an entry to the chain, but its proof does not show tha
 assignment that bound the value of a string variable, so that two assignments of one string give
 two keys, and a lookup reads no string. A variable of another type is an integer or a boolean,
 and the key holds its value. Only the string rules tell an assignment from a value in this
-proof: the scan-only rules and the covered rules read no variable, and the sources of a rule that
-calls a rule are counted without its entries (Lemma 3). For a string rule the memo alone does
-not give (R4′). In `e = "(" e? ({v := "a"} w ")")?` with `w = ("  ")* {v == "a"}`, each of the
-$n$ levels binds `v` again, all to one value, so the $n$ calls of `w` at one position have $n$ keys
-in the memo, and without threshold entries each takes the recorded run of $n$ iterations whole:
-$n^2$ iterations with one value of `v`. The threshold entries, whose keys hold the values, answer
-all these calls but the first. A Document reads the strings of such a key only where it counts
-them, at a call of a string rule at a marked start and at a store, so a binding reads no string
-for a key.
+proof: the scan-only rules and the covered rules read no variable, and the sources of a rule
+that calls a rule are counted without its entries (Lemma 3). For a string rule the memo alone
+does not give (R4′). In `e = "(" e? ({v := "a"} w ")")?` with `w = ("  ")* {v == "a"}`, each of
+the $n$ levels binds `v` again, all to one value, so the $n$ calls of `w` at one position have
+$n$ keys in the memo, and without threshold entries each takes the recorded run of $n$
+iterations whole: $n^2$ iterations with one value of `v`. The threshold entries, whose keys tell
+the values, answer all these calls but the first.
+
+A Document parse numbers the strings for these keys, equal strings with one number. It numbers
+the string of an assignment when a call of a string rule first needs it, to look for a threshold
+entry at a start that holds one or to store one, and keeps the number with the assignment. So it
+reads the string of an assignment for this at most once, also when backtracking restores the
+assignment. Each assignment that a variable holds comes from a binding that this parse
+evaluated, which counted the length of its new value, or is the initial value, a literal of the
+grammar: an assignment of an earlier parse binds no variable; the bindings of a rule are gone
+when its call returns, so no entry carries one out of a call; a repetition whose run a Document
+records has no predicate in its element, so a resumed run binds nothing; and a walk that takes
+the record of a [run site](../runtime/parsing.md#run-sites), which lasts for one parse, makes no
+assignment but gives the variables those that the recorded walk left. The numbers stand in a
+tree over the bytes of the strings, in which finding or adding a string of $k$ bytes takes at
+most a constant times $k + 1$, with no hash. So the numbering of a parse takes at most a
+constant times the units of its bindings and the number of its variables, whether or not other
+strings are equal or alike.
 
 These rules give (R4′) for the threshold rules. Of an evaluation that is not long, a **short**
 one, the proof uses two things, for which any constant $T$ will do. (i) It takes at most a
@@ -737,25 +752,23 @@ short, by comparing long strings or by walking the same input in several lookahe
 alternatives, but only at this cost.
 
 Consider the calls of a threshold rule outside a Document, or of a string rule in one, from one
-start, in one lookahead state, with one variant, level restriction and combination of the values.
-The first long evaluation among them stores the entry of their key and marks the start, and
-nothing removes the entry or the mark while the parse can still call a rule there, so every later
-call looks its key up and takes the entry. A call at a start that is not marked repeats no long evaluation, since
-none of the rule has ended there: looking its key up would find nothing. In a Document an answer of
-the memo with the result of a long evaluation leaves the entry and the mark too, and any other
-answer of the memo only takes an evaluation away. So at most one long
-evaluation finds no entry, and the others are short. That long evaluation makes the walks
-that $\mathcal{R}$ makes or takes
-the records that its sites keep, and it does the operations of the first on the
-same values, so its steps and its cost are at most a constant factor of those of
-the first. In
-a Document the evaluations from one start with one combination of values of a threshold rule that
-is no string rule are those of a key of the memo, of which a constant number are made, and some
-evaluations resume recorded runs (1 of *Resumed
-repetitions in a rule that calls no rule* below, for both). By (R1′) the calls
-that entries answer are those that *Counterparts in the reference parse*
-reads, and an evaluation that an entry replaces is the evaluation that the
-reference parse makes.
+start, in one lookahead state, with one variant, level restriction and combination of the
+values. The first long evaluation among them stores the entry of their key, and outside a
+Document marks the start, and nothing removes the entry or the mark while the parse can still
+call a rule there, so every later call looks its key up and takes the entry. A call at a start
+that is not marked repeats no long evaluation, since none of the rule has ended there: looking
+its key up would find nothing. The same holds in a Document of a call at a start that holds no
+threshold entry. There an answer of the memo with the result of a long evaluation leaves the
+entry too, and any other answer of the memo only takes an evaluation away. So at most one long
+evaluation finds no entry, and the others are short. That long evaluation makes the walks that
+$\mathcal{R}$ makes or takes the records that its sites keep, and it does the operations of the
+first on the same values, so its steps and its cost are at most a constant factor of those of
+the first. In a Document the evaluations from one start with one combination of values of a
+threshold rule that is no string rule are those of a key of the memo, of which a constant number
+are made, and some evaluations resume recorded runs (1 of *Resumed repetitions in a rule that
+calls no rule* below, for both). By (R1′) the calls that entries answer are those that
+*Counterparts in the reference parse* reads, and an evaluation that an entry replaces is the
+evaluation that the reference parse makes.
 
 *Proof of (R1′).* A parse with threshold entries is a memoized parse of the
 [Memoization](memoization.md#consequences) proof (*Threshold entries* there):
@@ -21731,13 +21744,13 @@ length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
 
 1. *Calls.* One unit for each call and each step of a growth: at most a constant
    times $A$.
-2. *Keys of calls.* A rule reads at most a constant number of variables, so the key
-   of a call counts at most a constant times $L + 1$ units, and the keys of all the
-   calls at most a constant times $A (L + 1)$. This holds whichever calls count
-   their keys. A call of a rule that only a Document memoizes counts none for the memo. The key of
-   a [threshold rule](../runtime/parsing.md#threshold-entries) counts at each call at a marked
-   start and at each store of a threshold entry, at most twice for a call, also when the memo of
-   a Document answers it; in a Document only that of a string rule does.
+2. *Keys of calls.* A rule reads at most a constant number of variables, so the key of a call
+   counts at most a constant times $L + 1$ units, and the keys of all the calls at most a
+   constant times $A (L + 1)$. This holds whichever calls count their keys. A call of a rule
+   that only a Document memoizes counts none for the memo. The key of a
+   [threshold rule](../runtime/parsing.md#threshold-entries) counts at each call at a marked
+   start and at each store of a threshold entry, at most twice for a call, outside a Document; a
+   Document parse counts none for its threshold entries.
 3. *Keys of walks.* A walk of a [run site](../runtime/parsing.md#run-sites) keyed by
    variables counts its key when it starts, or at each of its lookups where the
    element binds a variable of the key. The walks are evaluations of repetitions,
@@ -21835,24 +21848,26 @@ at most $T$ edits, one unit each, so the edits come to at most $A T$: a constant
 times the calls, whatever the length of the log.
 
 *Long chains.* The threshold entries of the parse stand in chains too, and what follows holds of
-them as of the entries of the memo. The parse stored all of them, so none lags or is out of reach.
-A call makes at most one lookup and one store among them besides those of the memo. The storage
-that finds them by their starts grows with the stores, by a constant for each when its growths are
-added up, and the parse starts with none, so neither the length of the input nor an earlier parse
-enters. A lookup compares at most 32 entries that do not lag before it consults the index, and
-comparing a stored key with the key of the call takes at most a constant times the size of the
-latter, since strings are compared only when their lengths are equal; this is the lookup of $C$,
-which the call paid for by its key. The key of a transient rule in the memo costs a constant for
-each variable, and the strings in the key of a threshold entry are read only by a lookup at a
-marked start and by a store, each of which counts them. A lagging entry is removed where a walk
-meets it, at one unit of work and no unit of Compute, and is not compared. An entry that is out of
-reach is treated in the same way. The parse stores no such entry, and no entry starts to lag or
-goes out of reach during it, since the log does not change and its assignments are its own, so
-each entry removed is one that the parse retained, at most $W$ units in all. Past the 32 entries,
-a lookup or a store hashes its key, at most a constant times $L + 1$, and its probe compares at
-most the $Q$ entries of the chain. A store of a key that the chain holds beyond them also passes
-at most $Q$ entries to reach it, and a store that replaces one of the first 32 entries of a chain
-with an index hashes the key it replaces, which equals its own. Together these come to at most a
+them as of the entries of the memo. The parse stored all of them, so none lags or is out of
+reach. A call makes at most one lookup and one store among them besides those of the memo. The
+storage that finds them by their starts grows with the stores, by a constant for each when its
+growths are added up, and the parse starts with none, so neither the length of the input nor an
+earlier parse enters. A lookup compares at most 32 entries that do not lag before it consults
+the index, and comparing a stored key with the key of the call takes at most a constant times
+the size of the latter, since strings are compared only when their lengths are equal; this is
+the lookup of $C$, which the call paid for by its key. The key of a transient rule in the memo
+costs a constant for each variable, and so does the key of a threshold entry, which holds
+numbers. Numbering the strings takes at most a constant times the units of the bindings and the
+number of the variables (*The key of a string variable* in the [Setting](#setting)), which is at
+most a constant times $C + 1$. A lagging entry is removed where a walk meets it, at one unit of
+work and no unit of Compute, and is not compared. An entry that is out of reach is treated in
+the same way. The parse stores no such entry, and no entry starts to lag or goes out of reach
+during it, since the log does not change and its assignments are its own, so each entry removed
+is one that the parse retained, at most $W$ units in all. Past the 32 entries, a lookup or a
+store hashes its key, at most a constant times $L + 1$, and its probe compares at most the $Q$
+entries of the chain. A store of a key that the chain holds beyond them also passes at most $Q$
+entries to reach it, and a store that replaces one of the first 32 entries of a chain with an
+index hashes the key it replaces, which equals its own. Together these come to at most a
 constant times $A (L + 1) (Q + 1)$. A parse builds the index of a position at most once, hashing
 each key of the chain: at most $W$ for the entries that the parse retained, and a constant times
 $L + 1$ for each of the at most $A$ entries that it stored.
@@ -21914,53 +21929,50 @@ operations of a parse are a function of the operations on the Document since
 its creation, and so are their charges
 ([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)).
 
-*The units that a limit counts.* No Compute limit, the default or an explicit one, counts
-the Document units of Lemma 12 that the parse reserves in regions
-of Document work: the edits that a lookup applies, the shifts of reused values, the operations of recorded runs, the extra units that decoding a piece of the
-text costs, the copy of the diagnostics that the parse publishes, and the capture below. The other Document units of
-Lemma 12, the walks, removals, hashing and probing of chains and the growth of the
-slots, charge
-no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
-call of a rule that a parse from scratch memoizes, the evaluation of the body of a rule, the
-examination of the input, the values that the parse builds, and the operations on the recovered
-errors of an entry, which Lemma 14 bounds by a constant times $C$. A call of a transient rule,
-whose results only a Document stores (a parse from scratch memoizes none of them), pays no key
-for the memo; its lookup there compares each string variable of the key by the
-assignment that bound its value, at a constant cost, and a string that another assignment bound
-is a miss even when it is equal, which is sound, since the rule is then evaluated and that work
-counts as a parse from scratch counts it. A string rule counts its key at the calls at marked starts
-and at the stores of threshold entries, as in a parse from scratch, which counts the keys of the
-other threshold rules there too. So the counted units of a
-Document parse depend on the grammar and the text, not on what the Document retains: the
-comparisons with the entries of earlier texts charge nothing, and their work is bounded by the
-window of 128 edits (step 6 of [Open Steps](#open-steps)). Lemma 19 bounds them by a constant
-times $K (L + 1) \hat{n}$. The claim that the counted units of a
-Document parse are at most the units that a parse of the same text from scratch reserves is
-argued here, not proved by a lemma, and the tests of the repository check it on random edits.
-The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
-an examination of the input, to a value that the parse builds, or to the recovered errors of an
-entry. The Document parse makes each of these for the text at most as often as the parse from
-scratch does: it evaluates the same bodies on the same input in the same order, except that a
-memo entry answers a call and the body is not evaluated; the call
-costs its unit and its key, as
-in the parse from scratch, or no key for the memo of a transient rule, and the entry costs the replay of its
-recovered errors, which the
-evaluation it replaces would have built at a unit each. A call of a rule
-that a parse from scratch memoizes pays its key whether or not it looks the key up.
+*The units that a limit counts.* No Compute limit, the default or an explicit one, counts the
+Document units of Lemma 12 that the parse reserves in regions of Document work: the edits that a
+lookup applies, the shifts of reused values, the operations of recorded runs, the extra units
+that decoding a piece of the text costs, the copy of the diagnostics that the parse publishes,
+and the capture below. The other Document units of Lemma 12, the walks, removals, hashing and
+probing of chains and the growth of the slots, charge no unit in any parse. Every other unit is
+counted: the unit that opens a call, the key of each call of a rule that a parse from scratch
+memoizes, the evaluation of the body of a rule, the examination of the input, the values that
+the parse builds, and the operations on the recovered errors of an entry, which Lemma 14 bounds
+by a constant times $C$. A call of a transient rule, whose results only a Document stores (a
+parse from scratch memoizes none of them), pays no key for the memo; its lookup there compares
+each string variable of the key by the assignment that bound its value, at a constant cost, and
+a string that another assignment bound is a miss even when it is equal, which is sound, since
+the rule is then evaluated and that work counts as a parse from scratch counts it. No threshold
+rule counts a key either, where a parse from scratch counts one at the calls at marked starts
+and at the stores of threshold entries. So the counted units of a Document parse depend on the
+grammar and the text, not on what the Document retains: the comparisons with the entries of
+earlier texts charge nothing, and their work is bounded by the window of 128 edits (step 6 of
+[Open Steps](#open-steps)). Lemma 19 bounds them by a constant times $K (L + 1) \hat{n}$. The
+claim that the counted units of a Document parse are at most the units that a parse of the same
+text from scratch reserves is argued here, not proved by a lemma, and the tests of the
+repository check it on random edits. The argument: each counted unit belongs to a call, to the
+key of a call, to a body evaluation, to an examination of the input, to a value that the parse
+builds, or to the recovered errors of an entry. The Document parse makes each of these for the
+text at most as often as the parse from scratch does: it evaluates the same bodies on the same
+input in the same order, except that a memo entry answers a call and the body is not evaluated;
+the call costs its unit and its key, as in the parse from scratch, or no key for the memo of a
+transient rule, and the entry costs the replay of its recovered errors, which the evaluation it
+replaces would have built at a unit each. A call of a rule that a parse from scratch memoizes
+pays its key whether or not it looks the key up.
 
-The keys of threshold entries fit this argument. A Document parse marks a start only at a call of a
-string rule that ends with the result of a long evaluation. Whether an evaluation is long follows
-from positions alone, and an edit moves an entry as a whole. So where the parse from scratch makes
-that call, the start is marked in it by the end of the call as well, and at every later call there
-that counts a key in the Document parse the parse from scratch counts it too. For one key and
-lookahead state the Document parse stores one threshold entry, and the parse from scratch stored
-one at that call or before it, possibly within a call that the memo answers in the Document parse.
-A store after an evaluation takes the entries of recovered errors that the evaluation recorded, as
-from scratch. A store after an answer of the memo takes the one entry that the call recorded for
-the result, one unit if the result has recovered errors, where the parse from scratch took at
-least one, and none otherwise. The stores that only a Document makes, those of the transient rules
-in its memo or in a context of growths, count none ([Compute
-Units](../runtime/parsing.md#compute-units)).
+The threshold entries fit this argument. A Document parse counts no key for them. It could not
+count one where the parse from scratch does, at the calls at marked starts: a start is marked by
+the first store there, and the Document parse can make a call after that store which the parse
+from scratch made before it, inside a call that the memo answers in the Document parse. Whether
+an evaluation is long follows from positions alone, and an edit moves an entry as a whole. So
+for one key and lookahead state the Document parse stores one threshold entry, and the parse
+from scratch stored one at that call or before it, possibly within a call that the memo answers
+in the Document parse. A store after an evaluation takes the entries of recovered errors that
+the evaluation recorded, as from scratch. A store after an answer of the memo takes the one
+entry that the call recorded for the result, one unit if the result has recovered errors, where
+the parse from scratch took at least one, and none otherwise. The stores that only a Document
+makes, those of the transient rules in its memo or in a context of growths, count none
+([Compute Units](../runtime/parsing.md#compute-units)).
 
 One case escapes the argument. That earlier evaluation can stand outside a lookahead, where its
 entry answers the calls of both states, while the Document parse evaluates the key first inside a
