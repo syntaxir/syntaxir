@@ -21842,11 +21842,8 @@ nodes. The threshold rules that are not scan-only are called here the
    lists of the parse add up to at most a constant times $K(L + 1)\hat{n}$.
 2. With no premise on unrecorded rules or entries, the lengths of the different
    lists that the result holds add up to at most a constant times
-   $K(L + 1)\hat{n}$, provided that the result reaches no value of an
-   unrecorded rule through a capture in a positive lookahead, one in the body
-   of that rule or one around a call that leads to it. Where the value was made
-   does not matter: a memo entry stored outside a lookahead can answer a call
-   in one.
+   $K(L + 1)\hat{n}$, those that it reaches through a capture in a positive
+   lookahead included.
 3. Under the premises of 1 or of 2, a conversion of the result that converts
    each value once for each type by which it is converted, a list by its
    identity as above and not by the node that holds it, that visits each element
@@ -21924,48 +21921,293 @@ This proves claim 1.
 
 *Unrecorded rules, claim 2.* The parts of the proof above that concern the other
 rules use no entry, so they bound the lists of the parse that those rules made.
-It remains to bound the lists that the result holds and an unrecorded rule $\rho$
-made. The value of the parse is that of the reference parse $\mathcal{R}$, where
-it has a **derivation**: the evaluations that succeed and whose values the value
-of the start rule is made of, the last step of each growth with the steps whose
-results are its seeds included, and no evaluation of an alternative that failed
-or of a step that a growth dropped. An evaluation that the memo, a record or a
-growing result answers in the parse stands at its place in the derivation. Each
-list that the result holds is the value of such a place, and a place has one
-value, so choosing a place for each list gives different places to different
-lists. Outside the lookaheads the parts of a derivation match disjoint parts of
-the input one after the other, unless one contains the other. $\rho$ calls no
-rule, so no walk of one of its sites contains another walk of that site, and no
-evaluation of $\rho$ contains another. By the premise the places that remain are
-outside every lookahead. So the consuming iterations of the walks of one site at
-these places number at most $n$. Each of the walks has at most a constant number
-of elements besides, those of iterations that match the empty input, and the
-walks number at most a constant for each evaluation of $\rho$ in the derivation
-and each consuming iteration or operator inside one. An evaluation of $\rho$ in the
-derivation has the value of an evaluation that the parse made, and two that
-have it of the same one hold the same lists, so choose the places in one of
-them. Then the evaluations with chosen places number at most the calls $N_G$ of
-the leaf rules that the parse makes, which are at most $C'_G - S_G + 1$. An action of $\rho$ builds, by the proof of
-[Lemma 6](#lemma-6-values-and-copies), at most a constant times $L + 1$ plus the
-input that $\rho$ matched and the iterations in it, which add up in the same way;
-condition 4 lets it copy no value from a lookahead.
+It remains to bound the lists that the result holds and an unrecorded rule
+$\rho$ made. An evaluation of $\rho$ builds a function of its start $s$, a
+position with a level and the values of the variables that $\rho$ reads, as in
+the proof of [Lemma 5](cost-view.md#lemma-5-leaf-rules) of the Cost View proof,
+and its lists have at most a constant times $F_G(\rho, s)$ elements, apart from
+those that Lemma 18 bounds. So it is enough to bound, for each $s$, how many
+different evaluations of $\rho$ from $s$ gave a value to the result.
+
+*Derivations.* A **derivation** of a reference parse holds the evaluations of
+which its match is made: from the evaluation of the start rule down, the parts
+of each that succeed, the expression of each positive lookahead that they pass
+included, but nothing in a negative lookahead, in a unit that failed or in a
+step that a growth dropped. A read of a growing result stands for the step whose
+result it returns, so a growth has in the derivation its last step and the steps
+that the reads there lead to. Its **order** is the one in which the evaluations
+stand in this tree. Every value that the result holds is the value of an
+evaluation of the derivation of $\mathcal{R}$, and one that the memo, a record
+or a growing result answers in the parse stands there at its place. A twin
+counts as its rule. Every evaluation of a derivation succeeds, and each one that
+is abandoned is the expression of a positive lookahead. $D_G$ is the derivation
+in the grammar as written and $D_V$ the one in the view, on which the conditions
+are checked.
+
+*Traces.* Call a call **keyed** when it is of a memoized rule and in no context
+of growths; for a leader it is the call that starts the growth run. The
+**trace** of a place, an evaluation of $\rho$ in a derivation, is the key of the
+innermost keyed call $Q$ around it, or the start rule when there is none, with
+the calls below $Q$ down to the place, each with its rule, start and binding
+level, and the number of each growth step between them. These calls number at
+most a constant. One that is not in a context of growths is of a rule that is
+not memoized, and none recurs among them: a recursion that the start rule
+reaches has a rule called from two places, or a start rule that its own body
+calls, and that rule is memoized. Those in a context stand at the position of
+the growth that $Q$ starts, where *Calls in a context of growths* in Lemma 5
+bounds how deep they nest. A body evaluation makes at most a constant number of
+calls at one position, as shown there, so at most a constant number of routes
+from $Q$ have one trace. The evaluations with the key of $Q$ outside contexts
+are at most three ([Lemma 3](#lemma-3-body-evaluations)), all with the
+derivation below them that the key fixes, and the value at a place is the part
+of the value of one of them that its route names. So the evaluations of $\rho$
+from $s$ that gave a value to the result number at most a constant times the
+traces from $s$ in $D_G$.
+
+Each trace in $D_G$ is one in $D_V$. By [Lemma
+3](cost-view.md#lemma-3-one-rewrite) of the Cost View proof a rewrite evaluates
+the parts that it keeps in the same states. What it leaves out is a unit that
+fails, a `!X X` that fails, a lookahead whose expression the rewritten one
+evaluates, or an evaluation again of an expression whose calls the first one
+made, with the same keys. The factored prefix of an alternative that succeeds
+stands in the derivation in both forms, and an iteration again that succeeds
+without consuming input has its counterpart in the one before it. So a body
+evaluation in $D_V$ holds a call of the same rule from the same state for each
+call that the body evaluation in $D_G$ holds, and the memoized rules and the
+leaders are those of the grammar as written.
+
+*Starts without a long scan.* Let $c_w$ be the length of the longest literal of
+the view, as in Lemma 5. Call $s$ **wide** when the evaluation of $\rho$ from
+$s$ in the view consumes more than $c_w$ characters and holds a successful
+activation of a scanning source that is no bounded scan. In the parse $V^\circ$,
+which answers nothing in contexts, read without entries for $\rho$, each trace
+of $D_V$ is that of an evaluation of $\rho$ that the parse makes, and different
+traces of different ones. So the traces of all starts number at most the calls
+of leaf rules there, a constant times $K\hat{n}$. At a start that is not wide,
+$F_G(\rho, s)$ is at most a constant times $L + 1$ and the successful
+activations of bounded scans in one evaluation from $s$ in the view, by 3 and 4
+of the proof of Lemma 5 of the Cost View proof. Over all the traces, those
+activations are different ones of $V^\circ$, and [Lemma
+13](#lemma-13-bounded-scans) bounds them by a constant times $K\hat{n}$. So the
+lists from these starts have at most a constant times $K(L + 1)\hat{n}$ elements
+together.
+
+*Wide starts.* It remains to show that $D_V$ holds at most a constant number of
+traces from a wide start $s$. The sum of $F_G(\rho, s)$ over the starts is at
+most a constant times $K(L + 1)\hat{n}$, by 2 to 4 of the proof of Lemma 5 of
+the Cost View proof, and claim 2 follows. From here on everything is in $D_V$, a
+**place** is an evaluation of $\rho$ there from $s$, and $q$ is the position of
+$s$. A place consumes the input from $q$ on, more than $c_w$ characters of it,
+and as $\rho$ calls no rule no place holds another. A lookahead that holds a
+place contains a scanning source that is no bounded scan, so condition 2 checks
+it, and it is committing: after the calls that it shares with what follows it
+are removed, no scanning source remains in it, or the first characters are
+disjoint, or its words exclude what follows. A lookahead commits in no other
+way, since a unit that decides its continuations is no lookahead ([Conditions
+for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)).
+
+*Reads in a derivation.* Let $S$ be a step at $p$, after the first of its
+growth, of a leader $E$ that reaches $\rho$, and let $D_V$ hold a read of the
+seed of $S$ in $S$. Then (1) $S$ holds such a read outside every lookahead in
+$S$, and (2) each place in $S$ that lies in no read of that seed follows one, or
+a call whose result includes one.
+
+For (1), take the growths that $S$ nests at $p$ first, for which (1) then holds.
+Suppose that every read lies in a lookahead in $S$, take one with the fewest
+lookaheads around it in $S$, and let $X$ be the outermost of these. $S$ consumes
+the character at $p$, as its result is longer than its seed, and nothing before
+$X$ does, so what follows $X$ examines that character first, by itself or
+through a read of a growth that $S$ nests at $p$, whose body can begin with it.
+A shared call of $X$ and what follows it is not the read, which the definition
+of a shared call excludes in a lookahead. It does not hold the read either: the
+same call after $X$ would hold a read with fewer lookaheads around it. So the
+shared calls end before the read, at $p$, and the call of $E$ remains in $X$,
+with a scanning source. The body of $E$ can take the path of $S$, which reaches
+$X$ and what follows it without consuming input. So the character at $p$ is a
+first character of what remains of $X$ too. And that path begins with a
+lookahead and no literal, so it has no word. So $X$ is not committing.
+
+For (2), let some place in $S$ lie in no read and follow none, and take one,
+$c$, with the fewest lookaheads around it in $S$. The read of (1) is outside
+every lookahead, and so are those by which a growth nested at $p$ goes on from
+step to step, by (1) for it. Two of them that consume input do not follow each
+other at $p$, so the read of the seed of $S$ lies in the first step of such a
+growth that the derivation holds, or in what a later step evaluates after it,
+and a place in a later step follows it when it follows the read of that step's
+own seed, as (2) for the nested growth gives. So $c$ stands before the read. It
+consumes input from $q \ge p$ and the read starts at $p$, so $c$ lies in a
+lookahead that ends before a read of the seed of $S$ starts at $p$. Let $X$ be
+the innermost lookahead around $c$ that such a read follows at $p$, outside
+every lookahead that does not hold $X$, and take the first such read after it.
+No input is consumed in $S$ before $X$, nor between $X$ and the read. What
+follows $X$ goes on, through the call of $E$ that reads the seed, into the body
+of $E$ and along the path of $S$ to $X$ again. If a shared call $y$ holds the
+read, the same call in $X$ holds a read too, and $c$ is in $y$, before $y$ or
+after $y$ in $X$. If $c$ is in $y$, the same place in the $y$ after $X$ lies in
+no read, follows none and has fewer lookaheads around it. If $c$ is after $y$,
+it follows a call whose result includes a read. If $c$ is before $y$, it is in
+an earlier shared call, since nothing else before $y$ examines the input, and
+the same place in that call after $X$ again has fewer lookaheads around it. Each
+contradicts a choice above. So the shared calls end before the read, at $p$. If
+$c$ is in one of them, the same place in the same call after $X$ again has fewer
+lookaheads around it, and lies in no read and follows none. If it is in none, a
+scanning source remains in $X$, and $X$ examines the character at $p$ on its way
+to $c$ or in $c$. The path of what follows that comes to $X$ again has passed
+all the shared calls before it, since a lookahead examines the input and is no
+shared call, so it examines that character first too, in $X$. And a positive
+lookahead that can examine the first character of a word leaves the continuation
+not excluded. So $X$ is not committing.
+
+*Two places.* Let $c$ stand before $c'$ in the order, both places. As $c$
+consumes input from $q$ and $c'$ starts there, $c$ lies in a lookahead that does
+not hold $c'$; let $v$ be the outermost such one. The **route** from $v$ to $c'$
+is what the derivation holds after $v$ and before $c'$, with the evaluations
+that it enters on the way to $c'$. Every evaluation that the route leaves
+succeeds and is no lookahead, since a lookahead around $v$ holds $c'$. When it
+leaves a step of a growth, the next step reads its result outside lookaheads by
+(1), and by (2) $c'$ and every place on the route follow that read when they lie
+in that step. So the route is a continuation of $v$ by the grammar, through the
+ends of rule bodies and the reads of the seeds, as in *Repeats inside a growth*.
+So $v$ and the route begin with the shared calls $y_1, \ldots, y_x$ of $v$, at
+most sixteen, each with one result in both (*Alike calls and repetitions end
+alike*), and the derivation below each is the same in both. Write $y'_b$ for the
+call on the route. Nothing between them examines the input, so no lookahead with
+a place in it stands on the route before $y'_x$ and outside these calls.
+
+Then $c$ lies in some $y_b$ or $c'$ in some $y'_b$. Otherwise let the shared
+calls end at $t$. Both places come after them, so $t \le q$, and a scanning
+source remains in $v$. $v$ and the route each examine the character at $t$
+first, on the way to their place or in it, so the first characters are not
+disjoint. And if the path of $v$ to $c$ begins with a word, $c$ starts after it
+or begins with it, so the word matches at $t$, while the route succeeds up to
+$c'$ and examines, in $c'$ at the latest, more than $c_w$ characters from $t$,
+so the word does not exclude it. So $v$ would not be committing.
+
+*Alike calls of a derivation.* Two calls in $D_V$ of one memoized rule that
+calls a rule, from one position, at one level and with the same values of the
+variables that it reads, are **alike** when both are keyed, or when both are in
+the context of growths and in the same steps in progress. The derivations below
+them are the same, and a shared call that is not of a rule that calls no rule is
+alike on both sides. Two places are **equivalent** when a sequence of moves from
+a place in a call to the same place in an alike call leads from one to the
+other. A move between keyed calls keeps the trace, since $Q$ lies in the call or
+is it. So does one between calls in a context that hold $Q$. One between calls
+in a context below $Q$ changes only by which calls at $p$ a step reaches the
+call, and these are at most a constant number in each of a constant number of
+nested growths. So the places equivalent to one place have at most a constant
+number $a_1$ of traces. Let $P$ be the set of the places that lie in no call to
+which an alike one stands before it. Moving a place to the first alike call as
+long as there is one ends in $P$, so every place is equivalent to one in $P$,
+and the traces number at most $a_1 |P|$. Two places of $P$ with one trace lie in
+the same keyed call, since the later of two with one key has an alike one before
+it, so they differ only in their routes, which are at most a constant number for
+one trace. So at most a constant number $a_2$ of places of $P$ are equivalent.
+
+*Links to the last place.* Let $c'$ be the last place of $P$ and $c$ another
+one. With $v$ and the $y_b$ of $c$ and $c'$, $c'$ lies in no $y'_b$ of a rule
+that calls a rule, since $y_b$ is alike and stands before it. If $c$ lies in
+such a $y_b$, the same place in $y'_b$ is equivalent to $c$, stands after it and
+before $c'$, and takes its place; this happens a finite number of times. In the
+end a place $d$ equivalent to $c$ is left for which $y_x$ is the call of $\rho$
+that makes $d$ and $y'_x$ the one that makes $c'$, or an earlier shared call is
+that call of $\rho$, and then we write $x$ for its number: a call of $\rho$ on
+the route that is no $c'$ would consume the input from $q$ before $c'$. Let $u$
+be the lookahead $v$ of $d$ and $c'$. It determines $d$, the first place among
+its shared calls. So $|P| \le 1 + a_2 k$, where $k$ is the number of these
+lookaheads $u$. None of them holds another, as each is the outermost one around
+its place that does not hold $c'$. When one stands before another, the other
+stands on the route from the first to $c'$, so inside a shared call before
+$y'_x$ on that route.
+
+*A chain of links.* Take the first of these lookaheads as $u_1$. The others lie
+in at most fifteen shared calls on its route; let $Y_1$ be the one that holds
+the most of them, $u_2$ the first in $Y_1$, and so on with those in $Y_1$. This
+gives $u_1, \ldots, u_m$ with $k \le 16^m$, and calls $Y_1, \ldots, Y_{m-1}$,
+where $Y_i$ is a shared call on the route of $u_i$ and holds
+$u_{i+1}, \ldots, u_m$. Let $y^i$ be the shared call in $u_i$ that is $Y_i$ on
+the route, and $d_i$ the place of $u_i$, which follows $y^i$ in $u_i$. The
+derivation below $y^i$ is that below $Y_i$, so $y^i$ holds a copy of $u_j$ for
+each $j > i$. Let $T_i$ be the outermost call in $u_i$ that holds $y^i$, or is
+it, and does not hold $d_i$, and $t_i$ its call in the grammar.
+
+What the derivation holds from the copy of $u_j$ in $y^i$ to $d_i$ is a
+continuation of $u_j$ by the grammar as the route from $u_j$ is: up to the end
+of $y^i$ it is the same, and then it goes on in $u_i$ through shared calls of
+$u_i$ to $d_i$. So it begins with the shared calls of $u_j$ too, at the same
+positions. One of them is a call of $\rho$ from $s$, as $d_j$ is. It is $d_i$:
+both start at $q$, outside every lookahead that this continuation passes, and
+consume input, so neither can stand before the other. So $T_i$ ends where one of
+the shared calls of $u_j$ starts. With $j = m$, the ends of all $T_i$ are among
+at most sixteen positions.
+
+A $T_i$ can be a read of the seed of a growth, whose steps the derivation holds
+at that place. The step $S$ that makes the read then lies in $u_i$. Otherwise
+$S$ holds $u_i$, and one path of $u_i$ by the grammar enters the body of the
+leader at the read and goes along $S$ to $u_i$, or to a lookahead around it in
+$S$, without consuming input. That path examines the input in a lookahead there,
+so $u_i$ shares no call that it evaluates after the read, while $d_i$ is one. So
+the call that starts the growth lies in $u_i$ too. Let $t'_i$ be that call in
+the grammar when $T_i$ is a read, and $t_i$ otherwise.
+
+Calls of one rule that start at one position and hold one another number at most
+a constant $a_3$, since only a left-recursion cycle reaches a rule again without
+consuming input (*Calls in a context of growths*). If $m$ is larger than a
+constant, $a_3 + 2$ of the $T_i$ with $i < m$ have one $t_i = t$, one
+$t'_i = t'$ and one end $p_0$, and all or none of them are reads. Let $i$ be the
+least of their numbers. For the others, copies of $T_j$ lie in one another and
+in $y^i$, since $y^j$ holds the copies of the later ones, so one of them,
+$T_{i'}$, starts before $p_0$. Its copy $T$ in $y^i$ lies in $T_i$. Take $T_i$
+as $X$ and $T$ as the evaluation of $t'$ in *Nesting at one end* in Lemma 4.
+Both succeed and end at $p_0$, $T$ starts before $p_0$ and holds the place of
+the copy of a later $u_j$, so a successful activation of a source that is no
+bounded scan, no step on the path is dropped, and the kept steps read their
+seeds outside lookaheads by (1), so its hypotheses hold. Every abandoned
+evaluation between $X$ and $T$ is a lookahead, which decides nothing, so its
+case of a unit decided by a negative lookahead does not arise.
+
+When the $T_i$ are reads, $X$ and $T$ are growths stopped at a step that they
+keep, and the calls that start them can end after $p_0$. The proof of *Nesting
+at one end* holds of them as it stands. Of $X$ it uses that what follows the
+abandoned evaluation goes on by the grammar up to $p_0$ and reaches the end of
+the body of the rule of $X$ there, which the last step of $X$ does. Of $T$ it
+uses that $T$ consumes the input from its start to $p_0$, and, where $T$ is an
+alike call or lies in one with no abandoned evaluation between them, that this
+call ends at $p_0$. It does: it holds the whole growth that $t'$ starts, so it
+ends at $p_0$ or later, and as an alike call that starts before $p_0$ it lies in
+the match of $X$ and ends at $p_0$ at the latest.
+
+As $X$ is an evaluation of the rule that $t'$ calls, $t'$ nests at one end. So
+does $t$: it is $t'$, or a left call from a rule of a cycle to a rule of that
+cycle, of which $t'$ calls one, and such a left call nests at one end too
+([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)).
+
+Now take $j = i' + 1$ and the continuation of $u_j$ from its copy in $y^{i'}$ to
+$d_{i'}$. It leaves $T_{i'}$ at its end, leaves no call after it, and reaches
+the call of $\rho$ in what follows $t$. $\rho$ is not memoized, contains a
+scanning source and is no scan-only rule, so that call is not shared
+([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)), but it is the shared
+call of $u_j$ that makes its place. So $m$ is at most a constant, and with it
+$k$, $|P|$ and the number of traces from $s$.
 
 *Claim 3.* The conversion takes a constant number of steps for each element of
 each different list and for each other value, a node, tuple, struct or scalar,
 times the types by which values are converted, which the grammar bounds
 ([Typed APIs](typed-apis.md)). Under claim 1 each other value is built by a step
 that the cost counts. Under claim 2 the same holds of the values that the other
-rules made, and an unrecorded rule makes a constant number of them for each
-evaluation, consuming iteration and applied operator in the derivation, which the count
-above bounds. $\square$
+rules made. The others were made by the evaluations of unrecorded rules that gave
+a value to the result, each by a step that $F_G(\rho, s)$ counts, and the proof of
+claim 2 bounds the sum of $F_G(\rho, s)$ over these evaluations. $\square$
 
 **What the claims leave out.** Without threshold entries, no bound is shown of
-the lists that an unrecorded rule makes in alternatives that fail, nor of those
-that the result reaches through a capture in a positive lookahead. In `r = ("a" / "-")+` each
-walk that takes a record copies the rest behind its first element, so its walks
-from one start make different lists. The conditions refuse `e = "(" e? &(x:r)`,
-which would hold one for each level, but it is not shown that they refuse every
-grammar of this kind. A conversion that keys a list by the node that holds it
+the lists that an unrecorded rule makes in alternatives that fail. In
+`r = ("a" / "-")+` each walk that takes a record copies the rest behind its first
+element, so its walks from one start make different lists. The result holds at
+most a constant number of them for each start, because the conditions refuse a
+grammar such as `e = "(" e? &(x:r)`, which would hold one for each level: the
+lookahead shares no call of `r` with what follows it, since that call comes after
+the end of `e`, which nests at one end. A conversion that keys a list by the node that holds it
 has no bound from these claims: in a grammar where many evaluations of a
 scan-only rule start at one position, each makes a node around the one recorded
 list. In a parse with missing-token insertion no record is kept and the classes
