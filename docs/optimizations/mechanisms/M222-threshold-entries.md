@@ -22,12 +22,11 @@ The build of the Core IR marks the threshold rules ([Threshold
 Entries](../../../spec/runtime/parsing.md#threshold-entries)). An evaluation of one is **long** when
 a repetition without an upper bound that consumed input ends 16 position units or more past the
 start of the evaluation, or the skip of a `#recover`, an operand or the application of an operator
-part does, whether or not the right operand of the part then succeeds. A parse that reads no
-Document and inserts no missing token stores the result of a long evaluation in the memo and marks
-its start in the **start table**, one bit for each unit of the input that the backend addresses; a
-call of a threshold rule looks an entry up only at a marked start. An evaluation that is not long
-stores nothing and marks nothing, and none of its repetitions that consumed input, skips and
-operator parts ended 16 position units or more past its start.
+part does, whether or not the right operand of the part then succeeds. A parse that reads no Document and inserts no missing token stores the result of a long
+evaluation in the memo and marks its start in the **start table**, one bit for each unit of the
+input that the backend addresses; a call of a threshold rule looks an entry up only at a marked
+start. An evaluation that is not long stores nothing and marks nothing, and none of its repetitions
+that consumed input, skips and operator parts ended 16 position units or more past its start.
 
 A memo whose stores are all at marked starts is kept by entry, with a slot for each position that
 holds an entry and a map that finds it, and turns dense, with a slot for each position, at its first
@@ -39,22 +38,12 @@ The decisions depend only on the positions in position units, so the stores, the
 compute units are the same on every backend; the Memory count of the start table follows the unit of
 the backend.
 
-A Document memoizes these rules at every call, under a key that holds the assignment of each string
-variable, so the entry of an equal string that another assignment bound does not answer. Each parse
-of a Document therefore keeps threshold entries of its own for the threshold rules whose key holds a
-string variable, by the values of the variables: in a second memo table that is always kept by entry,
-which the first store of the parse makes and the end of the parse drops. A start is marked when that
-table holds an entry there, so a Document has no start table. A result of a long evaluation that the
-memo answers with is stored there too
-([Reuse Model](../../../spec/runtime/documents.md#reuse-model)).
-
 ## Scope
 
 Every backend: the closure engine, both VMs, the generated Go Node, typed and recognizer parsers and
-the TypeScript parsers. A Document memoizes a threshold rule at every call, and keeps threshold
-entries beside its memo only for the rules with a string variable in their key. A parse that inserts
-missing tokens keeps no threshold entry and evaluates the rule at every call, and the start rule of
-a stream keeps no entry at its top call.
+the TypeScript parsers. A Document memoizes a threshold rule at every call instead. A parse that
+inserts missing tokens keeps no threshold entry and evaluates the rule at every call, and the start
+rule of a stream keeps no entry at its top call.
 
 ## Controls and Measurements
 
