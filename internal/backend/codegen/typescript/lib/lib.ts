@@ -402,12 +402,15 @@ export type Items = readonly (Node | null)[] | ChunkItems;
  * takes O(height) steps.
  */
 export class ChunkItems {
+  readonly list: Chunked;
   private leaf: readonly (Node | null)[] = noNodes;
   private start = 0; // the index of the first element of leaf
   private readonly path: ChunkNode[] = []; // the inner nodes above leaf, from the root
   private readonly starts: number[] = []; // the index of the first element below each node of path
 
-  constructor(readonly list: Chunked) {}
+  constructor(list: Chunked) {
+    this.list = list;
+  }
 
   /** at returns the element i < list.root.size. */
   at(i: number): Node | null {
