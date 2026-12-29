@@ -20,6 +20,8 @@ type sequencePeak struct {
 	codegentest.StackSequenceCase
 	typed bool
 	noOpt []string
+	// Same are calls, of the grammar of the shallow side, that hold what one call of that side does.
+	Same []string
 }
 
 // The grammars of the cases of the capture frames of typed generated Go. Their rules are left recursive,
@@ -35,17 +37,31 @@ const (
 // sequenceCaptureFrames names the capture frames of typed generated Go among the stacks of a case.
 const sequenceCaptureFrames = "captureFrames"
 
+// The sizes of a capture frame of typed generated Go, without its slots, and of each slot.
+const frameHeader, frameSlot = 24, 16
+
 // sequencePeaks returns the cases: the shared table in both forms of generated Go, and those of the
 // capture frames, where the call of the deeper side holds frames of more slots or more frames.
 func sequencePeaks() []sequencePeak {
 	var out []sequencePeak
 	for _, c := range codegentest.StackSequenceCases() {
-		out = append(out, sequencePeak{StackSequenceCase: c}, sequencePeak{StackSequenceCase: c, typed: true})
+		out = append(out, sequencePeak{StackSequenceCase: c})
+		// Typed generated Go returns the outermost struct of an action without holding it on the stack.
+		if slices.Contains(c.Stacks, "created") {
+			c.ShallowPeaks, c.DeepPeaks = map[string]int{"created": 2}, map[string]int{"created": 4}
+		}
+		out = append(out, sequencePeak{StackSequenceCase: c, typed: true})
 	}
-	frames := func(name, grammar, unit, deeper string, noOpt ...string) sequencePeak {
+	// frames is a case of count frames of slots slots at once, and of deeperCount of them in the deeper call.
+	frames := func(name, grammar, unit, deeper string, slots, count, deeperCount int, noOpt ...string) sequencePeak {
+		size := frameHeader + slots*frameSlot
 		return sequencePeak{StackSequenceCase: codegentest.StackSequenceCase{Name: name, Stacks: []string{sequenceCaptureFrames},
+			ShallowPeaks: map[string]int{sequenceCaptureFrames: count * size}, DeepPeaks: map[string]int{sequenceCaptureFrames: deeperCount * size},
 			Shallow: codegentest.StackSide{Grammar: grammar, Unit: unit}, Deep: codegentest.StackSide{Grammar: grammar, Unit: deeper}}, typed: true, noOpt: noOpt}
 	}
+	// The elements of a repetition reuse one frame.
+	repetition := frames("repetition frames", sequenceLoop, "[x]", "[x[x[x]]]", 2, 1, 3)
+	repetition.Same = []string{"[xxxxxxxxxxxxxxxxxxxx]"}
 	for _, c := range codegentest.StackSameCases() {
 		out = append(out, sequencePeak{StackSequenceCase: c})
 		// An infix operator without captures pushes no trail in typed generated Go.
@@ -54,12 +70,19 @@ func sequencePeaks() []sequencePeak {
 		}
 	}
 	return append(out,
+		// A line of an Operators Rule takes a frame of one slot when the parse tries it, and holds it until the
+		// rule ends. The parse passes over the operators that cannot match at the next character, so the ";"
+		// after the last operator takes none: the frames are those of the postfix operators in the text, two here.
 		sequencePeak{StackSequenceCase: codegentest.StackSequenceCase{Name: "trail, saved and line frames", Stacks: []string{"trail", "saved", sequenceCaptureFrames},
-			Shallow: codegentest.StackSide{Grammar: sequenceLines, Unit: "1.a.b;"}}, typed: true},
-		frames("wide frames", sequenceWide, "(abcdefgh)", "(abcdefgh(abcdefgh))"),
-		frames("fresh frames of no slots", sequenceEmpty, "()", "((()))", "empty-scopes"),
-		frames("line frames", sequenceLines, "1.a;", "1.a.b.c;"),
-		frames("repetition frames", sequenceLoop, "[x]", "[x[x[x]]]"))
+			ShallowPeaks: map[string]int{"trail": 1, "saved": 1, sequenceCaptureFrames: 2 * (frameHeader + frameSlot)},
+			Shallow:      codegentest.StackSide{Grammar: sequenceLines, Unit: "1.a.b;"}}, typed: true},
+		// A frame of the nine captures for each parenthesis, and one for the rule that the last looks for
+		// inside it.
+		frames("wide frames", sequenceWide, "(abcdefgh)", "(abcdefgh(abcdefgh))", 9, 2, 3),
+		frames("fresh frames of no slots", sequenceEmpty, "()", "((()))", 0, 2, 4, "empty-scopes"),
+		// And one, and three in the deeper call.
+		frames("line frames", sequenceLines, "1.a;", "1.a.b.c;", 1, 1, 3),
+		repetition)
 }
 
 // sequenceStacks are the stacks that the edited library prints, in order.
@@ -82,7 +105,7 @@ var (
 
 // TestGeneratedStacksCountOneCallAsMany checks that generated Go, with nodes and with typed values, holds
 // each working stack at the most it holds at once (spec/runtime/parsing.md#memory-limit): twenty calls that
-// follow one another hold what one does, and a call that holds more at once holds more. A library that cuts
+// follow one another hold what one does, one call holds what its grammar gives, and so does a deeper one. A library that cuts
 // its stacks without a record fails it for every stack that a case lists, and one whose typed parser does
 // not give the capture frames back fails it for those.
 func TestGeneratedStacksCountOneCallAsMany(t *testing.T) {
@@ -202,14 +225,24 @@ func sequenceProblems(t *testing.T, c sequencePeak, edit *[2]string) []string {
 		return all
 	}
 	shallow := peaks(c.Shallow, 1, 20)
+	for _, unit := range c.Same {
+		shallow = append(shallow, peaks(codegentest.StackSide{Grammar: c.Shallow.Grammar, Unit: unit}, 1)...)
+	}
 	var more map[string]int
 	if c.Deep.Grammar != "" {
 		more = peaks(c.Deep, 1)[0]
 	}
 	var problems []string
 	for _, s := range c.Stacks {
-		if one, many := shallow[0][s], shallow[1][s]; one == 0 || many != one || more != nil && more[s] <= one {
-			problems = append(problems, fmt.Sprintf("%s holds %d after one call, %d after twenty and %d after a deeper one", s, one, many, more[s]))
+		want, deeper := c.ShallowPeaks[s], c.DeepPeaks[s]
+		wrong := want == 0 || more != nil && (deeper <= want || more[s] != deeper)
+		var held []int
+		for _, p := range shallow {
+			wrong = wrong || p[s] != want
+			held = append(held, p[s])
+		}
+		if wrong {
+			problems = append(problems, fmt.Sprintf("%s holds %d after one call, after twenty and after the others, and %d after a deeper one, want %d and %d", s, held, more[s], want, deeper))
 		}
 	}
 	return problems

@@ -3,6 +3,7 @@ package print_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 	"testing"
@@ -20,9 +21,9 @@ const sequenceWalks = "@start\nrule main = (-u)* !.\nrule u = r \"!\" \";\" / r 
 // sequenceNote is the edit of the library that lets the scripts read the peaks of the stacks of the last
 // parser made, from a variable of the module of the parser (sequenceExport): a script leaves the globals of
 // the worker that runs it as they were.
-var sequenceNote = [2]string{"  pk = new StackPeaks();", "  pk: StackPeaks = (testPeaks = new StackPeaks());"}
+var sequenceNote = [2]string{"  pk = new StackPeaks();", "  pk: StackPeaks = (testParser = this, testPeaks = new StackPeaks());"}
 
-const sequenceExport = "\nexport let testPeaks: StackPeaks | undefined;\n"
+const sequenceExport = "\nexport let testPeaks: StackPeaks | undefined;\nexport let testParser: any;\n"
 
 // The negative controls: a library that cuts its stacks without recording their length, in the truncations
 // that record it and before the pops that do, and one that does not record what its walks hold.
@@ -72,8 +73,9 @@ func sequencePeaks(t *testing.T, src, script string, gen func(*ast.Grammar, comm
 }
 
 // TestTSStacksCountOneCallAsMany is TestStacksCountOneCallAsMany of the engine for generated TypeScript,
-// with the same cases (codegentest.StackSequenceCases) and the records of the walks of a run site: twenty
-// calls that follow one another hold what one does, and a call that holds more at once holds more. A
+// with the same cases (codegentest.StackSequenceCases) and the records of the walks of a run site: one call
+// holds what its grammar gives, twenty that follow one another hold what one does, and a deeper call holds
+// what its grammar gives. The bytes of the walk records, which no rule of the grammar gives, rise. A
 // library that records nothing as it cuts its stacks fails it for every stack that a case lists.
 func TestTSStacksCountOneCallAsMany(t *testing.T) {
 	t.Parallel()
@@ -87,7 +89,9 @@ func TestTSStacksCountOneCallAsMany(t *testing.T) {
 	for _, c := range codegentest.StackSameCases() {
 		switch c.Name {
 		case "recovered":
+			// The recovery inside the optional keeps its error apart until it fails.
 			c.Stacks = append(c.Stacks, "iso")
+			c.ShallowPeaks["iso"] = 2
 		case "expectations and growths":
 			c.Stacks = []string{"gamma"}
 		}
@@ -148,8 +152,13 @@ for (const n of [%s]) {
 		if name == "frames" {
 			s = "depFrames"
 		}
-		if one, many := shallow[0][s], shallow[1][s]; one == 0 || many != one || more != nil && more[s] <= one {
-			problems = append(problems, fmt.Sprintf("%s holds %d after one call, %d after twenty and %d after a deeper one", s, one, many, more[s]))
+		one, many, want, deeper := shallow[0][s], shallow[1][s], c.ShallowPeaks[name], c.DeepPeaks[name]
+		wrong := one == 0 || many != one || more != nil && more[s] <= one
+		if name != "walks" {
+			wrong = want == 0 || one != want || many != want || more != nil && (deeper <= want || more[s] != deeper)
+		}
+		if wrong {
+			problems = append(problems, fmt.Sprintf("%s holds %d after one call, %d after twenty and %d after a deeper one, want %d and %d", s, one, many, more[s], want, deeper))
 		}
 	}
 	return problems
@@ -183,5 +192,42 @@ for (const chunk of [1, 3, 7, 61, input.length]) {
 		if fmt.Sprint(p) != fmt.Sprint(peaks[0]) {
 			t.Errorf("the peaks of one input in different chunks are %v and %v", peaks[0], p)
 		}
+	}
+}
+
+// TestTSEveryPeakReachesTheByteCount checks that the high-water mark of each working stack of StackPeaks
+// adds the size of one element to the memory count for each element it holds.
+func TestTSEveryPeakReachesTheByteCount(t *testing.T) {
+	t.Parallel()
+	tooltest.RequireNode(t)
+	// The parser of a parse with an inserted token, so that the path counts. A slot is 8 bytes; a growth adds
+	// its records to its slot, a frame of dependencies an object of four fields, and an insertion on the path
+	// two such objects' worth and its id; the walks are marked in bytes, and so are the capture frames.
+	script := `import * as p from "./parser.ts";
+p.parseWithOptions("a;", { missingTokens: 100 });
+const q = p.testParser;
+const bytes: Record<string, number> = {};
+for (const k of Object.keys(q.pk)) {
+  const was = q.pk[k];
+  // Above the length of every stack, so that the mark alone sets the count.
+  q.pk[k] = 1000;
+  const before = q.heldBytes();
+  q.pk[k] = 1003;
+  bytes[k] = (q.heldBytes() - before) / 3;
+  q.pk[k] = was;
+}
+console.log(JSON.stringify(bytes));
+`
+	want := map[string]int{"kids": 8, "saved": 8, "created": 8, "trail": 8, "iso": 8, "recovered": 8, "gamma": 360,
+		"depFrames": 64, "deps": 8, "popped": 8, "ctxs": 8, "looks": 8, "lookExamined": 8, "lookFrom": 8, "obsGuard": 8,
+		"path": 72, "walks": 1, "frames": 1}
+	c := codegentest.StackSequenceCases()
+	insertion := c[len(c)-1]
+	if !insertion.MissingTokens {
+		t.Fatalf("the last case, %s, inserts no token", insertion.Name)
+	}
+	got := sequencePeaks(t, insertion.Shallow.Grammar, script, codegentest.GenerateTSBundle, false)
+	if len(got) != 1 || !maps.Equal(got[0], want) {
+		t.Errorf("each element of the stacks adds %v bytes, want %v", got, want)
 	}
 }
