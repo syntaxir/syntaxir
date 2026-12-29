@@ -418,6 +418,24 @@ var storageReport atomic.Pointer[valueimpl.StorageCounts]
 // runs no parse beside it.
 func SetStorageReport(out *valueimpl.StorageCounts) { storageReport.Store(out) }
 
+// peaksReport is where the whole-input and stream invocations store the high-water marks of their working stacks
+// (SetPeaksReport).
+var peaksReport atomic.Pointer[map[string]int]
+
+// SetPeaksReport makes the whole-input and stream invocations that end after it store in *out the most elements that
+// each of their working stacks has held, by name (stackPeaks), and a nil out stops the reports. It is a
+// hook for the tests of the memory count, with the restrictions of SetStorageReport.
+func SetPeaksReport(out *map[string]int) { peaksReport.Store(out) }
+
+// ReportPeaks stores the high-water marks of the working stacks of p for SetPeaksReport.
+func (p *Parser) ReportPeaks() {
+	if out := peaksReport.Load(); out != nil {
+		k := p.peaks
+		*out = map[string]int{"trail": k.trail, "saved": k.saved, "created": k.created, "recovered": k.recovered, "exp": k.exp, "gamma": k.gamma,
+			"frames": k.frames, "deps": k.deps, "looks": k.looks, "obsGuard": k.obsGuard, "ctxs": k.ctxs, "path": k.path}
+	}
+}
+
 // ReleaseBatchScratch finishes a whole-input invocation. Saved trace events
 // may retain its parser, so detach private references after recycling scratch.
 // Node storage is separately allocated and remains owned by returned results.
@@ -425,6 +443,7 @@ func (p *Parser) ReleaseBatchScratch() {
 	if out := storageReport.Load(); out != nil {
 		*out = valueimpl.StorageCounts{SideRecords: p.SideRecords, BoxCells: p.BoxCells, FieldGrowth: p.FieldGrowth, ValuesConverted: p.ValuesConverted, FieldMemory: p.FieldMemory}
 	}
+	p.ReportPeaks()
 	p.Missing, p.MissingLen, p.missingNewest = nil, 0, 0
 	p.ReleaseScratch()
 	p.ReleaseTraceReferences()

@@ -431,6 +431,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	control.AttachMemory(p)
 	p.Input.MaxInput = int(state.ResolveInput(o.Limits.Input))
 	defer p.ReleaseTraceReferences() // after error recovery, including rethrown panics
+	defer p.ReportPeaks()
 	control.Check()
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
