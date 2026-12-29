@@ -102,7 +102,8 @@ An evaluation of a threshold rule from a start `s` is **long** when one of these
 - a repetition without an upper bound of its body that consumed input, at any depth, inside a lookahead and inside
   an alternative that later fails included, whether or not the repetition then succeeds;
 - the skip of a `#recover`;
-- an operand or the application of an operator part, in an Operators Rule.
+- an operand or the application of an operator part, in an Operators Rule. A part is applied when it has matched and
+  before its right operand is parsed, so its application counts whether or not that operand then succeeds.
 
 A repetition consumed input when it ends after the position where it began. The test reads these two positions
 and the start of the evaluation, and nothing else. It does not read the number of iterations: the records of skip
