@@ -1040,6 +1040,77 @@ func TestAffectedTestsDeletedPackages(t *testing.T) {
 	}
 }
 
+// TestAffectedTestsImportersOfNamedPath runs hack/affected-tests.sh in a scratch module whose change touches a data
+// file and a package. A package that names the directory of the file is selected for its own tests alone: its importers
+// don't read the file. When it also imports the changed package, its importers depend on that package too and are
+// selected, however far away, although the path had selected the package already. The closure also ends when external
+// tests close a cycle of imports.
+func TestAffectedTestsImportersOfNamedPath(t *testing.T) {
+	needTools(t)
+	for _, tool := range []string{"go", "python3"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not installed", tool)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "affected-tests.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := t.TempDir()
+	env := append(scriptEnv(t, t.TempDir()), "GOFLAGS=-mod=mod", "GOWORK=off", "GOTOOLCHAIN=local")
+	const mod = "syntaxir.dev/sxir"
+	write(t, filepath.Join(w, "hack", "affected-tests.sh"), string(b), 0o755)
+	copyHackFile(t, w, "build-flags.sh")
+	write(t, filepath.Join(w, "go.mod"), "module "+mod+"\n\ngo 1.21\n", 0o644)
+	write(t, filepath.Join(w, "cmd", "sxir", "main.go"), "package main\n\nfunc main() {}\n", 0o644)
+	write(t, filepath.Join(w, "internal", "optcatalog", "c.go"), "package optcatalog\n", 0o644)
+	write(t, filepath.Join(w, "data", "cases", "a.txt"), "a\n", 0o644)
+	const dir = "\n\nconst dir = \"data/cases\"\n"
+	write(t, filepath.Join(w, "changed", "c.go"), "package changed\n", 0o644)
+	write(t, filepath.Join(w, "both", "b.go"), "package both\n\nimport _ \""+mod+"/changed\""+dir, 0o644)
+	write(t, filepath.Join(w, "both", "b_test.go"), "package both_test\n\nimport _ \""+mod+"/near\"\n", 0o644)
+	write(t, filepath.Join(w, "near", "n.go"), "package near\n\nimport _ \""+mod+"/both\"\n", 0o644)
+	write(t, filepath.Join(w, "far", "f.go"), "package far\n\nimport _ \""+mod+"/near\"\n", 0o644)
+	write(t, filepath.Join(w, "reader", "r.go"), "package reader"+dir, 0o644)
+	write(t, filepath.Join(w, "other", "o.go"), "package other\n\nimport _ \""+mod+"/reader\"\n", 0o644)
+	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
+	base := strings.TrimSpace(mustRun(t, w, env, "git", "rev-parse", "HEAD"))
+
+	for _, tc := range []struct {
+		name  string
+		files []string
+		want  []string // as -why prints them: a file that reaches the importers goes before one that the package names
+	}{
+		{"the file alone", []string{"data/cases/a.txt"}, []string{"both data/cases/a.txt", "reader data/cases/a.txt"}},
+		{"the package alone", []string{"changed/c.go"},
+			[]string{"both changed/c.go", "changed changed/c.go", "far changed/c.go", "near changed/c.go"}},
+		{"both", []string{"data/cases/a.txt", "changed/c.go"},
+			[]string{"both changed/c.go", "changed changed/c.go", "far changed/c.go", "near changed/c.go", "reader data/cases/a.txt"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mustRun(t, w, env, "git", "checkout", "-q", "--detach", base)
+			for _, f := range tc.files {
+				old, err := os.ReadFile(filepath.Join(w, f))
+				if err != nil {
+					t.Fatal(err)
+				}
+				write(t, filepath.Join(w, f), string(old)+"\n", 0o644)
+			}
+			mustRun(t, w, env, "git", "commit", "-q", "-a", "-m", "Change")
+			out := mustRun(t, w, env, "sh", filepath.Join(w, "hack", "affected-tests.sh"), "-why", base, "HEAD")
+			var got []string
+			for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+				got = append(got, strings.Replace(strings.TrimPrefix(l, mod+"/"), "\t", " ", 1))
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("the change of %v selects %q, want %q", tc.files, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestAffectedTestsGeneratorDependencies runs hack/affected-tests.sh in a scratch module whose generator, cmd/sxir,
 // imports a middle-end package and whose catalog generator, internal/optcatalog, imports the registry package. A change
 // of a non-test file of the middle-end package, or of a file it embeds, changes what the generator prints, so it
