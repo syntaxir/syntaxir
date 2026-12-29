@@ -12,7 +12,9 @@ type Rewrite struct {
 	Language []string
 }
 
-// Rewrites lists the pairs of the cookbook recipe.
+// Rewrites lists the pairs of the cookbook recipe, apart from its pair for a variable that holds
+// input text: the class linear-env of that original allows for its growth. No control
+// measures that pair.
 func Rewrites() []Rewrite {
 	return []Rewrite{
 		{"restarted repetition", "Repetition of a character class after backtracking", "Rewrite: scan once, not per alternative",
