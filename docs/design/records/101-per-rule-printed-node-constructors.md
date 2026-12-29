@@ -324,11 +324,11 @@ segment of its working stack: the engines' parser state, the Go library and the 
 backend only would make the engines, which are the reference for the values a parse builds, build them another way, and
 would need a copy for each host language.
 
-**Memory.** The working stack is counted by its capacity
+**Memory.** The working stack is counted at the most elements it has held at once
 ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)). Its peak can grow by the segments that wait for their
 action, which the count includes. The list nodes and element lists that are no longer made are no longer counted.
 On each backend, the count of a parse changes by the storage that the backend no longer allocates, less any growth of
-its working stack's capacity: the rule of record 091, that the count follows the storage. Backends count their
+its working stack's peak: the rule of record 091, that the count follows the storage. Backends count their
 working stacks and slabs in their own units, so the change is equal across backends only in the list nodes and
 element lists that are not made, which are the same values on every backend.
 
@@ -340,8 +340,8 @@ its number of fields, a tuple its number of elements. The slabs are counted by c
 ends therefore request no new storage, and the counters of the node, pointer and field slabs, which record 091 pins
 equal between the engine and generated Go, stay equal. One count does change: a struct that an action's result makes
 is no longer recorded among the values that the action made, so the record of made values, and in Go the working
-stack that the general end uses, can keep a smaller capacity. With `rule-ends` on, `Memory` is at most what it is off,
-and the difference is exactly the capacity of the record of made values and of the working stack that is not taken.
+stack that the general end uses, can have a lower peak. With `rule-ends` on, `Memory` is at most what it is off,
+and the difference is exactly the slots of the record of made values and of the working stack that are not taken.
 
 **Nothing is rewound on backtracking.** A value built in an alternative that later fails is abandoned, not returned,
 and the specification counts abandoned storage. The memo and the seeds of left recursion keep values built inside
@@ -486,13 +486,14 @@ The obligations, each with the test that proves it:
 - **Units.** `WithComputeReport` totals equal on and off, and the decision of a `Compute` limit set to the total and to
   one less, on the witnesses above and on a rule whose action's result is a struct literal that makes other values
   first, so that the search that `flow.finishMade` leaves out would compare more than one value.
-- **Memory.** Exactness is on the counters of each runtime, at the granularity at which storage is taken: a capacity
-  or a chunk not taken. `Memory` itself may stay the same when no chunk or growth step is saved. With `rule-ends`, the
+- **Memory.** Exactness is on the counters of each runtime, at the granularity at which storage is taken: the peak
+  of a working stack or a chunk not taken. `Memory` itself may stay the same when no chunk is saved and no peak falls.
+  With `rule-ends`, the
   counters of node, pointer and field chunks are equal on and off, and `Memory` on is at most `Memory` off, the
-  difference being exactly the capacity of the record of made values and of the working stack that the counters of
+  difference being exactly the slots of the record of made values and of the working stack that the counters of
   each report as not taken. With `direct-lists`, on each backend, the difference on and off
   equals that backend's storage of the list nodes and element lists not made, less the growth of its working stack's
-  capacity, as the counters of its runtime report; the number of list nodes and element lists not made is the same on
+  peak, as the counters of its runtime report; the number of list nodes and element lists not made is the same on
   every backend.
 - **Memo.** Memo reports equal on and off.
 - **Action errors.** An action that fails at run time reports the same message and rule.

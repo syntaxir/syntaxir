@@ -570,7 +570,7 @@ built from the same steps (reuse, evaluate, finish), and `CallMemo` calls neithe
   rule cut the stacks they pushed back to their marks. The pass knows statically which stacks a construct can push, and
   saves only those marks.
 - **Result storage.** The slabs, chunk growth and bootstrap of A250, A260, A070 and A280 stay as they are. The scratch
-  stacks are working stacks, kept by the pooled parser and counted by capacity. A parse that a limit stops leaves its
+  stacks are working stacks, kept by the pooled parser and counted at their peak. A parse that a limit stops leaves its
   stacks with elements above zero; the pooled parser cuts every scratch stack to zero when it starts a parse, as it
   resets the kid stack today.
 - **Islands and boundaries.** As [Boundaries](#boundaries) says.
@@ -730,7 +730,7 @@ The closing argument's "unless the capture holds a string node, whose text the p
 The count follows the storage taken into use:
 
 - match cells, the `matches` arena, the kid stack and the `TSeq` storage of the typed table disappear on lowered paths;
-- the scratch stacks are counted by capacity;
+- the scratch stacks are counted at the most elements each has held at once;
 - a memo entry of a string node holds a match cell, counted as the runtime's cell of the entry is. A side slab for
   another non-pointer form, which no stage has needed yet, would be counted as typed values.
 
@@ -920,8 +920,8 @@ value (shared job, no window) and in the window that follows its train.
      stack to the end of the range that it keeps when an iteration or an alternative after it fails.
    - Each sized event of the units keeps its own call and check, so the totals and the stops are those of the dynamic
      form.
-   - The stacks are working stacks of the pooled parser, counted by capacity in `Memory` and kept by the rule of the kid
-     stack: cleared over their capacity within the same bound, and not kept under a finite `Memory` limit.
+   - The stacks are working stacks of the pooled parser, counted at their peak in `Memory` and kept by the rule of the
+     kid stack: cleared over their capacity within the same bound, and not kept under a finite `Memory` limit.
 
    These keep the dynamic form, each with the same result as before:
    - a memoized list rule, which a rule called at several places usually is, a start rule, and a rule whose body is
