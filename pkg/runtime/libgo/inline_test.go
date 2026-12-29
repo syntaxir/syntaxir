@@ -4,14 +4,13 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/inlinetest"
 )
 
 // hotInline lists the methods and functions that generated parsers call on their hot paths. A
@@ -72,17 +71,7 @@ var hotInline = []string{
 // inlining decisions.
 func inlineDecisions(t *testing.T) []byte {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("runs the compiler")
-	}
-	cmd := childexec.Command("go", "build", "-gcflags=-m=2", ".", "../value/impl")
-	cmd.Dir = filepath.Join(codegentest.ModuleRoot(), "pkg", "runtime", "libgo")
-	cmd.Env = append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS"))
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-	return out
+	return inlinetest.Decisions(t, filepath.Join(codegentest.ModuleRoot(), "pkg", "runtime", "libgo"), ".", "../value/impl")
 }
 
 func TestHotPathHooksInline(t *testing.T) {
