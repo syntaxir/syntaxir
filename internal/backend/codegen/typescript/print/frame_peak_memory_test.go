@@ -32,8 +32,11 @@ rule main = (a:"x" b:";")* #stream !.
 `
 
 // framePeakNote is the edit of the library that lets the scripts read the bytes at which the last
-// observation of the memory count holds the capture frames.
-var framePeakNote = [2]string{"k.frames = Math.max(k.frames, this.frameTop);", "k.frames = Math.max(k.frames, this.frameTop);\n    (globalThis as any).framePeak = k.frames;"}
+// observation of the memory count holds the capture frames, from a variable of the module of the parser
+// (framePeakExport): a script leaves the globals of the worker that runs it as they were.
+var framePeakNote = [2]string{"k.frames = Math.max(k.frames, this.frameTop);", "k.frames = Math.max(k.frames, this.frameTop);\n    testFramePeak = k.frames;"}
+
+const framePeakExport = "\nexport let testFramePeak = 0;\n"
 
 // framePeakScript and framePeakStreamScript print the peak of the capture frames of the parse of each of
 // INPUTS under a memory limit that no parse reaches.
@@ -41,10 +44,10 @@ const framePeakScript = `import * as p from "./parser.ts";
 for (const s of INPUTS) {
   const { error } = p.parseWithOptions(s, { limits: { memory: 1 << 30 } });
   if (error !== null) throw error;
-  console.log((globalThis as any).framePeak);
+  console.log(p.testFramePeak);
 }
 `
-const framePeakStreamScript = `import { createStream } from "./parser.ts";
+const framePeakStreamScript = `import { createStream, testFramePeak } from "./parser.ts";
 for (const s of INPUTS) {
   const input = new TextEncoder().encode(s);
   const { stream, error } = createStream({ limits: { memory: 1 << 30 } });
@@ -56,7 +59,7 @@ for (const s of INPUTS) {
     if (r.state === "failed") throw r.error;
     break;
   }
-  console.log((globalThis as any).framePeak);
+  console.log(testFramePeak);
 }
 `
 
@@ -84,7 +87,7 @@ func framePeaks(t *testing.T, src string, stream, reuse bool, edits [][2]string,
 			}
 			code = strings.Replace(code, e[0], e[1], 1)
 		}
-		return []byte(code), nil
+		return []byte(code + framePeakExport), nil
 	}
 	opts := common.GenOptions{Start: "main"}
 	if !reuse {
@@ -221,7 +224,7 @@ func framePoolProblem(t *testing.T, edits [][2]string) (string, map[string]int) 
 const { error } = p.parseWithOptions("(<[".repeat(%d) + "]>)".repeat(%[1]d), { limits: { depth: 10000 } });
 if (error !== null) throw error;
 const kept: Record<string, number> = {};
-(globalThis as any).framePool.forEach((fs: unknown[], n: number) => { kept[n] = fs.length; });
+p.testFramePool.forEach((fs: unknown[], n: number) => { kept[n] = fs.length; });
 console.log(JSON.stringify(kept));
 `, depth)
 	bundle := func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
@@ -230,14 +233,14 @@ console.log(JSON.stringify(kept));
 			return nil, err
 		}
 		code := string(b)
-		note := [2]string{"      this.closedFrames[n] = closed;\n", "      this.closedFrames[n] = closed;\n      (globalThis as any).framePool = this.closedFrames;\n"}
+		note := [2]string{"      this.closedFrames[n] = closed;\n", "      this.closedFrames[n] = closed;\n      testFramePool = this.closedFrames;\n"}
 		for _, e := range append([][2]string{note}, edits...) {
 			if n := strings.Count(code, e[0]); n != 1 {
 				return nil, fmt.Errorf("the generated code has %d copies of %q, want one", n, e[0])
 			}
 			code = strings.Replace(code, e[0], e[1], 1)
 		}
-		return []byte(code), nil
+		return []byte(code + "\nexport let testFramePool: unknown[][] = [];\n"), nil
 	}
 	out := codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main"}, bundle)
 	kept := map[string]int{}
