@@ -20,11 +20,18 @@ size is that frame, emptied, instead of a new array.
 frame, and `invoke` has made both true by then: it dropped the trail entries of the invocation, made the
 caller's frame current, and made the value of the rule from the frame, which copies the captures. The
 library keeps the closed frames of each size up to 16 slots, at most 256 of a size, each emptied when it is
-closed, so a frame that is given out holds nothing of its former use. A frame that a repetition of the printed
-parser opens is never closed and keeps its text. A stream's release of the trail keeps the entries below the length that the trail had when the
-repetition began, so the call of the start rule, which encloses every release, does not end with entries of its
-frame above its mark. The counted memory of a frame is the same whether it is new
-or reused, so the parse's units and limits do not depend on the setting.
+closed, so a frame that is given out holds nothing of its former use. A frame that a repetition or a line of an
+Operators Rule opens is not closed, so no later frame reuses it. A stream's release of the trail keeps the entries
+below the length that the trail had when the repetition began, so the call of the start rule, which encloses every
+release, does not end with entries of its frame above its mark.
+
+The memory count holds the capture frames as a working stack: the frames in use, at the most they have been at
+once ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)). A call takes the level of the stack before it opens a
+frame (`frame.top`) and restores it when it ends (`frame.rewind`), which gives back every frame that it opened,
+those of its repetitions and operator lines included; a stream restores the level at each release to that at the
+start of its repetition. Calls one after another count the frame of one, and nested calls count one for each
+level. The level counts frames as they are opened and not as they are closed or reused, so the parse's units and
+limits do not depend on the setting.
 
 ## Scope
 

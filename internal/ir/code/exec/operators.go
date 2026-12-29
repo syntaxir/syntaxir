@@ -118,8 +118,9 @@ reset reaches any more. Dropping them costs nothing.`,
 		Contract: `Makes f the frame that captures write to.`})
 	m.AddOp(&code.Op{Name: "frame.open", Component: Frames, Params: []code.Param{code.P("n", code.TInt), code.P("fresh", code.TBool)}, Results: []code.Type{frame},
 		Writes: []string{Frames},
-		Contract: `Returns a new frame of n empty slots, which lives until the parse ends. A frame of no slots is
-never written, so it is shared unless fresh, which asks for a frame of its own; fresh is false for
+		Contract: `Returns a new frame of n empty slots, which is in use until the call that opened it gives it
+back (frame.rewind) or, in an implementation without that stack, until the parse ends. A frame of no
+slots is never written, so it is shared unless fresh, which asks for a frame of its own; fresh is false for
 n > 0, and an implementation reads it only for n = 0. Opening it costs nothing: n and fresh are
 constants of the grammar for the call that opens it.`})
 	m.AddOp(&code.Op{Name: "frame.set", Component: Frames, Params: []code.Param{code.P("slot", code.TInt), code.P("v", value)},
@@ -131,6 +132,15 @@ is free: its size depends on nothing and the match that made v paid for itself.`
 		Contract: `Ends f, which nothing refers to any more: a rule's frame when the rule returns. A target may
 reuse it, and one without a pool of frames does nothing.`,
 		Requires: `No trail entry and no current frame refer to f.`})
+	m.AddOp(&code.Op{Name: "frame.top", Component: Frames, Results: []code.Type{code.TInt}, Reads: []string{Frames},
+		Contract: `Returns the top of the stack of the capture frames in use, for frame.rewind. The number has no
+other meaning: an implementation may count the frames, their slots or their bytes.`})
+	m.AddOp(&code.Op{Name: "frame.rewind", Component: Frames, Params: []code.Param{code.P("top", code.TInt)}, Writes: []string{Frames},
+		Contract: `Gives back the capture frames opened since frame.top returned top, as a rule's call does when it
+ends, whether frame.close ended them or not. The memory count holds the frames in use at the most they
+have been at once.`,
+		Requires: `frame.top returned top, no frame.rewind has gone below it since, and nothing refers to a
+frame opened since.`})
 	m.AddOp(&code.Op{Name: "frame.slots", Component: Frames, Params: f, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of slots of f.`})
 	m.AddOp(&code.Op{Name: "frame.save", Component: Frames, Params: f, Reads: []string{Frames}, Writes: []string{Frames},
