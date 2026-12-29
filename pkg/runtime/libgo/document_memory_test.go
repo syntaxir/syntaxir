@@ -181,8 +181,10 @@ func TestTypedDocumentMemoryLimitCountsEditLog(t *testing.T) {
 // A Document that both Node and typed parses use keeps both memos, and a parse of either form under a
 // memory limit counts all it keeps once: the Node memo table and runs, the estimate of the typed memo
 // and the edit log. Each part that grows by some bytes grows the count of a parse that reuses its
-// memo by those bytes, whichever form parses; and the parse of either form resets the whole history
-// when it alone passes the limit, the other form's memo included.
+// memo by those bytes, whichever form parses, and a larger kept child stack grows it by none: the stack
+// is empty between parses, and the parse counts it at the most it holds at once, whatever room it has.
+// The parse of either form resets the whole history when it alone passes the limit, the other form's
+// memo included.
 func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 	nodeMain, _ := documentTestRules()
 	typedMain := typedTestRules()
@@ -243,12 +245,12 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 			c.slots = append(c.slots, make([]*tmemoEntry, 1000)...)
 		}},
 		{"the edit log", 1000 * 4 * 4, func(d *Document) { d.State.edits = make([]documentEdit, 0, 1000) }},
-		{"the kept child stack", 1000 * 8, func(d *Document) { d.State.kids = make([]*valueimpl.Node, 0, 1000) }},
+		{"a larger kept child stack", 0, func(d *Document) { d.State.kids = make([]*valueimpl.Node, 0, 1000) }},
 	}
 	d := both(func(*Document) {})
-	want := d.State.memo.chargedBytes() + runBytes(d.State.runs) + d.State.typedMemo.(*typedDocumentState).retainedBytes() + d.State.kidsBytes()
+	want := d.State.memo.chargedBytes() + runBytes(d.State.runs) + d.State.typedMemo.(*typedDocumentState).retainedBytes()
 	if got := d.State.retainedBytes(); got != want {
-		t.Fatalf("a Document with both memos retains %d bytes, want the Node memo's, the runs', the typed memo's and the child stack's %d", got, want)
+		t.Fatalf("a Document with both memos retains %d bytes, want the Node memo's, the runs' and the typed memo's %d", got, want)
 	}
 	for _, form := range []string{"Node", "typed"} {
 		reuse := func(grow func(d *Document)) uint64 {

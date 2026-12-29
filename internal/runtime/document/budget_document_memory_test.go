@@ -10,6 +10,7 @@ import (
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/pkg/runtime"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 const documentMemoryGrammar = `type Pair = { K string; V string }
@@ -84,6 +85,16 @@ func TestDocumentMemoryLimit(t *testing.T) {
 			if r == 0 {
 				t.Fatal("a parsed Document retains no bytes")
 			}
+			// The stacks that the Document keeps for the next parse are empty, so they count nowhere,
+			// whatever room they have: neither a larger child stack nor the backend's stacks add to it.
+			kids, machine := d.Kids(), d.Machine()
+			d.SetKids(make([]*valueimpl.Node, 0, cap(kids)+1000))
+			d.SetMachine(nil)
+			if got := d.RetainedBytes(); got != r {
+				t.Fatalf("without the kept stacks the Document retains %d bytes, with them %d", got, r)
+			}
+			d.SetKids(kids)
+			d.SetMachine(machine)
 			if le, ok := memoryLimitError(func() error {
 				_, err := d.ParseWith(ParseOptions{Backend: b, Limits: runtime.Limits{Memory: r}})
 				return err
