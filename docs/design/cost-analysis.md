@@ -61,8 +61,8 @@ it has premises, and the steps before and after it have a different standing.
 **Threshold rules.** These are rules that call no rule, have a scan without an upper bound, and are not covered by the
 records of repetitions, for example because of an action, a predicate or a variable; an Operators Rule without calls is
 one. A parser stores the result of an evaluation of such a rule that goes far, 16 position units or more, as a
-[threshold entry](../../spec/runtime/parsing.md#threshold-entries), and a later call at the same position takes it. With
-these entries the promises cover the rules too.
+[threshold entry](../../spec/runtime/parsing.md#threshold-entries), and a later call at the same position, with the same
+values of the variables that the rule reads, takes it. With these entries the promises cover the rules too.
 
 A Document keeps no such entries. It stores every result of these rules, but it can miss one, for example when two
 bindings gave a variable equal strings. When the start rule reaches no threshold rule, other than the scan-only rules
