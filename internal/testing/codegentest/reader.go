@@ -212,3 +212,17 @@ func ReaderEndCases() []Case {
 		{Name: "classes without values", Src: "rule main = items:item* #stream $$\nrule item = -([xyz] [0-9] [0-9] [a-z] \";\") / &([0-9] [0-9]) [0-9]+ / .\n", Inputs: []string{"x12a;12ab3é"}},
 	}
 }
+
+// GuardDemandCases returns streams whose choices have alternatives that a guard skips past units which
+// their evaluation counts before its first terminal: the calls and the characters of trivia, and the
+// calls of a rule that several alternatives use.
+func GuardDemandCases() []Case {
+	return []Case{
+		{Name: "trivia", Src: "rule main = items:item* #stream $$\nrule item = -(ws \"a\" / ws \"b\")\nrule ws = [ ]*\n", Inputs: []string{"  b a"}},
+		{Name: "calls", Src: "rule main = items:item* #stream $$\nrule item = one \"x\" / one \"y\" / \"b\"\nrule one = \"a\"\n", Inputs: []string{"bayb"}},
+	}
+}
+
+// NoGuards are the optimizations that skip alternatives. A parser without them evaluates every
+// alternative, so its demands are those of the plain evaluation.
+var NoGuards = []string{"dispatch", "guards", "trivia-guards"}
