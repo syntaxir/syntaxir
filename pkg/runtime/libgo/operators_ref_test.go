@@ -14,14 +14,16 @@ import (
 
 // The hand-written Operators Rule loop and reset that the compositions of internal/ir/code/exec/compose
 // replaced, kept as the reference model of TestOperatorsRuleMatchesReference, with the carry of the
-// loop (spec/runtime/parsing.md, Expressions That Repeat Cost) written out in it.
+// loop (spec/runtime/parsing.md, Expressions That Repeat Cost) written out in it. It truncates the working
+// stacks as the printed loop does, through the hooks that record their high-water marks, so that the two
+// forms also agree on what the memory count holds them at.
 
 func (p *Parser) refReset(m Mark) {
 	p.Pos = m.Pos
 	p.Env = m.env
-	p.Recovered = p.Recovered[:m.Recovered]
+	p.CutRecovered(m.Recovered)
 	p.undoCaptures(m.Trail)
-	p.Trail = p.Trail[:m.Trail]
+	p.DropTrail(m.Trail)
 }
 func (p *Parser) refSkipTrivia(pr *OperatorsRule) {
 	if pr.Skip == nil {
@@ -35,7 +37,7 @@ func (p *Parser) refSkipTrivia(pr *OperatorsRule) {
 		p.refReset(m)
 		return
 	}
-	p.Recovered = p.Recovered[:m.Recovered]
+	p.CutRecovered(m.Recovered)
 }
 func (p *Parser) refLongest(ops []*OperatorsRuleOp) (best OperatorsRuleAttempt, cutFailed bool) {
 	m0 := p.Mark()
@@ -62,7 +64,7 @@ func (p *Parser) refLongest(ops []*OperatorsRuleOp) (best OperatorsRuleAttempt, 
 		}
 		// reset undoes this candidate's captures; restore them. Nothing parses between saving
 		// and restoring, so one buffer per parser suffices. The copies charge nothing.
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.refReset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -354,7 +356,8 @@ func oprRule(rng *rand.Rand, tr *oprTrace) *Rule {
 // TestOperatorsRuleMatchesReference parses random inputs with random Operators Rules through the
 // printed OperatorsRuleParse and the hand-written form kept above, with and without budget controls,
 // and compares the result, the calls of the lines, the position, the recovered errors, the
-// environment, the trail, the current frame and cut flag, the depth and the units charged.
+// environment, the trail, the current frame and cut flag, the depth, the units charged and the high-water
+// marks of the stacks of recovered errors, trail entries and saved values.
 func TestOperatorsRuleMatchesReference(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
 		rng := rand.New(rand.NewSource(1))
@@ -403,8 +406,9 @@ func TestOperatorsRuleMatchesReference(t *testing.T) {
 				for _, e := range p.recoveredErrors() {
 					errs = append(errs, e.Pos)
 				}
-				return fmt.Sprintf("v=%s ok=%v fatal=%q pos=%d errs=%v env=%d trail=%d frame=%v cut=%v depth=%d log=%v",
-					oprShow(UnboxNode(v)), ok, fatalMsg, p.Pos, errs, env, len(p.Trail), p.Frame != nil, p.Cut, p.Depth, tr.log)
+				peaks := [3]uint64{notePeak(&p.peaks.recovered, p.Recovered), notePeak(&p.peaks.trail, p.Trail), notePeak(&p.peaks.saved, p.Saved)}
+				return fmt.Sprintf("v=%s ok=%v fatal=%q pos=%d errs=%v env=%d trail=%d frame=%v cut=%v depth=%d peaks=%v log=%v",
+					oprShow(UnboxNode(v)), ok, fatalMsg, p.Pos, errs, env, len(p.Trail), p.Frame != nil, p.Cut, p.Depth, peaks, tr.log)
 			}
 			got := run(func(p *Parser) (*valueimpl.Node, bool) { return p.OperatorsRuleParse(r, min) })
 			want := run(func(p *Parser) (*valueimpl.Node, bool) { return p.refOperatorsRuleParse(r, min) })
