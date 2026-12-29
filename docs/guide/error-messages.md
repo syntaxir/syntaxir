@@ -67,8 +67,7 @@ ten items: a longer list is cut after the tenth and ends with `, ... and N more`
 item, and [`sxir explain`](debugging.md) shows the whole list.
 
 Only the farthest position counts. A failure at an earlier position, however many alternatives were tried there, is
-not reported. Neither is a failure that [`#recover` or `#missing`](recovery.md) recovered from: it is reported as an
-error of its own, and the parse goes on from the farthest position it had before. For example:
+not reported. For example:
 
 ```bash
 sxir parse -g calc.sxir -i '1+*'
@@ -77,6 +76,9 @@ sxir parse -g calc.sxir -i '1+*'
 ```text
 sxir: 1:3: syntax error: expected "(", [0-9]
 ```
+
+A failure that [`#recover` or `#missing`](recovery.md) recovered from does not count either: it is reported as an error
+of its own, and the parse goes on from the farthest position it had before.
 
 ### The End of the Input
 

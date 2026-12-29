@@ -617,7 +617,8 @@ stream last dropped memo entries, slots and records, or $0$ if it has not
 dropped any. Then $c - W < b \le c$, and the stream holds the following, and
 what they reach:
 
-- the input from $c - 1$ to the furthest position examined, and the input
+- the input from $c - 1$ to `reach`, the end of the furthest input that it has
+  examined ([Memory Limit](../runtime/parsing.md#memory-limit)), and the input
   that it has read past that position;
 - the memo entries, slots and records at positions at or after $b$, each with
   its key: the rule or site, the position and the values of variables;
@@ -646,8 +647,7 @@ and $b$ stays (P). Commits do not go back, so in both cases $c - W < b \le c$.
 
 (P) discards the input before $c - 1$ and the memo entries, slots and records
 before $b$, and keeps the farthest failure; (I) drops the insertions on the
-path before $c$; the stream may have read input past
-the furthest position examined
+path before $c$; the stream may have read input past `reach`
 ([Delivery and Finality](../runtime/streaming.md#delivery-and-finality)). By
 Lemma 1, the open evaluations are the call of $S$, the path and $\rho$. Their
 values are the captures that the start rule made before $\rho$, and the list of
@@ -713,7 +713,7 @@ at any time before the discard that passes it. $\square$
 Call the part of $\mathcal{S}$ that evaluates the body of $S$ up to $\rho$
 an **attempt** that starts at $0$, and the trial of each iteration of $\rho$,
 whether it matches or not, an attempt that starts at the position where the
-iteration begins. Let the **reach** $\lambda$ be the largest distance from
+iteration begins. Let the **extent** $\lambda$ be the largest distance from
 the start of an attempt so far to a slot that it examines or a position at
 which an evaluation inside it begins.
 
@@ -722,7 +722,7 @@ holds, with what it reaches apart from the values of variables in its key, and
 every insertion on its path, was
 built by an attempt that starts after $c - W - \lambda$, and the input it holds
 is at most $\lambda + 2 + B$ units, where $B$ bounds the input that a stream
-reads past the furthest position examined: the buffer of a stream that reads
+reads past `reach`: the buffer of a stream that reads
 from a reader, whose size the backend fixes, or the chunk last fed to a stream
 that the caller feeds. At most $W + \lambda + 1$ attempts start after
 $c - W - \lambda$ and at or before $c$. So the storage that $\mathcal{S}$
@@ -739,7 +739,7 @@ an attempt. The expected items and messages of
 the farthest failure are those of the grammar, each at most once
 ([Syntax Errors](../runtime/parsing.md#syntax-errors)). Apart from $E$ and $V$,
 the bound does not grow with the number of elements delivered: it depends on
-the largest attempt and the reach.
+the largest attempt and the extent.
 
 *Proof.* By Lemma 6, a memo entry, slot or record that the stream holds is at
 a position $p \ge b > c - W$, and what it reaches was built by evaluations
@@ -750,7 +750,7 @@ commit, so $s \le c$. An insertion on the path is at a position $q \ge c$
 (Lemma 6) and was made by an evaluation at $q$, inside an attempt that started
 at $s \ge q - \lambda \ge c - \lambda$; the storage of an insertion, its
 site, activation, position and error, is part of the cost of that attempt.
-The count of attempts is one number. The input held runs from $c - 1$ to the furthest slot
+The count of attempts is one number. The input held up to `reach` runs from $c - 1$ to the furthest slot
 examined, which an attempt that starts at or before $c$ examines, so it is at
 most $c + \lambda$.
 
