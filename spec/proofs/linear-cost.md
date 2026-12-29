@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-30
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -21817,6 +21817,164 @@ over-approximates where it cannot decide them
 property of its implementation, checked by its tests; this proof covers the
 step from the conditions to the bound, and [Correspondence](#correspondence)
 names the check that decides each condition.
+
+## Corollary (Lists of a Parse)
+
+A walk that takes a record can return a list that shares its elements with the
+record, so the cost of a parse does not bound the elements of its lists when
+each list is written out on its own: walks of one run from each of its
+positions share one sequence, and written out they have quadratically many
+elements. This corollary bounds that sum for the grammars that meet the
+conditions, and with it the work of a conversion that writes each list out once.
+
+**Setting.** The parse is one of the grammar as written that inserts no missing
+token, is no parse of a [Document](../runtime/documents.md) and no
+[stream](../runtime/streaming.md), and ends without a run-time error of an
+action. It keeps records as [Run Sites](../runtime/parsing.md#run-sites) and
+[Scan Sites](../runtime/parsing.md#scan-sites) state. Two lists are **the same**
+when they are the same range of one sequence of elements in storage, whatever
+nodes hold them, and **different** otherwise. So all the walks that take the
+record of one start before their first iteration return the same list, although
+each evaluation makes a node of its own around it, and the lists of two starts
+in one run are different. The **lists of the parse** are those that its walks
+return and those that its actions, predicates and bindings build, in
+alternatives that fail and in lookaheads too. A list is **held** by the result when the value of the
+start rule reaches it through elements, fields, captures and the values of
+nodes. The threshold rules that are not scan-only are called here the
+**unrecorded rules**.
+
+**Claims.** Let every rule that the start rule reaches satisfy conditions 1 to
+5. Then, with the $K$ and the $L$ of the [theorem](#theorem-linear-cost):
+
+1. If the start rule reaches no unrecorded rule, or the parse keeps the
+   threshold entries of the [Setting](#setting), the lengths of the different
+   lists of the parse add up to at most a constant times $K(L + 1)\hat{n}$.
+2. With no premise on unrecorded rules or entries, the lengths of the different
+   lists that the result holds add up to at most a constant times
+   $K(L + 1)\hat{n}$, provided that the result holds no value that an
+   unrecorded rule made in a positive lookahead, one in its own body or one
+   around a call that leads to it.
+3. Under the premises of 1 or of 2, a conversion of the result that converts
+   each value once for each type by which it is converted, a list by its
+   identity as above and not by the node that holds it, that visits each element
+   of such a list once, and that does a constant amount of work for each other
+   value besides converting its parts, takes at most a constant times
+   $K(L + 1)\hat{n}$ steps.
+
+In the class Linear, $K$ and $L$ are constants, so each bound is a constant
+times $n + 1$.
+
+*Proof.* The leaf rules, the parse $V^\circ$ of the view and the costs $C'_G$ and
+$S_G$ are those of the [Cost View](cost-view.md#scope) proof.
+
+A repetition with an upper bound makes lists of at most a constant number of
+elements, and no more of them than the cost of the parse counts evaluations of it.
+The walks below are those of repetitions without one.
+
+*Walks outside the leaf rules.* Let $W$ be a walk that the parse makes in the
+body of a rule that is no leaf rule. By (R1), its list has at most one element
+for each iteration that the walk makes without records, whether $W$ evaluated the
+iteration, copied its element from a record or shares it. $C'_G - S_G$ counts
+the walks without their records ([Scope](cost-view.md#scope) of that proof), so
+it counts all these iterations for $W$, and apart for each walk that the parse
+makes. By the theorem of that proof it is at most a constant times
+$C^\circ_V - S^\circ_V$. Let $V^\circ$ keep no record of a site outside the leaf
+rules, and entries for the leaf rules as after
+[Lemma 5](cost-view.md#lemma-5-leaf-rules) there. It meets the premises of the
+theorem above, which asks for no record outside the leaf rules, so
+$C^\circ_V - S^\circ_V$ is at most a constant times $K(L + 1)\hat{n}$. This uses
+no record of $W$'s site, and no entry of the parse of the grammar as written,
+since the evaluations of the leaf rules are left out. So the lists of all these
+walks, the same or different, have together at most that many elements.
+
+*Lists of actions outside the leaf rules.* An operation that builds a list costs
+at least its length ([Cost](../runtime/parsing.md#cost)); the operations that
+cost less, as an index, a member, a cast or a capture, give a list that exists
+already. The lists of the actions, predicates and bindings of these rules are so
+bounded by $C'_G - S_G$ and, where an action reads a reshaped value, by
+[Lemma 18](#lemma-18-reshaped-values).
+
+*Walks in the scan-only rules and the covered rules.* Let $\rho$ be such a rule
+and $p$ a position from which the parse evaluates it. Without records every
+evaluation of $\rho$ from $p$ makes the same walks from the same starts, whose
+iterations are part of the cost $F_G(\rho, p)$ of one of them. These costs add
+up, over the pairs $(\rho, p)$, to at most a constant times $K(L + 1)\hat{n}$, by
+2 to 4 of the proof of [Lemma 5](cost-view.md#lemma-5-leaf-rules) of the Cost
+View proof, which use the conditions and no record. Take one of these walks,
+from the start $s$. The evaluations from $p$ with records make it, or leave it
+out with an iteration that a record answers. By
+[Lemmas 6, 7](run-sites.md#lemma-6-walks-again-from-one-start) and
+[9](run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites proof, all
+but a constant number of the walks from $s$ either return the list of the record
+of $s$, one list for each lookahead state, or return none, or return one of at
+most a constant number of elements. The first two kinds and the constant number
+of exceptions give a constant number of different lists, each at most as long as
+the walk without records. The lists of the third kind have together at most a
+constant times as many elements as the parse makes such walks, and those are at
+most the cost $S^R_G$ that Lemma 5 of the Cost View proof bounds for these rules
+from the records alone. The lists of the actions of a scan-only rule are part of
+$S^R_G$ as well, or bounded by Lemma 18.
+
+*Unrecorded rules, claim 1.* If the start rule reaches none, nothing is left to
+show. Otherwise the parse keeps threshold entries. From one start, in the sense
+of (R4′), at most a constant number of evaluations of an unrecorded rule are
+long, since the entry of a long one answers the later calls. The walks of one
+long evaluation make at most $F_G(\rho, s)$ elements, which add up over the
+starts as above. In an evaluation that is not long, every repetition without an
+upper bound that consumes input ends before $s + T$, so each list of a walk has at most a constant
+number of elements, and the walks number at most the steps that $S^R_G$
+bounds. The lists of the actions are part of $S^R_G$, or bounded by Lemma 18.
+This proves claim 1.
+
+*Unrecorded rules, claim 2.* The parts of the proof above that concern the other
+rules use no entry, so they bound the lists of the parse that those rules made.
+It remains to bound the lists that the result holds and an unrecorded rule $\rho$
+made. The value of the parse is that of the reference parse $\mathcal{R}$, where
+it has a **derivation**: the evaluations that succeed and whose values the value
+of the start rule is made of, the last step of each growth with the steps whose
+results are its seeds included, and no evaluation of an alternative that failed
+or of a step that a growth dropped. An evaluation that the memo, a record or a
+growing result answers in the parse stands at its place in the derivation. Each
+list that the result holds is the value of such a place, and a place has one
+value, so choosing a place for each list gives different places to different
+lists. Outside the lookaheads the parts of a derivation match disjoint parts of
+the input one after the other, unless one contains the other. $\rho$ calls no
+rule, so no walk of one of its sites contains another walk of that site, and no
+evaluation of $\rho$ contains another. By the premise the places that remain are
+outside every lookahead. So the consuming iterations of the walks of one site at
+these places number at most $n$. Each of the walks has at most a constant number
+of elements besides, those of iterations that match the empty input, and the
+walks number at most a constant for each evaluation of $\rho$ in the derivation
+and each consuming iteration or operator inside one. An evaluation of $\rho$ in the
+derivation has the value of an evaluation that the parse made, and two that
+have it of the same one hold the same lists, so choose the places in one of
+them. Then the evaluations with chosen places number at most the calls $N_G$ of
+the leaf rules that the parse makes, which are at most $C'_G - S_G + 1$. An action of $\rho$ builds, by the proof of
+[Lemma 6](#lemma-6-values-and-copies), at most a constant times $L + 1$ plus the
+input that $\rho$ matched and the iterations in it, which add up in the same way;
+condition 4 lets it copy no value from a lookahead.
+
+*Claim 3.* The conversion takes a constant number of steps for each element of
+each different list and for each other value, a node, tuple, struct or scalar,
+times the types by which values are converted, which the grammar bounds
+([Typed APIs](typed-apis.md)). Under claim 1 each other value is built by a step
+that the cost counts. Under claim 2 the same holds of the values that the other
+rules made, and an unrecorded rule makes a constant number of them for each
+evaluation, consuming iteration and applied operator in the derivation, which the count
+above bounds. $\square$
+
+**What the claims leave out.** Without threshold entries, no bound is shown of
+the lists that an unrecorded rule makes in alternatives that fail, nor of those
+that the result holds from its walks in lookaheads. In `r = ("a" / "-")+` each
+walk that takes a record copies the rest behind its first element, so its walks
+from one start make different lists. The conditions refuse `e = "(" e? &(x:r)`,
+which would hold one for each level, but it is not shown that they refuse every
+grammar of this kind. A conversion that keys a list by the node that holds it
+has no bound from these claims: in a grammar where many evaluations of a
+scan-only rule start at one position, each makes a node around the one recorded
+list. In a parse with missing-token insertion no record is kept and the classes
+promise nothing. A later parse of a Document holds lists that earlier parses
+made, which this count does not see.
 
 ## Lemma 19 (Units of a Parse)
 
