@@ -266,6 +266,8 @@ normative, and the same on every backend:
 - the results that a parse stores, under the rules of
   [Evaluations of Rules](parsing.md#evaluations-of-rules) and the transient
   rules that only a Document memoizes ([Reuse Model](#reuse-model));
+- the calls of the twins of [merged rules](parsing.md#evaluations-of-rules),
+  which are calls of the rules ([Reuse Model](#reuse-model));
 - the examined range that each entry records, as [Reuse Model](#reuse-model)
   defines it;
 - what each edit does to an entry: keep it, shift it or drop it
@@ -283,7 +285,9 @@ normative, and the same on every backend:
 - the records of run sites and scan sites, which a Document parse keeps from
   the start of the parse, every site hot before its first walk, and which a
   repetition uses where it reuses no recorded iteration
-  ([Reuse Model](#reuse-model)).
+  ([Reuse Model](#reuse-model)), and among them the record of the start of a
+  repetition that resumed iterations and fell short of its minimum
+  ([Scan Sites](parsing.md#scan-sites)).
 
 These decisions are the whole of the reuse policy. They depend on the text, the
 edits and the parses since the Document was created, never on the backend,
@@ -415,16 +419,32 @@ nesting limit or another fatal error, drops the memo entries and the runs, and
 publishes no partial table.
 
 **Entries of twins.** A Document parse looks entries up under the rules of
-[Evaluations of Rules](parsing.md#evaluations-of-rules), except that a call of
-the value-free twin of a rule that no entry of the twin answers is answered by an
-entry of the rule at the same key, if one answers a call of the rule there: the
-twin matches as the rule does, so the entry holds the twin's match, end,
-examined range, expectations and recovered errors, and the call takes them
-without the value. A walk of a [run site](parsing.md#run-sites) without values
-takes the records of a walk with values, so the iterations that the walk takes
-leave entries of the rules where an evaluation of them would leave entries of
-the twins, and the calls of the twins that an ordinary parse answers from those
-entries are answered in a Document parse from the entries of the rules.
+[Evaluations of Rules](parsing.md#evaluations-of-rules), with one exception for
+the value-free twin of a rule that is not merged (below). A call of it that no
+entry of the twin answers is answered by an entry of the rule at the same key, if
+one answers a call of the rule there: the twin matches as the rule does, so the
+entry holds the twin's match, end, examined range, expectations and recovered
+errors, and the call takes them without the value. An entry of the twin never
+answers a call of the rule, since it holds no value.
+
+**Merged rules.** In a Document parse a call of the twin of a
+[merged rule](parsing.md#evaluations-of-rules), the call of a text capture
+included, is a call of the rule that leaves the value out: it looks up the entry
+of the rule, evaluates the rule if none answers, and stores the result as the
+rule's. It has the match, the expectations, the examined range, the recovered
+errors and the compute units of a call of the rule, and a text capture builds its
+value from the match, as in every parse. So a Document keeps no entry, no run
+record and no record of a run site for the twin of a merged rule, and the walks of
+each [run site](parsing.md#run-sites) in it either all have values or all have
+none. The price is that it builds the values that an ordinary parse leaves out at
+these calls, and keeps them as long as the entries.
+
+Without this rule a parse after an edit could count more than a parse of its text
+from scratch. A walk without values takes a record that a walk with values made,
+and not the reverse. The parse from scratch can meet the walk with values first
+and take its record in the other one, while an entry hides that first walk from
+the Document parse, which then evaluates the iterations without values and again
+with them.
 
 **Runs.** A **run record** of a repetition at p holds, for each iteration
 that matched, its start, its end, its examined range, its value, and its
@@ -499,6 +519,10 @@ at least 16 iterations.
   that came from a record of a site only together with every iteration after
   it: before an edit only where the whole rest of the run examined only slots
   before the edit, and after it where the rest examined only slots after it.
+  A repetition of a scan site that ends below its minimum leaves no run record.
+  If it resumed iterations, its walk began after its start, so a repetition with at
+  least 16 iterations in all then records its own start too, for the later
+  repetitions there of the same parse ([Scan Sites](parsing.md#scan-sites)).
 
 ### Work of a Document Parse
 
@@ -727,13 +751,11 @@ Then, for a constant c:
    again in a growth where an entry answers the parse from scratch. An
    [example](../proofs/documents.md#example-nested-growths), argued by hand
    and not measured, gives nearly three times U₀ with two leaders, and more
-   with more. Nor is it expected to hold where walks with and without values
-   use the records of one run site: a walk inside a call that an entry answers
-   leaves no record, and a walk without values takes a record that a walk with
-   values made but not the reverse, so P can evaluate iterations that the parse
-   from scratch takes from a record. A
+   with more. Walks with and without values that use the records of one run
+   site are no such case, since in P the calls of merged rules leave each site
+   one kind of walk ([Reuse Model](#reuse-model)). Without that rule a
    [grammar](../proofs/linear-cost.md#lemma-12-document-units) traced by hand,
-   and not measured, scans a long literal 34 times in a segment of the text
+   and not measured, would scan a long literal 34 times in a segment of the text
    where the parse from scratch scans it 19 times.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
