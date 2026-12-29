@@ -170,7 +170,7 @@ key, and returns it. The store never narrows the calls that the entry under the 
 a lookup would return that entry and it was computed outside a silent context while the new one is
 computed inside one, the store keeps it, stores nothing and returns it; otherwise the new entry
 starts with the present set of the entry it replaces if a lookup would return that one
-(memo.setPresent), and with none if not. Entries under other keys are unchanged. With docOnly set, the key of a stored
+(memo.setPresent), and with that entry's note of a read (memo.keepRead), and with none if not. Entries under other keys are unchanged. With docOnly set, the key of a stored
 entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
 the entry of the same values only. A target that keeps records beside the entries (memo.examine) drops
 those of the entry that the store replaces.`,

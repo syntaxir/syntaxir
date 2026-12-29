@@ -141,8 +141,10 @@ func documentReads(m *code.Module) {
 		Contract: `Starts the note of whether the evaluation of the call of the context state c reads the current result of
 a growth, as run.readSeed counts the reads, and sets the note of the enclosing evaluation aside in c.`})
 	host(&code.Op{Component: Memo, Name: "memo.keepRead", Params: []code.Param{e}, Reads: []string{Growth}, Writes: []string{Memo},
-		Contract: `Records with the entry e whether the evaluation in progress, whose result e holds, read the current
-result of a growth, for ctx.replayRead.`,
+		Contract: `Notes with the entry e, which the store of the evaluation in progress returned, that an evaluation of
+its call read the current result of a growth, if the one in progress did, for ctx.replayRead. It never
+removes the note: the store returns a new entry without one, or with that of the entry it replaces if a
+lookup would return that one, or the entry stored before with its own (memo.store).`,
 		Requires: `ctx.readsBegin started the note of the evaluation, and ctx.readsEnd has not ended it.`})
 	host(&code.Op{Component: Growth, Name: "ctx.readsEnd", Params: []code.Param{c}, Reads: []string{Growth}, Writes: []string{Growth},
 		Contract: `Ends the note that ctx.readsBegin(c) started: a read that it notes is one of the enclosing evaluation too.`})

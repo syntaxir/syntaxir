@@ -241,7 +241,7 @@ op memo.store(rule int, pos int, level int, key Values, ok bool, end int, silent
     // a lookup would return that entry and it was computed outside a silent context while the new one is
     // computed inside one, the store keeps it, stores nothing and returns it; otherwise the new entry
     // starts with the present set of the entry it replaces if a lookup would return that one
-    // (memo.setPresent), and with none if not. Entries under other keys are unchanged. With docOnly set, the key of a stored
+    // (memo.setPresent), and with that entry's note of a read (memo.keepRead), and with none if not. Entries under other keys are unchanged. With docOnly set, the key of a stored
     // entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
     // the entry of the same values only. A target that keeps records beside the entries (memo.examine) drops
     // those of the entry that the store replaces.
@@ -1759,8 +1759,10 @@ host op memo.keepRead(e Entry)
   features document
   cost <= 0
   contract:
-    // Records with the entry e whether the evaluation in progress, whose result e holds, read the current
-    // result of a growth, for ctx.replayRead.
+    // Notes with the entry e, which the store of the evaluation in progress returned, that an evaluation of
+    // its call read the current result of a growth, if the one in progress did, for ctx.replayRead. It never
+    // removes the note: the store returns a new entry without one, or with that of the entry it replaces if a
+    // lookup would return that one, or the entry stored before with its own (memo.store).
   requires:
     // ctx.readsBegin started the note of the evaluation, and ctx.readsEnd has not ended it.
 

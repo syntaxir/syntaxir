@@ -286,11 +286,13 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
 		entry.setPresent(p.Memo, entry.Present()|uint32(c.present))
+		if p.readSeed {
+			entry.setReadSeed(true)
+		}
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, kept)
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
-			entry.setReadSeed(p.readSeed)
 			if r.Positional {
 				entry.Positional = true
 			}

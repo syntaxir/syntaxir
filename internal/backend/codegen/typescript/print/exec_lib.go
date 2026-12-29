@@ -1111,7 +1111,7 @@ var tsTarget = &Target{
 		case "ctx.readsBegin":
 			return "const " + a[0] + "Reads = this.readSeed;\nthis.readSeed = false"
 		case "memo.keepRead":
-			return a[0] + ".readSeed = this.readSeed"
+			return "if (this.readSeed) " + a[0] + ".readSeed = true"
 		case "ctx.readsEnd":
 			return "this.readSeed = this.readSeed || " + a[0] + "Reads"
 		case "ctx.replayRead":

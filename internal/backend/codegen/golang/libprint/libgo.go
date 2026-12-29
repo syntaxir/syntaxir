@@ -702,7 +702,7 @@ func goTarget(s goSpec) *print.Target {
 		case "ctx.readsBegin":
 			return a[0] + ".outerReads, p.readSeed = p.readSeed, false"
 		case "memo.keepRead":
-			return a[0] + ".setReadSeed(p.readSeed)"
+			return "if p.readSeed {\n" + a[0] + ".setReadSeed(true)\n}"
 		case "ctx.readsEnd":
 			return "p.readSeed = p.readSeed || " + a[0] + ".outerReads"
 		case "ctx.replayRead":

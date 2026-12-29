@@ -170,8 +170,8 @@ func (p *Parser) AnswersDeferred(r *Rule) bool { return r.strictUse&p.strictUses
 
 // DeferredAnswer makes the deferred call of rule r at binding level min at the position from the
 // strict memo, after the call was counted and recorded (FirstCall): it returns the result of the
-// entry that answers the call, with hit set, and moves the position, the expectations and the
-// examined range as the evaluation does. It stores nothing, since the evaluation of a deferred call
+// entry that answers the call, with hit set, and moves the position, the expectations, the
+// examined range and the count of seeds read as the evaluation does. It stores nothing, since the evaluation of a deferred call
 // stores nothing, and counts nothing. Without such an entry, hit is false and nothing changes, and
 // the call evaluates its body. The caller asks AnswersDeferred first.
 func (p *Parser) DeferredAnswer(r *Rule, min int) (v *valueimpl.Node, ok, hit bool) {
@@ -193,6 +193,7 @@ func (p *Parser) DeferredAnswer(r *Rule, min int) (v *valueimpl.Node, ok, hit bo
 		p.lw = Min2(p.lw, start-1)
 	}
 	p.Stats.Reused++
+	p.replayRead(s)
 	p.MergeExpected(int(s.Far), s.Exps())
 	if !s.Ok {
 		return nil, false, true

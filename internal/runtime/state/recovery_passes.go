@@ -445,8 +445,8 @@ func (p *Parser) eachStrictEntry(f func(pos int, e *MemoEntry)) {
 }
 
 // adopt returns an entry of t with the result of e, an entry of another table, with records of
-// its own from t: its value, outcome, positions, expectations, present set and recovered errors.
-// Its key is set by the store (Put).
+// its own from t: its value, outcome, positions, expectations, present set, recovered errors and
+// whether its evaluation read a seed. Its key is set by the store (Put).
 func (t *MemoTable) adopt(e *MemoEntry) *MemoEntry {
 	v := *e
 	v.Next, v.x, v.exp, v.present, v.form = nil, nil, 0, 0, 0
@@ -456,5 +456,6 @@ func (t *MemoTable) adopt(e *MemoEntry) *MemoEntry {
 	n.SetExps(t, e.Exps())
 	n.setPresent(t, e.Present())
 	n.SetRecs(t, e.Recs())
+	n.setReadSeed(e.readSeed())
 	return n
 }

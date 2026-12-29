@@ -279,8 +279,7 @@ func Build() *Module {
 		b.Let("m", C("exp.isolate", L("start")))
 	}
 	// recordEntry records with the entry that the call stored the expectations of the call and, with
-	// doc, the input it examined and whether it read a growing result, and pins the entry of a rule whose
-	// results depend on positions.
+	// doc, the input it examined, and pins the entry of a rule whose results depend on positions.
 	recordEntry := func(b *Builder, entry Expr, doc docMode) {
 		b.Do("memo.setExpected", entry, L("far"), L("kept"))
 		// The start of the examined input serves only a Document (doc.low), the end also the report of a
@@ -294,16 +293,28 @@ func Build() *Module {
 			case nodeDoc:
 				b.IfElse(C("doc.active"), func(b *Builder) {
 					examine(Bin("<", C("doc.low"), L("start")))(b)
-					b.Do("memo.keepRead", entry)
 					pin(b)
 				}, examine(BoolC(false)))
 			case typedTrack:
 				examine(BoolC(false))(b)
 			default:
 				examine(Bin("<", C("doc.low"), L("start")))(b)
-				b.Do("memo.keepRead", entry)
 				pin(b)
 			}
+		})
+	}
+	// keepRead notes with the entry that the store kept, with doc, whether the evaluation of the call read
+	// a growing result. The entry can be the one stored there before, whose note the read joins.
+	keepRead := func(b *Builder, entry Expr, doc docMode) {
+		if doc == typedTrack {
+			return // no Document parse makes the call
+		}
+		tracking(b, doc, func(b *Builder) {
+			if doc == nodeDoc {
+				b.If(C("doc.active"), func(b *Builder) { b.Do("memo.keepRead", entry) })
+				return
+			}
+			b.Do("memo.keepRead", entry)
 		})
 	}
 	// finish records the result of the evaluated call where its dependencies send it: in the memo,
@@ -342,6 +353,7 @@ func Build() *Module {
 			entry := b.Let("entry", C("memo.store", id, L("start"), level, L("env"), L("ok"), R(exec.Pos), silent,
 				L("v"), C("rec.since", L("rec")), C("rule.docOnlyMemo", r)))
 			b.Do("memo.setPresent", entry, c)
+			keepRead(b, entry, doc)
 			b.If(Bin("||", Not(silent), C("memo.silent", entry)), func(b *Builder) { recordEntry(b, entry, doc) })
 		}, func(b *Builder) {
 			b.If(Eq(L("store"), C("ctx.storeCtx")), func(b *Builder) {
