@@ -37,6 +37,14 @@ func UnsetZeroCases() []Case {
 			Case{Name: r.name, Src: UnsetZeroRules + "rule main = x:z $$ => " + r.action + "\n", Inputs: []string{"z"}},
 			Case{Name: r.name + " in a struct", Src: UnsetZeroRules + "type Out = { V " + r.typ + " }\nrule main Out = x:z $$ => Out{V: " + r.action + "}\n", Inputs: []string{"z"}})
 	}
+	// A zero struct that is the result of the action takes the range of the rule, which is not that of the
+	// element that it was read for, nor that of the capture.
+	for _, r := range []struct{ name, action string }{
+		{"struct in a wider rule", "$x.In"},
+		{"struct of an element in a wider rule", "map(list($x), (e) => e.In)[0]"},
+	} {
+		cases = append(cases, Case{Name: r.name, Src: UnsetZeroRules + "rule main = \"(\" x:z \")\" $$ => " + r.action + "\n", Inputs: []string{"(z)"}})
+	}
 	return append(cases,
 		Case{Name: "set and unset", Src: UnsetZeroRules + "rule main = x:part $$ => $x.I + len($x.S) + len($x.L)\n", Inputs: []string{"p"}},
 		Case{Name: "whole struct", Src: UnsetZeroRules + "rule main = x:z $$ => $x\n", Inputs: []string{"z"}})

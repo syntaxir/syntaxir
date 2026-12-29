@@ -73,7 +73,7 @@ component value
   // The operations on the values of action expressions. They read and write no state.
 
 component made
-  // The values that action expressions and actions made: a list of the structs that act.made recorded,
+  // The values that action expressions and actions made: a list of the structs that act.made and node.zero recorded,
   // which the context of an action expression or an action marks when it is made. The struct that an action returns takes the
   // range of the rule if the action recorded it, and what an action expression or an action recorded is forgotten when it ends.
 
@@ -3713,17 +3713,6 @@ host op node.field(n Obj, name Name) (Datum, bool)
     // target that represents it with every field holds them all. A target that bounds the work charges for the fields
     // it scans and the bytes of the names it compares.
 
-host op node.zero(c Act, n Obj, name Name) (Datum, bool)
-  component value
-  noreturn
-  cost <= 0 + 2*zero_parts
-  contract:
-    // Returns the zero value of the declared type of the field name of the struct n, made in c, and
-    // true, or nil and false if the type of n declares no such field or the target holds every field of a struct
-    // (node.field then holds it). A target that bounds the work charges for the values it makes.
-  requires:
-    // node.isStruct(n).
-
 op val.name(name Name) Datum
   component value
   cost <= 0
@@ -3875,6 +3864,19 @@ op act.made(c Act, n Obj)
     // Records n after the values made, as a value that c made.
   requires:
     // n is a struct that c made, and no act.made recorded it.
+
+host op node.zero(c Act, n Obj, name Name) (Datum, bool)
+  component made
+  writes made
+  noreturn
+  cost <= 0 + 2*zero_parts
+  contract:
+    // Returns the zero value of the declared type of the field name of the struct n, made in c, and
+    // true, or nil and false if the type of n declares no such field or the target holds every field of a struct
+    // (node.field then holds it). It records a zero value that is a struct, and each struct in one that is a tuple, after
+    // the values made, as act.made does. A target that bounds the work charges for the values it makes.
+  requires:
+    // node.isStruct(n).
 
 op action.created() int
   component made

@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/cancel"
+	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/core"
 )
@@ -27,6 +29,18 @@ type tables struct {
 	// control is the control of the lowering of the table (cancel.New of the context of the step), or nil, which the
 	// lowering polls once for each Core node it lowers and each statement it emits.
 	control *cancel.Control
+	// actions is the Action module of the table and funcs the functions of its sites by number, or nil in
+	// a lowering without one.
+	actions *code.Module
+	funcs   map[int]*code.Func
+}
+
+// records reports whether the action of the site numbered site may record a value that it makes, besides
+// the struct that is its result (action.Records). A lowering without the Action module of the table takes
+// every action to record one.
+func (tb *tables) records(site int) bool {
+	f := tb.funcs[site]
+	return f == nil || action.Records(tb.actions, f)
 }
 
 // outlineCall is an outlined call: the node that a function of its own runs, the capture slots of

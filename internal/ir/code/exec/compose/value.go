@@ -303,7 +303,7 @@ type or not, becomes a node of t. Any other value fails.`
 v is a node, a list, a tuple or a struct, and returns whether n still has no node among its field values: first is
 whether it had none before, and the first node gives n its range.`
 
-	made := m.AddFunc("made", []Param{P("c", THandle(action.Act)), P("n", THandle(action.Obj)), P("first", TBool)}, nil, nil, func(b *Builder) {
+	made := m.AddFunc(action.MadeFunc, []Param{P("c", THandle(action.Act)), P("n", THandle(action.Obj)), P("first", TBool)}, nil, nil, func(b *Builder) {
 		// A struct with no field value that is a node takes the build range.
 		b.If(L("first"), func(b *Builder) {
 			r := b.LetN([]string{"rs", "re"}, C("act.span", L("c")))

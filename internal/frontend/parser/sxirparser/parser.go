@@ -4480,6 +4480,7 @@ L9:
 		}
 		v = tr30
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -5826,6 +5827,7 @@ L12:
 		}
 		v = tr46
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -5903,6 +5905,7 @@ L9:
 		}
 		v = tr47
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -6426,6 +6429,7 @@ L9:
 		}
 		v = tr52
 	}
+	p.DropCreated(c.Cbase)
 	p.Depth--
 	return v, true
 fail:
@@ -7719,6 +7723,7 @@ L9:
 		}
 		v = tr62
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -8013,6 +8018,7 @@ L9:
 		}
 		v = tr66
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -11063,6 +11069,7 @@ func i105(p *rt.TParser) (any, bool) {
 		}
 		v = tr80
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -11802,6 +11809,7 @@ L14:
 		}
 		v = tr89
 	}
+	p.DropCreated(c.Cbase)
 	p.Depth--
 	return v, true
 fail:
@@ -12176,6 +12184,7 @@ L28:
 		}
 		v = tr93
 	}
+	p.DropCreated(c.Cbase)
 	p.Depth--
 	return v, true
 fail:
@@ -13160,6 +13169,7 @@ L9:
 		}
 		v = tr103
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -13296,6 +13306,7 @@ L9:
 		}
 		v = tr105
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -13453,6 +13464,7 @@ L9:
 		}
 		v = tr107
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -13727,6 +13739,7 @@ L9:
 		}
 		v = tr109
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -13872,6 +13885,7 @@ L9:
 		}
 		v = tr111
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -14021,6 +14035,7 @@ L9:
 		}
 		v = tr113
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -17502,6 +17517,7 @@ L9:
 		}
 		v = tr142
 	}
+	p.DropCreated(c.Cbase)
 	p.Depth--
 	return v, true
 fail:
@@ -19779,6 +19795,7 @@ L33:
 		}
 		v = tr154
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -19975,6 +19992,7 @@ L6:
 		}
 		v = tr156
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -20040,6 +20058,7 @@ L6:
 		}
 		v = tr157
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -20663,6 +20682,7 @@ func i224(p *rt.TParser) (any, bool) {
 		}
 		v = tr165
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -20825,6 +20845,7 @@ func i225(p *rt.TParser) (any, bool) {
 		}
 		v = tr166
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -21071,6 +21092,7 @@ L6:
 		}
 		v = tr169
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -21208,6 +21230,7 @@ L6:
 		}
 		v = tr170
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -21444,6 +21467,7 @@ func i236(p *rt.TParser) (any, bool) {
 		}
 		v = tr173
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -21571,6 +21595,7 @@ func i238(p *rt.TParser) (any, bool) {
 		}
 		v = tr174
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -22105,6 +22130,7 @@ L49:
 		}
 		v = tr177
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -22480,6 +22506,7 @@ func i252(p *rt.TParser) (any, bool) {
 		}
 		v = tr181
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -22748,6 +22775,7 @@ func i254(p *rt.TParser) (any, bool) {
 		}
 		v = tr183
 	}
+	p.DropCreated(c.Cbase)
 	p.Depth--
 	return v, true
 fail:
@@ -22859,6 +22887,7 @@ func i256(p *rt.TParser) (any, bool) {
 		}
 		v = tr184
 	}
+	p.DropCreated(c.Cbase)
 	p.Depth--
 	return v, true
 }
@@ -22955,6 +22984,7 @@ func i258(p *rt.TParser) (any, bool) {
 		}
 		v = tr185
 	}
+	p.DropCreated(c.Cbase)
 	p.Depth--
 	return v, true
 fail:
@@ -23448,6 +23478,7 @@ L6:
 		}
 		v = tr188
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -23558,6 +23589,7 @@ L23:
 		}
 		v = tr189
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -23668,6 +23700,7 @@ L23:
 		}
 		v = tr190
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false
@@ -23778,6 +23811,7 @@ L23:
 		}
 		v = tr191
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false

@@ -830,6 +830,7 @@ func i0(p *rt.TParser) (any, bool) {
 		}
 		v = tr10
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false

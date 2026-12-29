@@ -183,7 +183,7 @@ func DeclareLeaves(m *code.Module) {
 		Contract: "Returns a new list value of the elements items, which items returned, as they are; a target that bounds the work charges for copying them."})
 	m.AddHandle(Operand, Runtime, "An operand of a comparison: a value, or a string field read without making a value of it.")
 	operand := code.THandle(Operand)
-	op(&code.Op{Name: OpActionFieldOperand, ImmType: immTypes[OpActionFieldOperand], Params: []code.Param{code.P("x", datum)}, Results: []code.Type{operand, failT}, Reads: reads, Writes: reads,
+	op(&code.Op{Name: OpActionFieldOperand, ImmType: immTypes[OpActionFieldOperand], Params: []code.Param{code.P("x", datum)}, Results: []code.Type{operand, failT}, Reads: reads, Writes: []string{Runtime, Made},
 		Imm: "the name of the member (a string)", Contract: "Reads the field in Imm of x as member does, and returns it as an operand and the failure of the read; a string field stays a string, with no value made of it."})
 	op(&code.Op{Name: OpActionOperand, ImmType: immTypes[OpActionOperand], Params: []code.Param{code.P("v", datum)}, Results: []code.Type{operand},
 		Contract: "Returns the value v as an operand."})
@@ -207,12 +207,12 @@ func NewOp(n int, elems uint64) *code.Op {
 			params[i] = code.P("f"+strconv.Itoa(i), code.THandle(Seq))
 		}
 	}
-	contract := "Returns the struct that the literal in Imm makes of the field values, given in the order its type declares them; nil for a field the literal does not give."
+	contract := "Returns the struct that the literal in Imm makes of the field values, given in the order its type declares them; nil for a field the literal does not give. It records the struct after the values made, as act.made does, unless the struct is the action's result (New.Final)."
 	if elems != 0 {
 		contract += " A field of a bit of Elems is given as the elements of the list value that the literal of the final struct makes of them and nothing else reads: the target converts the elements to the field, or makes the list value of them as hull does but charging nothing, since the lowering charged its logical units where the list value was made."
 	}
 	return &code.Op{Name: NewOpName(n, elems), Component: Runtime, Kind: code.OpPrimitive, Dialect: Dialect,
-		Params: params, Results: []code.Type{code.THandle(Datum)}, Reads: []string{Runtime}, Writes: []string{Runtime},
+		Params: params, Results: []code.Type{code.THandle(Datum)}, Reads: []string{Runtime}, Writes: []string{Runtime, Made},
 		Imm: "the struct literal (New)", ImmType: reflect.TypeFor[New](),
 		Contract: contract}
 }

@@ -6,6 +6,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/flow"
 	"syntaxir.dev/sxir/internal/ir/core"
@@ -138,6 +139,9 @@ func lowerTable(p plandata.Planned, control *cancel.Control) (*plandata.Table[co
 	sites := core.ActionSitesOf(p.IR.M)
 	tb := newTables(p.IR.M)
 	tb.control = control
+	if tb.actions = p.IR.Actions.Module(); tb.actions != nil {
+		tb.funcs, _, _ = action.SiteFuncs(tb.actions)
+	}
 	m, err := lowerUnit(u, sites, tb)
 	if err != nil {
 		return nil, err

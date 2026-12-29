@@ -20,6 +20,10 @@ const (
 	Made = "made"
 )
 
+// MadeFunc is the function of the parser VM that finishes a struct that an action expression or an action
+// made, its second argument: it records the struct (act.made).
+const MadeFunc = "made"
+
 // QDropped is the number of the entries above the mark of the call, which it drops: elements gathered
 // (action.dropKids) or values made (action.dropCreated), or which it takes off the elements gathered
 // (action.elemsAbove).
@@ -87,12 +91,20 @@ element of the list that filter makes.`,
 // of the list when it is made (action.ctx); a struct recorded after the mark of an action's context that is
 // the action's result takes the range of the rule, and the parser then forgets what the action recorded.
 func addMade(m *code.Module, act code.Type, n code.Param) {
-	m.AddComponent(Made, `The values that action expressions and actions made: a list of the structs that act.made recorded,
+	m.AddComponent(Made, `The values that action expressions and actions made: a list of the structs that act.made and node.zero recorded,
 which the context of an action expression or an action marks when it is made. The struct that an action returns takes the
 range of the rule if the action recorded it, and what an action expression or an action recorded is forgotten when it ends.`)
 	m.AddOp(&code.Op{Name: "act.made", Component: Made, Params: []code.Param{code.P("c", act), n}, Writes: []string{Made}, NoReturn: true,
 		Contract: `Records n after the values made, as a value that c made.`,
 		Requires: `n is a struct that c made, and no act.made recorded it.`})
+	m.AddOp(&code.Op{Name: "node.zero", Component: Made, Params: []code.Param{code.P("c", act), n, code.P("name", code.THandle(Name))},
+		Results: []code.Type{code.THandle(Datum), code.TBool}, Writes: []string{Made},
+		Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 2, Quantity: QZeroParts}}},
+		Contract: `Returns the zero value of the declared type of the field name of the struct n, made in c, and
+true, or nil and false if the type of n declares no such field or the target holds every field of a struct
+(node.field then holds it). It records a zero value that is a struct, and each struct in one that is a tuple, after
+the values made, as act.made does. A target that bounds the work charges for the values it makes.`,
+		Requires: `node.isStruct(n).`})
 	m.AddOp(&code.Op{Name: "action.created", Component: Made, Results: []code.Type{code.TInt}, Reads: []string{Made},
 		Contract: `Returns the number of the values made, which action.dropCreated takes as a mark.`})
 	m.AddOp(&code.Op{Name: "action.dropCreated", Component: Made, Params: []code.Param{code.P("mark", code.TInt)},

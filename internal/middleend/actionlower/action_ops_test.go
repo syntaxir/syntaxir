@@ -30,8 +30,11 @@ func TestActionLeavesWriteOwnComponent(t *testing.T) {
 			}
 		}
 	}
-	if len(got) != 0 {
-		t.Errorf("leaves of action expressions that use another component: %q", got)
+	// A read of a field makes the zero value of a field that is not set, and records it if it is a struct,
+	// as node.zero does for member.
+	want := []string{action.OpActionFieldOperand + " uses " + action.Made}
+	if !slices.Equal(got, want) {
+		t.Errorf("leaves of action expressions that use another component: %q, want %q", got, want)
 	}
 }
 

@@ -40,7 +40,7 @@ const CtxParam = "c"
 
 // Compositions are the compositions of the parser VM that lowered action expressions call.
 var Compositions = []string{"binary", "unary", "logic", "member", "length", "text", "convert", "conforms",
-	"push", "pushItems", "hull", "cover", "made", "items", "itemAt", "filterKeep", "enter"}
+	"push", "pushItems", "hull", "cover", action.MadeFunc, "items", "itemAt", "filterKeep", "enter"}
 
 // Lowered is an action expression lowered to Exec IR.
 type Lowered struct {
@@ -666,7 +666,7 @@ func (l *actionLowerer) structLiteral(b *code.Builder, t *ir.New) code.Expr {
 		b.Append(&code.Do{Call: &code.Call{Callee: action.OpActionSetField, Args: []code.Expr{n, vals[i]}, Imm: f.Name}})
 		b.Set(first, code.C("cover", n, vals[i], code.L(first)))
 	}
-	b.Do("made", code.L(CtxParam), n, code.L(first))
+	b.Do(action.MadeFunc, code.L(CtxParam), n, code.L(first))
 	return code.C(action.OpActionFromObj, n)
 }
 

@@ -1370,6 +1370,7 @@ L5:
 		}
 		v = tr2
 	}
+	p.DropCreated(c.Cbase)
 	return v, true
 fail:
 	return nil, false

@@ -2003,15 +2003,9 @@ func (l *lowerer) finish(r *core.Rule, s *scope, body code.Expr) {
 		l.set(f.Result, call(flow.OpEval, prim.Action{Action: site, Capture: c}, args...))
 		switch r.Finish.Action.(type) {
 		case *core.New, *core.Convert:
-			// A struct made with the rule's range; structs made inside it are dropped.
-			nested := 0
-			core.WalkActionExpr(r.Finish.Action, func(t core.ActionExpr) {
-				switch t.(type) {
-				case *core.New, *core.Convert:
-					nested++
-				}
-			})
-			if nested > 1 {
+			// The result takes the rule's range as it is made; what the action records besides it is
+			// forgotten.
+			if l.tab.records(site) {
 				l.emit(do(flow.OpDropCreated, nil, use(f.Ctx)))
 			}
 		default:

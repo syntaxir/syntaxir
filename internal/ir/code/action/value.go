@@ -451,12 +451,6 @@ node or an error, and not a struct, a list value or a tuple value.`})
 		Contract: `Returns the field name of n and true if n holds it, and nil and false otherwise. A struct of a
 target that represents it with every field holds them all. A target that bounds the work charges for the fields
 it scans and the bytes of the names it compares.`})
-	pure(&code.Op{Name: "node.zero", Params: []code.Param{code.P("c", act), n, nm}, Results: []code.Type{datum, code.TBool},
-		Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 2, Quantity: QZeroParts}}},
-		Contract: `Returns the zero value of the declared type of the field name of the struct n, made in c, and
-true, or nil and false if the type of n declares no such field or the target holds every field of a struct
-(node.field then holds it). A target that bounds the work charges for the values it makes.`,
-		Requires: `node.isStruct(n).`})
 	pure(&code.Op{Name: "val.name", Params: []code.Param{nm}, Results: []code.Type{datum},
 		Contract: `Returns name as a string value, as the {name} of a failure reads it.`})
 	m.AddHandle(Str, Val, "A string of the target that is not a value, as text returns it.")

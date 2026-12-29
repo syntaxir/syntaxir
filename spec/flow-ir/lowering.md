@@ -105,9 +105,9 @@ the module before any pass sees it, and a function that it rejects is an interna
   the rule's body, building its value if the rule uses it, followed by the **finish**, which makes the rule's value from
   the body's value and the captures: nil for a value-free rule; the value of the rule's action, evaluated with
   `flow.eval` in the context of the rule (`flow.useCtx`, `flow.setWhere`), finished with `flow.ctxFinish`, or, for a
-  struct that the action makes, dropping the structs made inside it; the body's value for a splice; or the scope value
-  of the body with the captures attached. A rule whose value is converted to a node type converts it last
-  (`flow.convertResult`). The captures of a local function are variables of it.
+  struct that the action makes, dropping the other values made, if the action may record one (`flow.dropCreated`); the
+  body's value for a splice; or the scope value of the body with the captures attached. A rule whose value is converted
+  to a node type converts it last (`flow.convertResult`). The captures of a local function are variables of it.
 - A **framed** function lowers a node in a frame of the runtime: its captures are the slots of the current frame. It
   has no entry variables, and returns its value and true on success, and nil and false on failure. If its node cuts,
   its outermost scope reads the cut flag from the register `cut` on entry and publishes it to that register on both
