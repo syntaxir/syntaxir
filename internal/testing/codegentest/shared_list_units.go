@@ -22,7 +22,7 @@ var SharedListPaths = []SharedListPath{
 	{"filter", "len(filter($t, (x) => false))", 1},
 	{"map", "len(map($t, (x) => x))", 2},
 	{"concat", "len(concat($t))", 1},
-	{"concat after an element", "len(concat([true], $t))", 1},
+	{"concat after an element", "len(concat(list($t[0]), $t))", 1},
 	{"cast", "$t.(node[[]node[_]]) == nil", 1},
 	{"cast that takes every element", "$t.(node[[]_]) == nil", 0},
 }
