@@ -301,7 +301,8 @@ func (n *scopeNames) shared() []string {
 // the name of a declaration or an import of the package, so that no local can shadow one that its function uses;
 // numbered names are compared without their numbers, which the grammar decides. No name is declared twice, methods and
 // fields of a type together. And a declaration of the parser package named after a type ends with the type's name, so
-// that nothing after it can make it another type's. It reads batch, Document and stream parsers, with the library imported and embedded.
+// that nothing after it can make it another type's. It reads batch, Document and stream parsers, with the library imported and embedded,
+// and parsers whose Recognize has a fast tier.
 // The copy of the library in an embedded parser is left out: it is written by hand, and a grammar gives it no name.
 //
 // The cases must print every family of the table of helper_names.go. TestTypeHelperNames checks the names that types
@@ -330,6 +331,10 @@ func TestGeneratedNamesApart(t *testing.T) {
 		{"stream document", common.GenOptions{Types: true, Recognize: true, Observability: true, Stream: true, Document: true}},
 		{"stream of nodes", common.GenOptions{Recognize: true, Stream: true}},
 		{"embedded stream", common.GenOptions{Types: true, Recognize: true, Stream: true, Lib: common.LibEmbed}},
+	}
+	fast := []form{
+		{"fast tier", common.GenOptions{Types: true, Recognize: true, Observability: true, Opt: map[string]int{print.FastTier: 1}}},
+		{"embedded fast tier", common.GenOptions{Recognize: true, Lib: common.LibEmbed, Opt: map[string]int{print.FastTier: 1}}},
 	}
 	printed, methods := map[string]bool{}, map[string]bool{}
 	control := map[string]string{}
@@ -397,6 +402,9 @@ func TestGeneratedNamesApart(t *testing.T) {
 	}
 	for _, c := range append(codegentest.FrameLiveStreamCases(), streamedStructs) {
 		check(c, stream)
+	}
+	for _, c := range slices.Concat(codegentest.FastTierCases(), codegentest.FastGrowthCases()) {
+		check(c.Case, fast)
 	}
 	for _, f := range helperFamilies(t) {
 		if !printed[f+"<n>"] {
