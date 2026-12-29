@@ -2126,21 +2126,17 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 		return v
 	}
 	t, isNode := n.(*TSeq)
-	if r, ok := n.(*TRun); ok && !wrap {
-		p.attachFields(&r.TSeq, names, vals)
-		return r
-	}
+	var out any = t
 	if wrap || !isNode {
-		kids := p.NewVals(1)
-		kids[0] = v
-		t = p.NewNode("tuple", start, end, kids)
+		if r, shared := n.(*TRun); shared && !wrap {
+			t, out = &r.TSeq, r
+		} else {
+			kids := p.NewVals(1)
+			kids[0] = v
+			t = p.NewNode("tuple", start, end, kids)
+			out = t
+		}
 	}
-	p.attachFields(t, names, vals)
-	return t
-}
-
-// attachFields sets the non-nil captures vals (named names) as fields of t.
-func (p *TParser) attachFields(t *TSeq, names []string, vals []any) {
 	if t.fields == nil {
 		t.fields = p.tfields(len(names))
 	}
@@ -2149,6 +2145,7 @@ func (p *TParser) attachFields(t *TSeq, names []string, vals []any) {
 			t.set(name, vals[i])
 		}
 	}
+	return out
 }
 
 // --- Shapes of values (see lib.go) ---
@@ -2159,10 +2156,7 @@ func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 		if n, _ := v.(*TSeq); s.Shared && n != nil {
 			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids)
 		}
-		if r, _ := v.(*TRun); s.Shared && r != nil {
-			return p.newRun(TSeq{Span: r.Span, Typ: "tuple", fresh: true}, r.list)
-		}
-		return v
+		return p.shapeSharedTuple(s, v)
 	}
 	var kids []any
 	if s.K == 1 {
@@ -2172,15 +2166,21 @@ func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	return p.NewNode("tuple", start, p.Pos, kids)
 }
 
-// tone returns the one element of the result v.
+// shapeSharedTuple is shapeTuple for a result that has its elements and is no sequence with its own slice: a list
+// that records share, or v itself. It stands apart so that shapeTuple keeps the frame of the ordinary case.
+func (p *TParser) shapeSharedTuple(s Shaper, v any) any {
+	if r, _ := v.(*TRun); s.Shared && r != nil {
+		return p.newRun(TSeq{Span: r.Span, Typ: "tuple", fresh: true}, r.list)
+	}
+	return v
+}
+
+// tone returns the one element of the result v. It is small enough to be inlined where every value is shaped.
 func tone(s Shaper, v any) any {
 	if s.Elems {
 		n, _ := v.(*TSeq)
 		if n == nil {
-			if r, _ := v.(*TRun); r != nil {
-				return r.at(0) // (a list that records share is never empty)
-			}
-			return nil
+			return toneShared(v)
 		}
 		if len(n.Kids) == 0 {
 			return nil
@@ -2188,6 +2188,14 @@ func tone(s Shaper, v any) any {
 		return n.Kids[0]
 	}
 	return v
+}
+
+// toneShared is tone for a list that records share, which is never empty; any other v has no element.
+func toneShared(v any) any {
+	if r, _ := v.(*TRun); r != nil {
+		return r.at(0)
+	}
+	return nil
 }
 
 // ShapeSingle returns the value of the result v where the expression takes one element; ok is
