@@ -7587,7 +7587,8 @@ export class StreamParser extends Parser {
   // runtime make it (streamFill): each read demands the unit it examines, so a literal demands its
   // units one by one up to the first that differs. Under the default compute limit of a stream the
   // limit rises to that of d after a check of the units counted before the demand; past a finite input
-  // limit, with the unit at d - 1 fed, the parse fails. The demand suspended the parse until the input
+  // limit, with the unit at d - 1 fed, the parse fails, after the check at the end of a parse, whose
+  // limits win. The demand suspended the parse until the input
   // held the unit or ended (demandUnits, demandChar), so the input holds d units unless it ended.
   demanded(d: number): void {
     const c = this.control;
@@ -7596,6 +7597,7 @@ export class StreamParser extends Parser {
       if (c.raise(defaultBudget(d))) this.unitsCheck = c.unitsCheck();
     }
     if (this.maxInput > 0 && d > this.maxInput && this.n > this.maxInput) {
+      this.endUnits(false);
       throw new Fatal(new ParseInterruptionError("input-limit", this.maxInput, 0, Math.min(d, this.n)));
     }
   }
