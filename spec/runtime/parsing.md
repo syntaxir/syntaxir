@@ -496,7 +496,7 @@ without limit controls counts no units.
 | Event | Units |
 |:--|:--|
 | A call of a rule: every call, one that the memo or a growing seed answers included, a call of a value-free twin, the entry of the parse into its start rule and each step of a growing left-recursive rule that evaluates the rule's body | 1 |
-| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up; the key of a [threshold rule](#threshold-entries), at each call at a marked start and at each store of a threshold entry, in a parse of a [Document](documents.md) only for a string rule; and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
+| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up; the key of a [threshold rule](#threshold-entries), at each call at a marked start and at each evaluation that stores; and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list or a tuple and each byte of a string that it builds |
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
@@ -504,7 +504,7 @@ without limit controls counts no units.
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
 | A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
-| An entry of recovered errors taken where a result is stored (below), except one of a rule that an ordinary parse does not memoize, which a [Document](documents.md) stores in its memo or in a context of growths | 1 |
+| An entry of recovered errors taken where a result is stored (below) | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
 | The recovered errors of a reused result whose insertions include one already on the path (of the same site, [activation](../language/pragmas.md#missing) and position), which a parse with missing-token insertion therefore records one by one, leaving out the errors of those insertions (below) | 1 for each error of the result, those left out included |
 | A text value in a [stream](streaming.md) (`text` of a node) | 1 for each position unit of its result: the text that a string node holds, or for another node the input of its range ([Positions and Text](streaming.md#positions-and-text)) |
@@ -599,12 +599,7 @@ error or a list of entries, and a list never changes once made:
   is stored, the entries recorded since its evaluation began are taken as its
   list: none give an empty list, one is taken as it is, an error or a list, and
   two or more become a new list that takes their place in the sequence; taking
-  them counts one unit for each entry taken, except where a
-  [Document](documents.md) stores the result of a rule that an ordinary parse
-  does not memoize, in its memo or in a context of growths, which counts none.
-  Where one evaluation of a string rule stores a threshold entry and an entry of
-  the memo, both hold one list, whose entries count once, at the store of the
-  threshold entry;
+  them counts one unit for each entry taken;
 - a call that reuses such a result records its list as one entry, and an
   empty list not at all, and a growth that ends puts the list of its result in
   place of the entries recorded since it began in the same way; neither
@@ -627,10 +622,8 @@ may leave the first evaluation of a memoized rule at a position without a result
 the next call there, while a Document stores the result of every evaluation and
 also memoizes the transient rules that carry a memo, so it answers such calls
 from its memo. A later parse counts the events it performs: a result that it
-reuses from an earlier parse counts as a call, its key if an ordinary parse
-memoizes the rule or if it is that of a string rule at a marked start, and what
-a store of a threshold entry counts, where the call makes one, and a result that
-it evaluates again counts its evaluation. What a
+reuses from an earlier parse counts as a call, and its key if the rule is
+memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
 states it. A later parse counts the same units on every backend, and so
 reaches the same decision of a limit, under the conditions that
@@ -1565,10 +1558,6 @@ stream ([Streaming](streaming.md)); anywhere else it is an ordinary
 repetition, so a rule that calls no rule and whose body has one is a
 threshold rule.
 
-A **string rule** is a threshold rule whose key holds a variable of type
-`string`. A value-free twin has the key variables of its rule, so it is a string
-rule exactly when its rule is.
-
 An evaluation of a threshold rule from a start `s` is **long** when one of
 these ends at `s + T` or later, with `T` = 16 position units:
 
@@ -1583,29 +1572,24 @@ these ends at `s + T` or later, with `T` = 16 position units:
   part is applied when it has matched and before its right operand is parsed, so
   its application counts whether or not that operand then succeeds.
 
-Whether an evaluation is long follows from positions of the parse alone: it does
-not depend on the records of the sites inside the rule, on the runs that a
-[Document](documents.md) resumes, on a backend or on a setting: the iterations
-that a record answers or that a resumed run reuses count as those that the
-evaluation makes. `T` is counted in position units, bytes or code points as the
+Whether an evaluation is long follows from positions of the parse alone: it
+does not depend on the records of the sites inside the rule, on a backend or
+on a setting. `T` is counted in position units, bytes or code points as the
 parse counts positions; the `T` of scan sites is counted in characters, and the
 two are separate constants. An evaluation that is not long costs at most a
 constant of the grammar and of `T`, times L + 1, with the L of
 [Classification](#classification): it can copy or compare the values of string
 variables.
 
-A parse that inserts no missing token keeps **threshold entries**, as follows; a
-parse of a [Document](documents.md) keeps them for the string rules alone, and
-what is said below of a threshold rule holds there of a string rule.
+A parse that reads no [Document](documents.md) and inserts no missing token
+keeps **threshold entries**, as follows.
 
 - **Store.** An evaluation of a threshold rule stores its result when it ends,
   a success or a failure, exactly when it is long. The count of repeated calls
   that defers the first store of a memoized rule does not apply.
-- **Marks.** A store of a threshold entry **marks** its start, for all the
-  threshold rules of the parse together. A parse that is no Document parse keeps
-  the marks in a **start table**, one bit for each unit of the input that it
-  holds. A Document parse has no start table: its marked starts are the starts
-  at which it holds a threshold entry.
+- **Start table.** The parse keeps one bit for each unit of the input that it
+  holds, shared by its threshold rules. A store of a threshold entry at a start
+  marks the bit of that start.
 - **Lookup.** A call of a threshold rule at a marked start looks up the entry
   of its key and takes it if there is one; a call that takes an entry evaluates
   nothing. A call at a start that is not marked looks nothing up.
@@ -1631,34 +1615,21 @@ starts before the input that it commits, with the rest of its memo. A
 entries and the bits of the starts of its anchors, where a later alternative
 of a choice may still call a threshold rule, so that such a call is at a marked
 start exactly when it is in the parse that keeps all its input.
-A parse of a Document also memoizes every threshold rule at every call, as it
-memoizes the other transient rules, under a key that holds the assignment of
-each string variable. The memo answers a call first, and a call of a string rule
-that it answers with the result of a long evaluation stores that result as a
-threshold entry, unless a threshold entry answers the call too ([Reuse
-Model](documents.md#reuse-model)). A threshold rule that is no string rule keeps
-no threshold entry there, marks no start and counts no key, whichever starts are
-marked, since the memo answers every later call of its key. A parse that inserts
-missing tokens keeps no threshold entry, as it keeps no records of scan sites.
+A parse of a Document memoizes every threshold rule at every call, as it
+memoizes the other transient rules, and keeps no threshold entry and no start
+table. A parse that inserts missing tokens keeps none either, as it keeps no
+records of scan sites.
 
 The [compute units](#compute-units) of threshold entries are exact and the
 same on every backend and setting:
 
-- a call of a threshold rule counts 1, as every call does, and a call that takes
-  an entry, of the parse or of the memo of a Document, counts nothing of the
-  body;
+- a call of a threshold rule counts 1, as every call does, and a call that
+  takes an entry counts nothing of the body;
 - the key of a threshold rule that reads variables counts at each call at a
-  marked start, whether a threshold entry, the memo of a Document or an
-  evaluation answers the call, and once more at each store of a threshold entry,
-  whether an evaluation makes the store or a call that the memo answers. It
-  counts nothing at the other calls. In a Document this holds of the string
-  rules, and the key of another threshold rule counts nothing;
-- a store of a threshold entry takes the recovered errors recorded since the
-  call began as one entry and counts one unit for each entry taken, as a memo
-  store does. After an evaluation these are the entries that the evaluation
-  recorded. After a call that the memo of a Document answers they are the one
-  entry that the call records for the result, so the store counts 1 if the
-  result has recovered errors and 0 if it has none.
+  marked start, whether or not an entry answers it, and at each evaluation
+  that stores; it counts nothing at the other calls;
+- a store takes the recovered errors of the evaluation as one entry and counts
+  one unit for each entry taken, as a memo store does.
 
 A parser that skips an alternative on its guard
 ([Evaluations of Rules](#evaluations-of-rules)) counts these units as the
@@ -1666,8 +1637,8 @@ evaluation would. The calls that such an evaluation makes of a threshold rule
 that reads no variable count 1 each: the evaluation fails at its first
 terminal, so it is not long and stores nothing, and no entry of its key is at
 the position. A parser that counts compute units evaluates an alternative
-whose evaluation calls a threshold rule that reads variables, since the units of
-its key depend on the marked starts.
+whose evaluation calls a threshold rule that reads variables, since the units
+of its key depend on the start table.
 
 The marked starts, the lookups, the entries and the units are the same on
 every backend. The storage of the start table is part of the
@@ -1683,14 +1654,9 @@ holds is the input from the first unit that it holds to the last that it has
 read: the table grows by exactly the bytes that the units read add, and the
 bytes of the input that the parse drops are returned with it. The count has no
 capacity beyond these bytes, and within one backend it does not depend on the
-optimization settings. A Document parse has no start table. Its threshold
-entries stand in storage of their own, by entry and not by position: the
-`Memory` count holds the entries, the slots of the starts that hold one with the
-map that finds them, and the indexes of their chains, from their stores to the
-end of the parse, and the count of the next parse starts without them.
+optimization settings.
 
-Outside a Document, a memo whose stores are all at marked starts is kept by
-entry: it takes
+A memo whose stores are all at marked starts is kept by entry: it takes
 storage for the positions that hold an entry and not for the positions of the
 input, so a grammar whose only entries are threshold entries allocates in
 proportion to the entries that it stores. The first store at a position that
@@ -3358,14 +3324,13 @@ of what the first would cost without records and entries. The iterations that a
 call that is answered without an evaluation costs at most a constant beyond the
 lookup of its key.
 
-The threshold entries give this property, in a Document together with the memo.
-From one position, with one level restriction and one combination of values, at
-most one long evaluation of the rule and one of its value-free twin, inside a
-lookahead and outside one, find no entry, and every later call there takes the
-entry. An evaluation that is not long costs at most a constant, times L + 1 with
-the L below where the rule reads string variables, a factor that the second
-promise has. In a Document this holds of the string rules, and the memo answers
-every later call of the key of another threshold rule. A parse that inserts
+The threshold entries give this property outside a Document. From one position,
+with one level restriction and one combination of values, at most one long
+evaluation of the rule and one of its value-free twin, inside a lookahead and
+outside one, find no entry, and every later call there takes the entry. An
+evaluation that is not long costs at most a constant, times L + 1 with the L
+below where the rule reads string variables, a factor that the second promise
+has. In a Document the rule is memoized at every call. A parse that inserts
 missing tokens keeps no threshold entry, and these promises do not cover it.
 
 The constant c depends only on the grammar and on the backend. K is the greatest
@@ -3500,13 +3465,11 @@ reason:
   iterative bytecode VM, where `Unlimited` disables the limit, the call stack
   is on the heap and grows with the nesting of the input, which the memory
   limit bounds.
-- **Threshold entries.** A parse holds at most one [threshold
-  entry](#threshold-entries) per threshold rule, start, binding level,
-  combination of variable values and lookahead state, and only at the starts of
-  long evaluations, with one bit of the start table for each unit of the input
-  that it holds. A Document parse holds them for the string rules alone, with
-  storage in proportion to the entries and no start table, and drops them when
-  it ends.
+- **Threshold entries.** A parse holds at most one
+  [threshold entry](#threshold-entries) per threshold rule, start, binding
+  level and combination of variable values, and only at the starts of long
+  evaluations, with one bit of the start table for each unit of the input
+  that it holds.
 - **Streams and Documents.** A [stream](streaming.md) parse discards memo entries
   and input before the elements that it has delivered. A
   [Document](documents.md) keeps memo entries and repetition records for its
@@ -3841,9 +3804,7 @@ parse of a `Document` counts at most the total of a parse of its text from
 scratch, and a later parse counts the events that it performs
 ([Compute Units](#compute-units)); an explicit `Compute` limit and the default
 count the same events. A result that a later parse reuses counts as a call,
-its key if an ordinary parse memoizes the rule or if it is that of a string rule
-at a marked start, and what a store of a threshold entry counts, where the call
-makes one, where the parse from scratch counts at
+and its key if the rule is memoized, where the parse from scratch counts at
 least that call, so a later parse counts no more than a parse of the same text
 from scratch, and under the default limit it succeeds whenever that parse does,
 and returns its result; the
@@ -3928,9 +3889,7 @@ its element type, and for a map the size of its keys and values: node, list,
 field and capture-frame storage, memo entries, their slots, by position or,
 in a memo that holds only entries at marked starts, by entry with the map
 that finds them, first-call sets and hash
-indexes, the start table of [threshold entries](#threshold-entries) or, in a
-Document parse, the storage of its own threshold entries, typed values, the
-input a parser decodes or the index that converts
+indexes, the start table of [threshold entries](#threshold-entries), typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
 input that a reader parse holds, the working stacks by their capacity, the
 records of left recursion,
