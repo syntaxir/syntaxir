@@ -289,7 +289,7 @@ The linter reports `the cost from start rule main is linear (K <= 2)`: a `bool` 
 
 | input: `a` `n`/2 times, then `,` `n`/2 times | `n` = 100 | `n` = 200 | `n` = 400 |
 |:--|--:|--:|--:|
-| `env.sxir` | 2,652 | 10,302 | 40,602 |
+| `env.sxir` | 2,702 | 10,402 | 40,802 |
 | `env-fast.sxir` | 152 | 302 | 602 |
 
 **What changes.** The variable holds a fact about the text, not the text. A grammar that compares later input with the
@@ -333,8 +333,8 @@ language when it can fail on an input that the grammar should accept.
 
 | input: `(` `n` times, `n`, then `)z` `n` times | `n` = 4 | `n` = 8 | `n` = 400 |
 |:--|--:|--:|--:|
-| `var.sxir` | 414 | 11,774 | stopped at 20,000,000 |
-| `var-fast.sxir` | 108 | 240 | 13,176 |
+| `var.sxir` | 512 | 15,360 | stopped at 20,000,000 |
+| `var-fast.sxir` | 126 | 282 | 15,570 |
 
 **What changes.** In `var.sxir` the variable is the path from the root to the current level, handed down the recursion;
 in `var-fast.sxir` it is the marker of the innermost level only. No rewrite keeps both the path and the cost when a
@@ -383,7 +383,7 @@ rule main = xs:"x"* => foldl(0, $xs, (acc, x) => acc + 1)
 
 | `n` | 4 | 8 | 400 |
 |:--|--:|--:|--:|
-| `grow.sxir` | 92 | 1,304 | stopped at 20,000,000 |
+| `grow.sxir` | 122 | 1,814 | stopped at 20,000,000 |
 | `grow-fast.sxir` | 16 | 28 | 1,204 |
 | `fold.sxir` | 55 | 783 | stopped at 20,000,000 |
 | `fold-fast.sxir` | 9 | 17 | 801 |
