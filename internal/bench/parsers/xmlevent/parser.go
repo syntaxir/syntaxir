@@ -5978,7 +5978,7 @@ fail:
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e5(p, 0)
 	p.Cut = prevCut
@@ -5989,14 +5989,13 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r5(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e14(p, 0)
 	p.Cut = prevCut
@@ -6007,14 +6006,13 @@ func r5(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r7(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e17(p, 0)
 	p.Cut = prevCut
@@ -6025,14 +6023,13 @@ func r7(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r9(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e22(p, 0)
 	p.Cut = prevCut
@@ -6043,14 +6040,13 @@ func r9(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r12(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e27(p, 0)
 	p.Cut = prevCut
@@ -6061,14 +6057,13 @@ func r12(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r14(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e32(p, 0)
 	p.Cut = prevCut
@@ -6079,14 +6074,13 @@ func r14(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r17(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e39(p, 0)
 	p.Cut = prevCut
@@ -6097,14 +6091,13 @@ func r17(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r18(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e42(p, 0)
 	p.Cut = prevCut
@@ -6115,14 +6108,13 @@ func r18(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r23(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e49(p, 0)
 	p.Cut = prevCut
@@ -6133,14 +6125,13 @@ func r23(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r24(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e50(p, 0)
 	p.Cut = prevCut
@@ -6151,14 +6142,13 @@ func r24(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r26(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e52(p, 0)
 	p.Cut = prevCut
@@ -6169,14 +6159,13 @@ func r26(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r27(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e53(p, 0)
 	p.Cut = prevCut
@@ -6187,14 +6176,13 @@ func r27(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r29(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e56(p, 0)
 	p.Cut = prevCut
@@ -6205,14 +6193,13 @@ func r29(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r30(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e58(p, 0)
 	p.Cut = prevCut
@@ -6223,14 +6210,13 @@ func r30(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r31(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e60(p, 0)
 	p.Cut = prevCut
@@ -6241,14 +6227,13 @@ func r31(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r37(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e76(p, 0)
 	p.Cut = prevCut
@@ -6259,14 +6244,13 @@ func r37(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r40(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e83(p, 0)
 	p.Cut = prevCut
@@ -6277,14 +6261,13 @@ func r40(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r41(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e85(p, 0)
 	p.Cut = prevCut
@@ -6295,14 +6278,13 @@ func r41(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r42(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e86(p, 0)
 	p.Cut = prevCut
@@ -6313,14 +6295,13 @@ func r42(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r43(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e95(p, 0)
 	p.Cut = prevCut
@@ -6331,14 +6312,13 @@ func r43(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r46(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e101(p, 0)
 	p.Cut = prevCut
@@ -6349,14 +6329,13 @@ func r46(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r50(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e107(p, 0)
 	p.Cut = prevCut
@@ -6367,14 +6346,13 @@ func r50(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r51(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e108(p, 0)
 	p.Cut = prevCut
@@ -6385,14 +6363,13 @@ func r51(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r53(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e111(p, 0)
 	p.Cut = prevCut
@@ -6403,14 +6380,13 @@ func r53(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r58(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e120(p, 0)
 	p.Cut = prevCut
@@ -6421,14 +6397,13 @@ func r58(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r59(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e121(p, 0)
 	p.Cut = prevCut
@@ -6439,7 +6414,6 @@ func r59(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -6449,7 +6423,7 @@ func r60(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.PollUnits()
 	}
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	p.Enter()
 	v, ok := e123(p, 0)
@@ -6462,7 +6436,6 @@ func r60(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -6472,7 +6445,7 @@ func r61(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.PollUnits()
 	}
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	p.Enter()
 	v, ok := e124(p, 0)
@@ -6485,14 +6458,13 @@ func r61(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r63(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e127(p, 0)
 	p.Cut = prevCut
@@ -6503,14 +6475,13 @@ func r63(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r65(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e131(p, 0)
 	p.Cut = prevCut
@@ -6521,14 +6492,13 @@ func r65(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r67(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e135(p, 0)
 	p.Cut = prevCut
@@ -6539,14 +6509,13 @@ func r67(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r68(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e137(p, 0)
 	p.Cut = prevCut
@@ -6557,14 +6526,13 @@ func r68(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r69(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e138(p, 0)
 	p.Cut = prevCut
@@ -6575,7 +6543,6 @@ func r69(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -6909,7 +6876,6 @@ func i0(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
@@ -6987,10 +6953,8 @@ L19:
 		}
 		v = tr36
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7014,7 +6978,6 @@ func i1(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x2, x3, _ = p.Pos, len(p.KidStack), 0
 	for {
 		if p.Units > p.UnitsCheck {
@@ -7058,10 +7021,8 @@ func i1(p *rt.TParser) (any, bool) {
 		v = tr37
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7071,7 +7032,6 @@ func s2(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if v5, ok = u11(p); !ok {
 		goto L4
@@ -7093,11 +7053,9 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7118,7 +7076,6 @@ func i3(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit6, "<?xml", 6, false); !ok {
 		goto fail
 	}
@@ -7170,10 +7127,8 @@ L16:
 		}
 		v = tr38
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7194,7 +7149,6 @@ func i4(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = s75(p); !ok {
 		goto fail
 	}
@@ -7280,10 +7234,8 @@ L4:
 		v = tr39
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7294,7 +7246,6 @@ func s5(p *rt.TParser) (any, bool) {
 	var ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "1." {
 		p.Pos += 2
@@ -7340,11 +7291,9 @@ func s5(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[5], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7365,7 +7314,6 @@ func i6(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = s75(p); !ok {
 		goto fail
 	}
@@ -7451,10 +7399,8 @@ L4:
 		v = tr40
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7465,7 +7411,6 @@ func s7(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -7510,11 +7455,9 @@ func s7(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[7], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7535,7 +7478,6 @@ func i8(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = s75(p); !ok {
 		goto fail
 	}
@@ -7621,10 +7563,8 @@ L4:
 		v = tr41
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7634,7 +7574,6 @@ func s9(p *rt.TParser) (any, bool) {
 	var v, v8, bv any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 121 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(121, false)) && p.Depth <= p.MaxDepth {
@@ -7680,11 +7619,9 @@ L3:
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[9], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7708,7 +7645,6 @@ func i11(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "<!--" {
 		p.Pos += 4
 		p.Units += 4
@@ -7741,10 +7677,8 @@ func i11(p *rt.TParser) (any, bool) {
 		v = tr42
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -7755,7 +7689,6 @@ func s12(p *rt.TParser) (any, bool) {
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(1)
@@ -7857,7 +7790,6 @@ func s12(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[12], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -7883,7 +7815,6 @@ func i13(p *rt.TParser) (any, bool) {
 	var x4 rt.ExpMark
 	var x6 []rt.ExpID
 	start = p.Pos
-	frames := p.FrameTop()
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<?" {
 		p.Pos += 2
 		p.Units += 2
@@ -8092,10 +8023,8 @@ L13:
 		}
 		v = tr44
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8106,7 +8035,6 @@ func s14(p *rt.TParser) (any, bool) {
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(2)
@@ -8217,7 +8145,6 @@ func s14(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[14], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -8238,7 +8165,6 @@ func i15(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit33, "<!DOCTYPE", 29, false); !ok {
 		goto fail
 	}
@@ -8324,10 +8250,8 @@ L15:
 		}
 		v = tr45
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8348,7 +8272,6 @@ func i16(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x2, x3, _ = p.Pos, len(p.KidStack), 0
 	for {
 		if p.Units > p.UnitsCheck {
@@ -8392,10 +8315,8 @@ func i16(p *rt.TParser) (any, bool) {
 		v = tr46
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8405,7 +8326,6 @@ func s17(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7, v9, v11, v13, v15, v17 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if v5, ok = u28(p); !ok {
 		goto L4
@@ -8462,11 +8382,9 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8476,7 +8394,6 @@ func s18(p *rt.TParser) (any, bool) {
 	var v, v2, bv any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37 {
 		p.Pos++
@@ -8506,11 +8423,9 @@ func s18(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[18], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8528,7 +8443,6 @@ func inv19(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if v5, ok = u20(p); !ok {
 		goto L4
@@ -8550,11 +8464,9 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8578,7 +8490,6 @@ func i20(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit44, "SYSTEM", 34, false); !ok {
 		goto fail
 	}
@@ -8599,10 +8510,8 @@ func i20(p *rt.TParser) (any, bool) {
 		}
 		v = tr47
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8623,7 +8532,6 @@ func i21(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit46, "PUBLIC", 35, false); !ok {
 		goto fail
 	}
@@ -8651,10 +8559,8 @@ func i21(p *rt.TParser) (any, bool) {
 		}
 		v = tr48
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8678,7 +8584,6 @@ func i22(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = k2
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
@@ -8755,10 +8660,8 @@ L4:
 		v = tr49
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8769,7 +8672,6 @@ func s23(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	x3 = 0
@@ -8803,7 +8705,6 @@ func s23(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[23], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -8814,7 +8715,6 @@ func s24(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	x3 = 0
@@ -8848,7 +8748,6 @@ func s24(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[24], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -8872,7 +8771,6 @@ func i25(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = k2
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
@@ -8949,10 +8847,8 @@ L4:
 		v = tr50
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -8963,7 +8859,6 @@ func s26(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	x3 = 0
@@ -8997,7 +8892,6 @@ func s26(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[26], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -9008,7 +8902,6 @@ func s27(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	x3 = 0
@@ -9042,7 +8935,6 @@ func s27(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[27], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -9063,7 +8955,6 @@ func i28(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit54, "<!ELEMENT", 40, false); !ok {
 		goto fail
 	}
@@ -9103,10 +8994,8 @@ func i28(p *rt.TParser) (any, bool) {
 		}
 		v = tr51
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9116,7 +9005,6 @@ func s29(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7, v9, v11, v13 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if v5, ok = s30(p); !ok {
 		goto L4
@@ -9159,11 +9047,9 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9173,7 +9059,6 @@ func s30(p *rt.TParser) (any, bool) {
 	var v, v2, bv any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit57, "EMPTY", 41, false); !ok {
 		goto fail
@@ -9185,11 +9070,9 @@ func s30(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[30], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9199,7 +9082,6 @@ func s31(p *rt.TParser) (any, bool) {
 	var v, v2, bv any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "ANY" {
 		p.Pos += 3
@@ -9217,11 +9099,9 @@ func s31(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[31], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9243,7 +9123,6 @@ func i32(p *rt.TParser) (any, bool) {
 	var ok, x5 bool
 	var x11 []any
 	start = p.Pos
-	frames := p.FrameTop()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
@@ -9409,10 +9288,8 @@ L19:
 		}
 		v = tr53
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9439,7 +9316,6 @@ func i33(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
@@ -9546,11 +9422,9 @@ L19:
 		v = tr54
 	}
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9577,7 +9451,6 @@ func i34(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
@@ -9679,11 +9552,9 @@ L19:
 		v = tr55
 	}
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9704,7 +9575,6 @@ func inv35(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7, v9 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	x1 = p.Pos
 	if v5, ok = u36(p); !ok {
@@ -9735,12 +9605,10 @@ L3:
 		n.TSetFresh(false)
 	}
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9761,7 +9629,6 @@ func i36(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if v3, ok = s69(p); !ok {
 		goto fail
 	}
@@ -9787,10 +9654,8 @@ L9:
 		}
 		v = tr56
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9801,7 +9666,6 @@ func s37(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -9821,11 +9685,9 @@ func s37(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[37], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9846,7 +9708,6 @@ func i38(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit77, "<!ATTLIST", 50, false); !ok {
 		goto fail
 	}
@@ -9909,10 +9770,8 @@ func i38(p *rt.TParser) (any, bool) {
 		}
 		v = tr57
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -9933,7 +9792,6 @@ func i39(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if v3, ok = s69(p); !ok {
 		goto fail
 	}
@@ -9995,10 +9853,8 @@ L12:
 		}
 		v = tr58
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10008,7 +9864,6 @@ func s40(p *rt.TParser) (any, bool) {
 	var v, v8, bv any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 35 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(35, false)) && p.Depth <= p.MaxDepth {
@@ -10042,11 +9897,9 @@ L3:
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[40], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10056,7 +9909,6 @@ func s41(p *rt.TParser) (any, bool) {
 	var v, v2, bv any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit84, "#FIXED", 53, false); !ok {
 		goto fail
@@ -10068,11 +9920,9 @@ func s41(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[41], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10082,7 +9932,6 @@ func s42(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7, v9 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if v5, ok = s43(p); !ok {
 		goto L4
@@ -10111,11 +9960,9 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10125,7 +9972,6 @@ func s43(p *rt.TParser) (any, bool) {
 	var v, v20, bv any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 67 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(67, false)) && p.Depth <= p.MaxDepth {
@@ -10231,11 +10077,9 @@ L3:
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[43], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10256,7 +10100,6 @@ func i44(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit96, "NOTATION", 62, false); !ok {
 		goto fail
 	}
@@ -10351,10 +10194,8 @@ func i44(p *rt.TParser) (any, bool) {
 		}
 		v = tr59
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10375,7 +10216,6 @@ func i45(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
@@ -10464,10 +10304,8 @@ func i45(p *rt.TParser) (any, bool) {
 		}
 		v = tr60
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10477,7 +10315,6 @@ func s46(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if v5, ok = u47(p); !ok {
 		goto L4
@@ -10499,11 +10336,9 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10524,7 +10359,6 @@ func i47(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit102, "<!ENTITY", 63, false); !ok {
 		goto fail
 	}
@@ -10606,10 +10440,8 @@ L11:
 		}
 		v = tr61
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10630,7 +10462,6 @@ func i48(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit102, "<!ENTITY", 63, false); !ok {
 		goto fail
 	}
@@ -10701,10 +10532,8 @@ L9:
 		}
 		v = tr62
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10728,7 +10557,6 @@ func i49(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = k2
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
@@ -10805,10 +10633,8 @@ L4:
 		v = tr63
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -10819,7 +10645,6 @@ func s50(p *rt.TParser) (any, bool) {
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(9)
@@ -10892,7 +10717,6 @@ func s50(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[50], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -10903,7 +10727,6 @@ func s51(p *rt.TParser) (any, bool) {
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(10)
@@ -10976,7 +10799,6 @@ func s51(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[51], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -10997,7 +10819,6 @@ func i52(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit109, "<!NOTATION", 67, false); !ok {
 		goto fail
 	}
@@ -11037,10 +10858,8 @@ func i52(p *rt.TParser) (any, bool) {
 		}
 		v = tr64
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11050,7 +10869,6 @@ func s53(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if v5, ok = u20(p); !ok {
 		goto L4
@@ -11072,11 +10890,9 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11097,7 +10913,6 @@ func i54(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit46, "PUBLIC", 35, false); !ok {
 		goto fail
 	}
@@ -11132,10 +10947,8 @@ L8:
 		}
 		v = tr65
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11164,7 +10977,6 @@ func i55(p *rt.TParser) (any, bool) {
 	var x29 rt.ExpMark
 	var x31 []rt.ExpID
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60 {
 		p.Pos++
@@ -11325,11 +11137,9 @@ L21:
 		v = tr67
 	}
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11350,7 +11160,6 @@ func i56(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if v3, ok = s69(p); !ok {
 		goto fail
 	}
@@ -11372,10 +11181,8 @@ func i56(p *rt.TParser) (any, bool) {
 		}
 		v = tr68
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11399,7 +11206,6 @@ func i57(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = k2
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
@@ -11476,10 +11282,8 @@ L4:
 		v = tr69
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11490,7 +11294,6 @@ func s58(p *rt.TParser) (any, bool) {
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(12)
@@ -11563,7 +11366,6 @@ func s58(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[58], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -11574,7 +11376,6 @@ func s59(p *rt.TParser) (any, bool) {
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(13)
@@ -11647,7 +11448,6 @@ func s59(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[59], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -11660,7 +11460,6 @@ func s60(p *rt.TParser) (any, bool) {
 	var v, v6, v7, v8 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	x1, x2 = p.Pos, len(p.KidStack)
 	for {
@@ -11687,7 +11486,6 @@ func s60(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -11700,7 +11498,6 @@ func s61(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	x1 = p.Pos
 	if v5, ok = s63(p); !ok {
@@ -11724,12 +11521,10 @@ L3:
 		n.TSetFresh(false)
 	}
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11753,7 +11548,6 @@ func i62(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	x1 = p.Pos
 	p.Silent++
@@ -11825,11 +11619,9 @@ L7:
 	}
 	v = c.Finish(v)
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11840,7 +11632,6 @@ func s63(p *rt.TParser) (any, bool) {
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(14)
@@ -11961,11 +11752,9 @@ func s63(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[63], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -11986,7 +11775,6 @@ func i64(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = p.Parser.MatchLiteralLogical(lit128, "<![CDATA[", 76, false); !ok {
 		goto fail
 	}
@@ -12013,10 +11801,8 @@ func i64(p *rt.TParser) (any, bool) {
 		v = tr71
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12027,7 +11813,6 @@ func s65(p *rt.TParser) (any, bool) {
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(15)
@@ -12138,7 +11923,6 @@ func s65(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[65], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -12156,7 +11940,6 @@ func inv66(p *rt.TParser) (any, bool) {
 	var v, v2, v5, v7 any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if v5, ok = s67(p); !ok {
 		goto L4
@@ -12178,11 +11961,9 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12193,7 +11974,6 @@ func s67(p *rt.TParser) (any, bool) {
 	var ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 38 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(38, false)) && p.Depth <= p.MaxDepth {
@@ -12313,11 +12093,9 @@ L3:
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[67], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12327,7 +12105,6 @@ func s68(p *rt.TParser) (any, bool) {
 	var v, v2, bv any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 38 {
 		p.Pos++
@@ -12357,11 +12134,9 @@ func s68(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[68], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12372,7 +12147,6 @@ func s69(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -12417,11 +12191,9 @@ func s69(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[69], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12439,7 +12211,6 @@ func inv71(p *rt.TParser) (any, bool) {
 	var v, v7, bv any
 	var x2, ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(16)
@@ -12492,11 +12263,9 @@ func inv71(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[71], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12506,7 +12275,6 @@ func s74(p *rt.TParser) (any, bool) {
 	var ch rune
 	var size, x1, x2 int
 	var ok bool
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = 0
 	for {
@@ -12533,7 +12301,6 @@ func s74(p *rt.TParser) (any, bool) {
 		p.ScanEnd(45, x1, x2)
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -12544,7 +12311,6 @@ func s75(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = 0
 	for {
@@ -12574,11 +12340,9 @@ func s75(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12596,7 +12360,6 @@ func inv76(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = s74(p); !ok {
 		goto fail
 	}
@@ -12613,11 +12376,9 @@ func inv76(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12628,7 +12389,6 @@ func s77(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
@@ -12666,11 +12426,9 @@ func s77(p *rt.TParser) (any, bool) {
 		p.ScanEnd(41, x1, x2)
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12688,7 +12446,6 @@ func inv78(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if _, ok = s80(p); !ok {
 		goto L3
@@ -12705,11 +12462,9 @@ L4:
 	goto fail
 L2:
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12720,7 +12475,6 @@ func s79(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
@@ -12733,11 +12487,9 @@ func s79(p *rt.TParser) (any, bool) {
 	p.Pos += size
 	p.Units += uint64(1 + (size-1)&p.WideMask)
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12748,7 +12500,6 @@ func s80(p *rt.TParser) (any, bool) {
 	var ok bool
 	var ch rune
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 38 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(38, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 79)
@@ -12861,11 +12612,9 @@ L7:
 	goto fail
 L2:
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -12875,7 +12624,6 @@ func s81(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 38 {
 		p.Pos++
 		p.Units += 1
@@ -12898,11 +12646,9 @@ func s81(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 

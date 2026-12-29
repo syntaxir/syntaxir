@@ -749,6 +749,12 @@ op rule.freshFrame(r Rule) bool
   contract:
     // Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots.
 
+op rule.opensFrames(r Rule) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether the body of the rule may open capture frames besides that of its invocation, for a repetition or a line of an Operators Rule: a call of a rule whose body opens none has none to give back. It may hold for a rule whose body opens none.
+
 op rule.id(r Rule) int
   component rules
   cost <= 0

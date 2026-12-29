@@ -110,8 +110,8 @@ const (
 // parser's code with the parser p as the receiver of the operations, the rule's constant rule for the
 // parameter r, the call of the rule's body body for rule.body, and what the rule is as constants: rec
 // for rule.cyclic (a rule on a cycle of calls) and novalue for rule.novalue, so that the printer keeps
-// only the branches of the rule.
-func tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens string) *Target {
+// only the branches of the rule. opens is rule.opensFrames (execdata.OpensFrames).
+func tsTemplateTarget(rule, body string, rec, novalue, opens bool, mode tplMode, gens string) *Target {
 	t := *tsTarget
 	self := func(s string) string { return tsThis.ReplaceAllString(s, "p") }
 	t.Self = "p"
@@ -123,6 +123,8 @@ func tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens s
 			return strconv.FormatBool(rec)
 		case "rule.novalue":
 			return strconv.FormatBool(novalue)
+		case "rule.opensFrames":
+			return strconv.FormatBool(opens)
 		case "rule.body":
 			switch {
 			case mode == tplGen:

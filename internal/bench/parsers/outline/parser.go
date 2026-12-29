@@ -725,7 +725,7 @@ fail:
 func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e7(p, 0)
 	p.Cut = prevCut
@@ -736,14 +736,13 @@ func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r5(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e8(p, 0)
 	p.Cut = prevCut
@@ -754,7 +753,6 @@ func r5(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -1103,7 +1101,7 @@ fail:
 func q4(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e7(p, 0)
 	p.Cut = prevCut
@@ -1114,7 +1112,6 @@ func q4(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -1269,7 +1266,6 @@ func i0(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	prevEnv = p.Env
-	frames := p.FrameTop()
 	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
 		return any(0), nil
 	}) {
@@ -1310,11 +1306,9 @@ func i0(p *rt.TParser) (any, bool) {
 	}
 	v = c.Finish(v)
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1342,7 +1336,6 @@ func i1(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var x8, ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	x2, x3, x4 = p.Pos, len(p.KidStack), 0
 	for {
@@ -1421,11 +1414,9 @@ func i1(p *rt.TParser) (any, bool) {
 	}
 	v = c.Finish(v)
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1449,7 +1440,6 @@ func i2(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	p.Enter()
 	if v3, ok = s4(p); !ok {
 		goto fail
@@ -1505,11 +1495,9 @@ L12:
 		v = tr16
 	}
 	p.Depth--
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1535,7 +1523,6 @@ func i3(p *rt.TParser) (any, bool) {
 	var x4, ok bool
 	start = p.Pos
 	prevEnv = p.Env
-	frames := p.FrameTop()
 	p.Enter()
 	x1 = p.Pos
 	p.Silent++
@@ -1624,12 +1611,10 @@ L3:
 	v = c.Finish(v)
 	p.Depth--
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Depth--
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1639,7 +1624,6 @@ func s4(p *rt.TParser) (any, bool) {
 	var v, v7 any
 	var x2, ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(4)
@@ -1686,7 +1670,6 @@ func s4(p *rt.TParser) (any, bool) {
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -1697,7 +1680,6 @@ func s5(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	x3 = 0
@@ -1732,11 +1714,9 @@ func s5(p *rt.TParser) (any, bool) {
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1747,7 +1727,6 @@ func s8(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = 0
 	for {
@@ -1783,11 +1762,9 @@ func s8(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1797,7 +1774,6 @@ func s9(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 10 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(10, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
@@ -1826,11 +1802,9 @@ L5:
 	goto fail
 L2:
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 

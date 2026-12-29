@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 )
 
 // Flat and framed rules of the Node and recognizer tables, as the printer shapes them.
@@ -159,11 +160,10 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	if d.binds {
 		m.WriteString("\tprevEnv = p.Env\n")
 	}
-	// A typed body may open frames, itself or in the functions that it calls, and the call gives them back.
-	if g.typed() {
+	top, rewind := g.frameMarks(r)
+	if top != "" {
 		m.WriteString("\tframes := p.FrameTop()\n")
 	}
-	rewind := g.pick("", "\tp.RewindFrames(frames)\n")
 	m.WriteString(enterRec(r))
 	m.WriteString(d.body)
 	if d.succeed {
@@ -210,4 +210,15 @@ func (g *Generator) leanRuleText(d *flatRule) string {
 		b.WriteString("fail" + ":\nreturn nil, false\n")
 	}
 	return b.String()
+}
+
+// frameMarks returns how an invocation of the rule r that the printer writes marks the capture frames and
+// gives them back, or nothing if its body opens none (execdata.OpensFrames): the first is the start of the
+// declaration that saves the environment and the cut flag, which takes the mark too, and the second the
+// statement that rewinds to it.
+func (g *Generator) frameMarks(r *common.Rule) (top, rewind string) {
+	if !execdata.OpensFrames(g.table, r.ID) {
+		return "", ""
+	}
+	return "frames := p.FrameTop()\n\t", "\tp.RewindFrames(frames)\n"
 }
