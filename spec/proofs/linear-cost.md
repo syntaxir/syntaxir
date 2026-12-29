@@ -22591,7 +22591,9 @@ its own $A$. The [Cost View](cost-view.md#theorem-cost-view) proof and Lemma 18 
 its $C$ in the same form, and its $A$ by a constant times $K \hat{n}$: that is claim 3
 of Lemma 18 with each operation on a value counted as one step, as the
 paragraphs after [Lemma 5](cost-view.md#lemma-5-leaf-rules) there read the theorem of that
-proof.
+proof. The iterations that a resumed run of a Document reuses in rules that call
+rules are among those that $(G^{\mathrm{nil}})^\circ$ evaluates in the own cost with the
+same key, so the bound covers them too.
 
 The lemma compares no two parses. It does not show that the units of a Document parse
 are at most those of a parse of its text from scratch, which stays argued below.
