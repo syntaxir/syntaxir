@@ -97,7 +97,7 @@ func (p *Parser) NoteGuardRun(n int) {
 
 // PruneStrideRecords drops the stride records of the crossings before pos, where a stream that
 // committed at pos never parses again.
-func (p *Parser) PruneStrideRecords(pos int) { p.pruneStrideRecords(pos) }
+func (p *Parser) PruneStrideRecords(pos int) { p.pruneStrideRecords(pos, true) }
 
 // ScanHot reports whether the site keeps records for a walk that begins at the position.
 func (p *Parser) ScanHot(site int) bool { return p.skipOn() && p.RunHot(scanHotSite(site)) }

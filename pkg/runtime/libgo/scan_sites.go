@@ -20,8 +20,8 @@ type scanElems struct {
 	tvals scanSeq[any]
 }
 
-// bytes returns the bytes of the buffers of the elements.
-func (e *scanElems) bytes() uint64 { return e.nodes.bytes() + e.tvals.bytes() }
+// bytes returns the bytes of the buffers of the elements that scanHeld counts (scanSeq.bytes).
+func (e *scanElems) bytes(letGo bool) uint64 { return e.nodes.bytes(letGo) + e.tvals.bytes(letGo) }
 
 // scanExam is the examined end of the enclosing call before the walk reached ScanHotSpan
 // characters, in a Document parse.

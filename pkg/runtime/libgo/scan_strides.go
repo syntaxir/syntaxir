@@ -98,10 +98,13 @@ func (w *scanWalk) gathered(count int) int {
 // scanSeq holds the elements a[lo:] of the positions of a run that its walks covered, which end at
 // the end of the run: the element of a crossing with count characters to the end is the count-th
 // from the end. The lists of the walks share a[lo:], which is never written; a walk that starts
-// before the positions covered puts its elements in the room before lo.
+// before the positions covered puts its elements in the room before lo. held tells that the bytes of
+// a are in Parser.scanHeld: those of the buffer that a walk took off the stack (Kids) count as values
+// first, until a stream lets go of the values that it delivered.
 type scanSeq[T any] struct {
-	a  []T
-	lo int
+	a    []T
+	lo   int
+	held bool
 }
 
 // scanTake returns the list of a walk that took a record with count characters from its crossing
@@ -119,7 +122,7 @@ func scanTake[T any](p *Parser, s *scanSeq[T], own []T, count int, final func([]
 			a := make([]T, 2*need)
 			lo := len(a) - have
 			copy(a[lo:], s.a[s.lo:])
-			s.a, s.lo = a, lo
+			s.a, s.lo, s.held = a, lo, true
 			p.scanHeld += uint64(len(a)) * uint64(unsafe.Sizeof(own[0]))
 		}
 		final(own[:m])
@@ -133,8 +136,13 @@ func scanTake[T any](p *Parser, s *scanSeq[T], own []T, count int, final func([]
 	return s.a[i:len(s.a):len(s.a)]
 }
 
-// bytes returns the bytes of the buffer of the sequence.
-func (s *scanSeq[T]) bytes() uint64 {
+// bytes returns the bytes of the buffer of the sequence that scanHeld counts. With letGo the values of
+// the parse no longer count the buffer, and scanHeld does from now on.
+func (s *scanSeq[T]) bytes(letGo bool) uint64 {
+	s.held = s.held || letGo
+	if !s.held {
+		return 0
+	}
 	var e T
 	return uint64(len(s.a)) * uint64(unsafe.Sizeof(e))
 }
@@ -345,8 +353,9 @@ func (p *Parser) scanStore(site, count int) *scanRun {
 }
 
 // pruneStrideRecords drops the records of the crossings before pos, where a stream that committed
-// at pos never parses again, and recounts what the records that remain hold.
-func (p *Parser) pruneStrideRecords(pos int) {
+// at pos never parses again, and recounts what the records that remain hold. letGo tells that the
+// parse lets go of the values it built before, as a stream does and a parse from a reader does not.
+func (p *Parser) pruneStrideRecords(pos int, letGo bool) {
 	for _, t := range p.strides {
 		for off := range t {
 			if off < pos {
@@ -363,7 +372,7 @@ func (p *Parser) pruneStrideRecords(pos int) {
 		for _, r := range t {
 			if _, met := seen[r.run]; !met {
 				seen[r.run] = struct{}{}
-				n += uint64(unsafe.Sizeof(scanRun{})) + r.run.elems.bytes()
+				n += uint64(unsafe.Sizeof(scanRun{})) + r.run.elems.bytes(letGo)
 			}
 		}
 	}
