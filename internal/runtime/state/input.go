@@ -422,9 +422,14 @@ func SetStorageReport(out *valueimpl.StorageCounts) { storageReport.Store(out) }
 // (SetPeaksReport).
 var peaksReport atomic.Pointer[map[string]int]
 
-// SetPeaksReport makes the whole-input and stream invocations that end after it store in *out the most elements that
-// each of their working stacks has held, by name (stackPeaks), and a nil out stops the reports. It is a
-// hook for the tests of the memory count, with the restrictions of SetStorageReport.
+// SetPeaksReport makes the whole-input and stream invocations that end after it store in *out the high-water
+// marks (stackPeaks) of these working stacks, by name: trail, saved, created, recovered, exp (the
+// expectations), gamma (the growths), frames (the frames of dependencies), deps, looks, obsGuard, ctxs (the
+// context tables) and path (the inserted tokens). It leaves out the kids, the capture frames, the action
+// registers, the seed read log, the kept seed results and the walks. A mark is the most elements that a
+// truncation or a memory check has seen its stack hold, so under no memory limit it is what the truncations
+// recorded. A nil out stops the reports. It is a hook for the tests of the memory count, with the
+// restrictions of SetStorageReport.
 func SetPeaksReport(out *map[string]int) { peaksReport.Store(out) }
 
 // ReportPeaks stores the high-water marks of the working stacks of p for SetPeaksReport.
