@@ -1803,7 +1803,8 @@ func (d *typedDocumentState) splice(log []documentEdit) {
 		if i >= len(d.slots) {
 			break
 		}
-		for e := d.slots[i]; e != nil; e = e.next {
+		for e := d.slots[i]; e != nil; {
+			next, stays := e.next, false
 			// The entry accounts for the edits before this one first, at its slot; this one then keeps
 			// it at its position or moves it by the delta. No parse runs, so an entry without a record
 			// of edits takes one from the heap; the next parse counts it with the entry
@@ -1814,9 +1815,13 @@ func (d *typedDocumentState) splice(log []documentEdit) {
 					to += int(ed.delta)
 				}
 				if advanceTEntry(e, log) {
-					stay = append(stay, kept{e, to})
+					stay, stays = append(stay, kept{e, to}), true
 				}
 			}
+			if !stays {
+				releaseTEntry(e)
+			}
+			e = next
 		}
 		d.slots[i] = nil
 	}

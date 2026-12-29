@@ -710,8 +710,8 @@ func shareSnapshotGraph(p *state.Parser, previous *snapshotGraph, next snapshotG
 			}
 			ownedCount++
 		}
-		// This is an allocation heuristic, not a retained-heap guarantee: a
-		// pointer to one record can keep its entire old backing array alive.
+		// This is an allocation heuristic: sharing the records pays for the
+		// positions of every node only where enough of them moved.
 		if uint64(relativeCount)*uint64(unsafe.Sizeof(snapshotRecord{})) > uint64(len(next.nodes))*uint64(unsafe.Sizeof(snapshotPositionDelta{}))*4/3 {
 			for i := range matches {
 				p.Spend()
@@ -744,8 +744,6 @@ func shareSnapshotGraph(p *state.Parser, previous *snapshotGraph, next snapshotG
 		return next
 	}
 	shared := snapshotGraph{refs: make([]*snapshotRecord, len(next.nodes)), root: next.root}
-	shared.nodes = make([]snapshotRecord, ownedCount)
-	ownedAt := 0
 	needsPositions := false
 	for i := range next.nodes {
 		p.Spend()
@@ -763,8 +761,10 @@ func shareSnapshotGraph(p *state.Parser, previous *snapshotGraph, next snapshotG
 				shared.childChunks[ref] = chunks
 			}
 		} else {
-			shared.nodes[ownedAt] = next.nodes[i]
-			ref := &shared.nodes[ownedAt]
+			// Each new record is an allocation of its own: later graphs share single records, and
+			// a record in an array of them would keep the others, which later parses replace.
+			ref := new(snapshotRecord)
+			*ref = next.nodes[i]
 			shared.refs[i] = ref
 			if snapshotChildChunksEnabled && i < previous.count() {
 				if chunks := shareSnapshotChildren(p, previous, previous.at(i), ref); chunks != nil {
@@ -774,7 +774,6 @@ func shareSnapshotGraph(p *state.Parser, previous *snapshotGraph, next snapshotG
 					shared.childChunks[ref] = chunks
 				}
 			}
-			ownedAt++
 		}
 	}
 	if snapshotPositionOverlayEnabled && needsPositions {

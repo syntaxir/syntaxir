@@ -25,29 +25,50 @@ One property, fixed when a parse starts, therefore decides where its values go:
 - **A parse from scratch** (every parse outside Documents, the first parse of a Document and the first after its history
   was dropped) takes values, lists, field lists, side records, sets of expectations and typed values from chunks, and its
   texts are parts of the text. A Document keeps the values of at most one such parse for each memo table.
-- **A parse that starts with entries or run records of an earlier one** gives each of them an allocation of its own size.
+- **A parse that starts with entries or run records of an earlier one** gives each of them an allocation of its own size,
+  except the lists of a [run site](skip-run-records.md) that end at the same element (below).
   Only the code that would take a new chunk asks which kind of parse it is, so the path of a parse from scratch is the
   same.
 
 A text of a parse of the second kind is a copy. Otherwise a token would keep the text that an edit made, or the text that
 the caller inserted. A text of at most 64 bytes is copied on its own. A longer one is a part of a block of fewer than 16
-times its length, which the parse makes once, so nested values, whose texts contain one another, share their bytes; the
-blocks of one size overlap at most twice, and there are fewer than ten sizes, so a parse copies at most a constant times
-the text. The pieces and chunks of the text itself keep at most a constant times its length of the strings that edits
-inserted: the engine copies the pieces of a string of which less than a quarter is left, and generated Go gives each text
-chunk its own string.
+times its length, which the parse makes once, so nested values that one parse builds, whose texts contain one another,
+share their bytes; the blocks of one size overlap at most twice, and there are fewer than ten sizes, so a parse copies at
+most a constant times the text. Values of different parses share no text.
+
+The text itself keeps little of the strings that it came from. The engine copies the pieces of a string, the initial text
+or an inserted one, of which less than a quarter is left. In generated Go the chunks of the initial text are parts of the
+given string, and an edit gives each chunk that it makes a string of its own. Generated Go and TypeScript parse from a
+buffer that grows with the text and does not shrink with it. A drop of the history lets go of a buffer, and in Go of the
+given string, more than four times as long as the text; the next parse reads the whole text, so the copy adds only a
+constant factor to it.
 
 The storage that a Document keeps is then at most the values that its entries, runs and results reach, the values and text
 of one parse from scratch, the memo table and the log of at most 65,536 edits (24 bytes for each in the engine and 16 in
-generated Go, at most about 2 MB). The worst case, one value left in use by each edit at any places, is within it: each
-such value keeps only itself and its own parts.
+generated Go, at most about 2 MB). A value that one edit leaves in use keeps only itself and its own parts.
+
+These parts are where the bound fails today. Values nested D deep can keep up to D times what a parse from scratch builds,
+when edits change the levels one after another from the inside out, so that each level was last built, moved or captured by
+a parse of its own:
+
+- A backend that brings a reused value up to date by copying it copies everything inside it. The entry that was looked up
+  takes the copy, and the entries of the values inside keep the ones they had.
+- A text captured at each level is copied in the parse that built the level, with the texts of all levels inside it.
+- Lists of a run site that end at the same element are parts of one list within a parse, and each parse makes one of its
+  own. In the case that was measured, a rule that reads the rest of a list at each element, the walk visits every position,
+  where it drops the entries that lag more than 128 edits behind, so at most that many lists stay. Separate storage for
+  each list would be worse: one parse can build a list from every element to the end, in time and storage proportional to
+  the number of elements only because the lists share it.
+
+A change notification compares with the last snapshot. Snapshots share the records of nodes that did not change, and each
+record is an allocation of its own, so the last snapshot keeps none of the records that later parses replaced.
 
 In the engine and in the library of generated Go, one function drops the whole history, and storage that a Document gains
 belongs there. Generated Go has a memo for Node trees and one for typed values. Neither takes values from the other, and
 each decides by its own entries and runs, so a Document that has parsed both keeps the values of one parse from scratch
 for each.
 
-Within this bound the storage still rises while edits reach new places, ever more slowly, until the edit that finds a
+Outside such nests the storage still rises while edits reach new places, ever more slowly, until the edit that finds a
 full log drops the history. In a CSV text of 10,000 lines it went from 17 MB to 22 MB in the first 16,384 edits and to
 26 MB in 65,000. An entry takes a record of 24 bytes when an edit first moves it and keeps the record when it is
 reused, so there is at most one for each entry, and the values that parses build at new places come beside the chunks

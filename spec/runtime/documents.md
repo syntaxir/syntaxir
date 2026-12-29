@@ -130,9 +130,10 @@ storage, so a memory limit between their counts can end one of them and not the 
 the same.
 
 The count does not include the values that the memo entries and the repetition
-records refer to, or the texts of those values: a document keeps more than the
-count says, by at most the size of those values and texts, for which the next
-section states a bound.
+records refer to or the texts of those values, the errors and expectations of the
+entries, the text of the document, or what its change notifications keep. A
+document therefore keeps more than the count says; the next section states a bound
+for all of it.
 
 ### Retained Storage
 
@@ -144,11 +145,31 @@ that finds 65,536 edits in the log
 ([Work of a Document Parse](#work-of-a-document-parse)), the memory limit
 ([Parsing](#parsing)) and the interruption of a parse drop the history, so the
 log holds at most 65,536 edits.
-The constant depends on the grammar and the backend. The bound is in the longest
+The constant depends on the grammar and the backend, not on the text or the edits
+(not implemented for nested values, see below). The bound is in the longest
 text, not in the current one: after a deletion of most of a long text, a document
 can keep the values of its last parse from scratch until its history is dropped.
 Results that the caller keeps are outside the bound. Each stays valid and
-unchanged for as long as the caller keeps it.
+unchanged for as long as the caller keeps it. [Change
+notifications](#change-notifications) keep the last snapshot, which is within the
+bound, and the queue up to its limit with the replacement texts of its events,
+which is outside it.
+
+Until the bound is implemented for nested values, the storage can exceed it by a
+factor of up to the nesting depth D of the values. A parse from scratch builds a
+value and the values inside it with shared storage. When edits change each level
+of a nest in turn, from the inside out, with a parse after each, the entry of each
+level can keep storage of its own for everything inside that level:
+
+- a copy of the moved value, on the backends that copy a reused value that an edit
+  moved: typed values of generated Go and both forms of generated TypeScript;
+- a copy of the text, where each level has a value with its whole text, in the
+  engine and in generated Go;
+- a list of the values up to a common end, where a rule repeats the rest of a list
+  at each element and the results share one list in a parse from scratch.
+
+Edits at the innermost level alone, or at places side by side, stay within the
+bound.
 
 ### Statistics
 
@@ -794,9 +815,11 @@ the text and to the graph that they capture, which includes the values that the
 parse reused ([Snapshots](#snapshots)). An edit does its own work outside every
 parse: in proportion to its text, to the entries at the positions that it
 replaces and to its distance from the previous edit ([Reuse](#reuse)), and,
-once the text is held in pieces, a walk over the pieces, a copy of the rest of an
-inserted text of which edits removed more than three quarters and, when the number
-of the pieces passes a bound, a copy of the whole text into one piece. A backend meets the
+once the text is held in pieces, a walk over the pieces, a copy of the rest of the
+initial text or of an inserted one when edits have removed more than three quarters
+of it and, when the number of the pieces passes a bound, a copy of the whole text
+into one piece. Generated Go copies the pieces that an edit touches. A drop of the
+history can copy the text once, to let go of the storage of a longer one. A backend meets the
 bounds without moving work of a parse into the edits beyond that.
 
 Until the bounds are implemented, these bounds of

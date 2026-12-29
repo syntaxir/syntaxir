@@ -11,7 +11,8 @@ import (
 // Document keeps from earlier parses (spec/runtime/documents.md): a parse that reuses the memo of
 // the parse before counts what the Document kept, and a Document whose
 // kept bytes alone pass the limit drops them and parses from scratch, with the result and the
-// evaluations of a first parse, under the limit that a first parse passes.
+// evaluations of a first parse, under the limit that a first parse passes. The drop also lets go of the
+// room of a longer text.
 const documentMemoryScript = `import * as p from "./parser.ts";
 declare const process: { exit(code: number): never };
 function fail(why: string): never { console.log(why); return process.exit(0); }
@@ -128,6 +129,24 @@ const f = doc(small);
 const fresh = f.parse();
 if (s.memoHits !== 0 || s.resumedElements !== 0 || s.evaluated !== f.stats().evaluated) fail("the parse after the edit reused what it dropped: " + JSON.stringify(s) + ", a first parse " + JSON.stringify(f.stats()));
 if (String(after.node) !== String(fresh.node)) fail("the parse after the edit: " + after.node + ", want " + fresh.node);
+{
+  // An edit that deletes most of the text leaves the buffer its room, and dropping the history lets go of
+  // it, by a memory limit and by a drop alone alike. A text that still fills a part of it keeps it.
+  const room = (d: p.Document): number => (d as unknown as { input: { buf: { length: number } } }).input.buf.length;
+  const drop = (d: p.Document): void => (d as unknown as { memo: { clear(): void } }).memo.clear();
+  if (room(d) > 4 * small.length) fail("the memory limit left the buffer room for " + room(d) + " of " + small.length);
+  const g = doc(large);
+  if (g.edit(small.length, large.length, "") !== null) fail("edit");
+  if (room(g) < large.length) fail("the edit alone left the buffer room for " + room(g));
+  drop(g);
+  if (room(g) !== small.length || g.text() !== large.slice(0, small.length)) fail("the drop left the buffer room for " + room(g) + " of " + small.length + ": " + g.text());
+  if (g.edit(small.length, small.length, "z=1;") !== null || g.parse().error !== null || g.text() !== large.slice(0, small.length) + "z=1;") fail("the edit after the drop: " + g.text());
+  const half = doc(large);
+  if (half.edit(0, small.length, "") !== null) fail("edit");
+  const before = room(half);
+  drop(half);
+  if (room(half) !== before) fail("the drop copied a buffer that the text fills");
+}
 console.log("ok");
 `
 

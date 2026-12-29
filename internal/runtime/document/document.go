@@ -185,7 +185,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	}
 	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, Reach: d.memo.Assignments(), NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
 		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
-	if len(d.memo.Slots) != 0 || len(d.runs) != 0 {
+	if (len(d.memo.Slots) != 0 || len(d.runs) != 0) && !o.Tune.ShareChunks {
 		p.OwnValues()
 	}
 	p.Control = c

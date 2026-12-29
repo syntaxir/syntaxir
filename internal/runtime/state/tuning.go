@@ -53,6 +53,10 @@ type Tuning struct {
 	// MissingMut, when not 0, breaks the missing-token limit of a stream parse
 	// (MissingLimitPerElement).
 	MissingMut int
+	// ShareChunks makes a Document parse that starts with results of earlier parses take its values from
+	// chunks and its texts from the text, as a parse from scratch does (Parser.OwnValues), for a test
+	// that shows the storage that the Document then keeps.
+	ShareChunks bool
 	// Commits, when not nil, receives the position of each commit point that the parse marks, in
 	// order, for tests of the exact commit points. Nothing in a parse reads it.
 	Commits *[]int

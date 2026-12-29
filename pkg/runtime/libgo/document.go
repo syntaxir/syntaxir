@@ -145,6 +145,7 @@ func (d *Document) ResetHistory() { d.State.resetHistory() }
 // edit that finds the log full and for a parse whose memory limit it alone passes.
 func (d *documentState) resetHistory() {
 	d.memo, d.typedMemo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil, nil
+	d.releaseText()
 }
 
 // retainedBytes returns the bytes that a parse of either form under a memory limit starts its count
@@ -320,6 +321,7 @@ func (d *documentState) dropMemo() {
 	if d.typedMemo == nil {
 		d.edits = nil
 	}
+	d.releaseText()
 }
 
 // dropTypedMemo drops the memo of typed parses, and the edit log with it unless the memo of Node
@@ -329,6 +331,7 @@ func (d *documentState) dropTypedMemo() {
 	if len(d.memo.slots) == 0 && d.runs == nil {
 		d.edits = nil
 	}
+	d.releaseText()
 }
 
 // maxDocumentEdits bounds the edit log of a Document (documentState.edits): the edit that finds it

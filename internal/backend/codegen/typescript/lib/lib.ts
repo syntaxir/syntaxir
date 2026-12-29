@@ -1974,8 +1974,17 @@ export class DocumentMemo {
   // stamp them (DocumentParser.binding): over the life of the Document, so that no two assignments
   // whose bindings the memo's keys hold share a stamp.
   assignments = 0;
+  // text is the text of the Document, which lets go of its room when the memo is dropped: null for the
+  // memo of a parser outside a Document.
+  readonly text: DocumentText | null;
 
+  constructor(text: DocumentText | null = null) {
+    this.text = text;
+  }
+
+  // clear drops everything that the Document keeps of its earlier parses.
   clear(): void {
+    this.text?.release();
     this.slots = [];
     this.gap = 0;
     this.gapLen = 0;
@@ -2227,6 +2236,13 @@ export class DocumentText {
     this.size = m;
   }
 
+  // release lets go of a buffer more than four times as long as the text, after edits that deleted most of
+  // it: it copies the text, which the next parse reads whole anyway when the history is dropped
+  // (DocumentMemo.clear).
+  release(): void {
+    if (this.buf.length > 4 * this.size) this.buf = this.buf.slice(0, this.size);
+  }
+
   // string returns the text: in Bytes with invalid UTF-8 bytes as the surrogates U+DC80-U+DCFF
   // (documentText).
   string(): string {
@@ -2260,13 +2276,14 @@ export class DocumentBase {
   // input is the current text, as the parses read it (DocumentText).
   private readonly input: DocumentText;
   private parsing = false;
-  private readonly memo = new DocumentMemo();
+  private readonly memo: DocumentMemo;
 
   constructor(g: Grammar, start: Rule, seen: number, input: Uint8Array, defaults: ParseOptions | undefined, resolved: ResolvedParseOptions) {
     this.g = g;
     this.start = start;
     this.seen = seen;
     this.input = new DocumentText(resolved.unit, input);
+    this.memo = new DocumentMemo(this.input);
     this.defaults = defaults;
     this.unit = resolved.unit;
     this.expectations = resolved.expectations;

@@ -149,3 +149,24 @@ func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
 		t.Fatalf("after the edit: %d bytes retained, want %d", got, want)
 	}
 }
+
+// TestTypedSpliceReleasesTheEntriesItDrops keeps the entries that an edit drops, as an entry of their slab
+// that stays does, and checks that they no longer hold their values.
+func TestTypedSpliceReleasesTheEntriesItDrops(t *testing.T) {
+	d := &typedDocumentState{slots: make([]*tmemoEntry, 4)}
+	all := make([]*tmemoEntry, 4)
+	for pos := range all {
+		all[pos] = &tmemoEntry{rule: int32(pos), from: int32(pos), examined: uint32(pos + 1), end: int32(pos + 1), val: "value"}
+		d.slots[pos] = all[pos]
+	}
+	// Two entries at the first edited position, so that the splice passes a dropped one in its chain.
+	second := &tmemoEntry{rule: 9, from: 1, examined: 2, end: 2, val: "value"}
+	all[1].next = second
+	d.splice([]documentEdit{newDocumentEdit(1, 2, 0, 0)})
+	for i, e := range append(all, second) {
+		dropped := i == 1 || i == 4
+		if (e.val == nil) != dropped {
+			t.Errorf("entry %d: value %v, dropped %t", i, e.val, dropped)
+		}
+	}
+}

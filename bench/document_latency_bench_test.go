@@ -36,11 +36,12 @@ type docEdit struct {
 	text       string
 }
 
-// docSession is an open Document: edit applies a replacement and parse brings the result up to
-// date, returning the tree or the typed value.
+// docSession is an open Document: edit applies a replacement, parse brings the result up to date,
+// returning the tree or the typed value, and reset drops the history of earlier parses.
 type docSession struct {
 	edit  func(start, end int, text string) error
 	parse func() (any, error)
+	reset func()
 }
 
 // docTarget is a Document to measure: the engine on a backend or a generated parser. typed is set
@@ -74,7 +75,7 @@ var docGrammars = []docGrammar{
 			if err != nil {
 				return docSession{}, err
 			}
-			return docSession{doc.Edit, func() (any, error) { return doc.Parse() }}, nil
+			return docSession{doc.Edit, func() (any, error) { return doc.Parse() }, doc.ResetHistory}, nil
 		}}},
 		fresh: func(text string) (any, error) { return gcsv.Parse(text) },
 	},
@@ -88,14 +89,14 @@ var docGrammars = []docGrammar{
 				if err != nil {
 					return docSession{}, err
 				}
-				return docSession{doc.Edit, func() (any, error) { return doc.Parse() }}, nil
+				return docSession{doc.Edit, func() (any, error) { return doc.Parse() }, doc.ResetHistory}, nil
 			}},
 			{name: "generated-typed", typed: true, open: func(input string) (docSession, error) {
 				doc, err := gminilangtdoc.NewDocument(input)
 				if err != nil {
 					return docSession{}, err
 				}
-				return docSession{doc.Edit, func() (any, error) { return doc.ParseValue() }}, nil
+				return docSession{doc.Edit, func() (any, error) { return doc.ParseValue() }, doc.ResetHistory}, nil
 			}},
 		},
 		fresh: func(text string) (any, error) { return gminilang.Parse(text) },
@@ -154,7 +155,7 @@ func docTargets(tb testing.TB, g *docGrammar) []docTarget {
 			if err != nil {
 				return docSession{}, err
 			}
-			return docSession{doc.Edit, func() (any, error) { return doc.Parse() }}, nil
+			return docSession{doc.Edit, func() (any, error) { return doc.Parse() }, doc.ResetHistory}, nil
 		}})
 	}
 	return append(ts, g.generated...)

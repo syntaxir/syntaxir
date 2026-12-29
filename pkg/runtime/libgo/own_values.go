@@ -7,8 +7,8 @@ package libgo
 // place are replaced after the next edit. In one chunk, the first would keep the second, and the root all
 // that edits replaced since. Such a parse therefore gives each value, list, field list, side record and set
 // of expectations storage of its own, and each text a copy that holds little more than the text, so that
-// what a Document keeps is bounded by its current results and does not grow with the number of its edits
-// (docs/design/implementation/memo-entry-retirement.md).
+// a value that a Document keeps does not keep those that edits replaced. The lists of a run site that end
+// at the same element still share storage (docs/design/implementation/memo-entry-retirement.md).
 
 // ownValues is the state of a parse whose values each have storage of their own (Parser.own).
 type ownValues struct {
@@ -21,7 +21,8 @@ type ownValues struct {
 type textBlock struct{ size, index int }
 
 // ownTextMax is the length in bytes up to which a text is copied on its own. A longer one is a part of a
-// block, so that the texts of nested values, each of which holds those inside it, share their bytes. The
+// block, so that the texts of nested values that one parse builds, each of which holds those inside it,
+// share their bytes. The
 // sizes of the blocks are ownTextMax times the powers of ownTextStep.
 const (
 	ownTextMax  = 64

@@ -105,3 +105,52 @@ func TestChunksOfLongEditHaveOwnStorage(t *testing.T) {
 		}
 	}
 }
+
+// TestReleaseTextLetsGoOfALongerText deletes most of a text and drops the history, and checks that the
+// buffer, the list of the chunks and the chunks themselves then take storage in proportion to the text that
+// is left, which stays the same. An edit whose result is one chunk copies it too, so that the text of the
+// caller goes with the call.
+func TestReleaseTextLetsGoOfALongerText(t *testing.T) {
+	for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
+		for _, left := range []int{0, 5, 3000, 100_000} {
+			given := strings.Repeat("0123456789", 20_000)
+			d := testDocumentState(&Rule{Name: "main"}, given, unit)
+			within := func(s, of string) bool {
+				at, from := uintptr(unsafe.Pointer(unsafe.StringData(s))), uintptr(unsafe.Pointer(unsafe.StringData(of)))
+				return s != "" && at >= from && at < from+uintptr(len(of))
+			}
+			if _, err := d.editReuse(left, len(given), ""); err != nil {
+				t.Fatal(err)
+			}
+			if cap(d.buf) < len(given) {
+				t.Fatalf("%v, %d left: the edit alone gave up the buffer", unit, left)
+			}
+			d.resetHistory()
+			if len(d.buf) != left || d.buf == nil {
+				t.Fatalf("%v, %d left: the buffer has %d bytes, nil %t", unit, left, len(d.buf), d.buf == nil)
+			}
+			// The text of 100,000 bytes is half of the text as given and keeps the storage.
+			small := docTextSlack*left < len(given)
+			if small && (cap(d.buf) > docTextSlack*left || cap(d.chunks) > docTextSlack*len(d.chunks)) {
+				t.Errorf("%v, %d left: room for %d bytes and %d chunks, of %d", unit, left, cap(d.buf), cap(d.chunks), len(d.chunks))
+			}
+			for i, c := range d.chunks {
+				if small && within(c.s, given) {
+					t.Errorf("%v, %d left: chunk %d is a part of the text as given", unit, left, i)
+				}
+			}
+			checkDocumentText(t, d, []rune(given[:left]))
+			// The next edit works on the smaller storage.
+			inserted := strings.Repeat("x", 100)
+			if _, err := d.editReuse(left, left, inserted); err != nil {
+				t.Fatal(err)
+			}
+			checkDocumentText(t, d, []rune(given[:left]+inserted))
+			for i, c := range d.chunks {
+				if within(c.s, inserted) {
+					t.Errorf("%v, %d left: chunk %d is a part of the inserted text", unit, left, i)
+				}
+			}
+		}
+	}
+}

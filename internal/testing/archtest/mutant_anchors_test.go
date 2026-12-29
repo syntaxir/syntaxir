@@ -58,6 +58,10 @@ var migratedMutantPackages = []string{"internal/backend/codegen/golang/print"}
 // tables that mutate a copy of a library name by their base names.
 var generatedParserLibraries = []string{"pkg/runtime/libgo", "internal/backend/codegen/typescript/lib"}
 
+// typeScriptLibrary is the directory of the TypeScript library. A test of its edits applies them to the generated
+// code, which holds all files of the library, so an anchor must be one of them all.
+const typeScriptLibrary = "internal/backend/codegen/typescript/lib"
+
 const mutanttestPath = "syntaxir.dev/sxir/internal/testing/mutanttest"
 
 // anchorScan is what scanMutantAnchors found: the number of edits it checked per package directory, the
@@ -71,11 +75,13 @@ type anchorScan struct {
 // scanMutantAnchors parses every Go file under root (slash-separated paths from root; nested modules, testdata,
 // and dot directories left out), whatever its build constraints, and checks every mutanttest.Edit literal: its
 // File and Old (and Count, if given) must be constant expressions of string literals, constants of the package
-// and +, File must name a file, and Old must occur Count times (once when Count is 0) in what read returns for it.
+// and +, File must name a file, and Old must occur Count times (once when Count is 0) in what read returns for it,
+// and, for a file of the TypeScript library, nowhere in the other files of the library.
 func scanMutantAnchors(root string, read func(file string) ([]byte, error)) (anchorScan, error) {
 	scan := anchorScan{edits: map[string]int{}}
 	dirs := map[string][]string{}
 	library := map[string]bool{} // base names of the source files of the generated-parser libraries
+	var typeScript []string      // the files of the TypeScript library
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -99,6 +105,9 @@ func scanMutantAnchors(root string, read func(file string) ([]byte, error)) (anc
 		if dir, err := filepath.Rel(root, filepath.Dir(path)); err == nil && slices.Contains(generatedParserLibraries, filepath.ToSlash(dir)) &&
 			((strings.HasSuffix(n, ".go") && !strings.HasSuffix(n, "_test.go")) || strings.HasSuffix(n, ".ts")) {
 			library[n] = true
+			if filepath.ToSlash(dir) == typeScriptLibrary && strings.HasSuffix(n, ".ts") {
+				typeScript = append(typeScript, typeScriptLibrary+"/"+n)
+			}
 		}
 		return nil
 	})
@@ -178,7 +187,7 @@ func scanMutantAnchors(root string, read func(file string) ([]byte, error)) (anc
 			edits := editLiterals(f, local, kinds[f.Name.Name])
 			for _, cl := range edits {
 				scan.edits[rel]++
-				if p := checkEdit(cl, pkg, read); p != "" {
+				if p := checkEdit(cl, pkg, typeScript, read); p != "" {
 					scan.problems = append(scan.problems, fmt.Sprintf("%s: %s", fset.Position(cl.Pos()), p))
 				}
 			}
@@ -306,8 +315,9 @@ func isSelector(e ast.Expr, pkg, sel string) bool {
 	return ok && x.Name == pkg && s.Sel.Name == sel
 }
 
-// checkEdit checks one mutanttest.Edit literal and returns what is wrong with it, or "".
-func checkEdit(cl *ast.CompositeLit, consts map[string]ast.Expr, read func(string) ([]byte, error)) string {
+// checkEdit checks one mutanttest.Edit literal and returns what is wrong with it, or "". typeScript are the files of
+// the TypeScript library.
+func checkEdit(cl *ast.CompositeLit, consts map[string]ast.Expr, typeScript []string, read func(string) ([]byte, error)) string {
 	fields := map[string]ast.Expr{}
 	order := []string{"File", "Old", "New", "Count"}
 	for i, e := range cl.Elts {
@@ -346,6 +356,21 @@ func checkEdit(cl *ast.CompositeLit, consts map[string]ast.Expr, read func(strin
 	}
 	if n := strings.Count(string(src), old); n != want {
 		return fmt.Sprintf("%q occurs %d times in %s, want %d", old, n, file, want)
+	}
+	if !slices.Contains(typeScript, file) {
+		return ""
+	}
+	for _, other := range typeScript {
+		if other == file {
+			continue
+		}
+		src, err := read(other)
+		if err != nil {
+			return fmt.Sprintf("%s, which a generated parser holds with %s, cannot be read: %v", other, file, err)
+		}
+		if n := strings.Count(string(src), old); n != 0 {
+			return fmt.Sprintf("%q of the edit of %s occurs %d times in %s too, and a generated parser holds both", old, file, n, other)
+		}
 	}
 	return ""
 }
@@ -698,7 +723,7 @@ func TestMutantAnchorsCatchAStaleAnchor(t *testing.T) {
 
 // TestMutantAnchorScanRules runs the scan over a scratch tree: an edit in a long-tier file is checked whatever
 // its build tag, also through an alias, a slice or a map type of the package, anchors fold constants and +,
-// Count is honored, an anchor that is not a constant and a missing file fail, and a long-tier file (by its build
+// Count is honored, an anchor in two files of the TypeScript library, one that is not a constant and a missing file fail, and a long-tier file (by its build
 // constraint, so not one built without sxir_long) that edits a source file with strings.Replace, by its path or
 // by its base name for a library file, that declares an edit as a struct with fields old and new, or that
 // computes the path of a file in a directory of sources, is reported as unmigrated, while one doing none of these
@@ -736,6 +761,20 @@ import "strings"
 var _ = strings.Replace("src/a.go", "x", "y", 1)
 `, 0o644)
 	write(t, filepath.Join(root, "pkg", "runtime", "libgo", "lib.go"), "package libgo\n", 0o644)
+	// A generated parser holds all files of the TypeScript library, so an anchor in two of them is ambiguous.
+	write(t, filepath.Join(root, "internal", "backend", "codegen", "typescript", "lib", "a.ts"), "only();\nboth();\n", 0o644)
+	write(t, filepath.Join(root, "internal", "backend", "codegen", "typescript", "lib", "b.ts"), "both();\n", 0o644)
+	write(t, filepath.Join(root, "src", "typescript_long_test.go"), `//go:build sxir_long
+
+package src_test
+
+import mt "`+mutanttestPath+`"
+
+var typescript = []mt.Edit{
+	{File: "internal/backend/codegen/typescript/lib/a.ts", Old: "only();"},
+	{File: "internal/backend/codegen/typescript/lib/a.ts", Old: "both();"},
+}
+`, 0o644)
 	write(t, filepath.Join(root, "src", "base_long_test.go"), `//go:build sxir_long
 
 package src_test
@@ -837,8 +876,8 @@ func doc(name string) string { return "docs/" + name }
 	if err != nil {
 		t.Fatal(err)
 	}
-	if scan.edits["src"] != 10 {
-		t.Errorf("the scan checked %d edits in src, want 10", scan.edits["src"])
+	if scan.edits["src"] != 12 {
+		t.Errorf("the scan checked %d edits in src, want 12", scan.edits["src"])
 	}
 	want := []string{
 		"Old of the edit of src/a.go is not a constant string",
@@ -846,6 +885,7 @@ func doc(name string) string { return "docs/" + name }
 		`"y := 1" occurs 0 times in src/a.go, want 1`,
 		`"named anchor" occurs 0 times in src/a.go, want 1`,
 		`"stale in another file" occurs 0 times in src/a.go, want 1`,
+		`"both();" of the edit of internal/backend/codegen/typescript/lib/a.ts occurs 1 times in internal/backend/codegen/typescript/lib/b.ts too`,
 	}
 	if len(scan.problems) != len(want) {
 		t.Errorf("the scan found %d problems, want %d: %q", len(scan.problems), len(want), scan.problems)

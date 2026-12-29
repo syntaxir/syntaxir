@@ -197,7 +197,7 @@ var engineObservationMutants = []engineObservationMutant{
 		New: "    const v = !(r.memo && !this.insertsRule(r)) && !r.docMemo && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, `left recursive elements "1+2;3;" bytes=false stream closure: exit of t@0`)}},
 	{name: "typescript library control", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/trace.ts",
-		Old: "  release(): void {\n", New: "  release(): void {\n    void 0;\n"},
+		Old: "  release(): void {\n    if (this.recorders !== null)", New: "  release(): void {\n    void 0;\n    if (this.recorders !== null)"},
 		runs: []engineObservationRun{tsAgreementRun, tsOptionsRun}},
 	// The control changes nothing that the tests observe: they must pass with it, so that what makes the
 	// other mutants fail is their change, not the overlay.

@@ -1226,9 +1226,11 @@ type documentState struct {
 	// decoded input (heldBytes).
 	offsLen int
 	buf     []byte
-	text    string
-	textOK  bool
-	ascii   int
+	// given is the length of the text as given while chunks may be parts of it, and 0 after.
+	given  int
+	text   string
+	textOK bool
+	ascii  int
 	// expectations is the recording mode of the Document, fixed at its construction.
 	expectations bool
 	memo         memoTable

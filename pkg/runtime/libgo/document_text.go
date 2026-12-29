@@ -69,8 +69,40 @@ func (d *documentState) setText(text string) {
 	d.length = n
 	d.chunks = cutChunks(make([]docChunk, 0, n/docChunkTarget+1), text, 0, 0, n)
 	d.lastChunk, d.offsLen = 0, offsLen(d.chunks)
-	d.buf, d.text, d.textOK = nil, text, true
+	d.buf, d.given, d.text, d.textOK = nil, len(text), text, true
 	d.setASCII()
+}
+
+// docTextSlack is the number of times the length of the text that the storage of the text may have when
+// the history is dropped (releaseText).
+const docTextSlack = 4
+
+// releaseText lets go of storage of the text that is much larger than the text, after edits that deleted
+// most of it: the buffer, the list of the chunks and, where chunks are parts of the text as given, that text.
+// It copies at most the text, and only when the storage is more than docTextSlack times as long, so it is
+// for a drop of the history (resetHistory), after which the next parse reads the whole text anyway. Before
+// the first edit the text as given is the text.
+func (d *documentState) releaseText() {
+	if d.buf == nil {
+		return
+	}
+	size := len(d.buf)
+	if cap(d.buf) > docTextSlack*size {
+		b := make([]byte, size)
+		copy(b, d.buf)
+		d.buf = b
+	}
+	if cap(d.chunks) > docTextSlack*len(d.chunks) {
+		cs := make([]docChunk, len(d.chunks))
+		copy(cs, d.chunks)
+		d.chunks = cs
+	}
+	if d.given > docTextSlack*size {
+		for i := range d.chunks {
+			d.chunks[i].s = strings.Clone(d.chunks[i].s)
+		}
+		d.given = 0
+	}
 }
 
 // docBufSlack sets the room that the buffer keeps past the text when it grows: a 1/docBufSlack part
@@ -310,7 +342,7 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	d.text, d.textOK = "", false
 	cs := d.chunks
 	if len(cs) == 0 {
-		d.chunks = ownChunks(cutChunks(cs, replacement, 0, 0, k))
+		d.chunks = ownChunks(cutChunks(cs, joinText(replacement), 0, 0, k))
 		d.lastChunk, d.offsLen = 0, offsLen(d.chunks)
 		d.spliceBuf(0, 0, replacement)
 		d.setASCII()
@@ -324,19 +356,20 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	first, last := &cs[lo], &cs[hi]
 	sb, eb := first.byteAt(start-first.start), last.byteAt(end-last.start)
 	soff, eoff := first.off+sb, last.off+eb
-	s := first.s[:sb] + replacement + last.s[eb:]
+	before, after, prev, next := first.s[:sb], last.s[eb:], "", ""
 	at, atOff := first.start, first.off
 	count := m - n + last.start + last.n - at
 	hi++
 	if count < docChunkMin && hi-lo < len(cs) {
 		if hi < len(cs) {
-			s, count = s+cs[hi].s, count+cs[hi].n
+			next, count = cs[hi].s, count+cs[hi].n
 			hi++
 		} else {
 			lo--
-			s, count, at, atOff = cs[lo].s+s, count+cs[lo].n, cs[lo].start, cs[lo].off
+			prev, count, at, atOff = cs[lo].s, count+cs[lo].n, cs[lo].start, cs[lo].off
 		}
 	}
+	s := joinText(prev, before, replacement, after, next)
 	shift := len(replacement) - (eoff - soff)
 	for j := hi; j < len(cs); j++ {
 		cs[j].start += m - n
@@ -363,6 +396,21 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	d.spliceBuf(soff, eoff, replacement)
 	d.setASCII()
 	return soff, eoff
+}
+
+// joinText returns the texts joined, in storage of its own also when only one of them is not empty, so that a
+// chunk keeps neither the text of the caller nor the chunk that it was a part of.
+func joinText(texts ...string) string {
+	n := 0
+	for _, s := range texts {
+		n += len(s)
+	}
+	var b strings.Builder
+	b.Grow(n)
+	for _, s := range texts {
+		b.WriteString(s)
+	}
+	return b.String()
 }
 
 // ownChunks gives each of the chunks cs of one text storage of its own, if there are several, so that a
