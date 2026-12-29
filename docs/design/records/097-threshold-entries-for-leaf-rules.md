@@ -362,11 +362,10 @@ walks of the first evaluation, or takes records that its sites keep, so its step
 factor of the first.
 
 (R4′) is not claimed for a Document. There the rule is memoized at every call, as
-[Documents](../../../spec/runtime/documents.md#reuse-model) requires of every transient rule, but a lookup can miss an
-earlier result: one that another assignment of an equal string keys, and one behind many other entries of the
-position. So the evaluations from one start are not bounded by the keys. The specification keeps its reservation for
-the threshold rules of a Document that are not scan-only, until a rule for Documents settles it
-([Decisions](#decisions), decision 6).
+[Documents](../../../spec/runtime/documents.md#reuse-model) requires of every transient rule, but a lookup misses
+an earlier result that another assignment of an equal string keys. So the evaluations from one start are not
+bounded by the keys. The specification keeps its reservation for the threshold rules of a Document that are not
+scan-only, until a rule for Documents settles it ([Decisions](#decisions), decision 6).
 
 **Lemma A (Calls of a Rule That Calls No Rule).** The calls of a threshold rule at a position are the same in the
 parse with the policy and in the parse without it.
@@ -481,9 +480,9 @@ The owner decided the cases that the proof of linear cost raised afterwards:
    variables that the rule reads. No bound is promised for a threshold rule in a Document that is not scan-only, as
    before this record. The policy gives ordinary parses and streams their bound without it.
 
-   The rule for Documents is open and follows as a change of its own. Two rules of the lookups have to be settled
-   before it: how many entries of a position a lookup of a rule that only a Document memoizes reads, which today is a
-   constant, so that an entry behind them is missed; and what a comparison of two strings of a key counts.
+   The rule for Documents is open and follows as a change of its own. It has to settle first what a comparison of
+   two strings of a key counts. A lookup already finds the entry of its key however many other entries the position
+   holds, so the assignments are all that keeps an earlier result from a call.
 
    An earlier form of this decision keyed a transient threshold rule that reads string variables by the interned value
    of each string and not by the assignment that bound it, so that its evaluations from one start are bounded by the
