@@ -1054,6 +1054,9 @@ var tsTarget = &Target{
 			return fmt.Sprintf("this.invokePlainBody(%s, %s)", a[0], a[1])
 		case "rule.novalue":
 			return a[0] + ".novalue"
+		case "rule.opensFrames":
+			// The library runs the bodies of every rule; the plain functions know theirs (tsTemplateTarget).
+			return "true"
 		case "rule.body":
 			return fmt.Sprintf("%s.body(this, %s)", a[0], a[1])
 		case "rule.finish":

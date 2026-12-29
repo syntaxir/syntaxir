@@ -808,7 +808,6 @@ func s0(p *rt.TParser) (any, bool) {
 	var x2, x26 []any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.NewVals(2)[:0]
 	x3, x4 = p.Pos, len(p.KidStack)
@@ -940,11 +939,9 @@ L24:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -963,7 +960,6 @@ func inv4(p *rt.TParser) (any, bool) {
 	var x2 []any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.NewVals(1)[:0]
 	x3 = p.Pos
@@ -999,11 +995,9 @@ L7:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1013,7 +1007,6 @@ func s8(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if _, ok = u11(p); !ok {
 		goto L3
@@ -1050,11 +1043,9 @@ L4:
 	goto fail
 L2:
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1072,7 +1063,6 @@ func inv9(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if _, ok = u12(p); !ok {
 		goto L3
@@ -1124,11 +1114,9 @@ L5:
 	goto fail
 L2:
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1146,7 +1134,6 @@ func inv10(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	if _, ok = u11(p); !ok {
 		goto L3
@@ -1183,11 +1170,9 @@ L4:
 	goto fail
 L2:
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1205,7 +1190,6 @@ func inv11(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 97 {
 		p.Pos++
 		p.Units += 1
@@ -1219,11 +1203,9 @@ func inv11(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1241,7 +1223,6 @@ func inv12(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if _, ok = u11(p); !ok {
 		goto fail
 	}
@@ -1255,11 +1236,9 @@ func inv12(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1269,7 +1248,6 @@ func s13(p *rt.TParser) (any, bool) {
 	var ch rune
 	var size, x1, x2 int
 	var ok bool
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = 0
 	for {
@@ -1296,7 +1274,6 @@ func s13(p *rt.TParser) (any, bool) {
 		p.ScanEnd(1, x1, x2)
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 }
 

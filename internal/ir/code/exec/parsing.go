@@ -148,6 +148,7 @@ time: for it the operation reports false and clears the mark that says so.`})
 		{"rule.cyclic", "Reports whether the rule is on a cycle of the call graph, so that a parse that counts compute units checks them at the entry of each call of the rule."},
 		{"rule.novalue", "Reports whether the rule makes no value: its calls return the null value."},
 		{"rule.freshFrame", "Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots."},
+		{"rule.opensFrames", "Reports whether the body of the rule may open capture frames besides that of its invocation, for a repetition or a line of an Operators Rule: a call of a rule whose body opens none has none to give back. It may hold for a rule whose body opens none."},
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool}, Contract: a.doc})
 	}
