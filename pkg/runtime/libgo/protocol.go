@@ -30,7 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol127 is declared because the library implements protocol version 127. Version 127 adds the
+// Protocol132 is declared because the library implements protocol version 132. Version 132 adds the
+// interface of the fast tier of a generated typed parse (design record 092): TStartFast, which takes and
+// starts the typed host parser of a batch parse for the fast tier or reports that the exact tier must run
+// it; TFinishFast, which runs the fast tier's start function on the host, ends the parse and converts
+// its value, or reports a bail-out; and the memo doors FastLookup, FastStore and FastSkip of TParser, whose
+// entries hold values. Generated code of version 132 with a fast tier of ParseValue calls them, so it does
+// not build against the library of an earlier version.
+// Version 127 adds the
 // operations of the fast tier of Parse, which hold the position with the number of continuation bytes before it:
 // FinishFastNode, which runs the tier's start function; the memo doors with a value, FastLookupNode and
 // FastStoreNode; FastPeekValid, FastLiteralAt, FastLiteralText and FastMoved; FastAttach, which attaches captures
@@ -243,7 +250,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol127 = 127
+const Protocol132 = 132
 
 // The node representation of protocol version 122, which value/impl must serve.
 const _ = valueimpl.Protocol122
