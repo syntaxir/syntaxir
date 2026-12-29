@@ -84,7 +84,7 @@ retains drops out, and the lengths of its chains and the gap of its memo
 remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
 Lemma 12 an argument, not a proof, shows that the units
 which a Compute limit counts for a Document parse are at most those of a
-parse of the same text from scratch.
+parse of the same text from scratch, outside the case that it names.
 Lemma 14 bounds the work of the recovered errors, which $C$ does not count, by a
 constant times $C$, and Lemma 16 bounds the number of the recovered errors of an
 outcome by a constant times the input, so that listing them outside a Document
