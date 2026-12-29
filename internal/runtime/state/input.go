@@ -315,7 +315,9 @@ type scratch struct {
 	bytes []byte
 	memo  MemoTable
 	kids  []*valueimpl.Node
-	cold  []runCold
+	// held is the stack of held lists, with no list held.
+	held heldLists
+	cold []runCold
 	// frames is the capture-frame stack, with no frame taken.
 	frames frameStack
 }
@@ -340,7 +342,7 @@ func AcquirePooledParser(prog *SharedProgram) *Parser {
 	if sc == nil {
 		sc = &scratch{}
 	}
-	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], runCold: sc.cold, frameStack: sc.frames}
+	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], held: sc.held, runCold: sc.cold, frameStack: sc.frames}
 	p.Scratch = sc
 	return p
 }
@@ -360,6 +362,13 @@ func (p *Parser) ReleaseScratch() {
 	// working stacks, then the decoded input, which holds no pointers.
 	b := newKeepBudget()
 	sc.memo.Reset(&b)
+	// A parse that ended early (a limit, a failure of the parse) leaves held lists: dropping them gives up
+	// the arrays that their elements are in.
+	p.held.drop(0)
+	sc.held = heldLists{}
+	if b.keep(p.held.bytes()) {
+		sc.held = p.held
+	}
 	sc.kids = keepStack(&b, p.KidStack, ptrBytes)
 	sc.cold = nil
 	if b.keep(uint64(cap(p.runCold)) * uint64(unsafe.Sizeof(runCold{}))) {

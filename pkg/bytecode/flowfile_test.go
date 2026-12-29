@@ -134,6 +134,11 @@ func flowModule() *bytecode.Module {
 			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Min: 2, Span: 1024}},
 		{Op: bytecode.FlowScanClassCommitIf, Dst: []int{5, -1, 6, 1}, Args: []int{1, 1, 1, 1, 2},
 			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Site: 5, Span: 3}},
+		{Op: bytecode.FlowHoldKids, Dst: []int{0}, Args: []int{1, 1}},
+		{Op: bytecode.FlowSetCapture, Args: []int{0}, Imm: 0},
+		{Op: bytecode.FlowHeldLen, Dst: []int{1}},
+		{Op: bytecode.FlowDropHeld, Args: []int{1}},
+		{Op: bytecode.FlowConst, Dst: []int{0}},
 		{Op: bytecode.FlowReturn, Args: []int{0, 3}},
 	}}
 	return &bytecode.Module{
@@ -141,7 +146,7 @@ func flowModule() *bytecode.Module {
 		Classes: []bytecode.Class{{Ranges: []rune{'a', 'z'}, Expectation: 2}},
 		Rules: []bytecode.RuleInfo{
 			{Name: 0, Action: -1, NodeType: -1, OperatorsRule: -1, Where: -1},
-			{Name: 1, Action: -1, NodeType: -1, OperatorsRule: -1, Where: -1, Scope: []int{0}},
+			{Name: 1, Action: 0, NodeType: -1, OperatorsRule: -1, Where: -1, Scope: []int{0}},
 		},
 		Scopes:  [][]int{{0, 1}},
 		RunKeys: []bytecode.RunKeyInfo{{Site: 1}},
@@ -270,7 +275,7 @@ func TestFlowBodyEncoding(t *testing.T) {
 		data []byte
 		want string
 	}{
-		{"unknown operation", one(0x7f), "invalid flow operation"},
+		{"unknown operation", one(0xff), "invalid flow operation"},
 		{"constant of an unknown kind", one(byte(bytecode.FlowConst), 0, 9, 0), "invalid flow constant"},
 		{"boolean constant 2", one(byte(bytecode.FlowConst), 0, bytecode.ConstBool, 4), "invalid flow constant"},
 		{"nil constant 1", one(byte(bytecode.FlowConst), 0, bytecode.ConstNil, 2), "invalid flow constant"},
@@ -368,7 +373,7 @@ func TestFlowBodyValidation(t *testing.T) {
 		{"target", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[13].Target = len(f.Code) }, "invalid jump"},
 		{"target of no jump", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[15].Target = 1 }, "invalid jump"},
 		{"arguments", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[18].Args = f.Code[18].Args[:1] }, "RETURN at 18 with 0 destinations and 1 arguments"},
-		{"operation", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[15].Op = 0x7f }, "invalid flow operation"},
+		{"operation", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[15].Op = 0xff }, "invalid flow operation"},
 		{"end", func(m *bytecode.Module, f *bytecode.Flow) { f.Code = f.Code[:17] }, "does not end with JUMP or a return"},
 		{"empty", func(m *bytecode.Module, f *bytecode.Flow) { f.Code = nil }, "does not end with JUMP or a return"},
 		{"constant", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[0].Imm = "s" }, "invalid immediate"},

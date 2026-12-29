@@ -121,6 +121,7 @@ const (
 	OpMergeRenamed      = "flow.mergeRenamed"
 	OpPushKid           = "flow.pushKid"
 	OpDropKids          = "flow.dropKids"
+	OpDropHeld          = "flow.dropHeld"
 	OpStreamStart       = "flow.streamStart"
 	OpSkipBegin         = "flow.skipBegin"
 	OpSkipVisit         = "flow.skipVisit"
@@ -147,6 +148,7 @@ const (
 	OpSetFrame          = "flow.setFrame"
 	OpRecLen            = "flow.recLen"
 	OpKidsLen           = "flow.kidsLen"
+	OpHeldLen           = "flow.heldLen"
 	OpStreamOn          = "flow.streamOn"
 	OpSkipHit           = "flow.skipHit"
 	OpRunHot            = "flow.runHot"
@@ -191,6 +193,7 @@ const (
 	OpNewBranchNode     = "flow.newBranchNode"
 	OpNewVals           = "flow.newVals"
 	OpKids              = "flow.kids"
+	OpHoldKids          = "flow.holdKids"
 	OpShapeSingle       = "flow.shapeSingle"
 	OpShapeCapture      = "flow.shapeCapture"
 	OpScopeValue        = "flow.scopeValue"
@@ -336,6 +339,8 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 		Contract: "Pushes x on the stack of gathered values. It charges nothing: the values that the parse gathers are not an item of the cost (spec/runtime/parsing.md#cost)."})
 	op(&code.Op{Name: OpDropKids, Params: []code.Param{P("base", i)}, Writes: []string{State},
 		Contract: "Truncates the stack of gathered values to base.", Requires: "base is at most the height of the stack."})
+	op(&code.Op{Name: OpDropHeld, Params: []code.Param{P("n", i)}, Writes: []string{State},
+		Contract: "Drops the held lists after the first n, and the values gathered since the first of them began. It charges nothing, and does nothing where at most n lists are held."})
 	op(&code.Op{Name: OpStreamStart, Writes: []string{State}, NoReturn: true,
 		Contract: "Begins the stream of a stream parse: the repetition that delivers its elements is about to run.",
 		Requires: "flow.streamOn holds."})
@@ -416,6 +421,7 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 
 	// Expressions.
 	op(&code.Op{Name: OpRecLen, Results: []code.Type{i}, Contract: "Returns the number of recovered errors.", Laws: []string{pure}})
+	op(&code.Op{Name: OpHeldLen, Results: []code.Type{i}, Contract: "Returns the number of held lists (flow.holdKids).", Laws: []string{pure}})
 	op(&code.Op{Name: OpKidsLen, Results: []code.Type{i}, Contract: "Returns the height of the stack of gathered values.", Laws: []string{pure}})
 	op(&code.Op{Name: OpStreamOn, Results: []code.Type{b},
 		Contract: "Reports that the invocation delivers the elements of its #stream repetition: a stream parse with a callback, at the top call of its start rule.", Laws: []string{pure}})
@@ -613,6 +619,8 @@ it returns. Any other call runs the callee in a frame that is not committed.`,
 		Contract: "Returns an empty list of values with room for the immediate."}), "the room (Room)", immOf[prim.Room]())
 	op(&code.Op{Name: OpKids, Params: []code.Param{P("base", i)}, Results: []code.Type{vals}, Writes: []string{State},
 		Contract: "Returns the list of the values gathered above base, which it removes from the stack. It charges nothing: the values that the parse gathers are not an item of the cost (spec/runtime/parsing.md#cost)."})
+	op(&code.Op{Name: OpHoldKids, Params: []code.Param{P("start", i), P("base", i)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
+		Contract: "Returns the list from start to the position of the values gathered above base, for a stack-held slot (spec/core-ir/actions.md). The values stay on the stack, and the list is a held list, which reads them there: it lasts until flow.dropHeld drops it, and no value keeps it. A function lowered for Documents has none. It charges nothing, as flow.kids."})
 	withImm(op(&code.Op{Name: OpShapeSingle, Params: []code.Param{P("x", value), P("start", i)}, Results: []code.Type{value, b}, Reads: pos, Writes: []string{State},
 		Contract: "Returns the value of x, matched from start by an expression of the shape, where it takes one element, and whether it is a single element (not used)."}),
 		"the shape (prim.Shape)", immOf[prim.Shape]())

@@ -153,9 +153,11 @@ type Parser struct {
 	Backend BackendState
 
 	// Chunks of nodes and child slices (alloc.go), and the stack that collects repetition children
-	NodeSlab  []valueimpl.Node
-	PtrSlab   []*valueimpl.Node
-	KidStack  []*valueimpl.Node
+	NodeSlab []valueimpl.Node
+	PtrSlab  []*valueimpl.Node
+	KidStack []*valueimpl.Node
+	// held holds the held lists, whose elements are on KidStack (held_lists.go).
+	held      heldLists
 	fieldSlab []valueimpl.NodeField
 	valueSlab []any
 	sideSlab  []valueimpl.Side
@@ -810,12 +812,14 @@ func (p *Parser) InvokePlain(r *Rule, min int) (*valueimpl.Node, bool) {
 }
 
 // InvokeState is the state saved during a body evaluation. Frames is the top of the capture-frame
-// stack before the call took its frame: the call gives back the frames taken since when it ends.
+// stack before the call took its frame: the call gives back the frames taken since when it ends. held
+// is the number of held lists then: the call drops those held since when it ends (DropHeld).
 type InvokeState struct {
 	f         *Frame
 	prevFrame *Frame
 	PrevEnv   *Env
 	PrevCut   bool
+	held      int32
 	Trail     int
 	Start     int
 	Frames    FrameMark
@@ -823,7 +827,7 @@ type InvokeState struct {
 
 func (p *Parser) InvokeBegin(r *Rule) InvokeState {
 	frames := p.FrameTop()
-	st := InvokeState{f: p.ScopeFrame(r.Scope), prevFrame: p.Frame, PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos, Frames: frames}
+	st := InvokeState{f: p.ScopeFrame(r.Scope), prevFrame: p.Frame, PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos, Frames: frames, held: int32(p.held.n)}
 	p.Frame, p.Cut = st.f, false
 	if r.Rec {
 		p.Enter()
@@ -842,6 +846,7 @@ func (p *Parser) InvokeEnd(r *Rule, st *InvokeState, v *valueimpl.Node, ok bool)
 		LiveFrame(st.f)
 		v = p.Finish(r, st.f, v, st.Start)
 	}
+	p.DropHeld(int(st.held))
 	// The value holds copies of the captures it keeps: every frame the call took is dead.
 	p.RewindFrames(st.Frames)
 	p.Env = st.PrevEnv

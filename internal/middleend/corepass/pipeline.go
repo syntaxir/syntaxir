@@ -31,6 +31,7 @@ const (
 	// PassOperatorDispatch selects the operators of a longest match by the next character (design
 	// record 087, mechanism C).
 	PassOperatorDispatch = "operator-dispatch"
+	PassDirectLists      = "direct-lists"
 )
 
 // CounterGuarded is the counter of guards: the alternatives that it gave a guard.
@@ -109,9 +110,40 @@ var OperatorDispatchPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	},
 })
 
-// Passes are the Core passes in the order they run: choice guards, scans, guards through trivia and
-// the dispatch tables of operators.
-var Passes = []*pipe.Pass[*core.Module, *core.Module]{GuardsPass, ScansPass, TriviaGuardsPass, OperatorDispatchPass}
+// ConcatFusion is the flag of the lowering of actions that fuses the arguments of a concat call into its
+// list (actionlower.ConcatFusion). It is registered here because direct-lists reads it too, so a
+// pipeline of the Core passes needs it without the lowering of actions.
+const ConcatFusion = "concat-fusion"
+
+// CounterHeld is the counter of direct-lists: the stack-held slots that it recorded.
+const CounterHeld = "held"
+
+// DirectListsPass records the stack-held slots of the rules (core.HeldSlots), whose lists the lowering of an
+// artifact without Documents holds on the working stack. The one read of such a slot is an argument of a
+// fused concat, so the pass records none where the arguments are not fused. It runs after the passes
+// that change the bodies of the rules.
+var DirectListsPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
+	Decl: pipe.Decl{
+		Name:       PassDirectLists,
+		Obligation: "Nothing but the elements of the list of a recorded slot is read, and only by the action that ends the rule.",
+		Counters:   []string{CounterHeld},
+		Params:     []string{ConcatFusion},
+	},
+	In: IR, Out: IR,
+	Run: func(c *pipe.Ctx[*core.Module], m *core.Module) (*core.Module, pass.PreservedSet, error) {
+		if c.Value(ConcatFusion) != 0 {
+			for _, r := range m.Rules {
+				r.Direct.Held = core.HeldSlots(r)
+				c.Count(CounterHeld, len(r.Direct.Held))
+			}
+		}
+		return m, pass.PreserveNone(), nil
+	},
+})
+
+// Passes are the Core passes in the order they run: choice guards, scans, guards through trivia, the
+// dispatch tables of operators and direct lists.
+var Passes = []*pipe.Pass[*core.Module, *core.Module]{GuardsPass, ScansPass, TriviaGuardsPass, OperatorDispatchPass, DirectListsPass}
 
 // Pipeline is the pipeline of the Core passes.
 func Pipeline() pipe.Pipeline[*core.Module, *core.Module] { return pipe.Seq(IR, Passes...) }

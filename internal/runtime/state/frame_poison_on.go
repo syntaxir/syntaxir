@@ -5,6 +5,7 @@ package state
 import (
 	"fmt"
 
+	"syntaxir.dev/sxir/internal/runtime/nodes"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -13,7 +14,8 @@ import (
 // memory count, as the default build does, but each frame it hands out is storage of its own that no
 // later frame reuses. Giving a frame back marks it dead and fills its slots with PoisonNode. Every
 // reader and writer of a frame checks it (LiveFrame), so a use after the frame was given back
-// panics, and a value read through slots kept past it is PoisonNode, which no parse builds.
+// panics, and a value read through slots kept past it is PoisonNode, which no parse builds. The
+// elements of a held list that was dropped (held_lists.go) are PoisonNode too.
 const FramePoison = true
 
 // PoisonNode fills the slots of the frames given back in the poisoning build.
@@ -48,6 +50,17 @@ func (s *frameStack) poisonRewind(from int) {
 
 func frameMisnested(m, top int) {
 	panic(fmt.Sprintf("sxir_frame_poison: frames rewound to %d above the top %d", m, top))
+}
+
+// poisonHeld fills the elements of the held list l, which was dropped and which no later one reuses,
+// with PoisonNode.
+func poisonHeld(l *heldList) {
+	d := nodes.D(&l.node)
+	elems := make([]*valueimpl.Node, d.Len())
+	for i := range elems {
+		elems[i] = PoisonNode
+	}
+	d.SetElems(elems)
 }
 
 // LiveFrame panics when the frame f has been given back, or holds a value of one given back.

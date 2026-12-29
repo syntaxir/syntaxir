@@ -17,7 +17,7 @@ func TestPipelineIsValid(t *testing.T) {
 	if _, _, err := Run(&core.Module{}, RunOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{PassGuards, PassScans, PassTriviaGuards, PassOperatorDispatch}
+	want := []string{PassGuards, PassScans, PassTriviaGuards, PassOperatorDispatch, PassDirectLists}
 	if got := Names(); !slices.Equal(got, want) {
 		t.Fatalf("passes %v, want %v", got, want)
 	}
@@ -38,6 +38,11 @@ func TestPipelineAppliesByFlag(t *testing.T) {
 		}
 		return s
 	}
+	// direct-lists is off by default.
+	on, err := pass.Settings{}.With(PassDirectLists, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
 		name string
 		opt  pass.Settings
@@ -48,6 +53,7 @@ func TestPipelineAppliesByFlag(t *testing.T) {
 		{"without scans", off(PassScans), []string{PassGuards, PassTriviaGuards, PassOperatorDispatch}},
 		{"without trivia guards", off(PassTriviaGuards), []string{PassGuards, PassScans, PassOperatorDispatch}},
 		{"without operator dispatch", off(PassOperatorDispatch), []string{PassGuards, PassScans, PassTriviaGuards}},
+		{"with direct lists", on, append(slices.Clone(all), PassDirectLists)},
 		{"nothing", off(PassGuards, PassScans, PassTriviaGuards, PassOperatorDispatch), nil},
 	}
 	for _, c := range cases {

@@ -1,0 +1,57 @@
+<!-- generated:facts -->
+# A370: Direct List Building
+
+- **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
+- **Path scope**: Repetitions whose elements the final concat of an action reads
+- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `direct-lists` | setting (pass) | off | speed off, memory off, size off | experiment | closure, recursive VM, iterative VM | [238](../logs/238-the-direct-lists-setting.md) |
+<!-- /generated:facts -->
+
+The action `concat(list($first), map($rest, (e) => e.$r))` reads the list of a repetition only to put its elements into
+another list. As written, the repetition gathers its elements on the working stack, copies them into a list with a node of
+its own, and the action copies them again. With the setting, the elements stay on the stack until the rule ends, and the
+action copies them once.
+
+## Mechanism and Invariants
+
+An analysis of the rules finds the captures whose list is read once, by the action that ends the rule, and only for its
+elements ([Direct Lists](../../../spec/core-ir/actions.md)). At the end of the loop of such a capture, the parser takes a
+list node of its own and gives it the part of the stack as its elements. The capture holds that node, so an action reads
+it as any other list.
+
+- The node and its elements end with the call of the rule. The conditions of the analysis leave no reader that could keep
+  them: no value, memo entry, error or event has them. Loading a bytecode module checks the same of its instructions.
+- The lists held at once form a stack beside the working stack. The end of a call drops the lists held since it began, and a
+  backtracking point those held since it was entered. A recursive rule holds a node for each list at each depth.
+- When the working stack moves to a larger array, a held list keeps reading the array it was made on until it is dropped.
+- A reader takes the elements without room behind them, so an append copies them and writes nothing over the stack.
+
+## Scope
+
+The closure engine and both VMs, in parses outside Documents. A Document keeps the list of a repetition for its reuse. A
+parse that observes the calls of rules, a hot walk of a repetition that shares its list with the walks before it, and a
+repetition that a scan site records keep their lists.
+
+The setting acts only where `concat-fusion` does: without it, the concat reads a list of each argument.
+
+## Controls and Measurements
+
+`direct-lists` is off in every profile until its effect is measured. Results, errors and compute units are the same with
+and without it. A parse counts less memory by the dropped lists, so a parse that a `Memory` limit ends can succeed with the
+setting.
+
+## Evidence and Implementation
+
+Evidence records: [238](../logs/238-the-direct-lists-setting.md).
+
+Packages: `internal/ir/core` (the analysis), `internal/middleend/corepass` (the pass), `internal/middleend/flowlower` and
+`internal/backend/closure` (the loops) and `internal/runtime/state` (the held lists).
+
+Related mechanisms: [E060](E060-concat-input-fusion.md), [A350](A350-direct-list-fields.md).
+
+Related designs: [design record 101](../../design/records/101-per-rule-printed-node-constructors.md).
+
+[Optimization Catalog](../README.md)

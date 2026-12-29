@@ -1251,13 +1251,22 @@ func validateFlows(m *Module) error {
 			if err := validateFlow(m, len(r.Scope), fs.m[rule], ruleEnd(r)); err != nil {
 				return fmt.Errorf("%s of rule %s: %w", fs.what, m.Strings[r.Name], err)
 			}
+			// A held list is read by the action of its rule only, and a Document keeps every list of a
+			// repetition.
+			if fs.m[rule].holds() && (m.Document || r.Action < 0 || r.OperatorsRule >= 0) {
+				return fmt.Errorf("%s of rule %s holds a list that no action of the rule takes", fs.what, m.Strings[r.Name])
+			}
 		}
 	}
-	// A line runs in the frame of its scope, and a skip in a frame without slots.
+	// A line runs in the frame of its scope, and a skip in a frame without slots. Neither holds a list,
+	// which would stay held until the rule ends.
 	for i, p := range m.OperatorsRules {
 		if p.SkipFlow != nil {
 			if err := validateFlow(m, 0, p.SkipFlow, markEnd{}); err != nil {
 				return fmt.Errorf("flow body of the skip of Operators Rule %d: %w", i, err)
+			}
+			if p.SkipFlow.holds() {
+				return fmt.Errorf("flow body of the skip of Operators Rule %d holds a list", i)
 			}
 		}
 		lines := slices.Clone(p.Operands)
@@ -1282,6 +1291,9 @@ func validateFlows(m *Module) error {
 			}
 			if err := validateFlow(m, len(l.Scope), l.Flow, end); err != nil {
 				return fmt.Errorf("flow body of line %d of Operators Rule %d: %w", j, i, err)
+			}
+			if l.Flow.holds() {
+				return fmt.Errorf("flow body of line %d of Operators Rule %d holds a list", j, i)
 			}
 		}
 	}
@@ -1349,6 +1361,9 @@ func validateFlow(m *Module, slots int, f *Flow, end markEnd) error {
 	}
 	if pc, ok := f.UnheldRelease(); ok {
 		return fmt.Errorf("%v at %d releases a register that no ANCHOR wrote", f.Code[pc].Op, pc)
+	}
+	if _, pc, ok := f.HeldSlots(); !ok {
+		return fmt.Errorf("%v at %d reads a held list", f.Code[pc].Op, pc)
 	}
 	if pc, ok := f.UnboundedCycle(); ok {
 		return fmt.Errorf("%v at %d is on a cycle that no step bounds", f.Code[pc].Op, pc)

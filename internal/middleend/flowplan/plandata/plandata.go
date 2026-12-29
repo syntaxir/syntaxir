@@ -88,6 +88,9 @@ type TableConfig struct {
 	// Inserts lowers the #missing sites with their insertions (lowerdata.Options.Inserts), for a
 	// module that parses inserting missing tokens run; without it they lower as their literals.
 	Inserts bool
+	// Held holds the lists of stack-held captures on the working stack (lowerdata.Options.Held), for a
+	// table that serves no Document and no observed parse.
+	Held bool
 }
 
 // TableIR is the Core IR of a Node or recognizer table after its Core passes, the options that

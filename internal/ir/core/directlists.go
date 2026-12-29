@@ -67,6 +67,53 @@ func HeldSlots(r *Rule) []int {
 	return held
 }
 
+// HeldRepeats returns the repetitions of the body of the rule r whose loop leaves its elements on the
+// working stack in a lowering that uses the direct lists of r: the bodies of the captures of its
+// recorded stack-held slots (DirectLists.Held) whose value is the list of the repetition. A scan site
+// is none of them: its walk ends with a list that the records of the site share.
+func HeldRepeats(r *Rule) map[*Repeat]bool {
+	if len(r.Direct.Held) == 0 {
+		return nil
+	}
+	held := map[*Repeat]bool{}
+	var visit func(n Node)
+	visit = func(n Node) {
+		switch x := n.(type) {
+		case nil, *Nest:
+			return
+		case *Repeat:
+			if x.Scope != nil {
+				return
+			}
+		case *Capture:
+			if rep, ok := x.Body.(*Repeat); ok && slices.Contains(r.Direct.Held, x.Slot) && rep.ScanSite == 0 {
+				if sh := rep.Attrs().Shape; sh.Mode == SinglePass && !sh.Elems {
+					held[rep] = true
+				}
+				return
+			}
+		}
+		eachChild(n, visit)
+	}
+	visit(r.Body)
+	return held
+}
+
+// HoldsList reports whether n contains one of the repetitions held (HeldRepeats): a backtracking point
+// around n then drops the list that n held before it failed.
+func HoldsList(n Node, held map[*Repeat]bool) bool {
+	if len(held) == 0 {
+		return false
+	}
+	found := false
+	Walk(n, func(n Node) {
+		if r, ok := n.(*Repeat); ok && held[r] {
+			found = true
+		}
+	})
+	return found
+}
+
 // heldReads returns the slots that the action t reads, outside every lambda, where a stack-held slot
 // may be read: as the list of a map that is a part of a fusable concat.
 func heldReads(t ActionExpr) map[int]bool {

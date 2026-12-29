@@ -53,6 +53,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A320](mechanisms/A320-struct-literal-field-lowering.md) | Struct-Literal Field Lowering | Fields of struct literals in action programs | ✓ | ✓ | ✓ | — | — | — | — | `fused-fields` |
 | [A350](mechanisms/A350-direct-list-fields.md) | Direct List Fields | List fields of the final struct literals of typed Go actions | — | — | — | — | — | ✓ | — | `go-list-fields` |
 | [A360](mechanisms/A360-typed-value-registers.md) | Typed Value Registers | Values of struct types and string nodes in the rules of the typed table | — | — | — | — | — | Partial | — | `typed-lowering` |
+| [A370](mechanisms/A370-direct-list-building.md) | Direct List Building | Repetitions whose elements the final concat of an action reads | Partial | Partial | Partial | — | — | — | — | `direct-lists` |
 | [E060](mechanisms/E060-concat-input-fusion.md) | Concat Input Fusion | Eligible inputs of concat | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `concat-fusion` |
 | [G010](mechanisms/G010-generated-helper-sharing.md) | Generated Helper Sharing | Generated parsers with exactly equal bodies | — | — | — | Partial | Partial | Partial | Partial | `method-sharing` |
 | [G020](mechanisms/G020-lazy-backend-preparation.md) | Lazy Backend Preparation | The engine's recognizer and VM setup on first use | Partial | Partial | Partial | — | — | — | — | none yet |
@@ -128,6 +129,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `empty-scopes` | A270 | build | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [161](logs/161-the-empty-scopes-setting.md) |
 | `operator-terminals` | M190 | build | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, typed Go, TypeScript | [170](logs/170-the-operator-terminals-setting.md) |
 | `plain-calls` | M050 | build | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [153](logs/153-the-plain-calls-setting.md) |
+| `direct-lists` | A370 | pass | experiment | closure, recursive VM, iterative VM | [238](logs/238-the-direct-lists-setting.md) |
 | `dispatch` | M010 | pass | adopted (speed, memory, size) | recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [141](logs/141-dispatch-of-kept-guards.md) |
 | `guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `operator-dispatch` | M220 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [230](logs/230-the-operator-dispatch-setting.md) |

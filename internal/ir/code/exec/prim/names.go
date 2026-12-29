@@ -29,6 +29,7 @@ const (
 	OpMergeRenamed      = "runtime.mergeRenamed"
 	OpPushKid           = "runtime.pushKid"
 	OpDropKids          = "runtime.dropKids"
+	OpDropHeld          = "runtime.dropHeld"
 	OpStreamStart       = "runtime.streamStart"
 	OpSkipBegin         = "runtime.skipBegin"
 	OpSkipVisit         = "runtime.skipVisit"
@@ -55,6 +56,7 @@ const (
 	OpSetFrame          = "runtime.setFrame"
 	OpRecLen            = "runtime.recLen"
 	OpKidsLen           = "runtime.kidsLen"
+	OpHeldLen           = "runtime.heldLen"
 	OpStreamOn          = "runtime.streamOn"
 	OpSkipHit           = "runtime.skipHit"
 	OpRunHot            = "runtime.runHot"
@@ -99,6 +101,7 @@ const (
 	OpNewBranchNode     = "runtime.newBranchNode"
 	OpNewVals           = "runtime.newVals"
 	OpKids              = "runtime.kids"
+	OpHoldKids          = "runtime.holdKids"
 	OpShapeSingle       = "runtime.shapeSingle"
 	OpShapeCapture      = "runtime.shapeCapture"
 	OpScopeValue        = "runtime.scopeValue"
@@ -153,6 +156,7 @@ var imms = map[string]reflect.Type{
 	OpMergeRenamed:      reflect.TypeFor[ExpID](),
 	OpPushKid:           nil,
 	OpDropKids:          nil,
+	OpDropHeld:          nil,
 	OpStreamStart:       nil,
 	OpSkipBegin:         reflect.TypeFor[Site](),
 	OpSkipVisit:         nil,
@@ -179,6 +183,7 @@ var imms = map[string]reflect.Type{
 	OpSetFrame:          nil,
 	OpRecLen:            nil,
 	OpKidsLen:           nil,
+	OpHeldLen:           nil,
 	OpStreamOn:          nil,
 	OpSkipHit:           nil,
 	OpRunHot:            reflect.TypeFor[Site](),
@@ -223,6 +228,7 @@ var imms = map[string]reflect.Type{
 	OpNewBranchNode:     reflect.TypeFor[Branch](),
 	OpNewVals:           reflect.TypeFor[Room](),
 	OpKids:              nil,
+	OpHoldKids:          nil,
 	OpShapeSingle:       reflect.TypeFor[Shape](),
 	OpShapeCapture:      reflect.TypeFor[Shape](),
 	OpScopeValue:        reflect.TypeFor[Shape](),

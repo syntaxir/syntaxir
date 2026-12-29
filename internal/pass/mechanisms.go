@@ -62,6 +62,8 @@ var mechanisms = []Mechanism{
 		Scope: "List fields of the final struct literals of typed Go actions", Full: On(BackendTypedGo)},
 	{ID: "A360", Title: "Typed Value Registers", Page: "A360-typed-value-registers.md",
 		Scope: "Values of struct types and string nodes in the rules of the typed table", Partial: On(BackendTypedGo)},
+	{ID: "A370", Title: "Direct List Building", Page: "A370-direct-list-building.md",
+		Scope: "Repetitions whose elements the final concat of an action reads", Partial: Engines},
 	{ID: "E060", Title: "Concat Input Fusion", Page: "E060-concat-input-fusion.md",
 		Scope: "Eligible inputs of concat", Partial: Engines | Generated},
 	{ID: "G010", Title: "Generated Helper Sharing", Page: "G010-generated-helper-sharing.md",

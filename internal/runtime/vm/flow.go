@@ -540,6 +540,12 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			*at(vs, r[0]) = p.Kids(*at(w, r[1]))
 		case bytecode.FlowDropKids:
 			p.TruncateKids(*at(w, r[0]))
+		case bytecode.FlowHoldKids:
+			*at(n, r[0]) = p.HoldKids(*at(w, r[1]), *at(w, r[2]))
+		case bytecode.FlowHeldLen:
+			*at(w, r[0]) = p.HeldLen()
+		case bytecode.FlowDropHeld:
+			p.DropHeld(*at(w, r[0]))
 		case bytecode.FlowPushKid:
 			// As a framed body of the Go library pushes a value, uncharged.
 			p.KidStack = append(p.KidStack, *at(n, r[0]))

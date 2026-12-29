@@ -43,6 +43,10 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 	for _, cr := range m.Rules {
 		sr := b.static[cr.ID]
 		b.cur = sr
+		b.held = nil
+		if f == state.Inlined {
+			b.held = ir.HeldRepeats(cr)
+		}
 		if o, ok := cr.Body.(*ir.OperatorsRule); ok {
 			err = b.operatorsRule(sr, cr, o)
 		} else {
@@ -176,11 +180,11 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 	case *ir.Choice:
 		ms := make([]state.Matcher, len(n.Alts))
 		for i, a := range n.Alts {
-			ms[i] = b.node(a.Body)
+			ms[i] = b.dropping(a.Body, b.node(a.Body))
 		}
 		return b.choice(n.Alts, ms, want, own)
 	case *ir.Opt:
-		return b.optional(n.Body, b.node(n.Body), want, own, n.Attrs().Shape.Scope == ir.ScopeOwn)
+		return b.optional(n.Body, b.dropping(n.Body, b.node(n.Body)), want, own, n.Attrs().Shape.Scope == ir.ScopeOwn)
 	case *ir.Repeat:
 		return b.repeatNode(n, false)
 	case *ir.Stream:
@@ -251,7 +255,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		}
 		return m
 	case *ir.Recover:
-		return b.recover(n.Body, b.node(n.Body), b.node(n.Skip), want && n.Attrs().Shape.K > 0, own, n.Attrs().Shape.Scope == ir.ScopeOwn)
+		return b.recover(n.Body, b.dropping(n.Body, b.node(n.Body)), b.node(n.Skip), want && n.Attrs().Shape.K > 0, own, n.Attrs().Shape.Scope == ir.ScopeOwn)
 	case *ir.Missing:
 		return state.MissingLiteral(b.node(n.Body), n.Site, n.Lit.Text, want, own)
 	}

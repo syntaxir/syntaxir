@@ -3976,7 +3976,11 @@ the header of an object that holds pointers and is larger than 512 bytes, or
 the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted at its peak, so a reused
-frame is counted once. A stream returns the storage of the elements it has
+frame is counted once. So do the elements of a repetition that a parser keeps on
+its working stack for the action of the rule, and the nodes of such lists,
+instead of the list that the repetition has otherwise
+([Direct Lists](../core-ir/actions.md)): a parse whose parser does so can
+succeed under a `Memory` limit that it exceeds otherwise. A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
 unless a diagnostic limit keeps only the latest ones, so without one they grow

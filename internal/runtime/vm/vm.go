@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"fmt"
 	"slices"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
@@ -550,12 +551,40 @@ func (vm *Program) has(p *state.Parser, a int32, ch rune) bool {
 var _ state.BackendState = (*Machine)(nil)
 
 // LoadActions makes the programs of the action expressions of the module m, checking each (state.LoadAction). A
-// loader calls it to reject a module file whose action code is invalid.
+// loader calls it to reject a module file whose action code is invalid. An action that keeps a held list,
+// which a HOLDKIDS of the body of its rule made, is invalid (checkHeld).
 func LoadActions(m *bytecode.Module) ([]*state.ActionProgram, error) {
 	if len(m.Actions) == 0 {
 		return nil, nil
 	}
-	return state.LoadActions(m.Actions, m.Strings, len(m.Vars), moduleActionTypes(m))
+	progs, err := state.LoadActions(m.Actions, m.Strings, len(m.Vars), moduleActionTypes(m))
+	if err != nil {
+		return nil, err
+	}
+	return progs, checkHeld(m, progs)
+}
+
+// checkHeld checks that the action of each rule of m, and the predicates and bindings of its bodies, read
+// the slots that the bodies set to held lists only for the elements: a held list ends with its rule, and
+// nothing may keep it. The actions of m are progs.
+func checkHeld(m *bytecode.Module, progs []*state.ActionProgram) error {
+	for _, bodies := range []map[int]*bytecode.Flow{m.Flows, m.Streams} {
+		for i, f := range bodies {
+			slots, _, _ := f.HeldSlots()
+			if len(slots) == 0 {
+				continue
+			}
+			reads := append(f.HeldReads(), m.Rules[i].Action)
+			for _, slot := range slots {
+				for _, a := range reads {
+					if !progs[a].ReadsElems(slot) {
+						return fmt.Errorf("action %d keeps the held list of slot %d of rule %s", a, slot, m.Strings[m.Rules[i].Name])
+					}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // moduleActionTypes resolves the types that the action code of m names from its type table.

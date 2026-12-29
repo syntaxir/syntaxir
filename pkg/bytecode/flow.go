@@ -434,6 +434,15 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowHoldKids sets Dst[0] to the list from the int Args[0] to the position of the values gathered
+	// above the int Args[1], which stay on the stack: a held list, which the end of the rule
+	// drops (flow.holdKids). A module lowered for Documents has none.
+	FlowHoldKids
+	// FlowHeldLen sets Dst[0] to the number of held lists (flow.heldLen).
+	FlowHeldLen
+	// FlowDropHeld drops the held lists after the first int Args[0], with the values gathered since the
+	// first of them began (flow.dropHeld).
+	FlowDropHeld
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -659,6 +668,9 @@ var FlowShapes = [...]FlowShape{
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
+	FlowHoldKids:          {Name: "HOLDKIDS", Dst: 1, Args: 2, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, ti}},
+	FlowHeldLen:           {Name: "HELDLEN", Dst: 1, DstTypes: []FlowType{ti}},
+	FlowDropHeld:          {Name: "DROPHELD", Args: 1, ArgTypes: []FlowType{ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.

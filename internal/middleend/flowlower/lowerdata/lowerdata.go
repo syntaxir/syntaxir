@@ -155,6 +155,11 @@ type Options struct {
 	// rules as the ranges of their matches (TextRange). False, every text capture builds the value of
 	// the rule it reads (core.Capture.Of).
 	TextRanges bool
+	// Held lowers the repetitions that the stack-held slots of a rule capture (core.HeldRepeats) with
+	// their lists held on the working stack (flow.holdKids), in the framed functions of the rule, whose
+	// runtime drops them when the rule ends. It is never set with Document: a Document keeps the list of
+	// a repetition for its reuse.
+	Held bool
 	// Commits holds the commit sites of the module, its committed calls and anchors
 	// (corepass.ComputeCommits on the module that the functions are lowered from), whose operations
 	// (flow.commit, flow.minReached, flow.scanHot, flow.anchor, flow.unanchor and committed calls) the

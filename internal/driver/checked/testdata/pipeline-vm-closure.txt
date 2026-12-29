@@ -19,6 +19,7 @@ pipeline program -> []output {
                 scans
                 trivia-guards
                 operator-dispatch
+                direct-lists
               }
             }
           }
@@ -77,6 +78,7 @@ pipeline program -> []output {
                 scans
                 trivia-guards
                 operator-dispatch
+                direct-lists
               }
             }
           }

@@ -138,6 +138,9 @@ func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core
 	l.frame = true
 	l.stream = stream
 	l.top = n
+	if opts.Held {
+		l.held = core.HeldRepeats(r)
+	}
 	core.Walk(n, func(n core.Node) {
 		if _, ok := n.(*core.Cut); ok {
 			l.localCuts = true
@@ -322,6 +325,9 @@ type lowerer struct {
 	// commit points read, and anchoring the node whose anchor was emitted last (commits.go).
 	counts    map[*core.Repeat]string
 	anchoring core.Node
+	// held holds the repetitions of the rule whose lists the function holds on the working stack
+	// (lowerdata.Options.Held).
+	held map[*core.Repeat]bool
 }
 
 // carry is a captured expression being lowered whose value is the tuple of its elements, which
@@ -643,6 +649,8 @@ type mark struct {
 	missing string
 	saves   [][2]string // capture variable, saved value
 	state   string
+	// held is the number of held lists, saved where the code after the mark may hold one.
+	held string
 }
 
 // at is the position of the mark.
@@ -666,6 +674,10 @@ func (l *lowerer) mark(s *scope, n core.Node, saves bool) mark {
 			}
 		})
 		l.set(m.state, call(flow.OpMarkState, st))
+		if core.HoldsList(n, l.held) {
+			m.held = l.decl("x", prim.TypeInt)
+			l.set(m.held, call(flow.OpHeldLen, nil))
+		}
 		if saves {
 			l.saveCarried(&m, s, eff.Slots)
 		}
@@ -719,6 +731,9 @@ func (l *lowerer) saveCarried(m *mark, s *scope, slots []int) {
 // reset restores the state saved by m.
 func (l *lowerer) reset(m mark) {
 	if m.state != "" {
+		if m.held != "" {
+			l.emit(do(flow.OpDropHeld, nil, use(m.held)))
+		}
 		l.emit(do(flow.OpReset, nil, use(m.state)))
 		for _, kv := range m.saves {
 			l.set(kv[0], use(kv[1]))
@@ -1412,13 +1427,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 		return null()
 	}
 	list := l.decl("v", prim.TypeValue)
-	run.end(l, func(hot bool) {
-		var kids code.Expr = call(flow.OpKids, nil, use(base))
-		if hot {
-			kids = call(flow.OpSkipKids, nil)
-		}
-		l.set(list, l.branch(true, n.Attrs().Own, use(start), kids))
-	})
+	run.end(l, l.walkList(n, list, start, base))
 	return use(list)
 }
 
@@ -2255,14 +2264,25 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		return null()
 	}
 	list := l.decl("v", prim.TypeValue)
-	run.end(l, func(hot bool) {
-		var kids code.Expr = call(flow.OpKids, nil, use(base))
-		if hot {
-			kids = call(flow.OpSkipKids, nil)
-		}
-		l.set(list, l.branch(true, n.Attrs().Own, use(start), kids))
-	})
+	run.end(l, l.walkList(n, list, start, base))
 	return use(list)
+}
+
+// walkList is the end of the list of the walk of the repetition n, which the run site of the repetition ends
+// (runSite.end): the list of the values of a hot walk (flow.skipKids) or of a plain one, its values from base
+// (flow.kids), or, for a plain walk in a function that holds the list, the held list of the values above base,
+// which stay on the stack (flow.holdKids).
+func (l *lowerer) walkList(n *core.Repeat, list string, start, base string) func(hot bool) {
+	return func(hot bool) {
+		switch {
+		case hot:
+			l.set(list, l.branch(true, n.Attrs().Own, use(start), call(flow.OpSkipKids, nil)))
+		case l.held[n]:
+			l.set(list, call(flow.OpHoldKids, nil, use(start), use(base)))
+		default:
+			l.set(list, l.branch(true, n.Attrs().Own, use(start), call(flow.OpKids, nil, use(base))))
+		}
+	}
 }
 
 // slotOf returns the index of the slot name among slots.

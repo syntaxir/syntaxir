@@ -1,0 +1,56 @@
+package codegentest
+
+import "strings"
+
+// HeldListCases returns grammars whose actions read the list of a repetition only as the list of a map
+// that is an argument of a fused concat, so that the setting direct-lists holds the elements on the
+// working stack until the rule ends (core.HeldSlots). They hold lists in rules that call themselves,
+// under backtracking points that fail after the loop, beside other loops, in a rule that recovers, in a
+// left-recursive rule and under an action that fails. The inputs match, fail at each place that leaves a list
+// held, and hold empty lists and lists longer than the stack begins with.
+func HeldListCases() []Case {
+	long := "a" + strings.Repeat(",b", 300)
+	return []Case{
+		{Name: "held lists", Src: `rule main = l:list $$ => $l
+rule list = "(" first:item rest:(-"," r:item)* ")" => concat(list($first), map($rest, (e) => e.$r))
+rule item = list / [a-z]
+`, Inputs: []string{"", "(a)", "(a,b)", "(a,b,(c,d,(e),f),g)", "((((a,b),c),d),e)", "(a,b", "(a,b,)", "(a,(b,c),(d,e", "(a,(b,c),(d,e)x", "(" + long + ")",
+			"(a,b,(" + long + "),c)", strings.Repeat("(a,b,", 40) + "(c)" + strings.Repeat(",d)", 40), "(a,b)\xff"}},
+		{Name: "held lists that backtrack", Src: `rule main = (l:line ";")* $$
+rule line = "<" (xs:item* "!" / xs:item* "?" ys:pair* "." / xs:(item item)* "#") (zs:item* ":")? tail? => concat(map($xs, (x) => x), map($zs, (z) => list(z)), map($ys, (y) => y.$b))
+rule pair = "," b:item
+rule tail = item* "%"
+rule item = [a-z]
+`, Inputs: []string{"", "<!;", "<ab!;", "<ab?.;", "<ab?,c,d.;", "<ab?,c,d;", "<abcd#;", "<abc#;", "<ab!cd:;", "<ab!cd;", "<ab!cd%;", "<ab!cd:ef%;", "<ab?,c.de:;<x!;<y#;", "<ab", "<ab!cd:;<" + strings.Repeat("ab", 200) + "#c:;"}},
+		{Name: "held lists beside loops", Src: `rule main = (b:block)* $$
+rule block = "[" xs:item* "|" ys:(block / item)* "|" zs:(-"," z:block)* "]" ws => concat(map($zs, (e) => e.$z), map($xs, (x) => text(x)), list(len($ys)))
+rule item = [a-z]
+rule ws = [ ]*
+`, Inputs: []string{"", "[||]", "[ab|c|]", "[ab|c[d|e|]f|]", "[a|[b|[c|d|]|]|,[e||],[f|g|,[h||]]]", "[a|b|,[c|d|]", "[ab|cd|,x]", "[a||] [b||,[c||]]  "}},
+		{Name: "held lists beside predicates", Src: `rule main = xs:(r:item {text($r) != "z"} -",")* "." $$ => concat(map($xs, (x) => x.$r))
+rule item = [a-z]
+`, Inputs: []string{".", "a,b,.", "a,z,.", "a,b,", "z,."}},
+		{Name: "held lists that recover", Src: `rule main = (s:stmt)* $$
+rule stmt = set / "=" line
+rule set = "{" xs:(i:(item #recover(skip=[0-9]+)) -",")* "}" => concat(map($xs, (x) => x.$i))
+rule line = (xs:(-"." r:item)* ";") #recover(skip=(![;] .)* ";") => concat(map($xs, (x) => x.$r))
+rule item = [a-z]
+`, Inputs: []string{"", "{}", "{a,b,}", "{a,12,b,}", "{1,2,}{a,}", "{a,b}", "=;", "=.a.b;", "=.a.b!;", "=.a.b!;=.c;{1,}", "=.a.b!"}},
+		{Name: "held lists of a left-recursive rule", Src: `rule main = e:sum $$ => $e
+rule sum = l:sum "+" xs:item* "." / i:item => concat(list($l), list($i), map($xs, (x) => x))
+rule item = [a-z] / group
+rule group = "(" s:sum ")" => $s
+`, Inputs: []string{"a", "a+.", "a+bc.", "a+bc.+d.+ef.", "a+b(c+de.)f.+g.", "a+bc", "a+bc.+de", "a+(b+c.", ""}},
+		HeldListsThatFail(),
+	}
+}
+
+// HeldListsThatFail is the case of HeldListCases whose action fails after a map has made some of its
+// elements. The corpus of the optimizations leaves it out: concat-fusion counts other units for such a map
+// than the build without it.
+func HeldListsThatFail() Case {
+	return Case{Name: "held lists under an action that fails", Src: `rule main = (l:line)* $$
+rule line = xs:(w:word -",")* ys:(-"=" w:word)* ";" => concat(map($xs, (x) => 100 / len(x.$w)), map($ys, (y) => len(y.$w)))
+rule word = [a-z]*
+`, Inputs: []string{"", ";", "a,bb,;", "a,bb,=ccc=;", "a,,bb,;", ",;", "a,;b,;,;", "a,bb,", "=a=b;a,=;"}}
+}

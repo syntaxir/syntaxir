@@ -34,6 +34,7 @@ or a suffix copy, and nothing else.
 | `flow.mergeRenamed` | far int, exps expids |  | `expid` | Merges the expectations exps, recorded at far, into the enclosing scope, renamed to the expectation of the immediate (@diagnostic). |
 | `flow.pushKid` | x value |  |  | Pushes x on the stack of gathered values. |
 | `flow.dropKids` | base int |  |  | Truncates the stack of gathered values to base. |
+| `flow.dropHeld` | n int |  |  | Drops the held lists after the first n, and the values gathered since the first of them began. It charges nothing, and does nothing where at most n lists are held. |
 | `flow.streamStart` |  |  |  | Begins the stream of a stream parse: the repetition that delivers its elements is about to run. |
 | `flow.skipBegin` |  |  | `site` | Begins a walk of the skip-run site at the position: the iterations that follow are its visits, until flow.skipEnd. |
 | `flow.runBegin` |  |  | `runwalk` | Begins a walk of the hot run site at the position, as flow.skipBegin does for a skip-run site, until flow.skipEnd or flow.skipKids. With Build its iterations have values, which flow.skipValue adds and flow.skipKids gathers in a list; with KeyEnv its records are kept for the position and the values of the variables of the site's key, otherwise for the position alone. |
@@ -60,6 +61,7 @@ or a suffix copy, and nothing else.
 | `flow.setFrame` | f frame |  |  | Makes f the current capture frame. |
 | `flow.recLen` |  | int |  | Returns the number of recovered errors. |
 | `flow.kidsLen` |  | int |  | Returns the height of the stack of gathered values. |
+| `flow.heldLen` |  | int |  | Returns the number of held lists (flow.holdKids). |
 | `flow.streamOn` |  | bool |  | Reports that the invocation delivers the elements of its #stream repetition: a stream parse with a callback, at the top call of its start rule. |
 | `flow.skipHit` |  | bool |  | Ends the iteration of the walk before, if any, and reports whether the walk has a record of the position for its key; it then takes the rest of the walk from the record, which moves the position to its end, records the recorded expectations again and binds the variables that the element of a keyed run site binds, and the walk stops. A walk begun with Build takes no record without values. |
 | `flow.runHot` |  | bool | `site` | Reports whether the walks of the run site keep records, separately inside and outside lookaheads; a walk of a site that is not hot is an ordinary repetition, which flow.runWalked ends. Testing whether the site is hot is free ([Run Sites](../runtime/parsing.md#run-sites)). |
@@ -104,6 +106,7 @@ or a suffix copy, and nothing else.
 | `flow.newBranchNode` | start int, kids vals | value | `branch` | Returns a branch of the Node runtime from start to the position: a sequence, or with List a list, of the children kids. |
 | `flow.newVals` |  | vals | `room` | Returns an empty list of values with room for the immediate. |
 | `flow.kids` | base int | vals |  | Returns the list of the values gathered above base, which it removes from the stack. |
+| `flow.holdKids` | start int, base int | value |  | Returns the list from start to the position of the values gathered above base, for a stack-held slot ([Direct Lists](../core-ir/actions.md)). The values stay on the stack, and the list is a held list, which reads them there: it lasts until flow.dropHeld drops it, and no value keeps it. A function lowered for Documents has none. It charges nothing, as flow.kids. |
 | `flow.shapeSingle` | x value, start int | value, bool | `shape` | Returns the value of x, matched from start by an expression of the shape, where it takes one element, and whether it is a single element (not used). |
 | `flow.shapeCapture` | x value, start int | value | `shape` | Returns the value of x, matched from start by an expression of the shape, where it is captured. |
 | `flow.scopeValue` | x value, start int | value | `shape` | Returns the value of a scope whose body, of the shape, matched x from start, building a tuple for it if the shape needs one. |

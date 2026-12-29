@@ -13,5 +13,8 @@ func (s *frameStack) poisonPush(int, int) *Frame { return nil }
 func (s *frameStack) poisonRewind(int)           {}
 func frameMisnested(int, int)                    {}
 
+// poisonHeld poisons, in the poisoning build, the held list l, which was dropped.
+func poisonHeld(*heldList) {}
+
 // LiveFrame checks, in the poisoning build, that the frame f has not been given back.
 func LiveFrame(*Frame) {}

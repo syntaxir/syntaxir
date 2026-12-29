@@ -263,6 +263,15 @@ func init() {
 		{Op: flowpkg.OpDropKids, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowDropKids, c, dst, nil)
 		}},
+		{Op: flowpkg.OpHoldKids, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowHoldKids, c, dst, nil)
+		}},
+		{Op: flowpkg.OpHeldLen, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowHeldLen, c, dst, nil)
+		}},
+		{Op: flowpkg.OpDropHeld, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowDropHeld, c, dst, nil)
+		}},
 		{Op: flowpkg.OpPushKid, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowPushKid, c, dst, nil)
 		}},

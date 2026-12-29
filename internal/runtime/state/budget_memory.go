@@ -80,6 +80,7 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	p.peaks, p.actionExprs.peaks = stackPeaks{}, actionPeaks{}
 	if p.Scratch != nil {
 		p.KidStack = nil
+		p.held = heldLists{}
 		p.frameStack = frameStack{}
 	}
 	p.frameStack.peakFrames, p.frameStack.peakSlots = p.frameStack.top.frames, p.frameStack.top.slots
@@ -118,7 +119,7 @@ func (p *Parser) heldBytes() uint64 {
 		n += uint64(p.Reader.Size())
 	}
 	k := &p.peaks
-	n += notePeak(&k.kids, p.KidStack)*ptrBytes + p.actionExprs.bytes() + p.frameStack.peakBytes()
+	n += notePeak(&k.kids, p.KidStack)*ptrBytes + p.held.bytes() + p.actionExprs.bytes() + p.frameStack.peakBytes()
 	n += notePeak(&k.trail, p.Trail)*uint64(unsafe.Sizeof(Undo{})) + notePeak(&k.recovered, p.Recovered)*recEntryBytes
 	n += notePeak(&k.created, p.Created)*ptrBytes + notePeak(&k.exp, p.Exp)*expIDBytes
 	n += notePeak(&k.saved, p.Saved) * ptrBytes

@@ -29,6 +29,9 @@ type Builder struct {
 	fusedFields bool
 	// family is the rule set being built, which decides how the call sites call plain rules.
 	family state.Family
+	// held holds the repetitions of the rule being built whose lists it holds on the working stack
+	// (core.HeldRepeats). Only the inlined family, which runs no Document, holds any.
+	held map[*ir.Repeat]bool
 	// static holds the static rules of the program, by ID: the rules and then their twins.
 	static []*program.Rule
 	// rules holds the rules the parser runs, by ID (staticRule.ID). They are made when a body or a
@@ -251,6 +254,22 @@ func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build, own
 		nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), flags)
 		nd.InitElems(kids)
 		return p.NewNode(nd), true
+	}
+}
+
+// dropping returns m, the matcher of n, which a backtracking point runs, dropping the lists that n held
+// before it failed, if n may hold one.
+func (b *Builder) dropping(n ir.Node, m state.Matcher) state.Matcher {
+	if !ir.HoldsList(n, b.held) {
+		return m
+	}
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
+		held := p.HeldLen()
+		v, ok := m(p)
+		if !ok {
+			p.DropHeld(held)
+		}
+		return v, ok
 	}
 }
 
@@ -877,7 +896,7 @@ func (b *Builder) runRepeat(min int, m state.Matcher, elemValue func(*state.Pars
 }
 
 func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope, ownScope, build, own, stream bool) state.Matcher {
-	min, max, site, shiftable, seeded, in, run := n.Min, n.Max, n.Resume, n.Shiftable, n.Seeded, b.cur, n.Run
+	min, max, site, shiftable, seeded, in, run, held := n.Min, n.Max, n.Resume, n.Shiftable, n.Seeded, b.cur, n.Run, b.held[n]
 	// A repetition that delivers stream elements is no scan site; one that builds values uses the
 	// site's second number.
 	scan := 0
@@ -973,6 +992,9 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		if !build {
 			return nil, true
 		}
+		if held {
+			return p.HoldKids(start, base), true
+		}
 		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), flags)
 		nd.InitElems(p.Kids(base))
 		return p.NewNode(nd), true
@@ -984,7 +1006,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 // Document parse resumes it (rep.Resume) as it does the repetition as written, keeping the
 // projected values in its run.
 func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) state.Matcher {
-	min, max := rep.Min, rep.Max
+	min, max, held := rep.Min, rep.Max, b.held[rep]
 	var rs *state.RunSite
 	if rep.Resume != 0 {
 		rs = &state.RunSite{Id: rep.Resume, M: m, Build: true, Min: min, Max: max, Shiftable: rep.Shiftable, Seeded: rep.Seeded, Projected: true, Frame: n, Field: slot}
@@ -1023,6 +1045,9 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 		if count < min {
 			p.TruncateKids(base)
 			return nil, false
+		}
+		if held {
+			return p.HoldKids(start, base), true
 		}
 		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0)
 		nd.InitElems(p.Kids(base))
