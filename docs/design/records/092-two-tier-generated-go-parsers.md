@@ -103,8 +103,9 @@ comes last.
   - the compute units that the exact tier would report;
   - the limit decisions that the exact tier would make.
 - **No new observable behavior.** No entry point, option or default changes. The selected tier is invisible except in
-  time, in the instructions spent, and in `Used` of a `LimitCompute` error. `Used` may differ within the overshoot of
-  the checks, as it may between backends; the decision is the same.
+  time and in the instructions spent. With `Memory` unlimited, `Used` of a `LimitCompute` error may also differ within
+  the overshoot of the checks, as it may between backends; the decision is the same. With a finite `Memory` it does not
+  differ ([Compute Stops](#compute-stops)).
 - **No cost for what is not asked for.** An option the caller does not use costs the fast tier nothing on its path,
   except the depth counter and, until the default compute limit is discharged statically, the unit counter.
 - **Bounded work.** The work on any input is at most the work of the exact tier plus that of the fast tier up to its
@@ -120,9 +121,11 @@ comes last.
 
 ## Non-Goals
 
-- Reader inputs, the stream entry points, Documents, `ParsePrefix`, missing-token insertion, expectations, observation
-  and a finite `Memory` limit. They keep the exact tier, which serves them today. The batch entry points of a grammar
-  with `#stream` keep the fast tier: there `#stream` is an ordinary repetition.
+- Reader inputs, the stream entry points, Documents, `ParsePrefix`, missing-token insertion, expectations and
+  observation. They keep the exact tier, which serves them today. The batch entry points of a grammar with `#stream`
+  keep the fast tier: there `#stream` is an ordinary repetition.
+- Deciding a finite `Memory` limit. Only the exact tier reports `LimitMemory`; the fast tier hands over to it
+  ([Finite Memory Limits](#proposed-amendment-finite-memory-limits)).
 - The VM and generated TypeScript. TypeScript gets the same lowering profile in a later stage. The VM is unchanged.
 - Changing the memo policy, the unit table or any other normative definition. The fast tier reproduces them.
 - A second analysis. The fast tier consumes the FIRST-set and failure-summary analysis of record 095, shared with
@@ -139,7 +142,8 @@ today. It runs the fast tier only when all of these hold:
   only);
 - no `WithMissingTokens` limit is set;
 - no expectations, trace, profile or other observation is requested;
-- `Memory` resolves to `Unlimited`;
+- `Memory` resolves to `Unlimited`, or is finite and not below the count that the fast tier starts with
+  ([Finite Memory Limits](#proposed-amendment-finite-memory-limits));
 - the option set is valid. An invalid option, such as `Unlimited` depth on a parser that nests calls on the host
   stack, keeps the exact tier's error.
 
@@ -316,8 +320,9 @@ needs no bail-out:
 - the counter only grows, so the total exceeds the limit too;
 - the decision "depends only on the events".
 
-`Used` may differ from the exact tier's within the overshoot, as it may between backends. A hostile input that trips
-the limit therefore costs one parse, not two ([Decisions](#decisions), 1).
+With `Memory` unlimited, `Used` may differ from the exact tier's within the overshoot, as it may between backends. A
+hostile input that trips the limit therefore costs one parse, not two ([Decisions](#decisions), 1). With a finite
+`Memory`, a stop at the compute limit is reported only under the conditions of [Compute Stops](#compute-stops).
 
 **Default limit under `CodePoints`.** The default `Compute` limit depends on the input length in code points. The fast
 tier resolves the limit as the exact tier does, including any lazy count of the input.
@@ -596,124 +601,270 @@ Each step amends this record and lands on its own.
 
 ## Proposed Amendment: Finite Memory Limits
 
-**Status: Proposed.** Until it is accepted, a call whose `Memory` is finite runs the exact tier
-([Selection](#selection)).
+**Status: Proposed.** It needs the memory count of record 106 (a default memory limit), which counts working stacks at
+the observations of the limit, and lands after it. Until it is implemented, a call whose `Memory` is finite runs the
+exact tier.
 
-A default memory limit (record 106) makes `Memory` finite in every call that does not ask for `Unlimited`. The
-condition of the selection would then keep every ordinary call out of the fast tier. This amendment replaces it for
-the three entry points, `Recognize`, `ParseValue` and `Parse`: a finite `Memory` no longer prevents the fast tier. The
-tier never decides the memory limit. It hands over to the exact tier, by a bail-out, as soon as the count of the exact
-tier could be above the limit.
+A default memory limit makes `Memory` finite in every call that does not ask for `Unlimited`, so a fast tier that
+requires `Unlimited` would serve no ordinary call. With this amendment a finite `Memory` no longer prevents the fast
+tier, for the three entry points `Recognize`, `ParseValue` and `Parse`. The tier never decides the memory limit. It
+hands over to the exact tier, by a bail-out, as soon as the count of the exact tier could be above the limit.
 
 ### The Count
 
-The fast tier keeps the count U = F + L.
+At an observation of the memory limit, the fast tier compares U = F + A/2 + H + G + L with the limit.
 
-- **F, the storage in use**, is the count that the host makes today (`memoryUsed`): the chunks of nodes, lists, fields
-  and values, the typed arenas, the memo, the records of sites and the strings of actions. The fast tier takes this
-  storage from the allocators of the exact tier.
-- **L, the storage left out**, is a counter of the host. It bounds from above what the exact tier would count and the
-  fast tier does not take: capture frames and their slots, the trail, saved captures, the stacks of children and
-  expectations, the kept sets of expectations, the position index, and nodes and lists that nothing reads.
+- **F, the storage in use**, is the count that the host makes today (`memoryUsed`), of the storage that the fast tier
+  takes from the exact tier's allocators.
+- **A** is the part of F that the chunk allocators of values counted. The term A/2 is there only in a table that leaves
+  out values which the exact tier builds; the generator says so when it starts the host.
+- **H, the working stacks**, is the largest value, over the observations so far, of W · (d + 1) + h. Here d is `p.Depth`
+  at the observation. W is a constant of the table: the most bytes of working stacks that the exact tier holds between
+  two entries that count nesting, over every path through the rules, including the alternatives that dispatch skips and
+  the calls in them. h is what open loops hold.
+- **G, the stacks counted by capacity**, is 3 · g · (D + 257 + e) bytes. D is the largest `p.Depth` at an observation. g
+  is a constant of the table: the most bytes of open growths and open lookaheads between two entries that count
+  nesting, and 0 in a grammar without left recursion. e is the largest number of entries in an alternative that
+  dispatch skips.
+- **L, the storage left out for good**, is a counter of the host for values that the exact tier builds and the fast
+  tier does not.
 
-The generator computes the additions to L, as constants, from the lowered function that both tiers are printed from.
-An operation that the fast tier leaves out, or replaces by one that takes less storage, is a **site** with a size: the
-most bytes by which one execution can raise the exact tier's count, apart from the rounding to chunks. Two kinds of
-constants follow for each function:
+Only two operations are on the path of the parse:
 
-- the sizes of its sites outside loops, added once when the function is entered;
-- for each loop with sites in its body, their sizes, added at the start of each iteration. The sites of an inner loop
-  belong to the inner loop only.
+- *A loop* whose iterations leave elements on a working stack of the exact tier adds their bytes to h at each
+  iteration. h is set back to its value from before the loop no earlier than where the exact tier gives the elements
+  back: at the end of the loop for children, and at the end of the rule's body for capture frames, their slots and the
+  trail.
+- *A value left out* adds 3/2 of its size to L where it is left out.
 
-A site whose size depends on the input, such as a list left out, adds its size where it is left out. A function
-without sites adds nothing. L starts at the parts that do not depend on the path: the position index of the whole
-input under `CodePoints`, and one chunk of each kind of storage that the grammar's sites take.
+A function adds nothing at its entry. H and G are computed at observations only. A parser without limit controls
+(`-no-limits`) has no memory limit and prints none of this.
 
-**U is never below the exact tier's count at the same event.** Both tiers perform the same events in the same order
-up to a bail-out. Take each part of the exact count:
+### The Terms
 
-- *A site is counted before it runs.* It runs at most once in each entry of its function or iteration of its innermost
-  loop, and L has its size by then. This holds on every path, since the constants also count the sites that a path
-  does not reach.
-- *Chunks of elements of one size*, such as nodes. With k elements that both tiers take, o that the fast tier leaves
-  out and c in a chunk, the exact tier counts ⌈(k + o) / c⌉ chunks, at most ⌈k / c⌉ + o / c + 1. The three terms are in
-  F, in the sizes of the sites and in the start of L.
-- *Chunks of requests of different lengths*, such as lists. A request that does not fit starts a new chunk and leaves
-  the rest of the old one unused, so leaving out a request changes how the others are packed, and the sizes of the
-  sites are not enough. Two chunks in a row always hold more than one chunk's length together, so the exact tier
-  counts at most 2 (k + o) elements and one chunk. In a grammar with a site of such storage, L therefore also adds
-  the length of each request that the fast tier makes, and twice the length of each that it leaves out.
-- *Working stacks* count by their capacity, or by their largest use under record 106. The exact tier gives their
-  elements back at the end of a call, and L never subtracts them, so L holds every element ever pushed. The size of a
-  push includes the factor by which the capacity of a growing slice can exceed its length.
+The table lists every term of the exact tier's count (`memoryUsed` and what it adds up), with the code that charges
+it. *Same* means that both tiers run the same operation of the library at the same events, so F holds the exact
+amount. *None* means that a fast parse which has not bailed out has none, and neither has the exact parse of the same
+input up to the same event.
 
-Both counts only grow during a batch parse of a string: storage abandoned by backtracking is not returned.
+| Term | Charged by | In U |
+|:--|:--|:--|
+| Nodes; child lists; fields; field values; side records | `buildNode`, `NewTerminal`, `NewBranch`; `Nodes`; `fields`; `values`; `NewSide` | F for those taken; A/2, L and one chunk at the start for those left out |
+| Cells of boxes | `NewBox` | Same; L for one left out |
+| Growth of fields, lists converted to pairs | `countFieldWrites` | Same; L for one left out |
+| Typed values: chunks that grow | `Chunk.MemoryBytes` | Same: the typed table leaves out no typed value. A table that does takes A/2, L and 2,048 elements for each type at the start |
+| Typed library: nodes, value lists, fields, match cells | `arena.bytes` | Same, on the same condition; else A/2, L and one chunk each at the start |
+| Typed library: capture frames and their slots | `arena.bytes`, in the arena of value lists | None: the subset of the typed table has no frame. A frame would change how the lists of that arena are packed, so admitting one needs A/2 and L for it |
+| Strings that actions make | `chargeValueBytes` | Same |
+| Struct values under construction | `created`, by capacity | Same |
+| Capture frames of the Node library | `frameScratch.bytes`: the chunks up to the top. Frames are taken by `invoke` for a rule with captures, and by the elements of repetitions and the parts of a body with captures of their own | H, and one chunk at the start |
+| Capture slots of the Node library | `frameScratch.bytes`, in chunks of requests of different lengths | H with twice their size, and one chunk of the longest request or of 1,024 slots at the start |
+| Trail; saved captures; stack of children | `stackBytes`, by length | H |
+| Expectation stack | `stackBytes`, by length: without recorded expectations, at most one entry for each open record, which each memoized call opens | H |
+| Kept sets of expectations | `Keep`: without recorded expectations every set has the one entry `ExpFar`, and the last equal set is reused | One chunk of 1,024 entries at the start |
+| Growth records | `growBegin`, by the capacity of `gamma` | G |
+| Lookahead records | `lookBegin`, by the capacity of `looks` | G |
+| Dependencies, context tables and guards of left recursion | `pushFrame`, `addDep`, `ctxPop`, `useMem` | None: a growth has no context (record 098, Lemma A2) |
+| Memo slots, entries, side records, chain indexes, first calls | `memoTable.chargedBytes` | Same: `FastDoor` and `FastStore` make the lookups and stores of the exact call |
+| Memo of the typed library | `memoSlab`, `memoSides`, `memoIndexBytes` and the slots | Same |
+| Records of scan sites | `scanBytes` | Same: the walks are calls of the host |
+| Walks and records of run sites | `skips`, `skipBytes`, `skipTables` | Same, except that a stored record of the exact tier can keep the one entry `ExpFar` (`countedBytes`): the host adds its 4 bytes to L for each record that it stores |
+| Walks and records of skip-run sites | the same | None: only a `#recover` whose body failed walks them, and it bails out |
+| Position index | `posIndex.bytes`, 5 bytes for each 64 bytes of input | The index of the whole input at the start, under `CodePoints` |
+| Decoded text of an input with invalid UTF-8 | `decodeInput`, once, at the first text over an invalid byte | F if the fast tier decodes it; otherwise L, once, with 3 bytes for each byte of input and 4 for each 64, where it first reads such a text without decoding |
+| Table of line starts | `lines`, for the line of an error | None: a parse with an error bails out |
+| Recovered errors and their lists | `Recovered`, `errs`, `memoHeld` | None: a recovery bails out |
+| Keys of memo entries, environments of variables | `chargeMemoHeld`, `Env` | None: bindings and variables are outside the subset |
+| Documents, streams, missing tokens | `retained`, `pending`, `memKept`, `Document`, `Stream`, `missing` | None: they select the exact tier |
+
+The reference build that takes capture frames from a slab (`sxir_reference_node_frames`) keeps the exact tier for a
+finite `Memory`: its frames are never given back.
+
+A test keeps the table complete: it fails when `memoryUsed` reads a counter that has no row.
+
+### Why U Is Never Below the Exact Count
+
+Both tiers perform the same events in the same order up to a bail-out, and the fast tier observes the limit at every
+event at which the exact tier does ([Compute Stops](#compute-stops) states this as an obligation). Take the terms at
+such an event.
+
+**Values in chunks.** Let S be the elements that the exact tier takes from one allocator, k of them also taken by the
+fast tier and o left out: S = k + o.
+
+- A chunk is closed only when a request does not fit in it. The allocators serve a request of more than a quarter of a
+  full chunk on its own, so a closed full chunk is at least three quarters used, and the closed chunks have at most
+  4/3 · S elements.
+- With chunks of one size c, the exact count is therefore at most 4/3 · S + c.
+- A chunk that grows has at most max(c, T/32) elements, where T is what the allocator handed out before it. T is at most
+  4/3 · S and, for the chunks of typed values, the fewer than 1,024 elements of the first chunks, which double from 8 or
+  64. The exact count is then at most 33/32 · 4/3 · S + 2,048 = 11/8 · S + 2,048 elements, with c at most 1,024.
+- Both are at most 3/2 · S and the chunk at the start. A counts at least the k elements, so A + A/2 covers 3/2 · k, and
+  L has 3/2 · o. This holds whatever the order of the requests, so it covers the change in packing that a request left
+  out causes.
+
+**Working stacks counted at observations.** The exact count is the largest number of bytes that the stacks had in use
+at an observation. Take the exact tier's stacks at one observation.
+
+- Between two entries that count nesting, the open calls are of rules on no cycle, so they form a path without
+  repetition through the call graph. Outside loops, each function on it holds a number of elements that its code
+  bounds. W is the maximum over these paths, and there are d + 1 of them.
+- A loop also holds what its finished iterations left, which h counts. What the current iteration holds is in W.
+- A skipped alternative is on no open path of the fast tier, but the exact tier can observe the limit inside it. It
+  fails at its first character, so its calls are bounded by the generator, as for the nesting limit
+  ([Bail-outs](#bail-outs), 4), and W includes them with their callees.
+- Slots are requests of different lengths in chunks that are given back in the reverse order. Two chunks in a row hold
+  more than the length of the first, so the chunks up to the top have at most twice the slots in use and one chunk.
+
+**Stacks counted by capacity.** Growth records and lookahead records count by the capacity of a slice, which keeps the
+largest length since the start of the parse, also one between two observations.
+
+- An open growth evaluates its leader's body, which is on a cycle, so each open growth except the last has an entry of
+  its own that counts nesting. An open lookahead is in the body of an open call.
+- Every entry that counts nesting counts one unit and is checked. An observation runs at the first check after 256
+  units, so at most 256 such entries follow an observation before the next, and `p.Depth` never passes D + 256 + e.
+- A slice that grows by appending one element at a time has a capacity below three times its largest length, the
+  rounding to size classes included.
+
+**The other terms** are the same in both tiers, are absent, or are in the start value.
+
+U never falls: F and A only grow in a batch parse of a string, L only grows, and H and G take the largest value so far.
+The exact count never falls either.
 
 ### The Hand-Over
 
-The host observes memory where it does today: at a check once 256 units have been counted since the last observation,
-and at the end of the parse. Under the fast tier the observation compares U with the limit, after the context and
-before the compute limit, and bails out if U is above it. It never raises `LimitMemory`. A default limit that stands
-on a lower bound of the input's length is resolved before the comparison decides, as in the exact tier.
+The start value, the sum of the constant terms, is compared with the limit before the fast parse starts. A limit below
+it runs the exact tier directly, since the fast tier could not complete.
 
-**The outcome is that of the exact tier.**
+Every observation of the memory limit in the fast tier is the one comparison of U with the limit, after the context and
+before the compute limit. The observations are those of the exact tier:
 
-- *The fast tier completes the parse.* Then U was at most the limit at the end. The exact count is at most U at every
-  event and only grows, so no observation of the exact tier would have found it above the limit.
-- *The fast tier bails out.* The exact tier parses from the start with a count of its own, and decides. An input whose
-  exact count ends exactly at the limit therefore succeeds, whether or not U is above the limit.
-- *The fast tier stops at a context, at the compute limit or at an error of an action.* The exact tier could report
-  the memory limit instead only if one of its observations up to that point found it exceeded. The fast tier's checks
-  are the operations of the shared lowered function, so the observations are at the same events, and U was at most the
-  limit at each of them.
+1. at the start of the parse;
+2. at a check, once 256 units have been counted since the last observation, and inside a walk of the host after 256
+   steps that count no unit;
+3. at the end of the parse, before the end check of the counter;
+4. for `ParseValue`, after the value of the start rule is complete and after its conversion to the result type.
 
-The last case is the argument for the compute limit, which this record makes above without a memory limit. A finite
-`Memory` leaves that argument as it is only while the checks of both tiers are at the same events. A later lowering
-that moves or merges checks must hand over a stop at the compute limit when `Memory` is finite.
+If U is above the limit, the tier hands over. It never raises `LimitMemory`. A default limit that stands on a lower
+bound of the input's length is resolved before the comparison decides, as in the exact tier.
+
+A hand-over is possible until the entry point returns the outcome. At the start it makes `StartFast` report that the
+exact tier must run. After the end of the parse, including after the conversion, it discards the finished value. The
+units are therefore reported only after the last observation. A hand-over never leaves the library as a panic.
+
+**A parse that completes** has the exact tier's outcome. U was at most the limit at each observation, and the exact
+count was at most U there, so the exact tier would not have reported the memory limit.
+
+**A parse that hands over** has the outcome of the exact tier, which parses from the start with a count of its own. An
+input whose exact count ends exactly at the limit succeeds, whether or not U is above the limit.
+
+### Compute Stops
+
+A fast parse that finds the counter above the `Compute` limit while `Memory` is finite reports the stop only when both
+hold, and hands over otherwise:
+
+- *U is at most the limit at the stop.* The tier compares it before it reports the stop, also when fewer than 256
+  units have been counted since the last observation. Then no observation of the exact tier up to the stop found the
+  memory limit exceeded, and the exact tier does not report `LimitMemory` in its place.
+- *The exact tier has a check at the same count.* Then it stops there too, with the same `Used`.
+
+**The obligation on the lowering.** The fast tier has a check wherever the exact tier has one, with the same count. The
+code printed today meets it, since both tiers are printed from the same lowered function with the same checks. A
+lowering that moves, merges, adds or removes checks has to do one of the following:
+
+- An added check may bail out, but it reports no compute stop and it is no observation: it does not start a new
+  interval of 256 units.
+- A moved, merged or removed check takes away an observation at which H and D are measured. The lowering replaces both
+  by bounds that hold between observations, or keeps the exact tier's checks when `Memory` is finite.
+
+Without the second rule even the argument for a parse that completes fails: the stacks could be at their largest at an
+observation that only the exact tier makes.
+
+A stop at the context depends on time. The two tiers may observe a cancellation at different events, as two runs of
+one tier may, so nothing is claimed for it beyond the error of the context. A run-time error of an action is no stop of
+the fast tier: it bails out, and the exact tier reports it ([Bail-outs](#bail-outs), 1).
+
+### Storage at a Hand-Over
+
+**The two parses are never held together.** The fast tier drops or gives back all its storage before the exact tier
+starts:
+
+- the host clears its references to values, lists, fields, memo entries and the chunks they are in, and to the storage
+  of typed values, which no pool keeps after a hand-over;
+- the scratch memory of the host goes back to the pool within its budget, cleared, where the next parse takes it. It
+  refers to no value of the abandoned parse;
+- the entry point keeps neither the host nor the value of a parse that handed over after its end.
+
+So when the exact tier starts, nothing reachable belongs to the abandoned parse, and the bound of record 106 on the
+storage that a parse holds covers the call as a whole. When the abandoned storage is freed is up to the collector, as
+for the values that backtracking abandons.
 
 ### What a Caller Sees
 
 - **Units.** `WithComputeReport` reports the units of the fast parse if it completes, and those of the exact parse
   after a hand-over. Both are the units of the exact tier. The units of an abandoned fast parse are not reported.
-- **Memory.** A `LimitMemory` error always comes from the exact tier, so its `Limit` and `Used` are the exact tier's.
-  U appears in no report, and a successful parse reports no memory count.
-- **Storage held.** The fast tier holds at most the limit plus what one observation interval allocates, as the exact
-  tier does. The host returns to the pool before the exact tier starts. The nodes of the abandoned parse are garbage
-  by then, but the collector may not have freed them, so a process can briefly hold the storage of both.
+- **Memory.** A `LimitMemory` error always comes from the exact tier, so its `Limit` and `Used` are the exact tier's. U
+  appears in no report, and a successful parse reports no memory count.
+- **Time.** An input costs at most one extra parse: the fast parse up to the hand-over, whose units are at most those
+  of the exact parse, then the exact parse. The factor of two of [Goals](#goals) covers it. If the default limit stands
+  on a lower bound of the input's length, each of the two may count the length once.
 
 ### Cost
 
-- **An input near the limit** costs at most one extra parse: the fast parse up to the hand-over, whose units are at
-  most those of the exact parse, then the exact parse. The factor of two of [Goals](#goals) covers it.
-- **Handing over early.** L counts storage that the exact tier gives back and uses again, so U can be a multiple of
-  the exact count, and a limit between the two always costs the extra parse. Under the default of record 106, 1,024
-  bytes for each unit of input and at least 64 MiB, U has to stay below the default for the corpus workloads. This is
-  a condition of acceptance, and it is not measured yet.
-- **The path.** One addition of a constant for each entry and each iteration that has sites. With `Memory` unlimited
-  the additions remain, because the printed functions are the same. Their instructions are to be measured.
+The path has one addition for each iteration of a loop that holds stack elements and for each value left out, and a
+store where h is set back. With `Memory` unlimited they remain, because the printed functions are the same. The rest is
+arithmetic at an observation. The instructions are not measured yet.
+
+### Acceptance
+
+These are measured before the amendment is accepted, for each entry point:
+
+- the number of corpus inputs that hand over under the default limit of record 106, which has to be zero;
+- the largest U divided by the exact count, and by the default, for each input. The target is that U is at most a
+  quarter of the default.
+
+The inputs include `,,,,` for CSV and `[1,1,...]` and `[[[[...]]]]` for JSON, where the count is large for each byte of
+input, besides the benchmark corpus.
 
 ### Tests
 
-- For each entry point, both position units, and grammars with sites of each kind: `Memory` limits around the exact
-  count, including the count itself and one byte less, and around U, against the exact tier. The outcome, the error
-  with its `Limit` and `Used`, and the units are equal.
-- At every observation of a corpus parse, U is at least the count that the exact tier has at the same number of units.
-- The corpus workloads complete in the fast tier under the default limit.
-- A `Compute` limit and a `Memory` limit that are exceeded in the same interval report what the exact tier reports,
-  with the same `Used`.
-- Mutants, each of which a test must detect: the additions to L left out at an entry; left out at an iteration; left
-  out for the packing of lists; the start of L left out; the last observation left out; and an observation that raises
-  `LimitMemory` itself.
+A test hook records, for each observation of a parse in either tier, the units and the count of each term of the
+table, and the number of hand-overs. A hand-over cannot be seen from outside.
+
+- **Terms.** At every observation, each term of U is at least the same term of the exact count. A sum could hide a term
+  that is too low behind the slack of another.
+- **Observations.** The two tiers have the same sequence of units at observations. Mutants: a check removed, added and
+  moved.
+- **Hand-overs.** None on the corpus and the inputs of [Acceptance](#acceptance) under the default, and at most one for
+  any call.
+- **Limits.** For each entry point and both position units: the exact count, one byte less, U and one byte less, a limit
+  below the start value, and a limit that is first passed at the start, at the end, and after the conversion of
+  `ParseValue`. The outcome, the error with its `Limit` and `Used`, and the units are those of the exact tier, and
+  nothing panics.
+- **Compute with memory.** Both limits exceeded within one interval, in both orders. Mutant: a compute stop reported
+  without the comparison of U.
+- **Packing.** Lists just below and just above a quarter of a chunk, with small lists left out between them. Mutants:
+  A/2 left out; the factor 3/2 of L left out.
+- **Growing chunks.** More than 8,192 elements of one type, with the last request of the fast tier at each chunk
+  boundary and one element left out. This tests the allocator directly while no table leaves out a typed value.
+- **Stacks.** Nested growths (`((((`), nested lookaheads, and nested loops with captures. Mutants: growth records left
+  out of g; lookahead records left out of g; h not increased; h set back too early.
+- **Skipped alternatives** whose callee holds a frame. Mutant: W without the callee.
+- **The default on a lower bound** of the length, with non-ASCII input under `CodePoints`: U between the limit of the
+  bound and the resolved limit does not hand over. Mutant: the comparison before the limit is resolved.
+- **Storage.** After a hand-over and before the exact tier starts, a collection frees the first and the last value
+  chunk of the abandoned parse, seen through weak pointers, for a hand-over at a check and one after the conversion.
+  Mutant: the host keeps a chunk.
 
 ### Alternatives
 
-- **Deciding the limit in the fast tier.** It would need the exact count, with the peaks of stacks that the tier does
-  not have. It would save the second parse only for inputs that end near or above the limit.
-- **A constant for each compute unit** in place of L. It costs nothing on the path, since the units are already
+- **Deciding the limit in the fast tier.** It would need the exact count, with the storage that the tier does not take.
+  It would save the second parse only for inputs that end near or above the limit.
+- **A constant for each compute unit** in place of H and L. It costs nothing on the path, since the units are already
   counted. But the constant has to cover the worst function of the grammar at each unit, so the bound would reach the
   default on inputs whose real count is far below it.
-- **Giving storage back in L at the end of a call.** U would be closer to the exact count, at the price of a peak to
-  maintain at each call. It can replace the first form later, with the same argument, if early hand-overs matter.
+- **Adding the stacks of a function at each entry, and never taking them back.** It needs no nesting depth and no equal
+  observations for a parse that completes. But it costs an addition at each entry, and the sum over all calls is a
+  multiple of what the stacks hold at any time: by estimate it passes the default on Go source from about 32 KiB.
 
 ## Alternatives Considered
 

@@ -392,9 +392,11 @@ result does not reach is the terminals of failed alternatives and the tails of c
 
 - **Record 092, the two tiers.** The rule ends are an exact-tier change first. The fast tier's `Parse` stage calls the
   node constructors with the positions it keeps in locals, and prints its own rule ends from the same lowering with
-  captures from locals instead of frames. The fast tier runs only with `Memory` unlimited and without Documents or
-  streams, so its rule ends fold those branches away, and stack-held repetitions apply to every parse it serves. A
-  bail-out abandons what the fast tier built, which nothing counts. The first stage of record 092 adds functions of its
+  captures from locals instead of frames. The fast tier runs without Documents or streams, so its rule ends fold those
+  branches away. With a finite `Memory` it counts the storage it takes and bounds what it leaves out
+  ([record 092](092-two-tier-generated-go-parsers.md#proposed-amendment-finite-memory-limits)), so stack-held
+  repetitions apply to every parse it serves. A bail-out drops what the fast tier built before the exact tier starts,
+  and the exact tier counts from zero. The first stage of record 092 adds functions of its
   own for the recognizer and leaves the exact tier's rule functions and the end of a rule alone, so the two changes do
   not touch the same code.
 - **Documents.** A Document artifact prints rule ends with the Document parts of the end of a rule kept: the stamps of
