@@ -23,3 +23,11 @@ func SetKeyBytes(on bool) func() {
 	keyBytesOn = on
 	return func() { keyBytesOn = true }
 }
+
+// SetWrittenBodies sets whether the budget counts the events of the rules as written (writtenBodiesOn),
+// for the tests of package complexity_test, and returns a function that restores the default. The off
+// setting is the mutant that counts the events of the cost view.
+func SetWrittenBodies(on bool) func() {
+	writtenBodiesOn = on
+	return func() { writtenBodiesOn = true }
+}
