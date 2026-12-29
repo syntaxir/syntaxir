@@ -230,6 +230,49 @@ func TestPosIndex(t *testing.T) {
 	}
 }
 
+// TestPosIndexBorders checks the index with a character of every width and every kind of ill-formed
+// sequence at each offset around the border of a block, after a block of ASCII and after one that is
+// not, with every number of bytes after it that the word at a time and the end of the input tell apart.
+func TestPosIndexBorders(t *testing.T) {
+	rng := rand.New(rand.NewPCG(9, 10))
+	for _, c := range []string{
+		"a", "é", "日", "𝄞", "\xef\xbf\xbd", "\u0800", "\ud7ff", "\ue000", "\U0010ffff",
+		"\x80", "\xbf", "\xff", "\xc0\xaf", "\xc3", "\xe6", "\xe6\x97", "\xe0\x80\x80", "\xe0\x9f\xbf", "\xed\xa0\x80",
+		"\xf0\x9d", "\xf0\x9d\x84", "\xf0\x80\x80\x80", "\xf4\x90\x80\x80", "\xf5\x80\x80\x80",
+	} {
+		for _, first := range []string{strings.Repeat("a", posBlock), strings.Repeat("é", posBlock/2)} {
+			for at := posBlock - 9; at <= posBlock+1; at++ {
+				for _, after := range []int{0, 1, 2, 3, 7, 8, 9, posBlock, posBlock + 8} {
+					checkIndex(t, first+strings.Repeat("b", at)+c+strings.Repeat("c", after), "random", rng)
+				}
+				checkIndex(t, first+strings.Repeat("b", at)+c+c+c+"é", "backward", rng)
+			}
+		}
+	}
+}
+
+// TestRuneSize checks the size of a character against the decoder for every lead byte that is not
+// ASCII, every second byte, and the third and fourth bytes around the range of continuation bytes, in
+// inputs that end after each of them.
+func TestRuneSize(t *testing.T) {
+	edges := []byte{0x00, 0x7f, 0x80, 0xbf, 0xc0, 0xff}
+	for lead := 0x80; lead <= 0xff; lead++ {
+		for second := range 256 {
+			for _, third := range edges {
+				for _, fourth := range edges {
+					s := string([]byte{'x', byte(lead), byte(second), third, fourth})
+					for end := 2; end <= len(s); end++ {
+						_, want := utf8.DecodeRuneInString(s[1:end])
+						if got := runeSize(s[:end], 1); got != want {
+							t.Fatalf("runeSize(%q, 1) = %d, want %d", s[:end], got, want)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 // TestLeadMask checks the word-at-a-time mask of the bytes that are not continuation bytes against a
 // test byte by byte, on every length up to a block and alignment of random bytes.
 func TestLeadMask(t *testing.T) {

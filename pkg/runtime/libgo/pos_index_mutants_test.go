@@ -12,9 +12,15 @@ import (
 var posMutants = []struct {
 	name, file, head, fn, old, new string
 }{
-	{"a valid-block mask for a block with an ill-formed character", "pos_index.go", "func (x *posIndex) ", "validBlock", "if e > len(s) || !utf8.ValidString(s[i:e]) {", "if e > len(s) {"},
-	{"the carry is dropped across a block's end", "pos_index.go", "func (x *posIndex) ", "validBlock", "x.next = e", "x.next = end"},
-	{"a block's validity test stops at its end, before its last character's announced bytes", "pos_index.go", "func (x *posIndex) ", "validBlock", "e = max(end, j+seqLen(s[j]))", "e = end"},
+	{"a valid-block mask for a block with an ill-formed character", "pos_index.go", "func ", "startMask", "valid = false", "valid = true"},
+	{"the carry is dropped across a block's end", "pos_index.go", "func ", "startMask", "next = i", "next = end"},
+	{"a character cut by a block's end is measured without the bytes after it", "pos_index.go", "func ", "startMask", "runeSize(s, i)", "runeSize(s[:end], i)"},
+	{"the bytes after a lead start characters", "pos_index.go", "func ", "startMask", "lowBits(size-1)", "lowBits(size-2)"},
+	{"a word's first byte that is not ASCII is taken for its first byte", "pos_index.go", "func ", "startMask", "i += bits.TrailingZeros64(w) >> 3", "i += 0"},
+	{"the carried bytes start characters", "pos_index.go", "func ", "startMask", "&^lowBits(i-start)", ""},
+	{"an encoded surrogate is a character", "pos_index.go", "func ", "runeSize", " && c != 0xED", ""},
+	{"an overlong form is a character", "pos_index.go", "func ", "runeSize", "0xC2 <= c", "0xC0 <= c"},
+	{"the third byte of a sequence is not read", "pos_index.go", "func ", "runeSize", " && s[i+2]&0xC0 == 0x80", ""},
 	{"a conversion keeps the invalid flag in the count", "pos_index.go", "func (x *posIndex) ", "at", "int(x.counts[b]&posCountMask)", "int(x.counts[b])"},
 	{"a conversion builds a block past the one it needs", "pos_index.go", "func (x *posIndex) ", "position", "x.count(b)", "x.count(b + 1)"},
 	{"an observer's conversion raises the counted bound", "pos_index.go", "func (x *posIndex) ", "observedPosition", "x.build(b)", "x.count(b)"},
@@ -58,7 +64,7 @@ var posMutants = []struct {
 
 // posIndexTests selects the tests that hold the position index: the index tests, the Document text tests
 // and the decoded text tests.
-const posIndexTests = "^(TestPosIndex|TestLeadMask|TestPosIndexCounted|TestDecodedTextAfterCarry|TestObservedPositionCountsNothing|TestTextInPlace|TestPositionIndexOnDemand|TestPositionOrders|TestPositionRunStaysAhead|TestStreamPositionRunStaysAhead|TestStreamIndex|TestStreamIndexObserved|TestStreamCommitAtRepetition|TestStreamLineColMatchesScan|TestStreamLineColAfterDiscard|TestStreamPositionMatchesScan|TestStreamIndexPrefix|TestStreamIndexMemory|TestStreamPositionBelowCommitFails|TestDocumentEditSplicesText|TestDocumentEditTextEdges)$"
+const posIndexTests = "^(TestPosIndex|TestPosIndexBorders|TestRuneSize|TestLeadMask|TestPosIndexCounted|TestDecodedTextAfterCarry|TestObservedPositionCountsNothing|TestTextInPlace|TestPositionIndexOnDemand|TestPositionOrders|TestPositionRunStaysAhead|TestStreamPositionRunStaysAhead|TestStreamIndex|TestStreamIndexObserved|TestStreamCommitAtRepetition|TestStreamLineColMatchesScan|TestStreamLineColAfterDiscard|TestStreamPositionMatchesScan|TestStreamIndexPrefix|TestStreamIndexMemory|TestStreamPositionBelowCommitFails|TestDocumentEditSplicesText|TestDocumentEditTextEdges)$"
 
 // TestPosIndexMutants is the proof that the index tests (pos_index_test.go), the Document text tests
 // and the decoded text tests hold the position index: with the source of each mutant, one fails, and
