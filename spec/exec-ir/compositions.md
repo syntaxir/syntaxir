@@ -186,8 +186,8 @@ row includes what its backends print into packages of their own.
 | memoEnd |  | `[observe, missing, typed, units]` |  |  |
 | fastLookup | `[units]` |  |  |  |
 | fastStore | `[units]` |  |  |  |
-| fastLookupValue | `[units]` |  |  |  |
-| fastStoreValue | `[units]` |  |  |  |
+| fastLookupValue | `[units]` | `[typed, units]` |  |  |
+| fastStoreValue | `[units]` | `[typed, units]` |  |  |
 | grow | `[missing, units]` | `[missing, typed, units]` | `[missing, units]` | `[missing, units]` |
 | invoke |  |  |  | `[]` |
 | invokePlain |  |  |  | `[missing]` |

@@ -15,7 +15,7 @@ import (
 // nesting count, memo and site records the fast functions use. A parse that the fast tier cannot
 // complete as the exact tier would bails out, and the entry point parses again with the exact tier.
 
-// The outcomes of FastLookup, numbered as those of the composition fastLookup
+// The outcomes of FastLookup, numbered as those of the compositions fastLookup and fastLookupValue
 // (internal/ir/code/exec/compose).
 const (
 	// FastStore: the call evaluates the body and stores its result with FastStore.
@@ -29,21 +29,27 @@ const (
 // fastBail is the panic with which the fast tier bails out from inside its functions (FastBail).
 type fastBail struct{}
 
+// fastTier reports whether the fast tier serves a batch parse with the options o: the call asks for
+// nothing that only the exact tier provides, which is missing-token insertion, expectations, a trace, a
+// profile or other observation, and a finite Memory limit.
+func (o *parseOptions) fastTier() bool {
+	if o.missingTokens > 0 || o.expectations || o.observe.trace != nil || o.observe.profile != nil || o.observe.extras != nil {
+		return false
+	}
+	return o.limits.Memory == 0 || o.limits.Memory == sxirruntime.Unlimited
+}
+
 // StartFast starts the host of a fast parse of input with the options opts by the grammar of r, a
 // rule of a recognizer table. It reports false when the exact tier must run the parse: an option is
 // invalid, the input is over its Input limit or the context is already canceled (the exact tier
-// reports each), or the call asks for something that only the exact tier serves: missing-token
-// insertion, expectations, a trace, a profile or other observation, or a finite Memory limit.
+// reports each), or the call asks for something that only the exact tier serves (fastTier).
 // Otherwise the host is a parser of the pool, set up and started as the exact tier's parse of a
 // string sets up and starts its own (parseSpend), and FinishFast runs and ends the parse.
 //
 // StartFast is for generated parsers; not a stable API.
 func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (p *Parser, ok bool) {
 	o, err := ResolveOptions(r.g, opts)
-	if err != nil || o.missingTokens > 0 || o.expectations || o.observe.trace != nil || o.observe.profile != nil || o.observe.extras != nil {
-		return nil, false
-	}
-	if m := o.limits.Memory; m != 0 && m != sxirruntime.Unlimited {
+	if err != nil || !o.fastTier() {
 		return nil, false
 	}
 	defer func() {
@@ -53,14 +59,8 @@ func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (p *Parser
 			if p != nil {
 				p.release()
 			}
-			switch x := x.(type) {
-			case fatal:
-				p, ok = nil, false
-			case contextPanic:
-				panic(x.value) // the caller's panic, as the exact tier raises it again (recoverParse)
-			default:
-				panic(x)
-			}
+			p, ok = nil, false
+			refuseFast(x)
 		}
 	}()
 	o = prepareText(o, input)
@@ -81,6 +81,18 @@ func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (p *Parser
 	p.Control.Check()
 	p.startUnits(o)
 	return p, true
+}
+
+// refuseFast handles the panic x of the start of a fast parse: an interruption leaves the parse to the exact tier,
+// and another panic is raised again, that of the caller's context as the exact tier raises it (recoverParse).
+func refuseFast(x any) {
+	switch x := x.(type) {
+	case fatal:
+	case contextPanic:
+		panic(x.value)
+	default:
+		panic(x)
+	}
 }
 
 // FinishFast runs the fast parse run on the host p that StartFast started, from offset 0, and ends
@@ -118,21 +130,34 @@ func FinishFastNode(p *Parser, run func(p *Parser, pos, adj int) (*valueimpl.Nod
 // finishFast is FinishFast for the parse run, which returns the end of the match and whether it matched.
 func finishFast(p *Parser, run func() (int, bool)) (err error, done bool) {
 	defer p.release()
+	return p.runFast(run, func() {
+		p.Control.Check()
+		p.endUnits(false)
+		if p.units.memo != nil {
+			p.reportMemo(p.memoLines())
+		}
+	})
+}
+
+// runFast runs the fast parse run on the host p, which returns the end of the match and whether it matched, and
+// ends a parse that matched the whole input with finish, the events at the end of a parse in the order of the exact
+// tier, and the report of its units. It reports done as FinishFast does. The host stays the caller's.
+func (p *Parser) runFast(run func() (int, bool), finish func()) (err error, done bool) {
 	defer func() {
 		if x := recover(); x != nil {
+			if _, ok := x.(fastBail); ok {
+				err, done = nil, false
+				return
+			}
+			p.reportUnits()
 			switch x := x.(type) {
 			case fatal:
-				p.reportUnits()
 				err, done = x.err, true
-			case fastBail:
-				err, done = nil, false
 			case contextPanic:
 				// The caller's panic in its context, raised again as the exact tier raises it
 				// (recoverParse), after the report of the units that the exact tier defers.
-				p.reportUnits()
 				panic(x.value)
 			default:
-				p.reportUnits()
 				panic(x)
 			}
 		}
@@ -142,13 +167,78 @@ func finishFast(p *Parser, run func() (int, bool)) (err error, done bool) {
 		return nil, false
 	}
 	p.Pos = end
-	p.Control.Check()
-	p.endUnits(false)
-	if p.units.memo != nil {
-		p.reportMemo(p.memoLines())
-	}
+	finish()
 	p.reportUnits()
 	return nil, true
+}
+
+// TStartFast starts the host of a fast parse of input with the options opts by the typed rule r, as
+// StartFast does for a rule of the recognizer table: the host is a typed parser of the pool, set up and
+// started as the exact tier's typed parse of a string sets up and starts its own (runSource), and
+// TFinishFast runs and ends the parse. It reports false when the exact tier must run the parse.
+//
+// TStartFast is for generated parsers; not a stable API.
+func TStartFast(r *TRule, input string, opts []sxirruntime.ParseOption) (p *TParser, ok bool) {
+	o, err := ResolveOptions(r.g, opts)
+	if err != nil || !o.fastTier() {
+		return nil, false
+	}
+	defer func() {
+		// The Input limit and a context that is already canceled interrupt the preparation; the exact
+		// tier finds and reports them again.
+		if x := recover(); x != nil {
+			if p != nil {
+				p.giveBack()
+			}
+			p, ok = nil, false
+			refuseFast(x)
+		}
+	}()
+	o = prepareText(o, input)
+	p = takeTParser()
+	p.setControl(o.control)
+	p.setUp(r, input, nil, o, nil)
+	p.startUnits(o)
+	return p, true
+}
+
+// TFinishFast runs the fast parse run on the host p that TStartFast started, from offset 0, with the
+// storage ext of the typed values, and ends it. run returns the value of the start rule as the library
+// holds it, the end of the match and whether it matched. TFinishFast reports done, with the outcome of
+// the invocation, in the cases of FinishFast, and then converts the value with conv as TParse does. It
+// reports false when the parse bails out: run failed or matched less than the input, the evaluation of
+// an action or the conversion of its value to a node type failed (Parser.bails), or run called
+// FastBail. The storage ext of a parse that bailed out holds values of that parse, so the exact tier
+// takes another one. Either way the host returns to the pool.
+//
+// TFinishFast is for generated parsers; not a stable API.
+func TFinishFast[T any](p *TParser, ext any, run func(p *TParser, pos int) (any, int, bool), conv func(any) T) (res T, err error, done bool) {
+	defer p.giveBack()
+	p.Ext = ext
+	p.lendStacks(ext)
+	var v any
+	err, done = p.runFast(func() (end int, ok bool) {
+		p.bails = true
+		v, end, ok = run(p, 0)
+		p.bails = false
+		return end, ok
+	}, func() {
+		p.endUnits(false)
+		if p.units.memo != nil {
+			p.reportMemo(p.memoLines())
+		}
+		p.Control.Check()
+	})
+	if err != nil || !done || v == nil {
+		return res, err, done
+	}
+	// The caller's panic in its context is raised again with its own value, and an interruption is the
+	// outcome of the parse (recoverParse). The parse is over, so no bail-out follows.
+	defer recoverParse(&res, &err)
+	p.Control.Check()
+	res = conv(v)
+	p.Control.Check()
+	return res, err, true
 }
 
 // FastBail ends the fast parse in which it is called with a bail-out, so that the entry point
@@ -183,6 +273,21 @@ func (p *Parser) FastSkip(r *Rule, pos int, inner func(p *Parser, pos int)) {
 	}
 	p.Pos = pos
 	p.FastStore(r, pos, false)
+}
+
+// FastSkip is Parser.FastSkip for the fast tier of typed parses, in the memo of p.
+//
+// FastSkip is for generated parsers; not a stable API.
+func (p *TParser) FastSkip(r *TRule, pos int, inner func(p *TParser, pos int)) {
+	p.Pos = pos
+	if _, outcome := p.FastLookup(r); outcome != FastStore {
+		return
+	}
+	if inner != nil {
+		inner(p, pos)
+	}
+	p.Pos = pos
+	p.FastStore(r, pos, nil, false)
 }
 
 // FastPeek is PeekOrdinary at the offset pos of the fast tier, for a character that the generated

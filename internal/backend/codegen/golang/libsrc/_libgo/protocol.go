@@ -30,7 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol135 is declared because the library implements protocol version 135. Version 135 takes the elements that a
+// Protocol139 is declared because the library implements protocol version 139. Version 139 adds the
+// interface of the fast tier of a generated typed parse (design record 092): TStartFast, which takes and
+// starts the typed host parser of a batch parse for the fast tier or reports that the exact tier must run
+// it; TFinishFast, which runs the fast tier's start function on the host, ends the parse and converts
+// its value, or reports a bail-out; and the memo doors FastLookup, FastStore and FastSkip of TParser, whose
+// entries hold values. Generated code of version 139 with a fast tier of ParseValue calls them, so it does
+// not build against the library of an earlier version.
+// Version 135 takes the elements that a
 // resumed repetition of a Document parse reuses by spans: generated code calls ResumeTake, which returns how many
 // elements the run took, in place of ResumeNext, which handed out their values one at a time, and builds the list of
 // a resumed repetition with ResumeList, whose list shares the spans with the record of the run (record 081).
@@ -252,7 +259,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol135 = 135
+const Protocol139 = 139
 
 // The node representation of protocol version 135, which value/impl must serve.
 const _ = valueimpl.Protocol135
