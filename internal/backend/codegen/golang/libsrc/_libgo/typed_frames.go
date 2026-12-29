@@ -12,7 +12,8 @@ const (
 // the other backends it is a working stack: a frame is taken when a rule's body, a repetition element with
 // captures of its own or an operator part begins, and the call that took it gives it back when it ends
 // (invoke, invokePlainBody and the printed invocations, through FrameTop and RewindFrames), whether it
-// matched or not. FreeFrame gives the frame taken last back at once, so that the next one reuses its storage.
+// matched or not. FreeFrame gives the frame taken last back at once, so that the next one reuses its storage;
+// a frame that is not the one taken last stays until the call that took it ends.
 //
 // A frame given back is taken again, so nothing may refer to it then. Every frame that a call took is dead
 // once the call has built its value: the value copies the captures it keeps (Finish, AttachCaptures, the
@@ -21,16 +22,16 @@ const (
 // Rule are given back with the call of the rule; the carry of an activation never outlives it, since the
 // activation gives the carry of its caller back when it ends. A typed parser has no #stream repetition.
 //
-// The memory count holds the frames and slots taken since the calls in progress began, at the most they have
-// been at once. FreeFrame takes nothing from that number: a frame counts until its call ends.
+// The memory count holds the frames and slots in use, at the most they have been at once, so a frame whose
+// storage the next one takes counts once.
 type tframeStack struct {
 	frames []*[tframeChunk]tframeEntry
 	// slots holds chunks of tslotChunk slots, or of the slots of one frame that needs more.
 	slots [][]any
 	// n is the number of the frames in use, and chunk and slot are where the next slot is free.
 	n, chunk, slot int
-	// used is the bytes of the frames taken since the calls in progress began, and peak the most it has
-	// been before a RewindFrames lowered it.
+	// used is the bytes of the frames in use, and peak the most it has been before a RewindFrames or a
+	// free lowered it.
 	used, peak uint64
 	// poison holds, in the poisoning build (framePoison), the frame handed out for each frame in use.
 	poison []*TCaptureFrame
@@ -121,16 +122,20 @@ func (a *tframeStack) nextChunk(n int) []any {
 	return a.slots[a.chunk][:n:n]
 }
 
-// free gives f back at once if it is the frame taken last.
+// free gives f back at once if it is the frame taken last: used returns to what it was before f was taken,
+// which no mark that is still in use exceeds, as a call frees only the frames that it took.
 func (a *tframeStack) free(f *TCaptureFrame) {
 	if a.n == 0 {
 		return
 	}
-	top := &a.entry(a.n - 1).f
+	e := a.entry(a.n - 1)
+	top := &e.f
 	if framePoison {
 		top = a.poison[a.n-1]
 	}
 	if f == top {
+		a.peak = max(a.peak, a.used)
+		a.used = e.before
 		a.pop()
 	}
 }
