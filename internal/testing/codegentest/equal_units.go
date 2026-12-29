@@ -368,6 +368,15 @@ rule way = -count "h"
 rule count string = [ ]* => "k" + "l"
 rule constant string = [ ]* => "k"
 `, Inputs: append(thresholdRuns([]string{" "}, "a", "b", "c", "d", "e", "f", "hg", "x", "?"), "", "x")},
+		// The walks of ScanBelowMinimumUnits and ScanPastBelowMinimum in a rule with an action, whose
+		// entry answers the calls after the first long one.
+		{Name: "threshold rule, below the minimum of a scan site", Src: `rule main = r "a" / r "b" / r "c" / r "d" / r "e"
+rule r = t:[x] #repeat(100,) => len(text($t))
+`, Inputs: []string{"", "x", strings.Repeat("x", 15), strings.Repeat("x", 16), strings.Repeat("x", 20), strings.Repeat("x", 99), strings.Repeat("x", 100) + "e", strings.Repeat("x", 120) + "b"}},
+		{Name: "threshold rule, past a walk below the minimum", Src: `rule main = &(xs r "a") "x" / &(xs r "b") "x" / &(xs r "c") "x" / &(xs r "d") "x" / xs r "a" / xs r "b" / xs r "c" / xs r "d" / r "a" / r "b" / r "c" / r "d" / n:r "w" => $n
+rule xs = "xxxxxxxxxxxx"
+rule r = t:[x] #repeat(20,) => len(text($t))
+`, Inputs: []string{strings.Repeat("x", 30) + "w", strings.Repeat("x", 30) + "a", strings.Repeat("x", 40) + "w", strings.Repeat("x", 19) + "w"}},
 		{Name: "threshold rule, stream start", Src: `rule main = (([a-c] / "é") ";" @error("an item"))* #stream $$
 `, Inputs: []string{"", "a;", "a;b;c;é;a;b;c;é;", strings.Repeat("a;", 7), strings.Repeat("a;", 8), strings.Repeat("é;", 9), strings.Repeat("a;", 30),
 			strings.Repeat("a;", 8) + "?", strings.Repeat("a;", 30) + "a", "a"}},
