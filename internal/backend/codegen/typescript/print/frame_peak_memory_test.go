@@ -200,3 +200,82 @@ func TestTSFramePeakMutants(t *testing.T) {
 		}
 	}
 }
+
+// framePoolGrammar nests rules whose frames have one, two and seventeen slots.
+const framePoolGrammar = `rule main = v:one !.
+rule one = "(" a:two? ")"
+rule two = "<" a:wide? b:"."? ">"
+rule wide = "[" a:one? b:"b"? c:"c"? d:"d"? e:"e"? f:"f"? g:"g"? h:"h"? i:"i"? j:"j"? k:"k"? l:"l"? m:"m"? n:"n"? o:"o"? q:"q"? r:"r"? "]"
+`
+
+// framePoolProblem parses 400 nested calls of each rule of framePoolGrammar and returns what the closed
+// frames that the parser keeps at the end break of their bounds, or "", with the kept frames of each size.
+func framePoolProblem(t *testing.T, edits [][2]string) (string, map[string]int) {
+	t.Helper()
+	const depth, most = 400, 256
+	g, err := parseTest(framePoolGrammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := fmt.Sprintf(`import * as p from "./parser.ts";
+const { error } = p.parseWithOptions("(<[".repeat(%d) + "]>)".repeat(%[1]d), { limits: { depth: 10000 } });
+if (error !== null) throw error;
+const kept: Record<string, number> = {};
+(globalThis as any).framePool.forEach((fs: unknown[], n: number) => { kept[n] = fs.length; });
+console.log(JSON.stringify(kept));
+`, depth)
+	bundle := func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
+		b, err := codegentest.GenerateTSBundle(g, o)
+		if err != nil {
+			return nil, err
+		}
+		code := string(b)
+		note := [2]string{"      this.closedFrames[n] = closed;\n", "      this.closedFrames[n] = closed;\n      (globalThis as any).framePool = this.closedFrames;\n"}
+		for _, e := range append([][2]string{note}, edits...) {
+			if n := strings.Count(code, e[0]); n != 1 {
+				return nil, fmt.Errorf("the generated code has %d copies of %q, want one", n, e[0])
+			}
+			code = strings.Replace(code, e[0], e[1], 1)
+		}
+		return []byte(code), nil
+	}
+	out := codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main"}, bundle)
+	kept := map[string]int{}
+	if err := json.Unmarshal([]byte(out), &kept); err != nil {
+		t.Fatalf("output %q: %v", out, err)
+	}
+	for size, n := range kept {
+		if s, err := strconv.Atoi(size); err != nil || s < 1 || s > 16 {
+			return fmt.Sprintf("the parser keeps %d frames of %s slots", n, size), kept
+		}
+		if n > most {
+			return fmt.Sprintf("the parser keeps %d frames of %s slots, more than %d", n, size, most), kept
+		}
+	}
+	if kept["1"] != most || kept["2"] != most {
+		return fmt.Sprintf("the nesting does not reach the bound of the frames of one and two slots: %v", kept), kept
+	}
+	return "", kept
+}
+
+// TestTSFramePoolIsBounded checks that the closed frames that a TypeScript parser keeps for reuse, which
+// the memory count leaves out (design record 066), stay within their constant bound for each size by
+// itself when frames of several sizes nest deeper than it, and that wide frames are not kept. Without
+// either bound the check fails.
+func TestTSFramePoolIsBounded(t *testing.T) {
+	t.Parallel()
+	tooltest.RequireNode(t)
+	if got, kept := framePoolProblem(t, nil); got != "" {
+		t.Errorf("%s (kept %v)", got, kept)
+	}
+	for _, e := range [][2]string{
+		{"    if (closed.length < maxClosedFrames) {\n", "    if (true) {\n"},
+		{"    if (n === 0 || n > maxClosedSlots) {\n", "    if (n === 0) {\n"},
+	} {
+		got, _ := framePoolProblem(t, [][2]string{e})
+		if got == "" {
+			t.Errorf("a library without the bound %q passes", strings.TrimSpace(e[0]))
+		}
+		t.Log(got)
+	}
+}
