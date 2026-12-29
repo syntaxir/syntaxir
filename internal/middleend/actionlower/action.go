@@ -516,30 +516,15 @@ func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
 	}
 }
 
-// fused reports whether the lowering fuses the concat call t: whether t can be fused and Options.Fuse
-// fuses it.
+// fused reports whether the lowering fuses the concat call t: whether t can be fused
+// (core.FusableConcat) and Options.Fuse fuses it.
 func (l *actionLowerer) fused(t *ir.Builtin) bool {
-	if !fusable(t) {
+	if !ir.FusableConcat(t) {
 		return false
 	}
 	k := l.concats
 	l.concats++
 	return l.fuse == nil || l.fuse(k)
-}
-
-// fusable reports whether every argument of the concat call t is a call of list or map or a fusable
-// concat, whose elements concatParts pushes as they are made, as check.Fusable decides.
-func fusable(t *ir.Builtin) bool {
-	for _, a := range t.Args {
-		call, ok := a.(*ir.Builtin)
-		switch {
-		case ok && call.Func == "list", ok && call.Func == "map" && len(call.Args) == 2:
-		case ok && call.Func == "concat" && fusable(call):
-		default:
-			return false
-		}
-	}
-	return true
 }
 
 // mapPush pushes the values that the lambda f returns for the elements of list as the elements of the

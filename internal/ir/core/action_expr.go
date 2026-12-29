@@ -120,6 +120,25 @@ type Builtin struct {
 	ElementWise ElementWise
 }
 
+// FusableConcat reports whether every argument of the concat call t is a call of list or map or a
+// fusable concat. Their elements can then be pushed as they are made, without building the lists of
+// the arguments (concat(list($first), map($rest, ...)) is the common way to build a list), and errors
+// still arise in the same order as when the arguments are evaluated first: each call checks its
+// elements as it makes them, and concat has nothing left to check. With any other argument, concat
+// would check it only after all arguments are evaluated.
+func FusableConcat(t *Builtin) bool {
+	for _, a := range t.Args {
+		call, ok := a.(*Builtin)
+		switch {
+		case ok && call.Func == "list", ok && call.Func == "map" && len(call.Args) == 2:
+		case ok && call.Func == "concat" && FusableConcat(call):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // Lambda is a function literal, an argument of a built-in.
 type Lambda struct {
 	actionExprBase
