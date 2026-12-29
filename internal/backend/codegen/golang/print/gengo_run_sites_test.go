@@ -258,9 +258,9 @@ func main() {
 }
 
 // TestRunSitesGeneratedLinear checks that grammars which restart walks of a run site from every
-// position spend a budget linear in the input in generated parsers, that sites that never turn hot
-// make them quadratic and give the same results, and records the spends of a site whose walks reach
-// records in the middle of a list, which copy the rest of the list and stay quadratic.
+// position spend a budget linear in the input in generated parsers, and that sites that never turn hot
+// make them quadratic and give the same results. The walks of the last grammar reach records in the
+// middle of a list, whose rest they share.
 func TestRunSitesGeneratedLinear(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testRunSitesGeneratedLinear)
@@ -277,7 +277,6 @@ func testRunSitesGeneratedLinear(t *testing.T) {
 		"@start\nrule main = (c / .)*\n" + `rule c = "[" ("\\" . / [^\]\\\n])* "]"` + "\n",
 		"@start\nrule main = (r \"!\" / [ab])* $$\nrule r = (\"ab\" / \"b\")*\n",
 	}
-	linear := 3 // the sources whose spends are linear
 	sizes := []int{100, 200, 400, 800}
 	var inputs [][]string
 	for i := range sources {
@@ -306,14 +305,14 @@ func testRunSitesGeneratedLinear(t *testing.T) {
 	}
 	spends, results := runSiteRuns(t, goBin, sources, inputs, "", 0, true)
 	t.Logf("spends at %v: %v", sizes, spends)
-	for i, row := range spends[:linear] {
+	for i, row := range spends {
 		if _, hi := slopes(row); hi > 1.2 {
 			t.Errorf("%q: spends %v grow faster than linearly", sources[i], row)
 		}
 	}
 	cold, plain := runSiteRuns(t, goBin, sources, inputs, "never hot", 0, true)
 	t.Logf("spends of sites that never turn hot: %v", cold)
-	for i, row := range cold[:linear] {
+	for i, row := range cold {
 		if lo, _ := slopes(row); lo < 1.7 {
 			t.Errorf("%q, sites that never turn hot: spends %v are not quadratic", sources[i], row)
 		}

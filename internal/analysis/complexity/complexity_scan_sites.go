@@ -72,9 +72,10 @@ func (k *classifier) scanOnlyRule(name string) bool {
 // runSiteOf, a node of the view is one only if the view shares it with the module of the grammar.
 // Its records answer a walk again from one start after a constant number of walks from there
 // (Lemma 7 of spec/proofs/run-sites.md): such a walk takes the record of its start before its first
-// iteration, so it evaluates no element and copies no recorded elements behind its own. With a
-// minimum above 0, a walk that builds values would take the record after its first iterations and
-// copy the rest of the recorded list behind them, a cost of the length of the walk each time.
+// iteration, so it evaluates no element and joins no recorded list behind elements of its own. With
+// a minimum above 0, a walk takes a record only after its first iterations, and the count of walks is
+// not shown for that case; for a repetition that builds values, Lemma 9 of the same proof is stated
+// for the value-free twin of its rule alone.
 func (k *classifier) recordedRun(rep *core.Repeat) bool {
 	sites := k.compilerSites()
 	site := sites.Run[rep]
