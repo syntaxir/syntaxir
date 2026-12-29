@@ -177,7 +177,10 @@ continues the start rule from the checkpoint, with recovery on:
 
 - If the repetition can take another element, with the next iteration.
 - If the repetition ended at the checkpoint, at the maximum of `#repeat(n,m)` or
-  after an empty element, with the part of the rule after the repetition.
+  after an empty element, with the end of the repetition, as in any parse. When it
+  matched fewer elements than its minimum, which only an empty element can cause
+  there, it fails, and the recovery pass fails with it. Otherwise the pass goes on
+  with the part of the rule after the repetition.
 
 The recovery pass thereby continues the call of the start rule that the strict pass
 made and counted, in a stream, a batch parse and a [Document](documents.md) alike:
