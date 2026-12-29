@@ -103,7 +103,10 @@ two growing results. Where $G$ has no left recursion there is no context, so
 $V^\circ$ is the parse of $V$ and $C^\circ_V$ is $C_V$. Where it has, $V^\circ$
 can cost more than the parse of $V$, which may answer in contexts, and no
 backend makes it; the Linear Cost theorem bounds it all the same, since that
-theorem holds whatever a parse answers in contexts.
+theorem holds whatever a parse answers in contexts. The $K_R$ and the $L$ of that
+bound are those of $V^\circ$, here and in what follows. For a parse of a Document they can be
+larger than its own, since $V^\circ$ makes walks that a carried entry answers; in
+the class Linear they are constants.
 
 ## Rewrites That Change Values
 
