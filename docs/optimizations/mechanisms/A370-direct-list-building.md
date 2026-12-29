@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Repetitions whose elements the final concat of an action reads
-- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM
+- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `direct-lists` | setting (pass) | off | speed off, memory off, size off | experiment | closure, recursive VM, iterative VM | [238](../logs/238-the-direct-lists-setting.md) |
+| `direct-lists` | setting (pass) | off | speed off, memory off, size off | experiment | closure, recursive VM, iterative VM, Go Node | [238](../logs/238-the-direct-lists-setting.md) |
 <!-- /generated:facts -->
 
 The action `concat(list($first), map($rest, (e) => e.$r))` reads the list of a repetition only to put its elements into
@@ -31,7 +31,7 @@ it as any other list.
 
 ## Scope
 
-The closure engine and both VMs, in parses outside Documents. A Document keeps the list of a repetition for its reuse. A
+The closure engine, both VMs and the Node table of generated Go parsers, in parses outside Documents. A Document keeps the list of a repetition for its reuse. A
 parse that observes the calls of rules, a hot walk of a repetition that shares its list with the walks before it, and a
 repetition that a scan site records keep their lists.
 
@@ -48,7 +48,7 @@ setting.
 Evidence records: [238](../logs/238-the-direct-lists-setting.md).
 
 Packages: `internal/ir/core` (the analysis), `internal/middleend/corepass` (the pass), `internal/middleend/flowlower` and
-`internal/backend/closure` (the loops) and `internal/runtime/state` (the held lists).
+`internal/backend/closure` (the loops), and `internal/runtime/state` and `pkg/runtime/libgo` (the held lists).
 
 Related mechanisms: [E060](E060-concat-input-fusion.md), [A350](A350-direct-list-fields.md).
 

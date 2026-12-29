@@ -19,6 +19,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	"syntaxir.dev/sxir/internal/ir/code/flow"
+	"syntaxir.dev/sxir/internal/middleend/corepass"
 	"syntaxir.dev/sxir/internal/middleend/execlower"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/testing/childexec"
@@ -65,6 +66,9 @@ type flowConformCase struct {
 	// noLimits generates the parser without limit controls: the ordinary form, whose calls charge
 	// nothing.
 	noLimits bool
+	// actionUnits gives the compute units that the action of a rule counts, by the name of the rule, from
+	// the input and the offset where the match of the rule ends. The action of any other rule counts none.
+	actionUnits map[string]func(in string, end int) int
 }
 
 const (
@@ -133,7 +137,7 @@ rule tail = t:"!"? "."?
 rule pair = n:name "=" v:num {len(text($n)) > 0 && len(text($v)) > 0} => P{Name: text($n), N: 1}
 rule name = [a-z]+ #atomic
 rule num = d:[0-9]+ => text($d)
-`, opts: common.GenOptions{Types: true}, inputs: []string{"a=1;bc=23", "a=", flowConformLong + "=1", "", "a=1.", "a=1!."},
+`, actionUnits: map[string]func(string, int) int{"main": mapUnits("=")}, opts: common.GenOptions{Types: true}, inputs: []string{"a=1;bc=23", "a=", flowConformLong + "=1", "", "a=1.", "a=1!."},
 		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
 	{name: "lean", src: `type Item = { Key Word; Vals []int; Sub Sub }
 type Sub = { N int }
@@ -216,7 +220,7 @@ type Out = { A In; B In; N int }
 @start
 rule main = xs:(x:item ";")* $$ => map($xs, (e) => e.$x)
 rule item = ("o" => Out{A: In{N: 1}, B: In{N: 2}, N: 3}) / ("i" => Out{A: In{N: 1}, B: In{N: 2}, N: 3}.B)
-`, opts: common.GenOptions{Types: true}, inputs: []string{"o;i;", "i;o", ""},
+`, actionUnits: map[string]func(string, int) int{"main": mapUnits(";")}, opts: common.GenOptions{Types: true}, inputs: []string{"o;i;", "i;o", ""},
 		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
 	// The ends of rules, one for each form in which a rule makes its value.
 	{name: "ends", src: codegentest.RuleEnds, opts: common.GenOptions{Opt: map[string]int{flowplan.PassRuleEnds: 1}}, inputs: codegentest.RuleEndsInputs},
@@ -327,6 +331,10 @@ rule kw = "if" ";"
 rule id = [a-z]+ ";"
 `, opts: common.GenOptions{Observability: true}, inputs: []string{"if;abc;", "abc;if;", "ab"},
 		entries: []string{flowConformParse, flowConformObserved}},
+	// Lists held on the stack until their rule ends, and dropped at a backtracking point.
+	{name: "heldlists", src: codegentest.HeldListCases()[1].Src, opts: common.GenOptions{Opt: map[string]int{corepass.PassDirectLists: 1}},
+		actionUnits: map[string]func(string, int) int{"line": heldLineUnits},
+		inputs:      []string{"<!;", "<ab?,c,d.;", "<ab?,c,d;", "<abc#;<ab!cd:ef%;", "<ab!cd", "<ab!cd:;<abcd#efg:h%;<a?,b.;"}},
 	// A memoized rule whose body recovers: the result that the call stores takes the recovered errors
 	// of the body.
 	{name: "recmemo", src: `@start
@@ -386,12 +394,20 @@ type flowProbe struct {
 // a body count as the body's, not as those of the call that runs it.
 var flowBodyProbes = regexp.MustCompile(`(?m)^func \w+\(p \*rt\.T?Parser[^)]*\) [^{\n]*\{\n`)
 
+// flowActionProbes matches the first line of each generated function that runs the action of a rule in the
+// Node table. A probe of its own (K -2), with the name of the rule as its argument, wraps it, so that the
+// units of the action are checked as its own (checkActionUnits), not as those of the call that runs it.
+var flowActionProbes = regexp.MustCompile(`(?m)^\t(\w+\[\d+\])\.Action = func\(c \*rt\.ActCtx\) [^{\n]*\{\n`)
+
+// flowRuleAction names the action of a rule in the failures of its check, beside the Flow operations.
+const flowRuleAction = "rule.action"
+
 // firstParser matches the first use of the parser p in a printed call.
 var firstParser = regexp.MustCompile(`(^|[^.\w])p\b`)
 
 // flowArgOps are the operations whose arguments the probes record, for their checks. The arguments of
 // others are not wrapped: flow.append assigns to its first.
-var flowArgOps = []string{flow.OpRestore, flow.OpDropKids, flow.OpKids, flow.OpInClass, flow.OpGuardFails, flow.OpText,
+var flowArgOps = []string{flow.OpRestore, flow.OpDropKids, flow.OpKids, flow.OpHoldKids, flow.OpDropHeld, flow.OpInClass, flow.OpGuardFails, flow.OpText,
 	flow.OpLiteralText, flow.OpReset, flow.OpMarkPos, flow.OpMergeExpected, flow.OpMergeRenamed, flow.OpKeep, flow.OpMakeError,
 	flow.OpErrorValue, flow.OpNewErrorNode, flow.OpNewMatch, flow.OpNewTerminalNode, flow.OpTextValue, flow.OpNewBranchNode, flow.OpNewNode,
 	flow.OpExpect, flow.OpSetFrame, flow.OpSetEnv, flow.OpSetCapture, flow.OpFrameVal,
@@ -583,6 +599,8 @@ type flowSkip struct {
 type flowMutation struct {
 	lib   func(name, src string) string
 	print func(op, printed string) string
+	// action is code that runs at the start of each rule action, after its probe has begun.
+	action string
 }
 
 // flowConformRun builds the parsers of the cases against a copy of the library and the printer that
@@ -636,6 +654,7 @@ func flowConformRun(t *testing.T, cases []flowConformCase, mut flowMutation) (ms
 			content := f.Content
 			if f.Path == "parser.go" {
 				content = flowBodyProbes.ReplaceAll(content, []byte("$0\trt.ConfPre(p, -1)\n\tdefer rt.ConfPost()\n"))
+				content = flowActionProbes.ReplaceAll(content, []byte("$0\t\trt.ConfPre(c.P, -2)\n\t\trt.ConfArg(0, $1.Name)\n\t\tdefer rt.ConfPost()\n"+mut.action))
 			}
 			if err := os.WriteFile(path, content, 0o644); err != nil {
 				t.Fatal(err)
@@ -752,6 +771,12 @@ func TestProbe(t *testing.T) {
 			}
 			flowBodyUnits(r.Events)
 			for _, e := range r.Events {
+				if e.K == -2 && e.Done {
+					covered[flowRuleAction]++
+					if msg := checkActionUnits(c, r.Input, &e); msg != "" {
+						msgs = append(msgs, fmt.Sprintf("%s %q: %s at %d: %s", c.name, r.Input, flowRuleAction, e.Pos, msg))
+					}
+				}
 				if e.K < 0 {
 					continue
 				}
@@ -883,12 +908,51 @@ func flowTotalUnits(events []flowEvent) uint64 {
 // it.
 func flowBodyUnits(events []flowEvent) {
 	for _, e := range events {
-		if e.K >= 0 || !e.Done || e.Up < 0 {
+		if e.K != -1 || !e.Done || e.Up < 0 {
 			continue
 		}
 		events[e.Up].Nested -= e.UsedAfter - e.Used - e.Nested
 		events[e.Up].Facts = append(events[e.Up].Facts, e.Facts...)
 	}
+}
+
+// checkActionUnits returns what the recorded action e of a rule breaks: it counts the units that the case
+// gives for the rule, and none where the case gives none or the parse counts no units.
+func checkActionUnits(c flowConformCase, in string, e *flowEvent) string {
+	name, _ := e.Args[0].(string)
+	name = strings.TrimPrefix(name, "s:")
+	want := 0
+	if f := c.actionUnits[name]; f != nil && e.Counting {
+		want = f(in, e.Pos)
+	}
+	if got := int(e.UsedAfter - e.Used - e.Nested); got != want {
+		return fmt.Sprintf("the action of %s counted %d compute units, not %d", name, got, want)
+	}
+	return ""
+}
+
+// mapUnits gives the units of an action that is a map over the elements of its rule, of which each has one
+// sep in the input: one for each element that the map visits, and one for each of the list that it builds.
+func mapUnits(sep string) func(in string, end int) int {
+	return func(in string, end int) int { return 2 * strings.Count(in[:end], sep) }
+}
+
+// heldLineUnits returns the units of the action of line in the grammar "held lists that backtrack" of
+// codegentest.HeldListCases for the line that ends at end, from the elements that its text gives to the
+// three lists. Each element costs the visit of its map, its place in the list of the map and its place in
+// the list of the concat; the map over zs also makes a list of one element for each.
+func heldLineUnits(in string, end int) int {
+	line := in[strings.LastIndexByte(in[:end], ';')+1 : end]
+	mark := strings.IndexAny(line, "!?#")
+	xs := mark - len("<")
+	if line[mark] == '#' {
+		xs /= 2 // pairs of items
+	}
+	ys, zs := strings.Count(line, ","), 0
+	if colon := strings.IndexByte(line, ':'); colon >= 0 {
+		zs = colon - strings.LastIndexAny(line[:colon], "!.#") - 1
+	}
+	return 3*(xs+ys+zs) + zs
 }
 
 // flowFact is an event of the event table that the library made inside a recorded call, as the hooks
@@ -1552,6 +1616,31 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		}
 		if n, ok := listLen(firstResult(e)); ok && n != e.Kids-base {
 			fail("returned %d values of %d above %d", n, e.Kids, base)
+		}
+	},
+	flow.OpHoldKids: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		if e.KidsAfter != e.Kids {
+			fail("left %d gathered values of %d", e.KidsAfter, e.Kids)
+		}
+		v, built := checkNodeBuilt(in, e, fail)
+		if base, ok := argInt(e, 1); ok && built && v.Kids != e.Kids-base {
+			fail("returned %d values of %d above %d", v.Kids, e.Kids, base)
+		}
+	},
+	flow.OpHeldLen: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		if got, known := resInt(e, 0); known && got < 0 {
+			fail("returned %d", got)
+		}
+		if e.PosAfter != e.Pos || len(flowChanged(e)) != 0 {
+			fail("changed the state (%v), it is pure", flowChanged(e))
+		}
+	},
+	flow.OpDropHeld: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		if e.KidsAfter > e.Kids {
+			fail("left %d gathered values of %d", e.KidsAfter, e.Kids)
+		}
+		if e.PosAfter != e.Pos {
+			fail("moved the position from %d to %d", e.Pos, e.PosAfter)
 		}
 	},
 	flow.OpNewVals: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {

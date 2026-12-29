@@ -895,6 +895,13 @@ func (p *Parser) release() {
 	if nodeFrameScratch && (frames.frames != nil || frames.slots != nil) {
 		frames.reset(&b)
 	}
+	// A parse that ended early (a limit, a failure of the parse) leaves held lists: dropping them gives up
+	// the arrays that their elements are in.
+	p.held.drop(0)
+	held := heldLists{}
+	if b.keep(p.held.bytes()) {
+		held = p.held
+	}
 	kids := keepStack(&b, p.KidStack, ptrBytes)
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(undo{})))
 	saved := keepStack(&b, p.Saved, ptrBytes)
@@ -903,7 +910,7 @@ func (p *Parser) release() {
 	idx := p.idx.keep(&b)
 	decInv := keepFlat(&b, p.decInv, 4)
 	cold := keepRunCold(&b, p.runCold)
-	*p = Parser{idx: idx, decInv: decInv, exp: exp, arena: arena, KidStack: kids,
+	*p = Parser{idx: idx, decInv: decInv, exp: exp, arena: arena, KidStack: kids, held: held,
 		Trail: trail, Saved: saved, memo: memo, captureScratch: frames, runCold: cold}
 	ppool.Put(p)
 }
@@ -1118,6 +1125,7 @@ type Parser struct {
 	nodeSlab  []valueimpl.Node
 	ptrSlab   []*valueimpl.Node
 	KidStack  []*valueimpl.Node
+	held      heldLists      // the lists whose elements stay on KidStack (HoldKids)
 	frameSlab []CaptureFrame // per-parse reference allocation only
 	// Capture slots are private scratch, separate from returned child lists.
 	captureScratch frameScratch
@@ -3270,7 +3278,7 @@ func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 	if r.Rec {
 		p.Enter()
 	}
-	start := p.Pos
+	start, held := p.Pos, p.held.n
 	v, ok := r.Body(p, min)
 	if r.Rec {
 		p.Depth--
@@ -3280,6 +3288,7 @@ func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 	if ok {
 		v = p.Finish(r, f, v, start)
 	}
+	p.DropHeld(held)
 	p.Env = prevEnv
 	p.RewindFrames(frames)
 	return v, ok

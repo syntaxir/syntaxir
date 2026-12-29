@@ -117,6 +117,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.EmitStream(%s, p.Pos)", args[0])
 	case prim.OpDropKids:
 		return fmt.Sprintf("p.DropKids(%s)", args[0])
+	case prim.OpDropHeld:
+		return fmt.Sprintf("p.DropHeld(%s)", args[0])
 	case prim.OpSetWhere:
 		return fmt.Sprintf("p.Where = %q", string(c.Imm.(prim.Chars)))
 	case prim.OpDropCreated:
@@ -167,6 +169,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "len(p.Recovered)"
 	case prim.OpKidsLen:
 		return "len(p.KidStack)"
+	case prim.OpHeldLen:
+		return "p.HeldLen()"
 	case prim.OpStreamOn:
 		return fmt.Sprintf("p.StreamsIn(%d, %v)", g.Cur.ID, g.Cur.Rec)
 	case prim.OpSkipHit:
@@ -272,6 +276,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.NewVals(%d)[:0]", c.Imm.(prim.Room))
 	case prim.OpKids:
 		return fmt.Sprintf("p.Kids(%s)", args[0])
+	case prim.OpHoldKids:
+		return fmt.Sprintf("p.HoldKids(%s, %s)", args[0], args[1])
 	case prim.OpShapeSingle:
 		return fmt.Sprintf("p.ShapeSingle(%s, %s, %s)", p.shaper(c.Imm.(prim.Shape)), args[0], args[1])
 	case prim.OpShapeCapture:

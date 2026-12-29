@@ -64,6 +64,17 @@ func frameMisnested(m, top int) {
 	panic(fmt.Sprintf("sxir_frame_poison: frames rewound to %d above the top %d", m, top))
 }
 
+// poisonHeld fills the elements of the held list l, which was dropped and which no later one reuses,
+// with poisonNode.
+func poisonHeld(l *heldList) {
+	d := l.node.D()
+	elems := make([]*valueimpl.Node, d.Len())
+	for i := range elems {
+		elems[i] = poisonNode
+	}
+	d.SetElems(elems)
+}
+
 // liveFrame panics when the frame f has been given back, or holds a value of one given back.
 func (p *Parser) liveFrame(f *CaptureFrame) {
 	if f == nil {

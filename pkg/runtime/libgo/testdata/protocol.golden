@@ -1,4 +1,4 @@
-protocol 123
+protocol 128
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const FlagOwn syntaxir.dev/sxir/pkg/runtime/value/impl.Flags = 1
@@ -189,6 +189,7 @@ method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
 method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) CutRecovered(int)
 method (*Parser) DiagnosticAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) DropHeld(int)
 method (*Parser) DropKids(int)
 method (*Parser) DropTrail(int)
 method (*Parser) EmitStream(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
@@ -212,6 +213,8 @@ method (*Parser) FreshFrame() *CaptureFrame
 method (*Parser) HasChar(rune, bool) bool
 method (*Parser) HasCharOrdinary(rune, bool) bool
 method (*Parser) HasCharTraced(rune, bool) bool
+method (*Parser) HeldLen() int
+method (*Parser) HoldKids(int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) InsertMissing(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
 method (*Parser) InsertMissingLogical(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
 method (*Parser) Inserting() bool

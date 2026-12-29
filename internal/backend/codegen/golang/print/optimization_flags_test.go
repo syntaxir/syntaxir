@@ -93,6 +93,7 @@ var optimizationTests = map[string]string{
 	"operator-dispatch":      "TestOperatorDispatchUnits",
 	"trivia-guards":          "TestOptimizationDisabledUnits",
 	"concat-fusion":          "",
+	"direct-lists":           "TestDirectLists",
 	"class-forms":            "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"fused-fields":           "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"go-static-operators":    "TestStaticOperatorsUnits",
@@ -278,7 +279,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 // and the profiles over it are valid, and the profiles resolve to the values they declare.
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
-		"direct-left-calls", "empty-scopes", "operator-terminals", "plain-calls", "dispatch", "guards", "operator-dispatch", "outline", "reader-commits", "scans", "trivia-guards",
+		"direct-left-calls", "empty-scopes", "operator-terminals", "plain-calls", "direct-lists", "dispatch", "guards", "operator-dispatch", "outline", "reader-commits", "scans", "trivia-guards",
 		"concat-fusion", "field-compare", "go-list-fields", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "literal-misses", "rule-ends", "terminals",
 		"ts-merged-records", "ts-tested-inits",

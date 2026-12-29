@@ -10,8 +10,9 @@ import (
 
 // flowConformMutant breaks one primitive of the Go target: a patch of the text of a file of the
 // library, or, when file is empty, of the printed form of the operation op (for the operations that
-// the printer prints in place). The conformance of the Flow operations must report a failure for the
-// operation op that the mutant breaks, on the cases that call it.
+// the printer prints in place). A mutant of flowRuleAction runs the code in its field to at the start of
+// each rule action. The conformance of the Flow operations must report a failure for the operation op that the
+// mutant breaks, on the cases that call it.
 type flowConformMutant struct {
 	name string
 	op   string // the operation whose checks must fail
@@ -40,6 +41,13 @@ var flowConformMutants = []flowConformMutant{
 	{name: "a node that drops its last child", op: flow.OpNewNode, file: "typed.go",
 		from: "*n = TSeq{Span: tspan(start, end), Typ: typ, Kids: kids, fresh: own}", to: "*n = TSeq{Span: tspan(start, end), Typ: typ, Kids: kids[:max(len(kids)-1, 0)], fresh: own}",
 		cases: []string{"typed"}},
+	{name: "an action that counts a unit where the case gives none", op: flowRuleAction, to: "\t\tc.P.Units++\n",
+		cases: []string{"scanvalsu"}},
+	{name: "an action that counts a unit more than the case gives", op: flowRuleAction, to: "\t\tc.P.Units++\n",
+		cases: []string{"heldlists"}},
+	{name: "a held list that has no elements", op: flow.OpHoldKids, file: "held_lists.go",
+		from: "d.InitElems(p.KidStack[base:])", to: "d.InitElems(p.KidStack[base:base])",
+		cases: []string{"heldlists"}},
 	{name: "an expectation record that keeps the entries of an earlier farthest failure", op: flow.OpExpect, file: "call_exec.go",
 		from: "p.farthest = pos\n\t\tp.exp = cutStack(&p.peaks.exp, p.exp, p.expBase)\n\t\tp.expBits = 0", to: "p.farthest = pos",
 		cases: []string{"plain", "recover"}},
@@ -215,7 +223,9 @@ func TestFlowConformCatchesBrokenLibraries(t *testing.T) {
 			}
 			found := false
 			var mut flowMutation
-			if m.file != "" {
+			if m.op == flowRuleAction {
+				found, mut.action = true, m.to
+			} else if m.file != "" {
 				mut.lib = func(name, src string) string {
 					if name != m.file || strings.Count(src, m.from) == 0 {
 						return src

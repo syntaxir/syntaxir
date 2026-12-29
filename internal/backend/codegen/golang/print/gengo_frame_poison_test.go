@@ -50,7 +50,7 @@ func testGeneratedFramesLiveAcrossCalls(t *testing.T) {
 	// a result.
 	t.Run("a call that gives its frames back early fails", func(t *testing.T) {
 		t.Parallel()
-		const finish = "\tif ok {\n\t\tv = p.Finish(r, f, v, start)\n\t}\n\tp.Env = prevEnv\n\tp.RewindFrames(frames)\n\treturn v, ok\n"
+		const finish = "\tif ok {\n\t\tv = p.Finish(r, f, v, start)\n\t}\n\tp.DropHeld(held)\n\tp.Env = prevEnv\n\tp.RewindFrames(frames)\n\treturn v, ok\n"
 		early := codegentest.LibFramePoison(t, func(name, src string) string {
 			if name != "lib.go" {
 				return src

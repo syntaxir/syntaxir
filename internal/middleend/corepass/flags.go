@@ -24,7 +24,7 @@ func init() {
 			Witnesses: []string{"calculator, Operators Rule"}},
 		pass.Flag{Name: PassDirectLists, Kind: pass.KindCorePass, Default: 0, Experiment: true, Doc: "keep the elements of a repetition that only a fused concat reads on the working stack until the action copies them into its list, without a list of the repetition",
 			Tradeoff:  "No list and no copy of the elements for such a capture, against a node of the parser for each list held at once; it acts only where concat-fusion does, in the parses outside Documents that observe no rule call",
-			Mechanism: "A370", Record: 238, Backends: pass.Engines,
+			Mechanism: "A370", Record: 238, Backends: pass.Engines | pass.On(pass.BackendGoNode),
 			Witnesses: []string{"held lists"}},
 		pass.Flag{Name: ConcatFusion, Kind: pass.KindActionPass, Default: 1,
 			Doc:       "push the elements of the list, map and concat arguments of a concat call as they are made, without their lists",

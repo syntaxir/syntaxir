@@ -400,6 +400,9 @@ func (d *Decision) Cores(mods []*core.Module, operandValues bool) *plandata.Core
 func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 	o := d.Opts
 	examined := o.Document || s.traced
+	// A Document keeps the lists of repetitions, and an observed parse makes the lists that the engine's
+	// makes: only the tables that no such parse runs hold lists on the working stack.
+	held := !examined
 	if s.table == "trules" {
 		// Node is false: a function lowered with the options of one runtime is never printed for the other.
 		// No Document runs the typed table: a typed Document parses with the Node table and returns views
@@ -419,13 +422,13 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 		// the insertion modules of the VMs do. A Document with a missing-token limit runs them, so with
 		// Documents they resume runs as the other tables do; an observed parse records the examined input.
 		return flowplan.TableOf(m, plandata.TableConfig{Values: s.table == "insRules", Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, Inserts: true})
+			Resume: o.Document, Traced: s.traced, Inserts: true, Held: held})
 	}
 	return flowplan.TableOf(m, plandata.TableConfig{Values: s.table != "recRules", Logical: o.LogicalUnits(), Guards: d.guards, Observe: s.traced, Document: examined,
 		// A parser with Documents resumes the runs of its repetitions; an observed parse records the
 		// examined input (Document) but keeps no runs (lowerdata.Options.Resume). Its #missing sites
 		// lower as their literals, so that the parses without insertion pay nothing for them.
-		Resume: o.Document, Traced: s.traced})
+		Resume: o.Document, Traced: s.traced, Held: held})
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.

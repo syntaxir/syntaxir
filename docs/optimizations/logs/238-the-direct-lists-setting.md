@@ -17,15 +17,18 @@ List Building in [design record 101](../../design/records/101-per-rule-printed-n
 
 | Execution profile | Status | Reason |
 |:--|:--|:--|
-| Closure engine and both VMs, parses outside Documents | Partial | Captures of a repetition that the final action reads once, as the list of a `map` in a fused `concat` |
-| Documents of the engines | Not applied | A Document keeps the lists of repetitions for its reuse |
-| Closure engine, parses that observe rule calls | Not applied | They run rules of their own, which keep every list |
-| Generated parsers | Not applied | Their printers do not hold lists |
+| Closure engine, both VMs and Go Node, parses outside Documents | Partial | Captures of a repetition that the final action reads once, as the list of a `map` in a fused `concat` |
+| Documents | Not applied | A Document keeps the lists of repetitions for its reuse |
+| Closure engine and Go Node, parses that observe rule calls | Not applied | They run rules of their own, which keep every list |
+| Typed Go | Not applied | Its lists of structs have a mechanism of their own ([record 228](228-lists-on-scratch-stacks.md)) |
+| Go recognizer | Not applicable | It builds no value |
+| TypeScript | Not applied | Its printer does not hold lists |
 
 ## Reproduction
 
 ```sh
 go test -run 'TestDirectLists' ./internal/testing/opttest
+go test -run 'TestDirectLists' ./internal/backend/codegen/golang/print
 go test -run 'TestHeld' ./internal/runtime/state ./internal/ir/core ./internal/frontend/elaborate
 ```
 

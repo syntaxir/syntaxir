@@ -73,7 +73,7 @@ func (c *BudgetControl) attachMemory(p *Parser) {
 	p.memUsed, p.memKept, p.nodeChunks = 0, 0, 0
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab, p.frameSlab = nil, nil, nil, nil, nil, nil
 	p.KidStack, p.Trail, p.Saved, p.exp, p.arena = nil, nil, nil, nil, nil
-	p.captureScratch = frameScratch{}
+	p.captureScratch, p.held = frameScratch{}, heldLists{}
 	p.peaks = stackPeaks{}
 }
 
@@ -158,7 +158,7 @@ func (p *Parser) heldBytes() uint64 {
 		// The environment in use, which a stream keeps after it returns the copies made before.
 		n += uint64(p.envDepth+1) * envNodeBytes
 	}
-	n += p.stackBytes()
+	n += p.held.bytes() + p.stackBytes()
 	for _, t := range p.ctxs {
 		n += t.bytes
 	}
