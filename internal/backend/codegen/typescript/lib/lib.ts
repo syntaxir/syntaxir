@@ -8579,6 +8579,7 @@ export class Stream<E = Node | null> {
     const failed = thrown || fatal !== null || (error !== null && !(error instanceof SyntaxErrors));
     this.state = failed ? "failed" : "done";
     this.gen = null;
+    p.scanOpen.parser = null; // a stream that failed did not reach endUnits
     p.control?.release();
     p.observation?.release();
     p.observation = null;

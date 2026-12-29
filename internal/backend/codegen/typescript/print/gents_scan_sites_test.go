@@ -229,6 +229,56 @@ for (const [name, close] of [["frozen", Object.freeze], ["sealed", Object.seal],
 }
 `
 
+// TestScanSitesTSFailedStreamFreesParser checks that a TypeScript stream that ends by an interruption,
+// or by a value that a callback throws, no longer refers to its parser from the lists of the elements it
+// delivered before, which share the elements of a run and were not read, and that they still read.
+func TestScanSitesTSFailedStreamFreesParser(t *testing.T) {
+	t.Parallel()
+	src := strings.Replace(codegentest.ScanThroughBelowMinimum, "rule main = ", "@start\nrule main = item* #stream $$\nrule item = ", 1)
+	g, err := parseTest(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := codegentest.RunTSGrammarScriptBundle(t, g, scanFailedStream, common.GenOptions{Start: "main"}, codegentest.GenerateTSStreamBundle)
+	want := "waiting 1 true true\ninterrupted failed\nfalse 33\nwaiting 1 true true\nthrown callback\nfalse 33\n"
+	if out != want {
+		t.Fatalf("got\n%s\nwant\n%s", out, want)
+	}
+}
+
+// scanFailedStream delivers an element whose list shares the elements of a run, and ends the stream at
+// the next feed, through a signal that is aborted or whose getter throws. It prints whether the lists
+// of the parse refer to the parser before and after.
+const scanFailedStream = `
+import { createStream, ParseInterruptionError } from "./parser.ts";
+
+for (const end of ["interrupted", "thrown"]) {
+  let ending = false;
+  const signal = {
+    get aborted(): boolean {
+      if (ending && end === "thrown") throw new Error("callback");
+      return ending;
+    },
+    reason: "stop",
+  } as unknown as AbortSignal;
+  const stream = createStream({ signal }).stream!;
+  const open = (stream as unknown as { p: { scanOpen: { parser: object | null } } }).p.scanOpen;
+  const encoder = new TextEncoder();
+  const first = stream.feed(encoder.encode("x".repeat(33) + "wx"));
+  const list = first.elements[0]!;
+  const shares = typeof Object.getOwnPropertyDescriptor(list, "children")?.get === "function";
+  console.log(first.state, first.elements.length, shares, open.parser !== null);
+  ending = true;
+  try {
+    const r = stream.feed(encoder.encode("x"));
+    console.log(r.error instanceof ParseInterruptionError ? "interrupted" : String(r.error), r.state);
+  } catch (e) {
+    console.log("thrown", (e as Error).message);
+  }
+  console.log(open.parser !== null, list.children.length);
+}
+`
+
 // TestTriviaGuardReadsTSLinear is TestTriviaGuardReadsGeneratedLinear for generated TypeScript parsers:
 // a parse whose reads of characters count units spends a budget linear in the input, and one whose
 // guards take no record a quadratic one.
