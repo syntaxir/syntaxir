@@ -64,11 +64,11 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		{engine.Closure, false, 10, false}:           {43, 21508},
 		{engine.Closure, true, 10, false}:            {43, 5084},
 		{engine.Closure, false, 0, true}:             {43, 22932},
-		{engine.Bytecode, false, 0, true}:            {43, 51540},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 53796},
-		{engine.Bytecode, false, 10, false}:          {43, 50116},
-		{engine.BytecodeIterative, false, 10, false}: {43, 51740},
-		{engine.Bytecode, true, 10, false}:           {43, 29612},
+		{engine.Bytecode, false, 0, true}:            {43, 23548},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 25804},
+		{engine.Bytecode, false, 10, false}:          {43, 22124},
+		{engine.BytecodeIterative, false, 10, false}: {43, 23748},
+		{engine.Bytecode, true, 10, false}:           {43, 5420},
 	}
 	const source = "abb+a-a+a"
 	for r, w := range want {
