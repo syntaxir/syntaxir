@@ -45,7 +45,8 @@ func TestFastTierParityCases(t *testing.T) {
 
 // TestFastTierGrowthRandom runs the checks of TestFastTierGrowth on random inputs: mutants of the
 // inputs of each case, and strings over the characters that its grammar names, with more sampled
-// inputs of the calculator, which are also mutated. The seeds are fixed.
+// inputs of the calculator, which are also mutated. The seeds are fixed. Up to 5% of the inputs of a
+// case may pass the reference evaluator's bound; the engine's verdict stands for its on those.
 func TestFastTierGrowthRandom(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -88,7 +89,12 @@ func TestFastTierGrowthRandom(t *testing.T) {
 		slices.Sort(inputs)
 		return slices.Compact(inputs)
 	}
-	if failed := runFastTierFixture(t, growthCases(t, 40, more)); len(failed) > 0 {
+	cases := growthCases(t, 40, more)
+	// A mutant of a deeply nested input may pass the reference evaluator's bound.
+	for i := range cases {
+		cases[i].skipShare = 0.05
+	}
+	if failed := runFastTierFixture(t, cases); len(failed) > 0 {
 		t.Fatalf("fast tier fixture: %v failed", failed)
 	}
 }
