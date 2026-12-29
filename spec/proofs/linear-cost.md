@@ -20714,6 +20714,16 @@ growth of the slots charge no unit of Compute, since the call paid for its key
 Document unit of work, so its bound covers the units that the parse charges and
 the time of that work alike.
 
+The lemma and the bound over a sequence of parses below take a memo table whose
+slots at least double at each growth, behind a gap too. The engine as built does
+not grow its table so, since it limits the capacity to the number of positions
+without the gap ([Slots](document-reparse.md#slots)): of it they hold with the
+work of the growth added.
+
+They also take a probe of an index to pass a constant number of entries where
+the index is built ([Lemma 4 of Document Reparse
+Cost](document-reparse.md#lemma-4-chains-over-the-parses-of-a-document)).
+
 At the start of the parse, let the **retained size** $W$ be the sum of one plus
 the size of the key of each memo entry and the number of iterations of the run
 records. Let $G$ be the number of
@@ -20817,10 +20827,6 @@ times $W + A + X$, and so are the charges.
 of binary digits of their length grows, by the old length. So the growth in one
 parse adds up to at most twice the last length, and a store at position $p$ needs
 at most $p + 1 + G$ slots, so at most $2 (\hat{n} + G)$.
-This reads the growth as doubling the length. The engine as built limits the
-capacity to the number of positions, without the gap, so behind a gap it can
-grow the table at each store ([Slots](document-reparse.md#slots)), and this step
-does not hold of it.
 
 Summing, with $A$ at most a constant times $K \hat{n}$ and $K \ge 1$, gives the
 bound. $\square$
@@ -20996,13 +21002,15 @@ most
 
 $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G + X \big)$$
 
-units of Compute, for a constant $c$ and the $X$ of Lemma 12, whether or not it recovers errors. Here a
-parse is the run of the grammar over the text, up to its outcome. Of these
-units, the calls and their lookups, with the edits that the lookups apply, take
-at most $c \cdot K (L + T + 1) \hat{n}$ when no chain exceeds 32 entries. That
-part is linear in $n$ whatever the log; the other terms
-depend on what the Document retains, so the whole bound has the form of a
-constant times $K \hat{n}$ for a given retained state.
+units of Compute, for a constant $c$ and the $X$ of Lemma 12, whether or not it
+recovers errors. The growth of the slots and the probes charge no unit, so this
+holds for the table of the engine as built. Here a parse is the run of the
+grammar over the text, up to its outcome. Of these units, the calls and their
+lookups, with the edits that the lookups apply, take at most $c \cdot K (L + T +
+1) \hat{n}$ when no chain exceeds 32 entries. That part is linear in $n$
+whatever the log; the other terms depend on what the Document retains, so the
+whole bound has the form of a constant times $K \hat{n}$ for a given retained
+state.
 
 *What the limit on the edits of a lookup bounds.* The edits that lookups apply come to at most
 $A\,T$ units, where $A$ counts the calls, the body evaluations and the activations of the
