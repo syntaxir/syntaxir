@@ -1,6 +1,6 @@
 # 092. Two-Tier Generated Go Parsers
 
-- **Status**: Accepted
+- **Status**: Accepted; the [amendment on finite memory limits](#proposed-amendment-finite-memory-limits) is Proposed
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -593,6 +593,127 @@ The differential tests run every corpus grammar both with and without limit cont
 9. **Memo-door elision** in the fast tier.
 
 Each step amends this record and lands on its own.
+
+## Proposed Amendment: Finite Memory Limits
+
+**Status: Proposed.** Until it is accepted, a call whose `Memory` is finite runs the exact tier
+([Selection](#selection)).
+
+A default memory limit (record 106) makes `Memory` finite in every call that does not ask for `Unlimited`. The
+condition of the selection would then keep every ordinary call out of the fast tier. This amendment replaces it for
+the three entry points, `Recognize`, `ParseValue` and `Parse`: a finite `Memory` no longer prevents the fast tier. The
+tier never decides the memory limit. It hands over to the exact tier, by a bail-out, as soon as the count of the exact
+tier could be above the limit.
+
+### The Count
+
+The fast tier keeps the count U = F + L.
+
+- **F, the storage in use**, is the count that the host makes today (`memoryUsed`): the chunks of nodes, lists, fields
+  and values, the typed arenas, the memo, the records of sites and the strings of actions. The fast tier takes this
+  storage from the allocators of the exact tier.
+- **L, the storage left out**, is a counter of the host. It bounds from above what the exact tier would count and the
+  fast tier does not take: capture frames and their slots, the trail, saved captures, the stacks of children and
+  expectations, the kept sets of expectations, the position index, and nodes and lists that nothing reads.
+
+The generator computes the additions to L, as constants, from the lowered function that both tiers are printed from.
+An operation that the fast tier leaves out, or replaces by one that takes less storage, is a **site** with a size: the
+most bytes by which one execution can raise the exact tier's count, apart from the rounding to chunks. Two kinds of
+constants follow for each function:
+
+- the sizes of its sites outside loops, added once when the function is entered;
+- for each loop with sites in its body, their sizes, added at the start of each iteration. The sites of an inner loop
+  belong to the inner loop only.
+
+A site whose size depends on the input, such as a list left out, adds its size where it is left out. A function
+without sites adds nothing. L starts at the parts that do not depend on the path: the position index of the whole
+input under `CodePoints`, and one chunk of each kind of storage that the grammar's sites take.
+
+**U is never below the exact tier's count at the same event.** Both tiers perform the same events in the same order
+up to a bail-out. Take each part of the exact count:
+
+- *A site is counted before it runs.* It runs at most once in each entry of its function or iteration of its innermost
+  loop, and L has its size by then. This holds on every path, since the constants also count the sites that a path
+  does not reach.
+- *Chunks of elements of one size*, such as nodes. With k elements that both tiers take, o that the fast tier leaves
+  out and c in a chunk, the exact tier counts ⌈(k + o) / c⌉ chunks, at most ⌈k / c⌉ + o / c + 1. The three terms are in
+  F, in the sizes of the sites and in the start of L.
+- *Chunks of requests of different lengths*, such as lists. A request that does not fit starts a new chunk and leaves
+  the rest of the old one unused, so leaving out a request changes how the others are packed, and the sizes of the
+  sites are not enough. Two chunks in a row always hold more than one chunk's length together, so the exact tier
+  counts at most 2 (k + o) elements and one chunk. In a grammar with a site of such storage, L therefore also adds
+  the length of each request that the fast tier makes, and twice the length of each that it leaves out.
+- *Working stacks* count by their capacity, or by their largest use under record 106. The exact tier gives their
+  elements back at the end of a call, and L never subtracts them, so L holds every element ever pushed. The size of a
+  push includes the factor by which the capacity of a growing slice can exceed its length.
+
+Both counts only grow during a batch parse of a string: storage abandoned by backtracking is not returned.
+
+### The Hand-Over
+
+The host observes memory where it does today: at a check once 256 units have been counted since the last observation,
+and at the end of the parse. Under the fast tier the observation compares U with the limit, after the context and
+before the compute limit, and bails out if U is above it. It never raises `LimitMemory`. A default limit that stands
+on a lower bound of the input's length is resolved before the comparison decides, as in the exact tier.
+
+**The outcome is that of the exact tier.**
+
+- *The fast tier completes the parse.* Then U was at most the limit at the end. The exact count is at most U at every
+  event and only grows, so no observation of the exact tier would have found it above the limit.
+- *The fast tier bails out.* The exact tier parses from the start with a count of its own, and decides. An input whose
+  exact count ends exactly at the limit therefore succeeds, whether or not U is above the limit.
+- *The fast tier stops at a context, at the compute limit or at an error of an action.* The exact tier could report
+  the memory limit instead only if one of its observations up to that point found it exceeded. The fast tier's checks
+  are the operations of the shared lowered function, so the observations are at the same events, and U was at most the
+  limit at each of them.
+
+The last case is the argument for the compute limit, which this record makes above without a memory limit. A finite
+`Memory` leaves that argument as it is only while the checks of both tiers are at the same events. A later lowering
+that moves or merges checks must hand over a stop at the compute limit when `Memory` is finite.
+
+### What a Caller Sees
+
+- **Units.** `WithComputeReport` reports the units of the fast parse if it completes, and those of the exact parse
+  after a hand-over. Both are the units of the exact tier. The units of an abandoned fast parse are not reported.
+- **Memory.** A `LimitMemory` error always comes from the exact tier, so its `Limit` and `Used` are the exact tier's.
+  U appears in no report, and a successful parse reports no memory count.
+- **Storage held.** The fast tier holds at most the limit plus what one observation interval allocates, as the exact
+  tier does. The host returns to the pool before the exact tier starts. The nodes of the abandoned parse are garbage
+  by then, but the collector may not have freed them, so a process can briefly hold the storage of both.
+
+### Cost
+
+- **An input near the limit** costs at most one extra parse: the fast parse up to the hand-over, whose units are at
+  most those of the exact parse, then the exact parse. The factor of two of [Goals](#goals) covers it.
+- **Handing over early.** L counts storage that the exact tier gives back and uses again, so U can be a multiple of
+  the exact count, and a limit between the two always costs the extra parse. Under the default of record 106, 1,024
+  bytes for each unit of input and at least 64 MiB, U has to stay below the default for the corpus workloads. This is
+  a condition of acceptance, and it is not measured yet.
+- **The path.** One addition of a constant for each entry and each iteration that has sites. With `Memory` unlimited
+  the additions remain, because the printed functions are the same. Their instructions are to be measured.
+
+### Tests
+
+- For each entry point, both position units, and grammars with sites of each kind: `Memory` limits around the exact
+  count, including the count itself and one byte less, and around U, against the exact tier. The outcome, the error
+  with its `Limit` and `Used`, and the units are equal.
+- At every observation of a corpus parse, U is at least the count that the exact tier has at the same number of units.
+- The corpus workloads complete in the fast tier under the default limit.
+- A `Compute` limit and a `Memory` limit that are exceeded in the same interval report what the exact tier reports,
+  with the same `Used`.
+- Mutants, each of which a test must detect: the additions to L left out at an entry; left out at an iteration; left
+  out for the packing of lists; the start of L left out; the last observation left out; and an observation that raises
+  `LimitMemory` itself.
+
+### Alternatives
+
+- **Deciding the limit in the fast tier.** It would need the exact count, with the peaks of stacks that the tier does
+  not have. It would save the second parse only for inputs that end near or above the limit.
+- **A constant for each compute unit** in place of L. It costs nothing on the path, since the units are already
+  counted. But the constant has to cover the worst function of the grammar at each unit, so the bound would reach the
+  default on inputs whose real count is far below it.
+- **Giving storage back in L at the end of a call.** U would be closer to the exact count, at the price of a peak to
+  maintain at each call. It can replace the first form later, with the same argument, if early hand-overs matter.
 
 ## Alternatives Considered
 
