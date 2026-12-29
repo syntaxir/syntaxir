@@ -151,22 +151,20 @@ func (p *Parser) BeginResume(ck *StreamCheckpoint) {
 
 // CallTop makes the top call of the start rule r of a parse at the position. When r has a streaming
 // repetition, the call walks it outside the run site of the repetition, in every form and pass of a
-// parse, so that it counts the same units in each (spec/runtime/parsing.md#run-sites): it runs the body
-// that TopBody selects. A Document instead resumes the run of the repetition. A pass that keeps
-// checkpoints (KeepCheckpoints) records them in the call when r has a streaming repetition, and a
-// recovery pass that resumes (BeginResume) continues the call of its strict pass from the
-// checkpoint instead. The resume charges no unit of a call: it continues the evaluation of the
-// call that the strict pass made and charged, so it neither enters the memo nor stores in it,
-// which no later call of the start rule at the start of the input could read either. A traced parse
-// reports the call as it reports any other.
+// parse, so that it counts the same units in each (spec/runtime/parsing.md#run-sites): it runs the
+// body that TopBody selects, in which a Document still resumes the run of a repetition that it can
+// resume. A pass that keeps checkpoints (KeepCheckpoints) records them in the call when r has a
+// streaming repetition, and a recovery pass that resumes (BeginResume) continues the call of its
+// strict pass from the checkpoint instead. The resume charges no unit of a call: it continues the
+// evaluation of the call that the strict pass made and charged, so it neither enters the memo nor
+// stores in it, which no later call of the start rule at the start of the input could read either. A
+// traced parse reports the call as it reports any other.
 func (p *Parser) CallTop(r *Rule) (*valueimpl.Node, bool) {
 	switch {
 	case !r.Stream:
 		p.ck, p.ckMode = nil, checkpointNone
 		return p.Call(r, 0)
 	case p.ckMode != checkpointNone:
-	case p.Runs != nil:
-		return p.Call(r, 0)
 	default:
 		p.ckMode = checkpointTop
 	}
