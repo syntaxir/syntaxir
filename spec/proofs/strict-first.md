@@ -571,8 +571,8 @@ holds.
 
 Let the strict pass fail with the syntax error $E_s$, and let $U_s$ be its
 units. Outside the case of (D6) with $k \ge 1$, the recovery pass returns what
-a parse of $G$ from scratch with recovery on returns: the recovery parse of
-the program of the recovery analysis. If that pass succeeds, the parse returns
+a parse of $G$ from scratch with recovery on returns, on the
+program of the recovery analysis. If that pass succeeds, the parse returns
 its value and recovered errors, with $E_s$ first among its diagnostics and
 without the first later error equal to it, and the
 units $U_s + U_r$, where $U_r$ is the units of the recovery pass. If it fails
@@ -611,34 +611,34 @@ adoption stores an entry that is sound for the state of its call, and a deferred
 answer is an answer that no store follows. The [memoization
 theorem](memoization.md#theorem-memoization-never-changes-the-result), with or
 without insertion, gives it the result of $\mathcal{R}$ of that parse, which is
-the recovery parse of $G$. So the entries that it reads from the strict pass
-change no outcome. No other state of the strict pass reaches it. The counter
-continues (D4), so the units are the sum. $U_r$ counts a memo hit for each call
-that takes a strict entry, so the strict memo changes the units and nothing
-else; Theorem 11 says by how much. (D1) picks the result. A reader parse retains
-the strict entries of adoptable rules from the point where its recovery pass
-starts until the strict pass ends; a reader of chunks retains its input from
-there too, and a source with a size reads its input again, the same bytes by the
-hypothesis (D6). So its recovery pass starts with the input and the strict
-entries that the recovery pass of the parse of the same input as a string reads
-there, unless it released strict entries under a memory limit (D4). Then it
-starts with fewer of them, which are still sound, so it is the memoized parse
-$\mathcal{M}$ of the recovery analysis from a smaller table, with the same
-result by the memoization theorem; it evaluates the calls that the released
-entries would have answered, so its steps and $U_r$ are not those of the string
-parse. When it resumes at $c_k$, only sequences, groups, captures and the
-attributes `@error`, `@diagnostic` and `#ignorecase` stand on the way from the
-start rule's body to $\rho$ ((T) of the [Streaming proof](streaming.md)), and by
-its [Lemma 1](streaming.md#lemma-1-open-evaluations-at-a-commit) every
-evaluation after $c_k$ begins at or after $c_k$: no choice is open at $c_k$, and
-no call looks up an entry below it. What the resumed pass reads below $c_k$ is
-the start of the start frame and of the captures, groups, `@error` labels and
-`@diagnostic` attributes open there, with their lines and columns, which the
-checkpoint holds (D6), as the batch recovery pass holds them. It drops at most
-what its commit points allow, the insertions before them included, and by the
-[Reader Input
-theorem](reader-input.md#theorem-reader-parses-follow-string-parses), applied to
-the evaluations after its start as Theorem 3 applies the Streaming proof, it
+the parse of $G$ from scratch with recovery on. So the entries that it reads
+from the strict pass change no outcome. No other state of the strict pass
+reaches it. The counter continues (D4), so the units are the sum. $U_r$ counts
+a memo hit for each call that takes a strict entry, so the strict memo changes
+the units and nothing else; Theorem 11 says by how much. (D1) picks the result.
+A reader parse retains the strict entries of adoptable rules from the point
+where its recovery pass starts until the strict pass ends; a reader of chunks
+retains its input from there too, and a source with a size reads its input
+again, the same bytes by the hypothesis (D6). So its recovery pass starts with
+the input and the strict entries that the recovery pass of the parse of the
+same input as a string reads there, unless it released strict entries under a
+memory limit (D4). Then it starts with fewer of them, which are still sound, so
+it is the memoized parse $\mathcal{M}$ of the recovery analysis from a smaller
+table, with the same result by the memoization theorem; it evaluates the calls
+that the released entries would have answered, so its steps and $U_r$ are not
+those of the string parse. When it resumes at $c_k$, only sequences, groups,
+captures and the attributes `@error`, `@diagnostic` and `#ignorecase` stand on
+the way from the start rule's body to $\rho$ ((T) of the [Streaming
+proof](streaming.md)), and by its [Lemma
+1](streaming.md#lemma-1-open-evaluations-at-a-commit) every evaluation after
+$c_k$ begins at or after $c_k$: no choice is open at $c_k$, and no call looks
+up an entry below it. What the resumed pass reads below $c_k$ is the start of
+the start frame and of the captures, groups, `@error` labels and `@diagnostic`
+attributes open there, with their lines and columns, which the checkpoint holds
+(D6), as the batch recovery pass holds them. It drops at most what its commit
+points allow, the insertions before them included, and by the [Reader Input
+theorem](reader-input.md#theorem-reader-parses-follow-string-parses), applied
+to the evaluations after its start as Theorem 3 applies the Streaming proof, it
 makes the steps of that recovery pass, or, when it released strict entries, of
 that pass with those calls evaluated. A parse that released its retained input
 or its checkpoint (D4) cannot run its recovery pass, so its failure ends with
@@ -778,11 +778,11 @@ $\square$
 
 In a batch parse of such a start rule with $k \ge 1$, the recovery pass does
 not run from the beginning of the input. So its value and errors are not
-those of the recovery parse of Theorem 2. Iterations $1$ to $k$ keep their
-strict values, and no recovery in them is possible. The units of
-$\mathcal{S}$ are those of its two passes, each with the stream's store
-policy and the strict entries that it finds, plus the length of its texts
-(part 3 of the Streaming theorem, for each pass).
+those of the parse from scratch with recovery on of Theorem 2. Iterations $1$
+to $k$ keep their strict values, and no recovery in them is possible. The units
+of $\mathcal{S}$ are those of its two passes, each with the stream's store
+policy and the strict entries that it finds, plus the length of its texts (part
+3 of the Streaming theorem, for each pass).
 
 The condition on memory is needed. A stream and a batch parse keep different
 amounts for a recovery pass: a stream keeps its window and one checkpoint,

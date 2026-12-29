@@ -118,8 +118,9 @@ The program exits with status 1, because there were errors.
 
 ## How It Works
 
-- **Recovery runs only for a broken input.** The parse first runs without recovery, and a file that parses that way is
-  returned as it is. See [When Recovery Runs](../guide/recovery.md#when-recovery-runs).
+- **Recovery runs only for a broken input.** A parse starts with a strict pass, without recovery, and a file that parses
+  that way is returned as it is. Only an invalid file gets a second, the recovery pass. See
+  [When Recovery Runs](../guide/recovery.md#when-recovery-runs).
 - **`#recover(skip=e)`** is attached to an expression like `@error`. If the expression fails, the error is recorded, the
   parser goes back to where the expression *started*, and matches `e` there. The input `e` matches is skipped, and the
   expression's value is an `error` value over it. If `e` fails or matches nothing, there is no recovery, so a recovery in
@@ -144,12 +145,12 @@ The program exits with status 1, because there were errors.
 
 - **Recovery needs a skip that can match.** `skip` must match at least one character where the unit started. Take
   the file `port = 1;`, `;`, `name = 2;`: the second line is a setting that fails, and `skip=[^;\n]+` cannot match
-  at a `;`. There is no recovery, and `Parse` fails with one error, that of the parse without recovery, and no tree
+  at a `;`. There is no recovery, and `Parse` fails with one error, that of the strict pass, and no tree
   (`2:1: syntax error: expected end of input, [a-z_]`). Think of what each `skip` does at every place where the
   unit can fail, and test it with inputs that are wrong in different ways (see [Test hand-written code against a
   grammar](test-with-samples.md) for generating them).
 - **Unclosed constructs.** Errors recovered inside a block that is never closed are lost when the block fails at the
-  end of the input, and only the error of the parse without recovery, at the first broken place, is reported. The
+  end of the input, and only the error of the strict pass, at the first broken place, is reported. The
   [guide](../guide/recovery.md#what-happens-to-the-errors) explains why.
 - **The skip is a guess** about where the next unit begins. A `skip` that is too eager swallows good input, and one that
   stops too soon produces a second, bogus error.
