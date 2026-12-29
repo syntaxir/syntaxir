@@ -187,7 +187,7 @@ const (
 	// (flow.scanReach).
 	FlowScanReach
 	// FlowScanEnd ends a walk of the scan site of the immediate that began at the int Args[0], matched
-	// the int Args[1] characters and leaves no elements (flow.scanEnd).
+	// the int Args[1] characters and makes no list (flow.scanEnd).
 	FlowScanEnd
 	// FlowScanKids sets Dst[0] to the elements of a walk of the scan site of the immediate that began
 	// at the int Args[0], gathered on the stack from the int Args[1], which matched the int Args[2]
@@ -304,8 +304,8 @@ const (
 	// and Args[2]. It is the lowering's test `if $pos >= due { count, due = flow.scanReach(...) }`.
 	FlowScanReachAt
 	// FlowScanEndAt ends a walk of the scan site of the immediate that began at the int Args[0],
-	// matched the int Args[1] characters and leaves no elements as FlowScanEnd does when that count is at least the
-	// scan hot span of the parse, and does nothing otherwise: the lowering's test
+	// matched the int Args[1] characters and makes no list, as FlowScanEnd does, when that count is at
+	// least the scan hot span of the parse, and does nothing otherwise: the lowering's test
 	// `if flow.ScanHotSpan-1 < count { flow.scanEnd(...) }`, with the span of the parse.
 	FlowScanEndAt
 	// FlowReturnOk returns the value Args[0] with success, as FlowReturn does with a true second

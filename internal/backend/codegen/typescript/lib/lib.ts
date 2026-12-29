@@ -3635,7 +3635,8 @@ export class Parser {
   // (scanNext), the crossings it passed without a record, three numbers each: the position, the count
   // of the walk there and the end of the input it examined since the crossing before (scanCross), and,
   // once it took a record (scanHit), the record, its own count at the crossing of the record and the
-  // end of the input it examined since its last crossing without a record.
+  // end of the input it examined since its last crossing without a record. scanLo is the index of the
+  // first element of the walk in the array that the last scanElems returned.
   strides: (Map<number, StrideRecord> | undefined)[] = [];
   scanHeld = 0;
   scanHotNow = false;
@@ -3645,6 +3646,7 @@ export class Parser {
   scanRec: StrideRecord | null = null;
   scanOwn = 0;
   scanHitExamined = 0;
+  scanLo = 0;
   scanCross: number[] = [];
   // scanOpen tells that the parse is in progress: a list of a scan site that is first read after it
   // counts no memory.
@@ -4663,12 +4665,46 @@ export class Parser {
     if (this.scanOpen) this.allocValue(arrayBytes(n));
   }
 
-  // scanEnd ends a value-free walk of the scan site that began at start, matched count characters (at
-  // least SCAN_HOT_SPAN) and ended at the position: at a hot site it records the crossings that it
-  // passed without a record, and at a site that is not hot it notes that it walked.
+  // scanEnd ends a walk of the scan site that began at start, matched count characters (at least
+  // SCAN_HOT_SPAN), ended at the position and makes no list: at a hot site it records the crossings
+  // that it passed without a record, and at a site that is not hot it notes that it walked. A walk
+  // that builds a value ends so when it falls short of its minimum. Its elements are the top of the
+  // stack, and its records keep them, since a walk from an earlier start can take one of the records
+  // and reach the minimum.
   scanEnd(site: number, start: number, count: number): void {
-    if (this.scanHotNow) this.scanStore(site, count);
-    else this.walked(this.scanHotSite(site), start, SCAN_HOT_SPAN);
+    if (!this.scanHotNow) {
+      this.walked(this.scanHotSite(site), start, SCAN_HOT_SPAN);
+    } else if (site === this.scanHotSite(site)) {
+      this.scanStore(site, count);
+    } else {
+      const gathered = this.scanHit ? this.scanOwn : count;
+      this.scanElems(site, this.kidStack.length - gathered, count);
+    }
+  }
+
+  // scanElems ends the walk in progress of the hot site that gathered its elements on the stack from
+  // base and matched count characters (scanStore), and takes them off. The array it returns holds the
+  // elements of the walk from the index scanLo on: those of the run whose record the walk took,
+  // which the walk shares and extends (scanTake), or its own, which the run that it records shares.
+  scanElems(site: number, base: number, count: number): (Node | null)[] {
+    const hit = this.scanHit;
+    const need = hit ? this.scanOwn + this.scanRec!.count : 0;
+    const run = this.scanStore(site, count);
+    if (hit) {
+      this.scanLo = this.scanTake(run!, base, need);
+      this.dropKids(base);
+      return run!.a!;
+    }
+    this.scanLo = 0;
+    const kids = this.kids(base);
+    if (run !== null) {
+      for (const k of kids) {
+        if (k !== null) endFreshness(k);
+      }
+      run.a = kids;
+      run.lo = 0;
+    }
+    return kids;
   }
 
   // scanList returns the list node, from start to the position, of a walk of the scan site that
@@ -4684,30 +4720,13 @@ export class Parser {
       this.walked(this.scanHotSite(site), start, SCAN_HOT_SPAN);
       return this.scanNode(start, this.kids(base));
     }
-    const hit = this.scanHit;
-    const own = this.scanOwn;
-    const n = hit ? this.scanRec!.count : 0;
-    const run = this.scanStore(site, count);
-    if (hit) {
-      const need = own + n;
-      const i = this.scanTake(run!, base, need);
-      this.dropKids(base);
-      const a = run!.a!;
-      if (i === 0) return this.scanNode(start, a);
-      const node = this.scanNode(start, noNodes as (Node | null)[]);
-      viewChildren(this, node, a, i);
-      this.allocValue(viewBytes());
-      return node;
-    }
-    const kids = this.kids(base);
-    if (run !== null) {
-      for (const k of kids) {
-        if (k !== null) endFreshness(k);
-      }
-      run.a = kids;
-      run.lo = 0;
-    }
-    return this.scanNode(start, kids);
+    const a = this.scanElems(site, base, count);
+    const i = this.scanLo;
+    if (i === 0) return this.scanNode(start, a);
+    const node = this.scanNode(start, noNodes as (Node | null)[]);
+    viewChildren(this, node, a, i);
+    this.allocValue(viewBytes());
+    return node;
   }
 
   // scanNode returns the list node of a walk of a scan site from start to the position.

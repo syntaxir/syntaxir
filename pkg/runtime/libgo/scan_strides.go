@@ -32,8 +32,8 @@ import (
 // A site turns hot, separately inside and outside lookaheads, once a walk that reaches the scan hot
 // span starts below the furthest end of its walks and walks a hot span of characters below it
 // (walked), as a run site does. The walks that build a value and those that do not turn it hot
-// together (scanHotSite), and keep records of their own. The records of a parse last for that parse; a stream drops those
-// below what it committed, and a parse that inserts missing tokens keeps none.
+// together (scanHotSite), and keep records of their own. The records of a parse last for that parse;
+// a stream drops those below what it committed, and a parse that inserts missing tokens keeps none.
 //
 // Walks of scan sites do not nest (an iteration matches one character and calls nothing), so the
 // state of the walk in progress is the parser's (scanWalk).
@@ -84,6 +84,15 @@ type scanWalk struct {
 	cross       []scanCross
 	past        int
 	exam        scanExam
+}
+
+// gathered returns the number of elements on the stack of the walk, which matched count characters:
+// those of the characters that it tested, not those that a record gave it.
+func (w *scanWalk) gathered(count int) int {
+	if w.hit {
+		return w.own
+	}
+	return count
 }
 
 // scanSeq holds the elements a[lo:] of the positions of a run that its walks covered, which end at

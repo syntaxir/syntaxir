@@ -583,22 +583,26 @@ rule r = t:[x] #repeat(100,) => len(text($t))`
 	}
 }
 
-// TestScanSitesPassRecordsBelowTheMinimum checks that a walk that begins before the start of a record
-// that a walk below its minimum left, and runs later, builds all of its elements: the record has none.
+// TestScanSitesPassRecordsBelowTheMinimum checks that a walk that begins before the crossings that a
+// walk below its minimum recorded, and runs later, has all of its elements, whether it passes the
+// records or takes one: a record keeps the elements of the walk that failed.
 func TestScanSitesPassRecordsBelowTheMinimum(t *testing.T) {
 	t.Parallel()
-	prog, plain := enginetest.MustCompile(t, codegentest.ScanPastBelowMinimum), compileWithoutScanSites(t, codegentest.ScanPastBelowMinimum)
-	for _, n := range []int{19, 30, 31, 32, 40} {
-		for _, span := range []int{16, 2} {
-			for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-				in, tune := strings.Repeat("x", n)+"w", state.Tuning{Stats: new(state.HotStats), ScanHot: span}
-				got, err := prog.ParseWith("main", in, engine.ParseOptions{Backend: b, Expectations: true, Tune: tune})
-				want, werr := plain.ParseWith("main", in, engine.ParseOptions{Backend: b, Expectations: true})
-				if g, w := skipDump(t, got, err), skipDump(t, want, werr); g != w {
-					t.Errorf("%s, span %d, %q:\n got  %s\n want %s", b, span, in, g, w)
-				}
-				if tune.Stats.ScanHits.Load() == 0 {
-					t.Errorf("%s, span %d, %q: no walk was answered from a record", b, span, in)
+	for _, src := range []string{codegentest.ScanPastBelowMinimum, codegentest.ScanThroughBelowMinimum} {
+		prog, plain := enginetest.MustCompile(t, src), compileWithoutScanSites(t, src)
+		for _, n := range []int{19, 30, 31, 32, 33, 40} {
+			for _, span := range []int{16, 2} {
+				for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+					in, tune := strings.Repeat("x", n)+"w", state.Tuning{Stats: new(state.HotStats), ScanHot: span}
+					got, err := prog.ParseWith("main", in, engine.ParseOptions{Backend: b, Expectations: true, Tune: tune})
+					want, werr := plain.ParseWith("main", in, engine.ParseOptions{Backend: b, Expectations: true})
+					if g, w := skipDump(t, got, err), skipDump(t, want, werr); g != w {
+						t.Errorf("%s, span %d, %q:\n got  %s\n want %s", b, span, in, g, w)
+					}
+					taken := src == codegentest.ScanPastBelowMinimum || n == 33 && span == 16
+					if taken && tune.Stats.ScanHits.Load() == 0 {
+						t.Errorf("%s, span %d, %q: no walk was answered from a record", b, span, in)
+					}
 				}
 			}
 		}
@@ -616,11 +620,13 @@ func TestScanSitesKeepTheExaminedRange(t *testing.T) {
 		{"a rule that examined further before the walk", scanEarlierExamined, "xyz!?.:;"},
 		{"invalid bytes examined up to the byte that invalidates them", scanInvalidBytes, "\xffz!?é"},
 		{"invalid bytes walked from every position", scanInvalidBytesInside, "\xffz!?é"},
+		{"walks below their minimum in a lookahead", codegentest.ScanBelowMinimum, "xyz!"},
+		{"walks below their minimum", scanBelowMinimum, "xyz!"},
 	}, scanSiteGrammars...)
 	for _, span := range []int{16, 2} {
 		for _, g := range grammars {
 			prog, plain := enginetest.MustCompile(t, g.Src), compileWithoutScanSites(t, g.Src)
-			inputs := append([]string{strings.Repeat(" ", 30) + "z", strings.Repeat(" ", 20) + "z ", strings.Repeat("x", 20) + "yzzzzzA!", strings.Repeat("x", 20) + "yzzzzzA?", strings.Repeat("\xff", 20) + "!zzz", strings.Repeat("\xff", 20) + "!z", strings.Repeat("é", 20) + "!zzz", strings.Repeat("é", 20) + "?", strings.Repeat("\xe2\x82", 10) + "!zzz", strings.Repeat("\xe2\x82!", 10) + "\xe2\x82",
+			inputs := append([]string{strings.Repeat("x", 18) + "yyyz", strings.Repeat("x", 22) + "z" + strings.Repeat("x", 18) + "yyyz", strings.Repeat(" ", 30) + "z", strings.Repeat(" ", 20) + "z ", strings.Repeat("x", 20) + "yzzzzzA!", strings.Repeat("x", 20) + "yzzzzzA?", strings.Repeat("\xff", 20) + "!zzz", strings.Repeat("\xff", 20) + "!z", strings.Repeat("é", 20) + "!zzz", strings.Repeat("é", 20) + "?", strings.Repeat("\xe2\x82", 10) + "!zzz", strings.Repeat("\xe2\x82!", 10) + "\xe2\x82",
 				strings.Repeat("\xff", 70) + "!zzz", strings.Repeat("é", 60) + "\xe2\x82", strings.Repeat("\xe2\x82", 45) + "!zzz", strings.Repeat("z", 50) + "\xe2\x82", strings.Repeat("z\xe2\x82", 30) + "\xf0\x9f\x98"}, scanSiteInputs(g.Alphabet, rng)...)
 			for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 				for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {

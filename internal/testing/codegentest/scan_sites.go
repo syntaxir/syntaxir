@@ -101,10 +101,20 @@ rule r = t:[x] #repeat(100,) => len(text($t))
 
 // ScanPastBelowMinimum is a grammar whose rule r walks its scan site from the 13th x first, in
 // lookaheads and outside them, and then from the first x: on 30 x the walks from the 13th fall short
-// of the minimum and leave a record, and those from the first pass its start and match.
+// of the minimum and leave records, and those from the first match. With a hot span of 2 they take a
+// record of the walks that fell short.
 const ScanPastBelowMinimum = `rule main = &(xs r "a") "x" / &(xs r "b") "x" / &(xs r "c") "x" / &(xs r "d") "x" / xs r "a" / xs r "b" / xs r "c" / xs r "d" / r "a" / r "b" / r "c" / r "d" / n:r "w" => $n
 rule xs = "xxxxxxxxxxxx"
 rule r = t:[x] #repeat(20,) => len(text($t))
+`
+
+// ScanThroughBelowMinimum is a grammar whose rule r walks its scan site from the 15th x first and then
+// from the first: on 33 x the walks from the 15th match 19 characters, fall short of the minimum and
+// leave a record at the stride position 32, which the first walk from the first x takes, so that its
+// list, the value of the parse, ends with an element that a walk that failed gathered.
+const ScanThroughBelowMinimum = `rule main = xs r "a" / xs r "b" / xs r "c" / xs r "d" / n:r "w" => $n
+rule xs = "xxxxxxxxxxxxxx"
+rule r = t:[x] #repeat(20,) => $t
 `
 
 // ScanSiteInputs returns the inputs a grammar of ScanSiteGrammars is parsed with: n random strings

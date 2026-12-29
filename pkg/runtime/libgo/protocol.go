@@ -39,6 +39,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // numbers differ only in the lowest bit are one site. Generated code of an earlier version
 // takes one result of ScanReach, so it does not build against this library, and the library
 // implements no version before 94.
+// Version 79 adds to
+// ResumeStart whether the repetition is seeded, that is, whether its element may read the current
+// result of a growth that is open where the element starts, and to RunStateOf the field Seeded that
+// holds it: only the runs of such a repetition stay unrecorded when an element read a growing
+// result. Generated code passes the property, so code of an earlier version does not fit.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser

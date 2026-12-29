@@ -715,18 +715,14 @@ func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *v
 				count, due = p.ScanReach(site, start, count)
 			}
 		}
-		if !build {
+		if !build || count < min {
 			if count >= p.Tuning().ScanHotSpan() {
 				p.ScanEnd(site, start, count)
 			}
+			p.TruncateKids(base)
 			return nil, count >= min
 		}
-		// A walk that falls short of its minimum ends as any other, so that the site keeps its state.
-		list := p.ScanList(site, start, base, count)
-		if count < min {
-			return nil, false
-		}
-		return list, true
+		return p.ScanList(site, start, base, count), true
 	}
 }
 

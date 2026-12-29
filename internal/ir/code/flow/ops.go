@@ -374,10 +374,12 @@ hot is free (spec/runtime/parsing.md#run-sites).`,
 		Requires: "start is at most the position."}), "the site (Site)", immOf[prim.Site]())
 	withImm(op(&code.Op{Name: OpScanEnd, Params: []code.Param{P("start", i), P("count", i)}, Reads: pos, Writes: []string{State},
 		NoReturn: true, Cost: code.Cost{Const: 1},
-		Contract: `Ends a walk of the value-free scan site that began at start and matched count characters, at least
-ScanHotSpan: at a hot site it records each crossing that the walk passed without a record, with the count
-of characters from the crossing to the position, and at a site that is not hot it notes that the walk
-walked. Neither counts a compute unit (spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
+		Contract: `Ends a walk of the scan site that began at start and matched count characters, at least ScanHotSpan,
+and makes no list: it builds no value, or it matched fewer characters than the minimum of its repetition.
+At a hot site it records each crossing that the walk passed without a record, with the count of characters
+from the crossing to the position and, for a walk that builds a value, the elements that it gathered, which
+are the top of the stack of gathered values and which it may take off. At a site that is not hot it notes
+that the walk walked. Neither counts a compute unit (spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
 	op(&code.Op{Name: OpEmitStream, Params: []code.Param{P("x", value)}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: per(QStream),
 		Contract: "Delivers the committed element x (nil for a value-free repetition) to the callback of a stream parse, which has consumed the input up to the position."})
 	withImm(op(&code.Op{Name: OpAppend, Params: []code.Param{P("vals", vals), P("x", value)}, Results: []code.Type{vals},

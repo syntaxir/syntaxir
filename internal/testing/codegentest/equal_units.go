@@ -89,6 +89,7 @@ rule ws = [ ]*
 		// A walk of r from an earlier start after walks that fell short of the minimum: it must build
 		// its own elements, though those walks left records that it passes.
 		{Name: "a walk past the record of one below the minimum", Src: ScanPastBelowMinimum, Inputs: []string{strings.Repeat("x", 30) + "w", strings.Repeat("x", 30) + "a", strings.Repeat("x", 40) + "w", strings.Repeat("x", 19) + "w"}},
+		{Name: "a walk through the record of one below the minimum", Src: ScanThroughBelowMinimum, Inputs: []string{strings.Repeat("x", 33) + "w", strings.Repeat("x", 32) + "w", strings.Repeat("x", 34) + "w", strings.Repeat("x", 33) + "a"}},
 		// Input in place: characters of one to four bytes and invalid bytes, in literals, classes, any
 		// character, case-folded literals and trivia, whose units are characters in code points and
 		// bytes in Bytes, at a scan site whose hot span counts characters. The discarded choice of op

@@ -99,15 +99,30 @@ func (p *Parser) ScanAhead(site, count int) (int, int) {
 	return p.scanAhead(site, count)
 }
 
-// ScanEnd ends a value-free walk of the scan site that began at start, matched count characters
-// (at least ScanHotSpan) and ended at the position: at a hot site it records the crossings that it
-// passed without a record, and at a site that is not hot it notes that it walked.
+// ScanEnd ends a walk of the scan site that began at start, matched count characters
+// (at least ScanHotSpan), ended at the position and makes no list: at a hot site it records the
+// crossings that it passed without a record, and at a site that is not hot it notes that it walked. A
+// walk that builds a value ends so when it falls short of its minimum. Its elements are the top of the
+// stack, and its records keep them, since a walk from an earlier start can take one of the records and
+// reach the minimum.
 func (p *Parser) ScanEnd(site, start, count int) {
-	if !p.scan.hot {
+	switch w := &p.scan; {
+	case !w.hot:
 		p.walked(scanHotSite(site), start, ScanHotSpan)
+	case site == scanHotSite(site):
+		p.scanStore(site, count)
+	default:
+		p.ScanKids(site, start, len(p.KidStack)-w.gathered(count), count)
+	}
+}
+
+// ScanEnd is Parser.ScanEnd for a typed parse, whose elements are on its own stack.
+func (p *TParser) ScanEnd(site, start, count int) {
+	if w := &p.scan; w.hot && site != scanHotSite(site) {
+		p.ScanKids(site, start, len(p.KidStack)-w.gathered(count), count)
 		return
 	}
-	p.scanStore(site, count)
+	p.Parser.ScanEnd(site, start, count)
 }
 
 // finalNodes makes the elements final: the lists of the walks of a run share them.
