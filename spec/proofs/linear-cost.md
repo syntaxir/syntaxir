@@ -20847,10 +20847,18 @@ case out.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
 entry. Outside that case the Document parse makes each of these for the text at most as often as the parse from
-scratch does: it evaluates the same bodies on the same input in the same order, except that a
-memo entry answers a call and the body is not evaluated; the call costs its unit and its key, as
-in the parse from scratch, and the entry costs the replay of its recovered errors, which the
-evaluation it replaces would have built at a unit each. A call pays its key whether or not it
+scratch does: it evaluates the same bodies on the same input in the same order, with four
+differences. A memo entry can answer a call, and the body is not evaluated; the call costs its
+unit and its key, as in the parse from scratch, and recording the list of recovered errors of the
+entry costs no unit. A walk of a run site or a skip run can take a record, or resume a run, where the
+walk of the parse from scratch evaluates, since the sites of a Document keep records from the
+start of the parse; a take counts at most what the evaluation of the same rest counts, and
+resuming counts nothing. The body of a memoized call in a lookahead or a `skip` is evaluated as
+outside it, which makes the same steps and records expectations besides, at no unit. And a store
+that the parse from scratch would not make at that call takes its recovered errors at no unit.
+Item 1 of the [bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse)
+argues the takes and the stores, and [Cost](../runtime/parsing.md#cost) gives the units of a
+take. A call pays its key whether or not it
 looks the key up. A first parse of a Document counts at most the total of the parse from scratch,
 since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
 and not by the work that an implementation does, and it can count less: a Document stores the
