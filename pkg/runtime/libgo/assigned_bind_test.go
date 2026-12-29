@@ -11,8 +11,7 @@ func TestDocumentEqualStringBindKeepsEnvironment(t *testing.T) {
 	if witnessFeatures {
 		t.Skip("the witness build checks the features of a grammar, which this parser has none of")
 	}
-	// A parse has a grammar; binding reads its interned variables, none here.
-	p := &Parser{Document: &documentState{}, g: &grammar{}}
+	p := &Parser{Document: &documentState{}}
 	p.Env = newEnv([]any{"", 0}, 0)
 	p.bind(0, "x")
 	env, bound := p.Env, p.Env.binding(0, p.envDepth)
