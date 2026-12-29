@@ -726,8 +726,8 @@ Then, for a constant c:
    made and not those that its evaluation called, so P can evaluate a call
    again in a growth where an entry answers the parse from scratch. An
    [example](../proofs/documents.md#example-nested-growths), argued by hand
-   and not measured, gives three times U₀ with two leaders, and more with
-   more.
+   and not measured, gives nearly three times U₀ with two leaders, and more
+   with more.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost

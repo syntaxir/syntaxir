@@ -770,8 +770,8 @@ that needs it.
   or a resumed run spares $P$ delays the records of a later walk. On a
   left-recursion cycle the item is not expected to hold as the rules stand:
   [Nested growths](#example-nested-growths) below gives a grammar with two
-  leaders on which, by an argument by hand that no measurement checks, $U$ tends
-  to three times $U_0$, and more leaders on one cycle give more. An
+  leaders on which, by an argument by hand that no measurement checks, $U$ is
+  nearly three times $U_0$, and more leaders on one cycle give more. An
   entry records the leaders of the growths in which its call was made, not those
   that its evaluation called, so it does not answer a call in another growth
   even when the evaluation did not depend on that growth. An entry that records
@@ -835,24 +835,28 @@ literal for `T`. Parse it, replace each `B` by `A` in one edit each, parse,
 replace each `A` by `B`, and parse again. The second parse calls `r` in each
 segment and its entry answers, so that parse finds the entry of `r` and not the
 one of `k`, which no call reaches. At the third parse the entry of `r` lags
-behind by 100 edits and answers. The entry of `k` lags behind by 200, more than
-the 128 of the rule on lag ([Reuse](../runtime/documents.md#reuse)), and is
-absent. These are the calls of `k` at the start of `T` in one segment of the
-third parse, in order:
+behind by 100 edits and answers. The entries of `k`, `l` and `n` lag behind by
+200, more than the 128 of the rule on lag
+([Reuse](../runtime/documents.md#reuse)), and are absent. These are the calls of
+`k` at the start of `T` in one segment of the third parse but the first, in order:
 
 | Call of `k` | Leaders growing there | Parse from scratch | Document parse |
 |:--|:--|:--|:--|
 | within `r` | `l`, `n` | evaluated, the entry records `l` and `n` | not made, the entry of `r` answers |
 | first in the lookahead | none | answered | evaluated, the entry records none |
-| within `n "!"` | `n` | answered | evaluated, the entry records `n` |
-| within `l "!"`, in the growth of `n` | `l`, `n` | answered | evaluated, the entry records `l` and `n` |
+| within `n "!"` | `n` | not made, the entry of `n` answers | evaluated, the entry records `n` |
+| within `l "!"`, in the growth of `n` | `l`, `n` | not made, the entry of `l` answers | evaluated, the entry records `l` and `n` |
 | after the lookahead | none | answered | answered |
 
 The last row uses that a Document evaluates the body of a memoized call in a
 lookahead as outside one, so that the entry answers a call outside it
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). So the
-parse from scratch scans the literal once in each segment and the Document parse
-three times. The other units of a segment do not grow with $W$, so $U / U_0$
-tends to 3 as $W$ grows: one evaluation for each of the two leaders and one
+parse from scratch scans the literal once in each segment but the first and the
+Document parse three times in each. In the first segment the parse from scratch
+scans it twice, since the first evaluation of `k` leaves no result there
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)) and the
+second step of the growth of `n` calls `k` again. The other units do not grow
+with $W$, so $U / U_0$ tends to $300 / 101$ as $W$ grows, nearly three times. The
+three evaluations are one evaluation for each of the two leaders and one
 outside their growths. By the same argument a cycle with more leaders gives a greater ratio, so
 no constant would serve every grammar.
