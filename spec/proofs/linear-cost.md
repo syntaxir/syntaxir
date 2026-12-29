@@ -20164,12 +20164,15 @@ it did before it stopped.
    $G^{\mathrm{nil}}$, and the rules that the start rule reaches satisfy
    conditions 1 to 5 on it. So the [Cost View](cost-view.md#theorem-cost-view)
    theorem bounds $C_{G^{\mathrm{nil}}} - S_{G^{\mathrm{nil}}}$ by
-   $3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$ on every input,
-   with no exception for run-time errors, where $S$ is the scan cost, counted
+   $3A \cdot (C^\circ_{V^{\mathrm{nil}}} - S^\circ_{V^{\mathrm{nil}}})$ on every input,
+   with no exception for run-time errors, where $C^\circ$ and $S^\circ$ are those
+   of the parse that answers nothing in contexts of growths
+   ([Own cost](cost-view.md#setting), *Contexts of growths*), and $S$ is the scan cost, counted
    without records and entries, of the rules that are scan-only rules, covered
    rules or threshold rules in $G^{\mathrm{nil}}$ as it is written. The theorem of this proof bounds
-   $C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}}$ and not
-   $C_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
+   $C^\circ_{V^{\mathrm{nil}}} - S^\circ_{V^{\mathrm{nil}}}$, since it holds
+   whatever a parse answers in contexts, and not
+   $C^\circ_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
    without records: `ws = [ ]*` in `e = "(" e? (ws ")")?` costs about $n^2$
    there. The scan cost $S^R$ that the parse of $G^{\mathrm{nil}}$ makes, with
    its records and entries, is bounded by [Lemma
@@ -20177,9 +20180,10 @@ it did before it stopped.
 4. *One evaluation for each.* Every evaluation of an action that the parse of
    $G$ makes in the own cost of a keyed evaluation, a growth run or the start
    ([Own cost](cost-view.md#setting)) is an evaluation of the same action, over
-   captures with the same matches, that the parse of $V$ makes in the own cost
+   captures with the same matches, that $V^\circ$, the parse of $V$ that answers
+   nothing in contexts of growths, makes in the own cost
    of one with the same key or state, and distinct evaluations of $G$ in one
-   own cost are distinct in $V$.
+   own cost are distinct in $V^\circ$. This holds of a parse of a Document of $G$ too.
 5. *The judgments on captures.* For every capture of a rule and every
    evaluation of it, the value that $G$ gives it satisfies each judgment that
    the classifier makes on the corresponding capture of $V$ and that condition
@@ -20187,7 +20191,7 @@ it did before it stopped.
    shape of an element taken by index from a capture whose value a rewrite
    reshapes included (*Elements of reshaped captures* below).
 6. Given 5 for the actions of $\Omega$, $C^{\Omega}_G$ is at most a constant
-   times the bound of Lemma 6 on the parse of $V$, and the bound of the
+   times the bound of Lemma 6 on $V^\circ$, and the bound of the
    theorem holds for $C_G$, with a constant that also depends on $A$.
 
 *Proof of 1.* By Lemma 1 of the [Cost View](cost-view.md#lemma-1-context)
@@ -20256,15 +20260,18 @@ expressions evaluated again cheaply, of the kind of its Lemma 2, or make no
 call. An expression evaluated again cheaply contains no inline action and calls
 only cheap rules, which are memoized, so that their bodies are keyed
 evaluations with own costs of their own, or have no action. So every
-evaluation of an action in an own cost of $G_i$ is one that $G_{i+1}$ makes in
-the same own cost, at the same state, over captures with the same matches, and
-by induction along $G_0, \ldots, G_m$ one that $V$ makes. The own cost of a
-keyed evaluation, a growth run or the start is a function of its key or state
-(the proof of the Cost View theorem), and by *Keys of the view* there the parse
-of $V$ makes one with each key of the parse of $G$. $\square$
+evaluation of an action in an own cost of $G_i^\circ$ is one that $G_{i+1}^\circ$
+makes in the own cost with the same key or state, at the same state, over
+captures with the same matches, and by induction along $G_0, \ldots, G_m$ one that
+$V^\circ$ makes. In these parses the own cost of a
+keyed evaluation, a growth run or the start is a function of its key or state,
+and what the parse of $G$, or of a Document, evaluates in an own cost,
+$G^\circ$ evaluates in the one with the same key, distinct evaluations for
+distinct ones (the proof of the Cost View theorem). By *Keys of the view* there
+$V^\circ$ makes one with each key of the parse of $G$. $\square$
 
 *Proof of 5.* Fix a capture $x$ of a rule body and an evaluation of it in a
-parse of $G$, with match $m$, and the evaluation that the parse of $V$ makes of
+parse of $G$, with match $m$, and the evaluation that $V^\circ$ makes of
 it in the corresponding own cost (4), with the same match. The value $v_G$ in
 $G$ and $v_V$ in $V$ are built by the forms of
 [Values](../language/parser-expressions.md#values-and-the-concrete-syntax-tree)
@@ -20509,16 +20516,18 @@ $\square$
 *Proof of 6.* Split $C_G$ by 2 into $C_{G^{\mathrm{nil}}}$ and
 $C^{\Omega}_G$. Of $C_{G^{\mathrm{nil}}}$, the part outside the scan cost is
 bounded by 3 and the theorem, through
-$3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$, and the scan cost
+$3A \cdot (C^\circ_{V^{\mathrm{nil}}} - S^\circ_{V^{\mathrm{nil}}})$, and the scan cost
 that the parse makes with its records and entries by 3. An evaluation of an action of $\Omega$ in $G$
 that stops with a run-time error charges no more than the same operations
 would up to that point, so it suffices to bound the evaluations as if each ran
 to its end. Take first those outside the evaluations of the scan-only rules, the
-covered rules and the threshold rules. By 4, they lie in own costs that are functions of their keys, at
-most three keyed evaluations and two growth runs with one key in $G$ (the
-proof of the Cost View theorem), and each corresponds to an evaluation of the
-same action that $V$ makes, at most once each in one own cost. The proof of
-Lemma 6 bounds one such evaluation in $V$ by a constant times $\rho + L$ for
+covered rules and the threshold rules. They lie in the own costs of
+at most three keyed evaluations and two growth runs with one key in $G$, in a
+parse from scratch and in a parse of a Document (the
+proof of the Cost View theorem), and of the start. By 4, each corresponds to an
+evaluation of the same action that $V^\circ$ makes in its own cost with that key,
+at most once each in one own cost. The proof of
+Lemma 6 bounds one such evaluation in $V^\circ$ by a constant times $\rho + L$ for
 each copying operation that is a scanning source in $V$, and by a constant
 times $L + 1$ otherwise; it reads the values that the operation reads only
 through condition 4, *Top sizes* and *Sizes in the read input* of Lemma 11, the
@@ -20531,9 +20540,10 @@ evaluations in $G$ are at most $A$ times those in $V$, by *One rewrite in every
 evaluation* of the Cost View proof applied to iterations, which are units of
 the own cost. So $\rho$ in $G$ is at most $A$ times $\rho$ in $V$, and the
 evaluation in $G$ costs at most a constant times what the proof of Lemma 6
-charges to its evaluation in $V$. Summing with the multiplicity three,
+charges to its evaluation in $V^\circ$. Summing with the multiplicity three,
 these evaluations charge at most a constant times the sum that Lemma 6 bounds
-for the parse of $V$.
+for $V^\circ$, which it bounds as for every parse, whatever the parse answers in
+contexts of growths.
 
 An evaluation of a scan-only rule, a covered rule or a threshold rule $\rho$ calls no rule, so
 what it does is a function of its start (Lemma 5 of the Cost View proof). By
