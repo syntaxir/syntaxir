@@ -17,7 +17,11 @@ type Error struct {
 	// escape sequence, a run of invalid characters), and the zero Pos otherwise.
 	End ast.Pos
 	Msg string
+	// cause is the limit error of a parse that a limit stopped, and nil otherwise.
+	cause error
 }
+
+func (e *Error) Unwrap() error { return e.cause }
 
 func (e *Error) Error() string { return fmt.Sprintf("%d:%d: %s", e.Pos.Line, e.Pos.Col, e.Msg) }
 
@@ -30,6 +34,18 @@ func (l ErrorList) Error() string {
 		msgs[i] = e.Error()
 	}
 	return strings.Join(msgs, "\n")
+}
+
+// Unwrap returns the limit error of a parse that a limit stopped, so that errors.Is and errors.As tell
+// such a source from one with syntax errors only.
+func (l ErrorList) Unwrap() []error {
+	var causes []error
+	for _, e := range l {
+		if e.cause != nil {
+			causes = append(causes, e.cause)
+		}
+	}
+	return causes
 }
 
 // maxErrors is the number of errors reported at most; a last error says that there are more.

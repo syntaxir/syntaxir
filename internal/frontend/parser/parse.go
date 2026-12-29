@@ -15,10 +15,7 @@ import (
 // sourceLimits are the limits of the source parser. The lexer rejects a source that nests deeper
 // than maxLevels; the parser keeps its default bound on nested recursive rule calls, which is far
 // above what maxLevels allows, so that its recursion stays bounded on a source that the lexer
-// rejects. Compute and Memory are unlimited: the recovery of the grammar is linear, so its compute and
-// the storage it holds grow with the source, and a caller stops a long parse with its context. A source
-// that ends in many errors holds more bytes per unit than the default memory limit grants, and its
-// diagnostics must not depend on that.
+// rejects. Compute and Memory have no limit.
 var sourceLimits = sxirparser.WithLimits(sxirparser.Limits{Compute: sxirparser.Unlimited, Memory: sxirparser.Unlimited})
 
 // Parse parses the SyntaxIR source code src.
@@ -27,12 +24,18 @@ var sourceLimits = sxirparser.WithLimits(sxirparser.Limits{Compute: sxirparser.U
 // grammar files, and FromSourceTree builds the grammar AST from its typed
 // values. A rejected source returns an ErrorList: the lexical errors, then the
 // syntax errors and the errors of the checks that the grammar does not make,
-// in the order of the source.
-func Parse(src string) (*ast.Grammar, error) {
+// in the order of the source. A source that a limit of the parser stops has an
+// error for the limit first, which wraps the *LimitError.
+func Parse(src string) (*ast.Grammar, error) { return parse(src, sourceLimits) }
+
+func parse(src string, limits sxirparser.ParseOption) (*ast.Grammar, error) {
 	lx := lexSource(src)
 	text, invalid := lx.withoutInvalidCharacters()
-	f, err := sxirparser.ParseValue(text, sxirparser.WithExpectations(), sourceLimits)
+	f, err := sxirparser.ParseValue(text, sxirparser.WithExpectations(), limits)
 	if err != nil {
+		if list, ok := lx.limitErrors(err); ok {
+			return nil, list
+		}
 		errs, ok := lx.sourceErrorsOf(err)
 		if !ok {
 			return nil, err
@@ -51,7 +54,8 @@ func Parse(src string) (*ast.Grammar, error) {
 // middle is missing (see FromPartialSourceTree). Errors that the grammar does
 // not catch, such as an invalid escape sequence, leave the declaration in the
 // grammar. The errors are the syntax errors, then the errors of the checks on
-// the declarations kept.
+// the declarations kept. A source that a limit of the parser stops has no
+// declarations, and its errors start with the error of the limit.
 func ParsePartial(src string) (*ast.Grammar, ErrorList) {
 	g, errs, _ := ParsePartialContext(context.Background(), src)
 	return g, errs
@@ -60,16 +64,23 @@ func ParsePartial(src string) (*ast.Grammar, ErrorList) {
 // ParsePartialContext is ParsePartial with cancellation during parsing.
 // Cancelled calls return no grammar or diagnostics.
 func ParsePartialContext(ctx context.Context, src string) (*ast.Grammar, ErrorList, error) {
+	return parsePartial(ctx, src, sourceLimits)
+}
+
+func parsePartial(ctx context.Context, src string, limits sxirparser.ParseOption) (*ast.Grammar, ErrorList, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
 	lx := lexSource(src)
 	text, _ := lx.withoutInvalidCharacters()
-	f, err := sxirparser.ParseValue(text, sxirparser.WithExpectations(), sourceLimits, sxirparser.WithContext(ctx))
+	f, err := sxirparser.ParseValue(text, sxirparser.WithExpectations(), limits, sxirparser.WithContext(ctx))
 	var errs []SourceError
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, nil, ctxErr
+		}
+		if list, ok := lx.limitErrors(err); ok {
+			return &ast.Grammar{}, list, nil
 		}
 		var ok bool
 		if errs, ok = lx.sourceErrorsOf(err); !ok {
@@ -107,6 +118,18 @@ func lexSource(src string) *lexed {
 	errs := &errorList{}
 	toks := lex(src, errs)
 	return &lexed{src: src, toks: toks, errs: errs.list}
+}
+
+// limitErrors returns the errors of a source whose parse stopped at a limit, and whether err is such a
+// stop: the error of the limit, at the start of the source, then the lexical errors. A source that nests
+// too deep is not one: sourceErrorsOf reports it at its place.
+func (lx *lexed) limitErrors(err error) (ErrorList, bool) {
+	var limit *sxirparser.LimitError
+	if !errors.As(err, &limit) || limit.Kind == sxirparser.LimitDepth {
+		return nil, false
+	}
+	e := &Error{Pos: ast.Pos{Line: 1, Col: 1}, Msg: limit.Error(), cause: limit}
+	return append(ErrorList{e}, lx.sourceErrors(nil)...), true
 }
 
 // sourceErrorsOf returns the syntax errors that the generated parser reports

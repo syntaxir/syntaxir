@@ -613,14 +613,20 @@ rule source_next_token = !(source_space / source_comment_start / source_scope_en
 rule source_scope_end = ")" / "]" / "}" / ";" / $$
 rule source_comment_start = "//" / "/*"
 rule source_comment = source_line_group / source_block_comment
-rule source_line_group = source_line_comment (-source_horizontal source_line_comment)*
-rule source_line_comment = "//" [^\r\n]* source_nl?
-rule source_block_comment = "/*" source_block_line (source_nl -source_horizontal -source_block_star? source_block_line)* "*/"
+rule source_line_group = "//" source_line_text (-source_horizontal "//" source_line_text)*
+rule source_line_comment = "//" source_line_text
+rule source_line_text = ([^\r\n]* source_nl?) #atomic
+rule source_block_comment = "/*" source_block_part* "*/"
+rule source_block_part = source_block_text / source_block_break / source_nested_comment
+rule source_block_text = (!(source_nl / "*/" / "/*") .)+ #atomic
+// The margin of a line, white space and a star, is not part of the text.
+rule source_block_break = source_block_newline -source_horizontal -source_block_star?
+rule source_block_newline = source_nl #atomic
 rule source_block_star = "*" !"/"
-rule source_block_line = source_block_piece*
-rule source_block_piece = source_nested_piece / source_character_piece
-rule source_nested_piece = source_block_comment
-rule source_character_piece = (!(source_nl / "*/" / "/*") .) #atomic
+// A nested comment keeps its delimiters.
+rule source_nested_comment = source_block_open source_block_part* source_block_close
+rule source_block_open = "/*" #atomic
+rule source_block_close = "*/" #atomic
 rule source_nl = "\r\n" / [\r\n]
 rule source_horizontal = source_horizontal_char*
 rule source_horizontal_char = [ \t\u{b}\u{c}\u{85}\u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}]

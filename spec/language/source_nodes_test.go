@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/frontend/parser"
@@ -90,11 +91,28 @@ func listNodes(n value.Node, name string) []value.Node {
 	return elems(l)
 }
 
-// stringList returns the strings of the list field name of n.
-func stringList(n value.Node, name string) []string {
+// commentText returns the text of the SourceComment n, the text of its parts in order.
+func commentText(n value.Node) string {
+	var b strings.Builder
+	var write func(value.Node)
+	write = func(n value.Node) {
+		for _, p := range listNodes(n, "Parts") {
+			if p.Type() == "SourceComment" {
+				write(p)
+			} else {
+				b.WriteString(p.Text())
+			}
+		}
+	}
+	write(n)
+	return b.String()
+}
+
+// commentTexts returns the texts of the comments of the list field name of n.
+func commentTexts(n value.Node, name string) []string {
 	var out []string
-	for _, e := range listNodes(n, name) {
-		out = append(out, e.Value().(string))
+	for _, c := range listNodes(n, name) {
+		out = append(out, commentText(c))
 	}
 	return out
 }
@@ -104,13 +122,11 @@ func canonicalGaps(t *testing.T, root value.Node) []sourceast.Gap {
 	var gaps []sourceast.Gap
 	for _, g := range listNodes(root, "Gaps") {
 		gap := sourceast.Gap{Start: g.Start(), End: g.End()}
-		gap.Trailing = stringList(g, "Trailing")
+		gap.Trailing = commentTexts(g, "Trailing")
 		gap.HasTrailing, _ = g.Field("HasTrailing").Value().(bool)
-		gap.Leading, _ = g.Field("Leading").Value().(string)
+		gap.Leading = commentText(g.Field("Leading"))
 		gap.HasNext, _ = g.Field("HasNext").Value().(bool)
-		for _, c := range listNodes(g, "Detached") {
-			gap.Detached = append(gap.Detached, c.Field("Text").Value().(string))
-		}
+		gap.Detached = commentTexts(g, "Detached")
 		gaps = append(gaps, gap)
 	}
 	return gaps

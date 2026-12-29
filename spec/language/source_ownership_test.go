@@ -80,13 +80,9 @@ func canonicalLead(t *testing.T, n value.Node) sourceast.Lead {
 		return sourceast.Lead{}
 	}
 	var l sourceast.Lead
-	l.Leading, _ = n.Field("Leading").Value().(string)
+	l.Leading = commentText(n.Field("Leading"))
 	l.HasNext, _ = n.Field("HasNext").Value().(bool)
-	if d := n.Field("Detached"); d.IsValid() {
-		for _, c := range elems(d) {
-			l.Detached = append(l.Detached, c.Field("Text").Value().(string))
-		}
-	}
+	l.Detached = commentTexts(n, "Detached")
 	return l
 }
 
@@ -118,7 +114,7 @@ func canonicalOwners(t *testing.T, src string, root value.Node) map[string]ast.S
 			source := sourceField(t, s, "Source")
 			items = append(items, &sourceast.Item{
 				Start: int(span.Start()), End: int(span.End()),
-				Trailing: stringList(source, "Trailing"), Next: canonicalLead(t, sourceField(t, source, "Next")),
+				Trailing: commentTexts(source, "Trailing"), Next: canonicalLead(t, sourceField(t, source, "Next")),
 			})
 			kind = append(kind, k)
 		}
@@ -159,10 +155,7 @@ func canonicalOwners(t *testing.T, src string, root value.Node) map[string]ast.S
 			if pkg := n.Field("Pkg"); pkg.IsValid() && pkg.Type() == "Pkg" {
 				meta := sourceField(t, pkg, "Source")
 				span := sourceField(t, meta, "Span")
-				m := sourceast.Metadata{Start: int(span.Start()), End: int(span.End()), Leading: meta.Field("Leading").Value().(string), Trailing: stringList(meta, "Trailing")}
-				for _, c := range elems(sourceField(t, meta, "Detached")) {
-					m.Detached = append(m.Detached, c.Field("Text").Value().(string))
-				}
+				m := sourceast.Metadata{Start: int(span.Start()), End: int(span.End()), Leading: commentText(sourceField(t, meta, "Leading")), Trailing: commentTexts(meta, "Trailing"), Detached: commentTexts(meta, "Detached")}
 				s, err := positions.Source(m)
 				if err != nil {
 					t.Fatal(err)

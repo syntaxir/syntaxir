@@ -4,9 +4,11 @@ import (
 	"errors"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/bench/allocs"
 	"syntaxir.dev/sxir/internal/frontend/parser"
@@ -58,6 +60,30 @@ var scaleSources = []struct {
 	{"prefix operators on lines in a group", func(n int) string { return "rule a = (" + strings.Repeat("!\n", 4*n) + "x)" }},
 	{"prefix operators on lines in braces", func(n int) string { return "rule a = {" + strings.Repeat("!\n", 4*n) + "x}" }},
 	{"negations on lines in a value group", func(n int) string { return "rule a = x => (" + strings.Repeat("-\n", 4*n) + "1)" }},
+	{"nested type groups", func(n int) string { return "type T ~ " + strings.Repeat("(*", n/2) + "U\nrule ok = \"x\"" }},
+}
+
+// commentSources are valid sources whose comments hold most of the text: one group of many lines, many
+// groups, and block comments with many lines, one long line and many levels.
+var commentSources = []struct {
+	name string
+	make func(n int) string
+}{
+	{"a group of comment lines", func(n int) string { return strings.Repeat("// c\n", n/5) + "rule a = x\n" }},
+	{"detached comment lines", func(n int) string { return strings.Repeat("// c\n\n", n/6) + "rule a = x\n" }},
+	{"a comment line on each rule", func(n int) string { return strings.Repeat("// c\nrule a = x\n", n/16) }},
+	{"one comment line", func(n int) string { return "// " + strings.Repeat("c", n) + "\nrule a = x\n" }},
+	{"one block comment of many lines", func(n int) string { return "/*" + strings.Repeat("\n * c", n/5) + "\n */\nrule a = x\n" }},
+	{"one block comment of one line", func(n int) string { return "/*" + strings.Repeat("c", n) + "*/\nrule a = x\n" }},
+	{"nested block comments", func(n int) string {
+		return strings.Repeat("/*", n/4) + strings.Repeat("*/", n/4) + "\nrule a = x\n"
+	}},
+	{"many block comments", func(n int) string { return strings.Repeat("/* c */\n", n/8) + "rule a = x\n" }},
+	{"a trailing comment after each rule", func(n int) string { return strings.Repeat("rule a = x // c\n", n/16) }},
+	{"a comment after each attribute of a rule", func(n int) string { return strings.Repeat("@a // c\n", n/8) + "rule a = x\n" }},
+	{"a comment after each attribute of the package", func(n int) string {
+		return strings.Repeat("@a // c\n", n/8) + "package p\nrule a = x\n"
+	}},
 }
 
 // computeCost returns the compute units that a parse takes: the least Compute limit under which run
@@ -125,13 +151,13 @@ func sourceCost(t *testing.T, src string) uint64 {
 }
 
 func TestRecoveryScalesLinearly(t *testing.T) {
-	for _, c := range scaleSources {
+	for _, c := range append(slices.Clone(scaleSources), commentSources...) {
 		t.Run(c.name, func(t *testing.T) {
 			// The cost is the compute counter of the parse, so it does not depend on the load.
 			t.Parallel()
 			ratio, ok := scalesLinearly(t, 2000, func(n int) uint64 { return sourceCost(t, c.make(n)) })
 			if !ok {
-				t.Errorf("the cost grows %.1f times for %d times as many brackets (limit %d)", ratio, scaleFactor, scaleLimit)
+				t.Errorf("the cost grows %.1f times for %d times as large a source (limit %d)", ratio, scaleFactor, scaleLimit)
 			}
 		})
 	}
@@ -143,9 +169,16 @@ func TestRecoveryScalesLinearly(t *testing.T) {
 // compute counter of the generated parser does not cover. The test does not run in parallel, so that the
 // counters hold the work of this goroutine. It does not see a growth that allocates nothing, such as a
 // loop that rescans the tokens; the compute cost covers the generated parser, and the lexer and the
-// builder have no counter of their work.
-func allocCost(src string) (mallocs, bytes uint64) {
-	return allocs.Count(func() { parser.Parse(src) })
+// builder have no counter of their work. The sources may have syntax errors, but a parse that a limit
+// stopped would measure a part of the work, so the test fails on it.
+func allocCost(t *testing.T, src string) (mallocs, bytes uint64) {
+	var err error
+	mallocs, bytes = allocs.Count(func() { _, err = parser.Parse(src) })
+	var list parser.ErrorList
+	if err != nil && !errors.As(err, &list) || errors.Is(err, sxirruntime.ErrLimit) {
+		t.Fatalf("the parse did not reach the end of the source: %v", err)
+	}
+	return mallocs, bytes
 }
 
 // scaleAllocSources are the sources of scaleSources and valid grammars, which reach the builder of the
@@ -156,7 +189,7 @@ var scaleAllocSources = append([]struct {
 }{
 	{"valid rules", func(n int) string { return strings.Repeat("rule a = x (y / z)* \"s\"\n", n/8) }},
 	{"valid rules with comments", func(n int) string { return strings.Repeat("// c\nrule a = x /* d */ y\n", n/8) }},
-}, scaleSources...)
+}, append(slices.Clone(scaleSources), commentSources...)...)
 
 // TestSourceAPIAllocationsScaleLinearly checks that the lexer, the messages and the builder of the grammar
 // scale linearly with the whole source API: the objects and the bytes that parser.Parse allocates for 8
@@ -164,8 +197,8 @@ var scaleAllocSources = append([]struct {
 func TestSourceAPIAllocationsScaleLinearly(t *testing.T) {
 	for _, c := range scaleAllocSources {
 		t.Run(c.name, func(t *testing.T) {
-			m1, b1 := allocCost(c.make(2000))
-			m2, b2 := allocCost(c.make(2000 * scaleFactor))
+			m1, b1 := allocCost(t, c.make(2000))
+			m2, b2 := allocCost(t, c.make(2000*scaleFactor))
 			mr, mok := linearity.Linear(m1, m2)
 			br, bok := linearity.Linear(b1, b2)
 			t.Logf("objects %d -> %d (%.2f), bytes %d -> %d (%.2f)", m1, m2, mr, b1, b2, br)
@@ -173,6 +206,66 @@ func TestSourceAPIAllocationsScaleLinearly(t *testing.T) {
 				t.Errorf("allocations grow %.1f times in objects and %.1f times in bytes for %d times as large a source (limit %d)", mr, br, scaleFactor, scaleLimit)
 			}
 		})
+	}
+}
+
+// memoryCount returns the bytes that a parse holds: the least Memory limit under which run does not
+// fail with the memory limit, with an unlimited Compute. The count does not depend on what an earlier
+// parse left in the pool, so it is the same on every run.
+func memoryCount(t *testing.T, run func(limit uint64) error) uint64 {
+	t.Helper()
+	return linearity.LeastLimit(t, func(limit uint64) bool {
+		err := run(limit)
+		var syntax sxirparser.SyntaxErrors
+		var one *sxirparser.SyntaxError
+		var l *sxirruntime.LimitError
+		switch {
+		case err == nil, errors.As(err, &syntax), errors.As(err, &one):
+			return true
+		case errors.As(err, &l) && l.Kind == sxirruntime.LimitMemory:
+			return false
+		}
+		t.Fatalf("a parse under the memory limit %d ended with %v, which is neither success, a syntax error nor the memory limit", limit, err)
+		return false
+	})
+}
+
+// TestSourceMemoryScalesLinearly checks that the memory that the generated parser counts grows with the
+// source, for the sources of the recovery and for sources of comments.
+func TestSourceMemoryScalesLinearly(t *testing.T) {
+	for _, c := range append(slices.Clone(scaleSources), commentSources...) {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			measure := func(n int) (count uint64, perUnit float64) {
+				src := c.make(n)
+				count = memoryCount(t, func(limit uint64) error {
+					_, err := sxirparser.ParseValue(src, sxirparser.WithExpectations(), sxirparser.WithLimits(sxirparser.Limits{Compute: sxirparser.Unlimited, Memory: limit}))
+					return err
+				})
+				return count, float64(count) / float64(utf8.RuneCountInString(src))
+			}
+			a, pa := measure(2000)
+			b, pb := measure(2000 * scaleFactor)
+			ratio, ok := linearity.Linear(a, b)
+			t.Logf("%d bytes (%.0f per unit) -> %d bytes (%.0f per unit), ratio %.2f", a, pa, b, pb, ratio)
+			if !ok {
+				t.Errorf("the memory grows %.1f times for %d times as large a source (limit %d)", ratio, scaleFactor, scaleLimit)
+			}
+		})
+	}
+}
+
+// TestSourceMemorySeesQuadraticGrowth is the negative control of TestSourceMemoryScalesLinearly: the
+// retries of a class in one line, whose memory grows with the square of the line, must be reported.
+func TestSourceMemorySeesQuadraticGrowth(t *testing.T) {
+	count := func(n int) uint64 {
+		return memoryCount(t, func(limit uint64) error {
+			_, err := classretry.Parse(strings.Repeat("[", n)+"\n", classretry.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited, Memory: limit}))
+			return err
+		})
+	}
+	if ratio, ok := linearity.Linear(count(250), count(250*scaleFactor)); ok {
+		t.Errorf("quadratic memory passed with ratio %.1f", ratio)
 	}
 }
 

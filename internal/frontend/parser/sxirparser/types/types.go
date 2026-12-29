@@ -174,9 +174,9 @@ type Choice struct {
 // CommentGap is the struct type CommentGap.
 type CommentGap struct {
 	sxirinput.Span
-	Trailing       []string
+	Trailing       []*SourceComment
 	HasTrailing    bool
-	Leading        string
+	Leading        *SourceComment
 	Detached       []*SourceComment
 	HasNext        bool
 	sxirr_Trailing sxirinput.Span
@@ -466,11 +466,10 @@ type Pkg struct {
 // PkgBody is the struct type PkgBody.
 type PkgBody struct {
 	sxirinput.Span
-	Attrs              []*Attr
-	AttrComments       []Comment
-	Name               *Ident
-	sxirr_Attrs        sxirinput.Span
-	sxirr_AttrComments sxirinput.Span
+	Attrs        []*Attr
+	AttrComments [][]Comment
+	Name         *Ident
+	sxirr_Attrs  sxirinput.Span
 }
 
 // Postfix is the struct type Postfix.
@@ -546,14 +545,13 @@ type RuleDef struct {
 // RuleDefBody is the struct type RuleDefBody.
 type RuleDefBody struct {
 	sxirinput.Span
-	Attrs              []*Attr
-	AttrComments       []Comment
-	Name               *Ident
-	Type               Type
-	Expr               RuleExpr
-	Action             Action
-	sxirr_Attrs        sxirinput.Span
-	sxirr_AttrComments sxirinput.Span
+	Attrs        []*Attr
+	AttrComments [][]Comment
+	Name         *Ident
+	Type         Type
+	Expr         RuleExpr
+	Action       Action
+	sxirr_Attrs  sxirinput.Span
 }
 
 // RuleGroup is the struct type RuleGroup.
@@ -578,8 +576,8 @@ type Sequence struct {
 // SourceBoundary is the struct type SourceBoundary.
 type SourceBoundary struct {
 	sxirinput.Span
-	Trailing       []string
-	Leading        string
+	Trailing       []*SourceComment
+	Leading        *SourceComment
 	Detached       []*SourceComment
 	HasNext        bool
 	sxirr_Trailing sxirinput.Span
@@ -589,13 +587,13 @@ type SourceBoundary struct {
 // SourceComment is the struct type SourceComment.
 type SourceComment struct {
 	sxirinput.Span
-	Text string
+	Parts []CommentPart
 }
 
 // SourceItem is the struct type SourceItem.
 type SourceItem struct {
 	sxirinput.Span
-	Trailing       []string
+	Trailing       []*SourceComment
 	Next           *SourceLead
 	sxirr_Trailing sxirinput.Span
 }
@@ -603,7 +601,7 @@ type SourceItem struct {
 // SourceLead is the struct type SourceLead.
 type SourceLead struct {
 	sxirinput.Span
-	Leading        string
+	Leading        *SourceComment
 	Detached       []*SourceComment
 	HasNext        bool
 	sxirr_Detached sxirinput.Span
@@ -613,8 +611,8 @@ type SourceLead struct {
 type SourceMetadata struct {
 	sxirinput.Span
 	Span_          SourceSpan
-	Leading        string
-	Trailing       []string
+	Leading        *SourceComment
+	Trailing       []*SourceComment
 	Detached       []*SourceComment
 	Next           *SourceLead
 	sxirr_Trailing sxirinput.Span
@@ -773,6 +771,9 @@ type Int struct{ TNode[string] }
 // Nil is the node type Nil = node[string].
 type Nil struct{ TNode[string] }
 
+// SourceText is the node type SourceText = node[string].
+type SourceText struct{ TNode[string] }
+
 // String is the node type String = node[string].
 type String struct{ TNode[string] }
 
@@ -802,6 +803,9 @@ type CharClassItem interface{ isCharClassItem() }
 
 // Comment is the join type Comment ~ CommentGroup | InlineComment. Error (left by #recover) also implements it.
 type Comment interface{ isComment() }
+
+// CommentPart is the join type CommentPart ~ SourceText | SourceComment. Error (left by #recover) also implements it.
+type CommentPart interface{ isCommentPart() }
 
 // Decl is the join type Decl ~ TypeDef | TypeAlias | VarDef | RuleDef | error. Error (left by #recover) also implements it.
 type Decl interface{ isDecl() }
@@ -896,6 +900,7 @@ func (*Error) isActionStmt()                 {}
 func (*Error) isAttrValue()                  {}
 func (*Error) isCharClassItem()              {}
 func (*Error) isComment()                    {}
+func (*Error) isCommentPart()                {}
 func (*Error) isDecl()                       {}
 func (*Error) isDefinedType()                {}
 func (*Error) isFieldSpec()                  {}
@@ -977,6 +982,8 @@ func (*RuleRef) isAttrValue()                {}
 func (*RuleRef) isRuleExpr()                 {}
 func (*Sequence) isAttrValue()               {}
 func (*Sequence) isRuleExpr()                {}
+func (*SourceComment) isCommentPart()        {}
+func (*SourceText) isCommentPart()           {}
 func (*Stream) isAttrValue()                 {}
 func (*Stream) isRuleExpr()                  {}
 func (*String) isAction()                    {}
@@ -1721,7 +1728,7 @@ func (v *CommentGap) TField(name string) (any, bool) {
 				sp := zc.Next()
 				kids := make([]any, len(v.Trailing))
 				for i, x := range v.Trailing {
-					kids[i] = any(x)
+					kids[i] = rt.TPtr(x)
 				}
 				return sxirListAt(kids, sp)
 			}()
@@ -1729,7 +1736,10 @@ func (v *CommentGap) TField(name string) (any, bool) {
 	case "HasTrailing":
 		return any(v.HasTrailing), true
 	case "Leading":
-		return any(v.Leading), true
+		if v.Leading == nil {
+			return nil, false
+		}
+		return rt.TPtr(v.Leading), true
 	case "Detached":
 		if v.Detached == nil {
 			return nil, false
@@ -1754,18 +1764,12 @@ func (v *CommentGap) TField(name string) (any, bool) {
 	return nil, false
 }
 
-func (v *CommentGap) TStrField(name string) (string, bool) {
-	switch name {
-	case "Leading":
-		return v.Leading, true
-	}
-	return "", false
-}
-
 func (v *CommentGap) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
 		return c.NewList(nil), true
+	case "Leading":
+		return c.MadeOf(new(SourceComment)), true
 	case "Detached":
 		return c.NewList(nil), true
 	}
@@ -3389,18 +3393,23 @@ func (v *PkgBody) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_AttrComments}
-			return func() any {
-				if v.AttrComments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.AttrComments))
-				for i, x := range v.AttrComments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
+			if v.AttrComments == nil {
+				return nil
+			}
+			kids := make([]any, len(v.AttrComments))
+			for i, x := range v.AttrComments {
+				kids[i] = func() any {
+					if x == nil {
+						return nil
+					}
+					kids := make([]any, len(x))
+					for i, x := range x {
+						kids[i] = rt.TBack(SXIRHooks, x)
+					}
+					return rt.TListOf(kids)
+				}()
+			}
+			return rt.TListOf(kids)
 		}(), true
 	case "Name":
 		return tb0(v.Name), true
@@ -3423,15 +3432,12 @@ func (v *PkgBody) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
 	switch i {
 	case 0:
 		v.sxirr_Attrs = one
-	case 1:
-		v.sxirr_AttrComments = one
 	}
 }
 
 // TCopyRanges copies the ranges of the lists and tuples of from.
 func (v *PkgBody) TCopyRanges(from *PkgBody) {
 	v.sxirr_Attrs = from.sxirr_Attrs
-	v.sxirr_AttrComments = from.sxirr_AttrComments
 }
 
 func (v *Postfix) TName() string           { return "Postfix" }
@@ -3861,18 +3867,23 @@ func (v *RuleDefBody) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_AttrComments}
-			return func() any {
-				if v.AttrComments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.AttrComments))
-				for i, x := range v.AttrComments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
+			if v.AttrComments == nil {
+				return nil
+			}
+			kids := make([]any, len(v.AttrComments))
+			for i, x := range v.AttrComments {
+				kids[i] = func() any {
+					if x == nil {
+						return nil
+					}
+					kids := make([]any, len(x))
+					for i, x := range x {
+						kids[i] = rt.TBack(SXIRHooks, x)
+					}
+					return rt.TListOf(kids)
+				}()
+			}
+			return rt.TListOf(kids)
 		}(), true
 	case "Name":
 		return tb0(v.Name), true
@@ -3901,15 +3912,12 @@ func (v *RuleDefBody) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span
 	switch i {
 	case 0:
 		v.sxirr_Attrs = one
-	case 1:
-		v.sxirr_AttrComments = one
 	}
 }
 
 // TCopyRanges copies the ranges of the lists and tuples of from.
 func (v *RuleDefBody) TCopyRanges(from *RuleDefBody) {
 	v.sxirr_Attrs = from.sxirr_Attrs
-	v.sxirr_AttrComments = from.sxirr_AttrComments
 }
 
 func (v *RuleGroup) TName() string           { return "RuleGroup" }
@@ -4003,13 +4011,16 @@ func (v *SourceBoundary) TField(name string) (any, bool) {
 				sp := zc.Next()
 				kids := make([]any, len(v.Trailing))
 				for i, x := range v.Trailing {
-					kids[i] = any(x)
+					kids[i] = rt.TPtr(x)
 				}
 				return sxirListAt(kids, sp)
 			}()
 		}(), true
 	case "Leading":
-		return any(v.Leading), true
+		if v.Leading == nil {
+			return nil, false
+		}
+		return rt.TPtr(v.Leading), true
 	case "Detached":
 		if v.Detached == nil {
 			return nil, false
@@ -4034,18 +4045,12 @@ func (v *SourceBoundary) TField(name string) (any, bool) {
 	return nil, false
 }
 
-func (v *SourceBoundary) TStrField(name string) (string, bool) {
-	switch name {
-	case "Leading":
-		return v.Leading, true
-	}
-	return "", false
-}
-
 func (v *SourceBoundary) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
 		return c.NewList(nil), true
+	case "Leading":
+		return c.MadeOf(new(SourceComment)), true
 	case "Detached":
 		return c.NewList(nil), true
 	}
@@ -4078,22 +4083,28 @@ func (v *SourceComment) TFresh() bool            { return false }
 func (v *SourceComment) TSetFresh(bool)          {}
 func (v *SourceComment) TField(name string) (any, bool) {
 	switch name {
-	case "Text":
-		return any(v.Text), true
+	case "Parts":
+		if v.Parts == nil {
+			return nil, false
+		}
+		return func() any {
+			if v.Parts == nil {
+				return nil
+			}
+			kids := make([]any, len(v.Parts))
+			for i, x := range v.Parts {
+				kids[i] = rt.TBack(SXIRHooks, x)
+			}
+			return rt.TListOf(kids)
+		}(), true
 	}
 	return nil, false
 }
 
-func (v *SourceComment) TStrField(name string) (string, bool) {
-	switch name {
-	case "Text":
-		return v.Text, true
-	}
-	return "", false
-}
-
 func (v *SourceComment) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
+	case "Parts":
+		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -4121,7 +4132,7 @@ func (v *SourceItem) TField(name string) (any, bool) {
 				sp := zc.Next()
 				kids := make([]any, len(v.Trailing))
 				for i, x := range v.Trailing {
-					kids[i] = any(x)
+					kids[i] = rt.TPtr(x)
 				}
 				return sxirListAt(kids, sp)
 			}()
@@ -4169,7 +4180,10 @@ func (v *SourceLead) TSetFresh(bool)          {}
 func (v *SourceLead) TField(name string) (any, bool) {
 	switch name {
 	case "Leading":
-		return any(v.Leading), true
+		if v.Leading == nil {
+			return nil, false
+		}
+		return rt.TPtr(v.Leading), true
 	case "Detached":
 		if v.Detached == nil {
 			return nil, false
@@ -4194,16 +4208,10 @@ func (v *SourceLead) TField(name string) (any, bool) {
 	return nil, false
 }
 
-func (v *SourceLead) TStrField(name string) (string, bool) {
-	switch name {
-	case "Leading":
-		return v.Leading, true
-	}
-	return "", false
-}
-
 func (v *SourceLead) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
+	case "Leading":
+		return c.MadeOf(new(SourceComment)), true
 	case "Detached":
 		return c.NewList(nil), true
 	}
@@ -4236,7 +4244,10 @@ func (v *SourceMetadata) TField(name string) (any, bool) {
 	case "Span":
 		return rt.TBack(SXIRHooks, v.Span_), true
 	case "Leading":
-		return any(v.Leading), true
+		if v.Leading == nil {
+			return nil, false
+		}
+		return rt.TPtr(v.Leading), true
 	case "Trailing":
 		if v.Trailing == nil {
 			return nil, false
@@ -4250,7 +4261,7 @@ func (v *SourceMetadata) TField(name string) (any, bool) {
 				sp := zc.Next()
 				kids := make([]any, len(v.Trailing))
 				for i, x := range v.Trailing {
-					kids[i] = any(x)
+					kids[i] = rt.TPtr(x)
 				}
 				return sxirListAt(kids, sp)
 			}()
@@ -4282,16 +4293,10 @@ func (v *SourceMetadata) TField(name string) (any, bool) {
 	return nil, false
 }
 
-func (v *SourceMetadata) TStrField(name string) (string, bool) {
-	switch name {
-	case "Leading":
-		return v.Leading, true
-	}
-	return "", false
-}
-
 func (v *SourceMetadata) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
+	case "Leading":
+		return c.MadeOf(new(SourceComment)), true
 	case "Trailing":
 		return c.NewList(nil), true
 	case "Detached":
@@ -4926,14 +4931,16 @@ func init() {
 			return tb3(x)
 		case *Nil:
 			return tb13(x)
-		case *String:
+		case *SourceText:
 			return tb14(x)
-		case *Top:
+		case *String:
 			return tb15(x)
-		case *True:
+		case *Top:
 			return tb16(x)
-		case *VarRef:
+		case *True:
 			return tb17(x)
+		case *VarRef:
+			return tb18(x)
 		}
 		return back(v)
 	}
@@ -5037,39 +5044,46 @@ func tb13(v *Nil) any {
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[14])
 }
 
-func tb14(v *String) any {
+func tb14(v *SourceText) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[15])
 }
 
-func tb15(v *Top) any {
+func tb15(v *String) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[16])
 }
 
-func tb16(v *True) any {
+func tb16(v *Top) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[17])
 }
 
-func tb17(v *VarRef) any {
+func tb17(v *True) any {
 	if v == nil {
 		return nil
 	}
 	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[18])
 }
 
+func tb18(v *VarRef) any {
+	if v == nil {
+		return nil
+	}
+	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[19])
+}
+
 // SXIRNodeTypes holds the registered indexes of the named node types by their generated index; index 0
 // is no named node type. It is for generated parsers.
-var SXIRNodeTypes [19]uint16
+var SXIRNodeTypes [20]uint16
 
-// SXIRSchema_44ed8b7685739a4c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_1f93d907a56c068f ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_44ed8b7685739a4c = 0
+const SXIRSchema_1f93d907a56c068f = 0

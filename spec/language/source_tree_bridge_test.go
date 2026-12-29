@@ -96,6 +96,7 @@ var treeTypes = func() map[string]reflect.Type {
 		&types.SourceItem{},
 		&types.SourceLead{},
 		&types.SourceMetadata{},
+		&types.SourceText{},
 		&types.Stream{},
 		&types.StructType{},
 		&types.TupleType{},

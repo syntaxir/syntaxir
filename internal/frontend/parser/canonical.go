@@ -399,14 +399,14 @@ func (c *canonical) gaps(root *types.File) []sourceast.Gap {
 			c.fail("the source tree has a syntax error in a comment gap")
 		}
 		gap := sourceast.Gap{Start: int(g.Start), End: int(g.End)}
-		if len(g.Trailing) > 0 {
-			gap.Trailing = g.Trailing
+		for _, c := range g.Trailing {
+			gap.Trailing = append(gap.Trailing, commentText(c))
 		}
 		gap.HasTrailing = g.HasTrailing
-		gap.Leading = g.Leading
+		gap.Leading = commentText(g.Leading)
 		gap.HasNext = g.HasNext
 		for _, d := range g.Detached {
-			gap.Detached = append(gap.Detached, d.Text)
+			gap.Detached = append(gap.Detached, commentText(d))
 		}
 		gaps = append(gaps, gap)
 	}
@@ -414,6 +414,33 @@ func (c *canonical) gaps(root *types.File) []sourceast.Gap {
 		return nil
 	}
 	return gaps
+}
+
+// commentText returns the text of the comment c, the text of its parts in order, or "" when c is nil.
+// It copies each part once, so the text of a comment costs its length.
+func commentText(c *types.SourceComment) string {
+	if c == nil {
+		return ""
+	}
+	if len(c.Parts) == 1 {
+		if t, ok := c.Parts[0].(*types.SourceText); ok {
+			return t.Value
+		}
+	}
+	var b strings.Builder
+	writeComment(&b, c)
+	return b.String()
+}
+
+func writeComment(b *strings.Builder, c *types.SourceComment) {
+	for _, p := range c.Parts {
+		switch p := p.(type) {
+		case *types.SourceText:
+			b.WriteString(p.Value)
+		case *types.SourceComment:
+			writeComment(b, p)
+		}
+	}
 }
 
 // tokensEnd returns the offset where the last token of the source ends.
