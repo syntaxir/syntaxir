@@ -15,6 +15,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/examinedref"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -57,7 +58,7 @@ func callsAgree(a, b []instrument.TraceEvent, in string, unit input.PositionUnit
 	// returns the end of its events.
 	cannotMatch := func(evs []instrument.TraceEvent, i int) (int, bool) {
 		end, exit, ok := subtree(evs, i)
-		return end, ok && !exit.Matched && exit.Examined <= firstCharEnd(in, evs[i].Pos, unit)
+		return end, ok && !exit.Matched && exit.Examined <= examinedref.FirstCharEnd(in, evs[i].Pos, unit)
 	}
 	sameCall := func(x, y instrument.TraceEvent) bool {
 		return x.Rule == y.Rule && x.Pos == y.Pos && x.Level == y.Level && x.Depth == y.Depth
@@ -618,7 +619,7 @@ func sameCallExamined(a, b []instrument.TraceEvent, in string, unit input.Positi
 	ends := func(evs []instrument.TraceEvent) (map[key][]int, []key) {
 		m, order := map[key][]int{}, []key(nil)
 		for _, e := range evs {
-			if e.Kind == instrument.TraceExit && (e.Matched || e.Examined > firstCharEnd(in, e.Pos, unit)) {
+			if e.Kind == instrument.TraceExit && (e.Matched || e.Examined > examinedref.FirstCharEnd(in, e.Pos, unit)) {
 				k := key{e.Rule, e.Level, e.Depth, e.Pos, e.End, e.Matched}
 				if m[k] == nil {
 					order = append(order, k)
@@ -655,7 +656,7 @@ func swapGrowthExamined(evs []instrument.TraceEvent, in string, unit input.Posit
 	}
 	first := map[key]int{}
 	for i, e := range evs {
-		if e.Kind != instrument.TraceExit || !e.Matched && e.Examined <= firstCharEnd(in, e.Pos, unit) {
+		if e.Kind != instrument.TraceExit || !e.Matched && e.Examined <= examinedref.FirstCharEnd(in, e.Pos, unit) {
 			continue
 		}
 		k := key{e.Rule, e.Level, e.Depth, e.Pos, e.End, e.Matched}

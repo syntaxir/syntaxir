@@ -169,18 +169,21 @@ limits) is not reported as a call; a generated parser MAY report it as
 `TraceSkipped`. Producers do not skip the same calls, so the events of two
 producers for the same parse, in the same position unit, agree on every call
 that can match and MAY differ only in calls that cannot match: calls skipped by
-dispatch, and calls that fail having examined no further than the character at
-their position. On the calls that both make, every field of their events is
-equal. The same holds for their profiles once the counts of those calls are
-taken out. Document parses after an edit are the exception: the engine MAY
-resume repetitions and reuse failed results of the previous parse, so the
+dispatch, and calls that fail having examined no more than decoding the
+character at their position examines ([Slots](documents.md#reuse-model)): in
+bytes that can be more than the character, as an invalid byte is a character of
+its own, while the bytes after it, or the end of the input, that rule out a
+longer one are examined too. On the calls that both make, every field of their
+events is equal. The same holds for their profiles once the counts of those
+calls are taken out. Document parses after an edit are the exception: the engine
+MAY resume repetitions and reuse failed results of the previous parse, so the
 producers report different calls. Of the calls that can match with the same
 rule, position, level, depth, end and outcome, if both producers make any, both
-make the same number; they pair one to one in the order they are made, and paired calls have
-the same `Examined`. A producer can make such a call more
-than once with different `Examined`, within the growth of a left-recursive
-seed: `Examined` depends on the seed that the call reuses, which those fields
-leave out.
+make the same number; they pair one to one in the order they are made, and
+paired calls have the same `Examined`. A producer can make such a call more than
+once with different `Examined`, within the growth of a left-recursive seed:
+`Examined` depends on the seed that the call reuses, which those fields leave
+out.
 
 The levels of an Operators Rule that end at one position share one evaluation
 of the `skip`, the operator parts and the right operand of a refused part there

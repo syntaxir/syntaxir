@@ -111,15 +111,20 @@ func TestEngineSkippedCallExaminedEnds(t *testing.T) {
 	}
 }
 
+// guardCounts are the numbers of events compared, and of the calls that guards skip that pair with a call
+// of the parser without guards or with none.
+type guardCounts struct{ compared, paired, unpaired int }
+
 // guardMismatches compares the reports of the parsers without guards with those of the parsers with
-// them, call by call (callsAgree) and profile by profile (profilesAgree), and returns the differences
-// and the number of skipped calls that pair with a call of the parser without guards, by entry.
-func guardMismatches(t *testing.T, cases []codegentest.Case, without, with []agreeReport) (diffs map[string][]string, paired map[string]int) {
+// them, call by call (callsAgree) and profile by profile (profilesAgree), and returns the differences,
+// the number of events compared, and the numbers of the calls that the guards skip and of those of them
+// that pair with a call of the parser without guards, by entry.
+func guardMismatches(t *testing.T, cases []codegentest.Case, without, with []agreeReport) (diffs map[string][]string, counts map[string]guardCounts) {
 	t.Helper()
 	if len(without) != len(with) {
 		t.Fatalf("%d reports without guards, %d with them", len(without), len(with))
 	}
-	diffs, paired = map[string][]string{}, map[string]int{}
+	diffs, counts = map[string][]string{}, map[string]guardCounts{}
 	for i, a := range without {
 		b := with[i]
 		if a.Case != b.Case || a.Input != b.Input || a.Bytes != b.Bytes || a.Entry != b.Entry {
@@ -140,16 +145,28 @@ func guardMismatches(t *testing.T, cases []codegentest.Case, without, with []agr
 		if msg != "" {
 			diffs[a.Entry] = append(diffs[a.Entry], fmt.Sprintf("%s %q bytes=%v %s: %s", cases[a.Case].Name, in, a.Bytes, a.Entry, msg))
 		}
-		paired[a.Entry] += aside.paired
+		n := counts[a.Entry]
+		n.compared += aside.compared
+		n.paired += aside.paired
+		n.unpaired += aside.unpaired
+		counts[a.Entry] = n
 	}
-	return diffs, paired
+	return diffs, counts
 }
 
-func reportGuardMismatches(t *testing.T, diffs map[string][]string, paired map[string]int) {
+// reportGuardMismatches reports the differences, and an entry whose parses did not show what the
+// comparison is about: every entry compares events, and every entry but those of a Document has skipped
+// calls that pair with calls of the parser without guards.
+func reportGuardMismatches(t *testing.T, diffs map[string][]string, counts map[string]guardCounts) {
 	t.Helper()
-	t.Logf("skipped calls paired by entry: %v", paired)
+	t.Logf("counts by entry: %+v", counts)
 	for _, entry := range []string{"parse", "recognize", "value", "stream", "document", "edit"} {
-		if paired[entry] == 0 {
+		n := counts[entry]
+		if n.compared == 0 {
+			t.Errorf("no event of %s compared", entry)
+		}
+		// A Document parse takes no guard that passes a memoized call.
+		if document := entry == "document" || entry == "edit"; !document && n.paired == 0 {
 			t.Errorf("no skipped call of %s compared", entry)
 		}
 		for i, msg := range diffs[entry] {
@@ -173,8 +190,8 @@ func TestGuardsKeepObservedCalls(t *testing.T) {
 	codegentest.EachMode(t, func(t *testing.T) {
 		cases := examinedCases(t)
 		without := runAgreeProbesWith(t, cases, true, "guards")
-		diffs, paired := guardMismatches(t, cases, without, runAgreeProbesWith(t, cases, true))
-		reportGuardMismatches(t, diffs, paired)
+		diffs, counts := guardMismatches(t, cases, without, runAgreeProbesWith(t, cases, true))
+		reportGuardMismatches(t, diffs, counts)
 	})
 }
 
@@ -188,7 +205,7 @@ func TestTSGuardsKeepObservedCalls(t *testing.T) {
 	codegentest.EachMode(t, func(t *testing.T) {
 		cases := examinedCases(t)
 		without := runTSAgreeProbesWith(t, node, cases, true, "guards")
-		diffs, paired := guardMismatches(t, cases, without, runTSAgreeProbesWith(t, node, cases, true))
-		reportGuardMismatches(t, diffs, paired)
+		diffs, counts := guardMismatches(t, cases, without, runTSAgreeProbesWith(t, node, cases, true))
+		reportGuardMismatches(t, diffs, counts)
 	})
 }

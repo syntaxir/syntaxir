@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/examinedref"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -495,7 +495,7 @@ func dispatchFreeTrace(prog *Program, input string, o ParseOptions) ([]string, s
 		case TraceExit:
 			i := open[len(open)-1]
 			open = open[:len(open)-1]
-			if !e.Matched && e.Examined <= firstCharEnd(input, e.Pos, o.Unit) {
+			if !e.Matched && e.Examined <= examinedref.FirstCharEnd(input, e.Pos, o.Unit) {
 				for j := i; j < len(lines); j++ {
 					lines[j].drop = true
 				}
@@ -543,16 +543,6 @@ func TestTracesAgreeAcrossBackends(t *testing.T) {
 			}
 		}
 	}
-}
-
-// firstCharEnd returns the position after the character at pos in the unit u: what a call that
-// looks at that character only has examined, which is pos+1 at the end of the input.
-func firstCharEnd(input string, pos int, u sxirinput.PositionUnit) int {
-	if u == sxirinput.Bytes && pos < len(input) {
-		_, size := utf8.DecodeRuneInString(input[pos:])
-		return pos + size
-	}
-	return pos + 1
 }
 
 // firstDifference returns the index of the first line where a and b differ, or -1.
