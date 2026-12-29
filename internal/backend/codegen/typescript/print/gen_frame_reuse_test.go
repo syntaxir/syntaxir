@@ -61,9 +61,9 @@ var closedFramesInputs = []string{"xpx", "xxxp", "xpxpxx", "xxxpxpxx", "xpqxpxxp
 const freeHead = "  freeFrame(f: Frame): void {\n"
 const freeCheck = "    if (f.length > 0 && (this.frame === f || this.trail.some((u) => u.f === f) || (this.closedFrames[f.length] ?? []).includes(f))) {\n      throw new Fatal(new Error(\"a frame is closed while in use or twice\"));\n    }\n"
 const popPlain, popChecked = "      return closed.pop()!;\n", "      const g = closed.pop()!;\n      if (g.some((v) => v !== null)) {\n        throw new Fatal(new Error(\"a closed frame holds captures\"));\n      }\n      return g;\n"
-const dropTrail = "    truncate(this.trail, trail);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);"
+const dropTrail = "    this.pk.trail = truncatePeak(this.trail, trail, this.pk.trail);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);"
 const keepTrail = "    if (v !== undefined) {\n      v = this.finish(r, f, v, start);"
-const keepCurrent = "    this.frame = prevFrame;\n    this.cut = prevCut;\n    truncate(this.trail, trail);"
+const keepCurrent = "    this.frame = prevFrame;\n    this.cut = prevCut;\n    this.pk.trail = truncatePeak(this.trail, trail, this.pk.trail);"
 
 var frameMutants = []struct {
 	name, old, new string
@@ -74,10 +74,10 @@ var frameMutants = []struct {
 	// The same two changes without the checks: the results alone must show them.
 	{"a closed frame keeps its captures in the results", "      f.fill(null);\n      closed.push(f);", "      closed.push(f);", false},
 	{"a frame closes twice in the results", "this.freeFrame(f);", "this.freeFrame(f);\n    this.freeFrame(f);", false},
-	{"a frame closes before its value is made", "    this.frame = prevFrame;\n    this.cut = prevCut;\n    truncate(this.trail, trail);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);",
-		"    this.frame = prevFrame;\n    this.cut = prevCut;\n    truncate(this.trail, trail);\n    this.freeFrame(f);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);", true},
+	{"a frame closes before its value is made", "    this.frame = prevFrame;\n    this.cut = prevCut;\n    this.pk.trail = truncatePeak(this.trail, trail, this.pk.trail);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);",
+		"    this.frame = prevFrame;\n    this.cut = prevCut;\n    this.pk.trail = truncatePeak(this.trail, trail, this.pk.trail);\n    this.freeFrame(f);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);", true},
 	{"a frame closes with its trail entries", dropTrail, keepTrail, true},
-	{"a frame closes while it is current", keepCurrent, "    this.cut = prevCut;\n    truncate(this.trail, trail);", true},
+	{"a frame closes while it is current", keepCurrent, "    this.cut = prevCut;\n    this.pk.trail = truncatePeak(this.trail, trail, this.pk.trail);", true},
 }
 
 // frameChecks returns src with the checks of the debug library.
