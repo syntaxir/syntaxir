@@ -307,6 +307,10 @@ as it is (step 3). Direct list building removes those two, in two parts.
 - the action reads the capture once, in a concatenation that concat input fusion fuses, directly or through a fused
   `map`;
 - nothing else reads it: no predicate, binding or other expression of the action;
+- no path through the body captures the name twice. The capture holds one place on the stack, and undoing the second
+  capture, as a failed alternative does, would have to bring back the first;
+- the capture is not in another capture, a repetition or a lookahead. A captured sequence attaches the captures made
+  inside it to its value, which would then need the list;
 - the repetition is not the `#stream` repetition of a stream artifact's start rule. In a stream parse the top call's
   action never runs and the repetition delivers its elements one at a time, so no action takes a segment; the analysis
   excludes it for every parse of the artifact;
