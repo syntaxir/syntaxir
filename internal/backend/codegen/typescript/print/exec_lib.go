@@ -902,6 +902,8 @@ var tsTarget = &Target{
 			return "this.env = " + a[0]
 		case "env.bind":
 			return fmt.Sprintf("this.bindValue(%s, %s)", a[0], a[1])
+		case "units.bind":
+			return "this.bindUnits(" + a[0] + ")"
 		case "action.ctx":
 			return "this.useCtx(this.frame, this.pos, this.pos, null, null, null)"
 		case "action.created":

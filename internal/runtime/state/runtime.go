@@ -328,7 +328,8 @@ type Undo struct {
 	Old  *valueimpl.Node
 }
 
-// Bind rebinds the variable in slot i. Binding the value it has already is a no-op. Saved
+// Bind rebinds the variable in slot i. Binding the value it has already is a no-op. It counts no compute
+// units; the binding of an action expression counts them first (BindUnits). Saved
 // environments are persistent, so a rebind copies the path to the slot (see Env).
 func (p *Parser) Bind(slot int, val any) {
 	if BudgetControlsEnabled && p.Control != nil {

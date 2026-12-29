@@ -899,11 +899,14 @@ func addActions(m *Module) {
 false and on an action expression that fails, and holds on every other value. The value of an action expression is never a function.`
 	bind := m.AddFunc("bind", []Param{P("slot", TInt), t}, []Type{TBool}, nil, func(b *Builder) {
 		v := evaluate(b)
+		// The unit counts before the comparison that env.bind makes, so that a limit stops the parse first.
+		b.Do("units.bind", v)
 		b.Do("env.bind", L("slot"), v)
 		b.Return(BoolC(true))
 	})
 	bind.Doc = `bind binds the value of the action expression of a binding to the variable in slot. An action expression that fails fails the
-binding and binds nothing. The compiler has checked that the value fits the variable. The value of an action expression is never a
+binding and binds nothing. A string counts its bytes before it is compared with the value that the variable holds
+(units.bind). The compiler has checked that the value fits the variable. The value of an action expression is never a
 function.`
 }
 

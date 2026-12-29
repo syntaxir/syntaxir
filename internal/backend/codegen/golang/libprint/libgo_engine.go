@@ -172,6 +172,8 @@ func engineActions(u file, pkg string, t *print.Target, actionExpr string, apply
 			return a[0] + ".(bool)"
 		case "env.bind":
 			return fmt.Sprintf("p.Bind(%s, %s)", a[0], a[1])
+		case "units.bind":
+			return "p.BindUnits(" + a[0] + ")"
 		}
 		panic("core: no engine action expression implementation of " + c.Callee)
 	}

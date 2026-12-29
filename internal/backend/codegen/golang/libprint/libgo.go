@@ -365,6 +365,8 @@ func goTarget(s goSpec) *print.Target {
 			return "p.Env = " + a[0]
 		case "env.bind":
 			return fmt.Sprintf("p.bind(%s, %s)", a[0], a[1])
+		case "units.bind":
+			return "p.bindUnits(" + a[0] + ")"
 		case "action.ctx":
 			if typed {
 				return "p.UseCtx(TActCtx{P: p, F: p.Frame, Start: p.Pos, End: p.Pos, Cbase: len(p.Created)})"
