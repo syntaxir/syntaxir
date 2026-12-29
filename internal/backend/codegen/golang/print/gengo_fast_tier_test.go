@@ -59,7 +59,9 @@ func fastTierInputs() []string {
 
 // TestFastTierParity checks the fast tier of Recognize (go-fast-tier, design record 092) against the
 // exact tier (fixtureFastTier) on a grammar of hot sites, memoized calls, lookaheads and recursion
-// through the memo, and on the corpus grammars JSON and CSV with their example inputs.
+// through the memo, on the corpus grammars JSON and CSV with their example inputs, on the walks of a
+// hot scan site below its minimum (codegentest.ScanBelowMinimum), and under the depth limits of
+// codegentest.NestingCases.
 func TestFastTierParity(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -72,6 +74,8 @@ func TestFastTierParity(t *testing.T) {
 	}
 	xml := &cases[len(cases)-1]
 	xml.inputs = append(xml.inputs, xmlPredicateInputs()...)
+	cases = append(cases, scanBelowMinimumCase())
+	cases = append(cases, nestingFastTierCases()...)
 	if failed := runFastTierFixture(t, cases); len(failed) > 0 {
 		t.Fatalf("fast tier fixture: %v failed", failed)
 	}
@@ -196,6 +200,35 @@ func xmlPredicateInputs() []string {
 	return in
 }
 
+// scanBelowMinimumCase returns the case of codegentest.ScanBelowMinimum: runs of x around the hot
+// span, below the minimum of the site, alone and before each of the characters that follow a run.
+func scanBelowMinimumCase() fastTierCase {
+	c := fastTierCase{name: "scan below its minimum", src: codegentest.ScanBelowMinimum, fast: true}
+	for n := 15; n <= 20; n++ {
+		run := strings.Repeat("x", n)
+		c.inputs = append(c.inputs, run, run+"z", run+"!", run+"yy!", run+"yyz", run+"?")
+	}
+	return c
+}
+
+// nestingFastTierCases returns the cases of codegentest.NestingCases, each with its depth limits and
+// the inputs of all of them.
+func nestingFastTierCases() []fastTierCase {
+	var cases []fastTierCase
+	for _, n := range codegentest.NestingCases {
+		c := fastTierCase{name: "nesting/" + n.Name, src: n.Src, fast: true, depths: n.Limits}
+		for _, limit := range n.Limits {
+			for _, in := range n.Inputs(limit) {
+				if !slices.Contains(c.inputs, in) {
+					c.inputs = append(c.inputs, in)
+				}
+			}
+		}
+		cases = append(cases, c)
+	}
+	return cases
+}
+
 // fastTierCase is a grammar of a fast-tier fixture with its inputs. With fast set, the recognizer must
 // have a fast tier and accept at least one of the inputs, which would otherwise leave the checks of
 // the fast tier void.
@@ -213,6 +246,8 @@ type fastTierCase struct {
 	// oracle checks for each input whether Recognize accepts it against the reference evaluator, whose
 	// match of the rule main must end at the end of the input. The inputs are valid UTF-8.
 	oracle bool
+	// depths are the Depth limits under which both parsers also decide each input, accepted or not.
+	depths []int
 }
 
 // corpusFastTierCase returns the case of the corpus grammar name of testdata/grammars, with its
@@ -278,6 +313,10 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 				fmt.Fprintf(&accepted, "\t%t,\n", res.Matched && res.End == utf8.RuneCountInString(in))
 			}
 		}
+		var depths strings.Builder
+		for _, d := range c.depths {
+			fmt.Fprintf(&depths, "%d, ", d)
+		}
 		// Each case is generated with limit controls and without them (the ordinary form, whose
 		// parses have no control).
 		for _, ordinary := range []bool{false, true} {
@@ -326,7 +365,7 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 			case ordinary:
 				fixture = fixtureFastTierOrdinary
 			}
-			write(fast+"/fast_test.go", strings.NewReplacer("PKG", fast, "EXACT", exact, "START", start, "RUN", run, "ACCEPTS", fmt.Sprint(c.fast), "INPUTS", inputs.String()).Replace(fixture))
+			write(fast+"/fast_test.go", strings.NewReplacer("PKG", fast, "EXACT", exact, "START", start, "RUN", run, "ACCEPTS", fmt.Sprint(c.fast), "INPUTS", inputs.String(), "DEPTHS", depths.String()).Replace(fixture))
 			if c.oracle {
 				write(fast+"/oracle_test.go", strings.NewReplacer("PKG", fast, "ACCEPTED", accepted.String()).Replace(fixtureOracle))
 			}
@@ -436,7 +475,10 @@ func TestFastTierMutants(t *testing.T) {
 //   - on an accepted input, under the Depth limit of its deepest nesting and one less, both tiers
 //     return the same error, and the fast tier itself reports it: the nesting count of the fast tier
 //     is the exact tier's, through calls that the memo answers;
-//   - a finite Memory limit selects the exact tier, and both parsers decide it alike.
+//   - a finite Memory limit selects the exact tier, and both parsers decide it alike;
+//   - under each Depth limit of the case, both parsers return the same error and units, and the fast
+//     tier itself completes an accepted input, reports the error of an interrupted one and bails out
+//     on any other.
 const fixtureFastTier = `package PKG
 
 import (
@@ -453,6 +495,8 @@ import (
 
 var inputs = []string{
 INPUTS}
+
+var depths = []uint64{DEPTHS}
 
 // fastOnly runs the fast tier alone.
 func fastOnly(in string, opts ...sxirruntime.ParseOption) (error, bool) {
@@ -474,7 +518,7 @@ var diagnostics = regexp.MustCompile(" far \\d+ expected \\[[^\\]]*\\]")
 func memo(report string) string { return diagnostics.ReplaceAllString(report, "") }
 
 func TestFastTier(t *testing.T) {
-	completed := 0
+	completed, limited := 0, 0
 	for _, in := range inputs {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			u := sxirruntime.WithUnit(unit)
@@ -490,6 +534,23 @@ func TestFastTier(t *testing.T) {
 			}
 			if memo(fm) != memo(em) {
 				t.Errorf("%q %v: the memo of the fast tier\n%s\nthe memo of the exact tier\n%s", in, unit, fm, em)
+			}
+			for _, depth := range depths {
+				l := sxirruntime.WithLimits(sxirruntime.Limits{Depth: depth})
+				var fu, eu uint64
+				ferr := Recognize(in, u, l, sxirruntime.WithComputeReport(&fu))
+				eerr := EXACT.Recognize(in, u, l, sxirruntime.WithComputeReport(&eu))
+				if !same(ferr, eerr) || fu != eu {
+					t.Errorf("%q %v, depth limit %d: fast %v (%d units), exact %v (%d units)", in, unit, depth, ferr, fu, eerr, eu)
+				}
+				interrupted := errors.Is(eerr, sxirruntime.ErrLimit)
+				if interrupted {
+					limited++
+				}
+				err, done := fastOnly(in, u, l)
+				if done != (eerr == nil || interrupted) || done && !same(err, eerr) {
+					t.Errorf("%q %v, depth limit %d: the fast tier reported %v, done %v, for %v of the exact tier", in, unit, depth, err, done, eerr)
+				}
 			}
 			// No compute limit, report or context: the parse has no limit control, and a literal set
 			// is tested at once.
@@ -577,16 +638,20 @@ func TestFastTier(t *testing.T) {
 	if ACCEPTS && completed == 0 {
 		t.Fatal("no input was accepted: the checks of the fast tier are void")
 	}
+	if len(depths) > 0 && limited == 0 {
+		t.Fatal("no input reaches a depth limit: its checks are void")
+	}
 }
 `
 
 // fixtureFastTierOrdinary checks a recognizer with a fast tier generated without limit controls
 // against the exact one, on each input in both position units: Recognize returns the error of the
 // exact tier, and the fast tier itself completes the inputs that the exact tier accepts and only
-// those.
+// those. Under each Depth limit of the case, it checks what fixtureFastTier checks but the units.
 const fixtureFastTierOrdinary = `package PKG
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -599,8 +664,10 @@ import (
 var inputs = []string{
 INPUTS}
 
+var depths = []uint64{DEPTHS}
+
 func TestFastTierOrdinary(t *testing.T) {
-	completed := 0
+	completed, limited := 0, 0
 	for _, in := range inputs {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			u := sxirruntime.WithUnit(unit)
@@ -619,10 +686,32 @@ func TestFastTierOrdinary(t *testing.T) {
 			if eerr == nil {
 				completed++
 			}
+			for _, depth := range depths {
+				l := sxirruntime.WithLimits(sxirruntime.Limits{Depth: depth})
+				ferr, eerr := Recognize(in, u, l), EXACT.Recognize(in, u, l)
+				if fmt.Sprint(ferr) != fmt.Sprint(eerr) {
+					t.Errorf("%q %v, depth limit %d: fast %v, exact %v", in, unit, depth, ferr, eerr)
+				}
+				interrupted := errors.Is(eerr, sxirruntime.ErrLimit)
+				if interrupted {
+					limited++
+				}
+				var err error
+				done := false
+				if p, ok := libgo.StartFast(recRules[START], in, []sxirruntime.ParseOption{u, l}); ok {
+					err, done = libgo.FinishFast(p, RUN)
+				}
+				if done != (eerr == nil || interrupted) || done && fmt.Sprint(err) != fmt.Sprint(eerr) {
+					t.Errorf("%q %v, depth limit %d: the fast tier reported %v, done %v, for %v of the exact tier", in, unit, depth, err, done, eerr)
+				}
+			}
 		}
 	}
 	if ACCEPTS && completed == 0 {
 		t.Fatal("no input was accepted: the checks of the fast tier are void")
+	}
+	if len(depths) > 0 && limited == 0 {
+		t.Fatal("no input reaches a depth limit: its checks are void")
 	}
 }
 `

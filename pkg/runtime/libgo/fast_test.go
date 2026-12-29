@@ -64,6 +64,37 @@ func TestStartFastSelection(t *testing.T) {
 	}
 }
 
+// The fast tier takes an input of exactly the Input limit and leaves one unit more to the exact tier,
+// in the units of the parse: the bytes or the characters of the input.
+func TestStartFastInputLimit(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		unit  sxirinput.PositionUnit
+		limit uint64
+		want  bool
+	}{
+		{"abc", sxirinput.CodePoints, 3, true},
+		{"abc", sxirinput.CodePoints, 2, false},
+		{"abc", sxirinput.Bytes, 3, true},
+		{"abc", sxirinput.Bytes, 2, false},
+		// Two characters of five bytes.
+		{"é€", sxirinput.CodePoints, 2, true},
+		{"é€", sxirinput.CodePoints, 1, false},
+		{"é€", sxirinput.Bytes, 5, true},
+		{"é€", sxirinput.Bytes, 4, false},
+	} {
+		p, ok := StartFast(fastRule(true, false), tc.input, []sxirruntime.ParseOption{sxirruntime.WithUnit(tc.unit), sxirruntime.WithLimits(sxirruntime.Limits{Input: tc.limit})})
+		if ok != tc.want {
+			t.Errorf("%q %v, Input limit %d: fast tier %v, want %v", tc.input, tc.unit, tc.limit, ok, tc.want)
+		}
+		if ok {
+			if err, done := FinishFast(p, fastRun(0)); !done || err != nil {
+				t.Errorf("%q %v, Input limit %d: finish %v, %v", tc.input, tc.unit, tc.limit, err, done)
+			}
+		}
+	}
+}
+
 // The checks of the host decide the compute limit exactly: a count equal to the limit passes, one
 // above it stops the parse with LimitCompute, and the end reports the count.
 func TestFastComputeLimit(t *testing.T) {
