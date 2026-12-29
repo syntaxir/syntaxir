@@ -92,7 +92,9 @@ const (
 // with recovery enabled runs its strict pass first and its recovery pass only after a strict pass
 // that failed with a syntax error. A parse without recovery enabled, and a stop before the parse
 // starts, name the strict pass. The message of a stop in the recovery pass ends with ", in the
-// recovery pass". For LimitCompute, Used counts the units of both passes.
+// recovery pass". For LimitCompute, the default limit caps each pass apart, and Limit and Used are
+// those of the pass that stopped; an explicit limit caps the sum of the passes, and Used counts the
+// units of both.
 type LimitError struct {
 	Kind      LimitKind
 	Limit     uint64
