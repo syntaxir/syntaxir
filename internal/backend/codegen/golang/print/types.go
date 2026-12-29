@@ -1868,19 +1868,14 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	if t.G.directTypedDocument {
 		t.ownValues(b, remembered)
 	}
+	// HeldBytes sums the working stacks for the memory limit: the scratch stacks, which are the library's
+	// with every form of the chunks.
+	if held := t.heldStacks(); t.G.countsMemory && len(held) > 0 {
+		b.WriteString("// HeldBytes returns the bytes that the working stacks hold now.\nfunc (a *tslabs) HeldBytes() uint64 { return " + strings.Join(held, " + ") + " }\n\n")
+	}
 	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local
-	// chunk helpers of the measurement references do not count, and their values are not charged; the
-	// scratch stacks are the library's with every form of the chunks.
+	// chunk helpers of the measurement references do not count, and their values are not charged.
 	if !t.G.chunksInLib {
-		var stacks []string
-		for _, l := range t.tlistOrder {
-			if t.stacks[l.name] {
-				stacks = append(stacks, "a."+l.name+"Stack.MemoryBytes()")
-			}
-		}
-		if len(stacks) > 0 {
-			b.WriteString("// MemoryBytes returns the bytes of the scratch stacks.\nfunc (a *tslabs) MemoryBytes() uint64 { return " + strings.Join(stacks, " + ") + " }\n\n")
-		}
 		return
 	}
 	chunks := []string{"a.pubMatch.MemoryBytes()", "a.pubMatchV.MemoryBytes()"}
@@ -1892,9 +1887,6 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	for _, l := range t.tlistOrder {
 		chunks = append(chunks, "a."+l.name+"Chunk.MemoryBytes()")
-		if t.stacks[l.name] {
-			chunks = append(chunks, "a."+l.name+"Stack.MemoryBytes()")
-		}
 	}
 	if t.G.directTypedDocument {
 		chunks = append(chunks, "a.move.MemoryBytes()")
@@ -1918,6 +1910,17 @@ func (t *TypedGen) ownValues(b *strings.Builder, remembered []string) {
 		b.WriteString("\ta.move.OwnValues()\n")
 	}
 	b.WriteString("}\n\n")
+}
+
+// heldStacks returns the expressions of the bytes that each working stack of the storage a holds.
+func (t *TypedGen) heldStacks() []string {
+	var held []string
+	for _, l := range t.tlistOrder {
+		if t.stacks[l.name] {
+			held = append(held, "a."+l.name+"Stack.MemoryBytes()")
+		}
+	}
+	return held
 }
 
 // chunkNames rewrites the names of the local chunk helpers (astChunk, astNew, astSlice) to those of the

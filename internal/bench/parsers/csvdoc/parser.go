@@ -710,4 +710,4 @@ fail:
 	return nil, false
 }
 
-const _ = rt.Protocol97
+const _ = rt.Protocol108

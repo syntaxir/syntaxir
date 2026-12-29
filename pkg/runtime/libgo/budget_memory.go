@@ -19,9 +19,10 @@ import (
 //   - Storage that already records its use, the memo entry chunks, the capture scratch, the typed
 //     arenas and value chunks, the decoded input and the working stacks, is measured when the
 //     limit is checked, from its state and lengths. The working stacks count at the most that each
-//     has held at once (stackPeaks), never at their capacity. A parse with a finite limit starts the
-//     chunks it would take from a pooled parser empty, and its high-water marks at zero, so the
-//     count does not depend on what the parser was used for before.
+//     has held at once (stackPeaks), and those of a typed parse that hold list elements at the most that
+//     they have held together (THolder), never at their capacity. A parse
+//     with a finite limit starts the chunks it would take from a pooled parser empty, and its high-water
+//     marks at zero, so the count does not depend on what the parser was used for before.
 //
 // The check runs at the observations of the units counter and at the explicit checkpoints, so the count
 // can pass the limit by what one poll interval allocates. Storage dropped by backtracking is never
@@ -87,6 +88,8 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	c.memExt, _ = ext.(memoryCounter)
 	p.Trail, p.KidStack, p.Saved, p.stacks = nil, nil, nil, nil
 	p.tpeaks = stackPeaks{}
+	p.holder, _ = ext.(THolder)
+	p.heldPeak = 0
 }
 
 // checkMemory fails the parse when the memory count exceeds the limit.
@@ -181,7 +184,12 @@ func (p *TParser) heldBytes() uint64 {
 	n := p.nodes.bytes() + p.vals.bytes() + p.cframes.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
 	t := &p.tpeaks
-	n += (notePeak(&t.kids, p.KidStack) + notePeak(&t.saved, p.Saved)) * anyBytes
+	if p.holder != nil {
+		n += p.noteHeld()
+	} else {
+		n += notePeak(&t.kids, p.KidStack) * anyBytes
+	}
+	n += notePeak(&t.saved, p.Saved) * anyBytes
 	n += notePeak(&t.created, p.Created) * uint64(unsafe.Sizeof(TVal(nil)))
 	n += notePeak(&t.trail, p.Trail) * uint64(unsafe.Sizeof(tundo{}))
 	return n

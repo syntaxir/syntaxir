@@ -433,7 +433,7 @@ func TestTypedLoweringValues(t *testing.T) {
 			{"a memo answer that gives another struct", `return v\.\(\*(types\.\w+)\), true`, "_ = v\n\t\treturn new($1), true"},
 			{"a memo adapter that reports a failed call as a match", `(func \w+Boxed\(p \*\w+\.TParser\) \(any, bool\) \{\n\tv, )ok( := \w+\(p\)\n)\tif !ok \{\n\t\treturn nil, false\n\t\}\n`, "${1}_${2}"},
 			{"a range from the bottom of the scratch stack", `StackRange\{Start: (lm\d+),`, "StackRange{Start: $1 * 0,"},
-			{"a failed alternative that leaves its elements", `(?m)^(\t+p\.Pos = x\d+\n)\t+\w+\.\w+\.Cut\((?:lm\d+|\w+\.End)\)\n`, "$1"},
+			{"a failed alternative that leaves its elements", `(?m)^(\t+p\.Pos = x\d+\n)\t+\w+\.\w+\.Cut(?:Held\(p, |\()(?:lm\d+|\w+\.End)\)\n`, "$1"},
 			{"a list that leaves out its last element", `\.Take\((\w+\.AllocSlice\(&\w+\.\w+, )([^()]+(?:\(\))?)\), `, ".Take(${1}max(0, $2-1)), "},
 			{"a join conversion that gives another member", `any\((v\d+)\)\.\(types\.E\)`, "func() types.E { _ = $1; return types.E(&types.A{}) }()"},
 			{"a string node whose range starts at its end", `Span\{Start: p\.At\(o\.start\)`, "Span{Start: p.At(o.end)"},
@@ -442,19 +442,44 @@ func TestTypedLoweringValues(t *testing.T) {
 			{"a held join that makes the node of other offsets", `tstr\{int\(x\.start\), int\(x\.end\), x\.c\}`, "tstr{int(x.end), int(x.end), x.c}"},
 		} {
 			changed, re := 0, regexp.MustCompile(c.old)
+			// The parsers that cut a stack in each form, and those of them that the mutant changes there.
+			var cuts, cutsChanged [len(typedCutForms)]int
 			mutate := func(b []byte) []byte {
 				out := re.ReplaceAllString(string(b), c.new)
 				if out != string(b) {
 					changed++
+				}
+				for i, form := range typedCutForms {
+					if n := strings.Count(string(b), form); n > 0 {
+						cuts[i]++
+						if strings.Count(out, form) < n {
+							cutsChanged[i]++
+						}
+					}
 				}
 				return []byte(out)
 			}
 			if got := codegentest.GeneratedTypesMismatchesTyped(t, goBin, typedLoweringCases, on, codegentest.ConvertRoute(), mutate, len(typedLoweringCases)); len(got) == 0 || changed == 0 {
 				t.Errorf("%s (%d parsers changed) agrees with the engine", c.name, changed)
 			}
+			if !strings.Contains(c.old, "Cut") {
+				continue
+			}
+			if cuts == [len(typedCutForms)]int{} {
+				t.Errorf("%s: no parser cuts a stack in a form of typedCutForms", c.name)
+			}
+			for i, form := range typedCutForms {
+				if cuts[i] > 0 && cutsChanged[i] == 0 {
+					t.Errorf("%s: no change in the %d parsers that cut a stack with %s", c.name, cuts[i], form)
+				}
+			}
 		}
 	})
 }
+
+// typedCutForms are the forms in which a typed parser cuts a scratch stack: without a memory count, and with one,
+// which records what the stacks hold first.
+var typedCutForms = [...]string{"Stack.Cut(", "Stack.CutHeld(p, "}
 
 // typedLoweringArtifacts matches what the setting adds to a parser: the constructors that return static types and the
 // adapters of the rules that return them.

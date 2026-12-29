@@ -1,4 +1,4 @@
-protocol 97
+protocol 108
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -317,6 +317,7 @@ method (*Parser) Unisolate(ExpMark) (int, []ExpID)
 method (*Parser) UnitsOfItems(any, int)
 method (*Parser) UnitsSized(int)
 method (*Stack) Cut(int)
+method (*Stack) CutHeld(*TParser, int)
 method (*Stack) Keep(*StackBudget)
 method (*Stack) Len() int
 method (*Stack) MemoryBytes() uint64
@@ -627,6 +628,7 @@ type TCaptureFrame struct{Vals []any}
 type TError struct{TErrorValue}
 type TErrorValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Message string}
 type TFrameMark uint64
+type THolder interface{HeldBytes() uint64}
 type TMatch struct{Value string; Nt uint16}
 type TMatchV struct{TValue[string]; Nt uint16}
 type TMissing struct{TMissingValue}

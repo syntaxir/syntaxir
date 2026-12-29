@@ -570,9 +570,9 @@ built from the same steps (reuse, evaluate, finish), and `CallMemo` calls neithe
   rule cut the stacks they pushed back to their marks. The pass knows statically which stacks a construct can push, and
   saves only those marks.
 - **Result storage.** The slabs, chunk growth and bootstrap of A250, A260, A070 and A280 stay as they are. The scratch
-  stacks are working stacks, kept by the pooled parser and counted at their peak. A parse that a limit stops leaves its
-  stacks with elements above zero; the pooled parser cuts every scratch stack to zero when it starts a parse, as it
-  resets the kid stack today.
+  stacks are working stacks, kept by the pooled parser and counted at their joint peak
+  ([Memory](#memory)). A parse that a limit stops leaves its stacks with elements above zero; the pooled parser
+  cuts every scratch stack to zero when it starts a parse, as it resets the kid stack today.
 - **Islands and boundaries.** As [Boundaries](#boundaries) says.
 
 #### Cuts on the Success Path
@@ -730,12 +730,57 @@ The closing argument's "unless the capture holds a string node, whose text the p
 The count follows the storage taken into use:
 
 - match cells, the `matches` arena, the kid stack and the `TSeq` storage of the typed table disappear on lowered paths;
-- the scratch stacks are counted at the most elements each has held at once;
+- the scratch stacks and the kid stack do the work of one stack that holds elements of every type, so they are
+  counted together, at the most bytes that all of them have held at one moment. The sum of their own peaks would count
+  lists of different types that one parse makes one after another as if it held them together. A parser
+  with limit controls sums them before it cuts one of them and when a check reads the count, so a push costs nothing,
+  and a check in a growing list counts what the list holds then;
 - a memo entry of a string node holds a match cell, counted as the runtime's cell of the entry is. A side slab for
   another non-pointer form, which no stage has needed yet, would be counted as typed values.
 
+The joint peak is the greatest sum of the bytes on these stacks, elements times element size, at any moment of the
+parse. Only a push raises the sum, so its maximum lies just before a cut or is still there when the count is read:
+`Stack.CutHeld`, `Kids` and `DropKids` record the sum before they cut, and a check of the count records it as well. A
+parser without limit controls has `Stack.Cut` in place of `CutHeld` and no method that sums, and its copy of the library
+leaves out the test in `Kids` and `DropKids`, so it pays nothing; if it imports the shared library, which has every
+feature, those two test one pointer. A parser with the controls tests that pointer at each cut, and does no more unless
+the parse has a finite `Memory` limit. Instructions of a whole parse against stacks that each count at their own peak:
+
+| Parse | JSON, code points / bytes | CSV, code points / bytes |
+|:--|--:|--:|
+| without limit controls, no difference beyond the spread | −0.08% / +0.02% | −0.04% / −0.04% |
+| with controls, no `Memory` limit, no difference beyond the spread | −0.05% / −0.07% | −0.05% / +0.05% |
+| with a finite `Memory` limit | +0.4% / +0.4% | +0.6% / +0.8% |
+
 Counts depend on the generated artifact, as the specification already allows. They are expected to go down, since a
-cell (40 bytes per terminal) and the kid stack's interface words are larger than what replaces them. Each stage
+cell (40 bytes per terminal) and the kid stack's interface words are larger than what replaces them. The count of a
+parse can also rise. The elements of a list wait on their stack until the action of the rule takes them, where the
+dynamic form has them already in a list in an arena chunk that is counted whole, or, for the first element of
+`list($f)` or `concat(list($f), ...)`, in a local that is not counted:
+
+- In the first case the dynamic form has taken an arena slot of 16 bytes for each waiting element and gives none back.
+  As far as the lowered form takes no more of any other counted storage, the rise is below one chunk if the elements
+  take at most 16 bytes on their stack, and a wider element adds what it takes above 16 bytes. The test document of XML
+  and the string literals of Python count 16 bytes more each; XML elements nested up to 300 levels with one attribute
+  each never count more.
+- In the second case nothing offsets the element: it adds its whole size on the stack. One rule can keep several such
+  elements, so there is no bound for a level of nesting, and the sum grows with the nesting. Of nested list targets of
+  Python up to 199 levels, 63 depths count more, at most 2,160 bytes in 1,546,897 at 138 levels, and the others less,
+  down to 54,384 bytes less at 188.
+
+An element takes the size of its Go type: 8 bytes for a pointer to a string node or a struct, 16 for a union, 24 for a
+list, 16 for each string of a tuple. The lists of the ten measured grammars have only pointers and unions. Rules nested
+5,000 levels deep that keep such elements, and fail before their actions, count:
+
+| Elements of each level | Element | Setting off | Setting on |
+|:--|:--|--:|--:|
+| first element of `list($f)` | pointer, 8 bytes | 95,225 | 124,985 |
+| first element of `list($f)` | tuple of two strings, 32 bytes | 586,857 | 736,585 |
+| first element of `list($f)` | empty list, 24 bytes | 422,985 | 532,745 |
+| 64 elements of a repetition | pointer, 8 bytes | 10,881,435 | 7,900,571 |
+| 64 elements of a repetition | tuple of two strings, 32 bytes | 41,472,123 | 46,171,243 |
+
+Making the lists earlier would bring back the copies that the setting removes. Each stage
 reports the counts on the witnesses, and stage 3 accepts no rise ([Implementation Sequence](#implementation-sequence)).
 The fast tier runs only with `Memory` unlimited.
 
@@ -920,8 +965,9 @@ value (shared job, no window) and in the window that follows its train.
      stack to the end of the range that it keeps when an iteration or an alternative after it fails.
    - Each sized event of the units keeps its own call and check, so the totals and the stops are those of the dynamic
      form.
-   - The stacks are working stacks of the pooled parser, counted at their peak in `Memory` and kept by the rule of the
-     kid stack: cleared over their capacity within the same bound, and not kept under a finite `Memory` limit.
+   - The stacks are working stacks of the pooled parser, counted in `Memory` at the most bytes that they and the kid
+     stack have held together ([Memory](#memory)) and kept by the rule of the kid stack: cleared over
+     their capacity within the same bound, and not kept under a finite `Memory` limit.
 
    These keep the dynamic form, each with the same result as before:
    - a memoized list rule, which a rule called at several places usually is, a start rule, and a rule whose body is
