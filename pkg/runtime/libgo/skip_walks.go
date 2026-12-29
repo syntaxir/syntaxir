@@ -162,10 +162,10 @@ type skipWalk struct {
 	open                     bool
 	mk                       ExpMark
 	savedFrom, savedExamined int
-	hit                      skipRecord
-	hitOK                    bool
 	// hitBound is the most that the walk counted for the record that it took (takeBound).
 	hitBound uint64
+	hit      skipRecord
+	hitOK    bool
 	// empty reports that the last iteration matched the empty string, which ended the walk (SkipEmpty).
 	empty bool
 	// build reports that the walk collects the values of its iterations, whose list the end of the walk
