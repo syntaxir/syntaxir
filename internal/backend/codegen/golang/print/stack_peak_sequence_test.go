@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,47 +14,63 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
-// sequencePeak is a case of TestGeneratedStacksCountOneCallAsMany: a grammar whose start rule drops the
-// values of the calls of a rule that follow one another, the text of one call, and the working stacks that
-// one call takes into use.
+// sequencePeak is a case of TestGeneratedStacksCountOneCallAsMany: a case of the table that the backends
+// share (codegentest.StackSequenceCase) for one of the two forms of generated Go.
 type sequencePeak struct {
-	name, grammar, unit string
-	typed               bool
-	noOpt               []string
-	stacks              []string
+	codegentest.StackSequenceCase
+	typed bool
+	noOpt []string
 }
 
+// The grammars of the cases of the capture frames of typed generated Go. Their rules are left recursive,
+// so that typed generated Go keeps their captures in frames: ten slots, no slots and a frame of their own,
+// the lines of an Operators Rule, and the frames of a repetition.
 const (
-	sequenceLines     = "@start\nrule main = (-u)* !.\nrule u = e \";\"\nrule e = #operators {\n  operand n\n  level { postfix \".\" f:[a-z] => $lhs }\n}\nrule n = d:[0-9] => $d\n"
-	sequenceOperators = "@start\nrule main = (-u)* !.\nrule u = e \";\"\nrule e = #operators {\n  operand n\n  level { infix left \"+\" => $lhs }\n}\nrule n = d:[0-9]+ => $d\n"
-	sequenceRecursion = "@start\nrule main = (-u)* !.\nrule u = e \";\"\nrule e = e \"+\" n / f\nrule f = e \"-\" n / n\nrule n = [0-9]\n"
-	sequenceRecovery  = "@start\nrule main = (-u)* !.\nrule u = (r \"?\") \";\" / \"a\" \"x\" \";\"\nrule r = (\"a\" \"b\") #recover(skip=[^;]*)\n"
-	// The rules of the frame cases are left recursive, so that typed generated Go keeps their captures in
-	// frames: ten slots, no slots and a frame of their own, and the frames of a repetition.
 	sequenceWide  = "@start\nrule main = (-row)* !.\nrule row = row \"!\" / \"(\" a:\"a\"? b:\"b\"? c:\"c\"? d:\"d\"? e:\"e\"? f:\"f\"? g:\"g\"? h:\"h\"? n:row? \")\"\n"
 	sequenceEmpty = "@start\nrule main = (-item)* !.\nrule item = item \"!\" / \"(\" item? \")\"\n"
+	sequenceLines = "@start\nrule main = (-u)* !.\nrule u = e \";\"\nrule e = #operators {\n  operand n\n  level { postfix \".\" f:[a-z] => $lhs }\n}\nrule n = d:[0-9] => $d\n"
 	sequenceLoop  = "@start\nrule main = (-group)* !.\nrule group = group \"!\" / \"[\" (a:\"x\" b:group?)* \"]\"\n"
 )
 
-var sequencePeaks = []sequencePeak{
-	{name: "node trail", grammar: sequenceOperators, unit: "1+1+1;", stacks: []string{"trail"}},
-	{name: "node expectations and growths", grammar: sequenceRecursion, unit: "1+1-1;", stacks: []string{"exp", "gamma"}},
-	{name: "node recovered", grammar: sequenceRecovery, unit: "ax;", stacks: []string{"recovered"}},
-	{name: "typed trail, saved and line frames", grammar: sequenceLines, unit: "1.a.b;", typed: true, stacks: []string{"trail", "saved", "frames"}},
-	{name: "typed expectations and growths", grammar: sequenceRecursion, unit: "1+1-1;", typed: true, stacks: []string{"exp", "gamma"}},
-	{name: "typed recovered", grammar: sequenceRecovery, unit: "ax;", typed: true, stacks: []string{"recovered"}},
-	{name: "typed wide frames", grammar: sequenceWide, unit: "(abcdefgh)", typed: true, stacks: []string{"frames"}},
-	{name: "typed fresh frames of no slots", grammar: sequenceEmpty, unit: "()", typed: true, noOpt: []string{"empty-scopes"}, stacks: []string{"frames"}},
-	{name: "typed repetition frames", grammar: sequenceLoop, unit: "[x]", typed: true, stacks: []string{"frames"}},
+// sequenceCaptureFrames names the capture frames of typed generated Go among the stacks of a case.
+const sequenceCaptureFrames = "captureFrames"
+
+// sequencePeaks returns the cases: the shared table in both forms of generated Go, and those of the
+// capture frames, where the call of the deeper side holds frames of more slots or more frames.
+func sequencePeaks() []sequencePeak {
+	var out []sequencePeak
+	for _, c := range codegentest.StackSequenceCases() {
+		out = append(out, sequencePeak{StackSequenceCase: c}, sequencePeak{StackSequenceCase: c, typed: true})
+	}
+	frames := func(name, grammar, unit, deeper string, noOpt ...string) sequencePeak {
+		return sequencePeak{StackSequenceCase: codegentest.StackSequenceCase{Name: name, Stacks: []string{sequenceCaptureFrames},
+			Shallow: codegentest.StackSide{Grammar: grammar, Unit: unit}, Deep: codegentest.StackSide{Grammar: grammar, Unit: deeper}}, typed: true, noOpt: noOpt}
+	}
+	for _, c := range codegentest.StackSameCases() {
+		out = append(out, sequencePeak{StackSequenceCase: c})
+		// An infix operator without captures pushes no trail in typed generated Go.
+		if c.Name != "trail" {
+			out = append(out, sequencePeak{StackSequenceCase: c, typed: true})
+		}
+	}
+	return append(out,
+		sequencePeak{StackSequenceCase: codegentest.StackSequenceCase{Name: "trail, saved and line frames", Stacks: []string{"trail", "saved", sequenceCaptureFrames},
+			Shallow: codegentest.StackSide{Grammar: sequenceLines, Unit: "1.a.b;"}}, typed: true},
+		frames("wide frames", sequenceWide, "(abcdefgh)", "(abcdefgh(abcdefgh))"),
+		frames("fresh frames of no slots", sequenceEmpty, "()", "((()))", "empty-scopes"),
+		frames("line frames", sequenceLines, "1.a;", "1.a.b.c;"),
+		frames("repetition frames", sequenceLoop, "[x]", "[x[x[x]]]"))
 }
 
 // sequenceStacks are the stacks that the edited library prints, in order.
-var sequenceStacks = []string{"trail", "saved", "exp", "gamma", "recovered", "frames"}
+var sequenceStacks = []string{"trail", "saved", "created", "recovered", "exp", "gamma", "frames", "deps", "looks", "obsGuard", "ctxs", "path", sequenceCaptureFrames}
 
 // The edits that make the library print the peaks of a parse as it gives its parser up.
 var (
-	sequenceNodeNote  = [2]string{"func (p *Parser) release() {\n", "func (p *Parser) release() {\n\tprintln(\"peaks\", p.peaks.trail, p.peaks.saved, p.peaks.exp, p.peaks.gamma, p.peaks.recovered, 0)\n"}
-	sequenceTypedNote = [2]string{"func (p *TParser) recycle() {\n", "func (p *TParser) recycle() {\n\tprintln(\"peaks\", p.tpeaks.trail, p.tpeaks.saved, p.peaks.exp, p.peaks.gamma, p.peaks.recovered, p.cframes.bytes())\n"}
+	sequenceNodeNote = [2]string{"func (p *Parser) release() {\n", "func (p *Parser) release() {\n\tk := p.peaks\n" +
+		"\tprintln(\"peaks\", k.trail, k.saved, k.created, k.recovered, k.exp, k.gamma, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path, 0)\n"}
+	sequenceTypedNote = [2]string{"func (p *TParser) recycle() {\n", "func (p *TParser) recycle() {\n\tk, t := p.peaks, p.tpeaks\n" +
+		"\tprintln(\"peaks\", t.trail, t.saved, t.created, k.recovered, k.exp, k.gamma, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path, p.cframes.bytes())\n"}
 )
 
 // The negative controls: a library that cuts its stacks without a record, and one whose typed parser does
@@ -63,114 +80,144 @@ var (
 	sequenceNoRewind = [2]string{"\ta.used = m\n", ""}
 )
 
-// TestGeneratedStacksCountOneCallAsMany checks that generated Go, with nodes and with typed values, counts
-// each working stack that a call takes into use the same after one call as after twenty that follow one
-// another (spec/runtime/parsing.md#memory-limit). Two libraries that break the rule fail it: one that cuts
-// its stacks without recording their length, and one whose typed parser keeps the frames of its calls.
+// TestGeneratedStacksCountOneCallAsMany checks that generated Go, with nodes and with typed values, holds
+// each working stack at the most it holds at once (spec/runtime/parsing.md#memory-limit): twenty calls that
+// follow one another hold what one does, and a call that holds more at once holds more. A library that cuts
+// its stacks without a record fails it for every stack that a case lists, and one whose typed parser does
+// not give the capture frames back fails it for those.
 func TestGeneratedStacksCountOneCallAsMany(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds generated parsers")
 	}
-	for _, c := range sequencePeaks {
-		t.Run(c.name, func(t *testing.T) {
+	for _, c := range sequencePeaks() {
+		name := "node " + c.Name
+		if c.typed {
+			name = "typed " + c.Name
+		}
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if got := sequenceProblem(t, c, c.stacks, nil); got != "" {
-				t.Error(got)
+			for _, p := range sequenceProblems(t, c, nil) {
+				t.Error(p)
 			}
-			for _, name := range c.stacks {
-				control := &sequenceNoRecord
-				if name == "frames" {
-					control = &sequenceNoRewind
+			// Each control fails for the stacks that it is about.
+			recorded := slices.DeleteFunc(slices.Clone(c.Stacks), func(s string) bool { return s == sequenceCaptureFrames })
+			for _, control := range []struct {
+				edit   [2]string
+				stacks []string
+			}{{sequenceNoRecord, recorded}, {sequenceNoRewind, c.Stacks[len(recorded):]}} {
+				if len(control.stacks) == 0 {
+					continue
 				}
-				got := sequenceProblem(t, c, []string{name}, control)
-				if got == "" {
-					t.Errorf("the control of %s passes", name)
+				only := c
+				only.Stacks = control.stacks
+				if got := sequenceProblems(t, only, &control.edit); len(got) != len(control.stacks) {
+					t.Errorf("the control fails for %q, want each of %q", got, control.stacks)
 				}
-				t.Log(got)
 			}
 		})
 	}
 }
 
-// sequenceProblem builds the parser of the case c with its library changed by edit, parses one call and
-// twenty, and returns what the peaks of the stacks break of what TestGeneratedStacksCountOneCallAsMany
-// states, or "".
-func sequenceProblem(t *testing.T, c sequencePeak, stacks []string, edit *[2]string) string {
+// sequenceProblems returns, for each stack of the case c that does not hold what
+// TestGeneratedStacksCountOneCallAsMany states with the library changed by edit, what it holds.
+func sequenceProblems(t *testing.T, c sequencePeak, edit *[2]string) []string {
 	t.Helper()
-	g, err := parseTest(c.grammar)
-	if err != nil {
-		t.Fatal(err)
-	}
-	files, err := codegentest.Generate(t, g, common.GenOptions{Package: "peak", Module: "stackpeak/peak", Start: "main", Lib: common.LibEmbed, Types: c.typed, NoOpt: c.noOpt})
-	if err != nil {
-		t.Fatal(err)
-	}
-	edits := [][2]string{sequenceNodeNote}
-	entry := "Parse"
-	if c.typed {
-		edits, entry = [][2]string{sequenceTypedNote}, "ParseValue"
-	}
-	if edit != nil {
-		edits = append(edits, *edit)
-	}
-	dir := t.TempDir()
-	write := func(name string, data []byte) {
-		path := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("go.mod", []byte(codegentest.GoMod("stackpeak")))
-	write("main.go", []byte(fmt.Sprintf(sequenceMain, entry, c.unit)))
-	edited := make([]int, len(edits))
-	for _, f := range files {
-		code := string(f.Content)
-		for i, e := range edits {
-			edited[i] += strings.Count(code, e[0])
-			code = strings.ReplaceAll(code, e[0], e[1])
-		}
-		write("peak/"+f.Path, []byte(code))
-	}
-	for i, n := range edited {
-		if n != 1 {
-			t.Fatalf("the generated files have %d copies of %q, want one", n, edits[i][0])
-		}
-	}
-	build := childexec.Command("go", "build", "-o", "probe", ".")
-	build.Dir = dir
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	var peaks [2][]string
-	for i, calls := range []int{1, 20} {
-		cmd := childexec.Command(filepath.Join(dir, "probe"), strconv.Itoa(calls))
-		out, err := cmd.CombinedOutput()
+	// peaks builds the parser of side and returns the peaks of the parse of each number of calls.
+	peaks := func(side codegentest.StackSide, calls ...int) []map[string]int {
+		g, err := parseTest(side.Grammar)
 		if err != nil {
-			t.Fatalf("%v\n%s", err, out)
+			t.Fatal(err)
 		}
-		f := strings.Fields(string(out))
-		if len(f) != 1+len(sequenceStacks) || f[0] != "peaks" {
-			t.Fatalf("output %q", out)
+		files, err := codegentest.Generate(t, g, common.GenOptions{Package: "peak", Module: "stackpeak/peak", Start: "main", Lib: common.LibEmbed, Types: c.typed, NoOpt: c.noOpt})
+		if err != nil {
+			t.Fatal(err)
 		}
-		peaks[i] = f[1:]
-	}
-	for i, name := range sequenceStacks {
-		for _, want := range stacks {
-			if name == want && (peaks[0][i] == "0" || peaks[0][i] != peaks[1][i]) {
-				return fmt.Sprintf("%s: one call counts %s, twenty count %s", name, peaks[0][i], peaks[1][i])
+		edits := [][2]string{sequenceNodeNote}
+		entry, options := "Parse", ""
+		if c.typed {
+			edits, entry = [][2]string{sequenceTypedNote}, "ParseValue"
+		}
+		if edit != nil {
+			edits = append(edits, *edit)
+		}
+		if c.MissingTokens {
+			options = ", peak.WithMissingTokens(100)"
+		}
+		dir := t.TempDir()
+		write := func(name string, data []byte) {
+			path := filepath.Join(dir, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, data, 0o644); err != nil {
+				t.Fatal(err)
 			}
 		}
+		write("go.mod", []byte(codegentest.GoMod("stackpeak")))
+		// The errors of inserted tokens come with the result.
+		check := "panic(err)"
+		if c.MissingTokens {
+			check = "_ = err"
+		}
+		write("main.go", []byte(fmt.Sprintf(sequenceMain, entry, side.Unit, options, check)))
+		edited := make([]int, len(edits))
+		for _, f := range files {
+			code := string(f.Content)
+			for i, e := range edits {
+				edited[i] += strings.Count(code, e[0])
+				code = strings.ReplaceAll(code, e[0], e[1])
+			}
+			write("peak/"+f.Path, []byte(code))
+		}
+		for i, n := range edited {
+			if n != 1 {
+				t.Fatalf("the generated files have %d copies of %q, want one", n, edits[i][0])
+			}
+		}
+		build := childexec.Command("go", "build", "-o", "probe", ".")
+		build.Dir = dir
+		if out, err := build.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		var all []map[string]int
+		for _, n := range calls {
+			out, err := childexec.Command(filepath.Join(dir, "probe"), strconv.Itoa(n)).CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			f := strings.Fields(string(out))
+			if len(f) != 1+len(sequenceStacks) || f[0] != "peaks" {
+				t.Fatalf("output %q", out)
+			}
+			m := map[string]int{}
+			for i, name := range sequenceStacks {
+				if m[name], err = strconv.Atoi(f[1+i]); err != nil {
+					t.Fatalf("output %q", out)
+				}
+			}
+			all = append(all, m)
+		}
+		return all
 	}
-	return ""
+	shallow := peaks(c.Shallow, 1, 20)
+	var more map[string]int
+	if c.Deep.Grammar != "" {
+		more = peaks(c.Deep, 1)[0]
+	}
+	var problems []string
+	for _, s := range c.Stacks {
+		if one, many := shallow[0][s], shallow[1][s]; one == 0 || many != one || more != nil && more[s] <= one {
+			problems = append(problems, fmt.Sprintf("%s holds %d after one call, %d after twenty and %d after a deeper one", s, one, many, more[s]))
+		}
+	}
+	return problems
 }
 
-// sequenceMain is the program of TestGeneratedStacksCountOneCallAsMany, formatted with the entry point and
-// the text of one call: it parses as many calls as its argument says, under no memory limit.
+// sequenceMain is the program of TestGeneratedStacksCountOneCallAsMany, formatted with the entry point, the
+// text of one call, the options and the statement for an error: it parses as many calls as its argument
+// says, under no memory limit.
 const sequenceMain = `package main
 
 import (
@@ -186,8 +233,8 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	if _, err := peak.%s(strings.Repeat(%q, n)); err != nil {
-		panic(err)
+	if _, err := peak.%s(strings.Repeat(%q, n)%s); err != nil {
+		%s
 	}
 }
 `
@@ -307,5 +354,105 @@ func main() {
 		}
 	})
 	fmt.Println(fresh, used)
+}
+`
+
+// TestGeneratedStreamStacksDoNotDependOnChunks is the engine's TestStreamStacksDoNotDependOnChunks for a
+// generated Go stream: it holds the same of each working stack however its input is cut into chunks.
+func TestGeneratedStreamStacksDoNotDependOnChunks(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds a generated parser")
+	}
+	g, err := parseTest(codegentest.StackStreamGrammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := codegentest.Generate(t, g, common.GenOptions{Package: "peak", Module: "stackpeak/peak", Start: "main", Lib: common.LibEmbed, Stream: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The stream prints what it holds as it returns.
+	const units = "\tdefer p.reportUnits()\n"
+	edited := 0
+	for i, f := range files {
+		if f.Path == "internal/libgo/stream.go" {
+			edited = strings.Count(string(f.Content), units)
+			files[i].Content = []byte(strings.Replace(string(f.Content), units, units+streamNote, 1))
+		}
+	}
+	if edited != 1 {
+		t.Fatalf("the generated stream has %d copies of %q, want one", edited, units)
+	}
+	dir := t.TempDir()
+	codegentest.WriteGenerated(t, filepath.Join(dir, "peak"), "", files)
+	if err := os.Remove(filepath.Join(dir, "peak", "go.mod")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"go.mod": codegentest.GoMod("stackpeak"), "main.go": fmt.Sprintf(streamChunksMain, codegentest.StackStreamChunks)} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := childexec.Command("go", "run", ".")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(lines) != len(codegentest.StackStreamChunks) || !strings.HasPrefix(lines[0], "peaks ") || strings.HasPrefix(lines[0], "peaks 0 ") {
+		t.Fatalf("output %q", out)
+	}
+	for i, got := range lines {
+		if got != lines[0] {
+			t.Errorf("chunks of %d bytes hold %q, chunks of %d hold %q", codegentest.StackStreamChunks[i], got, codegentest.StackStreamChunks[0], lines[0])
+		}
+	}
+}
+
+// streamNote prints the peaks of the stacks of a stream, growths first.
+const streamNote = "\tdefer func() {\n\t\tk := p.peaks\n\t\tprintln(\"peaks\", k.gamma, k.trail, k.saved, k.created, k.recovered, k.exp, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path)\n\t}()\n"
+
+// streamChunksMain is the program of TestGeneratedStreamStacksDoNotDependOnChunks, formatted with the
+// sizes of the chunks: it parses the stream of each under a memory limit that none reaches.
+const streamChunksMain = `package main
+
+import (
+	"io"
+	"strings"
+
+	"stackpeak/peak"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+)
+
+// chunkReader yields the text s in reads of n bytes, or all of it at once if n is 0.
+type chunkReader struct {
+	s string
+	n int
+}
+
+func (r *chunkReader) Read(b []byte) (int, error) {
+	if r.s == "" {
+		return 0, io.EOF
+	}
+	n := len(r.s)
+	if r.n != 0 {
+		n = min(n, r.n)
+	}
+	n = copy(b, r.s[:n])
+	r.s = r.s[n:]
+	return n, nil
+}
+
+func main() {
+	input := strings.Repeat("1+1+1;", 300)
+	for _, n := range %#v {
+		err := peak.ParseStream(&chunkReader{input, n}, func(sxirvalue.Node) error { return nil }, peak.WithLimits(peak.Limits{Compute: peak.Unlimited, Memory: 1 << 30}))
+		if err != nil {
+			panic(err)
+		}
+	}
 }
 `
