@@ -46,7 +46,9 @@ func (g *Generator) typedRuleFunc(r *common.Rule) *flatRule {
 	}
 	l := g.planned(spec.Key)
 	g.Cur = r
-	return g.execFlatRule(newPrimPrinter(g, false, l), l, flatExit(r, prim.AttrsOf(l.Func).Binds) == "")
+	// The call of a typed flat rule gives back the frames that its body took before it returns (flatMethod),
+	// so the body cannot return for it.
+	return g.execFlatRule(newPrimPrinter(g, false, l), l, false)
 }
 
 // frameBody prints the body of the typed rule r from Exec IR as the matcher of its frame body, the
@@ -540,7 +542,7 @@ func (g *Generator) operatorsDoor(r *common.Rule, parse string, v *StaticValues)
 		fmt.Fprintf(m, "// %s, called without a binding level\nfunc %sOuter(p *TParser) (%s, bool) { return %[2]s(p, 0) }\n\n", r.Name, inv, v.Type)
 	}
 	fmt.Fprintf(m, "// %s, called as by invokePlain\nfunc %s(p *TParser, min int) (%s, bool) {\n", r.Name, inv, v.Type)
-	m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
-	fmt.Fprintf(m, "\tv, ok := %s(p, %s[%d], min)\n%s\tp.Cut = prevCut\n\tp.DropTrail(trail)\n\tif !ok {\n\t\t%s\n\t}\n\tp.Env = prevEnv\n\treturn v, ok\n}\n\n",
+	m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n\tp.Cut = false\n" + enterRec(r))
+	fmt.Fprintf(m, "\tv, ok := %s(p, %s[%d], min)\n%s\tp.Cut = prevCut\n\tp.DropTrail(trail)\n\tif !ok {\n\t\t%s\n\t}\n\tp.Env = prevEnv\n\tp.RewindFrames(frames)\n\treturn v, ok\n}\n\n",
 		parse, g.tableVar(), r.ID, leaveRec(r), g.restoreRec("start", "rec"))
 }

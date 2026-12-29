@@ -417,6 +417,7 @@ method (*TParser) DropKids(int)
 method (*TParser) DropTrail(int)
 method (*TParser) ErrorAttr(tmatcher, ExpID) (any, bool)
 method (*TParser) Finish(*TRule, *TCaptureFrame, any, int) any
+method (*TParser) FrameTop() TFrameMark
 method (*TParser) FreeFrame(*TCaptureFrame)
 method (*TParser) FreshFrame() *TCaptureFrame
 method (*TParser) InvokePlain(*TRule, int) (any, bool)
@@ -457,6 +458,7 @@ method (*TParser) ResumeMore(*TRunState) bool
 method (*TParser) ResumeNext(*TRunState) (any, bool)
 method (*TParser) ResumeOn() bool
 method (*TParser) ResumeStart(int, int, int, bool, bool) *TRunState
+method (*TParser) RewindFrames(TFrameMark)
 method (*TParser) RunBegin(int, bool, bool)
 method (*TParser) SaveFrame(*TCaptureFrame)
 method (*TParser) ScanKids(int, int, int, int) []any
@@ -624,6 +626,7 @@ type TCallState struct{}
 type TCaptureFrame struct{Vals []any}
 type TError struct{TErrorValue}
 type TErrorValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Message string}
+type TFrameMark uint64
 type TMatch struct{Value string; Nt uint16}
 type TMatchV struct{TValue[string]; Nt uint16}
 type TMissing struct{TMissingValue}

@@ -589,6 +589,7 @@ func s0(p *rt.TParser) (any, bool) {
 	var x2 []any
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.NewVals(1)[:0]
 	x3, x4 = p.Pos, len(p.KidStack)
@@ -635,9 +636,11 @@ func s0(p *rt.TParser) (any, bool) {
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
+	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
+	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -648,6 +651,7 @@ func s1(p *rt.TParser) (any, bool) {
 	var x6 []any
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	x5 = p.Pos
 	x6 = p.NewVals(2)[:0]
@@ -699,9 +703,11 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
+	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
+	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -712,6 +718,7 @@ func s2(p *rt.TParser) (any, bool) {
 	var x6 []any
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	x5 = p.Pos
 	x6 = p.NewVals(2)[:0]
@@ -763,9 +770,11 @@ L3:
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
+	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
+	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -784,6 +793,7 @@ func inv3(p *rt.TParser) (any, bool) {
 	var x2 []any
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
@@ -807,9 +817,11 @@ func inv3(p *rt.TParser) (any, bool) {
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
+	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
+	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -820,6 +832,7 @@ func s4(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1, x3, x2 = p.Pos, len(p.KidStack), 0
 	for {
 		if p.Units > p.UnitsCheck {
@@ -855,6 +868,7 @@ func s4(p *rt.TParser) (any, bool) {
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
+	p.RewindFrames(frames)
 	return v, true
 }
 

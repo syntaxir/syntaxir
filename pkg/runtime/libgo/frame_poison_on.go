@@ -78,3 +78,25 @@ func (p *Parser) liveFrame(f *CaptureFrame) {
 		}
 	}
 }
+
+// In the poisoning build each frame of a typed parse is storage of its own that no later frame reuses, and
+// giving it back fills its slots with poisonedSlot: a value read from a frame given back is of a type that no
+// parse builds, so an action or the output that reads it fails.
+type poisonedSlot struct{}
+
+func (a *tframeStack) poisonOpen(n int) *TCaptureFrame {
+	f := &TCaptureFrame{}
+	if n > 0 {
+		f.Vals = make([]any, n)
+	}
+	a.poison = append(a.poison[:a.n-1], f)
+	return f
+}
+
+func (a *tframeStack) poisonPop() {
+	f := a.poison[a.n]
+	for i := range f.Vals {
+		f.Vals[i] = poisonedSlot{}
+	}
+	a.poison = a.poison[:a.n]
+}
