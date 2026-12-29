@@ -462,10 +462,10 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 
 // memoPlace returns the slot of a store at the position pos, an offset from the floor of the memo, in a
 // table that has no slot for pos by position and is kept by entry or has no slots at all
-// (memoWhere.places). A store at a marked start is that of a
-// threshold entry: a table without slots becomes one kept by entry, and the position takes its slot
-// there, a new one if it has none. A store at another position makes a table kept by entry dense, and
-// its slot is that of the position. The slot may be past the slots of the table, which then grows.
+// (memoWhere.places). A store at a marked start is that of a threshold entry: a table without slots
+// becomes one kept by entry, and the position takes its slot there, a new one if it has none. A store at
+// another position makes a table kept by entry dense, and its slot is that of the position. The slot may
+// be past the slots of the table, which then grows.
 func (p *Parser) memoPlace(pos int) int {
 	t := &p.memo
 	at := pos
