@@ -20838,9 +20838,15 @@ comparisons with the entries of earlier texts charge nothing, and their work is 
 window of 128 edits (step 6 of [Open Steps](#open-steps)). The claim that the counted units of a
 Document parse are at most the units that a parse of the same text from scratch reserves is
 argued here, not proved by a lemma, and the tests of the repository check it on random edits.
+It is not expected to hold on a left-recursion cycle with nested growths: there an entry that a
+Document parse stores can fail to answer a call that an entry of the parse from scratch
+answers, since an entry does not record the leaders that its evaluation called. The example of
+[Nested growths](documents.md#example-nested-growths), argued by hand and not measured, gives three
+times the units of the parse from scratch, and more with more leaders. The argument leaves this
+case out.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
-entry. The Document parse makes each of these for the text at most as often as the parse from
+entry. Outside that case the Document parse makes each of these for the text at most as often as the parse from
 scratch does: it evaluates the same bodies on the same input in the same order, except that a
 memo entry answers a call and the body is not evaluated; the call costs its unit and its key, as
 in the parse from scratch, and the entry costs the replay of its recovered errors, which the
@@ -20855,7 +20861,8 @@ its units is the Document work. A parse after edits
 evaluates a call again where an entry lagged behind by more than 128 edits. This holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
-the default budget is argued not to fail where the parse from scratch of its text does not. Its
+the default budget is argued not to fail where the parse from scratch of its text does not, but
+for a grammar with nested growths, as above. Its
 default budget, raised by the Document units, is at most that budget plus the bound on the
 Document units above (the terms $W$, $G$ and $Q$ are bounded by the retained state, not by
 $n$, $K$ and $L$, as step 6 leaves open). A grammar whose counted units alone pass the default is
@@ -22385,8 +22392,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    make a read of the elements of a shifted list or of the children of a
    shifted node take constant work, where today it builds every element at its
    distance; prove the units claim, that the counted units of a Document parse
-   are at most those of a parse from scratch, which the argument after
-   Lemma 12 leaves unproved because the memo entries that a parse stores, the
+   are at most those of a parse from scratch, which is not expected to hold on a
+   left-recursion cycle with nested growths until an entry records the leaders
+   that its evaluation called
+   ([Nested growths](documents.md#example-nested-growths)), and which the argument after
+   Lemma 12 leaves unproved elsewhere because the memo entries that a parse stores, the
    evaluations of a key that it keeps and the records and walks of its run
    sites differ between the two parses; count the resumed iterations and the
    publication of reused errors, which the units do not count; remove the work that the capacity left

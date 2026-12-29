@@ -720,7 +720,14 @@ Then, for a constant c:
    entries that it stores, the evaluations of a key that it keeps and the
    records of its run sites and scan sites, which it keeps from the start of
    the parse ([Run Sites](parsing.md#run-sites)), and that state differs
-   between P and the parse from scratch.
+   between P and the parse from scratch. The item is not expected to hold for
+   a grammar in which growths of several leaders of one left-recursion cycle
+   nest: an entry records the leaders of the growths in which its call was
+   made and not those that its evaluation called, so P can evaluate a call
+   again in a growth where an entry answers the parse from scratch. An
+   [example](../proofs/documents.md#example-nested-growths), argued by hand
+   and not measured, gives three times U₀ with two leaders, and more with
+   more.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost
