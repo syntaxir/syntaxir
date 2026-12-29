@@ -1858,7 +1858,9 @@ export function resolveOptions(g: Grammar, options: StreamOptions | undefined, i
   // has prepared it (BudgetControl.settle), so the input is not read to count it.
   const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudgetFloor : 0;
   const settle = requested === 0 && g.controlled;
-  return { unit, maxDepth: depth === 0 ? g.maxDepth : depth, expectations: options?.expectations === true, signal, report, budget, settle, memory: memory === Unlimited ? 0 : memory, traces, traceRules, traceMaxDepth, profiles, profileClock, missingTokens, withoutRecovery };
+  // The default caps each pass of the parse on its own, whether the parser settles it or not.
+  const budgetPerPass = requested === 0 && g.controlled;
+  return { unit, maxDepth: depth === 0 ? g.maxDepth : depth, expectations: options?.expectations === true, signal, report, budget, settle, budgetPerPass, memory: memory === Unlimited ? 0 : memory, traces, traceRules, traceMaxDepth, profiles, profileClock, missingTokens, withoutRecovery };
 }
 
 // diagnosticOptions returns the error of the diagnostic options of options, a stream's if stream is set,

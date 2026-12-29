@@ -343,7 +343,8 @@ for (const e of r.error.errors) console.log(e.pos, JSON.stringify(e.expected), J
 // recovers, and a library that keeps the default of one pass for both stops it; a parse whose strict
 // pass spends little and whose recovery pass exceeds its own default stops in the recovery pass, and
 // a library that gives the recovery pass what the strict pass left of its default recovers it. Both
-// hold for a parse and a recognition.
+// hold for a parse and a recognition. The first also holds of a parser that counts its input for the
+// default before the parse (ts-settled-limit off).
 func TestGeneratedTSRecoveryPassesDefaultBudget(t *testing.T) {
 	t.Parallel()
 	mutants := map[string][2]string{
@@ -380,13 +381,13 @@ for (const input of INPUTS) {
 		strict, total, one          uint64
 		unlimited, parse, recognize string
 	}
-	run := func(src string, inputs []string, mutant string) []row {
+	runWith := func(src string, inputs []string, mutant string, opts common.GenOptions) []row {
 		quoted := make([]string, len(inputs))
 		for i, in := range inputs {
 			quoted[i] = fmt.Sprintf("%q", in)
 		}
 		script := strings.Replace(outcomes, "INPUTS", "["+strings.Join(quoted, ", ")+"]", 1)
-		out := codegentest.RunTSGrammarScriptBundle(t, mustParse(src), script, common.GenOptions{Start: "main", Recognize: true}, bundle(mutant))
+		out := codegentest.RunTSGrammarScriptBundle(t, mustParse(src), script, opts, bundle(mutant))
 		var rows []row
 		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 			var r row
@@ -396,6 +397,9 @@ for (const input of INPUTS) {
 			rows = append(rows, r)
 		}
 		return rows
+	}
+	run := func(src string, inputs []string, mutant string) []row {
+		return runWith(src, inputs, mutant, common.GenOptions{Start: "main", Recognize: true})
 	}
 	// Each character runs a lookahead of many literals, so a pass costs about as many units per
 	// character as the default allows.
@@ -413,6 +417,10 @@ for (const input of INPUTS) {
 	}
 	if r.parse != "recovered" || r.recognize != "recovered" {
 		t.Errorf("passes within a default each: %+v", r)
+	}
+	counted := common.GenOptions{Start: "main", Recognize: true, NoOpt: []string{"ts-settled-limit"}}
+	if c := runWith(even, evenInput, "", counted)[0]; c.parse != "recovered" || c.recognize != "recovered" {
+		t.Errorf("passes within a default each, with the input counted before the parse: %+v", c)
 	}
 	if m := run(even, evenInput, "one default for both passes")[0]; m.parse != "compute" || m.recognize != "compute" {
 		t.Errorf("one default for both passes: mutant not caught: %+v", m)
