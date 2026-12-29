@@ -61,6 +61,8 @@ func TestEveryPeakReachesTheByteCount(t *testing.T) {
 		{"ctxs", func(k *stackPeaks) *int { return &k.ctxs }, ptrBytes},
 		{"keptSeedResults", func(k *stackPeaks) *int { return &k.keptSeedResults }, uint64(unsafe.Sizeof(keptSeedResult{}))},
 		{"path", func(k *stackPeaks) *int { return &k.path }, uint64(unsafe.Sizeof(MissingTokenEvent{}))},
+		// The lists that a move of typed generated Go has yet to fill, which the engine has none of.
+		{"moves", func(k *stackPeaks) *int { return &k.moves }, 0},
 	}
 	// And the walks, whose mark is in bytes.
 	if n := reflect.TypeFor[stackPeaks]().NumField(); len(elements)+1 != n {

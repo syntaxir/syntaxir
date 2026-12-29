@@ -206,6 +206,7 @@ func TestEveryPeakReachesTheByteCount(t *testing.T) {
 		{"ctxs", func(k *stackPeaks) *int { return &k.ctxs }, ptrBytes, 0},
 		{"keptSeedResults", func(k *stackPeaks) *int { return &k.keptSeedResults }, 0, 0},
 		{"path", func(k *stackPeaks) *int { return &k.path }, missingTokenBytes, 0},
+		{"moves", func(k *stackPeaks) *int { return &k.moves }, 0, uint64(unsafe.Sizeof(tseqMove{}))},
 	}
 	// And the walks, whose mark is in bytes.
 	if n := reflect.TypeFor[stackPeaks]().NumField(); len(elements)+1 != n {
