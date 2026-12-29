@@ -382,6 +382,11 @@ rule r = t:[x] #repeat(20,) => len(text($t))
 		{Name: "threshold rule, stream start", Src: `rule main = (([a-c] / "é") ";" @error("an item"))* #stream $$
 `, Inputs: []string{"", "a;", "a;b;c;é;a;b;c;é;", strings.Repeat("a;", 7), strings.Repeat("a;", 8), strings.Repeat("é;", 9), strings.Repeat("a;", 30),
 			strings.Repeat("a;", 8) + "?", strings.Repeat("a;", 30) + "a", "a"}},
+		// The top call keeps no entry, and the repetition inside its element stops after the stream has
+		// dropped the input from the start of the parse on.
+		{Name: "threshold rule, stream start with a repetition inside", Src: `rule main = (([a-c] / "é")+ ";" @error("an item"))* #stream $$
+`, Inputs: []string{"", "ab;", strings.Repeat("ab;", 5), strings.Repeat("ab;", 6), strings.Repeat("éa;", 9), strings.Repeat("é;", 40),
+			strings.Repeat("ab;", 6) + "?", strings.Repeat("a", 20) + ";b;" + strings.Repeat("é", 20) + ";"}},
 		// The alternatives of an element call w at one start, so its entries answer calls inside a
 		// stream. An evaluation below the threshold stores none, and under threshold-store-all it
 		// does, so the stream units of that control differ from the default ones
