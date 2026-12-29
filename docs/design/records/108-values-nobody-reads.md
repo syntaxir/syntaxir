@@ -15,10 +15,12 @@ record derives the list from one rule, the **demand** of a value.
 A rule and its twin have separate memo entries, so moving one call to the twin can make a parse evaluate a body twice
 that it evaluates once today. The record therefore also states a **gate**: calls move only for a whole rule at a time.
 The gate alone does not keep the compute units of every grammar from rising. [Compute Units](#compute-units) shows the
-remaining case and what closes it.
+remaining case, its bound and the two options.
 
 Nothing here is built. The counts below come from reading the Core IR that a compiler of 2026-12-24 prints for the
-grammars of this revision, and the unit counts of the examples are worked out by hand from the specification.
+grammars of this revision. The unit counts of the examples come from the specification by hand, or from a small model of
+when an ordinary parse stores results, which counts calls and characters and leaves out run sites and lookaheads. No parser
+has confirmed them.
 
 ## Motivation
 
@@ -40,7 +42,7 @@ duckdb `ws` has 125 calls with the value: 115 in such operator parts and 10 in c
 
 - One rule from which every place follows, decided once in the front end and read by every backend from Core IR.
 - No result, error or position changes, and every action that runs today still runs, at the same place.
-- Compute units rise for no grammar.
+- Compute units rise for no grammar. Only option A of [The Options](#the-options) meets this goal as written.
 
 ## Non-Goals
 
@@ -112,7 +114,10 @@ The `len` of a repetition, of alternatives with different numbers of elements, o
 | Trace | Kind, rule and positions of each call are the same. Where a rule moves into a twin that already had calls, a call may be answered from the memo: `Memo` becomes true, and the calls inside it are not reported | Same |
 | Default trees, source information | Not reached: the operator has an action, and only its result stays | Same |
 
-The trace row is the one visible change. It happens only in the merging case below.
+**The trace row is a visible change.** It happens only in the merging case below. There `Memo` can become true for a call
+that was evaluated, and the calls inside it are then not reported. It can also become false for a call that the memo
+answered, which is then evaluated and reports its inner calls. The counts of a profile change with it. A trace reports what
+was evaluated, so its rules stay as they are.
 
 ### Left Out
 
@@ -147,8 +152,10 @@ specification accepts it, because a rule and its twin count as two rules. This r
 
 ### Gate
 
-A rule **moves** if every call that uses its value today, and that a parse can reach, is either in a new place or in the
-body of another rule that moves; and if every rule with a twin whose value its body uses moves too. The set of moving
+A rule **moves** if every call that uses its value today, and that a parse can reach, is either in a new place or, outside
+every capture, in the body of a rule that moves; and if every rule with a twin whose value its body uses outside every
+capture moves too. A call in a capture that is no new place uses the value in the twin's body too, so it keeps its callee
+from moving. The entry of a start rule uses its value, so no start rule moves. The set of moving
 rules is the largest one that satisfies this. The calls of any other rule in a new place keep using the value, as today.
 The compiler decides it from the call graph, for each variant of the program, and no setting changes it.
 
@@ -163,7 +170,8 @@ with every rule that has a twin and removing rules that break a condition until 
 and `comment` and `block_comment` in duckdb. A script that applies the gate to the printed Core IR gives this; it only
 approximates the conditions on exact matches and on recursion.
 
-After the move no call uses the value of a moved rule, so the gate makes no rule mixed. For the units there are three cases:
+After the move no call uses the value of a moved rule: a rule that moves is reached only as its twin, and a rule that stays
+keeps the form of each of its calls. So the gate makes no rule mixed. For the units there are three cases:
 
 1. **An ordinary parse does not memoize the rule.** Every call evaluates the body, before and after. The units are equal.
    This is cel `ws` and python `ws`.
@@ -188,31 +196,56 @@ Take 160 times `a;`, then `!`, then pairs `a2`. Today the calls of `p1` and `p2`
 twice, and each later pair once. After the merge the 161 calls before them count too, and the first 12 pairs evaluate it
 twice: 11 evaluations more. So with the gate alone, "the units rise for no grammar" is false.
 
-### Closing It
+The rise is not bounded by a sixteenth of the calls. That share bounds only the repeated calls counted before the rule
+starts to store. A position whose first call came before the start can be called again after it, and its body is then
+evaluated again. The repeated evaluations can also be the long ones. With `p1` and `p2` as above and
+`rule w = "(" w ")" / "a"`, take 160 times `a;`, then `!a2`, then d times `(`, `a`, d times `)` and `2`:
+
+| d | Units today | Units with the gate | Evaluations of `w` |
+|--:|--:|--:|--:|
+| 100 | 800 | 1,101 | 265 to 366 |
+| 1,000 | 3,500 | 6,501 | 1,165 to 2,166 |
+
+**Bound.** *Argument.* A merged rule is evaluated at most once more at a position without lookaheads. Each key (rule,
+position, binding level, variables) that is called is evaluated at least once today. After the move only the first evaluation
+at a position may leave no result, and each lookahead state stores at most one, so a key is evaluated at most twice without
+lookaheads and three times with them. An evaluation costs its own terminals and calls, those of unmemoized rules included.
+So a parse stays under twice its units of today, and at most three times with lookaheads. The example approaches the factor
+two, so no smaller constant holds. This leaves the records of run sites and scan sites aside, which depend on the walks made
+before. It is not a proof.
+
+### The Options
 
 | Option | Units | Cost |
 |:--|:--|:--|
 | **A. Move only in cases 1 and 2** | Never rise | cue and duckdb stay mixed |
-| **B. Gate alone** | Can rise in case 3, by at most one evaluation at a position | None, but it breaks the third goal |
-| **C. Gate, and a merged twin keeps two counts** (recommended) | Never rise | A call of a merged twin says which count it belongs to, on every backend |
-| D. A merged twin stores every evaluation | Never rise | A memo entry for each call of `ws`: more memory and time |
-| E. A lookup of the twin also accepts an entry of the rule | Not analyzed | Ruled out on 2026-11-29; listed for completeness |
+| **B. Gate alone** | Can rise in case 3, within the bound above | The third goal becomes a bound and a measurement |
 
-In C the moved calls keep the counts that they have today and the other calls keep theirs, while both share the twin's
-entries and its marks of the positions called before. *Argument.* A count sees the same calls as today and at least the same
-repeated ones, so it starts to store no later. At a position only the very first call can leave no result, and it left none
-today either. Every other evaluation is stored, so each key is evaluated at most as often as today. This argument needs a
-review and a proof in the linear-cost document before the specification changes.
+The choice needs a table for both, on every bundled and benchmark grammar: units, retired instructions and allocations, for
+ordinary parses and for Documents.
+
+**Rejected.** A merged twin could keep two counts, one for the moved calls and one for the others, or store every evaluation.
+Neither keeps the units from rising. A merged rule is evaluated less often than its two forms were, so a rule called inside
+it gets fewer repeated calls and can start to store later. In
+
+```sxir
+@start rule main = (-n ",")* "!" (-w "0" / p1 / p2)* "!" ((-n ";")* "1" / (-n ";")* "2")
+rule w = "<" n ">"
+rule n N = x:z "b" => N{K: text($x)}
+rule z = "a"
+```
+
+on 27 times `ab,`, `!`, twice `<ab>2`, `!`, 1,000 times `ab;` and `2`, the model counts 7,185 units today, 10,186 with two
+counts and 10,174 when every evaluation of `w` is stored. The gate alone gives 10,180. A lookup of the twin that also accepts
+an entry of the rule is ruled out, since a rule and its twin do not share entries.
 
 ### After an Edit
 
 A Document resumes a repetition of one character only where it builds values; without values it matches as a scan. A rule
 such as cel's `ws` can today resume a long comment after an edit where only calls with a value reach it, and its twin counts
 the characters again. So the units of a parse **after an edit** can rise, in all three cases, although the first parse does
-not. Options: accept it, since the bound that the specification
-states for a later parse is the total of a parse from scratch, not that of the parse before the change; let value-free repetitions resume too,
-which changes the repetition records; or keep out of the gate every rule with such a repetition, which removes `ws` in all
-four grammars.
+not. This is accepted: the bound that the specification states for a later parse is the total of a parse from scratch, which
+scans the same characters. A repetition that resumes without values would avoid it, and is possible later work.
 
 ## Conditions of the Proofs and Other Rules
 
@@ -246,12 +279,15 @@ grammar.
 1. The demand of captures and operator parts, and the gate, in `internal/frontend/check`; `internal/frontend/elaborate`
    builds the result. A match capture becomes a capture of a `Text` node, which every backend has.
 2. Operator parts and unread captures; then match captures; then the wider projection.
-3. The two counts (option C), in the Exec IR composition `firstCall`, from which every runtime is printed.
+3. The table of options A and B, and the choice.
 4. The specification, the linear-cost and errors proofs, and the two implementation documents.
 
 ## Testing
 
-- The two grammars above, as tests that count the units: the first fails if a call moves alone, the second if the counts merge.
+- The two grammars above, as tests that count the units: the first fails if a call moves alone, the second pins
+  the rise of option B. The nested example and the rejected options' example, with their units on every backend.
+- A capture in a rule that moves, a start rule called only in new places, and mutually recursive rules: the forms reached,
+  whatever the order of the rules.
 - Differential tests against the reference parser and equal units on every backend, with insertion, streams and Documents
   after edits.
 - For each condition, a variant that leaves it out and must fail: `$op` read under a lambda, `x:(-ws y)`, a missing token
@@ -260,6 +296,7 @@ grammar.
 
 ## Limitations and Open Questions
 
-1. Options A, B or C for case 3.
-2. Whether the units after an edit may rise.
-3. Whether a merged rule may change `Memo` and the reported inner calls of a trace.
+1. Option A or B for case 3.
+2. The units after an edit may rise, as above.
+3. Whether `ws` moves in all four grammars, and how many captures of duckdb are read by `len`, are to be listed by the
+   compiler; the counts above come from a script.
