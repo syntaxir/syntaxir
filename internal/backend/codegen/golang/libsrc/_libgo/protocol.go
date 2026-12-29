@@ -35,6 +35,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // the memory count holds: DropTrail, which the Node parser gains, SaveFrame of either parser, which
 // refills the saved stack, DropKids, DropCreated and CutRecovered, in place of slicing the stacks
 // itself. A parser of an earlier version cuts them without a record, so its count misses what they held.
+// A typed parser takes its capture frames from a stack of its own: TParser gains FrameTop and RewindFrames,
+// with the type TFrameMark of their mark, which shadow those of Parser, and every invocation that typed
+// generated code prints gives back the frames of its call.
 // Version 87 adds
 // the dispatch tables of the Operators Rule (design record 087, Mechanism C): the fields
 // OperatorsRuleOp.Skip, OperatorsRule.PrefixTable and LedTable and their typed counterparts,

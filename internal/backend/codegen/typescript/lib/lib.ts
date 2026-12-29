@@ -3627,6 +3627,10 @@ export class Parser {
   growStates: GrowState[] = [];
   depFrames: DepFrame[] = [];
   deps: Dep[] = [];
+  // popped holds the dependencies of the frame that ctxPop ended until ctxDone merges them into deps. It is
+  // an array of its own here, and both hold elements while they merge, so the memory count holds the peak of
+  // each (StackPeaks), though the two need not fall together; generated Go keeps popped at the end of deps and
+  // counts one stack.
   popped: Dep[] = [];
   ctxs: CtxTable[] = [];
   looks: number[] = [];

@@ -159,10 +159,15 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	if d.binds {
 		m.WriteString("\tprevEnv = p.Env\n")
 	}
+	// A typed body may open frames, itself or in the functions that it calls, and the call gives them back.
+	if g.typed() {
+		m.WriteString("\tframes := p.FrameTop()\n")
+	}
+	rewind := g.pick("", "\tp.RewindFrames(frames)\n")
 	m.WriteString(enterRec(r))
 	m.WriteString(d.body)
 	if d.succeed {
-		m.WriteString(flatExit(r, d.binds) + "\treturn v, true\n")
+		m.WriteString(flatExit(r, d.binds) + rewind + "\treturn v, true\n")
 	}
 	if d.fail {
 		m.WriteString("fail" + ":\n" + leaveRec(r))
@@ -178,7 +183,7 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		if d.static == stackRange || d.str != "" {
 			zero = d.static + "{}"
 		}
-		m.WriteString("\treturn " + zero + ", false\n")
+		m.WriteString(rewind + "\treturn " + zero + ", false\n")
 	}
 	m.WriteString("}\n\n")
 }

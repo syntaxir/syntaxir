@@ -9,6 +9,7 @@ function r2(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -26,6 +27,9 @@ function r2(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -37,6 +41,7 @@ function r3(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -50,6 +55,9 @@ function r3(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -64,6 +72,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -81,6 +90,9 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -91,6 +103,7 @@ function r2(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -108,6 +121,9 @@ function r2(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -118,6 +134,7 @@ function r3(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -131,6 +148,9 @@ function r3(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -141,6 +161,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -158,6 +179,9 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -172,6 +196,7 @@ function r2ObservedBody(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -189,6 +214,9 @@ function r2ObservedBody(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -200,6 +228,7 @@ function r3ObservedBody(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -213,6 +242,9 @@ function r3ObservedBody(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -227,6 +259,7 @@ function* r2DeepGenObservedBody(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -244,6 +277,9 @@ function* r2DeepGenObservedBody(p: Parser): Generator<number, R, void> {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -258,6 +294,7 @@ function r2(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -275,6 +312,9 @@ function r2(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -286,6 +326,7 @@ function r3(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -299,6 +340,9 @@ function r3(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -313,6 +357,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -330,6 +375,9 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -344,6 +392,7 @@ function q2(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -361,6 +410,9 @@ function q2(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -372,6 +424,7 @@ function q3(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -385,6 +438,9 @@ function q3(p: Parser): R {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
@@ -399,6 +455,7 @@ function* q2DeepGen(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameTop;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -416,6 +473,9 @@ function* q2DeepGen(p: Parser): Generator<number, R, void> {
       p.pk.recovered = truncatePeak(p.recovered, rec, p.pk.recovered);
     }
     p.env = prevEnv;
+    if (p.frameTop !== frames) {
+      p.rewindFrames(frames);
+    }
     return v;
   }
 }
