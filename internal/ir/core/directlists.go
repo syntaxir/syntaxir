@@ -27,8 +27,8 @@ func (d DirectLists) IsZero() bool { return len(d.Held) == 0 && len(d.Same) == 0
 // stack-held when
 //
 //  1. the rule ends with an action and is no Operators Rule;
-//  2. the action reads the slot once, outside every lambda, where it only reads the elements in order
-//     (heldReads);
+//  2. the action reads the slot once, outside every lambda, as the list of a map, which only reads the
+//     elements in order (heldReads);
 //  3. no predicate and no binding of the body reads the slot;
 //  4. the body of every capture of the slot is a repetition that delivers no stream elements, and
 //     nothing wants the value of the capture;
@@ -115,25 +115,14 @@ func HoldsList(n Node, held map[*Repeat]bool) bool {
 }
 
 // heldReads returns the slots that the action t reads, outside every lambda, where a stack-held slot
-// may be read: as the list of a map that is a part of a fusable concat.
+// may be read: as the list of a map.
 func heldReads(t ActionExpr) map[int]bool {
 	slots := map[int]bool{}
-	var parts func(t *Builtin)
-	parts = func(t *Builtin) {
-		for _, a := range t.Args {
-			switch call := a.(*Builtin); call.Func {
-			case "map":
-				if s, ok := call.Args[0].(*SlotRef); ok {
-					slots[s.Slot] = true
-				}
-			case "concat":
-				parts(call)
-			}
-		}
-	}
 	walkOutsideLambdas(t, func(x ActionExpr) {
-		if b, ok := x.(*Builtin); ok && b.Func == "concat" && FusableConcat(b) {
-			parts(b)
+		if b, ok := x.(*Builtin); ok && b.Func == "map" {
+			if s, ok := b.Args[0].(*SlotRef); ok {
+				slots[s.Slot] = true
+			}
 		}
 	})
 	return slots

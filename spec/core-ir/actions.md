@@ -58,8 +58,7 @@ A slot of a rule's scope is **stack-held** when the loop of the repetition that 
 the working stack until the rule ends, without a list of them:
 
 1. The rule ends with an action, and it is not an Operators Rule.
-2. The action reads the slot once, outside every lambda, as the list of a `map` that is an argument of a `concat` whose
-   arguments are all calls of `list`, `map` or such a `concat`.
+2. The action reads the slot once, outside every lambda, as the list of a `map`.
 3. No predicate and no binding reads the slot.
 4. The body of every capture of the slot is a repetition that is no `Stream`, and the value of the capture is not wanted.
 5. No path through the body makes two captures of the slot. The slot has one place on the stack, and undoing the second

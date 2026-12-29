@@ -304,8 +304,9 @@ as it is (step 3). Direct list building removes those two, in two parts.
 **Stack-held repetitions.** A capture of a repetition is **stack-held** when:
 
 - the rule has an action, so its captures are not attached to its value;
-- the action reads the capture once, in a concatenation that concat input fusion fuses, directly or through a fused
-  `map`;
+- the action reads the capture once, outside every lambda, as the list of a `map`, whether the list that the `map` makes
+  is an argument of a concatenation, a field of a struct or the value itself: `map` reads the elements in order and
+  keeps neither the list nor its element list;
 - nothing else reads it: no predicate, binding or other expression of the action;
 - no path through the body captures the name twice. The capture holds one place on the stack, and undoing the second
   capture, as a failed alternative does, would have to bring back the first;
@@ -318,13 +319,12 @@ as it is (step 3). Direct list building removes those two, in two parts.
   per-segment reuse of list actions needs ([record 081](081-incremental-list-actions.md)). The generator decides this
   for the artifact: a Document artifact never takes the segment form, and no parse decides it.
 
-The fused concatenation is the one that concat input fusion decides: its predicate has one definition, which the Core
-analysis and the action pass both call, so the two cannot disagree. The mark follows the setting: with
-`concat-fusion` off, the predicate fuses nothing, the analysis marks no capture as stack-held, and only the
-concatenation of one list below applies.
+The mark does not depend on concat input fusion. A `map` that fusion takes into a concatenation and one that makes a list
+of its own read the segment by the same operations; without fusion the list of the `map` is made and copied, and that of
+the repetition still is not.
 
 The loop of a stack-held capture leaves its elements on the working stack and the capture holds their place: the
-segment's start and length. The concatenation copies the segment where it would copy the list's elements, and no
+segment's start and length. The `map` reads the segment where it would read the list's elements, and no
 element list or list node is made for it. The segment stays valid until the end of the rule: values that later
 expressions of the body push lie above it and are taken off before the action runs, a failure of the body restores the
 stack below it, and the action takes it off.
@@ -433,7 +433,7 @@ Neither mechanism is a representation, so each has a control under
 | Axes | Instructions retired, time, allocations, bytes, code size, compile time | Allocations, bytes, `Memory`, time |
 | Backends | The Node and recognizer tables of generated Go parsers, then generated TypeScript | Closure, recursive VM, iterative VM, generated Go Node, generated TypeScript |
 | Witnesses | The corpus grammars and the rule-end matrix of [Testing](#testing) | The corpus grammars whose actions concatenate repetitions |
-| Acts with | None | `concat-fusion`: the segment form applies only to a repetition that a fused concat reads, which the registry entry and the setting's documentation declare |
+| Acts with | None | None |
 
 The fast tier of record 092 uses the constructors whether `rule-ends` is on or off, since its `Parse` stage has no
 general end of its own. The expected values are expectations; the record of each stage's window sets them.
@@ -587,9 +587,9 @@ Inferred from the profiles above, not measured:
    Go.
 5. **Direct list building is a Core analysis**, a setting of kind `pass`: it marks the repetition and the concatenation,
    and the Action and Flow lowerings both read the mark, as they read the projection of a repetition. Rejected: an
-   action pass or a flow pass, neither of which can make a choice that both lowerings must obey. The predicate of concat
-   input fusion has one definition, which the analysis and the fusion action pass both call, so the mark is off where
-   fusion is off.
+   action pass or a flow pass, neither of which can make a choice that both lowerings must obey. The mark holds whether
+   concat input fusion is on or off. Rejected: marking only the repetitions that a fused concatenation reads, which keeps
+   the list of a repetition that a `map` alone reads, such as the attributes of an XML element.
 6. **Rule ends are a setting of kind `flow pass`**: they are the Flow lowering's finish extended to framed functions.
    Rejected: an Exec composition specialized by an Exec pass
    ([Alternatives Considered](#alternatives-considered)).

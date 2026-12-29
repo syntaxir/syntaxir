@@ -9,7 +9,6 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/action"
 	ir "syntaxir.dev/sxir/internal/ir/core"
-	"syntaxir.dev/sxir/internal/middleend/corepass"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/pass/pipe"
@@ -35,7 +34,7 @@ const CounterSites = "sites"
 // of list, map or concat that can themselves be fused: the elements of its arguments are pushed as
 // they are made, without the lists of the arguments. Each concat call that can be fused is one site of
 // it, a ConcatSite; one that is part of a fused concat is fused with it and is no site.
-const ConcatFusion = corepass.ConcatFusion
+const ConcatFusion = "concat-fusion"
 
 // ConcatSite is a site of ConcatFusion: the k-th concat call that can be fused in the action
 // expression of the action site Site, of the rule named Rule.
@@ -47,6 +46,14 @@ type ConcatSite struct {
 // SiteLabel names the rule, the function of the action site and the concat call.
 func (s ConcatSite) SiteLabel() string {
 	return s.Rule + "/" + SiteFunc(s.Site) + "/concat" + strconv.Itoa(s.K)
+}
+
+func init() {
+	pass.Register(pass.Flag{Name: ConcatFusion, Kind: pass.KindActionPass, Default: 1,
+		Doc:       "push the elements of the list, map and concat arguments of a concat call as they are made, without their lists",
+		Tradeoff:  "Fewer lists built and copied by actions, and smaller parsers; no measured cost",
+		Mechanism: "E060", Record: 159, Backends: pass.Engines | pass.Generated,
+		Witnesses: []string{"concat fusion"}})
 }
 
 // Lowering is the step actionlower: it lowers the action expressions of the table to its Action module.

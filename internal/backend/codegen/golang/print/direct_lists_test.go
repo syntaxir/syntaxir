@@ -200,7 +200,7 @@ func TestDirectListsTables(t *testing.T) {
 	}{
 		{"direct-lists", func(*common.GenOptions) {}, true},
 		{"default", func(o *common.GenOptions) { o.Opt = nil }, false},
-		{"without concat-fusion", func(o *common.GenOptions) { o.NoOpt = []string{"concat-fusion"} }, false},
+		{"without concat-fusion", func(o *common.GenOptions) { o.NoOpt = []string{"concat-fusion"} }, true},
 		{"Documents", func(o *common.GenOptions) { o.Document = true }, false},
 	} {
 		o := directLists()

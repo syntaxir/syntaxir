@@ -2,7 +2,7 @@
 # A370: Direct List Building
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Repetitions whose elements the final concat of an action reads, and concats of one list
+- **Path scope**: Repetitions whose elements a map of the action reads, and concats of one list
 - **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, TypeScript
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
@@ -11,9 +11,9 @@
 <!-- /generated:facts -->
 
 The action `concat(list($first), map($rest, (e) => e.$r))` reads the list of a repetition only to put its elements into
-another list. As written, the repetition gathers its elements on the working stack, copies them into a list with a node of
-its own, and the action copies them again. With the setting, the elements stay on the stack until the rule ends, and the
-action copies them once.
+another list, as does `map($as, (x) => x.$a)` alone. As written, the repetition gathers its elements on the working stack,
+copies them into a list with a node of its own, and the action copies them again. With the setting, the elements stay on
+the stack until the rule ends, and the action copies them once.
 
 The action of a rule that calls another often has `concat($ms)`, where the called rule's action has made the list `ms`.
 As written, it makes an equal list with a copy of the elements. With the setting, the value is `ms` itself.
@@ -44,7 +44,8 @@ Neither acts in Documents: a Document keeps the list of a repetition for its reu
 parse that observes the calls of rules, a hot walk of a repetition that shares its list with the walks before it, and a
 repetition that a scan site records keep their lists.
 
-Lists are held only where `concat-fusion` acts: without it, the concat reads a list of each argument.
+Lists are held whether `concat-fusion` is on or off: it decides only whether the `map` that reads one makes a list of its
+own.
 
 ## Controls and Measurements
 

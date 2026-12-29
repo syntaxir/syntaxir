@@ -2,8 +2,7 @@ package corepass
 
 import "syntaxir.dev/sxir/internal/pass"
 
-// The Core passes register their flags under the names of the passes, and that of the lowering of
-// actions that one of them reads.
+// The Core passes register their flags under the names of the passes.
 func init() {
 	pass.Register(
 		pass.Flag{Name: PassGuards, Kind: pass.KindCorePass, Default: 1, Doc: "skip an alternative when the next character cannot start it",
@@ -22,14 +21,9 @@ func init() {
 			Tradeoff:  "One read of the next character per longest match against the attempts of the operators that cannot match, and a table of 130 rows per operator list",
 			Mechanism: "M220", Record: 230, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"calculator, Operators Rule"}},
-		pass.Flag{Name: PassDirectLists, Kind: pass.KindCorePass, Default: 0, Experiment: true, Doc: "keep the elements of a repetition that only a fused concat reads on the working stack until the action copies them into its list, and take a list as it is where a concat of it alone would make an equal one",
-			Tradeoff:  "A list less for each such capture and concat, against a node of the parser for each list held at once; the first acts only where concat-fusion does, and neither in Documents",
+		pass.Flag{Name: PassDirectLists, Kind: pass.KindCorePass, Default: 0, Experiment: true, Doc: "keep the elements of a repetition that only a map of the action reads on the working stack until the rule ends, and take a list as it is where a concat of it alone would make an equal one",
+			Tradeoff:  "A list less for each such capture and concat, against a node of the parser for each list held at once; neither acts in Documents",
 			Mechanism: "A370", Record: 238, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypeScript),
 			Witnesses: []string{"held lists", "lists as they are"}},
-		pass.Flag{Name: ConcatFusion, Kind: pass.KindActionPass, Default: 1,
-			Doc:       "push the elements of the list, map and concat arguments of a concat call as they are made, without their lists",
-			Tradeoff:  "Fewer lists built and copied by actions, and smaller parsers; no measured cost",
-			Mechanism: "E060", Record: 159, Backends: pass.Engines | pass.Generated,
-			Witnesses: []string{"concat fusion"}},
 	)
 }

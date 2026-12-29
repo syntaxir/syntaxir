@@ -73,7 +73,8 @@ func TestDirectListsTakeListsAsTheyAre(t *testing.T) {
 // TestDirectListsKeepTheEngines checks that the engines that hold lists on the working stack return the
 // results, the errors, the units and the Document statistics of the default build, on the grammars
 // that hold lists (codegentest.HeldListCases) and on the corpus, and that each of those grammars holds
-// one. Without concat-fusion no list is held, and the comparison is with the default build without it.
+// one. Without concat-fusion the comparison is with the default build without it, so that only direct-lists
+// differs.
 func TestDirectListsKeepTheEngines(t *testing.T) {
 	t.Parallel()
 	on := directLists(t)
@@ -96,8 +97,8 @@ func TestDirectListsKeepTheEngines(t *testing.T) {
 				if holds(compileCase(t, c, on)) == 0 {
 					t.Error("no list is held")
 				}
-				if n := holds(compileCase(t, c, unfused)); n != 0 {
-					t.Errorf("%d lists are held without concat-fusion", n)
+				if holds(compileCase(t, c, unfused)) == 0 {
+					t.Error("no list is held without concat-fusion")
 				}
 				enginesAgree(t, c, on)
 			}

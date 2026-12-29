@@ -10,7 +10,8 @@
 
 A list of the form `first (sep item)*` is built by `concat(list($first), map($rest, (e) => e.$r))`. The repetition makes a
 list that only this action reads: a node and a copy of the elements that are dropped with the rule. With `direct-lists`,
-the elements stay on the working stack until the action has copied them into its list. Where the
+the elements stay on the working stack until the action has read them. The same holds where the list of the
+`map` is no part of a `concat`, as in `Element{Attrs: map($as, (x) => x.$a)}`. Where the
 argument of `concat($ms)` is a list that another rule's action made of nodes, the value is that list, not a copy. These are the
 two parts of Direct List Building in [design record 101](../../design/records/101-per-rule-printed-node-constructors.md).
 
@@ -18,7 +19,7 @@ two parts of Direct List Building in [design record 101](../../design/records/10
 
 | Execution profile | Status | Reason |
 |:--|:--|:--|
-| Closure engine, both VMs and Go Node, parses outside Documents | Partial | Captures of a repetition that the final action reads once, as the list of a `map` in a fused `concat` |
+| Closure engine, both VMs and Go Node, parses outside Documents | Partial | Captures of a repetition that the final action reads once, as the list of a `map` |
 | Both VMs, Go Node and TypeScript, parses outside Documents | Partial | Calls of `concat` whose one argument is a list that an action made of nodes |
 | Closure engine, calls of `concat` | Not applied | Its actions serve Documents too |
 | Documents | Not applied | A Document keeps the lists of repetitions for its reuse, and its lists can be chunked or shifted |

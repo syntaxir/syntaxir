@@ -12,7 +12,6 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/flow"
 	"syntaxir.dev/sxir/internal/ir/core"
-	"syntaxir.dev/sxir/internal/middleend/actionlower"
 	"syntaxir.dev/sxir/internal/middleend/codepass"
 	"syntaxir.dev/sxir/internal/middleend/corepass"
 	"syntaxir.dev/sxir/internal/middleend/flowlower"
@@ -406,14 +405,6 @@ func TestGuardsFlagNamesTheCorePass(t *testing.T) {
 	}
 	if _, ok := pass.Lookup(guardsFlag); !ok {
 		t.Errorf("no flag %q is registered", guardsFlag)
-	}
-}
-
-// TestDirectListsNamesConcatFusion checks that the parameter that the Core pass direct-lists reads is the
-// setting of the lowering of actions that fuses concat calls.
-func TestDirectListsNamesConcatFusion(t *testing.T) {
-	if got := corepass.DirectListsPass.Decl().Params; !slices.Equal(got, []string{actionlower.ConcatFusion}) {
-		t.Errorf("direct-lists reads %q, want %q", got, actionlower.ConcatFusion)
 	}
 }
 

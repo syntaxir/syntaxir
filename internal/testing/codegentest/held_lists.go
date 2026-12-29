@@ -2,8 +2,8 @@ package codegentest
 
 import "strings"
 
-// HeldListCases returns grammars whose actions read the list of a repetition only as the list of a map
-// that is an argument of a fused concat, so that the setting direct-lists holds the elements on the
+// HeldListCases returns grammars whose actions read the list of a repetition only as the list of a map,
+// in a concat, in a struct or alone, so that the setting direct-lists holds the elements on the
 // working stack until the rule ends (core.HeldSlots). They hold lists in rules that call themselves,
 // under backtracking points that fail after the loop, beside other loops, in a rule that recovers, in a
 // left-recursive rule and under an action that fails. The inputs match, fail at each place that leaves a list
@@ -42,6 +42,12 @@ rule item = [a-z] / group
 rule group = "(" s:sum ")" => $s
 `, Inputs: []string{"a", "a+.", "a+bc.", "a+bc.+d.+ef.", "a+b(c+de.)f.+g.", "a+bc", "a+bc.+de", "a+(b+c.", ""}},
 		HeldListsThatFail(),
+		{Name: "held lists outside a concat", Src: `type Elem = { Name string; Attrs []_; Kids []_ }
+rule main = es:elem* $$ => map($es, (e) => e)
+rule elem = "<" n:word as:(-" " a:attr)* ("/>" / ">" cs:elem* "</>") => Elem{Name: text($n), Attrs: map($as, (x) => x.$a), Kids: map($cs, (c) => c)}
+rule attr = k:word vs:("=" v:word)* => (text($k), map($vs, (e) => e.$v))
+rule word = [a-z]
+`, Inputs: []string{"", "<a/>", "<a b c=d/>", "<a b=c=d><e/><f g/></>", "<a><b><c d=e/></><f/></><g/>", "<a b", "<a><b/>", "<a b=c><d/><e", "<a>" + strings.Repeat("<b c=d/>", 200) + "</>"}},
 	}
 }
 

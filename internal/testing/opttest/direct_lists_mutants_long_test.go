@@ -36,7 +36,7 @@ func TestDirectListsMutantsFail(t *testing.T) {
 			{"a capture in a lookahead", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "return 0, !writesSlot(n, slot)", New: "return 0, true || !writesSlot(n, slot)"}},
 			{"a capture that is no repetition", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "return 1, ok && !n.Attrs().Want", New: "return 1, (ok || true) && !n.Attrs().Want"}},
 			{"a read in a lambda", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "walkOutsideLambdas(t, func(x ActionExpr) {\n\t\tif b, ok", New: "WalkActionExpr(t, func(x ActionExpr) {\n\t\tif b, ok"}},
-			{"a concat that is not fused", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "b.Func == \"concat\" && FusableConcat(b)", New: "b.Func == \"concat\""}},
+			{"a function that keeps the elements", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "b.Func == \"map\"", New: "(b.Func == \"map\" || b.Func == \"filter\")"}},
 			{"scalar elements", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "if !ok || !b.ElemsNoScalar {", New: "if !ok {"}},
 			{"one capture of two", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "all = all && capturesMadeLists(m, c, slot)", New: "all = all || capturesMadeLists(m, c, slot)"}},
 			{"any call", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "return madeList(m.Rules[n.Rule])", New: "return true || madeList(m.Rules[n.Rule])"}},

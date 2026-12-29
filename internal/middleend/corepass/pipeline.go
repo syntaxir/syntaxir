@@ -110,11 +110,6 @@ var OperatorDispatchPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	},
 })
 
-// ConcatFusion is the flag of the lowering of actions that fuses the arguments of a concat call into its
-// list (actionlower.ConcatFusion). It is registered here because direct-lists reads it too, so a
-// pipeline of the Core passes needs it without the lowering of actions.
-const ConcatFusion = "concat-fusion"
-
 // The counters of direct-lists: the stack-held slots and the concat calls that it recorded.
 const (
 	CounterHeld = "held"
@@ -123,23 +118,18 @@ const (
 
 // DirectListsPass records the stack-held slots of the rules (core.HeldSlots), whose lists the lowering of an
 // artifact without Documents holds on the working stack, and the calls concat(x) that equal x
-// (core.SameLists), which the lowering of its actions takes as x. The one read of such a slot is an argument of a
-// fused concat, so the pass records no slot where the arguments are not fused. It runs after the passes
-// that change the bodies of the rules.
+// (core.SameLists), which the lowering of its actions takes as x. It runs after the passes that change the
+// bodies of the rules.
 var DirectListsPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	Decl: pipe.Decl{
 		Name:       PassDirectLists,
 		Obligation: "Nothing but the elements of the list of a recorded slot is read, and only by the action that ends the rule; a recorded concat call equals its argument where that has elements.",
 		Counters:   []string{CounterHeld, CounterSame},
-		Params:     []string{ConcatFusion},
 	},
 	In: IR, Out: IR,
 	Run: func(c *pipe.Ctx[*core.Module], m *core.Module) (*core.Module, pass.PreservedSet, error) {
 		for _, r := range m.Rules {
-			if c.Value(ConcatFusion) != 0 {
-				r.Direct.Held = core.HeldSlots(r)
-			}
-			r.Direct.Same = core.SameLists(m, r)
+			r.Direct = core.DirectLists{Held: core.HeldSlots(r), Same: core.SameLists(m, r)}
 			c.Count(CounterHeld, len(r.Direct.Held))
 			c.Count(CounterSame, len(r.Direct.Same))
 		}
