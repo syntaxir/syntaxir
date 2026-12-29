@@ -16,8 +16,8 @@ import (
 
 // TestStacksCountOneCallAsMany checks that every backend holds each working stack at the most it holds at
 // once, with the cases that generated Go and TypeScript parsers check too
-// (codegentest.StackSequenceCases): twenty calls that follow one another hold what one does, and a call
-// that holds more at once holds more.
+// (codegentest.StackSequenceCases): one call holds what its grammar gives, twenty that follow one another
+// hold what one does, and a deeper call holds what its grammar gives.
 func TestStacksCountOneCallAsMany(t *testing.T) {
 	// Not parallel: the report of the peaks has one destination in the process.
 	for _, c := range append(codegentest.StackSequenceCases(), codegentest.StackSameCases()...) {
@@ -49,8 +49,8 @@ func TestStacksCountOneCallAsMany(t *testing.T) {
 					more = peaks(deep, c.Deep.Unit)
 				}
 				for _, s := range c.Stacks {
-					if one[s] == 0 || many[s] != one[s] || deep != nil && more[s] <= one[s] {
-						t.Errorf("%v: %s holds %d after one call, %d after twenty and %d after a deeper one", b, s, one[s], many[s], more[s])
+					if want := c.ShallowPeaks[s]; want == 0 || one[s] != want || many[s] != want || deep != nil && (c.DeepPeaks[s] <= want || more[s] != c.DeepPeaks[s]) {
+						t.Errorf("%v: %s holds %d after one call, %d after twenty and %d after a deeper one, want %d and %d", b, s, one[s], many[s], more[s], c.ShallowPeaks[s], c.DeepPeaks[s])
 					}
 				}
 			}
