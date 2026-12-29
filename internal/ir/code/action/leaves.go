@@ -35,6 +35,7 @@ const (
 	OpActionSetField     = "action.setField"
 	OpActionFromObj      = "action.fromObj"
 	OpActionCopyList     = "action.copyList"
+	OpActionShareList    = "action.shareList"
 	OpActionElemsAbove   = "action.elemsAbove"
 	OpActionKeep         = "action.keep"
 	OpActionKids         = "action.kids"
@@ -181,6 +182,8 @@ func DeclareLeaves(m *code.Module) {
 		Contract: "Sets the field in Imm of the struct n, which an action expression is making, to v. A target that bounds the work charges for the fields it scans and the bytes of the names it compares."})
 	op(&code.Op{Name: OpActionCopyList, ImmType: immTypes[OpActionCopyList], Params: []code.Param{code.P("items", seq)}, Results: []code.Type{datum}, Reads: reads, Writes: reads,
 		Contract: "Returns a new list value of the elements items, which items returned, as they are; a target that bounds the work charges for copying them."})
+	op(&code.Op{Name: OpActionShareList, ImmType: immTypes[OpActionShareList], Params: []code.Param{code.P("items", seq)}, Results: []code.Type{datum}, Reads: reads, Writes: reads,
+		Contract: "Returns a new list value of the elements items, which items returned, as hull does, without counting them: the list and the value that items read can hold the elements in one place, since no operation changes them there."})
 	m.AddHandle(Operand, Runtime, "An operand of a comparison: a value, or a string field read without making a value of it.")
 	operand := code.THandle(Operand)
 	op(&code.Op{Name: OpActionFieldOperand, ImmType: immTypes[OpActionFieldOperand], Params: []code.Param{code.P("x", datum)}, Results: []code.Type{operand, failT}, Reads: reads, Writes: []string{Runtime, Made},

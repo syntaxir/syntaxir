@@ -116,6 +116,7 @@ const (
 	// The build range of the body of a map or filter lambda.
 	TEnter // n[dst], n[c] = enter(s[a], n[b]): the build range before, which becomes that of element n[b] of s[a]
 	TLeave // the build range = n[a], n[b] (act.setSpan)
+	TShare // a[dst] = a new list of the elements s[a], which it need not copy
 )
 
 type ActionInstr struct {

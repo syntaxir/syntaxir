@@ -145,7 +145,9 @@ made, its elements are pushed with `pushItems`, as those of an argument of `conc
 
 A target can take a list as it is for a call `concat(x)` that has the value of its argument
 ([Direct Lists](../core-ir/actions.md#direct-lists)): the call makes the empty list if `items` finds no element in `x`, and
-is `x` otherwise. A target that counts compute units counts one for each element, as for the list that the copy makes.
+is `x` otherwise. For another call `concat(x)` it can make a list of its own that holds the elements that `items` returns
+where they are, with `action.shareList`. A target that counts compute units counts one for each element in both, as for the
+list that the copy makes.
 
 A target that counts compute units calls `seq.step` for each element that a loop of `map`, `filter` or a fold visits:
 each visit is an event of one unit. A target that does not count them calls no `seq.step` there. The visits of the
@@ -176,6 +178,7 @@ immediate operand of the type that the table names:
 | `action.setField` | the name of the field | Sets the field of a struct that the action expression is making to a value. |
 | `action.fromObj` | none | Returns a struct, list value or tuple value as a value. |
 | `action.copyList` | none | Returns a new list value of the elements that `items` returned, as they are; a target that bounds the work charges for copying them. |
+| `action.shareList` | none | Returns a new list value of the elements that `items` returned, with the range that `hull` gives them, counting nothing: the list and the value that `items` read can hold the elements in one place, since no operation changes them there. |
 | `action.new`*N* | the struct literal | Returns the struct that the constructor of its type makes of the values of its N declared fields. |
 | `action.new`*N*`e`*M* | the struct literal | `action.new`*N* for a final struct whose fields of the mask *M* are given as the elements of a list value that only the constructor reads: the target converts the elements to the field, or makes the list value of them as `hull` does but charging nothing. |
 | `action.fieldOperand` | the name of the member | Reads the field of a value as `member` does and returns it as an operand of `action.compare`, with the failure of the read; a string field stays a string. |

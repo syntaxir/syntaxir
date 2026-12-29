@@ -156,6 +156,7 @@ var actionOperands = map[ActionOp][4]uint8{
 	TEndLoop:    {oJump, oNone, oN, oN},
 	TEnter:      {oN, oS, oN, oN},
 	TLeave:      {oNone, oN, oN},
+	TShare:      {oA, oS},
 }
 
 // LoadActions makes the ActionPrograms of the action codes xs as LoadAction does, allocating them together.
@@ -357,45 +358,63 @@ func loadAction(t *ActionProgram, x *bytecode.Action, strs []string, vars int, t
 }
 
 // ReadsElems reports whether t reads the capture of slot only for the elements of its list or for their
-// number, so that neither its value nor anything else that it makes holds the list itself: every
-// instruction that may read a register that a TCap of the slot wrote is a TItems, a TPushAll, which copies
-// the elements onto the working stack, a TUnitsOf or a TIsNil. No action keeps the slice that a TItems gives (checkActionHulls).
+// number, so that neither its value nor anything else that it makes holds the list itself or the slice
+// of its elements: every instruction that may read a register that a TCap of the slot wrote is a
+// TItems, a TPushAll, which copies the elements onto the working stack, a TUnitsOf or a TIsNil, and none
+// that may read the slice that such a TItems gave is a TShare, the one instruction that keeps a slice that
+// it did not make (checkActionHulls).
 func (t *ActionProgram) ReadsElems(slot int) bool {
-	for i := range t.Code {
-		if t.Code[i].Op != TCap || int(t.Code[i].A) != slot {
+	// A read is an instruction that is reached with the list in the register reg of the value file (oA) or
+	// its elements in the register reg of the sequence file (oS).
+	type read struct {
+		pc   int
+		kind uint8
+		reg  int32
+	}
+	var work []read
+	for i, in := range t.Code {
+		if in.Op == TCap && int(in.A) == slot {
+			work = append(work, read{i + 1, oA, in.Dst})
+		}
+	}
+	reached := map[read]bool{}
+	for len(work) > 0 {
+		r := work[len(work)-1]
+		work = work[:len(work)-1]
+		if r.pc >= len(t.Code) || reached[r] {
 			continue
 		}
-		reg := t.Code[i].Dst
-		reached := make([]bool, len(t.Code))
-		// work holds the instructions that begin with the capture in reg.
-		work := []int{i + 1}
-		for len(work) > 0 {
-			pc := work[len(work)-1]
-			work = work[:len(work)-1]
-			if pc >= len(t.Code) || reached[pc] {
+		reached[r] = true
+		in := &t.Code[r.pc]
+		kinds := actionOperands[in.Op]
+		for k, v := range [3]int32{in.A, in.B, in.C} {
+			if kinds[k+1] != r.kind || v != r.reg {
 				continue
 			}
-			reached[pc] = true
-			in := &t.Code[pc]
-			kinds := actionOperands[in.Op]
-			for k, v := range [3]int32{in.A, in.B, in.C} {
-				if kinds[k+1] == oA && v == reg && in.Op != TItems && in.Op != TPushAll && in.Op != TUnitsOf && in.Op != TIsNil {
+			switch in.Op {
+			case TItems, TMoveS:
+				work = append(work, read{r.pc + 1, oS, in.Dst})
+			case TPushAll, TUnitsOf, TIsNil:
+			case TShare:
+				return false
+			default:
+				if r.kind == oA {
 					return false
 				}
 			}
-			if kinds[0] == oJump {
-				work = append(work, int(in.Dst))
-			}
-			if kinds[0] == oA && in.Dst == reg || in.Op == TJump || in.Op == TRet || in.Op == TRetErr {
-				continue
-			}
-			work = append(work, pc+1)
 		}
+		if kinds[0] == oJump {
+			work = append(work, read{int(in.Dst), r.kind, r.reg})
+		}
+		if kinds[0] == r.kind && in.Dst == r.reg || in.Op == TJump || in.Op == TRet || in.Op == TRetErr {
+			continue
+		}
+		work = append(work, read{r.pc + 1, r.kind, r.reg})
 	}
 	return true
 }
 
-// checkActionHulls checks that every list or tuple that code builds has elements of its own. THull
+// checkActionHulls checks that every list or tuple that code builds with THull has elements of its own. THull
 // keeps the slice s[A] in the value it builds, and only TAbove makes a slice that nothing else holds:
 // TItems may give the slice of the list it reads, and TMoveS a slice that another register holds too.
 // So the instruction before a THull is the TAbove that writes its s[A], and no jump goes to the THull:

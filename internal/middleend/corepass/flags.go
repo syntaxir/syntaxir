@@ -21,9 +21,9 @@ func init() {
 			Tradeoff:  "One read of the next character per longest match against the attempts of the operators that cannot match, and a table of 130 rows per operator list",
 			Mechanism: "M220", Record: 230, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"calculator, Operators Rule"}},
-		pass.Flag{Name: PassDirectLists, Kind: pass.KindCorePass, Default: 0, Experiment: true, Doc: "keep the elements of a repetition that only a map of the action reads on the working stack until the rule ends, and take a list as it is where a concat of it alone would make an equal one",
+		pass.Flag{Name: PassDirectLists, Kind: pass.KindCorePass, Default: 0, Experiment: true, Doc: "keep the elements of a repetition that only a map of the action reads on the working stack until the rule ends, and make a concat of one list without a copy of its elements",
 			Tradeoff:  "A list less for each such capture and concat, against a node of the parser for each list held at once; neither acts in Documents",
 			Mechanism: "A370", Record: 238, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypeScript),
-			Witnesses: []string{"held lists", "lists as they are"}},
+			Witnesses: []string{"held lists", "lists as they are", "lists of the same elements"}},
 	)
 }

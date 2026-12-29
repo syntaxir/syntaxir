@@ -36,6 +36,7 @@ var leafMethods = map[string][]string{
 	action.OpActionStruct:       {"ActionStruct"},
 	action.OpActionSetField:     {"ActionSetField"},
 	action.OpActionCopyList:     {"NewList", "NewListLogical"},
+	action.OpActionShareList:    {"ActionHull"},
 	action.OpActionFieldOperand: {"ActionFieldOperand"},
 	action.OpActionOperand:      nil,
 	action.OpActionCompare:      {"ActionCompare"},

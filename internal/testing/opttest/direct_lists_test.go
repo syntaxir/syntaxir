@@ -39,13 +39,13 @@ func holds(prog *engine.Program) int {
 	return n
 }
 
-// copies returns the number of concat arguments that the actions of the module that the ordinary parses
-// of prog run copy.
-func copies(prog *engine.Program) int {
+// actionOps returns the number of instructions op in the actions of the module that the ordinary parses of
+// prog run.
+func actionOps(prog *engine.Program, op state.ActionOp) int {
 	n := 0
 	for _, a := range prog.Module().Actions {
 		for _, in := range a.Code {
-			if state.ActionOp(in.Op) == state.TPushAll {
+			if state.ActionOp(in.Op) == op {
 				n++
 			}
 		}
@@ -54,18 +54,23 @@ func copies(prog *engine.Program) int {
 }
 
 // TestDirectListsTakeListsAsTheyAre checks that the VM's actions copy fewer lists with the setting on on
-// each grammar with such lists (codegentest.SameListCases), and still copy those that differ from
-// their copy.
+// each grammar with such lists (codegentest.SameListCases), and make a list of its own of those that differ
+// from their copy.
 func TestDirectListsTakeListsAsTheyAre(t *testing.T) {
 	t.Parallel()
 	for i, c := range codegentest.SameListCases() {
-		off, on := copies(compileCase(t, c, pass.Settings{})), copies(compileCase(t, c, directLists(t)))
-		if on >= off {
-			t.Errorf("%s: %d lists are copied, %d without the setting", c.Name, on, off)
+		prog, on := compileCase(t, c, pass.Settings{}), compileCase(t, c, directLists(t))
+		if n, m := actionOps(on, state.TPushAll), actionOps(prog, state.TPushAll); n >= m {
+			t.Errorf("%s: %d lists are copied, %d without the setting", c.Name, n, m)
 		}
-		// The lists of ints, of a repetition and of a lambda's parameter.
-		if i == 1 && on != 3 {
-			t.Errorf("%s: %d lists are copied, want 3", c.Name, on)
+		if n := actionOps(prog, state.TShare); n != 0 {
+			t.Errorf("%s: %d lists take the elements of another without the setting", c.Name, n)
+		}
+		// In the second grammar the lists of ints, of a repetition and of a lambda's parameter; in the
+		// fourth the elements, the content, and those of a filter and of a list in both calls; in the last
+		// both lists, since the type of a list with error values does not exclude scalars.
+		if n := actionOps(on, state.TShare); n != []int{0, 3, 0, 5, 2}[i] {
+			t.Errorf("%s: %d lists take the elements of another, want %d", c.Name, n, []int{0, 3, 0, 5, 2}[i])
 		}
 	}
 }

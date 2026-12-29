@@ -107,6 +107,35 @@ func TestSameLists(t *testing.T) {
 	}
 }
 
+// TestSharedLists checks which calls concat(x) have a list of their own with the elements of x: every call
+// of one argument that is not one of SameLists.
+func TestSharedLists(t *testing.T) {
+	for _, c := range []struct {
+		name, src string
+		want      []string
+	}{
+		{"list made by concat", `rule main = "[" xs:joined "]" $$ => concat($xs)`, nil},
+		{"int elements", `rule main = "[" xs:nums "]" $$ => concat($xs)`, []string{"concat($0:xs)"}},
+		{"value of a repetition", `rule main = "[" xs:repeated "]" $$ => concat($xs)`, []string{"concat($0:xs)"}},
+		{"captured repetition", `rule main = "[" xs:item* "]" $$ => concat($xs)`, []string{"concat($0:xs)"}},
+		{"in a concat of two", `rule main = xs:joined ys:repeated $$ => concat($xs, concat($ys))`, []string{"concat($1:ys)"}},
+		{"in a concat of one", `rule main = "[" xs:repeated $$ => concat(concat($xs))`, []string{"concat(concat($0:xs))", "concat($0:xs)"}},
+		{"in a lambda", `rule main = xs:item* ys:repeated $$ => map($xs, (x) => concat($ys))`, []string{"concat($1:ys)"}},
+		{"two arguments", `rule main = xs:repeated ys:joined $$ => concat($xs, $ys)`, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := elementWiseModule(t, c.src+directListRules)
+			var got []string
+			for _, b := range core.SharedLists(m, ruleNamed(t, m, "main")) {
+				got = append(got, core.ActionExprString(b))
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("shared %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // TestDirectListsOfOperatorsRule checks that an Operators Rule has no stack-held slot, and that the
 // actions of its lines have the calls of SameLists, each read in the scope of its line.
 func TestDirectListsOfOperatorsRule(t *testing.T) {
@@ -124,6 +153,10 @@ rule expr = #operators {
 	if same := core.SameLists(m, r); len(same) != 1 || core.ActionExprString(same[0]) != "concat($0:a)" {
 		t.Errorf("%d calls, want concat($0:a) alone", len(same))
 	}
+	// The concat of the map, which a target fuses, and that of the value of a repetition.
+	if shared := core.SharedLists(m, r); len(shared) != 2 {
+		t.Errorf("%d calls have the elements of their argument, want 2", len(shared))
+	}
 }
 
 // TestVerifyDirectLists checks that Verify accepts the direct lists that the analysis gives a rule, or
@@ -140,12 +173,14 @@ func TestVerifyDirectLists(t *testing.T) {
 	}{
 		{"none", func(*core.Module, *core.Rule) {}, ""},
 		{"all", func(m *core.Module, r *core.Rule) {
-			r.Direct = core.DirectLists{Held: core.HeldSlots(r), Same: core.SameLists(m, r)}
+			r.Direct = core.DirectLists{Held: core.HeldSlots(r), Same: core.SameLists(m, r), Shared: core.SharedLists(m, r)}
 		}, ""},
 		{"slot that is not held", func(_ *core.Module, r *core.Rule) { r.Direct.Held = []int{0} }, "recorded as stack-held"},
 		{"slot out of range", func(_ *core.Module, r *core.Rule) { r.Direct.Held = []int{9} }, "recorded as stack-held"},
 		{"slot twice", func(_ *core.Module, r *core.Rule) { r.Direct.Held = []int{1, 1} }, "recorded as stack-held"},
 		{"concat of a repetition's list", func(_ *core.Module, r *core.Rule) { r.Direct.Same = []*core.Builtin{concat(r, 2)} }, "recorded as its argument"},
+		{"concat that is its argument", func(_ *core.Module, r *core.Rule) { r.Direct.Shared = []*core.Builtin{concat(r, 1)} }, "recorded as a list of the elements"},
+		{"list of its own", func(_ *core.Module, r *core.Rule) { r.Direct.Shared = []*core.Builtin{concat(r, 3)} }, "recorded as a list of the elements"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m := elementWiseModule(t, src+directListRules)
@@ -157,7 +192,7 @@ func TestVerifyDirectLists(t *testing.T) {
 					t.Errorf("Verify = %v, want an error with %q", err, c.want)
 				}
 			}
-			if text := core.Print(m, false); c.name == "all" && !strings.Contains(text, " direct=[held xs, same concat($2:ys)]") {
+			if text := core.Print(m, false); c.name == "all" && !strings.Contains(text, " direct=[held xs, same concat($2:ys), shared concat(") {
 				t.Errorf("Print does not show the direct lists:\n%s", text)
 			}
 		})

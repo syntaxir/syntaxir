@@ -110,28 +110,31 @@ var OperatorDispatchPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	},
 })
 
-// The counters of direct-lists: the stack-held slots and the concat calls that it recorded.
+// The counters of direct-lists: the stack-held slots and the concat calls of each kind that it recorded.
 const (
-	CounterHeld = "held"
-	CounterSame = "same"
+	CounterHeld   = "held"
+	CounterSame   = "same"
+	CounterShared = "shared"
 )
 
 // DirectListsPass records the stack-held slots of the rules (core.HeldSlots), whose lists the lowering of an
-// artifact without Documents holds on the working stack, and the calls concat(x) that equal x
-// (core.SameLists), which the lowering of its actions takes as x. It runs after the passes that change the
+// artifact without Documents holds on the working stack, the calls concat(x) that equal x
+// (core.SameLists), which the lowering of its actions takes as x, and the others (core.SharedLists), whose
+// lists it gives the elements of x. It runs after the passes that change the
 // bodies of the rules.
 var DirectListsPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	Decl: pipe.Decl{
 		Name:       PassDirectLists,
-		Obligation: "Nothing but the elements of the list of a recorded slot is read, and only by the action that ends the rule; a recorded concat call equals its argument where that has elements.",
-		Counters:   []string{CounterHeld, CounterSame},
+		Obligation: "Nothing but the elements of the list of a recorded slot is read, and only by the action that ends the rule; a recorded concat call equals its argument where that has elements, or has the elements of its argument.",
+		Counters:   []string{CounterHeld, CounterSame, CounterShared},
 	},
 	In: IR, Out: IR,
 	Run: func(c *pipe.Ctx[*core.Module], m *core.Module) (*core.Module, pass.PreservedSet, error) {
 		for _, r := range m.Rules {
-			r.Direct = core.DirectLists{Held: core.HeldSlots(r), Same: core.SameLists(m, r)}
+			r.Direct = core.DirectLists{Held: core.HeldSlots(r), Same: core.SameLists(m, r), Shared: core.SharedLists(m, r)}
 			c.Count(CounterHeld, len(r.Direct.Held))
 			c.Count(CounterSame, len(r.Direct.Same))
+			c.Count(CounterShared, len(r.Direct.Shared))
 		}
 		return m, pass.PreserveNone(), nil
 	},

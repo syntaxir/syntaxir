@@ -229,6 +229,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return "(" + strings.Join(eqs, " || ") + ")"
 			case action.OpActionCopyList:
 				return g.pick("any(c."+g.pickLogical("NewList")+"(", "(c."+g.pickLogical("NewList")+"(") + a[0] + "))"
+			case action.OpActionShareList:
+				// Only the Node table of a parser without Documents has it (lowerdata.Options.Uncopied).
+				return "any(c.P.ActionHull(c, false, " + a[0] + "))"
 			case action.OpActionStruct:
 				t := c.Imm.(action.New)
 				return fmt.Sprintf("c.%s(%s, %d)", rtActionStruct, g.structKind(t), t.Fields)

@@ -177,6 +177,8 @@ func (g *Generator) plainActionTarget(s *check.Scope, locals map[string]string) 
 					return "c.newListLogical(" + a[0] + ")"
 				}
 				return "c.newList(" + a[0] + ")"
+			case action.OpActionShareList:
+				return "c.p.actionHull(c, false, " + a[0] + ")"
 			case action.OpActionElemsAbove:
 				return "c.p.elemsAbove(" + a[0] + ")"
 			case action.OpActionStruct:

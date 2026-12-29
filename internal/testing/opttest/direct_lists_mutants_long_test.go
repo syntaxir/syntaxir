@@ -9,13 +9,13 @@ import (
 )
 
 // TestDirectListsMutantsFail is the negative control of the tests of direct-lists: each mutant drops one
-// condition of the analysis (core.HeldSlots, core.SameLists), or breaks the action that takes a list as
+// condition of the analysis (core.HeldSlots, core.SameLists, core.SharedLists), or breaks the action that takes a list as
 // it is or the end of a call that held one, and the tests must fail on it. A mutant of a condition runs
 // against the tests of the analysis: some conditions keep out rules that the lowering would still
 // parse right, and state what a value may be read for.
 func TestDirectListsMutantsFail(t *testing.T) {
 	const (
-		analysis = "^(TestHeldSlots|TestSameLists)$"
+		analysis = "^(TestHeldSlots|TestSameLists|TestSharedLists)$"
 		engines  = "^(TestDirectListsKeepTheEngines|TestDirectListsReuseTheScratch)$"
 		// The elements that a call leaves on the stack are also elements of the lists around it, so a result
 		// can grow exponentially in the nesting: the inputs of this test nest two lists.
@@ -40,7 +40,7 @@ func TestDirectListsMutantsFail(t *testing.T) {
 			{"scalar elements", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "if !ok || !b.ElemsNoScalar {", New: "if !ok {"}},
 			{"one capture of two", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "all = all && capturesMadeLists(m, c, slot)", New: "all = all || capturesMadeLists(m, c, slot)"}},
 			{"any call", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "return madeList(m.Rules[n.Rule])", New: "return true || madeList(m.Rules[n.Rule])"}},
-			{"two arguments", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "b.Func != \"concat\" || len(b.Args) != 1", New: "b.Func != \"concat\""}},
+			{"two arguments", mutanttest.Edit{File: "internal/ir/core/directlists.go", Old: "b.Func == \"concat\" && len(b.Args) == 1", New: "b.Func == \"concat\""}},
 		}},
 		{"actions", ".", engines, []mutant{
 			{"an empty list as it is", mutanttest.Edit{File: "internal/middleend/actionlower/action.go", Old: "code.Eq(code.C(\"seq.len\", items), code.Int(0))", New: "code.Eq(code.C(\"seq.len\", items), code.Int(-1))"}},

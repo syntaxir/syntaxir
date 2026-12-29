@@ -845,6 +845,12 @@ func (c *actionCompiler) call(e *code.Call, dst actionReg) error {
 			return err
 		}
 		in.Op, in.A = state.TCopy, rs[0]
+	case action.OpActionShareList:
+		rs, err := c.args(e, 0)
+		if err != nil {
+			return err
+		}
+		in.Op, in.A = state.TShare, rs[0]
 	case action.OpActionStruct:
 		t := e.Imm.(action.New)
 		c.prog.Structs = append(c.prog.Structs, state.ActionStruct{Kind: c.env.Checker.Kinds(nil).TypeKind(t.Type).WithLayout(t.Layout), Fields: t.Fields})

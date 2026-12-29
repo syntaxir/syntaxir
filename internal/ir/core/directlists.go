@@ -16,10 +16,15 @@ type DirectLists struct {
 	// Same holds the calls concat(x) of the rule's actions whose value is x itself when x has elements,
 	// in the order of SameLists.
 	Same []*Builtin
+	// Shared holds the calls concat(x) of the rule's actions whose list can have the elements of x without a
+	// copy of them, in the order of SharedLists.
+	Shared []*Builtin
 }
 
 // IsZero reports whether d records nothing.
-func (d DirectLists) IsZero() bool { return len(d.Held) == 0 && len(d.Same) == 0 }
+func (d DirectLists) IsZero() bool {
+	return len(d.Held) == 0 && len(d.Same) == 0 && len(d.Shared) == 0
+}
 
 // HeldSlots returns the stack-held slots of the scope of the rule r, in increasing order. The loop of
 // the repetition that a stack-held slot captures may leave its elements on the working stack, where
@@ -227,15 +232,33 @@ func writesSlot(n Node, slot int) bool {
 // makes it begins; and nil is no list. The action that evaluates the call tells both apart from the
 // others.
 func SameLists(m *Module, r *Rule) []*Builtin {
-	var same []*Builtin
+	return oneListConcats(r, func(body Node, b *Builtin) bool { return sameList(m, body, b) })
+}
+
+// SharedLists returns the other calls concat(x) in the actions of the rule r, in the order of SameLists:
+// the list of such a call may differ from x, in its range or because x is a tuple, so it is a list of
+// its own, but its elements are those of x in their order. Nothing changes the elements of a list or a
+// tuple once it is made, so both can hold them in one place. A call with more arguments gathers
+// their elements, and so does one that a target fuses with the call that makes x (FusableConcat).
+func SharedLists(m *Module, r *Rule) []*Builtin {
+	return oneListConcats(r, func(body Node, b *Builtin) bool { return !sameList(m, body, b) })
+}
+
+// sameList reports whether the call b = concat(x) of the action of the scope body is one of SameLists.
+func sameList(m *Module, body Node, b *Builtin) bool {
+	s, ok := b.Args[0].(*SlotRef)
+	return ok && capturesMadeLists(m, body, s.Slot)
+}
+
+// oneListConcats returns the calls concat(x) of one argument for which keep holds, in the action of the
+// rule r, or in the actions of the lines if r is an Operators Rule, in the order of the lines and of
+// WalkActionExpr. keep takes the body of the scope of the action and the call.
+func oneListConcats(r *Rule, keep func(body Node, b *Builtin) bool) []*Builtin {
+	var calls []*Builtin
 	find := func(body Node, t ActionExpr) {
 		WalkActionExpr(t, func(x ActionExpr) {
-			b, ok := x.(*Builtin)
-			if !ok || b.Func != "concat" || len(b.Args) != 1 {
-				return
-			}
-			if s, ok := b.Args[0].(*SlotRef); ok && capturesMadeLists(m, body, s.Slot) {
-				same = append(same, b)
+			if b, ok := x.(*Builtin); ok && b.Func == "concat" && len(b.Args) == 1 && keep(body, b) {
+				calls = append(calls, b)
 			}
 		})
 	}
@@ -246,7 +269,7 @@ func SameLists(m *Module, r *Rule) []*Builtin {
 	} else if r.Finish.Kind == FinishAction {
 		find(r.Body, r.Finish.Action)
 	}
-	return same
+	return calls
 }
 
 // capturesMadeLists reports whether each capture of slot in n, the body of a scope that slot is in,
@@ -309,7 +332,7 @@ func madeList(r *Rule) bool {
 }
 
 // verifyDirectLists reports an error if the rule r of m records a slot that is not stack-held or a call
-// that is not one of SameLists. A rule may record fewer.
+// that is not one of SameLists or of SharedLists. A rule may record fewer.
 func verifyDirectLists(m *Module, r *Rule) error {
 	if len(r.Direct.Held) > 0 {
 		held := HeldSlots(r)
@@ -324,6 +347,14 @@ func verifyDirectLists(m *Module, r *Rule) error {
 		for _, b := range r.Direct.Same {
 			if !slices.Contains(same, b) {
 				return fmt.Errorf("%s is recorded as its argument, which it need not equal", ActionExprString(b))
+			}
+		}
+	}
+	if len(r.Direct.Shared) > 0 {
+		shared := SharedLists(m, r)
+		for _, b := range r.Direct.Shared {
+			if !slices.Contains(shared, b) {
+				return fmt.Errorf("%s is recorded as a list of the elements of its argument, which it is not", ActionExprString(b))
 			}
 		}
 	}
@@ -343,6 +374,9 @@ func directListsString(d DirectLists, scope []Slot) string {
 	}
 	for _, b := range d.Same {
 		out = append(out, "same "+ActionExprString(b))
+	}
+	for _, b := range d.Shared {
+		out = append(out, "shared "+ActionExprString(b))
 	}
 	return strings.Join(out, ", ")
 }

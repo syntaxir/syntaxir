@@ -62,10 +62,11 @@ rule word = [a-z]*
 }
 
 // SameListCases returns grammars whose actions make concat(x) of one list, so that the setting direct-lists
-// takes x itself where it proves that the copy equals it (core.SameLists): lists that the action of a
-// called rule makes of nodes, absent, empty or with elements, in structs, in lists, in a lambda, as the
-// value of a rule and in the lines of an Operators Rule. Beside them are the lists that are always
-// copied: those with scalar elements and the value of a repetition, whose range covers its delimiters.
+// takes x itself where it proves that the copy equals it (core.SameLists), and otherwise makes a list of the
+// elements of x (core.SharedLists): lists that the action of a called rule makes of nodes, absent, empty or
+// with elements, in structs, in lists, in a lambda, as the value of a rule and in the lines of an Operators
+// Rule. Beside them are the lists that always get a node of their own: those with scalar elements, the
+// value of a repetition, whose range covers its delimiters, and the lists that another call makes.
 func SameListCases() []Case {
 	return []Case{
 		{Name: "lists as they are", Src: `type Obj = { Members []_; Name string }
@@ -77,7 +78,7 @@ rule arr = "[" ms:(members / none) "]" => list(Obj{Members: concat($ms), Name: "
 rule none = "-" xs:word* => filter($xs, (x) => text(x) != "z")
 rule word = [a-z]
 `, Inputs: []string{"", "{}", "{a}", "{ a,b }", "{a,{b,c},{}}", "[-]", "[-z]", "[-ab]", "[ a,b ]", "[{a},[-],[-b]] {}", "{a,b", "[a,b]x{c}", "{a}\xff"}},
-		{Name: "lists as they are beside copies", Src: `rule main = (l:line ";")* $$
+		{Name: "lists as they are beside others", Src: `rule main = (l:line ";")* $$
 rule line = ints / values / copied / parts / nested
 rule ints = "n" xs:nums => concat($xs)
 rule values = "r" xs:reps => concat($xs)
@@ -100,6 +101,19 @@ rule expr = #operators {
 rule words = -" "? xs:word* => map($xs, (x) => x)
 rule word = [a-z]
 `, Inputs: []string{"", "a", "[]", "[ ]", "[ab]", "a()", "a(b)( cd)", "[ab](c)", "[ab", "a(b"}},
+		{Name: "lists of the same elements", Src: `type Elem = { Name _; Content []_ }
+rule main = es:elem* $$ => concat($es)
+rule elem = "<" n:word ("/>" / ">" cs:content "</>") => Elem{Name: $n, Content: concat($cs)}
+rule content = (elem / word / group)*
+rule group = "(" p:pair ps:pair* ")" => list(concat(filter($ps, (x) => len(x) > 1)), $p, concat(concat($ps)))
+rule pair = a:word "," b:word => ($a, $b)
+rule word = [a-z]
+`, Inputs: []string{"", "<a/>", "<a></>", "<a>b</>", "<a>b<c>de</><f/>g</><h/>", "<a>(b,c)</>", "<a>(b,cd,e)x</>", "<a>(b,cd,ef,g)<b>(c,d)</></>", "<a>b", "<a>(b,c", "<a>" + strings.Repeat("b<c>de</>", 100) + "</>"}},
+		{Name: "lists as they are with recovered errors", Src: `rule main = (l:line ";")* $$
+rule line = a:words => list(concat($a), concat($a))
+rule words = xs:(word #recover(skip=[0-9]+))* => map($xs, (x) => x)
+rule word = [a-z]
+`, Inputs: []string{"", ";", "ab;", "1;", "a12b;", "12ab3;c;", "a1", "a!;"}},
 	}
 }
 

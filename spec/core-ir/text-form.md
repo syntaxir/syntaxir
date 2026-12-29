@@ -9,7 +9,7 @@ change before the first release. With attributes, each node line ends with the n
 A rule line is `rule`, the rule's ID and name, then the following that apply, in this order: `want`; the policy flags
 `memo`, `transient`, `plain`, `leader`, `splice` and `novalue`; `seen=n`; `vars=[...]`; `scope=[names]`; `twin=id`;
 the finish, which is `=> expr` for an action, `splice`, or `scope-value` with the shape; `as Type` if the rule's
-value is converted to a node type; and `direct=[held name, same concat($n:name)]` with the rule's
+value is converted to a node type; and `direct=[held name, same concat($n:name), shared concat($n:name)]` with the rule's
 [direct lists](actions.md#direct-lists), if it records any. The rule's body follows, indented one level.
 
 ## Node Lines

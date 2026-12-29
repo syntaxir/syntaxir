@@ -70,8 +70,11 @@ type Options struct {
 	// is part of a fused one is fused with it, and the lowering does not reach it as a call of its own.
 	Fuse func(k int) bool
 	// Same are the calls concat(x) whose value is x itself when x has elements (ir.DirectLists.Same,
-	// lowerdata.Options.Same): they copy no element, and count the units of the copy.
+	// lowerdata.Options.Uncopied): they copy no element, and count the units of the copy.
 	Same []*ir.Builtin
+	// Shared are the calls concat(x) that make a list of the elements of x (ir.DirectLists.Shared), but
+	// for those that are fused: they copy no element either, and count the units of the copy.
+	Shared []*ir.Builtin
 }
 
 // Lower lowers the action expression t. It reports an error if t is not an action expression that the front end builds: a
@@ -102,7 +105,7 @@ func lowerFunc(m *code.Module, name string, t ir.ActionExpr, o Options) (*code.F
 		return nil, nil, fmt.Errorf("lower: an action expression that the front end does not build: %s", ir.ActionExprString(t))
 	}
 	datum, failT := code.THandle(exec.Datum), code.THandle(action.Fail)
-	l := &actionLowerer{m: m, visits: o.Visits, proj: o.Proj, texts: o.Texts, control: o.Control, fuse: o.Fuse, same: o.Same, params: map[*ir.Lambda][]code.Expr{}}
+	l := &actionLowerer{m: m, visits: o.Visits, proj: o.Proj, texts: o.Texts, control: o.Control, fuse: o.Fuse, same: o.Same, shared: o.Shared, params: map[*ir.Lambda][]code.Expr{}}
 	fn := m.AddFunc(name, []code.Param{code.P(CtxParam, code.THandle(action.Act))}, []code.Type{datum, failT}, nil, func(b *code.Builder) {
 		if x, lits, ok := textMembership(t); ok {
 			l.membership = &action.Membership{Read: readOf(x), Lits: lits, Text: l.textSlot(x)}
@@ -276,6 +279,8 @@ type actionLowerer struct {
 	concats int
 	// same is Options.Same.
 	same []*ir.Builtin
+	// shared is Options.Shared.
+	shared []*ir.Builtin
 	// params holds the values of the parameters of each lambda whose body is being lowered.
 	params map[*ir.Lambda][]code.Expr
 	// membership and structs are the facts of the lowering (action.Site.Membership, Structs).
@@ -382,6 +387,10 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 				base := b.Let(l.local("tm"), code.C(action.OpActionKids))
 				l.concatParts(b, t)
 				return l.hull(b, false, base)
+			}
+			if slices.Contains(l.shared, t) {
+				_, items := l.oneList(b, t)
+				return b.Let(l.local("tv"), code.C(action.OpActionShareList, items))
 			}
 			vals := l.values(b, t.Args)
 			base := b.Let(l.local("tm"), code.C(action.OpActionKids))
@@ -527,16 +536,23 @@ func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
 // sameList lowers the call t = concat(x), whose value is x itself when x has elements (Options.Same): nil
 // and a list without elements make the empty list, whose range is where the build range begins.
 func (l *actionLowerer) sameList(b *code.Builder, t *ir.Builtin) code.Expr {
-	x := b.Let(l.local("tv"), l.value(b, t.Args[0]))
-	items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "concat"), x))
-	if l.visits {
-		// Logical units: the elements of the list that the copy would build.
-		b.Do("units.items", x, code.Int(1))
-	}
+	x, items := l.oneList(b, t)
 	v := l.local("tv")
 	b.Let(v, x)
 	b.If(code.Eq(code.C("seq.len", items), code.Int(0)), func(b *code.Builder) { b.Set(v, l.sequence(b, false, "concat", nil)) })
 	return code.L(v)
+}
+
+// oneList lowers the argument of the call t = concat(x) that copies no element, and returns x and its
+// elements.
+func (l *actionLowerer) oneList(b *code.Builder, t *ir.Builtin) (x, items code.Expr) {
+	x = b.Let(l.local("tv"), l.value(b, t.Args[0]))
+	items = l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "concat"), x))
+	if l.visits {
+		// Logical units: the elements of the list that the copy would build.
+		b.Do("units.items", x, code.Int(1))
+	}
+	return x, items
 }
 
 // fused reports whether the lowering fuses the concat call t: whether t can be fused

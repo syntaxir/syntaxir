@@ -65,7 +65,7 @@ var Lowering = pipe.New(pipe.Def[*plandata.TableIR, code.At[code.Action]]{
 	Run: func(c *pipe.Ctx[*plandata.TableIR], t *plandata.TableIR) (code.At[code.Action], pass.PreservedSet, error) {
 		on := c.Value(ConcatFusion) != 0
 		fuse := func(s ConcatSite) bool { return on && c.Allow(ConcatFusion, s) }
-		u, n, err := lowerTable(t.M, t.Opts.Logical, t.Opts.TextRange, fuse, t.Opts.Same, cancel.New(c.Context()))
+		u, n, err := lowerTable(t.M, t.Opts.Logical, t.Opts.TextRange, fuse, t.Opts.Uncopied, cancel.New(c.Context()))
 		if err != nil {
 			return code.At[code.Action]{}, pass.PreserveNone(), err
 		}
@@ -106,10 +106,10 @@ func SiteFunc(i int) string { return "site" + strconv.Itoa(i) }
 // lowerTable lowers the action expressions of the sites of the Core module m into a new Action
 // module, counting the visits of loop elements if visits (Options.Visits), reading as ranges the
 // slots of the rules that ranges names (lowerdata.Options.TextRange, Options.Texts) and fusing the concat calls that fuse fuses
-// (ConcatFusion), taking the recorded lists of the rules as they are if same (lowerdata.Options.Same),
+// (ConcatFusion), making the recorded concat calls of one list without a copy if uncopied (lowerdata.Options.Uncopied),
 // and returns it with the number of sites. It polls control, which may be nil, for
 // each site and each action expression.
-func lowerTable(m *ir.Module, visits bool, ranges func(ir.Slot) bool, fuse func(ConcatSite) bool, same bool, control *cancel.Control) (code.At[code.Action], int, error) {
+func lowerTable(m *ir.Module, visits bool, ranges func(ir.Slot) bool, fuse func(ConcatSite) bool, uncopied bool, control *cancel.Control) (code.At[code.Action], int, error) {
 	mod, err := actionModule()
 	if err != nil {
 		return code.At[code.Action]{}, 0, err
@@ -127,8 +127,8 @@ func lowerTable(m *ir.Module, visits bool, ranges func(ir.Slot) bool, fuse func(
 		rule, site := m.Rules[s.Rule].Name, i
 		ts := textSlots(m.Rules[s.Rule], ranges)
 		o := Options{Visits: visits, Proj: p, Texts: ts, Control: control, Fuse: func(k int) bool { return fuse(ConcatSite{rule, site, k}) }}
-		if same {
-			o.Same = m.Rules[s.Rule].Direct.Same
+		if uncopied {
+			o.Same, o.Shared = m.Rules[s.Rule].Direct.Same, m.Rules[s.Rule].Direct.Shared
 		}
 		f, l, err := lowerFunc(mod, SiteFunc(i), s.Action, o)
 		if err != nil {

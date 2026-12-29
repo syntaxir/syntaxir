@@ -16,7 +16,8 @@ copies them into a list with a node of its own, and the action copies them again
 the stack until the rule ends, and the action copies them once.
 
 The action of a rule that calls another often has `concat($ms)`, where the called rule's action has made the list `ms`.
-As written, it makes an equal list with a copy of the elements. With the setting, the value is `ms` itself.
+As written, it makes an equal list with a copy of the elements. With the setting, the value is `ms` itself. Where the list can
+differ from `ms`, as when `ms` is the value of a repetition, only the node is new.
 
 ## Mechanism and Invariants
 
@@ -35,6 +36,10 @@ it as any other list.
 - `concat(x)` equals `x` where an action's `list`, `concat`, `map` or `filter` made `x` of elements that all have a range:
   the range of both covers the elements. An empty list has the place of the action as its range, so an empty `x` or nil makes
   a new one. The actions count the same units as for the copy.
+- Every other `concat(x)` of one list or tuple makes a list node of its own that holds the elements of `x` where they are.
+  Nothing changes the elements of a value once it is made, so two values can hold them.
+- An action that takes one list twice gives one node in both places, where copies are two nodes. The specification leaves
+  open which of the two a result has ([Identity](../../../spec/runtime/nodes.md#identity)).
 
 ## Scope
 

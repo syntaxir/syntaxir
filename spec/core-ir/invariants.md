@@ -56,4 +56,5 @@ analysis, and the verifier of the IR package checks them on an analyzed module, 
 ## Direct Lists
 
 - The [direct lists](actions.md#direct-lists) that a rule records are stack-held slots of its scope, each once and in
-  increasing order, and calls `concat(x)` whose value is their argument. A rule may record fewer than it has.
+  increasing order, calls `concat(x)` whose value is their argument, and calls `concat(x)` whose value has the elements
+  of their argument, each in the one list that it belongs to. A rule may record fewer than it has.

@@ -21,6 +21,7 @@ var actionOpNames = map[string]ActionOp{
 	"KEEP": TKeep, "FILTER": TFilter, "COPY": TCopy, "STRUCT": TStruct, "SETFIELD": TSetField,
 	"COVER": TCover, "MADE": TMade, "JUMP": TJump, "JUMPF": TJumpF, "RET": TRet, "RETERR": TRetErr,
 	"FIELD": TField, "LOOP": TLoop, "ENDLOOP": TEndLoop, "ENTER": TEnter, "LEAVE": TLeave,
+	"SHARE": TShare,
 }
 
 // TestSpecActionOpcodes checks that the opcodes of action code are those of the table in

@@ -204,6 +204,8 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			// The elements that map visits and those of the list that it builds.
 			p.countUnits(2 * len(s[in.A]))
 			a[in.Dst] = c.NewList(s[in.A])
+		case TShare:
+			a[in.Dst] = c.ListNode(s[in.A])
 		case TStruct:
 			st := &t.Structs[in.A]
 			a[in.Dst] = p.NewStruct(st.Kind, st.Fields)

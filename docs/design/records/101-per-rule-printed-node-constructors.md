@@ -346,9 +346,14 @@ itself only when the analysis proves, from the grammar, that the copy would equa
   ([record 082](082-relative-positions-of-reused-values.md)), whose copy is a flat list of its own; the generator
   decides this for the artifact.
 
-Otherwise the concatenation copies, as today. Values are not changed after they are published, and a result that
-holds the same node twice already occurs when the memo answers two calls with one value, so sharing `x` is not
-observable.
+Otherwise, outside a Document artifact, the concatenation makes a list node of its own over the element list of `x`: its
+range is the one that the copy would have, and its elements are those of `x`, or of the tuple `x`. This is the form of
+`Content: concat($cs)` in XML, where `$cs` is the value of a repetition. A concatenation of one `map` or `list` that
+concat input fusion takes builds one list as before, and a Document artifact copies, as today. Values are not changed
+after they are published, and a result that holds the same node twice already occurs when the memo answers two calls with
+one value. A caller can see that `x` is shared, by comparing two handles: an action that takes one list twice gives one
+node in both places, where copies are two. The specification leaves this open for equal lists that actions make
+([Identity](../../../spec/runtime/nodes.md#identity)).
 
 **Units.** Both parts keep every event that the plain evaluation counts: `map` counts the elements it visits and
 builds, the concatenation counts its items, and `hull` counts the elements of the list it makes. The counts are taken
@@ -519,7 +524,7 @@ The obligations, each with the test that proves it:
   information, used in a Document, held over a later repetition of the same rule, under a failure after the loop, under
   a `#recover` inside the loop, and in a left-recursive rule; and concatenations of one list that is empty, nil, a
   tuple and a list; a list `x` of scalar elements, a list with a leading and one with a trailing delimiter in its
-  rule's match, and an `x` that is a rule's value, each of which must be copied; a stream grammar whose start rule's
+  rule's match, and an `x` that is a rule's value, each of which must make a list node of its own; a stream grammar whose start rule's
   action concatenates its `#stream` capture, parsed as a stream and as a whole input; and every case again with
   `concat-fusion` off. Each compared on and off and with the closure engine.
 - **Corpus.** Every corpus grammar and input, `Parse` with and without source information, compared on and off by

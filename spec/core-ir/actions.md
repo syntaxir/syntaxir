@@ -73,6 +73,10 @@ and its elements admit no `int`, `string`, `bool` or `nil` (`ElemsNoScalar` of t
 one that covers its elements, which the copy would have too. For an empty list or nil, the call makes the empty list,
 whose range is where the action begins.
 
+Every other call `concat(x)` of one argument has **the elements of its argument**: its value is a list of its own, since
+its range may differ from that of `x` and `x` may be a tuple, but it has the elements of `x` in their order. Nothing
+changes the elements of a list or a tuple once it is made, so a target may keep one copy of them for both.
+
 ## Identity and Origin
 
 Each action expression of a module has an ID, numbered apart from the IDs of the nodes: an action expression that a

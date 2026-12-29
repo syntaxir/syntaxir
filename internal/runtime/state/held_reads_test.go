@@ -18,6 +18,10 @@ func TestReadsElems(t *testing.T) {
 		{"returned after its elements were read", []ActionInstr{capture, {Op: TItems, Dst: 0, A: 0}, {Op: TRet, A: 0}}, false},
 		{"pushed", []ActionInstr{capture, {Op: TPush, A: 0}, {Op: TRet, A: 1}}, false},
 		{"pushed at a target", []ActionInstr{capture, {Op: TJump, Dst: 3}, {Op: TRet, A: 1}, {Op: TPush, A: 0}, {Op: TRet, A: 1}}, false},
+		{"elements kept", []ActionInstr{capture, {Op: TItems, Dst: 0, A: 0}, {Op: TShare, Dst: 1, A: 0}, {Op: TRet, A: 1}}, false},
+		{"elements copied", []ActionInstr{capture, {Op: TItems, Dst: 0, A: 0}, {Op: TCopy, Dst: 1, A: 0}, {Op: TRet, A: 1}}, true},
+		{"elements kept from another register", []ActionInstr{capture, {Op: TItems, Dst: 0, A: 0}, {Op: TMoveS, Dst: 1, A: 0}, {Op: TShare, Dst: 1, A: 1}, {Op: TRet, A: 1}}, false},
+		{"other elements kept", []ActionInstr{capture, {Op: TItems, Dst: 0, A: 0}, {Op: TItems, Dst: 0, A: 1}, {Op: TShare, Dst: 1, A: 0}, {Op: TRet, A: 1}}, true},
 		{"another capture returned", []ActionInstr{capture, {Op: TCap, Dst: 0, A: 0}, {Op: TRet, A: 0}}, true},
 	} {
 		if got := (&ActionProgram{Code: c.code}).ReadsElems(1); got != c.want {
