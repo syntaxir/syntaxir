@@ -22430,8 +22430,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    are at most those of a parse from scratch, which is not expected to hold on a
    left-recursion cycle with nested growths until an entry records the leaders
    that its evaluation called
-   ([Nested growths](documents.md#example-nested-growths)), and which the argument after
-   Lemma 12 leaves unproved elsewhere because the memo entries that a parse stores, the
+   ([Nested growths](documents.md#example-nested-growths)), nor where walks with and
+   without values use the records of one run site, by the grammar that the argument after
+   Lemma 12 gives, and which that argument leaves unproved elsewhere because the memo entries that a parse stores, the
    evaluations of a key that it keeps and the records and walks of its run
    sites differ between the two parses; count the resumed iterations and the
    publication of reused errors, which the units do not count; remove the work that the capacity left
