@@ -32,8 +32,8 @@ Consequences, all of which can be read off the numbers in the next section:
 - **Positional values block shifting.** A node's `Start` and `End` can be moved, but a position stored in an `int`
   field (`.Start`, `.End` in an action or predicate) cannot. The rules that use them, and the rules that call those
   rules, are re-evaluated whenever they lie after an edit.
-- **Recovery has a memo of its own.** An invalid text is parsed twice, [without recovery and then with
-  it](recovery.md#when-recovery-runs), each run with its own entries. What follows applies to each.
+- **Recovery has a memo of its own.** An invalid text is parsed in two passes, the [strict pass and the recovery
+  pass](recovery.md#when-recovery-runs), each with its own entries. What follows applies to each.
 - **Recovered errors block shifting.** An entry that contains a recovered error is dropped when it lies after the edit,
   because the error message contains its position. It is one entry per bad line.
 - **Variables are fine.** Rules that read [variables](../../spec/language/predicates.md#interaction-with-memoization) are memoized

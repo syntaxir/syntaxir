@@ -525,7 +525,8 @@ A parser of a grammar that marks literals with [`#missing`](../../spec/language/
 they are absent when a parse sets a positive `missingTokens` in its options, as `WithMissingTokens` does in Go: each
 insertion is a recovered error in `SyntaxErrors`, the tree holds a missing node whose JSON form has `expected`, and
 typed values hold a `Missing`. Zero, the default, inserts nothing. The limit counts the insertions of abandoned
-alternatives too, and a parse that needs more returns the syntax error of the parse without recovery and no tree. `recognize`, the streams
+alternatives too, and a parse that needs more returns the syntax error of the [strict
+pass](recovery.md#when-recovery-runs) and no tree. `recognize`, the streams
 and the parses of a Document insert alike; a Document takes the limit when it is created, and a stream has one limit
 for the whole stream. The results, errors and compute units are those of the engine. A positive limit for a grammar
 without `#missing` is an error. See [Inserting a Missing Literal](recovery.md#inserting-a-missing-literal) for how insertion chooses its tokens.

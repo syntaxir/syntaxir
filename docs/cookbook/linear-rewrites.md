@@ -121,7 +121,7 @@ rule s = [a]+
 ```
 
 A recovery runs only for an input that is invalid without it, so the input here is `a` repeated `n` times and then `x`.
-In the recovery run, each `x` fails at `y`, skips the rest of the run of `a`, then fails at `"c"`, and the recovery is
+In the [recovery pass](../guide/recovery.md#when-recovery-runs), each `x` fails at `y`, skips the rest of the run of `a`, then fails at `"c"`, and the recovery is
 abandoned; the next iteration starts one character later and walks the run again. Write the repetition in the skip
 expression:
 
@@ -141,7 +141,7 @@ rule y = "b"
 | `skip-fast.sxir` | 1,005 | 2,005 | 4,005 |
 
 **What changes.** Nothing: the skip matches the same text, so the tree, the errors and the extent of the recovery
-are the same, and so is the error of an input that the recovery run cannot repair. The linter reports polynomial (n^2) for `skip.sxir` and linear for `skip-fast.sxir`. The repetition must have
+are the same, and so is the error of an input that the recovery pass cannot repair. The linter reports polynomial (n^2) for `skip.sxir` and linear for `skip-fast.sxir`. The repetition must have
 no upper bound and no `#cut` that applies to the repetition, and neither it nor the rules it calls may read a variable or contain a `#recover`. The
 linter counts the skip as linear only when it calls no rule and has no predicate, and each iteration of its
 repetition examines at most a constant amount of the input, as a character class does.

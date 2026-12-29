@@ -266,10 +266,11 @@ Go type `value.Node`, traversal, and the text and JSON renderings are defined in
 
 **Recovery** is the insertion of [`#missing`](../language/pragmas.md#missing)
 tokens and the [`#recover`](../language/pragmas.md#recover) of a failed
-expression. It acts only on inputs that the strict parse rejects: an input that
-parses with both off parses with recovery on to the same value, with no
-diagnostics, no insertions and the same [compute units](#compute-units). An input
-that the strict parse rejects never gets a result without a diagnostic.
+expression. It acts only on inputs that the [strict pass](#strict-pass)
+rejects: an input that parses with both off parses with recovery on to the same
+value, with no diagnostics, no insertions and the same [compute
+units](#compute-units). An input that the strict pass rejects never gets a
+result without a diagnostic.
 
 A parse with recovery enabled runs the **strict pass**, the parse with recovery
 off, and runs the **recovery pass**, the parse with recovery on, only when the

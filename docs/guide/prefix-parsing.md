@@ -99,8 +99,7 @@ input without recovery, so a fragment that matches is returned as it is. With `W
 insertion of a `#missing` literal is a recovered error in the same way, and the
 consumption fields stop before it, since an insertion consumes no input. A
 failure after an earlier recovery still returns a zero result, and so does a
-parse that exhausts the missing-token limit, with the error of the parse without
-recovery. No speculative endpoint is exposed on
+parse that exhausts the missing-token limit, with the error of the [strict pass](recovery.md#when-recovery-runs). No speculative endpoint is exposed on
 failure. A zero result by itself cannot distinguish failure from a successful
 zero-width rule returning nil; use the error.
 
