@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -55,10 +54,7 @@ func testGeneratedCheckpointsEveryStartRule(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := goCommand(t)
 	want := engineStreamStartResults(t)
 	for _, m := range streamStartMismatches(generatedStreamStartResults(t, goBin), want) {
 		t.Error(m)

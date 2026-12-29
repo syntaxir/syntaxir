@@ -1,9 +1,6 @@
 package print_test
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -90,10 +87,7 @@ func TestGeneratedStrictHandoff(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := goCommand(t)
 	for _, m := range generatedPassMismatches(t, goBin, codegentest.LibCopy(), handoffCases()) {
 		t.Error(m)
 	}
@@ -132,10 +126,7 @@ func TestGeneratedStreamStrictHandoff(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := goCommand(t)
 	cases := handoffStreamCases()
 	for _, m := range generatedStreamInsertionMismatches(t, goBin, codegentest.LibCopy(), cases) {
 		t.Error(m)
@@ -185,10 +176,7 @@ func TestGeneratedHandoffCountedOnce(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := goCommand(t)
 	twice := libWith(t, "counted twice", map[string][2]string{
 		"stream_checkpoint.go": {"\tif ck.holdsValues() && !c.sharedValues {\n", "\tif ck.holdsValues() {\n"},
 	})
