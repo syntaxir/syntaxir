@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -8,7 +8,9 @@ on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
 transfers the bound to the grammar as written: on every input, the parse of the
 written grammar costs at most a constant times the parse of its view, in the
 units of [Cost](../runtime/parsing.md#cost) and in the compute units of each
-backend (the theorem). It covers every rewrite that the view applies, N1 to N6
+backend (the theorem). Where the grammar has left recursion, the parse of the
+view is read as one that answers nothing in the contexts of growths
+([Setting](#setting)), which the Linear Cost proof bounds too. It covers every rewrite that the view applies, N1 to N6
 and N8 to N12 of [Normalization](grammar-laws.md#normalization); N7 and N13 are
 off for the classifier.
 
@@ -80,6 +82,25 @@ the memo answers it. The own cost of a call includes the evaluation of the body 
 a rule that is not memoized, since that body is evaluated at every call. The own
 cost of a growth run is the sum of the own costs of its steps and of its
 evaluations in context. A body evaluation costs at least 1.
+
+**Contexts of growths.** What a growth run evaluates depends on the calls made
+before it: in the context of a growth, a parse can answer a call from the memo
+or from a result that it keeps there, and take a step that an earlier growth
+took ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). So
+the theorem compares with parses that do neither. Let $G_i^\circ$ be the parse
+of $G_i$ from scratch, with the decisions of $G$ as above, that **answers
+nothing in contexts** (*Reuse in a context* in
+[Lemma 5](linear-cost.md#lemma-5-growth) of the Linear Cost proof): it evaluates
+every call in a context of growths that no growing result answers, takes no step
+from an earlier growth and no run of steps at once, and stores no result of an
+evaluation in a context. Outside every context it stores and answers as the
+parse of $G_i$ does. Let $V^\circ$ be $G_m^\circ$, $C^\circ_V$ its cost and
+$S^\circ_V$ its scan cost as in the [Scope](#scope). These parses compare no
+two growing results. Where $G$ has no left recursion there is no context, so
+$V^\circ$ is the parse of $V$ and $C^\circ_V$ is $C_V$. Where it has, $V^\circ$
+can cost more than the parse of $V$, which may answer in contexts, and no
+backend makes it; the Linear Cost theorem bounds it all the same, since that
+theorem holds whatever a parse answers in contexts.
 
 ## Rewrites That Change Values
 
@@ -175,7 +196,7 @@ of its [Setting](linear-cost.md#setting), and without them `ws = [ ]*` in
 `e = "(" e? (ws ")")?` costs about $n^2$ on `(` n times followed by n spaces.
 So the theorem below leaves out the **scan cost** of each parse, the own cost
 of the body evaluations of the calls of the leaf rules, $S_G$ in the parse of
-$G$ and $S_V$ in that of $V$, counted without records and entries, and bounds
+$G$ and $S^\circ_V$ in $V^\circ$, counted without records and entries, and bounds
 the rest. [Lemma 5](#lemma-5-leaf-rules) bounds the cost $S^R_G$ of those
 evaluations as the parse of $G$ makes them, with its records and entries.
 
@@ -187,8 +208,8 @@ as written, does not treat it as scan-only. Such a rule is no leaf rule. The
 conditions read "calls no rule" of the grammar as written
 ([Cost View](../runtime/parsing.md#cost-view)), so a call of it that the memo
 does not answer is neither shared nor cheap, and the Linear Cost theorem bounds
-its evaluations in the parse of $V$ as those of a rule that calls a rule: they
-are in $C_V - S_V$, and the theorem below bounds those of $G$ by them. No
+its evaluations in $V^\circ$ as those of a rule that calls a rule: they
+are in $C^\circ_V - S^\circ_V$, and the theorem below bounds those of $G$ by them. No
 rewrite adds a call, a variable, a recovery, an Operators Rule or a stream, so a
 leaf rule calls no rule in any $G_i$.
 
@@ -539,13 +560,17 @@ evaluation again costs at most the evaluation of $e'$ that it repeats, which by
 Lemma 2 evaluates the occurrence nowhere in its own cost, so it lies in $X$ and
 costs the same in $G_i$ and $G_{i+1}$. So
 $$\mathrm{own}_{G_i} \le a_\rho X + b_\rho M_e (1 + I) + c_i \sum_N \mathrm{own}_{G_{i+1}}(N) \le c_i \cdot \mathrm{own}_{G_{i+1}}.$$
-A growth run is a sum of body evaluations, so the bound holds for it too.
-$\square$
+The bound holds as well for a growth run that $G_i^\circ$ and $G_{i+1}^\circ$ start
+with one key. It is a sum of body evaluations, its steps and its evaluations in
+context, and the two make the same ones in the same states: no call in a context
+is answered in either, but by a growing result, and what $G_i$ evaluates and
+$G_{i+1}$ does not is of the kind of Lemma 2, which calls no rule of a cycle
+outside the keyed evaluations that it starts. $\square$
 
 ## Lemma 4 (Calls)
 
 Every call that the parse of $G$ makes has the key, and is in the context of
-growths, of a call that the parse of $V$ makes.
+growths, of a call that $V^\circ$ makes.
 
 *Proof.* Let $\mathcal{R}_i$ be the reference parse of $G_i$, which evaluates
 every call ([Memoization](memoization.md#setting)). By Lemmas 1 and 3 and the
@@ -563,15 +588,22 @@ among those of $\mathcal{R}_m$. A memoized parse evaluates the same expressions 
 the same states as its reference parse, less those inside the calls that the
 memo answers (the reference-parse argument of
 [Lemma 15](linear-cost.md#lemma-15-regions)); a call that the memo answers has the
-key of the call whose evaluation stored the entry, which made the same calls.
-$\square$
+key of the call whose evaluation stored the entry, which made the same calls. In
+$V^\circ$ such a call $y$ and the call whose evaluation stored the entry are both
+outside every context of growths. A growth open when $y$ starts is at the
+position of $y$ or before it, so it can form the context of a call inside $y$
+only at the position of $y$; but then the rule of $y$, which a step of that growth
+reaches there, calls a rule of its cycle there, so it is on the cycle, and $y$ is
+in that context. So the calls inside $y$ have the contexts
+of the calls inside that evaluation. $\square$
 
-**Keys of the view.** In the parse of $V$ from scratch, the first call with a key
+**Keys of the view.** In $V^\circ$, the first call with a key
 of a memoized rule outside every context of growths finds no entry under its key,
-so it is evaluated: for a rule on no cycle and for a member that is not a leader
+since no evaluation in a context stores one, so it is evaluated: for a rule on
+no cycle and for a member that is not a leader
 it is a keyed evaluation, and for a leader it starts a growth run. So every key of
 a keyed evaluation or a growth run of the parse of $G$ is the key of at least one
-keyed evaluation or growth run of the parse of $V$, of the same kind, since the
+keyed evaluation or growth run of $V^\circ$, of the same kind, since the
 memoized rules and the leaders are those of $G$.
 
 ## Lemma 5 (Leaf Rules)
@@ -669,20 +701,20 @@ The theorem below holds in that reading too, with the same $A$: the steps that
 $G_i$ makes and $G_{i+1}$ does not are evaluations again of expressions that
 $G_{i+1}$ evaluates in the same states, which make the same steps, or a number of
 steps that no length of a value enters. The Linear Cost theorem in that reading
-bounds $C_V - S_V$, and so $N_G$, by a constant times $K \hat{n}$ under its
+bounds $C^\circ_V - S^\circ_V$, and so $N_G$, by a constant times $K \hat{n}$ under its
 hypotheses: only the local cost and the work on values and keys bring the factor
 $L + 1$ into its bound. So $S^R_G$ keeps the form $K (L + 1) \hat{n}$ of that
 theorem.
 
-The Linear Cost theorem bounds $C_V - S_V$ although a rewrite can leave the body
-of a scan-only rule in a form that has no scan site. Let a parse of $V$ keep a
+The Linear Cost theorem bounds $C^\circ_V - S^\circ_V$ although a rewrite can leave the body
+of a scan-only rule in a form that has no scan site. Let $V^\circ$ also keep a
 threshold entry for each long evaluation of each leaf rule, the scan-only rules
 included. No implementation is such a parse, and the argument needs only that
 there is one: by the [Memoization](memoization.md#consequences) proof its entries
 are sound and change no key of a call, and they give (R4) and (R4′) for the leaf
 rules, whatever their bodies in $V$ are. So the theorem bounds its cost, and the
-part of it outside the evaluations of the leaf rules is that of the parse of $V$
-above.
+part of it outside the evaluations of the leaf rules is that of $V^\circ$
+as defined above.
 
 Lemma 5 needs the starts of $V$, not only (R4): each start of
 `ws = [ ]*` on n spaces is cheap when it is called again, and a
@@ -692,11 +724,12 @@ no other position.
 
 ## Theorem (Cost View)
 
-For every input, a parse of $G$ in the scope above and the parse of $V$ from
-scratch satisfy
-$$C'_G - S_G \le 3A \cdot (C_V - S_V), \qquad A = \prod_{i < m} c_i = \prod_{i < m} \big(a_{\rho_i} + b_{\rho_i} M_{e_i}\big),$$
+For every input, a parse of $G$ in the scope above satisfies
+$$C'_G - S_G \le 3A \cdot (C^\circ_V - S^\circ_V), \qquad A = \prod_{i < m} c_i = \prod_{i < m} \big(a_{\rho_i} + b_{\rho_i} M_{e_i}\big),$$
 where $\rho_i$ and $e_i$ are the rewrite and the occurrence of step $i$. $A$
-depends only on $G$. In the compute units of each backend $b$,
+depends only on $G$. For a parse of a Document, $C'_G$ is read less the lookups
+and stores of the rules that only a Document memoizes, as *Documents* in the
+proof states. In the compute units of each backend $b$,
 $$U'_b(G) \le 3A\,u_b \cdot U_b(V) + u_b S^R_G,$$
 where $U_b(G)$ is the units that $b$ charges for the parse of $G$, $U'_b(G)$ is
 $U_b(G)$ less the units that it charges for the values that actions build from
@@ -705,19 +738,20 @@ one unit of the cost, counting the steps that records add as the scope does, a
 constant of the grammar and the backend.
 
 $U_b(V)$ is a definition, not a quantity that a backend measures: the units that
-$b$ would charge for the parse of $V$, with the rule bodies of $V$ and the
+$b$ would charge for $V^\circ$, with the rule bodies of $V$ and the
 memoized and transient rules, left-recursion leaders and run sites of $G$, and
 with every walk of a skip run, a run site or a scan site charged as a walk
 without records, as the cost counts it. No
 backend runs that parse, since a parser never runs the view
 ([Cost View](../runtime/parsing.md#cost-view)), and a compilation of $V$ would
 decide those for $V$.
-The proof uses only that $U_b(V) \ge C_V + I_b$, with $I_b$ as below, which holds
+The proof uses only that $U_b(V) \ge C^\circ_V + I_b$, with $I_b$ as below, which holds
 because, without records, $b$ charges at least one unit for each unit of the
 cost of a parse. A measurement approximates $U_b(V)$ by compiling $V$ as a grammar of its own, as
 the [measured controls](#measured-controls) do. Where the compiler decides the
-same memoized and transient rules, leaders and run sites for $V$ as for $G$, the
-parse of the compiled $V$ is the parse of $V$ and the measurement is $U_b(V)$;
+same memoized and transient rules, leaders and run sites for $V$ as for $G$, and
+the grammar has no left recursion, the
+parse of the compiled $V$ is $V^\circ$ and the measurement is $U_b(V)$;
 where it decides otherwise, the measurement can differ from $U_b(V)$ in either
 direction, and so can the records that the measured parse uses, which leave
 out the charges of the walks they skip; the measured ratio is evidence, not a
@@ -726,19 +760,27 @@ check of the bound.
 *Proof.* Every unit of $C'_G - S_G$ is in the own cost of exactly one keyed
 evaluation, growth run, or of the evaluation of the start rule where the parse
 begins, outside the body evaluations of the calls of the leaf rules, which
-the rest of the proof leaves out of every own cost in both parses: a call of
+the rest of the proof leaves out of every own cost in every parse: a call of
 such a rule costs a constant in its caller, as any call does, and the
-rewrites of its body change only $S_G$ and $S_V$. The
+rewrites of its body change only $S_G$ and $S^\circ_V$. The
 own cost of a keyed evaluation is a function of its key: by (F1) the evaluations
 with one key make the same steps outside the keyed evaluations and growth runs
 that they start, in either lookahead state by (A1), and each call costs the same
-whether the memo answers it or not. So is the own cost of a growth run: the growth starts in the state of its call
-and evaluates its steps and the calls in its context as that state and the input
-decide, and the evaluations again that $G$ adds inside it call no rule of a
-cycle (Lemma 2), so they change no result of the context. Applying
+whether the memo answers it or not. The own cost of a growth run is a function of
+its key in each $G_i^\circ$: the growth starts in the state of its call, which is
+outside every context, and all its steps and all the calls in its context are
+evaluated, as that state and the input decide. In the parse of $G$ it is not,
+since what the memo and the context answer depends on the calls before. But the
+parse of $G$ evaluates the expressions of the reference parse at the same states,
+less those inside what it answers, so each step and each evaluation in context
+that a growth run of it makes is one, and for distinct ones a distinct one, that
+the growth run of $G^\circ$ with the same key makes. A call that it answers there
+costs what the call costs in $G^\circ$ before its evaluation, and a step that it
+takes from an earlier growth is no evaluation. So the own cost of a growth run in
+the parse of $G$ is at most that of the run of $G^\circ$ with its key. Applying
 *One rewrite in every evaluation* along $G_0, \ldots, G_m$, the own cost in $G$ of
 the keyed evaluation, growth run or start with a key or state is at most $A$
-times the own cost of the one of $V$ with the same key or state.
+times the own cost of the one of $V^\circ$ with the same key or state.
 
 By Lemma 3 of the [Linear Cost](linear-cost.md#lemma-3-body-evaluations) proof,
 which holds for every grammar, the parse of $G$ makes at most three keyed
@@ -747,9 +789,9 @@ two growth runs with one key, one in each lookahead state: a leader is memoized
 at every call, the result of a growth outside every context reads no growth that
 was open when its call started, so it is stored (condition (S) of
 [Memoization](memoization.md#setting)), and an entry stored outside a lookahead
-answers the calls in both states. By *Keys of the view* the parse of $V$
+answers the calls in both states. By *Keys of the view* $V^\circ$
 makes at least one with each such key. The evaluation where the parse begins is
-one in both. Summing gives $C'_G - S_G \le 3A \cdot (C_V - S_V)$.
+one in both. Summing gives $C'_G - S_G \le 3A \cdot (C^\circ_V - S^\circ_V)$.
 
 By [Cost](../runtime/parsing.md#cost), each backend charges at most $u_b$
 units for each unit of the cost of a parse (a call, a character that a terminal
@@ -761,7 +803,7 @@ charges at least one unit for each unit of the cost, which gives the bound on
 $U_b(V)$ above. The units that it charges for the
 input as a whole, before the parse, are the same for $G$ and $V$; call them
 $I_b$. So
-$U'_b(G) \le u_b (C'_G - S_G) + u_b S^R_G + I_b \le 3A\,u_b (C_V - S_V) + u_b S^R_G + I_b \le 3A\,u_b\,U_b(V) + u_b S^R_G$,
+$U'_b(G) \le u_b (C'_G - S_G) + u_b S^R_G + I_b \le 3A\,u_b (C^\circ_V - S^\circ_V) + u_b S^R_G + I_b \le 3A\,u_b\,U_b(V) + u_b S^R_G$,
 the last by the definition of $U_b(V)$.
 
 **Streams.** A stream parse is a parse in which the streaming repetition of the
@@ -789,42 +831,43 @@ which a parse from scratch does not make.
 $P$ also compares examined ranges in contexts of growths, which a parse from
 scratch does not ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)):
 it may evaluate again a call or a step that the parse from scratch takes as
-equal to an earlier result. Let $G^\rho$ and $V^\rho$ be the parses of $G$
-and of $V$ from scratch that compare them as $P$ does, $C^\rho_V$ the cost
-of $V^\rho$, and $S^\rho_V$ its scan cost as in the [Scope](#scope). The proof above uses of the comparison only that a parse makes
-the same one in every growth run, so that the own cost of a growth run is a
-function of its key; it holds of $G^\rho$ and $V^\rho$ as it holds of the
-parses of $G$ and $V$.
+equal to an earlier result. And an entry of an earlier parse can answer in $P$ a
+call that a parse from scratch evaluates, so that what the evaluation would have
+left in a context is not there for the later calls. So a growth run of $P$ can cost
+more than the run of a parse of $G$ from scratch with the same key, by a factor
+that no constant of $G$ bounds. It costs no more than the run of $G^\circ$, which
+takes nothing from a context.
 
 By the [Documents](documents.md#theorem-document-parses-equal-fresh-parses)
 theorem and its proof, $P$ evaluates the expressions of the reference parse of
 $G$ on its text at the same states, less those inside the calls that the memo or
 a carried entry answers and the iterations that a repetition reuses from a
 recorded run. So outside $D$ the keyed evaluation, growth run or start of $P$
-with a key makes the steps of the one of $G^\rho$ with that
-key, by (F1) and (A1), with three differences, each of which only removes cost:
-a call of a rule that both memoize can be answered in one and evaluated in the
-other, and costs the same either way; a call of a rule that only a Document
+with a key makes the steps of the one of $G^\circ$ with that
+key, by (F1) and (A1), with four differences, none of which adds cost:
+a call of a rule that both memoize, outside every context of growths, can be
+answered in one and evaluated in the
+other, and costs the same either way; a call or a step in a context of growths
+can be answered, which leaves out the evaluation that $G^\circ$ makes; a call of a rule that only a Document
 memoizes can be answered by an entry, which leaves out the evaluation of its
 body; and a repetition can resume a recorded run, which leaves out the
 evaluation of the iterations that it reuses, whose operations are Document units
 ([Lemma 12](linear-cost.md#lemma-12-document-units)). So the own cost in $P$
-outside $D$ is at most the own cost in $G^\rho$ with the same key, which
-the proof above bounds by $A$ times that of $V^\rho$.
+outside $D$ is at most the own cost in $G^\circ$ with the same key, which
+the proof above bounds by $A$ times that of $V^\circ$.
 
 The calls of $P$ have the keys of calls of that reference parse, which the proof
-of Lemma 4 gives to $V^\rho$. Lemma 3 of the Linear Cost proof counts
+of Lemma 4 gives to $V^\circ$. Lemma 3 of the Linear Cost proof counts
 the parse itself, and the proof of Lemma 12 applies it to a Document parse: at
 most three keyed evaluations with one key. No leader is memoized only by a
 Document, and a carried entry holds no result that read a
 growing result, so a growth run with a key is started at most once in each
 lookahead state, as above. The count above gives
-$C'_P - D - S_P \le 3A \cdot (C^\rho_V - S^\rho_V)$, with $S_P$ the scan cost of $P$ as in the
+$C'_P - D - S_P \le 3A \cdot (C^\circ_V - S^\circ_V)$, with $S_P$ the scan cost of $P$ as in the
 [Scope](#scope). The bounds of the
 [Linear Cost](linear-cost.md#lemma-5-growth) proof on the view hold in every
 parse, whatever it answers in contexts of growths (*Reuse in a context* in its
-Lemma 5), so they bound $C^\rho_V - S^\rho_V$ as they bound $C_V - S_V$ for the
-parse of $V$ from scratch; neither bounds $S^\rho_V$, which counts the walks of
+Lemma 5), so they bound $C^\circ_V - S^\circ_V$; they do not bound $S^\circ_V$, which counts the walks of
 the leaf rules without records and entries. Let $S^R_P$ be the cost of the
 evaluations of the leaf rules as $P$ makes them, less the same values and walk
 cost as $S^R_G$. [Lemma 5](#lemma-5-leaf-rules) bounds it, apart from the
