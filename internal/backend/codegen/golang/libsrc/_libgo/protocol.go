@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol126 is declared because the library implements protocol version 126. Version 126 splits the memo
+// Protocol131 is declared because the library implements protocol version 131. Version 131 adds the
+// operations of the fast tier of Parse, which hold the position with the number of continuation bytes before it:
+// FinishFastNode, which runs the tier's start function; the memo doors with a value, FastLookupNode and
+// FastStoreNode; FastPeekValid, FastLiteralAt, FastLiteralText and FastMoved; and FastAttach, which attaches captures
+// over a range in positions.
+// Version 126 splits the memo
 // door of the fast tier, so that generated code makes the events that it knows a call to have: FastDoor
 // and FastEvaluate are gone, the generated code counts the call, FastFirst records a first call, and
 // FastLookup looks up a call whose memoization is not deferred. FastSkip takes the place of SkipCall and
@@ -234,7 +239,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol126 = 126
+const Protocol131 = 131
 
 // The node representation of protocol version 122, which value/impl must serve.
 const _ = valueimpl.Protocol122

@@ -1,4 +1,4 @@
-protocol 126
+protocol 131
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const FastFailed untyped int = 2
@@ -61,6 +61,7 @@ func D(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *Data
 func ElemNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 func FastBail()
 func FinishFast(*Parser, func(*Parser, int) (int, bool)) (error, bool)
+func FinishFastNode(*Parser, func(*Parser, int, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int, int, bool)) (syntaxir.dev/sxir/pkg/runtime/value.Node, error, bool)
 func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
 func IterateStream[T any](*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(T) error) error) (*StreamPull[T], error)
 func KindOf(string, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
@@ -203,13 +204,20 @@ method (*Parser) ErrorAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value
 method (*Parser) ExaminedBegin() int
 method (*Parser) ExaminedEnd(int) int
 method (*Parser) Expect(int, ExpID)
+method (*Parser) FastAttach(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []string, int32, int32, bool, ...*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FastFirst(int, int) bool
 method (*Parser) FastHasChar(int, rune, bool) bool
 method (*Parser) FastLiteral([]rune, int, bool) (int, bool)
+method (*Parser) FastLiteralAt([]rune, int, int, bool) (int, int, bool)
+method (*Parser) FastLiteralText(int, int, string) string
 method (*Parser) FastLookup(*Rule) int
+method (*Parser) FastLookupNode(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
+method (*Parser) FastMoved() (int, int)
 method (*Parser) FastPeek(int) (rune, int, bool)
+method (*Parser) FastPeekValid(int) (rune, int, bool)
 method (*Parser) FastSkip(*Rule, int, func(*Parser, int))
 method (*Parser) FastStore(*Rule, int, bool)
+method (*Parser) FastStoreNode(*Rule, int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishBox(any, int32, int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishConvert(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
