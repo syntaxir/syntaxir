@@ -86,13 +86,32 @@ var memoCountOn = true
 // is the mutant that counts one unit for each variable and no byte (TestBudgetKeyWitness).
 var keyBytesOn = true
 
-// deriveBudget returns the bound of the grammar from the start rule, or nil when it is not
-// derived: for a grammar that is not of the class Linear (the other classes depend on what no
-// constant of the grammar gives), or when a count passes what a counter holds.
-func (k *classifier) deriveBudget(c *Complexity) *Budget {
+// writtenBodiesOn says whether the budget counts the events of the rules as the grammar writes them. The
+// variable is a test hook: off is the mutant that counts those of the cost view (TestBudgetWrittenWitness).
+var writtenBodiesOn = true
+
+// budget returns the bound of the grammar from the start rule, or nil when it is not derived: for a
+// grammar that is not of the class Linear (the other classes depend on what no constant of the grammar
+// gives), or when a count passes what a counter holds.
+//
+// The class comes from the cost view, but the events are those of the rules as written, which the parser
+// runs. The view drops work that the parser does: it factors a call that begins several alternatives
+// into one, while the parser makes the call, and counts its key, for every alternative that it tries.
+func (k *classifier) budget(c *Complexity) *Budget {
 	if c.Class != ClassLinear {
 		return nil
 	}
+	if !writtenBodiesOn {
+		return k.deriveBudget(c)
+	}
+	w := newClassifier(k.g, k.facts, k.start, k.control)
+	w.inlineNames, w.siteSwitches = k.inlineNames, k.siteSwitches
+	w.collect()
+	return w.deriveBudget(c)
+}
+
+// deriveBudget derives the bound for the class Linear from the bodies of the rules of k (budget).
+func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	cycleSize := map[int]uint64{}
 	for name, cyc := range k.an.Cycle {
 		if k.reach[name] && k.an.Cyclic[name] {
@@ -263,13 +282,8 @@ func (c keyCharges) call(name string) uint64 {
 // r. A walk whose element binds no variable of the key counts the key when it starts; any other counts it
 // at each lookup, one more than its iterations. The iterations cover each position budgetCover times, and
 // what an enclosing repetition holds counts once more for it, as in bodyEvents. The sites are those that
-// the compiler numbers, so the walk is over the body that the grammar writes, which holds their nodes,
-// and not over that of the cost view.
+// the compiler numbers, whose nodes the body as written holds, and not always that of the cost view.
 func (k *classifier) walkKeyEvents(r *core.Rule, keys keyCharges) uint64 {
-	body, ok := k.writtenBody(r.Name)
-	if !ok {
-		return 0
-	}
 	sites := k.compilerSites()
 	// lookup is the units of the key at each iteration, and walk those of a walk and one cover of its
 	// iterations.
@@ -287,7 +301,7 @@ func (k *classifier) walkKeyEvents(r *core.Rule, keys keyCharges) uint64 {
 		return sat(keys.of(sites.RunKeys[sites.Run[rep]].Vars), lookup(rep))
 	}
 	var total uint64
-	core.Walk(body, func(n core.Node) {
+	core.Walk(r.Body, func(n core.Node) {
 		total = sat(total, walk(n))
 		if rep, ok := n.(*core.Repeat); ok && rep.Max != 1 {
 			inner := lookup(rep)

@@ -66,7 +66,12 @@ one-character input. The second term, 2, is the two events that no position carr
 and the final syntax error of a failed parse (the first and the eighth rows of the table of record 076). The key of the
 entry call counts with it where the start rule is not transient and reads variables (amended 2026-12-29).
 
-`B(r)` is the events of one evaluation of the body of `r`:
+`B(r)` is the events of one evaluation of the body of `r` as the grammar writes it. The class comes from the
+[cost view](../../../spec/runtime/parsing.md#cost-view), but the view drops work that the parser does: it factors the call
+of `a "1" / a "2"` into one, while the parser calls `a`, and counts its key, for each alternative that it tries. The
+rules reached, the call sites of `E(r)` and the charges of the actions are those of the written rules too (amended
+2026-12-29: the record first counted the events of the view, so with enough such alternatives the units of a parse
+passed the bound):
 
 | Part of the body | Events |
 | --- | --- |
@@ -254,7 +259,9 @@ The measured soundness of the bound (below) stays as a test after the switch.
 - The charge of an action has unit tests for each form of the units table, and for a list of a repetition on a
   recursion and a value with no size form. Two witnesses are parsed on the closure and the bytecode backends in both
   position units: the joined text above, and the grammar of the amendment of `E(r)`. The budget bounds each, and the
-  mutant that charges 1 for each action, or that counts two evaluations of a memoized rule, does not.
+  mutant that charges 1 for each action, or that counts two evaluations of a memoized rule, does not. Further witnesses
+  hold a string in the key of a memoized rule, of a left-recursive rule and of a walk, and call one rule at the start of
+  many alternatives; the mutants that count no byte of a key, or the events of the cost view, do not bound them.
 - A long-tier property test derives the budget of random Linear grammars with actions (joins of up to 128 operands,
   lists, `map`, `filter`, `concat`, folds, comparisons and `len`, over a flat list and over nested parentheses whose
   levels hold the lists of the levels below) and of JSON, and checks it against parses of valid and truncated random

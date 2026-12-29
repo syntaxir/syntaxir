@@ -98,8 +98,10 @@ func TestBudgetBindingWitness(t *testing.T) {
 }
 
 // TestBudgetKeyWitness checks the charge of a key that holds a string of 1,000 letters against a parse:
-// the key of a call of a memoized rule, which each item counts for two calls, and the key of a walk of a
-// run site, which each of the walks counts when it starts. The budget bounds the units, and the mutant
+// the key of a call of a memoized rule, which each item counts for each alternative that calls it; the key
+// of a left-recursive rule, which each growth step counts for the call of the rule in its body; and the
+// key of a walk of a run site, which a walk counts when it starts, and at each iteration if its element
+// binds a variable of the key. The budget bounds the units, and the mutant
 // that counts one unit for each variable of a key does not.
 func TestBudgetKeyWitness(t *testing.T) {
 	long := strings.Repeat("a", 1000)
@@ -112,6 +114,14 @@ func TestBudgetKeyWitness(t *testing.T) {
 			strings.Repeat("x2", 500), 2 * 1002 * 500},
 		{"walk key", "var v string = \"" + long + "\"\n@start\nrule main = (r \";\")* $$\nrule r = (\"x\" {v != \"\"})*\n",
 			strings.Repeat("x;", 500), 1001 * 500},
+		{"memo key of twenty alternatives", "var v string = \"" + long + "\"\n@start\nrule main = item* $$\nrule item = " +
+			callsBefore("abcdefghijklmnopqrst") + "\nrule a = {v != \"\"} b\nrule b = \"x\"\n",
+			strings.Repeat("xt", 500), 20 * 1002 * 500},
+		{"left recursion", "var v string = \"" + long + "\"\n@start\nrule main = e $$\nrule e = e \"+\" t / {v != \"\"} t\nrule t = \"x\"\n",
+			"x" + strings.Repeat("+x", 500), 1002 * 500},
+		{"walk key that the element binds", "var v string = \"" + long + "\"\nvar w int = 0\n@start\nrule main = r $$\n" +
+			"rule r = (\"x\" {v != \"\"} {w == 0} {w := 0})*\n",
+			strings.Repeat("x", 1000), 1002 * 1000},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			n := len(c.in)
@@ -127,6 +137,52 @@ func TestBudgetKeyWitness(t *testing.T) {
 			if units <= bound(mb, n) {
 				t.Errorf("the mutant budget %d*n+%d bounds the %d units: the witness does not tell it", mb.PerUnit, mb.Fixed, units)
 			}
+		})
+	}
+}
+
+// callsBefore returns a choice with one alternative for each letter, a call of a and then the letter.
+func callsBefore(letters string) string {
+	var alts []string
+	for _, l := range letters {
+		alts = append(alts, "a \""+string(l)+"\"")
+	}
+	return strings.Join(alts, " / ")
+}
+
+// TestBudgetWrittenWitness checks that the budget counts the events of the rules as written: an item
+// tries its alternatives in order and calls a in each, which the cost view factors into one call. The
+// budget bounds the units, and the mutant that counts the events of the view does not, with a string of
+// 1,000 letters in the key of a and without a string.
+func TestBudgetWrittenWitness(t *testing.T) {
+	for _, c := range []struct {
+		name, decl, letters string
+		least               uint64
+	}{
+		{"string key", "var v string = \"" + strings.Repeat("a", 1000) + "\"\n", "abcdefghijklmnopqrst", 20 * 1002 * 500},
+		{"int key", "var v int = 1\n", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567", 60 * 2 * 500},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			guard := "{v != \"\"}"
+			if strings.HasPrefix(c.decl, "var v int") {
+				guard = "{v != 0}"
+			}
+			src := c.decl + "@start\nrule main = item* $$\nrule item = " + callsBefore(c.letters) + "\nrule a = " + guard + " b\nrule b = \"x\"\n"
+			in := strings.Repeat("x"+c.letters[len(c.letters)-1:], 500)
+			n := len(in)
+			b, units := budgetWitness(t, src, in)
+			if units < c.least {
+				t.Errorf("measured %d units, want at least %d for the calls", units, c.least)
+			}
+			if units > bound(b, n) {
+				t.Errorf("measured %d units over the budget %d*n+%d = %d", units, b.PerUnit, b.Fixed, bound(b, n))
+			}
+			defer complexity.SetWrittenBodies(false)()
+			mb, _ := budgetWitness(t, src, in)
+			if units <= bound(mb, n) {
+				t.Errorf("the mutant budget %d*n+%d bounds the %d units: the witness does not tell it", mb.PerUnit, mb.Fixed, units)
+			}
+			t.Logf("measured %d units; budget %d*n+%d, mutant %d*n+%d", units, b.PerUnit, b.Fixed, mb.PerUnit, mb.Fixed)
 		})
 	}
 }
