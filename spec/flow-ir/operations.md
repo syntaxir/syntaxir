@@ -45,7 +45,7 @@ or a suffix copy, and nothing else.
 | `flow.emitStream` | x value |  |  | Delivers the committed element x (nil for a value-free repetition) to the callback of a stream parse, which has consumed the input up to the position. |
 | `flow.append` | vals vals, x value | vals | `spread` | Returns the list vals with x appended; with Spread, the children of the tuple node x. |
 | `flow.setWhere` |  |  | `chars` | Names the rule whose action runs, for the messages of its errors. |
-| `flow.dropCreated` | c ctx |  |  | Drops the structs made since the context c began. |
+| `flow.dropCreated` | c ctx |  |  | Drops the values made since the context c began. |
 | `flow.unfresh` | x value |  |  | Marks the node x, if x is one, as no longer owned by its maker. |
 | `flow.reset` | m mark |  |  | Returns to the parser state of the mark m: the position and the parts that flow.markState named. Undoing the captures written after m charges nothing, as the composition reset does ([Compositions](../exec-ir/compositions.md)). |
 | `flow.setCapture` | x value |  | `slot` | Sets the capture slot of the current frame to x. |

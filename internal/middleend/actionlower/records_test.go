@@ -12,7 +12,8 @@ import (
 
 // TestRecords pins which actions may record a value besides the struct that is their result: those that
 // make another struct or read a field, whose zero value may be a struct, and not those that read only
-// captures. A read of a position may record: a struct may declare a field of that name.
+// captures. A read of a position may record: a struct may declare a field of that name. A conversion to a named
+// node type records nothing itself, since its value is a node and no struct: it counts by its operand.
 func TestRecords(t *testing.T) {
 	for _, c := range []struct {
 		action string
@@ -32,9 +33,12 @@ func TestRecords(t *testing.T) {
 		{`$y.End`, true},
 		{`$z.$c`, false},
 		{`Out{N: $y.End - $y.Start}`, true},
+		{`Mark{$k}`, false},
+		{`Mark{$h.W}`, true},
 	} {
-		src := "type In = { N int }\ntype Out = { A In; B In; N int }\nrule main = (x:out y:word z:named) => " + c.action + "\n" +
-			"rule out Out = \"o\" => Out{N: 1}\nrule word = [a-z]+\nrule named = c:word \"!\"\n"
+		src := "type In = { N int }\ntype Out = { A In; B In; N int }\ntype Mark = node[string]\ntype Held = { W node[string] }\n" +
+			"rule main = (x:out y:word z:named h:held k:\"?\") => " + c.action + "\n" +
+			"rule out Out = \"o\" => Out{N: 1}\nrule word = [a-z]+\nrule named = c:word \"!\"\nrule held Held = w:\"-\" => Held{W: $w}\n"
 		g, err := compiletest.Parse(src)
 		if err != nil {
 			t.Fatalf("%s: %v", c.action, err)

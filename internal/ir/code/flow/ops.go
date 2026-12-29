@@ -385,7 +385,7 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 	withImm(op(&code.Op{Name: OpSetWhere, Writes: []string{State},
 		Contract: "Names the rule whose action runs, for the messages of its errors."}), "the rule's name (Chars)", immOf[prim.Chars]())
 	op(&code.Op{Name: OpDropCreated, Params: []code.Param{P("c", ctx)}, Writes: []string{State},
-		Contract: "Drops the structs made since the context c began."})
+		Contract: "Drops the values made since the context c began."})
 	op(&code.Op{Name: OpUnfresh, Params: []code.Param{P("x", value)}, Writes: []string{State},
 		Contract: "Marks the node x, if x is one, as no longer owned by its maker."})
 	op(&code.Op{Name: OpReset, Params: []code.Param{P("m", mark)}, Writes: []string{State, prim.Pos},
