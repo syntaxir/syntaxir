@@ -53,7 +53,8 @@ On reader input, whose texts are copies, the match makes the match cell instead,
 the offsets, so the texts are copied once and in the order of the input.
 
 The generated parser holds the stacks, and the pooled parser keeps them as it keeps its kid stack: cleared, within the
-same bound, and not at all under a finite `Memory` limit. `Memory` counts their capacity.
+same bound, and not at all under a finite `Memory` limit. `Memory` counts each at the most
+elements it has held at once.
 
 **Operators Rules.** The functions of an Operators Rule of its own ([G550](G550-operators-rules-printed-per-rule.md))
 hold the operands in registers of the rule's static type, where every operand line gives a value of that type and every
