@@ -1874,7 +1874,10 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, p *Parser) 
 	if pos >= len(t.slots) {
 		positions := 0
 		if p != nil {
-			pos, positions = p.memoPlace(at), p.memoPositions()
+			positions = p.memoPositions()
+			if t.places(len(t.slots)) {
+				pos = p.memoPlace(at)
+			}
 		}
 		if pos >= len(t.slots) {
 			var added int
