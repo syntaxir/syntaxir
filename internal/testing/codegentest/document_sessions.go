@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,6 +30,9 @@ type DocumentSession struct {
 	Steps []DocumentStep `json:"steps"`
 	// Long marks a case of the long tier.
 	Long bool `json:"-"`
+	// Fresh, if not nil, has the numbers, from 0, of the parses that find no history and so reuse nothing
+	// of an earlier parse; every other parse reuses something. The first parse is one of them.
+	Fresh []int `json:"-"`
 }
 
 // DocumentStep is a step of a DocumentSession: with Parse set, a parse; otherwise Times repetitions
@@ -63,6 +67,54 @@ rule item = num / name
 rule num = [0-9]+ #atomic
 rule name = [a-z]+ #atomic`
 
+// numbersText returns a text of documentListGrammar of n units, for an n that ends an item.
+func numbersText(n int) string {
+	return strings.Repeat("ab,12,", n/6+1)[:n]
+}
+
+// historyDropSessions are the sessions of the edits that drop the history of a Document
+// (spec/runtime/documents.md, Edits): the length from which the rule applies and the share of the text that
+// an edit keeps, on both sides of each boundary, and the longest text since the last drop, which many edits
+// reach and a drop starts again. A text of numbersText has an item of two units at each multiple of three.
+func historyDropSessions() []DocumentSession {
+	one := edit(0, 1, "x") // keeps nearly everything
+	return []DocumentSession{
+		// 1,024 units are a quarter of 4,096 exactly, and 1,023 are less. The new text has 1,024 or 1,025
+		// units in each, so the rule reads what the edit keeps and not the length after it.
+		{Name: "history kept at a quarter", Grammar: documentListGrammar, Text: numbersText(4096), Fresh: []int{0},
+			Steps: []DocumentStep{parse, edit(1024, 4096, "2"), parse, one, parse}},
+		{Name: "history dropped below a quarter", Grammar: documentListGrammar, Text: numbersText(4096), Fresh: []int{0, 1},
+			Steps: []DocumentStep{parse, edit(1023, 4096, "a"), parse, one, parse}},
+		{Name: "history kept below 4,096 units", Grammar: documentListGrammar, Text: numbersText(4094) + "c", Fresh: []int{0},
+			Steps: []DocumentStep{parse, edit(6, 4095, "a"), parse, one, parse}},
+		// 4,099 units need more than 1,024 kept: the quarter is not rounded down.
+		{Name: "history dropped below a quarter that is no integer", Grammar: documentListGrammar, Text: numbersText(4099), Fresh: []int{0, 1},
+			Steps: []DocumentStep{parse, edit(1024, 4099, "2"), parse, one, parse}},
+		// Each deletion keeps most of the text. The one that leaves 500 units of 4,100 drops the history,
+		// and the next ones start from 500.
+		{Name: "history dropped by many deletions", Grammar: documentListGrammar, Text: numbersText(4100), Fresh: []int{0, 6},
+			Steps: []DocumentStep{parse, edit(0, 600, ""), parse, edit(0, 600, ""), parse, edit(0, 600, ""), parse, edit(0, 600, ""), parse,
+				edit(0, 600, ""), parse, edit(0, 600, ""), parse, edit(0, 300, ""), parse, edit(0, 150, ""), parse}},
+		{Name: "history dropped by a whole replacement", Grammar: documentListGrammar, Text: numbersText(4100), Fresh: []int{0, 1, 3},
+			Steps: []DocumentStep{parse, edit(0, 4100, "q,"+numbersText(4100)), parse, one, parse, edit(0, 4102, "a,1"), parse, one, parse}},
+		// The text after the edit counts: 11 units are less than a quarter of it. The second paste, as long
+		// as the text, keeps half.
+		{Name: "history dropped by a large paste", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Fresh: []int{0, 1},
+			Steps: []DocumentStep{parse, edit(5, 5, numbersText(4098)), parse, edit(5, 5, numbersText(4098)), parse, one, parse}},
+		// No parse sees the longest text, which counts still; and the edits after a drop find no history.
+		{Name: "history dropped between parses", Grammar: documentListGrammar, Text: numbersText(1100), Fresh: []int{0, 1},
+			Steps: []DocumentStep{parse, edit(0, 0, numbersText(3000)), edit(0, 3000, ""), edit(0, 600, ""), one, one, parse, one, parse}},
+		// Inserting the new text before the old one is deleted keeps half of the units at the deletion.
+		{Name: "history kept by a replacement in two edits", Grammar: documentListGrammar, Text: numbersText(4100), Fresh: []int{0},
+			Steps: []DocumentStep{parse, edit(0, 0, numbersText(4098)), parse, edit(4097, 8198, ""), parse}},
+		// The unit is that of the Document: 2,100 characters of two bytes are 4,200 units.
+		{Name: "history dropped in bytes", Grammar: strings.ReplaceAll(documentListGrammar, "[a-z]", "[a-zé]"), Text: strings.Repeat("é", 2100) + ",1", Bytes: true, Fresh: []int{0, 1},
+			Steps: []DocumentStep{parse, edit(0, 4196, ""), parse, edit(0, 2, "é"), parse}},
+		{Name: "history kept in code points", Grammar: strings.ReplaceAll(documentListGrammar, "[a-z]", "[a-zé]"), Text: strings.Repeat("é", 2100) + ",1", Fresh: []int{0},
+			Steps: []DocumentStep{parse, edit(0, 2098, ""), parse, edit(0, 1, "é"), parse}},
+	}
+}
+
 // twoShiftsNamed is a grammar whose results k and s share the empty value of w between them.
 const twoShiftsNamed = `type N = node[string]
 @start
@@ -79,8 +131,9 @@ rule w N = t:"" => N{$t}`
 // more than 128 edits behind is evaluated again without the edits being applied, a long repetition
 // resumes its run (Reuse Model), and a log of 65,536 edits drops the memo. Others reuse values that an
 // edit moved where their nodes are shared: a node reached at two distances, a capture held twice and
-// a growth over moved results. The last are those of ScanExaminedForms.
-var DocumentSessions = append([]DocumentSession{
+// a growth over moved results. Then come those of the edits that drop the history (historyDropSessions) and
+// those of ScanExaminedForms.
+var DocumentSessions = slices.Concat([]DocumentSession{
 	{Name: "moves", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(3, 4, "45"), parse, edit(0, 1, ""), parse, edit(6, 6, "zz,"), parse}},
 	{Name: "moves bytes", Grammar: strings.ReplaceAll(documentListGrammar, "[a-z]", "[a-zé]"), Text: "é,12,bc,3,d", Bytes: true,
@@ -191,7 +244,7 @@ rule w W = t:"" => W{N: $t}`, Text: "ab",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(0, 0, "x"), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
-}, scanExaminedSessions()...)
+}, historyDropSessions(), scanExaminedSessions())
 
 // scanExaminedSessions are the sessions of ScanExaminedForms: the edits make the first alternative of
 // r match the whole text, and fail again.

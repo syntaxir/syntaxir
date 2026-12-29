@@ -258,6 +258,16 @@ after them all.`})
 // that up for the bound.
 const PendingEditLimit = 128
 
+// HistoryDropMin and HistoryDropFactor decide when an edit drops the history of a Document (historyDrops):
+// the longest text since the last drop has at least HistoryDropMin units, and the edit keeps less than one
+// HistoryDropFactor-th of that many. The units inserted and deleted since the last drop then pay for the parse from
+// scratch that follows, and what a Document keeps is bounded by its current text. Below HistoryDropMin units
+// a whole history is small, and the reuse in short texts, whose edits often replace much of them, stays.
+const (
+	HistoryDropMin    = 4096
+	HistoryDropFactor = 4
+)
+
 // MinRecordedRun is the number of elements below which a Document records no run of a repetition
 // (run.minimum): a short repetition costs little to run again. Every backend records the same runs, so
 // that each reuses the same elements.

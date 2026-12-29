@@ -301,8 +301,9 @@ Keep these in mind:
 
 - Positions are in code points (default) or bytes, never UTF-16 units. An editor protocol that counts UTF-16 units needs
   a conversion, or a `Document` in `Bytes` mode with its own mapping.
-- The whole text and memo table are in memory. The engine can discard reuse history with `ResetHistory`; generated
-  Go's Node Document has no reset method.
+- The whole text and memo table are in memory. A document drops its reuse history itself when an
+  edit leaves little of a long text ([Managing Reuse History](incremental.md#managing-reuse-history)). The engine can also
+  discard it with `ResetHistory`; generated Go's Node Document has no reset method.
 - `Parse` returns a complete tree each time. The engine Document can report conservative changes through
   [opt-in notifications](document-changes.md); generated Go's Node Document has no change-notification API.
 - The engine Document is unavailable with `Recognize` or [streams](streaming.md). Generated Go offers the

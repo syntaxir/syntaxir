@@ -41,6 +41,7 @@ type Document struct {
 	in       state.Input // current text (fully loaded)
 	memo     *state.MemoTable
 	stats    runtime.ParseStats
+	longest  int             // the length of the longest text since the history was last dropped (state.HistoryDrops)
 	edits    []state.DocEdit // all edits so far, which memo entries apply when they are looked up
 	runs     map[state.RunKey]*state.RunRecord
 	runGen   uint32             // edit generation of runs; unchanged parses keep this map
@@ -72,7 +73,7 @@ type Runner interface {
 // New returns a Document that parses the text in from the rule start
 // with runner on backend back. o holds the construction options.
 func New(runner Runner, start string, back state.Backend, o state.ParseOptions, in state.Input) *Document {
-	return &Document{identity: new(documentIdentity), sequence: 1, runner: runner, start: start, back: back, defaults: o, in: in, memo: state.NewMemoTable()}
+	return &Document{identity: new(documentIdentity), sequence: 1, runner: runner, start: start, back: back, defaults: o, in: in, longest: in.Loaded(), memo: state.NewMemoTable()}
 }
 
 // maxEdits bounds the edit log: when it is full, the memo is dropped and the log restarts. It is a
@@ -328,7 +329,8 @@ func (d *Document) Edit(start, end int, text string) error {
 		d.in.Pieces = state.NewDocumentPieces(d.in.Text(0, d.in.Loaded()), d.in.Unit)
 		d.in.In, d.in.Bs, d.in.Src, d.in.Offs, d.in.SrcOK = nil, nil, "", nil, false
 	}
-	if len(d.edits) == maxEdits {
+	d.longest = max(d.longest, d.in.Loaded())
+	if len(d.edits) == maxEdits || state.HistoryDrops(n-(end-start), d.longest) {
 		d.dropHistory()
 		return nil
 	}

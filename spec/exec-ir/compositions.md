@@ -98,11 +98,12 @@ The loop of an Operators Rule: the longest operator match, binding levels, prefi
 
 ## Documents
 
-The application of the edits of a Document to a memo entry when a lookup finds it.
+The edits of a Document: which one drops its history, and their application to a memo entry when a lookup finds it.
 
 | Declaration | Meaning |
 |:--|:--|
 | `func memoAdvance(e Entry, log EditLog) bool [document, budget]` | Applies to the memo entry e the edits of log it does not account for yet, and reports whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one that examined only input after it moves by the edit's change in length, unless it is pinned or holds recovered errors, and any other is invalid. An entry that lags behind more than 128 edits is invalid. A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse, when no edit is pending, and a lookup applies edits only to an entry of an earlier parse. |
+| `func historyDrops(kept int, longest int) bool [document]` | Reports whether an edit of a Document drops everything that the Document keeps of its earlier parses: kept is the number of units of the text before the edit that the edit keeps, and longest the length of the longest text since the history was last dropped, the text after the edit included. It does when longest is at least 4,096 and kept is less than a quarter of it ([Edits](../runtime/documents.md#edits)). |
 
 ## Repetition Runs
 
@@ -223,6 +224,7 @@ row includes what its backends print into packages of their own.
 | activationBegin |  |  | `[missing, units]` |  |
 | activationEnd |  |  | `[missing, units]` |  |
 | memoAdvance | `[document, units]` `[document]` |  | `[document, units]` `[document]` | `[document]` |
+| historyDrops | `[document]` |  | `[document]` | `[document]` |
 | runStart | `[document, units]` |  | `[budget, document]` | `[document, units]` |
 | runMore | `[document, units]` |  | `[budget, document]` | `[document, units]` |
 | runReuse | `[document, units]` |  | `[budget, document]` | `[document, units]` |

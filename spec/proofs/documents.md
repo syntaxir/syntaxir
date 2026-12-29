@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-30
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -11,15 +11,18 @@ of the [memoization proof](memoization.md) to both: the memo entries are sound
 for the current text, and a resumed run records what evaluating its iterations
 records. [Cost of a Document Parse](#cost-of-a-document-parse) then bounds what
 such a parse evaluates again and the work that it does beyond its compute
-units.
+units, and shows that the edits that drop the history pay for the parses from
+scratch that follow them.
 
 ## Setting
 
 A Document has a text $t_k$ after $k$ edits. Edit $k$ replaces the positions
 $[a_k, b_k)$ of $t_{k-1}$ with text of length $b_k - a_k + \delta_k$, so a
 position $i \ge b_k$ of $t_{k-1}$ becomes $i + \delta_k$ in $t_k$. A batch is
-one edit in this sense for the text, and it clears all reuse state
-([Edits](../runtime/documents.md#edits)). Keys, lookahead states, outcomes,
+one edit in this sense for the text, and it clears all reuse state, as an edit
+that drops the history does
+([Edits](../runtime/documents.md#edits)). A parse with no reuse state is one from
+scratch, so a drop at any edit keeps every statement below. Keys, lookahead states, outcomes,
 growths, the parses $\mathcal{R}$ and $\mathcal{M}$, soundness and the
 scope and assumptions are as in the [memoization proof](memoization.md#setting),
 on the text at hand, outside the missing-token mode: a Document with a
@@ -422,8 +425,9 @@ lemmas take as given for the backend:
 (W1) and (W2) are the specification's; that the engine meets them is its
 conformance: it applies the pending edits of an entry and refuses an entry
 that lags, walks, indexes and probes the chains of the memo, shifts reused
-values and resumes recorded runs, keeps the edit log, drops it at 65,536
-edits and clears the reuse state of a parse that does not complete. The
+values and resumes recorded runs, keeps the edit log, drops the
+history at an edit that finds 65,536 edits in the log or keeps less than a quarter
+of a long text, and clears the reuse state of a parse that does not complete. The
 proofs below cite the rules, not the code.
 
 ## Lemma 5 (Calls Evaluated Again)
@@ -432,8 +436,8 @@ Let $P$ be a parse of the Document, and let $\varepsilon$ be an entry of its
 memo at its start, with the key position $p$ and the recorded range $[l, h)$ on
 the text of the parse $P'$ that stored it or last found it. Let
 $e_1, \dots, e_k$ be the edits since $P'$, edit $e_i$ replacing $[a_i, b_i)$ and
-changing the length by $\delta_i$, with no batch, no `ResetHistory`, no drop of
-the log and no parse that did not complete among them, and let $P$ not drop
+changing the length by $\delta_i$, with no batch, no `ResetHistory`, no edit
+that drops the history and no parse that did not complete among them, and let $P$ not drop
 what the Document retains for its memory limit
 ([Parsing](../runtime/documents.md#parsing)). Let $P$ make, outside every
 context of growths, a call whose key is that of $\varepsilon$ with $p$ moved by
@@ -480,10 +484,12 @@ $P$ does not reach. Edits apply to an entry in order, at once or when a lookup
 finds it, with the same result. By the rule on lag in
 [Reuse](../runtime/documents.md#reuse), a lookup treats an entry as absent
 exactly when it lags behind by more than 128 edits, counted from the parse that
-stored it or last found it, which is case 2. The log is dropped only at the edit
-that finds 65,536 edits in it, and the memo only at a batch, `ResetHistory`, a
-parse that does not complete or the memory limit
-([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse),
+stored it or last found it, which is case 2. The log and the memo are dropped
+only at the edit that finds 65,536 edits in the log, at an edit that keeps less
+than a quarter of a long text, at a batch, `ResetHistory`, a parse that does not
+complete or the memory limit
+([Edits](../runtime/documents.md#edits),
+[Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse),
 [Reuse Model](../runtime/documents.md#reuse-model)), which the statement
 excludes. By [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)
 one entry of each key of a rule that an ordinary parse memoizes answers a call,
@@ -708,6 +714,49 @@ missing-token insertion, and at most $c \cdot (U_0 + D + J)$ for that one.
 *Proof.* Lemma 6 under the hypothesis on its three terms gives item 3.
 Substituting the hypotheses, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
 start call, gives item 2. $\square$
+
+## Lemma 8 (Drops of the History)
+
+Let $n_0$ be the length of the text of a Document when its history was last
+dropped, or when the Document was made, and let the edits $1, \dots, j$ since then
+be single edits. Edit $i$ deletes $d_i$ units and inserts $r_i$, and $n_i$ is the
+length of the text after it, so $n_i = n_{i-1} - d_i + r_i$. Let
+$L_j = \max(n_0, \dots, n_j)$ and let $K_j = n_{j-1} - d_j$ be the units that edit
+$j$ keeps. By the rule of [Edits](../runtime/documents.md#edits), edit $j$ drops the
+history when $L_j \ge 4096$ and $4 K_j < L_j$. Then:
+
+1. **An edit that drops the history by this rule is paid for.** It has
+   $\sum_{i \le j} (d_i + r_i) > \tfrac{3}{4} L_j$, and the text after it has
+   $n_j \le L_j$ units.
+2. **The longest text stays near the current one.** After an edit $j$ that does not
+   drop the history, $L_j \le \max(4095, 4 n_j)$.
+
+*Proof.* For 1, $n_j \le L_j$ by definition. If $L_j = n_j$, then
+$r_j = n_j - K_j > \tfrac{3}{4} L_j$. Otherwise $L_j = n_i$ for some $i < j$, and
+the edits $i + 1, \dots, j$ take the text from $n_i$ units to the $K_j$ that are
+left before the insertion of edit $j$, so
+$\sum_{i < k \le j} d_k \ge n_i - K_j > \tfrac{3}{4} L_j$. For 2, an edit that does
+not drop the history has $L_j \le 4095$ or
+$L_j \le 4 K_j \le 4 (K_j + r_j) = 4 n_j$. $\square$
+
+The sums of two drops share no edit, since each starts after the drop before it.
+Let the grammar have [linear cost](linear-cost.md), so that a parse from scratch of
+$n$ units does at most $c \cdot (n + 1)$ work. The first parses after the drops of
+the rule in a session then do at most
+$c \cdot (\tfrac{4}{3} C + d)$ work in all, where $C$ is the number of units that the
+edits of the session inserted and deleted and $d$ the number of those drops, with
+$C > 3072 \, d$: a constant for each changed unit. The parses after such a first parse find its
+entries, as they find those of the first parse of a Document. Edits without a parse
+between them can drop the history several times, and only one parse from scratch
+follows them. For any grammar, linear or not, each of these parses is a parse from
+scratch of its text, so it meets item 2 of the bound by itself. The memory follows from 2:
+what a Document keeps is bounded by the first parse of a text of $L_j$ units
+([Retained Storage](../runtime/documents.md#retained-storage)), and that text has at
+most $\max(4095, 4 n_j)$.
+
+A bound on the sum needs $L_j$, not the length before the edit alone. A text that
+loses a tenth of its units at each edit never loses three quarters in one, and its
+Document would keep the storage of the first text.
 
 ## Open Parts
 

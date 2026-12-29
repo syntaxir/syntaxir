@@ -3,6 +3,7 @@ package common_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -42,6 +43,13 @@ func TestDocumentSessionsAcrossTargets(t *testing.T) {
 					}
 					if eng[i][col] != ts[i][col] {
 						t.Errorf("parse %d: %s: engine %s, TypeScript %s", i, name, eng[i][col], ts[i][col])
+					}
+				}
+			}
+			if c.Fresh != nil {
+				for i, l := range eng {
+					if fresh := l[1] == "0"; fresh != slices.Contains(c.Fresh, i) {
+						t.Errorf("parse %d reuses %s results; the parses without a history are %v", i, l[1], c.Fresh)
 					}
 				}
 			}

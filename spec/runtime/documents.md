@@ -83,6 +83,26 @@ reassemble the original bytes: an invalid byte is one replacement character
 whether it stands alone or belongs to an incomplete or ill-formed sequence, so a
 replacement never joins with the text around it.
 
+An `Edit` that leaves little of a long text also **drops the history**: the memo
+entries, the run records and the edit log. Let K be the number of units of the
+text before the edit that the edit keeps, which is its length less `end - start`,
+and L the length of the longest text that the document has had since its history
+was last dropped, or since it was made, the text after the edit included, both in
+the document's unit. The edit drops the history when L is at least 4,096 and K is
+less than L / 4, exactly and not rounded. After any drop, by this rule or by
+another cause ([Retained Storage](#retained-storage)), L starts again at the
+length of the current text. The rule is the same on every backend. Each `Edit`
+is decided on its own, whether or not a parse lies between it and the one before.
+An `EditBatch` drops the history whatever it replaces, so the rule has nothing to
+decide for it. An edit that is rejected decides nothing and changes no L.
+
+The parse after a drop is a parse from scratch: its result is the one that a
+parse with the history gives, but its nodes are new, also those of the text that
+the edit kept, and its statistics report no reuse of earlier parses. The edits
+since the last drop have then inserted or deleted more than three quarters of L
+units, which pay for that parse
+([Drops of the History](../proofs/documents.md#lemma-8-drops-of-the-history)).
+
 `Edit` and `EditBatch` are outside parse compute limits.
 
 ### Parsing
@@ -142,15 +162,17 @@ for all of it except what the change notifications keep.
 However many edits a document has had, at whatever places, the storage that it
 keeps between two calls is at most a constant times the storage that it would
 keep after the first parse of the longest text that it has had since its history
-was last dropped, plus its edit log. `ResetHistory`, a batch of edits, the edit
+was last dropped, plus its edit log. `ResetHistory`, a batch of edits, an edit
+that keeps less than a quarter of a long text ([Edits](#edits)), the edit
 that finds 65,536 edits in the log
 ([Work of a Document Parse](#work-of-a-document-parse)), the memory limit
 ([Parsing](#parsing)) and the interruption of a parse drop the history, so the
 log holds at most 65,536 edits.
 The constant depends on the grammar and the backend, not on the text or the edits
 (not implemented for nested values and for lists with a common end, see below).
-The bound is in the longest text, not in the current one: after a deletion of most of a long text, a document
-can keep the values of its last parse from scratch until its history is dropped.
+That longest text has fewer than 4,096 units or is at most four times as long as the current text, since
+an edit that would leave it longer drops the history. The bound is therefore one in the current text: a document
+whose text shrinks, in one edit or in many, does not keep the storage of the longer text.
 Results that the caller keeps are outside the bound. Each stays valid and
 unchanged for as long as the caller keeps it. [Change
 notifications](#change-notifications) keep two more things, outside the bound: the
@@ -188,7 +210,7 @@ at places side by side that are not elements of such a list.
 |:--|:--|
 | `doc.Stats()` | `ParseStats` of the last parse. `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
 | `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, read by the owner of the document |
-| `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier keep the positions of their revisions |
+| `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. The caller chooses when to reset; the drops that a document makes itself are listed in [Retained Storage](#retained-storage). Nodes returned earlier keep the positions of their revisions |
 
 `CacheStats` has the fields `LiveMemoEntries` (memo entries linked for reuse),
 `RetiredMemoEntries` (retired entries retained for reuse), `RepetitionElements`
@@ -327,7 +349,8 @@ normative, and the same on every backend:
   ([Reuse Model](#reuse-model));
 - the entries that a lookup treats as absent: one that lags behind by more
   than 128 edits, and every entry after the edit that finds 65,536 edits in the
-  log or after a batch ([Edits](#edits));
+  log, after an edit that keeps less than a quarter of a long text or after a
+  batch ([Edits](#edits));
 - the results that never reach a later parse: those that read the growing
   result of a left recursion, and every result of a parse that does not
   complete;
@@ -560,7 +583,9 @@ treats as absent ([Reuse](#reuse)).
 **Edits.** An edit does no work that a parse counts. A Document keeps a log of the edits since
 its memo was last dropped. The edit that finds 65,536 edits in the log drops the
 memo entries and the run records and empties the log instead of adding to it, so
-a parse finds at most 65,536 pending edits.
+a parse finds at most 65,536 pending edits. An edit that keeps less than a
+quarter of a long text does the same ([Edits](#edits)), and the log then starts
+empty.
 
 **Lookups.** A lookup counts nothing for finding an entry: the call of the rule
 paid for the lookup of its key ([Cost](parsing.md#cost)), whatever the lookup
@@ -817,9 +842,9 @@ position unit, with or without the recording of expectations and with
 missing-token insertion. They are to hold for a parse that completes, for one
 that ends in a syntax error or a run-time error of an action, and for one that
 a cancellation or a limit interrupts, counting the work up to the interruption
-and the clearing of its state. A parse after a batch, after `ResetHistory` or
-after the memory limit drops what the Document retains is a parse from scratch
-with the work of the Document added.
+and the clearing of its state. A parse after a batch, after `ResetHistory`, after
+an edit that drops the history or after the memory limit drops what the Document
+retains is a parse from scratch with the work of the Document added.
 
 Two kinds of work lie outside the bounds. The capture of a `Snapshot` and the
 comparison of change notifications follow the outcome and are proportional to

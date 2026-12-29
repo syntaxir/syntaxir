@@ -1219,7 +1219,9 @@ type documentState struct {
 	// later edit allocates or decodes in proportion to the text. text holds the text that
 	// Document.Text returns while textOK: the text as given, or a copy of buf. ascii is the end of the
 	// ASCII prefix of the text in CodePoints (setASCII).
+	// longest is the length of the longest text since the history was last dropped (historyDrops).
 	length    int
+	longest   int
 	chunks    []docChunk
 	lastChunk int
 	// offsLen counts the offsets of the chunks, which a parse counts with the code points as its

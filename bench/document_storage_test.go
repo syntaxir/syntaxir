@@ -204,9 +204,9 @@ func TestDocumentStorageStaysBounded(t *testing.T) {
 	})
 }
 
-// TestDocumentResetReleasesText deletes most of a large text and drops the history, and checks that the
-// Document then holds little more than a Document that began with the text that is left: neither the buffer
-// of the longer text nor the text as given.
+// TestDocumentResetReleasesText deletes most of a large text, which drops the history by itself, with a call of
+// ResetHistory after it and without one, and checks that the Document then holds little more than a Document that
+// began with the text that is left: neither the buffer of the longer text nor the text as given.
 func TestDocumentResetReleasesText(t *testing.T) {
 	const lines, large, slack = 100, 4 << 20, 1 << 20
 	for _, g := range []docGrammar{docGrammars[0], docGrammars[1], jsonDocGrammar} {
@@ -229,7 +229,7 @@ func TestDocumentResetReleasesText(t *testing.T) {
 		}
 		for _, target := range docTargets(t, &g) {
 			t.Run(g.name+"/"+target.name, func(t *testing.T) {
-				held := func(initial string, edit bool) uint64 {
+				held := func(initial string, edit, reset bool) uint64 {
 					initial = strings.Clone(initial)
 					base := liveHeap()
 					doc, err := target.open(initial)
@@ -242,7 +242,9 @@ func TestDocumentResetReleasesText(t *testing.T) {
 						if err := doc.edit(start, end, small[pre:len(small)-suf]); err != nil {
 							t.Fatal(err)
 						}
-						doc.reset()
+						if reset {
+							doc.reset()
+						}
 						base -= min(base, uint64(len(initial))) // the Document was the last to hold it
 					}
 					if _, err := doc.parse(); err != nil {
@@ -252,10 +254,13 @@ func TestDocumentResetReleasesText(t *testing.T) {
 					runtime.KeepAlive(doc)
 					return h - min(base, h)
 				}
-				fresh, after := held(small, false), held(text, true)
-				t.Logf("a Document of %d bytes holds %d KB, one reduced to them from %d bytes %d KB", len(small), fresh>>10, len(text), after>>10)
-				if after > fresh+slack {
-					t.Errorf("the Document holds %d KB after the drop, one that began with the text %d KB", after>>10, fresh>>10)
+				fresh := held(small, false, false)
+				for _, reset := range []bool{false, true} {
+					after := held(text, true, reset)
+					t.Logf("a Document of %d bytes holds %d KB, one reduced to them from %d bytes %d KB (reset %t)", len(small), fresh>>10, len(text), after>>10, reset)
+					if after > fresh+slack {
+						t.Errorf("the Document holds %d KB after the drop (reset %t), one that began with the text %d KB", after>>10, reset, fresh>>10)
+					}
 				}
 			})
 		}

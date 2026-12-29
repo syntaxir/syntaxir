@@ -5,8 +5,8 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 )
 
-// addDocument adds the composition of the edits that a target applies to a memo entry when a lookup finds
-// it, which with the edit of the entries at the edited positions is its implementation of memo.splice: the
+// addDocument adds the compositions of the edits of a Document: which edit drops its history, and the edits
+// that a target applies to a memo entry when a lookup finds it. The second, with the edit of the entries at the edited positions is its implementation of memo.splice: the
 // engine's and the generated Go library's. The contract of memo.splice decides which entries stay, move and
 // go.
 func addDocument(m *Module) {
@@ -59,4 +59,14 @@ from scratch does not do. The entry changes only if it is still valid, and after
 stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
 first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
 when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.`
+
+	kept, longest := L("kept"), L("longest")
+	drops := m.AddFunc("historyDrops", []Param{P("kept", TInt), P("longest", TInt)}, []Type{TBool}, []string{exec.Document}, func(b *Builder) {
+		// kept < longest/4 in the integers: longest is positive, and the product could pass the width of an int.
+		b.Return(And(Bin(">=", longest, Int(exec.HistoryDropMin)), Bin("<=", kept, Bin("/", Bin("-", longest, Int(1)), Int(exec.HistoryDropFactor)))))
+	})
+	drops.Doc = `historyDrops reports whether an edit of a Document drops everything that the Document keeps of its earlier
+parses: kept is the number of units of the text before the edit that the edit keeps, and longest the length of the
+longest text since the history was last dropped, the text after the edit included. It does when longest is at least
+HistoryDropMin and kept is less than a HistoryDropFactor-th of it.`
 }

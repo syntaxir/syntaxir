@@ -102,6 +102,16 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	return true
 }
 
+// HistoryDrops reports whether an edit of a Document drops everything that the Document keeps of its earlier
+// parses: kept is the number of units of the text before the edit that the edit keeps, and longest the length of the
+// longest text since the history was last dropped, the text after the edit included. It does when longest is at least
+// HistoryDropMin and kept is less than a HistoryDropFactor-th of it.
+//
+// Printed from Exec IR function historyDrops of internal/ir/code/exec/compose, specialized for document.
+func HistoryDrops(kept int, longest int) bool {
+	return longest >= 4096 && kept <= (longest-1)/4
+}
+
 // RunStart starts the run r of the repetition site, with at least min and at most max elements (max -1 for
 // no bound), at the position, and finds the record it takes over: the record of this site here that this
 // parse made, or that the parse before made of the same text; or else, when exactly one edit [a, b) by

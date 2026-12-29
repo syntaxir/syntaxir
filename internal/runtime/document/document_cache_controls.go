@@ -19,7 +19,8 @@ func (d *Document) ResetHistory() {
 }
 
 // dropHistory drops everything that the Document keeps of its earlier parses for later ones, for
-// ResetHistory, for a batch of edits, for the edit that finds the log full and for an interrupted parse.
+// ResetHistory, for a batch of edits, for an edit that finds the log full or keeps little of the text
+// (state.HistoryDrops) and for an interrupted parse.
 // The next snapshot shares no record with one from before the drop, which would keep the text of that one.
 // previousRoot stays: it decides the units of the next capture, which do not depend on what is shared
 // (shareWithPrevious).
@@ -27,6 +28,7 @@ func (d *Document) dropHistory() {
 	d.memo = state.NewMemoTable()
 	d.edits, d.runs, d.kids, d.machine = nil, nil, nil, nil
 	d.runGen, d.resumed = 0, 0
+	d.longest = d.in.Loaded()
 	d.previousSnapshot = weak.Pointer[snapshotGraph]{}
 }
 

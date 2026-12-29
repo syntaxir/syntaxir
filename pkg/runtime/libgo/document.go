@@ -141,11 +141,12 @@ func (d *Document) Unit() sxirinput.PositionUnit { return d.State.unit }
 // earlier movement.
 func (d *Document) ResetHistory() { d.State.resetHistory() }
 
-// resetHistory drops everything that the Document keeps of its earlier parses, for ResetHistory, for the
-// edit that finds the log full and for a parse whose memory limit it alone passes.
+// resetHistory drops everything that the Document keeps of its earlier parses, for ResetHistory, for an
+// edit that finds the log full or keeps little of the text (historyDrops) and for a parse whose memory limit
+// it alone passes.
 func (d *documentState) resetHistory() {
-	d.memo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil
-	d.releaseText()
+	d.dropMemo()
+	d.kids = nil
 }
 
 // retainedBytes returns the bytes that a parse under a memory limit starts its count at: everything
@@ -273,9 +274,9 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 		soff, eoff := d.editText(start, end, replacement)
 		ed = newDocumentEdit(soff, eoff, len(replacement)-(eoff-soff), shift)
 	}
-	if len(d.edits) == maxDocumentEdits {
-		// The log is full: the next parse starts without the memos and the runs, as a parse from scratch
-		// does.
+	d.longest = max(d.longest, d.length)
+	if len(d.edits) == maxDocumentEdits || historyDrops(length-(end-start), d.longest) {
+		// The next parse starts without the memo and the runs, as a parse from scratch does.
 		d.resetHistory()
 	} else {
 		d.edits = append(d.edits, ed)
@@ -287,6 +288,7 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 // dropMemo drops the memo of Node parses, the runs that they recorded and the edit log.
 func (d *documentState) dropMemo() {
 	d.memo, d.runs, d.edits = memoTable{}, nil, nil
+	d.longest = d.length
 	d.releaseText()
 }
 

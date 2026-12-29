@@ -29,7 +29,8 @@ invalid ranges and positions inside a UTF-8 character in `Bytes` mode without ch
 the current text: the exact bytes in `Bytes`, and in `CodePoints` the text with each invalid UTF-8 byte of the
 initial text and of every replacement replaced by U+FFFD, as in the engine's `Document`. Construction options become defaults for later `Parse` calls; per-call options can change
 depth, context and compute limits, but cannot change the unit. An interruption during execution discards memo history so a
-later call can retry. `Document` is single-goroutine, and results can share nodes with later parses. Call
+later call can retry, and an edit that leaves little of a long text discards it so that the Document keeps no storage of the
+longer one ([Managing Reuse History](incremental.md#managing-reuse-history)). `Document` is single-goroutine, and results can share nodes with later parses. Call
 `tree.Clone()` if an earlier tree must remain detached from the Document. It copies Node graphs with every range
 resolved, including the nodes in `[]any` and `[]*valueimpl.Node` fields, while preserving cycles and repeated
 references to the same slice view. Overlapping slice views with different lengths or capacities are copied

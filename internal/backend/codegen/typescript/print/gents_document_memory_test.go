@@ -116,8 +116,9 @@ for (const [longer, d] of [[false, a], [true, b]] as const) {
 }
 
 // A Document whose kept bytes alone pass the limit drops them: the parse after the edit runs from
-// scratch under the limit of a first parse of the same text.
-const large = input(2000);
+// scratch under the limit of a first parse of the same text. The text stays below the length at which an
+// edit drops the history itself.
+const large = input(400);
 const d = doc(large);
 if (d.parse().error !== null) fail("the parse of the large text fails");
 const e = d.edit(0, large.length, small);

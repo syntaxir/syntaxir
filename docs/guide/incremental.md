@@ -192,7 +192,9 @@ existing API requires a `Node`; each call creates a separate graph.
 
 ## Managing Reuse History
 
-An editor can choose when to release a document's incremental reuse history. For example, after a large replacement or when a file has been idle, call `doc.ResetHistory()` and let the next `doc.Parse()` build a fresh memo. This is an explicit policy decision; the parser applies no automatic byte threshold. Reset keeps the text, its version, the selected unit and backend, construction defaults and the last parse's `Stats`. Trees returned earlier keep the positions of their revisions, before and after a reset. See [design record 035](../design/records/035-incremental-cache-controls.md) for the cache-control contract.
+A document drops its reuse history by itself when an edit leaves little of a long text, so what it keeps stays in proportion to its current text. An `Edit` does so when it keeps less than a quarter of the longest text since the last drop, and that text had at least 4,096 units (code points, or bytes in `Bytes`). Replacing a whole file, pasting a text more than three times as long as the rest, and deleting most of a file, in one edit or in many, are such edits; typing in a long file is not. The next parse is then one from scratch. Its values, spans and errors are the same, but every node is a new object once, also in the part of the text that the edit kept, so a cache of your own that uses nodes as keys misses once. `Stats().Reused` counts nothing from the parses before the edit.
+
+An editor can also choose when to release the history. For example, when a file has been idle, call `doc.ResetHistory()` and let the next `doc.Parse()` build a fresh memo. Reset keeps the text, its version, the selected unit and backend, construction defaults and the last parse's `Stats`. Trees returned earlier keep the positions of their revisions, before and after a reset. See [design record 035](../design/records/035-incremental-cache-controls.md) for the cache-control contract.
 
 ```go
 before := doc.CacheStats()

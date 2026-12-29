@@ -323,7 +323,8 @@ that lags behind by more edits is treated as absent, and the call evaluates its
 body again ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 Let $E$ be the length of the edit log at the parse: the edit that finds 65,536
 edits in the log drops the memo and empties the log, so a parse can see a log of
-65,536 edits, $E \le 2^{16}$ there, and $E = 0$ outside a Document. Each lookup has at most $\min(E, T)$ of these
+65,536 edits, $E \le 2^{16}$ there (an edit that keeps less than a quarter of a long
+text also empties the log, [Edits](../runtime/documents.md#edits)), and $E = 0$ outside a Document. Each lookup has at most $\min(E, T)$ of these
 units: an entry that edits dropped but that stays in its slot applies the edits
 up to the one that drops it again at each lookup that finds it, and an entry
 that stays valid applies them once.

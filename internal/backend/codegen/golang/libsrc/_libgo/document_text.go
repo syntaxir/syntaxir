@@ -66,7 +66,7 @@ func (c *docChunk) byteAt(i int) int {
 // setText sets the text of d to text, valid UTF-8 in CodePoints.
 func (d *documentState) setText(text string) {
 	n := d.unitsOf(text)
-	d.length = n
+	d.length, d.longest = n, n
 	d.chunks = cutChunks(make([]docChunk, 0, n/docChunkTarget+1), text, 0, 0, n)
 	d.lastChunk, d.offsLen = 0, offsLen(d.chunks)
 	d.buf, d.given, d.text, d.textOK = nil, len(text), text, true

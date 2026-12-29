@@ -2016,14 +2016,18 @@ export class DocumentMemo {
   // text is the text of the Document, which lets go of its room when the memo is dropped: null for the
   // memo of a parser outside a Document.
   readonly text: DocumentText | null;
+  // longest is the number of units of the longest text since the memo was last dropped (historyDrops).
+  longest: number;
 
   constructor(text: DocumentText | null = null) {
     this.text = text;
+    this.longest = text === null ? 0 : text.size;
   }
 
-  // clear drops everything that the Document keeps of its earlier parses.
+  // clear drops everything that the Document keeps of its earlier parses. The next parse is one from scratch.
   clear(): void {
     this.text?.release();
+    this.longest = this.text === null ? 0 : this.text.size;
     this.slots = [];
     this.gap = 0;
     this.gapLen = 0;
@@ -2048,10 +2052,12 @@ export class DocumentMemo {
     return n + (this.edits.length === 0 ? 0 : arrayBytes(this.edits.length) + this.edits.length * objectBytes(3));
   }
 
-  // edit applies an edit to the memo and records it in the log. It counts no units: the work of a
-  // Document is no event of the parse.
-  edit(ed: DocumentEdit): void {
-    if (this.edits.length === maxDocumentEdits) {
+  // edit applies an edit to the memo and records it in the log, or drops the memo (historyDrops): kept is
+  // the number of units of the text before the edit that it keeps, and size that of the text after it. It
+  // counts no units: the work of a Document is no event of the parse.
+  edit(ed: DocumentEdit, kept: number, size: number): void {
+    if (size > this.longest) this.longest = size;
+    if (this.edits.length === maxDocumentEdits || this.historyDrops(kept, this.longest)) {
       this.clear();
       return;
     }
@@ -2117,6 +2123,12 @@ export class DocumentMemo {
       this.slots[i] = e;
       e = next;
     }
+  }
+
+  // historyDrops reports whether an edit drops the memo: it keeps kept units of the text before it, and the
+  // longest text since the last drop has longest units.
+  historyDrops(kept: number, longest: number): boolean {
+    throw new Error("the printed method replaces this one");
   }
 
   // advanceEntry is DocumentParser.memoAdvance, for an edit and for a store that joins with an entry
@@ -2379,7 +2391,7 @@ export class DocumentBase {
     }
     const ed: DocumentEdit = { start, end, delta: units.length - (end - start) };
     t.replace(start, end, units);
-    this.memo.edit(ed);
+    this.memo.edit(ed, length - (end - start), t.size);
     return null;
   }
 

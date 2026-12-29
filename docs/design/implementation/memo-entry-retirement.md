@@ -44,6 +44,18 @@ buffer that grows with the text and does not shrink with it. A drop of the histo
 given string, more than four times as long as the text; the next parse reads the whole text, so the copy adds only a
 constant factor to it.
 
+An edit that keeps less than a quarter of the longest text since the last drop, when that text has at least 4,096 units,
+drops the whole history, so a Document never keeps the storage of a text more than four times as long as its own. Without
+the drop a replacement of a whole text kept the values of the old one beside the new ones: the new values are allocated
+one by one, since a parse after an edit takes no shared chunks, and the old table is walked to retire its entries. The
+parse after the drop is one from scratch and takes chunks again. The rule compares the units that the edit keeps, not the
+length after it, so a replacement by a text of the same length drops the history, and it compares them with the longest
+text and not with the one before the edit, so many small deletions drop it as one large deletion does. The inserted and
+deleted units pay for the parse from scratch ([Drops of the History](../../../spec/proofs/documents.md#lemma-8-drops-of-the-history)).
+The decision is one Exec IR function, printed for the engine, the library of generated Go and the TypeScript runtime.
+Texts below 4,096 units keep their history whatever an edit does, since a whole history of such a text is small. A batch
+drops the history always, so the rule is applied to single edits only.
+
 The storage that a Document keeps is then at most the values that its entries, runs and results reach, the values and text
 of one parse from scratch, the memo table and the log of at most 65,536 edits (24 bytes for each in the engine and 16 in
 generated Go, at most about 2 MB). A value that one edit leaves in use keeps only itself and its own parts.
@@ -72,8 +84,8 @@ drop of the history shares nothing with one from before it, whose text it would 
 In the engine and in the library of generated Go, one function drops the whole history, and storage that a Document gains
 belongs there. A Document of generated Go has one memo, of nodes, which `Parse` and `ParseValue` share.
 
-Outside these two cases the storage still rises while edits reach new places, ever more slowly, until the edit that finds a
-full log drops the history. In a CSV text of 10,000 lines it went from 17 MB to 22 MB in the first 16,384 edits and to
+Outside these two cases the storage still rises while edits reach new places, ever more slowly, until an edit drops the
+history. In a CSV text of 10,000 lines it went from 17 MB to 22 MB in the first 16,384 edits and to
 26 MB in 65,000. An entry takes a record of 24 bytes when an edit first moves it and keeps the record when it is
 reused, so there is at most one for each entry, and the values that parses build at new places come beside the chunks
 of the first parse, which stay while any value in them is in use.

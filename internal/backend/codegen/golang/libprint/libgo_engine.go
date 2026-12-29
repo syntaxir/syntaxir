@@ -84,11 +84,13 @@ var engineStreamSpecs = []goSpec{
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "StreamsIn"},
 }
 
-// engineDocumentSpecs are the functions of the edits of a Document in the engine: the form a parse
-// runs, which charges the edits it applies, and the form an edit runs, which has no parse to charge.
+// engineDocumentSpecs are the functions of the edits of a Document in the engine: the application of edits
+// to an entry, in the form a parse runs, which charges the edits it applies, and the form an edit runs, which
+// has no parse to charge; the edit that drops the history; and the repetition runs.
 var engineDocumentSpecs = []goSpec{
 	{fn: "memoAdvance", on: []string{exec.Document, exec.Units}, name: "AdvanceEntry"},
 	{fn: "memoAdvance", on: []string{exec.Document}, name: "AdvanceEntry", plain: true},
+	{fn: "historyDrops", on: []string{exec.Document}, name: "HistoryDrops", plain: true},
 	{fn: "runStart", on: runOn, name: "RunStart"},
 	{fn: "runMore", on: runOn, name: "RunMore"},
 	{fn: "runReuse", on: runOn, name: "runReuse"},

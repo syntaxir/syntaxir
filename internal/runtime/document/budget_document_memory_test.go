@@ -103,7 +103,8 @@ func TestDocumentMemoryLimit(t *testing.T) {
 			}
 
 			// A Document whose caches alone pass the limit drops them and parses from scratch.
-			large := documentMemoryInput(2000)
+			// The text stays below the length at which an edit drops them itself (state.HistoryDrops).
+			large := documentMemoryInput(500)
 			d, err = prog.NewDocumentWith("main", large, ParseOptions{Backend: b})
 			if err != nil {
 				t.Fatal(err)

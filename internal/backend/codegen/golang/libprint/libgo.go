@@ -79,6 +79,8 @@ var goSpecs = []goSpec{
 	// same work.
 	{fn: "memoAdvance", on: []string{exec.Document, exec.Units}, name: "advanceEntry"},
 	{fn: "memoAdvance", on: []string{exec.Document}, name: "advanceEntry", plain: true},
+	// The edit that drops the history of a Document, a decision without a parse.
+	{fn: "historyDrops", on: []string{exec.Document}, name: "historyDrops", plain: true},
 	// The repetition runs of a Document parse in the node library, which generated rule bodies run
 	// through ResumeStart, ResumeMore, ResumeNext, ResumeBegin, ResumeEnd and ResumeFinish, the forms of
 	// the Flow operations of the same names (flow.resumeStart and the others).

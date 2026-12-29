@@ -30,7 +30,8 @@ type tsMethod struct {
 // The work of a Document is free, so its methods count only the entries of recovered errors that the
 // memoized call takes. memoAdvance applies the pending edits of the Document to an entry that a lookup
 // finds; advanceEntry, the same form, belongs to the DocumentMemo class, which applies the edits to
-// the entries at an edit and to an entry that a store joins. callTracked, of tsObsClass, is the
+// the entries at an edit and to an entry that a store joins, and so does historyDrops, which decides
+// whether an edit drops the memo. callTracked, of tsObsClass, is the
 // memoized call of the ObservedParser class, which records how far each call examined the input
 // without a Document; callUnmemoized belongs to the class that trackedLayer makes, which both extend.
 // streamEmit, streamCommit and streamsIn, of tsStreamClass, belong to the StreamParser class: they
@@ -49,6 +50,7 @@ var tsSpecs = []struct {
 	{fn: "memoized", on: []string{exec.Document, exec.Observe, exec.Missing, exec.Units}, name: "callTracked", target: tsObsClass},
 	{fn: "memoAdvance", on: []string{exec.Document}, name: "memoAdvance", target: tsDocClass},
 	{fn: "memoAdvance", on: []string{exec.Document}, name: "advanceEntry", target: tsDocClass},
+	{fn: "historyDrops", on: []string{exec.Document}, name: "historyDrops", target: tsDocClass},
 	// The repetition runs of a Document parse, which the rule bodies run through the resume methods of
 	// DocumentParser (resumeStart and the others), the forms of the Flow operations of the same names.
 	// runBegin and runEnd take other names, since runBegin is the walk of a run site.
