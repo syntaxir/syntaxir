@@ -21851,9 +21851,11 @@ nodes. The threshold rules that are not scan-only are called here the
    lists of the parse add up to at most a constant times $K(L + 1)\hat{n}$.
 2. With no premise on unrecorded rules or entries, the lengths of the different
    lists that the result holds add up to at most a constant times
-   $K(L + 1)\hat{n}$, provided that the result holds no value that an
-   unrecorded rule made in a positive lookahead, one in its own body or one
-   around a call that leads to it.
+   $K(L + 1)\hat{n}$, provided that the result reaches no value of an
+   unrecorded rule through a capture in a positive lookahead, one in the body
+   of that rule or one around a call that leads to it. Where the value was made
+   does not matter: a memo entry stored outside a lookahead can answer a call
+   in one.
 3. Under the premises of 1 or of 2, a conversion of the result that converts
    each value once for each type by which it is converted, a list by its
    identity as above and not by the node that holds it, that visits each element
@@ -21870,6 +21872,9 @@ $S_G$ are those of the [Cost View](cost-view.md#scope) proof.
 A repetition with an upper bound makes lists of at most a constant number of
 elements, and no more of them than the cost of the parse counts evaluations of it.
 The walks below are those of repetitions without one.
+
+The walks of reused skips, which $C'_G$ leaves out, build no list, since the
+value of a recovery is an error value.
 
 *Walks outside the leaf rules.* Let $W$ be a walk that the parse makes in the
 body of a rule that is no leaf rule. By (R1), its list has at most one element
@@ -21965,7 +21970,7 @@ above bounds. $\square$
 
 **What the claims leave out.** Without threshold entries, no bound is shown of
 the lists that an unrecorded rule makes in alternatives that fail, nor of those
-that the result holds from its walks in lookaheads. In `r = ("a" / "-")+` each
+that the result reaches through a capture in a positive lookahead. In `r = ("a" / "-")+` each
 walk that takes a record copies the rest behind its first element, so its walks
 from one start make different lists. The conditions refuse `e = "(" e? &(x:r)`,
 which would hold one for each level, but it is not shown that they refuse every
