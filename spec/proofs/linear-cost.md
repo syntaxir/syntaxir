@@ -75,8 +75,7 @@ of the theorem alone. Lemma 19 bounds the
 [compute units](../runtime/parsing.md#compute-units) of a parse, a parse of a
 Document after edits included, in the form of the theorem. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
-beyond the cost: they are proved given the same counts, the assumption (R5) of the
-[Setting](#setting) on the memo, which the implementation does not meet, and the bounds of
+beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
 terms of what the Document retains; over a sequence of parses, the total that it
 retains drops out, and the lengths of its chains and the gap of its memo
@@ -337,13 +336,14 @@ moves has $l \ge b$, so $p = b$. They come to one slot when $b + \delta = a$, a
 deletion that inserts nothing. So one edit joins at most two slots. A store
 under a key that the slot holds adds no entry, for a transient rule as for one
 that a parse from scratch memoizes, since a lookup and a store find the entry of
-their key however many entries the slot holds, by the assumption (R5) below.
+their key however many entries the slot holds
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 By induction on the edits a slot holds at most one entry
 under a key plus one for each edit that joined slots into it, at most
 $E + 1$. In Documents as it stands, the key of a transient rule holds the assignment
 that bound each of
 its string variables, and an entry of an earlier parse under an assignment is out of reach: no
-lookup finds it, and by (R5) a walk that meets it removes it, as it removes an entry that
+lookup finds it, and a walk that meets it removes it, as it removes an entry that
 lags. Only one entry under a key matters in a parse: a lookup returns the first
 entry of the chain under its key, through the chain or the index alike, and a
 store puts in that entry's place the join of it and the new result that
@@ -576,8 +576,8 @@ scan sites and the run sites, with no entry.
 [Lemma 9](run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites
 proof shows it outside a Document, where the parse evaluates every call of the
 rule. In a Document the rule and its twin are memoized at every call
-([Documents](../runtime/documents.md#reuse-model)), but a lookup can miss the entry, so
-the argument on resumed repetitions below takes (R4′) from the records there too. A covered
+([Documents](../runtime/documents.md#reuse-model)), but the argument on resumed repetitions
+below takes (R4′) from the records there too, and not from the entries. A covered
 rule reads no variable and takes no level, so its start is its position. What
 this proof says below of a threshold rule from (R4′) alone, in part (S′) of
 step 1, before *Families in every parse* and in Lemma 18, it says of a covered rule as well; what it says of the
@@ -668,46 +668,40 @@ proof as above.
   same recovered errors, as an entry of a memoized rule does by (I1) of the
   [Memoization](memoization.md#setting) proof.
 
-What this proof shows of the work of a Document needs one more property, of its memo:
+The theorem needs one more property, of the memo of a Document, which
+[Documents](../runtime/documents.md#work-of-a-document-parse) states of its lookups and
+stores:
 
 - (R5) a lookup of a Document finds the entry of its key, and a store replaces it, however many
   entries stand at the position, for a transient rule as for any other. A walk of a chain
   removes an entry that is **out of reach**, one of an earlier parse whose key holds an
   assignment, as it removes one that lags.
 
-(R5) is an assumption, which neither
-[Documents](../runtime/documents.md#work-of-a-document-parse) states nor a backend meets: a
-lookup or a store of a transient rule stops after 32 entries that do not lag, and an entry that
-is out of reach stays in its chain as any other does. So the statements that rest on (R5), Lemma
-12 and what follows from it for the work of a Document parse among them, hold of a Document with
-(R5) and are not shown for the backends.
-
 The bound of the units needs (R5) for one kind of rule only, the threshold rules that a Document
 memoizes at every call and that are not scan-only: 1 of *Resumed repetitions in a rule that calls no
-rule* below takes (R4′) for them from the entry that a lookup finds. For these rules (R5) is one
-more of the assumed rules of threshold entries. For the scan-only rules and the covered rules the
-records give (R4) and (R4′) without (R5), and a rule that calls a rule is counted without the
-entries of transient rules (Lemma 3). So without (R5) and without threshold entries, as the backends
+rule* below takes (R4′) for them from the entry that a lookup finds. For the scan-only rules and the
+covered rules the records give (R4) and (R4′) without (R5), and a rule that calls a rule is counted
+without the entries of transient rules (Lemma 3). Without (R5) the evaluations of the threshold rules
+that are not scan-only could repeat: with an Operators Rule `w` that calls no rule in the grammar
+below, on `(` $n$ times and an operand with $n$ operators, each of the $n$ levels would apply the $n$
+operators again, about $n^2$ units, though a Document with (R5) applies them once. A parse from
+scratch without threshold entries applies them at each level, and condition 2 refuses that grammar,
+since it shares no call of `w` between the levels: `w` is not memoized outside a Document and is not
+scan-only. (R5) does not replace the assumed rules of threshold entries: they also key a string
+variable by its value and bound the value-less lexical threshold rules. Without them, as the backends
 are, the theorem and Lemma 19 bound the cost and the units of a Document parse apart from the
 evaluations of the threshold rules that are not scan-only, which is what
-[Classification](../runtime/parsing.md#classification) promises. Those evaluations can repeat: with
-an Operators Rule `w` that calls no rule in the grammar below, on `(` $n$ times and an operand with
-$n$ operators, each of the $n$ levels applies the $n$ operators again, about $n^2$ units, though a
-Document with (R5) applies them once. A parse from scratch without threshold entries does the same,
-and condition 2 refuses that grammar, since it shares no call of `w` between the levels: `w` is not
-memoized outside a Document and is not scan-only.
-No grammar that the conditions accept is known in which such evaluations repeat without a bound, and
-none is shown not to exist.
+[Classification](../runtime/parsing.md#classification) promises.
 
 The work needs (R5) for the scan-only rules and the covered rules as well: without it 3 of *Resumed
-repetitions in a rule that calls no rule* fails, and with it the proof of Lemma 12, whose $A$ holds
-the iterations of the whole reuses. Let a lookup of a transient rule give up after 32 entries, and let `e =
+repetitions in a rule that calls no rule* would fail, and with it the proof of Lemma 12, whose $A$ holds
+the iterations of the whole reuses. Suppose that a lookup of a transient rule gave up after 32 entries, and let `e =
 "(" e? (w ")")? ("" z0 ... z39)` with `w = ("  ")*` and forty rules `zi = ""`. On `(` $n$
 times, $2n$ blanks and one more character, the entries of the rules `zi` stand in front of that
-of `w` when the next level calls `w`, so each of the $n$ levels evaluates `w` again and takes
+of `w` when the next level calls `w`, so each of the $n$ levels would evaluate `w` again and take
 its recorded run of $n$ iterations whole: $n^2$ iterations, for which no unit is counted, with
-$K = 1$ and $L = 0$. The bound that Lemma 12 displays still holds for this grammar, through
-$Q$, since each miss adds an entry to the chain, but its proof does not show that.
+$K = 1$ and $L = 0$. The bound that Lemma 12 displays would still hold for this grammar, through
+$Q$, since each miss adds an entry to the chain, but its proof would not show that.
 
 *The key of a string variable.* The rules above key a transient rule by the value of a string
 variable. [Documents](../runtime/documents.md#reuse-model) keys it by the assignment that bound
@@ -21838,8 +21832,7 @@ are at most those of a parse of its text from scratch, which stays argued below.
 ## Lemma 12 (Document Units)
 
 Let a [Document](../runtime/documents.md) parse of the engine as built for
-release, on any of its backends, satisfy the setting and its assumption (R5), which the
-engine does not meet. Its **Document units** are the units of the work
+release, on any of its backends, satisfy the setting. Its **Document units** are the units of the work
 that
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
 bounds and that $C$ does not count, apart from the decoding of characters, which
@@ -22100,8 +22093,7 @@ most
 
 $$c \cdot K (L + 1) \hat{n}$$
 
-compute units and, given the assumption (R5) of the [Setting](#setting), which the engine does not
-meet, does at most
+compute units and does at most
 
 $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
 
@@ -23528,7 +23520,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    by earlier parses costs, as the clearing of the whole stack of repetition
    values at the end of a parse does; and account for a text that crosses the
    pieces of an edited text, which can copy the whole text in each parse after
-   an edit. In the form of Lemma 12, given (R5), the work of the resumed iterations is not open: they are
+   an edit. In the form of Lemma 12 the work of the resumed iterations is not open: they are
    activations, those of whole reuses included, so its $A$ holds them, at most a constant times
    $K \hat{n}$. Open is their comparison with the parse from scratch.
    The memory that a Document keeps between parses is not a cost, and
