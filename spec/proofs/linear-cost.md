@@ -669,7 +669,7 @@ proof as above.
   same recovered errors, as an entry of a memoized rule does by (I1) of the
   [Memoization](memoization.md#setting) proof.
 
-The theorem needs one more property, of the memo of a Document, which
+What this proof shows of the work of a Document needs one more property, of its memo, which
 [Documents](../runtime/documents.md#work-of-a-document-parse) states of its lookups and
 stores:
 
@@ -22012,14 +22012,17 @@ looks the key up.
 The argument leaves three cases out, and in them the comparison with the parse from scratch does
 not hold.
 
-- *Lookaheads.* An evaluation of an earlier parse can stand outside a lookahead, where its entry
-  answers the calls of both states, while the Document parse evaluates the key first inside a
-  lookahead and then outside. It evaluates the body twice, so all the units of that evaluation
-  count twice. The same can happen to a rule that a parse from scratch memoizes.
+- *Lookaheads.* The Document parse can reuse the result that holds the first call of a key while the
+  Document no longer has the entry of that key, as after more than 128 edits. If a later call inside
+  a lookahead then comes before one outside, the Document parse evaluates the key at both, since the
+  entry of the first answers only calls inside a lookahead. The parse from scratch can evaluate the
+  key once, at the first call, outside a lookahead, whose entry answers the calls of both states. So
+  all the units of that evaluation count twice. The same can happen to a rule that a parse from
+  scratch memoizes.
 - *Contexts of growths.* An entry answers a call there only if it records every growth of the
   context, and a parse from scratch can have made the evaluation that records them all first,
-  inside a call that the memo answers in the Document parse. The Document parse can then
-  evaluate the key once for each growth that its entry does not record yet. It
+  inside a call that the memo answers in the Document parse. Where the Document no longer has that
+  entry, its parse can evaluate the key once for each growth that its entry does not record yet. It
   also takes equal growing results as different where they examined different ranges, and
   evaluates again what a parse from scratch keeps, in a first parse too.
 - *Records and threshold entries.* What a walk evaluates depends on the records that earlier
