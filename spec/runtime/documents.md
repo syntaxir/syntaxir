@@ -536,6 +536,12 @@ at least 16 iterations.
   with missing-token insertion, no
   iteration reached a `#missing` literal outside a lookahead or restored an
   insertion ([Missing Tokens](#missing-tokens)).
+- *After a resume at a commit point.* In a recovery pass that
+  [resumes](#recovery) at the last commit point of the strict pass, the run of
+  the `#stream` repetition begins at that commit point, not where the repetition
+  begins. The pass resumes a record there as if the repetition were at that
+  position, and records its own run there: the record holds only iterations of
+  the recovery pass, and only those count towards the 16.
 - *Seeded repetitions.* A repetition is seeded when its element may read the
   current result of a growth that is open where the element starts. The
   grammar decides it: the rule that contains the repetition is on a

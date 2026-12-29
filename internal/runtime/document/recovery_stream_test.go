@@ -3,9 +3,11 @@ package document_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/middleend/flowlower"
 	"syntaxir.dev/sxir/internal/runtime/document"
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
@@ -77,6 +79,32 @@ func TestDocumentRecoveryStreamResume(t *testing.T) {
 	} {
 		if len(docDiffs(t, m.c, state.Tuning{MinRec: 1, PassMut: m.mut}, true)) == 0 {
 			t.Errorf("the mutant %d of the resume is not caught on %s", m.mut, m.c.name)
+		}
+	}
+}
+
+// TestDocumentRecoveryStreamResumeFlow is the negative control of TestDocumentRecoveryStreamResume for
+// the Flow lowering, whose code the VMs run: a lowering that keeps no checkpoint at a reused element
+// and one that takes the run of the resumed repetition from its start are caught on both VMs, and
+// leave the closure backend as it is. It is serial, since the mutation is one of the process.
+func TestDocumentRecoveryStreamResumeFlow(t *testing.T) {
+	defer func() { flowlower.ResumeMutation = 0 }()
+	for _, m := range []struct {
+		mut int
+		c   docCase
+	}{
+		{flowlower.ResumeReusedNoCheckpoint, streamDocCases[0]},
+		{flowlower.ResumeRunFromStart, streamDocCases[len(streamDocCases)-1]},
+	} {
+		flowlower.ResumeMutation = m.mut
+		diffs := docDiffs(t, m.c, state.Tuning{MinRec: 1}, true)
+		for _, b := range docBackends {
+			caught := slices.ContainsFunc(diffs, func(diff string) bool {
+				return strings.HasPrefix(diff, fmt.Sprintf("%s %s text ", m.c.name, b))
+			})
+			if caught != (b != Closure) {
+				t.Errorf("%s: the mutant %d of the Flow lowering is caught on %s: %v", b, m.mut, m.c.name, caught)
+			}
 		}
 	}
 }

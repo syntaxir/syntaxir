@@ -1463,6 +1463,20 @@ type resumeRun struct {
 	on, r string
 }
 
+// ResumeMutation, when not zero, breaks how the top call of a start rule with a #stream repetition
+// keeps the run of a Document, for the mutation tests of the resume of its recovery pass; nothing
+// else sets it.
+var ResumeMutation int
+
+// The settings of ResumeMutation.
+const (
+	// ResumeReusedNoCheckpoint records no checkpoint at an element that the run reuses.
+	ResumeReusedNoCheckpoint = 1 + iota
+	// ResumeRunFromStart begins the run at the start of the repetition, not at the commit point where
+	// a recovery pass resumes.
+	ResumeRunFromStart
+)
+
 // resumeBegin begins the lowering of the repetition n at the position, before the walk of a run site
 // begins. It returns nil if the lowering does not resume n: a skip-run site keeps no run, as in the
 // engine. A projected repetition keeps the projected values of its elements in its run.
@@ -1508,7 +1522,7 @@ func (rr *resumeRun) next(l *lowerer, count, records string, build bool, lp *cod
 	if build {
 		keep = append(keep, do(flow.OpPushKid, nil, use(v)))
 	}
-	if records != "" {
+	if records != "" && ResumeMutation != ResumeReusedNoCheckpoint {
 		at := l.decl("x", prim.TypeInt)
 		l.set(at, pos())
 		keep = append(keep, &code.If{Cond: use(records), Then: &code.Block{Stmts: []code.Stmt{
@@ -2197,7 +2211,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	stream := n == l.streaming
 	checkpoints := stream && l.opts.Checkpoints
 	var rr *resumeRun
-	if !checkpoints {
+	if !checkpoints || ResumeMutation == ResumeRunFromStart {
 		rr = l.resumeBegin(n)
 	}
 	var run *runSite
@@ -2226,7 +2240,9 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		// The run of a Document parse begins where the repetition continues, at the commit point of a
 		// recovery pass that resumes, so its record holds the elements of its own pass alone. Its
 		// count begins there too, so the loop checks the count of the repetition.
-		rr = l.resumeBegin(n)
+		if rr == nil {
+			rr = l.resumeBegin(n)
+		}
 	}
 	lp := l.newLoop(max, func(lp *code.Loop) {
 		if checkpoints {

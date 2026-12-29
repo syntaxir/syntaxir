@@ -213,10 +213,12 @@ const (
 	// initial environment of the strict pass's program, as if a variable had been rebound.
 	PassForeignInitEnv
 	// PassReusedNoCheckpoint records no checkpoint at an element that a Document reuses from the run of
-	// a #stream repetition (ResumeRepeat, on the closure backend).
+	// a #stream repetition (ResumeRepeat, on the closure backend; the VMs run what the Flow lowering
+	// emits, whose mutant is flowlower.ResumeReusedNoCheckpoint).
 	PassReusedNoCheckpoint
 	// PassRunFromStart takes the run of a #stream repetition from its start in a recovery pass of a
-	// Document that resumes at a commit point (ResumeRepeat, on the closure backend).
+	// Document that resumes at a commit point (ResumeRepeat, on the closure backend; that of the Flow
+	// lowering is flowlower.ResumeRunFromStart).
 	PassRunFromStart
 )
 
