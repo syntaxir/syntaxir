@@ -35,7 +35,7 @@ type docPassCase struct {
 
 // docLinesGrammar parses lines of words, each of which recovers to the end of its line, after an
 // optional mark. word is pass-independent; line, which can recover, is not. The mark moves the start of
-// the repetition of lines, so that no run of it before resumes.
+// the repetition of lines.
 const docLinesGrammar = "rule main = \"#\"? line* $$\nrule line = word #recover(skip=[^\\n]* \"\\n\")\nrule word = [a-z]+ \"\\n\""
 
 // docMissingLinesGrammar inserts the semicolon that a line lacks.
@@ -342,10 +342,11 @@ func linesChecks[D any](rep *report, newDoc func(string, ...sxirruntime.ParseOpt
 // strictReads edits two Documents of the valid lines alike, on with recovery enabled and off with
 // recovery off, and compares the strict pass of each parse of on with the parse of off. The 61st edit
 // makes the last line invalid, and the recovery pass then reads the strict entries of word on the
-// lines before it, 61 edits behind. After 100 more edits of that line, a mark before the first line
-// moves the start of the repetition of lines, whose run then does not resume, so the strict pass looks
-// up every line: its entries of word are 162 edits behind, past the limit of 128, unless the read of
-// the recovery pass applied its edits to them.
+// lines before it, 61 edits behind. After 100 more edits of that line, a mark before the first line and
+// another edit of the last one come before one parse, so no run resumes, which a run does across one
+// edit only (spec/runtime/documents.md), and the strict pass looks up every line: its entries of word are more
+// than 162 edits behind, past the limit of 128, unless the read of the recovery pass applied its edits to
+// them.
 func strictReads[D interface{ Edit(int, int, string) error }](rep *report, on, off D, parse func(D, ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats)) {
 	const firstBad, last = 61, 162
 	for i := 0; i <= last; i++ {
@@ -360,6 +361,11 @@ func strictReads[D interface{ Edit(int, int, string) error }](rep *report, on, o
 			for _, d := range []D{on, off} {
 				if err := d.Edit(at, end, text); err != nil {
 					panic(err)
+				}
+				if i == last {
+					if err := d.Edit(len(linesValid)-2, len(linesValid)-1, "a"); err != nil {
+						panic(err)
+					}
 				}
 			}
 		}
