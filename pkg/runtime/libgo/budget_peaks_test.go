@@ -171,11 +171,11 @@ func TestWalksCountAtTheirPeak(t *testing.T) {
 	if got, want := p.walkBytes(), most*anyBytes; got != want {
 		t.Fatalf("the walks hold %d bytes, want the %d elements, %d", got, most, want)
 	}
-	p.SkipKids()
+	p.SkipList(0)
 	if got, want := p.walkBytes(), 2*anyBytes; got != want {
 		t.Fatalf("after the inner walk the other holds %d bytes, want %d", got, want)
 	}
-	p.SkipKids()
+	p.SkipList(0)
 	if got, want := p.noteWalks(), most*anyBytes; got != want {
 		t.Fatalf("the walks count %d bytes after they ended, want their peak, %d", got, want)
 	}
