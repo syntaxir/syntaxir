@@ -27,6 +27,7 @@ package flowlower
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -420,29 +421,36 @@ func newLowerer(m *core.Module, sites *core.ActionSites, tb *tables, opts lowerd
 // reached lowers a repetition of at most max iterations with the test of the threshold policy
 // (flow.reach): in the body of a threshold rule, a repetition without an upper bound is tested where it
 // stops, with the input it consumed, whether it then matches or fails. lower lowers the repetition
-// with the block that its failure leaves, where the position is the end of its last iteration.
+// with the label that its failure leaves to, where the position is the end of its last iteration. The
+// test goes before each such exit and not into a block around the repetition: the statements of a
+// repetition stay in the list of the body, where the later passes look for them.
 func (l *lowerer) reached(max int, fail string, lower func(fail string) code.Expr) code.Expr {
 	if max >= 0 || !l.threshold {
 		return lower(fail)
 	}
 	start := l.decl("x", prim.TypeInt)
 	l.set(start, pos())
-	reach := func() { l.emit(do(flow.OpReach, nil, code.Bin("-", pos(), use(start)))) }
-	f, done := l.label(), l.label()
-	bd := l.open(done)
-	bf := l.open(f)
+	reach := func() code.Stmt { return do(flow.OpReach, nil, code.Bin("-", pos(), use(start))) }
+	stmts := l.stack[len(l.stack)-1]
+	at, f := len(*stmts), l.label()
 	v := lower(f)
-	reach()
 	if l.used[f] {
-		l.exit(done)
-		l.close(bf)
-		reach()
-		l.exit(fail)
-		l.close(bd)
-	} else {
-		l.close(bf)
-		l.close(bd)
+		l.used[fail] = true
 	}
+	b := &code.Block{Stmts: slices.Clone((*stmts)[at:])}
+	code.EachList(b, func(list []code.Stmt) []code.Stmt {
+		out := make([]code.Stmt, 0, len(list))
+		for _, s := range list {
+			if x, ok := s.(*code.Exit); ok && x.Label == f {
+				out = append(out, reach(), l.jump(fail))
+				continue
+			}
+			out = append(out, s)
+		}
+		return out
+	})
+	*stmts = append((*stmts)[:at], b.Stmts...)
+	l.emit(reach())
 	return v
 }
 
