@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
@@ -140,5 +141,45 @@ func TestThresholdDocumentMemoryHoldsNoStrings(t *testing.T) {
 				t.Errorf("the next parse starts with Memory %d after %d distinct strings and %d after one: want less than %d more", distinctNext, lines, equalNext, table)
 			}
 		})
+	}
+}
+
+// TestThresholdDocumentCrowdedPosition checks that a Document finds the entry of a threshold rule behind
+// those of more rules at the same position than a lookup walks before it uses an index: every level of
+// the nest calls the rule there, and the first parse and each later one evaluate it once. The parse from
+// scratch of the same text stores a threshold entry, so the rule is one.
+func TestThresholdDocumentCrowdedPosition(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, codegentest.CrowdedThresholdGrammar())
+	for _, back := range engineBackends {
+		for _, limits := range []runtime.Limits{{}, {Memory: 1 << 40}} {
+			t.Run(fmt.Sprintf("%s/memory=%d", back, limits.Memory), func(t *testing.T) {
+				t.Parallel()
+				for _, n := range []int{100, 200} {
+					text := codegentest.CrowdedPositionText(n)
+					if _, _, _, stores := thresholdParse(t, prog, text, back, input.Bytes); stores == 0 {
+						t.Fatalf("n = %d: the parse from scratch stores no threshold entry", n)
+					}
+					d, err := prog.NewDocumentWith("main", text, ParseOptions{Backend: back, Unit: input.Bytes, Limits: limits})
+					if err != nil {
+						t.Fatal(err)
+					}
+					for i, last := range []string{"", "y", "z"} {
+						if last != "" {
+							if err := d.Edit(len(text)-1, len(text), last); err != nil {
+								t.Fatal(err)
+							}
+						}
+						if _, err := d.Parse(); err == nil {
+							t.Fatal("the text matches")
+						}
+						// At most main, e at n+1 positions, w once and the 40 other rules once.
+						if got, most := d.Stats().Evaluated, n+43; got < n || got > most {
+							t.Errorf("n = %d, parse %d: %d evaluations, want at least %d and at most %d", n, i, got, n, most)
+						}
+					}
+				}
+			})
+		}
 	}
 }
