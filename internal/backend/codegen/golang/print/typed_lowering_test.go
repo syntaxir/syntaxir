@@ -364,6 +364,10 @@ func testTypedLoweringSpanless(t *testing.T) {
 	for _, c := range spanlessCases {
 		forms, inputs = append(forms, form{c.grammar, "main"}), append(inputs, c.inputs)
 	}
+	// An Operators Rule reads where its operands start, so it is not lowered where a struct has no range.
+	for _, c := range operatorsCases {
+		forms, inputs = append(forms, form{src: c.Src}), append(inputs, c.Inputs)
+	}
 	lowered := 0
 	for i, c := range forms {
 		g, err := parseTest(c.src)
