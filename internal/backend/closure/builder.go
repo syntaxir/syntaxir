@@ -388,9 +388,10 @@ func (b *Builder) trivia(g *ir.TriviaGuard) *triviaGuard {
 // skips reports whether the alternative is skipped, and then makes what its evaluation would make
 // (spec/runtime/parsing.md#evaluations-of-rules): it reads the run of the scan's class from the
 // position, as the scan reads it, taking the record of the site that the scan's walk would take
-// (state.Parser.ScanAhead), and the character after it, as the terminal would, without advancing; where no term can begin there, it counts one unit for each call on the way, makes the
-// walk of the run as the scan makes it, records the expectation of the class and of each term where
-// the run stops, and leaves the position where it was. A run as long as the hot span of scan sites at
+// (state.Parser.ScanAhead), and the character after it, as the terminal would, without advancing;
+// where no term can begin there, it counts one unit for each call on the way, makes the walk of the
+// run as the scan makes it, records the expectation of the class and of each term where the run
+// stops, and leaves the position where it was. A run as long as the hot span of scan sites at
 // a scan site is walked by the site's walk, which counts, looks up and makes records and keeps the
 // state of the site as the evaluation's walk would; a shorter run touches no state of the site, so
 // counting its position units is its walk. The caller has checked the nesting limit.
