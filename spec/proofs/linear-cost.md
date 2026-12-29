@@ -664,8 +664,8 @@ proof as above.
 - *In a Document* ([Reuse Model](../runtime/documents.md#reuse-model)), the memo holds the
   results of the threshold rules and their twins at every call, long or short, with those of the
   other transient rules, under keys that hold the assignment of each string variable and not its
-  value. A **string rule** is here a threshold rule, or a twin, whose own key holds a variable
-  of type `string`. A Document parse keeps threshold entries for the string rules alone. They
+  value. A **string rule** is here a threshold rule, or the twin of one, whose key holds a variable
+  of type `string`; a rule and its twin read the same variables. A Document parse keeps threshold entries for the string rules alone. They
   belong to that parse, which starts with none, and no later parse finds one. A call of a string
   rule looks in the memo first. When the memo answers it with the result of a long evaluation,
   the parse stores that result as a threshold entry, in the lookahead state of the entry of the
