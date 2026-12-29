@@ -654,8 +654,9 @@ func (p *Parser) countScanTake(n int) {
 // A repetition that falls short leaves no run record, and one that resumed iterations began its walk after
 // them. If it has ScanHotSpan iterations in all, it makes a record at its own start too, without elements,
 // with the count of all its iterations and the end of the input that any of them, a record that its walk
-// took and the last test examined: a later walk from there falls short too and takes it. It replaces no record with elements. The site number of
-// the walk is that of the repetitions that build a value as this one does, so the record is of its kind.
+// took and the last test examined: a later walk from there falls short too and takes it. It replaces no
+// record with elements. The site number of the walk is that of the repetitions that build a value as this
+// one does, so the record is of its kind.
 func (p *Parser) ScanFinish(r *RunState) {
 	w := r.scan
 	if w == nil {

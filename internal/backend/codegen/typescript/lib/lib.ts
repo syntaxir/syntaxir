@@ -9398,8 +9398,8 @@ export class DocumentParser extends TrackedParser {
   // after them. If it has SCAN_HOT_SPAN iterations in all, it makes a record at its own start too, without
   // elements, with the count of all its iterations and the end of the input that any of them, a record that
   // its walk took and the last test examined: a later walk from there falls short too and takes it. It
-  // replaces no record with elements. The site number of the walk is that of the repetitions that build a value as this one does, so the record is of
-  // its kind.
+  // replaces no record with elements. The site number of the walk is that of the repetitions that build a
+  // value as this one does, so the record is of its kind.
   scanFinish(r: RunState): void {
     const w = r.scan;
     r.scan = null;
