@@ -22,6 +22,7 @@ package print
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -117,7 +118,21 @@ func Method(m *code.Module, f *code.Func, t *Target) (string, error) {
 	if err := p.fn(); err != nil {
 		return "", fmt.Errorf("tsgen: function %s: %v", f.Name, err)
 	}
-	return p.b.String(), nil
+	return nameUnread(p.b.String(), p.head, f.Params), nil
+}
+
+// nameUnread returns the printed method src, whose head line starts at head, with a leading _ on each
+// parameter that the printed body does not read, which keeps it from being reported as unused: an
+// operation of the module may take a value that its TypeScript form leaves out.
+func nameUnread(src string, head int, params []code.Param) string {
+	line, body, _ := strings.Cut(src[head:], "\n")
+	for _, x := range params {
+		if !regexp.MustCompile(`\b` + regexp.QuoteMeta(x.Name) + `\b`).MatchString(body) {
+			line = strings.Replace(line, "("+x.Name+": ", "(_"+x.Name+": ", 1)
+			line = strings.Replace(line, ", "+x.Name+": ", ", _"+x.Name+": ", 1)
+		}
+	}
+	return src[:head] + line + "\n" + body
 }
 
 // Statements returns the statements of the body of the function f of the verified module m, without
@@ -149,6 +164,7 @@ type printer struct {
 	t      *Target
 	f      *code.Func
 	b      strings.Builder
+	head   int // the offset in b of the head line of the method
 	depth  int
 	labels map[string]int
 	scope  []*frame
@@ -347,6 +363,7 @@ func (p *printer) fn() error {
 	}
 	p.line("// %s.", strings.ToUpper(source[:1])+source[1:])
 	params := make([]string, len(f.Params))
+	p.head = p.b.Len()
 	for i, x := range f.Params {
 		if parts := p.parts(x.Type); parts != nil {
 			var ps []string
