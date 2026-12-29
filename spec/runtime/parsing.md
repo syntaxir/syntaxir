@@ -630,21 +630,29 @@ except in a parse with missing-token insertion, which records the errors of
 every reused result one by one; the syntax errors that it builds are events,
 which bound them.
 
-The first parse of a [Document](documents.md) counts at most the total of an
-ordinary parse of its text from scratch, and can count less: an ordinary parse
-may leave the first evaluation of a memoized rule at a position without a result
-([Evaluations of Rules](#evaluations-of-rules)) and evaluates the rule again at
-the next call there, while a Document stores the result of every evaluation and
-also memoizes the transient rules that carry a memo, so it answers such calls
-from its memo. A later parse counts the events it performs: a result that it
-reuses from an earlier parse counts as a call, and its key if the rule is
-memoized, and a result that it evaluates again counts its evaluation. What a
-later parse reuses is therefore part of its total, and [Documents](documents.md)
-states it. A later parse counts the same units on every backend, and so
-reaches the same decision of a limit, under the conditions that
-[Checks and Interruptions](#checks-and-interruptions) states for a Document:
-an interruption by a context or by the memory limit, or a drop of retained
-caches by the memory limit, can change what later parses reuse.
+The first parse of a [Document](documents.md) can count less than an ordinary
+parse of its text from scratch: an ordinary parse may leave the first evaluation
+of a memoized rule at a position without a result ([Evaluations of
+Rules](#evaluations-of-rules)) and evaluates the rule again at the next call
+there, while a Document stores the result of every evaluation and also memoizes
+the transient rules that carry a memo, so it answers such calls from its memo.
+It counts at most the total of the ordinary parse, with three exceptions, for
+which no factor is promised. In the context of a growth it takes equal growing
+results as different where they examined different ranges, and evaluates again
+what the ordinary parse keeps. What a walk that uses the records of a [scan
+site](#scan-sites), a [run site](#run-sites) or a [skip run](#skip-runs)
+evaluates depends on the walks before it, which can differ between the two
+parses. And a Document keeps no [threshold entry](#threshold-entries), so where
+two assignments bind equal strings it can evaluate a threshold rule again whose
+entry the ordinary parse takes. A later parse counts the events it performs: a
+result that it reuses from an earlier parse counts as a call, and its key if the
+rule is memoized, and a result that it evaluates again counts its evaluation.
+What a later parse reuses is therefore part of its total, and
+[Documents](documents.md) states it. A later parse counts the same units on
+every backend, and so reaches the same decision of a limit, under the conditions
+that [Checks and Interruptions](#checks-and-interruptions) states for a
+Document: an interruption by a context or by the memory limit, or a drop of
+retained caches by the memory limit, can change what later parses reuse.
 The work of the Document itself, applying pending edits to the memo
 entries a parse finds, moving or copying the values it reuses and working through what
 the Document retains from earlier parses, is not an event;
