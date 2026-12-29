@@ -72,16 +72,16 @@ func TestGeneratedTypedConversionControlPreflight(t *testing.T) {
 			}
 			got, gotErr := d.ParseValue()
 			want, wantErr := typeddocumentconv.ParseValue(alternate, typeddocumentconv.WithUnit(unit))
-			if gotErr != nil || wantErr != nil || !reflect.DeepEqual(got, want) || d.Stats().Reused == 0 {
+			if gotErr != nil || wantErr != nil || !reflect.DeepEqual(typeddocumentconv.MaterializeValue(got), want) || d.Stats().Reused == 0 {
 				t.Fatalf("%d/%v: conversion control differs from fresh parse: %v / %v, stats %+v", records, unit, gotErr, wantErr, d.Stats())
 			}
 		}
 	}
 }
 
-// BenchmarkTypedNearEOFConversionControl is the same-source disabled control of direct typed Document
-// matching (docs/design/044): the same edit and parse as BenchmarkTypedDocumentNearEOF, with the
-// generated Document.ParseValue converting the Node result.
+// BenchmarkTypedNearEOFConversionControl is the conversion control of the typed views: the same edit
+// and parse as BenchmarkTypedDocumentNearEOF, followed by MaterializeValue, which converts the whole
+// Node result into plain typed values as a Document without views would.
 func BenchmarkTypedNearEOFConversionControl(b *testing.B) {
 	for _, records := range []int{256, 4096} {
 		base := typedBenchmarkInput(records)
@@ -101,8 +101,8 @@ func BenchmarkTypedNearEOFConversionControl(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if got, err := d.ParseValue(); err != nil || len(got) != records {
-					b.Fatalf("preflight: %d items, %v", len(got), err)
+				if got, err := d.ParseValue(); err != nil || got.Len() != records {
+					b.Fatalf("preflight: %d items, %v", got.Len(), err)
 				}
 				b.ReportAllocs()
 				b.ResetTimer()
@@ -118,7 +118,7 @@ func BenchmarkTypedNearEOFConversionControl(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
-					typedConversionControlResult = got
+					typedConversionControlResult = typeddocumentconv.MaterializeValue(got)
 				}
 			})
 		}

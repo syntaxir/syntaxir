@@ -8,10 +8,10 @@ import (
 )
 
 // TestTypedDocumentSessions runs the typed Document sessions (codegentest.TypedDocumentSessions) on the
-// typed Documents of generated Go parsers, which parse directly into typed values or convert the Node
-// results, and on the engine's Document: both routes count the evaluations, reuses and compute units
-// of the engine after the same edits, since what a parse reuses does not depend on the form of its
-// values (spec/runtime/documents.md, Reuse), and return the values of a parse from scratch.
+// typed Documents of generated Go parsers, whose ordinary parses build typed values directly or
+// convert the Node results, and on the engine's Document: both count the evaluations, reuses and
+// compute units of the engine after the same edits, since ParseValue is Parse followed by the view
+// of its result, and their views read the values of a parse from scratch.
 func TestTypedDocumentSessions(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)

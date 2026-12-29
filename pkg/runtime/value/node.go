@@ -206,11 +206,8 @@ func (n Node) Elems() iter.Seq2[int, Node] {
 		if n.Len() == 0 {
 			return
 		}
-		for i, c := range n.d().All() {
-			if !yield(i, n.at(c.Node, c.Dist)) {
-				return
-			}
-		}
+		// Each rather than All: the function that All returns escapes, and this one need not.
+		n.d().Each(func(i int, c valueimpl.Ref[valueimpl.Node]) bool { return yield(i, n.at(c.Node, c.Dist)) })
 	}
 }
 

@@ -1329,8 +1329,6 @@ var tsDocTarget = func() *Target {
 			return "this.docLow"
 		case "doc.reused":
 			return "this.reused++"
-		case "doc.evaluated":
-			return "this.evaluated++"
 		case "doc.examinedBegin":
 			return "this.docExaminedBegin()"
 		case "doc.examinedEnd":
@@ -1407,7 +1405,7 @@ var tsObsTarget = func() *Target {
 			return "false"
 		case "memo.examine":
 			return fmt.Sprintf("%s.examined = %s", a[0], a[2])
-		case "doc.touchFrom", "doc.low", "doc.reused", "doc.evaluated", "doc.move", "memo.before", "memo.pin",
+		case "doc.touchFrom", "doc.low", "doc.reused", "doc.move", "memo.before", "memo.pin",
 			"memo.keepRead", "ctx.replayRead",
 			"memo.seed", "memo.from", "memo.pinned", "memo.applied", "memo.advance",
 			"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift":

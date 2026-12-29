@@ -192,7 +192,7 @@ the rule's node type if it has one. Making the value charges what its action cha
 		Writes: append([]string{Rules}, regs...), NoReturn: true, Cost: body,
 		Contract: `Runs the invocation inv of a rule at binding level 0 and returns its result; on failure the
 position is unspecified. The evaluation does not count in the statistics of a Document parse, which
-the caller counts with doc.evaluated.`})
+runs its rules with rule.invoke and rule.invokePlain.`})
 
 	m.AddOp(&code.Op{Name: "exp.isolate", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Results: []code.Type{mark},
 		Reads: []string{Exp}, Writes: []string{Exp},
@@ -505,8 +505,6 @@ that reads no Document keeps none.`})
 so far, exclusive.`, Requires: `The parse tracks the examined input (doc.tracking).`})
 	m.AddOp(&code.Op{Name: "doc.reused", Component: Call, Writes: []string{Call}, Features: doc,
 		Contract: `Counts a reused memo entry in the statistics of the Document.`, Requires: inDoc})
-	m.AddOp(&code.Op{Name: "doc.evaluated", Component: Call, Writes: []string{Call}, Features: doc,
-		Contract: `Counts an evaluated rule body in the statistics of the Document.`, Requires: inDoc})
 	// The host operations of the stream window.
 	streamWindow(m, value)
 	documentMove(m)

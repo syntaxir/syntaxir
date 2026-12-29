@@ -42,8 +42,8 @@ type GenOptions struct {
 	// Observability emits opt-in tracing and profiling for generated Go batch
 	// and Document parsing, and for TypeScript batch parsing.
 	Observability bool
-	// Document includes the generated Go Document runner. With Types, eligible
-	// outputs use private typed memoization; other outputs use Node conversion.
+	// Document includes the generated Go Document runner. With Types, its typed results are
+	// read-only views over the Node results.
 	Document bool
 	// Stream generates ParseStream, which reads the input from an io.Reader
 	// and passes the committed elements of the start rule's #stream

@@ -33,6 +33,10 @@ func (m *Model) DocStat(i int64) int64 {
 	return m.doc.evaluated
 }
 
+// CountEvaluation counts an evaluated rule body in the statistics of the Document, for the mutants of
+// the conformance tests.
+func (m *Model) CountEvaluation() { m.doc.evaluated++ }
+
 // DocRange returns the examined range of the current call, for tests.
 func (m *Model) DocRange() (low, examined int64) { return m.doc.low, m.doc.examined }
 
@@ -43,7 +47,7 @@ func (m *Model) tracking() bool { return m.cfg.Document || m.cfg.Observed }
 func (m *Model) allowsDoc(o *code.Op, args []any) bool {
 	s := &m.doc
 	switch o.Name {
-	case "doc.enter", "doc.leave", "doc.low", "doc.reused", "doc.evaluated":
+	case "doc.enter", "doc.leave", "doc.low", "doc.reused":
 		if !m.cfg.Document {
 			return false
 		}
@@ -93,9 +97,6 @@ func (m *Model) callDoc(o *code.Op, args []any) ([]any, bool) {
 		return []any{s.examined}, true
 	case "doc.reused":
 		s.reused++
-		return nil, true
-	case "doc.evaluated":
-		s.evaluated++
 		return nil, true
 	case "doc.examinedBegin":
 		enclosing := s.examined

@@ -80,6 +80,24 @@ func (d *Data[N]) All() iter.Seq2[int, Ref[N]] {
 //go:noinline
 func (d *Data[N]) chunkedAll() iter.Seq2[int, Ref[N]] { return d.Chunked().All() }
 
+// Each calls yield with the elements of d in order, as All gives them, until yield returns false,
+// and reports whether it reached the end. It returns no function for the caller to call, so a
+// caller whose yield does not escape allocates nothing, where the function that All returns escapes.
+func (d *Data[N]) Each(yield func(int, Ref[N]) bool) bool {
+	if d.form() == formChunked {
+		return d.chunkedEach(yield)
+	}
+	for i, c := range d.flat() {
+		if !yield(i, Ref[N]{Node: c}) {
+			return false
+		}
+	}
+	return true
+}
+
+//go:noinline
+func (d *Data[N]) chunkedEach(yield func(int, Ref[N]) bool) bool { return d.Chunked().Each(yield) }
+
 // Backward returns the elements of d from the last to the first, with the index of each.
 func (d *Data[N]) Backward() iter.Seq2[int, Ref[N]] {
 	if d.form() == formChunked {

@@ -13,6 +13,7 @@ import (
  p "generateddocumentbench/PARSER"
 )
 var observationFUNCTIONResult VALUE
+var observationFUNCTIONBatch BATCH
 func BenchmarkObservationFUNCTION(b *testing.B){
  modes:=strings.Split(os.Getenv("SXIR_DOCUMENT_OBSERVE_MODES"),",")
  if len(modes)==1&&modes[0]=="" {modes=strings.Split(DEFAULTMODES,",")}
@@ -30,7 +31,12 @@ func BenchmarkObservationFUNCTION(b *testing.B){
     var value VALUE
     var err error
     switch operation {
-    case "Batch":value,err=p.METHOD(input,opts...)
+    case "Batch":
+     // A parse from scratch returns the plain value, which a Document reads through a view.
+     batch,batchErr:=p.METHOD(input,opts...)
+     if batchErr!=nil||!(BATCHVALID){b.Fatal("observed operation",batchErr)}
+     observationFUNCTIONBatch=batch
+     continue
     case "Cold":
      fresh,createErr:=p.NewDocument(input,p.WithUnit(unit.unit));if createErr!=nil{b.Fatal(createErr)}
      value,err=fresh.METHOD(opts...)

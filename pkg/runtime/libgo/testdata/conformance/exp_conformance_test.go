@@ -165,13 +165,16 @@ func (ks keptSets) callRecord(p *Parser, o *code.Op, args []any) ([]any, bool) {
 }
 
 // expSuites are the suites of the library's expectation record: with and without charge controls, and
-// with the Document memo, whose edits move the expectations of an entry.
+// for the node library with the Document memo, whose edits move the expectations of an entry.
 func expSuites() []conform.Suite {
 	var suites []conform.Suite
 	for _, controlled := range []bool{false, true} {
 		ops := slices.Clone(conform.ExpOps)
+		// The typed memo is no Document's, so it has no edits.
+		typedOps := slices.Clone(conform.ExpOpsWithoutEdits)
 		if controlled {
 			ops = append(ops, rtBudgetOps...)
+			typedOps = append(typedOps, rtBudgetOps...)
 		}
 		suites = append(suites, conform.Suite{
 			Name:      fmt.Sprintf("node library expectations (controlled=%v)", controlled),
@@ -180,7 +183,7 @@ func expSuites() []conform.Suite {
 			New:       func(c ref.Config) conform.Impl { return newExpMachine(c, controlled) },
 		}, conform.Suite{
 			Name:      fmt.Sprintf("typed library expectations (controlled=%v)", controlled),
-			Ops:       ops,
+			Ops:       typedOps,
 			LazyEdits: true,
 			New:       func(c ref.Config) conform.Impl { return newTExpMachine(c, controlled) },
 		})

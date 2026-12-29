@@ -24,7 +24,7 @@ const DocStatOp = "test.docStat"
 // DocOps are the doc operations of the examined input of a Document parse.
 var DocOps = []string{
 	"doc.examinedBegin", "doc.examinedEnd", "doc.tracking", "doc.enter", "doc.leave", "doc.active", "doc.touch",
-	"doc.touchFrom", "doc.low", "doc.examined", "doc.reused", "doc.evaluated",
+	"doc.touchFrom", "doc.low", "doc.examined", "doc.reused",
 }
 
 // DocCoreOps are the doc operations of a target that does not observe calls and tracks the examined
@@ -119,8 +119,7 @@ func DocCases() []Case {
 		b.Assert(code.And(code.Eq(stat(0), i(0)), code.Eq(stat(1), i(0))), "a Document starts with no reuse and no evaluation")
 		b.Do("doc.reused")
 		b.Do("doc.reused")
-		b.Do("doc.evaluated")
-		b.Assert(code.And(code.Eq(stat(0), i(2)), code.Eq(stat(1), i(1))), "each count is its own")
+		b.Assert(code.And(code.Eq(stat(0), i(2)), code.Eq(stat(1), i(0))), "a reuse is no evaluation")
 	})
 
 	add("doc_examined", doc, func(b *code.Builder) {
@@ -219,7 +218,7 @@ func RandomDoc(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 					b.Do(o.Name, exprs...)
 				}
 			}
-			if o.Name == "doc.reused" || o.Name == "doc.evaluated" {
+			if o.Name == "doc.reused" {
 				b.Let(v+"s", code.C(DocStatOp, code.Int(rng.Int64N(2))))
 			}
 		}
