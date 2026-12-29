@@ -114,6 +114,38 @@ type Out = { Items node[[]Word]; Pair node[(node[string], node[string])]; At int
 rule main Out = " "* i:in e:"!" => Out{Items: $i.Items, Pair: $i.Pair, At: $e.Start}
 rule in In = xs:word* p:([0-9] [0-9]) => In{Items: $xs, Pair: $p}
 rule word Word = [a-zé] #atomic`, []string{"12!", " éb34!", "  abc56!", "a1!", "12"}, "full"},
+	// The same two uses of the other fields that hold a list node or a tuple node: of a named node type, optional, in
+	// another list, a tuple of no elements, and a member of a join.
+	{"movekinds", `type Word = node[string]
+type Words = node[[]Word]
+type Tag = { Name string }
+type Part ~ Tag | node[[]Word]
+type In = { Named Words; Maybe *node[[]Word]; Rows node[[]node[[]Word]]; Unit node[()]; Part Part }
+type Out = { Named Words; Maybe *node[[]Word]; Rows node[[]node[[]Word]]; Unit node[()]; Part Part; At int }
+@start
+rule main Out = " "* i:in e:"!" => Out{Named: $i.Named, Maybe: $i.Maybe, Rows: $i.Rows, Unit: $i.Unit, Part: $i.Part, At: $e.Start}
+rule in In = n:words "," m:row? "," rs:(row -";")* "," u:unit "," p:part => In{Named: $n, Maybe: $m, Rows: $rs, Unit: $u, Part: $p}
+rule words Words = word+
+rule row node[[]Word] = word+
+rule unit node[()] = -"u"
+rule part Part = row / tag
+rule tag Tag = "#" t:[a-z]+ #atomic => Tag{Name: text($t)}
+rule word Word = [a-zé] #atomic`, []string{"ab,c,d;ef;,u,xy!", " a,,,u,#t!", "  é,éb,é;,u,z!", "a,b,c,u,!", ""}, "mixed"},
+	{"readkinds", `type Word = node[string]
+type Words = node[[]Word]
+type Tag = { Name string }
+type Part ~ Tag | node[[]Word]
+type In = { Named Words; Maybe *node[[]Word]; Rows node[[]node[[]Word]]; Unit node[()]; Part Part }
+type Out = { In In; NAt int; NTo int; Maybe string; RAt int; RTo int; UAt int; Part int }
+@start
+rule main Out = " "* i:in "!" => Out{In: $i, NAt: $i.Named.Start, NTo: $i.Named.End, Maybe: text($i.Maybe), RAt: $i.Rows.Start, RTo: $i.Rows.End, UAt: $i.Unit.Start, Part: $i.Part.(node[[]Word]).Start}
+rule in In = n:words "," m:row? "," rs:(row -";")* "," u:unit "," p:part => In{Named: $n, Maybe: $m, Rows: $rs, Unit: $u, Part: $p}
+rule words Words = word+
+rule row node[[]Word] = word+
+rule unit node[()] = -"u"
+rule part Part = row / tag
+rule tag Tag = "#" t:[a-z]+ #atomic => Tag{Name: text($t)}
+rule word Word = [a-zé] #atomic`, []string{"ab,c,d;ef;,u,xy!", " a,,,u,#t!", "  é,éb,é;,u,z!", "a,b,c,u,!", ""}, "none"},
 }
 
 // A parser generated with spanless-values has no range on its structs and nodes, and returns the values
