@@ -22085,8 +22085,10 @@ included, and by the actions and bindings in it, but not in an alternative or an
 option that failed. So what an evaluation of $\rho$ costs in the parts that fail
 does not count here. Nor does the skip expression of a `#recover`: the value of
 a recovery is an error value, and the skip builds no list and evaluates no
-action. So a skip counts here as one item, whatever it consumes. Let $\tau$ be
-the number of the **items** in the derivation of a place that match and consume
+action. A predicate in it can bind a variable, whose value leaves the skip, but
+that is an int, a bool or a string, so no list, and it is one value where it is
+read. So a skip counts here as one item, whatever it consumes. Let $\tau$ be the
+number of the **items** in the derivation of a place that match and consume
 input: the terminals outside the skips, and the evaluations of the skips. The
 place in $D_V$ with the same trace has the same number, up to a constant factor:
 the parts that a rewrite keeps match in the same states, and an evaluation that
@@ -22098,14 +22100,73 @@ body of $\rho$ is written. So the walks at a place return lists with at most a
 constant times $1 + \tau$ elements together, and it evaluates at most a constant
 times $1 + \tau$ actions and bindings.
 
+*Operators that repeat.* An expression **can consume** here when its form lets
+it consume input, whether or not some input makes it. Let the body of $\rho$ be
+an Operators Rule. An operator of it **repeats from** $s$ when it is one of the
+following:
+
+- a prefix operator, of any level, whose part can consume;
+- a postfix operator whose part can consume, of a level that the level
+  restriction of $s$ admits, any level when there is none;
+- an `infix left` or `infix right` operator of a level that $s$ admits, when its
+  part, the `skip`, an `operand` item or the part of an infix operator of a
+  tighter level can consume.
+
+The rule is **open** from $s$ when some operator of it repeats from $s$, and
+**closed** otherwise. An `infix none` operator never repeats, so a rule with no
+other operators is closed, and so is one whose other operators are prefix and
+postfix operators that match only nothing, infix operators whose applications
+consume nothing, or postfix and infix operators of levels that $s$ does not
+admit.
+
+From a start from which the rule is closed, an evaluation applies at most a
+constant number of operators. No prefix operator is applied, and no postfix one:
+a part that matches nothing is no candidate, and without a prefix operator no
+right operand has a level looser than the restriction of $s$, so the operators
+of the levels that $s$ does not admit are not applied. An `infix left` or
+`infix right` operator consumes nothing when it is applied, its right operand
+included, so it ends the expression of its level. That right operand applies no
+operator: it would apply one whose part matches nothing only after it has
+consumed input, and no part that it could apply matches anything else. An
+`infix none` operator is followed in the expression of its level by no tighter
+operator, which would belong to its right operand, and by no `infix none`
+operator of the same level, so by looser ones alone. So, with $k$ levels, the
+expression of one level applies at most $k + 1$ operators itself. The right
+operand of an `infix none` operator admits only tighter levels, so the right
+operands nest at most $k + 1$ deep. Operands and parts hold no expression of the
+rule, since $\rho$ calls no rule. So the operators applied are at most a
+constant number. This counts what a derivation holds; an operator that is tried
+and not applied is not in it.
+
+From a start from which it is open, for every $m$ some path of $\rho$ by the
+grammar applies at least $m$ operators, each consuming input. Let $u$ repeat
+from $s$. When $u$ is a prefix operator, its right operand can begin with $u$
+again, which no level restricts, so the path is $u$ applied $m$ times before an
+operand. When $u$ is a postfix operator, $u$ can follow an operand and its own
+result, so the path is an operand and $u$ applied $m$ times. When $u$ is an
+`infix left` operator, it can follow its own result, and when it is an
+`infix right` operator, its right operand can apply it again. So the path is an
+operand and then $m$ times the part of $u$ with an operand after it, where the
+operand has an operator of the tighter level applied to it when only the part of
+that one can consume. Each application consumes input, by its part, a `skip` or
+its right operand, so it does not end the expression. A path takes the operators
+as the rule declares them, and not which of several parts that match the parser
+selects, as the conditions compare each operator part that the rule can try at a
+position ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)).
+
 *Starts without a long scan.* Call $s$ **wide** when the derivation of the
 evaluation of $\rho$ from $s$ in the view holds, outside the skips of its
 recoveries, an activation that succeeds and consumes input, of a repetition
-without an upper bound that is no bounded scan or of the operators of an
-Operators Rule. Let $s$ not be wide, and let $B$ be the number of the successful
-activations of bounded scans in that derivation. Every item in it that consumes
-input stands in an iteration of a bounded scan or outside all repetitions
-without an upper bound, so $\tau$ is at most a constant times $1 + B$.
+without an upper bound that is no bounded scan, or of the operators of an
+Operators Rule that is open from $s$. Let $s$ not be wide, and let $B$ be the
+number of the successful activations of bounded scans in that derivation. Every
+item in it that consumes input stands in an iteration of a bounded scan that
+consumes input, in the last iteration of a walk, or outside all repetitions
+without an upper bound. In the second case the iteration consumes nothing but
+holds a lookahead that does, as in `(&"a" "")*`, and there is one for each walk.
+The operators of a rule that is closed from $s$ are at most a constant number,
+so they add a constant factor. So $\tau$ is at most a constant times $1 + B$.
 
 An operation that builds a list takes its elements from the lists that it reads,
 beside a constant number: from values of variables, at most a constant times
@@ -22239,17 +22300,21 @@ Let the shared literals first end in $\alpha(c)$ or after it. No lookahead of
 $\rho$ holds $\alpha(c)$ then, since a lookahead examines the input and ends the
 shared literals, and $v$ holds $c$: when $v$ lies in $c$, nothing is consumed
 from $q$ to $c'$, and $c'$ comes to the same lookahead before it consumes input,
-so nothing is shared. So $v$ and the route passed the same literals from the
-start of $\rho$, and both can go on, by the grammar, along the path of $\rho$
-that has made $\alpha(c)$, or is in it, and makes further iterations of the same
-repetition, or applies further operators of the same Operators Rule. This path
-begins with the shared literals, as every path does that examines the input
-there, so in both it stands after them at one point of $\rho$, in or before an
-activation of a source that is no bounded scan. So that source remains in $v$.
-The characters with which this path goes on are first characters of both sides,
-so these are not disjoint. And when the path has a word in $v$, the same path of
-the route consumes that word, so it does not exclude the route. So $v$ would not
-be committing.
+so nothing is shared. So $v$ comes to $\rho$ from $s$ after a part of the shared
+literals, and the route does so after the same part. From there both can take,
+by the grammar, a path of $\rho$ from $s$ that makes $m$ consuming activations
+of one source, for every $m$. When $\alpha(c)$ is of a repetition, it is the
+path that comes to $\alpha(c)$ and makes $m$ iterations there. When it is of the
+operators of an Operators Rule, that rule is open from $s$, and it is the path
+of *Operators that repeat*, whichever operator $\alpha(c)$ applied. Every path
+of both sides that examines the input begins with the shared literals, so this
+one does. Take $m$ larger than the number of characters in them. Then the path
+stands after them, in both sides at one point of $\rho$, in or before an
+activation of the source, which is no bounded scan. So that source remains in
+$v$. The characters with which this path goes on are first characters of both
+sides, so these are not disjoint. And when the path has a word in $v$, the same
+path of the route consumes that word, so it does not exclude the route. So $v$
+would not be committing.
 
 Otherwise the shared calls end before $\alpha(c)$ in $v$ and before $\alpha(c')$
 on the route. So a scanning source remains in $v$, and $v$ and the route each
