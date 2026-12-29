@@ -33,6 +33,9 @@ import (
 var formerNameExempt = []string{
 	// Recovery corpora: random inputs in which the letters occur by chance.
 	"testdata/recovery/*.txt",
+	// The goldens of the recovery differentials: the inputs of those corpora, and invalid UTF-8 as base64.
+	"internal/testing/recoverystrict/testdata/*.jsonl",
+	"internal/testing/recoverystrict/testdata/recovered/*.jsonl",
 	// This test spells the former names.
 	"internal/testing/archtest/names_test.go",
 }
