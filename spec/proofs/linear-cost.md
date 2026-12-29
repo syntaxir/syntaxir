@@ -84,7 +84,7 @@ retains drops out, and the lengths of its chains and the gap of its memo
 remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
 Lemma 12 an argument, not a proof, shows that the units
 which a Compute limit counts for a Document parse are at most those of a
-parse of the same text from scratch, outside the case that it names.
+parse of the same text from scratch, outside the cases that it names.
 Lemma 14 bounds the work of the recovered errors, which $C$ does not count, by a
 constant times $C$, and Lemma 16 bounds the number of the recovered errors of an
 outcome by a constant times the input, so that listing them outside a Document
@@ -20854,11 +20854,14 @@ It is not expected to hold on a left-recursion cycle with nested growths: there 
 Document parse stores can fail to answer a call that an entry of the parse from scratch
 answers, since an entry does not record the leaders that its evaluation called. The example of
 [Nested growths](documents.md#example-nested-growths), argued by hand and not measured, gives nearly
-three times the units of the parse from scratch, and more with more leaders. The argument leaves this
-case out.
+three times the units of the parse from scratch, and more with more leaders. Nor is it shown for
+the records of walks: a walk inside a call that the memo answers leaves no record, so a later walk of
+its site can evaluate a rest for which the parse from scratch takes a record. No example is known in
+which the Document parse counts more for it, and no lemma excludes it. The argument leaves these two
+cases out.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
-entry. Outside that case the Document parse makes each of these for the text at most as often as the parse from
+entry. Outside them the Document parse makes each of these for the text at most as often as the parse from
 scratch does: it evaluates the same bodies on the same input in the same order, with four
 differences. A memo entry can answer a call, and the body is not evaluated; the call costs its
 unit and its key, as in the parse from scratch, and recording the list of recovered errors of the
@@ -20881,8 +20884,8 @@ its units is the Document work. A parse after edits
 evaluates a call again where an entry lagged behind by more than 128 edits. This holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
-the default budget is argued not to fail where the parse from scratch of its text does not, but
-for a grammar with nested growths, as above. Its
+the default budget is argued not to fail where the parse from scratch of its text does not, outside
+the two cases above. Its
 default budget, raised by the Document units, is at most that budget plus the bound on the
 Document units above (the terms $W$, $G$ and $Q$ are bounded by the retained state, not by
 $n$, $K$ and $L$, as step 6 leaves open). A grammar whose counted units alone pass the default is
