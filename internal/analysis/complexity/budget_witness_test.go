@@ -76,6 +76,27 @@ func TestBudgetActionWitness(t *testing.T) {
 	}
 }
 
+// TestBudgetBindingWitness checks the charge of a binding against a parse: a repetition that binds a
+// string of 100 letters in each iteration counts them each time. The budget bounds the units, and the
+// mutant that charges a binding one unit does not.
+func TestBudgetBindingWitness(t *testing.T) {
+	const n = 1000
+	src := "var v string = \"\"\n@start\nrule main = ({v := \"" + strings.Repeat("a", 100) + "\"} \"x\")* $$\n"
+	in := strings.Repeat("x", n)
+	b, units := budgetWitness(t, src, in)
+	if units < 100*n {
+		t.Errorf("measured %d units, want 100 for each of the %d bindings", units, n)
+	}
+	if units > bound(b, n) {
+		t.Errorf("measured %d units over the budget %d*n+%d = %d", units, b.PerUnit, b.Fixed, bound(b, n))
+	}
+	defer complexity.SetActionCharges(false)()
+	mb, _ := budgetWitness(t, src, in)
+	if units <= bound(mb, n) {
+		t.Errorf("the mutant budget %d*n+%d bounds the %d units: the witness does not tell it", mb.PerUnit, mb.Fixed, units)
+	}
+}
+
 // TestBudgetMemoWitness checks the evaluations of a memoized rule against a parse. r is called at
 // each position of item in a lookahead with a capture, in a lookahead without one, after both
 // (the twin, a discarded call) and in an optional capture that fails after r: its key is evaluated

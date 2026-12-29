@@ -103,6 +103,41 @@ func TestBudgetMemoKey(t *testing.T) {
 	}
 }
 
+// TestBudgetBindingCharge checks the charge of a binding of a string variable: the bytes of the value
+// that it binds, besides those that its expression builds, and nothing for a variable of another type.
+// Each grammar has two values of its variable, so only the charge of the binding tells them apart.
+func TestBudgetBindingCharge(t *testing.T) {
+	per := func(decl, bound string) uint64 {
+		t.Helper()
+		got := classifySource(t, "var v "+decl+"\n@start\nrule main = ({v := "+bound+"} \"x\")* $$\n")
+		if got.Class != ClassLinear || got.Budget == nil {
+			t.Fatalf("%s: class %v, budget %v (%s)", bound, got.Class, got.Budget, got.NoBudget)
+		}
+		return got.Budget.PerUnit
+	}
+	none := per(`string = "z"`, `""`)
+	three := per(`string = "z"`, `"abc"`)
+	if three <= none || (three-none)%3 != 0 {
+		t.Fatalf("per unit %d with a binding of three bytes, %d with one of none", three, none)
+	}
+	each := (three - none) / 3
+	for _, c := range []struct {
+		decl, bound string
+		units       uint64
+	}{
+		{`string = "z"`, `"abcdef"`, 6},
+		{`string = "z"`, `"é"`, 2},
+		// Three bytes built, and the three of the binding.
+		{`string = "z"`, `"ab" + "c"`, 6},
+		{`int = 0`, `7`, 0},
+		{`bool = false`, `true`, 0},
+	} {
+		if got := per(c.decl, c.bound); got != none+c.units*each {
+			t.Errorf("{v := %s}: per unit %d, want %d + %d * %d", c.bound, got, none, c.units, each)
+		}
+	}
+}
+
 // TestBudgetActionCharges checks the charge of actions (record 079, The Charge of an Action). In
 // each grammar main is evaluated three times at a position, and its body is a capture (1) of a
 // class under a repetition (5, twice), 11 in all; W is 1, so a charge of a per byte of read input
