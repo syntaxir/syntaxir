@@ -6,16 +6,25 @@ import (
 
 // Only controlled streams wrap the caller's Reader. Check actual caller reads,
 // including bufio refills, and remember errors returned together with data.
-// Ordinary streams retain their original buffer reuse and prefetch path.
+// Ordinary streams retain their original buffer reuse and prefetch path. A read that panics ends the
+// parse, after the check before the demand that ends it (checkReaderEnd), whose error then replaces the
+// panic.
 type StreamReaderObserver struct {
 	Reader  io.Reader
 	Result  *error
 	Control *BudgetControl
 }
 
-func (r *StreamReaderObserver) Read(dst []byte) (int, error) {
-	r.Control.Check() // a read of the caller's reader is no event: it counts no unit
-	n, err := r.Reader.Read(dst)
+func (r *StreamReaderObserver) Read(dst []byte) (n int, err error) {
+	r.Control.ObserveRead()
+	returned := false
+	defer func() {
+		if !returned {
+			r.Control.checkReaderEnd()
+		}
+	}()
+	n, err = r.Reader.Read(dst)
+	returned = true
 	*r.Result = err
 	r.Control.checkAfterReader(err)
 	return n, err
@@ -30,11 +39,11 @@ func (c *BudgetControl) checkAfterReader(returned error) {
 	}
 	if err := contextErr(c.Ctx); err != nil {
 		if returned != nil && returned != io.EOF {
+			c.checkReaderEnd()
 			err = returned
 		}
 		panic(Fatal{Err: err})
 	}
-	c.SinceCheck = 0
 }
 
 // CopyStreamPrefix compacts src to dst, an earlier address in the same slice, and returns the number

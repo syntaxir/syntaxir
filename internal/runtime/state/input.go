@@ -538,7 +538,8 @@ func (in *Input) Loaded() int {
 // Once the required amount has been read, it reads only what is already buffered and does not
 // wait for more.
 func (in *Input) Fill(n int) bool {
-	in.Demanded = max(in.Demanded, n)
+	before := in.Demanded
+	in.Demanded = max(before, n)
 	if BudgetControlsEnabled && in.Control != nil {
 		in.Control.Demand(n)
 	}
@@ -547,9 +548,11 @@ func (in *Input) Fill(n int) bool {
 		// The outcome does not depend on how the reader chunks the stream: the parser needed
 		// the unit at MaxInput and the stream holds it. Loaded is at least n unless the stream ended.
 		// The check before the demand that ends the parse observes the context and the memory count;
-		// each charge has compared the counter with the compute limit.
+		// each charge has compared the counter with the compute limit. The window that it counts ends
+		// where the demands before this one end, at the limit.
 		if BudgetControlsEnabled {
-			in.Control.Check()
+			in.Demanded = max(before, in.MaxInput)
+			in.Control.checkDemand()
 		}
 		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitInput, Limit: uint64(in.MaxInput), Requested: uint64(min(n, in.Loaded()))}})
 	}
@@ -573,7 +576,7 @@ func (in *Input) fill(n int) bool {
 
 func (in *Input) read() {
 	if BudgetControlsEnabled && in.Control != nil {
-		in.Control.Check() // reading the input is no event: it counts no unit
+		in.Control.ObserveRead()
 	}
 	var err error
 	var b byte
@@ -586,6 +589,9 @@ func (in *Input) read() {
 	}
 	in.ReaderCall = false
 	if err != nil && err != io.EOF {
+		if BudgetControlsEnabled {
+			in.Control.checkReaderEnd()
+		}
 		panic(Fatal{err})
 	}
 	if BudgetControlsEnabled && in.Control != nil {

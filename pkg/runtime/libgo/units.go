@@ -213,25 +213,34 @@ func (p *Parser) unitsDemand(n int) {
 	}
 }
 
-// demandCheck is the check of a parse before a demand at which an error or a panic of the reader or the
-// Input limit may end it (spec/runtime/parsing.md, Checks and Interruptions, check 6): it observes the
+// demandCheck is the check of a parse before the demand at which an error or a panic of the reader or the
+// Input limit ends it (spec/runtime/parsing.md, Checks and Interruptions, check 6): it observes the
 // context, then the memory count, whatever the interval, then compares the count with the compute limit.
 // A parse whose count is past the limit ends with the limit whatever the demand yields. The count is
 // that at the demand: a guard that skips an alternative reads the input for its test before it counts
-// the calls and the trivia that it skips, which the check of such a read does not see. In a parse that
-// observes nothing, a count within the limit costs one comparison.
+// the calls and the trivia that it skips, which the check of such a read does not see. Only a demand
+// that ends the parse makes it: a check of the memory count at every read would make the decision of
+// the memory limit depend on how the reader splits the input.
 func (p *Parser) demandCheck() {
-	switch {
-	case !p.units.on:
+	if !p.units.on {
 		p.Control.Check()
 		return
-	case p.units.observes():
-		p.observeUnits()
-	case p.Units <= p.UnitsCheck:
-		return
 	}
+	p.observeUnits()
 	p.unitsExceeded()
 	p.setUnitsCheck()
+}
+
+// demandCheckRead is demandCheck where a read of the caller's reader in the demand has observed the
+// context: the error or the panic of that read wins over a cancellation first observed after it.
+func (p *Parser) demandCheckRead() {
+	if !p.units.on {
+		return
+	}
+	if p.units.mem != nil {
+		p.units.mem.checkMemory()
+	}
+	p.unitsExceeded()
 }
 
 // unitsObserve observes the context, then the memory count, whatever the units counted since they

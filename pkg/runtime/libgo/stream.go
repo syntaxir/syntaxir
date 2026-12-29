@@ -62,6 +62,10 @@ type streamInput struct {
 	// a byte past those it holds: a complete character before the failure decodes, and an incomplete
 	// one, which the failure may have cut, needs the bytes after it (streamMore).
 	failed error
+	// asked records that the demand in progress has read the caller's reader, which observed the
+	// context (unitsReader), so that an error of that read wins over a cancellation first observed
+	// after it. An error that the buffer held already is met without a read.
+	asked bool
 	// maxInput, when positive, is the longest stream the parse accepts, in units (streamFill).
 	maxInput int
 	// whole is set for the input of a reader parse (RunParseSource): an ordinary parse of the input
@@ -107,29 +111,44 @@ type streamTextSnapshot struct {
 // streamMark is a character boundary of a stream's window and its position in code points.
 type streamMark struct{ off, pos int }
 
-// unitsReader is the reader of a stream whose parse counts logical compute units and observes a
-// context or a memory limit. A read of the caller's reader is no event: it counts no unit. The check
-// before the demand that reads (demandCheck) observes the context and the memory count; after the read
-// the context is observed again, where an error other than the end of the input that the read returned
-// with its data wins over a cancellation first observed then (spec/runtime/parsing.md, Checks and
-// Interruptions).
+// unitsReader is the reader of a stream or of a reader parse that counts logical compute units. A read
+// of the caller's reader is no event: it counts no unit. It observes the context before the read and
+// after it, where an error other than the end of the input that the read returned with its data wins
+// over a cancellation first observed then. It observes neither the memory count nor the interval of the
+// checks, which the events and the deliveries place, so that the decision of the memory limit does not
+// depend on how the reader splits the input. A read that ends the parse, by a panic of the reader or by
+// that error, makes the rest of the check before the demand that ends a parse (demandCheckRead;
+// spec/runtime/parsing.md, Checks and Interruptions, Memory Limit).
 type unitsReader struct {
 	reader io.Reader
 	p      *Parser
 }
 
-func (r *unitsReader) Read(dst []byte) (int, error) {
-	p := r.p
-	n, err := r.reader.Read(dst)
-	if ctx := p.units.ctx; ctx != nil {
-		if cerr := contextErr(ctx); cerr != nil {
+func (r *unitsReader) Read(dst []byte) (n int, err error) {
+	p, returned := r.p, false
+	if p.units.ctx != nil {
+		if err := contextErr(p.units.ctx); err != nil {
+			panic(fatal{err: err})
+		}
+	}
+	if p.Stream != nil {
+		p.Stream.asked = true
+	}
+	defer func() {
+		if !returned {
+			p.demandCheckRead()
+		}
+	}()
+	n, err = r.reader.Read(dst)
+	returned = true
+	if p.units.ctx != nil {
+		if cerr := contextErr(p.units.ctx); cerr != nil {
 			if err != nil && err != io.EOF {
+				p.demandCheckRead()
 				cerr = err
 			}
 			panic(fatal{err: cerr})
 		}
-		p.units.obsAt = p.Units + budgetCheckInterval
-		p.setUnitsCheck()
 	}
 	return n, err
 }
@@ -180,7 +199,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	p.setControl(o.control)
 	p.startUnits(o)
 	defer p.reportUnits()
-	if p.units.on && p.units.observes() {
+	if p.units.on {
 		reader = &unitsReader{reader: reader, p: p}
 	}
 	p.Observation = newObservation(&o.observe, p, nil)
@@ -632,6 +651,7 @@ func (p *Parser) streamFill(n int) bool {
 		u = p.streamPosition(n-1) + 1
 	}
 	p.unitsDemand(u)
+	before := max(s.demanded, n-1) // the demands before that of the unit that ends at n
 	s.demanded = max(s.demanded, n)
 	ok := p.streamFillTo(n)
 	if max := s.maxInput; max > 0 && u > max {
@@ -643,6 +663,7 @@ func (p *Parser) streamFill(n int) bool {
 			loaded = p.streamUnits(s.loaded())
 		}
 		if loaded > max {
+			s.demanded = before
 			p.demandCheck()
 			panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: uint64(max), Requested: uint64(min(u, loaded))}})
 		}
@@ -650,6 +671,7 @@ func (p *Parser) streamFill(n int) bool {
 	if p.unit == sxirinput.CodePoints && n > maxInputUnits && s.loaded() > maxInputUnits {
 		// Offsets are as narrow as positions: a stream in code points whose UTF-8 is longer than
 		// the longest input fails on the unit past it, whatever its characters.
+		s.demanded = before
 		p.demandCheck()
 		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: maxInputUnits, Requested: uint64(min(n, s.loaded())), Encoding: "UTF-8"}})
 	}
@@ -668,20 +690,31 @@ func (p *Parser) streamUnits(off int) int {
 // ends the parse with its error once the stream needs a byte past those it holds.
 func (p *Parser) streamFillTo(n int) bool {
 	s := p.Stream
+	s.asked = false
 	for s.loaded() < n && !s.settled() {
 		p.streamRead()
 	}
 	if s.failed != nil && s.loaded() < n {
-		panic(fatal{s.failed})
+		p.readerFails(s.failed)
 	}
 	return s.loaded() >= n
 }
 
+// readerFails ends the parse with the error err of the reader, after the check before the demand that
+// ends a parse. A read of the caller's reader in the same demand has observed the context (asked).
+func (p *Parser) readerFails(err error) {
+	if p.Stream.asked {
+		p.demandCheckRead()
+	} else {
+		p.demandCheck()
+	}
+	panic(fatal{err})
+}
+
 // streamRead reads a byte of the reader, waiting for it, and the bytes that the reader holds
-// already, into the window. An error of the reader in code points waits in failed (streamFillTo). The
-// check before the read stands for every end that the read makes: an error or a panic of the reader.
+// already, into the window. An error of the reader in code points waits in failed (streamFillTo). A read
+// makes no check of the units or the memory count unless it ends the parse.
 func (p *Parser) streamRead() {
-	p.demandCheck()
 	s := p.Stream
 	b, err := s.reader.ReadByte()
 	if err == io.EOF {
@@ -691,7 +724,7 @@ func (p *Parser) streamRead() {
 		s.failed = err
 		return
 	} else if err != nil {
-		panic(fatal{err})
+		p.readerFails(err)
 	}
 	from := len(s.bs)
 	s.bs = append(s.bs, b)
@@ -803,10 +836,14 @@ func (s *streamInput) settled() bool { return s.eof || s.failed != nil }
 // the end of the input decides the character as its bytes are, and a failed reader ends the parse
 // with its error, since the bytes after the character decide it.
 func (p *Parser) streamMore() {
-	if f := p.Stream.failed; f != nil {
-		panic(fatal{f})
+	s := p.Stream
+	s.asked = false
+	if s.failed == nil {
+		p.streamRead()
 	}
-	p.streamRead()
+	if s.failed != nil {
+		p.readerFails(s.failed)
+	}
 }
 
 // streamPeek is peek on a stream. A complete character never waits for more

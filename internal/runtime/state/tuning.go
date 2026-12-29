@@ -68,6 +68,12 @@ type Tuning struct {
 	// (CommitDropKept), drops the memo entries at the anchors' positions (CommitDropAnchorMemo), or
 	// drops the first evaluations at them (CommitDropAnchorFirst).
 	CommitMut int
+	// MemoryMut, when not 0, breaks the memory limit of a reader or stream parse: its count takes in
+	// the input that the reads delivered past the window (MemoryCountsReadAhead) or leaves out the
+	// held anchors (MemoryLeavesOutAnchors), each read observes the count and starts the interval of
+	// the observations again (MemoryObservesReads), or the demand that ends the parse does not observe
+	// it (MemorySkipsDemandChecks).
+	MemoryMut int
 	// PoisonDropped makes the watermark of a reader parse overwrite the input that it drops with
 	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
 	// missed changes the result.
