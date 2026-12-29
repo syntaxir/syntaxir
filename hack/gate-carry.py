@@ -21,7 +21,7 @@ A pass of a step on the commit T1 holds for the commit T2 when all of these hold
   1. It is the same run: the same base commit, step name, command, packages and step environment, each taken from the
      plan that the commit's own scripts made. The base counts because the runners of mutants skip by it.
   2. The environment is the same: Go and its settings, Node, tsc, the system, and every variable whose name starts with
-     SXIR_, GATE_, GO, CGO_ or SKIP_, except those that only schedule a run (SCHEDULING). Both trees were clean.
+     SXIR_, GATE_, GO, CGO_ or SKIP_, except those that only schedule or name a run (SCHEDULING). Both trees were clean.
      A tool whose version is not known decides nothing, except Node and tsc when SKIP_NODE=1 leaves their tests out.
   3. Every path that differs between T1 and T2 is a _test.go file or a file of a package's own testdata directory. Any
      other path, a product file, a script, go.mod, a document or testdata/ at the root, makes every step run. So does a
@@ -59,10 +59,11 @@ MODULE = "syntaxir.dev/sxir/"
 TABLE = "hack/gate-inputs.txt"
 ARCHTEST = MODULE + "internal/testing/archtest"
 COMPARED = re.compile(r"(SXIR_|GATE_|GO|CGO_|SKIP_)")
-# The variables that choose when and how fast a step runs, not what it does.
+# The variables that choose when and how fast a step runs, or name its run to the queue, not what it does. The queue's
+# are listed by name: another SXIR_QUEUE_ variable counts until someone has judged it.
 SCHEDULING = re.compile(
     r"(SXIR_(AGENT_STATE|TRAIN|MEM|MEM_.*|MEMGUARD_.*|CPU|CPU_.*|TIME_.*|LIGHT_.*|POWER_.*|GATE_RESERVE_GB"
-    r"|IN_TESTSLOT|BENCHLOCK|WINDOW_OWNER)|GOMAXPROCS|GOMEMLIMIT"
+    r"|QUEUE_(GATE|POLL)|IN_TESTSLOT|BENCHLOCK|WINDOW_OWNER)|GOMAXPROCS|GOMEMLIMIT"
     r"|GATE_(NICE|STEP_WRAP|STEP_TAG|PARALLEL|REST_PROCS))\Z")
 
 

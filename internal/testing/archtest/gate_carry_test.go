@@ -226,6 +226,12 @@ func TestGateCarryConditions(t *testing.T) {
 		{"variables that only schedule", nil, func(r *carryRepo, _ string) {
 			r.env = append(r.env, "SXIR_TRAIN=u", "SXIR_CPU_BUDGET=3", "SXIR_MEM_RESERVE_GB=9", "GATE_STEP_TAG=u", "GATE_REST_PROCS=1", "GOMAXPROCS=2")
 		}, nil},
+		{"the name of the gate", nil, func(r *carryRepo, _ string) {
+			for _, v := range gateNameVariables(t) {
+				r.env = append(r.env, v+"=u")
+			}
+		}, nil},
+		{"the poll of the queue", nil, setenv("SXIR_QUEUE_POLL=7"), nil},
 
 		// 1. The same run.
 		{"another base", nil, func(r *carryRepo, _ string) {
@@ -245,6 +251,7 @@ func TestGateCarryConditions(t *testing.T) {
 			write(t, p, strings.Replace(string(b), `"system": "`, `"system": "Other `, 1), 0o600)
 		}, &env},
 		{"an SXIR_ variable", nil, setenv("SXIR_TEST_ORDINARY=1"), &env},
+		{"another variable of the queue", nil, setenv("SXIR_QUEUE_OTHER=1"), &env},
 		{"a GATE_ variable", nil, setenv("GATE_SHARDS=3"), &env},
 		{"a Go variable", nil, setenv("GOEXPERIMENT=x"), &env},
 		{"a cgo variable", nil, setenv("CGO_ENABLED=0"), &env},
@@ -448,6 +455,31 @@ func TestGateCarryConditions(t *testing.T) {
 			}
 		})
 	}
+}
+
+// gateNameVariables returns the variables in which run-gate.sh and train.sh hand a gate its own name. They differ
+// between two gates of the same commit, so while gate-carry.py compares one of them, no step is carried to a train of
+// another name.
+func gateNameVariables(t *testing.T) []string {
+	t.Helper()
+	var names []string
+	for _, script := range []string{"run-gate.sh", "train.sh"} {
+		b, err := os.ReadFile(scriptPath(t, script))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`\b((?:SXIR|GATE)_[A-Z_]+)="?[^"\s]*\$\{?(?:tag|name)\b`).FindAllStringSubmatch(string(b), -1) {
+			names = append(names, m[1])
+		}
+	}
+	slices.Sort(names)
+	names = slices.Compact(names)
+	for _, known := range []string{"GATE_STEP_TAG", "SXIR_QUEUE_GATE", "SXIR_TRAIN"} {
+		if !slices.Contains(names, known) {
+			t.Fatalf("the variables that name a gate: %q, without %s: the scan no longer finds how the scripts set them", names, known)
+		}
+	}
+	return names
 }
 
 // TestGateCarryCheckTakesTheNewestRunOfATip checks hack/gate-carry.py check on a tip that was gated twice at the same
