@@ -16,7 +16,7 @@ const goActionsFile = "pkg/runtime/libgo/action_exec.go"
 // actionFuncs are the compositions of the operators of action expressions, in the order they are printed.
 var actionFuncs = []struct{ fn, name string }{
 	{"equal", "actionEqual"}, {"index", "actionIndex"}, {"indexShared", "actionIndexShared"}, {"binary", "actionBinary"}, {"unary", "actionUnary"}, {"logic", "actionLogic"},
-	{"member", "actionMember"}, {"push", "actionPush"}, {"pushItems", "actionPushItems"}, {"items", "actionItems"}, {"itemAt", "actionItemAt"}, {"filterKeep", "actionFilterKeep"}, {"length", "actionLength"}, {"text", "actionText"},
+	{"member", "actionMember"}, {"push", "actionPush"}, {"pushItems", "actionPushItems"}, {"pushShared", "actionPushShared"}, {"items", "actionItems"}, {"itemAt", "actionItemAt"}, {"filterKeep", "actionFilterKeep"}, {"length", "actionLength"}, {"text", "actionText"},
 	{"convert", "actionConvert"}, {"cover", "actionCover"}, {"made", "actionMade"}, {"hull", "actionHull"}, {"enter", "actionEnter"},
 	{"conforms", "actionConforms"}, {"valueConforms", "actionValueConforms"}, {"elemsConform", "actionElemsConform"},
 	{"tupleConform", "actionTupleConform"}, {"elemsShared", "actionElemsShared"}, {"tupleShared", "actionTupleShared"},
@@ -319,6 +319,11 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 			return fmt.Sprintf("tvalElem(%s, %s)", a[0], a[1]), true
 		}
 		return fmt.Sprintf("UnboxNode(p.nodeItem(%s, %s))", a[0], a[1]), true
+	case "node.elemAt":
+		if typed {
+			return fmt.Sprintf("tvalElem(%s, %s)", a[0], a[1]), true
+		}
+		return fmt.Sprintf("p.nodeItem(%s, %s)", a[0], a[1]), true
 	case "node.heldText":
 		if typed {
 			return a[0] + ".TText()", true

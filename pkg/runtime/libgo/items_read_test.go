@@ -19,8 +19,9 @@ func sharedTestList(n int) *TRun {
 // TestTypedReadsMaterializeNothing is the proof that a reader of the typed library that may not visit every child of
 // a shared list reads them in place: the count, one element, the loops of a predicate (TActionView), the check of
 // the element types and of a tuple, the shapes of a result (tuple, one element), the Value of a node and a
-// conversion copy no child, and each reads the children right. The readers of every child (act.pushAll, the copy of a
-// map projection, TKids) run last, as the control that the hook counts: each copies the list once.
+// conversion copy no child, and each reads the children right. So do concat and the list that map makes, which take the
+// children from their places. The readers that gather every child first (ActionItems, TKids) run last, as the control that
+// the hook counts: each copies the list once.
 func TestTypedReadsMaterializeNothing(t *testing.T) {
 	const n = 300
 	var count int
@@ -85,6 +86,15 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 		}
 		want(s.name, readAll(y))
 	}
+	if f := p.ActionPushItems(c, 0, "concat", x); f != nil {
+		t.Fatalf("ActionPushItems: %v", f)
+	}
+	want("concat", p.KidStack)
+	view, f := p.ActionItemsView("map", x)
+	if f != nil {
+		t.Fatalf("ActionItemsView: %v", f)
+	}
+	want("map in place", c.NewListView(view).(*TSeq).Kids)
 	if count != 0 {
 		t.Fatalf("the readers copied %d children, want 0", count)
 	}
@@ -92,13 +102,6 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 		name string
 		read func() []any
 	}{
-		{"act.pushAll", func() []any {
-			p.KidStack = p.KidStack[:0]
-			if f := p.ActionPushItems(c, 0, "concat", x); f != nil {
-				t.Fatalf("ActionPushItems: %v", f)
-			}
-			return p.KidStack
-		}},
 		{"map copy", func() []any {
 			items, f := p.ActionItems("map", x)
 			if f != nil {

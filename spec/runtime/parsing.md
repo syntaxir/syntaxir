@@ -1341,19 +1341,22 @@ Besides what a record of a skip-run site holds, it holds
   No read of the elements of a list within the parse materializes it: indexing,
   iteration, concatenation, a cast that checks the elements, a conversion, the
   shape of a result and every other read by an action or by the parser reads the
-  chunked list in place, in amortized constant time per element when it reads
-  the elements in order, forward or backward, and in time proportional to the
-  height of the list at an arbitrary index. The length takes constant time. A
-  read that builds a new list, such as `concat` or `map`, takes the elements one
-  at a time into the list it builds. A copy of a list node, its conversion to a
-  named node type and its value share the list.
+  chunked list in place, each element in time proportional to at most the height
+  of the list. The length takes constant time. A read that builds a new list,
+  such as `concat` or `map`, counts the units of its work and checks the length
+  of the list from the length that it reads, and then takes the elements from
+  their places into the list it builds, with no copy in between. A copy of a
+  list node, its conversion to a named node type and its value share the list.
 
   A reader outside the parse reads the chunked list of a node value, and charges
-  nothing. The list node of a typed walk holds the chunked form too: its
-  children are made into a contiguous slice at most once, when the result of the
-  parse is converted, in time proportional to the list, and never for a walk
-  whose branch fails. Making the slice charges no unit and adds no memory count;
-  the chunk nodes were counted when they were created. In a generated TypeScript
+  nothing. The list node of a typed walk holds the chunked form too. The
+  conversion of the result of the parse makes its children into a contiguous
+  slice once for each place of the result that holds the list, in time
+  proportional to the list, and a list that the result does not hold, as that of
+  a walk whose branch fails, is never made into one. A reused value of a typed
+  [Document](documents.md) whose positions move takes a slice of moved elements
+  in the same way. Making a slice charges no unit and adds no memory count; the
+  chunk nodes were counted when they were created. In a generated TypeScript
   parser the chunks hold the nodes themselves, at absolute positions: the
   records of a walk belong to one parse, so a take never moves an element, and a
   take or a join copies no node. The first read of `children` of a list node

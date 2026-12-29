@@ -20,17 +20,22 @@ type TRun struct {
 // TKids returns the elements of n in a new slice: for a reader of all of them, whose work is proportional to
 // their number anyway. count and at read without one.
 func (n *TRun) TKids() []any {
-	out := make([]any, 0, n.list.Len())
-	for _, r := range n.list.All() {
-		if r.Dist != 0 {
-			typedShift(r.Node, r.Dist)
-		}
-		out = append(out, r.Node)
-	}
+	out := n.appendTo(make([]any, 0, n.list.Len()))
 	if kidsMaterialized != nil {
 		kidsMaterialized(len(out))
 	}
 	return out
+}
+
+// appendTo appends the elements of n to dst: for TKids, and for a new list that an action makes of them.
+func (n *TRun) appendTo(dst []any) []any {
+	for _, r := range n.list.All() {
+		if r.Dist != 0 {
+			typedShift(r.Node, r.Dist)
+		}
+		dst = append(dst, r.Node)
+	}
+	return dst
 }
 
 // kidsMaterialized, if set, is told the number of elements that TKids copies out of a TRun. It is a test hook, nil in

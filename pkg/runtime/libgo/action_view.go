@@ -2,12 +2,12 @@ package libgo
 
 import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
-// The elements that map, filter and a fold visit in a predicate or a binding of a grammar whose run sites share lists.
-// Such a loop can end at an element, by an error that fails the predicate and lets the parse go on, so many of them may
-// begin over one shared list: they read its elements in place, one at a time. Every other loop visits each element or
-// ends the parse, and takes the elements as a slice (ActionItems).
+// The elements that map, filter and a fold visit in the action expressions of a grammar whose run sites share lists. Such a
+// loop reads them in place, one at a time: gathering them first would copy the list, although the loop of a predicate can
+// end at any element, by an error that fails the predicate and lets the parse go on, so that many loops may begin over
+// one shared list. The loops of any other grammar take the elements as a slice (ActionItems).
 
-// ActionView is the elements of a list or a tuple that a loop of a predicate visits: its slice, or the list that is
+// ActionView is the elements of a list or a tuple that a loop visits: its slice, or the list that is
 // read in place because gathering its elements would copy them.
 //
 // ActionView is for generated parsers; not a stable API.
@@ -69,14 +69,24 @@ func (p *Parser) ActionKeepView(v ActionView, i int) {
 	p.KidStack = append(p.KidStack, p.viewElem(v, i))
 }
 
-// ActionViewSlice returns every element of a view, for a reader of all of them.
+// NewListView is NewList for the elements of a view, which it takes from their places into the list that it makes.
 //
-// ActionViewSlice is for generated parsers; not a stable API.
-func (p *Parser) ActionViewSlice(v ActionView) []*valueimpl.Node {
-	if v.list != nil {
-		return p.nodeElems(v.list)
+// NewListView is for generated parsers; not a stable API.
+func (c *ActCtx) NewListView(v ActionView) *valueimpl.Node {
+	if v.list == nil {
+		return c.NewList(v.flat)
 	}
-	return v.flat
+	t, d := valueimpl.Follow(v.list, 0)
+	kids := c.P.Nodes(D(t).Len())
+	return c.listNode(D(t).AppendElemsAt(kids[:0], d, c.P.shift))
+}
+
+// NewListViewLogical is NewListView that counts as NewListLogical does, before it takes an element.
+//
+// NewListViewLogical is for generated parsers; not a stable API.
+func (c *ActCtx) NewListViewLogical(v ActionView) *valueimpl.Node {
+	c.P.unitsSized(2 * v.Len())
+	return c.NewListView(v)
 }
 
 // TActionView is ActionView in the typed library.
@@ -106,6 +116,9 @@ func (v TActionView) at(i int) any {
 //
 // ActionItemsView is for generated parsers; not a stable API.
 func (p *TParser) ActionItemsView(fn string, x any) (TActionView, any) {
+	if items, flat := tvalFlat(x); flat {
+		return TActionView{flat: items}, nil
+	}
 	if r, ok := x.(*TRun); ok {
 		return TActionView{list: r}, nil
 	}
@@ -135,12 +148,20 @@ func (p *TParser) ActionEnterView(c *TActCtx, v TActionView, i int) (int, int) {
 // ActionKeepView is for generated parsers; not a stable API.
 func (p *TParser) ActionKeepView(v TActionView, i int) { p.KidStack = append(p.KidStack, v.at(i)) }
 
-// ActionViewSlice returns every element of a view, for a reader of all of them.
+// NewListView is NewList for the elements of a view, which it takes from their places into the list that it makes.
 //
-// ActionViewSlice is for generated parsers; not a stable API.
-func (p *TParser) ActionViewSlice(v TActionView) []any {
-	if v.list != nil {
-		return v.list.TKids()
+// NewListView is for generated parsers; not a stable API.
+func (c *TActCtx) NewListView(v TActionView) any {
+	if v.list == nil {
+		return c.NewList(v.flat)
 	}
-	return v.flat
+	return c.listNode(v.list.appendTo(c.P.NewVals(v.Len())[:0]))
+}
+
+// NewListViewLogical is NewListView that counts as NewListLogical does, before it takes an element.
+//
+// NewListViewLogical is for generated parsers; not a stable API.
+func (c *TActCtx) NewListViewLogical(v TActionView) any {
+	c.P.unitsSized(2 * v.Len())
+	return c.NewListView(v)
 }

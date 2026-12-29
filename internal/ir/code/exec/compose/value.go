@@ -213,17 +213,31 @@ nil, a node, a list, a tuple or a struct as it is, and an int, a string or a boo
 value, such as a function, fails and pushes nothing.`
 
 	pushItems := m.AddFunc("pushItems", []Param{act, P("mark", TInt), fn, P("v", datum)}, []Type{failT}, nil, func(b *Builder) {
-		it := b.LetN([]string{"items", "ok"}, C("seq.items", L("v")))
+		it := b.LetN([]string{"items", "flat"}, C("seq.flat", L("v")))
 		b.If(it[1], func(b *Builder) {
 			b.Do("list.check", L("mark"), C("seq.len", it[0]))
 			b.Do("act.pushAll", L("c"), it[0])
 			b.Return(ok)
 		})
+		o := b.LetN([]string{"n", "ok"}, C("node.of", L("v")))
+		b.If(o[1], func(b *Builder) { b.Return(C("pushShared", L("c"), L("mark"), o[0])) })
 		b.Return(failure(action.ErrArgList, L("v"), C("val.name", L("fn")), Int(0), Int(0)))
 	})
 	pushItems.Doc = `pushItems pushes the elements of v, an argument of the built-in function fn that concatenates lists, as the
 next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. The list that
 it makes above mark (action.kids) is checked before the elements are copied (list.check). Any other value fails and pushes nothing.`
+	pushShared := m.AddFunc("pushShared", []Param{act, P("mark", TInt), P("n", THandle(action.Obj))}, []Type{failT}, nil, func(b *Builder) {
+		b.Let("count", C("node.size", L("n")))
+		b.Do("list.check", L("mark"), L("count"))
+		b.Var("j", TInt)
+		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
+			b.Do("seq.step")
+			b.Do("act.push", L("c"), C("node.elemAt", L("n"), L("j")))
+		})
+		b.Return(ok)
+	})
+	pushShared.Doc = `pushShared is pushItems for a list or a tuple n whose elements cannot be had without copying them (seq.flat): it
+pushes them one at a time from their places, after the check of the length. It returns no failure.`
 
 	items := m.AddFunc("items", []Param{fn, P("v", datum)}, []Type{THandle(action.Seq), failT}, nil, func(b *Builder) {
 		it := b.LetN([]string{"items", "ok"}, C("seq.items", L("v")))

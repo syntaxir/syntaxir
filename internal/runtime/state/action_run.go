@@ -265,9 +265,8 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 				p.actionExprs.setList(s, in.Dst, nil)
 			}
 		case THull:
-			kids := p.seqAll(s, in.A)
-			p.countUnits(len(kids))
-			a[in.Dst] = p.actionHull(c, in.B != 0, kids)
+			p.countUnits(p.actionExprs.seqLen(s, in.A))
+			a[in.Dst] = p.actionHull(c, in.B != 0, p.seqAll(s, in.A))
 		case TItems:
 			items, flat := valFlat(a[in.A])
 			if s[in.Dst] = items; len(items) == 0 {
@@ -302,9 +301,12 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			n[in.Dst] = b2i(b)
 		case TCopy:
 			// The elements that map visits and those of the list that it builds.
-			items := p.seqAll(s, in.A)
-			p.countUnits(2 * len(items))
-			a[in.Dst] = c.NewList(items)
+			p.countUnits(2 * p.actionExprs.seqLen(s, in.A))
+			if x := p.actionExprs.list(s, in.A); x != nil && len(s[in.A]) == 0 {
+				a[in.Dst] = c.newListOf(x)
+				continue
+			}
+			a[in.Dst] = c.NewList(s[in.A])
 		case TStruct:
 			st := &t.Structs[in.A]
 			a[in.Dst] = p.NewStruct(st.Kind, st.Fields)

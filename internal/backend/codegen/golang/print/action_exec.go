@@ -68,18 +68,15 @@ func (g *Generator) typedActionStmts(i int, start, scratch string) (string, stri
 
 // siteBody prints the body of the function f of the Action module m.
 func (g *Generator) siteBody(m *code.Module, f *code.Func, s *check.Scope, locals map[string]string) string {
-	res := Body(m, f, g.actionTarget(s, locals, g.viewsItems(f)), nil)
+	res := Body(m, f, g.actionTarget(s, locals, g.viewsItems()), nil)
 	g.LoweredActions++
 	return res.Text
 }
 
-// viewsItems reports whether the loops of the action expression f read the elements of a list in place
-// (libgo.ActionView): a failure in one ends a predicate or a binding and not the parse, so many of them may begin over
-// a list that the run sites of the grammar share, and none may copy it first.
-func (g *Generator) viewsItems(f *code.Func) bool {
-	at := action.SiteOf(f)
-	return at != nil && (at.Kind == action.SitePred || at.Kind == action.SiteBind) && len(g.Exec.IR.M.RunLists) != 0
-}
+// viewsItems reports whether the loops of the action expressions of the grammar read the elements of a list in place
+// (libgo.ActionView): the run sites of the grammar share lists, and a loop over one takes its elements without gathering
+// them first. A grammar whose run sites share none reads slices, and pays nothing for the choice.
+func (g *Generator) viewsItems() bool { return len(g.Exec.IR.M.RunLists) != 0 }
 
 // viewExports are the functions of ActionExports over the elements of a list for a loop that reads them in place
 // (viewsItems).
@@ -245,10 +242,11 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views
 				}
 				return "(" + strings.Join(eqs, " || ") + ")"
 			case action.OpActionCopyList:
+				list := "NewList"
 				if views {
-					a = []string{"c.P.ActionViewSlice(" + a[0] + ")"}
+					list = "NewListView"
 				}
-				return g.pick("any(c."+g.pickLogical("NewList")+"(", "(c."+g.pickLogical("NewList")+"(") + a[0] + "))"
+				return g.pick("any(c."+g.pickLogical(list)+"(", "(c."+g.pickLogical(list)+"(") + a[0] + "))"
 			case action.OpActionStruct:
 				t := c.Imm.(action.New)
 				return fmt.Sprintf("c.%s(%s, %d)", rtActionStruct, g.structKind(t), t.Fields)
@@ -305,7 +303,7 @@ func loweredActionNames() []string {
 	for _, n := range viewExports {
 		names = append(names, n)
 	}
-	return append(names, "ActionKeepView", "ActionViewSlice")
+	return append(names, "ActionKeepView")
 }
 
 // structKind returns the name of the package variable that holds the kind, with its layout, of the

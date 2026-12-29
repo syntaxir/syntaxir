@@ -493,6 +493,10 @@ elements and false. It takes constant work.`})
 	pure(&code.Op{Name: "node.item", Params: []code.Param{n, code.P("i", code.TInt)}, Results: []code.Type{datum},
 		Contract: `Returns element i of n as seq.at returns it from node.children, without gathering the other elements.`,
 		Requires: `n is a list or a tuple, and 0 <= i < node.size(n).`})
+	pure(&code.Op{Name: "node.elemAt", Params: []code.Param{n, code.P("i", code.TInt)}, Results: []code.Type{code.THandle(Elem)},
+		Contract: `Returns element i of n as an element of a list or a tuple: as n holds it (a box stays a box), without gathering
+the other elements.`,
+		Requires: `n is a list or a tuple, and 0 <= i < node.size(n).`})
 	pure(&code.Op{Name: "node.heldText", Params: []code.Param{n}, Results: []code.Type{code.THandle(Str), code.TBool},
 		Contract: `Returns the text that n holds and true if n is a string node or an error, and false otherwise. The
 text is meaningful only for a string node. In a stream, a parse that counts compute units counts one unit

@@ -91,6 +91,7 @@ var tsSpecs = []struct {
 	{fn: "member", name: "actionMember"},
 	{fn: "push", name: "actionPush"},
 	{fn: "pushItems", name: "actionPushItems"},
+	{fn: "pushShared", name: "actionPushShared"},
 	{fn: "items", name: "actionItems"},
 	{fn: "itemAt", name: "actionItemAt"},
 	{fn: "filterKeep", name: "actionFilterKeep"},
@@ -859,6 +860,8 @@ var tsTarget = &Target{
 			return "(" + a[0] + `.type === "missing")`
 		case "node.item":
 			return "unboxValue(itemAt(nodeItems(" + a[0] + "), " + a[1] + "))"
+		case "node.elemAt":
+			return "itemAt(nodeItems(" + a[0] + "), " + a[1] + ")"
 		case "node.children":
 			return "nodeItems(" + a[0] + ")"
 		case "seq.step":

@@ -7363,6 +7363,12 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
+  // actionPushShared is actionPushItems for a list or a tuple whose elements cannot be had without copying them.
+  // Its text is printed from Exec IR (internal/ir/code/exec/compose).
+  actionPushShared(c: Actx, mark: number, n: Node): Value {
+    throw new Error("the printed method replaces this one");
+  }
+
   // actionItems returns the elements of an argument of the built-in function fn that takes a list, and the failure.
   // Its text is printed from Exec IR (internal/ir/code/exec/compose).
   actionItems(fn: string, v: Value): [Items, Value] {
