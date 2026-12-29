@@ -318,10 +318,10 @@ var DependencyMemoControlSeeds = struct{ Cuts, Recovering []int64 }{
 }
 
 // WideContextCase returns the random cycle grammar 341 with cuts, padded with 63 leaders P1..P63
-// that the cycle enters through r2, so that the padding takes the 63 bits of the engine's word of
-// present bits and every other leader of the cycle has none. It parses "bc" to 1:3, but gives
-// 1:2 where all wide present sets share one identity, as a result that evaluated a leader afresh
-// then answers a call where that leader grows.
+// that the cycle enters through r2. The leaders numbered from 31 have no bit in called and present
+// sets, and every other leader of the cycle is one of them, so the calls of the random grammar take
+// place in contexts with growths that a called set cannot name. It parses "bc" to 1:3, but gives 1:2
+// where a result that evaluated a leader afresh answers a call in which that leader grows.
 func WideContextCase() Case {
 	c := RandomCycleGrammar(341, true)
 	src := mustReplace(c.Src, "rule r2 = r4 / \"b\"", "rule r2 = r4 / \"b\" / P1 \"q\"")
@@ -458,9 +458,9 @@ rule L = T "!" / &T S "q" "q"`,
 		Src:    "@start\nrule main = " + ContextChain(32, 7, false),
 		Inputs: []string{"axy", "aaxx", "aaaxxx", "axq", "aaxzx", "a", ""},
 	})
-	// More leaders than a word of 64 bits holds, whose present sets are interned from two words of
-	// bits: rings of 66 leaders that the evaluation without memos finishes, which the chains above,
-	// with their nested leaders, do not.
+	// More than twice the leaders that have a bit in present sets, nested in each other: rings of 66
+	// leaders that the evaluation without memos finishes, which the chains above, with their nested
+	// leaders, do not.
 	for i, alt := range []string{`R%i "x" / &"y" R%n / "a"`, `R%i "x" / "a" R%n? / R%n "b"`} {
 		cases = append(cases, Case{
 			Name:   fmt.Sprintf("ring of 66 leaders %d", i+1),
@@ -492,8 +492,8 @@ func LeaderRing(n int, alt string) string {
 // L, whose every step calls B at the same position. B and G read the seeds of the first reads
 // leaders and G's growth consumes the a's: on the input a^m x^m (ContextChainInput), a parse
 // evaluates B at the start a number of times that does not grow with m, once the context store
-// indexes the dependencies (reads of them) and the present sets (n+1 leaders) of these contexts.
-// With missing, main also inserts a missing ";" at its end.
+// indexes the dependencies (reads of them) and the sequences of growths (n+1 leaders) of these
+// contexts. With missing, main also inserts a missing ";" at its end.
 func ContextChain(n, reads int, missing bool) string {
 	var b strings.Builder
 	b.WriteString("L1")

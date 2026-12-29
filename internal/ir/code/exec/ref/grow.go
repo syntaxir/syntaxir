@@ -27,9 +27,8 @@ import (
 
 // canonKey is what the results of equal steps share.
 type canonKey struct {
-	rule, min int64
-	end       int64
-	ok        bool
+	nest int64
+	end  int64
 }
 
 type canonRec struct {
@@ -71,8 +70,7 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 	switch o.Name {
 	case "grow.memoStep":
 		g := args[0].(*GrowState)
-		k := s.growths[g.gi].key
-		h := ctxHead{step: true, id: k.rule, min: k.min, present: g.present}
+		h := ctxHead{step: true, nest: s.nest()}
 		for {
 			slot, _ := s.find(g.start, g.gp, h, 0)
 			if slot == nil || slot.res.silent && !m.silent() {
@@ -80,7 +78,7 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 				return []any{nil}, true
 			}
 			s.calls.set |= slot.called
-			s.replayDeps(g.start, g.gp, g.present, slot.deps)
+			s.replayDeps(g.start, g.gp, slot.deps)
 			m.mergeKeptExpectations(slot.res.far, slot.res.kept)
 			if !m.grew(g, slot.res) {
 				g.missed = false
@@ -114,10 +112,9 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 		} else {
 			res.end = g.start
 		}
-		res, rid := s.canonSeed(g, s.growths[g.gi].key, res)
+		res, rid := s.canonSeed(g, res)
 		sd, _ := s.stored(ds)
-		h := ctxHead{step: true, id: s.growths[g.gi].key.rule, min: s.growths[g.gi].key.min, present: g.present}
-		s.store(g.start, g.gp, h, sd, &ctxSlot{res: res, id: rid, called: called})
+		s.store(g.start, g.gp, ctxHead{step: true, nest: s.nest()}, sd, &ctxSlot{res: res, id: rid, called: called})
 		s.mergeDeps(ds)
 		g.pending, g.pendingID = res, rid
 		return []any{res}, true
@@ -167,8 +164,9 @@ func (m *Model) grew(g *GrowState, res *CtxResult) bool {
 }
 
 // canonSeed returns the result of a step with its identity as a seed: the result and identity of an equal
-// result of a step of the growth that the table of the context holds, or res with a new identity.
-func (s *ctxModel) canonSeed(g *GrowState, k growKey, res *CtxResult) (*CtxResult, uint64) {
+// result of a step of a growth of the same sequence that the table of the context holds, or res
+// with a new identity.
+func (s *ctxModel) canonSeed(g *GrowState, res *CtxResult) (*CtxResult, uint64) {
 	s.seeds++
 	id := failSeed + s.seeds
 	if l, _ := res.errs.(*ErrList); !res.ok || l != nil && l.n > 0 {
@@ -178,7 +176,7 @@ func (s *ctxModel) canonSeed(g *GrowState, k growKey, res *CtxResult) (*CtxResul
 	if t.canon == nil {
 		t.canon = map[canonKey]canonRec{}
 	}
-	ck := canonKey{rule: k.rule, min: k.min, end: res.end, ok: res.ok}
+	ck := canonKey{nest: s.nest(), end: res.end}
 	if c, ok := t.canon[ck]; ok && (c.res.value == nil) == (res.value == nil) {
 		return c.res, c.id
 	}
@@ -192,9 +190,6 @@ func (s *ctxModel) dropGrowth(i int) {
 		s.tables = s.tables[:n-1]
 	}
 	s.growths = s.growths[:i]
-	if i == 0 {
-		clear(s.wide)
-	}
 }
 
 // keptOf returns the set kept for the entries ids, which is the empty set for none.

@@ -211,7 +211,7 @@ func (p *Parser) ctxLookup(c *CtxState, r *Rule, min int, kv KeyVals) *MemoEntry
 	if !c.framed {
 		return nil
 	}
-	h := ctxHeadKey{kind: ctxCall, id: int32(r.ID), min: int32(min), ms: kv.Missing, present: c.present}
+	h := ctxHeadKey{kind: ctxCall, id: int32(r.ID), min: int32(min), ms: kv.Missing, nest: p.nest()}
 	s := p.ctxFind(p.Pos, c.gp, h, kv.Env)
 	if s == nil || !p.reusable(s.e.silent) {
 		return nil
@@ -219,14 +219,14 @@ func (p *Parser) ctxLookup(c *CtxState, r *Rule, min int, kv KeyVals) *MemoEntry
 	p.seedRead(c.gp)
 	p.addCalled(p.Pos, p.gamma[c.gp].cycle, s.called)
 	if p.tune.MemoMut != CtxNoReplayLookup {
-		p.replayDeps(p.Pos, c.gp, c.present, s.deps)
+		p.replayDeps(p.Pos, c.gp, s.deps)
 	}
 	return s.e
 }
 
 // ctxPop ends recording the dependencies of the evaluation of a call in a context and returns
 // where its result goes: storeMemo for a result that read no seed, storeCtx for one that did or
-// whose context's present set has no word of bits (presentWide), and storeNowhere for a call whose
+// whose context has a growth without a bit (presentWide), and storeNowhere for a call whose
 // context records no dependencies. A result that goes nowhere is dropped: the last result of a
 // leader's growth is not retained.
 func (p *Parser) ctxPop(c *CtxState) int {
@@ -246,7 +246,7 @@ func (p *Parser) ctxPop(c *CtxState) int {
 // ctxKeep keeps the entry e of the call of rule r at pos, binding level min and key values kv in
 // the table of its context, with the dependencies that ctxPop ended.
 func (p *Parser) ctxKeep(c *CtxState, r *Rule, pos, min int, kv KeyVals, e *MemoEntry) {
-	p.ctxStore(pos, c.gp, ctxHeadKey{kind: ctxCall, id: int32(r.ID), min: int32(min), ms: kv.Missing, present: c.present},
+	p.ctxStore(pos, c.gp, ctxHeadKey{kind: ctxCall, id: int32(r.ID), min: int32(min), ms: kv.Missing, nest: p.nest()},
 		c.sd, &ctxSlot{e: e, called: p.calls.set, env: kv.Env})
 	if p.tune.MemoMut == CtxKeepSeedResults {
 		p.keptSeedResults = append(p.keptSeedResults, keptSeedResult{MemoKey{Rule: r.ID, Pos: pos, Min: min, Env: kv.Env, MissingSilent: kv.Missing}, e})

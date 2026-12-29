@@ -598,7 +598,7 @@ leaves open.
 at a position $p$ ends, the evaluations at $p$ in the context, of calls of
 memoized rules and of steps of growths, are at most one in each lookahead
 state for each variant, binding level, combination of the values of the
-variables that the rule reads, present set and combination of the growing
+variables that the rule reads, nesting and combination of the growing
 results that the evaluation reads, directly or through the lookaheads that it
 observes and those that they observe in turn, and of the observations of those
 lookaheads, two growing results counting as one only where the parse finds
@@ -612,8 +612,8 @@ of each such evaluation other than that of the first call of the variant at
 the position, which may leave no result whether it is in a context or not,
 until the first growth of the context ends: in the
 memo, recording the leaders of the cycle that its evaluation called at $p$, if it read no growing result and
-observed no lookahead that read one, and otherwise in the context, with the
-growing results and observations that it read, at most a constant of them
+observed no lookahead that read one, and otherwise in the context, under its
+nesting, with the growing results and observations that it read, at most a constant of them
 (*Dependencies of a kept result* in Lemma 5), so that none is left out for
 their number. The parse keeps the observation of each lookahead at $p$ in the
 context that reads a growing result itself in the same way, with the growing
@@ -622,8 +622,11 @@ is fixed by its call or its step, the values of its variables, the input and
 the growing results and observations that it reads, and an observation by its
 lookahead, the values of the variables, the input and the growing results and
 observations that the lookahead reads. Let a later call or step have the same
-key and present set as one whose result is kept, and the same combination. By
-induction on the nesting of the observations, the parse keeps, for each
+key and nesting as one whose result is kept, and the same combination. The
+lookaheads whose observations the kept result recorded lie in no growth that
+its evaluation started (*Dependencies of a kept result* in Lemma 5), so each
+ran in the nesting of the call or step itself, and its observation is kept and
+looked up in that same nesting. By induction on the nesting of the observations, the parse keeps, for each
 lookahead that the kept result observed, an observation of the same
 combination, which a lookup of that observation finds, as the one kept
 observation of the lookahead that matches, by the argument below for a kept
@@ -640,6 +643,12 @@ which then answers the calls in both states. So each combination has at most
 one evaluation in each state that keeps its result, and the first call of the
 variant at the position adds at most one evaluation at the position in all.
 $\square$
+
+The nestings at a position are at most a constant of the grammar. A leader has
+at most one open growth at a binding level at a position, since a call of it
+there reads that growth's result. So with $m$ pairs of a leader and a binding
+level in the cycle there are at most $\sum_{k=0}^{m} m!/(m-k)! < e \cdot m! + 1$
+nestings.
 
 The claim does not bound the number of combinations: the growing results
 change from step to step, and Lemma 5 bounds the evaluations in a context
@@ -5705,8 +5714,8 @@ start: one that started inside $y'$ started inside $y$ too, where $z$ reads
 none, and $y'$ reads none that was open at its own start. If the parse answers
 $y$ from what it keeps, or takes it in a run of steps at once, the result is
 that of an evaluation $y'$ of the parse that ended before $y$, with the same
-key and present set (for a step, which (D) treats as a call, the same leader,
-position and level and an equal current result to start from), which found each growth that it read with an equal
+key and nesting (for a step, which (D) treats as a call, the same position and
+nesting, its own growth included, and an equal current result to start from), which found each growth that it read with an equal
 current result and each lookahead that it observed with the same observation,
 in the lookahead state of $y$ or a smaller one.
 By the argument of [Lemma 4 of the memoization
@@ -11370,8 +11379,8 @@ order, and a call that the memo answered reading none, since only a result
 that read no growing result and observed no lookahead that read one enters the
 memo. This order is the model of the proof; a parse may store the items in
 another order and try every kept result of the call. Two evaluations of one
-call with the same variant, binding level, values of the variables and present
-set, in one context, in either lookahead state, read the same first item, and
+call with the same variant, binding level, values of the variables and nesting,
+in one context, in either lookahead state, read the same first item, and
 where their items have equal values up to one item, they read the same next
 item or both end there. Up to the first read of that next item, both evaluate
 the same expressions at the same positions: the evaluation of an expression at
@@ -11388,7 +11397,7 @@ evaluation tree of the call, in which every call is evaluated and none
 answered: the answering result read, in its own evaluation, the items that it
 recorded, in order, with the values there now, which the evaluation in place
 of the answer reads in the same order. So the item sequences of the kept
-results of one call and present set in a context form a tree, two parting only
+results of one call and nesting in a context form a tree, two parting only
 after an item whose values differ, and at most one of them has all its items
 with the values there now, whatever the lookahead state in which each was
 computed; a lookup that tries every kept result of the call therefore finds
@@ -12657,13 +12666,13 @@ earlier step of the combination answer, outermost on the path, a call or
 step $y$ around $\pi$. The steps evaluate the path alike above $\pi$, so
 $k$ makes at the place of $y$ a call or step with the key of $y$, or for a
 step the same leader, position, level and current result, in the same
-lookahead state and in a context of the same growths. If the memo answered
+lookahead state and in the same nesting. If the memo answered
 $y$, it answers that call in $k$ as well, from an entry of this parse or of
 an earlier one (*Answered calls* and *Answered calls in contexts* in
 Lemma 4), and $k$ makes no call at $\pi$; so $y$ is answered from a
 result kept in a context of growths or by a run of steps. Such an answer
 stands for an evaluation $y'$ of the parse that ended before it, with the
-key of $y$ and the leaders of its context or, for a step, the same leader,
+key and nesting of $y$ or, for a step, the same nesting, leader,
 position, level and current result, in the lookahead state of the answer
 or a smaller one, and whose counterpart in $\mathcal{R}$ takes the steps
 of that of $y$ (the proof of *Covered keys*, through [Lemma
@@ -12671,8 +12680,8 @@ of that of $y$ (the proof of *Covered keys*, through [Lemma
 memoization proof). At the place of $\pi$, $y'$ made a call with the key
 of the call at $\pi$, or answered, outermost, a call or step $y''$ around
 that place. In the second case $k$ makes at the place of $y''$ a call or
-step with its key, in a lookahead state no smaller and in a context of the
-same growths: those open at the start of $y'$, which are those of $y$, and
+step with its key, in a lookahead state no smaller and in the same nesting, of
+the growths open at the start of $y'$, which are those of $y$, and
 those that the calls and steps on the path below start, which both $y'$
 and $k$ evaluate. A growth open above $y$ at a position after that of $y$
 contains nothing that starts before it, so it is not around $y$; and a
@@ -12688,8 +12697,8 @@ That call was in no context of growths. A growth of
 the cycle of $g'$ open at $p'$ around it would lie inside one of the
 evaluations that the answers stand for, and so, through their steps, around
 $\pi$ in the step that starts $g'$; or it would lie around that evaluation,
-a call or step at $p'$ made in its context, whose result answers only in a
-context of the same growths, so that it would be open around the answer
+a call or step at $p'$ made in its context, whose result answers only in the
+same nesting, so that it would be open around the answer
 too, on the path above $\pi$, which the steps of the combination evaluate
 alike. In the step that starts $g'$ no growth of its cycle is open at
 $p'$. So that call evaluated, or found in the memo, a growth of the key of
