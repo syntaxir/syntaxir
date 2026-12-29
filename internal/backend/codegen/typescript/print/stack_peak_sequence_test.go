@@ -3,6 +3,7 @@ package print_test
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -12,27 +13,31 @@ import (
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
-// The grammars of TestTSStacksCountOneCallAsMany, whose start rule drops the values of the calls of a
-// rule that follow one another: an Operators Rule, which pushes the trail; a left recursion, which grows;
-// and a recovery inside an optional that fails, which isolates the errors and drops them.
-const (
-	sequenceOperators = "@start\nrule main = (-u)* !.\nrule u = e \";\"\nrule e = #operators {\n  operand n\n  level { infix left \"+\" => $lhs }\n}\nrule n = d:[0-9]+ => $d\n"
-	sequenceRecursion = "@start\nrule main = (-u)* !.\nrule u = e \";\"\nrule e = e \"+\" n / f\nrule f = e \"-\" n / n\nrule n = [0-9]\n"
-	sequenceRecovery  = "@start\nrule main = (-u)* !.\nrule u = (r \"?\") \";\" / \"a\" \"x\" \";\"\nrule r = (\"a\" \"b\") #recover(skip=[^;]*)\n"
-	// sequenceStream grows a left recursion in each element of a #stream repetition.
-	sequenceStream = "@start\nrule main = (-row)* #stream !.\nrule row = e \";\"\nrule e = e \"+\" n / n\nrule n = [0-9]\n"
-)
+// sequenceWalks restarts the walks of a run site at one position, which keeps their records from the second
+// walk on; the value of the start rule drops those of its calls.
+const sequenceWalks = "@start\nrule main = (-u)* !.\nrule u = r \"!\" \";\" / r \"?\" \";\" / r \",\" \";\" / r \".\" \";\" / r \";\"\nrule r = (\"ab\" / \"b\")*\n"
 
 // sequenceNote is the edit of the library that lets the scripts read the peaks of the stacks of the last
-// parser made.
-var sequenceNote = [2]string{"  pk = new StackPeaks();", "  pk: StackPeaks = ((globalThis as any).peaks = new StackPeaks());"}
+// parser made, from a variable of the module of the parser (sequenceExport): a script leaves the globals of
+// the worker that runs it as they were.
+var sequenceNote = [2]string{"  pk = new StackPeaks();", "  pk: StackPeaks = (testPeaks = new StackPeaks());"}
 
-// sequenceNoRecord is the negative control: a library that cuts its stacks without recording their length.
-var sequenceNoRecord = [2]string{"return l > peak ? l : peak;", "return peak;"}
+const sequenceExport = "\nexport let testPeaks: StackPeaks | undefined;\n"
+
+// The negative controls: a library that cuts its stacks without recording their length, in the truncations
+// that record it and before the pops that do, and one that does not record what its walks hold.
+var (
+	sequenceNoRecord   = [2]string{"return l > peak ? l : peak;", "return peak;"}
+	sequencePopRecords = regexp.MustCompile(`(this\.pk|k)\.\w+ = Math\.max\((this\.pk|k)\.\w+, this\.\w+\.length\);`)
+	sequenceNoWalks    = [2]string{"if (h > this.pk.walks) this.pk.walks = h;\n", ""}
+)
+
+// sequenceStream grows a left recursion in each element of a #stream repetition.
+const sequenceStream = codegentest.StackStreamGrammar
 
 // sequencePeaks returns the peaks of the stacks of each parse that script prints, a JSON object a line, on
 // the parser that gen makes of src with its library changed by sequenceNote and edits.
-func sequencePeaks(t *testing.T, src, script string, gen func(*ast.Grammar, common.GenOptions) ([]byte, error), edits ...[2]string) []map[string]int {
+func sequencePeaks(t *testing.T, src, script string, gen func(*ast.Grammar, common.GenOptions) ([]byte, error), noRecords bool, edits ...[2]string) []map[string]int {
 	t.Helper()
 	g, err := parseTest(src)
 	if err != nil {
@@ -50,7 +55,10 @@ func sequencePeaks(t *testing.T, src, script string, gen func(*ast.Grammar, comm
 			}
 			code = strings.Replace(code, e[0], e[1], 1)
 		}
-		return []byte(code), nil
+		if noRecords {
+			code = sequencePopRecords.ReplaceAllString(code, ";")
+		}
+		return []byte(code + sequenceExport), nil
 	}
 	var peaks []map[string]int
 	for _, line := range strings.Split(strings.TrimSpace(codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main"}, bundle)), "\n") {
@@ -63,45 +71,88 @@ func sequencePeaks(t *testing.T, src, script string, gen func(*ast.Grammar, comm
 	return peaks
 }
 
-// TestTSStacksCountOneCallAsMany is TestGeneratedStacksCountOneCallAsMany of generated Go for generated
-// TypeScript: each stack that a call takes into use holds the same after one call as after twenty that
-// follow one another, and a library that cuts its stacks without recording their length fails it.
+// TestTSStacksCountOneCallAsMany is TestStacksCountOneCallAsMany of the engine for generated TypeScript,
+// with the same cases (codegentest.StackSequenceCases) and the records of the walks of a run site: twenty
+// calls that follow one another hold what one does, and a call that holds more at once holds more. A
+// library that records nothing as it cuts its stacks fails it for every stack that a case lists.
 func TestTSStacksCountOneCallAsMany(t *testing.T) {
 	t.Parallel()
 	tooltest.RequireNode(t)
-	for _, c := range []struct {
-		name, grammar, unit string
-		stacks              []string
-	}{
-		{"trail", sequenceOperators, "1+1+1;", []string{"trail"}},
-		{"growths", sequenceRecursion, "1+1-1;", []string{"gamma"}},
-		{"recovered and isolated", sequenceRecovery, "ax;", []string{"recovered", "iso"}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
+	walks := func(n int) codegentest.StackSide {
+		return codegentest.StackSide{Grammar: sequenceWalks, Unit: strings.Repeat("ab", n) + ";"}
+	}
+	cases := append(codegentest.StackSequenceCases(), codegentest.StackSequenceCase{
+		Name: "walk records", Shallow: walks(60), Deep: walks(200), Stacks: []string{"walks"},
+	})
+	for _, c := range codegentest.StackSameCases() {
+		switch c.Name {
+		case "recovered":
+			c.Stacks = append(c.Stacks, "iso")
+		case "expectations and growths":
+			c.Stacks = []string{"gamma"}
+		}
+		cases = append(cases, c)
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()
-			unit, err := json.Marshal(c.unit)
-			if err != nil {
-				t.Fatal(err)
+			for _, p := range sequenceProblems(t, c, false) {
+				t.Error(p)
 			}
-			script := fmt.Sprintf(`import * as p from "./parser.ts";
-for (const n of [1, 20]) {
-  const { error } = p.parseWithOptions(%s.repeat(n));
-  if (error !== null) throw error;
-  console.log(JSON.stringify((globalThis as any).peaks));
-}
-`, unit)
-			peaks := sequencePeaks(t, c.grammar, script, codegentest.GenerateTSBundle)
-			control := sequencePeaks(t, c.grammar, script, codegentest.GenerateTSBundle, sequenceNoRecord)
-			for _, s := range c.stacks {
-				if peaks[0][s] == 0 || peaks[0][s] != peaks[1][s] {
-					t.Errorf("%s: one call counts %d, twenty count %d", s, peaks[0][s], peaks[1][s])
-				}
-				if control[0][s] != 0 && control[0][s] == control[1][s] {
-					t.Errorf("%s: the control passes, at %d", s, control[0][s])
-				}
+			if got := sequenceProblems(t, c, true); len(got) != len(c.Stacks) {
+				t.Errorf("the control fails for %q, want each of %q", got, c.Stacks)
 			}
 		})
 	}
+}
+
+// sequenceProblems returns, for each stack of the case c that does not hold what
+// TestTSStacksCountOneCallAsMany states, what it holds, on the library or on the one of the control.
+func sequenceProblems(t *testing.T, c codegentest.StackSequenceCase, control bool) []string {
+	t.Helper()
+	var edits [][2]string
+	if control {
+		edits = [][2]string{sequenceNoRecord, sequenceNoWalks}
+	}
+	options := ""
+	if c.MissingTokens {
+		options = ", { missingTokens: 100 }"
+	}
+	peaks := func(side codegentest.StackSide, calls string) []map[string]int {
+		unit, err := json.Marshal(side.Unit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The errors of inserted tokens come with the result.
+		check := "if (error !== null) throw error;"
+		if c.MissingTokens {
+			check = ""
+		}
+		script := fmt.Sprintf(`import * as p from "./parser.ts";
+for (const n of [%s]) {
+  const { error } = p.parseWithOptions(%s.repeat(n)%s);
+  %s
+  console.log(JSON.stringify(p.testPeaks));
+}
+`, calls, unit, options, check)
+		return sequencePeaks(t, side.Grammar, script, codegentest.GenerateTSBundle, control, edits...)
+	}
+	shallow := peaks(c.Shallow, "1, 20")
+	var more map[string]int
+	if c.Deep.Grammar != "" {
+		more = peaks(c.Deep, "1")[0]
+	}
+	var problems []string
+	for _, name := range c.Stacks {
+		s := name
+		if name == "frames" {
+			s = "depFrames"
+		}
+		if one, many := shallow[0][s], shallow[1][s]; one == 0 || many != one || more != nil && more[s] <= one {
+			problems = append(problems, fmt.Sprintf("%s holds %d after one call, %d after twenty and %d after a deeper one", s, one, many, more[s]))
+		}
+	}
+	return problems
 }
 
 // TestTSStreamPeaksDoNotDependOnChunks checks that a stream counts its stacks and walks the same however
@@ -109,9 +160,9 @@ for (const n of [1, 20]) {
 func TestTSStreamPeaksDoNotDependOnChunks(t *testing.T) {
 	t.Parallel()
 	tooltest.RequireNode(t)
-	script := `import { createStream } from "./parser.ts";
+	script := `import { createStream, testPeaks } from "./parser.ts";
 const input = new TextEncoder().encode("1+1+1;".repeat(300));
-for (const chunk of [1, 7, 16, input.length]) {
+for (const chunk of [1, 3, 7, 61, input.length]) {
   const { stream, error } = createStream({ limits: { memory: 1 << 30 } });
   if (stream === null) throw error;
   for (let i = 0; ; i += chunk) {
@@ -121,11 +172,11 @@ for (const chunk of [1, 7, 16, input.length]) {
     if (r.state === "failed") throw r.error;
     break;
   }
-  console.log(JSON.stringify((globalThis as any).peaks));
+  console.log(JSON.stringify(testPeaks));
 }
 `
-	peaks := sequencePeaks(t, sequenceStream, script, codegentest.GenerateTSStreamBundle)
-	if len(peaks) != 4 || peaks[0]["gamma"] == 0 {
+	peaks := sequencePeaks(t, sequenceStream, script, codegentest.GenerateTSStreamBundle, false)
+	if len(peaks) != 5 || peaks[0]["gamma"] == 0 {
 		t.Fatalf("the peaks are %v", peaks)
 	}
 	for _, p := range peaks[1:] {
