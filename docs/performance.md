@@ -144,7 +144,9 @@ on the reference machine replaces them.
   rows only: the rejection of a part rests on the means, since a tail is noisier than a mean by nature.
 - **Edit percentiles that are cited.** The `edit` part times the Document edits of the generated parsers edit by edit
   (`BenchmarkDocumentEditSamples`). Every process replays the same first 4,096 edits of the trace (2,048 for typed
-  length-changing edits) after 256 edits of warm-up, and `-rounds` (10) sets the processes of each arm. A row's p50 and p99
+  length-changing edits) after 256 edits of warm-up, and `-rounds` (10) sets the processes of each arm. Before the timed
+  edits, a process of round r of n allocates and drops (r − ½)/n of the bytes between two collections, the same in head and
+  control, so that the collections of the processes fall on different edits. A row's p50 and p99
   are over the samples of all processes, with 95% intervals from a bootstrap that resamples whole processes, and collections
   are in them. A target is judged by the share of edits that take longer than it (at most 1% meets it): **met** or
   **missed** only if the interval of the share lies on that side of 1% in head and in control, otherwise undecided. A p99 in
@@ -152,7 +154,7 @@ on the reference machine replaces them.
   rejected if the geomean of the rows' A/A ratios of the p50 is more than 1.5% from 1. Beside these it reports the share of
   edits during which a collection ended, the p99 of the others, and the p99 over edits of each edit's median across processes,
   which leaves only what the parser repeats. The claim is for that trace at the run's GC settings; it does not cover idle time
-  between keystrokes, and as the replay repeats, the interval does not cover another phase of the collector.
+  between keystrokes.
 - **GC settings.** The benchmarks run at the user defaults, `GOGC=100` without a memory limit, unless `GOGC` or
   `GOMEMLIMIT` is set in the environment. The tests of package `bench` raise the collection target to 400 with a 4 GiB
   soft limit, because the collector takes about half of their processor time; a run that selects benchmarks does not.
