@@ -64,8 +64,11 @@ rule item = "a" ";"? / ("b" ";") #recover(skip=[^;]* ";")`, "main")
 // the call of a recursive start rule could walk its #stream repetition as a run site: the nested calls
 // of the rule leave the site not hot, hot with no record of a position that the top call walks, and hot
 // with records of them (spec/runtime/parsing.md#run-sites). A nested call at each position walks the
-// repetition from there, so the last check is that these walks keep their records: the units grow in
-// proportion to the input, not to its square.
+// repetition from there, so the last checks are that these walks keep their records. Recognize builds
+// no list: its units grow by the same amount with each piece of the input. The other forms count, in
+// addition, exactly the elements of the suffix copies, one unit for each, which a parse does not bound:
+// the walk from a position takes the record of the second position after it, before which its sequence
+// has no room.
 func TestStreamTopCallUnits(t *testing.T) {
 	t.Parallel()
 	p, err := compileTestSource(`@start
@@ -109,10 +112,34 @@ rule item = "a" ";"? / ("b" ";") #recover(skip=[^;]* ";")`, "main")
 			}
 		}
 	}
-	units := func(n int) uint64 {
-		return passEntries[0].run(p, strings.Repeat("a", n), engine.WithoutRecovery()).units
+	// The walks go from the end back. That from n-hot is the first of the hot span, the next turns the
+	// site hot, the next two mark and record the positions after them, and each walk from there down to
+	// that of the first nested call, from 1, takes a record.
+	copies := func(n, hot int) (units uint64) {
+		for s := 1; s <= n-hot-4; s++ {
+			units += uint64(n - (s + 2))
+		}
+		return units
 	}
-	if u, v := units(200), units(400); v > 3*u {
-		t.Errorf("%d units for 200 characters, %d for 400: the nested walks keep no records", u, v)
+	for _, b := range streamBackends {
+		for _, hot := range []int{1, 64} {
+			var recognized []uint64
+			for _, n := range []int{200, 400, 600} {
+				q, in := p.OnBackend(b).WithTuning(state.Tuning{RunHot: hot}), strings.Repeat("a", n)
+				units := map[string]uint64{}
+				for _, e := range streamEntries {
+					units[e.name] = e.run(q, in, engine.WithoutRecovery()).units
+				}
+				recognized = append(recognized, units["recognize"])
+				for name, u := range units {
+					if want := units["recognize"] + copies(n, hot); name != "recognize" && u != want {
+						t.Errorf("%v, hot span %d, %d characters, %s: %d units, want %d", b, hot, n, name, u, want)
+					}
+				}
+			}
+			if recognized[1]-recognized[0] != recognized[2]-recognized[1] {
+				t.Errorf("%v, hot span %d: %v units to recognize 200, 400 and 600 characters, want equal steps: the nested walks keep no records", b, hot, recognized)
+			}
+		}
 	}
 }

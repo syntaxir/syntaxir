@@ -18,7 +18,7 @@ import (
 // can resume.
 func TestDocumentTopCallUnits(t *testing.T) {
 	t.Parallel()
-	const n = 8
+	const n = 40 // more than the least number of elements that a Document records a run of, 16
 	for _, c := range []struct {
 		name, grammar string
 		resumes       bool
@@ -72,8 +72,10 @@ rule part = "a" ";"? / ("b" ";") #recover(skip=[^;]* ";")`, false},
 					t.Fatal(err)
 				}
 				units[1] = count
-				if (reused > 0) != c.resumes {
-					t.Errorf("%s, %v, recovery off %v: the parse after the edit reused %d elements", c.name, b, off, reused)
+				// The start call reuses every element but the last, which examined the end of the text,
+				// where the edit is; the nested calls resume runs of their own.
+				if c.resumes && reused < n-1 || !c.resumes && reused != 0 {
+					t.Errorf("%s, %v, recovery off %v: the parse after the edit reused %d elements of %d", c.name, b, off, reused, n)
 				}
 				if want == ([2]uint64{}) {
 					want = units
