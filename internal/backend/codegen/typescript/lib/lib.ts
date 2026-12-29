@@ -6338,8 +6338,9 @@ export class Parser {
 
   // docRanges reports a Document parse (inDocument), whose reuse after an edit depends on the examined
   // ranges that it records in contexts of growths. Every parse compares growing results and outcomes
-  // by value alone (spec/runtime/parsing.md, Evaluations of Rules); a Document keeps the hull of the ranges of equal growing results and of equal outcomes, and a reuse
-  // touches the current ranges of what it compared (touchCompared).
+  // by value alone (spec/runtime/parsing.md, Evaluations of Rules); a Document keeps the hull of the
+  // ranges of equal growing results and of equal outcomes, and a reuse touches the current ranges of
+  // what it compared (touchCompared).
   docRanges(): boolean {
     return this.inDocument && this.track;
   }
@@ -9276,10 +9277,10 @@ export class DocumentParser extends TrackedParser {
 
   // resumeHit reports, in the walk of the run r, a walk of its run site that is the innermost walk in
   // progress, whether the walk takes the rest from a record of the position (flow.resumeHit, skipHit),
-  // with the minimum of the run or before it; the run then takes each iteration of the record as an element, with its
-  // start, end and value and the input that it examined, its farthest failure and expectations, pushes
-  // the values of a run that builds a list, and ends. From the first call on, the spans
-  // that the run takes are segments of the walk.
+  // with the minimum of the run or before it; the run then takes each iteration of the record as an
+  // element, with its start, end and value and the input that it examined, its farthest failure and
+  // expectations, pushes the values of a run that builds a list, and ends. From the first call on, the
+  // spans that the run takes are segments of the walk.
   override resumeHit(r: RunState): boolean {
     r.walk = true;
     if (!this.skipHit()) return false;
@@ -9332,8 +9333,8 @@ export class DocumentParser extends TrackedParser {
   // moves the run to its end: the run takes the characters that the walk had not matched as elements,
   // with the values of the record, and evaluates the next element, whose test fails there as it did when
   // the walk was recorded. A run that builds a list takes a record without elements only where it stays
-  // below its minimum, and takes no element then. It returns the number of elements that the run took. The lookup and the
-  // elements that the run takes count no units.
+  // below its minimum, and takes no element then. It returns the number of characters that the run
+  // took. The lookup and the elements that the run takes count no units.
   override resumeScan(r: RunState, site: number): number {
     const w = r.scan;
     if (w === null) {

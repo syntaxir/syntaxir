@@ -375,11 +375,11 @@ func runBytes(runs map[runKey]*runRecord) uint64 {
 
 // ResumeHit reports, in the walk of the run r, a walk of its run site that is the innermost walk in
 // progress, whether the walk takes the rest from a record of the position (flow.resumeHit, SkipHit),
-// with the minimum of the run or before it; the run then takes the iterations of the rest of the walk that the record
-// holds as its last elements, with their starts, ends and values and the input that each examined, and
-// ends. It shares them with the record, which splits them off the walk that made it: the work is
-// logarithmic in that walk, whatever the number of iterations it takes. From the first call on, the
-// spans that the run reuses are segments of the walk.
+// with the minimum of the run or before it; the run then takes the iterations of the rest of the walk
+// that the record holds as its last elements, with their starts, ends and values and the input that
+// each examined, and ends. It shares them with the record, which splits them off the walk that made
+// it: the work is logarithmic in that walk, whatever the number of iterations it takes. From the first
+// call on, the spans that the run reuses are segments of the walk.
 //
 // ResumeHit is for generated parsers; not a stable API.
 func (p *Parser) ResumeHit(r *RunState) bool {

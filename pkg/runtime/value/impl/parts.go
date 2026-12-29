@@ -422,7 +422,7 @@ func reframeAll[E PartElem[E, X], X comparable](es []partEntry[E, X], d int) []p
 // part that holds no such element is read. limit is a position, moved into the frame of each node on
 // the way down.
 
-// find returns the index, from on, of the first element of n that satisfies test, or -1.
+// findPart returns the index, from on, of the first element of n that satisfies test, or -1.
 func findPart[E PartElem[E, X], X comparable](n *partNode[E, X], from, limit int, test partTest) int {
 	if n.kids == nil {
 		for i := max(from, 0); i < len(n.elems); i++ {

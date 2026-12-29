@@ -45,8 +45,7 @@ func (s PartSummary[X]) Shifted(delta int) PartSummary[X] {
 
 // Then returns the summary of the elements of s followed by those of t. It is the one function
 // that combines two summaries, and it is associative: the summary of a span is the same however
-// the span is divided into parts. A field of a summary that the span of two parts needs from the
-// two of them, such as the distance that record 082 adds, is combined here.
+// the span is divided into parts.
 func (s PartSummary[X]) Then(t PartSummary[X]) PartSummary[X] {
 	switch {
 	case s.Count == 0:

@@ -358,7 +358,7 @@ rule r1 = r2 &"c" / (r3 "a" / "b" r0) / !"c" / "b"
 rule r2 = !r2 r1? / ("a" &"c" / r3 !#cut) / "a"
 rule r3 = !"a" #cut "b" / r0 / "b"`, Inputs: []string{"a"}},
 	}
-	// The witnesses of the comparison by value, whose growing results (m2) and outcomes (m1) are equal
+	// The witnesses of the comparison by value, whose growing results (m1) and outcomes (m1, m2) are equal
 	// with different examined ranges.
 	for _, w := range codegentest.GrowthCompareWitnesses {
 		cases = append(cases, codegentest.Case{Name: "growth compared by value " + w.Name, Src: w.Grammar, Inputs: []string{w.Text}})

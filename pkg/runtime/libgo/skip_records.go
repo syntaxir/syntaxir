@@ -107,7 +107,7 @@ const _ = uint16(maxRecErrBytes)
 
 // recordFieldsFit holds the fields from state up to key to 16 bytes: the 8 that state, list and
 // errBytes took with their padding before the record kept its Document ordinal (doc), which takes
-// none of more, and the 8 of the counts of its rest (rest and iters). The array lengths are
+// no more, and the 8 of the counts of its rest (rest and iters). The array lengths are
 // negative, and fail to build, unless the fields take exactly that.
 var (
 	_ [unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state) - 16]struct{}

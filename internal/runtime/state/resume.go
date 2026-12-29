@@ -294,8 +294,9 @@ func (r *RunState) spanSummary(i, n int) *valueimpl.PartSummary[ExpID] {
 }
 
 // runTakeSpan is run.takeSpan: the run takes the old elements Old[i:i+n] whole. Neither the old run
-// nor its list changes, and nothing is copied: the record that the run makes shares the span of parts
-// under one shift (runRecord), and its list the span of values (runListOf), which K, J and T locate.
+// nor its list changes: the record that the run makes shares the span of parts under one shift
+// (runRecord), and its list the span of values (runListOf), which K, J and T locate. Only the walk of a
+// scan site that builds values gathers those of the span one at a time (runScan.kids).
 func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 	if r.Walk {
 		p.runSegment(r, i, n, shift, valueShift)
