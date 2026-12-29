@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-30
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -20817,6 +20817,10 @@ times $W + A + X$, and so are the charges.
 of binary digits of their length grows, by the old length. So the growth in one
 parse adds up to at most twice the last length, and a store at position $p$ needs
 at most $p + 1 + G$ slots, so at most $2 (\hat{n} + G)$.
+This reads the growth as doubling the length. The engine as built limits the
+capacity to the number of positions, without the gap, so behind a gap it can
+grow the table at each store ([Slots](document-reparse.md#slots)), and this step
+does not hold of it.
 
 Summing, with $A$ at most a constant times $K \hat{n}$ and $K \ge 1$, gives the
 bound. $\square$

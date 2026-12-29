@@ -1,23 +1,31 @@
 # Document Reparse Cost
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-30
 
-This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
-after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
-[Corollary of Documents](documents.md#corollary-work-of-a-document-parse), which bounds the work of
-a Document parse by a constant times the units of the parse from scratch, under four assumptions.
-The second is the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), which bounds the cost
-of a parse from scratch. The theorem is conditional. Item 1 of the
-[bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is one
-of its assumptions, and this proof does not show it; the
+This proof composes two bounds into the cost of the parses of a
+[Document](../runtime/documents.md) after edits, in terms of the $K$ and the $L$ of the parses from
+scratch. The first is [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units), which
+bounds the work of a Document parse by its units, what it reuses and copies, and four terms. The
+second is the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), which bounds the cost of a
+parse from scratch.
+
+One parse of a Document does not have the bound of a parse from scratch as the engine is built:
+three of the four terms can exceed it, by [examples](#examples-the-terms-of-one-parse). So the proof
+gives two bounds. [Theorem 1](#theorem-1-one-parse) bounds one parse, with what those terms add.
+[Theorem 2](#theorem-2-the-parses-of-a-document) bounds the parses of a Document together: there
+the removal of entries and the indexes of chains are paid for by earlier parses and by edits, and
+the examples show what is not. [The last lemma](#lemma-5-what-restores-the-bound-of-one-parse) names
+the rules under which the bound holds for each parse alone. The theorems are conditional. Item 1 of
+the [bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is
+one of their assumptions, and this proof does not show it; the
 [Units of a Document Parse](document-units.md) proof shows a part of it.
 
 ## Setting
 
 $P$ is a parse of a [Document](../runtime/documents.md) of the engine as built for release, on any
 of its backends, whose actions read neither the elements of a shifted list nor the children of a
-shifted node, after any sequence of edits. Its current text is $t$, of length $n$, and $\hat{n} = n + 1$. The
-Document has no missing-token insertion, and $P$ runs with no change notifications. The
+shifted node, after any sequence of edits. Its current text is $t$, of length $n$, and $\hat{n} = n +
+1$. The Document has no missing-token insertion, and $P$ runs with no change notifications. The
 [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses is stated
 for parses without them, so both restrictions are part of the setting.
 
@@ -56,59 +64,26 @@ Each assumption names the place where it is stated or argued, and what the repos
     (R3′), (R4) and (R4′) for the covered rules of the
     [Setting](linear-cost.md#setting) of Linear Cost. That Setting shows them of the parses of the
     engine without missing-token insertion, so of the parse from scratch.
-  - *The threshold entries*, exact by (R1′), which give (R4′) there for the threshold rules. No implementation keeps them,
-    so the engine's parse from scratch does not meet this premise for a grammar with a scanning
-    source in a threshold rule. For such a grammar A2 assumes what the theorem takes from the
-    entries, (R4′) itself, of the parse from scratch as the engine makes it. That is enough,
-    though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
-    for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
-    from one, so (R1′) holds of it with nothing to show.
+  - *The threshold entries*, exact by (R1′), which give (R4′) there for the threshold rules. No
+    implementation keeps them, so the engine's parse from scratch does not meet this premise for a
+    grammar with a scanning source in a threshold rule. For such a grammar A2 assumes what the
+    theorem takes from the entries, (R4′) itself, of the parse from scratch as the engine makes it.
+    That is enough, though the theorem as stated asks for the entries: its proof takes from them
+    only (R4′) and, for the calls that an entry answers, (R1′), and a parse that keeps no entry
+    answers no call from one, so (R1′) holds of it with nothing to show.
   - *The premise on entered growths*, (EG) of the theorem, on the grammar. Conditions 1 to 5 do
     not imply it, and the classifier does not check it.
+  - *The visits of lists*, (V): conditions 2 and 4 read the list that `map`, `filter`, `foldl` or
+    `foldr` visits as a list that the operation copies, whether or not it builds anything of the
+    list. The conditions of the specification do not say so of a fold that builds a value of
+    constant size, and without the premise the visits have no linear bound
+    ([Lemma 2](#lemma-2-visits-of-lists)).
   - *The hypothesis (H2)* of [Open Steps](linear-cost.md#open-steps), under which the proof
     of the theorem is complete.
 
   The theorem rests on [Lemmas 4 and 5](linear-cost.md#lemma-4-scanned-cost), which the Linear Cost
   proof outlines and does not complete.
-- **A3, the visits of lists (narrow, assumed).** One row of
-  [Compute Units](../runtime/parsing.md#compute-units) has no term of the cost that bounds it: the
-  visit of each element by `map`, `filter`, `foldl` and `foldr`, one unit per visit, where a list that
-  is visited again is visited again. The assumption is that these units are at most a constant times
-  $K_s (L_s + 1) \hat{n}$. It is not shown here.
-- **A4, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$,
-  $X_{\text{slots}}$ and $X_{\text{take}}$ are each at most a constant times $U + R + U_0$. The
-  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the four terms
-  of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R + U_0$
-  as its hypothesis for item 2; the shifts of reused values, one unit each, are part of $U + R$ there.
-  Each of the first three is bounded by what the Document retains, and none is shown bounded by the
-  units of the parse:
-  - $X_{\text{chain}}$: by the part *Long chains* of
-    [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals of lagging
-    entries are at most the retained size $W_r$ of that lemma, since each entry is removed once,
-    after the counted call that stored it; the probes past the first 32 entries of a chain are at
-    most a constant times $A (L_s + 1)(Q + 1)$, where $A$ counts the calls, body evaluations and
-    activations of the parse and $Q$ is the length of the longest chain past 32; and the indexes
-    are at most $W_r$ plus a constant times $L_s + 1$ for each entry that the parse stores. $W_r$
-    and $Q$ grow with the entries that earlier texts left at a position.
-  - $X_{\text{search}}$: by the operations of runs in
-    [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), each search and
-    each span that a run reuses takes work logarithmic in the length of a recorded run, which is
-    at most $\hat{n} + 1$ iterations of the text that recorded it. A run makes at most a constant
-    number of searches for each iteration that it evaluates and for its entry, and reuses at most
-    two spans but for those that its upper bound cuts, so $X_{\text{search}}$ is at most a constant
-    times $U$ times the logarithm of the longest recorded run, a factor that $U$ does not bound.
-  - $X_{\text{slots}}$: by Lemma 12 of Linear Cost it is at most $2 (\hat{n} + G)$, where $G$ is the
-    gap that deletions leave in the slots of the memo, a bound in the length of the table, not in
-    $U$.
-  - $X_{\text{take}}$: by 3 of *Copies of resumed walks* in
-    [Lemma 5 of Linear Cost](linear-cost.md#lemma-5-growth) it is at most a constant for each walk
-    plus a constant times the lengths of the walks of each scan site, counted once for each start,
-    which the parse from scratch is argued there to evaluate.
-
-  The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
-  proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
-  bound of the first three terms in one parse is known.
-- **A5, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. The bound
+- **A3, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. The bound
   fails without A2: the
   [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
   $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
@@ -120,13 +95,13 @@ Each assumption names the place where it is stated or argued, and what the repos
   $P$ can reuse such iterations from overlapping records of the previous parse, one for each
   position where the repetition starts. A proof under A2 needs a bound on the overlap of the
   recorded runs that $P$ resumes, which the conditions for linear cost do not state.
-- **A6, published errors (proved in Lemma 7 of Documents, without insertion).** $D_P \le c \cdot U_0$,
+- **A4, published errors (proved in Lemma 7 of Documents, without insertion).** $D_P \le c \cdot U_0$,
   by [Lemma 7 of Documents](documents.md#lemma-7-published-errors) for a parse without missing-token
   insertion, which the setting requires.
 
 ## Lemma 1 (Units of the Parse From Scratch)
 
-Under A2 and A3, $U_0 \le c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$. The recovered-entry
+Under A2, $U_0 \le c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$. The recovered-entry
 units satisfy $E_s \le c \cdot C_s$ by
 [Lemma 14 of Linear Cost](linear-cost.md#lemma-14-shared-recovered-errors). The cost $C_s$ is at most
 $c \cdot K_s (L_s + 1)(n + 1)$ by the Linear Cost theorem, whose premises are those of A2 and which
@@ -171,7 +146,8 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
 - **A comparison of two strings**, the length of the shorter operand in bytes. The cost states that
   comparing two strings costs at most the length of the shorter operand, plus a constant.
 - **`len` of a string**, its length in bytes. The cost counts the strings whose length `len` measures.
-- **A visit by `map`, `filter`, `foldl` or `foldr`**, one unit for each element visited. This is A3.
+- **A visit by `map`, `filter`, `foldl` or `foldr`**, one unit for each element visited.
+  These are at most $c \cdot K_s (L_s + 1) \hat{n}$ by [Lemma 2](#lemma-2-visits-of-lists).
 - **A suffix copy of a run site**, one unit for each element copied. The cost counts the elements
   that a walk of a run site copies from a record.
 - **A syntax error built**, one unit. A recovery sits in a rule body, whose evaluation the cost
@@ -181,8 +157,287 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   the parse has no missing-token insertion.
 - **A text value of a stream**: zero, since the parse is not a stream.
 
-Summing the rows of every group above, $U_0 \le (\text{the cost terms}) + (\text{units of the takes}) + E_s + 1 + (\text{A3 rows})$,
-which is at most $c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$, since $C_s \ge 1$. $\square$
+Summing the rows of every group above, $U_0 \le (\text{the cost terms}) + (\text{units of the
+takes}) + (\text{visits}) + E_s + 1$, which is at most $c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$
+for a constant $c$, since $C_s \ge 1$. $\square$
+
+## Lemma 2 (Visits of Lists)
+
+Let $V_P$ and $V_0$ be the visits of list elements by `map`, `filter`, `foldl` and `foldr` in $P$ and
+in the parse from scratch, one unit each.
+
+*(a) $V_P \le U$, so the bound of $U$ covers the visits of $P$, a list that is visited again
+included. Under the rules of [Theorem 1 of Units of a Document
+Parse](document-units.md#theorem-1-without-left-recursion), and where $t$ reaches no rule on a
+left-recursion cycle, $V_P \le V_0$. (b) Under A2, $V_0 \le c \cdot K_s (L_s + 1) \hat{n}$.*
+
+*Proof of (a).* A visit is an event of one unit ([Compute
+Units](../runtime/parsing.md#compute-units)), so $U$ counts it. A visit is a step of the action,
+predicate or binding that makes it, so it belongs to the own steps of one frame or element in the
+sense of [Lemma 2 of that proof](document-units.md#lemma-2-own-units). The parse from scratch
+evaluates every frame and element that $P$ evaluates, by Lemma 3 there, and $P$ evaluates each at
+most once, by Lemmas 1 and 4 there. By Lemma 2 there an evaluation in $P$ makes a part of the steps
+that one in the parse from scratch makes, on the same values. A rule and its value-free twin make
+the same steps, so it does not matter in which of the two forms a parse evaluates it. A take of a
+record, a character that a walk of a scan site advances over and a resumed iteration make no visit.
+
+*Proof of (b).* By (V) an operation that visits a list is a copying operation of that list in
+conditions 2 and 4. [Lemma 6 of Linear Cost](linear-cost.md#lemma-6-values-and-copies) bounds what
+the copying operations copy by $c \cdot K_s (L_s + 1) \hat{n}$, from these conditions and the number
+of the activations alone. Its argument uses of a copy only that the operation passes each
+element of its operand a constant number of times, which holds of the visits of `map`, `filter` and a
+fold: each visits each element of its list once, and what the lambda does is counted as the
+operations of the lambda. So it bounds the visits too. $\square$
+
+Without (V), part (b) is false. In
+
+```text
+@start
+rule main = e $$
+rule e T = p / l
+rule p T = "(" x:e {foldl(0, $x.L, (s, c) => s + 1) != 3} ")" => T{L: $x.L}
+rule l T = y:"c"* => T{L: $y}
+```
+
+the fold builds one integer at each of its steps, so it copies nothing of the list. On $k$
+parentheses around $k$ characters `c`, each of the $k$ evaluations of `p` visits the $k$ elements of
+the same list, so $V_0 \ge k^2$ with $\hat{n} = 3k + 1$, one combination of variables and no string.
+Under (V) the grammar violates condition 4, since the list is a part of the value of a call on the
+recursion.
+
+## Lemma 3 (Characters Taken From Records)
+
+*Let $t$ reach no rule on a left-recursion cycle. Under the rules (R1), (R5), (R8) and (R9) of
+[Units of a Document Parse](document-units.md#the-rules),
+$X_{\text{take}} \le U_0 + c \cdot (U + R)$.*
+
+*Proof.* Fix a scan site and a position $w$ at which repetitions of the site begin in $P$, and let
+$\ell(w)$ be as in [Lemma 5 of that proof](document-units.md#lemma-5-scan-sites). The three cases of
+part (a) there cover every repetition from $w$, with or without a resumed run:
+
+- The first repetition walks from $w$, or from the position $w'$ after the iterations that it
+  reuses. It takes at most the characters of its rest, at most $\ell(w)$.
+- A later one that finds a run of this parse, of at least 16 iterations, resumes it whole. The run
+  holds the characters that the first one took as iterations of its own, so the later one takes
+  none.
+- Any other later one has fewer than 16 iterations, or the first one fell short of its minimum. In
+  the latter case the later one takes the record that (R9) leaves at $w$, which has no elements to
+  lay out, after at most 16 characters. So it takes at most 16 characters.
+
+So $X_{\text{take}}$ is at most the sum of $\ell(w)$ over the sites and the starts $w$, plus 16 for
+each repetition. The repetitions of $P$ number at most a constant times $U + R$, by *Iterations* in
+the proof of [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units). Each start is one of
+the parse from scratch, by Lemmas 2 and 3 of the units proof, and by part (b) of its Lemma 5 the
+parse from scratch counts at least $\ell(w)$ units for the walks from $w$, which belong to no other
+site or start. So the sum of the $\ell(w)$ is at most $U_0$. $\square$
+
+The term $U_0$ is needed: the starts can lie before an edit, reuse the iterations up to it and each
+take the same characters after it, and $U + R$ counts those characters for none of them. For item 3
+of the bound, walks that take the same characters would have to share them, as the walks of a run
+site share the iterations that they take.
+
+With left recursion the lemma is open. An evaluation that a growth repeats can begin a walk from $w$
+in a body that the parse from scratch does not evaluate again
+([Nested growths](documents.md#example-nested-growths)), and part (a) of Lemma 5 is stated for
+parses without it.
+
+## Lemma 4 (Chains Over the Parses of a Document)
+
+Divide $X_{\text{chain}}$ into the removals of entries, $X_{\text{remove}}$, the hashing of keys to
+build indexes, $X_{\text{index}}$, the probes of the indexes, $X_{\text{probe}}$, and the entries
+that stores pass beyond the first 32 of a chain to reach the one that they replace,
+$X_{\text{link}}$. The hash of the key of a call is work of the call.
+
+Let $P_1, \dots, P_m$ be parses of one Document, in order, that follow its creation or the last drop
+of its memo and that complete, with their terms written with the index $j$. Let $M_j$ be the sum, over
+the edits between $P_{j-1}$ and $P_j$, of one plus the size of the key of each entry that an edit
+[brings up to date](../runtime/documents.md#reuse) at the positions that it replaces. The work on
+these entries is work of the edits, not of a parse ([Bound of a Document
+Parse](../runtime/documents.md#bound-of-a-document-parse)).
+
+*(a) For one parse, $X_{\text{remove}} + X_{\text{index}}$ is at most $c \cdot U$ plus one and the
+size of the key for each entry that earlier parses left. (b) Over the parses,*
+
+$$\sum_{j=1}^{m} X_{\text{remove},j} \le c \sum_{j=1}^{m} U_j, \qquad
+\sum_{j=1}^{m} X_{\text{index},j} \le c \sum_{j=1}^{m} (U_j + M_j).$$
+
+*Proof.* Call it an **event** of an entry when a parse stores it, when a lookup or a store finds it
+and brings it up to date, and when an edit does so. Each store and each lookup belongs to a call or
+a step of a growth, which counts at least one unit, and each such call or step makes a constant
+number of events. If an ordinary parse memoizes the rule, the call counts the size of the key too.
+The key of any other rule is hashed in a constant for each variable, since its strings are compared
+by their assignments ([Reuse](../runtime/documents.md#reuse)). So hashing the key of an entry once
+costs at most a constant times the units of any event of it that belongs to a parse, and at most a
+constant times its share of $M_j$ for an event that belongs to an edit.
+
+*Removals.* A removed entry leaves its chain for good, and no entry is stored twice. So each
+removal belongs to the store of its entry.
+
+*Indexes.* An index is built after the lagging entries of the rest of its chain are removed, and
+it stays until the next edit, so a parse hashes an entry at most once to build indexes, by *Long
+chains* in [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units). That gives (a). An
+entry that is hashed does not lag, so its last event lies at most 128 edits back. Two parses that
+both build the index of a position have an edit between them. So at most 129 parses hash an entry
+between one of its events and the next. Charging each hash to the event before it gives (b).
+$\square$
+
+$M_j$ can't be left out of (b): see the [example](#repeated-indexes) in which every parse hashes the
+same $q + 1$ keys while its units stay constant. The lemma says nothing about $X_{\text{probe}}$ and
+$X_{\text{link}}$. A probe compares the keys whose hashes are its own or stand in its way, for which
+there is no bound but the length of the chain without a premise on the hash function. For the walks
+of the stores the [example](#walks-of-stores) shows that there is none.
+
+## Examples (The Terms of One Parse)
+
+The examples show that $X_{\text{chain}}$, $X_{\text{search}}$ and $X_{\text{slots}}$ are not at
+most a constant times $U + R + U_0$ for one parse, and that apart from the removals and the indexes
+a sum over the parses doesn't help either. They are argued from the rules of the engine as built.
+Those of the chains and the slots are also counted on its three backends, which agree, with counters
+added to the code; the searches are not counted.
+
+### Chains
+
+```text
+var v int = 0
+@start
+rule main = y* f $$
+rule y = &(n:"x" {v := $n.Start} "x"* f) "x"
+rule f = {v >= 0} "." [ab]
+```
+
+A parse of $x^q$`.a` calls `f` at the position of the `.` once for each value $0, \dots, q - 1$ of
+`v`, so the chain there holds an entry for each. A store links a new entry in front, so the entry of
+the value 0 is the last one.
+
+#### One Index
+
+Delete all but one `x`. The edit reaches none of the entries of `f`, which move with their position.
+The next parse, of `x.a`, evaluates `y` at 0 and calls `f` with the value 0. The entry of this value
+lies behind all the others, so for $q > 32$ the parse builds the index and hashes the $q + 1$ keys
+of the chain. It counts 7 units, and the parse from scratch 11, for every $q$ that was counted.
+
+#### Repeated Indexes
+
+From there, insert an `x` before the `.` and delete it again, over and over, with a parse after each
+edit. Each edit replaces the position of the entries of `f`, so it brings them all up to date and
+none begins to lag. It links them again in the reverse order. The chain also holds the entry of `y`,
+which the first parse stored last, since the last attempt of `y*` fails there. So the entry of `f`
+with the value 0 and that of `y` stand at the two ends of the chain. The next parse looks up both,
+and one of them lies behind the others, so every parse hashes the $q + 1$ keys. The units of $k$
+such parses add up to at most $c \cdot k$. The edits do as much work of their own, which $M_j$
+counts.
+
+#### Walks of Stores
+
+From $x^q$`.a`, replace the `a` by `b`. The edit lies in the examined range of every entry of `f`,
+so none answers. An entry that does not answer stays until a store replaces it. The next parse
+evaluates `f` with every value from 0 up, and the store of the value $i$ passes the $q - 1 - i$
+entries in front of the one that it replaces, all but the first 32 of them after the index has found
+that entry. So the stores pass about $q^2/2$ entries. The units are at most $c \cdot q$ in both
+parses, since the walks of `"x"*` take records after a constant number of characters, and so is $R$,
+since these walks stand in a lookahead and resume no run. The new entries take the places of the old
+ones, so replacing the `b` by `a` gives the same work again, in every parse: the sum over the parses
+is no less than $q$ times the sum of their bounds, up to a constant. For $q = 1000$, $2000$ and
+$4000$ the stores of each of the two parses pass 501,004, 2,002,504 and 8,005,504 entries, the first
+32 of each walk included, against 9,995, 19,995 and 39,995 units.
+
+### Searches
+
+Parse $x^{2m}$ with `main = s* $$` and `s = "x"`, and delete all but one `x`. The repetition
+searches its recorded run of $2m$ iterations for the end of the iterations that it may reuse, which
+takes work logarithmic in $m$, against $U + R + U_0 \le c$. With `s = "x" "x"`, insert one `x` at 0
+instead. The recorded iterations begin at odd positions after it and the new ones at even positions,
+so none is reused, and each of the $m$ evaluated iterations searches the record for one that begins
+where it stands. That is work of $m \log m$ against $U_0 \le c \cdot m$, and deleting and inserting
+the `x` again gives it in every parse. Since a text has fewer than $2^{31}$ units, the logarithm is
+at most 31; it is a factor that the units do not bound, and not a large one.
+
+### Slots
+
+The memo table has one slot for each position, and a gap for the positions that edits delete or add.
+A store beyond the last slot grows the table. The engine doubles the capacity, but to at most the
+number of positions of the text, or to the slot that the store needs if this is more. That limit
+leaves the gap out. A table with a gap of $G$ slots needs the slot $p + G$ for the position $p$, so
+once $p + G$ passes the number of positions, the capacity becomes exactly what the store needs, and
+the next store at a new position copies the whole table again.
+
+With `main = s* $$` and `s = "x" / "a" "b"`, parse $x^N$`!`$x^N$, which fails at the `!`, and delete
+the first $N + 1$ characters. The next parse stores at the positions $0$ to $N$ behind a gap of $N +
+1$ slots, and beyond the spare capacity that the edit leaves, each store copies more than $N$ slots.
+So $X_{\text{slots}} \ge c \cdot N^2$ against $U_0 \le c' \cdot N$. For $N = 6000$, $12000$ and
+$24000$ the growths of the parse copy 38,467,665, 153,826,465 and 615,217,473 slots, four times as
+many for twice the text, against 12,002, 24,002 and 48,002 units, the same as from scratch.
+
+## Lemma 5 (What Restores the Bound of One Parse)
+
+The following rules are not those of the engine as built. They are stated here to show how the terms
+can be bounded for each parse alone.
+
+- **(C1) Indexes that stay.** An entry keeps the hash of its key from its store. The index of a chain
+  moves with the slot of its position and is kept when an edit brings the entries there up to date.
+  The store that makes a chain longer than 32 entries builds the index from these hashes, and each
+  later store adds its entry.
+- **(C2) Replacement in place.** A store that finds an entry under its key puts the new result in the
+  place of the old one without walking the chain, as a chain linked in both directions allows.
+- **(C3) Removal in small steps.** The entries of a chain are also ordered by their last event. A
+  lookup passes at most 32 entries of the chain, lagging ones included, before it probes the index,
+  and a store removes at most the two oldest entries, if they lag. An entry that lags answers no
+  call.
+- **(C4) Hashes of whole keys.** A hash depends on the whole of each value of the key, and a probe
+  compares at most a constant number of keys.
+- **(C5) Searches from the last place.** The search for the recorded iteration that begins where the
+  repetition stands starts at the iteration where the search before it ended, and doubles its step
+  until it passes that place. The search for the end of the iterations to reuse starts at the first
+  recorded one in the same way. Sharing a span of $k$ iterations takes work logarithmic in $k$, not in
+  the length of the record.
+- **(C6) Growth past the gap.** A growth of the slots closes the gap but for room for later
+  insertions, at most 1,024 slots or a sixteenth of the others. It doubles the capacity for the
+  other slots, or makes room for every position of the text if that is less.
+
+*(a) Under (C1) to (C4), $X_{\text{chain}} \le c \cdot U$. (b) Under (C5),*
+
+$$X_{\text{search}} \le c \cdot \Big(U + R + \sum_i \log_2 (1 + a_i)\Big),$$
+
+*where the sum runs over the evaluated iterations of the repetitions that resume a run, and $a_i$ is
+the number of position units that iteration $i$ advances over. (c) Under (C6), and where $t$ reaches
+no rule on a left-recursion cycle, $X_{\text{slots}} \le c \cdot U_0$.*
+
+*Proof of (a).* Each lookup and each store hashes its own key once, which its call pays for as in
+the proof of Lemma 4, and does a constant number of comparisons, steps along the chain, removals and
+additions to the index. A build adds at most 33 entries by hashes that they hold.
+
+*Proof of (b).* A search that ends $k$ iterations after the place where it starts takes at most a
+constant times $1 + \log_2 (1 + k)$. The search for the end of the iterations to reuse passes $k$
+iterations that the parse reuses, and so does the sharing of a span, and $\log_2 (1 + k) \le k$, so
+these are at most a constant times $R$ plus a constant for each repetition. The search after an
+evaluated iteration passes the recorded iterations that begin between the place where the iteration
+begins and the place where it ends. Recorded iterations begin at strictly increasing positions, so
+these are at most $a_i$ and one more. The evaluated iterations and the repetitions number at most a
+constant times $U + R$, by the proof of
+[Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units).
+
+*Proof of (c).* Number the growths of the parse in order, and let growth $i$ copy $h_i$ slots
+outside the gap. It leaves room for $2 h_i$ of them, or for every position, and a store takes no
+slot of the gap. So the next growth has $h_{i+1} \ge 2 h_i$, and after a growth that makes room for
+every position there is none. The growths take at most a constant times the sum of the $h_i$ plus a
+constant, and that sum is at most twice the last one. The last growth serves a store at a position
+$p$ beyond the $h_i$ slots, so $h_i \le p$. $P$ makes a call at $p$, and the parse from scratch
+makes it too, by [Lemma 3 of the units
+proof](document-units.md#lemma-3-the-parse-from-scratch-makes-every-frame-and-element). Before it,
+that parse has advanced over every position unit before $p$, each at one unit at least, so $p \le
+U_0$. $\square$
+
+The sum in (b) is at most the sum of the $a_i$, so it is at most a constant times $U_0$ where the
+lengths of the evaluated iterations add up to that, as they do in the example of the misplaced
+iterations above. In general it is not: iterations from many starts can overlap, and the parse from
+scratch can take most of each from the memo. Then the logarithm stays, at most 31 for each evaluated
+iteration by the limit on the length of a text. Whether other rules remove it is open.
+
+(C6) gives nothing for item 3 of the bound: after an edit at the end of a long text a parse can
+store one entry past the slots, with a constant number of units, and the growth copies them all.
+Room for a constant share of the positions beyond those of the text makes this rare over the parses
+of a Document, but not absent in one parse; a table in pieces of constant size would reduce it to
+the list of the pieces.
 
 ## Counterexample (Reused Iterations)
 
@@ -212,16 +467,16 @@ that are a constant number, each at most $m + 1$ iterations, and every other eve
 a constant for each position, so $U_0 \le c \cdot m$.
 
 A Document records its own runs besides. The first parse of $x^m$ walks `e*` from 0 through its $m$
-iterations, and the walk from each later $i < m$ takes the record of the site at $i$, which gives its
-run the $m - i$ iterations of the rest ([Reuse Model](../runtime/documents.md#reuse-model)). The
-Document records each run of at least 16 iterations, the taken ones included ([Reuse Model](../runtime/documents.md#reuse-model)). The appended `x` is an
-insertion at $a = b = m$. The entry of `main` and the entry of `y` at each $i < m$ examined slot
-$m$, the end of the input, where the walk failed, and a slot before it, so each is dropped, and $P$
-calls `y` again at each $i < m$. At each $i < m$ the repetition `e*` resumes the record of the
-previous parse at $i \le a$ across the edit, which takes precedence over the records of the site, and
-reuses its recorded iterations while their examined ranges end at or before $a$: every one of them,
-since the iteration at $j$ examines $[j, j + 1)$ and one taken from a record holds the range
-$[j, m)$ of the iterations of the rest. So
+iterations, and the walk from each later $i < m$ takes the record of the site at $i$, which gives
+its run the $m - i$ iterations of the rest ([Reuse Model](../runtime/documents.md#reuse-model)). The
+Document records each run of at least 16 iterations, the taken ones included ([Reuse
+Model](../runtime/documents.md#reuse-model)). The appended `x` is an insertion at $a = b = m$. The
+entry of `main` and the entry of `y` at each $i < m$ examined slot $m$, the end of the input, where
+the walk failed, and a slot before it, so each is dropped, and $P$ calls `y` again at each $i < m$.
+At each $i < m$ the repetition `e*` resumes the record of the previous parse at $i \le a$ across the
+edit, which takes precedence over the records of the site, and reuses its recorded iterations while
+their examined ranges end at or before $a$: every one of them, since the iteration at $j$ examines
+$[j, j + 1)$ and one taken from a record holds the range $[j, m)$ of the iterations of the rest. So
 $P$ reuses $m - i$ iterations at each $i$ with $m - i \ge 16$, and $R = \sum_{k=16}^{m} k$.
 $\square$
 
@@ -229,46 +484,79 @@ So $R / U_0 \ge (m + 1)/(2c) - 120/(c\,m)$ grows without bound, and with it the 
 though the engine takes the reused iterations of each run as one span. The work of a backend that
 takes them one at a time grows with $R$ itself. The grammar is not in the Linear Cost class: its
 classification is polynomial of degree 2, since the second alternative of `y` starts again inside
-the input that `e*` examined, in the repetition `y*`. It shows that A5 needs a hypothesis of its
+the input that `e*` examined, in the repetition `y*`. It shows that A3 needs a hypothesis of its
 own, not that the theorem fails.
 
-## Theorem (Document Reparse Cost)
+## Theorem 1 (One Parse)
 
-Let $P$ be a Document parse as in the setting, and assume A1 to A6. Then, for a constant $c$ that
-depends only on the grammar and the backend,
+Let $P$ be a Document parse as in the setting, and assume A1 to A4. Let $t$ reach no rule on a
+left-recursion cycle, or let $X_{\text{take}} \le c \cdot (U + R + U_0)$ hold in another way. Then,
+for a constant $c$ that depends only on the grammar and the backend,
 
-$$W \le c \cdot K_s \cdot (L_s + 1) \cdot \hat{n},$$
+$$W \le c \cdot K_s \cdot (L_s + 1) \cdot \hat{n} + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}.$$
 
-the form that the Linear Cost theorem gives for a parse from scratch of the text of $P$.
+Here $X_{\text{chain}} \le c \cdot U + X_{\text{old}} + X_{\text{probe}} + X_{\text{link}}$, where
+$X_{\text{old}}$ is one plus the size of the key for each entry that earlier parses left.
 
-*Proof.* The argument has three steps.
+*Proof.* The argument has four steps.
 
-1. **Work of $P$ in units of the parse from scratch.** By A1, A4, A5 and A6, the
-   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
-   bound: $W \le c_1 \cdot (U_0 + J)$.
+1. **Work of $P$ in units.** By [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units),
+   $W \le c_1 (U + R + D_P + J + X_{\text{take}}) + X_{\text{chain}} + X_{\text{search}} +
+   X_{\text{slots}}$.
 
-2. **Units of the parse from scratch.** By the Linear Cost theorem, which applies under every
-   premise of A2 and not under conditions 1 to 5 and (R1) alone, $C_s \le
-   c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3, $U_0 \le c_3 \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$, so
-   $U_0 \le c_4 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$.
+2. **Units of the parse from scratch.** By A1, A3 and A4, $U$, $R$ and $D_P$ are each at most a
+   constant times $U_0$, and so is $X_{\text{take}}$ by Lemma 3. So the first term is at most
+   $c_2 (U_0 + J)$.
 
-3. **Copies.** By the definition of the bound, $J \le c_5 \cdot n \le c_5 \cdot \hat{n}$.
+3. **Cost of the parse from scratch.** By the Linear Cost theorem, which applies under every premise
+   of A2 and not under conditions 1 to 5 and (R1) alone, $C_s \le c_3 \cdot K_s (L_s + 1) \hat{n}$. By
+   Lemma 1, $U_0 \le c_4 \cdot K_s (L_s + 1) \hat{n}$.
 
-Substituting steps 2 and 3 into step 1 gives $W \le c_1 (c_4 K_s (L_s + 1) \hat{n} + c_5 \hat{n})$,
-which is at most $c \cdot K_s (L_s + 1) \cdot \hat{n}$ for a constant $c$, since $K_s \ge 1$ and
-$L_s \ge 0$. $\square$
+4. **Copies.** By the definition of the bound, $J \le c_5 \cdot n \le c_5 \cdot \hat{n}$.
 
-The contribution of this chapter is the composition: item 2 of the bound, which the Corollary of
-Documents proves from A1, A4, A5 and A6, is combined with the Linear Cost bound of the base
-$U_0$, which Lemma 1 derives from A2 and A3. The chapter proves none of the assumptions; its
-counterexample shows that A5 does not hold without A2.
+Substituting steps 3 and 4 into step 2 gives the bound, since $K_s \ge 1$ and $L_s \ge 0$. The bound
+of $X_{\text{chain}}$ is part (a) of Lemma 4. $\square$
+
+So a parse has the bound of a parse from scratch, $W \le c \cdot K_s (L_s + 1) \hat{n}$, wherever the
+three terms are at most a constant times $U + R + U_0$. The examples show that they need not be.
+Under (C1) to (C4) and (C6), and without left recursion, only the logarithms of (C5) remain beyond
+it.
+
+## Theorem 2 (The Parses of a Document)
+
+Let $P_1, \dots, P_m$ be parses of one Document as in Lemma 4, each as in Theorem 1. Then
+
+$$\sum_{j=1}^{m} W_j \le c \sum_{j=1}^{m} \big( K_j (L_j + 1) \hat{n}_j + M_j \big)
+ + \sum_{j=1}^{m} \big( X_{\text{probe},j} + X_{\text{link},j} + X_{\text{search},j} + X_{\text{slots},j} \big),$$
+
+where $K_j$, $L_j$ and $\hat{n}_j$ are the $K_s$, $L_s$ and $\hat{n}$ of $P_j$.
+
+*Proof.* Add the bounds of Theorem 1, with part (b) of Lemma 4 for the removals and the indexes and
+$U_j \le U_{0,j} \le c \cdot K_j (L_j + 1) \hat{n}_j$ by A1 and Lemma 1. $\square$
+
+So nothing that the Document retains costs a parse anything through the removals and the indexes that
+was not paid for before, by the parse that stored or last found an entry or by an edit at its
+position. The other four terms are not paid for in this way. For the walks of the stores, the
+searches and the slots the examples show it, the last two within one parse and the first and the
+searches again in every parse. No bound of the probes is proved.
+
+The contribution of this chapter is the composition of the work of a Document parse with the Linear
+Cost bound of the base $U_0$, which Lemma 1 derives from A2, and the account of the terms beyond the
+units. The chapter proves none of the assumptions; its counterexample shows that A3 does not hold
+without A2.
 
 ## What the Proof Does Not Show
 
-- **Item 1.** $U \le U_0$ is A1. Without it the corollary's base $U_0$ is not an upper bound on the
+- **Item 1.** $U \le U_0$ is A1. Without it $U_0$ is not an upper bound on the
   units that $P$ counts, so the theorem does not follow. Where A1 is not proved, which
   [Open Parts of Documents](documents.md#open-parts) describes, it is the open part of the cost of a
   Document parse; on the example of nested growths there it is expected to fail.
+- **The terms beyond the units.** For the engine as built, the walks of stores, the probes, the
+  searches and the growth of the slots are terms of both theorems, since they can exceed the bound.
+  Lemma 5 gives rules that bound them, but for the logarithms of its part (b). No implementation
+  follows these rules.
+- **Characters taken from records with left recursion.** Lemma 3 is proved for a text whose parse
+  reaches no rule on a left-recursion cycle.
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting

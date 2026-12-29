@@ -788,22 +788,24 @@ that needs it.
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
-- **The four terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
-  earlier texts left at a position, $X_{\text{search}}$ with the logarithm of
-  the lengths of the recorded runs, for each span and each search, and $X_{\text{slots}}$ with the length of the
-  memo table: by [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units)
-  it is at most $2 (\hat{n} + G)$, where $G$ is the gap that deletions leave, and
-  the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
-  in one parse that the list of the specification does not name.
-  $X_{\text{take}}$ is not bounded by $U + R$: walks from many starts that each
-  reuse iterations up to one edit can take the same characters after it. By 3 of
-  *Copies of resumed walks* in
-  [Lemma 5 of the linear cost proof](linear-cost.md#lemma-5-growth) it is at
-  most a constant for each walk plus a constant times the lengths of the walks of
-  each site without records, counted once for each start. A parse from scratch
-  evaluates the first walk from each start in full, since a record of a scan site
-  answers only walks from its own start, so item 2 is argued to survive this term
-  with $U_0$ in its hypothesis, and item 3 needs walks that share what they take.
+- **The four terms of Lemma 6.** For one parse, $X_{\text{chain}}$,
+  $X_{\text{search}}$ and $X_{\text{slots}}$ are not at most a constant times $U
+  + R + U_0$ for the engine as built:
+  [examples](document-reparse.md#examples-the-terms-of-one-parse) exceed it. So
+  items 2 and 3 hold with these terms added and not without them. Over the
+  parses of a Document, the removals and the indexes in $X_{\text{chain}}$ are
+  paid for by the units of the parses and by the work of the edits ([Lemma 4 of
+  Document Reparse
+  Cost](document-reparse.md#lemma-4-chains-over-the-parses-of-a-document)); the
+  walks of stores and the searches are not. [Lemma 5
+  there](document-reparse.md#lemma-5-what-restores-the-bound-of-one-parse) gives
+  rules that would bound the terms in each parse, but for logarithms of the
+  searches. $X_{\text{take}}$ is at most a constant times $U + R + U_0$ for a
+  text whose parse reaches no rule on a left-recursion cycle ([Lemma 3
+  there](document-reparse.md#lemma-3-characters-taken-from-records)). It is not
+  bounded by $U + R$ alone: walks from many starts that each reuse iterations up
+  to one edit can take the same characters after it, so item 3 needs walks that
+  share what they take.
 - **Other backends.** The generated Go and TypeScript Documents are outside
   Lemma 6: the `ParseValue` of a generated Go parser and the TypeScript runtime
   take the iterations of a resumed run one at a time, that `ParseValue` copies
