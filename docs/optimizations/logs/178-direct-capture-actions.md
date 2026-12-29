@@ -70,3 +70,9 @@ the actions that finish from the capture slot.
 Adopted, and on in the default build. It removes the evaluation of every
 capture-returning rule action without changing what a parse returns or
 counts. The reference build keeps the evaluation for comparison.
+
+## Correction of 2026-12-29
+
+The memory count holds the registers at the most slots that the running bodies had in use at once in each bank, not at
+the capacity of the banks. So the registers that the direct path does not take count only where they would have raised
+that peak.
