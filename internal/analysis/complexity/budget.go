@@ -261,14 +261,14 @@ func (k *classifier) hasRecover() bool {
 
 // bodyEvents returns the events of one evaluation of the body of r at one position, as the
 // units of record 076 count them: a call and the key of a call that the memo answers or of a rule in
-// thresholds, the threshold rules by ID, the advance of a terminal, a syntax error that a terminal or a recovery can build, a capture, and
-// the constant charges of ch: of the actions of the rule, of each predicate and binding, and of
-// each iteration of a repetition whose list an action reads, which counts as a part of its body.
-// The charge for each byte of read input is not among them (deriveBudget). With recovers, the entries of recovered errors
-// that the calls and the stores take count too (budgetRecoverList, budgetRecoverTake). The events
-// inside a repetition happen once for each iteration, and the iterations cover each position
-// budgetCover times (Lemma 4), so they count budgetCover times, once more for each enclosing
-// repetition.
+// thresholds, the threshold rules by ID, the advance of a terminal, a syntax error that a terminal
+// or a recovery can build, a capture, and the constant charges of ch: of the actions of the rule,
+// of each predicate and binding, and of each iteration of a repetition whose list an action reads,
+// which counts as a part of its body. The charge for each byte of read input is not among them
+// (deriveBudget). With recovers, the entries of recovered errors that the calls and the stores take
+// count too (budgetRecoverList, budgetRecoverTake). The events inside a repetition happen once for
+// each iteration, and the iterations cover each position budgetCover times (Lemma 4), so they count
+// budgetCover times, once more for each enclosing repetition.
 func (k *classifier) bodyEvents(r *core.Rule, recovers bool, thresholds []bool, ch *actionCharges) uint64 {
 	var total uint64
 	var node func(n core.Node) uint64
