@@ -858,7 +858,7 @@ func TestMemoRecordMutantsFail(t *testing.T) {
 		{"a parse of a Document loses the edits of new entries", []printedEdit{{"\tif g != 0 || e.x != nil {\n\t\te.ext(t).vgen = g\n", "\tif e.x != nil {\n\t\te.ext(t).vgen = g\n"}}, "^TestDocumentMovesReusedTrees$", []string{"."}},
 		{"the errors of an entry without a rare part are lost", []printedEdit{{"if rs.err == nil && rs.list == nil && e.rareOrNil() == nil {", "if e.rareOrNil() == nil {"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a set of several expectations is lost", []printedEdit{{"\t\tr.expp, r.expN = unsafe.SliceData(s), r.expN&sideErrList|uint32(len(s))\n", "\t\t_ = r\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
-		{"a present set of a leader of 16 or more is lost", []printedEdit{{"\te.rare(t).present = s\n", "\t_ = e.rare(t)\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+		{"a called set of a growth of 16 or more is lost", []printedEdit{{"\te.rare(t).called = s\n", "\t_ = e.rare(t)\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a cleared entry drops its records", []printedEdit{{"\t*e = MemoEntry{x: x}\n", "\t*e = MemoEntry{}\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a cleared entry keeps the edits of its last result", []printedEdit{{"\t\t*x = memoExt{rare: r}\n", ""}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 	})

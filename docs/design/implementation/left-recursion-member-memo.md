@@ -14,8 +14,14 @@ each lookahead whose evaluation read a seed, in place of those seeds; and the gr
 present set). A growth is a leader at a binding level, so a leader that grows at two levels is two growths. The growths
 of a cycle are numbered by leader and level, the growth of the leader k of the n leaders of the cycle at the level l
 being k + n*l, and the first 31 numbers have a bit in a word, on every backend; a context with a growth numbered
-beyond them has an interned identity as its present set. A result that read no seed and observed no lookahead goes to the memo with its present set and
-answers any call whose context it includes. Any other result is kept in the table of its context, which lasts while the
+beyond them has an interned identity as its present set. A result that read no seed and observed no lookahead goes to the
+memo with its called set, the growths whose leader its evaluation called at the position, itself or through the results it
+reused. A result that observed a lookahead stands for an evaluation under the seeds of now, where that lookahead can call
+more leaders than it did when the result was made, with the same outcome. So the kept outcome of a lookahead has its own
+called set, and a reuse adds the set of the outcome that holds now. It answers any call in a context that has none of them, because the call then takes the same steps. So it does not
+matter whether the memo stored it inside the growth or outside: a rule that never calls the growing leader is evaluated once
+at a position. A called set holds bits only; in a context with a growth numbered beyond them the memo answers nothing, and
+every result is kept in the context. Any other result is kept in the table of its context, which lasts while the
 first growth there lasts, and answers a call in a context with the same present set where the seeds it read have the
 same identities and the lookaheads it observed have the same outcomes. A growth in a context memoizes its steps the same
 way and records runs of steps that read only its own seed as jumps. Leaders grow from failure; a call of a leader that

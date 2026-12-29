@@ -16,7 +16,7 @@ import (
 // depMemoTSMutations are the changes of the TypeScript library for the negative controls of
 // TestGeneratedTSLeftRecursionDependencyMemoControls, each a list of replacements: a reuse that
 // does not compare the identities of the seeds read, that does not check observations, a result in
-// the memo reused whatever its present set, equal step results given the same identity without
+// the memo reused whatever its called set, equal step results given the same identity without
 // comparing them, a jump that uses observations whose outcomes read the growing seed, a reused
 // result that replays the seeds its observations read where it was made, and one that passes on only
 // those seeds of its observations with current identities, a result with more dependencies than a
@@ -31,8 +31,8 @@ var depMemoTSMutations = map[string][][2]string{
 		{"if (d.kind === depObs) k += d.val + \",\";\n", "if (d.kind === depObs) k += \"-2,\";\n"},
 		{"if (o.v !== d.val || !o.free) {", "if (false) {"},
 	},
-	"present growths": {
-		{"return !c.ctx || (c.present & ~present) === 0;\n", "return true;\n"},
+	"called leaders": {
+		{"return !c.ctx || c.present >= 0 && (c.present & called) === 0;\n", "return true;\n"},
 	},
 	"canonical seeds": {
 		{"if ((!this.rangeKept() || c.e.examined === e.examined && c.e.from === e.from) && c.e.errs === null && this.nodesEqual(", "if (true || this.nodesEqual("},

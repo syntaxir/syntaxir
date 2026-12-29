@@ -22,6 +22,7 @@ func (p *Parser) growMemoStep(g *growth) *ctxRes {
 			if !p.ctxMut(ctxMutNoJumpSeedRead) {
 				p.seedRead(g.gp)
 			}
+			p.calls.set |= j.called
 			if !p.ctxMut(ctxMutNoJumpReplayDeps) {
 				p.replayDeps(g.start, g.gp, g.present, j.deps)
 			}
@@ -43,6 +44,7 @@ func (p *Parser) growMemoStep(g *growth) *ctxRes {
 		if !p.ctxMut(ctxMutNoStepSeedRead) {
 			p.seedRead(g.gp)
 		}
+		p.calls.set |= s.called
 		if !p.ctxMut(ctxMutNoStepReplayDeps) {
 			p.replayDeps(g.start, g.gp, g.present, s.deps)
 		}
@@ -56,32 +58,35 @@ func (p *Parser) growMemoStep(g *growth) *ctxRes {
 		if !p.growGrew(g, s.e) {
 			return s.e
 		}
-		p.adoptGrownStep(g, s.e, s.id, runStep{seed: id, far: s.far, exp: s.exp, examined: s.examined, from: s.from, silent: s.silent, deps: s.deps})
+		p.adoptGrownStep(g, s.e, s.id, runStep{seed: id, far: s.far, exp: s.exp, examined: s.examined, from: s.from, silent: s.silent, called: s.called, deps: s.deps})
 	}
 }
 
-// growIsolate starts evaluating a step of a growth in a context, with its own frame, examined range
-// and expectations.
+// growIsolate starts evaluating a step of a growth in a context, with its own frame, called set,
+// examined range and expectations.
 func (p *Parser) growIsolate(g *growth) {
 	g.evaluated = true
 	p.pushFrame(g.start, g.gp)
+	g.savedCalled, p.calls.set = p.calls.set, 0
 	g.savedExamined, g.savedFrom = p.examRange()
 	p.setExamRange(g.start, g.start)
 	g.exp = p.Isolate(g.start)
 }
 
 // growStepEnd ends the evaluation of a step of a growth in a context that growIsolate began, restoring
-// the examined range and the expectations around it, and returns the dependencies that the step
-// recorded and what else it recorded (its deps are left to growKeep).
+// the called set, the examined range and the expectations around it, and returns the dependencies
+// that the step recorded and what else it recorded (its deps are left to growKeep).
 func (p *Parser) growStepEnd(g *growth) ([]dep, runStep) {
 	id := p.gamma[g.gi].id
 	_, ds := p.popFrame()
+	called := p.calls.set
+	p.calls.set |= g.savedCalled
 	far, inner := p.Unisolate(g.exp)
 	exp := p.Keep(inner)
 	examined, from := p.examRange()
 	p.MergeExpected(far, inner)
 	p.setExamRange(max(g.savedExamined, examined), min(g.savedFrom, from))
-	return ds, runStep{seed: id, far: far, exp: exp, examined: examined, from: from, silent: p.Silent > 0}
+	return ds, runStep{seed: id, far: far, exp: exp, examined: examined, from: from, silent: p.Silent > 0, called: called}
 }
 
 // growKeep keeps the result res of the step that growStepEnd ended, with the dependencies ds and the
@@ -92,7 +97,7 @@ func (p *Parser) growKeep(g *growth, res *ctxRes, ds []dep, st runStep) *ctxRes 
 	res, rid := p.canonicalSeed(g.start, g.gp, k, res)
 	sd, _ := p.stored(ds)
 	h := ctxHeadKey{kind: ctxStep, id: k.rule, min: k.min, ms: k.ms, present: g.present}
-	p.ctxStore(g.start, g.gp, h, sd, &ctxSlot{e: res, id: rid, far: st.far, exp: st.exp, examined: st.examined, from: st.from, silent: st.silent})
+	p.ctxStore(g.start, g.gp, h, sd, &ctxSlot{e: res, id: rid, far: st.far, exp: st.exp, examined: st.examined, from: st.from, silent: st.silent, called: st.called})
 	p.mergeDeps(ds)
 	st.deps = sd
 	g.pendID, g.pendStep = rid, st
@@ -166,6 +171,7 @@ func (p *Parser) recordJumps(g *growth) {
 		}
 		acc.examined, acc.from = max(acc.examined, s.examined), min(acc.from, s.from)
 		acc.silent = acc.silent || s.silent
+		acc.called |= s.called
 		acc.deps = mergeSdeps(acc.deps, s.deps)
 		k := jumpKey{g: g.growKey(), present: g.present, seed: s.seed}
 		if !p.jumpShadowed(t.jumps[k], &acc) {

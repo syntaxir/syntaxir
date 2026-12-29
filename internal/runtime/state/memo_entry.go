@@ -14,10 +14,10 @@ import (
 //     key, and the values of the rule's variables, the rest of the key;
 //   - the expectations at Far, in place when there is one, which every memoized failure of the
 //     corpus grammars has (form);
-//   - the present set of left recursion, in place when its growths are among the first 16 of their
+//   - the called set of left recursion, in place when its growths are among the first 16 of their
 //     cycles (form);
 //   - in memoExt, the edits of a Document that the entry accounts for;
-//   - in memoRare, the errors recovered in the call, a set of more than one expectation, and a present
+//   - in memoRare, the errors recovered in the call, a set of more than one expectation, and a called
 //     set of other growths.
 //
 // An entry without a record reads each of its fields as zero, and a setter that writes zero to an
@@ -44,9 +44,9 @@ type MemoEntry struct {
 	// Far is the farthest failure position of the call; Exps returns the expectations there.
 	Far       int32
 	Rule, Min int32
-	// present is the present set when form has no formWidePresent (Present).
-	present uint16
-	Ok      bool
+	// called is the called set when form has no formWideCalled (Called).
+	called uint16
+	Ok     bool
 	// silent reports that the result was evaluated inside a lookahead. No expectations were
 	// recorded, so it is re-evaluated when referenced outside a lookahead.
 	silent        bool
@@ -56,25 +56,25 @@ type MemoEntry struct {
 	// Positional reports that the result depends on position values (.Start, .End). It cannot
 	// be shifted past an edit.
 	Positional bool
-	// form says where the expectations at Far are (formExps), whether the present set is in the rare
-	// part (formWidePresent) and whether the evaluation read a seed (formReadSeed).
+	// form says where the expectations at Far are (formExps), whether the called set is in the rare
+	// part (formWideCalled) and whether the evaluation read a seed (formReadSeed).
 	form uint8
 }
 
-// The bits of MemoEntry.form: where the entry keeps its expectations at Far and its present set, and
+// The bits of MemoEntry.form: where the entry keeps its expectations at Far and its called set, and
 // what its evaluation read.
 const (
-	expNone         = 0 // the empty set
-	expInline       = 1 // the one expectation MemoEntry.exp
-	expRare         = 2 // memoRare.expp and memoRare.expN, of more than one
-	formExps        = 3 // the bits that hold one of the above
-	formWidePresent = 4 // the present set is memoRare.present, not MemoEntry.present
-	formReadSeed    = 8 // the evaluation read the seed of a growth (readSeed)
+	expNone        = 0 // the empty set
+	expInline      = 1 // the one expectation MemoEntry.exp
+	expRare        = 2 // memoRare.expp and memoRare.expN, of more than one
+	formExps       = 3 // the bits that hold one of the above
+	formWideCalled = 4 // the called set is memoRare.called, not MemoEntry.called
+	formReadSeed   = 8 // the evaluation read the seed of a growth (readSeed)
 )
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
 type memoExt struct {
-	// rare holds the errors, the expectations and the present set when the entry has one of them.
+	// rare holds the errors, the expectations and the called set when the entry has one of them.
 	rare *memoRare
 	// shift is how far edits have shifted the entry since its node was stored or last placed at its
 	// position (shiftResult).
@@ -91,14 +91,14 @@ type memoExt struct {
 
 // memoRare holds what few memo entries keep: the errors recovered in the call, recorded again on
 // reuse; a set of more than one expectation at Far, recorded again on reuse, as the pointer to its
-// first element and its length, which share the array of the kept set (Keep's arena); and the present
+// first element and its length, which share the array of the kept set (Keep's arena); and the called
 // set. The errors are one pointer to an error or to a list, which the top bit of expN tells apart.
 type memoRare struct {
 	errp unsafe.Pointer // *value.SyntaxError, or *errList if expN&sideErrList != 0
 	expp *ExpID
 	expN uint32
-	// present is the present set of the entry when it has a bit of 16 or more (MemoEntry.Present).
-	present uint32
+	// called is the called set of the entry when it has a bit of 16 or more (MemoEntry.Called).
+	called uint32
 }
 
 // sideErrList is the bit of memoRare.expN that says errp points to an errList. An expectation set
@@ -196,31 +196,30 @@ func (e *MemoEntry) setSeen(t *MemoTable, g uint32) {
 	}
 }
 
-// Present returns the present set of e: the set of growths (growRec.growthBit), each a leader at a
-// binding level, that were in progress at the position when a result of a rule of a left-recursion
-// cycle was evaluated without reading their seeds. The result is reused where the growths in
-// progress are among them (CallBegin). Its bits are below 32; one of 16 or more puts it in the rare
-// part.
-func (e *MemoEntry) Present() uint32 {
-	if e.form&formWidePresent != 0 {
-		return e.x.rare.present
+// Called returns the called set of e: the set of growths (growRec.growthBit), each a leader at a
+// binding level, whose leader the evaluation of the result, of a rule of their left-recursion cycle,
+// called at the position. The result is reused where none of them is in progress (ctxAllows). Its bits
+// are below 32; one of 16 or more puts it in the rare part.
+func (e *MemoEntry) Called() uint32 {
+	if e.form&formWideCalled != 0 {
+		return e.x.rare.called
 	}
-	return uint32(e.present)
+	return uint32(e.called)
 }
 
-// setPresent sets the present set of e to s.
-func (e *MemoEntry) setPresent(t *MemoTable, s uint32) {
+// setCalled sets the called set of e to s.
+func (e *MemoEntry) setCalled(t *MemoTable, s uint32) {
 	if s <= 0xffff {
-		e.present = uint16(s)
-		if e.form&formWidePresent != 0 {
-			e.x.rare.present = 0
-			e.form &^= formWidePresent
+		e.called = uint16(s)
+		if e.form&formWideCalled != 0 {
+			e.x.rare.called = 0
+			e.form &^= formWideCalled
 		}
 		return
 	}
-	e.present = 0
-	e.rare(t).present = s
-	e.form |= formWidePresent
+	e.called = 0
+	e.rare(t).called = s
+	e.form |= formWideCalled
 }
 
 // readSeed reports whether the evaluation that made the result of e, a result of a Document parse

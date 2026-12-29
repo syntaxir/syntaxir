@@ -44,6 +44,30 @@ func TestGeneratedDocumentUnitsAgreeWithEngineOnDocumentMemo(t *testing.T) {
 	}
 }
 
+// A generated Document counts the units of the engine's where the calls after an edit come in another
+// order than from scratch (codegentest.DocumentOrderCases), so its parses too count at most those of a
+// parse from scratch, which TestDocumentUnitsDoNotDependOnCallOrder checks of the engine. So does its
+// ParseValue, whose typed calls keep their results in contexts of their own.
+func TestGeneratedDocumentUnitsAgreeWithEngineInAnyCallOrder(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, c := range codegentest.DocumentOrderCases() {
+		s := documentScript{Initial: c.Initial}
+		for _, e := range c.Edits {
+			s.Edits = append(s.Edits, documentEditStep{Start: e.Start, End: e.End, Text: e.Text})
+		}
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			documentUnitsAgree(t, goBin, c.Src, []documentScript{s})
+		})
+		t.Run(c.Name+", typed", func(t *testing.T) {
+			t.Parallel()
+			typedDocumentUnitsAgree(t, goBin, c.Src, []documentScript{s})
+		})
+	}
+}
+
 // Which results a later parse of a Document reuses is normative and the same on every backend
 // (spec/runtime/documents.md, Reuse), so the compute units of each parse after edits are the engine's.
 // The scripts edit and parse again:
@@ -145,6 +169,21 @@ type documentParse struct {
 // documentUnitsAgree builds a Document parser for src, runs the scripts on it and on the engine's
 // Document, and holds the compute units and the outcome of each parse to the engine's.
 func documentUnitsAgree(t *testing.T, goBin, src string, scripts []documentScript) {
+	t.Helper()
+	documentMethodUnitsAgree(t, goBin, src, scripts, "Parse")
+}
+
+// typedDocumentUnitsAgree is documentUnitsAgree for the ParseValue of the generated Document, which
+// evaluates the rules to typed values without nodes.
+func typedDocumentUnitsAgree(t *testing.T, goBin, src string, scripts []documentScript) {
+	t.Helper()
+	documentMethodUnitsAgree(t, goBin, src, scripts, "ParseValue")
+}
+
+// documentMethodUnitsAgree is documentUnitsAgree for the method of the generated Document that parses.
+func documentMethodUnitsAgree(t *testing.T, goBin, src string, scripts []documentScript, method string) {
+	t.Helper()
+	typed := method == "ParseValue"
 	g, err := parseTest(src)
 	if err != nil {
 		t.Fatal(err)
@@ -160,12 +199,17 @@ func documentUnitsAgree(t *testing.T, goBin, src string, scripts []documentScrip
 		}
 	}
 	write("go.mod", []byte(codegentest.GoMod("docunits")))
-	files, err := codegentest.Generate(t, g, common.GenOptions{Module: "docunits/g", Package: "g", Start: "main", Lib: common.LibEmbed, Document: true})
+	files, err := codegentest.Generate(t, g, common.GenOptions{Module: "docunits/g", Package: "g", Start: "main", Lib: common.LibEmbed, Types: typed, Document: true})
 	if err != nil {
 		t.Fatal(err)
 	}
+	direct := false
 	for _, f := range files {
 		write("g/"+f.Path, f.Content)
+		direct = direct || strings.Contains(string(f.Content), "// ParseValue directly parses the Document")
+	}
+	if direct != typed {
+		t.Fatalf("%s: a ParseValue that evaluates without nodes: %v", method, direct)
 	}
 	// The texts go as bytes: JSON strings would replace invalid UTF-8 with U+FFFD.
 	type wireEdit struct {
@@ -190,7 +234,7 @@ func documentUnitsAgree(t *testing.T, goBin, src string, scripts []documentScrip
 		t.Fatal(err)
 	}
 	write("scripts.json", data)
-	write("main.go", []byte(`package main
+	write("main.go", []byte(strings.Replace(`package main
 
 import (
 	"encoding/json"
@@ -236,7 +280,7 @@ func main() {
 		var parses []any
 		for i := 0; ; i++ {
 			var n uint64
-			_, err := d.Parse(sxirruntime.WithComputeReport(&n))
+			_, err := d.METHOD(sxirruntime.WithComputeReport(&n))
 			parses = append(parses, map[string]any{"Units": n, "OK": err == nil})
 			if i == len(s.Edits) {
 				break
@@ -254,7 +298,7 @@ func main() {
 	}
 	fmt.Println(string(b))
 }
-`))
+`, "METHOD", method, 1)))
 	cmd := childexec.Command(goBin, "run", ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod -trimpath", "GOTOOLCHAIN=local")

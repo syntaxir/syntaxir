@@ -160,6 +160,8 @@ type CtxState struct {
 	ctx        bool
 	framed     bool
 	outerReads bool
+	// outer is the called set of the enclosing call (callsBegin).
+	outer callSet
 	// ds are the dependencies that the call's evaluation recorded, and sd those that a result kept
 	// in its context stores (ctxPop).
 	ds []dep
@@ -196,11 +198,10 @@ func (p *Parser) ctxEnter(c *CtxState, r *Rule, min int) *MemoEntry {
 }
 
 // ctxAllows reports whether the call in a context with the state c may reuse the memo entry e:
-// when every growth in progress here, a leader at a binding level, was in progress when e was
-// evaluated, and did not matter to it. No entry
-// answers a call in a context whose present set has no word of bits (presentWide).
+// when its evaluation called no leader that grows here at that binding level. No entry answers a call
+// in a context with a growth that has no bit (presentWide), which a called set cannot hold.
 func (p *Parser) ctxAllows(c *CtxState, e *MemoEntry) bool {
-	return p.tune.MemoMut == CtxIgnorePresent || !p.strictCtx() && uint64(c.present)&^uint64(e.Present()) == 0
+	return p.tune.MemoMut == CtxIgnoreCalled || !p.strictCtx() && c.present&presentWide == 0 && growthSet(c.present)&e.Called() == 0
 }
 
 // ctxLookup returns the result kept in the context of the call of rule r at binding level min with
@@ -216,6 +217,7 @@ func (p *Parser) ctxLookup(c *CtxState, r *Rule, min int, kv KeyVals) *MemoEntry
 		return nil
 	}
 	p.seedRead(c.gp)
+	p.addCalled(p.Pos, p.gamma[c.gp].cycle, s.called)
 	if p.tune.MemoMut != CtxNoReplayLookup {
 		p.replayDeps(p.Pos, c.gp, c.present, s.deps)
 	}
@@ -245,7 +247,7 @@ func (p *Parser) ctxPop(c *CtxState) int {
 // the table of its context, with the dependencies that ctxPop ended.
 func (p *Parser) ctxKeep(c *CtxState, r *Rule, pos, min int, kv KeyVals, e *MemoEntry) {
 	p.ctxStore(pos, c.gp, ctxHeadKey{kind: ctxCall, id: int32(r.ID), min: int32(min), ms: kv.Missing, present: c.present},
-		c.sd, &ctxSlot{e: e, env: kv.Env})
+		c.sd, &ctxSlot{e: e, called: p.calls.set, env: kv.Env})
 	if p.tune.MemoMut == CtxKeepSeedResults {
 		p.keptSeedResults = append(p.keptSeedResults, keptSeedResult{MemoKey{Rule: r.ID, Pos: pos, Min: min, Env: kv.Env, MissingSilent: kv.Missing}, e})
 	}

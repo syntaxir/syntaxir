@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -85,8 +85,8 @@ func main() {
 // outcomes it compared.
 func runMemberDocuments(t *testing.T, cases []codegentest.Case, rt string) (map[int][]string, int) {
 	t.Helper()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
+	goBin, err := exec.LookPath("go")
+	if err != nil {
 		t.Skip("go command not found")
 	}
 	dir := t.TempDir()
@@ -196,7 +196,6 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 			"\t\t\tentry := " + entry + "\n" +
 			"\t\t\tentry.reset(memoSide{ok: ok, end: int32(p.Pos), examined: uint32(p.docExamined), from: int32(p.docLow), far: int32(far)})\n" +
 			"\t\t\tentry.ext(nil).vgen = p.gen\n" +
-			"\t\t\tentry.setPresentSet(nil, ^uint32(0))\n" +
 			"\t\t\tentry.setRecs(nil, p.RecSince(rec))\n" +
 			"\t\t\tentry.setExps(nil, kept)\n" +
 			"\t\t\trule := r.Id\n" +

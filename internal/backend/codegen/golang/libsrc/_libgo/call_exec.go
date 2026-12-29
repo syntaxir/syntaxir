@@ -78,7 +78,10 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
+	if found && c.memoAllows(e.calledSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
+		if r.Cycle != 0 {
+			p.addCalled(p.Pos, r.Cycle, e.calledSet())
+		}
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
 			return nil, false
@@ -105,6 +108,9 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
+	if r.Cycle != 0 {
+		c.outer = p.callsBegin(r.Cycle, growthNumber(r, int32(min)), r.Leader)
+	}
 	m := p.Isolate(start)
 	if r.Leader {
 		v, ok = p.grow(r, min)
@@ -134,10 +140,12 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
-		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, kept)
+			if r.Cycle != 0 {
+				entry.setCalledSet(&p.memo.sides, p.calls.set)
+			}
 		}
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
@@ -149,6 +157,9 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
+	if r.Cycle != 0 {
+		p.callsEnd(c.outer)
+	}
 	p.MergeExpected(far, inner)
 	if !ok {
 		p.Pos = start
@@ -447,10 +458,13 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+	if found && c.memoAllows(e.calledSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
 			p.documentTouch(int(e.examined))
+		}
+		if r.Cycle != 0 {
+			p.addCalled(p.Pos, r.Cycle, e.calledSet())
 		}
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
@@ -482,6 +496,9 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
+	if r.Cycle != 0 {
+		c.outer = p.callsBegin(r.Cycle, growthNumber(r.Rule, int32(min)), r.Leader)
+	}
 	m := p.Isolate(start)
 	if r.Leader {
 		v, ok = p.grow(r, min)
@@ -511,10 +528,12 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, kept)
+			if r.Cycle != 0 {
+				entry.setCalledSet(&p.memoSides, p.calls.set)
+			}
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			}
@@ -529,6 +548,9 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
+	if r.Cycle != 0 {
+		p.callsEnd(c.outer)
+	}
 	p.MergeExpected(far, inner)
 	if !ok {
 		p.Pos = start
@@ -575,10 +597,13 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+	if found && c.memoAllows(e.calledSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
 			p.documentTouch(int(e.examined))
+		}
+		if r.Cycle != 0 {
+			p.addCalled(p.Pos, r.Cycle, e.calledSet())
 		}
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
@@ -610,6 +635,9 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
+	if r.Cycle != 0 {
+		c.outer = p.callsBegin(r.Cycle, growthNumber(r.Rule, int32(0)), r.Leader)
+	}
 	m := p.Isolate(start)
 	if r.Leader {
 		v, ok = p.grow(r, 0)
@@ -639,10 +667,12 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, kept)
+			if r.Cycle != 0 {
+				entry.setCalledSet(&p.memoSides, p.calls.set)
+			}
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			}
@@ -657,6 +687,9 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		p.ctxKeep(&c, r.Id, start, 0, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
+	if r.Cycle != 0 {
+		p.callsEnd(c.outer)
+	}
 	p.MergeExpected(far, inner)
 	if !ok {
 		p.Pos = start
@@ -896,7 +929,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
+	if found && c.memoAllows(e.calledSet()) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
 		p.Observation.memoHit()
 		if p.track {
 			p.documentTouch(int(e.examined))
@@ -907,6 +940,9 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 				p.Document.stats.Reused++
 				p.replayRead(&e.memoSide)
 			}
+		}
+		if r.Cycle != 0 {
+			p.addCalled(p.Pos, r.Cycle, e.calledSet())
 		}
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
@@ -944,6 +980,9 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
+	if r.Cycle != 0 {
+		c.outer = p.callsBegin(r.Cycle, growthNumber(r, int32(min)), r.Leader)
+	}
 	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
 	if r.Leader {
@@ -976,10 +1015,12 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
-		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, kept)
+			if r.Cycle != 0 {
+				entry.setCalledSet(&p.memo.sides, p.calls.set)
+			}
 			if p.track {
 				if p.Document != nil {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
@@ -1004,6 +1045,9 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
+	if r.Cycle != 0 {
+		p.callsEnd(c.outer)
+	}
 	p.readSeed = p.readSeed || c.outerReads
 	p.MergeExpected(far, inner)
 	if !ok {
@@ -1129,7 +1173,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
+	if found && c.memoAllows(e.calledSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		p.documentTouch(int(e.examined))
 		if int(e.from) < start {
@@ -1137,6 +1181,9 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		}
 		p.Document.stats.Reused++
 		p.replayRead(&e.memoSide)
+		if r.Cycle != 0 {
+			p.addCalled(p.Pos, r.Cycle, e.calledSet())
+		}
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
 			return nil, false
@@ -1169,6 +1216,9 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
+	if r.Cycle != 0 {
+		c.outer = p.callsBegin(r.Cycle, growthNumber(r.Rule, int32(min)), r.Leader)
+	}
 	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
 	if r.Leader {
@@ -1206,10 +1256,12 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, kept)
+			if r.Cycle != 0 {
+				entry.setCalledSet(&p.memoSides, p.calls.set)
+			}
 			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			entry.setReadSeed(p.readSeed)
 			if r.Positional {
@@ -1228,6 +1280,9 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
+	if r.Cycle != 0 {
+		p.callsEnd(c.outer)
+	}
 	p.readSeed = p.readSeed || c.outerReads
 	p.MergeExpected(far, inner)
 	if !ok {

@@ -33,7 +33,7 @@ func ptr(e MemoEntry) *MemoEntry { return &e }
 
 // TestMemoEntryKeepsWhatItIsGiven checks that an entry gives back what its setters were given, the
 // parts kept in its records included, from an entry that has no record yet: the edits it accounts
-// for, the errors, a set of more than one expectation and a present set of a leader of 16 or more;
+// for, the errors, a set of more than one expectation and a called set of a leader of 16 or more;
 // and that clearing the entry, as Retire and a new store do, reads every part as zero again while it
 // keeps its records for the next result, which then takes no new chunk.
 func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
@@ -41,7 +41,7 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 	err := &sxirvalue.SyntaxError{}
 	list := &errList{n: 2}
 	exps := []ExpID{3, 1, 4}
-	check := func(e *MemoEntry, gen uint32, rs recEntry, x []ExpID, present uint32) {
+	check := func(e *MemoEntry, gen uint32, rs recEntry, x []ExpID, called uint32) {
 		t.Helper()
 		if e.Vgen() != gen || e.Seen() != gen {
 			t.Fatalf("edits %d and %d, want %d", e.Vgen(), e.Seen(), gen)
@@ -52,21 +52,21 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 		if got := e.Exps(); !slices.Equal(got, x) {
 			t.Fatalf("expectations %v, want %v", got, x)
 		}
-		if e.Present() != present {
-			t.Fatalf("present set %#x, want %#x", e.Present(), present)
+		if e.Called() != called {
+			t.Fatalf("called set %#x, want %#x", e.Called(), called)
 		}
 	}
 	for _, rs := range []recEntry{{}, {err: err}, {list: list}} {
 		for _, x := range [][]ExpID{nil, exps[:1], exps} {
-			for _, present := range []uint32{0, 1 << 3, 1 << 20} {
+			for _, called := range []uint32{0, 1 << 3, 1 << 20} {
 				for _, gen := range []uint32{0, 5} {
 					e := &MemoEntry{}
 					e.setVgen(tab, gen)
 					e.setSeen(tab, gen)
 					e.SetRecs(tab, rs)
 					e.SetExps(tab, x)
-					e.setPresent(tab, present)
-					check(e, gen, rs, x, present)
+					e.setCalled(tab, called)
+					check(e, gen, rs, x, called)
 					if len(x) > 1 && &e.Exps()[0] != &x[0] {
 						t.Fatal("the expectations are not the set the entry was given")
 					}
@@ -81,8 +81,8 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 					e.setSeen(tab, 7)
 					e.SetRecs(tab, rs)
 					e.SetExps(tab, x)
-					e.setPresent(tab, present)
-					check(e, 7, rs, x, present)
+					e.setCalled(tab, called)
+					check(e, 7, rs, x, called)
 					if had != nil && tab.ChargedBytes() != bytes {
 						t.Fatalf("a cleared entry took new records: %d bytes, %d before", tab.ChargedBytes(), bytes)
 					}

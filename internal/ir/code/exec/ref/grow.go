@@ -79,6 +79,7 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 				g.missed = true
 				return []any{nil}, true
 			}
+			s.calls.set |= slot.called
 			s.replayDeps(g.start, g.gp, g.present, slot.deps)
 			m.mergeKeptExpectations(slot.res.far, slot.res.kept)
 			if !m.grew(g, slot.res) {
@@ -92,12 +93,15 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 		// The step has its own frame and expectation record.
 		s.frames = append(s.frames, ctxFrame{pos: g.start, gp: g.gp, depth: len(s.growths)})
 		res, _ := m.callExp(&code.Op{Name: "exp.isolate"}, []any{g.start})
+		g.called, s.calls.set = s.calls.set, 0
 		g.evaluating, g.missed, g.frame, g.exp = true, false, len(s.frames), res[0].(*ExpMark)
 		return nil, true
 	case "grow.keepStep":
 		g := args[0].(*GrowState)
 		ok := args[2].(bool)
 		_, ds := s.popFrame()
+		called := s.calls.set
+		s.calls.set |= g.called
 		unisolated, _ := m.callExp(&code.Op{Name: "exp.unisolate"}, []any{g.exp})
 		far, set := unisolated[0].(int64), unisolated[1].(*ExpSet)
 		kept := keptOf(set.ids)
@@ -113,7 +117,7 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 		res, rid := s.canonSeed(g, s.growths[g.gi].key, res)
 		sd, _ := s.stored(ds)
 		h := ctxHead{step: true, id: s.growths[g.gi].key.rule, min: s.growths[g.gi].key.min, present: g.present}
-		s.store(g.start, g.gp, h, sd, &ctxSlot{res: res, id: rid})
+		s.store(g.start, g.gp, h, sd, &ctxSlot{res: res, id: rid, called: called})
 		s.mergeDeps(ds)
 		g.pending, g.pendingID = res, rid
 		return []any{res}, true
@@ -135,6 +139,10 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 		rec := s.growths[g.gi]
 		best := rec.seed
 		s.dropGrowth(g.gi)
+		if g.gp == g.gi {
+			// No table of a context holds the seed of a growth outside every context.
+			best.dead = true
+		}
 		res := &CtxResult{ok: best.ok, end: best.end, value: best.value, errs: best.errs, silent: m.silent(),
 			examined: m.doc.examined, from: m.doc.low}
 		m.regs[exec.Pos] = best.end

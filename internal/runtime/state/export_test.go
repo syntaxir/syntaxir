@@ -52,6 +52,7 @@ const (
 	CtxCapDeps          = ctxMutCapDeps
 	CtxNarrowOutcome    = ctxMutNarrowOutcome
 	CtxConstWide        = ctxMutConstWide
+	CtxStaleCalled      = ctxMutStaleCalled
 	CtxNoStepMemo       = ctxMutNoStepMemo
 	CtxNoJumpReplayDeps = ctxMutNoJumpReplayDeps
 	CtxNoJumpMergeExp   = ctxMutNoJumpMergeExp

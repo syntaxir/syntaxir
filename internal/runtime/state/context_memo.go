@@ -23,13 +23,14 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 //   - for each lookahead at p whose evaluation read a seed, its outcome (an observation), in place
 //     of those seeds;
 //   - which growths were in progress at p (the present set), each a leader at a binding level: a
-//     growth that was not in progress may have been started from failure within the call, and one
-//     that was in progress and was not read did not matter. A leader that grows at one binding
-//     level is not growing at another: a call at the other level starts a growth of its own.
+//     growth that was not in progress may have been started from failure within the call. A leader
+//     that grows at one binding level is not growing at another: a call at the other level starts a
+//     growth of its own.
 //
-// A result that read no seed and made no observation is stored in the memo table with its present
-// set (MemoEntry.Present) and is reused in any context whose growths it includes. Any other result
-// is stored in the table of the context (ctxTable), which exists while its first growth lasts,
+// A result that read no seed and made no observation is stored in the memo table with its called set
+// (MemoEntry.Called): the growths whose leader its evaluation called at p, itself or through the
+// results it reused. It is reused in any context that has none of them, where the evaluation would
+// take the same steps. Any other result is stored in the table of the context (ctxTable), which exists while its first growth lasts,
 // and is reused in a context with the same present set where the seeds it read have the same
 // identities and the lookaheads it observed have the same outcomes there. An observation is
 // checked against the outcome memoized for the lookahead in the current context; when there is
@@ -43,7 +44,7 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 
 // The checks of the dependency memo that Tuning.MemoMut breaks (ctxMut).
 const (
-	CtxIgnorePresent   = ctxMutIgnorePresent
+	CtxIgnoreCalled    = ctxMutIgnoreCalled
 	CtxNoCanonical     = ctxMutNoCanonical
 	CtxKeepSeedResults = ctxMutKeepSeedResults
 	CtxNarrowPresent   = ctxMutNarrowPresent
@@ -63,7 +64,7 @@ type growRec struct {
 }
 
 // growthNumber returns the number of the growth of the leader r at the binding level min among the
-// growths of its cycle (program.GrowthNumber), by which present sets name it.
+// growths of its cycle (program.GrowthNumber), by which present and called sets name it.
 func growthNumber(r *Rule, min int) int32 {
 	return int32(program.GrowthNumber(r.LeaderIndex, r.CycleLeaders, min))
 }
@@ -82,7 +83,7 @@ func KeepSeedResults(t *MemoTable, p *Parser) {
 		return
 	}
 	for _, k := range p.keptSeedResults {
-		k.e.setPresent(t, ^uint32(0))
+		k.e.setCalled(t, 0)
 		t.Put(k.key, k.e)
 	}
 }
@@ -147,14 +148,13 @@ func (g *growRec) gkey() growKey {
 // at returns the position of the growth.
 func (g *growRec) at() int { return g.key.Pos }
 
-// maxGrowthBits is the number of growths of a cycle that have a bit in present sets
+// maxGrowthBits is the number of growths of a cycle that have a bit in present and called sets
 // (program.MaxGrowthBits).
 const maxGrowthBits = program.MaxGrowthBits
 
 // presentSet is a present set: the bits of the growths of a context (growRec.growthBit), or
-// presentWide and an identity. The engine computes with a word of 64 bits, but a stored set is
-// MemoEntry.Present, a uint32 as in the Go library: its growth bits are below 32 (MaxGrowthBits)
-// and presentWide is 1<<31, so the stored value holds every set.
+// presentWide and an identity. The engine computes with a word of 64 bits, where the Go library has one
+// of 32: the growth bits are below 32 (MaxGrowthBits) and presentWide is 1<<31.
 type presentSet = uint64
 
 // missingBit is the missing-silent bit of a key (MemoKey.MissingSilent): the key of a seed of a

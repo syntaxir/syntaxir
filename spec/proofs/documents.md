@@ -118,15 +118,14 @@ in $\mathcal{R}$ on $t_{k-1}$. Let edit $k$ be $[a, b)$ with $\delta$.
 Applying the edits when an entry is looked up applies the same rule in the
 same order, so it gives the same entry. $\square$
 
-The present set of a carried entry can be the union of the present sets of
-calls evaluated on earlier texts ((S) of the memoization proof), which
+The called set of a carried entry holds the leaders that a call evaluated on an
+earlier text called at the key position ((S) of the memoization proof), which
 [Lemma 3 of that proof](memoization.md#lemma-3-answering-from-a-sound-entry)
-uses through the steps of those calls: none of them calls at the key position
-a leader of the union. The edits that keep the entry keep that too. In both
-cases above, Lemma 1 matches the steps of the evaluation of each such call on
-$t_{k-1}$ one to one with those of an evaluation of the same call on $t_k$,
-calls included, at the position shifted by $\delta$, so a call that called no
-leader of the union at $p$ on $t_{k-1}$ calls none at $p + \delta$ on $t_k$.
+uses through the steps of that call. The edits that keep the entry keep that
+too. In both cases above, Lemma 1 matches the steps of the evaluation of the
+call on $t_{k-1}$ one to one with those of an evaluation of the same call on
+$t_k$, calls included, at the position shifted by $\delta$, so the leaders that
+the two call at $p$ on $t_{k-1}$ and at $p + \delta$ on $t_k$ are the same.
 
 ## Lemma 3 (Resumed Runs)
 
@@ -294,6 +293,39 @@ So $B$ reads no growth open at its start, and takes the steps of $A$. For the
 evaluation of $I$ on the
 text on which it was recorded, which is $A$, (S) and the claim on $A$ give
 the same. $\square$
+
+**Corollary (called sets).** A memo entry records the leaders of its cycle, each
+with the binding level, that its evaluation called at its position $p$, but not
+those that an iteration resumed there from a record called
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Let $C$ be
+the recorded set and $F$ the set with the latter added. In every context in
+which $\mathcal{R}$ makes the call, a growth of the context is in $F$ exactly
+when one is in $C$, so the entry answers the same calls with either set.
+
+*Proof.* $C$ is a part of $F$, so let a growth of the context be in $F$. Compare
+the evaluation of the call in this context with the one that the entry stands
+for, each call that an entry answered replaced by the evaluation of that entry.
+They take the same steps until the first read, in the context, of the current
+result of one of its growths $M$. There is one: otherwise the steps are the
+same, and the call of the leader in $F$ finds its growth open and reads it. The
+read is at $p$. If it lay in an iteration resumed from a record, that iteration
+would start at $p$ and read a growth open at its start, which the lemma
+excludes: its proof takes from resuming only that the two texts agree in the
+recorded range. So the leader of $M$ is called at $p$ outside such iterations.
+
+It remains that $C$ holds each leader so called. This is by induction on the
+order in which the entries were stored. A leader that the evaluation itself
+calls is recorded. If the call lies in a call at $p$ that an entry answered, the
+evaluation adds the set of that entry to its own. That set can lack leaders that
+only resumed iterations called, but $M$ is not one of them: the call lies
+outside the resumed iterations of that entry too, so by induction the set of the
+entry, which was stored earlier, holds $M$. If the evaluation reused a result
+kept in a context, the same holds of the set kept with it, except for the
+lookaheads that the result observed. For those the evaluation adds the set of
+the outcome that the lookahead has in the context of the reuse, not of the one
+that it had when the result was kept. The outcome that holds there is that of
+an evaluation of the lookahead kept earlier, whose set holds $M$ by induction.
+Hence $M$ is in $C$. $\square$
 
 For a seeded repetition, the recording condition of (R) also excludes the
 growths that start and end within the run: a run that grew a leader within
@@ -515,8 +547,8 @@ of that evaluation depend on the calls within it that kept entries answer.
 
 Results kept in a context of growths never reach a later parse
 ([Reuse Model](../runtime/documents.md#reuse-model)), so a call in a context
-of growths is answered only by an entry stored outside every context that
-records every leader of the context, or by a result that $P$ itself keeps
+of growths is answered only by an entry whose evaluation called no leader of
+the context at its position, or by a result that $P$ itself keeps
 there ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 
 ## Lemma 6 (Work Beyond the Units)

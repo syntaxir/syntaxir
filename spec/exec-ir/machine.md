@@ -86,7 +86,7 @@ handle type may be callable: its values are code that [an application](../code-i
 | `ExpSet` | `expected` | The expectations an isolation recorded, which a target may keep where the record grows next: valid as exp.setAt requires. |
 | `ExpID` | `expected` | An expectation: the identifier of a description or message of the grammar. |
 | `ExpKept` | `expected` | Expectations kept beyond the record, as a memo entry keeps them. |
-| `Ctx` | `growth` | The context state of a memoized call: the growths of its rule's cycle at its position, their present set, and whether the call records its dependencies. |
+| `Ctx` | `growth` | The context state of a memoized call: the growths of its rule's cycle at its position, their present set, whether the call records its dependencies, and the called set of the call that encloses it. |
 | `CtxResult` | `growth` | A result that a context keeps (a seed, or the result of a call or a growth step that read a seed), or the last result of a growth. |
 | `Grow` | `growth` | The state of the growth of a left-recursion leader. |
 | `EditLog` | `memo` | The edits of a Document, in order. |

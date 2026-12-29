@@ -1100,7 +1100,7 @@ var tsTarget = &Target{
 		case "ctx.before":
 			return a[0] + "!.from < " + a[1]
 		case "ctx.allows":
-			return fmt.Sprintf("memoAllows(%s, %s.present)", a[0], a[1])
+			return fmt.Sprintf("memoAllows(%s, %s.called)", a[0], a[1])
 		case "ctx.active":
 			return a[0] + ".ctx"
 		case "ctx.lookup":
@@ -1121,8 +1121,15 @@ var tsTarget = &Target{
 			return "storeMemo"
 		case "ctx.storeCtx":
 			return "storeCtx"
-		case "memo.setPresent":
-			return fmt.Sprintf("%s.present |= %s.present", a[0], a[1])
+		// The called set of the enclosing call is in locals beside the context state, like the note above.
+		case "ctx.callsBegin":
+			return fmt.Sprintf("const %[1]sCalled = this.called;\nconst %[1]sPos = this.calledPos;\nconst %[1]sCycle = this.calledCycle;\nif (%[2]s.cycle !== 0) this.callsBegin(%[2]s, %[3]s)", a[0], a[1], a[2])
+		case "memo.setCalled":
+			return fmt.Sprintf("if (%[2]s.cycle !== 0) %[1]s.called = this.called", a[0], a[1])
+		case "ctx.callsEnd":
+			return fmt.Sprintf("if (%[2]s.cycle !== 0) this.callsEnd(%[1]sCalled, %[1]sPos, %[1]sCycle)", a[0], a[1])
+		case "ctx.replayCalls":
+			return fmt.Sprintf("if (%[1]s.cycle !== 0) this.addCalled(this.pos, %[1]s.cycle, %[2]s.called)", a[0], a[1])
 		case "ctx.keep":
 			return fmt.Sprintf("this.ctxKeep(%s, %s.id, %s, %s, %s, newCtxResult(%s, %s, %s, %s, %s, %s, %s, this.examinedNow(), this.fromNow()))",
 				a[0], a[1], a[2], a[3], a[4], a[8], a[5], a[6], a[7], a[9], a[10], a[11])

@@ -64,7 +64,7 @@ func docSide(shift int32) memoSide {
 
 // TestMemoSideKeepsItsRecords checks that an entry gives back what its setters were given, the parts
 // kept in its records included, from an entry that has no record yet: the edits it accounts for, the
-// errors, a set of more than one expectation and a present set of a leader of 16 or more; and that
+// errors, a set of more than one expectation and a called set of a leader of 16 or more; and that
 // clearing the entry, as retire and a new store do, reads every part as zero again while it keeps
 // its records for the next result, which then takes no new chunk; and that a store of nothing over a
 // result leaves no part of it.
@@ -73,7 +73,7 @@ func TestMemoSideKeepsItsRecords(t *testing.T) {
 	err := &sxirvalue.SyntaxError{}
 	list := &errList{n: 2}
 	exps := []ExpID{3, 1, 4}
-	check := func(m *memoSide, gen uint32, rs recEntry, x []ExpID, present uint32) {
+	check := func(m *memoSide, gen uint32, rs recEntry, x []ExpID, called uint32) {
 		t.Helper()
 		if m.vgen() != gen {
 			t.Fatalf("edits %d, want %d", m.vgen(), gen)
@@ -84,23 +84,23 @@ func TestMemoSideKeepsItsRecords(t *testing.T) {
 		if got := m.exps(); !slices.Equal(got, x) {
 			t.Fatalf("expectations %v, want %v", got, x)
 		}
-		if m.presentSet() != present {
-			t.Fatalf("present set %#x, want %#x", m.presentSet(), present)
+		if m.calledSet() != called {
+			t.Fatalf("called set %#x, want %#x", m.calledSet(), called)
 		}
 	}
 	for _, rs := range []recEntry{{}, {err: err}, {list: list}} {
 		for _, x := range [][]ExpID{nil, exps[:1], exps} {
-			for _, present := range []uint32{0, 1 << 3, 1 << 20} {
+			for _, called := range []uint32{0, 1 << 3, 1 << 20} {
 				for _, gen := range []uint32{0, 5} {
 					m := &memoSide{}
 					set := func(gen uint32) {
 						m.setVgen(&sides, gen)
 						m.setRecs(&sides, rs)
 						m.setExps(&sides, x)
-						m.setPresentSet(&sides, present)
+						m.setCalledSet(&sides, called)
 					}
 					set(gen)
-					check(m, gen, rs, x, present)
+					check(m, gen, rs, x, called)
 					had, bytes := m.x, sides.bytes
 					m.clear()
 					check(m, 0, recEntry{}, nil, 0)
@@ -108,7 +108,7 @@ func TestMemoSideKeepsItsRecords(t *testing.T) {
 						t.Fatal("clearing dropped the records of the entry")
 					}
 					set(7)
-					check(m, 7, rs, x, present)
+					check(m, 7, rs, x, called)
 					if had != nil && sides.bytes != bytes {
 						t.Fatalf("a cleared entry took new records: %d bytes, %d before", sides.bytes, bytes)
 					}
@@ -116,7 +116,7 @@ func TestMemoSideKeepsItsRecords(t *testing.T) {
 					m.setVgen(&sides, 0)
 					m.setRecs(&sides, recEntry{})
 					m.setExps(&sides, nil)
-					m.setPresentSet(&sides, 0)
+					m.setCalledSet(&sides, 0)
 					check(m, 0, recEntry{}, nil, 0)
 				}
 			}

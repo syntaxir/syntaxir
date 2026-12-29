@@ -1662,7 +1662,6 @@ func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
 	if !x.silent && e.silent {
 		return x
 	}
-	e.setPresentSet(&p.memoSides, x.presentSet())
 	return e
 }
 

@@ -285,9 +285,8 @@ type Entry struct {
 	// applied is the number of edits since which the entry was stored or last found: a target that
 	// applies edits to an entry when it finds it has applied those before it.
 	applied int64
-	// present is the present set that memo.setPresent recorded, joined with that of the entry the
-	// store replaced.
-	present uint64
+	// called is the called set that memo.setCalled recorded.
+	called uint64
 	// seed is the tokens that the call of the entry inserted (MissingSeedOp).
 	seed []missingToken
 	// far and expected are what memo.setExpected recorded, expected nil before it.
@@ -498,12 +497,9 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 		return []any{e, e != nil}
 	case "memo.store":
 		e := &Entry{key: m.key(args), ok: args[4].(bool), end: args[5].(int64), silent: args[6].(bool), value: args[7], errs: args[8], applied: m.edits}
-		// The store never narrows the calls that the current entry under the key answers.
-		if old := m.entries[e.key]; old != nil {
-			if !old.silent && e.silent {
-				return []any{old}
-			}
-			e.present = old.present
+		// An entry of a call inside a lookahead does not replace one that answers every call.
+		if old := m.entries[e.key]; old != nil && !old.silent && e.silent {
+			return []any{old}
 		}
 		return []any{m.put(e)}
 	case "memo.prune":
@@ -663,9 +659,10 @@ func (m *Model) envKey(r RuleRef) int64 {
 }
 
 // Dead reports whether the handle h is no longer valid: an entry that memo.prune or memo.splice
-// removed, or that memo.store replaced, a frame that frame.close ended, a seed that grow.adopt
-// replaced, or the state of a growth whose record no longer is among the growths in progress, as after
-// grow.end. An implementation may reuse what a dead handle stood for.
+// removed, or that memo.store replaced, a frame that frame.close ended, a seed of a
+// growth outside every context that grow.adopt replaced or whose growth grow.end ended, or the
+// state of a growth whose record no longer is among the growths in progress, as after grow.end. An
+// implementation may reuse what a dead handle stood for.
 func (m *Model) Dead(h any) bool {
 	switch x := h.(type) {
 	case *GrowState:
