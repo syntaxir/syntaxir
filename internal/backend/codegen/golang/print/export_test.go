@@ -200,5 +200,21 @@ func SetFastLowering(name string, on bool) func() {
 	panic("no lowering " + name)
 }
 
+// SetFastNodeLowering is SetFastLowering for a lowering of the fast tier of Parse (fastNodeLowerings), or for one that
+// it shares with Recognize.
+func SetFastNodeLowering(name string, on bool) func() {
+	if _, ok := fastNodeLowerings[name]; !ok {
+		return SetFastLowering(name, on)
+	}
+	fastNodeLowerings[name] = on
+	return func() { fastNodeLowerings[name] = true }
+}
+
+// FastNodeLowerings returns the names of the lowerings of the fast tier of Parse, with those that it shares with
+// Recognize.
+func FastNodeLowerings() []string {
+	return slices.Concat(slices.Sorted(maps.Keys(fastNodeLowerings)), []string{"units", "poll", "nesting", "door", "storeEnd", "fold"})
+}
+
 // FastLowerings returns the names of the fast tier's lowerings (fastLowerings).
 func FastLowerings() []string { return slices.Sorted(maps.Keys(fastLowerings)) }

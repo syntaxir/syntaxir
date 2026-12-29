@@ -779,6 +779,12 @@ func skipMemoizes(r *common.Rule) bool { return r.Memo && !r.Transient }
 // call stores its result: not where its memoization is deferred. A leader's growth stores its result
 // always, since no leader's memoization is deferred.
 func (g *Generator) fastDoor(r *common.Rule, row, store string) string {
+	return g.doorAround(r, store, fmt.Sprintf("switch p.FastLookup(%s) {\ncase FastMatched:\nreturn p.Pos, true\ncase FastFailed:\nreturn pos, false\n}\n", row))
+}
+
+// doorAround returns the statements of a memo door of the rule r (fastDoor) whose lookup, with the return of a
+// result that the memo holds, is the statements lookup.
+func (g *Generator) doorAround(r *common.Rule, store, lookup string) string {
 	var b strings.Builder
 	b.WriteString(g.fastUnit(r, "units", "doorPoll"))
 	deferred := r.Seen >= 0
@@ -794,7 +800,7 @@ func (g *Generator) fastDoor(r *common.Rule, row, store string) string {
 	if fastLowerings["doorSync"] {
 		b.WriteString("p.Pos = pos\n")
 	}
-	fmt.Fprintf(&b, "switch p.FastLookup(%s) {\ncase FastMatched:\nreturn p.Pos, true\ncase FastFailed:\nreturn pos, false\n}\n", row)
+	b.WriteString(lookup)
 	if deferred {
 		fmt.Fprintf(&b, "%s = true\n}\n", store)
 	}

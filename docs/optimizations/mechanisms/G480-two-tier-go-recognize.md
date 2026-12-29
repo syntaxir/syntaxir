@@ -1,13 +1,13 @@
 <!-- generated:facts -->
-# G480: Two-Tier Go Recognize
+# G480: Two-Tier Go Parsing
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Batch Recognize of a string by generated Go recognizers, without diagnostics, traces or a finite Memory limit
-- **An eligible subset, named under Scope, of**: Go recognizer
+- **Path scope**: Batch Recognize and Parse of a string by generated Go parsers, without diagnostics, traces or a finite Memory limit
+- **An eligible subset, named under Scope, of**: Go Node, Go recognizer
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `go-fast-tier` | setting (backend) | off | speed off, memory off, size off | experiment | Go recognizer | [212](../logs/212-the-go-fast-tier-setting.md) |
+| `go-fast-tier` | setting (backend) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer | [212](../logs/212-the-go-fast-tier-setting.md) |
 <!-- /generated:facts -->
 
 A generated Go recognizer evaluates every rule through the call protocol of the exact tier: the
@@ -72,15 +72,24 @@ or in a step rule of their own that is no start rule, or do not reach it by left
 gives the full conditions.
 Operators Rules, other left recursion, variables, bindings, `#cut`, `#missing`, line anchors, actions that
 a predicate's capture runs, other predicates and other operations keep the exact tier only, and the
-generated Recognize names the first construct outside the subset in its comment. A call
+generated Recognize names the first construct outside the subset in its comment.
+
+The Parse entry point, for grammars whose rules reachable from the start rule build their nodes without
+the constructs that [design record 092](../../design/records/092-two-tier-generated-go-parsers.md#positions-and-nodes-for-parse)
+lists as outside. Every predicate and action is within its subset. Its functions keep the captures in
+locals, and the number of continuation bytes before the position beside it, so that a range in code
+points is not converted. The generated Parse names the first construct outside the subset in its
+comment. Each entry point has a fast tier or has none on its own.
+
+A call
 that asks for missing-token insertion, expectations, a trace or a profile, or that sets a finite
-Memory limit, runs the exact tier only. So do the typed and untyped parse entry points and the other
-backends.
+Memory limit, runs the exact tier only. So do ParseValue, the entry points that read a stream, Documents and
+the other backends.
 
 ## Controls and Measurements
 
 The setting `go-fast-tier` is an experiment, off in every profile. With it off, the parser carries no
-fast tier and Recognize runs the exact tier. Record 212 holds the state and the measurements of the
+fast tier, and Recognize and Parse run the exact tier. Record 212 holds the state and the measurements of the
 first stage, and record 223 those of left recursion.
 
 ## Evidence and Implementation

@@ -119,7 +119,7 @@ const DirectReads = "direct-reads"
 // bound of them (Params.LazyInputCount). It is decided once for the parser.
 const LazyInputCount = "lazy-input-count"
 
-// FastTier is the parameter of the Go printer that gives Recognize a fast tier (design record 092,
+// FastTier is the parameter of the Go printer that gives Recognize and Parse a fast tier (design record 092,
 // Params.FastTier). It is decided once for the parser.
 const FastTier = "go-fast-tier"
 
@@ -149,7 +149,8 @@ type Params struct {
 	// that keep the position in a local and leave out the diagnostics, which Recognize runs first on
 	// a host parser (StartFast, FinishFast), and the exact tier for a parse that the fast tier does
 	// not complete. A recognizer that reaches a construct outside the fast tier's subset has none
-	// (Generator.FastTierOff).
+	// (Generator.FastTierOff). Parse has one of the rules that build nodes in the same way
+	// (FinishFastNode, Generator.FastNodesOff).
 	FastTier bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
@@ -252,6 +253,9 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	}
 	if err := genGo.useTable(); err != nil {
 		return nil, nil, err
+	}
+	if genGo.params.FastTier && start != nil && !opts.TypedOnly && !opts.RecognizeOnly {
+		genGo.fastNodeRule = start.Name
 	}
 	genGo.rules()
 	genGo.Exec = nil
@@ -368,7 +372,15 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	if !opts.TypedOnly && !opts.RecognizeOnly {
 		fmt.Fprintf(&out, "// Parse parses the whole input with the rule %s. Options select position units, depth, cancellation and compute limits.\n", start.Name)
 		out.WriteString("// If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.\n")
-		fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) { return RunParse(rules[%d], input, opts) }\n\n", start.ID)
+		if genGo.fastNodeStart != "" {
+			// The fast tier first, and the exact tier for a parse that it does not complete.
+			fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) {\n\tif p, ok := StartFast(rules[%[1]d], input, opts); ok {\n\t\tif n, err, done := FinishFastNode(p, %[2]s); done {\n\t\t\treturn n, err\n\t\t}\n\t}\n\treturn RunParse(rules[%[1]d], input, opts)\n}\n\n", start.ID, genGo.fastNodeStart)
+		} else {
+			if genGo.FastNodesOff != "" {
+				fmt.Fprintf(&out, "//\n// Parse has no fast tier: %s is outside its subset.\n", genGo.FastNodesOff)
+			}
+			fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) { return RunParse(rules[%d], input, opts) }\n\n", start.ID)
+		}
 		out.WriteString(readerDoc("ParseReader", "Parse"))
 		fmt.Fprintf(&out, "func ParseReader(r io.Reader, opts ...ParseOption) (Node, error) {\n\treturn RunParseSource(rules[%d], ReaderInput(r), opts)\n}\n\n", start.ID)
 		out.WriteString(readerAtDoc("ParseReaderAt", "Parse"))
@@ -581,6 +593,10 @@ type Generator struct {
 	// FastTierOff says why a recognizer printed with Params.FastTier has no fast tier: the first
 	// construct outside the fast tier's subset that its start rule reaches.
 	FastTierOff string
+	// fastNodeStart is the function of the fast tier of Parse that calls the start rule of rules, named
+	// fastNodeRule, once printed; FastNodesOff says why Parse has none, as FastTierOff does for Recognize.
+	fastNodeRule, fastNodeStart string
+	FastNodesOff                string
 	// params are the parameters of the printing (Params), whose common part is common.Generator.Params.
 	params Params
 	// countsMemory says that a parse can have a Memory limit: that the parser has budget controls.
@@ -1090,6 +1106,9 @@ func (g *Generator) rules() {
 	g.dropUnusedWrappers()
 	if g.Table == "recRules" && g.fastStartName != "" && !g.Traced {
 		g.fastTier()
+	}
+	if g.Table == "rules" && g.fastNodeRule != "" && !g.Traced {
+		g.fastNodes(g.fastNodeRule)
 	}
 	if g.Table != "rules" || g.Traced {
 		return // the recognizer and the traced copy share the struct fields
