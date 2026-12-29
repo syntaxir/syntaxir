@@ -21115,8 +21115,10 @@ of these is part of a step that $C$ counts with at least one unit: a recovery,
 a call, a store, or a growth step. So by the lemma the units that the takes
 charge and the entries of their lists are at most a constant times $C$, and
 listing the errors of the outcome visits at most twice as many lists as there
-are errors, which Lemma 16 bounds by the input. The lemma does not cover the missing-token mode, which records the
-errors of every reused result one by one.
+are errors, which Lemma 16 bounds by the input. This bound by $C$ does not cover the missing-token mode, which
+can record the errors of a reused result one by one, a work that $C$ does not count. The lemma itself
+holds there too: each error so recorded adds one entry and counts in $P$, and it is one
+[compute unit](../runtime/parsing.md#compute-units).
 
 **Measured controls.** The engine on its three backends and the generated Go
 and TypeScript runtimes implement these operations. Two grammars of the class
