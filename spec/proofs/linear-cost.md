@@ -20851,15 +20851,16 @@ comparisons with the entries of earlier texts charge nothing, and their work is 
 window of 128 edits (step 6 of [Open Steps](#open-steps)). The claim that the counted units of a
 Document parse are at most the units that a parse of the same text from scratch reserves is
 [proved](document-units.md#theorem-1-without-left-recursion) for a text whose parse reaches no rule
-on a left-recursion cycle, in a parse in which no missing token is inserted and no memory limit
-drops entries, and without two kinds of units that the proof leaves out: the entries of recovered
-errors that a store takes and the comparisons of key strings in lookups. Beyond that it is argued
-here, not proved, and the tests of the repository check it on random edits. It is not expected to
-hold on a left-recursion cycle: there an entry that a Document parse stores can fail to answer a
-call that an entry of the parse from scratch answers, since an entry does not record the leaders
-that its evaluation called. The example of [Nested growths](documents.md#example-nested-growths),
-argued by hand and not measured, gives nearly three times the units of the parse from scratch, and
-more with more leaders. The argument leaves this case out.
+on a left-recursion cycle, against a parse from scratch that keeps no threshold entries, in a parse
+in which no missing token is inserted and no memory limit drops entries, and without two kinds of
+units that the proof leaves out: the entries of recovered errors that a store takes and the
+comparisons of key strings in lookups. Beyond that it is argued here, not proved, and the tests of
+the repository check it on random edits. It is not expected to hold for every grammar with a
+left-recursion cycle: there an entry that a Document parse stores can fail to answer a call that an
+entry of the parse from scratch answers, since an entry does not record the leaders that its
+evaluation called. The example of [Nested growths](documents.md#example-nested-growths), argued by
+hand and not measured, gives nearly three times the units of the parse from scratch, and more with
+more leaders. The argument leaves this case out.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
 entry. Outside them the Document parse makes each of these for the text at most as often as the parse from
@@ -22431,8 +22432,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    distance; prove the units claim, that the counted units of a Document parse
    are at most those of a parse from scratch, where the [Units of a Document
    Parse](document-units.md) proof leaves it open: for the entries of recovered
-   errors that a store takes and the comparisons of key strings in lookups, and
-   on a left-recursion cycle, where it is not expected to hold until an entry
+   errors that a store takes and the comparisons of key strings in lookups, for
+   parses with missing-token insertion or in which a memory limit drops entries,
+   against a parse from scratch that keeps threshold entries, and on a
+   left-recursion cycle, where it is not expected to hold until an entry
    records the leaders that its evaluation called ([Nested
    growths](documents.md#example-nested-growths)); count the resumed iterations
    and the publication of reused errors, which the units do not count; remove

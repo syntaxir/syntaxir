@@ -45,9 +45,9 @@ Each assumption names the place where it is stated or argued, and what the repos
   Parse](document-units.md#theorem-1-without-left-recursion) proof shows it for a text whose parse
   reaches no rule on a left-recursion cycle, in a parse in which no memory limit drops entries, and
   without two kinds of units: the entries of recovered errors that a store takes and the comparisons
-  of key strings in lookups. It is not expected to hold for a grammar with a left-recursion cycle,
-  by an [example](documents.md#example-nested-growths) with nested growths that is argued by hand
-  and not measured ([Open Parts of Documents](documents.md#open-parts)).
+  of key strings in lookups. It is not expected to hold for every grammar with a left-recursion
+  cycle, by an [example](documents.md#example-nested-growths) with nested growths that is argued by
+  hand and not measured ([Open Parts of Documents](documents.md#open-parts)).
 - **A2, the premises of Linear Cost (outlined, with premises that no implementation meets).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets

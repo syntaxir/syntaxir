@@ -3,11 +3,11 @@
 Arata Furukawa · Last revised 2026-12-29
 
 This proof compares the [compute units](../runtime/parsing.md#compute-units) of a parse $P$ of a
-[Document](../runtime/documents.md) after edits with those of a parse $S$ of its text from scratch,
-under nine rules named (R1) to (R9). The principle behind the rules is that what a parse counts for
-a set of calls must not depend on which of them comes first: a kept result of an outer rule hides
-the calls inside it, so the calls that remain can come in another order than in the parse from
-scratch.
+[Document](../runtime/documents.md), the first one or one after edits, with those of a parse $S$ of
+its text from scratch, under nine rules named (R1) to (R9). The principle behind the rules is that
+what a parse counts for a set of calls must not depend on which of them comes first: a kept result
+of an outer rule hides the calls inside it, so the calls that remain can come in another order than
+in the parse from scratch.
 
 **What is shown.** $P$ counts at most as many units as $S$
 
