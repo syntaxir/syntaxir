@@ -143,3 +143,34 @@ func LibUnitNames(opts common.GenOptions) ([]string, error) {
 
 // SetCellsVProbe sets the probe on the printer's choice of string cells without a range (nil removes it).
 func SetCellsVProbe(f func(r *common.Rule, v, keeps bool) bool) { cellsVProbe = f }
+
+// TypeHelperNames returns the names of the helpers that the printer can declare for the types of a grammar named
+// names, each type taken as a struct, a string node and a join, with the masks 1 and 0x1e of its fields.
+func TypeHelperNames(names []string) []string {
+	var out []string
+	for _, n := range names {
+		out = append(out, "tmk_"+n)
+		for _, mask := range []uint64{1, 0x1e} {
+			out = append(out, elemCtorName(n, mask))
+		}
+		for _, ctx := range []bool{false, true} {
+			for _, static := range []uint64{0, 1, 0x1e} {
+				for _, elems := range []uint64{0, 1, 0x1e} {
+					out = append(out, staticCtor{typ: n, static: static, elems: elems, ctx: ctx}.name())
+				}
+			}
+		}
+		for _, kind := range []string{"tstr", "tlit", "tread", "tcell", "toff", "tbox"} {
+			out = append(out, strHelper(kind, n))
+		}
+		for _, kind := range []string{"", "Node", "Box", "Hit", "Memo"} {
+			out = append(out, joinHelper(kind, "tjoin_"+n))
+		}
+		for _, from := range names {
+			if from != n {
+				out = append(out, joinUpName("tjoin_"+n, "tjoin_"+from))
+			}
+		}
+	}
+	return out
+}

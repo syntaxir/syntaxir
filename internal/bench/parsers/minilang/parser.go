@@ -1244,7 +1244,7 @@ func init() {
 	defer tinit()
 	trules[0].Entry = u0
 	trules[3].Body = e128
-	trules[3].Action = act3
+	trules[3].Action = action3
 	trules[14].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e129,
 		Operands: []*rt.TOperatorsRuleLine{
@@ -7071,7 +7071,7 @@ fail:
 	return nil, false
 }
 
-func act3(c *rt.TActCtx) (any, any) {
+func action3(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -7102,7 +7102,7 @@ func i3(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act3, "stmt")
+		v = c.Result(action3, "stmt")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)

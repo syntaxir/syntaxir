@@ -40,8 +40,12 @@ func (t *TypedGen) elemsNew(n action.New, a []string) string {
 		t.elemCtorDecl(&t.lateCtors, n.Type, direct)
 	}
 	t.elemCtors[n.Type][direct] = true
-	return fmt.Sprintf("tmk_e%x_%s(%s)", direct, n.Type, strings.Join(append([]string{"c"}, args...), ", "))
+	return elemCtorName(n.Type, direct) + "(" + strings.Join(append([]string{"c"}, args...), ", ") + ")"
 }
+
+// elemCtorName returns the name of the constructor of the struct type name that takes the elements of the lists
+// of the fields of the mask. The mask stands before the type, as in staticCtor.name.
+func elemCtorName(name string, mask uint64) string { return fmt.Sprintf("tmk_e%x_%s", mask, name) }
 
 // elemsField reports whether the field name of type x converts from the elements of a list: it is a list,
 // whose converter (tlistOrder) takes the elements, and the struct keeps no range of it.
@@ -88,7 +92,7 @@ func (t *TypedGen) elemCtorDecl(b *strings.Builder, name string, mask uint64) {
 			params = append(params, fmt.Sprintf("f%d any", i))
 		}
 	}
-	fmt.Fprintf(b, "// tmk_e%[2]x_%[1]s makes the %[1]s that is the result of a rule, of whose fields of the mask %#[2]x it\n// is given the elements of the lists.\nfunc tmk_e%[2]x_%[1]s(%[3]s) any {\n\ta := c.P.Ext.(*tslabs)\n\tv := astNew(&a.t%[1]s)\n", name, mask, strings.Join(params, ", "))
+	fmt.Fprintf(b, "// %[4]s makes the %[1]s that is the result of a rule, of whose fields of the mask %#[2]x it\n// is given the elements of the lists.\nfunc %[4]s(%[3]s) any {\n\ta := c.P.Ext.(*tslabs)\n\tv := astNew(&a.t%[1]s)\n", name, mask, strings.Join(params, ", "), elemCtorName(name, mask))
 	for i, f := range fields {
 		conv := t.dconv(f.T, fmt.Sprintf("f%d", i), "a")
 		if mask&(1<<i) != 0 {

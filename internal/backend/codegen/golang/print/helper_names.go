@@ -9,10 +9,21 @@ import (
 // names no other rule sets apart from locals: a name is the family and a number.
 //
 // A local shadows a declaration of the package with its name, so the two never share a family. The
-// numbered locals are those of the lowered functions: a single letter or cut (Exec IR), and t with at
-// most a few letters (Action IR, action.LocalName, and the registers of typed-lowering). A numbered
-// function therefore has a prefix that does not start with t and is not one of those letters or cut.
-// TestGeneratedNamesApart checks the families that generated parsers hold.
+// numbered locals are x, v, k, cut and act (the lowerings to Exec IR), names that start with t (tv,
+// tfirst; Action IR, action.LocalName, the registers of typed-lowering and the results of actions), lm,
+// lr and ls (the lists that typed-lowering gathers), and f and a (parameters that the printer numbers).
+// A family of this table is therefore a word of three or more letters that starts with neither t nor l
+// and is neither cut nor act.
+//
+// The helpers of plain string nodes are the numbered functions outside this table that start with t:
+// strHelper names them tstr0, tlit0, tread0, tcell0, toff0 and tbox0, and no local has one of these
+// prefixes. TestGeneratedNamesApart compares every declaration with the locals, and reads this table: a
+// case must print each family of it.
+//
+// The helpers named after a type of the grammar are apart from these and from one another by their
+// form: a prefix that starts with t, then _ and masks that start with a lowercase letter, then the type,
+// whose name starts with an uppercase letter and ends the helper's name (staticCtor.name, elemCtorName,
+// strHelper, joinHelper).
 const (
 	// convFuncs convert values of the typed library to a public Go type, and convListFuncs lists of them.
 	convFuncs     = "conv"
@@ -26,7 +37,7 @@ const (
 	// invokeFuncs invoke a typed rule without its memo, and actionFuncs are the actions of typed rules
 	// (ruleFunc and typedAction).
 	invokeFuncs = "inv"
-	actionFuncs = "act"
+	actionFuncs = "action"
 )
 
 // ordinaryHelperName reports whether the library has an Ordinary form of the method name, which

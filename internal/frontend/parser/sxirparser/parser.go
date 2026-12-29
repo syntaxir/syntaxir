@@ -3194,15 +3194,15 @@ func init() {
 	trules[0].Entry = u0
 	trules[1].Entry = u1
 	trules[3].Body = e423
-	trules[3].Action = act3
+	trules[3].Action = action3
 	trules[7].Body = e425
-	trules[7].Action = act7
+	trules[7].Action = action7
 	trules[10].Body = e426
-	trules[10].Action = act10
+	trules[10].Action = action10
 	trules[11].Body = e427
-	trules[11].Action = act11
+	trules[11].Action = action11
 	trules[64].Body = e428
-	trules[64].Action = act64
+	trules[64].Action = action64
 	trules[67].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e444,
 		Operands: []*rt.TOperatorsRuleLine{
@@ -3327,13 +3327,13 @@ func init() {
 	}
 	trules[86].Body = func(p *rt.TParser, min int) (any, bool) { return operatorsParseTypedOfTyped86(p, trules[86], min) }
 	trules[127].Body = e431
-	trules[127].Action = act127
+	trules[127].Action = action127
 	trules[130].Body = e433
-	trules[130].Action = act130
+	trules[130].Action = action130
 	trules[137].Body = e435
-	trules[137].Action = act137
+	trules[137].Action = action137
 	trules[147].Body = e436
-	trules[147].Action = act147
+	trules[147].Action = action147
 	trules[152].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e480,
 		Operands: []*rt.TOperatorsRuleLine{
@@ -4600,7 +4600,7 @@ fail:
 	return nil, false
 }
 
-func act3(c *rt.TActCtx) (any, any) {
+func action3(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -4626,7 +4626,7 @@ func i3(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act3, "package_entry")
+		v = c.Result(action3, "package_entry")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
@@ -4898,7 +4898,7 @@ fail:
 	return nil, false
 }
 
-func act7(c *rt.TActCtx) (any, any) {
+func action7(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -4924,7 +4924,7 @@ func i7(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act7, "decl")
+		v = c.Result(action7, "decl")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
@@ -5078,7 +5078,7 @@ fail:
 	return nil, false
 }
 
-func act10(c *rt.TActCtx) (any, any) {
+func action10(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -5104,14 +5104,14 @@ func i10(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act10, "stmt_skip")
+		v = c.Result(action10, "stmt_skip")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
 	return v, ok
 }
 
-func act11(c *rt.TActCtx) (any, any) {
+func action11(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -5137,7 +5137,7 @@ func i11(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act11, "stmt_junk")
+		v = c.Result(action11, "stmt_junk")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
@@ -6306,7 +6306,7 @@ fail:
 	return nil, false
 }
 
-func act64(c *rt.TActCtx) (any, any) {
+func action64(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -6337,7 +6337,7 @@ func i64(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act64, "field_spec")
+		v = c.Result(action64, "field_spec")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
@@ -12649,7 +12649,7 @@ fail:
 	return nil, false
 }
 
-func act127(c *rt.TActCtx) (any, any) {
+func action127(c *rt.TActCtx) (any, any) {
 	tv1 := tmk_IgnoreCase(c, true, c.Cap(0))
 	return tv1, nil
 }
@@ -12945,7 +12945,7 @@ fail:
 	return nil, false
 }
 
-func act130(c *rt.TActCtx) (any, any) {
+func action130(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -12971,7 +12971,7 @@ func i130(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act130, "ops_stmt")
+		v = c.Result(action130, "ops_stmt")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
@@ -13508,7 +13508,7 @@ fail:
 	return nil, false
 }
 
-func act137(c *rt.TActCtx) (any, any) {
+func action137(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -13534,7 +13534,7 @@ func i137(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act137, "ops_operator")
+		v = c.Result(action137, "ops_operator")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
@@ -14261,7 +14261,7 @@ fail:
 	return nil, false
 }
 
-func act147(c *rt.TActCtx) (any, any) {
+func action147(c *rt.TActCtx) (any, any) {
 	return c.Cap(0), nil
 }
 
@@ -14287,7 +14287,7 @@ func i147(p *rt.TParser) (any, bool) {
 	p.DropTrail(trail)
 	if ok {
 		c := p.UseCtx(rt.TActCtx{P: p, F: f, Start: start, End: p.Pos, Cbase: len(p.Created)})
-		v = c.Result(act147, "action_block_stmt")
+		v = c.Result(action147, "action_block_stmt")
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)

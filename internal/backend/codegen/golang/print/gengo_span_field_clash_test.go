@@ -72,7 +72,10 @@ func testGeneratedTypedFieldsNamedLikeTheLibrary(t *testing.T) {
 		}
 	}
 	goBin := "go"
-	for _, m := range codegentest.GeneratedTypesMismatches(t, goBin, []codegentest.Case{c}, codegentest.ConvertRoute(), nil, 1) {
-		t.Error(m)
+	// Only a parser that builds the typed values itself has the methods of rangeMethodFields.
+	for _, typed := range []common.GenOptions{{}, {Opt: typedLoweringOn}} {
+		for _, m := range codegentest.GeneratedTypesMismatchesTyped(t, goBin, []codegentest.Case{c, rangeMethodFields}, typed, codegentest.ConvertRoute(), nil, 1) {
+			t.Error(m)
+		}
 	}
 }

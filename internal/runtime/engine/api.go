@@ -87,7 +87,7 @@ func WithMissingTokens(limit int) ParseOption          { return Use(runtime.With
 func WithExpectations() ParseOption                    { return Use(runtime.WithExpectations()) }
 func WithUnit(u input.PositionUnit) ParseOption        { return Use(runtime.WithUnit(u)) }
 func WithTrace(f func(TraceEvent)) ParseOption         { return Use(runtime.WithTrace(f)) }
-func WithTraceFilter(rules ...string) ParseOption      { return Use(runtime.WithTraceFilter(rules...)) }
+func WithTraceFilter(names ...string) ParseOption      { return Use(runtime.WithTraceFilter(names...)) }
 func WithTraceMaxDepth(n int) ParseOption              { return Use(runtime.WithTraceMaxDepth(n)) }
 func WithProfile(prof *instrument.Profile) ParseOption { return Use(runtime.WithProfile(prof)) }
 func WithDiagnosticLimit(n int) ParseOption            { return Use(runtime.WithDiagnosticLimit(n)) }

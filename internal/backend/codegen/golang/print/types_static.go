@@ -359,10 +359,15 @@ func (t *TypedGen) joinReg(m *code.Module, name, goType string) string {
 func joinHelper(kind, reg string) string { return strings.Replace(reg, "tjoin_", "tjoin"+kind+"_", 1) }
 
 // joinUp returns the name of the function that converts a value of the held join of the register type from to the
-// held join of the register type to, which holds it, recording the pair. The name gives the length of to, so that
-// no two pairs join to one name.
+// held join of the register type to, which holds it, recording the pair.
 func (t *TypedGen) joinUp(to, from string) string {
 	t.joinUps[[2]string{to, from}] = true
+	return joinUpName(to, from)
+}
+
+// joinUpName returns the name of the function that joinUp records. It gives the length of to, so that no two pairs
+// have one name.
+func joinUpName(to, from string) string {
 	return joinHelper(fmt.Sprintf("Up%d", len(to)), to) + strings.TrimPrefix(from, "tjoin")
 }
 

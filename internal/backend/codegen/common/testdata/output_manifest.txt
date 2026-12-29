@@ -510,7 +510,7 @@ minilang node parser.go dbe98b433f92b913bd8c6c842cce1725324dda73259600d2bacf3b50
 minilang node-exp api.go 39c6740b13643088c070a0c5e66d958a87e8f1d9f84efe63cca9ece11a659828 10602 209 4
 minilang node-exp parser.go 31510aa7c57c5da67d16833fdaf11a2f2da1b43612b893c679736c02df187fda 81361 3348 64
 minilang typed-exp api.go ae63e43b44d46d94e94784682fab45fc049eb5746c24bd3723f6cdd0f8713ae2 11098 218 4
-minilang typed-exp parser.go c2fce708cf7d055baf3512c5d90e840c0385462b13301b2c858260a997168698 165035 7126 180
+minilang typed-exp parser.go 2e87526aba97e7c8f6f8773424ab0cca9ab569cb88619a035267394e8257904e 165044 7126 180
 minilang typed-exp types/types.go 6f9a7f9f6eabfd682171b1a4ffb0de7a6c2cf9e252da3bd396ee81d5491982ca 20358 719 189
 minilang node-rec api.go 0864b69dd309d3b29f2223212e4584db834988798de713c62e86bc3bd2da7f81 10175 203 3
 minilang node-rec parser.go 8f24a6a8e67c87d3edbe0ba4be6ea5c46c93f4301c0156aa1f5f5af2c0564713 131580 5639 116
@@ -528,20 +528,20 @@ minilang node-doc-wc api.go 875f5da3bf0b959d962bb99d73b403dc2cb2e0d3d8cb922988de
 minilang node-doc-wc parser.go c6e9fca61c7ff2f6a8d2d717bb124b5998859b7e0b5dc37791ea6f563e1df9e2 91863 3756 61
 minilang node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 minilang typed api.go a6b156da9b23a5da387a5f7c9292354eecc14ad89e505d7e7f24fe2b8d4f0e87 10671 212 3
-minilang typed parser.go 60b9d0cc80f2766d1c0f92bfc5146cc70421ede7484ef91e9bb95b6de6943ba6 164374 7124 180
+minilang typed parser.go c481065b2648620977b7b5b53c8d65101e171439970fe68fb9861f71fae6550c 164383 7124 180
 minilang typed types/types.go 6f9a7f9f6eabfd682171b1a4ffb0de7a6c2cf9e252da3bd396ee81d5491982ca 20358 719 189
 minilang typed-only api.go a6b156da9b23a5da387a5f7c9292354eecc14ad89e505d7e7f24fe2b8d4f0e87 10671 212 3
-minilang typed-only parser.go bee4b190483cdd5f270cb2edc084ea73ef8a5c1360df3b8815d48ec2e69a317b 89101 3970 117
+minilang typed-only parser.go 35e43e967b9bbc865dc7276756980b28994eb3b40cc665b99f379f4d32b8615c 89110 3970 117
 minilang typed-only types/types.go 6f9a7f9f6eabfd682171b1a4ffb0de7a6c2cf9e252da3bd396ee81d5491982ca 20358 719 189
 minilang typed-rec-wc api.go e7558926ca28af3ce42bd1d7dc41567f71667f020ed4bb11e024be0fdef43d5e 10845 215 4
-minilang typed-rec-wc parser.go 78a4efa622143b211fd23205c6078302a79f640b96a71a7e74d70b59f9cc9250 230432 10162 232
+minilang typed-rec-wc parser.go 8fbfce7f1f1fbe3c0bc2675602600992d1fc392c9e973575af653a2ce6f1c2e4 230441 10162 232
 minilang typed-rec-wc types/types.go 6f9a7f9f6eabfd682171b1a4ffb0de7a6c2cf9e252da3bd396ee81d5491982ca 20358 719 189
 minilang typed-doc api.go fab4870982eb7590e4450bb42108e3acc6390685ce7c8716d6e73a93cd2cb510 11636 226 3
-minilang typed-doc parser.go 773c3ca9ee34b40eaa272569e2e39343d412ea754cbd3a10b4e9226f12fa45aa 220266 9270 272
+minilang typed-doc parser.go 5cf33fa1ed35522c3799567081f68628ef30921a02332f4137c05f30a2034ade 220275 9270 272
 minilang typed-doc types/types.go 6f9a7f9f6eabfd682171b1a4ffb0de7a6c2cf9e252da3bd396ee81d5491982ca 20358 719 189
 minilang typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 minilang typed-only-wc api.go e7558926ca28af3ce42bd1d7dc41567f71667f020ed4bb11e024be0fdef43d5e 10845 215 4
-minilang typed-only-wc parser.go 6da587c56fa41dd64d2aadc8b579b00da0b30f7b7cb86cbdc467098cd7f26795 95046 4252 117
+minilang typed-only-wc parser.go 8197d5c28bebbc6e9cbdd25a63ec84d0c6cec5291cc4e546b153d637484841f2 95055 4252 117
 minilang typed-only-wc types/types.go 6f9a7f9f6eabfd682171b1a4ffb0de7a6c2cf9e252da3bd396ee81d5491982ca 20358 719 189
 minilang default-value api.go 0864b69dd309d3b29f2223212e4584db834988798de713c62e86bc3bd2da7f81 10175 203 3
 minilang default-value parser.go ed9f724a6c183facbde7a1c6e020d4f04b048c23e28254548352990f41b54d44 78217 3324 70

@@ -538,11 +538,12 @@ type listConv struct {
 
 // LibMethodNames are the names the generated structs have for the typed library: the methods
 // of TVal and of the embedded Span (Range), the fields Start and End that the struct promotes from
-// it, and the name of the embedded Span; a field of the same name gets a "_" suffix in Go.
+// it, the name of the embedded Span, and the methods that keep the ranges of its fields (rangeMethods); a
+// field of the same name gets a "_" suffix in Go.
 var LibMethodNames = map[string]bool{
 	"TName": true, "TText": true, "TKids": true, "TStruct": true, "TFresh": true, "TSetFresh": true,
 	"TField": true, "TStrField": true, "TZeroField": true, "TSpan": true, "TSetSpan": true, "Range": true,
-	"Span": true, "Start": true, "End": true,
+	"Span": true, "Start": true, "End": true, "TSetRanges": true, "TCopyRanges": true, "TMoveRanges": true,
 }
 
 // hooksName is the name of the variable of the types package that makes the values of the types
