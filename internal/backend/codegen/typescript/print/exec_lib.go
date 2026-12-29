@@ -904,6 +904,8 @@ var tsTarget = &Target{
 			return "this.newFrame(" + a[0] + ")"
 		case "frame.trail":
 			return "this.trail.length"
+		case "frame.top":
+			return "this.frameTop"
 		case "frame.slots":
 			return a[0] + ".length"
 		case "env.scope":
@@ -1250,6 +1252,8 @@ var tsTarget = &Target{
 			return fmt.Sprintf("for (let t = this.trail.length - 1; t >= %s; t--) {\n  const u = this.trail[t]!;\n  u.f[u.slot] = u.old;\n}\n%s", a[0], tsTruncatePeak("this.trail", "this.pk.trail", a[0])), true
 		case "frame.drop":
 			return tsTruncatePeak("this.trail", "this.pk.trail", a[0]), true
+		case "frame.rewind":
+			return fmt.Sprintf("if (this.frameTop !== %s) {\n  this.rewindFrames(%[1]s);\n}", a[0]), true
 		case "rec.truncate":
 			return tsTruncatePeak("this.recovered", "this.pk.recovered", a[0]), true
 		case "frame.save":
