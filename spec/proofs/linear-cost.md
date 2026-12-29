@@ -277,7 +277,8 @@ $C = C_{\mathrm{body}} + C_{\mathrm{in}} + C_{\mathrm{it}} + C_{\mathrm{val}}$: 
 bodies evaluated with each growth step counted, the input that terminals, repetitions of
 character classes and lookaheads examine, the iterations of repetitions and the operators
 applied, and the size of the values that actions and predicates build, with the strings whose
-length `len` measures. This proof counts in $C_{\mathrm{val}}$ also the operands that a
+length `len` measures, and the new value of each binding of a string variable, which the
+binding compares with the value that the variable holds. This proof counts in $C_{\mathrm{val}}$ also the operands that a
 comparison of strings examines and one for each element that an operation **visits**, whether
 or not the operation keeps anything of the element. The operations that visit a list are
 `map`, `filter`, `foldl` and `foldr`, and a cast, which visits the elements that its check
@@ -1156,7 +1157,8 @@ the definition of a scanning source); a reused skip calls no rule. The body is a
 each of its parts is evaluated at most as many times as the product of the
 upper bounds of the repetitions that enclose it, a constant. Each such
 evaluation outside a call costs a constant, except a copy of the value of a
-variable, which costs at most $L$ by the definition of $L$. $\square$
+variable and a binding of a string, whose new value the variable then holds. Each
+costs at most a constant times $L + 1$ by the definition of $L$. $\square$
 
 ## Lemma 2 (Calls)
 
@@ -21799,7 +21801,8 @@ length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
    for each character.
 5. *Values, comparisons and `len`.* The elements and the bytes of the values that
    actions, predicates and bindings build, the bytes of the shorter operand of a
-   comparison and the bytes of a string that `len` measures are at most four times
+   comparison, the bytes of the new value of a binding of a string variable and the
+   bytes of a string that `len` measures are at most four times
    what $C_{\mathrm{val}}$ counts, which Lemma 6 bounds, and what Lemma 1 bounds of
    the operations of constant cost and of the values of variables. The comparison
    of the values of a key charges nothing beyond the key that 2 and 3 count

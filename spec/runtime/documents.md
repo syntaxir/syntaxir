@@ -387,7 +387,10 @@ case, no leader is memoized only by a Document. The key of a transient rule
 holds, for each string variable that the rule reads, the assignment that bound
 its value: each assignment of a string that changes the variable is one of its
 own over the life of the Document, and backtracking restores the assignments of
-the variables with their values. A lookup of a transient rule finds an entry
+the variables with their values. A binding compares the new string with the one
+that the variable holds, which counts the length of the new string ([Compute
+Units](parsing.md#compute-units)), and gives the variable a new assignment if
+they differ, at a constant cost. A lookup of a transient rule finds an entry
 only where each such variable holds the value of the same assignment, or the
 initial value of the variable on both sides, at a constant cost for each
 variable; an equal string that another assignment bound, in the same parse or
