@@ -425,7 +425,9 @@ mapping that converts a `Node` result to typed values outside a Document:
 - `Materialize` on a view without type parameters, and `MaterializeValue` on the view of a result, return the plain
   typed value of that subtree: the conversion of the `Node` result to typed values by the mapping above. A value that
   the result reaches by several edges, such as one memo result that two fields hold, is one value in what a call
-  returns. Each call returns a new value that shares nothing with the Document, the views or other calls.
+  returns. Each call returns a new value that shares nothing with the Document, the views or other calls. Its use of
+  the goroutine stack does not grow with the nesting of the value, which no limit bounds: the value of a
+  left-recursive rule nests with the length of the text.
 - A grammar type named `List` or `TNodeOf` would give its view the name of a library view of the package;
   generation with `-types` and `-document` rejects it with a message. A view's constructor cannot take the name of a
   view, since every view type ends in `View` and every constructor in `ViewOf`.

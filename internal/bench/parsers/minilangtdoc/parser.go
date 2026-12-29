@@ -621,7 +621,9 @@ func (v ArrayLitView) Materialize() *types.ArrayLit {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeArrayLit(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeArrayLit(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // AssignView is a read-only view of a value of the struct type Assign in a parse result. The zero
@@ -668,7 +670,9 @@ func (v AssignView) Materialize() *types.Assign {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeAssign(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeAssign(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // BinaryView is a read-only view of a value of the struct type Binary in a parse result. The zero
@@ -718,7 +722,9 @@ func (v BinaryView) Materialize() *types.Binary {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeBinary(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeBinary(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // BlockView is a read-only view of a value of the struct type Block in a parse result. The zero
@@ -762,7 +768,9 @@ func (v BlockView) Materialize() *types.Block {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeBlock(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeBlock(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // CallView is a read-only view of a value of the struct type Call in a parse result. The zero
@@ -809,7 +817,9 @@ func (v CallView) Materialize() *types.Call {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeCall(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeCall(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // CondView is a read-only view of a value of the struct type Cond in a parse result. The zero
@@ -859,7 +869,9 @@ func (v CondView) Materialize() *types.Cond {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeCond(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeCond(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // ExprStmtView is a read-only view of a value of the struct type ExprStmt in a parse result. The zero
@@ -903,7 +915,9 @@ func (v ExprStmtView) Materialize() *types.ExprStmt {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeExprStmt(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeExprStmt(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // FuncView is a read-only view of a value of the struct type Func in a parse result. The zero
@@ -953,7 +967,9 @@ func (v FuncView) Materialize() *types.Func {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeFunc(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeFunc(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // IfView is a read-only view of a value of the struct type If in a parse result. The zero
@@ -1003,7 +1019,9 @@ func (v IfView) Materialize() *types.If {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeIf(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeIf(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // IndexView is a read-only view of a value of the struct type Index in a parse result. The zero
@@ -1050,7 +1068,9 @@ func (v IndexView) Materialize() *types.Index {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeIndex(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeIndex(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // LetView is a read-only view of a value of the struct type Let in a parse result. The zero
@@ -1097,7 +1117,9 @@ func (v LetView) Materialize() *types.Let {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeLet(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeLet(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // MemberView is a read-only view of a value of the struct type Member in a parse result. The zero
@@ -1144,7 +1166,9 @@ func (v MemberView) Materialize() *types.Member {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeMember(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeMember(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // ProgramView is a read-only view of a value of the struct type Program in a parse result. The zero
@@ -1188,7 +1212,9 @@ func (v ProgramView) Materialize() *types.Program {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeProgram(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeProgram(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // ReturnView is a read-only view of a value of the struct type Return in a parse result. The zero
@@ -1232,7 +1258,9 @@ func (v ReturnView) Materialize() *types.Return {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeReturn(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeReturn(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // UnaryView is a read-only view of a value of the struct type Unary in a parse result. The zero
@@ -1279,7 +1307,9 @@ func (v UnaryView) Materialize() *types.Unary {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeUnary(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeUnary(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // WhileView is a read-only view of a value of the struct type While in a parse result. The zero
@@ -1326,7 +1356,9 @@ func (v WhileView) Materialize() *types.While {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeWhile(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeWhile(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // BoolView is a read-only view of a node of the node type Bool in a parse result. The zero BoolView
@@ -1370,7 +1402,9 @@ func (v BoolView) Materialize() *types.Bool {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeBool(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeBool(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // IdentView is a read-only view of a node of the node type Ident in a parse result. The zero IdentView
@@ -1414,7 +1448,9 @@ func (v IdentView) Materialize() *types.Ident {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeIdent(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeIdent(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // NumberView is a read-only view of a node of the node type Number in a parse result. The zero NumberView
@@ -1458,7 +1494,9 @@ func (v NumberView) Materialize() *types.Number {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeNumber(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeNumber(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // StringView is a read-only view of a node of the node type String in a parse result. The zero StringView
@@ -1502,7 +1540,9 @@ func (v StringView) Materialize() *types.String {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeString(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeString(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // ExprView is a read-only view of a value of the join type Expr in a parse result: a method per
@@ -1673,7 +1713,9 @@ func (v ExprView) Materialize() types.Expr {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeExpr(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeExpr(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // StmtView is a read-only view of a value of the join type Stmt in a parse result: a method per
@@ -1814,7 +1856,9 @@ func (v StmtView) Materialize() types.Stmt {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeStmt(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeStmt(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // IfOrBlockView is a read-only view of a value of the join type IfOrBlock in a parse result: a method per
@@ -1895,7 +1939,9 @@ func (v IfOrBlockView) Materialize() types.IfOrBlock {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeIfOrBlock(astNode(rt.ViewSlot(v.n)))
+	out := a.toTypeIfOrBlock(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // TNodeView is a read-only view of a string node in a parse result (TNode[string]).
@@ -1938,7 +1984,9 @@ func (v TNodeView) Materialize() *types.TNode[string] {
 		return zero
 	}
 	a := &astConv{}
-	return a.toMatch(astNode(rt.ViewSlot(v.n)))
+	out := a.toMatch(astNode(rt.ViewSlot(v.n)))
+	a.finish()
+	return out
 }
 
 // ErrorView is a read-only view of input skipped by error recovery (Error).
@@ -2109,11 +2157,21 @@ func (a *astConv) toNode(n *rt.StoredNode) *types.TNode[any] {
 
 func (a *astConv) elems(n *rt.StoredNode) []any {
 	out := make([]any, n.Len())
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillElems(n, out) })
+		return out
+	}
+	a.fillElems(n, out)
+	return out
+}
+
+func (a *astConv) fillElems(n *rt.StoredNode, out []any) {
+	a.depth++
 	for i, c := range rt.NodeElems(n) {
 		a.step()
 		out[i] = a.anyValue(c)
 	}
-	return out
+	a.depth--
 }
 
 func (a *astConv) toError(n *rt.StoredNode) *types.Error {
@@ -2203,13 +2261,22 @@ func (a *astConv) toTypeBool(n *rt.StoredNode) *types.Bool {
 	if v, ok := a.values[rt.RefOf(n)]; ok {
 		return v.(*types.Bool)
 	}
-	u := a.toMatch(astNode(rt.BaseNode(n)))
-	if u == nil {
-		return nil
-	}
-	v := &types.Bool{TNode: *u}
+	v := &types.Bool{}
 	a.remember(n, v)
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeBool(n, v) })
+		return v
+	}
+	a.fillTypeBool(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeBool(n *rt.StoredNode, v *types.Bool) {
+	a.depth++
+	if u := a.toMatch(astNode(rt.BaseNode(n))); u != nil {
+		v.TNode = *u
+	}
+	a.depth--
 }
 
 func (a *astConv) toTypeIdent(n *rt.StoredNode) *types.Ident {
@@ -2220,13 +2287,22 @@ func (a *astConv) toTypeIdent(n *rt.StoredNode) *types.Ident {
 	if v, ok := a.values[rt.RefOf(n)]; ok {
 		return v.(*types.Ident)
 	}
-	u := a.toMatch(astNode(rt.BaseNode(n)))
-	if u == nil {
-		return nil
-	}
-	v := &types.Ident{TNode: *u}
+	v := &types.Ident{}
 	a.remember(n, v)
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeIdent(n, v) })
+		return v
+	}
+	a.fillTypeIdent(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeIdent(n *rt.StoredNode, v *types.Ident) {
+	a.depth++
+	if u := a.toMatch(astNode(rt.BaseNode(n))); u != nil {
+		v.TNode = *u
+	}
+	a.depth--
 }
 
 func (a *astConv) toTypeNumber(n *rt.StoredNode) *types.Number {
@@ -2237,13 +2313,22 @@ func (a *astConv) toTypeNumber(n *rt.StoredNode) *types.Number {
 	if v, ok := a.values[rt.RefOf(n)]; ok {
 		return v.(*types.Number)
 	}
-	u := a.toMatch(astNode(rt.BaseNode(n)))
-	if u == nil {
-		return nil
-	}
-	v := &types.Number{TNode: *u}
+	v := &types.Number{}
 	a.remember(n, v)
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeNumber(n, v) })
+		return v
+	}
+	a.fillTypeNumber(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeNumber(n *rt.StoredNode, v *types.Number) {
+	a.depth++
+	if u := a.toMatch(astNode(rt.BaseNode(n))); u != nil {
+		v.TNode = *u
+	}
+	a.depth--
 }
 
 func (a *astConv) toTypeString(n *rt.StoredNode) *types.String {
@@ -2254,13 +2339,22 @@ func (a *astConv) toTypeString(n *rt.StoredNode) *types.String {
 	if v, ok := a.values[rt.RefOf(n)]; ok {
 		return v.(*types.String)
 	}
-	u := a.toMatch(astNode(rt.BaseNode(n)))
-	if u == nil {
-		return nil
-	}
-	v := &types.String{TNode: *u}
+	v := &types.String{}
 	a.remember(n, v)
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeString(n, v) })
+		return v
+	}
+	a.fillTypeString(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeString(n *rt.StoredNode, v *types.String) {
+	a.depth++
+	if u := a.toMatch(astNode(rt.BaseNode(n))); u != nil {
+		v.TNode = *u
+	}
+	a.depth--
 }
 
 func (a *astConv) toTypeArrayLit(n *rt.StoredNode) *types.ArrayLit {
@@ -2274,8 +2368,18 @@ func (a *astConv) toTypeArrayLit(n *rt.StoredNode) *types.ArrayLit {
 	v := rt.Alloc(&a.tArrayLit)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.Elems = a.list0(astNode(a.field(n, "Elems")))
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeArrayLit(n, v) })
+		return v
+	}
+	a.fillTypeArrayLit(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeArrayLit(n *rt.StoredNode, v *types.ArrayLit) {
+	a.depth++
+	v.Elems = a.list0(astNode(a.field(n, "Elems")))
+	a.depth--
 }
 
 func (a *astConv) toTypeAssign(n *rt.StoredNode) *types.Assign {
@@ -2289,9 +2393,19 @@ func (a *astConv) toTypeAssign(n *rt.StoredNode) *types.Assign {
 	v := rt.Alloc(&a.tAssign)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeAssign(n, v) })
+		return v
+	}
+	a.fillTypeAssign(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeAssign(n *rt.StoredNode, v *types.Assign) {
+	a.depth++
 	v.Target = a.toTypeExpr(astNode(a.field(n, "Target")))
 	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeBinary(n *rt.StoredNode) *types.Binary {
@@ -2305,10 +2419,20 @@ func (a *astConv) toTypeBinary(n *rt.StoredNode) *types.Binary {
 	v := rt.Alloc(&a.tBinary)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeBinary(n, v) })
+		return v
+	}
+	a.fillTypeBinary(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeBinary(n *rt.StoredNode, v *types.Binary) {
+	a.depth++
 	v.Left = a.toTypeExpr(astNode(a.field(n, "Left")))
 	v.Op = a.toMatch(astNode(a.field(n, "Op")))
 	v.Right = a.toTypeExpr(astNode(a.field(n, "Right")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeBlock(n *rt.StoredNode) *types.Block {
@@ -2322,8 +2446,18 @@ func (a *astConv) toTypeBlock(n *rt.StoredNode) *types.Block {
 	v := rt.Alloc(&a.tBlock)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.Body = a.list1(astNode(a.field(n, "Body")))
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeBlock(n, v) })
+		return v
+	}
+	a.fillTypeBlock(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeBlock(n *rt.StoredNode, v *types.Block) {
+	a.depth++
+	v.Body = a.list1(astNode(a.field(n, "Body")))
+	a.depth--
 }
 
 func (a *astConv) toTypeCall(n *rt.StoredNode) *types.Call {
@@ -2337,9 +2471,19 @@ func (a *astConv) toTypeCall(n *rt.StoredNode) *types.Call {
 	v := rt.Alloc(&a.tCall)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeCall(n, v) })
+		return v
+	}
+	a.fillTypeCall(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeCall(n *rt.StoredNode, v *types.Call) {
+	a.depth++
 	v.Fn = a.toTypeExpr(astNode(a.field(n, "Fn")))
 	v.Args = a.list0(astNode(a.field(n, "Args")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeCond(n *rt.StoredNode) *types.Cond {
@@ -2353,10 +2497,20 @@ func (a *astConv) toTypeCond(n *rt.StoredNode) *types.Cond {
 	v := rt.Alloc(&a.tCond)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeCond(n, v) })
+		return v
+	}
+	a.fillTypeCond(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeCond(n *rt.StoredNode, v *types.Cond) {
+	a.depth++
 	v.Cond = a.toTypeExpr(astNode(a.field(n, "Cond")))
 	v.Then = a.toTypeExpr(astNode(a.field(n, "Then")))
 	v.Else = a.toTypeExpr(astNode(a.field(n, "Else")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeExprStmt(n *rt.StoredNode) *types.ExprStmt {
@@ -2370,8 +2524,18 @@ func (a *astConv) toTypeExprStmt(n *rt.StoredNode) *types.ExprStmt {
 	v := rt.Alloc(&a.tExprStmt)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeExprStmt(n, v) })
+		return v
+	}
+	a.fillTypeExprStmt(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeExprStmt(n *rt.StoredNode, v *types.ExprStmt) {
+	a.depth++
+	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
+	a.depth--
 }
 
 func (a *astConv) toTypeFunc(n *rt.StoredNode) *types.Func {
@@ -2385,10 +2549,20 @@ func (a *astConv) toTypeFunc(n *rt.StoredNode) *types.Func {
 	v := rt.Alloc(&a.tFunc)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeFunc(n, v) })
+		return v
+	}
+	a.fillTypeFunc(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeFunc(n *rt.StoredNode, v *types.Func) {
+	a.depth++
 	v.Name = a.toTypeIdent(astNode(a.field(n, "Name")))
 	v.Params = a.list2(astNode(a.field(n, "Params")))
 	v.Body = a.toTypeBlock(astNode(a.field(n, "Body")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeIf(n *rt.StoredNode) *types.If {
@@ -2402,10 +2576,20 @@ func (a *astConv) toTypeIf(n *rt.StoredNode) *types.If {
 	v := rt.Alloc(&a.tIf)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeIf(n, v) })
+		return v
+	}
+	a.fillTypeIf(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeIf(n *rt.StoredNode, v *types.If) {
+	a.depth++
 	v.Cond = a.toTypeExpr(astNode(a.field(n, "Cond")))
 	v.Then = a.toTypeBlock(astNode(a.field(n, "Then")))
 	v.Else = a.toTypeIfOrBlock(astNode(a.field(n, "Else")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeIndex(n *rt.StoredNode) *types.Index {
@@ -2419,9 +2603,19 @@ func (a *astConv) toTypeIndex(n *rt.StoredNode) *types.Index {
 	v := rt.Alloc(&a.tIndex)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeIndex(n, v) })
+		return v
+	}
+	a.fillTypeIndex(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeIndex(n *rt.StoredNode, v *types.Index) {
+	a.depth++
 	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
 	v.Index = a.toTypeExpr(astNode(a.field(n, "Index")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeLet(n *rt.StoredNode) *types.Let {
@@ -2435,9 +2629,19 @@ func (a *astConv) toTypeLet(n *rt.StoredNode) *types.Let {
 	v := rt.Alloc(&a.tLet)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeLet(n, v) })
+		return v
+	}
+	a.fillTypeLet(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeLet(n *rt.StoredNode, v *types.Let) {
+	a.depth++
 	v.Name = a.toTypeIdent(astNode(a.field(n, "Name")))
 	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeMember(n *rt.StoredNode) *types.Member {
@@ -2451,9 +2655,19 @@ func (a *astConv) toTypeMember(n *rt.StoredNode) *types.Member {
 	v := rt.Alloc(&a.tMember)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeMember(n, v) })
+		return v
+	}
+	a.fillTypeMember(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeMember(n *rt.StoredNode, v *types.Member) {
+	a.depth++
 	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
 	v.Name = a.toTypeIdent(astNode(a.field(n, "Name")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeProgram(n *rt.StoredNode) *types.Program {
@@ -2467,8 +2681,18 @@ func (a *astConv) toTypeProgram(n *rt.StoredNode) *types.Program {
 	v := rt.Alloc(&a.tProgram)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.Body = a.list1(astNode(a.field(n, "Body")))
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeProgram(n, v) })
+		return v
+	}
+	a.fillTypeProgram(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeProgram(n *rt.StoredNode, v *types.Program) {
+	a.depth++
+	v.Body = a.list1(astNode(a.field(n, "Body")))
+	a.depth--
 }
 
 func (a *astConv) toTypeReturn(n *rt.StoredNode) *types.Return {
@@ -2482,8 +2706,18 @@ func (a *astConv) toTypeReturn(n *rt.StoredNode) *types.Return {
 	v := rt.Alloc(&a.tReturn)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeReturn(n, v) })
+		return v
+	}
+	a.fillTypeReturn(n, v)
 	return v
+}
+
+func (a *astConv) fillTypeReturn(n *rt.StoredNode, v *types.Return) {
+	a.depth++
+	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
+	a.depth--
 }
 
 func (a *astConv) toTypeUnary(n *rt.StoredNode) *types.Unary {
@@ -2497,9 +2731,19 @@ func (a *astConv) toTypeUnary(n *rt.StoredNode) *types.Unary {
 	v := rt.Alloc(&a.tUnary)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeUnary(n, v) })
+		return v
+	}
+	a.fillTypeUnary(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeUnary(n *rt.StoredNode, v *types.Unary) {
+	a.depth++
 	v.Op = a.toMatch(astNode(a.field(n, "Op")))
 	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeWhile(n *rt.StoredNode) *types.While {
@@ -2513,9 +2757,19 @@ func (a *astConv) toTypeWhile(n *rt.StoredNode) *types.While {
 	v := rt.Alloc(&a.tWhile)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
+	if a.depth == astConvDepth {
+		a.later = append(a.later, func() { a.fillTypeWhile(n, v) })
+		return v
+	}
+	a.fillTypeWhile(n, v)
+	return v
+}
+
+func (a *astConv) fillTypeWhile(n *rt.StoredNode, v *types.While) {
+	a.depth++
 	v.Cond = a.toTypeExpr(astNode(a.field(n, "Cond")))
 	v.Body = a.toTypeBlock(astNode(a.field(n, "Body")))
-	return v
+	a.depth--
 }
 
 func (a *astConv) toTypeExpr(n *rt.StoredNode) types.Expr {
@@ -2685,8 +2939,21 @@ type astConv struct {
 	list0Chunk rt.Chunk[types.Expr]
 	list1Chunk rt.Chunk[types.Stmt]
 	list2Chunk rt.Chunk[*types.Ident]
+	depth      int
+	later      []func()
 }
 
+const astConvDepth = 256
+
+func (a *astConv) finish() {
+	for len(a.later) > 0 {
+		last := len(a.later) - 1
+		fill := a.later[last]
+		a.later[last] = nil
+		a.later = a.later[:last]
+		fill()
+	}
+}
 func (a *astConv) remember(n *rt.StoredNode, v any) {
 	if a.values == nil {
 		a.values = make(map[rt.NodeRef]any)
@@ -2751,7 +3018,9 @@ func MaterializeValue(v ProgramView) *types.Program {
 		return zero
 	}
 	a := &astConv{}
-	return a.toTypeProgram(astNode(rt.ViewSlot(n)))
+	out := a.toTypeProgram(astNode(rt.ViewSlot(n)))
+	a.finish()
+	return out
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty

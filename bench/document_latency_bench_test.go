@@ -48,10 +48,12 @@ type docSession struct {
 // docTarget is a Document to measure: the engine on a backend or a generated parser. typed, when
 // set, is the typed parse of a text from scratch, which the typed views that the Document's parse
 // returns are compared with (viewcheck); the parse of other targets returns a tree, compared with the
-// grammar's fresh parse.
+// grammar's fresh parse. plain, set with typed, returns the plain value of a view, for the comparisons
+// that encode a result: a view has no exported fields, so its own encoding shows nothing.
 type docTarget struct {
 	name  string
 	typed func(text string) (any, error)
+	plain func(view any) any
 	open  func(input string) (docSession, error)
 }
 
@@ -94,7 +96,7 @@ var docGrammars = []docGrammar{
 				}
 				return docSession{doc.Edit, func() (any, error) { return doc.Parse() }, doc.ResetHistory}, nil
 			}},
-			{name: "generated-typed", typed: func(text string) (any, error) { return gminilangtdoc.ParseValue(text) }, open: func(input string) (docSession, error) {
+			{name: "generated-typed", typed: func(text string) (any, error) { return gminilangtdoc.ParseValue(text) }, plain: func(v any) any { return gminilangtdoc.MaterializeValue(v.(gminilangtdoc.ProgramView)) }, open: func(input string) (docSession, error) {
 				doc, err := gminilangtdoc.NewDocument(input)
 				if err != nil {
 					return docSession{}, err

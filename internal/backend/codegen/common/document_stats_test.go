@@ -107,7 +107,7 @@ func TestDocumentStatsAcrossTargets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			goOut := documentStatsGo(t, g, string(data))
+			goOut := documentStatsGo(t, g, string(data), false)
 			tsOut := documentStatsTS(t, g, string(data))
 			compareDocumentStats(t, "Go", goOut, "TypeScript", tsOut, "evaluated reused memo-hits resumed end failed")
 			t.Logf("parses: %d", strings.Count(goOut, "\n"))
@@ -136,7 +136,7 @@ func TestDocumentStatsEngineAndGo(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			goOut := documentStatsGo(t, g, string(data))
+			goOut := documentStatsGo(t, g, string(data), false)
 			d, err := compileBare(t, c.src).NewDocument("main", script.Text)
 			if err != nil {
 				t.Fatal(err)
@@ -213,7 +213,7 @@ rule n = [0-9]+ #atomic / "(" e ")"`,
 			if err != nil {
 				t.Fatal(err)
 			}
-			goOut := documentStatsGo(t, g, string(data))
+			goOut := documentStatsGo(t, g, string(data), false)
 			tsOut := documentStatsTS(t, g, string(data))
 			d, err := compileBare(t, c.src).NewDocument("main", script.Text)
 			if err != nil {
@@ -248,8 +248,8 @@ rule n = [0-9]+ #atomic / "(" e ")"`,
 
 // TestDocumentCrowdedPositionAcrossTargets reparses a text with the entries of more rules at one position
 // than a lookup walks before it uses an index (codegentest.CrowdedPositionGrammar), on the Documents of the
-// engine and of the generated Go and TypeScript parsers. It requires the same statistics after each parse,
-// and that a reparse resumes each iteration of the recorded run once, not once for each call of the rule.
+// engine and of the generated Go and TypeScript parsers, for Go also through ParseValue. It requires the
+// same statistics after each parse, and that a reparse resumes each iteration of the recorded run once, not once for each call of the rule.
 func TestDocumentCrowdedPositionAcrossTargets(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -288,7 +288,8 @@ func TestDocumentCrowdedPositionAcrossTargets(t *testing.T) {
 			t.Errorf("a reparse of the engine resumed %d elements, want some and at most %d", got, n)
 		}
 	}
-	compareDocumentStats(t, "engine", b.String(), "Go", documentStatsGo(t, g, string(data)), "evaluated reused memo-hits resumed end failed")
+	compareDocumentStats(t, "engine", b.String(), "Go", documentStatsGo(t, g, string(data), false), "evaluated reused memo-hits resumed end failed")
+	compareDocumentStats(t, "engine", b.String(), "typed Go", documentStatsGo(t, g, string(data), true), "evaluated reused memo-hits resumed end failed")
 	compareDocumentStats(t, "engine", b.String(), "TypeScript", documentStatsTS(t, g, string(data)), "evaluated reused memo-hits resumed end failed")
 }
 
@@ -327,10 +328,14 @@ func compareDocumentStats(t *testing.T, aName, a, bName, b, fields string) {
 
 // documentStatsGo runs the script data on the Document of the generated Go parser of g and returns
 // what it prints for each parse: its evaluations, reuses, memo hits and resumed elements, the end of
-// its result and whether it failed.
-func documentStatsGo(t *testing.T, g *ast.Grammar, data string) string {
+// its result and whether it failed. With typed set, the parses return typed views (Document.ParseValue).
+func documentStatsGo(t *testing.T, g *ast.Grammar, data string, typed bool) string {
 	t.Helper()
-	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "fixture", Start: "main", Document: true})
+	program := strings.Replace(documentStatsMain, "SCRIPT", strconv.Quote(data), 1)
+	if typed {
+		program = strings.Replace(program, "d.Parse()", "d.ParseValue()", 1)
+	}
+	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "fixture", Start: "main", Document: true, Types: typed})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +343,7 @@ func documentStatsGo(t *testing.T, g *ast.Grammar, data string) string {
 	for name, src := range map[string]string{
 		"go.mod":       codegentest.GoMod("fixture"),
 		"parser.go":    string(code),
-		"main/main.go": strings.Replace(documentStatsMain, "SCRIPT", strconv.Quote(data), 1),
+		"main/main.go": program,
 	} {
 		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

@@ -91,3 +91,117 @@ func TestViewsOfCollidingNames(t *testing.T) {
 		t.Fatalf("typed Document materialization: %v\n%s", err, output)
 	}
 }
+
+// TestGeneratedTypedDocumentMaterializeDeep checks MaterializeValue on values nested deep, on a stack too
+// small for a conversion that recurses over them. A right-recursive value reaches the default nesting limit
+// and, with the limit raised, passes it. A left-recursive one nests with the length of the text whatever the
+// limit. Each way in which a value contains others without a bound has a case: structs, nodes of a
+// recursive named type and values without a static type.
+func TestGeneratedTypedDocumentMaterializeDeep(t *testing.T) {
+	t.Parallel()
+	runDocumentBudgetFixtureWith(t, common.GenOptions{Package: "fixture", Start: "main", Types: true, Document: true}, `type Num = { Text string }
+type Sum = { Left Expr; Right *Num }
+type Expr ~ Num | Sum
+type Link = { Label string; Next *Link }
+type Tree = node[[]Tree]
+type Root = { Sum *Expr; Link *Link; Tree *Tree; Any _ }
+rule main Root = rsum / rlink / rtree / rany
+rule rsum Root = "s" s:sum $$ => Root{Sum: $s}
+rule rlink Root = "l" l:link $$ => Root{Link: $l}
+rule rtree Root = "t" t:tree $$ => Root{Tree: $t}
+rule rany Root = "a" a:any $$ => Root{Any: $a}
+rule sum Expr = add / num
+rule add Sum = l:sum "+" r:num => Sum{Left: $l, Right: $r}
+rule num Num = t:[0-9] => Num{Text: text($t)}
+rule link Link = "(" n:link? ")" => Link{Label: "x", Next: $n}
+rule tree Tree = "[" t:tree* "]" => Tree{$t}
+rule any = "<" any* ">"`, fixtureMaterializeDeep)
+}
+
+const fixtureMaterializeDeep = `package fixture
+import (
+  "reflect"
+  "runtime/debug"
+  "strings"
+  "testing"
+)
+func nested(n int, open, close string) string { return strings.Repeat(open, n) + strings.Repeat(close, n) }
+func view(t *testing.T, text string, opts ...ParseOption) RootView {
+  t.Helper()
+  d, err := NewDocument(text)
+  if err != nil { t.Fatal(err) }
+  v, err := d.ParseValue(opts...)
+  if err != nil { t.Fatal(err) }
+  return v
+}
+// small materializes v on a stack of 1 MiB, which 100,000 nested calls do not fit.
+func small(v RootView) *Root {
+  done := make(chan *Root)
+  defer debug.SetMaxStack(debug.SetMaxStack(1 << 20))
+  go func() { done <- MaterializeValue(v) }()
+  return <-done
+}
+func linkDepth(l *Link) (n int) {
+  for ; l != nil; l = l.Next {
+    if l.Label != "x" { return -1 }
+    n++
+  }
+  return n
+}
+func anyDepth(x any) (n int) {
+  for {
+    node, ok := x.(*TNode[any])
+    if !ok { return n }
+    kids, _ := node.Value.([]any)
+    if len(kids) == 0 { return n }
+    if len(kids) == 3 { x = kids[1]; n++ } else { x = kids[0] }
+  }
+}
+const limit = 100000 // the default nesting limit
+func TestMaterializeAtTheNestingLimit(t *testing.T) {
+  // The deepest text that the default limit accepts, and one level more.
+  deepest := limit
+  accepts := func(n int) bool { _, err := ParseValue("l" + nested(n, "(", ")")); return err == nil }
+  for !accepts(deepest) && deepest > limit-4 { deepest-- }
+  if !accepts(deepest) || accepts(deepest+1) { t.Fatalf("no deepest text near the limit %d", limit) }
+  if n := linkDepth(small(view(t, "l"+nested(deepest, "(", ")"))).Link); n != deepest { t.Errorf("depth %d, want %d", n, deepest) }
+}
+func TestMaterializeBeyondTheNestingLimit(t *testing.T) {
+  const n = 3 * limit
+  if d := linkDepth(small(view(t, "l"+nested(n, "(", ")"), WithLimits(Limits{Depth: 2 * n}))).Link); d != n { t.Errorf("raised limit: depth %d, want %d", d, n) }
+  // A left-recursive rule nests its value without nesting calls, so the default limit accepts it.
+  sum := small(view(t, "s1"+strings.Repeat("+2", n))).Sum
+  d := 0
+  for {
+    s, ok := sum.(*Sum)
+    if !ok { break }
+    if s.Right.Text != "2" || int(s.End) != 2+2*(n-d) { t.Fatalf("operand at depth %d: %q, end %d", d, s.Right.Text, s.End) }
+    sum = s.Left
+    d++
+  }
+  if num, ok := sum.(*Num); d != n || !ok || num.Text != "1" { t.Errorf("left recursion: depth %d of %d, first operand %v", d, n, sum) }
+}
+func TestMaterializeDeepNodes(t *testing.T) {
+  const n = limit / 2
+  tree, d := small(view(t, "t"+nested(n, "[", "]"))).Tree, 1
+  for ; len(tree.Value) > 0; d++ { tree = tree.Value[0] }
+  if d != n { t.Errorf("named node type: depth %d, want %d", d, n) }
+  if d := anyDepth(small(view(t, "a"+nested(n, "<", ">"))).Any); d != n { t.Errorf("value without a static type: depth %d, want %d", d, n) }
+}
+// Where the converter starts again from a shallow stack, in the middle of lists and beside other values, the
+// value is still the one of ParseValue.
+func TestMaterializeMatchesParseValueAcrossDepths(t *testing.T) {
+  wide := func(open, close string, n int) string {
+    text := ""
+    for i := 0; i < n; i++ { text = open + open + close + text + open + close + close }
+    return text
+  }
+  for _, n := range []int{1, 100, 255, 256, 257, 258, 600} {
+    for _, text := range []string{"s1" + strings.Repeat("+2", n), "l" + nested(n, "(", ")"), "t" + wide("[", "]", n), "a" + wide("<", ">", n)} {
+      want, err := ParseValue(text)
+      if err != nil { t.Fatal(err) }
+      if got := MaterializeValue(view(t, text)); !reflect.DeepEqual(got, want) { t.Errorf("%c nested %d: the materialized value differs from the one of ParseValue", text[0], n) }
+    }
+  }
+}
+`

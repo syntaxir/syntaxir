@@ -97,6 +97,12 @@ func TestDocumentStorageStaysBounded(t *testing.T) {
 			t.Fatal(err)
 		}
 		first = held()
+		encode := func(v any) ([]byte, error) {
+			if target.plain != nil {
+				v = target.plain(v)
+			}
+			return json.Marshal(v)
+		}
 		type result struct {
 			v    any
 			json string
@@ -112,7 +118,7 @@ func TestDocumentStorageStaysBounded(t *testing.T) {
 				t.Fatalf("edit %d: %v", i, err)
 			}
 			if i == 0 || i == 1 || i == len(trace)/2 {
-				s, err := json.Marshal(v)
+				s, err := encode(v)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -123,7 +129,7 @@ func TestDocumentStorageStaysBounded(t *testing.T) {
 			}
 		}
 		for i, r := range old {
-			if s, _ := json.Marshal(r.v); string(s) != r.json {
+			if s, _ := encode(r.v); string(s) != r.json {
 				t.Errorf("result %d kept by the caller changed", i)
 			}
 		}
