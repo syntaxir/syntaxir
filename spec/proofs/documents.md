@@ -796,13 +796,14 @@ that needs it.
   item 1, the bound on $R$ and that on $X_{\text{take}}$, and item 3 needs
   $X_{\text{take}}$ added too. Over the parses of a Document, the removals and
   the hashing of the keys for the indexes in $X_{\text{chain}}$ are paid for by
-  the units of the parses and by a charge for the keys of the entries that edits
-  move ([Lemma 4 of Document Reparse
+  the units of the parses and by charges for the keys of the entries that edits
+  move and for the chain that a parse of an unchanged text indexes again
+  ([Lemma 4 of Document Reparse
   Cost](document-reparse.md#lemma-4-chains-over-the-parses-of-a-document)); the
   probes, the walks of stores and the searches are not. [Lemma 5
   there](document-reparse.md#lemma-5-what-restores-the-bound-of-one-parse) gives
   rules that would bound the terms in each parse, but for logarithms of the
-  searches and of the takes, under a premise on the hashes of keys.
+  searches and of the takes, under a premise on the hashes of different keys.
   $X_{\text{take}}$ is at most a constant times $U + R + U_0$ for a text whose
   parse reaches no rule on a left-recursion cycle ([Lemma 3
   there](document-reparse.md#lemma-3-characters-taken-from-records)). It is not

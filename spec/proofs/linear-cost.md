@@ -20721,8 +20721,11 @@ without the gap ([Slots](document-reparse.md#slots)): of it they hold with the
 work of the growth added.
 
 They also take a probe of an index to pass a constant number of entries where
-the index is built ([Lemma 4 of Document Reparse
-Cost](document-reparse.md#lemma-4-chains-over-the-parses-of-a-document)).
+the index is built. That fails for a chain with many copies of one key, which
+edits can join, and it is a premise on the hashes of different keys ([Lemma 4 of
+Document Reparse
+Cost](document-reparse.md#lemma-4-chains-over-the-parses-of-a-document)). Without
+it, the probes of the builds are added too.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus
 the size of the key of each memo entry and the number of iterations of the run
@@ -21019,7 +21022,7 @@ constant does not depend on the number of pending edits $E$, up to the 65,536 of
 whole of the constant factor that the proof gives. The other Document units are not a constant factor of
 $K \hat{n}$: the removals of lagging entries, the builds of the indexes and the scans of the records
 cost up to the size $W$ that the Document retains, and the walks, the growth of the slots and $G$ depend on what earlier texts left
-in the memo (step 6 of [Open Steps](#open-steps)). The total of a Document parse is therefore bounded by
+in the memo (step 6 of [Open Steps](#open-steps)). The units of a Document parse are therefore bounded by
 the displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
 the part of the lookups and their edits only. The tests of the repository measure the
 whole for a grammar of 20,000 lines with 0 to 65,536 pending edits spread over the text: at most 4.3
