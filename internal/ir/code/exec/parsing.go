@@ -116,7 +116,8 @@ dependency memo).`)
 	expID := m.AddHandle(ExpID, Exp, "An expectation: the identifier of a description or message of the grammar.")
 	kept := m.AddHandle(Kept, Exp, "Expectations kept beyond the record, as a memo entry keeps them.")
 	ctx := m.AddHandle(Ctx, Growth, `The context state of a memoized call: the growths of its rule's cycle at its
-position, their present set, and whether the call records its dependencies.`)
+position, their present set, whether the call records its dependencies, and the called set of the call that
+encloses it.`)
 	res := m.AddHandle(Res, Growth, `A result that a context keeps (a seed, or the result of a call or a growth step
 that read a seed), or the last result of a growth.`)
 	grow := m.AddHandle(Grow, Growth, "The state of the growth of a left-recursion leader.")
@@ -277,7 +278,8 @@ far moves with it, by the same amount as its end.`})
 		Reads: []string{Growth, Rules}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 1, Quantity: QPresent}}},
 		Contract: `Begins a memoized call of the rule at the position: returns its context state and, if the
 rule is a leader that grows at the position, its current seed, which the call reads (with the
-dependency on its identity); otherwise the null result. The context of a call of a rule of a
+dependency on its identity) and which adds the leader at the level to the called set of the call in
+progress, as ctx.callsEnd adds a set; otherwise the null result. The context of a call of a rule of a
 left-recursive cycle is the growths of its cycle in progress at the position; another call has
 none.`})
 	m.AddOp(&code.Op{Name: "ctx.found", Component: Growth, Params: resArg, Results: []code.Type{code.TBool},
@@ -303,9 +305,10 @@ none.`})
 	m.AddOp(&code.Op{Name: "ctx.allows", Component: Growth, Params: append([]code.Param{ctxArg}, entryArg...),
 		Results: []code.Type{code.TBool}, Reads: []string{Growth, Memo},
 		Contract: `Reports whether the call with the context state c may reuse the memo entry e: always outside a
-context, and in one only when the growths in progress there, each a leader at a binding level, are among
-those that were in progress where e was stored (its present set). An entry holds a present set of one
-word of bits, so it answers no call in a context with a growth that has no bit there.`})
+context, and in one only when the evaluation of e called none of the leaders that grow there, each at its
+binding level: when the growths of the context and the called set of e (memo.setCalled) have no element in
+common. A called set holds a word of bits, so an entry answers no call in a context with a growth that has
+no bit there.`})
 	m.AddOp(&code.Op{Name: "ctx.active", Component: Growth, Params: []code.Param{ctxArg}, Results: []code.Type{code.TBool},
 		Contract: `Reports whether the call with the context state c is in a context.`})
 	m.AddOp(&code.Op{Name: "ctx.lookup", Component: Growth, Params: []code.Param{ctxArg, code.P("r", rule), code.P("min", code.TInt),
@@ -314,7 +317,8 @@ word of bits, so it answers no call in a context with a growth that has no bit t
 		Contract: `Returns the result kept in the context of the call for the rule at the position, the level
 and the key that holds there: the seeds it read have the same identities, and the lookaheads it
 observed the same outcomes, in the current context; it records those dependencies for the enclosing
-call. Otherwise the null result.`,
+call, and adds to its called set those of the evaluation of the result and of the lookaheads it observed.
+Otherwise the null result.`,
 		Requires: `c is in a context.`})
 	m.AddOp(&code.Op{Name: "ctx.push", Component: Growth, Params: []code.Param{ctxArg}, Writes: []string{Growth},
 		Contract: `Starts recording the dependencies of the evaluation of the call, if it is in a context.`})
@@ -330,18 +334,36 @@ a bit in a word of bits), ctx.storeCtx for the table of the context, or another 
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Growth, Results: []code.Type{code.TInt}, Contract: a.doc})
 	}
-	m.AddOp(&code.Op{Name: "memo.setPresent", Component: Memo, Params: append(entryArg, ctxArg), Reads: []string{Growth},
-		Writes: []string{Memo},
-		Contract: `Adds to the present set of the entry e that of the context state c, for ctx.allows: the
-entry answers the calls in contexts whose growths are all in the union, since a result stored in the
-memo read no growing result and is the same in each of them.`,
-		Requires: `The present set of c fits in a word of bits, which a call whose result ctx.pop sends to the memo meets.`})
+	m.AddOp(&code.Op{Name: "ctx.callsBegin", Component: Growth, Params: append([]code.Param{ctxArg}, call...),
+		Reads: []string{Growth, Rules, Pos}, Writes: []string{Growth},
+		Contract: `Starts the called set of the call of the rule at the position and the level min: the growths, each
+a leader at a binding level, of the cycle of the rule whose leader the evaluation of the call calls at the
+start of the call, directly or through other calls, in lookaheads and in alternatives that fail too. It
+sets the called set of the enclosing call aside in c. The set holds the call itself if the rule is a
+leader. A call of a rule of no cycle has no called set, and that of the enclosing call stays the current
+one. A growth without a bit in a
+word of bits is in no set (ctx.allows).`,
+		Requires: `The call reuses no result.`})
+	m.AddOp(&code.Op{Name: "memo.setCalled", Component: Memo, Params: append(entryArg, code.P("r", rule)), Reads: []string{Growth, Rules}, Writes: []string{Memo},
+		Contract: `Records the called set of the call that ctx.callsBegin began last and that has not ended with
+the entry e that the call, of the rule r, stored, for ctx.allows; an empty one if r is of no cycle.`,
+		Requires: `Such a call is in progress, and memo.store stored e for it.`})
+	m.AddOp(&code.Op{Name: "ctx.callsEnd", Component: Growth, Params: []code.Param{ctxArg, code.P("r", rule)}, Reads: []string{Growth, Rules}, Writes: []string{Growth},
+		Contract: `Ends the called set of the call, of the rule r, that ctx.callsBegin began with c and makes that of the
+enclosing call the current one again, with the elements of the one that ended if both calls are of rules of
+one cycle and start at one position. It does nothing for a rule of no cycle.`,
+		Requires: `c is the state of the last call that ctx.callsBegin began and that has not ended.`})
+	m.AddOp(&code.Op{Name: "ctx.replayCalls", Component: Growth, Params: append([]code.Param{code.P("r", rule)}, entryArg...),
+		Reads: []string{Growth, Memo, Rules, Pos}, Writes: []string{Growth},
+		Contract: `Adds the called set of the entry e, which answers a call of the rule r at the position, to
+that of the call in progress, as ctx.callsEnd adds the set of a call that was evaluated.`,
+		Requires: `memo.setCalled recorded a set with e.`})
 	m.AddOp(&code.Op{Name: "ctx.keep", Component: Growth, Params: []code.Param{ctxArg, code.P("r", rule), code.P("pos", code.TInt),
 		code.P("min", code.TInt), code.P("key", values), code.P("ok", code.TBool), code.P("end", code.TInt), code.P("silent", code.TBool),
 		code.P("value", value), code.P("errs", errs), code.P("far", code.TInt), code.P("k", kept)},
 		Reads: []string{Growth, Call}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTable}, {Coef: 1, Quantity: QDeps}}},
 		Contract: `Keeps the result of the call in the table of its context with the dependencies that ctx.pop
-ended, and the examined end of a Document parse.`,
+ended, the called set of the call, and the examined end of a Document parse.`,
 		Requires: `The last ctx.pop of c returned ctx.storeCtx. If r leads a cycle, its growth at pos has ended (grow.end) and the result passed is the one grow.end returned: the result of a leader is final only then.`})
 	m.AddOp(&code.Op{Name: "ctx.done", Component: Growth, Params: []code.Param{ctxArg}, Writes: []string{Growth},
 		NoReturn: true, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QDeps}}},
@@ -382,7 +404,8 @@ returns to the start of the growth.`,
 		Contract: `Takes the steps of the growth g that the table of its context gives, following the jumps it
 records: while the table keeps a step from the current seed that holds in the current context, as
 ctx.lookup finds a result, and kept outside a lookahead unless the parse is in one, it passes the
-dependencies of the step to the enclosing evaluation, merges its expectations into the record and
+dependencies of the step to the enclosing evaluation, adds its called set to that of the call in progress,
+merges its expectations into the record and
 adopts every step that matched more than the seed, as grow.adoptStep does. It returns the first step
 that did not match more, which ends the growth, or the null result when the table keeps no step from
 the seed, whose evaluation grow.isolate then begins. A jump takes several of the steps at once with

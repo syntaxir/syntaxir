@@ -590,8 +590,14 @@ func engineTarget() *print.Target {
 		case "memo.before":
 			// The entry's position is the call's (reuse): a lookup applied the edits to the entry.
 			return "int(" + a[0] + ".From) < start"
-		case "memo.setPresent":
-			return fmt.Sprintf("%[1]s.setPresent(p.Memo, %[1]s.Present()|uint32(%[2]s.present))", a[0], a[1])
+		case "ctx.callsBegin":
+			return fmt.Sprintf("if %[2]s.Cycle != 0 {\n%[1]s.outer = p.callsBegin(int32(%[2]s.Cycle), growthNumber(%[2]s, %[3]s), %[2]s.Leader)\n}", a[0], a[1], a[2])
+		case "memo.setCalled":
+			return fmt.Sprintf("if %[2]s.Cycle != 0 {\n%[1]s.setCalled(p.Memo, p.calls.set)\n}", a[0], a[1])
+		case "ctx.callsEnd":
+			return fmt.Sprintf("if %[2]s.Cycle != 0 {\np.callsEnd(%[1]s.outer)\n}", a[0], a[1])
+		case "ctx.replayCalls":
+			return fmt.Sprintf("if %[1]s.Cycle != 0 {\np.addCalled(p.Pos, int32(%[1]s.Cycle), %[2]s.Called())\n}", a[0], a[1])
 		case "memo.setExpected":
 			return fmt.Sprintf("%[1]s.Far = int32(%[2]s)\n%[1]s.SetExps(p.Memo, %[3]s)", a[0], a[1], a[2])
 		case "memo.pin":

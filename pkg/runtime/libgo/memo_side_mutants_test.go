@@ -15,8 +15,8 @@ var memoSideMutants = []goMutant{
 	{"the errors of an entry stay when it stores none", "lib.go", "setRecs", "if rs != (recEntry{}) || m.x != nil {", "if rs != (recEntry{}) {"},
 	{"a set of several expectations is lost", "lib.go", "setExpsSome", "r.expp, r.expN = unsafe.SliceData(x), r.expN&sideErrList|uint32(len(x))", "_ = r"},
 	{"the expectations of an entry stay when it stores none", "lib.go", "setExps", "if len(x) != 0 || m.x != nil || m.form&memoExps != 0 {", "if len(x) != 0 {"},
-	{"a present set of a leader of 16 or more is lost", "lib.go", "setPresentSetRare", "m.rareOf(s).present = p", "_ = m.rareOf(s)"},
-	{"a present set of a leader of 16 or more stays under a smaller one", "lib.go", "setPresentSet", "if p <= 0xffff && m.form&memoWidePresent == 0 {", "if p <= 0xffff {"},
+	{"a called set of a growth of 16 or more is lost", "lib.go", "setCalledSetRare", "m.rareOf(s).called = c", "_ = m.rareOf(s)"},
+	{"a called set of a growth of 16 or more stays under a smaller one", "lib.go", "setCalledSet", "if c <= 0xffff && m.form&memoWideCalled == 0 {", "if c <= 0xffff {"},
 	{"a cleared entry drops its records", "lib.go", "clear", "*m = memoSide{x: x}", "*m = memoSide{}"},
 	{"a cleared entry keeps the edits of its last result", "lib.go", "clear", "*x = memoExt{rare: r}", "_ = r"},
 }

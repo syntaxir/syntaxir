@@ -40,7 +40,7 @@ var hotInline = []string{
 	"(*Parser).asciiAt",
 	// The stores of a memoized result, whose common cases change no side record.
 	"(*memoSide).setExps",
-	"(*memoSide).setPresentSet",
+	"(*memoSide).setCalledSet",
 	"(*memoSide).setRecs",
 	"(*memoSide).setVgen",
 	// The library builds the sequence nodes of repetitions through it, as generated code does through

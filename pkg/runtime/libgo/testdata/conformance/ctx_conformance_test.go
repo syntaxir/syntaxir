@@ -103,7 +103,7 @@ func (m *ctxMachine) Call(o *code.Op, args []any) []any {
 		m.testOp(o.Name, args)
 		return nil
 	}
-	if !strings.HasPrefix(o.Name, "ctx.") && !strings.HasPrefix(o.Name, "grow.") && o.Name != "memo.setPresent" {
+	if !strings.HasPrefix(o.Name, "ctx.") && !strings.HasPrefix(o.Name, "grow.") && o.Name != "memo.setCalled" {
 		return m.expMachine.Call(o, args)
 	}
 	defer interrupted()

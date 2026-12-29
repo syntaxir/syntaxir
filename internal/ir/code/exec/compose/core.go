@@ -246,6 +246,7 @@ func Build() *Module {
 					b.Do("ctx.replayRead", e)
 				})
 			})
+			b.Do("ctx.replayCalls", r, e)
 			b.Do("mergeKept", C("memo.far", e), C("memo.expected", e))
 			if doc == engineDoc {
 				// The engine moves every value, so the result of doc.move is always true.
@@ -269,6 +270,7 @@ func Build() *Module {
 		})
 		b.Let("rec", C("rec.mark"))
 		b.Do("ctx.push", c)
+		b.Do("ctx.callsBegin", c, r, level)
 		if doc != typedTrack {
 			b.Do("ctx.readsBegin", c)
 		}
@@ -278,11 +280,12 @@ func Build() *Module {
 		// The memoized result includes the expectations recorded in this call.
 		b.Let("m", C("exp.isolate", L("start")))
 	}
-	// recordEntry records with the entry that the call stored the expectations of the call and, with
-	// doc, the input it examined and whether it read a growing result, and pins the entry of a rule whose
-	// results depend on positions.
+	// recordEntry records with the entry that the call stored the expectations and the called set
+	// of the call and, with doc, the input it examined and whether it read a growing result, and
+	// pins the entry of a rule whose results depend on positions.
 	recordEntry := func(b *Builder, entry Expr, doc docMode) {
 		b.Do("memo.setExpected", entry, L("far"), L("kept"))
+		b.Do("memo.setCalled", entry, r)
 		// The start of the examined input serves only a Document (doc.low), the end also the report of a
 		// reuse in an observed parse.
 		examine := func(before Expr) func(b *Builder) {
@@ -307,7 +310,7 @@ func Build() *Module {
 		})
 	}
 	// finish records the result of the evaluated call where its dependencies send it: in the memo,
-	// joined with the entry stored there (memo.store, memo.setPresent), or in the table of its context. It passes the
+	// joined with the entry stored there (memo.store), or in the table of its context. It passes the
 	// dependencies to the enclosing evaluation, keeps the expectations of the call with its result
 	// and returns the result.
 	//
@@ -337,11 +340,10 @@ func Build() *Module {
 		b.Let("store", C("ctx.pop", c))
 		b.IfElse(Eq(L("store"), C("ctx.storeMemo")), func(b *Builder) {
 			// The store keeps an entry computed outside a lookahead that a result computed inside one
-			// would narrow; the present set of the context joins that of the entry kept either way.
+			// would narrow.
 			takeCounted(b, L("rec"))
 			entry := b.Let("entry", C("memo.store", id, L("start"), level, L("env"), L("ok"), R(exec.Pos), silent,
 				L("v"), C("rec.since", L("rec")), C("rule.docOnlyMemo", r)))
-			b.Do("memo.setPresent", entry, c)
 			b.If(Bin("||", Not(silent), C("memo.silent", entry)), func(b *Builder) { recordEntry(b, entry, doc) })
 		}, func(b *Builder) {
 			b.If(Eq(L("store"), C("ctx.storeCtx")), func(b *Builder) {
@@ -351,6 +353,7 @@ func Build() *Module {
 			})
 		})
 		b.Do("ctx.done", c)
+		b.Do("ctx.callsEnd", c, r)
 		if doc != typedTrack {
 			b.Do("ctx.readsEnd", c)
 		}

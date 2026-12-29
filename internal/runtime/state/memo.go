@@ -77,14 +77,11 @@ func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 	return x, x != nil
 }
 
-// joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
-// the join of the two, which answers every call that either answers (CallBegin). A store never
-// narrows the calls that a current entry answers (see "Evaluations of Rules" in
-// spec/runtime/parsing.md). x stays if it was computed outside a lookahead and e inside one;
-// otherwise e replaces it and takes its present set, to which the caller adds that of e's context
-// (CallEnd). Both read no growing result, so each is the result of the call outside every context:
-// neither makes a call at the position that a growth of either present set would answer, and the
-// result holds in every context whose growths are in their union. An entry that a lookup would not return, one that lags
+// joinStored returns the entry that a store of e keeps under the key of x, the entry stored there (see
+// "Evaluations of Rules" in spec/runtime/parsing.md). x stays if it was computed outside a lookahead,
+// where its result answers every call, and e inside one; otherwise e replaces it. Both read no growing
+// result, so both are the result of the call outside every context, and the called set of either tells
+// where that result holds. An entry that a lookup would not return, one that lags
 // behind an edit it cannot be advanced past (AdvanceEntry), is not current: e replaces it as before.
 func (p *Parser) joinStored(x, e *MemoEntry) *MemoEntry {
 	if x == e || x.Vgen() != p.Gen && !AdvanceEntry(x.withExt(p.Memo), p.Edits[:p.Gen]) {
@@ -93,7 +90,6 @@ func (p *Parser) joinStored(x, e *MemoEntry) *MemoEntry {
 	if !x.silent && e.silent {
 		return x
 	}
-	e.setPresent(p.Memo, x.Present())
 	return e
 }
 

@@ -109,7 +109,7 @@ func (m *ctxMachine) Call(o *code.Op, args []any) []any {
 		m.testOp(o.Name, args)
 		return nil
 	}
-	if !strings.HasPrefix(o.Name, "ctx.") && !strings.HasPrefix(o.Name, "grow.") && o.Name != "memo.setPresent" {
+	if !strings.HasPrefix(o.Name, "ctx.") && !strings.HasPrefix(o.Name, "grow.") && o.Name != "memo.setCalled" {
 		return m.expMachine.Call(o, args)
 	}
 	defer interrupt()
@@ -321,9 +321,10 @@ func TestEngineCtxConformanceDetectsBrokenEngine(t *testing.T) {
 	for _, mu := range []struct {
 		name string
 		kind int
-	}{{"ignore seeds", CtxIgnoreSeeds}, {"ignore observations", CtxIgnoreObs}, {"ignore present sets", CtxIgnorePresent},
+	}{{"ignore seeds", CtxIgnoreSeeds}, {"ignore observations", CtxIgnoreObs}, {"ignore called sets", CtxIgnoreCalled},
 		{"one identity for wide present sets", CtxConstWide}, {"narrow present sets", CtxNarrowPresent},
 		{"a lookup replays no dependencies", CtxNoReplayLookup},
+		{"a lookup adds only what its own evaluation called", CtxStaleCalled},
 		{"equal steps share an identity without being compared", CtxNoCanonical},
 		{"a growth takes no memoized step", CtxNoStepMemo},
 		{"the keep of a leader's result changes the result", CtxKeepInPlace},

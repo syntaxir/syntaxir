@@ -511,12 +511,24 @@ func (p *pair) alignOrdinals(w, g any) {
 }
 
 // forgetDead drops the numbers of the handles that died.
+// An implementation may answer with the object of a dead handle again, as grow.end may with the seed: the
+// object keeps its number while a live handle stands for it.
 func (p *pair) forgetDead() {
+	var dead []any
 	for r, h := range p.handles {
 		if p.model.Dead(r) {
+			dead = append(dead, h.impl)
 			delete(p.refOrd.at, r)
-			delete(p.implOrd.at, h.impl)
 			delete(p.handles, r)
+		}
+	}
+	for _, g := range dead {
+		live := false
+		for _, h := range p.handles {
+			live = live || h.impl == g
+		}
+		if !live {
+			delete(p.implOrd.at, g)
 		}
 	}
 }

@@ -152,8 +152,8 @@ func NumberSeen(lists ...[]*Rule) int {
 	return n
 }
 
-// MaxGrowthBits is the number of growths of a cycle that have a bit in present sets: those whose
-// GrowthNumber is below it. It is the width of present sets, the same on every backend, so that
+// MaxGrowthBits is the number of growths of a cycle that have a bit in present and called sets: those whose
+// GrowthNumber is below it. It is the width of these sets, the same on every backend, so that
 // every backend memoizes the same results and charges the same units. It fits the 32-bit
 // operations of JavaScript with the sign bit left clear, and the bit above the set's bits tags
 // the identity of a set with a growth that has none.
@@ -180,7 +180,7 @@ func NumberLeaders(rules []*Rule) {
 // GrowthNumber returns the number of the growth of the leader with the index k among the n leaders
 // of its cycle at the binding level min, which identifies the growth among those of the cycle at
 // a position: k + n*min, so that every leader and binding level of a cycle has its own number and
-// the growths at binding level 0 have the numbers 0 to n-1. A present set has a bit for each of
+// the growths at binding level 0 have the numbers 0 to n-1. A present or called set has a bit for each of
 // the growths numbered below MaxGrowthBits.
 func GrowthNumber(k, n, min int) int { return k + n*min }
 

@@ -184,6 +184,49 @@ func (p *Parser) mergeDeps(ds []dep) {
 	}
 }
 
+// growthSet is a set of growths of one cycle: the bits of its growths (growRec.growthBit), which are
+// below maxGrowthBits.
+type growthSet = uint32
+
+// callSet is the called set of the memoized call in progress: the growths of the cycle whose leader
+// its evaluation called at pos, the start of the call, itself or through the calls and the answers it
+// took there, in lookaheads and in alternatives that failed too. The result of the call is the same in a
+// context that has none of these growths, so its memo entry keeps the set (callsBegin, callsEnd). It is
+// that of the innermost call of a rule of a cycle, as no other rule is on a path from one call of
+// a cycle to another at a position. Outside every such call cycle is 0, and nothing is added.
+type callSet struct {
+	set        growthSet
+	pos, cycle int32
+}
+
+// callsBegin starts the called set of a memoized call of a rule of the cycle at the position, num being
+// the number of the growth that the call starts or reads (growthNumber) if the rule is a leader, and
+// returns the called set of the enclosing call.
+func (p *Parser) callsBegin(cycle, num int32, leader bool) callSet {
+	outer := p.calls
+	p.calls = callSet{pos: int32(p.Pos), cycle: cycle}
+	if leader && num < maxGrowthBits {
+		p.calls.set = 1 << num
+	}
+	return outer
+}
+
+// callsEnd ends the called set of a call and makes that of the enclosing call, outer, the current one,
+// with what the call called if both start at one position and are of one cycle.
+func (p *Parser) callsEnd(outer callSet) {
+	own := p.calls
+	p.calls = outer
+	p.addCalled(int(own.pos), own.cycle, own.set)
+}
+
+// addCalled adds the growths s, which an evaluation of a rule of the cycle at pos called, to the called
+// set of the call in progress, if that call is of the cycle and starts there.
+func (p *Parser) addCalled(pos int, cycle int32, s growthSet) {
+	if p.calls.pos == int32(pos) && p.calls.cycle == cycle {
+		p.calls.set |= s
+	}
+}
+
 // table returns the context table of the growths gamma[gp:] at pos, creating it if create is set,
 // or nil.
 func (p *Parser) table(pos, gp int, create bool) *ctxTable {
@@ -339,7 +382,7 @@ func (p *Parser) dropTable(i int) {
 const (
 	ctxMutIgnoreSeeds      = 1 + iota // a reuse does not compare the identities of the seeds read
 	ctxMutIgnoreObs                   // a reuse does not check observations
-	ctxMutIgnorePresent               // a result in the memo table is reused whatever its present set
+	ctxMutIgnoreCalled                // a result in the memo table is reused whatever its called set
 	ctxMutNoCanonical                 // equal step results get the same identity without comparing them
 	ctxMutKeepSeedResults             // a Document keeps the results that read a seed for later parses
 	ctxMutJumpAnySeed                 // a jump uses observations whose outcomes read the growing seed
@@ -360,6 +403,7 @@ const (
 	ctxMutNoStepMergeExp              // a memoized step passes on none of its expectations
 	ctxMutNoJumpSeedRead              // a jump does not count as a read of the seed of the growth
 	ctxMutNoStepSeedRead              // a memoized step does not count as a read of the seed of the growth
+	ctxMutStaleCalled                 // a reuse adds no called set of the outcomes that its observations have now
 )
 
 // The values of an observation other than outcomes (obsOutcome).
@@ -486,6 +530,11 @@ func (p *Parser) replayObs(buf []dep, pos, gp int, present presentSet, site, dep
 	s, set := p.ctxFindSet(pos, gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, nil)
 	if s == nil {
 		return buf
+	}
+	// In this context the lookahead calls what the evaluation of this outcome called, which can be more
+	// than what the evaluation that observed it called.
+	if !p.ctxMut(ctxMutStaleCalled) {
+		p.addCalled(pos, p.gamma[gp].cycle, s.called)
 	}
 	for _, k := range set.seeds {
 		if i := p.gammaFind(gp, growKey{rule: k.rule, min: k.min, ms: k.ms}); i >= 0 {
@@ -710,6 +759,7 @@ type ctxSlot struct {
 	exp            []ExpID
 	examined, from int
 	silent         bool
+	called         growthSet // the called set of the evaluation (callSet)
 	env            []any
 	deps           []sdep
 	next           *ctxSlot
@@ -724,6 +774,7 @@ type jumpRec struct {
 	exp            []ExpID
 	examined, from int
 	silent         bool
+	called         growthSet // the called set of the steps (callSet)
 	deps           []sdep
 }
 
@@ -747,6 +798,7 @@ type runStep struct {
 	exp            []ExpID
 	examined, from int
 	silent         bool
+	called         growthSet // the called set of the steps (callSet)
 	deps           []sdep
 }
 
@@ -888,12 +940,15 @@ func (p *Parser) nodesEqualAt(a *valueimpl.Node, da int32, b *valueimpl.Node, db
 type lookRec struct {
 	mark           lookMark // first, so that the library's empty mark adds no padding
 	site           int32
+	called         growthSet // the called set of the call around the lookahead before it (callSet)
 	examined, from int
 }
 
-// noteSeedRead records that the evaluation read the seed of gamma[i].
+// noteSeedRead records that the evaluation called the leader of gamma[i] and read its seed.
 func (p *Parser) noteSeedRead(i int) {
 	p.seedRead(i)
+	g := &p.gamma[i]
+	p.addCalled(g.at(), g.cycle, growthSet(g.growthBit()))
 	if len(p.frames) == 0 || i >= p.frames[len(p.frames)-1].depth {
 		return
 	}
@@ -910,7 +965,8 @@ func (p *Parser) lookBegin(site int) {
 		if g := len(p.gamma); f.pos == p.Pos && f.gp < g && p.gamma[g-1].at() == p.Pos && p.gamma[g-1].cycle == p.gamma[f.gp].cycle {
 			// The examined range of the lookahead is part of its observation.
 			examined, from := p.examRange()
-			p.looks = append(p.looks, lookRec{mark: p.lookMark(), site: int32(site), examined: examined, from: from})
+			p.looks = append(p.looks, lookRec{mark: p.lookMark(), site: int32(site), called: p.calls.set, examined: examined, from: from})
+			p.calls.set = 0
 			p.setExamRange(p.Pos, p.Pos)
 			p.pushFrame(p.Pos, f.gp)
 			return
@@ -931,6 +987,8 @@ func (p *Parser) lookEnd(ok bool) {
 		return
 	}
 	f, ds := p.popFrame()
+	called := p.calls.set
+	p.calls.set |= l.called
 	examined, from := p.examRange()
 	p.setExamRange(max(l.examined, examined), min(l.from, from))
 	read := false
@@ -951,7 +1009,7 @@ func (p *Parser) lookEnd(ok bool) {
 	present := p.present(f.gp)
 	sd, _ := p.stored(ds)
 	if keep && p.recordsIn(present) {
-		p.ctxStore(f.pos, f.gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, sd, &ctxSlot{id: val})
+		p.ctxStore(f.pos, f.gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, sd, &ctxSlot{id: val, called: called})
 	}
 	out := make([]dep, 0, len(ds)+1)
 	out = append(out, dep{kind: depObs, idx: site, d: int32(f.depth), val: val})
