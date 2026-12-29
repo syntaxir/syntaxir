@@ -21154,10 +21154,14 @@ is read as going on past such an error, with `nil` for the value and the
 evaluation charged as if it ran to its end. By claim 1 no predicate reads the
 value, so the parse makes the steps of that of $V^{\mathrm{nil}}$. The lemmas above and
 the theorem below hold of these parses as of any other, since they hold
-whatever a parse answers in contexts (*Reuse in a context* in Lemma 5).
+whatever a parse answers in contexts (*Reuse in a context* in Lemma 5). The $K_R$
+and the $L$ of these bounds are those of these parses, as that proof reads them.
 
 **Claims.** Let the rules that the start rule reaches satisfy conditions 1 to
-5 on $V$.
+5 on $V$, and let the parse of $G$ meet the premises of the theorem below. It may
+be a parse of a [Document](../runtime/documents.md), with the threshold entries that the
+[Setting](#setting) assumes there. Claims 1, 2, 4 and 5 and the bound of $R_G$
+in claim 3 do not need the entries.
 
 1. *No predicate reads the values of these actions.* No predicate and no binding of $G$ reads, in
    any evaluation, a reshaped value or a value that an action of $\Omega$
@@ -21185,6 +21189,7 @@ whatever a parse answers in contexts (*Reuse in a context* in Lemma 5).
    bounds: without the walk cost of the reused skips, which Lemma 9 bounds,
    and in a [Document](../runtime/documents.md) without the lookups and stores
    of the rules that only a Document memoizes, which *Documents* there bounds.
+   The bound of $S^{\mathrm{nil}}_G$ rests on (R4) and (R4′).
    The theorem of this proof bounds
    $C^\circ_{V^{\mathrm{nil}}} - S^\circ_{V^{\mathrm{nil}}}$ and not
    $C^\circ_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
@@ -21195,7 +21200,7 @@ whatever a parse answers in contexts (*Reuse in a context* in Lemma 5).
    ([Own cost](cost-view.md#setting)) is an evaluation of the same action, over
    captures with the same matches, that the parse of $V$ makes in the own cost
    of one with the same key or state, and distinct evaluations of $G$ in one
-   own cost are distinct in $V$.
+   own cost are distinct in $V$. This holds of a parse of a Document of $G$ too.
 5. *The judgments on captures.* For every capture of a rule and every
    evaluation of it, the value that $G$ gives it satisfies each judgment that
    the classifier makes on the corresponding capture of $V$ and that condition
@@ -21280,7 +21285,8 @@ cost, less what the actions of $\Omega$ charge, is at most the own cost in
 $(G^{\mathrm{nil}})^\circ$ with the same key or state, which that proof bounds by
 $A$ times that of $(V^{\mathrm{nil}})^\circ$. By Lemma 3, which holds for every
 grammar, the parse of $G$ makes at most three keyed evaluations with one key,
-and at most two growth runs, as that proof counts them. Summing gives the
+and at most two growth runs, as that proof counts them for a parse from scratch
+and for a parse of a Document. The start is evaluated once. Summing gives the
 bound of $R_G$.
 
 *The leaf rules.* A leaf rule of $G$ is one of $G^{\mathrm{nil}}$, since the
@@ -21624,8 +21630,9 @@ would up to that point, so it suffices to bound the evaluations as if each ran
 to its end. Take first those outside the evaluations of the scan-only rules, the
 covered rules and the threshold rules. By 4, each of them corresponds to an evaluation of the
 same action that $V^\circ$ makes in the own cost with the same key or state, distinct ones in one
-own cost to distinct ones, and $G$ makes at most three keyed evaluations and two growth runs
-with one key (the proof of the Cost View theorem). The proof of
+own cost to distinct ones. In a parse from scratch and in a parse of a Document, $G$ makes at most
+three keyed evaluations and two growth runs with one key (the proof of the Cost View theorem), and
+evaluates the start once. The proof of
 Lemma 6 bounds one such evaluation in $V$ by a constant times $\rho + L$ for
 each copying operation that is a scanning source in $V$, and by a constant
 times $L + 1$ otherwise; it reads the values that the operation reads only
@@ -21641,7 +21648,8 @@ the own cost. So $\rho$ in $G$ is at most $A$ times $\rho$ in $V$, and the
 evaluation in $G$ costs at most a constant times what the proof of Lemma 6
 charges to its evaluation in $V$. Summing with the multiplicity three,
 these evaluations charge at most a constant times the sum that Lemma 6 bounds
-for the parse of $V$.
+for $V^\circ$, as it does for every parse, whatever the parse answers in contexts of
+growths.
 
 An evaluation of a scan-only rule, a covered rule or a threshold rule $\rho$ calls no rule, so
 what it does is a function of its start (Lemma 5 of the Cost View proof). By
@@ -21658,6 +21666,12 @@ starts by a constant times $K (L + 1) \hat{n}$. The iterations that a Document
 parse reuses in these evaluations run no action again. So $C^{\Omega}_G$ is at most a
 constant times the bound of Lemma 6, and with 3 the bound of the theorem holds
 for $C_G$. $\square$
+
+A parse of a Document as the specification describes it keeps no threshold entry.
+What this lemma then bounds is its cost apart from the evaluations of the bodies
+of the threshold rules of $G$ that are not scan-only, those of their actions
+included, by the comparison of *Documents without the entries* after the
+[theorem](#theorem-linear-cost), which reads the grammar as written.
 
 The same argument bounds the compute units of each backend, with the factor
 $u_b$ of the [Cost View](cost-view.md#theorem-cost-view) theorem, since a
@@ -21900,9 +21914,10 @@ A parse that an error or a limit ends counts at most the units of the steps up t
 there, which the same rows bound. The lemma is read of the grammar as the
 theorem reads it. For the grammar as written the same rows hold with its own $C$ and
 its own $A$. The [Cost View](cost-view.md#theorem-cost-view) proof and Lemma 18 bound
-its $C$ in the same form, and its $A$ by a constant times $K \hat{n}$: that is the
-theorem of that proof with each operation on a value counted as one step, as the
-paragraphs after [Lemma 5](cost-view.md#lemma-5-leaf-rules) there read it.
+its $C$ in the same form, and its $A$ by a constant times $K \hat{n}$: that is claim 3
+of Lemma 18 with each operation on a value counted as one step, as the
+paragraphs after [Lemma 5](cost-view.md#lemma-5-leaf-rules) there read the theorem of that
+proof.
 
 The lemma compares no two parses. It does not show that the units of a Document parse
 are at most those of a parse of its text from scratch, which stays argued below.
