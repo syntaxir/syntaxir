@@ -152,7 +152,7 @@ func (t *vmTarget) cores(m *core.Module) *plandata.Cores {
 	prog := t.prog
 	rules := append(append([]*check.Rule(nil), prog.RuleList...), prog.Twins...)
 	c := &plandata.Cores{}
-	ct := plandata.CoreTable{Name: vmTable, M: m, Slots: true}
+	ct := plandata.CoreTable{Name: vmTable, M: m, Slots: true, Document: true}
 	u := plandata.Unit{Label: vmTable, Table: vmTable, IR: flowplan.TableOf(m, t.tableConfig()), Rules: planRules(rules)}
 	for i, r := range rules {
 		_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)

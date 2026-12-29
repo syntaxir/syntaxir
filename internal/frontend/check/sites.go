@@ -16,6 +16,9 @@ type Sites struct {
 	// sites after those, two numbers each: one for the walks that build a value and the next for
 	// those that do not.
 	Skip, Run, Scan map[*ast.Repeat]int
+	// RunConditions is the numbering Run that the program has with its run and scan sites numbered. It
+	// is Run itself unless a setting leaves out sites (Options.NoRunSites, Options.NoScanSites).
+	RunConditions map[*ast.Repeat]int
 	// NumSkip, NumRun and NumScan count them.
 	NumSkip, NumRun, NumScan int
 	// EnvFree[site] reports a skip-run or run site whose records are not keyed by the environment.

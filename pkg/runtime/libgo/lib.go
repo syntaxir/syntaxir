@@ -276,6 +276,9 @@ type Rule struct {
 	// twin when a rule of its name makes one, and a table whose rules all make no value, such as that
 	// of a recovery, has none.
 	valued *Rule
+	// Merged means the rule is the value-free twin of a merged rule (rule.merged): a Document parse
+	// calls valued in its place and leaves the value out.
+	Merged bool
 	// Splice means the rule makes no node of its own: its value is the result of its body as it is,
 	// and the captures of its body end with it. Its callers take the elements of the value.
 	Splice bool
@@ -309,6 +312,12 @@ func TraceRules(rules []*Rule) []*Rule {
 	traced := make([]*Rule, len(rules))
 	for i, r := range rules {
 		traced[i] = r.trace(&table[i])
+	}
+	// The copy of a twin is linked to the copy of its rule, which a call of the twin can evaluate.
+	for i, r := range rules {
+		if r.valued != nil {
+			traced[i].valued = traced[r.valued.Id]
+		}
 	}
 	return traced
 }

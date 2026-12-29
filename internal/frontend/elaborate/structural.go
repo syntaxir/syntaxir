@@ -27,6 +27,7 @@ func (structural) CastPos(*ast.Cast) (int, int)       { return 0, 0 }
 func (structural) SkipSite(*ast.Repeat) int           { return 0 }
 func (structural) ScanSite(*ast.Repeat) int           { return 0 }
 func (structural) RunSite(*ast.Repeat) int            { return 0 }
+func (structural) RunConditions(*ast.Repeat) bool     { return false }
 func (structural) EnvFree(int) bool                   { return false }
 func (structural) Resumable(ast.Expr) bool            { return false }
 func (structural) Positional(ast.Expr) bool           { return false }

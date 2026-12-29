@@ -247,10 +247,9 @@ var twinEntryUnits = map[int][2]uint64{20: {309, 562}, 100: {1429, 2642}}
 
 // TestDocumentTwinCallsAnsweredByRuleEntries holds the first parse of a Document of
 // codegentest.DocumentTwinEntriesGrammar, and its parse after an edit in the middle, to at most the units
-// of a parse from scratch, with the same result: the walk without values takes the record of the walk
-// with values, so the calls of the twin of lam after it are answered by the entries of lam. Without
-// that answer the first parse counts 738 units at k = 20 against 562 from scratch, and 3,618 at k = 100
-// against 2,642.
+// of a parse from scratch, with the same result: the calls of lam without its value are answered by the
+// entries of lam that the walk with values left. If they evaluated the twin of lam, the first parse would
+// count 738 units at k = 20 against 562 from scratch, and 3,618 at k = 100 against 2,642.
 func TestDocumentTwinCallsAnsweredByRuleEntries(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("built without budget controls")

@@ -46,6 +46,13 @@ calls would evaluate it with its action.
 The build of the Core IR makes these decisions (the Want of each rule and line), and every backend reads them; no
 setting changes them.
 
+A parse of a Document makes the calls of some twins as calls of their rules, without the value: those of the **merged
+rules** ([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)), whose run sites both a rule and
+its twin would walk. The build computes the set from the call graph and the repetitions that meet the conditions of a run
+site, whether or not the sites are numbered, and marks the twins (`core.Policy.Merged`). The call protocol replaces the
+twin by its rule at the start of the call, the iterative VM in the frame of the call, and the typed Go functions in the
+call of the library that they make. The parsers with Documents print a merged rule wherever they reach its twin.
+
 ## Scope
 
 All backends: the closure engine, both VMs, generated Go Node and typed Go, and TypeScript. The valued rule stays.

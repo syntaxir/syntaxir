@@ -31,6 +31,8 @@ type trule struct {
 	cyclic bool
 	// valued is, for a value-free twin (rule.twin), the rule whose twin it is (rule.valued).
 	valued *trule
+	// merged tells whether the twin is that of a merged rule (rule.merged).
+	merged bool
 	body   func(m *machine) (any, bool)
 	runs   int // the evaluations of the body
 }
@@ -274,6 +276,8 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{args[0].(*trule).valued != nil}
 	case "rule.twin":
 		return []any{args[0].(*trule).valued != nil}
+	case "rule.merged":
+		return []any{args[0].(*trule).merged}
 	case "rule.valued":
 		return []any{args[0].(*trule).valued}
 	case "rule.memo":
@@ -1021,6 +1025,50 @@ func TestTrackedPath(t *testing.T) {
 		if len(m.events) != wantEvents || !slices.Equal(stored, wantStored) || r.runs != wantRuns || m.spends != wantSpends {
 			t.Errorf("%+v: %d events, stored %v, %d evaluations and %d charges; want %d, %v, %d and %d",
 				c, len(m.events), stored, r.runs, m.spends, wantEvents, wantStored, wantRuns, wantSpends)
+		}
+	}
+}
+
+// TestMergedTwinCalls checks the calls of the value-free twin of a merged rule (rule.merged): a Document
+// parse evaluates the rule once and answers every later call, of the rule or of the twin, from the entry of
+// the rule, and the calls of the twin give no value. Other parses evaluate the twin.
+func TestMergedTwinCalls(t *testing.T) {
+	mod := Build()
+	for _, c := range []struct {
+		name     string
+		features []string
+	}{
+		{"engineCall", []string{exec.Document, exec.Missing, exec.Budget}},
+		{"tracked", []string{exec.Document, exec.Observe}},
+	} {
+		f := composition(t, mod, c.name, c.features...)
+		for _, document := range []bool{true, false} {
+			m := newMachine()
+			m.docActive, m.docMemo = document, document
+			r := &trule{id: 1, memo: true, body: func(m *machine) (any, bool) {
+				m.advance(1)
+				return "v", true
+			}}
+			twin := &trule{id: 2, memo: true, valued: r, merged: true, body: func(m *machine) (any, bool) {
+				m.advance(1)
+				return nil, true
+			}}
+			for i, called := range []*trule{twin, r, twin} {
+				var want any
+				if called == r {
+					want = "v"
+				}
+				if v, ok := callAt(t, mod, m, f, called, 2); !ok || v != want || m.pos() != 3 {
+					t.Errorf("%s, Document %v, call %d: %v %v at %d, want %v true at 3", c.name, document, i, v, ok, m.pos(), want)
+				}
+			}
+			want := [2]int{1, 1}
+			if document {
+				want = [2]int{1, 0}
+			}
+			if got := [2]int{r.runs, twin.runs}; got != want {
+				t.Errorf("%s, Document %v: the rule and the twin are evaluated %v times, want %v", c.name, document, got, want)
+			}
 		}
 	}
 }

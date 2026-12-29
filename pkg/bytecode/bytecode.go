@@ -174,6 +174,10 @@ type RuleInfo struct {
 	// not memoized unless transient and not plain may be a step rule. A rule that is not marked runs
 	// every call through the call protocol, with the same results and units.
 	Step bool
+	// Merged reports the value-free twin of a merged rule: a Document parse makes a call of it as a call
+	// of the rule whose twin it is, the first rule of its name, and leaves the value out. Only a
+	// value-free twin whose rule is in the table may be marked.
+	Merged bool
 	// Value is the shape of the value that the rule makes from the value of its body, as
 	// FlowScopeValue makes it with the start of the call, before the captures are attached; nil if
 	// the value of the body is the rule's value: a rule with an action, a splice, an Operators Rule
@@ -239,4 +243,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 62
+const ISAVersion = 63

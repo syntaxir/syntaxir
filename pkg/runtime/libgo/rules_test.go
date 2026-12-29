@@ -12,7 +12,7 @@ func TestNewRules(t *testing.T) {
 		{Name: "r0"},
 		{Name: "r1", Value: &sh, Flags: RuleMemo | RuleLeader | RuleDocMemo, Scope: 1, Vars: 2},
 		{Name: "r2", Flags: RuleNovalue | RuleSplice, Seen: 4},
-		{Name: "r3", Flags: RuleMemo, Seen: 1},
+		{Name: "r3", Flags: RuleMemo | RuleMerged, Seen: 1},
 	}
 	extras := []RuleExtra{{Id: 2, Where: "w", NodeType: "N", OpNodeType: "O"}}
 	rules := NewRules(specs, strs, extras)
@@ -32,6 +32,9 @@ func TestNewRules(t *testing.T) {
 	r = rules[2]
 	if r.Value != (Shaper{}) || r.Memo || !r.Novalue || !r.Splice || r.Seen != 3 || r.Where != "w" || r.NodeType != "N" || r.OpNodeType != "O" {
 		t.Errorf("rule 2 = %+v", r)
+	}
+	if r.Merged || !rules[3].Merged {
+		t.Errorf("merged: rule 2 %v, rule 3 %v; want only rule 3", r.Merged, rules[3].Merged)
 	}
 	if rules[3].Seen != 0 {
 		t.Errorf("a spec with Seen 1 is the first deferred rule: Seen %d", rules[3].Seen)
@@ -56,6 +59,20 @@ func TestNewTRulesLinksTwins(t *testing.T) {
 	for i, want := range []*TRule{nil, nil, tr[1], nil} {
 		if tr[i].valued != want {
 			t.Errorf("typed rule %d is linked to %v, want %v", i, tr[i].valued, want)
+		}
+	}
+}
+
+// TestTraceRulesLinksTwins checks that the traced copy of a value-free twin is marked and linked as the
+// twin is, to the traced copy of its rule: a Document parse calls that copy in place of the twin of a
+// merged rule.
+func TestTraceRulesLinksTwins(t *testing.T) {
+	rules := NewRules([]RuleSpec{{Name: "a"}, {Name: "b"}, {Name: "b", Flags: RuleNovalue | RuleMerged}}, [][]string{nil}, []RuleExtra(nil))
+	NewGrammar(0).SetRules(rules, 0)
+	traced := TraceRules(rules)
+	for i, want := range []*Rule{nil, nil, traced[1]} {
+		if traced[i].valued != want || traced[i].Merged != rules[i].Merged {
+			t.Errorf("traced rule %d is linked to %v and merged %v, want %v and %v", i, traced[i].valued, traced[i].Merged, want, rules[i].Merged)
 		}
 	}
 }

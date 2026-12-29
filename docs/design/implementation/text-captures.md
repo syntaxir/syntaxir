@@ -1,6 +1,6 @@
 # Text Captures
 
-<!-- former-mechanism M200: The specification defines text captures, whose calls evaluate the value-free twin of the rule they capture in every parse, and twins have memo entries of their own, so calling the rule there instead changes the memo entries and compute units of the parses that memoize it -->
+<!-- former-mechanism M200: The specification defines text captures, whose calls evaluate the value-free twin of the rule they capture, and twins have memo entries of their own, so calling the rule there instead changes the memo entries and compute units of the parses that memoize it -->
 
 A rule with an action reads its captures through `$x`. When it reads a capture only as `text($x)`,
 as the end tag of an XML element is read to compare it with the start tag, the node that the capture
@@ -21,13 +21,14 @@ literal, a class, `.`, an `#atomic` without a capture, a choice of those, or suc
 with `#ignorecase`. Its value is then a string node of exactly its match, whose text is the input of
 the match's range.
 
-The call of a text capture does not use the value of the call: in every parse, on every backend, it
-evaluates the twin of `a` ([Value-Free Twins](value-free-twins.md)), and the capture's value is the
-value of `a` built from the match, the string node of the match converted to the type of `a`. The
+The call of a text capture does not use the value of the call: on every backend it evaluates the twin
+of `a` ([Value-Free Twins](value-free-twins.md)), or `a` itself in a parse of a Document if `a` is a
+merged rule, and the capture's value is the value of `a` built from the match, the string node of the
+match converted to the type of `a`. The
 twin makes the calls, compute units and expectations that `a` would. Only the memo entries differ:
-the twin has entries of its own, which matters where `a` is memoized, as a Document memoizes it, and
-is the same on every backend because every backend calls the twin. The text read is the text of the
-match either way.
+the twin of a rule that is not merged has entries of its own, which matters where `a` is memoized, as
+a Document memoizes it, and is the same on every backend because every backend makes the same call.
+The text read is the text of the match either way.
 
 The front end finds the text captures and makes the twins of the rules they call. The build of the
 Core IR (the `core` package) marks each one as a text capture, whose body is the call of the twin and

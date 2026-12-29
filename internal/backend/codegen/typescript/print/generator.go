@@ -626,7 +626,8 @@ func (g *Generator) rules() {
 		}
 	}
 	// In a parser with Documents, each twin knows its rule, whose entries answer the calls of the twin
-	// that no entry of its own answers (rule.valued).
+	// that no entry of its own answers (rule.valued), and which a Document parse calls in place of the
+	// twin of a merged rule (rule.merged).
 	if g.Document {
 		rows := map[string]*common.Rule{}
 		for _, r := range all {
@@ -635,8 +636,18 @@ func (g *Generator) rules() {
 			}
 		}
 		for _, r := range all {
-			if o := rows[r.Name]; r.Novalue && o != nil && g.tableRow(r) {
+			if !r.Novalue || !g.tableRow(r) {
+				continue
+			}
+			o, merged := rows[r.Name], g.tables.Table(g.Table).IR.M.Rules[r.ID].Policy.Merged
+			if o != nil {
 				fmt.Fprintf(init, "%s.valued = %s;\n", g.ruleVar(r), g.ruleVar(o))
+			}
+			if merged {
+				if o == nil {
+					panic(fmt.Sprintf("internal error: the merged rule %s is not printed", r.Name))
+				}
+				fmt.Fprintf(init, "%s.merged = true;\n", g.ruleVar(r))
 			}
 		}
 	}

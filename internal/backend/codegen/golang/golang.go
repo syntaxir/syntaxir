@@ -333,7 +333,10 @@ func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 		}
 	}
 	add := func(table string, pr *common.Program) {
-		t := plandata.CoreTable{Name: table, M: d.module(mods, table), Typed: typedTable(table), Slots: (table == "rules" || table == "insRules") && d.Opts.Document}
+		node := table == "rules" || table == "insRules"
+		t := plandata.CoreTable{Name: table, M: d.module(mods, table), Typed: typedTable(table), Slots: node && d.Opts.Document,
+			// A Document of typed values runs the typed tables if the entry points of the start rule do.
+			Document: d.Opts.Document && (node || typedTable(table) && d.Direct[d.Start.ID])}
 		for _, r := range append(append([]*common.Rule(nil), pr.RuleList...), pr.Twins...) {
 			_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
 			t.Rules = append(t.Rules, plandata.CallRule{Leader: r.Leader, Operators: operatorsRule})

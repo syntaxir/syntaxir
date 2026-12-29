@@ -42,6 +42,13 @@ func (g *Generator) printedReach(p *Parser) *tsLive {
 		for from, to := range g.printed[table] {
 			m.Calls[from] = to
 		}
+		if g.Document && (table == "rules" || table == "insRules") {
+			// The parses of a Document call a merged rule in place of its twin (core.Policy.Merged), whose
+			// printed body does not call it.
+			for twin, rule := range g.tables.Table(table).IR.M.MergedRules() {
+				m.Calls[twin] = append(slices.Clone(m.Calls[twin]), rule)
+			}
+		}
 		m.Rules = make([]*core.Rule, len(m.Calls))
 		return m, nil
 	})
@@ -72,7 +79,7 @@ func reachFrom(parser *Parser, document bool, plain func(table string, id int) b
 				return core.EnterWrapper
 			}
 			return core.EnterSlot
-		})
+		}, document)
 	}
 	return l, nil
 }

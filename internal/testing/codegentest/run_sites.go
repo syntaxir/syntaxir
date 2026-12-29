@@ -176,14 +176,13 @@ func RunSiteCases(n int, long bool) []Case {
 	return cases
 }
 
-// DocumentTwinEntriesGrammar has a run site, the repetition of S, that V walks with values and Nn
-// without, and calls of the value-free twin of lam that only the entries of iterations answer: in a
-// Document parse every site records from the start, so the walk of Nn takes the record of the walk of
-// V, whose iterations left entries of lam and none of its twin, and Pp then calls the twin at each
-// position twice, inside a lookahead and outside it. An ordinary parse walks the site plain for Nn and
-// answers both calls from the entries of the twin that its walk left. A Document answers them from the
-// entries of lam (spec/runtime/documents.md, "Entries of twins"), and otherwise counts more units than
-// the parse from scratch. DocumentTwinEntriesText is its text with n copies of the literal of lam.
+// DocumentTwinEntriesGrammar has a run site, the repetition of S, that V walks for its values and Nn for
+// none, and calls of lam without its value, in Pp, at each position twice, inside a lookahead and
+// outside it. S and lam are merged rules (spec/runtime/parsing.md, "Evaluations of Rules"): in a
+// Document parse the entries of lam that the walk of V left answer the calls in Pp. An ordinary parse
+// walks the site plain for Nn and answers both calls from the entries of the twin of lam that its walk
+// left. A Document that evaluated the twins there would count more units than the parse from scratch.
+// DocumentTwinEntriesText is its text with n copies of the literal of lam.
 const DocumentTwinEntriesGrammar = `@start
 rule main = &lam &lam (V "!" / Nn "?" / Pp)* $$
 rule V = x:S => "v"

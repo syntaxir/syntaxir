@@ -126,6 +126,10 @@ func (r *Result) SkipSite(e *ast.Repeat) int { return r.sites.Skip[e] }
 // skip-run sites, so a site's records share the parser's tables with them.
 func (r *Result) RunSite(e *ast.Repeat) int { return r.sites.Run[e] }
 
+// RunConditions reports whether the repetition e meets the conditions of a run site, also where no run
+// or scan sites are numbered (elaborate.Program).
+func (r *Result) RunConditions(e *ast.Repeat) bool { return r.sites.RunConditions[e] != 0 }
+
 // ScanSite returns the number of the scan site e, or 0 if e is not one; the walks that build a
 // value use the next number.
 func (r *Result) ScanSite(e *ast.Repeat) int { return r.sites.Scan[e] }

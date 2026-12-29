@@ -760,7 +760,9 @@ values, and at each call the rule that the rule calls there or the twin of that
 rule.
 
 A call whose value is not used evaluates the twin of the rule it calls, if the
-rule has one, and every other call evaluates the rule. Whether the value of a
+rule has one, and every other call evaluates the rule. In a parse of a
+[Document](documents.md#reuse-model) a call of the twin of a **merged rule**
+(below) evaluates the rule instead and leaves its value out. Whether the value of a
 call is used is decided by the innermost of the following constructs that
 contain the call in its rule body:
 
@@ -844,17 +846,34 @@ Rule nor a left-recursion leader and has no `#recover`, in a grammar without
 
 The value of `a` is then a string node of exactly its match, whose text is
 the input of the match's range. The call of a text capture evaluates the twin
-of `a` in every parse, and the value of the capture is the value of `a` built
-from the match: the string node of the match, of the type of `a`. The twin
+of `a`, and the value of the capture is the value of `a` built
+from the match: the string node of the match, of the type of `a`. If `a` is a
+merged rule, a parse of a Document evaluates `a` itself there, as at every call of
+its twin, and still builds the value of the capture from the match. The twin
 makes the same calls, compute units and expectations as `a` would, so only the
 memo entries that the call uses differ, as for any call of a twin. Which of the
 two a call evaluates depends only on the constructs around the call, on the
-action of its rule or of its operand line, and on which of the two the body is
-evaluated for, and no optimization setting changes it. A rule and
+action of its rule or of its operand line, on which of the two the body is
+evaluated for and, in a parse of a Document, on whether the rule is merged, and no
+optimization setting changes it.
+
+The merged rules follow from the grammar. The *forms* of a rule are the rule
+and its twin, if it has one. A form is *reached* if it is a start rule of the
+grammar, or if the body of a reached form has a call that evaluates it, whether or
+not a parse can get to that call. A rule is *mixed* if both of its forms are
+reached and its body contains a repetition that meets the conditions of a [run
+site](#run-sites) and whose iterations have values in the rule. The merged rules
+are the least set that contains the mixed rules and every rule with both forms
+reached that the body of a merged rule calls, wherever the call stands, inside a
+lookahead, a discard, an `#atomic` or a capture too. A parse with missing-token
+insertion takes them from the twins and the repetitions of its own analysis.
+
+A rule and
 its value-free twin count as two rules, with memo entries of their own: an entry
 of one answers no call of the other, except that in a parse of a
 [Document](documents.md#reuse-model) an entry of the rule answers a call of the
-twin that no entry of the twin answers. The twin is memoized exactly when its rule
+twin that no entry of the twin answers, and that the twin of a merged rule has no
+entries there, since its calls are calls of the rule. The twin is memoized exactly when its rule
 is, as the exceptions below decide for the rule, even where the twin is called
 from fewer places. Of the evaluations of a memoized rule at a position outside
 every context of growths, only the first may leave no result in the memo,
@@ -1434,7 +1453,9 @@ Besides what a record of a skip-run site holds, it holds
   made, which holds no elements; it records the position again. A record
   without elements never replaces one with them, so a position holds a
   record without elements only until a walk with values records it, and
-  never after;
+  never after. In a parse of a Document no site of a
+  [merged rule](#evaluations-of-rules) has both kinds of walk, since only the
+  rule walks it;
 - the errors that the rest of the walk recovered: a walk that reuses the
   record recovers them again, as a memoized result does.
 

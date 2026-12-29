@@ -184,7 +184,8 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 		pr := progs[i].View
 		inserts := table == "insRules" || table == "insRecRules"
 		all := append(append([]*common.Rule(nil), pr.RuleList...), pr.Twins...)
-		ct := plandata.CoreTable{Name: table, M: mods[i], Slots: o.Document && (table == "rules" || table == "insRules")}
+		document := o.Document && (table == "rules" || table == "insRules")
+		ct := plandata.CoreTable{Name: table, M: mods[i], Slots: document, Document: document}
 		// A parser with limit controls counts logical compute units, with the exact guards
 		// (lowerdata.GuardsExact); a parser with Documents resumes the runs of its repetitions
 		// (lowerdata.Options.Resume). The tables of the insertion program, which only parses inserting

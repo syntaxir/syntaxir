@@ -159,6 +159,11 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 		}
 		return mc.callFrame(r, min, false)
 	}
+	if p.MemoAll && r.Merged {
+		f := reuse(&p.MemKept, &mc.pool.merged)
+		*f = mergedFrame{r: r.Valued, min: min}
+		return f
+	}
 	if p.Tr != nil {
 		return &traceFrame{r: r, min: min}
 	}
@@ -171,6 +176,25 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 		return mc.callFrame(r, min, false)
 	}
 	return mc.callFrame(r, min, true)
+}
+
+// mergedFrame is the call of the value-free twin of a merged rule in a Document parse: the call of the
+// rule r at the binding level min, whose value it leaves out.
+type mergedFrame struct {
+	r      *state.Rule
+	min    int
+	called bool
+}
+
+func (f *mergedFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, iresult, bool) {
+	if f.called {
+		return nil, iresult{ok: res.ok}, true
+	}
+	f.called = true
+	if mc.p.Tr != nil {
+		return &traceFrame{r: f.r, min: f.min}, iresult{}, false
+	}
+	return mc.callChild(f.r, f.min), iresult{}, false
 }
 
 // callChild returns the frame that runs a call of r (the same steps as call).
@@ -323,6 +347,7 @@ type framePool struct {
 	operatorsRules     []*operatorsRuleFrame
 	operatorsRuleCalls []*operatorsRuleCallFrame
 	flows              []*flowFrame
+	merged             []*mergedFrame
 }
 
 // reuse pops a frame from a free list, or allocates one. A new frame is charged to the memory
@@ -415,6 +440,8 @@ func (mc *ivmMachine) releaseFrame(f iframe) {
 		mc.pool.operatorsRules = append(mc.pool.operatorsRules, f)
 	case *operatorsRuleCallFrame:
 		mc.pool.operatorsRuleCalls = append(mc.pool.operatorsRuleCalls, f)
+	case *mergedFrame:
+		mc.pool.merged = append(mc.pool.merged, f)
 	}
 }
 

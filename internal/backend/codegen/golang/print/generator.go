@@ -585,6 +585,8 @@ type Generator struct {
 	// typedOnly leaves out the untyped Node family: the rule table keeps only the metadata the
 	// typed table shares.
 	typedOnly bool
+	// flats holds the flat rules of the table being generated (rules).
+	flats map[*common.Rule]*flatRule
 	// caps maps capture names to the Go variables that hold them in a flat rule of the typed
 	// library (see rule_shapes.go), instead of frame slots.
 	caps map[string]string
@@ -764,6 +766,7 @@ func (g *Generator) rules() {
 	bodies := map[*common.Rule]string{}
 	scopes := map[*common.Rule]*check.Scope{}
 	flats := map[*common.Rule]*flatRule{}
+	g.flats = flats
 	all := append(append([]*common.Rule(nil), g.Prog.RuleList...), g.Prog.Twins...)
 	g.plan, g.table = nil, nil
 	if g.Exec != nil {
@@ -911,6 +914,9 @@ func (g *Generator) rules() {
 			}
 			if g.FreshFrame(r) {
 				flags = append(flags, "RuleFreshFrame")
+			}
+			if g.Document && g.Core().Rules[r.ID].Policy.Merged {
+				flags = append(flags, "RuleMerged")
 			}
 			flagsLit := "0"
 			if len(flags) > 0 {
@@ -1229,7 +1235,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			}
 			ds := g.ruleFunc("ds", r.ID)
 			// DocumentCall counts the unit of the call that it makes.
-			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n%[5]s return %[4]s(p)\n}\n", name, g.Table, r.ID, ds, g.callUnit("p", r))
+			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n%s%s return %s(p)\n}\n", name, g.typedDocumentCall(r), g.callUnit("p", r), ds)
 			plain(ds, false)
 			return
 		}
@@ -1246,17 +1252,14 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	// only in the rollback to the start on failure, which the callers of the invocation repeat
 	// harmlessly, so one body serves both. A Document records the exact end of the input the body
 	// examined, which does not depend on the position a failed invocation leaves.
-	merged := d != nil && ncaps == 0
-	iname := g.ruleFunc("i", r.ID)
-	if merged {
-		iname = g.ruleFunc("v", r.ID)
-	}
+	oneBody := d != nil && ncaps == 0
+	iname := g.typedInvocation(r)
 	// The calls below name the row of the typed table (trules or insTrules), also in the traced pass:
 	// they read only its analysis (Seen, Id, Memo, Scope), which the traced copy shares, and run the
 	// body they are passed. Only the general call runs a row's body, and the early return above keeps
 	// Leaders and Operators Rules on it.
 	if g.directTypedDocument {
-		fmt.Fprintf(m, " if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n", g.Table, r.ID, iname)
+		m.WriteString(g.typedDocumentCall(r))
 	}
 	// The call charges its unit and, for a rule that a parse from scratch memoizes, the values of
 	// its key, whether or not its memoization is deferred (budget.chargeKey). Only parses in the
@@ -1282,7 +1285,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		fmt.Fprintf(m, "\t%s := %s\n\tv, ok := %s(p)\n\tif !ok {\n\t\t%s\n\t}\n\treturn v, ok\n}\n\n", g.saveRec(""), g.saveRecValues(""), g.ruleFunc("i", r.ID), g.restoreRec("start", "rec"))
 	}
 	// i<id>: the invocation (also used by the memo).
-	if merged {
+	if oneBody {
 		return // v<id>
 	}
 	if d != nil {
@@ -1301,6 +1304,32 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	fmt.Fprintf(m, "\tv, ok := %s(p, 0)\n%s\tp.Frame, p.Cut = prevFrame, prevCut\n\tp.DropTrail(trail)\n\tif ok {\n", body, leaveRec(r))
 	finish("f")
 	m.WriteString("\t}\n\tp.Env = prevEnv\n\tp.FreeFrame(f)\n\treturn v, ok\n}\n\n")
+}
+
+// typedInvocation names the function that invokes the typed rule r, neither a leader nor an Operators
+// Rule, which typedCall prints: ds<id> for a rule that is plain, which only a parser of Documents has,
+// v<id> for a flat rule without captures, whose plain method serves as its invocation, and i<id>
+// otherwise.
+func (g *Generator) typedInvocation(r *common.Rule) string {
+	switch {
+	case g.Plain(r):
+		return g.ruleFunc("ds", r.ID)
+	case g.flats[r] != nil && len(r.Scope.Names) == 0:
+		return g.ruleFunc("v", r.ID)
+	}
+	return g.ruleFunc("i", r.ID)
+}
+
+// typedDocumentCall returns the statement that makes a call of the typed rule r in a parse of a
+// Document: the call of the library with the invocation of the rule. In place of the value-free twin of a
+// merged rule (core.Policy.Merged), it calls the rule and leaves the value out.
+func (g *Generator) typedDocumentCall(r *common.Rule) string {
+	if !g.Core().Rules[r.ID].Policy.Merged {
+		return fmt.Sprintf(" if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n", g.Table, r.ID, g.typedInvocation(r))
+	}
+	of := g.RuleOf(g.Core().MergedRules()[r.ID])
+	g.checkCall(of, g.callWrapper(g.Table, of))
+	return fmt.Sprintf(" if p.TypedDocument != nil {\n _, ok := p.DocumentCall(%s[%d], 0, %s)\n return nil, ok\n }\n", g.Table, of.ID, g.typedInvocation(of))
 }
 
 // streamRuleVar names the copy of the start rule that ParseStream runs in the rule table table, or

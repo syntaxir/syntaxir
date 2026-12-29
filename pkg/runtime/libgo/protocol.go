@@ -30,7 +30,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol84 is declared because the library implements protocol version 84. Version 84 takes the
+// Protocol85 is declared because the library implements protocol version 85. Version 85 adds RuleMerged,
+// with which the rule table of a parser of Documents marks the value-free twins of its merged rules: a
+// Document parse calls the rule of such a twin in its place, and the generated typed code makes that
+// call itself. The records of a walk depend on it, so code of an earlier version does not fit.
+// Version 84 takes the
 // elements that a resumed repetition of a Document parse reuses by spans: generated code of a Node
 // parse calls ResumeTake, which returns how many elements the run took, in place of ResumeNext, which
 // handed out their values one at a time, and builds the list of a resumed repetition with ResumeList,
@@ -155,7 +159,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol84 = 84
+const Protocol85 = 85
 
 // The node representation of protocol version 84, which value/impl must serve.
 const _ = valueimpl.Protocol84

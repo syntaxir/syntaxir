@@ -1035,6 +1035,8 @@ var tsTarget = &Target{
 			return a[0] + ".novalue"
 		case "rule.twin":
 			return "(" + a[0] + ".valued !== null)"
+		case "rule.merged":
+			return a[0] + ".merged"
 		case "rule.valued":
 			return a[0] + ".valued!"
 		case "rule.body":

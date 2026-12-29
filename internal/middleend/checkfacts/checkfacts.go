@@ -82,13 +82,19 @@ func (Source) Sites(am *pass.AnalysisManager[*core.Module], m *core.Module, prog
 	for i, r := range prog.RuleList {
 		rules[i] = corepass.SiteRule{LeftRec: r.Leader || r.Member, Vars: r.Vars, Declared: desugar.DeclaredBeyondScan(r.Def)}
 	}
-	s := corepass.ComputeSites(m, rules, corepass.SiteSwitches{NoRunSites: prog.Opts.NoRunSites, NoScanSites: prog.Opts.NoScanSites}, control)
+	off := corepass.SiteSwitches{NoRunSites: prog.Opts.NoRunSites, NoScanSites: prog.Opts.NoScanSites}
+	s := corepass.ComputeSites(m, rules, off, control)
 	key := func(in map[*core.Repeat]int) map[*ast.Repeat]int {
 		out := make(map[*ast.Repeat]int, len(in))
 		for n, site := range in {
 			out[m.Origin.Of(n).(*ast.Repeat)] = site
 		}
 		return out
+	}
+	run := key(s.Run)
+	conditions := run
+	if off != (corepass.SiteSwitches{}) {
+		conditions = key(corepass.ComputeSites(m, rules, corepass.SiteSwitches{}, control).Run)
 	}
 	seeded := map[*ast.Repeat]bool{}
 	for n := range corepass.FactsOf(am, m).SeededRepeats() {
@@ -98,6 +104,6 @@ func (Source) Sites(am *pass.AnalysisManager[*core.Module], m *core.Module, prog
 	if len(runKeys) == 0 {
 		runKeys = nil
 	}
-	return check.Sites{Skip: key(s.Skip), Run: key(s.Run), Scan: key(s.Scan),
+	return check.Sites{Skip: key(s.Skip), Run: run, Scan: key(s.Scan), RunConditions: conditions,
 		NumSkip: s.NumSkip, NumRun: s.NumRun, NumScan: s.NumScan, EnvFree: s.EnvFreeSites(), RunKeys: runKeys, Seeded: seeded}
 }

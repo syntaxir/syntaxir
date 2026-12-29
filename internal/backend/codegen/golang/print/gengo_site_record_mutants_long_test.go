@@ -15,6 +15,12 @@ var (
 	goSiteRecordsRun      = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentSiteRecordsAgreeWithEngine", ""}
 	goTypedSiteRecordsRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedTypedDocumentSiteRecords", ""}
 	engineShortWalksRun   = engineObservationRun{"./internal/runtime/document", "TestDocumentShortWalks", ""}
+	engineMergedRulesRun  = engineObservationRun{"./internal/runtime/document", "TestDocumentMergedRules", ""}
+	mergedSetRun          = engineObservationRun{"./internal/frontend/elaborate", "TestMergedRules", ""}
+	goMergedRulesRun      = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentMergedRulesAgreeWithEngine", ""}
+	goTypedTwinCallsRun   = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedTypedDocumentTwinCalls", ""}
+	goTraceRulesRun       = engineObservationRun{"./pkg/runtime/libgo", "TestTraceRulesLinksTwins", ""}
+	tsMergedRulesRun      = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestTSDocumentMergedRulesAgreeWithEngine", ""}
 	tsSiteRecordsRun      = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestTSDocumentSiteRecordsAgreeWithEngine", ""}
 )
 
@@ -103,10 +109,42 @@ var siteRecordMutants = []engineObservationMutant{
 	{name: "typescript short repetitions leave no record of their start", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
 		Old: "if (r.count < r.min && r.count >= SCAN_HOT_SPAN &&", New: "if (false &&"},
 		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
+
+	{name: "no rule is merged because a merged rule calls it", edit: mutanttest.Edit{File: "internal/frontend/elaborate/merged.go",
+		Old: `			merge(rule[to])`, New: `			_ = rule[to]`},
+		runs: []engineObservationRun{expecting(mergedSetRun, "merged [")}},
+	{name: "no repetition makes a rule mixed", edit: mutanttest.Edit{File: "internal/frontend/elaborate/build.go",
+		Old: `(build || field != "") && b.prog.RunConditions(e)`, New: `false && b.prog.RunConditions(e)`},
+		runs: []engineObservationRun{expecting(mergedSetRun, "merged [")}},
+	{name: "the settings of the sites change the merged rules", edit: mutanttest.Edit{File: "internal/middleend/checkfacts/checkfacts.go",
+		Old: `	if off != (corepass.SiteSwitches{}) {`, New: `	if false {`},
+		runs: []engineObservationRun{expecting(mergedSetRun, "NoRunSites true")}},
+	{name: "the closure backend evaluates the twins of merged rules", edit: mutanttest.Edit{File: "internal/backend/closure/build.go",
+		Old: `r.Merged = cr.Policy.Merged`, New: `r.Merged = false`},
+		runs: []engineObservationRun{expecting(engineMergedRulesRun, "more than the")}},
+	{name: "the bytecode backends evaluate the twins of merged rules", edit: mutanttest.Edit{File: "internal/backend/vmlower/compile.go",
+		Old: `Merged: c.core.Rules[r.ID].Policy.Merged,`, New: `Merged: false,`},
+		runs: []engineObservationRun{expecting(engineMergedRulesRun, "more than the")}},
+	{name: "the iterative machine evaluates the twins of merged rules", edit: mutanttest.Edit{File: "internal/runtime/vm/ivm.go",
+		Old: `if p.MemoAll && r.Merged {`, New: `if false {`},
+		runs: []engineObservationRun{expecting(engineMergedRulesRun, "round ")}},
+	{name: "generated Go parsers evaluate the twins of merged rules", edit: mutanttest.Edit{File: "internal/backend/codegen/golang/print/generator.go",
+		Old: `if g.Document && g.Core().Rules[r.ID].Policy.Merged {`, New: `if false {`},
+		runs: []engineObservationRun{expecting(goMergedRulesRun, "FAIL")}},
+	{name: "generated typed Go parsers evaluate the twins of merged rules", edit: mutanttest.Edit{File: "internal/backend/codegen/golang/print/generator.go",
+		Old: `if !g.Core().Rules[r.ID].Policy.Merged {`, New: `if true {`},
+		runs: []engineObservationRun{expecting(goTypedTwinCallsRun, "units, success")}},
+	{name: "the traced copies of twins are linked to the rules", edit: mutanttest.Edit{File: "pkg/runtime/libgo/lib.go",
+		Old: `			traced[i].valued = traced[r.valued.Id]`, New: `			_ = i`},
+		runs: []engineObservationRun{expecting(goTraceRulesRun, "is linked to")}},
+	{name: "TypeScript parsers evaluate the twins of merged rules", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/print/exec_lib.go",
+		Old: `return a[0] + ".merged"`, New: `return "false"`},
+		runs: []engineObservationRun{expecting(tsMergedRulesRun, "Document parses")}},
 }
 
 // TestSiteRecordMutants is the proof that the tests of codegentest.SiteRecordCases hold what a Document
-// run takes from site records on every backend: each mutant fails the test of its backend.
+// run takes from site records on every backend, and those of codegentest.MergedRuleCases which calls
+// evaluate the rule in place of its twin: each mutant fails the test of its backend.
 func TestSiteRecordMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()

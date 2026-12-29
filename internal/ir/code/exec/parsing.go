@@ -150,6 +150,7 @@ time: for it the operation reports false and clears the mark that says so.`})
 		{"rule.cyclic", "Reports whether the rule is on a cycle of the call graph, so that a parse that counts compute units checks them at the entry of each call of the rule."},
 		{"rule.novalue", "Reports whether the rule makes no value: its calls return the null value."},
 		{"rule.twin", "Reports whether the rule is the value-free twin of a rule of the parser's rule table (rule.valued). A table whose rules all make no value, such as that of a recovery, has no twins, and a twin whose rule no parse enters has no rule in the table."},
+		{"rule.merged", "Reports whether the rule is the value-free twin of a merged rule (spec/runtime/parsing.md#evaluations-of-rules), so that a Document parse makes the call of its rule (rule.valued) in its place; never for a rule that is no twin of a rule of the table (rule.twin)."},
 		{"rule.freshFrame", "Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots."},
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool}, Contract: a.doc})

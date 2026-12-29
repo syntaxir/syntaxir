@@ -20,18 +20,19 @@ var twinLink = regexp.MustCompile(`(?m)^\S+\.valued = \S+;\n`)
 
 // TestTSDocumentTwinCallsAnsweredByRuleEntries checks that the first parse of a Document of the
 // TypeScript library answers the calls of a value-free twin that no entry of the twin answers by the
-// entries of its rule, as the engine's Document does (TestDocumentTwinCallsAnsweredByRuleEntries), and
-// so counts the engine's compute units, which are at most those of a parse from scratch. As a negative
+// entries of its rule, as the engine's Document does (TestDocumentMergedRules), and
+// so counts the engine's compute units. No rule of the grammar is merged, so that only these entries
+// answer the calls. As a negative
 // control, the parser whose twins are not linked to their rules must count other units.
 func TestTSDocumentTwinCallsAnsweredByRuleEntries(t *testing.T) {
 	node := tooltest.RequireNode(t)
-	src := codegentest.DocumentTwinEntriesGrammar
+	src := strings.ReplaceAll(codegentest.UnmergedTwinGrammar, "LIT", "abcdefghij")
 	g, err := parseTest(src)
 	if err != nil {
 		t.Fatal(err)
 	}
 	prog := mustCompile(t, src)
-	inputs := []string{codegentest.DocumentTwinEntriesText(20), codegentest.DocumentTwinEntriesText(100)}
+	inputs := []string{strings.Repeat("abcdefghij?;", 2), strings.Repeat("abcdefghij?;", 10)}
 	var want []string
 	for _, in := range inputs {
 		d, err := prog.NewDocumentWith("main", in, engine.ParseOptions{})
@@ -73,8 +74,8 @@ func TestTSDocumentTwinCallsAnsweredByRuleEntries(t *testing.T) {
 	}
 	t.Logf("units: %s", w)
 	if got := run(func(src string) string {
-		if !twinLink.MatchString(src) {
-			t.Fatal("the parser links no twin to its rule")
+		if !twinLink.MatchString(src) || strings.Contains(src, ".merged = true;") {
+			t.Fatal("the parser links no twin to its rule, or marks one as that of a merged rule")
 		}
 		return twinLink.ReplaceAllString(src, "")
 	}); got == w {
@@ -92,4 +93,24 @@ func TestTSDocumentTwinCallsAgreeWithEngine(t *testing.T) {
 		edits[i] = contextEdit(e)
 	}
 	tsDocumentParsesAgree(t, node, codegentest.DocumentTwinEntriesGrammar, codegentest.DocumentTwinEntriesText(20), edits)
+}
+
+// TestTSDocumentMergedRulesAgreeWithEngine holds TypeScript Documents that evaluate rules with and without
+// their values to the engine's Documents, first and after each round of edits
+// (codegentest.MergedRuleCases). The engine holds the cases to the results and the units of the parse
+// from scratch.
+func TestTSDocumentMergedRulesAgreeWithEngine(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, c := range codegentest.MergedRuleCases() {
+		t.Run(c.Name, func(t *testing.T) {
+			rounds := make([][]contextEdit, len(c.Rounds))
+			for i, r := range c.Rounds {
+				for _, e := range r {
+					rounds[i] = append(rounds[i], contextEdit(e))
+				}
+			}
+			tsDocumentRoundsAgree(t, node, c.Grammar, c.Text, rounds)
+		})
+	}
 }

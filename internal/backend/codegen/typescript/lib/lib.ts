@@ -1273,6 +1273,9 @@ export interface Rule {
   // (rule.twin, rule.valued), or null otherwise, as where the parser has no such rule because no
   // parse enters it.
   valued: Rule | null;
+  // merged tells that the rule is the value-free twin of a merged rule (rule.merged): a Document parse
+  // calls valued in its place and leaves the value out.
+  merged: boolean;
   // splice means the rule makes no node of its own: its value is the result of its body as it is,
   // and the captures of its body end with it. Its callers take the elements of the value.
   splice: boolean;
@@ -1355,6 +1358,7 @@ export function mkRule(
     operatorsRule: null,
     novalue,
     valued: null,
+    merged: false,
     splice: false,
     where: "",
     vars,

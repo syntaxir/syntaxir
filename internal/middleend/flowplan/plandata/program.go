@@ -39,6 +39,9 @@ type CoreTable struct {
 	// Slots says that every call enters the slot of its rule, as the Node table of a parser with a
 	// Document does, whose slots memoize every rule.
 	Slots bool
+	// Document says that the parses of a Document run the table, which call a merged rule in place of
+	// its value-free twin (core.Policy.Merged).
+	Document bool
 }
 
 // Cores is what the planning of a program takes: the rule tables of the program and the entry points,
@@ -110,7 +113,7 @@ func (p *Program) Reached(roots []Entry) map[Entry]bool {
 				return core.EnterWrapper
 			}
 			return core.EnterSlot
-		})
+		}, t.Document)
 		for id, e := range entries {
 			if e&core.EnterSlot != 0 {
 				reach[Entry{Table: t.Name, ID: id}] = true

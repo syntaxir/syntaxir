@@ -9,7 +9,7 @@ import (
 // Verify checks the invariants of an analyzed module and returns the first violation found:
 //
 //   - every rule has its index as ID and a body; start rules, calls and Nests name rules; a
-//     twin is value-free;
+//     twin is value-free, and only a twin has Policy.Merged;
 //   - a rule on a cycle of calls has Policy.Rec;
 //   - the call graph (Calls, SCC, Cyclic) is that of the rules' bodies, and a Nest of rule r
 //     occurs only in rules outside r's component of the call graph and only inside Nests of
@@ -37,6 +37,12 @@ import (
 //     derives.
 func Verify(m *Module) error {
 	v := &verifier{m: m, classes: map[*Class]bool{}}
+	twins := make(map[*Rule]bool)
+	for _, r := range m.Rules {
+		if r != nil && r.Twin != nil {
+			twins[r.Twin] = true
+		}
+	}
 	for _, c := range m.Classes {
 		if v.classes[c] {
 			return fmt.Errorf("class %s interned twice", ClassString(c))
@@ -59,6 +65,9 @@ func Verify(m *Module) error {
 		}
 		if r.Twin != nil && (!r.Twin.Policy.NoValue || r.Twin.Want) {
 			return fmt.Errorf("rule %s: twin %s is not value-free", r.Name, r.Twin.Name)
+		}
+		if r.Policy.Merged && !twins[r] {
+			return fmt.Errorf("rule %s: merged, but not the twin of a rule", r.Name)
 		}
 		if r.Finish.Kind == FinishAction && r.Finish.Action == nil {
 			return fmt.Errorf("rule %s: action finish without action", r.Name)

@@ -15,8 +15,9 @@ type BelowMinimumCase struct {
 	// that taking the record as one of enough iterations changes the result. Empty reports that in some
 	// parse only the last iteration of a record, which matched the empty string, reaches the minimum.
 	Short, Empty bool
-	// Both reports that in the first parse a walk that builds values reaches a position that a walk
-	// without values recorded, whose record it does not take, so that both evaluate the element there.
+	// Both reports that in a parse of Text without a Document, walks with values and walks without them
+	// evaluate the element at one position of a site that keeps records. In a parse of a Document none do,
+	// since the rule of such a site is merged ("Evaluations of Rules" in spec/runtime/parsing.md).
 	Both bool
 }
 
@@ -158,16 +159,16 @@ rule main = ("a" y "!" / y "?" / [ac?])* !.
 rule y = ("b" #recover(skip=([a] X)#repeat(3,))) "c"
 rule X = ""`
 
-// valueFreeFirst walks the site of L without values from the second element, for F, whose action uses
-// none, and then with values from the first. The second walk takes no record of the first, below its
-// minimum too: a walk that took a rest without values would hold fewer values than iterations.
+// valueFreeFirst walks the site of L from the second element for F, whose action uses no value, and then
+// from the first for its values. L is a merged rule, so both walks have values, and the second takes the
+// record of the first, below its minimum too.
 const valueFreeFirst = `@start
 rule main = ("x" F "!" / L "?")* !.
 rule F = L => 1
 rule L = ("x" / "ab")#repeat(3,)`
 
-// valueFreeFirstCases returns the Documents of valueFreeFirst with n elements "x". The walk with values
-// has fewer than its minimum of 3 at n = 2, and the one without values up to n = 3. The first parse
+// valueFreeFirstCases returns the Documents of valueFreeFirst with n elements "x". The walk from the first
+// has fewer than its minimum of 3 at n = 2, and the one from the second up to n = 3. The first parse
 // fails, as the text has not the end that the second alternative needs; the edits add it, and add and
 // take away an element.
 func valueFreeFirstCases() []BelowMinimumCase {
@@ -178,8 +179,12 @@ func valueFreeFirstCases() []BelowMinimumCase {
 				{{Start: n, End: n, Text: "?"}},
 				{{Start: 0, End: 0, Text: "x"}},
 				{{Start: 1, End: 2}},
-			}, Both: true})
+			}, Short: n == 2})
 	}
+	// With the third alternative the two walks begin at every element, so that the site keeps records in
+	// other parses than those of a Document too, where the walks above, two in all, turn no site hot in time.
+	cs = append(cs, BelowMinimumCase{Name: "value-free first/stepped", Grammar: strings.Replace(valueFreeFirst, `L "?")*`, `L "?" / "x")*`, 1),
+		Text: strings.Repeat("x", 12), Rounds: [][]DocumentEdit{{{Start: 0, End: 0, Text: "x"}}, {{Start: 5, End: 7}}}, Both: true})
 	return cs
 }
 

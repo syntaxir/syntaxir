@@ -24,6 +24,8 @@ type RuleSpec struct {
 	// TwinOf is, for a value-free twin, one more than the index of the rule whose twin it is
 	// (rule.novalue, rule.twin, rule.valued), and 0 for any other rule.
 	TwinOf int64
+	// Merged, for a value-free twin, says that its rule is merged (rule.merged).
+	Merged bool
 	// Captures is the number of the rule's capture names; a rule without any is plain.
 	Captures int64
 	// Body is the script of the body: its k-th evaluation in the parse does Body[k], or the last of
@@ -147,6 +149,8 @@ func (m *Model) callRule(o *code.Op, args []any) ([]any, bool) {
 		return flag(func(s RuleSpec) bool { return s.TwinOf != 0 })
 	case "rule.twin":
 		return flag(func(s RuleSpec) bool { return s.TwinOf != 0 })
+	case "rule.merged":
+		return flag(func(s RuleSpec) bool { return s.Merged })
 	case "rule.valued":
 		s := m.spec(args[0].(RuleRef).Index)
 		if s.TwinOf == 0 {

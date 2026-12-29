@@ -135,6 +135,7 @@ func coreModule(prog Program, origin, project bool, control *cancel.Control, dec
 		b.origin = map[core.Node]ast.Expr{}
 		b.actionExprOrigin = map[core.ActionExpr]ast.ActionExpr{}
 	}
+	b.mixed = make([]bool, len(all))
 	b.noProject = !project
 	b.m.Control = control
 	if b.chk != nil {
@@ -179,6 +180,7 @@ func coreModule(prog Program, origin, project bool, control *cancel.Control, dec
 		}
 	}
 	core.CallGraph(b.m)
+	markMerged(b.m, b.mixed)
 	core.Number(b.m)
 	core.MarkElementWise(b.m)
 	if b.origin != nil {
@@ -232,6 +234,9 @@ type coreBuilder struct {
 	looks int
 	// resumes is the number of resumable repetitions built (core.Repeat.Resume).
 	resumes int
+	// mixed reports, by the ID of a rule, whether its body has a repetition that meets the conditions of
+	// a run site and whose iterations have values (markMerged).
+	mixed []bool
 	// scoped is the number of the repetitions of the current rule with a scope of its own built so
 	// far, which numbers their sites (ScopeSite).
 	scoped int
@@ -887,6 +892,9 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 	if !stream {
 		n.Run = b.prog.RunSite(e)
 		n.RunEnvFree = n.Run != 0 && b.prog.EnvFree(n.Run)
+		if (build || field != "") && b.prog.RunConditions(e) {
+			b.mixed[b.cur.ID] = true
+		}
 	}
 	// A skip-run site is never resumed, nor is a value-free repetition of one character outside a
 	// stream, which matches as a scan. A projected repetition is resumed as the repetition it was

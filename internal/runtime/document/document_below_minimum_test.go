@@ -73,7 +73,7 @@ func TestDocumentTakesRecordsBelowTheMinimum(t *testing.T) {
 						t.Errorf("round %d: the Document counts %d units, more than the %d of a parse from scratch", round, units, fresh)
 					}
 				})
-				if !c.Both && stats.WalkHits.Load() == 0 {
+				if stats.WalkHits.Load() == 0 {
 					t.Error("no walk takes a record, so the case does not reach the records")
 				}
 				for _, m := range []struct {
@@ -136,13 +136,13 @@ rule E = (I "a")+
 rule I = ("b" X)#repeat(1,)
 rule X = ""`
 
-// TestDocumentEvaluatesASlotOnceForEachKindOfWalk holds each parse of a Document to at most one
-// evaluation of the element of a site at a slot by walks without values and one by walks with values,
-// besides the iteration that ends a walk: the step of the bound of a parse of a Document by the parse
-// from scratch that rests on lookups before the minimum. In the cases where a walk with values reaches a
-// record without them, both kinds evaluate a slot. A mutant whose walks turn to recording late, as those
-// of an ordinary parse, evaluates a slot again.
-func TestDocumentEvaluatesASlotOnceForEachKindOfWalk(t *testing.T) {
+// TestDocumentEvaluatesASlotOnce holds each parse of a Document to at most one evaluation of the element
+// of a site at a slot, besides the iteration that ends a walk: the step of the bound of a parse of a
+// Document by the parse from scratch that rests on lookups before the minimum. A slot is not evaluated by
+// a walk with values and by one without: the rule of a site that both kinds would walk is merged
+// ("Evaluations of Rules" in spec/runtime/parsing.md), so that all its walks have values. A mutant whose
+// walks turn to recording late, as those of an ordinary parse, evaluates a slot again.
+func TestDocumentEvaluatesASlotOnce(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("built without budget controls")
 	}
@@ -161,16 +161,14 @@ func TestDocumentEvaluatesASlotOnceForEachKindOfWalk(t *testing.T) {
 					if round == 0 && len(visits) == 0 {
 						t.Error("the first parse evaluates no iteration of a site that it records")
 					}
-					both := false
 					for k, n := range visits {
 						if n > 1 {
 							t.Errorf("round %d: %d evaluations at the slot %+v, want at most 1", round, n, k)
 						}
 						k.Build = !k.Build
-						both = both || visits[k] > 0
-					}
-					if round == 0 && c.Both && !both {
-						t.Error("no walk with values evaluates a slot that a walk without values recorded")
+						if visits[k] > 0 {
+							t.Errorf("round %d: walks with values and without evaluate the slot %+v", round, k)
+						}
 					}
 				})
 			})

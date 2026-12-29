@@ -178,6 +178,9 @@ type Policy struct {
 	Splice bool
 	// NoValue reports a value-free twin.
 	NoValue bool
+	// Merged reports the value-free twin of a merged rule (spec/runtime/parsing.md, Evaluations of
+	// Rules): a Document parse makes a call of it as a call of its rule and leaves the value out.
+	Merged bool
 	// Seen is the rule's index among the rules memoized from their second call, or -1.
 	Seen int
 	// Vars are the variables the rule or its callees read.

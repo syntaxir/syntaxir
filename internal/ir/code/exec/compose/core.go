@@ -780,6 +780,10 @@ dependencies send it, and restores the state from before the call.`
 				work = docWork
 			} else {
 				b.If(C("doc.active"), func(b *Builder) {
+					b.If(C("rule.merged", r), func(b *Builder) {
+						b.SetN(pair, C("engineCallDoc", C("rule.valued", r), L("min")))
+						b.Return(Null(value), L("ok"))
+					})
 					b.SetN(pair, C("engineCallDoc", r, L("min")))
 					ret(b)
 				})
@@ -816,7 +820,8 @@ dependencies send it, and restores the state from before the call.`
 	engineCall.Doc = `engineCall calls rule r at binding level min in the engine: unmemoized while its
 memoization is deferred, and otherwise between the begin and the end of the split call protocol,
 growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
-engineCallDoc instead, which is decided by one test of a field that the parse sets once.`
+engineCallDoc instead, which is decided by one test of a field that the parse sets once; in place of
+the value-free twin of a merged rule it calls the rule and leaves its value out.`
 	engineCallDoc.Doc = `engineCallDoc is engineCall for a parse that reads a Document. What a parse from scratch does not do is
 Document work and no Compute limit counts it: the memo
 protocol (its deferral, the begin and the end of the call) of a rule that a parse from scratch does
@@ -834,11 +839,18 @@ not memoize.`
 parse, and otherwise the unmemoized call while the rule's memoization is deferred and the memoized
 call after.`
 	trackedCall := m.AddFunc("tracked", []Param{P("r", rule), P("min", TInt)}, result, []string{exec.Document, exec.Observe}, func(b *Builder) {
+		b.If(And(F(exec.Document), And(C("doc.active"), C("rule.merged", r))), func(b *Builder) {
+			locals(b)
+			b.SetN(pair, C("tracked", C("rule.valued", r), L("min")))
+			b.Set("v", Null(value))
+			b.Return(L("v"), L("ok"))
+		})
 		b.If(And(F(exec.Observe), C("obs.active")), func(b *Builder) { ret2(b, C("observed", r, L("min"))) })
 		ret2(b, C("body", r, L("min")))
 	})
 	trackedCall.Doc = `tracked is a rule call in an observed or Document parse: the observed call in an observed parse,
-and otherwise the call without observation.`
+and otherwise the call without observation. In place of the value-free twin of a merged rule, a Document
+parse calls the rule and leaves its value out.`
 
 	// The stream compositions: delivery and commitment.
 	streamCommit := m.AddFunc("streamCommit", []Param{P("pos", TInt)}, nil, []string{exec.Stream}, func(b *Builder) {

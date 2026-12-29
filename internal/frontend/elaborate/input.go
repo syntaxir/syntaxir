@@ -24,6 +24,9 @@ type Program interface {
 	ScanSite(e *ast.Repeat) int
 	// RunSite returns the number of the run site of the repetition (core.Repeat.Run).
 	RunSite(e *ast.Repeat) int
+	// RunConditions reports whether the repetition meets the conditions of a run site, also where the
+	// compiler numbers no run or scan sites.
+	RunConditions(e *ast.Repeat) bool
 	// EnvFree reports whether the skip-run or run site is free of the environment
 	// (core.Repeat.RunEnvFree).
 	EnvFree(site int) bool

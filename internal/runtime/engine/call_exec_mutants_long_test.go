@@ -112,7 +112,7 @@ func TestBelowMinimumMutantsFail(t *testing.T) {
 	runPrintedMutants(t, "internal/backend/closure/builder.go", []printedMutant{
 		{"a Document's walk of a skip run looks up no slot before its minimum",
 			[]printedEdit{{skip, "\t\t\tif count >= min && p.SkipHit() {"}},
-			"^TestDocumentEvaluatesASlotOnceForEachKindOfWalk$", []string{doc}},
+			"^TestDocumentEvaluatesASlotOnce$", []string{doc}},
 		{"a walk of a skip run that takes a record does not count its iterations",
 			[]printedEdit{{skip + "\n\t\t\t\tcount += p.SkipTaken()", skip}},
 			"^TestDocumentTakesRecordsBelowTheMinimum$", []string{doc}},

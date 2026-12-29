@@ -512,6 +512,8 @@ func engineTarget() *print.Target {
 			return a[0] + ".Novalue"
 		case "rule.twin":
 			return a[0] + ".Valued != nil"
+		case "rule.merged":
+			return a[0] + ".Merged"
 		case "rule.valued":
 			return a[0] + ".Valued"
 		case "rule.id":

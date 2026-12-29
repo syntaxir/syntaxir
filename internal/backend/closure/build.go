@@ -59,6 +59,7 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 		*state.StaticRuleOf(r) = *sr
 		// The frame of the rule's captures has the slots of its Core IR scope.
 		state.StaticRuleOf(r).Scope = scopeOf(cr.Scope, cr.FreshFrame)
+		r.Merged = cr.Policy.Merged
 		r.InitVals = prog.Vars.ValuesOf(sr.Vars)
 		r.VarSlots = prog.Vars.Slots(sr.Vars)
 		if sr.NodeType != "" {

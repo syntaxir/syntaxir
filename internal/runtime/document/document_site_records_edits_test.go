@@ -104,8 +104,13 @@ func TestDocumentSiteRecordsAfterEdits(t *testing.T) {
 						t.Fatalf("%s: %s", step, diff)
 					}
 				}
-				if m := c.Takes.Missing(stats.WalkHits.Load(), stats.ValueFreeHits.Load(), stats.RunTakes.Load(), stats.ScanTakes.Load()); m != "" {
+				if m := c.Takes.Missing(stats.WalkHits.Load(), stats.RunTakes.Load(), stats.ScanTakes.Load()); m != "" {
 					t.Errorf("the parses made no %s take from a site record", m)
+				}
+				// A site whose iterations have values for some walks and none for others is one of a merged rule,
+				// whose walks all have values in a Document parse.
+				if n := stats.ValueFreeHits.Load(); n != 0 {
+					t.Errorf("%d walks without values took records of walks with values", n)
 				}
 			})
 		}

@@ -21,21 +21,25 @@ type SiteRecordCase struct {
 }
 
 // SiteRecordTakes names the kinds of takes from site records that a SiteRecordCase makes: walks of run
-// sites that take the rest from a record (Walk), walks without values among them that take the record
-// of a walk with values (ValueFree), elements that Document runs take from the records of run sites
-// (Run) and of scan sites (Scan). The engine counts each (state.HotStats).
+// sites that take the rest from a record (Walk), elements that Document runs take from the records of
+// run sites (Run) and of scan sites (Scan). The engine counts each (state.HotStats).
+//
+// ValueFree names a take that the parses of the same texts without a Document must make, and that no
+// parse of a Document makes: a walk without values takes the record of a walk with values. The rule of
+// such a site is merged (spec/runtime/parsing.md, "Evaluations of Rules"), so that a Document walks it
+// with values only.
 type SiteRecordTakes struct {
 	Walk, ValueFree, Run, Scan bool
 }
 
-// Missing returns the kinds of takes that t names and whose counts are zero, or "".
-func (t SiteRecordTakes) Missing(walk, valueFree, run, scan int64) string {
+// Missing returns the kinds of takes that t names for a Document and whose counts are zero, or "".
+func (t SiteRecordTakes) Missing(walk, run, scan int64) string {
 	var out []string
 	for _, k := range []struct {
 		want bool
 		n    int64
 		name string
-	}{{t.Walk, walk, "walk"}, {t.ValueFree, valueFree, "value-free walk"}, {t.Run, run, "run"}, {t.Scan, scan, "scan"}} {
+	}{{t.Walk, walk, "walk"}, {t.Run, run, "run"}, {t.Scan, scan, "scan"}} {
 		if k.want && k.n == 0 {
 			out = append(out, k.name)
 		}
@@ -82,9 +86,9 @@ rule M = ("ab" "c"?)*`
 // that a later parse takes old spans under a shift and walks that take records made of those spans:
 //   - runs nests a repetition of a literal in the run site of L, which walks it at every position;
 //   - walks v1 and c1 are the witnesses of the first walks of a Document (TestDocumentSiteRecordWitnesses);
-//   - twins walks the run site of S with values (V) and then, one element further, without (Nn): the
+//   - twins walks the run site of S for its values (V) and then, one element further, for none (Nn): the
 //     call of S there starts where no call of S did, so no entry answers it, and its walk takes the
-//     record of the walk with values at that position;
+//     record of the first walk at that position. S is a merged rule, so both walks have values;
 //   - scan walks the scan site [a]* at every position of the run of L, whose iterations each match one
 //     character: after an insertion inside a walk longer than the span at which a walk looks for its
 //     record, the first run resumed at the insertion records the walk again, and the runs resumed at the

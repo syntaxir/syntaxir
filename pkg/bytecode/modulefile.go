@@ -91,6 +91,7 @@ func (w *Encoder) WriteModule(m *Module) {
 		w.Bool(r.Plain)
 		w.Bool(r.FreshFrame)
 		w.Bool(r.Step)
+		w.Bool(r.Merged)
 		w.Bool(r.Value != nil)
 		if r.Value != nil {
 			w.flowImm(FlowImmShape, *r.Value)
@@ -553,7 +554,7 @@ func (r *Decoder) ReadModule() *Module {
 		ri := RuleInfo{
 			Name: int(r.int32()), Scope: r.ints(), Action: int(r.int32()),
 			NodeType: int(r.int32()),
-			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(), Step: r.Bool(),
+			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(), Step: r.Bool(), Merged: r.Bool(),
 		}
 		if r.Bool() && r.Err == nil {
 			if x, ok := r.flowImm(FlowImmShape).(FlowShapeOf); ok {
@@ -1008,6 +1009,14 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 			fail("variable %q is not declared", m.Strings[i])
 		}
 	}
+	// valued holds the names of the rules that are not value-free twins.
+	valued := map[string]bool{}
+	for _, r := range m.Rules {
+		str(r.Name)
+		if err == nil && !r.ValueFreeTwin {
+			valued[m.Strings[r.Name]] = true
+		}
+	}
 	for i, r := range m.Rules {
 		str(r.Name)
 		// A rule runs its Flow body, or else the expression of its Operators Rule.
@@ -1033,6 +1042,10 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 		if err == nil && r.Step && (r.Leader || r.Memo && !r.Transient || r.Plain) {
 			// A step call skips the memo, which such a rule needs, and a plain rule takes the plain route.
 			fail("rule %s is a step rule but is a leader, memoized or plain", m.Strings[r.Name])
+		}
+		if err == nil && r.Merged && (!r.ValueFreeTwin || !valued[m.Strings[r.Name]]) {
+			// A Document parse calls the rule in place of the twin.
+			fail("rule %s is merged but is not the value-free twin of a rule", m.Strings[r.Name])
 		}
 		if err == nil && r.Value != nil {
 			if r.Action >= 0 || r.Splice || r.OperatorsRule >= 0 || r.ValueFreeTwin {

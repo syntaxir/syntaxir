@@ -533,6 +533,8 @@ func goTarget(s goSpec) *print.Target {
 			return a[0] + ".Novalue"
 		case "rule.twin":
 			return a[0] + ".valued != nil"
+		case "rule.merged":
+			return a[0] + ".Merged"
 		case "rule.valued":
 			return a[0] + ".valued"
 		case "rule.id":

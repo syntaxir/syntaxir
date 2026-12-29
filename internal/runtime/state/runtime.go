@@ -440,6 +440,9 @@ type Rule struct {
 	// Valued is, for a value-free twin, the rule whose twin it is (rule.twin, rule.valued), and nil
 	// otherwise. LinkTwins sets it.
 	Valued *Rule
+	// Merged reports the value-free twin of a merged rule (rule.merged): a Document parse calls Valued
+	// in its place and leaves the value out.
+	Merged bool
 }
 
 // LinkTwins sets Valued of each value-free twin of rules to the rule of its name whose twin it is.
