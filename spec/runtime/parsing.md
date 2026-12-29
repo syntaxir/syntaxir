@@ -678,7 +678,8 @@ that storing a result takes and the comparisons of key strings in lookups.
 Beyond that it is argued, not proved, and one case is left out, for which no
 factor is promised: in the context of a growth, an entry answers a call only if
 it records every growth of the context, and the growths that the entries of the
-two parses record can differ. The examples known, all by hand and not measured,
+two parses record can differ. The examples known, of which the [example of
+nested growths](../proofs/documents.md#example-nested-growths) is measured,
 are of later parses. The records that walks leave are no such case: the calls of
 [merged rules](#evaluations-of-rules) leave each [run site](#run-sites) one kind
 of walk, and a repetition of a [scan site](#scan-sites) that resumes iterations
@@ -3868,8 +3869,7 @@ default limit whenever the parse from scratch does, and returns its result. One
 case is left out: on a left-recursion cycle, where the calls inside and outside
 a growth can need an evaluation each, a later parse is expected to count more
 for some grammars. An [example](../proofs/documents.md#example-nested-growths)
-with two nested growths, argued by hand and not measured, gives nearly three
-times the units.
+with two nested growths gives nearly three times the units, as measured.
 The work of the `Document` itself is not an
 event, under an explicit limit as under the default: applying pending edits to
 the memo entries that a parse finds, moving or copying the values it reuses,

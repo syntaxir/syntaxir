@@ -20858,9 +20858,9 @@ comparisons of key strings in lookups. Beyond that it is argued here, not proved
 the repository check it on random edits. It is not expected to hold for every grammar with a
 left-recursion cycle: there an entry that a Document parse stores can fail to answer a call that an
 entry of the parse from scratch answers, since an entry does not record the leaders that its
-evaluation called. The example of [Nested growths](documents.md#example-nested-growths), argued by
-hand and not measured, gives nearly three times the units of the parse from scratch, and more with
-more leaders. The argument leaves this case out.
+evaluation called. The example of [Nested growths](documents.md#example-nested-growths), which is
+measured, gives nearly three times the units of the parse from scratch, and more leaders give more.
+The argument leaves this case out.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
 entry. Outside them the Document parse makes each of these for the text at most as often as the parse from

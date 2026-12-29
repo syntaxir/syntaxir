@@ -756,17 +756,16 @@ Then, for a constant c:
    made and not those that its evaluation called, so P can evaluate a call again
    in a growth where an entry answers the parse from scratch. An
    [example](../proofs/documents.md#example-nested-growths) with nested growths,
-   argued by hand and not measured, gives nearly three times U₀ with two
-   leaders; one leader can give nearly twice, and more leaders give more. The
-   records of walks are no such case, by two rules of the [Reuse
-   Model](#reuse-model): the calls of merged rules leave each run site one kind
-   of walk, and a repetition of a scan site that resumes iterations and falls
-   short of its minimum records its own start. Without them P could count more,
-   by one grammar [without the
+   which is measured, gives nearly three times U₀ with two leaders; one leader
+   can give nearly twice, and more leaders give more. The records of walks are
+   no such case, by two rules of the [Reuse Model](#reuse-model): the calls of
+   merged rules leave each run site one kind of walk, and a repetition of a scan
+   site that resumes iterations and falls short of its minimum records its own
+   start. Without them P could count more, by one grammar [without the
    first](../proofs/document-units.md#without-r8-records-with-values) and one
    [without the
    second](../proofs/document-units.md#without-r9-a-walk-that-falls-short), both
-   traced by hand and not measured.
+   measured.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost

@@ -32,8 +32,8 @@ and parses left out, a parse of a Document counts at most the units of a parse f
 every text whose parse reaches no rule on a left-recursion cycle. On a left-recursion cycle the
 examples without [(R2)](#without-r2-one-more-for-each-leader) and
 [(R3)](#without-r3-order-of-the-growths) are ones in which it counts more.
-[Without One of the Rules](#without-one-of-the-rules) shows for the other rules what they are needed
-for.
+[Without One of the Rules](#without-one-of-the-rules) shows for the other rules where the proofs use
+them, and on which texts $P$ counts more without them where that is known.
 
 ## Setting
 
@@ -399,12 +399,14 @@ result, by Lemma 2, or falls under (R6).
 
 ## Without One of the Rules
 
-The grammars below are traced by hand, not measured. `T` is one string literal of $W$ characters,
-and a text of segments has 100 equal ones. In the *second round* the text begins with `B` in each
-segment; it is parsed, each `B` is replaced by `A` in an edit of its own, it is parsed, each `A` is
-replaced by `B`, and it is parsed again. That last parse is $P$. An entry that the parse in between
-found lags by 100 edits and answers. One that no call reached there lags by 200, more than the 128
-of the rule on lag ([Reuse](../runtime/documents.md#reuse)), and is absent.
+The grammars below are traced by hand. Where the text gives a measurement, the three backends of the
+engine, generated Go and generated TypeScript counted the same units in it; the others are not
+measured. `T` is one string literal of $W$ characters, and a text of segments has 100 equal ones. In
+the *second round* the text begins with `B` in each segment; it is parsed, each `B` is replaced by
+`A` in an edit of its own, it is parsed, each `A` is replaced by `B`, and it is parsed again. That
+last parse is $P$. An entry that the parse in between found lags by 100 edits and answers. One that
+no call reached there lags by 200, more than the 128 of the rule on lag
+([Reuse](../runtime/documents.md#reuse)), and is absent.
 
 ### Without (R1): Twice
 
@@ -422,14 +424,18 @@ The factor 2 is approached on segments `B.T;` in the second round:
 ```text
 @start
 rule main = s* $$
-rule s = "A" "." o ";" / "B" "." (o "!" / &k k ";")
+rule s = "A" "." o ";" / "B" "." (o "!" / &x:k k ";")
 rule o = k
 rule k = T e
 rule e = "q"?
 ```
 
 The entry of `o` answers and that of `k` is absent. $S$ evaluates `k` once in a segment, within `o`,
-and $P$ twice, inside the lookahead and after it. With sites the proof stops at Lemma 4 (a), since
+and $P$ twice, inside the lookahead and after it. The capture `x` makes the lookahead call `k`
+itself. A plain `&k` calls the twin of `k`, whose key is its own, so $S$ evaluates it there too and
+$P$ does not count more. *Measured* without (R1): 20,902 units for $P$ against 11,104 for $S$ at
+$W = 100$ and 200,902 against 102,904 at $W = 1000$, which is 200 and 102 more for each character
+of `T`. With (R1) $P$ counts 100,802 at $W = 1000$. With sites the proof stops at Lemma 4 (a), since
 the walks inside and outside lookaheads keep records apart; no bound is shown.
 
 ### Without (R2): One More for Each Leader
@@ -448,8 +454,9 @@ second term is always 1 under (R1). $\square$
 
 $S$ can evaluate the key once where $P$ needs all of them, when its first call lies in all $m$
 growths. The [example of nested growths](documents.md#example-nested-growths) has $m = 2$ and gives
-a ratio near 3, $300/101$ for its 100 segments, and near 4 without (R1). A cycle with more leaders
-gives more, so no constant bounds the ratio.
+a ratio near 3, $300/101$ for its 100 segments, and near 4, $400/101$, without (R1). *Measured* at
+$W = 1000$: 303,002 units against 103,502, and 403,002 without (R1). By the same argument a cycle
+with more leaders gives more, so no constant bounds the ratio.
 
 ### Without (R3): Order of the Growths
 
@@ -484,10 +491,12 @@ open where `x` scans it:
 So the ratio tends to $5/4$. The failing step is that $S$ evaluates every extended key. Under (R3)
 $S$ scans `T` once more, for `o`, `h`, `g`. No largest ratio is known.
 
-### Without (R4): No Bound
+### Without (R4): No Example Known
 
-If a Document parse took two equal growing results with different examined ranges as different, a
-first parse would already count more. On `T;` followed by $n$ letters `a`:
+Let a Document parse take two equal growing results with different examined ranges as different. The
+proof of Theorem 2 then fails, since $P$ can evaluate a frame once for each range. That the theorem
+needs (R4) is not shown: no grammar is known on which $P$ then counts more by a factor. The grammar
+below, on `T;` followed by $n$ letters `a`, shows the evaluations and refutes nothing:
 
 ```text
 @start
@@ -498,10 +507,11 @@ rule d = m "d" / T ";"
 ```
 
 Each step of `l` tests `!(l "!")` one position further on, so `m` has an equal result in each step
-and another range. $S$ takes the kept step of `m`, and $P$ evaluates `d` on the new result and scans
-`T` again: about $n W$ units against a constant times $n + W$. The specification compares by value,
-but finds two results different after 64 pairs of composites. For results that need more, the step
-that $P$ evaluates a frame at most once fails; no grammar is known on which $P$ then counts more.
+and another range, and $P$ evaluates `d` on the new result and scans `T` again. But $S$ scans `T`
+about once in each step too. *Measured* at $n = W = 400$: 167,634 units for a first Document parse
+that compares the ranges, against 166,030 from scratch. The specification compares by value, but
+finds two results different after 64 pairs of composites. For results that need more, the same step
+of the proof fails. Whether $P$ can count more there is open.
 
 ### Without (R5): No Record Where $P$ Needs One
 
@@ -569,9 +579,12 @@ hot:
 | in `e e r` of `s`, with values | answered | evaluates `e` $n$ times |
 
 So $S$ scans `T` $n + 2$ times and $P$ $2n$ times. With $n = 17$ the walk in `v` has 15 iterations,
-too few for a run record of the Document, and the ratio tends to $34/19$ as $W$ grows. The step that
-fails is in Lemma 3: the walk of $S$ that made the record evaluated the rules and not their twins.
-Here `r` is mixed, and `r`, `e` and `c` are merged.
+too few for a run record of the Document, and these are 34 scans against 19. In the first segment,
+where the site is still cold, $S$ scans `T` more often. *Measured* without (R8) for the 100
+segments: 1,367,802 units against 780,280 at $W = 400$, a ratio of 1.75. From $W = 100$ to $W = 400$
+the units grow by 3400 and 1932 for each character of `T`, so the ratio tends to $3400/1932$. The
+step that fails is in Lemma 3: the walk of $S$ that made the record evaluated the rules and not
+their twins. Here `r` is mixed, and `r`, `e` and `c` are merged.
 
 **Text captures.** (R8) includes their calls, since otherwise a key of a merged rule would have an
 entry of the twin, from the text capture, and one of the rule. Let the entry of the twin answer the
@@ -623,6 +636,9 @@ These are the characters that the walks in the second item advance over:
 |:--|--:|--:|--:|--:|
 | $P$ | 979, after 20 resumed | 999 | 979 | 2957 |
 | $S$ | 999 | 16 | 999 | 2014 |
+
+The whole text has the first item besides, whose result $P$ reuses, and other units. *Measured*
+without (R9): 2965 units for $P$ against 2086 for $S$.
 
 With (R9) the second `f` counts 16 in $P$ too, and the sum is 1974. A site whose minimum is at most
 16 needs no such record: a walk that falls short of it has fewer than 16 iterations.
