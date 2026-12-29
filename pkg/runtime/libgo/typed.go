@@ -1623,9 +1623,6 @@ func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with i
 // (memoPutControlled) and has no floor.
 func (p *TParser) memoPlace(pos int) int {
 	w, counted := &p.memoWhere, p.memoControlled()
-	if !w.byEntry && len(p.memoSlots) != 0 {
-		return p.memoGap.slot(pos)
-	}
 	if p.starts.marked(pos) {
 		w.byEntry, p.memoGap = true, memoGap{gapLen: pastSlots}
 		k, added := w.place(pos, len(p.memoSlots))
@@ -1664,7 +1661,10 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	}
 	i := p.memoGap.slot(pos)
 	if i >= len(p.memoSlots) {
-		if i = p.memoPlace(pos); i >= len(p.memoSlots) {
+		if p.memoWhere.places(len(p.memoSlots)) {
+			i = p.memoPlace(pos)
+		}
+		if i >= len(p.memoSlots) {
 			p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
 		}
 	}
@@ -1743,7 +1743,7 @@ func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
 // charges nothing, and its walk unlinks the stale entries (unlinkStale).
 func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
 	i := p.memoGap.slot(pos)
-	if i >= len(p.memoSlots) {
+	if i >= len(p.memoSlots) && p.memoWhere.places(len(p.memoSlots)) {
 		i = p.memoPlace(pos)
 	}
 	slots := p.memoSlots
