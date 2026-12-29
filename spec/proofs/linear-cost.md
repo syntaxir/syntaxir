@@ -22620,8 +22620,14 @@ $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W \b
 
 for a constant $c$, when the start rule calls no threshold rule but scan-only ones, directly or
 through other rules. The engine keeps no threshold entry in a Document, so when it calls another,
-the bound holds with $A$ in place of $K \hat{n}$, where $A$ is the sum of the calls, the body
-evaluations and the activations of the parse.
+the bound is
+
+$$c \cdot \big( \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) A + \hat{n} + W + G \big),$$
+
+where $A$ is the sum of the calls, the body
+evaluations and the activations of the parse. It has the term $\hat{n}$ of its own, for the growth of
+the slots: a parse after an edit can answer a long part of the text by one entry and store a result
+behind it, so $A$ does not bound $\hat{n}$.
 
 *Proof.* Without such a rule the proof of the theorem bounds $A$ by a constant
 times $K \hat{n}$ (*Documents without the entries* after it), through Lemmas 2 to 5 and 10, each of which counts the parse
@@ -22709,8 +22715,8 @@ times $W + A$, and so are the charges.
 work on the slots, which charges no unit, comes to at most a constant times
 $A + \hat{n}$, whatever earlier parses and edits left in the memo.
 
-Summing gives the bound with $A$, and, where $A$ is at most a constant times $K \hat{n}$, that
-with $K \hat{n}$, since $K \ge 1$. $\square$
+Summing gives the second bound, whose $\hat{n}$ comes from the slots alone. Where $A$ is at most a
+constant times $K \hat{n}$, it gives the first, since $K \ge 1$. $\square$
 
 The bound counts what each operation charges at most, by
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse); the
@@ -22991,7 +22997,7 @@ children of a shifted node, as in Lemma 12; the first holds with such reads too,
 element counts no unit.
 Here a parse is the run of the grammar over the text, up to its outcome. For another grammar, the
 first bound holds of the units apart from the evaluations of the bodies of the threshold rules that
-are not scan-only, and Lemma 12 bounds the Document units with its $A$. The first bound has no term
+are not scan-only, and the second bound of Lemma 12 holds of the Document units. The first bound has no term
 for the edits or for what the Document retains. Of the work, the calls and their lookups, with the
 edits that the lookups apply, take at most $c \cdot K (L + T + 1) \hat{n}$ when no chain exceeds 32
 entries. That part is linear in $n$ whatever the log; the other terms of the work
