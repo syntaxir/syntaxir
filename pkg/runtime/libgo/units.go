@@ -147,7 +147,10 @@ func (p *Parser) observeUnits() {
 }
 
 // unitsExceeded stops the parse if the count exceeds the compute limit. A count past a limit of a
-// lower bound of the input's length first counts the input and sets the limit of its length.
+// lower bound of the input's length first counts the input and sets the limit of its length. The error
+// reports the limit and the count of what the limit caps: the sum of the passes under an explicit
+// limit, whose passBase is 0, and the pass that stops under the default, without the units of the
+// passes before it (spec/runtime/parsing.md#default-limits).
 func (p *Parser) unitsExceeded() {
 	if p.units.limit != 0 && p.Units > p.units.limit {
 		if p.units.lazy.pending() {
@@ -157,7 +160,7 @@ func (p *Parser) unitsExceeded() {
 				return
 			}
 		}
-		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit, Used: p.Units, Hotspot: p.Observation.hotspot()}})
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit - p.units.passBase, Used: p.Units - p.units.passBase, Hotspot: p.Observation.hotspot()}})
 	}
 }
 
