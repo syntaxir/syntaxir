@@ -3475,7 +3475,8 @@ the results of `text`.
 The promises of the first two classes hold for a parse that inserts no missing
 token, in an implementation that keeps the records of
 [scan sites](#scan-sites) and [run sites](#run-sites) and the
-[threshold entries](#threshold-entries) as those sections describe them. An
+[threshold entries](#threshold-entries) as those sections describe them.
+Threshold rules in a parse of a Document are an exception, stated below. An
 implementation that reports these classes MUST keep them in the parses for which
 those sections describe them. The conditions share a
 call of a [scan-only rule](#conditions-for-linear-cost) where nested evaluations
@@ -3505,8 +3506,17 @@ evaluation of the rule and one of its value-free twin, inside a lookahead and
 outside one, find no entry, and every later call there takes the entry. An
 evaluation that is not long costs at most a constant, times L + 1 with the L
 below where the rule reads string variables, a factor that the second promise
-has. In a Document the rule is memoized at every call. A parse that inserts
-missing tokens keeps no threshold entry, and these promises do not cover it.
+has. A parse that inserts missing tokens keeps no threshold entry, and these
+promises do not cover it.
+
+A parse of a [Document](documents.md) keeps no threshold entry. It memoizes the
+rule at every call, but a lookup can miss an earlier result ([Reuse
+Model](documents.md#reuse-model)). So for a parse of a Document the promises
+hold as the table states them when the start rule calls no threshold rule but
+scan-only ones, directly or through other rules. When it calls another, the
+bounds of the table hold for the cost of the parse apart from the evaluations of
+the bodies of the threshold rules that are not scan-only, and no bound of the
+cost of those evaluations together is promised.
 
 The constant c depends only on the grammar and on the backend. K is the greatest
 of three numbers, each the largest number of distinct combinations of the values
