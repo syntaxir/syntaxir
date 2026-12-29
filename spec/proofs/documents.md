@@ -412,10 +412,7 @@ lemmas take as given for the backend:
   [Compute Units](../runtime/parsing.md#compute-units) states. In particular a
   rule body is evaluated only after a call or a step of a growth, each of which
   is an event of one unit, and an evaluation of a body evaluates at most a
-  constant number of expressions outside the iterations of its repetitions. An event that counts
-  a length has work of at most a constant times one plus that length. One such event is the
-  comparison that a binding of a string variable makes between the new value and the one that the
-  variable holds: the event counts the length of the new value, and the comparison examines no more.
+  constant number of expressions outside the iterations of its repetitions.
 - **(W2) Document work.** The work of a Document does at most what each bound
   of [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
   allows, for the operation that the bound names.
@@ -459,11 +456,6 @@ unless one of the following holds:
    $\varepsilon$ in the chain. Then an edit among $e_1, \dots, e_k$ deleted text without putting
    any in its place and so joined the entries of two positions, and neither of the two
    evaluations examined a slot.
-
-Where the memo does not answer a call of a threshold rule whose key holds a string variable, a
-[threshold entry](../runtime/parsing.md#threshold-entries) that $P$ itself stored can still
-answer it, by the values of the variables. $P$ starts with none, so none comes from an earlier
-parse.
 
 So the calls that $P$ evaluates are among the calls whose key no earlier completed
 parse since the last drop of the memo stored, the calls made in contexts of
@@ -633,17 +625,6 @@ come to at most $256\,A$, however often an entry is found again.
 walks as its lookup does; a comparison costs at most a constant plus the
 length of the key of the call, which the call counts as units when an ordinary
 parse memoizes its rule, and a constant for each variable of a transient rule.
-$P$ keeps [threshold entries](../runtime/parsing.md#threshold-entries) for the threshold rules
-whose key holds a string variable, in chains that it builds alone. Their keys hold the strings,
-and $P$ reads the strings of a key only at a call at a marked start and at a store of a threshold
-entry, which each count the length of the key as units. A call makes at most one such lookup and
-one such store, also when the memo answers it with the result of a long evaluation, so the first
-32 comparisons of each cost at most a constant times those units, and what goes beyond them is
-part of $X_{\text{chain}}$. The storage that finds these entries by their starts grows with the
-stores and not with $t$. Its growths add up to a constant for each store, and each store belongs to
-a call, so they come to at most $c \cdot U$; $P$ starts with none, so nothing of an earlier parse
-is cleared. A binding reads no string for a key: it compares the new value with the one that the
-variable holds, an event of (W1), and gives the variable the number of the assignment, a constant.
 So these come to at most $c \cdot U$. The rest of the work on chains is
 $X_{\text{chain}}$.
 
@@ -681,8 +662,9 @@ most three for each examination, which the events above bound.
 *Diagnostics and texts.* Publishing the recovered errors copies each error, its
 expected items and its messages; an error lists each expected item and each
 message at most once ([Syntax Errors](../runtime/parsing.md#syntax-errors)), so
-the copies come to at most $c \cdot D$. Where $P$ stores the result of a rule that only a Document
-memoizes, it takes the recovered errors of the result without counting a unit. By
+the copies come to at most $c \cdot D$. Some stores of a
+Document take the recovered errors of the result without counting a unit
+([Compute Units](../runtime/parsing.md#compute-units)). By
 [Lemma 14 of the linear cost proof](linear-cost.md#lemma-14-shared-recovered-errors) all the takes
 of $P$ come to at most the errors recorded, the lists recorded and the takes, each of which belongs
 to an event, so to at most $c \cdot U$. Making texts constant takes $J$ by (W3).
@@ -698,9 +680,7 @@ parses left is not touched
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 A parse that does not complete drops its memo entries and runs
 ([Interruption](../runtime/documents.md#interruption)); the engine replaces the
-table and the records of the Document by empty ones, a constant. Every parse drops its threshold
-entries in the same way when it ends, and its marks with them, which are the starts of these
-entries.
+table and the records of the Document by empty ones, a constant.
 
 Summing the terms gives the bound. $\square$
 
