@@ -56,10 +56,6 @@ type Tuning struct {
 	// of Tuning, the field is set only by tests inside the module, and it is not the experiment
 	// control of the policy (elaborate.ThresholdStoreAll), which stores every evaluation instead.
 	ThresholdOff bool
-	// InternMut makes the key of a threshold rule in a Document parse hold the assignments of its
-	// string variables, as the key of any other rule that only a Document memoizes does, instead of
-	// the interned strings.
-	InternMut bool
 	// MissingMut, when not 0, breaks the missing-token limit of a stream parse
 	// (MissingLimitPerElement).
 	MissingMut int
