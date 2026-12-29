@@ -32,10 +32,11 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 // (MemoEntry.Called): the growths whose leader its evaluation called at p, itself or through the
 // results it reused. It is reused in any context that has none of them, where the evaluation would
 // take the same steps. Any other result is stored in the table of the context (ctxTable), which exists
-// while its first growth lasts, and is reused in a context with the same sequence of growths where the seeds it read have the same
-// identities and the lookaheads it observed have the same outcomes there. An observation is
-// checked against the outcome memoized for the lookahead in the current context; when there is
-// none, the check fails and the call is evaluated again, which memoizes the lookahead.
+// while its first growth lasts, and is reused in a context with the same sequence of growths where
+// the seeds it read have the same identities and the lookaheads it observed have the same outcomes
+// there. An observation is checked against the outcome memoized for the lookahead in the current
+// context; when there is none, the check fails and the call is evaluated again, which memoizes the
+// lookahead.
 //
 // A growth that starts in a context memoizes its steps the same way, with its own seed among the
 // seeds a step reads, and records runs of steps that read no seed but their own (jumps): from each
@@ -62,8 +63,8 @@ type growRec struct {
 	id    uint64
 	num   int32 // the number of the growth in its cycle (growthNumber)
 	cycle int32 // Rule.Cycle
-	// nest is the identity of the sequence of growths that the growth ends, 0 for the first growth of its
-	// cycle at the position (nestIn).
+	// nest is the identity of the sequence of growths that the growth ends, 0 for the first growth
+	// of its cycle at the position (nestIn).
 	nest nestID
 }
 

@@ -164,7 +164,8 @@ func (m *Model) grew(g *GrowState, res *CtxResult) bool {
 }
 
 // canonSeed returns the result of a step with its identity as a seed: the result and identity of an equal
-// result of a step of a growth of the same sequence that the table of the context holds, or res with a new identity.
+// result of a step of a growth of the same sequence that the table of the context holds, or res
+// with a new identity.
 func (s *ctxModel) canonSeed(g *GrowState, res *CtxResult) (*CtxResult, uint64) {
 	s.seeds++
 	id := failSeed + s.seeds

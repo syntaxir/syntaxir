@@ -184,10 +184,11 @@ type growthSet = uint32
 
 // callSet is the called set of the memoized call in progress: the growths of the cycle whose leader
 // its evaluation called at pos, the start of the call, itself or through the calls and the answers it
-// took there, in lookaheads and in alternatives that failed too. The result of the call is the same in a
-// context that has none of these growths, so its memo entry keeps the set (callsBegin, callsEnd). It is
-// that of the innermost call of a rule of a cycle, as no other rule is on a path from one call of
-// a cycle to another at a position. Outside every such call cycle is 0, and nothing is added.
+// took there, in lookaheads and in alternatives that failed too. The result of the call is the same
+// in a context that has none of these growths, so its memo entry keeps the set (callsBegin,
+// callsEnd). It is that of the innermost call of a rule of a cycle, as no other rule is on a path
+// from one call of a cycle to another at a position. Outside every such call cycle is 0, and
+// nothing is added.
 type callSet struct {
 	set        growthSet
 	pos, cycle int32
@@ -304,9 +305,10 @@ type jumpKey struct {
 
 // nestID is the identity of the sequence of growths of a context, from the first one inwards, each a
 // leader at a binding level (growKey), among the contexts of one table. The results that a table keeps
-// belong to one sequence, not to the set of its growths: a result kept while g grew in h answers nothing
-// while h grows in g. So what the evaluation of a call counts does not depend on whether another call
-// grew the same leaders in another order before. The sequence of the first growth alone is 0.
+// belong to one sequence, not to the set of its growths: a result kept while g grew in h answers
+// nothing while h grows in g. So what the evaluation of a call counts does not depend on whether
+// another call grew the same leaders in another order before. The sequence of the first growth
+// alone is 0.
 type nestID = uint32
 
 // nestKey is a sequence of growths: the identity of all but the last one, and the last one.
@@ -372,8 +374,8 @@ func (p *Parser) gammaFind(gp int, k growKey) int {
 
 // presentWide is the present set of a context with a growth that has no bit, one numbered
 // maxGrowthBits or more in its cycle. No set of bits has it, as their bits are below maxGrowthBits. A
-// memo entry holds a set of bits, so a result in such a context goes to the table of the context even if
-// it read no seed (ctxPop), and no memo entry answers a call there.
+// memo entry holds a set of bits, so a result in such a context goes to the table of the context
+// even if it read no seed (ctxPop), and no memo entry answers a call there.
 const presentWide presentSet = 1 << maxGrowthBits
 
 // growthBit returns the bit of the growth in present sets, or 0 if it has none: the bit 1<<num of
@@ -449,9 +451,9 @@ const (
 // intern returns the identity of the outcome key: obsWide with a number from 1 that no other key has
 // while a growth is in progress. It appears only in the context tables and dependencies of growths in
 // progress, so the parser forgets the identities and numbers again from 1 when the last growth ends
-// (the end of growth). Like the chunks of the allocators, an entry is charged to the memory used when it
-// is made (useMem) and is not given back when it is forgotten: the charge is bounded by the compute units
-// of the lookaheads whose outcomes make the keys.
+// (the end of growth). Like the chunks of the allocators, an entry is charged to the memory used
+// when it is made (useMem) and is not given back when it is forgotten: the charge is bounded by the
+// compute units of the lookaheads whose outcomes make the keys.
 func (p *Parser) intern(key []byte) uint64 {
 	if v, ok := p.interned[string(key)]; ok {
 		return v
@@ -493,7 +495,8 @@ func (p *Parser) stored(ds []dep) ([]sdep, bool) {
 // replayDeps passes the stored dependencies of a reused result at pos to the innermost frame, as if the
 // evaluation that produced them had run in the current context gamma[gp:]: the seeds it read with their
 // current identities, and each observation with the seeds that its outcome read in the current context
-// (replayObs) as well as those it read where it was made. A frame that cannot check an observation depends on those seeds instead.
+// (replayObs) as well as those it read where it was made. A frame that cannot check an observation
+// depends on those seeds instead.
 func (p *Parser) replayDeps(pos, gp int, ds []sdep) {
 	if len(p.frames) == 0 || len(ds) == 0 {
 		return
@@ -813,10 +816,10 @@ func (p *Parser) nextSeedID() uint64 {
 }
 
 // canonicalSeed returns the identity of the result e of a step of the innermost growth, at pos in the
-// context of the growths gamma[gp:] there: the same as that of an earlier equal result of a growth of the
-// same sequence, whose result it then returns instead of e. Only a successful result without errors is
-// shared; results are equal when they examined the same range (where the parse compares ranges, rangeKept) and sameResult shows
-// them equal.
+// context of the growths gamma[gp:] there: the same as that of an earlier equal result of a growth
+// of the same sequence, whose result it then returns instead of e. Only a successful result without
+// errors is shared; results are equal when they examined the same range (where the parse compares
+// ranges, rangeKept) and sameResult shows them equal.
 func (p *Parser) canonicalSeed(pos, gp int, e *ctxRes) (*ctxRes, uint64) {
 	id := p.nextSeedID()
 	if !e.succeeded() || !e.errFree() {

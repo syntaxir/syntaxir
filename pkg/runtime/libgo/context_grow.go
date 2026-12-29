@@ -72,8 +72,8 @@ func (p *Parser) growIsolate(g *growth) {
 }
 
 // growStepEnd ends the evaluation of a step of a growth in a context that growIsolate began, restoring
-// the called set, the examined range and the expectations around it, and returns the dependencies that the step
-// recorded and what else it recorded (its deps are left to growKeep).
+// the called set, the examined range and the expectations around it, and returns the dependencies
+// that the step recorded and what else it recorded (its deps are left to growKeep).
 func (p *Parser) growStepEnd(g *growth) ([]dep, runStep) {
 	id := p.gamma[g.gi].id
 	_, ds := p.popFrame()

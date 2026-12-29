@@ -27,8 +27,8 @@ type CtxRule struct {
 // CtxGrowthBits is the number of growths of a cycle that have a bit in a word of bits of present and
 // called sets, the same on every backend: those whose number (growthNumber) is below it. A context with
 // another growth has the present set presentWide, which names none of its growths: a memo entry holds a
-// word of bits, so no entry answers a call in such a context and every result there goes to the table of
-// the context. A binding gives the same growths a bit.
+// word of bits, so no entry answers a call in such a context and every result there goes to the
+// table of the context. A binding gives the same growths a bit.
 const CtxGrowthBits = 31
 
 // presentWide is the present set of a context with a growth that has no bit: no word of bits has it.
@@ -86,8 +86,8 @@ type CtxState struct {
 }
 
 // callSet is the called set of the evaluation of a call in progress: the bits of the growths of the
-// cycle whose leader it called at pos, the start of the call. It is of cycle 0, to which nothing is added,
-// outside every call.
+// cycle whose leader it called at pos, the start of the call. It is of cycle 0, to which nothing is
+// added, outside every call.
 type callSet struct {
 	set        uint64
 	pos, cycle int64
@@ -197,13 +197,13 @@ type ctxTable struct {
 	// canon holds the results of the steps of the growths in the table by growth, end and success,
 	// with the identity that equal results share (grow.go).
 	canon map[canonKey]canonRec
-	// nests holds the identities of the sequences of growths of the contexts of the table, from 1: the first
-	// growth alone has 0.
+	// nests holds the identities of the sequences of growths of the contexts of the table, from 1:
+	// the first growth alone has 0.
 	nests map[nestKey]int64
 }
 
-// nestKey is a sequence of growths, from the first one of a context inwards: the identity of all but the
-// last one, and the last one.
+// nestKey is a sequence of growths, from the first one of a context inwards: the identity of all
+// but the last one, and the last one.
 type nestKey struct {
 	outer int64
 	key   growKey
@@ -306,8 +306,8 @@ func (s *ctxModel) gammaFind(gp int, k growKey) int {
 
 // nestIn gives the innermost growth, which began at pos in the context of the growths from gp, the
 // identity of the sequence that it ends, which counts one lookup in the table. Results of a context are
-// kept under the sequence of its growths, not under the set of them, so that what a call counts does not
-// depend on an order in which another call grew the same leaders before.
+// kept under the sequence of its growths, not under the set of them, so that what a call counts
+// does not depend on an order in which another call grew the same leaders before.
 func (s *ctxModel) nestIn(pos int64, gp int) {
 	n := len(s.growths) - 1
 	k := nestKey{outer: s.growths[n-1].nest, key: s.growths[n].key}
@@ -524,7 +524,8 @@ func (s *ctxModel) replayDeps(pos int64, gp int, ds []ctxSDep) {
 	var buf []ctxDep
 	for _, d := range ds {
 		if d.kind == depObs {
-			// The lookahead calls in the current context what the evaluation of its outcome there called.
+			// The lookahead calls in the current context what the evaluation of its outcome there
+			// called.
 			buf = append(buf, ctxDep{kind: depObs, idx: int(d.site), d: depth, val: d.val})
 			buf = s.replayObs(buf, pos, gp, d.site, depth)
 			continue

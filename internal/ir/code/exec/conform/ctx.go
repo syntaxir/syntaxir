@@ -200,13 +200,14 @@ func CtxCases() []Case {
 		b.Assert(code.C("ctx.found", code.C("ctx.lookup", c5, rule(ctxMember), i(0), code.C(ValuesOp, i(1)))),
 			"the identity it read holds again")
 	})
-	// begin starts the evaluation of the call c of the rule r at the level min, as the call protocol does.
+	// begin starts the evaluation of the call c of the rule r at the level min, as the call
+	// protocol does.
 	begin := func(b *code.Builder, c code.Expr, r, min int64) {
 		b.Do("ctx.push", c)
 		b.Do("ctx.callsBegin", c, rule(r), i(min))
 	}
-	// end ends the evaluation of the call c of the rule r at the level min, which goes to the memo under the
-	// key, and returns its entry.
+	// end ends the evaluation of the call c of the rule r at the level min, which goes to the memo
+	// under the key, and returns its entry.
 	end := func(b *code.Builder, name string, c code.Expr, r, min, key int64) code.Expr {
 		b.SetReg(exec.Pos, i(0))
 		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "a result that read no seed goes to the memo")
@@ -250,8 +251,8 @@ func CtxCases() []Case {
 		b.Assert(code.Not(code.C("ctx.allows", c6, e2)), "but not where the leader that it called grows")
 		b.Assert(code.Not(code.C("ctx.allows", c6, eb)), "and the call of a leader calls it")
 	})
-	// A leader at another binding level is another growth: a result whose evaluation called the leader at one
-	// level holds where it grows at two.
+	// A leader at another binding level is another growth: a result whose evaluation called the
+	// leader at one level holds where it grows at two.
 	add("ctx_called_levels", func(b *code.Builder) {
 		c, _ := enter(b, "c", ctxMember)
 		begin(b, c, ctxMember, 0)
@@ -286,9 +287,9 @@ func CtxCases() []Case {
 		b.Assert(code.Not(code.C("ctx.allows", c4, e)), "the memo entry that answered called the leader")
 		b.Assert(code.C("ctx.allows", c4, e2), "a call at a later position is no call of a leader that grows here")
 	})
-	// The results that a context keeps pass on what their evaluation called: a call that grows the leader
-	// ctxNarrowLead+1 itself reads no seed of its context, and its entry must hold what the results it took
-	// under that growth called.
+	// The results that a context keeps pass on what their evaluation called: a call that grows the
+	// leader ctxNarrowLead+1 itself reads no seed of its context, and its entry must hold what the
+	// results it took under that growth called.
 	add("ctx_called_kept", func(b *code.Builder) {
 		lead, other := int64(ctxNarrowLead+1), int64(ctxNarrowLead+2)
 		grow(b, ctxNarrowLead, 0, true, 1, 5)
@@ -317,8 +318,8 @@ func CtxCases() []Case {
 		c3, _ := enter(b, "c3", ctxWide)
 		b.Assert(code.Not(code.C("ctx.allows", c3, e2)), "not where a leader grows that the kept result called")
 	})
-	// A kept result that observed a lookahead stands for an evaluation in the current context, where the
-	// lookahead can call more than it called where the result was made.
+	// A kept result that observed a lookahead stands for an evaluation in the current context,
+	// where the lookahead can call more than it called where the result was made.
 	add("ctx_called_observed", func(b *code.Builder) {
 		lead, other := int64(ctxNarrowLead+1), int64(ctxNarrowLead+2)
 		observe := func(name string, key int64, more bool) {
@@ -592,8 +593,8 @@ func CtxCases() []Case {
 		b.Assert(code.Not(code.C("ctx.found", code.C("ctx.lookup", c5, rule(ctxWide), i(0), code.C(ValuesOp, i(0))))),
 			"a new growth starts with an empty table")
 	})
-	// The results of a context belong to the sequence of its growths, not to the set of them. They are kept
-	// under a name that a later growth of the same sequence has again.
+	// The results of a context belong to the sequence of its growths, not to the set of them. They
+	// are kept under a name that a later growth of the same sequence has again.
 	add("ctx_order", func(b *code.Builder) {
 		n := 0
 		look := func(found bool, why string) {

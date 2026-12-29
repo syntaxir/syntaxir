@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -85,8 +85,8 @@ func main() {
 // outcomes it compared.
 func runMemberDocuments(t *testing.T, cases []codegentest.Case, rt string) (map[int][]string, int) {
 	t.Helper()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
+	goBin, err := exec.LookPath("go")
+	if err != nil {
 		t.Skip("go command not found")
 	}
 	dir := t.TempDir()

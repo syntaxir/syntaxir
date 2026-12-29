@@ -280,9 +280,9 @@ func Build() *Module {
 		// The memoized result includes the expectations recorded in this call.
 		b.Let("m", C("exp.isolate", L("start")))
 	}
-	// recordEntry records with the entry that the call stored the expectations and the called set of the call and, with
-	// doc, the input it examined and whether it read a growing result, and pins the entry of a rule whose
-	// results depend on positions.
+	// recordEntry records with the entry that the call stored the expectations and the called set
+	// of the call and, with doc, the input it examined and whether it read a growing result, and
+	// pins the entry of a rule whose results depend on positions.
 	recordEntry := func(b *Builder, entry Expr, doc docMode) {
 		b.Do("memo.setExpected", entry, L("far"), L("kept"))
 		b.Do("memo.setCalled", entry, r)

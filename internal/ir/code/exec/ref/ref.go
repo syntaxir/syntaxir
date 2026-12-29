@@ -660,8 +660,9 @@ func (m *Model) envKey(r RuleRef) int64 {
 
 // Dead reports whether the handle h is no longer valid: an entry that memo.prune or memo.splice
 // removed, or that memo.store replaced, a frame that frame.close ended, a seed of a
-// growth outside every context that grow.adopt replaced or whose growth grow.end ended, or the state of a growth whose record no longer is among the growths in progress, as after
-// grow.end. An implementation may reuse what a dead handle stood for.
+// growth outside every context that grow.adopt replaced or whose growth grow.end ended, or the
+// state of a growth whose record no longer is among the growths in progress, as after grow.end. An
+// implementation may reuse what a dead handle stood for.
 func (m *Model) Dead(h any) bool {
 	switch x := h.(type) {
 	case *GrowState:

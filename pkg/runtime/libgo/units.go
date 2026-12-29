@@ -742,7 +742,7 @@ func (p *Parser) memoLines() []string {
 			pos -= t.gapLen
 		}
 		for ; e != nil; e = e.next {
-			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
+			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d called %d\n",
 				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.calledSet()))
 		}
 	}
@@ -758,7 +758,7 @@ func (p *TParser) memoLines() []string {
 			pos -= p.memoGap.gapLen
 		}
 		for ; e != nil; e = e.next {
-			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
+			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d called %d\n",
 				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.calledSet()))
 		}
 	}

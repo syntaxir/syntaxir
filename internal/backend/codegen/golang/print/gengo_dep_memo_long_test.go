@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -40,7 +39,7 @@ var depMemoMutations = map[string][][2]string{
 	"jumps over observations of the growing seed": {ctxMutant("ctxMutJumpAnySeed")},
 	"replayed observations":                       {ctxMutant("ctxMutStaleReplay")},
 	"observations replayed in the current context": {
-		{"buf = p.replayObs(buf, pos, gp, present, d.site, depth)\n", "\n"},
+		{"buf = p.replayObs(buf, pos, gp, d.site, depth)\n", "\n"},
 	},
 	"dependency cap":      {ctxMutant("ctxMutCapDeps")},
 	"sequence of growths": {ctxMutant("ctxMutNestAlone")},
@@ -61,8 +60,8 @@ func TestGeneratedLeftRecursionDependencyMemoControls(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
+	goBin, err := exec.LookPath("go")
+	if err != nil {
 		t.Skip("go command not found")
 	}
 	// The mutated libraries have no limit controls.

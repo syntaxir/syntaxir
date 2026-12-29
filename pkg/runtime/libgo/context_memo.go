@@ -32,11 +32,12 @@ import (
 // A result that read no seed and made no observation is stored in the memo with its called set
 // (memoSide.called): the growths whose leader its evaluation called at p, itself or through the results
 // it reused. It is reused in any context that has none of them, where the evaluation would
-// take the same steps. Any other result is kept in the table of the context (ctxTable), which exists while its first growth lasts, and is
-// reused in a context with the same sequence of growths where the seeds it read have the same identities
-// and the lookaheads it observed have the same outcomes there. An observation is checked against
-// the outcome memoized for the lookahead in the current context; when there is none, the check
-// fails and the call is evaluated again, which memoizes the lookahead.
+// take the same steps. Any other result is kept in the table of the context (ctxTable), which
+// exists while its first growth lasts, and is reused in a context with the same sequence of growths
+// where the seeds it read have the same identities and the lookaheads it observed have the same
+// outcomes there. An observation is checked against the outcome memoized for the lookahead in the
+// current context; when there is none, the check fails and the call is evaluated again, which
+// memoizes the lookahead.
 //
 // A growth that starts in a context memoizes its steps the same way, with its own seed among the
 // seeds a step reads, and records runs of steps that read no seed but their own (jumps): from each
@@ -46,10 +47,10 @@ import (
 // The examined input of a result is the Document examined range [from, examined) (Parser.docLow,
 // Parser.docExamined); outside a Document parse it is not tracked and is 0.
 
-// maxGrowthBits is the number of growths of a cycle that have a bit in present and called sets, those numbered
-// below it (growthNumber), the same on every backend (program.MaxGrowthBits in the engine). A
-// context holds growths of one cycle only, so the bits are given for each cycle. The present set of
-// a context with any other growth is presentWide.
+// maxGrowthBits is the number of growths of a cycle that have a bit in present and called sets,
+// those numbered below it (growthNumber), the same on every backend (program.MaxGrowthBits in the
+// engine). A context holds growths of one cycle only, so the bits are given for each cycle. The
+// present set of a context with any other growth is presentWide.
 const maxGrowthBits = 31
 
 // growthNumber returns the number of the growth of the leader r at the binding level min among the
@@ -100,8 +101,8 @@ type growRec struct {
 	// ms reports a growth in a lookahead of the missing-token mode, whose seeds are its own
 	// (missingSilent).
 	ms bool
-	// nest is the identity of the sequence of growths that the growth ends, 0 for the first growth of its
-	// cycle at the position (nestIn).
+	// nest is the identity of the sequence of growths that the growth ends, 0 for the first growth
+	// of its cycle at the position (nestIn).
 	nest nestID
 	seed *ctxResult
 	id   uint64
@@ -291,7 +292,8 @@ const (
 
 // ctxPop ends the dependencies of a call in the context c and returns how the call stores its
 // result: in the table of the context if it read a seed or made an observation or a growth
-// of the context has no bit (presentWide), and otherwise in the memo. The dependencies stay readable for ctxKeep until ctxDone.
+// of the context has no bit (presentWide), and otherwise in the memo. The dependencies stay
+// readable for ctxKeep until ctxDone.
 func (p *Parser) ctxPop(c *ctxCallState) int {
 	switch {
 	case c.framed:
