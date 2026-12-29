@@ -9564,7 +9564,10 @@ export class DocumentParser extends TrackedParser {
   // runAdd is run.add.
   // The value of an element that matched is never undefined (R).
   runAdd(r: RunState, after: boolean, start: number, end: number, from: number, examined: number, far: number, exp: number[], v: R): void {
-    if (r.walk) this.skipStart(start);
+    if (r.walk) {
+      this.skipStart(start);
+      if (end === start) this.skipEmpty();
+    }
     const w = r.scan;
     if (w !== null && !w.hit) {
       w.count++;
