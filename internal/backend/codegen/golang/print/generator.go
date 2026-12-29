@@ -1268,13 +1268,13 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		if call {
 			m.WriteString(g.callUnit("\tp", r))
 		}
-		m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
+		m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n\tp.Cut = false\n" + enterRec(r))
 		if g.Observability && (!g.Plain(r) || g.directTypedDocument) {
 			m.WriteString("p.Observation.Evaluated()\n")
 		}
 		fmt.Fprintf(m, "\tv, ok := %s(p, 0)\n%s\tp.Cut = prevCut\n\tp.DropTrail(trail)\n\tif ok {\n", body, leaveRec(r))
 		finish("EmptyTFrame")
-		m.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n\tp.Env = prevEnv\n\treturn v, ok\n}\n\n")
+		m.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n\tp.Env = prevEnv\n\tp.RewindFrames(frames)\n\treturn v, ok\n}\n\n")
 	}
 	if g.Plain(r) {
 		if g.directTypedDocument {
@@ -1346,13 +1346,13 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if g.FreshFrame(r) {
 		open = "p.FreshFrame()"
 	}
-	fmt.Fprintf(m, "\tf := %s\n\tprevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)\n\tp.Frame, p.Cut = f, false\n%s\tstart := p.Pos\n\t_ = start\n", open, enterRec(r))
+	fmt.Fprintf(m, "\tframes := p.FrameTop()\n\tf := %s\n\tprevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)\n\tp.Frame, p.Cut = f, false\n%s\tstart := p.Pos\n\t_ = start\n", open, enterRec(r))
 	if g.Observability {
 		m.WriteString("p.Observation.Evaluated()\n")
 	}
 	fmt.Fprintf(m, "\tv, ok := %s(p, 0)\n%s\tp.Frame, p.Cut = prevFrame, prevCut\n\tp.DropTrail(trail)\n\tif ok {\n", body, leaveRec(r))
 	finish("f")
-	m.WriteString("\t}\n\tp.Env = prevEnv\n\tp.FreeFrame(f)\n\treturn v, ok\n}\n\n")
+	m.WriteString("\t}\n\tp.Env = prevEnv\n\tp.FreeFrame(f)\n\tp.RewindFrames(frames)\n\treturn v, ok\n}\n\n")
 }
 
 // streamRuleVar names the copy of the start rule that ParseStream runs in the rule table table, or
@@ -1622,9 +1622,9 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	}
 	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s", r.Name, name, g.recv(), g.valType(), g.callUnit("p", r))
 	g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")
-	// A node body takes its frames from the parse's capture-frame stack and gives them back when the
-	// call ends, as invokePlain does; the typed parser's frames are its own (FreeFrame).
-	g.Methods.WriteString(g.pick("\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n", "\tprevEnv, prevCut := p.Env, p.Cut\n") + "\tp.Cut = false\n" + enterRec(r))
+	// A body takes its frames from the parse's capture-frame stack and gives them back when the call ends,
+	// as invokePlain does.
+	g.Methods.WriteString("\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n\tp.Cut = false\n" + enterRec(r))
 	fmt.Fprintf(&g.Methods, "\tv, ok := %s(p, 0)\n", body)
 	g.Methods.WriteString(leaveRec(r) + "\tp.Cut = prevCut\n" + "\tp.DropTrail(trail)\n" + "\tif ok {\n")
 	if r.Novalue {
@@ -1633,7 +1633,7 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 		fmt.Fprintf(&g.Methods, "\t\tv = p.Finish(%s[%d], %s, v, start)\n", g.tableVar(), r.ID, g.frameVar())
 	}
 	g.Methods.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n")
-	g.Methods.WriteString("\tp.Env = prevEnv\n" + g.pick("\tp.RewindFrames(frames)\n", "") + "\treturn v, ok\n}\n\n")
+	g.Methods.WriteString("\tp.Env = prevEnv\n\tp.RewindFrames(frames)\n\treturn v, ok\n}\n\n")
 }
 
 // enterRec returns the statement that counts the entry of the rule r against the nesting limit: only

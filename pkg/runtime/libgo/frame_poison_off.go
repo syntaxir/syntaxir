@@ -15,3 +15,6 @@ func frameMisnested(int, int)                              {}
 
 // liveFrame checks, in the poisoning build, that the frame f has not been given back.
 func (p *Parser) liveFrame(*CaptureFrame) {}
+
+func (a *tframeStack) poisonOpen(int) *TCaptureFrame { return nil }
+func (a *tframeStack) poisonPop()                    {}
