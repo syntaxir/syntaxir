@@ -75,7 +75,8 @@ of the theorem alone. Lemma 19 bounds the
 [compute units](../runtime/parsing.md#compute-units) of a parse, a parse of a
 Document after edits included, in the form of the theorem. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
-beyond the cost: they are proved given the same counts and the bounds of
+beyond the cost: they are proved given the same counts, the assumption (R5) of the
+[Setting](#setting) on the memo, which the implementation does not meet, and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
 terms of what the Document retains; over a sequence of parses, the total that it
 retains drops out, and the lengths of its chains and the gap of its memo
@@ -336,14 +337,13 @@ moves has $l \ge b$, so $p = b$. They come to one slot when $b + \delta = a$, a
 deletion that inserts nothing. So one edit joins at most two slots. A store
 under a key that the slot holds adds no entry, for a transient rule as for one
 that a parse from scratch memoizes, since a lookup and a store find the entry of
-their key however many entries the slot holds
-([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
+their key however many entries the slot holds, by the assumption (R5) below.
 By induction on the edits a slot holds at most one entry
 under a key plus one for each edit that joined slots into it, at most
 $E + 1$. In Documents as it stands, the key of a transient rule holds the assignment
 that bound each of
 its string variables, and an entry of an earlier parse under an assignment is out of reach: no
-lookup finds it, and a walk that meets it removes it, as it removes an entry that
+lookup finds it, and by (R5) a walk that meets it removes it, as it removes an entry that
 lags. Only one entry under a key matters in a parse: a lookup returns the first
 entry of the chain under its key, through the chain or the index alike, and a
 store puts in that entry's place the join of it and the new result that
@@ -668,12 +668,19 @@ proof as above.
   same recovered errors, as an entry of a memoized rule does by (I1) of the
   [Memoization](memoization.md#setting) proof.
 
-The theorem needs one more property, of the memo of a Document, which
-[Documents](../runtime/documents.md#work-of-a-document-parse) states of its lookups and
-stores:
+What this proof shows of the work of a Document needs one more property, of its memo:
 
 - (R5) a lookup of a Document finds the entry of its key, and a store replaces it, however many
-  entries stand at the position, for a transient rule as for any other.
+  entries stand at the position, for a transient rule as for any other. A walk of a chain
+  removes an entry that is **out of reach**, one of an earlier parse whose key holds an
+  assignment, as it removes one that lags.
+
+(R5) is an assumption, which neither
+[Documents](../runtime/documents.md#work-of-a-document-parse) states nor a backend meets: a
+lookup or a store of a transient rule stops after 32 entries that do not lag, and an entry that
+is out of reach stays in its chain as any other does. So the statements that rest on (R5), Lemma
+12 and what follows from it for the work of a Document parse among them, hold of a Document with
+(R5) and are not shown for the backends.
 
 Without (R5) the theorem still bounds the units, but 3 of *Resumed repetitions in a rule that
 calls no rule* below fails, and with it the proof of Lemma 12, whose $A$ holds the iterations
@@ -21784,7 +21791,8 @@ are at most those of a parse of its text from scratch, which stays argued below.
 ## Lemma 12 (Document Units)
 
 Let a [Document](../runtime/documents.md) parse of the engine as built for
-release, on any of its backends, satisfy the setting. Its **Document units** are the units of the work
+release, on any of its backends, satisfy the setting and its assumption (R5), which the
+engine does not meet. Its **Document units** are the units of the work
 that
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
 bounds and that $C$ does not count, apart from the decoding of characters, which

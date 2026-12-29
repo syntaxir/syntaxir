@@ -72,9 +72,8 @@ Each assumption names the place where it is stated or argued, and what the repos
   three is bounded by what the Document retains, and none is shown bounded by the units of the
   parse:
   - $X_{\text{chain}}$: by the part *Long chains* of
-    [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals
-    of the entries that lag or are out of
-    reach are at most the retained size $W_r$ of that lemma, since each entry is removed once,
+    [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals of lagging
+    entries are at most the retained size $W_r$ of that lemma, since each entry is removed once,
     after the counted call that stored it; the probes past the first 32 entries of a chain are at
     most a constant times $A (L_s + 1)(Q + 1)$, where $A$ counts the calls, body evaluations and
     activations of the parse and $Q$ is the length of the longest chain past 32; and the indexes
