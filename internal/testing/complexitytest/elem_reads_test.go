@@ -54,8 +54,8 @@ func TestElemReadsAllocateInPlace(t *testing.T) {
 	}
 }
 
-// TestElemReadsCopyMutantFails checks that TestElemReadsAllocateInPlace is not vacuous: with node.children of
-// the engine copying the elements of a list at a distance or in chunks, every path that reads elements
+// TestElemReadsCopyMutantFails checks that TestElemReadsAllocateInPlace is not vacuous: with the
+// engine copying the elements of a list at a distance or in chunks (valFlat), every path that reads elements
 // without building a list fails on every backend.
 func TestElemReadsCopyMutantFails(t *testing.T) {
 	t.Parallel()
@@ -63,11 +63,11 @@ func TestElemReadsCopyMutantFails(t *testing.T) {
 		t.Skip("runs the test on a mutated source")
 	}
 	path, src := mutanttest.Source(t, "internal/runtime/state/action_value.go")
-	old := "\tv := &itemsView{p: p, dist: d}\n"
+	old := codegentest.ValFlatText
 	if strings.Count(string(src), old) != 1 {
 		t.Fatalf("action_value.go has no single %q", old)
 	}
-	mutated := strings.Replace(string(src), old, "\treturn Items{flat: D(t).MaterializeElemsAt(d, p.shift)}\n"+old, 1)
+	mutated := strings.Replace(string(src), old, codegentest.ValFlatCopies, 1)
 	b := mutanttest.NewBatch(t, codegentest.ModuleRoot(), append(os.Environ(), "GOFLAGS="), nil, []mutanttest.Mutant{{
 		Replace: map[string]string{path: mutated},
 		Pkgs:    []string{"./internal/testing/complexitytest"},

@@ -224,33 +224,40 @@ func LibEditSpec(e mutanttest.Edit) string {
 	return string(b)
 }
 
-// CopyItemsSpec is the edit that makes node.children of the untyped library copy the elements of a list
-// at a distance or in chunks into a new slice, as a read that materializes its walk does. Applied
-// through GoLibPatchEnv.
+// CopyItemsSpec is the edit that makes the untyped library take every list as one that it can have without a
+// copy (valFlat), by copying the elements of a list at a distance or in chunks into a new slice, as a read
+// that materializes its walk does. Applied through GoLibPatchEnv.
 func CopyItemsSpec() string {
 	return LibEditSpec(mutanttest.Edit{
 		File: "pkg/runtime/libgo/action_value.go",
-		Old:  "\tv := &itemsView{p: p, dist: d}\n",
-		New:  "\treturn Items{flat: D(t).MaterializeElemsAt(d, p.shift)}\n\tv := &itemsView{p: p, dist: d}\n",
+		Old:  ValFlatText,
+		New:  ValFlatCopies,
 	})
 }
 
-// MaterializeTItemsSpec is the edit that makes the typed library read the children of a lazy node by
+// ValFlatText is the text of valFlat, in the library and in the engine, that takes the elements of a list only if
+// it need not copy them, and ValFlatCopies the text that copies them.
+const (
+	ValFlatText   = "\tif t, d := valueimpl.Follow(n, 0); d == 0 && D(t).Chunked() == nil {\n\t\treturn D(t).MaterializeElems(nil), true\n\t}\n\treturn nil, false\n"
+	ValFlatCopies = "\tt, d := valueimpl.Follow(n, 0)\n\treturn D(t).MaterializeElemsAt(d, valueimpl.ShiftHeap), true\n"
+)
+
+// MaterializeTItemsSpec is the edit that makes the typed library read the children of a shared list by
 // materializing them (TKids). Applied through GoLibPatchEnv.
 func MaterializeTItemsSpec() string {
 	return LibEditSpec(mutanttest.Edit{
 		File: "pkg/runtime/libgo/action_value_lib.go",
-		Old:  "\t\treturn TItems{view: &titemsView{finger: c.list.Finger()}}\n",
-		New:  "\t\treturn TItems{flat: n.TKids()}\n",
+		Old:  "\tif _, shared := x.(*TRun); shared {\n\t\treturn nil, false\n",
+		New:  "\tif r, shared := x.(*TRun); shared {\n\t\treturn r.TKids(), true\n",
 	})
 }
 
-// MaterializeRetypeSpec is the edit that makes a conversion of a lazy node materialize its children
+// MaterializeRetypeSpec is the edit that makes a conversion of a shared list materialize its children
 // instead of sharing them. Applied through GoLibPatchEnv.
 func MaterializeRetypeSpec() string {
 	return LibEditSpec(mutanttest.Edit{
 		File: "pkg/runtime/libgo/typed.go",
-		Old:  "\tif lz != nil {\n\t\tc.setLazy(lz)\n\t} else if x.fresh {\n",
-		New:  "\tif lz != nil {\n\t\tc.Kids = x.TKids()\n\t} else if x.fresh {\n",
+		Old:  "\t\tc := p.newRun(r.TSeq, r.list)\n\t\tc.nt, c.fresh = nt, false\n",
+		New:  "\t\tc := p.newRun(r.TSeq, valueimpl.NewChunked(r.TKids()))\n\t\tc.nt, c.fresh = nt, false\n",
 	})
 }
