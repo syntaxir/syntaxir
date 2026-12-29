@@ -690,12 +690,12 @@ leaves out only rules outside $C$ ([Routes](../flow-ir/lowering.md#routes)).
   ([Nodes](../flow-ir/lowering.md#nodes)), and the passes of both stages keep
   the calls ((F), (X)). So the rule it calls is in $C$, which is closed under
   calls.
-- *The rules of $C$ have functions.* For a rule of $C$ that is no Operators
+- *The rules reached have functions.* For a rule of $C$ that is no Operators
   Rule, the plan holds a flat function, a framed one, a flat one with a framed
   fallback, or none; and a flat function that is refused is replaced by its
   fallback or, without one, leaves the rule with none. In the cases that end
-  with none, a backend that runs the table from Flow IR reports the rule and
-  the build ends with an error ([Requirements of the
+  with none, a backend that runs the table from Flow IR reports the rule and the
+  build ends with an error ([Requirements of the
   Plan](../flow-ir/lowering.md#requirements-of-the-plan)). So in a table that
   the build completes each such rule has a function.
 - *The lines and the skip.* An Operators Rule has no function of its own: its

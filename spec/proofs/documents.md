@@ -417,14 +417,16 @@ no attempt
 Lemmas 1 and 2 hold of the calls of such rules as stated: the entries that can
 answer a call are sound for the current text when a parse starts.
 
-**Recorded iterations.** *The evaluation in $\mathcal{R}$ of an iteration of a
+**Recorded iterations.** The evaluation in $\mathcal{R}$ of an iteration of a
 recorded run, on the text on which it was recorded, makes no step that meets an
-insertion, and takes no attempt.* By induction on the order in which runs are
-recorded, together with *Lemma 4 under insertion* below: the claim for a run
-uses that lemma only for the runs recorded before it. $\mathcal{R}$ makes the
-steps that the parse made and those of the evaluations that the parse left out
-within the iteration. In the steps that the parse made no `#missing` literal
-failed, by (R′). The evaluations left out are of three kinds:
+insertion, and takes no attempt.
+
+*Proof.* By induction on the order in which runs are recorded, together with
+*Lemma 4 under insertion* below: the claim for a run uses that lemma only for
+the runs recorded before it. $\mathcal{R}$ makes the steps that the parse made
+and those of the evaluations that the parse left out within the iteration. In
+the steps that the parse made no `#missing` literal failed, by (R′). The
+evaluations left out are of three kinds:
 
 - A call that an entry or a result kept in a context answered, and a step or a
   run of steps of a growth that (D) of the memoization proof answered, is of a
@@ -449,11 +451,11 @@ So no `#missing` literal fails in the iteration. By the paragraph after (T) it
 then takes no result that holds an insertion. An attempt is taken only by a step
 that meets an insertion. $\square$
 
-**Lemma 3 under insertion.** *Lemma 3 holds for a parse with insertion, with
+**Lemma 3 under insertion.** Lemma 3 holds for a parse with insertion, with
 the insertion state in the state of (I1), and the events and whether the result
 holds an insertion in its outcomes. The reused iterations append no event, hold
 no insertion and take no attempt, neither in the parse nor in $\mathcal{R}$, on
-whatever insertion path the repetition resumes.*
+whatever insertion path the repetition resumes.
 
 *Proof.* The proof of Lemma 3 uses of an iteration that its outcome in
 $\mathcal{R}$ is a function $G(r)$ of its start and the text. By Lemma 4 under
@@ -467,10 +469,10 @@ The rest of the proof of Lemma 3 is unchanged: the iterations that are not
 reused, the one that ends the repetition included, are evaluated in the state of
 $\mathcal{R}$. $\square$
 
-**Lemma 4 under insertion.** *In a parse with insertion, let $A$ be the
+**Lemma 4 under insertion.** In a parse with insertion, let $A$ be the
 evaluation in $\mathcal{R}$ of a recorded iteration $I$ on the text on which it
 was recorded, and $B$ its evaluation where the run resumes. Neither reads a
-growth open at its start, and $B$ takes the steps of $A$.*
+growth open at its start, and $B$ takes the steps of $A$.
 
 *Proof.* The leaders, cycles and left calls are those of the analysis with
 insertion, and (S) of the proof of Lemma 4 is stated for them. A growth is one
@@ -490,26 +492,31 @@ different insertion states and different lookahead states, and two facts replace
 that assumption. A segment is a part of an evaluation from the start of an
 expression on.
 
-- *(a) In the seeded case, no call within $A$ at $r$ of a leader of $C$ is made
+- (a) In the seeded case, no call within $A$ at $r$ of a leader of $C$ is made
   while a growth of that leader at that level that began within $A$ at $r$ is
-  open.* If the leader is not inserting, the call would read that growth. If it
-  is, the current result of the growth holds no insertion, since no step of $A$
-  meets one. The call lies within the growth, so its $\lambda$ is at least that
-  with which the growth began. By (T) it would read that growth, or a growth of
-  the same leader and level at $r$ that began with $\lambda = 1$. In each case
-  $A$ would read a current result at $r$ of a leader of $C$, which it does not.
-- *(b) Let a segment of $A$, and a segment of $B$ or of the evaluation around
+  open.
+
+  To show (a), suppose that there is such a call. If the leader is not
+  inserting, the call would read that growth. If it is, the current result of
+  the growth holds no insertion, since no step of $A$ meets one. The call lies
+  within the growth, so its $\lambda$ is at least that with which the growth
+  began. By (T) it would read that growth, or a growth of the same leader and
+  level at $r$ that began with $\lambda = 1$. In each case $A$ would read a
+  current result at $r$ of a leader of $C$, which it does not.
+- (b) Let a segment of $A$, and a segment of $B$ or of the evaluation around
   $B$, start with the same expression at the same level and at corresponding
   positions, each in any insertion state and either lookahead state. They take
   the same steps, apart from the expectations that they record, until a call of
   one of them is answered with the current result of a growth that was open when
-  its segment started.* Consider the steps up to the first at which they differ,
-  and suppose that no call was answered so up to it, this step included. The
-  steps before it decided alike and examined corresponding slots, which hold the
-  same. No variable enters, since the element has no predicate and calls no rule
-  that reads variables. By Lemma 1 of the memoization proof, (A1) and (A4), what
-  else can enter the step is whether a `#missing` literal fails, whether a
-  result holds an insertion, and which growth answers a call.
+  its segment started.
+
+  To show (b), consider the steps up to the first at which they differ, and
+  suppose that no call was answered so up to it, this step included. The steps
+  before it decided alike and examined corresponding slots, which hold the same.
+  No variable enters, since the element has no predicate and calls no rule that
+  reads variables. By Lemma 1 of the memoization proof, (A1) and (A4), what else
+  can enter the step is whether a `#missing` literal fails, whether a result
+  holds an insertion, and which growth answers a call.
   - A `#missing` literal compares the same input in both, so it fails in both or
     in neither, and none fails in $A$. So up to the step none fails in $B$.
   - A result that $B$ takes up to the step was made within the segment, since it
