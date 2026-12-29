@@ -30,6 +30,16 @@ rule k    = w "_"?
 rule w    = [a-z]+
 `
 
+// lookaheadEntryGrammar has the adoptable rule k, which the strict pass calls at an item in lookaheads
+// alone, and the recovery pass first outside one, in the skip of pre: the entry of the lookaheads, which
+// has no expectations, does not answer that call.
+const lookaheadEntryGrammar = `rule main = item* $$
+rule item = pre / &(k "!") [a-z] "x" / &(k "?") [a-z] "y" / &(k ",") [a-z] "z"
+rule pre = "@" #recover(skip=k ";")
+rule k = l [0-9]
+rule l = [a-z]
+`
+
 // scanHeatRules are statements whose names walk w. A recovery pass that takes the strict result of a
 // name leaves out a walk, which decides whether the pass records the later ones.
 const scanHeatRules = `rule stmt = call / assign / lone
@@ -102,6 +112,7 @@ func manyEntriesItem() string {
 func strictAdoptionCases() []codegentest.Case {
 	return []codegentest.Case{
 		{Name: "lookahead state", Src: lookaheadStateGrammar, Inputs: []string{"zz;-?;+abcdefgh%;", "zz;-?;+" + strings.Repeat("a", 60) + "%;+b!;"}},
+		{Name: "entry of a lookahead", Src: lookaheadEntryGrammar, Inputs: []string{"a1;b2;c3;1;", "a1;b2;"}},
 		{Name: "scan heat", Src: scanHeatGrammar, Inputs: []string{strings.Repeat("a", 24) + "=1;x=;" + strings.Repeat("b", 1000) + "?;", "a=1;x=;" + strings.Repeat("b", 1000) + "?;"}},
 		{Name: "adoptable", Src: adoptableGrammar, Inputs: []string{"if1;if2;3a,;4:;%;if1;", "if2;5b%;if1;6,;", "%;ab;iff;7c,;", "if1;2"}},
 		{Name: "adoptable with insertion", Src: adoptableInsertGrammar, Inputs: []string{"if2;3a,;<ab=cd>if1;", "if2;3a,;<ab cd;if2;", "3a,;<abcd<e=f>%;if1;4b:;"}},
@@ -197,6 +208,7 @@ var strictAdoptionMutants = []struct {
 		// The caller tests the fact before it asks for the answer.
 		return strings.ReplaceAll(src, "answersDeferred", "adoptable")
 	}},
+	{"the entry of a lookahead", "entry of a lookahead", false, replaceOnce("    return e !== null && (!e.silent || this.silent > 0) ? e : null;\n", "    return e;\n")},
 	{"at most memoScan entries", "many entries", false, replaceOnce("e = this.memoProbe(this.strictIndexAt(m, pos), memoKeyHash(rule, min, env), match);", "e = null;")},
 }
 
