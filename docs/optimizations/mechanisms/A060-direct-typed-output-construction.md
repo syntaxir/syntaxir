@@ -35,7 +35,7 @@ parser then has no typed table, and a typed-only parser keeps its Node rules
 for the conversion. The choice is made when the tables of the parser are
 decided, before any table is built, since it fixes which tables exist.
 Bisection asks once per typed rule that an entry point enters: the default
-start rule, which `ParseValue`, a typed Document and the default case of
+start rule, which `ParseValue` and the default case of
 `ParseRuleValue` share, then each other start rule. Results, errors and compute
 units stay the same, since both routes run the same Core IR and count the same
 units. Record 160 measures the setting within each profile.

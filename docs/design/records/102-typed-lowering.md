@@ -4,7 +4,8 @@
   control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3 and the acceptance of
   stage 2. Amended 2026-12-19: the acceptance of stage 3. Amended 2026-12-21: memo entries hold the match cell of
   offsets, and only held joins hold offsets, in Selection rule 3. Amended 2026-12-22: stage 6 is split into 6a,
-  Operators Rules, and 6b, framed bodies). Stage 3 is not accepted yet: its condition that `Memory`
+  Operators Rules, and 6b, framed bodies. Amended 2026-12-30: record 082
+  Decision 3 is implemented, which ends the case of Decision 2). Stage 3 is not accepted yet: its condition that `Memory`
   and the retained heap do not rise on reader input is not met ([Implementation Sequence](#implementation-sequence))
 - **Author**: @ornew
 - **Date**: 2026-12-14
@@ -141,8 +142,9 @@ Operators Rule calculator, whose values are built by its lines (stage 6).
 ## Non-Goals
 
 - **Typed Documents.** Record 082 (Decision 3) makes `Document.ParseValue` a view over the Node result and removes the
-  typed memo and typed runs of Documents. Until then the setting is off for grammars generated with
-  typed Documents ([Decisions](#decisions), Decision 2).
+  typed memo and typed runs of Documents. A Document parses with the Node table, which has no typed values to lower;
+  the typed table of the same grammar is the table of the ordinary parse and is lowered as any other
+  ([Decisions](#decisions), Decision 2).
 - **Typed streams.** `ParseStreamValue` converts each committed Node element (`RunParseStreamWithBudget`). It runs no
   typed table and is unchanged.
 - **TypeScript.** It has no typed table: its typed API converts the Node result. The same lowering for TypeScript is a
@@ -822,7 +824,7 @@ and stage 3 accepts no retention regression on record 090's witnesses.
   - On lowered paths they find nothing to do. They keep their meaning in the off form of the setting and at islands.
   - After the setting is adopted, record 080's rules decide whether they are retired. Their registry entries then
     become former mechanisms.
-- **Record 082.** Decision 3 removes the typed Document memo. It is scheduled before the setting enters a profile
+- **Record 082.** Decision 3 removes the typed Document memo, before the setting enters a profile
   ([Decisions](#decisions), Decision 2).
 
 ### The Control
@@ -840,7 +842,7 @@ A setting under [record 080](080-optimization-management.md), as the owner decid
 | Axes | Instructions retired, instructions per value, time, allocations, bytes allocated, `Memory`, retained heap, generated code size, compile time |
 | Backends | Typed Go: both tiers |
 | Witnesses | The corpus grammars with a typed table; JSON, CSV, XML, the calculators, minilang and the Go grammar above all |
-| Acts with | `typed-direct-rules`: without a typed table there is nothing to lower. `spanless-values`: no `tval.span`. `go-fast-tier`: prints the same module. Documents: a grammar generated with typed Documents gets the setting off until record 082 Decision 3 lands, and the generator says why |
+| Acts with | `typed-direct-rules`: without a typed table there is nothing to lower. `spanless-values`: no `tval.span`. `go-fast-tier`: prints the same module. Documents: a grammar generated with typed Documents gets the setting in its typed table, since its Documents parse with the Node table (record 082 Decision 3) |
 | Off form | Every register of the typed table keeps `value`, as today. This form is maintained anyway for islands, boundaries, the per-function fallback and Documents, so the setting costs no second implementation |
 
 The kind is `backend`, as for `typed-direct-rules`. The setting is read by a module-level Action step and by a
@@ -858,7 +860,7 @@ table-level step on the Exec module, both of the Go backend, and it decides the 
   `tmk_*`, `tl*` and `tv*` converters remain only where islands and boundaries call them. The window measures the net
   size.
 - **Closure engine, VMs, TypeScript, Node `Parse`, `Recognize`.** Unchanged.
-- **Documents.** Off for grammars generated with typed Documents, until record 082 Decision 3.
+- **Documents.** The Node table of the Documents is not lowered; the typed table of the grammar is (record 082 Decision 3).
 - **Docs.** These change with the code:
   - [Intermediate Representations](../intermediate-representations.md): value and stack types and the `tval` component;
   - [The Pass Pipeline](../pass-pipeline.md): the Action step, the selection analysis and the table-level step on the
@@ -921,8 +923,8 @@ value (shared job, no window) and in the window that follows its train.
      form than the one that the library keeps.
    - A value that comes back into a static register, from the door, a dynamic capture or a dynamic body value, is
      asserted: a value of another type, or none, stops the program, since only an error of the generator can give one.
-   - The traced copy of the table, which an observed parse runs, is lowered as the table is. The tables of a parser
-     with typed Documents and the table that inserts missing tokens are not.
+   - The traced copy of the table, which an observed parse runs, is lowered as the table is. The Node tables of
+     Documents and the table that inserts missing tokens are not.
    - The verifier of a table checks each call of a typed variant, its captures and its result, against the variant, and
      each rule call against the result of the rule. The step is required, so this check runs on a lowered table only with
      the verification after every pass (`-verify-each`), as for every required step. The long tier generates the corpus

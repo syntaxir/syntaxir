@@ -750,9 +750,9 @@ that needs it.
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6: the `ParseValue` of a generated Go parser copies a reused value once
-  for each distinct value and shift in a parse, and the TypeScript runtime
-  copies it at each reuse.
+  Lemma 6, which is about the engine. Generated Go places a reused value under a
+  shift as the engine does, and its `ParseValue` adds the view of the result, a
+  constant; the TypeScript runtime copies a reused value at each reuse.
 - **Reads of shifted values.** A read of the elements of a shifted list or of
   the children of a shifted node builds every element at its distance, so its
   work grows with the length of the value, not with the units; Lemma 6 excludes
