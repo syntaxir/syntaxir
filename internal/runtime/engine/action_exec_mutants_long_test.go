@@ -13,7 +13,7 @@ import "testing"
 // their mutant below fails.
 func TestActionMutantsFail(t *testing.T) {
 	const predicateEnd = "\tif len(p.Created) > created {\n\t\tp.DropCreated(created)\n\t}\n\treturn state.ValKind(v) != 3 || v.(bool)\n"
-	const bindEnd = "\tif len(p.Created) > created {\n\t\tp.DropCreated(created)\n\t}\n\tp.Bind(slot, v)\n"
+	const bindEnd = "\tif len(p.Created) > created {\n\t\tp.DropCreated(created)\n\t}\n\tp.BindUnits(v)\n\tp.Bind(slot, v)\n"
 	common := func() []printedMutant {
 		return []printedMutant{
 			{"a predicate holds on false",
