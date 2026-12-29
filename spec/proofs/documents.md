@@ -767,7 +767,10 @@ that needs it.
   site of $P$ is hot from the start of the parse and every walk records from its
   first iteration, a walk of a resumed repetition included
   ([Run Sites](../runtime/parsing.md#run-sites)), so no walk that a kept entry
-  or a resumed run spares $P$ delays the records of a later walk. On a
+  or a resumed run spares $P$ delays the position from which a later walk of the
+  site records. But a walk that a kept entry spares leaves no record in $P$, so a
+  later walk can evaluate a rest for which the parse from scratch takes a record.
+  No example is known in which $P$ counts more for it, and no lemma excludes it. On a
   left-recursion cycle the item is not expected to hold as the rules stand:
   [Nested growths](#example-nested-growths) below gives a grammar with two
   leaders on which, by an argument by hand that no measurement checks, $U$ is
@@ -838,7 +841,7 @@ one of `k`, which no call reaches. At the third parse the entry of `r` lags
 behind by 100 edits and answers. The entries of `k`, `l` and `n` lag behind by
 200, more than the 128 of the rule on lag
 ([Reuse](../runtime/documents.md#reuse)), and are absent. These are the calls of
-`k` at the start of `T` in one segment of the third parse but the first, in order:
+`k` at the start of `T` in one segment, other than the first, of the third parse, in order:
 
 | Call of `k` | Leaders growing there | Parse from scratch | Document parse |
 |:--|:--|:--|:--|
