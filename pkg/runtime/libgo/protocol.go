@@ -30,7 +30,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol82 is declared because the library implements protocol version 82. Version 82 counts one
+// Protocol83 is declared because the library implements protocol version 83. Version 83 counts the
+// bytes of a string that Bind binds to a variable, whatever the variable holds, so a parser of an
+// earlier version, whose units leave them out, does not count what its engine does.
+// Version 82 counts one
 // compute unit for each element of a list or a tuple that ActionConforms, the check of a cast,
 // examines, so a parser of an earlier version, whose units leave them out, does not count what
 // its engine does.
@@ -143,7 +146,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol82 = 82
+const Protocol83 = 83
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

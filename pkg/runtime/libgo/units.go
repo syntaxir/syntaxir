@@ -242,6 +242,15 @@ func (p *Parser) valueUnits(n int) bool {
 	return true
 }
 
+// bindUnits counts the binding of val to a variable: the bytes of a string, whatever the variable holds
+// (spec/runtime/parsing.md, Compute Units), and nothing for another value. The binding counts them before
+// bind compares val with the value held; a walk that sets the variables from its record calls bind alone.
+func (p *Parser) bindUnits(val any) {
+	if s, ok := val.(string); ok {
+		p.unitsSized(len(s))
+	}
+}
+
 // SkipUnits counts the n units of the events that a skipped alternative would have made before its
 // first terminal fails, none of them of a memoized rule: one for each call. It checks the counter.
 //
