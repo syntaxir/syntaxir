@@ -61,9 +61,9 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 	}
 	type usage struct{ compute, memory uint64 }
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 21508},
-		{engine.Closure, true, 10, false}:            {43, 5084},
-		{engine.Closure, false, 0, true}:             {43, 22932},
+		{engine.Closure, false, 10, false}:           {43, 21516},
+		{engine.Closure, true, 10, false}:            {43, 5092},
+		{engine.Closure, false, 0, true}:             {43, 22940},
 		{engine.Bytecode, false, 0, true}:            {43, 23548},
 		{engine.BytecodeIterative, false, 0, true}:   {43, 25804},
 		{engine.Bytecode, false, 10, false}:          {43, 22124},
