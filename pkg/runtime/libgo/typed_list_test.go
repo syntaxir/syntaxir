@@ -79,21 +79,22 @@ func TestTypedShiftPanicsOnAnyDistance(t *testing.T) {
 	}
 }
 
-// TestTypedLazyKidsMaterializeOnce checks the lazy children of a typed walk's node: the length is read
-// without materializing them, and concurrent readers of one node share one materialization, under -race.
-func TestTypedLazyKidsMaterializeOnce(t *testing.T) {
+// TestTypedSharedListReaders checks the children of the list that a typed walk shares: the length is read without
+// copying them, and concurrent readers of one list, under -race, each get the children in a slice of their own, so
+// that none can change what another reads.
+func TestTypedSharedListReaders(t *testing.T) {
 	const n = 500
 	vals := make([]any, n)
 	for i := range vals {
 		vals[i] = i
 	}
 	c, _ := valueimpl.NewChunkedCounted(vals)
-	node := &TSeq{x: &seqExt{lazy: &lazyKids{list: c}}}
+	node := &TRun{list: c}
 	var calls atomic.Int32
 	kidsMaterialized = func(int) { calls.Add(1) }
 	defer func() { kidsMaterialized = nil }()
 	if got := tkidsLen(node); got != n || calls.Load() != 0 {
-		t.Fatalf("the length is %d after %d materializations, want %d and none", got, calls.Load(), n)
+		t.Fatalf("the length is %d after %d copies, want %d and none", got, calls.Load(), n)
 	}
 	const readers = 8
 	out := make([][]any, readers)
@@ -106,12 +107,12 @@ func TestTypedLazyKidsMaterializeOnce(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if got := calls.Load(); got != 1 {
-		t.Fatalf("%d concurrent readers materialized %d times, want once", readers, got)
+	if got := calls.Load(); got != readers {
+		t.Fatalf("%d concurrent readers made %d copies, want one each", readers, got)
 	}
 	for g := range out {
-		if len(out[g]) != n || &out[g][0] != &out[0][0] {
-			t.Fatalf("reader %d got its own children, not the shared ones", g)
+		if len(out[g]) != n || g > 0 && &out[g][0] == &out[0][0] {
+			t.Fatalf("reader %d got %d children, or the slice of another reader", g, len(out[g]))
 		}
 		for i := range out[g] {
 			if out[g][i] != vals[i] {

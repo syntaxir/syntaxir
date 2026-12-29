@@ -6,24 +6,21 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// lazyTestNode returns a lazy list node of n children, the ints 0 to n-1, held in a chunked list as the
-// walk of a keyed run holds them.
-func lazyTestNode(n int) *TSeq {
+// sharedTestList returns a list of n children, the ints 0 to n-1, that shares its chunked list as the walk of
+// a keyed run does.
+func sharedTestList(n int) *TRun {
 	elems := make([]any, n)
 	for i := range elems {
 		elems[i] = i
 	}
-	x := &TSeq{Typ: "list"}
-	x.setLazy(&lazyKids{list: valueimpl.NewChunked(elems)})
-	return x
+	return &TRun{TSeq: TSeq{Typ: "list"}, list: valueimpl.NewChunked(elems)}
 }
 
-// TestTypedReadsMaterializeNothing is the proof that every reader of the children of a lazy node in the typed
-// library reads them in place: the readers of action expressions (TItems, node.children, act.pushAll, the
-// copy of a map projection), the spread of a sequence, the shapes of a result (tuple, one element), the Value
-// of a node and a conversion leave the node unmaterialized, and each reads the children right. TKids, the
-// one reader that materializes, which only the conversion of the result calls, runs last as the control that
-// the hook counts.
+// TestTypedReadsMaterializeNothing is the proof that a reader of the typed library that may not visit every child of
+// a shared list reads them in place: the count, one element, the loops of a predicate (TActionView), the check of
+// the element types and of a tuple, the shapes of a result (tuple, one element), the Value of a node and a
+// conversion copy no child, and each reads the children right. The readers of every child (act.pushAll, the copy of a
+// map projection, TKids) run last, as the control that the hook counts: each copies the list once.
 func TestTypedReadsMaterializeNothing(t *testing.T) {
 	const n = 300
 	var count int
@@ -31,7 +28,7 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 	defer func() { kidsMaterialized = nil }()
 	p := &TParser{Parser: &Parser{g: &grammar{}}}
 	c := &TActCtx{P: p}
-	x := lazyTestNode(n)
+	x := sharedTestList(n)
 	want := func(name string, got []any) {
 		t.Helper()
 		if len(got) != n {
@@ -43,20 +40,29 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 			}
 		}
 	}
-	readAll := func(s TItems) []any {
+	readAll := func(v any) []any {
+		s, f := p.ActionItemsView("map", v)
+		if f != nil {
+			t.Fatalf("ActionItemsView: %v", f)
+		}
 		out := make([]any, s.Len())
 		for i := s.Len() - 1; i >= 0; i-- {
-			out[i] = s.At(i)
+			out[i] = p.ActionViewAt(s, i, false)
 		}
 		return out
 	}
-	want("TItems", readAll(x.TItems()))
-	want("node.children", readAll(titemsOf(x)))
-	want("act.pushAll", appendTItemsSpend(p.Parser, nil, x.TItems()))
-	want("spread", TAppendKids(nil, x))
-	want("map copy", c.NewList(x.TItems()).(*TSeq).Kids)
+	want("loop", readAll(x))
+	if got, ok := tvalLen(x); got != n || !ok {
+		t.Fatalf("tvalLen: %d %v, want %d", got, ok, n)
+	}
 	if got := tkidsLen(x); got != n {
 		t.Fatalf("tkidsLen: %d, want %d", got, n)
+	}
+	if got := tvalElem(x, n-1); got != any(n-1) {
+		t.Fatalf("tvalElem: %v, want %d", got, n-1)
+	}
+	if got, f := p.actionIndex(x, n-1); got != any(n-1) || f != nil {
+		t.Fatalf("actionIndex: %v, %v, want %d", got, f, n-1)
 	}
 	if got := tone(Shaper{Elems: true}, x); got != any(0) {
 		t.Fatalf("tone: %v, want 0", got)
@@ -67,30 +73,51 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 	}{
 		{"tuple shape", p.shapeTuple(Shaper{Elems: true, Shared: true}, x, 0)},
 		{"Value", p.nodeValue(x)},
-		{"public Value", tnodeValue(x)},
 		{"conversion", p.tretype(x, 1)},
 	}
 	for _, s := range shared {
-		y, ok := s.v.(*TSeq)
+		y, ok := s.v.(*TRun)
 		if !ok || y == x {
-			t.Fatalf("%s: %T, want a new node", s.name, s.v)
+			t.Fatalf("%s: %T, want a new shared list", s.name, s.v)
 		}
-		if y.lazyCell() != x.lazyCell() {
-			t.Fatalf("%s: the node does not share the children of the lazy node", s.name)
+		if y.list != x.list {
+			t.Fatalf("%s: the node does not share the children of the list", s.name)
 		}
-		want(s.name, readAll(y.TItems()))
+		want(s.name, readAll(y))
 	}
 	if count != 0 {
-		t.Fatalf("the readers materialized %d children, want 0", count)
+		t.Fatalf("the readers copied %d children, want 0", count)
 	}
-	want("TKids", x.TKids())
-	if count != n {
-		t.Fatalf("TKids materialized %d children, want %d: the hook does not count", count, n)
+	for _, r := range []struct {
+		name string
+		read func() []any
+	}{
+		{"act.pushAll", func() []any {
+			p.KidStack = p.KidStack[:0]
+			if f := p.ActionPushItems(c, 0, "concat", x); f != nil {
+				t.Fatalf("ActionPushItems: %v", f)
+			}
+			return p.KidStack
+		}},
+		{"map copy", func() []any {
+			items, f := p.ActionItems("map", x)
+			if f != nil {
+				t.Fatalf("ActionItems: %v", f)
+			}
+			return c.NewList(items).(*TSeq).Kids
+		}},
+		{"TKids", x.TKids},
+	} {
+		count = 0
+		want(r.name, r.read())
+		if count != n {
+			t.Fatalf("%s copied %d children, want %d: the hook does not count", r.name, count, n)
+		}
 	}
 }
 
-// TestItemsReadChunkedInPlace is the proof that the untyped Items reads a chunked list in place: once the
-// view is made, reading every element, in either order, and appending them all to a slice with room
+// TestItemsReadChunkedInPlace is the proof that the loops of a predicate (ActionView) read a chunked list of nodes in place:
+// once the view is made, reading every element, in either order, and appending them all to a slice with room
 // allocates nothing. The copy that the reads replace, measured the same way, allocates: the control that
 // the measure sees a copy.
 func TestItemsReadChunkedInPlace(t *testing.T) {
@@ -104,9 +131,9 @@ func TestItemsReadChunkedInPlace(t *testing.T) {
 	d.SetKind(valueimpl.ListKind)
 	d.SetChunked(valueimpl.NewChunked(elems))
 	list := nodeOfData(d)
-	items := p.nodeItems(list)
-	if items.view == nil {
-		t.Fatal("nodeItems of a chunked list is not a view")
+	items, f := p.ActionItemsView("map", list)
+	if f != nil || items.list == nil {
+		t.Fatalf("ActionItemsView of a chunked list is not read in place: %v", f)
 	}
 	dst := make([]*valueimpl.Node, 0, n)
 	for _, c := range []struct {
@@ -116,7 +143,7 @@ func TestItemsReadChunkedInPlace(t *testing.T) {
 		{"forward", func() int {
 			k := 0
 			for i := range items.Len() {
-				if items.At(i) == elems[i] {
+				if p.viewElem(items, i) == elems[i] {
 					k++
 				}
 			}
@@ -125,13 +152,13 @@ func TestItemsReadChunkedInPlace(t *testing.T) {
 		{"backward", func() int {
 			k := 0
 			for i := items.Len() - 1; i >= 0; i-- {
-				if items.At(i) == elems[i] {
+				if p.viewElem(items, i) == elems[i] {
 					k++
 				}
 			}
 			return k
 		}},
-		{"appendItemsSpend", func() int { dst = appendItemsSpend(p, dst[:0], items); return len(dst) }},
+		{"AppendElemsOf", func() int { dst = p.AppendElemsOf(dst[:0], list); return len(dst) }},
 	} {
 		got := 0
 		if allocs := testing.AllocsPerRun(20, func() { got = c.op() }); allocs != 0 {

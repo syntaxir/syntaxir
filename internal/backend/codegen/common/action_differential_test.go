@@ -553,8 +553,8 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 				*hits++
 				s = strings.ReplaceAll(s, "any("+m.from, "any("+m.to)
 				s = strings.ReplaceAll(s, m.from, "newListNoneT(c, ti")
-				s += "\nfunc newListNone(c *rt.ActCtx, _ rt.Items) *rt.StoredNode { return c.NewList(rt.ItemsOf(nil)) }\n" +
-					"func newListNoneT(c *rt.TActCtx, _ rt.TItems) any { return c.NewList(rt.TItemsOf(nil)) }\n"
+				s += "\nfunc newListNone(c *rt.ActCtx, _ []*rt.StoredNode) *rt.StoredNode { return c.NewList(nil) }\n" +
+					"func newListNoneT(c *rt.TActCtx, _ []any) any { return c.NewList(nil) }\n"
 			}
 			return []byte(s)
 		}

@@ -4,74 +4,99 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"os"
 	"strings"
 	"testing"
 )
 
-// TestTSeqKidsReadThroughAccessor checks that the Kids field of a TSeq is read only by its accessors:
-// TKids materializes a lazy node's children once, and kidsLen, kidAt and TItems read the length, one
-// child and the children of a node without materializing them. A read of the field anywhere else would take the children of a lazy node before
-// the walk that made them has ended or before a reader asks for them, so the test rejects it. A call of a
-// method named Kids (Parser.Kids) is not a read of the field. An assignment to the field (or to one of
-// its elements) builds the children of a node that is being made, which materializes nothing, so it is
-// not a read either.
-func TestTSeqKidsReadThroughAccessor(t *testing.T) {
+// failingImporter makes the type check of the library leave the names of other packages without a type.
+type failingImporter struct{}
+
+func (failingImporter) Import(path string) (*types.Package, error) {
+	return types.NewPackage(path, path[strings.LastIndex(path, "/")+1:]), nil
+}
+
+// TestSharedListKidsReadThroughAccessor checks that no code of the library reads the Kids field of a list that
+// records share (TRun), directly or through its embedded TSeq: the field is nil there, so such a read would take a
+// list for an empty one. TKids, tkidsLen and at read the elements. An assignment to the field, or to one of its elements,
+// is no read. The last file that the test checks is planted, with one read of each kind: the control that it sees them.
+func TestSharedListKidsReadThroughAccessor(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
 	}
+	const planted = "planted.go"
 	fset := token.NewFileSet()
-	reads := 0
-	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, name, nil, 0)
+	var files []*ast.File
+	parse := func(name string, src any) {
+		f, err := parser.ParseFile(fset, name, src, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		calls := map[*ast.SelectorExpr]bool{}
+		files = append(files, f)
+	}
+	for _, e := range entries {
+		if name := e.Name(); !e.IsDir() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
+			parse(name, nil)
+		}
+	}
+	parse(planted, "package libgo\nfunc planted(r *TRun) int { return len(r.Kids) + len(r.TSeq.Kids) }\n")
+	info := &types.Info{Selections: map[*ast.SelectorExpr]*types.Selection{}, Types: map[ast.Expr]types.TypeAndValue{}}
+	conf := types.Config{Importer: failingImporter{}, Error: func(error) {}} // (the names of other packages have no type)
+	conf.Check("libgo", fset, files, info)
+
+	named := func(x ast.Expr) string {
+		typ := info.Types[x].Type
+		if p, ok := typ.(*types.Pointer); ok {
+			typ = p.Elem()
+		}
+		if n, ok := typ.(*types.Named); ok {
+			return n.Obj().Name()
+		}
+		return ""
+	}
+	ofShared := func(s *ast.SelectorExpr) bool {
+		if named(s.X) == "TRun" {
+			return true
+		}
+		in, ok := s.X.(*ast.SelectorExpr)
+		return ok && in.Sel.Name == "TSeq" && named(in.X) == "TRun"
+	}
+	ordinary, found := 0, 0
+	for _, f := range files {
+		written := map[*ast.SelectorExpr]bool{}
 		ast.Inspect(f, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.CallExpr:
-				if s, ok := n.Fun.(*ast.SelectorExpr); ok {
-					calls[s] = true
-				}
-			case *ast.AssignStmt:
-				for _, l := range n.Lhs {
+			if a, ok := n.(*ast.AssignStmt); ok {
+				for _, l := range a.Lhs {
 					if ix, ok := l.(*ast.IndexExpr); ok {
 						l = ix.X
 					}
 					if s, ok := l.(*ast.SelectorExpr); ok {
-						calls[s] = true
+						written[s] = true
 					}
 				}
 			}
+			s, ok := n.(*ast.SelectorExpr)
+			if !ok || s.Sel.Name != "Kids" || written[s] || info.Selections[s] == nil || info.Selections[s].Kind() != types.FieldVal {
+				return true
+			}
+			pos := fset.Position(s.Pos())
+			switch {
+			case !ofShared(s):
+				ordinary++
+			case pos.Filename == planted:
+				found++
+			default:
+				t.Errorf("%s reads the Kids field of a shared list; read its elements through TKids, tkidsLen or at", pos)
+			}
 			return true
 		})
-		for _, d := range f.Decls {
-			fd, ok := d.(*ast.FuncDecl)
-			if !ok {
-				continue
-			}
-			accessor := fd.Name.Name == "TKids" || fd.Name.Name == "kidsLen" || fd.Name.Name == "kidAt" || fd.Name.Name == "TItems"
-			ast.Inspect(fd, func(n ast.Node) bool {
-				s, ok := n.(*ast.SelectorExpr)
-				if !ok || s.Sel.Name != "Kids" || calls[s] {
-					return true
-				}
-				reads++
-				if !accessor {
-					t.Errorf("%s: %s reads the Kids field of a node at %s; read it through TKids",
-						name, fd.Name.Name, fset.Position(s.Pos()))
-				}
-				return true
-			})
-		}
 	}
-	if reads == 0 {
-		t.Fatal("no read of the Kids field found: the check does not see the library")
+	if found != 2 {
+		t.Fatalf("the check sees %d of the 2 planted reads", found)
+	}
+	if ordinary == 0 {
+		t.Fatal("no read of the Kids field of a TSeq found: the check does not see the library")
 	}
 }

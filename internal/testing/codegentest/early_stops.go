@@ -2,6 +2,7 @@ package codegentest
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,19 +29,25 @@ var EarlyStops = []EarlyStop{
 	{Name: "cast", Expr: "$t.(node[[]node[(_, _)]]) == nil"},
 }
 
+// EarlyStopBase is the number of the alternative of EarlyStopGrammar whose predicate fails without reading an element,
+// after len of the walk: what a parse allocates there is the walks and not a read.
+var EarlyStopBase = len(EarlyStops)
+
 // EarlyStopGrammar is the grammar of the early stops: the input "k:" followed by n copies of "a" takes alternative k of
 // main, whose items each evaluate EarlyStops[k] over the walk of the rest of the run and match without it when it fails.
+// Alternative EarlyStopBase reads no element.
 func EarlyStopGrammar() string {
+	stops := append(slices.Clone(EarlyStops), EarlyStop{Name: "len", Expr: "len($t) < 0"})
 	var b strings.Builder
 	b.WriteString("@start\nrule main = ")
-	for k := range EarlyStops {
+	for k := range stops {
 		if k > 0 {
 			b.WriteString(" / ")
 		}
 		fmt.Fprintf(&b, "(%q xs:item%d* $$ => $xs)", strconv.Itoa(k)+":", k)
 	}
 	b.WriteString("\n")
-	for k, p := range EarlyStops {
+	for k, p := range stops {
 		fmt.Fprintf(&b, "rule item%d = &(t:tail) {%s} e / e\n", k, p.Expr)
 	}
 	b.WriteString("rule tail = e*\nrule e = \"a\" / \"b\" \"b\"\n")

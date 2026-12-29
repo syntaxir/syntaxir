@@ -24,8 +24,8 @@ func TestListOperationsAllocateNoShifter(t *testing.T) {
 		name string
 		op   func() int
 	}{
-		{"valItems", func() int { items, _ := p.valItems(list); return items.Len() }},
-		{"nodeItems", func() int { return p.nodeItems(list).Len() }},
+		{"valItems", func() int { items, _ := p.valItems(list); return len(items) }},
+		{"nodeElems", func() int { return len(p.nodeElems(list)) }},
 	} {
 		got := 0
 		if allocs := testing.AllocsPerRun(20, func() { got = c.op() }); allocs != 0 {

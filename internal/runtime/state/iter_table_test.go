@@ -27,7 +27,7 @@ func TestEngineValueItemAtOpensBoxes(t *testing.T) {
 		right bool
 		want  any
 	}{{0, false, 1}, {1, false, 2}, {0, true, 2}, {1, true, 1}} {
-		if got := p.actionItemAt(ItemsOf(items), tc.i, tc.right); got != tc.want {
+		if got := p.actionItemAt(items, tc.i, tc.right); got != tc.want {
 			t.Errorf("itemAt(%d, right=%v) = %#v, want %#v", tc.i, tc.right, got, tc.want)
 		}
 	}

@@ -93,10 +93,10 @@ func TestDocumentMoveChunkedList(t *testing.T) {
 					if st, en := nodeSpan(got); st != 2 || en != int(D(m.root).End)+1 {
 						t.Fatalf("the shifted root is at [%d,%d), want [2,%d)", st, en, D(m.root).End+1)
 					}
-					elems := p.nodeItems(got)
+					elems := p.nodeElems(got)
 					var summary []byte
 					for i, orig := range m.elems {
-						c, before := elems.At(i), valuetest.At(D(m.earlier).Elem(i))
+						c, before := elems[i], valuetest.At(D(m.earlier).Elem(i))
 						start, end := 2+i, 3+i
 						if i%3 == 2 {
 							end = start
@@ -134,7 +134,7 @@ func TestDocumentMoveLeafWithFields(t *testing.T) {
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
 	e := &memoEntry{node: root, memoSide: docSide(1)}
 	p.documentMove(e)
-	sg := p.nodeItems(e.node).At(0)
+	sg := p.nodeElems(e.node)[0]
 	v, _ := p.nodeField(sg, "f")
 	sf, _ := v.(*valueimpl.Node)
 	if sg.Start() != 2 || sf == nil || sf.Start() != 2 || sf.End() != 3 || D(g).Start != 1 || D(f).Start != 1 {
@@ -154,8 +154,8 @@ func TestDocumentMoveNodeWithElements(t *testing.T) {
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
 	e := &memoEntry{node: root, memoSide: docSide(1)}
 	p.documentMove(e)
-	sg := p.nodeItems(e.node).At(0)
-	sl := p.nodeItems(sg).At(0)
+	sg := p.nodeElems(e.node)[0]
+	sl := p.nodeElems(sg)[0]
 	if sg.Start() != 2 || sl.Start() != 2 || sl.End() != 3 || valueimpl.Target(sl) != leaf || D(leaf).Start != 1 || D(g).Start != 1 {
 		t.Fatalf("the node reads at %d and its element at [%d,%d); stored at %d and %d", sg.Start(), sl.Start(), sl.End(), D(g).Start, D(leaf).Start)
 	}
