@@ -42,7 +42,7 @@ func TestRecoveryMutantsFail(t *testing.T) {
 		const keep = "if p.Tr == nil && cap(p.Recovered) <= streamRecoveryScratchMax {"
 		runPrintedMutants(t, "internal/runtime/state/stream_ops.go", []printedMutant{
 			{"settling keeps the errors",
-				[]printedEdit{{"\t\tp.Recovered = p.Recovered[:0]\n\t} else {", "\t} else {"}}, conformance, core},
+				[]printedEdit{{"\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, 0)\n\t} else {", "\t} else {"}}, conformance, core},
 			{"settling clears a list beyond the scratch", []printedEdit{{keep, "if p.Tr == nil {"}}, scratch, core},
 			{"settling releases a list of one slot too many",
 				[]printedEdit{{keep, "if p.Tr == nil && cap(p.Recovered) < streamRecoveryScratchMax {"}}, scratch, core},
@@ -81,19 +81,19 @@ func TestRecoveryMutantsFail(t *testing.T) {
 		})
 		runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 			{"a growth step keeps the errors of the step before",
-				[]printedEdit{{"\t\t\t\tp.growAdopt(&g, v, p.RecSince(rec))\n\t\t\t\tp.Recovered = p.Recovered[:rec]\n", "\t\t\t\tp.growAdopt(&g, v, p.RecSince(rec))\n"}},
+				[]printedEdit{{"\t\t\t\tp.growAdopt(&g, v, p.RecSince(rec))\n\t\t\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)\n", "\t\t\t\tp.growAdopt(&g, v, p.RecSince(rec))\n"}},
 				"^TestMissingTokensLeftRecursion$", core},
 			// The growth in a context drops the errors of each step after growKeepStep took them as a parameter.
 			{"a growth that grew keeps the errors of the step before",
-				[]printedEdit{{"\t\t\t\ts := p.growKeepStep(&g, v, ok, p.RecSince(rec))\n\t\t\t\tp.Recovered = p.Recovered[:rec]\n", "\t\t\t\ts := p.growKeepStep(&g, v, ok, p.RecSince(rec))\n"}},
+				[]printedEdit{{"\t\t\t\ts := p.growKeepStep(&g, v, ok, p.RecSince(rec))\n\t\t\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)\n", "\t\t\t\ts := p.growKeepStep(&g, v, ok, p.RecSince(rec))\n"}},
 				"^TestLeftRecursionDependencyMemoUnexamined$", core},
 		})
 		runPrintedMutants(t, "internal/runtime/state/runtime.go", []printedMutant{
 			{"a growth step of the VM keeps the errors of the step before",
-				[]printedEdit{{"\t\tp.growAdopt(g, v, p.RecSince(g.Rec))\n\t\tp.Recovered = p.Recovered[:g.Rec]\n", "\t\tp.growAdopt(g, v, p.RecSince(g.Rec))\n"}},
+				[]printedEdit{{"\t\tp.growAdopt(g, v, p.RecSince(g.Rec))\n\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, g.Rec)\n", "\t\tp.growAdopt(g, v, p.RecSince(g.Rec))\n"}},
 				"^TestBudgetDiagnosticRecoveredLists$", []string{"syntaxir.dev/sxir/internal/runtime/vm"}},
 			{"a growth step of the VM in a context keeps the errors of the step before",
-				[]printedEdit{{"\ts := p.growKeepStep(g, v, ok, errs)\n\tp.Recovered = p.Recovered[:g.Rec]\n", "\ts := p.growKeepStep(g, v, ok, errs)\n"}},
+				[]printedEdit{{"\ts := p.growKeepStep(g, v, ok, errs)\n\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, g.Rec)\n", "\ts := p.growKeepStep(g, v, ok, errs)\n"}},
 				"^TestLeftRecursionDependencyMemoUnexamined$", core},
 		})
 		runPrintedMutants(t, "internal/runtime/state/missing_token.go", []printedMutant{

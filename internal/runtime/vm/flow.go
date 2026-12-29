@@ -684,7 +684,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowRestore:
 			// As the Go library's Restore.
 			p.Pos = *at(w, r[0])
-			p.Recovered = p.Recovered[:*at(w, r[1])]
+			p.CutRecovered(*at(w, r[1]))
 		case bytecode.FlowStreamOn:
 			rule := vm.rules[in.k]
 			*at(w, r[0]) = b2i(p.StreamsIn(rule.ID, rule.Rec))

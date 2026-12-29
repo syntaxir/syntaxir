@@ -134,7 +134,7 @@ func (p *Parser) ResetMissing(mark int) {
 		}
 	}
 	clear(s.Path[mark:])
-	s.Path = s.Path[:mark]
+	s.Path = cutStack(&p.peaks.path, s.Path, mark)
 	p.pathChanged()
 }
 
