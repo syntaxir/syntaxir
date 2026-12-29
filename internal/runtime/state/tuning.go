@@ -8,8 +8,8 @@ import "sync/atomic"
 const (
 	// runHotSpan is the length of input that a walk of a run site may walk again, below the
 	// furthest point that the walks before it reached, before the site turns hot. A walk shorter
-	// than that neither turns a site hot nor can walk that far again, so a caller need not pass it
-	// to RunWalked.
+	// than that changes nothing at the site, not even the furthest point, so a caller passes only
+	// the longer ones to RunWalked.
 	runHotSpan = 64
 	// scanHotSpan is the number of characters that a walk of a scan site matches before it looks
 	// for the record of its start, and the length of a walk that can turn the site hot. A smaller

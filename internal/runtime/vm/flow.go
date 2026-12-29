@@ -620,7 +620,10 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				p.SkipBegin(int(in.x[0]), in.k != 0)
 			}
 		case bytecode.FlowRunWalked:
-			p.RunWalked(in.k, *at(w, r[0]))
+			// A walk shorter than the hot span changes nothing.
+			if start := *at(w, r[0]); p.Pos-start >= p.Tuning().RunHotSpan() {
+				p.RunWalked(in.k, start)
+			}
 		case bytecode.FlowSkipVisit:
 			p.SkipVisit()
 		case bytecode.FlowSkipHit:
