@@ -19,6 +19,7 @@
 package examinedref
 
 import (
+	"errors"
 	"fmt"
 
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -80,6 +81,10 @@ type UnsupportedError struct {
 func (e *UnsupportedError) Error() string {
 	return "examinedref: outside the reference: " + e.Construct
 }
+
+// ErrBound is the error of an evaluation that needs more than the bound on its evaluations. The
+// reference keeps no memo, so the evaluations of some inputs grow exponentially with their nesting.
+var ErrBound = errors.New("examinedref: the evaluation passes its bound")
 
 // maxSteps bounds the evaluations of one Evaluate call, so that a pathological grammar fails loudly
 // instead of running for long.
@@ -488,7 +493,7 @@ func examine(h, i int) int {
 func (ev *evaluator) eval(e ast.Expr, st state) outcome {
 	ev.steps++
 	if ev.steps > maxSteps {
-		ev.fail(fmt.Errorf("examinedref: more than %d evaluations", maxSteps))
+		ev.fail(fmt.Errorf("%w of %d evaluations", ErrBound, maxSteps))
 	}
 	if ev.err != nil {
 		return failed(st, st.pos, false)

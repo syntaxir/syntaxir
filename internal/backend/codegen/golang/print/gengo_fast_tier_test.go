@@ -1,6 +1,7 @@
 package print_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +18,8 @@ import (
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/examinedref"
+	"syntaxir.dev/sxir/pkg/grammar/ast"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/sample"
 )
 
@@ -143,7 +146,7 @@ func growthCases(t *testing.T, samples int, more func(codegentest.FastTierCase) 
 		if more != nil {
 			inputs = slices.Concat(inputs, more(c))
 		}
-		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: inputs, fast: len(c.Exact) == 0, off: c.Exact, oracle: true})
+		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: inputs, fast: len(c.Exact) == 0, off: c.Exact, oracle: true, beyond: c.BeyondOracle})
 	}
 	return cases
 }
@@ -246,6 +249,13 @@ type fastTierCase struct {
 	// oracle checks for each input whether Recognize accepts it against the reference evaluator, whose
 	// match of the rule main must end at the end of the input. The inputs are valid UTF-8.
 	oracle bool
+	// beyond are the inputs that the reference evaluator cannot evaluate within its bound, with the
+	// result that it would report: Recognize and the engine are checked against that instead.
+	beyond []codegentest.BeyondOracle
+	// skipShare is the share of the inputs that may pass the evaluator's bound without being listed
+	// in beyond, as random inputs do; the engine's verdict stands for the evaluator's on them. It is
+	// zero where every input is written out.
+	skipShare float64
 	// depths are the Depth limits under which both parsers also decide each input, accepted or not.
 	depths []int
 }
@@ -272,6 +282,71 @@ func corpusFastTierCase(t *testing.T, name string, fast bool) fastTierCase {
 		inputs = append(inputs, string(b), string(b[:len(b)/2]))
 	}
 	return fastTierCase{name: "grammars/" + name, src: string(src), inputs: inputs, fast: fast}
+}
+
+// oracleVerdicts returns, for each input of c whose verdict is known, the input and whether Recognize
+// accepts it, as the elements of fixtureOracle's list. The verdict is the reference evaluator's. An
+// input of c.beyond has the result written there, which the engine must report too; another input
+// that passes the evaluator's bound has the engine's verdict, up to the share c.skipShare. Each
+// input that fails is reported, and the others are still checked.
+func oracleVerdicts(t *testing.T, c fastTierCase, g *ast.Grammar) string {
+	t.Helper()
+	var parser runtime.Parser
+	engineAccepts := func(in string) bool {
+		if parser == nil {
+			p, err := entry.CompileParser(g, "main", entry.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			parser = engine.Reference(p)
+		}
+		_, err := parser.Parse(in)
+		return err == nil
+	}
+	// Recognize takes the whole input, and the match of a start rule may end before it.
+	whole := func(matched bool, end int, in string) bool { return matched && end == utf8.RuneCountInString(in) }
+	beyond := map[string]codegentest.BeyondOracle{}
+	for _, b := range c.beyond {
+		if !slices.Contains(c.inputs, b.Input) {
+			t.Errorf("%s: %q is beyond the reference evaluator but is not an input of the case", c.name, b.Input)
+		}
+		beyond[b.Input] = b
+	}
+	var accepted strings.Builder
+	evaluated, skipped := 0, 0
+	for _, in := range c.inputs {
+		var want bool
+		if b, ok := beyond[in]; ok {
+			want = whole(b.Matched, b.End, in)
+			if got := engineAccepts(in); got != want {
+				t.Errorf("%s: the engine accepts %q: %t, want %t (%s)", c.name, in, got, want, b.Why)
+			}
+		} else {
+			res, _, err := examinedref.Evaluate(g, "main", in)
+			switch {
+			case err == nil:
+				evaluated++
+				want = whole(res.Matched, res.End, in)
+			case errors.Is(err, examinedref.ErrBound) && c.skipShare > 0:
+				skipped++
+				want = engineAccepts(in)
+			default:
+				t.Errorf("%s: the reference evaluator on %q: %v", c.name, in, err)
+				continue
+			}
+		}
+		fmt.Fprintf(&accepted, "\t{%q, %t},\n", in, want)
+	}
+	if skipped > 0 {
+		t.Logf("%s: the reference evaluator passed its bound on %d of %d inputs", c.name, skipped, len(c.inputs))
+	}
+	if float64(skipped) > c.skipShare*float64(len(c.inputs)) {
+		t.Errorf("%s: the reference evaluator passed its bound on %d of %d inputs, more than the share %v", c.name, skipped, len(c.inputs), c.skipShare)
+	}
+	if evaluated == 0 {
+		t.Errorf("%s: the reference evaluator evaluated no input", c.name)
+	}
+	return accepted.String()
 }
 
 // runFastTierFixture generates, for each case, a recognizer with go-fast-tier and one without, and
@@ -301,17 +376,13 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 		if !strings.Contains(c.src, "@start") {
 			startRule = "main"
 		}
-		var inputs, accepted strings.Builder
+		var inputs strings.Builder
 		for _, in := range c.inputs {
 			fmt.Fprintf(&inputs, "\t%q,\n", in)
-			if c.oracle {
-				res, _, err := examinedref.Evaluate(g, "main", in)
-				if err != nil {
-					t.Fatalf("%s: the reference evaluator on %q: %v", c.name, in, err)
-				}
-				// Recognize takes the whole input, and the match of a start rule may end before it.
-				fmt.Fprintf(&accepted, "\t%t,\n", res.Matched && res.End == utf8.RuneCountInString(in))
-			}
+		}
+		accepted := ""
+		if c.oracle {
+			accepted = oracleVerdicts(t, c, g)
 		}
 		var depths strings.Builder
 		for _, d := range c.depths {
@@ -367,7 +438,7 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 			}
 			write(fast+"/fast_test.go", strings.NewReplacer("PKG", fast, "EXACT", exact, "START", start, "RUN", run, "ACCEPTS", fmt.Sprint(c.fast), "INPUTS", inputs.String(), "DEPTHS", depths.String()).Replace(fixture))
 			if c.oracle {
-				write(fast+"/oracle_test.go", strings.NewReplacer("PKG", fast, "ACCEPTED", accepted.String()).Replace(fixtureOracle))
+				write(fast+"/oracle_test.go", strings.NewReplacer("PKG", fast, "ACCEPTED", accepted).Replace(fixtureOracle))
 			}
 		}
 	}
@@ -722,13 +793,16 @@ const fixtureOracle = `package PKG
 
 import "testing"
 
-var accepted = []bool{
+var accepted = []struct {
+	in   string
+	want bool
+}{
 ACCEPTED}
 
 func TestOracle(t *testing.T) {
-	for i, in := range inputs {
-		if err := Recognize(in); (err == nil) != accepted[i] {
-			t.Errorf("%q: Recognize returned %v, and the reference evaluator matches the whole input: %t", in, err, accepted[i])
+	for _, a := range accepted {
+		if err := Recognize(a.in); (err == nil) != a.want {
+			t.Errorf("%q: Recognize returned %v, and the whole input matches: %t", a.in, err, a.want)
 		}
 	}
 }

@@ -14,6 +14,19 @@ import (
 type FastTierCase struct {
 	Case
 	Exact []string
+	// BeyondOracle are the inputs of the case that the reference evaluator (examinedref) cannot
+	// evaluate within its bound.
+	BeyondOracle []BeyondOracle
+}
+
+// BeyondOracle is an input of a case beyond the reference evaluator, with the result that the
+// grammar gives for it: whether the start rule matches, and where the match ends, in code points.
+// Why says why the evaluator does not reach it.
+type BeyondOracle struct {
+	Input   string
+	Matched bool
+	End     int
+	Why     string
 }
 
 // The names of the constructs of FastTierCase.Exact.
@@ -234,13 +247,23 @@ rule semi = ";" #missing
 // evaluator ends at the end of the input. Only the match of the leader that is the start rule may end
 // before it: the other start rules end with $$.
 func FastGrowthCases() []FastTierCase {
+	// nested returns the sum of 1 and 2 nested in the given number of parentheses. The reference
+	// evaluator keeps no memo, so its evaluations grow about eightfold with each level: 272,456 at
+	// depth 3, 2,181,192 at depth 4 (about 0.1 s) and 17,451,080 at depth 5, and depth 8 is far past
+	// its bound of 20,000,000. It takes depth 4; depth 8 compares the tiers and the engine with the
+	// result written here.
+	nested := func(depth int) string {
+		return strings.Repeat("(", depth) + "1" + strings.Repeat("+2)", depth)
+	}
 	calc := slices.Concat(calcInputs, []string{
 		"1" + strings.Repeat("+2", 12), "1" + strings.Repeat("*2", 12), "1" + strings.Repeat("-2*3", 6), "2" + strings.Repeat("^2", 8),
-		strings.Repeat("(", 8) + "1" + strings.Repeat("+2)", 8), "(1+2)*(3-4)/(5%6)", "1+2)", "(1+2", "1+2*", "1*2+",
+		nested(4), nested(8), "(1+2)*(3-4)/(5%6)", "1+2)", "(1+2", "1+2*", "1*2+",
 		"1" + strings.Repeat(" ", 16) + "+" + strings.Repeat(" ", 17) + "2" + strings.Repeat(" ", 15) + "*" + strings.Repeat(" ", 16) + "3",
 	})
 	return []FastTierCase{
-		{Case: Case{Name: "left recursion", Src: CalcLR, Inputs: calc}},
+		{Case: Case{Name: "left recursion", Src: CalcLR, Inputs: calc}, BeyondOracle: []BeyondOracle{
+			{Input: nested(8), Matched: true, End: 33, Why: "the reference evaluator passes its bound at this depth"},
+		}},
 		{Case: Case{Name: "growth: inline", Src: `@start
 rule main = a $$
 rule a = a "x" / "y"
