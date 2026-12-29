@@ -82,6 +82,7 @@ The finish of a rule selects how it makes its value.
 | Leader | The rule is a left-recursion leader; the runtime owns its growth |
 | Splice | The rule makes no node of its own |
 | NoValue | The rule is a value-free twin |
+| Merged | The rule is the value-free twin of a [merged rule](../runtime/parsing.md#evaluations-of-rules): a parse of a Document makes a call of it as a call of the rule and leaves the value out. Other parses call the twin |
 | Seen | The rule's index among the rules memoized from their second call, or -1 |
 | Vars | The variables the rule or its callees read |
 

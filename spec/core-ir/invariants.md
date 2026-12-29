@@ -6,7 +6,8 @@ analysis, and the verifier of the IR package checks them on an analyzed module, 
 ## Structure
 
 - Every rule has its index as its ID and a body. Every start rule, `Call` and `Nest` names an existing rule.
-- A twin is value-free: its policy is NoValue and its Want is false. A rule with the finish Action has an action.
+- A twin is value-free: its policy is NoValue and its Want is false. Only a twin has the policy Merged.
+- A rule with the finish Action has an action.
 - In a typed module, a rule that is not a twin has a type.
 - The call graph, its components and its cycle flags equal those computed from the bodies.
 - A `Nest` of rule r occurs only in rules outside the component of r, and never inside another `Nest` of that component.

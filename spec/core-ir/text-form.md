@@ -7,9 +7,9 @@ change before the first release. With attributes, each node line ends with the n
 ## Rule Lines
 
 A rule line is `rule`, the rule's ID and name, then the following that apply, in this order: `want`; the policy flags
-`memo`, `transient`, `plain`, `leader`, `splice` and `novalue`; `seen=n`; `vars=[...]`; `scope=[names]`; `twin=id`;
-the finish, which is `=> expr` for an action, `splice`, or `scope-value` with the shape; and `as Type` if the rule's
-value is converted to a node type. The rule's body follows, indented one level.
+`memo`, `transient`, `plain`, `leader`, `splice`, `novalue` and `merged`; `seen=n`; `vars=[...]`; `scope=[names]`;
+`twin=id`; the finish, which is `=> expr` for an action, `splice`, or `scope-value` with the shape; and `as Type` if the
+rule's value is converted to a node type. The rule's body follows, indented one level.
 
 ## Node Lines
 
