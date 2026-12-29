@@ -560,7 +560,9 @@ the parse `Used` is the total of the parse. `Limit` is $L$, the limit of the
 comparison that stopped the parse: under the default limit of a stream, the
 limit before the demand that the comparison concerns, which for the
 comparisons after a literal or a chunk of a scan can be below the limit at
-$c$. `Requested` is zero. `Used` can differ between backends within these
+$c$. Where a parse has two passes and the default limit applies to each
+([Strict-First Recovery](strict-first.md), (D4)), the counter, the total and
+the limit are those of the pass in which $c$ is. `Requested` is zero. `Used` can differ between backends within these
 bounds.
 
 *Proof.* `Used` is the counter at $c$ (E), which exceeds $L$ (S); after a

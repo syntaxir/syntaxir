@@ -179,6 +179,19 @@ continues the start rule from the checkpoint, with recovery on:
 - If the repetition ended at the checkpoint, at the maximum of `#repeat(n,m)` or
   after an empty element, with the part of the rule after the repetition.
 
+The recovery pass thereby continues the call of the start rule that the strict pass
+made and counted, in a stream, a batch parse and a [Document](documents.md) alike:
+
+- It counts no unit for that call or for its key.
+- It neither looks up nor stores a result of that call. So it takes no entries of
+  recovered errors for a stored result, and in a Document no later parse finds one of
+  a call that continued from a checkpoint.
+- The call is active: when the start rule is recursive, it counts as one level against
+  the [nesting limit](parsing.md#limits), as in a pass from the beginning of the input.
+
+A [trace or a profile](observability.md) still reports the call once in the recovery
+pass, since the pass evaluates the rest of its body.
+
 The elements before the checkpoint keep the values that the strict pass gave
 them, and their typed values in a typed parse; the recovery pass appends to the
 same list. A stream has delivered them already. When the strict pass matched no
