@@ -81,9 +81,10 @@ Document after edits included, in the form of the theorem. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
-terms of what the Document retains; over a sequence of parses, the total that it
-retains drops out, and the lengths of its chains and the gap of its memo
-remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
+terms of what the Document retains, for a parse whose actions read neither the
+elements of a shifted list nor the children of a shifted node; over a sequence
+of parses, the total that it retains drops out, and the lengths of its chains
+and the gap of its memo remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
 Lemma 12 an argument, not a proof, shows that the units
 which a Compute limit counts for a Document parse are at most those of a
 parse of the same text from scratch, outside the cases that it names; the bound of Lemma 19 does
@@ -315,7 +316,8 @@ Rules](../runtime/parsing.md#evaluations-of-rules)). The call pays for its key w
 lookup compares, and walking, comparing, hashing and storing in the memo charge no further
 unit ([Cost](../runtime/parsing.md#cost)). In every parse $C$ counts these and nothing else of
 a lookup. What a [Document](../runtime/documents.md) parse does beyond them, at a lookup or
-elsewhere, is no part of $C$: Lemma 12 counts it as **Document units**, apart from the extra
+elsewhere, is no part of $C$: Lemma 12 counts it as **Document units**, apart from the reads of the
+elements of a shifted list and of the children of a shifted node, which it leaves out, and the extra
 units of decoding the characters of its text, which the corollary of Lemma 12 counts with $C$.
 
 **Pending edits of a Document.** A lookup in the memo of a Document parse of
@@ -21923,8 +21925,9 @@ are at most those of a parse of its text from scratch, which stays argued below.
 ## Lemma 12 (Document Units)
 
 Let a [Document](../runtime/documents.md) parse of the engine as built for
-release, on any of its backends, satisfy the setting. Its **Document units** are the units of the work
-that
+release, on any of its backends, satisfy the setting, and let its actions read
+neither the elements of a shifted list nor the children of a shifted node. Its
+**Document units** are the units of the work that
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
 bounds and that $C$ does not count, apart from the decoding of characters, which
 the corollary counts with $C$. No compute unit counts them. They are the edits
@@ -22001,7 +22004,9 @@ the edit under one shift, at one unit. A shift visits no node of the value and
 replays no edit for one
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 There is at most one lookup for each call, and each reused iteration is an
-activation, so the shifts come to at most $2A$.
+activation, so the shifts come to at most $2A$. An action reads a member of a
+shifted node at one shift, a constant for its evaluation; the reads that place
+every element of a list or every child of a node are excluded by the hypothesis.
 
 *Runs.* Each evaluation of a repetition makes a constant number of operations
 beyond those for its iterations, and each iteration reused or evaluated is an
@@ -22159,8 +22164,8 @@ the parse does not count. $G$ grows with deletions and shrinks with insertions.
 
 **Over a sequence of parses.** Let $P_1, \dots, P_m$ be the Document parses, in
 order, that follow the last drop of the memo entries and the run records of a
-Document, or its creation, and that complete, so that none of them drops the
-memo ([Reuse Model](../runtime/documents.md#reuse-model)). For $P_j$, let
+Document, or its creation, that satisfy the hypotheses of Lemma 12 and that
+complete, so that none of them drops the memo ([Reuse Model](../runtime/documents.md#reuse-model)). For $P_j$, let
 $\hat{n}_j$, $K_j$, $L_j$, $Q_j$ and $G_j$ be the terms of
 Lemma 12, and $A_j$ its $A$, with $A_0 = 0$. Let $\Lambda_j$ be one plus the
 greatest size of a key that $P_j$ hashes to build an index, or $1$ if it builds
@@ -22222,7 +22227,10 @@ compute units and does at most
 
 $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
 
-units of work, the compute units included, for a constant $c$, whether or not it recovers errors.
+units of work, the compute units included, for a constant $c$, whether or not it recovers errors. The
+second bound is for a parse whose actions read neither the elements of a shifted list nor the
+children of a shifted node, as in Lemma 12; the first holds with such reads too, since placing an
+element counts no unit.
 Here a parse is the run of the grammar over the text, up to its outcome. For another grammar, the
 first bound holds of the units apart from the evaluations of the bodies of the threshold rules that
 are not scan-only, and the second bound of Lemma 12 holds of the Document units. The first bound has no term
@@ -22765,8 +22773,10 @@ the threshold entries, which are assumed in a Document. These are premises
 of the theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
-quantities that depend on the history of the Document, and no bound of
-them by the input is claimed; the compute units have the bound of Lemma 19.
+quantities that depend on the history of the Document, apart from the reads of
+the elements of a shifted list and of the children of a shifted node, which it
+leaves out, and no bound of any of this work by the input is claimed; the
+compute units have the bound of Lemma 19.
 Steps 3, 5, 7 and 9 are proved. The steps
 also record a second route to the count of Lemma 4, through the links
 between the activations and the heads of the classes: the first three
@@ -23613,7 +23623,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    covers them all.
 6. **What a Document parse retains in Lemma 12.** The units of a Document parse are
    not open: Lemma 19 bounds them by a constant times $K (L + 1) \hat{n}$, with no term
-   for the edits, apart from the evaluations that *Documents without the entries* leaves out. Open is the work. The bound of Lemma 12 is in
+   for the edits, apart from the evaluations that *Documents without the entries* leaves out. Open is the work. Lemma 12 leaves out the reads of the elements of a
+   shifted list and of the children of a shifted node by an action: each read places every
+   element at its distance, so their work is bounded neither by the units nor by what the
+   Document retains, until such a read takes constant work. For the other work, the bound of
+   Lemma 12 is in
    terms of $W$, $G$ and $Q$, which depend on the history of the Document.
    *Over a sequence of parses* removes the total retained size $W$: over the
    parses since the memo was last dropped, a removed entry counts where a parse
