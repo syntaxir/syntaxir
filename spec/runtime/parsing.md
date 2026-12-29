@@ -3966,26 +3966,30 @@ splits the input into reads, on what a parser reads ahead or on which
 alternatives it skips. A parser generated without limit controls spends no
 budget and accepts only a zero `Compute` and `Unlimited`.
 
-For a `Document`, `n` is the length of the text at each `Parse`. The first
-parse of a `Document` counts at most the total of a parse of its text from
-scratch, and a later parse counts the events that it performs
-([Compute Units](#compute-units)); an explicit `Compute` limit and the default
-count the same events. A result that a later parse reuses counts as a call,
-and its key if the rule is memoized, where the parse from scratch counts at
-least that call, so a later parse counts no more than a parse of the same text
-from scratch, and under the default limit it succeeds whenever that parse does,
-and returns its result; the
-[linear cost proof](../proofs/linear-cost.md#lemma-12-document-units) argues
-this and does not prove it. The work of the `Document` itself is not an
-event, under an explicit limit as under the default: applying pending edits
-to the memo entries that a parse finds, moving or copying the values it reuses, working through what it retains from earlier parses and
-copying the diagnostics it returns. Pending edits add at most 128 steps to a
-call, since a memo entry that lags behind by more edits is evaluated again
-instead of brought up to date, and
-[Work of a Document Parse](documents.md#work-of-a-document-parse) bounds the
-rest: each entry that a lookup or a store passes was stored by a counted call,
-and a `Document` drops an entry that more than 128 edits have passed since a
-parse stored it or found it to answer a lookup.
+For a `Document`, `n` is the length of the text at each `Parse`. The first parse
+of a `Document` is argued to count at most the total of a parse of its text from
+scratch, outside the cases that [Compute Units](#compute-units) names, and a
+later parse counts the events that it performs; an explicit `Compute` limit and
+the default count the same events. A result that a later parse reuses counts as
+a call, and its key if the rule is memoized, where the parse from scratch counts
+at least that call. So a later parse too is argued to count no more than a parse
+of the same text from scratch, outside the same cases and one of its own, and
+there to succeed under the default limit whenever that parse does and to return
+its result. In the case of its own, the first call of a rule at a position lies
+outside every lookahead and in a result that the later parse reuses: a later
+call inside a lookahead and one outside then evaluate the rule once each, where
+the parse from scratch evaluates it once for all three. The [linear cost
+proof](../proofs/linear-cost.md#lemma-12-document-units) argues this and does
+not prove it. The work of the `Document` itself is not an event, under an
+explicit limit as under the default: applying pending edits to the memo entries
+that a parse finds, moving or copying the values it reuses, working through what
+it retains from earlier parses and copying the diagnostics it returns. Pending
+edits add at most 128 steps to a call, since a memo entry that lags behind by
+more edits is evaluated again instead of brought up to date, and [Work of a
+Document Parse](documents.md#work-of-a-document-parse) bounds the rest: each
+entry that a lookup or a store passes was stored by a counted call, and a
+`Document` drops an entry that more than 128 edits have passed since a parse
+stored it or found it to answer a lookup.
 
 Cancellation and exhausted limits are fatal interruptions, not ordinary
 syntactic mismatches. Ordered choice, predicates, recovery, and other grammar
