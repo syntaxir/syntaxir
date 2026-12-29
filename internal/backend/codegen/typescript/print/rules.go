@@ -133,8 +133,9 @@ func (g *Generator) funcName(l *execdata.Lowered, slots []string, scope *check.S
 }
 
 // tsMarkLen is the number of variables of a mark of the whole parser state: the position, the
-// environment, the length of the trail, the number of recovered errors and the number of insertions on
-// the path of the missing-token mode, the parts of a backtracking point of the library (Parser.reset).
+// environment, the length of the trail, the number of recovered errors and the length in entries of the
+// insertion path of the missing-token mode, the parts of a backtracking point of the library
+// (Parser.reset).
 const tsMarkLen = 5
 
 var (

@@ -3428,8 +3428,8 @@ export interface GrowState {
   // ms reports a growth in a lookahead of the missing-token mode (GrowRec.ms).
   ms: boolean;
   start: number;
-  // missing is the number of insertions on the path when the growth began, after which the insertions
-  // of a step are its seed's (missingSeedOf).
+  // missing is the length in entries of the insertion path when the growth began, after which the
+  // insertions of a step are its seed's (missingSeedOf).
   missing: number;
   gi: number;
   gp: number;

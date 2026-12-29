@@ -448,8 +448,8 @@ func libMissing(lib *library.Library) bool {
 // tsMissingTarget returns the target that prints the methods of base in a library specialized for the
 // missing-token mode (libMissing). The rule operations exclude a rule that can insert from the memo in
 // the mode, as the Exec IR contracts and the engine do: rule.memo, and rule.docMemo except for a
-// leader, which still grows through its memo; and a backtracking point keeps the number of insertions on
-// the path. Without the mode no rule inserts, so base prints the plain flags and no insertion.
+// leader, which still grows through its memo; and a backtracking point keeps the length in entries of
+// the insertion path. Without the mode no rule inserts, so base prints the plain flags and no insertion.
 func tsMissingTarget(base *Target) *Target {
 	t := *base
 	t.Op = func(c *code.Call, a []string) string {
@@ -723,7 +723,7 @@ var tsTarget = &Target{
 		// The set of an isolation is the range of the stack of the record that it ended.
 		exec.Set: {{Suffix: "From", Type: "number"}, {Suffix: "To", Type: "number"}},
 		// A backtracking point is the position, the environment, the length of the trail, the
-		// number of recovered errors and the number of insertions on the path of the missing-token mode.
+		// number of recovered errors and the length in entries of the missing-token mode's insertion path.
 		exec.Backtrack: {{Suffix: "Pos", Type: "number"}, {Suffix: "Env", Type: "Env | null"}, {Suffix: "Trail", Type: "number"},
 			{Suffix: "Rec", Type: "number"}, {Suffix: "Missing", Type: "number"}},
 		// The mark of an isolation is the farthest position and the base of the record that it set aside.
