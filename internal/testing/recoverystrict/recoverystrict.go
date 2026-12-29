@@ -149,7 +149,7 @@ func Grammars(root string) ([]Grammar, error) {
 		{Name: "recovery-cel", Path: "testdata/recovery/cel.sxir", Inputs: corpusBases("testdata/recovery/cel.txt"), Rejected: corpusMutants("testdata/recovery/cel.txt"), Samples: 40},
 		{Name: "minilang", Path: "examples/minilang/minilang.sxir", Inputs: textFiles("examples/minilang/testdata/*.txt"), Samples: 40},
 		{Name: "budget-recover", Path: "bench/grammars/budget_recover.sxir", Inputs: none, Samples: 40},
-		{Name: "sxir", Path: "sxir.sxir", Inputs: sxirInputs, Rejected: sxirMutants, SkipCycle: true, Recovers: 10},
+		{Name: "sxir", Path: "sxir.sxir", Inputs: sxirInputs, Rejected: sxirMutants, Recovers: 10},
 	}
 	typed, err := filepath.Glob(filepath.Join(root, "internal/testing/codegentest/testdata/typed/*.sxir"))
 	if err != nil {

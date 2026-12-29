@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"os"
+	"slices"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/frontend"
@@ -128,9 +129,9 @@ func checkEngine(t *testing.T, path string, h recoverystrict.Header) {
 	}
 }
 
-// holdsL reports whether no left call in a skip of the grammar of g is on a cycle, condition (L):
-// then the strict analysis has the cycles and leaders of the grammar, and its program has the rule
-// flags of the grammar's (check.Model.StrictFlags is nil).
+// holdsL reports whether the strict analysis of the grammar of g has the cycles and leaders of the
+// grammar, as it has where no left call in a skip is on a cycle, condition (L): then the strict
+// program has the rule flags of the grammar's, apart from the numbers of the cycles.
 func holdsL(g recoverystrict.Grammar) (bool, error) {
 	tree, err := g.Tree(root)
 	if err != nil {
@@ -140,7 +141,23 @@ func holdsL(g recoverystrict.Grammar) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return res.StrictFlags == nil, nil
+	return res.StrictFlags == nil || slices.Equal(renumbered(res.StrictFlags), renumbered(res.Flags())), nil
+}
+
+// renumbered returns flags with the cycles numbered from 1 in the order of their first rules. The
+// analyses number them among all components of the call graph, which a call in a skip can reorder
+// without changing a cycle.
+func renumbered(flags []check.RuleFlags) []check.RuleFlags {
+	out, ids := slices.Clone(flags), map[int]int{0: 0}
+	for i := range out {
+		id, ok := ids[out[i].Cycle]
+		if !ok {
+			id = len(ids)
+			ids[out[i].Cycle] = id
+		}
+		out[i].Cycle = id
+	}
+	return out
 }
 
 // rejected returns the number of the records whose inputs G^k rejects.
