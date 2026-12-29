@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
 // TestDocumentChangesKeepOneSnapshot inserts a character into each word of a text from the first to the last,
@@ -60,5 +61,46 @@ rule word = [a-z]+ " " #atomic`)
 	}
 	if first, last = run(true); last <= slack*first {
 		t.Errorf("a caller that keeps every snapshot holds %d KB, %d KB after the first: the measure sees no growth", last>>10, first>>10)
+	}
+}
+
+// TestDocumentSnapshotAfterABatchLetsGoOfTheOldText takes a snapshot of a long text, deletes all but a
+// prefix of it in a batch and takes another. Change notifications keep the first snapshot alive until the
+// second is taken. The nodes of the prefix are equal in both, so a second snapshot that shared their records
+// would keep the records and the text of the first. The heap with the first snapshot is the control: it must
+// pass the limit.
+func TestDocumentSnapshotAfterABatchLetsGoOfTheOldText(t *testing.T) {
+	const words, kept, limit = 50000, 300, 1 << 20
+	prog := mustCompile(t, `rule main = word* $$
+rule word = [a-z]+ " " #atomic`)
+	live := func() uint64 {
+		runtime.GC()
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	base := live()
+	d := newChangeTestDocument(t, prog, strings.Repeat("abc ", words), ParseOptions{}, 4)
+	held := func() uint64 { h := live(); return h - min(base, h) }
+	if _, err := d.Snapshot(); err != nil {
+		t.Fatal(err)
+	}
+	long := held()
+	if err := d.EditBatch(d.Version(), input.TextEdit{Start: 4 * kept, End: 4 * words}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Snapshot(); err != nil {
+		t.Fatal(err)
+	}
+	d.DrainChanges()
+	short := held()
+	runtime.KeepAlive(d)
+	t.Logf("%d KB with the long text, %d KB after the batch", long>>10, short>>10)
+	if long <= limit {
+		t.Errorf("the first snapshot holds %d KB, within the limit of %d KB: the measure would not see it", long>>10, limit>>10)
+	}
+	if short > limit {
+		t.Errorf("the Document holds %d KB after the batch, over the limit of %d KB", short>>10, limit>>10)
 	}
 }

@@ -34,7 +34,8 @@ A text of a parse of the second kind is a copy. Otherwise a token would keep the
 the caller inserted. A text of at most 64 bytes is copied on its own. A longer one is a part of a block of fewer than 16
 times its length, which the parse makes once, so nested values that one parse builds, whose texts contain one another,
 share their bytes; the blocks of one size overlap at most twice, and there are fewer than ten sizes, so a parse copies at
-most a constant times the text. Values of different parses share no text.
+most a constant times the text. A parse shares no text that it takes itself with an earlier parse; a moved copy of a
+value keeps the strings of that value.
 
 The text itself keeps little of the strings that it came from. The engine copies the pieces of a string, the initial text
 or an inserted one, of which less than a quarter is left. In generated Go the chunks of the initial text are parts of the
@@ -47,28 +48,33 @@ The storage that a Document keeps is then at most the values that its entries, r
 of one parse from scratch, the memo table and the log of at most 65,536 edits (24 bytes for each in the engine and 16 in
 generated Go, at most about 2 MB). A value that one edit leaves in use keeps only itself and its own parts.
 
-These parts are where the bound fails today. Values nested D deep can keep up to D times what a parse from scratch builds,
-when edits change the levels one after another from the inside out, so that each level was last built, moved or captured by
-a parse of its own:
+The bound fails today in two cases. Values nested D deep can keep up to D times what a parse from scratch builds, when
+edits change the levels one after another from the inside out, so that each level was last built, moved or captured by a
+parse of its own:
 
 - A backend that brings a reused value up to date by copying it copies everything inside it. The entry that was looked up
   takes the copy, and the entries of the values inside keep the ones they had.
 - A text captured at each level is copied in the parse that built the level, with the texts of all levels inside it.
-- Lists of a run site that end at the same element are parts of one list within a parse, and each parse makes one of its
-  own. In the case that was measured, a rule that reads the rest of a list at each element, the walk visits every position,
-  where it drops the entries that lag more than 128 edits behind, so at most that many lists stay. Separate storage for
-  each list would be worse: one parse can build a list from every element to the end, in time and storage proportional to
-  the number of elements only because the lists share it.
 
-A change notification compares with the last snapshot. Snapshots share the records of nodes that did not change, and each
-record is an allocation of its own, so the last snapshot keeps none of the records that later parses replaced.
+The other case needs no nesting. The lists of a run site that end at the same element are parts of one array within a
+parse, and each parse makes an array of its own. When edits change the elements from the last to the first, the entry of
+each element can keep the array of another parse, up to one array for each element: in the engine, a Document of 800
+elements went from 0.7 MB to 6.3 MB, and one of 400 from 0.4 MB to 1.9 MB. An entry that lags more than 128 edits
+behind is dropped when a lookup passes it, but that does not limit the arrays where every parse looks up every list: each
+entry is then brought up to date and stays. Separate storage for each list would not help: one parse can build a list from
+every element to the end, in time and storage proportional to the number of elements only because the lists share it.
+
+A change notification compares with the last snapshot. Snapshots share the records of nodes that did not change. A
+snapshot that shares none holds its records in one array; in every other one, a new record is an allocation of its own.
+Besides its own records, the last snapshot therefore keeps at most the array of one earlier snapshot. A snapshot after a
+drop of the history shares nothing with one from before it, whose text it would keep.
 
 In the engine and in the library of generated Go, one function drops the whole history, and storage that a Document gains
 belongs there. Generated Go has a memo for Node trees and one for typed values. Neither takes values from the other, and
 each decides by its own entries and runs, so a Document that has parsed both keeps the values of one parse from scratch
 for each.
 
-Outside such nests the storage still rises while edits reach new places, ever more slowly, until the edit that finds a
+Outside these two cases the storage still rises while edits reach new places, ever more slowly, until the edit that finds a
 full log drops the history. In a CSV text of 10,000 lines it went from 17 MB to 22 MB in the first 16,384 edits and to
 26 MB in 65,000. An entry takes a record of 24 bytes when an edit first moves it and keeps the record when it is
 reused, so there is at most one for each entry, and the values that parses build at new places come beside the chunks

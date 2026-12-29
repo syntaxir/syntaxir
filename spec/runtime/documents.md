@@ -133,7 +133,7 @@ The count does not include the values that the memo entries and the repetition
 records refer to or the texts of those values, the errors and expectations of the
 entries, the text of the document, or what its change notifications keep. A
 document therefore keeps more than the count says; the next section states a bound
-for all of it.
+for all of it except what the change notifications keep.
 
 ### Retained Storage
 
@@ -146,30 +146,39 @@ that finds 65,536 edits in the log
 ([Parsing](#parsing)) and the interruption of a parse drop the history, so the
 log holds at most 65,536 edits.
 The constant depends on the grammar and the backend, not on the text or the edits
-(not implemented for nested values, see below). The bound is in the longest
-text, not in the current one: after a deletion of most of a long text, a document
+(not implemented for nested values and for lists with a common end, see below).
+The bound is in the longest text, not in the current one: after a deletion of most of a long text, a document
 can keep the values of its last parse from scratch until its history is dropped.
 Results that the caller keeps are outside the bound. Each stays valid and
 unchanged for as long as the caller keeps it. [Change
-notifications](#change-notifications) keep the last snapshot, which is within the
-bound, and the queue up to its limit with the replacement texts of its events,
-which is outside it.
+notifications](#change-notifications) keep two more things, outside the bound: the
+queue, up to its limit, with the replacement texts of its events, and the last
+snapshot until the next outcome replaces it, also across a drop of the history.
 
-Until the bound is implemented for nested values, the storage can exceed it by a
-factor of up to the nesting depth D of the values. A parse from scratch builds a
-value and the values inside it with shared storage. When edits change each level
-of a nest in turn, from the inside out, with a parse after each, the entry of each
-level can keep storage of its own for everything inside that level:
+Until the bound is implemented for them, the storage can exceed it in two cases,
+by a factor that can grow with the text.
+
+**Nested values.** A parse from scratch builds a value and the values inside it
+with shared storage. When edits change each level of a nest in turn, from the
+inside out, with a parse after each, the entry of each level can keep storage of
+its own for everything inside that level. The factor is up to the nesting depth
+of the values:
 
 - a copy of the moved value, on the backends that copy a reused value that an edit
   moved: typed values of generated Go and both forms of generated TypeScript;
 - a copy of the text, where each level has a value with its whole text, in the
-  engine and in generated Go;
-- a list of the values up to a common end, where a rule repeats the rest of a list
-  at each element and the results share one list in a parse from scratch.
+  engine and in generated Go.
 
-Edits at the innermost level alone, or at places side by side, stay within the
-bound.
+**Lists with a common end.** Where a rule repeats the rest of a list and is called
+at each of its elements, the lists of one parse share storage in the engine and in
+generated Go, unless the repetition can be resumed ([Reuse](#reuse)). When edits
+change the elements in turn, from the last to the first, with a parse after each,
+each parse makes storage of its own up to the common end, and the entry of each
+element can keep that of another parse. The values need not be nested. The factor
+is up to the number of elements of the list.
+
+Edits at the innermost level of a nest alone stay within the bound, and so do edits
+at places side by side that are not elements of such a list.
 
 ### Statistics
 

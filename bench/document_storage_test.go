@@ -78,9 +78,10 @@ func pasteTrace(g *docGrammar, input string, n int) []docEdit {
 // edits change at the innermost level. Results that the caller keeps meanwhile do not change.
 //
 // Two controls must pass the limit. In one the caller keeps the result of every parse, so the measure sees
-// storage that grows with the edits. In the other the parses take their values from shared chunks
-// (Tuning.ShareChunks), so the limit is one that a Document passes without the storage of its own that each
-// value has.
+// storage that grows with the edits. In the other the parses take their values from shared chunks and their
+// texts from the text (Tuning.ShareChunks), so the limit is one that a Document passes when neither has
+// storage of its own. It switches both at once, so it does not tell which of them passes the limit, and it
+// covers the engine only: generated parsers have no such setting.
 func TestDocumentStorageStaysBounded(t *testing.T) {
 	const lines, edits = 400, 1200
 	// grown reports the live heap that a Document holds after its first parse and after the trace, and
