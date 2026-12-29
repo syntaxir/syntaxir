@@ -6070,7 +6070,8 @@ export class Parser {
   // unit of a call: it continues the evaluation of the call that the strict pass made and counted, so
   // it neither looks up the memo nor stores in it, which no later call of the start rule at the start
   // of the input could read either. A failure of the resumed call fails the pass, which returns the
-  // strict pass's error, so it restores no state.
+  // strict pass's error, so it restores no state. An observed parse reports the call as it reports any
+  // other (resumeTop).
   callTop(r: Rule): R {
     const top = topOf(r);
     if ((usedFeatures & featureRecovery) !== 0 && this.ckMode !== ckNone) {
@@ -6089,8 +6090,20 @@ export class Parser {
         this.evalTop = false;
       }
     }
+    return this.resumeTop(r);
+  }
+
+  // resumeTop evaluates the rule r (topOf) for a top call that resumes (callTop). The parsers of observed
+  // parses report the call.
+  resumeTop(r: Rule): R {
     if (r.scope.length === 0 && !r.freshFrame) return this.invokePlainBody(r, 0);
     return this.invoke(r, 0);
+  }
+
+  // resumeTopGen is the resumable form of resumeTop, for the top call of a stream (StreamParser.callTopGen).
+  *resumeTopGen(r: Rule): Generator<number, R, void> {
+    if (r.scope.length === 0 && !r.freshFrame) return yield* this.invokePlainBodyGen(r, 0);
+    return yield* this.invokeGen(r, 0);
   }
 
   // ckTop reports whether the call of the rule of ID id, recursive if rec, is the top call of the start
@@ -8580,10 +8593,7 @@ export class StreamParser extends Parser {
   *callTopGen(r: Rule): Generator<number, R, void> {
     const top: Rule = { ...r, streamBody: null, top: null, gen: null };
     this.topRule = top;
-    if ((usedFeatures & featureRecovery) !== 0 && this.ckMode === ckResume) {
-      if (r.scope.length === 0 && !r.freshFrame) return yield* this.invokePlainBodyGen(top, 0);
-      return yield* this.invokeGen(top, 0);
-    }
+    if ((usedFeatures & featureRecovery) !== 0 && this.ckMode === ckResume) return yield* this.resumeTopGen(top);
     return yield* this.callBodyGen(top, 0);
   }
 
@@ -9809,6 +9819,18 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       return v;
     }
 
+    // The top call of a recovery pass that resumes is reported as any other call, at the start of the input.
+    override resumeTop(r: Rule): R {
+      const o = this.observation!;
+      const start = this.pos;
+      o.enter(r.name, start, 0);
+      const enclosing = this.docExaminedBegin();
+      const v = super.resumeTop(r);
+      const examined = this.docExaminedEnd(enclosing);
+      o.exit(v !== undefined, v !== undefined ? this.pos : start, examined);
+      return v;
+    }
+
     // observedAnswer is deferredAnswer in a call of this class. An answer from the strict memo is reported
     // as a reuse of the memo is, with the end of the input that the call of the strict pass examined.
     observedAnswer(r: Rule, min: number): MemoEntry | null {
@@ -9870,6 +9892,17 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       const v = e !== null ? e.node : direct ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
       const examined = this.docExaminedEnd(enclosing);
       o.exit(v !== undefined, this.pos, examined);
+      return v;
+    }
+
+    override *resumeTopGen(r: Rule): Generator<number, R, void> {
+      const o = this.observation!;
+      const start = this.pos;
+      o.enter(r.name, start, 0);
+      const enclosing = this.docExaminedBegin();
+      const v = yield* super.resumeTopGen(r);
+      const examined = this.docExaminedEnd(enclosing);
+      o.exit(v !== undefined, v !== undefined ? this.pos : start, examined);
       return v;
     }
 
@@ -10038,6 +10071,19 @@ export class DocumentParser extends TrackedParser {
     const v = this.callDocument(r, min);
     const examined = this.docExaminedEnd(enclosing);
     o.exit(v !== undefined, this.pos, examined);
+    return v;
+  }
+
+  // The top call of a recovery pass that resumes is reported as any other call, at the start of the text.
+  override resumeTop(r: Rule): R {
+    const o = this.observation;
+    if (o === null) return super.resumeTop(r);
+    const start = this.pos;
+    o.enter(r.name, start, 0);
+    const enclosing = this.docExaminedBegin();
+    const v = super.resumeTop(r);
+    const examined = this.docExaminedEnd(enclosing);
+    o.exit(v !== undefined, v !== undefined ? this.pos : start, examined);
     return v;
   }
 
