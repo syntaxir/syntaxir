@@ -37,8 +37,8 @@ single-character repetitions run sites:
 - A walk of a hot site, once it has matched `T` characters, looks up the record of each stride
   position it reaches. A record holds the rest of a walk from that position. Every walk records the
   stride positions it crossed after its first `T` characters, whether it took a record or not.
-- Every walk then takes a record within `T` characters plus `2S` units past its start, apart from the stride
-  positions it is the first to record. Over a parse, the walks of a site cost the input length plus a
+- Every walk then takes a record within `T` characters plus `S` units for each crossing that it is the
+  first to record. Over a parse, the walks of a site cost the input length plus a
   constant per walk, in every order of their starts. The records of a run take one entry for each `S`
   units.
 
@@ -226,8 +226,8 @@ argument.
 ### Cost
 
 **Claim.** In one table of a site, a walk that reaches `T` characters at a hot site tests at most `T`
-characters plus `2S` units, plus `S` units for each record it stores. So `W` such walks over an input
-of `n` units test at most `(T + 2S)·W + n` characters, in every order of their starts. Add a cold term
+characters plus `S` units for each record it stores. So `W` such walks over an input
+of `n` units test at most `(T + S)·W + n` characters, besides the test that ends each of them, in every order of their starts. Add a cold term
 of at most `2n` characters, and fewer than `T` for each walk, for each lookahead state: the walks of
 `T` characters or more that a site makes while it is cold.
 
@@ -235,9 +235,8 @@ of at most `2n` characters, and fewer than `T` for each walk, for each lookahead
 within `S` units, and consecutive crossings are at most `S` units apart: a character is at least one unit, and the first
 boundary at or after `m·S` is the one that crosses it. The walk stops at the first crossing with a
 record. Every crossing before that one had none, and the walk records it when it ends. A crossing is
-recorded at most once per table. So a walk tests `T` characters, `S` for each crossing it records,
-and at most `S` after its last crossing if it ends without a record; the claim's `2S` covers the first
-crossing, which each walk may be the first to record, and that last stretch. The records of a table
+recorded at most once per table. So a walk tests `T` characters and, after each crossing it records, at
+most `S` more, to the next crossing or to its end. The records of a table
 at stride positions number at most `n / S`, and those at first crossings at most `W`, which gives the
 total. A walk from a start that an earlier hot walk left takes the record of its first crossing and
 tests `T` characters.
@@ -274,6 +273,10 @@ positions `[lo, end)` that its walks covered, aligned to the end of the run. The
   Putting elements in front copies none while there is room. When the room runs out, the sequence
   moves once into a buffer twice as long. Lists made before keep the old buffer, whose elements are
   final and equal.
+
+A walk that falls short of the minimum of its repetition makes no list, but its records keep the
+elements it gathered, in the sequence of the run, as those of any other walk do. A walk that starts
+earlier in the run can take one of these records and reach the minimum with the characters of both.
 
 So no list copies a recorded suffix element by element. The only copies are the geometric growths of
 one sequence per run, at most twice its final length in total. Whether those moves count compute
@@ -386,7 +389,8 @@ complexity tests: with it, E1, E9 and E-desc are quadratic.
 - [Skip Runs](../../../spec/runtime/parsing.md#skip-runs): the sentence on "a walk of a hot scan site
   ... the record of its start once it has matched `T` characters; a parse from a reader keeps that
   start until then" becomes the lookup at crossings at or above the base.
-- `spec/flow-ir/operations.md` and `lowering.md`: `flow.scanReach`, or `flow.scanStride`.
+- `spec/flow-ir/operations.md` and `lowering.md`: `flow.scanFirst`, `flow.scanReach`, `flow.scanAhead`, `flow.scanEnd` and
+  `flow.scanKids`.
 - `spec/bytecode/README.md`: the instruction and the ISA version.
 
 ### Proofs
@@ -396,15 +400,17 @@ complexity tests: with it, E1, E9 and E-desc are quadratic.
   - **Lemma 4** (exactness): stride records, and hits from any start.
   - **Lemma 5** (cost): today, at most two steps more per walk (a lookup and a store). A walk now looks
     up once per crossing it passes and stores once per new crossing, so the bound becomes the
-    amortized one of [Cost](#cost): `T` characters plus `2S` units per walk, plus the cold term, plus `S` and two steps per stored record.
-  - **Lemma 6** (walks again from one start): `T` characters plus `S` units per walk again, with no exception beyond the
-    walks that find the site cold.
+    amortized one of [Cost](#cost): `T` characters per walk, plus the cold term, plus `S` units and a
+    constant number of steps per stored record.
+  - **Lemma 6** (walks again from one start): at most `T + 1` tests and one lookup per walk again, since
+    each walk looks up its first crossing, but for at most three walks in each mode: two that find the
+    site cold and one that makes the records or moves the elements.
   - **Lemma 8** (scan-only rules): rederived with the new per-walk bound.
   - A new lemma for the moves of the element sequence.
 - [Linear-cost proof](../../../spec/proofs/linear-cost.md): the step for calls of scan-only rules
   allows "at most `T + 3` steps for each walk of a scan site that takes a record" and `12w` walks that
-  take none, from Lemma 6. Both are rederived: `T + 2S + 3` steps per walk, and the walks without a record
-  bounded by the cold phase alone.
+  take none, from Lemma 6. The first becomes `T + 1` tests, one lookup and
+  a constant number of other steps for each such walk; the `12w`, three walks in each of four modes, stay.
 - [Reader-input proof](../../../spec/proofs/reader-input.md): commit points of scans with stride
   lookups, the drop of crossings below the base, and "a hit adds nothing to the window" for hits from
   any start.
@@ -535,7 +541,8 @@ The specification and the proofs change with the implementation ([Specification 
 
 ## Limitations
 
-- A walk tests up to `T` characters plus `2S` units before it takes a record: linear, with a larger constant than
+- A walk tests up to `T` characters plus `S` units for each crossing it is the first to record before it
+  takes a record: linear, with a larger constant than
   run sites have.
 - The cold phase is unchanged. Until a site is hot, its walks are ordinary repetitions.
 - A recognition whose scan site turns hot builds the 088 index, which it would not need otherwise.

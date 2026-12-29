@@ -803,11 +803,11 @@ $e$ do.
    slot of $r_m$ fresh, and marks it when it moves past $r_m$, which it does since $t > r_m$. Every
    later one finds the slot visited or recorded when it reaches $r_m$, after its first $m$ iterations.
    If the slot holds a record for the kind of the walk, the walk takes it. Otherwise the walk records
-   from there on at the latest, and when it ends it stores a record for $r_m$, which serves every later walk of its kind: at most one walk of each
-   kind finds none. That makes five. Each other walk evaluates $e$ at $r_0, \dots, r_{m-1}$ and
-   takes the record of $r_m$. If $m = 0$ it has no elements of its own, so its list is the recorded one, shared
-   without a copy. If $m > 0$ the walk builds no list, by the definition of a covered rule, as shown
-   below: nothing is copied.
+   from there on at the latest, and when it ends it stores a record for $r_m$, which serves every
+   later walk of its kind: at most one walk of each kind finds none. That makes five. Each other walk
+   evaluates $e$ at $r_0, \dots, r_{m-1}$ and takes the record of $r_m$. If $m = 0$ it has no elements
+   of its own, so its list is the recorded one, shared without a copy. If $m > 0$ the walk builds no
+   list, by the definition of a covered rule, as shown below: nothing is copied.
 
 In case 4 a minimum above $0$ is no obstacle, because the record of $r_m$ says how the rest of the
 walk goes, not how many iterations came before it: the walk that takes it has matched $m$ iterations
@@ -852,16 +852,16 @@ An evaluation of a call of $\rho$ at $p$ is one of the body at $p$, with at most
 call, which gives $N$ and $D$.
 
 **Against the first evaluation without records.** Let $F_x(q)$ be what an evaluation of $x$ at $q$
-costs without records, the greater of the two with and without values. The two differ by at most a constant factor, since $\rho$ has no
-action and each step of an evaluation builds at most a constant number of nodes and list elements.
-With records, an evaluation of $x$ at $q$ costs at most $A_x (F_x(q) + 1)$, by induction on $x$. For a
-scan site this is claim 1 of Lemma 5, with the elements that the walk places and those that a move
-copies, at most two for each iteration that the walk without records evaluates (Lemma 10). A walk of a
-run site evaluates some of the iterations that the walk without records evaluates, each at most $A_e$
-times its cost and one more, with at most $c_R$ steps for each and $c_R$ besides, and it copies at most
-one element for each iteration that a record answers, each of which costs at least one step without
-records. Any other expression evaluates the same parts at the same positions as without records. This
-gives $A$. $\square$
+costs without records, the greater of the two with and without values. The two differ by at most a
+constant factor, since $\rho$ has no action and each step of an evaluation builds at most a constant
+number of nodes and list elements. With records, an evaluation of $x$ at $q$ costs at most $A_x
+(F_x(q) + 1)$, by induction on $x$. For a scan site this is claim 1 of Lemma 5, with the elements that
+the walk places and those that a move copies, at most two for each iteration that the walk without
+records evaluates (Lemma 10). A walk of a run site evaluates some of the iterations that the walk
+without records evaluates, each at most $A_e$ times its cost and one more, with at most $c_R$ steps
+for each and $c_R$ besides, and it copies at most one element for each iteration that a record
+answers, each of which costs at least one step without records. Any other expression evaluates the
+same parts at the same positions as without records. This gives $A$. $\square$
 
 For a rule in which no repetition without an upper bound holds another, $N$ is $12$ for each walk of a
 scan site and $10$ for each walk of a run site that one evaluation makes. A run site that holds others

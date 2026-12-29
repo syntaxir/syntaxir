@@ -163,7 +163,7 @@ records. The records add to a parse no compute unit, and of steps at most a
 constant for each iteration that it evaluates: those of (R3) of that proof
 for run sites, and for scan sites the lookups and stores of claim 1 of
 [Lemma 5](run-sites.md#lemma-5-cost-of-scan-records) and the moves of
-[Lemma 9](run-sites.md#lemma-9-shared-elements-of-scan-sites) of the Run Sites
+[Lemma 10](run-sites.md#lemma-10-shared-elements-of-scan-sites) of the Run Sites
 proof. The count of the records in $G$, (R2) of the Linear Cost proof, is not
 used here: the comparison is with a parse of the view that keeps none.
 

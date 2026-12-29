@@ -123,7 +123,6 @@ const regionGrammar = "rule main = (p \";\" ws)* $$\n" +
 // rule is a scan site, whose stride records would make those walks linear too, and the controls are
 // there for the conditions of the classifier that refuse them, which do not depend on the form of
 // the scan: with the call the rule is no scan site, the language is the same, and the growth stays.
-
 func Controls() []Control {
 	cs := []Control{
 		{

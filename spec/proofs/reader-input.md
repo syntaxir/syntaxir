@@ -59,10 +59,10 @@ of them, or a form whose evaluation the proof covers as follows.
   proof](run-sites.md#scan-sites)): each is the end of an iteration of the
   repetition at which (M) holds, so the lemmas below hold of it as of any
   commit point. A scan that takes the record of a crossing jumps to the
-  record's end, which is the end of its last iteration, and commits there. A run of classes is the sequence of those classes, and a
-  terminal region the sequence of its terminals. No Core pass makes inlined
-  calls, runs of classes or terminal regions today; their coverage is
-  defensive.
+  record's end, which is the end of its last iteration, and commits there. A
+  run of classes is the sequence of those classes, and a terminal region the
+  sequence of its terminals. No Core pass makes inlined calls, runs of classes
+  or terminal regions today; their coverage is defensive.
 - A repetition marked as a run site (`Repeat.Run`) or a scan site
   (`Repeat.ScanSite`, `Scan.Site`) is that repetition; its walks keep records
   of the positions they visited, which change no result and are taken only by
