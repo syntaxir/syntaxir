@@ -243,12 +243,26 @@ func (ck *streamCheckpoint) holdsValues() bool {
 // recovery pass that resumes continues the call of its strict pass from the checkpoint instead,
 // which charges no unit of a call: it continues the evaluation of the call that the strict pass
 // made and charged, so it neither enters the memo nor stores in it, which no later call of the
-// start rule at the start of the input could read either.
+// start rule at the start of the input could read either. An observed parse reports the call as it
+// reports any other.
 func (p *Parser) callTop(r *Rule) (*valueimpl.Node, bool) {
 	r = r.forTop(p)
 	if p.ckpt.mode != checkpointResume {
 		return p.Call(r, 0)
 	}
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		p.Observation.Enter(r.Name, p.Pos, 0)
+		h := p.ExaminedBegin()
+		v, ok := p.resumeTop(r)
+		x := p.ExaminedEnd(h)
+		p.Observation.Exit(ok, p.Pos, x)
+		return v, ok
+	}
+	return p.resumeTop(r)
+}
+
+// resumeTop evaluates the rule r for a top call that resumes (callTop).
+func (p *Parser) resumeTop(r *Rule) (*valueimpl.Node, bool) {
 	if len(r.Scope) == 0 && !r.FreshFrame {
 		return p.invokePlainBody(r, 0)
 	}
@@ -444,6 +458,19 @@ func (p *TParser) callTop(r *TRule) (any, bool) {
 	if p.ckpt.mode != checkpointResume {
 		return p.Call(r, 0)
 	}
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		p.Observation.Enter(r.Name, p.Pos, 0)
+		h := p.ExaminedBegin()
+		v, ok := p.resumeTop(r)
+		x := p.ExaminedEnd(h)
+		p.Observation.Exit(ok, p.Pos, x)
+		return v, ok
+	}
+	return p.resumeTop(r)
+}
+
+// resumeTop is Parser.resumeTop for the typed rule r.
+func (p *TParser) resumeTop(r *TRule) (any, bool) {
 	start, rec, mm := p.Pos, len(p.Recovered), p.MissingLen()
 	v, ok := p.invoke(r, 0)
 	if !ok {

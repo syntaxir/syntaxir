@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,8 +41,11 @@ rule item = "a" ";"? / ` + last, "main",
 
 // TestGeneratedTopCallUnits checks that a generated parse counts the units of the engine's where the call
 // of a recursive start rule could walk its #stream repetition as a run site, in every entry point, with
-// recovery on and off; the engine's test checks that a valid input counts the same units in both. The
-// mutant walks the repetition as a run site in the passes that keep no checkpoint.
+// recovery on and off; the engine's test checks that a valid input counts the same units in both. A trace
+// sees one call of the start rule per pass, that of a recovery pass that resumes included
+// (spec/runtime/observability.md#engine-tracing). The first mutant walks the repetition as a run site in the passes that keep
+// no checkpoint, and the others report no call of the start rule in a pass that resumes, of a node and of
+// a typed parse.
 func TestGeneratedTopCallUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -57,6 +61,15 @@ func TestGeneratedTopCallUnits(t *testing.T) {
 	})
 	if len(generatedPassMismatches(t, goBin, site, topCallCases())) == 0 {
 		t.Error("the mutant that walks the run site with recovery off is not caught")
+	}
+	const observed = "\tif p.ckpt.mode != checkpointResume {\n\t\treturn p.Call(r, 0)\n\t}\n\tif usedFeatures&featureObserve != 0 && p.Observation != nil {\n"
+	untraced := strings.Replace(observed, "p.Observation != nil", "false", 1)
+	for entry, before := range map[string]string{"parse": "\tr = r.forTop(p)\n", "value": "\t\treturn r.Entry(p)\n\t}\n"} {
+		lib := libWith(t, entry, map[string][2]string{"stream_checkpoint.go": {before + observed, before + untraced}})
+		found := generatedPassMismatches(t, goBin, lib, topCallCases()[1:2])
+		if !slices.ContainsFunc(found, func(m string) bool { return strings.Contains(m, "\n generated "+entry+": ") }) {
+			t.Errorf("%s: the mutant that reports no call of a pass that resumes is not caught", entry)
+		}
 	}
 }
 
