@@ -2,8 +2,10 @@ package print_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -156,7 +158,7 @@ func TestDirectListsTakenTwice(t *testing.T) {
 
 // TestDirectListsPoisoned does so against the library that fills a dropped list with a node that no
 // parse builds, and checks that a parse fails there when the end of a call drops its lists before the
-// action has read them.
+// action has read them, or does not drop them.
 func TestDirectListsPoisoned(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -179,6 +181,22 @@ func TestDirectListsPoisoned(t *testing.T) {
 		})
 		if len(codegentest.GeneratedParsersMismatchesWithLib(t, "go", early, codegentest.HeldListCases()[:1], directLists(), nil)) == 0 {
 			t.Error("a call that drops its lists before the action reads them passes")
+		}
+		never := codegentest.LibFramePoison(t, func(name, src string) string {
+			if name != "lib.go" {
+				return src
+			}
+			if strings.Count(src, drop) != 1 {
+				t.Fatal("lib.go has another end of invoke")
+			}
+			return strings.Replace(src, drop, "\t_ = held\n", 1)
+		})
+		// The elements that a call leaves on the stack are also elements of the lists around it, so a result
+		// can grow exponentially in the nesting: the inputs nest two lists.
+		nested := codegentest.HeldListCases()[0]
+		nested.Inputs = []string{"(a)", "(a,b)", "(a,(b,c),d)", "((a,b),(c))"}
+		if len(codegentest.GeneratedParsersMismatchesWithLib(t, "go", never, []codegentest.Case{nested}, directLists(), nil)) == 0 {
+			t.Error("a call that leaves its lists held passes")
 		}
 	})
 }
@@ -212,6 +230,59 @@ func TestDirectListsTables(t *testing.T) {
 		}
 		if got := bytes.Contains(code, hold); got != c.want {
 			t.Errorf("%s: the parser holds lists: %t, want %t", c.name, got, c.want)
+		}
+	}
+}
+
+// heldBody matches the start of a printed function, and heldCall a use of the name of one.
+var (
+	heldBody = regexp.MustCompile(`(?m)^func (\w+)\(p \*(\w+\.)?(\w+)[,)]`)
+	heldCall = `\b%s\(p\b`
+)
+
+// TestDirectListsEndInInvoke checks where the lists that a printed function holds are dropped. A function that
+// holds them returns from several places and leaves them to the end of its call, which only the library's
+// invoke performs (DropHeld), so it has to be the body of a rule in the rule table: a function that the
+// printer calls itself, in the invocation that it prints for a rule without captures or as a flat rule,
+// would leave its lists held.
+func TestDirectListsEndInInvoke(t *testing.T) {
+	t.Parallel()
+	codegentest.PinOrdinary(t)
+	for _, c := range codegentest.HeldListCases() {
+		g, err := parseTest(c.Src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := directLists()
+		o.Package, o.Start = "g", "main"
+		code, err := codegentest.GenerateCode(t, g, o)
+		if err != nil {
+			t.Fatalf("%s: %v", c.Name, err)
+		}
+		text, holds := string(code), 0
+		starts := heldBody.FindAllStringSubmatchIndex(text, -1)
+		for i, at := range starts {
+			end := len(text)
+			if i+1 < len(starts) {
+				end = starts[i+1][0]
+			}
+			if !strings.Contains(text[at[0]:end], ".HoldKids(") {
+				continue
+			}
+			holds++
+			name, recv := text[at[2]:at[3]], text[at[6]:at[7]]
+			if recv != "Parser" {
+				t.Errorf("%s: %s holds lists on a %s", c.Name, name, recv)
+			}
+			if !strings.Contains(text, "].Body = "+name+"\n") {
+				t.Errorf("%s: %s holds lists and is not the body of a rule", c.Name, name)
+			}
+			if n := len(regexp.MustCompile(fmt.Sprintf(heldCall, name)).FindAllString(text, -1)); n != 1 {
+				t.Errorf("%s: %s holds lists and the parser calls it itself", c.Name, name)
+			}
+		}
+		if holds == 0 {
+			t.Errorf("%s: no function holds lists", c.Name)
 		}
 	}
 }

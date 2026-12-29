@@ -56,7 +56,8 @@ own.
 
 `direct-lists` is off in every profile until its effect is measured. Results, errors and compute units are the same with
 and without it. A parse counts less memory by the dropped lists, so a parse that a `Memory` limit ends can succeed with the
-setting.
+setting. A list held inside others counts 16 bytes more than a list that is made, so a deeply nested parse can also need
+more.
 
 ## Evidence and Implementation
 

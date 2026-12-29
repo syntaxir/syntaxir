@@ -3980,7 +3980,10 @@ frame is counted once. So do the elements of a repetition that a parser keeps on
 its working stack for the action of the rule, and the nodes of such lists,
 instead of the list that the repetition has otherwise
 ([Direct Lists](../core-ir/actions.md)): a parse whose parser does so can
-succeed under a `Memory` limit that it exceeds otherwise. A stream returns the storage of the elements it has
+succeed under a `Memory` limit that it exceeds otherwise. Such a node with the place of
+its elements counts 48 bytes in Go, and the node of a list that is made 32, so a
+parse that holds many lists inside each other can also exceed a limit under which it
+succeeds otherwise. A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
 unless a diagnostic limit keeps only the latest ones, so without one they grow

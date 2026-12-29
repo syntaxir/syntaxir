@@ -375,6 +375,13 @@ its working stack's peak: the rule of record 091, that the count follows the sto
 working stacks and slabs in their own units, so the change is equal across backends only in the list nodes and
 element lists that are not made, which are the same values on every backend.
 
+A held list is a node of 32 bytes, the place of its elements and the pointer to both, 48 bytes in all, where a list that
+is made is a node of 32 bytes. Both count 8 bytes for each element. Lists held one after another reuse one place, so each
+further list counts 32 bytes and its elements less than without the setting: 96 bytes less for a list of eight elements,
+the same on the engines and in generated Go. Lists held inside each other are all held at once, so each further level
+counts 16 bytes more than without the setting. This is the one case in which `Memory` rises, and a `Memory` limit can
+then end a deeply nested parse that passes without the setting.
+
 ### Storage of the Rule Ends
 
 **Same slabs, same requests.** Constructors take nodes from the parse's node slab, element lists from its pointer slab,
