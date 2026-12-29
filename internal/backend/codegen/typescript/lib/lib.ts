@@ -423,7 +423,8 @@ export class ChunkItems {
     const { path, starts } = this;
     let k = path.length;
     while (k > 0 && (i < starts[k - 1]! || i >= starts[k - 1]! + path[k - 1]!.size)) k--;
-    path.length = starts.length = k;
+    truncate(path, k);
+    truncate(starts, k);
     let n = k === 0 ? this.list.root : path[k - 1]!;
     let start = k === 0 ? 0 : starts[k - 1]!;
     while (n.kids !== null) {
