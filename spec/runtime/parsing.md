@@ -498,7 +498,7 @@ without limit controls counts no units.
 | Event | Units |
 |:--|:--|
 | A call of a rule: every call, one that the memo or a growing seed answers included, a call of a value-free twin, the entry of the parse into its start rule and each step of a growing left-recursive rule that evaluates the rule's body | 1 |
-| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up; the key of a [threshold rule](#threshold-entries), at each call at a marked start and at each evaluation that stores; and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
+| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up; the key of a [threshold rule](#threshold-entries), at each call at a marked start and at each evaluation that stores a threshold entry; and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list or a tuple and each byte of a string that it builds |
 | A comparison of two strings by an action, a predicate or a binding | The length in bytes of the shorter operand |
@@ -507,7 +507,7 @@ without limit controls counts no units.
 | A [cast](../language/actions.md#casts) that examines the elements of a list or a tuple | 1 for each element it examines, those of the lists and tuples inside the value included |
 | A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
-| An entry of recovered errors taken where a result is stored (below) | 1 |
+| An entry of recovered errors taken where a result is stored (below), except where a [Document](documents.md) stores the result of a rule that it alone memoizes, a [threshold rule](#threshold-entries) included, in its memo or in a context of growths | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
 | The recovered errors of a reused result whose insertions include one already on the path (of the same site, [activation](../language/pragmas.md#missing) and position), which a parse with missing-token insertion therefore records one by one, leaving out the errors of those insertions (below) | 1 for each error of the result, those left out included |
 | A text value in a [stream](streaming.md) (`text` of a node) | 1 for each position unit of its result: the text that a string node holds, or for another node the input of its range ([Positions and Text](streaming.md#positions-and-text)) |
@@ -611,7 +611,10 @@ error or a list of entries, and a list never changes once made:
   is stored, the entries recorded since its evaluation began are taken as its
   list: none give an empty list, one is taken as it is, an error or a list, and
   two or more become a new list that takes their place in the sequence; taking
-  them counts one unit for each entry taken;
+  them counts one unit for each entry taken, except where a
+  [Document](documents.md) stores the result of a rule that it alone memoizes,
+  a [threshold rule](#threshold-entries) included, in its memo or in a context of
+  growths, which counts none;
 - a call that reuses such a result records its list as one entry, and an
   empty list not at all, and a growth that ends puts the list of its result in
   place of the entries recorded since it began in the same way; neither
