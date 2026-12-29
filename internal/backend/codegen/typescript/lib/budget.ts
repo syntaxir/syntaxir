@@ -55,6 +55,8 @@ export interface ResolvedParseOptions {
   readonly budget: number;
   /** Whether budget is the floor of the default compute limit, which the parser settles from the length of its input (BudgetControl.settle). */
   readonly settle: boolean;
+  /** Whether budget is the default compute limit, which caps each pass of the parse on its own (BudgetControl.addPass). */
+  readonly budgetPerPass: boolean;
   readonly memory: number;
   /** The report of the invocation, or null. */
   readonly report: ComputeReport | null;
@@ -143,7 +145,7 @@ export class BudgetControl {
     this.signal = o.signal;
     this.limit = o.budget;
     this.pending = o.settle === true;
-    this.passDefault = this.pending;
+    this.passDefault = o.budgetPerPass === true;
     this.memory = o.memory;
     this.profile = o.profiles[0] ?? null;
   }
