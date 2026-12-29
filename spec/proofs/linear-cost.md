@@ -23629,7 +23629,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    shifted list and of the children of a shifted node by an action: each read places every
    element at its distance, so their work is bounded neither by the units nor by what the
    Document retains, until such a read takes constant work. For the other work, the bound of
-   Lemma 12 is in terms of $W$, $G$ and $Q$, which depend on the history of the Document.
+   Lemma 12 is in
+   terms of $W$, $G$ and $Q$, which depend on the history of the Document.
    *Over a sequence of parses* removes the total retained size $W$: over the
    parses since the memo was last dropped, a removed entry counts where a parse
    stored it, an index and a record count in the parses that use them, and a
