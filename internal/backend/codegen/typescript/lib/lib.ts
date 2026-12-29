@@ -3154,7 +3154,7 @@ const failSeed = 1;
 
 // maxGrowthBits is the number of growths of a cycle that have a bit in present and called sets, those numbered
 // below it (growthNumber), as in the Go library. The sign bit stays clear: a negative present set is
-// the identity of a larger one (Parser.presentOf).
+// that of a context with a growth without a bit (Parser.presentOf).
 const maxGrowthBits = 31;
 
 // growthNumber returns the number of the growth of the leader r at the binding level min among the
@@ -3231,7 +3231,7 @@ export function newCtxCall(): CtxCall {
 
 // memoAllows reports whether a result in the memo with the called set called answers a call in the
 // context c: its evaluation called no leader that grows there. None answers a call in a context with a
-// growth that has no bit (Parser.presentWide), which a called set cannot hold.
+// growth that has no bit (Parser.presentOf), which a called set cannot hold.
 export function memoAllows(c: CtxCall, called: number): boolean {
   return !c.ctx || c.present >= 0 && (c.present & called) === 0;
 }
@@ -3249,6 +3249,9 @@ interface GrowRec {
   num: number;
   seed: CtxResult;
   id: number;
+  // nest is the identity of the sequence of growths that the growth ends in the table of its context, 0 for
+  // the first growth of its cycle at the position (Parser.nestIn).
+  nest: number;
 }
 
 interface Dep {
@@ -3281,9 +3284,10 @@ interface Sdep {
 
 const noSdeps: Sdep[] = [];
 
-// headKey is the key of the results of a call, a growth step or a lookahead in a context table.
-function headKey(kind: number, id: number, min: number, present: number): string {
-  return kind + "," + id + "," + min + "," + present;
+// headKey is the key of the results of a call, of a lookahead or of the steps of the innermost growth (id and
+// min 0) in a context table, under the sequence of growths nest (Parser.nest).
+function headKey(kind: number, id: number, min: number, nest: number): string {
+  return kind + "," + id + "," + min + "," + nest;
 }
 
 // CtxSet is the dependencies of one shape that results of a head have: the keys of the leaders whose
@@ -3320,7 +3324,7 @@ function newSlot(e: CtxResult | null, id: number, called: number, env: Binding[]
 // for the memory limit.
 const ctxSlotBytes = objectBytes(11);
 const ctxResultBytes = objectBytes(10);
-const growHeldBytes = objectBytes(9) + objectBytes(17) + ctxResultBytes;
+const growHeldBytes = objectBytes(10) + objectBytes(16) + ctxResultBytes;
 
 // JumpRec takes a growth from a seed to the seed at the end of a run of steps that read no other
 // seed, with what those steps recorded.
@@ -3337,8 +3341,8 @@ interface JumpRec {
   deps: Sdep[];
 }
 
-function jumpKey(g: GrowState, seed: number): string {
-  return g.rule + "," + g.min + "," + g.present + "," + seed;
+function jumpKey(nest: number, seed: number): string {
+  return nest + "," + seed;
 }
 
 // CtxTable is the table of the growths of one cycle at a position: what the calls and growth steps
@@ -3350,6 +3354,8 @@ interface CtxTable {
   heads: Map<string, CtxSet[]>;
   jumps: Map<string, JumpRec[]> | null;
   canon: Map<string, { e: CtxResult; id: number }> | null;
+  // nests holds the identities of the sequences of growths of the contexts of the table, from 1 (nestIn).
+  nests: Map<string, number> | null;
   // bytes counts the storage of the table and of what it holds, for the memory limit: the table is
   // held while the growth that made it is in progress (heldBytes).
   bytes: number;
@@ -3357,7 +3363,7 @@ interface CtxTable {
 
 // GrowState is the state of the growth of a leader: its key, start and recovered errors, its index
 // in gamma and that of the first growth of its cycle at the position, whether it grows in a context
-// (whose steps are memoized with the present set present), the examined range, the called set and the expectation mark
+// (whose steps are memoized), the examined range, the called set and the expectation mark
 // of the step being evaluated in a context, the steps since the last step that read a seed other than
 // the leader's own, and the step that growKeepStep returned last, until growAdoptStep adopts it: its
 // identity as a seed and what it recorded.
@@ -3373,7 +3379,6 @@ export interface GrowState {
   gi: number;
   gp: number;
   ctx: boolean;
-  present: number;
   // evaluated reports that a growth in a context evaluated the body for a step (growIsolate, growEnd).
   evaluated: boolean;
   savedExamined: number;
@@ -5585,39 +5590,53 @@ export class Parser {
     return -1;
   }
 
-  // presentOf returns the present set of the context gamma[gp:]: the bits of its growths, or, if a
-  // growth has no bit, the negated number that intern gives its words of bits (presentWide), which
-  // no set of bits equals. A memo entry holds bits, so a result in such a context goes to the table
+  // presentOf returns the present set of the context gamma[gp:]: the bits of its growths, or -1 if a
+  // growth has no bit, which no set of bits equals. A memo entry holds bits, so a result in such a context goes to the table
   // of the context even if it read no seed (ctxPop), and no entry answers a call there (memoAllows).
   presentOf(gp: number): number {
     let m = 0;
     for (let i = gp; i < this.gamma.length; i++) {
       const b = this.gamma[i]!.bit;
       if (b === 0) {
-        return this.presentWide(gp);
+        return -1;
       }
       m |= b;
     }
     return m;
   }
 
-  // presentWide returns the identity of the present set of the context gamma[gp:]: its words of
-  // bits, by the numbers of its growths, interned and negated.
-  presentWide(gp: number): number {
-    const w: number[] = [];
-    for (let i = gp; i < this.gamma.length; i++) {
-      const k = this.gamma[i]!.num;
-      while (w.length <= k >> 5) {
-        w.push(0);
-      }
-      w[k >> 5] = (w[k >> 5] ?? 0) | (1 << (k & 31));
+  // nestIn gives the innermost growth, which begins in the context of the growths gamma[gp:] at pos, the
+  // identity of the sequence that it ends: that of an earlier growth of the table with the same sequence.
+  // The results that a table keeps belong to one sequence of growths, not to the set of them: a result kept
+  // while g grew in h answers nothing while h grows in g. So what the evaluation of a call counts does not
+  // depend on whether another call grew the same leaders in another order before.
+  nestIn(pos: number, gp: number): void {
+    const i = this.gamma.length - 1;
+    const rec = this.gamma[i]!;
+    const t = this.table(pos, gp, true)!;
+    const k = this.gamma[i - 1]!.nest + "," + rec.rule + "," + rec.min + "," + (rec.ms ? 1 : 0);
+    if (t.nests === null) {
+      t.bytes += mapBytes;
+      t.nests = new Map();
     }
-    return -this.intern("p" + w.join(","));
+    let id = t.nests.get(k);
+    if (id === undefined) {
+      id = t.nests.size + 1;
+      t.bytes += mapEntryBytes + stringBytes(k.length);
+      t.nests.set(k, id);
+    }
+    rec.nest = id;
+  }
+
+  // nest returns the identity of the sequence of growths of the current context, whose last one is the
+  // innermost growth.
+  nest(): number {
+    return this.gamma[this.gamma.length - 1]!.nest;
   }
 
   // intern returns a positive number for key that no other key has while a growth is in progress.
-  // The numbers identify present sets and lookahead outcomes too large for a word; they appear only in the context tables
-  // and dependencies of growths in progress, and the parser forgets them when the last growth ends
+  // The numbers identify lookahead outcomes too large for a word; they appear only in the context tables and
+  // dependencies of growths in progress, and the parser forgets them when the last growth ends
   // (growEnd).
   intern(key: string): number {
     let v = this.interned.get(key);
@@ -5660,13 +5679,13 @@ export class Parser {
     if (!c.ctx) {
       return null;
     }
-    const s = this.ctxFind(this.pos, c.gp, headKey(ctxCallKind, rule, min, c.present), c.present, env);
+    const s = this.ctxFind(this.pos, c.gp, headKey(ctxCallKind, rule, min, this.nest()), env);
     if (s === null || !this.reusable(s.e!.silent)) {
       return null;
     }
     this.seedRead();
     this.addCalled(this.pos, this.gamma[c.gp]!.cycle, s.called);
-    this.replayDeps(this.pos, c.gp, c.present, s.deps);
+    this.replayDeps(this.pos, c.gp, s.deps);
     return s.e;
   }
 
@@ -5679,8 +5698,8 @@ export class Parser {
   }
 
   // ctxPop ends the dependencies of a call in the context c and returns how the call stores its
-  // result: in the table of the context if it read a seed or made an observation or its present set
-  // has no word of bits (presentWide), and otherwise in the memo. The dependencies stay readable for
+  // result: in the table of the context if it read a seed or made an observation or a growth of
+  // the context has no bit (presentOf), and otherwise in the memo. The dependencies stay readable for
   // ctxKeep until ctxDone.
   ctxPop(c: CtxCall): number {
     if (c.framed) {
@@ -5702,7 +5721,7 @@ export class Parser {
   ctxKeep(c: CtxCall, rule: number, start: number, min: number, env: Binding[] | null, res: CtxResult): void {
     const sd = this.stored(this.popped);
     // The result may be a seed, which the table then holds past its growth.
-    this.ctxStore(start, c.gp, headKey(ctxCallKind, rule, min, c.present), sd, newSlot(res, 0, this.called, env), ctxResultBytes);
+    this.ctxStore(start, c.gp, headKey(ctxCallKind, rule, min, this.nest()), sd, newSlot(res, 0, this.called, env), ctxResultBytes);
   }
 
   // ctxDone passes the dependencies that ctxPop ended to the enclosing frame.
@@ -5800,12 +5819,11 @@ export class Parser {
     return out;
   }
 
-  // replayDeps passes the stored dependencies of a reused result at pos, whose present set is
-  // present, to the innermost frame, as if the evaluation that produced them had run in the current
+  // replayDeps passes the stored dependencies of a reused result at pos to the innermost frame, as if the evaluation that produced them had run in the current
   // context gamma[gp:]: the seeds it read with their current identities, and each observation with
   // the seeds that its outcome read in the current context (replayObs) as well as those it read
   // where it was made. A frame that cannot check an observation depends on those seeds instead.
-  replayDeps(pos: number, gp: number, present: number, ds: Sdep[]): void {
+  replayDeps(pos: number, gp: number, ds: Sdep[]): void {
     if (this.depFrames.length === 0 || ds.length === 0) {
       return;
     }
@@ -5814,7 +5832,7 @@ export class Parser {
     for (const d of ds) {
       if (d.kind === depObs) {
         buf.push({ kind: depObs, idx: d.site, d: depth, val: d.val });
-        this.replayObs(buf, pos, gp, present, d.site, depth);
+        this.replayObs(buf, pos, gp, d.site, depth);
       } else {
         // A context keeps only results of rules that cannot insert (ctxEnter, growBegin), which call no
         // rule that can: the seeds they read are of growths outside a lookahead of the missing-token
@@ -5831,7 +5849,7 @@ export class Parser {
 
   // replayObs appends to buf the shadows of the seeds that the outcome memoized for the lookahead
   // site at pos in the current context read, and the observations it depends on with their shadows.
-  replayObs(buf: Dep[], pos: number, gp: number, present: number, site: number, depth: number): void {
+  replayObs(buf: Dep[], pos: number, gp: number, site: number, depth: number): void {
     for (const s of this.obsGuard) {
       if (s === site) {
         return;
@@ -5839,7 +5857,7 @@ export class Parser {
     }
     this.obsGuard.push(site);
     try {
-      const s = this.ctxFind(pos, gp, headKey(ctxLookKind, site, 0, present), present, null);
+      const s = this.ctxFind(pos, gp, headKey(ctxLookKind, site, 0, this.nest()), null);
       if (s === null) {
         return;
       }
@@ -5854,10 +5872,10 @@ export class Parser {
         }
       }
       for (const o of set.obs) {
-        const v = this.obsValue(pos, gp, present, o);
+        const v = this.obsValue(pos, gp, o);
         if (v !== obsNone) {
           buf.push({ kind: depObs, idx: o, d: depth, val: v });
-          this.replayObs(buf, pos, gp, present, o, depth);
+          this.replayObs(buf, pos, gp, o, depth);
         }
       }
     } finally {
@@ -5874,7 +5892,7 @@ export class Parser {
     if (!create) {
       return null;
     }
-    const t: CtxTable = { pos, depth: gp, heads: new Map(), jumps: null, canon: null, bytes: objectBytes(6) + mapBytes };
+    const t: CtxTable = { pos, depth: gp, heads: new Map(), jumps: null, canon: null, nests: null, bytes: objectBytes(7) + mapBytes };
     this.ctxs.push(t);
     return t;
   }
@@ -5889,7 +5907,7 @@ export class Parser {
 
   // obsValue returns the outcome memoized for the lookahead site at pos in the current context, or
   // obsNone.
-  obsValue(pos: number, gp: number, present: number, site: number): number {
+  obsValue(pos: number, gp: number, site: number): number {
     for (const s of this.obsGuard) {
       if (s === site) {
         return obsNone;
@@ -5897,7 +5915,7 @@ export class Parser {
     }
     this.obsGuard.push(site);
     try {
-      const s = this.ctxFind(pos, gp, headKey(ctxLookKind, site, 0, present), present, null);
+      const s = this.ctxFind(pos, gp, headKey(ctxLookKind, site, 0, this.nest()), null);
       return s === null ? obsNone : s.id;
     } finally {
       this.obsGuard.pop();
@@ -5909,7 +5927,7 @@ export class Parser {
   // through the observations it depends on. Such an outcome is the outcome of the lookahead for every
   // seed of g: an evaluation follows the same path, and reads the same seeds, as long as the seeds
   // it reads are equal.
-  obsFree(pos: number, gp: number, present: number, site: number, g: GrowState): { v: number; free: boolean } {
+  obsFree(pos: number, gp: number, site: number, g: GrowState): { v: number; free: boolean } {
     for (const s of this.obsGuard) {
       if (s === site) {
         return { v: obsNone, free: false };
@@ -5917,7 +5935,7 @@ export class Parser {
     }
     this.obsGuard.push(site);
     try {
-      const s = this.ctxFind(pos, gp, headKey(ctxLookKind, site, 0, present), present, null);
+      const s = this.ctxFind(pos, gp, headKey(ctxLookKind, site, 0, this.nest()), null);
       if (s === null) {
         return { v: obsNone, free: false };
       }
@@ -5928,7 +5946,7 @@ export class Parser {
         }
       }
       for (const o of set.obs) {
-        if (!this.obsFree(pos, gp, present, o, g).free) {
+        if (!this.obsFree(pos, gp, o, g).free) {
           return { v: s.id, free: false };
         }
       }
@@ -5938,9 +5956,9 @@ export class Parser {
     }
   }
 
-  // ctxFind looks up a result of head h, whose present set is present, in the table of the growths
+  // ctxFind looks up a result of head h in the table of the growths
   // gamma[gp:] at pos for the current context, and leaves its set in foundSet.
-  ctxFind(pos: number, gp: number, h: string, present: number, env: Binding[] | null): CtxSlot | null {
+  ctxFind(pos: number, gp: number, h: string, env: Binding[] | null): CtxSlot | null {
     const t = this.table(pos, gp, false);
     if (t === null) {
       return null;
@@ -5959,7 +5977,7 @@ export class Parser {
         k += this.gamma[i]!.id + ",";
       }
       for (const o of s.obs) {
-        const v = this.obsValue(pos, gp, present, o);
+        const v = this.obsValue(pos, gp, o);
         if (v === obsNone) {
           continue next;
         }
@@ -6141,9 +6159,8 @@ export class Parser {
       return;
     }
     const val = this.obsOutcome(ok, f.pos, examined, from);
-    const present = this.presentOf(f.gp);
     const sd = this.stored(ds);
-    this.ctxStore(f.pos, f.gp, headKey(ctxLookKind, site, 0, present), sd, newSlot(null, val, called, null), 0);
+    this.ctxStore(f.pos, f.gp, headKey(ctxLookKind, site, 0, this.nest()), sd, newSlot(null, val, called, null), 0);
     const out: Dep[] = [{ kind: depObs, idx: site, d: f.depth, val }];
     for (const d of ds) {
       out.push(d.kind === depSeed ? { kind: depShadow, idx: d.idx, d: f.depth, val: d.val } : d);
@@ -6166,9 +6183,8 @@ export class Parser {
     // A growth of a rule that inserts takes its steps outside a context: none of its results is kept
     // in one.
     if (gp < gi && !this.insertsRule(r)) {
-      // The present set of the steps includes the leader's own growth.
-      g.present = this.presentOf(gp);
       g.ctx = true;
+      this.nestIn(start, gp);
     }
     return g;
   }
@@ -6177,17 +6193,16 @@ export class Parser {
   // gamma, whose context begins at gp, and pushes its record with a failed seed. The record and the state
   // are those of the last growth at gi, which has ended; the seed is new, as the result that growEnd
   // returned stays unchanged. A reused state keeps its index, the run that recordJumps emptied when the
-  // last growth ended, the present set, which growBegin sets for a growth in a context and only such a growth
-  // reads, and the fields that a step of a growth in a context sets before it reads them (savedExamined,
+  // last growth ended, and the fields that a step of a growth in a context sets before it reads them (savedExamined,
   // savedFrom, savedCalled, exp, pendID and pendStep).
   growAt(r: Rule, min: number, ms: boolean, start: number, gi: number, gp: number): GrowState {
     let g = this.growStates[gi];
     let rec = this.growRecs[gi];
     const seed = newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start);
     if (g === undefined || rec === undefined) {
-      g = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, savedCalled: 0, exp: 0, run: [], pendID: 0, pendStep: null };
+      g = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, evaluated: false, savedExamined: 0, savedFrom: 0, savedCalled: 0, exp: 0, run: [], pendID: 0, pendStep: null };
       const num = growthNumber(r, min);
-      rec = { rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: growthBit(num), num, seed, id: failSeed };
+      rec = { rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: growthBit(num), num, seed, id: failSeed, nest: 0 };
       this.growStates[gi] = g;
       this.growRecs[gi] = rec;
     } else {
@@ -6208,6 +6223,7 @@ export class Parser {
       rec.bit = growthBit(rec.num);
       rec.seed = seed;
       rec.id = failSeed;
+      rec.nest = 0;
     }
     this.gamma.push(rec);
     return g;
@@ -6224,7 +6240,7 @@ export class Parser {
       if (j !== null) {
         this.seedRead();
         this.called |= j.called;
-        this.replayDeps(g.start, g.gp, g.present, j.deps);
+        this.replayDeps(g.start, g.gp, j.deps);
         this.mergeKept(j.far, j.exp);
         // The step after the jump reads the seed it lands on, whose examined range is the jump's
         // (recordJumps), so this touch only keeps the jump a complete replay of its steps.
@@ -6233,13 +6249,13 @@ export class Parser {
         this.setSeed(g, j.end, j.id);
         continue;
       }
-      const s = this.ctxFind(g.start, g.gp, headKey(ctxStepKind, g.rule, g.min, g.present), g.present, null);
+      const s = this.ctxFind(g.start, g.gp, headKey(ctxStepKind, 0, 0, this.nest()), null);
       if (s === null || !this.reusable(s.silent)) {
         return null;
       }
       this.seedRead();
       this.called |= s.called;
-      this.replayDeps(g.start, g.gp, g.present, s.deps);
+      this.replayDeps(g.start, g.gp, s.deps);
       this.mergeKept(s.far, s.exp);
       // A step taken from the context records what it examined, like every other reuse: the last step
       // of a growth, which does not grow, can be taken from the context, and nothing else records how
@@ -6323,7 +6339,7 @@ export class Parser {
     slot.examined = examined;
     slot.from = from;
     slot.silent = this.silent > 0;
-    this.ctxStore(g.start, g.gp, headKey(ctxStepKind, g.rule, g.min, g.present), sd, slot, ctxResultBytes);
+    this.ctxStore(g.start, g.gp, headKey(ctxStepKind, 0, 0, this.nest()), sd, slot, ctxResultBytes);
     this.mergeDeps(ds);
     g.pendID = c.id;
     g.pendStep = { seed: id, far, exp, examined, from, silent: this.silent > 0, called, deps: sd };
@@ -6434,7 +6450,7 @@ export class Parser {
       acc.silent = acc.silent || s.silent;
       acc.called |= s.called;
       acc.deps = mergeSdeps(acc.deps, s.deps);
-      const k = jumpKey(g, s.seed);
+      const k = jumpKey(this.gamma[g.gi]!.nest, s.seed);
       const js = t.jumps.get(k);
       if (js === undefined) {
         t.bytes += mapEntryBytes + arrayBytes(1) + objectBytes(9);
@@ -6472,7 +6488,7 @@ export class Parser {
     if (t === null || t.jumps === null) {
       return null;
     }
-    const js = t.jumps.get(jumpKey(g, id));
+    const js = t.jumps.get(jumpKey(this.gamma[g.gi]!.nest, id));
     if (js === undefined) {
       return null;
     }
@@ -6487,7 +6503,7 @@ export class Parser {
         if (d.kind !== depObs) {
           continue;
         }
-        const o = this.obsFree(g.start, g.gp, g.present, d.site, g);
+        const o = this.obsFree(g.start, g.gp, d.site, g);
         if (o.v !== d.val || !o.free) {
           continue next;
         }
@@ -6512,7 +6528,7 @@ export class Parser {
   }
 
   // canonicalSeed returns the identity of the result e of a growth step, the same as an earlier
-  // equal result's of the leader at the position, whose result it then returns instead of e. Results
+  // equal result's of a growth of the same sequence (nest), whose result it then returns instead of e. Results
   // are equal when they examined the same range (where the parse compares ranges, rangeKept) and
   // nodesEqual shows them equal.
   canonicalSeed(g: GrowState, e: CtxResult): { e: CtxResult; id: number } {
@@ -6525,7 +6541,7 @@ export class Parser {
       t.bytes += mapBytes;
       t.canon = new Map();
     }
-    const ck = g.rule + "," + g.min + "," + e.end;
+    const ck = this.nest() + "," + e.end;
     const c = t.canon.get(ck);
     if (c !== undefined) {
       const budget = { n: 64 };

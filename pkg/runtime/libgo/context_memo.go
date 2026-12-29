@@ -26,13 +26,14 @@ import (
 //     gives it, the same for equal results of the same leader at p (canonicalSeed);
 //   - for each lookahead at p whose evaluation read a seed, its outcome (an observation), in place
 //     of those seeds;
-//   - which growths were in progress at p (the present set), each a leader at a binding level.
+//   - the sequence of the growths in progress at p, from the first one inwards, each a leader at a
+//     binding level (nestID).
 //
 // A result that read no seed and made no observation is stored in the memo with its called set
 // (memoSide.called): the growths whose leader its evaluation called at p, itself or through the results
 // it reused. It is reused in any context that has none of them, where the evaluation would
 // take the same steps. Any other result is kept in the table of the context (ctxTable), which exists while its first growth lasts, and is
-// reused in a context with the same present set where the seeds it read have the same identities
+// reused in a context with the same sequence of growths where the seeds it read have the same identities
 // and the lookaheads it observed have the same outcomes there. An observation is checked against
 // the outcome memoized for the lookahead in the current context; when there is none, the check
 // fails and the call is evaluated again, which memoizes the lookahead.
@@ -48,8 +49,7 @@ import (
 // maxGrowthBits is the number of growths of a cycle that have a bit in present and called sets, those numbered
 // below it (growthNumber), the same on every backend (program.MaxGrowthBits in the engine). A
 // context holds growths of one cycle only, so the bits are given for each cycle. The present set of
-// a context with any other growth is the identity that intern gives its words of bits, tagged
-// presentWide.
+// a context with any other growth is presentWide.
 const maxGrowthBits = 31
 
 // growthNumber returns the number of the growth of the leader r at the binding level min among the
@@ -58,8 +58,8 @@ const maxGrowthBits = 31
 // their leaders.
 func growthNumber(r *Rule, min int32) int32 { return r.leaderIndex + r.cycleLeaders*min }
 
-// presentSet is a present set: the bits of the growths of a context, or presentWide and an
-// identity. The engine holds the same sets in words of 64 bits.
+// presentSet is a present set: the bits of the growths of a context, or presentWide. The
+// engine holds the same sets in words of 64 bits.
 type presentSet = uint32
 
 // missingBit is the missing-silent bit of a key: the key of a seed of a lookahead in the
@@ -99,7 +99,10 @@ type growRec struct {
 	num       int32
 	// ms reports a growth in a lookahead of the missing-token mode, whose seeds are its own
 	// (missingSilent).
-	ms   bool
+	ms bool
+	// nest is the identity of the sequence of growths that the growth ends, 0 for the first growth of its
+	// cycle at the position (nestIn).
+	nest nestID
 	seed *ctxResult
 	id   uint64
 	inl  ctxResult
@@ -262,13 +265,13 @@ func (p *Parser) ctxLookup(c *ctxCallState, rule, min int, env []any) *ctxResult
 	if !c.ctx {
 		return nil
 	}
-	s := p.ctxFind(p.Pos, c.gp, ctxHeadKey{kind: ctxCall, id: int32(rule), min: int32(min), present: c.present}, env)
+	s := p.ctxFind(p.Pos, c.gp, ctxHeadKey{kind: ctxCall, id: int32(rule), min: int32(min), nest: p.nest()}, env)
 	if s == nil || !p.reusable(s.e.silent) {
 		return nil
 	}
 	p.seedRead(c.gp)
 	p.addCalled(p.Pos, p.gamma[c.gp].cycle, s.called)
-	p.replayDeps(p.Pos, c.gp, c.present, s.deps)
+	p.replayDeps(p.Pos, c.gp, s.deps)
 	return s.e
 }
 
@@ -287,8 +290,8 @@ const (
 )
 
 // ctxPop ends the dependencies of a call in the context c and returns how the call stores its
-// result: in the table of the context if it read a seed or made an observation or its present set
-// has no word of bits (presentWide), and otherwise in the memo. The dependencies stay readable for ctxKeep until ctxDone.
+// result: in the table of the context if it read a seed or made an observation or a growth
+// of the context has no bit (presentWide), and otherwise in the memo. The dependencies stay readable for ctxKeep until ctxDone.
 func (p *Parser) ctxPop(c *ctxCallState) int {
 	switch {
 	case c.framed:
@@ -310,7 +313,7 @@ func (p *Parser) ctxPop(c *ctxCallState) int {
 // env in the table of the context c, with the dependencies that ctxPop ended.
 func (p *Parser) ctxKeep(c *ctxCallState, rule, start, min int, env []any, res *ctxResult) {
 	sd, _ := p.stored(p.popped)
-	p.ctxStore(start, c.gp, ctxHeadKey{kind: ctxCall, id: int32(rule), min: int32(min), present: c.present}, sd, &ctxSlot{e: res, called: p.calls.set, env: env})
+	p.ctxStore(start, c.gp, ctxHeadKey{kind: ctxCall, id: int32(rule), min: int32(min), nest: p.nest()}, sd, &ctxSlot{e: res, called: p.calls.set, env: env})
 }
 
 // ctxDone passes the dependencies that ctxPop ended to the enclosing frame.
@@ -355,9 +358,8 @@ type growState struct {
 	missing int
 	gi      int // the index of the growth in gamma
 	gp      int // the index in gamma of the first growth of the leader's cycle at the position
-	// ctx reports a growth in a context, whose steps are memoized with the present set present.
-	ctx     bool
-	present uint32
+	// ctx reports a growth in a context, whose steps are memoized.
+	ctx bool
 	// evaluated reports that a growth in a context evaluated the body for a step (growIsolate); one that
 	// took every step from the context memo evaluated nothing, and its call reuses that memo (growEnd). A
 	// growth outside a context evaluates every step and does not set it.
@@ -396,7 +398,7 @@ func (p *Parser) growBegin(r *Rule, min int) growState {
 		p.gamma = append(p.gamma, growRec{})
 	}
 	rec := &p.gamma[g.gi]
-	rec.rule, rec.min, rec.ms, rec.pos, rec.cycle, rec.num, rec.id = g.rule, g.min, g.ms, g.start, r.Cycle, growthNumber(r, g.min), failSeed
+	rec.rule, rec.min, rec.ms, rec.pos, rec.cycle, rec.num, rec.id, rec.nest = g.rule, g.min, g.ms, g.start, r.Cycle, growthNumber(r, g.min), failSeed, 0
 	if ctx {
 		// The seeds of a growth in a context can be shared by equal results (canonicalSeed).
 		rec.seed = &ctxResult{end: g.start, examined: p.examinedNow(), from: g.start}
@@ -407,8 +409,8 @@ func (p *Parser) growBegin(r *Rule, min int) growState {
 		rec.inl = ctxResult{end: g.start, examined: p.examinedNow(), from: g.start}
 	}
 	if ctx {
-		// The present set of the steps includes the leader's own growth.
-		g.present, g.ctx = p.present(g.gp), true
+		g.ctx = true
+		p.nestIn(g.start, g.gp)
 	}
 	return g
 }

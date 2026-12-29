@@ -5,8 +5,10 @@ package document_test
 import (
 	"testing"
 
+	"syntaxir.dev/sxir/internal/driver/entry"
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/enginetest"
 )
 
 // orderUnits parses the Document of the case c, and again after each edit, and returns the units of each
@@ -53,5 +55,37 @@ func TestDocumentUnitsDoNotDependOnCallOrder(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestDocumentUnitsRandomCycles checks the same on random cycles (codegentest.RandomDocumentOrderCase).
+func TestDocumentUnitsRandomCycles(t *testing.T) {
+	t.Parallel()
+	seeds := uint64(300)
+	if codegentest.Long() {
+		seeds = 10000
+	}
+	grammars := 0
+	for seed := range seeds {
+		c := codegentest.RandomDocumentOrderCase(seed)
+		g, err := enginetest.Parse(c.Src)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", c.Name, err, c.Src)
+		}
+		prog, err := entry.Compile(g, entry.Options{})
+		if err != nil {
+			continue // a rule that has no result at any position, or one that nothing calls
+		}
+		grammars++
+		doc, fresh := orderUnits(t, prog, c, Closure)
+		for i := range doc {
+			if doc[i] > fresh[i] {
+				t.Errorf("%s, parse %d: the Document counted %d units, a parse from scratch %d\n%s", c.Name, i, doc[i], fresh[i], c.Src)
+				break
+			}
+		}
+	}
+	if grammars < int(seeds)/2 {
+		t.Errorf("only %d of %d grammars compile", grammars, seeds)
 	}
 }

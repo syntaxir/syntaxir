@@ -27,7 +27,7 @@ import (
 // comparing them, a jump that uses observations whose outcomes read the growing seed, a reused
 // result that replays the seeds its observations read where it was made, and one that passes on only
 // those seeds of its observations with current identities, a result with more dependencies than a
-// key holds that is not stored, and one identity for every present set of leaders without bits.
+// key holds that is not stored, and one identity for all sequences of growths that end with the same one.
 // The library shares those checks with the engine, whose tests break each through Parser.ctxMut, so
 // most mutations break the same check of the library by making ctxMut report it (ctxMutant).
 var depMemoMutations = map[string][][2]string{
@@ -42,8 +42,8 @@ var depMemoMutations = map[string][][2]string{
 	"observations replayed in the current context": {
 		{"buf = p.replayObs(buf, pos, gp, present, d.site, depth)\n", "\n"},
 	},
-	"dependency cap":        {ctxMutant("ctxMutCapDeps")},
-	"wide present identity": {ctxMutant("ctxMutConstWide")},
+	"dependency cap":      {ctxMutant("ctxMutCapDeps")},
+	"sequence of growths": {ctxMutant("ctxMutNestAlone")},
 }
 
 // ctxMutant returns the replacement that makes the library's Parser.ctxMut report the check named

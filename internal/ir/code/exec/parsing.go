@@ -54,14 +54,11 @@ const (
 	// QTable is the work of the call's lookups and stores in the context tables at its position: one
 	// for each lookup or store; one for each dependency set of the head it scans, each result under
 	// the values the set selects and each key value those results compare, a string counting two
-	// for each byte compared; and one for each jump it scans for a seed. A lookup that the outcome
+	// for each byte compared; one for each jump it scans for a seed; and one for naming the sequence of
+	// growths that a growth in a context ends. A lookup that the outcome
 	// of an observation leads to counts again on each path through the observations that outcomes
 	// depend on.
 	QTable = "table"
-	// QPresent is the work of naming the present set of the call's context when a leader in it has no
-	// bit in a word of bits: one for each growth of the context, and one more when no call named that
-	// set since the first growth in progress began; 0 when every leader of the context has a bit.
-	QPresent = "present"
 	// QRun is, for each step of the run of the growth that the call records as jumps (the steps since
 	// the last step that read another seed): one, one for each jump recorded before from its seed,
 	// and the expectations of its set when its farthest position is that of the steps after it.
@@ -116,8 +113,8 @@ dependency memo).`)
 	expID := m.AddHandle(ExpID, Exp, "An expectation: the identifier of a description or message of the grammar.")
 	kept := m.AddHandle(Kept, Exp, "Expectations kept beyond the record, as a memo entry keeps them.")
 	ctx := m.AddHandle(Ctx, Growth, `The context state of a memoized call: the growths of its rule's cycle at its
-position, their present set, whether the call records its dependencies, and the called set of the call that
-encloses it.`)
+position in the order in which they began, whether the call records its dependencies, and the called set of
+the call that encloses it.`)
 	res := m.AddHandle(Res, Growth, `A result that a context keeps (a seed, or the result of a call or a growth step
 that read a seed), or the last result of a growth.`)
 	grow := m.AddHandle(Grow, Growth, "The state of the growth of a left-recursion leader.")
@@ -275,7 +272,7 @@ far moves with it, by the same amount as its end.`})
 	ctxArg := code.P("c", ctx)
 	resArg := []code.Param{code.P("s", res)}
 	m.AddOp(&code.Op{Name: "ctx.enter", Component: Growth, Params: call, Results: []code.Type{ctx, res},
-		Reads: []string{Growth, Rules}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 1, Quantity: QPresent}}},
+		Reads: []string{Growth, Rules}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Begins a memoized call of the rule at the position: returns its context state and, if the
 rule is a leader that grows at the position, its current seed, which the call reads (with the
 dependency on its identity) and which adds the leader at the level to the called set of the call in
@@ -370,10 +367,11 @@ ended, the called set of the call, and the examined end of a Document parse.`,
 		Contract: `Passes the dependencies that ctx.pop ended to the evaluation that encloses the call.`})
 
 	m.AddOp(&code.Op{Name: "grow.begin", Component: Growth, Params: call, Results: []code.Type{grow},
-		Reads: []string{Growth, Rules, Pos}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 1, Quantity: QPresent}}},
+		Reads: []string{Growth, Rules, Pos}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 1, Quantity: QTable}}},
 		Contract: `Starts the growth of the leader at the binding level min at the position from a failure,
-at a cost of one step, and present for naming the present set of its context when it is in one: the growth
-becomes the innermost, with a failed seed that ends at the position. Every failed seed has the same
+at a cost of one step, and one for naming the sequence of the growths of its context when it is in one: the
+growth becomes the innermost, with a failed seed that ends at the position. The results kept in the context
+from then until it ends are those of that sequence. Every failed seed has the same
 identity, and every seed that grow.adopt or grow.adoptStep adopts has a new one. The growth is in a context
 when other growths of its cycle are in progress at the position, of other leaders or of the leader at
 other binding levels.`,

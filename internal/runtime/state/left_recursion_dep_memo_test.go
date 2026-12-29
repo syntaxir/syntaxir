@@ -212,7 +212,7 @@ func TestLeftRecursionDependencyMemoControls(t *testing.T) {
 		{"called leaders", state.CtxIgnoreCalled, true},
 		{"canonical seeds", state.CtxNoCanonical, true},
 		{"jumps over observations of the growing seed", state.CtxJumpAnySeed, true},
-		{"wide present identity", state.CtxConstWide, true},
+		{"sequence of growths", state.CtxNestAlone, true},
 		{"replayed observations", state.CtxStaleReplay, false},
 		{"observations replayed in the current context", state.CtxNoReplayObs, false},
 	} {

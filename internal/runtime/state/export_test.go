@@ -12,23 +12,29 @@ var (
 	EngineMemberCanon = engineMemberCanon
 )
 
-// InternBytes and PresentWide export internBytes and presentWide to TestContextPresentMemory.
+// NestBytes and PresentWide export nestBytes and presentWide to TestContextNestMemory.
 const (
-	InternBytes = internBytes
+	NestBytes   = nestBytes
 	PresentWide = presentWide
 )
 
-// NamePresent names twice, as a call in a context does, the present set of a context of a growth
-// of each of the leaders at one position, and returns the set and the memory used after each time.
-func NamePresent(leaders []*program.Rule) (sets, mem [2]uint64) {
+// NameNests begins, twice, a growth of each of the leaders at one position, each in the context of those
+// before it, and returns the present set of all of them, the identities of their sequences and the memory
+// that the context table takes for them after each time.
+func NameNests(leaders []*program.Rule) (set uint64, nests [2][]uint32, mem [2]uint64) {
 	p := &Parser{}
-	for _, r := range leaders {
-		p.gamma = append(p.gamma, growRec{key: MemoKey{Rule: r.ID}, num: int32(program.GrowthNumber(r.LeaderIndex, r.CycleLeaders, 0)), cycle: int32(r.Cycle)})
+	for i := range nests {
+		p.gamma = p.gamma[:0]
+		for j, r := range leaders {
+			p.gamma = append(p.gamma, growRec{key: MemoKey{Rule: r.ID}, num: int32(program.GrowthNumber(r.LeaderIndex, r.CycleLeaders, 0)), cycle: int32(r.Cycle)})
+			if j > 0 {
+				p.nestIn(0, 0)
+			}
+			nests[i] = append(nests[i], p.nest())
+		}
+		mem[i] = p.table(0, 0, true).bytes - ctxTableBytes
 	}
-	for i := range sets {
-		sets[i], mem[i] = p.present(0), p.MemUsed
-	}
-	return sets, mem
+	return p.present(0), nests, mem
 }
 
 // ShiftResult exports shiftResult to the checkpoint tests of the work of a Document, with the shift
@@ -51,7 +57,7 @@ const (
 	CtxNoReplayObs      = ctxMutNoReplayObs
 	CtxCapDeps          = ctxMutCapDeps
 	CtxNarrowOutcome    = ctxMutNarrowOutcome
-	CtxConstWide        = ctxMutConstWide
+	CtxNestAlone        = ctxMutNestAlone
 	CtxStaleCalled      = ctxMutStaleCalled
 	CtxNoStepMemo       = ctxMutNoStepMemo
 	CtxNoJumpReplayDeps = ctxMutNoJumpReplayDeps

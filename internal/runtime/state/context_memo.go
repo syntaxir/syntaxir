@@ -22,16 +22,17 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 //     gives it, the same for equal results of the same leader at p (canonicalSeed);
 //   - for each lookahead at p whose evaluation read a seed, its outcome (an observation), in place
 //     of those seeds;
-//   - which growths were in progress at p (the present set), each a leader at a binding level: a
-//     growth that was not in progress may have been started from failure within the call. A leader
+//   - the sequence of the growths in progress at p, from the first one inwards, each a leader at a
+//     binding level (nestID): a growth that was not in progress may have been started from failure within
+//     the call, and one in progress may have been started inside another one than now. A leader
 //     that grows at one binding level is not growing at another: a call at the other level starts a
 //     growth of its own.
 //
 // A result that read no seed and made no observation is stored in the memo table with its called set
 // (MemoEntry.Called): the growths whose leader its evaluation called at p, itself or through the
 // results it reused. It is reused in any context that has none of them, where the evaluation would
-// take the same steps. Any other result is stored in the table of the context (ctxTable), which exists while its first growth lasts,
-// and is reused in a context with the same present set where the seeds it read have the same
+// take the same steps. Any other result is stored in the table of the context (ctxTable), which exists
+// while its first growth lasts, and is reused in a context with the same sequence of growths where the seeds it read have the same
 // identities and the lookaheads it observed have the same outcomes there. An observation is
 // checked against the outcome memoized for the lookahead in the current context; when there is
 // none, the check fails and the call is evaluated again, which memoizes the lookahead.
@@ -61,6 +62,9 @@ type growRec struct {
 	id    uint64
 	num   int32 // the number of the growth in its cycle (growthNumber)
 	cycle int32 // Rule.Cycle
+	// nest is the identity of the sequence of growths that the growth ends, 0 for the first growth of its
+	// cycle at the position (nestIn).
+	nest nestID
 }
 
 // growthNumber returns the number of the growth of the leader r at the binding level min among the
@@ -153,7 +157,7 @@ func (g *growRec) at() int { return g.key.Pos }
 const maxGrowthBits = program.MaxGrowthBits
 
 // presentSet is a present set: the bits of the growths of a context (growRec.growthBit), or
-// presentWide and an identity. The engine computes with a word of 64 bits, where the Go library has one
+// presentWide. The engine computes with a word of 64 bits, where the Go library has one
 // of 32: the growth bits are below 32 (MaxGrowthBits) and presentWide is 1<<31.
 type presentSet = uint64
 

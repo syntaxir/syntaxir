@@ -577,20 +577,56 @@ func CtxCases() []Case {
 		b.Do("ctx.done", c)
 		c2, _ := enter(b, "c2", ctxWide)
 		b.Assert(code.C("ctx.found", code.C("ctx.lookup", c2, rule(ctxWide), i(0), code.C(ValuesOp, i(0)))),
-			"the context finds the result under the same present set")
+			"the context finds the result under the same sequence of growths")
 		grow(b, ctxNarrowLead, 0, true, 1, 8)
 		c3, _ := enter(b, "c3", ctxWide)
 		b.Assert(code.Not(code.C("ctx.found", code.C("ctx.lookup", c3, rule(ctxWide), i(0), code.C(ValuesOp, i(0))))),
-			"another set of leaders has another present set")
+			"another sequence of growths has results of its own")
 		b.Do(ref.CtxUngrowOp)
 		c4, _ := enter(b, "c4", ctxWide)
 		b.Assert(code.C("ctx.found", code.C("ctx.lookup", c4, rule(ctxWide), i(0), code.C(ValuesOp, i(0)))),
-			"the first set names the same present set again")
+			"the first sequence finds its result again")
 		b.Do(ref.CtxUngrowOp)
 		grow(b, ctxWideLead, 0, true, 1, 7)
 		c5, _ := enter(b, "c5", ctxWide)
 		b.Assert(code.Not(code.C("ctx.found", code.C("ctx.lookup", c5, rule(ctxWide), i(0), code.C(ValuesOp, i(0))))),
 			"a new growth starts with an empty table")
+	})
+	// The results of a context belong to the sequence of its growths, not to the set of them. They are kept
+	// under a name that a later growth of the same sequence has again.
+	add("ctx_order", func(b *code.Builder) {
+		n := 0
+		look := func(found bool, why string) {
+			n++
+			c, _ := enter(b, fmt.Sprintf("l%d", n), ctxMember)
+			x := code.C("ctx.found", code.C("ctx.lookup", c, rule(ctxMember), i(0), code.C(ValuesOp, i(0))))
+			if !found {
+				x = code.Not(x)
+			}
+			b.Assert(x, why)
+		}
+		grow(b, ctxLeaderA, 0, true, 1, 7)
+		grow(b, ctxLeaderB, 0, true, 1, 8)
+		grow(b, ctxLeaderB, 1, true, 1, 9)
+		c, _ := enter(b, "c", ctxMember)
+		b.Do("ctx.push", c)
+		readSeed(b, "s", ctxLeaderA)
+		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeCtx")), "the result read a seed")
+		keep(b, c, ctxMember, 0, true, 1, noValue, noErrs, code.C("exp.empty"))
+		b.Do("ctx.done", c)
+		look(true, "the sequence that kept the result finds it")
+		b.Do(ref.CtxUngrowOp)
+		look(false, "a shorter sequence has results of its own")
+		b.Do(ref.CtxUngrowOp)
+		grow(b, ctxLeaderB, 1, true, 1, 9)
+		look(false, "a sequence that ends with the same growth has results of its own")
+		grow(b, ctxLeaderB, 0, true, 1, 8)
+		look(false, "the same growths in another order have results of their own, with equal seeds")
+		b.Do(ref.CtxUngrowOp)
+		b.Do(ref.CtxUngrowOp)
+		grow(b, ctxLeaderB, 0, true, 1, 8)
+		grow(b, ctxLeaderB, 1, true, 1, 9)
+		look(true, "a later context of the same sequence finds the result")
 	})
 	// adopt adopts a step of the growth g that ends at end with the errors recovered after the mark rec,
 	// as the grow composition does.
@@ -882,7 +918,7 @@ func CtxCases() []Case {
 	add("grow_wide", func(b *code.Builder) {
 		b.Let("g", code.C("grow.begin", rule(ctxWideLead), i(0)))
 		g2 := b.Let("g2", code.C("grow.begin", rule(ctxNarrowLead), i(0)))
-		b.Assert(code.C("grow.ctx", g2), "the growth names a present set with a leader that has no bit")
+		b.Assert(code.C("grow.ctx", g2), "the growth is in a context with a leader that has no bit")
 		b.Do(ref.CtxUngrowOp)
 		b.Do(ref.CtxUngrowOp)
 	})

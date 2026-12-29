@@ -2,6 +2,7 @@ package codegentest
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"strings"
 )
 
@@ -30,6 +31,14 @@ type DocumentOrderEdit = struct {
 // again. A parse from scratch calls k first in the growth. k calls M only in an alternative that it does
 // not reach, so its result is the same in both places and is evaluated once. In the second case, k also
 // grows another leader of the cycle: its evaluation reads a growing result, but not one of M.
+//
+// In the nesting cases the leaders g and h of the cycle of o reach each other through x, so g grows in h
+// and h in g, at one position, inside a growth of o and outside it. A text after "A" calls o, and one after
+// "B" also g and h. The edits of the tail let the entries of the first parse expire. The parse of the text
+// with "A" leaves an entry of o, which answers after the return to "B". The results that g and h keep in the
+// growth of o are then not made again, and the calls of g and h evaluate x, with its 1,000 characters, in
+// each nesting. A parse from scratch must not count less because a result kept while h grew in g answers
+// while g grows in h. Without the "." the edit lies next to the entry of o.
 func DocumentOrderCases() []DocumentOrderCase {
 	text := strings.Repeat("b", 1000)
 	growth := func(name, k string) DocumentOrderCase {
@@ -49,9 +58,84 @@ rule xs = "x"*`, Initial: strings.Repeat(",", 20) + "#" + text + "x!"}
 		c.Edits = append(c.Edits, DocumentOrderEdit{Start: n + 139, End: n + 140, Text: "?"})
 		return c
 	}
+	nesting := func(name, dot string) DocumentOrderCase {
+		text := strings.Repeat("m", 999) + "_"
+		c := DocumentOrderCase{Name: name, Src: fmt.Sprintf(`@start
+rule main = s "z"* $$
+rule s = "A" %[1]s (o "!" / %[2]q ";") / "B" %[1]s (o "!" / g "!" / h "!" / %[2]q ";")
+rule o = g "1" / h "2"
+rule g = x "3"
+rule h = x "4"
+rule x = g "5" / h "6" / %[2]q / o "7"`, dot, text), Initial: "B" + strings.Trim(dot, `"`) + text + ";"}
+		n := len(c.Initial)
+		for i := range 140 {
+			c.Edits = append(c.Edits, DocumentOrderEdit{Start: n + i, End: n + i, Text: "z"})
+		}
+		c.Edits = append(c.Edits, DocumentOrderEdit{Start: 0, End: 1, Text: "A"}, DocumentOrderEdit{Start: 0, End: 1, Text: "B"})
+		return c
+	}
 	return []DocumentOrderCase{
 		growth("outside a growth before inside it", fmt.Sprintf("rule k = %q / M \"~\"", text)),
 		growth("outside a growth before inside it, another leader in between",
 			fmt.Sprintf("rule k = N %q / M \"~\"\nrule N = \"b\" / N \"@\" / M \"~\"", text[1:])),
+		nesting("two leaders in either order", `"."`),
+		nesting("two leaders in either order, next to the edit", ""),
 	}
+}
+
+// RandomDocumentOrderCase returns a case whose text starts with a character that selects which rules of a
+// random left-recursion cycle a rule calls at the next position, and in which order. The edits change that
+// character, some of them after enough edits of the tail for the entries that no parse finds to expire. So
+// entries answer different parts of what a parse from scratch evaluates there. The rules of the cycle share
+// a text of 40 characters, whose evaluation outweighs the calls around it.
+func RandomDocumentOrderCase(seed uint64) DocumentOrderCase {
+	r := rand.New(rand.NewPCG(seed, 107))
+	text := strings.Repeat("m", 39) + "_"
+	n := 2 + r.IntN(4)
+	call := func() string { return fmt.Sprintf("R%d", r.IntN(n)) }
+	var b strings.Builder
+	b.WriteString("@start\nrule main = s \"z\"* $$\nrule s = ")
+	const heads = "ABC"
+	for i, h := range heads {
+		if i > 0 {
+			b.WriteString(" / ")
+		}
+		fmt.Fprintf(&b, "%q \".\" (", string(h))
+		for range r.IntN(4) {
+			fmt.Fprintf(&b, "%s %q / ", call(), string("!;?"[r.IntN(3)]))
+		}
+		fmt.Fprintf(&b, "[m_1-9]+ \";\")")
+	}
+	for i := range n {
+		var alts []string
+		for range 1 + r.IntN(4) {
+			switch r.IntN(6) {
+			case 0:
+				alts = append(alts, fmt.Sprintf("%q", text))
+			case 1:
+				alts = append(alts, call())
+			default:
+				alts = append(alts, fmt.Sprintf("%s %q", call(), string("123456789"[r.IntN(9)])))
+			}
+		}
+		if r.IntN(3) == 0 {
+			alts = append(alts, fmt.Sprintf("%q", text))
+		}
+		fmt.Fprintf(&b, "\nrule R%d = %s", i, strings.Join(alts, " / "))
+	}
+	tail := ""
+	for range r.IntN(3) {
+		tail += string("123456789"[r.IntN(9)])
+	}
+	c := DocumentOrderCase{Name: fmt.Sprintf("seed %d", seed), Src: b.String(), Initial: string(heads[r.IntN(3)]) + "." + text + tail + ";"}
+	end := len(c.Initial)
+	for range 4 {
+		if r.IntN(2) == 0 {
+			for range 140 {
+				c.Edits = append(c.Edits, DocumentOrderEdit{Start: end, End: end, Text: "z"})
+			}
+		}
+		c.Edits = append(c.Edits, DocumentOrderEdit{Start: 0, End: 1, Text: string(heads[r.IntN(3)])})
+	}
+	return c
 }

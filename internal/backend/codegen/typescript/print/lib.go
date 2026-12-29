@@ -103,9 +103,9 @@ export type Action = (c: Actx) => [Value, Value];`, false},
 	{refAllocatedGrowths, "ts-growth-in-place", `    // The record and the state of the growth are those of the last growth at its index: a growth is
     // begun for every call of a leader that misses.
     const g = this.growAt(r, min, ms, start, gi, gp);
-`, `    const g: GrowState = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, savedCalled: 0, exp: 0, run: [], pendID: 0, pendStep: null };
+`, `    const g: GrowState = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, evaluated: false, savedExamined: 0, savedFrom: 0, savedCalled: 0, exp: 0, run: [], pendID: 0, pendStep: null };
     const num = growthNumber(r, min);
-    this.gamma.push({ rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: growthBit(num), num, seed: newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start), id: failSeed });
+    this.gamma.push({ rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: growthBit(num), num, seed: newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start), id: failSeed, nest: 0 });
 `, false},
 	{refAllocatedGrowths, "ts-growth-in-place", `    // The seed of a growth outside a context is its own, as no table keeps it: the step overwrites it,
     // the seed it replaces being no longer a valid result.

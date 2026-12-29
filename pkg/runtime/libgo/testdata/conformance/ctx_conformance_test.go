@@ -143,6 +143,9 @@ func (m *ctxMachine) testOp(name string, args []any) {
 		r := args[0].(*Rule)
 		p.gamma = append(p.gamma, growRec{rule: int32(r.Id), min: int32(args[1].(int64)), pos: p.Pos, cycle: r.Cycle,
 			num: growthNumber(r, int32(args[1].(int64))), seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64))})
+		if gp := p.gammaAt(p.Pos, r.Cycle); gp < len(p.gamma)-1 {
+			p.nestIn(p.Pos, gp)
+		}
 	case ref.CtxReseedOp:
 		g := &p.gamma[len(p.gamma)-1]
 		g.seed, g.id = seed(args[0].(bool), args[1].(int64)), uint64(args[2].(int64))
