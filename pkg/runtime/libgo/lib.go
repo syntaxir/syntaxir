@@ -1188,8 +1188,9 @@ type Parser struct {
 	// They come last, away from the fields of every parse.
 	interned  map[string]uint64
 	internSeq uint64
-	// bails is set while the fast tier of Parse runs on the parser (FinishFastNode): an action that fails
-	// ends the parse with a bail-out, and the exact tier evaluates it again and reports its failure.
+	// bails is set while the fast tier of Parse or ParseValue runs on the parser (FinishFastNode, TFinishFast): a
+	// failure of an action, or of the conversion of its value, ends the parse with a bail-out, and the exact tier
+	// evaluates the action again and reports its failure.
 	bails bool
 }
 

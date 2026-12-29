@@ -1,4 +1,4 @@
-protocol 131
+protocol 132
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const FastFailed untyped int = 2
@@ -105,6 +105,7 @@ func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
 func TBackIn(any, TNest) any
 func TDeref[T any](*T) any
+func TFinishFast[T any](*TParser, any, func(*TParser, int) (any, int, bool), func(any) T) (T, error, bool)
 func TFreshNode(any) any
 func TKid([]any, int) any
 func TListOf([]any) any
@@ -125,6 +126,7 @@ func TPubNodeIn(*TPubHooks, any, any) *TNode[any]
 func TPubNodeVIn(*TPubHooks, any, any) *TValue[any]
 func TRegisterNodeType(string, func(any, TVal) any) uint16
 func TSetNodeType(any, uint16) any
+func TStartFast(*TRule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*TParser, bool)
 func TView[T any](*TNode[T]) *TValue[T]
 func TraceRule(*Rule) *Rule
 func TraceRules([]*Rule) []*Rule
@@ -454,6 +456,9 @@ method (*TParser) DropCreated(int)
 method (*TParser) DropKids(int)
 method (*TParser) DropTrail(int)
 method (*TParser) ErrorAttr(tmatcher, ExpID) (any, bool)
+method (*TParser) FastLookup(*TRule) (any, int)
+method (*TParser) FastSkip(*TRule, int, func(*TParser, int))
+method (*TParser) FastStore(*TRule, int, any, bool)
 method (*TParser) Finish(*TRule, *TCaptureFrame, any, int) any
 method (*TParser) FrameTop() TFrameMark
 method (*TParser) FreeFrame(*TCaptureFrame)
