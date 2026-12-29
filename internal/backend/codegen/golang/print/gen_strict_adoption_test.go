@@ -2,9 +2,6 @@ package print_test
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -131,10 +128,7 @@ func TestGeneratedStrictAdoption(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := adoptionCases()
 	for _, m := range generatedPassMismatches(t, goBin, codegentest.LibCopy(), cases) {
 		t.Error(m)
@@ -154,10 +148,7 @@ func TestGeneratedStreamStrictAdoption(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	const block = `"{" item* "}"`
 	walk := "{" + strings.Repeat("a", 24) + "?;x=;" + strings.Repeat("b", 1000) + "?;}"
 	cases := []codegentest.Case{

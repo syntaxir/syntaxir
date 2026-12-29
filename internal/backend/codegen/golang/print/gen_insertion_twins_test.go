@@ -1,9 +1,6 @@
 package print_test
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -56,10 +53,7 @@ func TestGeneratedInsertionTwinPasses(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	const rules = "\nrule s = \"(\" #missing s \"x\" / \"a\"\nrule t = \"a\" / \"b\" / \"(\""
 	inputs := []string{"a", "(ax", "ax", "(a", "(axb", "b"}
 	cases := []passCase{
