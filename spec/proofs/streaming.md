@@ -396,7 +396,7 @@ $\mathcal{B}_s$, in order.
 slots and records, the state of the evaluation, the recovered errors, the
 farthest failure with its expected items, and the values that it can see.
 
-- **Input.** $\mathcal{S}$ demands input until the slot is read or the input
+- **Input.** $\mathcal{S}$ reads input until it holds the slot or the input
   ends. Each slot it reads holds what the same slot of $t$ holds, whatever the
   reads. The discarded input is not read (Lemma 2), and every text is the
   text of $\mathcal{B}_s$ (Lemma 4).
@@ -618,7 +618,7 @@ stream last dropped memo entries, slots and records, or $0$ if it has not
 dropped any. Then $c - W < b \le c$, and the stream holds the following, and
 what they reach:
 
-- the input from $c - 1$ to the furthest position demanded, and the input
+- the input from $c - 1$ to the furthest position examined, and the input
   that it has read past that position;
 - the memo entries, slots and records at positions at or after $b$, each with
   its key: the rule or site, the position and the values of variables;
@@ -649,7 +649,7 @@ and $b$ stays (P). Commits do not go back, so in both cases $c - W < b \le c$.
 before $b$, and keeps the farthest failure; (I) drops the insertions on the
 path before $b$ at the same commits, and every insertion made later is at or
 after $b$ (Lemma 1); the stream may have read input past
-the furthest position demanded
+the furthest position examined
 ([Delivery and Finality](../runtime/streaming.md#delivery-and-finality)). By
 Lemma 1, the open evaluations are the call of $S$, the path and $\rho$. Their
 values are the captures that the start rule made before $\rho$, and the list of
@@ -724,7 +724,7 @@ holds, with what it reaches apart from the values of variables in its key, and
 every insertion on its path, was
 built by an attempt that starts after $c - W - \lambda$, and the input it holds
 is at most $\lambda + 2 + B$ units, where $B$ bounds the input that a stream
-reads past the furthest position demanded: the buffer of a stream that reads
+reads past the furthest position examined: the buffer of a stream that reads
 from a reader, whose size the backend fixes, or the chunk last fed to a stream
 that the caller feeds. At most $W + \lambda + 1$ attempts start after
 $c - W - \lambda$ and at or before $c$. So the storage that $\mathcal{S}$
@@ -754,7 +754,7 @@ attempt that started at $s \ge q - \lambda > c - W - \lambda$; the storage of
 an insertion, its site, activation, position and error, is part of the cost of
 that attempt.
 The count of attempts is one number. The input held runs from $c - 1$ to the furthest slot
-demanded, which an attempt that starts at or before $c$ examines, so it is at
+examined, which an attempt that starts at or before $c$ examines, so it is at
 most $c + \lambda$.
 
 An iteration of $\rho$ begins where the one before ended, and an iteration
