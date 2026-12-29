@@ -81,7 +81,7 @@ func TestGeneratedStreamStrictErrorLimit(t *testing.T) {
 			}
 		}
 	}
-	mismatches := func(lib string) []string {
+	mismatches := func(t *testing.T, lib string) []string {
 		var out []string
 		got := generatedStrictLimitResults(t, goBin, lib)
 		for i, c := range strictLimitInputs {
@@ -95,15 +95,17 @@ func TestGeneratedStreamStrictErrorLimit(t *testing.T) {
 		}
 		return out
 	}
-	for _, m := range mismatches(codegentest.LibCopy()) {
-		t.Error(m)
-	}
-	latest := libWith(t, "the latest errors only", map[string][2]string{
-		"stream.go": {"\tcase original == p.StrictError:\n", "\tcase false:\n"},
+	codegentest.EachMode(t, func(t *testing.T) {
+		for _, m := range mismatches(t, codegentest.LibCopy()) {
+			t.Error(m)
+		}
+		latest := libWith(t, "the latest errors only", map[string][2]string{
+			"stream.go": {"\tcase original == p.StrictError:\n", "\tcase false:\n"},
+		})
+		if len(mismatches(t, latest)) == 0 {
+			t.Error("the mutant that retains the strict pass's error among the latest ones only is not caught")
+		}
 	})
-	if len(mismatches(latest)) == 0 {
-		t.Error("the mutant that retains the strict pass's error among the latest ones only is not caught")
-	}
 }
 
 // engineStrictLimitResults returns the results of the engine's ParseStream by input and by limit.
