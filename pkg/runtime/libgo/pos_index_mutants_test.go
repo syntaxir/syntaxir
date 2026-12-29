@@ -20,12 +20,14 @@ var posMutants = []struct {
 	{"an observer's conversion raises the counted bound", "pos_index.go", "func (x *posIndex) ", "observedPosition", "x.build(b)", "x.count(b)"},
 	{"a conversion of the parse does not raise the counted bound", "pos_index.go", "func (x *posIndex) ", "position", "x.count(b)", "x.build(b)"},
 	{"a validity test builds without counting", "pos_index.go", "func (x *posIndex) ", "valid", "x.ensure(end - 1)", "x.build((end - 1) >> posBlockBits)"},
-	{"the inverse builds without counting", "pos_index.go", "func (x *posIndex) ", "offset", "x.ensure(b << posBlockBits)", "_ = b"},
+	{"the inverse builds without counting", "pos_index.go", "func (x *posIndex) ", "offset", "x.ensure(b << posBlockBits)", ""},
+	{"the position of the start of the input counts a block", "pos_index.go", "func (x *posIndex) ", "position", "off == 0", "off < 0"},
+	{"the offset of the start of the input counts a block", "pos_index.go", "func (x *posIndex) ", "offset", "pos == 0 || ", ""},
 	{"the ASCII prefix extends over blocks that only an observer built", "pos_index.go", "func (x *posIndex) ", "count", "x.ascii>>posBlockBits < x.counted", "x.ascii>>posBlockBits < len(x.counts)"},
 	{"the ASCII prefix takes an invalid block", "pos_index.go", "func (x *posIndex) ", "count", "x.counts[k]&posInvalid != 0 || ", ""},
 	{"the ASCII prefix takes a block whose last byte leads a carried character", "pos_index.go", "func (x *posIndex) ", "count", " || x.src[end-1] >= utf8.RuneSelf", ""},
 	{"a trace converts as the parse does", "lib.go", "func (p *Parser) ", "observedPosition", "return p.idx.observedPosition(off)", "return p.idx.position(off)"},
-	{"a node in a counted block takes the index's slow path", "lib.go", "func (p *Parser) ", "atSlow", "return int32(p.idx.at(off))", "return int32(p.idx.at(off + 1))"},
+	{"the ASCII prefix takes the end of the input before its block is counted", "pos_index.go", "func (x *posIndex) ", "count", "end == n && n>>posBlockBits < x.counted", "end == n"},
 	{"the lead bytes of a word are gathered in reverse", "pos_index.go", "func ", "leadMask", "0x0102040810204080", "0x8040201008040201"},
 	{"a decoded offset counts from the block's start", "budget.go", "func (p *Parser) ", "decodedOffset", "p.idx.firstStart(off)", "off >> posBlockBits << posBlockBits"},
 	{"a chunk's block counts from the text's start", "document_text.go", "func (c *docChunk) ", "indexChunk", "chars := 0", "chars := c.start"},
@@ -34,19 +36,34 @@ var posMutants = []struct {
 	{"an edit keeps the block count of the chunks it rewrites", "document_text.go", "func (d *documentState) ", "editText", "d.indexWords -= chunkIndexWords(cs[lo:hi])", ""},
 }
 
+// posIndexTests selects the tests that hold the position index: the index tests, the Document text tests
+// and the decoded text tests.
+const posIndexTests = "^(TestPosIndex|TestLeadMask|TestPosIndexCounted|TestDecodedTextAfterCarry|TestObservedPositionCountsNothing|TestTextInPlace|TestPositionIndexOnDemand|TestPositionOrders|TestStreamPositionMatchesScan|TestDocumentEditSplicesText|TestDocumentEditTextEdges)$"
+
 // TestPosIndexMutants is the proof that the index tests (pos_index_test.go), the Document text tests
-// and the decoded text tests hold the position index: with the source of each mutant, one fails.
+// and the decoded text tests hold the position index: with the source of each mutant, one fails, and
+// with the source as it is, all pass.
 func TestPosIndexMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
+	}
+	// A test that fails on the source as it is would fail every mutant.
+	out, err := goTestLib(libOverlay(t, nil), "-count=1", "-v", "-vet=off", "-run", posIndexTests).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the index tests fail without a mutant: %v\n%s", err, out)
+	}
+	for _, name := range strings.Split(strings.Trim(posIndexTests, "^()$"), "|") {
+		if !strings.Contains(string(out), "--- PASS: "+name+" ") {
+			t.Fatalf("go test did not run %s:\n%s", name, out)
+		}
 	}
 	for _, m := range posMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			overlay := mutatedLib(t, m.file, m.head, m.fn, m.old, m.new)
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestPosIndex|TestLeadMask|TestPosIndexCounted|TestDecodedTextAfterCarry|TestObservedPositionCountsNothing|TestTextInPlace|TestPositionIndexOnDemand|TestDocumentEditSplicesText|TestDocumentEditTextEdges)$").CombinedOutput()
+			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", posIndexTests).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the index tests pass with the mutant %q:\n%s", m.name, out)
 			}

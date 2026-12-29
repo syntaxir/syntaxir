@@ -53,7 +53,11 @@ func checkIndex(t *testing.T, s string, order string, rng *rand.Rand) {
 			t.Fatalf("%q (%s): position(%d) = %d, want %d", s, order, off, got, pos)
 		}
 		// The build goes no further than the block of the offset that a conversion needs.
-		if want := max(before, off>>posBlockBits+1); len(x.counts) != want || x.counted != len(x.counts) {
+		want := max(before, off>>posBlockBits+1)
+		if off == 0 {
+			want = before
+		}
+		if len(x.counts) != want || x.counted != len(x.counts) {
 			t.Fatalf("%q (%s): position(%d) leaves %d blocks built, %d counted, want %d", s, order, off, len(x.counts), x.counted, want)
 		}
 	}
@@ -116,6 +120,11 @@ func checkBlocks(t *testing.T, s string, x *posIndex) {
 // observer's conversion builds without counting, and the ASCII prefix extends over counted blocks only.
 func TestPosIndexCounted(t *testing.T) {
 	s := strings.Repeat("a", 64*3) + "é" + strings.Repeat("b", 64*3)
+	// The prefix after two counted blocks and after all of them; the reference build keeps none.
+	ascii2, ascii := 128, 64*3
+	if !posASCIIPrefix {
+		ascii2, ascii = 0, 0
+	}
 	var x posIndex
 	x.reset(s)
 	if got := x.observedPosition(64*5 + 1); got != 64*5 {
@@ -124,17 +133,23 @@ func TestPosIndexCounted(t *testing.T) {
 	if len(x.counts) != 6 || x.counted != 0 || x.bytes() != 0 || x.ascii != 0 {
 		t.Fatalf("an observer's conversion leaves %d built, %d counted, %d bytes, ascii %d; want 6, 0, 0, 0", len(x.counts), x.counted, x.bytes(), x.ascii)
 	}
-	if got := x.position(70); got != 70 || x.counted != 2 || x.bytes() != 2*posBlockBytes || x.ascii != 128 {
-		t.Fatalf("position(70) = %d with %d counted, %d bytes, ascii %d; want 70, 2, %d, 128", got, x.counted, x.bytes(), x.ascii, 2*posBlockBytes)
+	if got := x.position(70); got != 70 || x.counted != 2 || x.bytes() != 2*posBlockBytes || x.ascii != ascii2 {
+		t.Fatalf("position(70) = %d with %d counted, %d bytes, ascii %d; want 70, 2, %d, %d", got, x.counted, x.bytes(), x.ascii, 2*posBlockBytes, ascii2)
 	}
 	if !x.valid(200, 260) || x.counted != 5 {
 		t.Fatalf("valid(200, 260) counts %d blocks, want 5", x.counted)
 	}
-	if x.ascii != 64*3 {
-		t.Fatalf("ascii %d, want %d", x.ascii, 64*3)
+	if x.ascii != ascii {
+		t.Fatalf("ascii %d, want %d", x.ascii, ascii)
 	}
 	if got := x.offset(len(s) - 2); got != len(s)-1 || x.counted != len(s)>>posBlockBits+1 {
 		t.Fatalf("offset(%d) = %d with %d counted, want %d with %d", len(s)-2, got, x.counted, len(s)-1, len(s)>>posBlockBits+1)
+	}
+	// The start of the input needs no block, in either direction.
+	var start posIndex
+	start.reset("é" + s)
+	if p, o := start.position(0), start.offset(0); p != 0 || o != 0 || start.counted != 0 {
+		t.Fatalf("position(0) = %d and offset(0) = %d with %d counted, want 0, 0, 0", p, o, start.counted)
 	}
 	var y posIndex
 	y.reset(s)

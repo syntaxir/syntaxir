@@ -51,8 +51,8 @@ type posIndex struct {
 	// counted is the number of blocks, from the first, that a conversion of the parse has needed.
 	counted int
 	// ascii is the end of the blocks under the counted bound that are all ASCII from the start of the
-	// input, len(src)+1 once they reach its end: every offset below it is its own position. It stays
-	// 0 without the ASCII prefix (posASCIIPrefix).
+	// input, len(src)+1 once the bound covers its end too: every offset below it is its own position.
+	// It stays 0 without the ASCII prefix (posASCIIPrefix).
 	ascii int
 }
 
@@ -103,17 +103,26 @@ func seqLen(c byte) int {
 	return 1
 }
 
+// load64 returns the eight bytes of s from i as a little-endian word, in one load.
+func load64(s string, i int) uint64 {
+	_ = s[i+7]
+	return uint64(s[i]) | uint64(s[i+1])<<8 | uint64(s[i+2])<<16 | uint64(s[i+3])<<24 |
+		uint64(s[i+4])<<32 | uint64(s[i+5])<<40 | uint64(s[i+6])<<48 | uint64(s[i+7])<<56
+}
+
+// highBits holds the high bit of each byte of a word, which only a byte that is not ASCII has set.
+const highBits = 0x8080808080808080
+
 // leadMask returns the mask of the bytes of s[start:end] (end-start <= 64) that are not continuation
 // bytes (0x80–0xBF), bit i for the byte start+i, eight bytes at a time.
 func leadMask(s string, start, end int) uint64 {
 	var m uint64
 	i := start
 	for ; i+8 <= end; i += 8 {
-		w := uint64(s[i]) | uint64(s[i+1])<<8 | uint64(s[i+2])<<16 | uint64(s[i+3])<<24 |
-			uint64(s[i+4])<<32 | uint64(s[i+5])<<40 | uint64(s[i+6])<<48 | uint64(s[i+7])<<56
+		w := load64(s, i)
 		// Bit 7 of each byte of cont is set for a continuation byte: its high bit set and bit 6
 		// clear. The multiply gathers the eight bits into the top byte, the byte k's into bit 56+k.
-		cont := (w &^ (w << 1)) & 0x8080808080808080
+		cont := (w &^ (w << 1)) & highBits
 		g := ((cont >> 7) * 0x0102040810204080) >> 56
 		m |= (^g & 0xFF) << uint(i-start)
 	}
@@ -192,7 +201,7 @@ func (x *posIndex) count(b int) {
 	if b >= len(x.counts) {
 		x.build(b)
 	}
-	x.counted = b + 1
+	x.counted = max(x.counted, b+1)
 	if !posASCIIPrefix {
 		return
 	}
@@ -206,16 +215,19 @@ func (x *posIndex) count(b int) {
 		if end > x.ascii && (x.counts[k]&posInvalid != 0 || x.starts[k] != lowBits(end-x.ascii) || x.src[end-1] >= utf8.RuneSelf) {
 			return
 		}
-		if end == n {
-			x.ascii = n + 1
-			return
-		}
 		x.ascii = end
+		if end == n && n>>posBlockBits < x.counted {
+			x.ascii = n + 1
+		}
 	}
 }
 
-// position returns the position of the offset off (off <= len(src)), a conversion of the parse.
+// position returns the position of the offset off (off <= len(src)), a conversion of the parse. The
+// start of the input is position 0 of any input, so its conversion needs no block, and offset agrees.
 func (x *posIndex) position(off int) int {
+	if off == 0 {
+		return 0
+	}
 	if b := off >> posBlockBits; b >= x.counted {
 		x.count(b)
 	}
@@ -249,7 +261,7 @@ func (x *posIndex) ensure(off int) {
 // binary search of the counts, then the select of the character in the block's mask. It counts the
 // blocks through the one it finds, every block for a position at or past the end.
 func (x *posIndex) offset(pos int) int {
-	if pos < x.ascii {
+	if pos == 0 || pos < x.ascii {
 		return pos
 	}
 	last := len(x.src) >> posBlockBits
@@ -296,13 +308,16 @@ func (x *posIndex) firstStart(off int) int {
 	return b<<posBlockBits + bits.TrailingZeros64(m)
 }
 
-// asciiRun reports whether every byte of s is ASCII, a word at a time.
+// asciiRun reports whether every byte of s is ASCII. It tests a whole block at once, and a shorter
+// run a word at a time.
 func asciiRun(s string) bool {
+	if len(s) == posBlock {
+		return (load64(s, 0)|load64(s, 8)|load64(s, 16)|load64(s, 24)|
+			load64(s, 32)|load64(s, 40)|load64(s, 48)|load64(s, 56))&highBits == 0
+	}
 	i := 0
 	for ; i+8 <= len(s); i += 8 {
-		w := uint64(s[i]) | uint64(s[i+1])<<8 | uint64(s[i+2])<<16 | uint64(s[i+3])<<24 |
-			uint64(s[i+4])<<32 | uint64(s[i+5])<<40 | uint64(s[i+6])<<48 | uint64(s[i+7])<<56
-		if w&0x8080808080808080 != 0 {
+		if load64(s, i)&highBits != 0 {
 			return false
 		}
 	}
