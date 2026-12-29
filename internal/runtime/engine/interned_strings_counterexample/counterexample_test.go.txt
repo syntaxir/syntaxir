@@ -1,0 +1,47 @@
+package engine
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/pkg/runtime/input"
+)
+
+// The counterexample to keys of interned strings: each iteration binds v to a string as long as the head and
+// overwrites it before the rule t is called. ZZInternBytes counts the bytes of the strings that the table of
+// interned strings hashes (the overlay of memo.go adds it).
+func TestZZCounterexample(t *testing.T) {
+	const head = "var v string\nvar w string\nrule main = x:[a-z]* {w := text($x)} (\",\" {v := w} {v := \"\"} t)* $$\n"
+	for _, g := range []struct{ name, rule string }{
+		{"reads v", "rule t = {v != \"q\"} [0-9]*\n"},
+		{"reads no string", "rule t = [0-9]*\n"},
+	} {
+		prog := mustCompile(t, head+g.rule)
+		for _, b := range engineBackends {
+			for _, n := range []int{500, 1000, 2000, 4000} {
+				var units uint64
+				o := ParseOptions{Backend: b, Unit: input.Bytes, ComputeReport: &units}
+				d, err := prog.NewDocumentWith("main", strings.Repeat("a", n)+strings.Repeat(",", n), o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				state.ZZInternBytes = 0
+				if _, err := d.ParseWith(o); err != nil {
+					t.Fatal(err)
+				}
+				first, firstUnits := state.ZZInternBytes, units
+				if err := d.Edit(0, 0, "b"); err != nil {
+					t.Fatal(err)
+				}
+				state.ZZInternBytes = 0
+				if _, err := d.ParseWith(o); err != nil {
+					t.Fatal(err)
+				}
+				fmt.Printf("ZZ %-16s %v n=%d input=%d first: hashed=%d units=%d; after an edit: hashed=%d units=%d\n",
+					g.name, b, n, 2*n, first, firstUnits, state.ZZInternBytes, units)
+			}
+		}
+	}
+}
