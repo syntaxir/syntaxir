@@ -1636,7 +1636,9 @@ these ends at `s + T` or later, with `T` = 16 position units:
   iterations were all empty, or that matched none, does not make the
   evaluation long, wherever it stands;
 - the skip of a `#recover`;
-- an operand or the application of an operator part, in an Operators Rule.
+- an operand or the application of an operator part, in an Operators Rule. A
+  part is applied when it has matched and before its right operand is parsed, so
+  its application counts whether or not that operand then succeeds.
 
 Whether an evaluation is long follows from positions of the parse alone: it
 does not depend on the records of the sites inside the rule, on a backend or

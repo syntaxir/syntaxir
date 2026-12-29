@@ -353,7 +353,9 @@ rule e = #operators {
     level { postfix "!" }
 }
 `, Inputs: []string{"1z", "1+2z", "1+2+3+4+5+6+7+8z", "1+2+3+4+5+6+7+8+9z", "1+2+3+4+5+6+7+8+9?", "--------1z", "----------------1z", "-----------------1y",
-			"1!!!!!!!!!!!!!!z", "1!!!!!!!!!!!!!!!z", "1!!!!!!!!!!!!!!!!?", "1+z", "", "z", "1+2+3+4+5+6+7+8+9z1+2+3+4+5+6+7+8+9y"}},
+			"1!!!!!!!!!!!!!!z", "1!!!!!!!!!!!!!!!z", "1!!!!!!!!!!!!!!!!?", "1+z", "", "z", "1+2+3+4+5+6+7+8+9z1+2+3+4+5+6+7+8+9y",
+			// An operator part is applied before its operand, which fails here.
+			strings.Repeat("-", 15) + "z", strings.Repeat("-", 16) + "z", strings.Repeat("-", 17) + "z", strings.Repeat("-", 40) + "z", "1" + strings.Repeat("+", 20)}},
 		{Name: "threshold rule, variable", Src: `var s string
 rule main = h:head { s := text($h) } ";" (w "x" / w "y" / g "x" / g "y" / { s := "k" } w "z" / { s := "q" } w "!")* $$
 rule head = [b-dq]* #atomic

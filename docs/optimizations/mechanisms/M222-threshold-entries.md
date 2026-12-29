@@ -22,7 +22,7 @@ The build of the Core IR marks the threshold rules ([Threshold
 Entries](../../../spec/runtime/parsing.md#threshold-entries)). An evaluation of one is **long** when
 a repetition without an upper bound that consumed input ends 16 position units or more past the
 start of the evaluation, or the skip of a `#recover`, an operand or the application of an operator
-part does. A parse that reads no Document and inserts no missing token stores the result of a long
+part does, whether or not the right operand of the part then succeeds. A parse that reads no Document and inserts no missing token stores the result of a long
 evaluation in the memo and marks its start in the **start table**, one bit for each unit of the
 input that the backend addresses; a call of a threshold rule looks an entry up only at a marked
 start. An evaluation that is not long stores nothing and marks nothing, and none of its repetitions
