@@ -379,7 +379,9 @@ func (mc *Machine) Release() {
 // RetainedBytes returns the bytes of the banks of registers, all of which the state keeps.
 func (mc *Machine) RetainedBytes() uint64 { return mc.regs.bytes() }
 
-func (mc *Machine) StackBytes() uint64 { return mc.regs.bytes() }
+// StackBytes returns the bytes of the registers that the running Flow bodies held at most at once,
+// whatever room the banks have for them.
+func (mc *Machine) StackBytes() uint64 { return mc.regs.peakBytes() }
 
 // NewMachine returns VM state whose banks of registers start with a first chunk of n slots each,
 // as a Document keeps them between parses.

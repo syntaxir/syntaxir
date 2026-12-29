@@ -278,8 +278,8 @@ type BackendState interface {
 	Release()
 	// RetainedBytes estimates the memory of the buffers the state keeps.
 	RetainedBytes() uint64
-	// StackBytes returns the bytes of the stacks the state holds, by their capacity, for the
-	// memory limit.
+	// StackBytes returns the bytes of the stacks of the state, each at the most elements that it has
+	// held at once in the parse, for the memory limit.
 	StackBytes() uint64
 }
 

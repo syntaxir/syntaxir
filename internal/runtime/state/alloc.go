@@ -31,7 +31,7 @@ func (p *Parser) splitChunks() {
 		p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 		// The chunks let go of hold the elements delivered so far: their bytes are returned,
 		// except those of the chunks kept (the expectation chunk in use here, the backend's in
-		// SplitChunks). The capture-frame stack is a working stack, counted by its capacity.
+		// SplitChunks). The capture-frame stack is a working stack, counted at its peak.
 		p.MemUsed = uint64(cap(p.Arena)) * expIDBytes
 		if p.Control != nil {
 			// The text snapshot in use stays held; the values before it were delivered.

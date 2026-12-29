@@ -12,10 +12,10 @@ import (
 )
 
 // TestFlowRegistersCounted checks that the memory count holds the registers of the Flow bodies that
-// run, by their capacity, on both VM models: when the Flow body of the value rule of the JSON grammar
-// writes extra more registers, positions that it never reads, a parse whose value calls nest depth
-// deep counts at least the registers it adds, depth times extra words, less the rounding of the
-// banks of registers to their chunks.
+// run at the most that they held at once, on both VM models: when the Flow body of the value rule of the
+// JSON grammar writes extra more registers, positions that it never reads, a parse whose value calls
+// nest depth deep, and one deeper where the innermost array tries an element, counts exactly the
+// registers added to those calls, whatever chunks the banks of registers hold them in.
 func TestFlowRegistersCounted(t *testing.T) {
 	const depth, extra = 64, 256
 	_, narrow := jsonFlowPrograms(t, nil)
@@ -33,7 +33,7 @@ func TestFlowRegistersCounted(t *testing.T) {
 		f.Code = append(pos, f.Code...)
 	})
 	in := strings.Repeat("[", depth) + strings.Repeat("]", depth)
-	added := uint64(depth*extra) * uint64(unsafe.Sizeof(0))
+	added := uint64((depth+1)*extra) * uint64(unsafe.Sizeof(0))
 	for _, b := range []Backend{Bytecode, BytecodeIterative} {
 		least := func(prog *Program) uint64 {
 			return minMemory(t, func(mem uint64) error {
@@ -42,10 +42,8 @@ func TestFlowRegistersCounted(t *testing.T) {
 			})
 		}
 		n, w := least(narrow), least(wide)
-		// A chunk of a bank may end with slots that no body uses, so the count grows by at least
-		// half of the registers added.
-		if w < n || 2*(w-n) < added {
-			t.Errorf("backend %v: the least memory is %d with %d registers more per call and %d without: the count holds less than half of the %d bytes they add", b, w, extra, n, added)
+		if w != n+added {
+			t.Errorf("backend %v: the least memory is %d with %d registers more per call and %d without: %d more, want the %d bytes they add", b, w, extra, n, int64(w)-int64(n), added)
 		}
 	}
 }
