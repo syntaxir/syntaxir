@@ -524,8 +524,8 @@ only $d < 0$ and the one at $b$ only $d \ge 0$, so neither examines a slot. The 
 both or join more entries of that kind. A lookup takes the first entry of the key. If that one was
 computed inside a lookahead, it does not answer a call outside, which is case 4. The evaluation
 that the call then makes matches no terminal, and each of its repetitions ends at its first
-iteration, so its length does not depend on the length of the text, and its store replaces the
-entry that hid $\varepsilon$.
+iteration, so its length does not depend on the length of the text, but for the strings that its
+variables hold, and its store replaces the entry that hid $\varepsilon$.
 
 Outside every context of growths a lookup does not look at the leaders that an entry records, so
 these are all the ways in which the call can miss $\varepsilon$. The units are those of
@@ -687,8 +687,10 @@ most three for each examination, which the events above bound.
 *Diagnostics and texts.* Publishing the recovered errors copies each error, its
 expected items and its messages; an error lists each expected item and each
 message at most once ([Syntax Errors](../runtime/parsing.md#syntax-errors)), so
-the copies come to at most $c \cdot D$. Where $P$ stores the result of a rule that only a Document
-memoizes, it takes the recovered errors of the result without counting a unit. By
+the copies come to at most $c \cdot D$. Some stores of a
+Document, of results that a parse from scratch does not store at that call, take the recovered
+errors of the result without counting a unit
+([Compute Units](../runtime/parsing.md#compute-units)). By
 [Lemma 14 of the linear cost proof](linear-cost.md#lemma-14-shared-recovered-errors) all the takes
 of $P$ come to at most the errors recorded, the lists recorded and the takes, each of which belongs
 to an event, so to at most $c \cdot U$. Making texts constant takes $J$ by (W3).
