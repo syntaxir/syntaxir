@@ -1394,9 +1394,11 @@ Parsers generated as Go or TypeScript source keep the records of run sites as
 this section describes, with the same threshold for turning a site hot, the
 same keys and the same compute units for looking up and storing records,
 taking a record over and moving and copying the elements of lists. A generated
-[Document](documents.md) resumes no run: each walk of a run site in its parse
-walks as in a parse of the text alone, with the input it examines tracked as
-for a memoized call. A generated stream drops the records of the positions
+[Document](documents.md) resumes runs by the rules of the
+[Reuse Model](documents.md#reuse-model), as the engine's does: a walk at which
+it may resume a run is no walk of the run site, and every other walk of a run
+site in its parse walks as in a parse of the text alone, with the input it
+examines tracked as for a memoized call. A generated stream drops the records of the positions
 before the input it commits, and a generated parse from a reader those before
 the input it drops, as for skip-run sites.
 

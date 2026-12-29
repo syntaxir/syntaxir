@@ -29,8 +29,8 @@ rule that calls no rule.
 ## Scope
 
 All backends, Documents and streams. Slots last for one parse; streams drop those before a commit. A parse with
-missing-token insertion keeps no slots. A generated Document resumes no run of a run site: each walk walks as in a
-parse of the text alone.
+missing-token insertion keeps no slots. In a Document, a generated one included, a walk of a run site at which the
+parse may resume a run of the Document uses no slot, and every other walk walks as in a parse of the text alone.
 
 ## Why It Is a Design
 
