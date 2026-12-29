@@ -86,7 +86,7 @@ var packedMutants = []struct {
 	re       *regexp.Regexp
 }{
 	{name: "an action's failure is not reported", old: "if (v instanceof ActFailure) {\n        return this.failed(", new: "if (false) {\n        return this.failed("},
-	{name: "a predicate or a binding takes the value of a failing action", old: "if (v instanceof ActFailure) {\n      this.dropAbove(this.kidStack, kids);", new: "if (false) {\n      this.dropAbove(this.kidStack, kids);"},
+	{name: "a predicate or a binding takes the value of a failing action", old: "if (v instanceof ActFailure) {\n      this.pk.kids = this.dropAbove(this.kidStack, kids, this.pk.kids);", new: "if (false) {\n      this.pk.kids = this.dropAbove(this.kidStack, kids, this.pk.kids);"},
 	{name: "a failure of a composition goes unchecked in an action", re: regexp.MustCompile(`if \(t[a-z]+\d+ instanceof ActFailure\)`), new: "if (false)"},
 	{name: "a failure is made as its text", old: "new ActFailure(this.actionError(", new: "(this.actionError("},
 }
