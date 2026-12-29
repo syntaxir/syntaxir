@@ -6236,7 +6236,7 @@ position with the same success and end. Inside them the correspondence can
 fail: one of the two walks can reuse an iteration that the other
 evaluates, as when a head in lookahead state $0$ resumes a run whose
 walk a later evaluation of its class in lookahead state $1$ evaluates, a
-repetition resuming a record only outside a lookahead. $\square$
+repetition resuming a record only in lookahead state $0$. $\square$
 
 **Replayed activations.** An activation held by a memoized evaluation $M$
 corresponds to an activation of the same source at the same position, which
@@ -16808,8 +16808,9 @@ The claim asks that the parse resume no run. A walk that a Document
 resumes evaluates no element in the iterations that it reuses, and (P)
 says nothing of those, since they need not be iterations of a walk of a site
 that keeps records. A
-repetition resumes a record only outside a lookahead and a `skip`
-([Documents](../runtime/documents.md)), so a head in lookahead state $0$
+repetition resumes a record only in lookahead state $0$, which includes the body
+of a memoized call that a Document parse makes in a lookahead or a `skip`
+([Documents](../runtime/documents.md#reuse-model)), so a head in lookahead state $0$
 can resume a run whose walk a later growth of its key in lookahead state
 $1$ evaluates; that growth then holds activations inside the iterations
 to which nothing in the head corresponds, and *Heads hold what later
@@ -17475,8 +17476,9 @@ uses of the record only (R1), and nothing of $W$ but that the parse makes it.
 
 3\. Let $W$ be the first walk of the repetition from $p$, in the rule or in the
 twin, that copies 16 iterations or more. Nothing is copied before the walk
-begins to evaluate, and a walk inside a lookahead or a skip resumes no run and
-is none of these. $W$ matches: an element of a scan site is one character, and
+begins to evaluate, and a walk in lookahead state $1$ resumes no run and
+is none of these; one in the body of a memoized call that a lookahead or a
+`skip` encloses is in state $0$ and can be. $W$ matches: an element of a scan site is one character, and
 the element of a run site holds no `#cut` that could fail the repetition
 ([Run Sites](../runtime/parsing.md#run-sites)), and $W$ has passed any minimum
 of a scan site when it is long enough, a constant of the grammar, the shorter
