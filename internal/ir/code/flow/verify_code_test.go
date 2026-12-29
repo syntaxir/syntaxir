@@ -101,6 +101,10 @@ func TestVerifyModule(t *testing.T) {
 	if err := VerifyModule(build(fn{attrs: growthFn, body: []code.Stmt{loop("L1", nil, do(OpEnterRule, prim.RuleOf(1)), &code.Break{Label: "L1"})}})); err != nil {
 		t.Fatalf("growth-loop function without logical units: %v", err)
 	}
+	inPlace := []code.Stmt{do(OpCallUnits, prim.RuleOf(2)), do(OpEnterRule, prim.RuleOf(2)), do(OpLeaveRule, prim.RuleOf(2))}
+	if err := VerifyModule(build(fn{attrs: func(a *Attrs) { a.Rule = 1 }, body: inPlace})); err != nil {
+		t.Fatalf("local function that evaluates a rule in place: %v", err)
+	}
 	valid := fn{vars: []code.Param{ok}, body: []code.Stmt{
 		do(OpStep, nil),
 		matchLit(),
@@ -141,6 +145,14 @@ func TestVerifyModule(t *testing.T) {
 			loop("L2", nil, do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L2"}))}, "flow.leftRead outside the growth loop"},
 		{"call units of the leader", fn{attrs: growthFn, body: growthBody(do(OpLeftRead, prim.RuleOf(1)), do(OpCallUnits, prim.RuleOf(1)))},
 			"flow.callUnits of the leader 1"},
+		{"rule in place in a Node function", fn{attrs: func(a *Attrs) { a.Rule, a.Node = 1, true }, body: inPlace[:1]},
+			"flow.callUnits outside a growth-loop function and a local function of an ordinary typed parse"},
+		{"rule in place in a function for Documents", fn{attrs: func(a *Attrs) { a.Rule, a.Document = 1, true }, body: inPlace[1:2]},
+			"flow.enterRule outside a growth-loop function and a local function of an ordinary typed parse"},
+		{"rule in place in a traced function", fn{attrs: func(a *Attrs) { a.Rule, a.Traced = 1, true }, body: inPlace[2:]},
+			"flow.leaveRule outside a growth-loop function and a local function of an ordinary typed parse"},
+		{"the function's own rule in place", fn{attrs: func(a *Attrs) { a.Rule = 2 }, body: inPlace[:1]}, "flow.callUnits of the rule 2 of the function"},
+		{"nesting level of the function's own rule", fn{attrs: func(a *Attrs) { a.Rule = 2 }, body: inPlace[1:2]}, "flow.enterRule of the rule 2 of the function"},
 		{"left read without a growth step", fn{attrs: growthFn, body: []code.Stmt{loop("L1", nil, do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L1"})}},
 			"flow.leftRead outside the growth loop"},
 		{"growth step without a left read", fn{attrs: growthFn, body: growthBody()}, "1 growth steps and 0 left reads"},

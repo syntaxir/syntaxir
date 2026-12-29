@@ -279,15 +279,24 @@ func (v *flowVerifier) call(c *code.Call) {
 		if !a.Node || !a.Frame {
 			v.fail("%s outside a framed Node function", c.Callee)
 		}
-	case OpGrowStep, OpCallUnits, OpLeftRead, OpEnterRule, OpLeaveRule:
+	case OpCallUnits, OpEnterRule, OpLeaveRule:
+		// A growth-loop function evaluates the step rules of its leader in place, and a local function of an
+		// ordinary typed parse the rules of its calls.
+		if !a.Loop && (a.Frame || a.Node || a.Document || a.Traced) {
+			v.fail("%s outside a growth-loop function and a local function of an ordinary typed parse", c.Callee)
+		}
+		r, _ := c.Imm.(prim.RuleOf)
+		if own := int(r) == a.Rule; own && c.Callee == OpCallUnits && a.Loop {
+			v.fail("%s of the leader %d, whose left calls are left reads", c.Callee, r)
+		} else if own && !a.Loop {
+			v.fail("%s of the rule %d of the function, which no call in it evaluates in place", c.Callee, r)
+		}
+	case OpGrowStep, OpLeftRead:
 		if !a.Loop {
 			v.fail("%s outside a growth-loop function", c.Callee)
 		}
 		if r, _ := c.Imm.(prim.RuleOf); c.Callee == OpLeftRead && int(r) != a.Rule {
 			v.fail("%s of rule %d in the growth loop of rule %d", c.Callee, r, a.Rule)
-		}
-		if r, _ := c.Imm.(prim.RuleOf); c.Callee == OpCallUnits && int(r) == a.Rule {
-			v.fail("%s of the leader %d, whose left calls are left reads", c.Callee, r)
 		}
 	case OpOpenRule, OpFinishRule, OpDropRule:
 		if !a.Loop || !a.Frame || !a.Node {
