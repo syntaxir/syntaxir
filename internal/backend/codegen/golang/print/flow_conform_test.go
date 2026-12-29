@@ -274,6 +274,18 @@ rule add E = l:sum "+" r:num => B{L: $l, R: $r}
 rule num N = ([0-9]+) #atomic
 `, opts: common.GenOptions{Types: true, Recognize: true, Opt: map[string]int{"growth-loops": 1}}, inputs: []string{"1+2-3+4", "1+", "", "12-x", "1+2+3+4+5+6+7+8+9"},
 		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)", "err = Recognize(in, opts...)"}},
+	// Rules in place: a chain of rules on a cycle of calls, evaluated in the function of e.
+	{name: "inplacerules", src: `type N = node[string]
+type G = { X E }
+type E ~ N | G
+@start
+rule main E = e:e $$ => $e
+rule e E = group / num
+rule group G = "(" x:inner ")" => G{X: $x}
+rule inner E = "<" x:e ">" => $x
+rule num N = ([0-9]+) #atomic
+`, opts: common.GenOptions{Types: true, Opt: map[string]int{"in-place-rules": 1}}, inputs: []string{"1", "(<1>)", "(<(<23>)>)", "(<1)", "(", ""},
+		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
 	// Logical compute units: the guards of x, u and item skip chains of calls through memoized rules,
 	// which flow.skippedCalls makes the calls of.
 	{name: "logical", src: `@start
