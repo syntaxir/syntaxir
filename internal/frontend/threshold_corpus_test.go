@@ -17,15 +17,17 @@ import (
 // backends on them covers the policy only then.
 func TestThresholdCorpusHasThresholdRules(t *testing.T) {
 	want := map[string]string{
-		"threshold rule, repetition":            "w",
-		"threshold rule, empty iteration":       "w",
-		"threshold rule, lookahead and failure": "w v",
-		"threshold rule, recovery":              "w",
-		"threshold rule, Operators Rule":        "e",
-		"threshold rule, variable":              "w g",
-		"threshold rule, trivia with an action": "count constant",
-		"threshold rule, stream start":          "main",
-		"threshold rule, stream elements":       "w",
+		"threshold rule, repetition":                       "w",
+		"threshold rule, empty iteration":                  "w",
+		"threshold rule, lookahead and failure":            "w v",
+		"threshold rule, recovery":                         "w",
+		"threshold rule, Operators Rule":                   "e",
+		"threshold rule, variable":                         "w g",
+		"threshold rule, trivia with an action":            "count constant",
+		"threshold rule, below the minimum of a scan site": "r",
+		"threshold rule, past a walk below the minimum":    "r",
+		"threshold rule, stream start":                     "main",
+		"threshold rule, stream elements":                  "w",
 	}
 	seen := 0
 	for _, c := range codegentest.EqualUnitsCases() {
