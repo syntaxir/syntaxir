@@ -648,7 +648,7 @@ func (k *classifier) result() *Complexity {
 			c.WitnessedDegree = max(c.WitnessedDegree, x.Degree)
 		}
 	}
-	c.Budget = k.deriveBudget(c)
+	c.Budget = k.budget(c)
 	return c
 }
 
