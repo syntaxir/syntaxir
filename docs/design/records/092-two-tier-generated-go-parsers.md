@@ -618,7 +618,7 @@ At an observation of the memory limit, the fast tier compares U = F + A/2 + H + 
   takes from the exact tier's allocators.
 - **A** is the part of F that the chunk allocators of values counted. The term A/2 is there only in a table that leaves
   out values which the exact tier builds; the generator says so when it starts the host.
-- **H, the working stacks**, is the largest value, over the observations so far, of W · (d + 1) + h. Here d is `p.Depth`
+- **H, the working stacks**, is the largest value, over the observations so far, of W · (d + 2) + h. Here d is `p.Depth`
   at the observation. W is a constant of the table: the most bytes of working stacks that the exact tier holds between
   two entries that count nesting, over every path through the rules, including the alternatives that dispatch skips and
   the calls in them. h is what open loops hold.
@@ -631,10 +631,11 @@ At an observation of the memory limit, the fast tier compares U = F + A/2 + H + 
 
 Only two operations are on the path of the parse:
 
-- *A loop* whose iterations leave elements on a working stack of the exact tier adds their bytes to h at each
-  iteration. h is set back to its value from before the loop no earlier than where the exact tier gives the elements
-  back: at the end of the loop for children, and at the end of the rule's body for capture frames, their slots and the
-  trail.
+- *A loop* whose iterations leave elements on a working stack of the exact tier adds their bytes to h at the start of
+  each iteration, the failing one included, whose frame stays as well. h is set back to its value from before the loop
+  no earlier than where the exact tier gives the elements back: at the end of the loop for children; at the end of the
+  rule's body for the trail; and for capture frames and their slots after the rule's action and the conversion of its
+  value, on success and on failure.
 - *A value left out* adds 3/2 of its size to L where it is left out.
 
 A function adds nothing at its entry. H and G are computed at observations only. A parser without limit controls
@@ -659,8 +660,9 @@ input up to the same event.
 | Struct values under construction | `created`, by capacity | Same |
 | Capture frames of the Node library | `frameScratch.bytes`: the chunks up to the top. Frames are taken by `invoke` for a rule with captures, and by the elements of repetitions and the parts of a body with captures of their own | H, and one chunk at the start |
 | Capture slots of the Node library | `frameScratch.bytes`, in chunks of requests of different lengths | H with twice their size, and one chunk of the longest request or of 1,024 slots at the start |
-| Trail; saved captures; stack of children | `stackBytes`, by length | H |
-| Expectation stack | `stackBytes`, by length: without recorded expectations, at most one entry for each open record, which each memoized call opens | H |
+| Trail; saved captures; stack of children | `stackBytes`, by length; in the typed library `TParser.heldBytes` (`tstackPeak`) | H, with the element sizes of the library |
+| Stacks of the generated typed parser | `Stack.MemoryBytes` | Same: the table leaves out no operation on them |
+| Expectation stack | `stackBytes`, by length: without recorded expectations, at most one entry for each open record, which each memoized call opens | H. W counts each record that the exact tier opens (`Isolate`) and the host does not: those of memoized calls and of `@error`. The walks of run sites open theirs in the host |
 | Kept sets of expectations | `Keep`: without recorded expectations every set has the one entry `ExpFar`, and the last equal set is reused | One chunk of 1,024 entries at the start |
 | Growth records | `growBegin`, by the capacity of `gamma` | G |
 | Lookahead records | `lookBegin`, by the capacity of `looks` | G |
@@ -670,8 +672,8 @@ input up to the same event.
 | Records of scan sites | `scanBytes` | Same: the walks are calls of the host |
 | Walks and records of run sites | `skips`, `skipBytes`, `skipTables` | Same, except that a stored record of the exact tier can keep the one entry `ExpFar` (`countedBytes`): the host adds its 4 bytes to L for each record that it stores |
 | Walks and records of skip-run sites | the same | None: only a `#recover` whose body failed walks them, and it bails out |
-| Position index | `posIndex.bytes`, 5 bytes for each 64 bytes of input | The index of the whole input at the start, under `CodePoints` |
-| Decoded text of an input with invalid UTF-8 | `decodeInput`, once, at the first text over an invalid byte | F if the fast tier decodes it; otherwise L, once, with 3 bytes for each byte of input and 4 for each 64, where it first reads such a text without decoding |
+| Position index | `posIndex.bytes`, 5 bytes for each started block of 64 bytes of input | The index of the whole input at the start, under `CodePoints`. Under `Bytes` only decoded text builds it (next row) |
+| Decoded text of an input with invalid UTF-8 | `decodeInput`, once, at the first text over an invalid byte | F if the fast tier decodes it; otherwise L, once, where it first reads such a text without decoding: 3 bytes for each byte of input, 4 for each started block of 64, and under `Bytes` 5 more for each block, for the position index |
 | Table of line starts | `lines`, for the line of an error | None: a parse with an error bails out |
 | Recovered errors and their lists | `Recovered`, `errs`, `memoHeld` | None: a recovery bails out |
 | Keys of memo entries, environments of variables | `chargeMemoHeld`, `Env` | None: bindings and variables are outside the subset |
@@ -680,7 +682,8 @@ input up to the same event.
 The reference build that takes capture frames from a slab (`sxir_reference_node_frames`) keeps the exact tier for a
 finite `Memory`: its frames are never given back.
 
-A test keeps the table complete: it fails when `memoryUsed` reads a counter that has no row.
+A test keeps the table complete: it fails when `memoryUsed`, `heldBytes` of either library, or `MemoryBytes` of the
+generated typed storage reads a counter that has no row.
 
 ### Why U Is Never Below the Exact Count
 
@@ -707,8 +710,11 @@ at an observation. Take the exact tier's stacks at one observation.
 
 - Between two entries that count nesting, the open calls are of rules on no cycle, so they form a path without
   repetition through the call graph. Outside loops, each function on it holds a number of elements that its code
-  bounds. W is the maximum over these paths, and there are d + 1 of them.
-- A loop also holds what its finished iterations left, which h counts. What the current iteration holds is in W.
+  bounds. W is the maximum over these paths. d entries make d + 1 of them. The exact tier takes an entry off the
+  nesting count before the action of the rule runs and gives back the frames of the body after it, so at an observation
+  inside an action one more path still holds its frames: d + 2.
+- A loop also holds what its iterations leave, which h counts from the start of each iteration. What an iteration holds
+  only while it runs is in W.
 - A skipped alternative is on no open path of the fast tier, but the exact tier can observe the limit inside it. It
   fails at its first character, so its calls are bounded by the generator, as for the nesting limit
   ([Bail-outs](#bail-outs), 4), and W includes them with their callees.
@@ -722,6 +728,8 @@ largest length since the start of the parse, also one between two observations.
   its own that counts nesting. An open lookahead is in the body of an open call.
 - Every entry that counts nesting counts one unit and is checked. An observation runs at the first check after 256
   units, so at most 256 such entries follow an observation before the next, and `p.Depth` never passes D + 256 + e.
+  This needs a unit and a check for each entry. The levels of an Operators Rule add entries without them, so admitting
+  Operators Rules to the subset needs a new constant.
 - A slice that grows by appending one element at a time has a capacity below three times its largest length, the
   rounding to size classes included.
 
@@ -794,9 +802,9 @@ starts:
   refers to no value of the abandoned parse;
 - the entry point keeps neither the host nor the value of a parse that handed over after its end.
 
-So when the exact tier starts, nothing reachable belongs to the abandoned parse, and the bound of record 106 on the
-storage that a parse holds covers the call as a whole. When the abandoned storage is freed is up to the collector, as
-for the values that backtracking abandons.
+So when the exact tier starts, nothing reachable belongs to the abandoned parse. The bound on the storage that a call
+holds is a bound on what is reachable: at any time that is the storage of one parse, which the limit bounds. When the
+collector frees the abandoned storage is not part of the bound.
 
 ### What a Caller Sees
 
@@ -846,8 +854,12 @@ table, and the number of hand-overs. A hand-over cannot be seen from outside.
   A/2 left out; the factor 3/2 of L left out.
 - **Growing chunks.** More than 8,192 elements of one type, with the last request of the fast tier at each chunk
   boundary and one element left out. This tests the allocator directly while no table leaves out a typed value.
-- **Stacks.** Nested growths (`((((`), nested lookaheads, and nested loops with captures. Mutants: growth records left
-  out of g; lookahead records left out of g; h not increased; h set back too early.
+- **Stacks.** Nested growths (`((((`), nested lookaheads, and nested loops with captures. And a rule whose loop takes
+  200 frames in fewer than 256 units and whose action then concatenates long strings, so that the first observation is
+  inside the action, for a rule on a cycle and one on none. The capacity of appended growth and lookahead records is
+  below three times their length, for each length up to 4,096. Mutants: growth records left out of g; lookahead records
+  left out of g; h not increased; h not increased for the failing iteration; h set back before the action; W taken d +
+  1 times.
 - **Skipped alternatives** whose callee holds a frame. Mutant: W without the callee.
 - **The default on a lower bound** of the length, with non-ASCII input under `CodePoints`: U between the limit of the
   bound and the resolved limit does not hand over. Mutant: the comparison before the limit is resolved.
