@@ -1087,6 +1087,20 @@ func TestTypedDocument(t *testing.T) {
 		t.Errorf("the reuse outside the lookahead gives %v %v at %d after %d evaluations, %d reuses, the examined end %d and forgot %v; want v true at 5, 1, 1, 9 and none",
 			v, ok, m.pos(), r.runs, m.reused, m.examinedEnd, m.forgot)
 	}
+	// A call of the rule's value-free twin, which has no entry, is answered by the entry of the rule without
+	// the value; a call at a position where neither has an entry evaluates the twin.
+	twin := &trule{id: 3, memo: true, valued: r, body: func(m *machine) (any, bool) {
+		m.advance(2)
+		return nil, true
+	}}
+	m.examinedEnd = 0
+	if v, ok := run(m, twin, twin, 3, 0); !ok || v != nil || m.pos() != 5 || twin.runs != 0 || m.reused != 2 || m.examinedEnd != 9 {
+		t.Errorf("the call of the twin gives %v %v at %d after %d evaluations, %d reuses and the examined end %d; want nil true at 5, 0, 2 and 9",
+			v, ok, m.pos(), twin.runs, m.reused, m.examinedEnd)
+	}
+	if _, ok := run(m, twin, twin, 7, 0); !ok || twin.runs != 1 || m.reused != 2 {
+		t.Errorf("the call of the twin where no entry is: %v after %d evaluations and %d reuses, want true, 1 and 2", ok, twin.runs, m.reused)
+	}
 	// A leader sets the lookahead aside too: its grown entry answers the call outside, which reuses it.
 	m = newMachine()
 	m.docMemo = true

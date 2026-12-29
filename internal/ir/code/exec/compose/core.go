@@ -318,16 +318,20 @@ func Build() *Module {
 		// by an entry of its rule, which matched as the twin does (spec/runtime/documents.md#reuse-model):
 		// a walk of a run site without values takes the records of a walk with values, so the entries of
 		// the twin that the walk's iterations would leave are those of the rule.
-		// The engine's protocol serves every parse, so the test is of a Document parse in every mode.
-		if doc != typedDoc && doc != typedTrack {
-			b.If(C("doc.active"), func(b *Builder) {
-				b.If(C("rule.twin", r), func(b *Builder) {
-					o := b.Let("valued", C("rule.valued", r))
-					b.Let("venv", C("env.key", o))
-					b.LetN([]string{"ve", "vfound"}, C("memo.lookup", C("rule.id", o), L("start"), level, L("venv"), C("rule.docOnlyMemo", o)))
-					hit(b, L("ve"), L("vfound"), o, func(Expr) Expr { return Null(value) })
-				})
+		twin := func(b *Builder) {
+			b.If(C("rule.twin", r), func(b *Builder) {
+				o := b.Let("valued", C("rule.valued", r))
+				b.Let("venv", C("env.key", o))
+				b.LetN([]string{"ve", "vfound"}, C("memo.lookup", C("rule.id", o), L("start"), level, L("venv"), C("rule.docOnlyMemo", o)))
+				hit(b, L("ve"), L("vfound"), o, func(Expr) Expr { return Null(value) })
 			})
+		}
+		switch doc {
+		case nodeDoc, engineDoc:
+			// These calls serve every parse, so they test for a Document parse.
+			b.If(C("doc.active"), twin)
+		case typedDoc:
+			twin(b)
 		}
 		b.If(C("ctx.active", c), func(b *Builder) {
 			held := b.Let("held", C("ctx.lookup", c, r, level, L("env")))

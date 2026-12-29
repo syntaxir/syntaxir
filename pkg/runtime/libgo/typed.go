@@ -757,7 +757,9 @@ func NewRules[S ~struct {
 	return rules
 }
 
-// NewTRules returns the typed rules that share the analysis results of rules, one for one.
+// NewTRules returns the typed rules that share the analysis results of rules, one for one. The rules are
+// those of a rule table (grammar.SetRules), which links each value-free twin to its rule; the typed
+// twins are linked to the typed rules.
 //
 // For generated parsers; not a stable API.
 func NewTRules(rules []*Rule) []*TRule {
@@ -766,6 +768,11 @@ func NewTRules(rules []*Rule) []*TRule {
 	for i, r := range rules {
 		table[i].Rule = r
 		trules[i] = &table[i]
+	}
+	for i, r := range rules {
+		if r.valued != nil {
+			trules[i].valued = trules[r.valued.Id]
+		}
 	}
 	return trules
 }
@@ -820,6 +827,9 @@ type TRule struct {
 	// OpNt is the registered index of the named node type every operator node of an Operators
 	// Rule is converted to (rule.OpNodeType), or 0.
 	OpNt uint16
+	// valued is, for a value-free twin, the typed rule whose twin it is, as Rule.valued is the rule
+	// (rule.twin, rule.valued). NewTRules links it.
+	valued *TRule
 	// ins is the typed rule of the same name in the typed table of the insertion program, which a
 	// parse with missing-token insertion enabled runs instead (SetTInsertion, forMissing); nil for a
 	// grammar without #missing and in the typed table of the insertion program itself.

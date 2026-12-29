@@ -46,3 +46,16 @@ func TestNewRules(t *testing.T) {
 		}
 	}
 }
+
+// TestNewTRulesLinksTwins checks that a typed value-free twin is linked to the typed rule whose twin it
+// is, and no other typed rule to any: neither a rule with a value nor one whose name no such rule has.
+func TestNewTRulesLinksTwins(t *testing.T) {
+	rules := NewRules([]RuleSpec{{Name: "a"}, {Name: "b"}, {Name: "b", Flags: RuleNovalue}, {Name: "c", Flags: RuleNovalue}}, [][]string{nil}, []RuleExtra(nil))
+	NewGrammar(0).SetRules(rules, 0)
+	tr := NewTRules(rules)
+	for i, want := range []*TRule{nil, nil, tr[1], nil} {
+		if tr[i].valued != want {
+			t.Errorf("typed rule %d is linked to %v, want %v", i, tr[i].valued, want)
+		}
+	}
+}
