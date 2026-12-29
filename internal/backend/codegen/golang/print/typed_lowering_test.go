@@ -461,10 +461,15 @@ var typedLoweringArtifacts = regexp.MustCompile(`\btnewc?_\w+\(|\bi\d+Boxed\(`)
 // stringRule matches a function that returns the offsets of the value of a rule of a string node type.
 var stringRule = regexp.MustCompile(`(?m)^func \w+\(p \*\w+\.TParser\) \(tstr, bool\)`)
 
+// returnedCell matches the test for reader input at the end of a rule that returns the match cell from it, so that
+// string input does not pay for the call.
+var returnedCell = regexp.MustCompile(`\tif p\.Stream != nil \{\n\t+return tread\w+\(x\d+, p\.Pos, p\), true\n`)
+
 // TestTypedLoweringShape checks the code of typed-lowering: on, each case has constructors of static types and a rule
 // that returns one, a rule whose action reads no context takes none, the rules of typedLoweringLists return
-// ranges, the rule of string nodes returns offsets whose nodes are made at the pushes, and captures keep the offsets
-// of their matches; off, nothing of it is printed, and a parser with typed Documents is the same byte for byte.
+// ranges, the rule of string nodes returns offsets whose nodes are made at the pushes, or the match cell from the test
+// for reader input, and captures keep the offsets of their matches; off, nothing of it is printed, and a parser with
+// typed Documents is the same byte for byte.
 func TestTypedLoweringShape(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -492,6 +497,9 @@ func TestTypedLoweringShape(t *testing.T) {
 		if c.Name == stringNodes.Name {
 			if got := len(stringRule.FindAllString(on, -1)); got != 4 {
 				t.Errorf("%s: %d functions return the offsets of string nodes, want 4", c.Name, got)
+			}
+			if got := len(returnedCell.FindAllString(on, -1)); got != 2 {
+				t.Errorf("%s: %d rules return the match cell of reader input from its test, want 2", c.Name, got)
 			}
 			if got := strings.Count(on, ".Push(tstr_F(p, "); got != 2 {
 				t.Errorf("%s: %d pushes make the node of offsets, want 2", c.Name, got)
@@ -542,9 +550,17 @@ func TestTypedLoweringShape(t *testing.T) {
 	}
 }
 
-// readerCells matches the test for reader input in the functions that make a register of a string node type, without
-// which a register holds the offsets on reader input as well, and a store takes the text.
-const readerCells = `\tif p\.Stream != nil \{\n\t\treturn (?:tread|tcell)\w+\(p, start, end(?:, text)?\)\n\t\}\n`
+// readerCells matches the test for reader input where a register of a string node type is made, in the functions that
+// make one and at the end of a rule that returns one, without which a register holds the offsets on reader input as
+// well, and a store takes the text.
+const readerCells = `\tif p\.Stream != nil \{\n\t\treturn (?:(?:tread|tcell)\w+\(start, end, p(?:, text)?\)|tread\w+\(x\d+, p\.Pos, p\), true)\n\t\}\n`
+
+// earlyReturn and earlyReturnNew are a pattern and a replacement that make a rule whose exit does more than return its
+// value return the match cell at its match on reader input, before that exit.
+const (
+	earlyReturn    = `(?m)^\tv = toff_W\(p, (x\d+), p\.Pos\)$`
+	earlyReturnNew = "\tif p.Stream != nil {\n\t\treturn tread_W(${1}, p.Pos, p), true\n\t}\n${0}"
+)
 
 // captureCostChecks are the costs that the captures of plain string nodes keep with typed-lowering on, each a grammar
 // with a consumer that compares the parser on (ON) with the parser off (OFF) and a mutant of the parser on that the
@@ -650,6 +666,42 @@ rule word W = ([a-z]+) #atomic`,
 	atMost(t, strings.Repeat("ab="+strings.Repeat("1234567890", 120)+"c,;", 100)+"yz")
 }`,
 		mutant: readerCells, new: "",
+	},
+	{
+		// A recursive rule of a string node type leaves its nesting level after it makes its value, so it does not
+		// return the match cell of reader input early: many words side by side parse under a low nesting limit.
+		name: "reader-nesting", grammar: `type W = node[string]
+type O = { Ws []W }
+@start
+rule main O = ws:(x:word ",")* $$ => O{Ws: map($ws, (e) => e.$x)}
+rule word W = ("(" word ")" / [a-z]) #atomic`,
+		consumer: `func TestCost(t *testing.T) {
+	_, err := ParseValueReader(strings.NewReader(strings.Repeat("((a)),", 100)), sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited, Memory: sxirruntime.Unlimited, Depth: 16}))
+	if (err == nil) != SAME {
+		t.Errorf("error %v, want none: %v", err, SAME)
+	}
+}`,
+		mutant: earlyReturn, new: earlyReturnNew,
+	},
+	{
+		// A rule whose body binds a variable restores the environment after it makes its value, so it does not return
+		// the match cell of reader input early: its caller reads its own binding.
+		name: "reader-bindings", grammar: `var n int
+type W = node[string]
+type O = { Ws []W; N int }
+@start
+rule main O = {n := 1} ws:(x:word ",")* $$ => O{Ws: map($ws, (e) => e.$x), N: n}
+rule word W = ([a-z]+ {n := 2} ";") #atomic`,
+		consumer: `func TestCost(t *testing.T) {
+	v, err := ParseValueReader(strings.NewReader("ab;,cd;,"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if (v.N == 1) != SAME {
+		t.Errorf("the caller reads %d, want its binding 1: %v", v.N, SAME)
+	}
+}`,
+		mutant: earlyReturn, new: earlyReturnNew,
 	},
 	{
 		// Two alternatives capture the same and differ only in the character after the capture: items that take

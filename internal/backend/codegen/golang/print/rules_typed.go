@@ -46,7 +46,7 @@ func (g *Generator) typedRuleFunc(r *common.Rule) *flatRule {
 	}
 	l := g.planned(spec.Key)
 	g.Cur = r
-	return g.execFlatRule(newPrimPrinter(g, false, l), l)
+	return g.execFlatRule(newPrimPrinter(g, false, l), l, flatExit(r, prim.AttrsOf(l.Func).Binds) == "")
 }
 
 // frameBody prints the body of the typed rule r from Exec IR as the matcher of its frame body, the
@@ -128,7 +128,7 @@ func (g *Generator) operatorsRuleBody(k plandata.Key, scope *check.Scope) string
 // a framed line does.
 func (g *Generator) valueLine(k plandata.Key) string {
 	l := g.planned(k)
-	d := g.execFlatRule(newPrimPrinter(g, false, l), l)
+	d := g.execFlatRule(newPrimPrinter(g, false, l), l, true)
 	var b strings.Builder
 	var vs []dvar
 	if d.start {
@@ -251,6 +251,9 @@ type primPrinter struct {
 	names map[*prim.Names]string
 	// pre holds the statements the expression printed last needs before it: those of the action expression of an Eval.
 	pre string
+	// returned is the operation that makes the function's result of the offsets of a match in the last statement of
+	// its body, if the function returns the result right after it, and nil otherwise (TypedGen.strReturn).
+	returned *code.Call
 }
 
 // newPrimPrinter returns a printer of the lowered function l, a matcher of a frame if frame, with the

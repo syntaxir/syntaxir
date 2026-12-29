@@ -285,6 +285,15 @@ func (t *TypedGen) strOffsets(x tval.Offsets, start, end string) string {
 	return fmt.Sprintf("%s(p, %s, %s, %q)", strHelper("tlit", x.Type), start, end, x.Text)
 }
 
+// strReturn returns the statements that make v, the result of a function that returns it next, of the input between
+// the offsets start and end, as strOffsets does. On reader input they return the match cell at once: where the cell and
+// the offsets meet in one variable, the compiler moves the three words of the register between machine registers on
+// string input too, which costs more than the test.
+func (t *TypedGen) strReturn(name, v, start, end string) string {
+	t.strNode(name)
+	return fmt.Sprintf("if p.Stream != nil {\nreturn %s(%s, %s, p), true\n}\n%s = %s{start: %[2]s, end: %[3]s}", strHelper("tread", name), start, end, v, strType)
+}
+
 // strBox returns the value of the runtime of the offsets o of a value of the string node type name (tbox_name).
 func (t *TypedGen) strBox(name, o string) string {
 	t.strNode(name)
@@ -372,7 +381,8 @@ func (t *TypedGen) strNames() []string { return slices.Sorted(maps.Keys(t.strs))
 // input (streamText in the library). A store takes them later, after the rest of its rule, so on reader input the
 // register takes the match cell at the match, as the parser without static types does, with the constant of a
 // literal: the same copies in the same order. The cell is made in a function that never inlines, so that the
-// functions that test for reader input do, and string input pays the test alone.
+// functions that test for reader input do. The functions of the cell take the offsets first, in the registers in which
+// a tstr returns its offsets, so string input pays the test and no moves for the call that it does not make.
 //
 // The runtime holds one match cell per memoized match, which it publishes once, so every value that holds the
 // cell shares its node. A node is made at the place that stores the value (tval.str), which a parse may
@@ -396,11 +406,11 @@ func (t *TypedGen) strDecls(b *strings.Builder) {
 		}
 		fmt.Fprintf(b, "// %[4]s returns the match cell of the runtime of the %[1]s value of the offsets o: their match cell, or a\n// new cell if they have none.\nfunc %[4]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[5]s(o.start, o.end, p.Text(o.start, o.end), false)\n%[3]s\treturn m\n}\n\n", name, strType, typ, strHelper("tbox", name), t.G.offsetsCellMethod())
 		off, read, cell := strHelper("toff", name), strHelper("tread", name), strHelper("tcell", name)
-		fmt.Fprintf(b, "// %[1]s returns the %[2]s value of the input between the offsets start and end: the offsets, or on reader\n// input the match cell.\nfunc %[1]s(p *TParser, start, end int) %[3]s {\n\tif p.Stream != nil {\n\t\treturn %[4]s(p, start, end)\n\t}\n\treturn %[3]s{start: start, end: end}\n}\n\n", off, name, strType, read)
-		fmt.Fprintf(b, "func %s(p *TParser, start, end int) %s {\n\treturn %s(p, start, end, p.Text(start, end))\n}\n\n", read, strType, cell)
-		fmt.Fprintf(b, "// %[1]s returns the %[2]s value of the match of text between the offsets start and end, as its match cell.\n//\n//go:noinline\nfunc %[1]s(p *TParser, start, end int, text string) %[3]s {\n\tm := p.%[4]s(start, end, text, false)\n%[5]s\treturn %[3]s{c: m}\n}\n\n", cell, name, strType, t.G.offsetsCellMethod(), typ)
+		fmt.Fprintf(b, "// %[1]s returns the %[2]s value of the input between the offsets start and end: the offsets, or on reader\n// input the match cell.\nfunc %[1]s(p *TParser, start, end int) %[3]s {\n\tif p.Stream != nil {\n\t\treturn %[4]s(start, end, p)\n\t}\n\treturn %[3]s{start: start, end: end}\n}\n\n", off, name, strType, read)
+		fmt.Fprintf(b, "func %s(start, end int, p *TParser) %s {\n\treturn %s(start, end, p, p.Text(start, end))\n}\n\n", read, strType, cell)
+		fmt.Fprintf(b, "// %[1]s returns the %[2]s value of the match of text between the offsets start and end, as its match cell.\n//\n//go:noinline\nfunc %[1]s(start, end int, p *TParser, text string) %[3]s {\n\tm := p.%[4]s(start, end, text, false)\n%[5]s\treturn %[3]s{c: m}\n}\n\n", cell, name, strType, t.G.offsetsCellMethod(), typ)
 		if t.strLits[name] {
-			fmt.Fprintf(b, "// %[1]s is %[2]s for the match of a literal, whose text is its constant.\nfunc %[1]s(p *TParser, start, end int, text string) %[3]s {\n\tif p.Stream != nil {\n\t\treturn %[4]s(p, start, end, text)\n\t}\n\treturn %[3]s{start: start, end: end}\n}\n\n", strHelper("tlit", name), off, strType, cell)
+			fmt.Fprintf(b, "// %[1]s is %[2]s for the match of a literal, whose text is its constant.\nfunc %[1]s(p *TParser, start, end int, text string) %[3]s {\n\tif p.Stream != nil {\n\t\treturn %[4]s(start, end, p, text)\n\t}\n\treturn %[3]s{start: start, end: end}\n}\n\n", strHelper("tlit", name), off, strType, cell)
 		}
 	}
 	for _, reg := range slices.Sorted(maps.Keys(t.joins)) {

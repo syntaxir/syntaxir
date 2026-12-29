@@ -167,6 +167,10 @@ func (p *primPrinter) target() *Target {
 				return strings.TrimSuffix(p.peekText(dst[0], dst[1], dst[2]), "\n"), true
 			case prim.OpAppend:
 				return p.appendText(c, args), true
+			case tval.OpOffsets:
+				if c == p.returned {
+					return p.g.typedGen.strReturn(c.Imm.(tval.Offsets).Type, dst[0], args[0], args[1]), true
+				}
 			case prim.OpEval, tval.OpEval, tval.OpHold:
 				v := p.op(c, args)
 				pre := p.pre
@@ -204,9 +208,13 @@ func goPrec(text string) int {
 	return token.UnaryPrec
 }
 
-// execFlatRule prints the lowered local function l as a flat rule (typedRuleFunc).
-func (g *Generator) execFlatRule(p *primPrinter, l *execdata.Lowered) *flatRule {
+// execFlatRule prints the lowered local function l as a flat rule (typedRuleFunc). returns reports that the function
+// returns its value right after its body, so that the body may return it itself (primPrinter.returned).
+func (g *Generator) execFlatRule(p *primPrinter, l *execdata.Lowered, returns bool) *flatRule {
 	fn := l.Func
+	if returns {
+		p.returned = endOffsets(fn)
+	}
 	res := p.execBody(l)
 	st := res.Stores
 	a := prim.AttrsOf(fn)
@@ -238,6 +246,22 @@ func (g *Generator) execFlatRule(p *primPrinter, l *execdata.Lowered) *flatRule 
 	}
 	g.FlatRules++
 	return out
+}
+
+// endOffsets returns the operation of the last statement of the flat function f if it makes the result of f of the
+// offsets of a match (tval.offsets), or nil.
+func endOffsets(f *code.Func) *code.Call {
+	if len(f.Body.Stmts) == 0 {
+		return nil
+	}
+	s, ok := f.Body.Stmts[len(f.Body.Stmts)-1].(*code.Set)
+	if !ok || len(s.Dst) != 1 || s.Dst[0].Reg || s.Dst[0].Name != prim.AttrsOf(f).Result {
+		return nil
+	}
+	if c, ok := s.Values[0].(*code.Call); ok && c.Callee == tval.OpOffsets && !c.Imm.(tval.Offsets).Literal {
+		return c
+	}
+	return nil
 }
 
 // execRecRule prints the lowered local function l of a rule of the Node library as a flat rule. The

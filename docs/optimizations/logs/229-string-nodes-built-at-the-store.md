@@ -128,8 +128,8 @@ five parses:
 | XML, 256 KiB | 9,733,405 → 5,662,349 | 2,158,032 → 2,101,072 | 193 → 191 | 2,098,552 → 2,098,552 |
 
 These figures are of string input, and were taken before the test of the input that each match now makes
-([Correctness and Tradeoffs](#correctness-and-tradeoffs)). Neither the cost of that test nor the figures of reader
-input (`ParseValueReader` and `ParseValueReaderAt`) have been counted.
+([Correctness and Tradeoffs](#correctness-and-tradeoffs)), whose cost on CSV is given there. The figures of reader input
+(`ParseValueReader` and `ParseValueReaderAt`) have not been counted.
 
 Against record 228, the least `Memory` falls from 2,480,728 to 1,251,608 on CSV, the figure of the hand edit that set
 the acceptance of the stage, from 3,113,982 to 1,846,462 on JSON and from 6,523,549 to 5,662,349 on XML, with the same
@@ -178,11 +178,14 @@ texts share a snapshot of up to 1024 bytes while they lie in it. A text taken at
 can begin before the snapshot, as the key of a JSON member does whose value was parsed since, and would copy up to 1024
 bytes again, which its node keeps alive. Taken at the match, the texts are the copies of the parser off in the same
 order, and the cell of a captured literal holds its constant. Reader input so keeps the match cells that string input
-saves. Every match tests which input it has.
+saves. Every match tests which input it has. A rule that does nothing between its value and its return returns the
+cell from that test: where the cell and the offsets meet in one variable, the compiler moves the words of the register
+on string input as well. A rule that leaves a nesting level or restores the variables there runs its exit on both
+inputs. With the test, CSV on string input takes 141.0 instructions per byte in code points and 101.8 in bytes, the
+median of three runs; with one exit for both inputs in every rule it took 142.3 and 103.0.
 
 ## Decision and Limits
 
 An experiment, off in every profile. The third stage of the design record is not accepted until the figures of its
-witnesses on reader input show no rise of `Memory` or of the retained heap, and CSV, counted again, stays within its
-margin. The setting is decided for a profile after that, when a window has timed it. The large grammars of the corpus
+witnesses on reader input show no rise of `Memory` or of the retained heap. The setting is decided for a profile after that, when a window has timed it. The large grammars of the corpus
 keep many values in the dynamic form, for the reasons under Applicability and in record 228.

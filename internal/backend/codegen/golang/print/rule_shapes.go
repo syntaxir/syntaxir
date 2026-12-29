@@ -102,6 +102,18 @@ func (g *Generator) resultType(d *flatRule) string {
 	return g.valType()
 }
 
+// flatExit returns the statements between the value of the flat rule r and its return: they end the nesting level
+// that the rule entered and, if its body binds variables (binds), restore the environment. Nothing else lies there:
+// the memo, the capture frame of a caller, the observation and the position of a failed call belong to the callers of
+// the method or to its failure.
+func flatExit(r *common.Rule, binds bool) string {
+	exit := leaveRec(r)
+	if binds {
+		exit += "\tp.Env = prevEnv\n"
+	}
+	return exit
+}
+
 // flatMethod writes the method name that calls the flat rule r: as invokePlain does if plain
 // (restoring the position and the recovered errors when it fails), otherwise as invoke does. With
 // call the method also counts the unit of the call (callUnit): a call site calls it directly, without
@@ -150,11 +162,7 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	m.WriteString(enterRec(r))
 	m.WriteString(d.body)
 	if d.succeed {
-		m.WriteString(leaveRec(r))
-		if d.binds {
-			m.WriteString("\tp.Env = prevEnv\n")
-		}
-		m.WriteString("\treturn v, true\n")
+		m.WriteString(flatExit(r, d.binds) + "\treturn v, true\n")
 	}
 	if d.fail {
 		m.WriteString("fail" + ":\n" + leaveRec(r))

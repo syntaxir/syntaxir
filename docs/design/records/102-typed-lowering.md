@@ -5,7 +5,7 @@
   stage 2. Amended 2026-12-19: the acceptance of stage 3. Amended 2026-12-21: memo entries hold the match cell of
   offsets, and only held joins hold offsets, in Selection rule 3. Amended 2026-12-22: stage 6 is split into 6a,
   Operators Rules, and 6b, framed bodies). Stage 3 is not accepted yet: its figures of `Memory` and retained heap
-  on reader input and the recount of CSV are not taken ([Implementation Sequence](#implementation-sequence))
+  on reader input are not taken ([Implementation Sequence](#implementation-sequence))
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -1038,12 +1038,14 @@ value (shared job, no window) and in the window that follows its train.
    one test for each. `TestTypedLoweringCaptureCosts` compares the least `Memory` on and off through both entry points,
    and `TestTypedLoweringReader` the values, errors and units with those of string input.
 
-   Two conditions are open, and until both hold stage 3 is not accepted and the setting stays off in every profile:
-   - the least `Memory` and the retained heap of the witnesses on reader input, of which no figure is taken, do not
-     rise. The figures above are of string input;
-   - CSV on string input stays at or below 139.4 instructions per input byte in code points and 100.2 in bytes, with
-     the margin of 2%. The figures of 140.7 and 101.9 were counted before the test of the input at each match, and the
-     second leaves room for 0.3 instructions per byte. They have to be counted again.
+   The test of the input at each match adds two conditions, and until both hold stage 3 is not accepted and the setting
+   stays off in every profile:
+   - open: the least `Memory` and the retained heap of the witnesses on reader input, of which no figure is taken, do
+     not rise. The figures above are of string input;
+   - met: CSV on string input stays at or below 139.4 instructions per input byte in code points and 100.2 in bytes,
+     with the margin of 2%, so at or below 142.2 and 102.2. Counted with the test, it takes 141.0 and 101.8. That holds
+     because a rule that does nothing between its value and its return returns the cell from the test itself; with one
+     exit for both inputs, CSV took 142.3 and 103.0, above it.
 4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
    it.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage
