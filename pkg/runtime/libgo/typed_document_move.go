@@ -5,6 +5,7 @@ import (
 	"unsafe"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Moving the values of a typed Document (spec/runtime/documents.md, "Reuse Model"). A typed Document
@@ -37,8 +38,12 @@ type TMove struct {
 	rest []tseqMove
 }
 
-// tseqMove is the tuple or list from and its moved copy to, which is yet to be filled.
-type tseqMove struct{ from, to *TSeq }
+// tseqMove is the tuple or list from and its moved copy to, which is yet to be filled. list holds the elements of a
+// list that a walk shares (TRun), whose from has none, and is nil for any other.
+type tseqMove struct {
+	from, to *TSeq
+	list     *valueimpl.Chunked[any]
+}
 
 // TMover copies the struct values of a grammar for a move (the generated typedDocumentMove).
 //
@@ -74,7 +79,7 @@ func (m *TMove) finish() {
 		s := m.rest[i]
 		m.rest[i] = tseqMove{}
 		m.rest = m.rest[:i]
-		m.fill(s.from, s.to)
+		m.fill(s)
 	}
 }
 
@@ -125,9 +130,10 @@ func (m *TMove) Value(v any) any {
 	case *TMissing:
 		return m.missingValue(x)
 	case *TSeq:
-		return m.seq(x)
+		return m.seq(x, nil)
 	case *TRun:
-		return m.run(x)
+		// The copy is a list with elements of its own.
+		return m.seq(&x.TSeq, x.list)
 	case TVal:
 		if x.TStruct() && m.p.mover != nil {
 			return m.p.mover.TMoveStruct(m, x)
@@ -255,21 +261,9 @@ func TMoveMissing[M any](m *TMove, v *M) *M {
 	return (*M)(unsafe.Pointer(&m.missingOf((*TMissingValue)(unsafe.Pointer(v))).TMissingValue))
 }
 
-// run returns the moved copy of the list x that a walk shares: a list with its own elements, which are moved.
-func (m *TMove) run(x *TRun) *TSeq {
-	if c, ok := m.seqs[&x.TSeq]; ok {
-		return c
-	}
-	c := m.seq(&x.TSeq)
-	c.Kids = m.p.NewVals(x.list.Len())
-	for i, r := range x.list.All() {
-		c.Kids[i] = m.Value(r.Node)
-	}
-	return c
-}
-
-// seq returns the moved copy of the tuple or list x, and leaves its elements and fields to finish.
-func (m *TMove) seq(x *TSeq) *TSeq {
+// seq returns the moved copy of the tuple or list x, whose elements are those of list if it is not nil, and leaves its
+// elements and fields to finish.
+func (m *TMove) seq(x *TSeq, list *valueimpl.Chunked[any]) *TSeq {
 	if c, ok := m.seqs[x]; ok {
 		return c
 	}
@@ -279,12 +273,19 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 		m.seqs = map[*TSeq]*TSeq{}
 	}
 	m.seqs[x] = c
-	m.rest = append(m.rest, tseqMove{x, c})
+	m.rest = append(m.rest, tseqMove{x, c, list})
 	return c
 }
 
-// fill gives the copy c of the tuple or list x the moved copies of its elements and fields.
-func (m *TMove) fill(x, c *TSeq) {
+// fill gives the copy s.to of the tuple or list s.from the moved copies of its elements and fields.
+func (m *TMove) fill(s tseqMove) {
+	x, c := s.from, s.to
+	if s.list != nil {
+		c.Kids = m.p.NewVals(s.list.Len())
+		for i, r := range s.list.All() {
+			c.Kids[i] = m.Value(r.Node)
+		}
+	}
 	if x.Kids != nil {
 		c.Kids = m.p.NewVals(len(x.Kids))
 		for i, k := range x.Kids {

@@ -1,9 +1,11 @@
 package libgo
 
 import (
+	"runtime/debug"
 	"testing"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // movePair is a struct value of a grammar for the move tests: a string node in its public form and
@@ -93,5 +95,36 @@ func TestTypedMoveSharing(t *testing.T) {
 	}
 	if mover.forgets != 0 {
 		t.Error("the moves forgot their copies before the parse ended")
+	}
+}
+
+// TestTypedMoveNestedSharedLists is the proof that a move of lists that walks share, each directly in another, uses a Go
+// stack whose depth does not depend on their nesting, which the input controls: 200,000 of them move with a stack of
+// 1 MiB, each as a list with elements of its own, and the originals stay as they are.
+func TestTypedMoveNestedSharedLists(t *testing.T) {
+	const depth, shift = 200_000, 5
+	p := &TParser{Parser: &Parser{g: &grammar{}}}
+	leaf := p.NewMatch(1, 2, "a", true)
+	var v any = leaf
+	for range depth {
+		v = p.newRun(TSeq{Span: sxirinput.Span{Start: 1, End: 2}, Typ: "list"}, valueimpl.NewChunked([]any{v}))
+	}
+	done := make(chan any)
+	defer debug.SetMaxStack(debug.SetMaxStack(1 << 20))
+	go func() { done <- p.tmove(v, shift) }()
+	got := <-done
+	for i := range depth {
+		c, ok := got.(*TSeq)
+		if !ok || len(c.Kids) != 1 || c.Start != 1+shift || c.End != 2+shift {
+			t.Fatalf("level %d: %T, want a moved list of one element", i, got)
+		}
+		x := v.(*TRun)
+		if x.Start != 1 || x.list.Len() != 1 {
+			t.Fatalf("level %d: the move changed the original list", i)
+		}
+		got, v = c.Kids[0], x.at(0)
+	}
+	if c, ok := got.(*TMatch); !ok || c.start != 1+shift || leaf.start != 1 {
+		t.Fatalf("the element is %v, want the moved copy of the string node", got)
 	}
 }
