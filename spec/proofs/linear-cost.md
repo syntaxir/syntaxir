@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -21162,6 +21162,13 @@ Let $C^{\Omega}_G$ be the part of $C_G$ that the evaluations of the actions of
 $\Omega$ charge, an evaluation that stops with a run-time error charging what
 it did before it stopped.
 
+Where $G$ has left recursion, the parse of $V$ is read in this lemma as the
+parse $V^\circ$ of the [Cost View](cost-view.md#setting) proof, which answers
+nothing in contexts of growths, and the parse of $V^{\mathrm{nil}}$ in the same
+way; $C^\circ$ and $S^\circ$ are their cost and scan cost. The lemmas above and
+the theorem below hold of these parses as of any other, since they hold
+whatever a parse answers in contexts (*Reuse in a context* in Lemma 5).
+
 **Claims.** Let the rules that the start rule reaches satisfy conditions 1 to
 5 on $V$.
 
@@ -21169,7 +21176,8 @@ it did before it stopped.
    any evaluation, a reshaped value or a value that an action of $\Omega$
    built.
 2. *Same steps.* A parse of $G$ and the parse of $G^{\mathrm{nil}}$ of the
-   same input make the same evaluations, in the same states, with the same
+   same input that answers the same calls and takes the same steps in contexts
+   of growths make the same evaluations, in the same states, with the same
    matches and failures, and differ only in the values that the actions of
    $\Omega$ build and in what holds them, until the parse of $G$ evaluates an
    action of $\Omega$ that stops with a run-time error, where it ends. So
@@ -21178,12 +21186,12 @@ it did before it stopped.
    $G^{\mathrm{nil}}$, and the rules that the start rule reaches satisfy
    conditions 1 to 5 on it. So the [Cost View](cost-view.md#theorem-cost-view)
    theorem bounds $C_{G^{\mathrm{nil}}} - S_{G^{\mathrm{nil}}}$ by
-   $3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$ on every input,
+   $3A \cdot (C^\circ_{V^{\mathrm{nil}}} - S^\circ_{V^{\mathrm{nil}}})$ on every input,
    with no exception for run-time errors, where $S$ is the scan cost, counted
    without records and entries, of the rules that are scan-only rules, covered
    rules or threshold rules in $G^{\mathrm{nil}}$ as it is written. The theorem of this proof bounds
-   $C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}}$ and not
-   $C_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
+   $C^\circ_{V^{\mathrm{nil}}} - S^\circ_{V^{\mathrm{nil}}}$ and not
+   $C^\circ_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
    without records: `ws = [ ]*` in `e = "(" e? (ws ")")?` costs about $n^2$
    there. The scan cost $S^R$ that the parse of $G^{\mathrm{nil}}$ makes, with
    its records and entries, is bounded by [Lemma
@@ -21240,7 +21248,15 @@ differs between $G$ and $G^{\mathrm{nil}}$: the actions outside $\Omega$ read
 no value of $\Omega$ and no reshaped value, by the least set, and build the
 same values in both. The memo stores the result of an evaluation with its
 value, and a call that the memo answers in one parse is answered in the other,
-since the keys, the states and the entries other than their values agree. So
+since the keys, the states and the entries other than their values agree. In a
+context of growths a parse also reuses a kept result or step when the growing
+results that it read are equal to those there now. Growing results that are
+equal in $G$ are equal in $G^{\mathrm{nil}}$, where they differ only in holding
+`nil` for the values of $\Omega$, but not the reverse. So a parse of
+$G^{\mathrm{nil}}$ can take there everything that the parse of $G$ takes, and
+one that takes no more is a parse as well, since a parse may take results as
+different that it has not shown equal (*Reuse in a context* in Lemma 5). It is
+the one that the claim names, and the bounds hold of it as of any parse. So
 the two parses agree up to the first run-time error of an action of $\Omega$
 in $G$, after which $G$ makes no step. Every unit of $C_G$ up to that point
 that is not charged by an action of $\Omega$, $C^{\Omega}_G$, is a unit of
@@ -21272,10 +21288,15 @@ only cheap rules, which are memoized, so that their bodies are keyed
 evaluations with own costs of their own, or have no action. So every
 evaluation of an action in an own cost of $G_i$ is one that $G_{i+1}$ makes in
 the same own cost, at the same state, over captures with the same matches, and
-by induction along $G_0, \ldots, G_m$ one that $V$ makes. The own cost of a
-keyed evaluation, a growth run or the start is a function of its key or state
-(the proof of the Cost View theorem), and by *Keys of the view* there the parse
-of $V$ makes one with each key of the parse of $G$. $\square$
+by induction along $G_0, \ldots, G_m$ every one that $G^\circ$ makes is one that
+$V^\circ$ makes. By the proof of the Cost View theorem, the keyed evaluation,
+the growth run or the start of the parse of $G$ with a key or state makes only
+evaluations that the one of $G^\circ$ with the same key or state makes, distinct
+ones for distinct ones: a growth run of the parse of $G$ can leave out those
+that it answers in contexts, and what it makes depends on the calls before it,
+so its own cost is no function of its key. By *Keys of the view* there $V^\circ$
+makes a keyed evaluation or a growth run with each key of the parse of $G$.
+$\square$
 
 *Proof of 5.* Fix a capture $x$ of a rule body and an evaluation of it in a
 parse of $G$, with match $m$, and the evaluation that the parse of $V$ makes of
@@ -21572,15 +21593,15 @@ $\square$
 *Proof of 6.* Split $C_G$ by 2 into $C_{G^{\mathrm{nil}}}$ and
 $C^{\Omega}_G$. Of $C_{G^{\mathrm{nil}}}$, the part outside the scan cost is
 bounded by 3 and the theorem, through
-$3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$, and the scan cost
+$3A \cdot (C^\circ_{V^{\mathrm{nil}}} - S^\circ_{V^{\mathrm{nil}}})$, and the scan cost
 that the parse makes with its records and entries by 3. An evaluation of an action of $\Omega$ in $G$
 that stops with a run-time error charges no more than the same operations
 would up to that point, so it suffices to bound the evaluations as if each ran
 to its end. Take first those outside the evaluations of the scan-only rules, the
-covered rules and the threshold rules. By 4, they lie in own costs that are functions of their keys, at
-most three keyed evaluations and two growth runs with one key in $G$ (the
-proof of the Cost View theorem), and each corresponds to an evaluation of the
-same action that $V$ makes, at most once each in one own cost. The proof of
+covered rules and the threshold rules. By 4, each of them corresponds to an evaluation of the
+same action that $V^\circ$ makes in the own cost with the same key or state, distinct ones in one
+own cost to distinct ones, and $G$ makes at most three keyed evaluations and two growth runs
+with one key (the proof of the Cost View theorem). The proof of
 Lemma 6 bounds one such evaluation in $V$ by a constant times $\rho + L$ for
 each copying operation that is a scanning source in $V$, and by a constant
 times $L + 1$ otherwise; it reads the values that the operation reads only
