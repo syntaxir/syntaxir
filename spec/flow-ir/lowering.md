@@ -37,6 +37,7 @@ function of the table counts, records and builds:
 | TextRanges | Hold the text slots (`Slot.Text`) as the ranges of their matches in the typed functions of an ordinary parse (not Node, Document, Traced or Observe): a text capture that sets such a slot sets the range instead of building the value of the rule it captures. Without it, or in the other functions, the capture builds that value from the match. The calls, the results and the compute units are the same either way |
 | Commits | The commit sites, committed calls and anchors of the module, whose operations the functions emit ([Commit Points](#commit-points)) |
 | Loops | Lower the growth-loop functions of the leaders that the build marks ([Growth Loops](#growth-loops)); without it, a leader has no growth-loop function |
+| InPlace | Evaluate the rules that the build marks in place of their calls, in the typed functions of an ordinary parse ([Rules in Place](#rules-in-place)); without it, or in the other functions, every rule is called |
 
 ## The Plan
 
@@ -162,7 +163,7 @@ body, sets no flag: the body of a lookahead starts with none, and a negative loo
 | `Repeat` | A loop of at most the maximum of iterations ([Repetitions](#repetitions)) |
 | `Look` | A positive lookahead saves the position, and the number of recovered errors and the length of the path of insertions where its body may change them, enters the silent depth with its site (`flow.silent`), matches its body and returns to the start on both outcomes, failing when its body fails; it keeps the captures and bindings of its body. A negative lookahead is a backtracking point that enters the silent depth with its site (`flow.silent`) too: it fails when its body matches, and restores the saved state on both outcomes. Neither builds a value |
 | `Cut` | Sets the cut flag of the innermost backtracking point that has one ([Backtracking Points](#backtracking-points)) |
-| `Call` | Calls the rule with `flow.callRule`, from the Operators Rule level of the call, and fails when the call fails. Its value is the rule's value |
+| `Call` | Calls the rule with `flow.callRule`, from the Operators Rule level of the call, and fails when the call fails; or evaluates the rule in place ([Rules in Place](#rules-in-place)). Its value is the rule's value |
 | `Nest` | Not lowered: a rule whose body holds an inlined call has no function in the plan |
 | `OperatorsRule` | Not lowered as a node: the runtime runs the Operators Rule with the functions of its skip and its lines |
 | `Text` | Matches its body without a value; its value is a terminal node of the text that the body matched (`flow.text`) |
@@ -343,6 +344,28 @@ which preserve them ([Passes](passes.md)). The specification states them here; t
 requirements of Outcome, Size, Work and Compute Units are pending, and the proofs of the bounds on a parse use them as
 stated.
 
+### Rules in Place
+
+A local function of the typed runtime, lowered for no Document, no traced or observed parse and no insertion of missing
+tokens, MAY evaluate a rule in place of its call. The rule is called from one place, with no binding level; it is no
+start rule, no leader and no Operators Rule, reads no variables and is memoized only by Documents, if at all; its body
+binds no variable, can append no recovered error and holds no recovery, inlined call or `#stream` repetition; and it
+does not run in the committed frame of a parse from a reader.
+
+The function makes the events of the call in their order: it counts the units of the entry of the call
+(`flow.callUnits`), clears the variables of the rule's captures, takes the rule's nesting level when the rule is on a
+cycle (`flow.enterRule`), lowers the rule's body in a scope of its own, at whose top a cut is discarded, gives the level
+back (`flow.leaveRule`) and makes the rule's value with its finish, whose action runs in the function's context. Where
+the body fails it gives the level back and restores the position; nothing else that the body changed outlives a failed
+call, since the rule binds no variable, recovers no error and has captures of its own.
+
+The function of a rule that is evaluated in place calls its rules. So a body is lowered at most twice, in the function
+of its rule and in one function that holds the chain of rules in place above it, and the chain is finite: a rule on a
+cycle of such rules would be called from the cycle only.
+
+**Current choice.** The rules that the build setting in-place-rules marks, off by default, in the typed table of
+generated Go, where the call is made by a rule with a local function or by the growth-loop function of a leader.
+
 ### Outcome
 
 The functions of a table, run under the contracts of the operations of the Flow dialect and of the runtime that owns
@@ -356,8 +379,8 @@ A framed function and the flat function it is the fallback of give the same outc
 ### Size
 
 Each node lowers to a number of statements that is at most a constant times one plus the number of its direct children
-and of the capture slots of its scope, plus the statements of its children. With the bound of the plan on the number of
-functions, the size of the Flow module of a table is at most a constant times the number of its Core nodes times the
+and of the capture slots of its scope, plus the statements of its children. A [rule in place](#rules-in-place) adds
+at most one more lowering of its body. With the bound of the plan on the number of functions, the size of the Flow module of a table is at most a constant times the number of its Core nodes times the
 greatest number of capture slots of a scope, which is quadratic in the size of the Core module in the worst case. The
 size depends only on the grammar, so it enters the constants of the bounds on a parse and not their dependence on the
 input.
@@ -373,7 +396,7 @@ most one frame more than the depth to which repetitions with a scope of its own 
 makes is made by an iteration.
 
 The bound rests on the structure of the lowering: an invocation of a function is a call or a body evaluation that the
-cost counts, a try of the skip or of a line of an Operators Rule, of which each step of the rule makes at most one per
+cost counts, the evaluation of a rule in place of a call that the cost counts, a try of the skip or of a line of an Operators Rule, of which each step of the rule makes at most one per
 line and each step applies an operator or ends the evaluation of the rule, or the call of an outlined node inside the
 invocation of its caller; outside loops an invocation runs each
 statement of its function at most once; and every iteration of a loop is an iteration of a repetition or a read of a

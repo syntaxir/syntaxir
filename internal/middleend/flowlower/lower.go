@@ -183,12 +183,11 @@ func lowerFlat(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 		Traced:   opts.Traced,
 		Suspend:  opts.Suspend,
 		Binds:    r.Body.Attrs().Eff.Set&core.EffBind != 0})
-	core.Walk(r.Body, func(n core.Node) {
-		if _, ok := n.(*core.Cut); ok {
-			l.localCuts = true
-		}
-	})
+	l.localCuts = cuts(r.Body)
 	l.regions = corepass.TerminalRegions(r)
+	if places := tb.inPlace(m, opts); !places[r.ID] {
+		l.places = places
+	}
 	// The #missing sites insert for the activation of the rule, which begins at its entry.
 	l.act = l.at.Start
 	s := l.ruleScope(r)
@@ -247,6 +246,9 @@ type lowerer struct {
 	frame bool
 	// growth is the growth loop of a growth-loop function (lowerLoop), nil in any other function.
 	growth *growthLoop
+	// places are the rules that the function evaluates in place of their call (InPlace), or nil in the
+	// function of a rule that is itself evaluated in place, which calls its rules.
+	places map[int]bool
 	// stream lowers the #stream repetition as the one that delivers the elements (lowerdata.Func.Stream).
 	stream bool
 	// streaming is the repetition of the Stream node being lowered in a stream parse (lowerdata.Func.Stream).
@@ -785,6 +787,9 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 			if v, ok := l.growthCall(n, build, fail); ok {
 				return v
 			}
+		}
+		if b := l.ruleInPlace(n); b != nil {
+			return l.inPlace(b, build, fail)
 		}
 		return l.callRule(l.ruleCall(n), build, fail)
 	case *core.Seq:
@@ -2012,7 +2017,11 @@ func (l *lowerer) textCapture(n *core.Capture, s *scope, fail string) {
 	l.set(start, pos())
 	l.guarded = nil // a guard is the first node of its alternative's, never a call's
 	body := n.Body.(*core.Call)
-	l.callRule(l.committedCall(body, prim.RuleCall{Rule: body.Rule}), false, fail)
+	if b := l.ruleInPlace(body); b != nil {
+		l.inPlace(b, false, fail)
+	} else {
+		l.callRule(l.committedCall(body, prim.RuleCall{Rule: body.Rule}), false, fail)
+	}
 	sp := l.spanVars(s, n.Slot)
 	l.set(sp[0], use(start))
 	l.set(sp[1], pos())

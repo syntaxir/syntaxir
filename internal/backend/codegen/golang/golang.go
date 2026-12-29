@@ -393,7 +393,7 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 		// Node is false: a function lowered with the options of one runtime is never printed for the other.
 		// A typed Document parse resumes the runs of its repetitions, as a Node one does.
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: d.guards, Recovers: flowlower.Recovers(m), Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, TextRanges: true, Loops: !s.traced}}
+			Resume: o.Document, Traced: s.traced, TextRanges: true, Loops: !s.traced, InPlace: !s.traced}}
 	}
 	if s.table == "insTrules" {
 		// The typed table of the insertion program lowers the #missing sites with their insertions and

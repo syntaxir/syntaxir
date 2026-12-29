@@ -158,6 +158,8 @@ var mechanisms = []Mechanism{
 		Scope: "Span-valued operator lines of an Operators Rule that builds values", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
 	{ID: "M223", Title: "Growth Loops", Page: "M223-growth-loops.md",
 		Scope: "Growths of left-recursion leaders whose body is a choice of steps, in generated Go", Partial: GeneratedGo},
+	{ID: "M224", Title: "Rules in Place", Page: "M224-rules-in-place.md",
+		Scope: "Rules that are called from one place, not memoized and without variables, in ordinary typed parses", Partial: On(BackendTypedGo)},
 	{ID: "R030", Title: "Sparse Seen-Position Storage", Page: "R030-sparse-seen-position-storage.md",
 		Scope: "Seen positions of deferred memoization", Full: Engines | Generated},
 	{ID: "R060", Title: "Chunked Document Input", Page: "R060-chunked-document-input.md",

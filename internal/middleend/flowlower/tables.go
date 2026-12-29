@@ -8,6 +8,7 @@ import (
 	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 )
 
 // tables are the tables of a Core module at the Flow stage (prim.Tables), which every function
@@ -28,6 +29,9 @@ type tables struct {
 	// ID, and growing the left calls of them that read a growing result (core.GrowthShape.Left).
 	shapes  map[int]core.GrowthShape
 	growing map[*core.Call]bool
+	// places holds the rules that the functions of the module evaluate in place (InPlace), once placed.
+	places map[int]bool
+	placed bool
 	// control is the control of the lowering of the table (cancel.New of the context of the step), or nil, which the
 	// lowering polls once for each Core node it lowers and each statement it emits.
 	control *cancel.Control
@@ -69,6 +73,15 @@ func newTables(m *core.Module) *tables {
 		}
 	}
 	return tb
+}
+
+// inPlace returns the rules of the module m of the tables that its functions evaluate in place (InPlace).
+// The functions that share the tables share the options opts.
+func (tb *tables) inPlace(m *core.Module, opts lowerdata.Options) map[int]bool {
+	if !tb.placed {
+		tb.places, tb.placed = InPlace(m, opts), true
+	}
+	return tb.places
 }
 
 // class returns the ID of the class c, which the Core verifier requires to be a class of the module.

@@ -150,6 +150,9 @@ type Options struct {
 	// tables set it, and the plans of the backends whose runtimes have no door for a growth loop leave
 	// it unset, so that their tables keep every leader's growth.
 	Loops bool
+	// InPlace lowers the rules that core.Policy.InPlace marks in place of their calls (flowlower.InPlace) in
+	// the local functions of a typed table of ordinary parses: set for the Go typed table.
+	InPlace bool
 	// Commits holds the commit sites of the module, its committed calls and anchors
 	// (corepass.ComputeCommits on the module that the functions are lowered from), whose operations
 	// (flow.commit, flow.minReached, flow.scanHot, flow.anchor, flow.unanchor and committed calls) the

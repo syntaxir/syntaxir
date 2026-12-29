@@ -173,6 +173,10 @@ type Policy struct {
 	// inserts no tokens evaluates as a growth loop (elaborate.DecideLoops, GrowthShape): one loop over the
 	// leader's body with its step rules inlined and its left calls answered by the loop's current result.
 	Loop bool
+	// InPlace reports a rule that the function of its only call evaluates in place of the call
+	// (elaborate.DecideInPlace, InPlaceShapes), in the parses that neither are a Document, are observed nor
+	// insert missing tokens.
+	InPlace bool
 	// Rec reports that the rule is on a cycle of the call graph: its entries count against the
 	// nesting limit.
 	Rec bool

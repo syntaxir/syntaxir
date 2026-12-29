@@ -2,7 +2,6 @@ package flowlower
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -68,7 +67,8 @@ func Loops(m *core.Module, opts lowerdata.Options) map[int]bool {
 // has a node that a local function does not lower (LocalRule) or binds the environment, which the
 // function of a rule restores; no rule that the body reaches can recover errors, whose entries the
 // growth takes as the list of each adopted step; the parse inserts no missing tokens and is not
-// observed; and neither a step call nor a left call is a committed call of a reader parse.
+// observed; and no left call is a committed call of a reader parse, nor can a step rule run in a committed
+// frame, whose commit points would commit in the frame of the leader.
 func loopOf(m *core.Module, shape core.GrowthShape, opts lowerdata.Options) (*growthLoop, bool) {
 	r := m.Rules[shape.Leader]
 	if !r.Policy.Loop || opts.Inserts || opts.Observe || opts.Traced {
@@ -99,7 +99,7 @@ func loopOf(m *core.Module, shape core.GrowthShape, opts lowerdata.Options) (*gr
 			continue
 		}
 		b := m.Rules[c.Rule]
-		if committed(c) || !LocalRule(b) || b.Body.Attrs().Eff.Set&core.EffBind != 0 {
+		if committedFrame(b.ID, opts) || !LocalRule(b) || b.Body.Attrs().Eff.Set&core.EffBind != 0 {
 			return nil, false
 		}
 		g.steps[c] = b
@@ -149,20 +149,8 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	if !framed {
 		l.regions = corepass.TerminalRegions(r)
 	}
-	bodies := []core.Node{r.Body}
-	for _, b := range g.steps {
-		bodies = append(bodies, b.Body)
-		if !framed {
-			maps.Copy(l.regions, corepass.TerminalRegions(b))
-		}
-	}
-	for _, n := range bodies {
-		core.Walk(n, func(n core.Node) {
-			if _, ok := n.(*core.Cut); ok {
-				l.localCuts = true
-			}
-		})
-	}
+	l.localCuts = cuts(r.Body)
+	l.places = tb.inPlace(m, opts)
 	start := l.at.Start
 	if framed {
 		start = l.decl("x", prim.TypeInt)
@@ -284,7 +272,7 @@ func (l *lowerer) growthCall(n *core.Call, build bool, fail string) (code.Expr, 
 		return l.leftRead(build, fail), true
 	}
 	if b := g.steps[n]; b != nil {
-		return l.inlineStep(b, build, fail), true
+		return l.inPlace(b, build, fail), true
 	}
 	return nil, false
 }
@@ -305,69 +293,4 @@ func (l *lowerer) leftRead(build bool, fail string) code.Expr {
 	v := l.decl("v", prim.TypeValue)
 	l.set(v, use(g.cur))
 	return use(v)
-}
-
-// inlineStep lowers the call of the step rule b in place: the units of the call, b's nesting level if
-// it is on a cycle, its body in a scope of its own, at whose top level a cut is discarded, and its
-// value made as its rule's end makes it; on failure the level is given back and the position restored,
-// as the call does.
-func (l *lowerer) inlineStep(b *core.Rule, build bool, fail string) code.Expr {
-	if l.opts.Logical {
-		l.emit(do(flow.OpCallUnits, prim.RuleOf(b.ID)))
-	}
-	s := l.ruleScope(b)
-	act := l.openRule(b, s)
-	if b.Policy.Rec {
-		l.emit(do(flow.OpEnterRule, prim.RuleOf(b.ID)))
-	}
-	at := l.at
-	prevStart, prevResult, prevCtx, prevCut, prevAct := at.Start, at.Result, at.Ctx, l.cut, l.act
-	start := l.decl("x", prim.TypeInt)
-	l.set(start, pos())
-	// The step's end makes its value in a variable of its own; a value-free step has none, so that the
-	// tables that hold no values in their flat functions keep the loop. Its action runs in the
-	// function's context variable, which the printers name the actions' context by: the context is
-	// opened and finished within the step's end, before the leader's end opens it again.
-	if !l.frame {
-		at.Start, at.Result, at.Ctx = start, "", ""
-	}
-	if !l.frame && valued(b) {
-		at.Result = l.decl("v", prim.TypeValue)
-		if b.Finish.Kind == core.FinishAction {
-			at.Ctx = prevCtx
-		}
-	}
-	l.cut, l.act = "", start
-	result := at.Result
-	done, f := l.label(), l.label()
-	bd := l.open(done)
-	bf := l.open(f)
-	body := l.node(b.Body, s, b.Want, f)
-	if !l.dead {
-		if b.Policy.Rec {
-			l.emit(do(flow.OpLeaveRule, prim.RuleOf(b.ID)))
-		}
-		if l.frame {
-			result = l.closeRule(b, act, body, start)
-		} else if at.Result != "" {
-			l.finish(b, s, body)
-		}
-		l.exit(done)
-	}
-	l.close(bf)
-	if !l.dead {
-		if b.Policy.Rec {
-			l.emit(do(flow.OpLeaveRule, prim.RuleOf(b.ID)))
-		}
-		l.dropRule(act)
-		l.setPos(use(start))
-		l.exit(fail)
-	}
-	l.close(bd)
-	at.Start, at.Result, at.Ctx = prevStart, prevResult, prevCtx
-	l.cut, l.act = prevCut, prevAct
-	if !build || result == "" {
-		return null()
-	}
-	return use(result)
 }
