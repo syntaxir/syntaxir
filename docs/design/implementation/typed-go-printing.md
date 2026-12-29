@@ -47,9 +47,12 @@ an adapter for a memoized rule and for an entry of the rule table. The lists of 
 scratch stacks, one for each list type, and copied once at their exact size; a rule whose list only such rules read
 returns the range of its elements on the stack. A rule of a string node type returns the two offsets of its match, in a
 `tstr`, or the match cell that stands for them, which a memo entry handed out or, on reader input, the match made. The
-node is made where a struct field, a list or the result stores it; a memo entry of such a rule holds that cell. A join
-of struct and string node types that a function may drop on a way the parse goes on from is held: its register is a
-struct type of its own, `tjoin_` and the join's name, with two `int32` offsets, the cell and the value, and per-join
+node is made where a struct field or the result stores it, or where the list that holds it is made: a scratch stack of
+string nodes holds a `tstrElem` for each, the offsets or the cell, so a rule that fails after a push leaves no node. A
+constructor takes the end of the struct as its last argument, so the parse converts the positions of the fields and
+elements before it: a conversion before the last one looks the position up. A memo entry of such a rule holds that cell.
+A join of struct and string node types that a function may drop on a way the parse goes on from is held: its register is
+a struct type of its own, `tjoin_` and the join's name, with two `int32` offsets, the cell and the value, and per-join
 helpers make its node. Every other join register holds the join's interface. See
 [A360](../../optimizations/mechanisms/A360-typed-value-registers.md).
 

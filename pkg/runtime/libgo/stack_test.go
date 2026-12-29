@@ -24,6 +24,9 @@ func TestStackTake(t *testing.T) {
 			s.Push(x)
 		}
 		r := StackRange{Start: 1, End: s.Len()}
+		if from := s.From(r.Start, r.Len()); !slices.Equal(from, v[1:]) {
+			t.Errorf("%s: read %v from the height %d, want %v", st.name, from, r.Start, v[1:])
+		}
 		got := s.Take(st.alloc(r.Len()), r.Start)
 		s.Cut(0)
 		s.Push(new(int))

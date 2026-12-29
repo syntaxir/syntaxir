@@ -296,6 +296,9 @@ const omittedLists = "static omitted lists"
 // heldOffsets matches the offsets of a string node in a local put into a register of a join.
 var heldOffsets = regexp.MustCompile(`tjoin_\w+\{start: int32\(`)
 
+// endBeforeFields matches a constructor call that converts the end of the struct before its fields.
+var endBeforeFields = regexp.MustCompile(`tnew_\w+\(p, p\.At\(\w+\), p\.At\(p\.Pos\), `)
+
 // omittedTake matches the constructor call of such a struct.
 var omittedTake = regexp.MustCompile(`tnew_\w+\(.*(any\(nil\).*\.Take\(|\.Take\(.*any\(nil\))`)
 
@@ -413,6 +416,12 @@ func TestEqual(t *testing.T) {
 	}
 }
 
+// structStart matches the start of the range in a constructor call, and structStartAtEnd replaces it with the end.
+const (
+	structStart      = `(tnew_\w+\(p, )p\.At\(start\)`
+	structStartAtEnd = "${1}p.At(start+p.Pos-start)"
+)
+
 // TestTypedLoweringValues compares the typed values and the errors of the same parsers with the engine and with the
 // conversion of the Node result, with and without limit controls. In the long tier, parsers whose constructors
 // set another range, whose memo gives another value, whose joins hold another member, or whose string
@@ -427,8 +436,8 @@ func TestTypedLoweringValues(t *testing.T) {
 			return
 		}
 		for _, c := range []struct{ name, old, new string }{
-			{"a struct whose range starts at its end", `p\.At\(start\), p\.At\(p\.Pos\)`, "p.At(start+p.Pos-start), p.At(p.Pos)"},
-			{"a struct whose range is in offsets", `p\.At\(start\), p\.At\(p\.Pos\)`, "int32(start), int32(p.Pos)"},
+			{"a struct whose range starts at its end", structStart, structStartAtEnd},
+			{"a struct whose range is in offsets", `(tnew_\w+\(p, )p\.At\(start\)(, .*)p\.At\(p\.Pos\)\)`, "${1}int32(start)${2}int32(p.Pos))"},
 			{"a constructor that leaves the range out", `\tv\.Span = sxirinput\.Span\{Start: start, End: end\}\n`, "\t_, _ = start, end\n"},
 			{"a memo answer that gives another struct", `return v\.\(\*(types\.\w+)\), true`, "_ = v\n\t\treturn new($1), true"},
 			{"a memo adapter that reports a failed call as a match", `(func \w+Boxed\(p \*\w+\.TParser\) \(any, bool\) \{\n\tv, )ok( := \w+\(p\)\n)\tif !ok \{\n\t\treturn nil, false\n\t\}\n`, "${1}_${2}"},
@@ -439,6 +448,9 @@ func TestTypedLoweringValues(t *testing.T) {
 			{"a string node whose range starts at its end", `Span\{Start: p\.At\(o\.start\)`, "Span{Start: p.At(o.end)"},
 			{"a string node made of no text", `v\.Value = p\.Text\(o\.start, o\.end\)`, "v.Value = p.Text(o.start, o.start)"},
 			{"a memo hit that hands out no match cell", `return tstr\{c: v\.\(\*(\w+)\.TMatch\)\}, true`, "_ = v.(*$1.TMatch)\n\t\t\treturn tstr{}, true"},
+			{"an element whose range starts at its end", `Span\{Start: p\.At\(int\(e\.start\)\)`, "Span{Start: p.At(int(e.end))"},
+			{"an element made of no text", `v\.Value = p\.Text\(int\(e\.start\), int\(e\.end\)\)`, "v.Value = p.Text(int(e.start), int(e.start))"},
+			{"a push that loses the match cell", `tstrElem\{int32\((\w+)\.start\), int32\(\w+\.end\), \w+\.c\}`, "tstrElem{int32($1.start), int32($1.end), nil}"},
 			{"a held join that makes the node of other offsets", `tstr\{int\(x\.start\), int\(x\.end\), x\.c\}`, "tstr{int(x.end), int(x.end), x.c}"},
 		} {
 			changed, re := 0, regexp.MustCompile(c.old)
@@ -494,9 +506,9 @@ var returnedCell = regexp.MustCompile(`\tif p\.Stream != nil \{\n\t+return tread
 
 // TestTypedLoweringShape checks the code of typed-lowering: on, each case has constructors of static types and a rule
 // that returns one, a rule whose action reads no context takes none, the rules of typedLoweringLists return
-// ranges, the rule of string nodes returns offsets whose nodes are made at the pushes, or the match cell from the test
-// for reader input, and captures keep the offsets of their matches; off, nothing of it is printed, and a parser with
-// typed Documents is the same byte for byte.
+// ranges, the rule of string nodes returns offsets, which the pushes keep, or the match cell from the test for reader
+// input, captures keep the offsets of their matches, and the end of a struct is converted after its fields; off,
+// nothing of it is printed, and a parser with typed Documents is the same byte for byte.
 func TestTypedLoweringShape(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -528,11 +540,20 @@ func TestTypedLoweringShape(t *testing.T) {
 			if got := len(returnedCell.FindAllString(on, -1)); got != 2 {
 				t.Errorf("%s: %d rules return the match cell of reader input from its test, want 2", c.Name, got)
 			}
-			if got := strings.Count(on, ".Push(tstr_F(p, "); got != 2 {
-				t.Errorf("%s: %d pushes make the node of offsets, want 2", c.Name, got)
+			if x := endBeforeFields.FindString(on); x != "" {
+				t.Errorf("%s: a struct converts its end before its fields: %s", c.Name, x)
 			}
-			if got := strings.Count(on, " = tstr_F(p, "); got != 3 {
-				t.Errorf("%s: %d nodes of offsets are made for the fields of structs, want 3", c.Name, got)
+			if got := strings.Count(on, ".Push(tstrElem{"); got != 2 {
+				t.Errorf("%s: %d pushes keep the offsets, want 2", c.Name, got)
+			}
+			if got := strings.Count(on, ".Push(tstr_F(p, "); got != 0 {
+				t.Errorf("%s: %d pushes make the node of offsets, want none", c.Name, got)
+			}
+			if got := strings.Count(on, " = tstr_F(p, "); got != 4 {
+				t.Errorf("%s: %d nodes of offsets are made, want 3 for the fields of structs and 1 where the list is taken", c.Name, got)
+			}
+			if got := strings.Count(on, "\t\t\tout[i] = tstr_F(p, tstr{c: e.c})\n"); got != 1 {
+				t.Errorf("%s: %d lists make the nodes of elements that hold match cells where they are taken, want 1", c.Name, got)
 			}
 		}
 		if c.Name == memoizedNodes.Name && !strings.Contains(on, "v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)") {

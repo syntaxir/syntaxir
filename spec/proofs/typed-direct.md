@@ -146,7 +146,9 @@ holds values.
   A sequence for a list value or an unnamed list node may be held as a
   **range**: two heights of the **scratch stack** of a list type `[]T`, between
   which the stack holds $\mathrm{pub}_T$ of the elements in order, with the
-  units of making the list counted where the sequence would count them. Only a
+  units of making the list counted where the sequence would count them. For an
+  element of a string node type it holds the offsets or the cell instead, and
+  making the list publishes them in order. Only a
   sequence that is read for its elements alone, once, for a field of the type
   `[]T` of a constructor, is held so: no operation reads its range, its name,
   its captures or its kind. A place that may hold `nil` holds the empty range
@@ -419,7 +421,8 @@ step reads them.
   So a step that reads it reads the working value that the hypothesis gives,
   whichever way it is held.
 - **Ranges.** A range (D2) that a rule or a repetition leaves holds the
-  published elements of the sequence that it stands for, and it holds them
+  published elements of the sequence that it stands for, or the offsets and
+  cells of string nodes, which represent theirs, and it holds them
   until it is read. Between the two, the stack changes only above the range, by
   pushes and by cuts to its end or above, or by a cut below its end. Such a cut
   is made where the part that made the range fails, and then nothing

@@ -347,7 +347,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case tval.OpPush:
 		list := string(c.Imm.(tval.Type))
 		x := args[1]
-		if !p.isStatic(c.Args[1]) {
+		if elem := g.stringElem(g.table.Module.Module(), list); elem != "" {
+			x = g.typedGen.strElem(x, elem, p.exprType(c.Args[1]).Kind == code.KStr)
+		} else if !p.isStatic(c.Args[1]) {
 			x = g.typedGen.dconv(g.listType(list).Elem, x, args[0])
 		}
 		return args[0] + "." + g.stackOf(list) + ".Push(" + x + ")"

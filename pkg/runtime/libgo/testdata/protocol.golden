@@ -1,4 +1,4 @@
-protocol 110
+protocol 111
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -319,6 +319,7 @@ method (*Parser) UnitsOfItems(any, int)
 method (*Parser) UnitsSized(int)
 method (*Stack) Cut(int)
 method (*Stack) CutHeld(*TParser, int)
+method (*Stack) From(int, int) []T
 method (*Stack) Keep(*StackBudget)
 method (*Stack) Len() int
 method (*Stack) MemoryBytes() uint64

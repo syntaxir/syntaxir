@@ -107,6 +107,8 @@ func testExec(rules map[string]code.Type, body func(b *code.Builder)) *code.Modu
 		{Name: "K", Members: []string{"A", "S"}, Held: true},
 		{Name: "L", Members: []string{"A", "S"}},
 		{Name: "S", String: true},
+		{Name: "[]A", Elem: code.TStatic("A")},
+		{Name: "[]S", Elem: code.TStatic("S")},
 	}
 	m.AddOp(&code.Op{Name: prim.OpEval, Component: "host", Params: []code.Param{code.P("c", ctx)}, Results: []code.Type{dyn}, Contract: "Evaluates an action."})
 	m.AddOp(CallRule(&code.Op{Name: prim.OpCallRule, Component: "host", Results: []code.Type{dyn, code.TBool}, ImmType: reflect.TypeFor[prim.RuleCall](), Imm: "the rule", Contract: "Calls a rule."}))
@@ -133,6 +135,12 @@ func TestExecTyping(t *testing.T) {
 		}
 	}
 	names := []string{"p", "q"}
+	offsets := code.CI(OpOffsets, Offsets{Type: "S"}, code.Int(0), code.Int(1))
+	push := func(elem string, x code.Expr) func(*code.Builder) {
+		return func(b *code.Builder) {
+			b.Append(&code.Do{Call: code.CI(OpPush, Type("[]"+elem), code.C(OpScratch), x)})
+		}
+	}
 	call := func(static string, to func(b *code.Builder)) func(*code.Builder) {
 		return func(b *code.Builder) {
 			b.LetN([]string{"v", "ok"}, code.CI(prim.OpCallRule, prim.RuleCall{Rule: 0, Static: static}))
@@ -201,6 +209,11 @@ func TestExecTyping(t *testing.T) {
 			b.Var("k", code.TStr("K"))
 			b.Set("k", code.CI(OpEval, evalOf(1, "K", nil, nil), code.L("c"), code.Int(0)))
 		}, "K"},
+		{"offsets pushed on the stack of a list of string nodes", push("S", offsets), ""},
+		{"value of the runtime pushed on the stack of a list of string nodes", push("S", code.L("x")), ""},
+		{"node pushed on the stack of a list of string nodes", push("S", code.C(OpStr, offsets)), "an element of type"},
+		{"struct pushed on the stack of a list of structs", push("A", code.L("a")), ""},
+		{"offsets pushed on the stack of a list of structs", push("A", offsets), "an element of type"},
 		{"eval of a string node type, made a node", func(b *code.Builder) {
 			b.Let("n", code.C(OpStr, code.CI(OpEval, evalOf(1, "S", nil, nil), code.L("c"), code.Int(0))))
 		}, ""},

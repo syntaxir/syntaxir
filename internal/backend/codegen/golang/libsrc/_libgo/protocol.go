@@ -30,7 +30,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol110 is declared because the library implements protocol version 110. Version 110 adds
+// Protocol111 is declared because the library implements protocol version 111. Version 111 adds Stack.From, through
+// which the typed table of a generated parser reads the elements of string nodes that its scratch stacks hold as
+// offsets, to make their nodes with the list. Generated code of version 111 uses it, so it does not build against the
+// library of an earlier version.
+// Version 110 adds
 // SkipCallsTraced, which the traced bodies of generated code call for the calls that a guard skips, with
 // the first character of their first terminal, so that the failures stored for them hold the input
 // they examine. Generated code of version 110 with observability uses it, so it does not build against
@@ -185,7 +189,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol110 = 110
+const Protocol111 = 111
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

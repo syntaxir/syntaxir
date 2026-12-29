@@ -206,6 +206,13 @@ counts each by its capacity, so on a short input the sum of the stacks can pass 
 `doctype.txt` of XML, while every other part of the count is equal. Only that rise was broken down into its parts, not
 the other 11.
 
+The parser has changed in both. A scratch stack holds the offsets of a string node or its match cell, and the list makes
+the nodes when it is taken, so a rule that fails after a push leaves none behind, and the retained heap does not rise.
+The stack of a held join is the exception: it holds the values of the join, so the push still makes the node, and a rule
+that fails after it leaves the node behind. No input measured has more heap for it. `Memory` counts the scratch stacks
+and the kid stack together, at the most bytes that they have held at one moment. Record 102 has the
+[figures](../../design/records/102-typed-lowering.md#memory).
+
 On reader input (`ParseValueReader` and `ParseValueReaderAt`) the match makes the match cell, and the register holds it
 in place of the offsets, as it holds the cell of a memo entry. The parser copies the texts of such an input, and short
 texts share a snapshot of up to 1024 bytes while they lie in it. A text taken at the store, after the rest of its rule,
@@ -215,12 +222,12 @@ order, and the cell of a captured literal holds its constant. Reader input so ke
 saves. Every match tests which input it has. A rule that does nothing between its value and its return returns the
 cell from that test: where the cell and the offsets meet in one variable, the compiler moves the words of the register
 on string input as well. A rule that leaves a nesting level or restores the variables there runs its exit on both
-inputs. With the test, CSV on string input takes 141.0 instructions per byte in code points and 101.8 in bytes, the
-median of three runs; with one exit for both inputs in every rule it took 142.3 and 103.0.
+inputs. With the test, CSV on string input takes 136.5 instructions per byte in code points and 102.11 in bytes, the
+median of seven runs; with one exit for both inputs in every rule it took 142.3 and 103.0.
 
 ## Decision and Limits
 
 An experiment, off in every profile. The third stage of the design record is not accepted until the figures of its
-witnesses on reader input show no rise of `Memory` or of the retained heap. They show both. The setting is decided for a
-profile after that, when a window has timed it. The large grammars of the corpus keep many values in the dynamic form,
-for the reasons under Applicability and in record 228.
+witnesses on reader input show no rise of `Memory` or of the retained heap. The heap does not rise; `Memory` rises by 16
+bytes on 3 of 42 inputs. The setting is decided for a profile after that, when a window has timed it. The large grammars
+of the corpus keep many values in the dynamic form, for the reasons under Applicability and in record 228.

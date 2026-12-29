@@ -3,7 +3,7 @@
 package print_test
 
 import (
-	"strings"
+	"regexp"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -99,9 +99,9 @@ func TestTypedLoweringSampled(t *testing.T) {
 		if got := sampledMismatches(t, few, on, nil); len(got) != 0 {
 			t.Fatalf("seed %d: the unchanged parsers of the control differ: %s", seed, got[0])
 		}
-		changed := 0
+		changed, atEnd := 0, regexp.MustCompile(structStart)
 		got := sampledMismatches(t, few, on, func(b []byte) []byte {
-			out := strings.ReplaceAll(string(b), "p.At(start), p.At(p.Pos)", "p.At(start+p.Pos-start), p.At(p.Pos)")
+			out := atEnd.ReplaceAllString(string(b), structStartAtEnd)
 			if out != string(b) {
 				changed++
 			}

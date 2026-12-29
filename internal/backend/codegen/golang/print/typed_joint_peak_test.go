@@ -17,7 +17,8 @@ import (
 
 // heldLists is a grammar whose lists have elements of three struct types, so that typed-lowering gathers them on
 // three stacks. An input is a line of lists in brackets, each made into its struct before the next begins, or, after
-// "!", three lists of one struct, whose elements all wait for the action at its end.
+// "!", three lists of one struct, whose elements all wait for the action at its end. After "?" it is a list of string
+// nodes, which ends in "." or belongs to a rule that fails there, so that another reads the input without a list.
 const heldLists = `type W = node[string]
 type A = { V W }
 type B = { V W }
@@ -27,15 +28,20 @@ type Q = { Bs []B }
 type R = { Cs []C }
 type All = { As []A; Bs []B; Cs []C }
 type Out = { P P; Q Q; R R }
-type Top ~ Out | All
+type Names = { Ws []W }
+type Text = { V W }
+type Top ~ Out | All | Names | Text
 @start
 rule main Top = v:top $$ => $v
-rule top Top = out / all
+rule top Top = out / all / names / text
 rule out Out = p:pa q:pb r:pc => Out{P: $p, Q: $q, R: $r}
 rule pa P = "[" as:a* "]" => P{As: $as.Value}
 rule pb Q = "[" bs:b* "]" => Q{Bs: $bs.Value}
 rule pc R = "[" cs:c* "]" => R{Cs: $cs.Value}
 rule all All = "!" as:a* "," bs:b* "," cs:c* => All{As: $as.Value, Bs: $bs.Value, Cs: $cs.Value}
+rule names Names = "?" ws:word* "." => Names{Ws: $ws.Value}
+rule text Text = "?" t:letters => Text{V: $t}
+rule letters W = ([a-z]*) #atomic
 rule a A = w:word => A{V: $w}
 rule b B = w:word => B{V: $w}
 rule c C = w:word => C{V: $w}
@@ -65,7 +71,9 @@ var heldBytesMethod = regexp.MustCompile(`(func \(a \*tslabs\) HeldBytes\(\) uin
 //
 //   - lists of n, m and k elements that are made one after another: the longest, at the 8 bytes of a pointer to a
 //     struct for each element;
-//   - three lists that wait for one action: all n+m+k elements.
+//   - three lists that wait for one action: all n+m+k elements;
+//   - a list of n string nodes, whose rule makes it or fails after them: all, at the 16 bytes of two offsets and a
+//     cell.
 //
 // The stop of a parse at a limit is compared with the setting off, on a list whose elements have one size on both.
 // The count of the library is reduced to these stacks there, so that nothing else moves a stop.
@@ -196,12 +204,14 @@ func TestHeld(t *testing.T) {
 			in   string
 			held int
 		}{
-			{"[" + x(l[0]) + "][" + x(l[1]) + "][" + x(l[2]) + "]", max(l[0], l[1], l[2])},
-			{"!" + x(l[0]) + "," + x(l[1]) + "," + x(l[2]), l[0] + l[1] + l[2]},
+			{"[" + x(l[0]) + "][" + x(l[1]) + "][" + x(l[2]) + "]", 8 * max(l[0], l[1], l[2])},
+			{"!" + x(l[0]) + "," + x(l[1]) + "," + x(l[2]), 8 * (l[0] + l[1] + l[2])},
+			{"?" + x(l[0]) + ".", 16 * l[0]},
+			{"?" + x(l[0]), 16 * l[0]},
 		} {
 			with := least(t, func(s string, o ...sxirruntime.ParseOption) error { _, err := held.ParseValue(s, o...); return err }, c.in)
 			without := least(t, func(s string, o ...sxirruntime.ParseOption) error { _, err := silent.ParseValue(s, o...); return err }, c.in)
-			if want := uint64(8 * c.held); with-without != want {
+			if want := uint64(c.held); with-without != want {
 				t.Errorf("lists of %v, input %.1q: the count holds %d bytes for the stacks, want %d", l, c.in, with-without, want)
 			}
 		}

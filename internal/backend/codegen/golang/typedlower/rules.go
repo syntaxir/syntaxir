@@ -786,7 +786,12 @@ func (w *rewriter) list(stmts []code.Stmt) []code.Stmt {
 			if c := s.Call; c.Callee == tval.OpPush {
 				elem := w.l.m.Static(string(c.Imm.(tval.Type))).Elem
 				if x, ok := c.Args[1].(*code.Local); ok && elem.Kind == code.KStatic && w.types[x.Name] != "" {
-					c.Args[1] = w.store(x, w.types[x.Name], elem.Handle)
+					if from := w.types[x.Name]; from == elem.Handle && w.l.m.Static(from).String {
+						// The stack holds the offsets, of which the take of the list makes the node.
+						c.Args[1] = w.convert(x, from, from)
+					} else {
+						c.Args[1] = w.store(x, from, elem.Handle)
+					}
 				}
 			}
 		case *code.If:

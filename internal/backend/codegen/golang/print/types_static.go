@@ -57,7 +57,19 @@ func (g *Generator) stackOf(name string) string {
 		panic("internal error: a typed table printed after the typed values gathers on the scratch stack of " + l + ", which they do not declare")
 	}
 	t.stacks[l] = true
+	if elem := g.stringElem(g.Exec.IR.Actions.Module(), name); elem != "" {
+		t.strLists[l] = elem
+	}
 	return l + "Stack"
+}
+
+// stringElem returns the string node type of the elements of the list type list of the module m, or "" for another
+// type.
+func (g *Generator) stringElem(m *code.Module, list string) string {
+	if e := m.Static(list).Elem; e.Kind == code.KStatic && m.Static(e.Handle).String {
+		return e.Handle
+	}
+	return ""
 }
 
 // isStatic reports whether the expression e of the function printed has a static type rather than that of the values
@@ -154,20 +166,22 @@ func (c staticCtor) name() string {
 
 // staticNew returns the call of the constructor that the call c of tval.new with the arguments a stands for, in a
 // rule entered at the offset start, or in an action that reads its context if start is empty. The struct has the
-// range from start to the position, or between the positions at if they are set.
+// range from start to the position, or between the positions at if they are set. The end is the last argument, so
+// that the parse converts it after the offsets of the string nodes among the fields: they lie before it, and a
+// conversion is cheap only at or after the last one (Parser.At).
 func (t *TypedGen) staticNew(c *code.Call, a []string, start string, at [2]string) string {
 	n := c.Imm.(tval.New)
 	k := staticCtor{typ: n.Type, ctx: start == ""}
-	var args []string
+	var args, end []string
 	switch {
 	case k.ctx:
 		args = append(args, "c")
 	case t.spanless():
 		args = append(args, "p")
 	case at[0] != "":
-		args = append(args, "p", at[0], at[1])
+		args, end = append(args, "p", at[0]), at[1:]
 	default:
-		args = append(args, "p", "p.At("+start+")", "p.At(p.Pos)")
+		args, end = append(args, "p", "p.At("+start+")"), []string{"p.At(p.Pos)"}
 	}
 	for i, f := range t.Info.Fields[n.Type] {
 		x := a[i]
@@ -187,7 +201,7 @@ func (t *TypedGen) staticNew(c *code.Call, a []string, start string, at [2]strin
 		t.staticCtorDecl(&t.lateCtors, k)
 	}
 	t.staticCtors[k] = true
-	return k.name() + "(" + strings.Join(args, ", ") + ")"
+	return k.name() + "(" + strings.Join(append(args, end...), ", ") + ")"
 }
 
 // staticCtorsDecls writes the constructors that staticNew calls for the tables printed so far; a table printed later
@@ -206,7 +220,7 @@ func (t *TypedGen) staticCtorDecl(b *strings.Builder, k staticCtor) {
 	if k.ctx {
 		params, parser = []string{"c *TActCtx"}, "c.P"
 	} else if !t.spanless() {
-		params = append(params, "start, end int32")
+		params = append(params, "start int32")
 	}
 	for i, f := range fields {
 		typ := "any"
@@ -217,6 +231,9 @@ func (t *TypedGen) staticCtorDecl(b *strings.Builder, k staticCtor) {
 			typ = t.goType(f.T)
 		}
 		params = append(params, fmt.Sprintf("f%d %s", i, typ))
+	}
+	if !k.ctx && !t.spanless() {
+		params = append(params, "end int32")
 	}
 	ref := "*" + t.ref(k.typ)
 	fmt.Fprintf(b, "// %[1]s makes the %[2]s that is the result of a rule.\nfunc %[1]s(%[3]s) %[4]s {\n\ta := %[5]s.Ext.(*tslabs)\n\tv := astNew(&a.t%[2]s)\n", k.name(), k.typ, strings.Join(params, ", "), ref, parser)
@@ -252,7 +269,11 @@ func (t *TypedGen) stacksDecl(b *strings.Builder) {
 	var keep strings.Builder
 	for _, l := range t.tlistOrder {
 		if t.stacks[l.name] {
-			fmt.Fprintf(b, "\t%sStack Stack[%s]\n", l.name, t.goType(l.elem))
+			elem := t.goType(l.elem)
+			if t.strLists[l.name] != "" {
+				elem = t.strElemType()
+			}
+			fmt.Fprintf(b, "\t%sStack Stack[%s]\n", l.name, elem)
 			fmt.Fprintf(&keep, "\ta.%sStack.Keep(b)\n", l.name)
 		}
 	}
@@ -262,6 +283,72 @@ func (t *TypedGen) stacksDecl(b *strings.Builder) {
 
 // strType is the Go type of a register that holds a value of a string node type as the offsets of its match.
 const strType = "tstr"
+
+// strElemType returns the Go type of an element of a string node type on a scratch stack: a tstrElem, or in a parser
+// whose values have no ranges, which holds no offsets, the value of the runtime.
+func (t *TypedGen) strElemType() string {
+	if t.spanless() {
+		return "any"
+	}
+	return "tstrElem"
+}
+
+// strElem returns x, a value of the string node type elem held as offsets or as a value of the runtime, as an element
+// of a scratch stack.
+func (t *TypedGen) strElem(x, elem string, offsets bool) string {
+	switch {
+	case offsets:
+		return fmt.Sprintf("tstrElem{int32(%s.start), int32(%[1]s.end), %[1]s.c}", x)
+	case t.spanless():
+		return x
+	}
+	id := "0"
+	if elem != core.PlainString {
+		id = t.G.nodeTypeID(elem)
+	}
+	return "tstrElemOf(" + x + ", " + id + ")"
+}
+
+// strTake returns the name of the function that makes the list of the converter l of the elements of the string node
+// type elem that its scratch stack holds (tval.take).
+func (t *TypedGen) strTake(l, elem string) string {
+	if t.listsDeclared && t.strLists[l] == "" {
+		panic("internal error: a typed table printed after the typed values takes lists of " + l + ", for which they declare no function")
+	}
+	t.strLists[l] = elem
+	if !t.spanless() {
+		t.strNode(elem) // makes the node of a match cell
+	}
+	return l + "Take"
+}
+
+// strListDecls writes the element of the scratch stacks of the lists of string nodes and the functions that take
+// the lists. A push keeps no node, since the rule that pushes can still fail and the node would stay in a chunk
+// that the result keeps alive; the elements that a list takes are those of the result. On reader input every element
+// is a match cell (strDecls), so the take tells the two kinds of input apart once for a list and not at each element.
+func (t *TypedGen) strListDecls(b *strings.Builder) {
+	if len(t.strLists) == 0 {
+		return
+	}
+	if !t.spanless() {
+		fmt.Fprintf(b, "// tstrElem is an element of a string node type on a scratch stack, of which no node is made yet: the offsets of\n// its match or, if c is not nil, the match cell. An element that is no node of the type has start -1.\ntype tstrElem struct {\n\tstart, end int32\n\tc          *%[1]s.TMatch\n}\n\n// tstrElemOf returns the value v of the runtime as an element of the string node type with the id typ, or 0 for the\n// plain node[string], which any string node is.\nfunc tstrElemOf(v any, typ uint16) tstrElem {\n\tif c, _ := v.(*%[1]s.TMatch); c != nil && (typ == 0 || c.Nt == typ) {\n\t\treturn tstrElem{c: c}\n\t}\n\treturn tstrElem{start: -1}\n}\n\n", libAlias)
+	}
+	for _, l := range t.tlistOrder {
+		elem := t.strLists[l.name]
+		if elem == "" {
+			continue
+		}
+		typ := t.goType(l.elem)
+		fmt.Fprintf(b, "// %[1]sTake fills the new list out with the elements of its scratch stack from the height start on, whose nodes it\n// makes, and returns it.\nfunc %[1]sTake(p *TParser, out []%[2]s, start int) []%[2]s {\n\ta := p.Ext.(*tslabs)\n\telems := a.%[1]sStack.From(start, len(out))\n", l.name, typ)
+		if t.spanless() {
+			fmt.Fprintf(b, "\tfor i := range elems {\n\t\tout[i] = %s\n", t.dconv(l.elem, "elems[i]", "a"))
+		} else {
+			fmt.Fprintf(b, "\tif p.Stream != nil {\n\t\tfor i := range elems {\n\t\t\tif c := elems[i].c; c != nil {\n\t\t\t\tout[i] = TMatchAs[%s](a, c)\n\t\t\t}\n\t\t}\n\t\treturn out\n\t}\n", t.strRef(elem))
+			fmt.Fprintf(b, "\tfor i := range elems {\n\t\te := &elems[i]\n\t\tif e.c != nil {\n\t\t\tout[i] = %s\n\t\t} else if e.start >= 0 {\n\t\t\tv := a.TAllocMatch()\n\t\t\tv.Value = p.Text(int(e.start), int(e.end))\n\t\t\tv.Span = Span{Start: p.At(int(e.start)), End: p.At(int(e.end))}\n\t\t\tout[i] = TNodeAs[%s](v)\n\t\t}\n", strHelper("tstr", elem)+"(p, "+strType+"{c: e.c})", t.strRef(elem))
+		}
+		b.WriteString("\t}\n\treturn out\n}\n\n")
+	}
+}
 
 // strNode returns the name of the function that makes the node of the string node type name from the offsets
 // of its match (tval.str), recording that the tables printed hold its values as offsets.
