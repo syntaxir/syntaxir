@@ -779,7 +779,9 @@ $G^\rho$ and $V^\rho$ be the parses of $G$ and of $V$ from scratch,
 $C^\rho_V$ the cost of $V^\rho$, and $S^\rho_V$ its scan cost as in the
 [Scope](#scope). The proof above uses of the comparison only
 that a parse makes the same one in every growth run, so that the own cost of a
-growth run is a function of its key.
+growth run is at most a function of its key: that of a run in whose context the
+memo answers no call. What the memo answers there depends on the parse, and an
+answer only leaves out the evaluation of a body.
 
 By the [Documents](documents.md#theorem-document-parses-equal-fresh-parses)
 theorem and its proof, $P$ evaluates the expressions of the reference parse of
@@ -787,13 +789,21 @@ $G$ on its text at the same states, less those inside the calls that the memo or
 a carried entry answers and the iterations that a repetition reuses from a
 recorded run. So outside $D$ the keyed evaluation, growth run or start of $P$
 with a key makes the steps of the one of $G^\rho$ with that
-key, by (F1) and (A1), with three differences, each of which only removes cost:
+key, by (F1) and (A1), with five differences, none of which adds cost:
 a call of a rule that both memoize can be answered in one and evaluated in the
 other, and costs the same either way; a call of a rule that only a Document
 memoizes can be answered by an entry, which leaves out the evaluation of its
-body; and a repetition can resume a recorded run, which leaves out the
+body; a repetition can resume a recorded run, which leaves out the
 evaluation of the iterations that it reuses, whose operations are Document units
-([Lemma 12](linear-cost.md#lemma-12-document-units)). So the own cost in $P$
+([Lemma 12](linear-cost.md#lemma-12-document-units)); a walk can take a record
+where the walk of $G^\rho$ evaluates, since the sites of a Document keep records
+from the start of the parse, which puts one take in place of the rest of its
+iterations, and the [Scope](#scope) counts the walk without its records, so as
+evaluating that rest, while the units of the take are at most those of the rest
+([Compute Units](../runtime/parsing.md#compute-units)); and the body of a
+memoized call in a lookahead is evaluated as outside it, which by (A1) makes the
+same steps and records expectations besides, which the cost does not count. So
+the own cost in $P$
 outside $D$ is at most the own cost in $G^\rho$ with the same key, which
 the proof above bounds by $A$ times that of $V^\rho$.
 
