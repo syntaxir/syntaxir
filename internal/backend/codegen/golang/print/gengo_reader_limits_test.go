@@ -134,9 +134,16 @@ func sameReaderResult(got, want string, maxEvent uint64) bool {
 
 // readerRunExpected returns the start of the result that a run must give whatever both backends
 // agree on, or "": a read error that cuts a character ends the parse with it, and the literal whose
-// last character the reads cut stays within the Input limit of its two characters.
+// last character the reads cut stays within the Input limit of its two characters. A read error after the
+// records comes after the default budget of the input before it.
 func readerRunExpected(v readerRun) string {
 	switch v.Grammar {
+	case 1:
+		if v.Fail && (v.Ordinary || strings.HasPrefix(v.Input, "#records\nk")) {
+			return "err boom"
+		} else if v.Fail {
+			return "err parse compute limit exceeded: limit 1048576, "
+		}
 	case 2:
 		return "err boom"
 	case 3:
@@ -206,6 +213,13 @@ func readerLimitRuns(t *testing.T, text, records *engine.Program) []readerRun {
 		}
 		recs := head + strings.Repeat("k\n", int(units/1024))
 		runs = append(runs, shapes(readerRun{Grammar: 1, Input: recs, Bytes: bytes})...)
+		// A read error after the first record, whose parse is past the default budget, and after a record
+		// as long that comes late enough for the budget to have risen above its units.
+		late := "#records\n" + strings.Repeat("k\n", int(units/1024)) + head[len("#records\n"):]
+		runs = append(runs,
+			readerRun{Grammar: 1, Input: head, Bytes: bytes, Chunks: chunks(head, 100), Fail: true},
+			readerRun{Grammar: 1, Input: late, Bytes: bytes, Chunks: chunks(late, 100), Fail: true},
+		)
 		// A read error that cuts a character.
 		for _, ch := range [][]string{{"a\xe6"}, {"a", "\xe6"}, {"a\xe6\x97"}} {
 			for _, withData := range []bool{false, true} {

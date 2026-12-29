@@ -211,9 +211,30 @@ func (p *Parser) unitsDemand(n int) {
 	}
 }
 
+// demandCheck is the check of a parse before a demand at which an error or a panic of the reader or the
+// Input limit may end it (spec/runtime/parsing.md, Checks and Interruptions, check 6): it observes the
+// context, then the memory count, whatever the interval, then compares the count with the compute limit.
+// A parse whose count is past the limit ends with the limit whatever the demand yields. The count is
+// that at the demand: a guard that skips an alternative reads the input for its test before it counts
+// the calls and the trivia that it skips, which the check of such a read does not see. In a parse that
+// observes nothing, a count within the limit costs one comparison.
+func (p *Parser) demandCheck() {
+	switch {
+	case !p.units.on:
+		p.Control.Check()
+		return
+	case p.units.observes():
+		p.observeUnits()
+	case p.Units <= p.UnitsCheck:
+		return
+	}
+	p.unitsExceeded()
+	p.setUnitsCheck()
+}
+
 // unitsObserve observes the context, then the memory count, whatever the units counted since they
-// were last observed, as a stream does around the delivery of an element and before a read of its
-// reader, and starts the interval to the next observation again.
+// were last observed, as a stream does around the delivery of an element, and starts the interval to
+// the next observation again.
 func (p *Parser) unitsObserve() {
 	p.observeUnits()
 	p.setUnitsCheck()
@@ -508,10 +529,19 @@ func (p *TParser) ClassSkipLogical(c *Class, id ExpID) bool {
 }
 
 // ClassesSkipLogical is ClassesSkip that counts the characters it consumes, also those of the
-// classes that match before one fails.
+// classes that match before one fails. On a stream it counts each character before the demand of the
+// next, at which the reader may end the parse.
 //
 // ClassesSkipLogical is for generated parsers; not a stable API.
 func (p *TParser) ClassesSkipLogical(steps []ClassStep) bool {
+	if p.Stream != nil {
+		for i := range steps {
+			if !p.ClassSkipLogical(steps[i].C, steps[i].ID) {
+				return false
+			}
+		}
+		return true
+	}
 	start := p.Pos
 	ok := p.ClassesSkip(steps)
 	p.Units += p.unitsIn(start, p.Pos)

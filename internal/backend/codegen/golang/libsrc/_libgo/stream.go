@@ -105,10 +105,11 @@ type streamTextSnapshot struct {
 type streamMark struct{ off, pos int }
 
 // unitsReader is the reader of a stream whose parse counts logical compute units and observes a
-// context or a memory limit. A read of the caller's reader is no event: it counts no unit. Before the
-// read it observes the context, then the memory count; after it, the context again, where an error
-// other than the end of the input that the read returned with its data wins over a cancellation
-// first observed then (spec/runtime/parsing.md, Checks and Interruptions).
+// context or a memory limit. A read of the caller's reader is no event: it counts no unit. The check
+// before the demand that reads (demandCheck) observes the context and the memory count; after the read
+// the context is observed again, where an error other than the end of the input that the read returned
+// with its data wins over a cancellation first observed then (spec/runtime/parsing.md, Checks and
+// Interruptions).
 type unitsReader struct {
 	reader io.Reader
 	p      *Parser
@@ -116,7 +117,6 @@ type unitsReader struct {
 
 func (r *unitsReader) Read(dst []byte) (int, error) {
 	p := r.p
-	p.unitsObserve()
 	n, err := r.reader.Read(dst)
 	if ctx := p.units.ctx; ctx != nil {
 		if cerr := contextErr(ctx); cerr != nil {
@@ -632,12 +632,14 @@ func (p *Parser) streamFill(n int) bool {
 			loaded = p.streamUnits(s.loaded())
 		}
 		if loaded > max {
+			p.demandCheck()
 			panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: uint64(max), Requested: uint64(min(u, loaded))}})
 		}
 	}
 	if p.unit == sxirinput.CodePoints && n > maxInputUnits && s.loaded() > maxInputUnits {
 		// Offsets are as narrow as positions: a stream in code points whose UTF-8 is longer than
 		// the longest input fails on the unit past it, whatever its characters.
+		p.demandCheck()
 		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: maxInputUnits, Requested: uint64(min(n, s.loaded())), Encoding: "UTF-8"}})
 	}
 	return ok
@@ -665,9 +667,10 @@ func (p *Parser) streamFillTo(n int) bool {
 }
 
 // streamRead reads a byte of the reader, waiting for it, and the bytes that the reader holds
-// already, into the window. An error of the reader in code points waits in failed (streamFillTo).
+// already, into the window. An error of the reader in code points waits in failed (streamFillTo). The
+// check before the read stands for every end that the read makes: an error or a panic of the reader.
 func (p *Parser) streamRead() {
-	p.Control.Check()
+	p.demandCheck()
 	s := p.Stream
 	b, err := s.reader.ReadByte()
 	if err == io.EOF {
