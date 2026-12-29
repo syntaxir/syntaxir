@@ -21974,16 +21974,27 @@ the parse from scratch took at least one, and none otherwise. The stores that on
 makes, those of the transient rules in its memo or in a context of growths, count none
 ([Compute Units](../runtime/parsing.md#compute-units)).
 
-One case escapes the argument. That earlier evaluation can stand outside a lookahead, where its
-entry answers the calls of both states, while the Document parse evaluates the key first inside a
-lookahead and then outside. It evaluates the body twice, so all the units of that evaluation count
-twice, and not only the key. The factor is at most 2 and does not multiply over nested calls: in
-each of the two lookahead states a key is evaluated at most as often as from scratch. The same can
-happen to a rule that a parse from scratch memoizes. The contexts of growths are left out here.
-The case needs an entry of an earlier parse. Where an entry of the same parse answers a call, this
-parse has evaluated the calls inside it before, in a state whose results answer the call too.
+Two cases escape the argument, so the comparison with the parse from scratch does not hold in
+them.
 
-A first parse
+- *Lookaheads.* That earlier evaluation can stand outside a lookahead, where its entry answers
+  the calls of both states, while the Document parse evaluates the key first inside a lookahead
+  and then outside. It evaluates the body twice, so all the units of that evaluation count
+  twice. The same can happen to a rule that a parse from scratch memoizes. Outside the contexts
+  of growths a Document parse evaluates a key at most twice, once in each state, and nested
+  calls do not multiply this, since each evaluation inside has a key of its own, of which the
+  same holds. The case needs an entry of an earlier parse. Where an entry of the same parse
+  answers a call, this parse has evaluated the calls inside it before, in a state whose results
+  answer the call too.
+- *Contexts of growths.* An entry answers a call there only if it records every growth of the
+  context, and a parse from scratch can have made the evaluation that records them all first,
+  inside a call that the memo answers in the Document parse. The Document parse can then
+  evaluate the key once for each growth that its entry does not record yet, so 2 is no bound. It
+  also takes equal growing results as different where they examined different ranges, and
+  evaluates again what a parse from scratch keeps, in a first parse too. No factor is shown here
+  for these contexts.
+
+Outside the contexts of growths, a first parse
 of a Document counts at most the total of the parse from scratch,
 since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
 and not by the work that an implementation does, and it can count less: a Document stores the
