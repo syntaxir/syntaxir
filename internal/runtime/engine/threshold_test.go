@@ -277,3 +277,43 @@ rule outer = (main "x" / main "y" / main "z") $$
 		}
 	}
 }
+
+// TestThresholdPrefixWithoutOperand checks that the application of a prefix operator makes an evaluation
+// long whether or not its operand then succeeds. In the grammar, every level of a nest calls the
+// Operators Rule u at one start, on a run of the operator that no operand follows, so each evaluation
+// applies the whole run and fails. The first one stores its failure, and the units for each character
+// do not grow with the nest. A rule that tested the position only after an operand succeeded would
+// never find these evaluations long, since no operand succeeds in them, and the parse would be the one
+// of the control, which keeps no threshold entry: each level applies the run again.
+func TestThresholdPrefixWithoutOperand(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, `
+rule main = e $$
+rule e = "(" e? (u ")")?
+rule u = #operators {
+    operand "a"
+    level { prefix "-" }
+}
+`)
+	for _, b := range engineBackends {
+		perChar := func(levels int, tune state.Tuning) (float64, int64) {
+			in := strings.Repeat("(", levels) + strings.Repeat("-", 2*levels)
+			_, _, units, stores := thresholdParseTuned(t, prog, in, b, sxirinput.CodePoints, tune)
+			return float64(units) / float64(len(in)), stores
+		}
+		few, stores := perChar(50, state.Tuning{})
+		many, _ := perChar(200, state.Tuning{})
+		if stores != 1 {
+			t.Errorf("%v: %d threshold entries stored, want 1", b, stores)
+		}
+		if many > few*1.05 {
+			t.Errorf("%v: %.2f units for each character at 50 levels, %.2f at 200: want no growth", b, few, many)
+		}
+		off := state.Tuning{ThresholdOff: true}
+		offFew, _ := perChar(50, off)
+		offMany, _ := perChar(200, off)
+		if offMany < offFew*2 {
+			t.Errorf("%v: without entries %.2f units for each character at 50 levels and %.2f at 200: want growth, or the test shows nothing", b, offFew, offMany)
+		}
+	}
+}
