@@ -42,7 +42,7 @@ func (g *Generator) printedReach(p *Parser) *tsLive {
 		for from, to := range g.printed[table] {
 			m.Calls[from] = to
 		}
-		if g.Document && (table == "rules" || table == "insRules") {
+		if g.Document && documentTable(table) {
 			// The parses of a Document call a merged rule in place of its twin (core.Policy.Merged), whose
 			// printed body does not call it.
 			for twin, rule := range g.tables.Table(table).IR.M.MergedRules() {
@@ -79,10 +79,14 @@ func reachFrom(parser *Parser, document bool, plain func(table string, id int) b
 				return core.EnterWrapper
 			}
 			return core.EnterSlot
-		}, document)
+		}, document && documentTable(table))
 	}
 	return l, nil
 }
+
+// documentTable reports whether the parses of a Document run the table: the Node table and the insertion
+// table, and no recognizer.
+func documentTable(table string) bool { return table == "rules" || table == "insRules" }
 
 // liveOf returns the rules that the plan p reaches, in the ways it reaches them, for each of its tables.
 func liveOf(p *plandata.Program) *tsLive {

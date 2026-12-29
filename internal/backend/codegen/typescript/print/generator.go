@@ -627,7 +627,8 @@ func (g *Generator) rules() {
 	}
 	// In a parser with Documents, each twin knows its rule, whose entries answer the calls of the twin
 	// that no entry of its own answers (rule.valued), and which a Document parse calls in place of the
-	// twin of a merged rule (rule.merged).
+	// twin of a merged rule (rule.merged). Only the tables that a Document parses with have that mark: a
+	// recognizer can leave out the rule of a twin that it calls.
 	if g.Document {
 		rows := map[string]*common.Rule{}
 		for _, r := range all {
@@ -639,7 +640,7 @@ func (g *Generator) rules() {
 			if !r.Novalue || !g.tableRow(r) {
 				continue
 			}
-			o, merged := rows[r.Name], g.tables.Table(g.Table).IR.M.Rules[r.ID].Policy.Merged
+			o, merged := rows[r.Name], documentTable(g.Table) && g.tables.Table(g.Table).IR.M.Rules[r.ID].Policy.Merged
 			if o != nil {
 				fmt.Fprintf(init, "%s.valued = %s;\n", g.ruleVar(r), g.ruleVar(o))
 			}
