@@ -76,9 +76,9 @@ func TestOperatorsSkipSharedByLevels(t *testing.T) {
 
 // TestScanOnlyRunSitesMinimum checks that only a run site with minimum 0 makes a rule scan-only. Each
 // level of e evaluates the call of sp again where the inner e ended, with its value: a walk of " "*
-// takes the record of its start and copies nothing, while a walk of " "+ takes the record after its
-// first iteration and copies the rest of the recorded list behind it, which costs the length of the
-// run at each level.
+// takes the record of its start before its first iteration, while a walk of " "+ takes a record only
+// after it. The proof counts the walks only for the minimum 0 (Lemma 7 of spec/proofs/run-sites.md),
+// so the classifier claims nothing for the other.
 func TestScanOnlyRunSitesMinimum(t *testing.T) {
 	grammar := func(sp string) string {
 		return "@start\nrule main = e\nrule e = \"(\" e? (s:sp \")\")?\nrule sp = " + sp + "\n"
