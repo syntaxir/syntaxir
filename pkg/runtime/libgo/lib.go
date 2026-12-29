@@ -1188,6 +1188,9 @@ type Parser struct {
 	// They come last, away from the fields of every parse.
 	interned  map[string]uint64
 	internSeq uint64
+	// bails is set while the fast tier of Parse runs on the parser (FinishFastNode): an action that fails
+	// ends the parse with a bail-out, and the exact tier evaluates it again and reports its failure.
+	bails bool
 }
 
 // documentState owns reusable memo entries. The regular Parse path never sets
@@ -3446,9 +3449,21 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 // scope, and so the fields that it looks at, are a constant of the grammar.
 func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFrame, start, end int, own bool) *valueimpl.Node {
 	p.liveFrame(f)
-	found := false
-	wrap := v == nil || D(v).Kind() != valueimpl.SeqKind || own && !D(v).Fresh()
-	for _, c := range f.Vals {
+	found, wrap := attachForm(v, f.Vals, own)
+	if !found {
+		return v
+	}
+	if wrap {
+		v = p.wrapAttached(v, p.At(start), p.At(end), own)
+	}
+	return p.attach(v, names, f.Vals)
+}
+
+// attachForm reports whether one of the captures vals is set, and whether the value v that they are attached to
+// needs a node around it (AttachCaptures).
+func attachForm(v *valueimpl.Node, vals []*valueimpl.Node, own bool) (found, wrap bool) {
+	wrap = v == nil || D(v).Kind() != valueimpl.SeqKind || own && !D(v).Fresh()
+	for _, c := range vals {
 		if c != nil {
 			found = true
 		}
@@ -3456,19 +3471,24 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFra
 			wrap = true
 		}
 	}
-	if !found {
-		return v
-	}
-	if wrap {
-		v = p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(end), valueimpl.FlagIf(own, valueimpl.FlagFresh)), append(p.Nodes(1)[:0], v))
-	}
+	return found, wrap
+}
+
+// wrapAttached returns the node around v, at the positions [start, end), that takes the captures of a scope,
+// marked if own.
+func (p *Parser) wrapAttached(v *valueimpl.Node, start, end int32, own bool) *valueimpl.Node {
+	return p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, start, end, valueimpl.FlagIf(own, valueimpl.FlagFresh)), append(p.Nodes(1)[:0], v))
+}
+
+// attach sets the captures vals named names, those that are set, as fields of the node v.
+func (p *Parser) attach(v *valueimpl.Node, names []string, vals []*valueimpl.Node) *valueimpl.Node {
 	d := D(v)
 	var room valueimpl.Fields
 	if !d.HasFields() {
 		room = p.fields(len(names))
 	}
 	d.SetLabeled(p.sourceInfo)
-	p.countFieldWrites(d.AttachFields(names, f.Vals, room, p))
+	p.countFieldWrites(d.AttachFields(names, vals, room, p))
 	return v
 }
 
@@ -4056,8 +4076,11 @@ func (p *Parser) dropCreated(base int) {
 	p.created = cutStack(&p.peaks.created, p.created, base)
 }
 
-// actionFailed ends the parse with the failure f of the action in where.
+// actionFailed ends the parse with the failure f of the action in where, and a fast parse with a bail-out.
 func (p *Parser) actionFailed(where string, f any) {
+	if p.bails {
+		FastBail()
+	}
 	panic(fatal{p.wrapEvalError(where, f.(evalError).msg)})
 }
 

@@ -1,7 +1,12 @@
 package libgo
 
 import (
+	"unicode/utf8"
+
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The fast tier of a generated parser (design record 092) runs a batch parse of a string with
@@ -88,6 +93,30 @@ func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (p *Parser
 //
 // FinishFast is for generated parsers; not a stable API.
 func FinishFast(p *Parser, run func(p *Parser, pos int) (int, bool)) (err error, done bool) {
+	return finishFast(p, func() (int, bool) { return run(p, 0) })
+}
+
+// FinishFastNode is FinishFast for the fast tier of Parse: run, the function of the start rule, also takes and
+// returns the number of continuation bytes before its position, and returns the value of the rule, which is that of
+// the parse. An action that fails makes the parse bail out (Parser.bails).
+//
+// FinishFastNode is for generated parsers; not a stable API.
+func FinishFastNode(p *Parser, run func(p *Parser, pos, adj int) (*valueimpl.Node, int, int, bool)) (n sxirvalue.Node, err error, done bool) {
+	var v *valueimpl.Node
+	err, done = finishFast(p, func() (end int, ok bool) {
+		p.bails = true
+		v, end, _, ok = run(p, 0, 0)
+		p.bails = false
+		return end, ok
+	})
+	if err != nil || !done {
+		return sxirvalue.Node{}, err, done
+	}
+	return sxirvalue.NodeOf(v), nil, true
+}
+
+// finishFast is FinishFast for the parse run, which returns the end of the match and whether it matched.
+func finishFast(p *Parser, run func() (int, bool)) (err error, done bool) {
 	defer p.release()
 	defer func() {
 		if x := recover(); x != nil {
@@ -108,7 +137,7 @@ func FinishFast(p *Parser, run func(p *Parser, pos int) (int, bool)) (err error,
 			}
 		}
 	}()
-	end, ok := run(p, 0)
+	end, ok := run()
 	if !ok || end != p.n {
 		return nil, false
 	}
@@ -190,4 +219,64 @@ func (p *Parser) FastLiteral(rs []rune, pos int, fold bool) (int, bool) {
 func (p *Parser) FastHasChar(pos int, want rune, fold bool) bool {
 	p.Pos = pos
 	return p.HasCharOrdinary(want, fold)
+}
+
+// The operations of the fast tier of Parse, whose functions hold with the position pos the number adj of
+// continuation bytes before it, 0 in a parse in bytes, so that pos-adj is the position in the unit of the parse.
+
+// FastPeekValid is FastPeek for the fast tier of Parse: it bails out at an invalid byte, so that the text of every
+// match is its bytes in the input.
+//
+// FastPeekValid is for generated parsers; not a stable API.
+func (p *Parser) FastPeekValid(pos int) (rune, int, bool) {
+	if pos >= p.n {
+		return 0, 0, false
+	}
+	r, size := utf8.DecodeRuneInString(p.Src[pos:])
+	if r == utf8.RuneError && size == 1 {
+		FastBail()
+	}
+	return r, size, true
+}
+
+// FastLiteralAt is FastLiteral with the number adj of continuation bytes before pos, and returns that of the end.
+//
+// FastLiteralAt is for generated parsers; not a stable API.
+func (p *Parser) FastLiteralAt(rs []rune, pos, adj int, fold bool) (int, int, bool) {
+	end, ok := p.FastLiteral(rs, pos, fold)
+	if ok {
+		adj += (end - pos - len(rs)) &^ p.WideMask
+	}
+	return end, adj, ok
+}
+
+// FastMoved returns the position of the host, which an operation moved, and the number of continuation bytes
+// before it.
+//
+// FastMoved is for generated parsers; not a stable API.
+func (p *Parser) FastMoved() (pos, adj int) { return p.Pos, p.Pos - int(p.At(p.Pos)) }
+
+// FastLiteralText is LiteralText for a match from start to end.
+//
+// FastLiteralText is for generated parsers; not a stable API.
+func (p *Parser) FastLiteralText(start, end int, text string) string {
+	if p.unit == sxirinput.Bytes && end-start != len(text) {
+		return p.Src[start:end]
+	}
+	return text
+}
+
+// FastAttach is AttachCaptures for the captures vals, which the fast tier holds in locals, and a range in
+// positions.
+//
+// FastAttach is for generated parsers; not a stable API.
+func (p *Parser) FastAttach(v *valueimpl.Node, names []string, start, end int32, own bool, vals ...*valueimpl.Node) *valueimpl.Node {
+	found, wrap := attachForm(v, vals, own)
+	if !found {
+		return v
+	}
+	if wrap {
+		v = p.wrapAttached(v, start, end, own)
+	}
+	return p.attach(v, names, vals)
 }

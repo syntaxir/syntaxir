@@ -115,7 +115,15 @@ func (p *Parser) FinishText(r *Rule, start, end int32, text string) *valueimpl.N
 	} else if p.sourceInfo {
 		k = r.kinds.Named(k, r.Name)
 	}
-	return p.buildNode(valueimpl.NewString(k, start, end, text, valueimpl.FlagTerminal))
+	// The node is made in its place in the slab, as in NewTerminal.
+	if len(p.nodeSlab) == 0 {
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
+		p.nodeChunks++
+	}
+	n := &p.nodeSlab[0]
+	p.nodeSlab = p.nodeSlab[1:]
+	*D(n) = valueimpl.NewString(k, start, end, text, valueimpl.FlagTerminal)
+	return n
 }
 
 // FinishConvert converts v, the value of the rule r, to the node type of r.

@@ -159,9 +159,16 @@ func ruleEndsMemoryLib(t *testing.T) string {
 		}
 		return strings.ReplaceAll(src, at, at+add)
 	}
+	// The memory count takes the bytes of the node chunks from their number (Parser.takenBytes).
+	const nodeCount, nodeBytes, nodeTake = "p.nodeChunks++", "uint64(nodeChunk>>p.ownShift) * nodeBytes", "p.nodeSlab = p.nodeSlab[1:]"
 	files := 0
 	lib := codegentest.LibCopyWith(t, func(name, src string) string {
 		switch name {
+		case "rule_end.go":
+			// FinishText makes its node in its place in the chunk.
+			files++
+			src = patch(src, "\t\t"+nodeCount+"\n", "\t\tChunkBytes[0] += "+nodeBytes+"\n", 1)
+			src = patch(src, "\t"+nodeTake+"\n", "\tTaken[0]++\n", 1)
 		case "lib.go":
 			files++
 			for _, c := range []struct {
@@ -172,8 +179,7 @@ func ruleEndsMemoryLib(t *testing.T) string {
 				n            string // the number that a place takes
 				large        string // the size of an element, if a request too large for a chunk is counted by its size
 			}{
-				// The memory count takes the bytes of the node chunks from their number (Parser.takenBytes).
-				{0, "p.nodeChunks++", "uint64(nodeChunk>>p.ownShift) * nodeBytes", "p.nodeSlab = p.nodeSlab[1:]", 6, "1", ""},
+				{0, nodeCount, nodeBytes, nodeTake, 6, "1", ""},
 				{1, "p.memUsed += ptrChunk * ptrBytes", "ptrChunk * ptrBytes", "p.ptrSlab = p.ptrSlab[n:]", 1, "n", "ptrBytes"},
 				{2, "p.memUsed += nodeChunk * fieldBytes", "nodeChunk * fieldBytes", "p.fieldSlab = p.fieldSlab[n:]", 1, "n", "fieldBytes"},
 				{3, "p.memUsed += uint64(len(p.sideSlab)) * sideBytes", "uint64(len(p.sideSlab)) * sideBytes", "p.sideRecords++", 1, "1", ""},
@@ -193,8 +199,8 @@ func ruleEndsMemoryLib(t *testing.T) string {
 		}
 		return src
 	}, map[string]string{"zz_hooks.go": "package libgo\n\nvar EndHook func(used, made, kids uint64, live int)\n\nvar (\n\tChunkBytes [4]uint64\n\tTaken      [4]int\n)\n"})
-	if files != 2 {
-		t.Fatalf("the library has %d of the files lib.go and units.go", files)
+	if files != 3 {
+		t.Fatalf("the library has %d of the files lib.go, rule_end.go and units.go", files)
 	}
 	return lib
 }
