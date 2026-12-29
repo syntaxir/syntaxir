@@ -297,8 +297,8 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 	case prim.OpScanFirst:
 		return "p.pos + SCAN_HOT_SPAN"
 	case prim.OpScanReach, prim.OpScanAhead, prim.OpScanKids:
-		// scanReach and scanAhead have two results, which scanReach prints, and the elements of a walk are printed
-		// with the list node that takes them (OpNewBranchNode) or as a statement (stmtOp).
+		// scanReach and scanAhead have two results, which scanReach prints, and the elements of a walk
+		// are printed with the list node that takes them (OpNewBranchNode) or as a statement (stmtOp).
 		panic("tsgen: " + c.Callee + " is printed with the statement that takes its results")
 	case prim.OpResumeOn:
 		return "p.resumeOn()"
@@ -645,9 +645,9 @@ func (p *tsPrimPrinter) testedCond(call *code.Call, v string, expr func(code.Exp
 	return cond
 }
 
-// peek writes the read of the next character into the places of s.
 // scanReach prints the assignment s of the two results of runtime.scanReach or runtime.scanAhead, the
-// count and the due of a walk of a scan site or of the guard that reads ahead of one: the library returns the count and leaves the due in scanDue.
+// count and the due of a walk of a scan site or of the guard that reads ahead of one: the library
+// returns the count and leaves the due in scanDue.
 func (p *tsPrimPrinter) scanReach(s *code.Set, c *code.Call, expr func(code.Expr) string) {
 	if p.dead {
 		return
@@ -665,6 +665,7 @@ func (p *tsPrimPrinter) scanReach(s *code.Set, c *code.Call, expr func(code.Expr
 	p.write(fmt.Sprintf("%s = %s;\n%s = p.scanDue;\n", s.Dst[0].Name, call, s.Dst[1].Name))
 }
 
+// peek writes the read of the next character into the places of s.
 func (p *tsPrimPrinter) peek(s *code.Set) {
 	if p.dead {
 		return

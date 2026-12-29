@@ -208,11 +208,11 @@ func (r *triviaRealizer) demand() []code.Stmt {
 //
 // It tests the run of the class from the position and the character after it, moving the position
 // over the run and counting its characters if the run may be a walk of a scan site, whose records it
-// takes where the walk would (flow.scanAhead); where a term can
-// begin there, it moves the position back and leaves the block. Otherwise a run of at least
-// flow.ScanHotSpan characters of a scan site is walked again from the start as the scan walks it
-// (flow.scanFirst, flow.scanReach, flow.scanEnd), after the units of the calls on the way; a shorter run touches no
-// state of the site, so the units of the calls and the position units of the run are its events.
+// takes where the walk would (flow.scanAhead); where a term can begin there, it moves the position
+// back and leaves the block. Otherwise a run of at least flow.ScanHotSpan characters of a scan site is
+// walked again from the start as the scan walks it (flow.scanFirst, flow.scanReach, flow.scanEnd),
+// after the units of the calls on the way; a shorter run touches no state of the site, so the units of
+// the calls and the position units of the run are its events.
 // Either way it records the expectations where the run stops, moves the position back and runs leave.
 func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 	try := r.label()
