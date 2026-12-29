@@ -284,11 +284,17 @@ func (c *BudgetControl) chargeSlow() {
 	}
 	if c.Limits.Compute != 0 && c.Used > c.Limits.Compute {
 		panic(Fatal{Err: &runtime.LimitError{
-			Kind: runtime.LimitCompute, Limit: c.Limits.Compute - c.Doc,
-			Used: c.Used - c.Doc, Hotspot: c.hotspot(),
+			Kind: runtime.LimitCompute, Limit: c.Limits.Compute - c.unreported(),
+			Used: c.Used - c.unreported(), Hotspot: c.hotspot(),
 		}})
 	}
 }
+
+// unreported returns the units of Used and Limits.Compute that a LimitError leaves out: the Document
+// units, and under the default limit, which is that of the pass, what the passes before it spent
+// (PassBase, which includes their Document units PassDoc). An explicit limit caps the sum of the
+// passes, and PassBase is 0.
+func (c *BudgetControl) unreported() uint64 { return c.Doc + (c.PassBase - c.PassDoc) }
 
 // resolveLazy counts the input of a parse whose default budget is that of a lower bound of its length
 // and sets the default budget of the count. The budget does not decrease with the length, so the
