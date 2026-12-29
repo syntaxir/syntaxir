@@ -2153,10 +2153,13 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 // shapeTuple returns the tuple node of the result v of a match of [start, p.Pos).
 func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	if s.Elems {
-		if n, _ := v.(*TSeq); s.Shared && n != nil {
+		if !s.Shared {
+			return v
+		}
+		if n, _ := v.(*TSeq); n != nil {
 			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids)
 		}
-		return p.shapeSharedTuple(s, v)
+		return p.shapeSharedTuple(v)
 	}
 	var kids []any
 	if s.K == 1 {
@@ -2166,34 +2169,35 @@ func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	return p.NewNode("tuple", start, p.Pos, kids)
 }
 
-// shapeSharedTuple is shapeTuple for a result that has its elements and is no sequence with its own slice: a list
-// that records share, or v itself. It stands apart so that shapeTuple keeps the frame of the ordinary case.
-func (p *TParser) shapeSharedTuple(s Shaper, v any) any {
-	if r, _ := v.(*TRun); s.Shared && r != nil {
+// shapeSharedTuple is shapeTuple for a result whose elements are in no slice of its own: a list that records share
+// gives a tuple that shares it, and any other v is returned. It stands apart so that shapeTuple keeps the frame of the
+// ordinary case.
+func (p *TParser) shapeSharedTuple(v any) any {
+	if r, _ := v.(*TRun); r != nil {
 		return p.newRun(TSeq{Span: r.Span, Typ: "tuple", fresh: true}, r.list)
 	}
 	return v
 }
 
-// tone returns the one element of the result v. It is small enough to be inlined where every value is shaped.
+// tone returns the one element of the result v. Most results are that element: tone is small enough to be inlined for
+// them, and toneElem takes the element out of the others.
 func tone(s Shaper, v any) any {
-	if s.Elems {
-		n, _ := v.(*TSeq)
-		if n == nil {
-			return toneShared(v)
-		}
+	if !s.Elems {
+		return v
+	}
+	return toneElem(v)
+}
+
+// toneElem returns the first element of the sequence v, nil if it has none.
+func toneElem(v any) any {
+	if n, _ := v.(*TSeq); n != nil {
 		if len(n.Kids) == 0 {
 			return nil
 		}
 		return n.Kids[0]
 	}
-	return v
-}
-
-// toneShared is tone for a list that records share, which is never empty; any other v has no element.
-func toneShared(v any) any {
 	if r, _ := v.(*TRun); r != nil {
-		return r.at(0)
+		return r.at(0) // (a list that records share is never empty)
 	}
 	return nil
 }
