@@ -251,18 +251,17 @@ entry for each such key and list and, with a diagnostic limit, one for each
 recovered error that they hold. The missing-token insertions of a left-recursion seed count as long as the
 seed is kept.
 What the start rule built before its `#stream` repetition stays counted for the
-whole stream. The count keeps the input window `[base, min(examined, loaded))`, from
-the first position `base` the buffer still holds to the end `examined` of the furthest
-input the stream examined, or to the end `loaded` of the input read so far where
-that is less; its read buffer at its fixed size, the memo
-entries and the working stacks the stream holds; input read ahead of `examined` is not
-counted ([Memory Limit](parsing.md#memory-limit)). A finite `Memory` therefore
-bounds the largest window, not the length of the stream, with one exception:
-recovered errors. Without a diagnostic limit they are retained for the result,
-so the count grows with every recovered error of the stream, whether or not a
-diagnostic callback receives them. With a diagnostic limit of `n`, an element's
-recovered errors are returned when it is delivered, and the count holds only the
-`n` errors of the retained tail.
+whole stream. The count keeps the input window `[base, min(reach, loaded))`, from
+the first position `base` the buffer still holds to `reach`, or to the end
+`loaded` of the input read so far where that is less, as
+[Memory Limit](parsing.md#memory-limit) defines them; its read buffer at its fixed size, the memo
+entries and the working stacks the stream holds; input read ahead of `reach` is not
+counted. A finite `Memory` therefore bounds the largest window, not the length of
+the stream, with one exception: recovered errors. Without a diagnostic limit
+they are retained for the result, so the count grows with every recovered error
+of the stream, whether or not a diagnostic callback receives them. With a
+diagnostic limit of `n`, an element's recovered errors are returned when it is
+delivered, and the count holds only the `n` errors of the retained tail.
 
 ## Compatibility and Support
 
