@@ -159,6 +159,10 @@ rule, so one evaluation is in progress at a time.`)
 		Contract: `Reports whether the parse keeps threshold entries of the rule: the rule is a threshold rule,
 the parse neither reads a Document nor is in the missing-token mode, and the rule is not the start rule
 of a stream parse, whose only call is the top call of the stream.`})
+	m.AddOp(&code.Op{Name: "rule.docThreshold", Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool},
+		Contract: `Reports whether the parse keeps threshold entries of the rule beside the memo of its
+Document: the parse reads a Document, which memoizes the rule, and is not in the missing-token mode, and
+the rule is a threshold rule whose key holds a variable of type string.`})
 	m.AddOp(&code.Op{Name: "thr.enter", Component: Thr, Params: []code.Param{code.P("r", code.THandle(Rule)), code.P("start", code.TInt)}, Reads: []string{Rules}, Writes: []string{Thr},
 		Contract: `Begins the evaluation of the threshold rule r from start: the evaluation is not long, except
 for a rule whose every evaluation is stored (the experiment control of the policy), where it is long
@@ -178,6 +182,36 @@ and the parse has not dropped the input at pos since.`})
 	m.AddOp(&code.Op{Name: "thr.mark", Component: Thr, Params: []code.Param{code.P("pos", code.TInt)}, Reads: []string{Thr}, Writes: []string{Thr},
 		Contract: `Marks pos in the start table. The first mark of a parse takes the table into use. A long evaluation marks its start before it stores its entry (memo.store): the storage that a memo takes for a store may depend on the mark of its position, and nothing else of the memo does.`,
 		Requires: `pos >= 0, and the parse holds the input at pos.`})
+	m.AddOp(&code.Op{Name: "thr.docMarked", Component: Thr, Params: []code.Param{code.P("pos", code.TInt)}, Results: []code.Type{code.TBool},
+		Reads: []string{Thr},
+		Contract: `Reports whether the Document parse holds a threshold entry at pos (thr.keepPending). A parse
+that reads no Document holds none this way.`})
+	m.AddOp(&code.Op{Name: "thr.find", Component: Thr, Params: []code.Param{code.P("r", rule), code.P("start", code.TInt), code.P("min", code.TInt)},
+		Results: []code.Type{entry, code.TBool}, Reads: []string{Thr, Rules, Env},
+		Contract: `Looks up the threshold entry of a Document parse for the rule at start, the binding level min
+and the values of the variables that the rule reads: returns the entry last stored for them and true, or
+the null entry and false.`})
+	m.AddOp(&code.Op{Name: "thr.pend", Component: Thr, Params: []code.Param{code.P("e", entry), code.P("n", code.TInt)}, Writes: []string{Thr},
+		Contract: `Leaves the memo entry e, the result of a long evaluation, for thr.keepPending, with the number
+n of entries of recovered errors that the threshold entry takes.`})
+	m.AddOp(&code.Op{Name: "thr.pending", Component: Thr, Results: []code.Type{code.TBool}, Reads: []string{Thr},
+		Contract: `Reports whether thr.pend left an entry that thr.keepPending has not stored since.`})
+	m.AddOp(&code.Op{Name: "thr.taken", Component: Thr, Results: []code.Type{code.TInt}, Reads: []string{Thr},
+		Contract: `Returns the number of entries of recovered errors that the last thr.pend gave.`})
+	m.AddOp(&code.Op{Name: "thr.keepPending", Component: Thr, Params: []code.Param{code.P("r", rule), code.P("start", code.TInt), code.P("min", code.TInt)},
+		Reads: []string{Thr, Rules, Env, Memo}, Writes: []string{Thr},
+		Contract: `Stores a copy of the entry that thr.pend left as the threshold entry of a Document parse for
+the rule at start, the binding level min and the values of the variables that the rule reads, which marks
+start (thr.docMarked). The copy holds what the memo entry holds, whether it was computed in a silent
+context included. It lives until the parse ends, however it ends; no later parse finds it. An entry
+stored there outside a silent context stays when the new one was computed in one.`,
+		Requires: `thr.pending() holds, and the entry was computed for the rule at start and min under the
+values that the variables have.`})
+	m.AddOp(&code.Op{Name: "memo.long", Component: Memo, Params: []code.Param{code.P("e", entry)}, Results: []code.Type{code.TBool}, Reads: []string{Memo},
+		Contract: `Reports whether memo.setLong recorded that the evaluation of entry e was long.`})
+	m.AddOp(&code.Op{Name: "memo.setLong", Component: Memo, Params: []code.Param{code.P("e", entry), code.P("long", code.TBool)}, Writes: []string{Memo},
+		Contract: `Records with entry e whether its evaluation was long (thr.long). memo.splice changes nothing
+of it.`})
 	m.AddOp(&code.Op{Name: "rule.id", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},
 		Contract: `Returns the rule's index, the rule of its memo keys.`})
 	m.AddOp(&code.Op{Name: "rule.slots", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},

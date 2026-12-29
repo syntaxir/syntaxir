@@ -208,11 +208,11 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 		b.Do(rec+".setF", st, L("f"))
 	}
 	// reach is the test of the threshold policy where an operand or the application of an operator
-	// part ends (thr.reach), in a parse that keeps threshold entries of r. The functions of a static
+	// part ends (thr.reach), in a parse that keeps threshold entries of r, a Document parse included. The functions of a static
 	// rule that is no threshold rule leave it out.
 	reach := func(b *Builder) {
 		if s == nil || s.Threshold {
-			b.If(C("rule.threshold", r), func(b *Builder) { b.Do("thr.reach", Int(1)) })
+			b.If(Bin("||", C("rule.threshold", r), C("rule.docThreshold", r)), func(b *Builder) { b.Do("thr.reach", Int(1)) })
 		}
 	}
 	// apply moves the parse to the end of the match a, with its environment and its recovered
