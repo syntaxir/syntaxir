@@ -2843,12 +2843,22 @@ interface StrideRecord {
   examined: number;
 }
 
+// ScanOpen refers to the parser while its parse is in progress, for the lists of scan sites that the
+// parse has not read (viewChildren).
+interface ScanOpen {
+  parser: Parser | null;
+}
+
 // viewChildren makes the child list of the list node n the elements of a from index i on, which the
 // lists of the walks of a run of a scan site share: the node reads them from the shared array when
 // its children are first read, and holds its own array from then on. So a walk that takes a stride
-// record makes its list in constant time, and a list is copied once, if it is read at all. A read
-// during the parse counts the array for the memory limit (Parser.scanPublished).
-function viewChildren(p: Parser, n: Node, a: (Node | null)[], i: number): void {
+// record makes its list in constant time, and a list is copied once, if it is read at all. A node
+// that was frozen or sealed before the first read cannot hold the array, so the accessor keeps it. A
+// read during the parse counts the array for the memory limit (Parser.scanPublished): the accessor
+// reaches the parser through open, which the end of the parse clears, so a list that is never read
+// does not keep the parser.
+function viewChildren(open: ScanOpen, n: Node, a: (Node | null)[], i: number): void {
+  let kept: readonly (Node | null)[] | null = null;
   const own = (kids: readonly (Node | null)[]): void => {
     Object.defineProperty(n, "children", { value: kids, writable: true, enumerable: true, configurable: true });
   };
@@ -2856,9 +2866,11 @@ function viewChildren(p: Parser, n: Node, a: (Node | null)[], i: number): void {
     enumerable: true,
     configurable: true,
     get(): readonly (Node | null)[] {
+      if (kept !== null) return kept;
       const kids = a.slice(i);
-      p.scanPublished(kids.length);
-      own(kids);
+      open.parser?.scanPublished(kids.length);
+      if (Object.isSealed(n)) kept = kids;
+      else own(kids);
       return kids;
     },
     set: own,
@@ -3648,9 +3660,9 @@ export class Parser {
   scanHitExamined = 0;
   scanLo = 0;
   scanCross: number[] = [];
-  // scanOpen tells that the parse is in progress: a list of a scan site that is first read after it
+  // scanOpen names this parser until its parse ends: a list of a scan site that is first read after it
   // counts no memory.
-  scanOpen = true;
+  readonly scanOpen: ScanOpen = { parser: this };
 
   readonly control: BudgetControl | null;
   // memControl is the control when it sets a finite memory limit, and null otherwise: the memory counters
@@ -3696,7 +3708,7 @@ export class Parser {
 
   // endUnits makes the check at the end of a parse, which counts the syntax error it builds if failed.
   endUnits(failed: boolean): void {
-    this.scanOpen = false;
+    this.scanOpen.parser = null;
     const c = this.control;
     if (c === null) return;
     if (failed) this.units++;
@@ -4504,8 +4516,8 @@ export class Parser {
   // alone, and every walk that starts inside one run of the class ends where the run ends. A stride
   // position is a multiple of SCAN_STRIDE, and the crossings of a walk are its position after its
   // first SCAN_HOT_SPAN characters and, after that, the first character boundary that it reaches at
-  // or past each stride position. A walk of
-  // a hot site looks up the record of each crossing it reaches (scanReach): a record holds the rest
+  // or past each stride position. A walk of a hot site looks up the record of each crossing it
+  // reaches (scanReach): a record holds the rest
   // of a walk from the crossing, so the walk moves to the recorded end and adds the recorded count
   // to its own, and its next iteration fails there as it did when the record was made. When the walk
   // ends it records each crossing that it passed without a record (scanStore). A site turns hot,
@@ -4554,8 +4566,9 @@ export class Parser {
   // walk over characters of several position units reaches after its first due, and between
   // crossings it changes nothing; at SCAN_HOT_SPAN characters it notes whether the site is hot, and
   // the walk of a site that is not hot is not called again, while that of a hot site is at its first
-  // crossing; at a crossing of the walk of a hot site it looks up the record (scanCrossing). It counts no units: the lookups, the records and the
-  // characters that a record skips are no event of the parse.
+  // crossing; at a crossing of the walk of a hot site it looks up the record (scanCrossing). It counts
+  // no units: the lookups, the records and the characters that a record skips are no event of the
+  // parse.
   scanReach(site: number, _start: number, count: number): number {
     if (count < SCAN_HOT_SPAN) {
       this.scanDue = this.pos + SCAN_HOT_SPAN - count;
@@ -4660,9 +4673,9 @@ export class Parser {
   }
 
   // scanPublished counts the array of n elements that a list of a scan site made of the shared
-  // elements of its run when it was first read (viewChildren), if the parse is in progress.
+  // elements of its run when it was first read during the parse (viewChildren).
   scanPublished(n: number): void {
-    if (this.scanOpen) this.allocValue(arrayBytes(n));
+    this.allocValue(arrayBytes(n));
   }
 
   // scanEnd ends a walk of the scan site that began at start, matched count characters (at least
@@ -4724,7 +4737,7 @@ export class Parser {
     const i = this.scanLo;
     if (i === 0) return this.scanNode(start, a);
     const node = this.scanNode(start, noNodes as (Node | null)[]);
-    viewChildren(this, node, a, i);
+    viewChildren(this.scanOpen, node, a, i);
     this.allocValue(viewBytes());
     return node;
   }

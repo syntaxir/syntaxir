@@ -249,10 +249,6 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 	case prim.OpScanEnd:
 		a := args()
 		p.write(fmt.Sprintf("p.scanEnd(%d, %s, %s);\n", c.Imm.(prim.Site), a[0], a[1]))
-	case prim.OpScanKids:
-		// A walk that builds a value and fails its minimum ends as its list ends it, without the list.
-		a := args()
-		p.write(fmt.Sprintf("p.scanList(%d, %s, %s, %s);\n", c.Imm.(prim.Site), a[0], a[1], a[2]))
 	case prim.OpResumeBegin:
 		p.write(fmt.Sprintf("p.resumeBegin(%s);\n", args()[0]))
 	case prim.OpResumeEnd:
@@ -298,7 +294,7 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return "p.pos + SCAN_HOT_SPAN"
 	case prim.OpScanReach, prim.OpScanAhead, prim.OpScanKids:
 		// scanReach and scanAhead have two results, which scanReach prints, and the elements of a walk
-		// are printed with the list node that takes them (OpNewBranchNode) or as a statement (stmtOp).
+		// are printed with the list node that takes them (OpNewBranchNode).
 		panic("tsgen: " + c.Callee + " is printed with the statement that takes its results")
 	case prim.OpResumeOn:
 		return "p.resumeOn()"

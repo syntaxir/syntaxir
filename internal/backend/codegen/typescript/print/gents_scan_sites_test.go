@@ -82,7 +82,7 @@ func TestScanSitesTSLinear(t *testing.T) {
 			t.Errorf("input %q: records change the result\n got  %s\n want %s", results[i], got[i], plain[i])
 		}
 	}
-	_, shifted := tsSkipRunSpends(t, node, sources, inputs, results, [][2]string{{"      const need = own + n;\n", "      const need = own + n - 1;\n"}})
+	_, shifted := tsSkipRunSpends(t, node, sources, inputs, results, [][2]string{{"    return a.length - need;\n", "    return a.length - need + 1;\n"}})
 	differ := false
 	for i := range got {
 		differ = differ || got[i] != shifted[i]
@@ -181,8 +181,8 @@ func TestStrideRecordsTSLinearMemory(t *testing.T) {
 		t.Errorf("memory %v grows faster than linearly", spends[0])
 	}
 	copied, _ := tsLimitSpends(t, node, sources, inputs, []string{}, [][2]string{{
-		"      viewChildren(this, node, a, i);\n",
-		"      node.children = a.slice(i);\n      this.allocValue(arrayBytes(a.length - i));\n",
+		"    viewChildren(this.scanOpen, node, a, i);\n",
+		"    node.children = a.slice(i);\n    this.allocValue(arrayBytes(a.length - i));\n",
 	}}, "parseWithOptions", "memory")
 	t.Logf("least memory limits of lists that copy their elements: %v", copied)
 	// The copies come on top of the memory of the parse with views, which is linear.
@@ -197,6 +197,37 @@ func TestStrideRecordsTSLinearMemory(t *testing.T) {
 		t.Errorf("the memory %v that the copies add is not quadratic", extra)
 	}
 }
+
+// TestScanSitesTSFrozenLists checks that the list of a walk that took a stride record, which shares the
+// elements of its run until it is first read, can be frozen or sealed before that read in a generated
+// TypeScript parser: each read gives the same elements, in one array.
+func TestScanSitesTSFrozenLists(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated TypeScript")
+	}
+	runTypedTSFixture(t, codegentest.ScanThroughBelowMinimum, scanFrozenConsumer, common.GenOptions{Start: "main"}, "")
+}
+
+const scanFrozenConsumer = `import * as p from "./parser.ts";
+function check(ok: boolean, what: string): void { if (!ok) throw new Error(what); }
+const text = "x".repeat(33) + "w";
+const list = (): p.Node => {
+  const r = p.parseWithOptions(text, {});
+  check(r.error === null && r.node !== null, "the input parses");
+  return r.node!;
+};
+check(typeof Object.getOwnPropertyDescriptor(list(), "children")?.get === "function", "the list shares the elements of the run");
+const want = JSON.stringify(list().children);
+check(list().children.length === 33, "the list has an element for each character");
+for (const [name, close] of [["frozen", Object.freeze], ["sealed", Object.seal], ["open", (n: p.Node): p.Node => n]] as [string, (n: p.Node) => p.Node][]) {
+  const n = list();
+  close(n);
+  const kids = n.children;
+  check(JSON.stringify(kids) === want, "a " + name + " list has the elements");
+  check(n.children === kids, "a " + name + " list gives one array");
+}
+`
 
 // TestTriviaGuardReadsTSLinear is TestTriviaGuardReadsGeneratedLinear for generated TypeScript parsers:
 // a parse whose reads of characters count units spends a budget linear in the input, and one whose
