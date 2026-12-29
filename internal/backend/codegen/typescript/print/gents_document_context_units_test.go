@@ -111,6 +111,7 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 		{"run", longNumbersGrammar + "\nrule num = digit+\nrule digit = [0-9]", longNumbersText, longNumbersEdits},
 		{"by value m1", codegentest.GrowthCompareWitnesses[0].Grammar, codegentest.GrowthCompareWitnesses[0].Text, codegentest.GrowthCompareWitnesses[0].Edits},
 		{"by value m2", codegentest.GrowthCompareWitnesses[1].Grammar, codegentest.GrowthCompareWitnesses[1].Text, codegentest.GrowthCompareWitnesses[1].Edits},
+		{"by value m3", codegentest.GrowthCompareWitnesses[2].Grammar, codegentest.GrowthCompareWitnesses[2].Text, codegentest.GrowthCompareWitnesses[2].Edits},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			tsDocumentParsesAgree(t, node, c.grammar, c.text, c.edits)
