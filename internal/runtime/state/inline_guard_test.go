@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/testing/childexec"
+	"syntaxir.dev/sxir/internal/testing/inlinetest"
 )
 
 // TestStrictHotHelpersInline keeps the helpers that every parse runs inlinable. They sit at or near
@@ -16,15 +16,9 @@ import (
 // an Operators Rule asks whether it takes the carry (CanTakeCarry, in the iterative VM's step ExprLoop)
 // or takes it (TakeCarry).
 func TestStrictHotHelpersInline(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs the compiler")
-	}
-	out, err := childexec.Command("go", "build", "-gcflags=-m=2", "-o", "/dev/null", ".").CombinedOutput()
-	if err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
+	out := string(inlinetest.Decisions(t, "", "."))
 	for _, name := range []string{"(*Parser).ExprLoop", "(*Parser).CanTakeCarry", "(*Parser).TakeCarry", "(*Parser).NudBegin", "(*Parser).TriviaBegin", "(*Parser).Mark", "(*Parser).SpendN", "(*Parser).NewNode", "(*Parser).Nodes", "(*Parser).fields", "(*MemoTable).Alloc", "(*firstCalls).markSeen", "(*Parser).RecSince", "(*core).RecAdd", "(*Parser).PushRecovered"} {
-		if !strings.Contains(string(out), "can inline "+name+" with cost") {
+		if !strings.Contains(out, "can inline "+name+" with cost") {
 			t.Errorf("%s is no longer inlinable", name)
 		}
 	}
