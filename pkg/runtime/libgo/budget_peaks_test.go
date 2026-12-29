@@ -66,29 +66,90 @@ func TestTypedStacksCountAtTheirPeak(t *testing.T) {
 	}
 }
 
-// TestTypedFramesCountAtTheirPeak checks that the memory count holds the capture frames of a typed parse
-// at the most of each size that it has held at once: a frame that a rule freed serves the next one of
-// its size, and the room of the arena counts nowhere.
+// TestTypedFramesCountAtTheirPeak checks that the memory count holds the capture frames of a typed parse as
+// a working stack: every frame and slot taken since the calls in progress began, at the most they have been
+// at once, whether FreeFrame ended it or not, and nothing for the room of the chunks.
 func TestTypedFramesCountAtTheirPeak(t *testing.T) {
 	p := &TParser{Parser: &Parser{}}
 	frame := uint64(unsafe.Sizeof(TCaptureFrame{}))
-	for range 3 {
-		a, b, c := p.NewFrame(1), p.NewFrame(1), p.NewFrame(2)
-		p.FreeFrame(c)
-		p.FreeFrame(b)
-		p.FreeFrame(a)
+	call := func() {
+		m := p.FrameTop()
+		f := p.NewFrame(2)
+		for range 3 { // the elements of a repetition: one storage, each counted until the call ends
+			p.FreeFrame(p.NewFrame(1))
+		}
+		p.NewFrame(9) // a line of an Operators Rule, which nothing ends before the call
+		p.NewFrame(1)
+		p.FreeFrame(f) // not the frame taken last: it waits for the call to end
+		if got := p.cframes.n; got != 3 {
+			t.Fatalf("%d frames in use, want 3", got)
+		}
+		p.RewindFrames(m)
 	}
-	if got, want := p.frameBytes(), 3*frame; got != want {
-		t.Fatalf("frames of %d bytes, want those of the three held at once, %d", got, want)
+	want := 6*frame + (2+3+9+1)*anyBytes
+	for i := range 3 {
+		call()
+		if got := p.cframes.bytes(); got != want {
+			t.Fatalf("after %d calls the frames hold %d bytes, want those of one call, %d", i+1, got, want)
+		}
+		if p.cframes.n != 0 || p.cframes.used != 0 {
+			t.Fatalf("after %d calls %d frames of %d bytes are still taken", i+1, p.cframes.n, p.cframes.used)
+		}
 	}
-	if got, want := p.heldBytes(), p.vals.bytes()+3*frame; got != want {
-		t.Fatalf("the parse holds %d bytes, want the slots and the three frames, %d", got, want)
+	if got := p.heldBytes(); got != want {
+		t.Fatalf("the parse holds %d bytes, want the frames and their slots, %d", got, want)
 	}
-	for range tchunk {
-		p.NewFrame(1) // two of them are the freed ones
+}
+
+// TestTypedFrameStorageIsReused checks that a frame given back serves the next one, over chunk boundaries of
+// frames and of slots, with no captures, and that a parser kept for the next parse starts from nothing.
+func TestTypedFrameStorageIsReused(t *testing.T) {
+	if framePoison {
+		t.Skip("the poisoning build reuses no frame")
 	}
-	if got, want := p.frameBytes(), (tchunk+1)*frame; got != want {
-		t.Fatalf("frames of %d bytes over two chunks, want %d", got, want)
+	p := &TParser{Parser: &Parser{}}
+	open := func() (fs []*TCaptureFrame) {
+		for _, n := range []int{1, tslotChunk, 0, 3, tslotChunk + 1, 2} {
+			for range tframeChunk {
+				fs = append(fs, p.slotFrame(n))
+				if n > 0 {
+					fs[len(fs)-1].Vals[0] = n
+				}
+			}
+		}
+		return fs
+	}
+	m := p.FrameTop()
+	first := open()
+	p.RewindFrames(m)
+	chunks := len(p.cframes.slots)
+	again := open()
+	for i, f := range again {
+		if f != first[i] || len(f.Vals) != len(first[i].Vals) {
+			t.Fatalf("frame %d is not the storage of the first call", i)
+		}
+	}
+	if len(p.cframes.slots) != chunks {
+		t.Fatalf("%d chunks of slots, want %d", len(p.cframes.slots), chunks)
+	}
+	for i := len(again) - 1; i >= 0; i-- {
+		p.FreeFrame(again[i])
+	}
+	if p.cframes.n != 0 || p.cframes.chunk != 0 || p.cframes.slot != 0 {
+		t.Fatalf("freed from the last, %d frames at chunk %d, slot %d", p.cframes.n, p.cframes.chunk, p.cframes.slot)
+	}
+	for _, c := range p.cframes.slots {
+		for i, v := range c {
+			if v != nil {
+				t.Fatalf("slot %d of a chunk keeps %v", i, v)
+			}
+		}
+	}
+	open()
+	b := newKeepBudget()
+	p.cframes.reset(&b)
+	if p.cframes.n != 0 || p.cframes.bytes() != 0 {
+		t.Fatalf("after reset %d frames, %d bytes", p.cframes.n, p.cframes.bytes())
 	}
 }
 

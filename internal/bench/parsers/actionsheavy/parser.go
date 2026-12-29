@@ -903,6 +903,7 @@ func i0(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x3, x4 = p.Pos, len(p.KidStack)
 	for {
 		if p.Units > p.UnitsCheck {
@@ -943,8 +944,10 @@ func i0(p *rt.TParser) (any, bool) {
 		v = tr2
 	}
 	p.DropCreated(c.Cbase)
+	p.RewindFrames(frames)
 	return v, true
 fail:
+	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -965,6 +968,7 @@ func i1(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var x5, ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x3, x4 = p.Pos, len(p.KidStack)
 	x5 = p.RunHot(1)
 	if x5 {
@@ -1256,8 +1260,10 @@ func i1(p *rt.TParser) (any, bool) {
 		}
 		v = tr3
 	}
+	p.RewindFrames(frames)
 	return v, true
 fail:
+	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1279,6 +1285,7 @@ func i2(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.NewVals(2)[:0]
 	x5, x7, x6 = p.Pos, len(p.KidStack), 0
@@ -1336,8 +1343,10 @@ func i2(p *rt.TParser) (any, bool) {
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
+	p.RewindFrames(frames)
 	return v, true
 fail:
+	p.RewindFrames(frames)
 	return nil, false
 }
 

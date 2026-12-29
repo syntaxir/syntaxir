@@ -1313,6 +1313,7 @@ func i0(p *rt.TParser) (any, bool) {
 	var x2 []any
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.NewVals(1)[:0]
 	x3 = p.Pos
@@ -1371,8 +1372,10 @@ L5:
 		v = tr2
 	}
 	p.DropCreated(c.Cbase)
+	p.RewindFrames(frames)
 	return v, true
 fail:
+	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1393,6 +1396,7 @@ func i1(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	p.Silent++
 	p.LookBegin(1)
@@ -1469,8 +1473,10 @@ L2:
 		}
 		v = tr3
 	}
+	p.RewindFrames(frames)
 	return v, true
 fail:
+	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -1481,6 +1487,7 @@ func s2(p *rt.TParser) (any, bool) {
 	var ok, x8, x18 bool
 	var ch rune
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
@@ -1722,6 +1729,7 @@ L3:
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[2], v, bv)
+	p.RewindFrames(frames)
 	return v, true
 }
 
@@ -1731,6 +1739,7 @@ func s4(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start = p.Pos
+	frames := p.FrameTop()
 	x1 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 13 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(13, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 13)
@@ -1790,9 +1799,11 @@ L7:
 	goto fail
 L2:
 	v = nil
+	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
+	p.RewindFrames(frames)
 	return nil, false
 }
 
