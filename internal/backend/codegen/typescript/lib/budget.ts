@@ -291,10 +291,12 @@ export class BudgetControl {
     return this.raise(defaultBudget(n));
   }
 
-  // exceeded ends the parse if the count units exceeds the compute limit.
+  // exceeded ends the parse if the count units exceeds the compute limit. The error reports the limit
+  // and the units of the pass that stopped under the default limit, and those of the whole parse under
+  // an explicit one, whose base is 0.
   private exceeded(units: number): void {
     if (this.limit !== 0 && units > this.limit) {
-      throw new Fatal(new ParseInterruptionError("compute-limit", this.limit, units, 0, undefined, this.profile === null ? "" : hotspotOf(this.profile)));
+      throw new Fatal(new ParseInterruptionError("compute-limit", this.limit - this.base, units - this.base, 0, undefined, this.profile === null ? "" : hotspotOf(this.profile)));
     }
   }
 

@@ -438,6 +438,100 @@ for (const input of INPUTS) {
 	}
 }
 
+// tsPassLimitScript runs the parse RUN of an input whose recovery pass exceeds any limit here: strict-only
+// and without a limit, then under the default compute limit and under an explicit one past the units of
+// the strict pass. It prints the units of the strict pass, the default of a pass over the input, the
+// explicit limit, and for each of the two stops the limit and the units of its error and the units of
+// the report.
+const tsPassLimitScript = `import * as p from "./parser.ts";
+const input = "!" + "a".repeat(10000);
+const run = (options: any): Error | null => { RUN };
+const strict = { units: 0 };
+run({ withoutRecovery: true, limits: { compute: p.Unlimited }, computeReport: strict });
+const explicit = strict.units + (1 << 20);
+const out = [strict.units, Math.max(1 << 20, 1024 * input.length), explicit];
+for (const compute of [0, explicit]) {
+  const report = { units: 0 };
+  const e = run({ limits: { compute }, computeReport: report });
+  if (!(e instanceof p.ParseInterruptionError) || e.kind !== "compute-limit") throw new Error("compute " + compute + ": " + e);
+  out.push(e.limit, e.used, report.units);
+}
+console.log(...out);
+`
+
+// TestGeneratedTSRecoveryPassStopUnits checks what a compute stop in the recovery pass reports, for a
+// parse, a recognition, a Document and a stream: under the default limit, which caps each pass on its
+// own, the default and the units of the recovery pass, and under an explicit limit, which caps the sum
+// of the passes, that limit and the units of both. The mutant whose error counts the strict pass under
+// the default limit is caught.
+func TestGeneratedTSRecoveryPassStopUnits(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	// The strict pass fails at the first character. The recovery pass skips it and runs, at every
+	// character after it, a lookahead that reads up to 2000 characters.
+	rules := "rule c = (!(" + strings.Repeat(`"a" `, 2000) + "\"b\") [a-z]) #recover(skip=\"!\")\n"
+	const parse = `return p.parseWithOptions(input, options).error;`
+	const recognize = `return p.recognizeWithOptions(input, options);`
+	const document = `const { withoutRecovery, ...rest } = options;
+  const { document: d, error } = p.createDocument(input, { withoutRecovery });
+  if (d === null) throw error;
+  return d.parse(rest).error;`
+	const stream = `const { stream: s, error } = p.createStream(options);
+  if (s === null) throw error;
+  return s.feed(new TextEncoder().encode(input), true).error;`
+	for _, c := range []struct {
+		name, main, run string
+		opts            common.GenOptions
+		generate        func(*ast.Grammar, common.GenOptions) ([]byte, error)
+	}{
+		{"parse", "rule main = c* $$\n", parse, common.GenOptions{Start: "main"}, codegentest.GenerateTSBundle},
+		{"parse, input counted", "rule main = c* $$\n", parse, common.GenOptions{Start: "main", NoOpt: []string{"ts-settled-limit"}}, codegentest.GenerateTSBundle},
+		{"recognize", "rule main = c* $$\n", recognize, common.GenOptions{Start: "main", Recognize: true}, codegentest.GenerateTSBundle},
+		{"document", "rule main = c* $$\n", document, common.GenOptions{Start: "main", Document: true}, codegentest.GenerateTSBundle},
+		{"stream", "rule main = c* #stream $$\n", stream, common.GenOptions{Start: "main"}, codegentest.GenerateTSStreamBundle},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			type stop struct{ limit, used, units uint64 }
+			run := func(mutate func(string) string) (strict, one, explicit uint64, byDefault, byExplicit stop) {
+				script := strings.Replace(tsPassLimitScript, "RUN", c.run, 1)
+				out := codegentest.RunTSGrammarScriptBundle(t, mustParse(c.main+rules), script, c.opts, func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
+					code, err := c.generate(g, o)
+					if err != nil || mutate == nil {
+						return code, err
+					}
+					return []byte(mutate(string(code))), nil
+				})
+				d, e := &byDefault, &byExplicit
+				if _, err := fmt.Sscan(out, &strict, &one, &explicit, &d.limit, &d.used, &d.units, &e.limit, &e.used, &e.units); err != nil {
+					t.Fatalf("%q: %v", out, err)
+				}
+				return
+			}
+			strict, one, explicit, d, e := run(nil)
+			if strict == 0 {
+				t.Fatal("the strict pass counts no units")
+			}
+			// The default of a stream is that of the input demanded before the stop.
+			if d.limit != one && (c.name != "stream" || d.limit < 1<<20 || d.limit > one) {
+				t.Errorf("default limit: the error reports the limit %d, want %d", d.limit, one)
+			}
+			if d.used <= d.limit || d.used != d.units-strict {
+				t.Errorf("default limit %d: the error reports %d units, want the %d of the recovery pass", d.limit, d.used, d.units-strict)
+			}
+			if e.limit != explicit || e.used <= e.limit || e.used != e.units {
+				t.Errorf("explicit limit %d: the error reports the limit %d and %d units, want the %d of both passes", explicit, e.limit, e.used, e.units)
+			}
+			sum := replaceOnce(`"compute-limit", this.limit - this.base, units - this.base, 0`, `"compute-limit", this.limit, units, 0`)
+			if strict, _, _, d, _ := run(sum); d.used == d.units-strict {
+				t.Errorf("the mutant that reports the sum under the default limit is not caught: %+v", d)
+			}
+		})
+	}
+}
+
 // TestGeneratedTSDocumentRecoveryMemoRules checks how a Document keeps its two memos when a parse
 // does not keep both. A recovery pass that stops at the missing-token limit clears the recovery memo
 // and keeps the strict memo, so that the next parse of the same text reuses the strict pass's
