@@ -367,8 +367,8 @@ sites, in every kind of parse they run, and the generated parsers:
   the records of run sites as the engine does, with the same threshold, keys
   and records, in a batch parse, a typed parse (Go), a stream (Go), whose
   records are dropped as above, and a Document, which resumes repetitions as
-  the engine's Document does: a walk that resumes its run is no walk of the
-  run site, and every other walk walks as in a fresh parse. The lemmas hold of them
+  the engine's Document does: a walk at which it may resume a run is no walk of
+  the run site, and every other walk walks as in a fresh parse. The lemmas hold of them
   as of the engine: they rest on what a walk records and reuses, which the
   generated runtimes do as the engine's walk operations do.
 
