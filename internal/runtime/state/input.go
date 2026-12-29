@@ -500,6 +500,11 @@ func (in *Input) Fill(n int) bool {
 	if in.MaxInput > 0 && n > in.MaxInput && in.Loaded() > in.MaxInput {
 		// The outcome does not depend on how the reader chunks the stream: the parser needed
 		// the unit at MaxInput and the stream holds it. Loaded is at least n unless the stream ended.
+		// The check before the demand that ends the parse observes the context and the memory count;
+		// each charge has compared the counter with the compute limit.
+		if BudgetControlsEnabled {
+			in.Control.Check()
+		}
 		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitInput, Limit: uint64(in.MaxInput), Requested: uint64(min(n, in.Loaded()))}})
 	}
 	return ok
