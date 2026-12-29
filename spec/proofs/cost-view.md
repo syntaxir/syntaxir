@@ -830,7 +830,7 @@ $G$ on its text at the same states, less those inside the calls that the memo or
 a carried entry answers and the iterations that a repetition reuses from a
 recorded run. So outside $D$ the keyed evaluation, growth run or start of $P$
 with a key makes the steps of the one of $G^\circ$ with that
-key, by (F1) and (A1), with six differences, none of which adds cost:
+key, by (F1) and (A1), with seven differences, none of which adds cost:
 a call of a rule that both memoize, outside every context of growths, can be
 answered in one and evaluated in the
 other, and costs the same either way; a call or a step in a context of growths
@@ -843,9 +843,13 @@ where the walk of $G^\circ$ evaluates, since the sites of a Document keep record
 from the start of the parse, which puts one take in place of the rest of its
 iterations, and the [Scope](#scope) counts the walk without its records, so as
 evaluating that rest, while the units of the take are at most those of the rest
-([Compute Units](../runtime/parsing.md#compute-units)); and the body of a
-memoized call in a lookahead is evaluated as outside it, which by (A1) makes the
-same steps and records expectations besides, which the cost does not count. So
+([Compute Units](../runtime/parsing.md#compute-units)); a call of the twin of a
+[merged rule](../runtime/parsing.md#evaluations-of-rules) evaluates the rule,
+which makes the steps of the twin, so its key stands for that of the twin too;
+and the body of a memoized call in a lookahead is evaluated as outside it, which
+by (A1) makes the same steps and records expectations besides, which the cost
+does not count.
+So
 the own cost in $P$
 outside $D$ is at most the own cost in $G^\circ$ with the same key, which
 the proof above bounds by $A$ times that of $V^\circ$.

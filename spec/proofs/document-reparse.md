@@ -1,6 +1,6 @@
 # Document Reparse Cost
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
 after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
@@ -9,7 +9,8 @@ a Document parse by a constant times the units of the parse from scratch, under 
 The second is the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), which bounds the cost
 of a parse from scratch. The theorem is conditional. Item 1 of the
 [bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is one
-of its assumptions, and this proof does not show it.
+of its assumptions, and this proof does not show it; the
+[Units of a Document Parse](document-units.md) proof shows a part of it.
 
 ## Setting
 
@@ -40,12 +41,13 @@ These are the only parameters the theorem uses.
 
 Each assumption names the place where it is stated or argued, and what the repository shows of it.
 
-- **A1, item 1 (open).** $U \le U_0$. [Open Parts of Documents](documents.md#open-parts) lists it,
-  and no lemma of the repository's proofs shows it. It is not expected to hold for a grammar in
-  which growths of several leaders of one left-recursion cycle nest, by an
-  [example](documents.md#example-nested-growths) that is argued by hand and not measured, nor for one
-  in which walks with and without values use the records of one run site, by a grammar traced by
-  hand and not measured ([Open Parts of Documents](documents.md#open-parts)).
+- **A1, item 1 (proved in part).** $U \le U_0$. The [Units of a Document
+  Parse](document-units.md#theorem-1-without-left-recursion) proof shows it for a text whose parse
+  reaches no rule on a left-recursion cycle, in a parse in which no memory limit drops entries, and
+  without two kinds of units: the entries of recovered errors that a store takes and the comparisons
+  of key strings in lookups. It is not expected to hold for a grammar with a left-recursion cycle,
+  by an [example](documents.md#example-nested-growths) with nested growths that is argued by hand
+  and not measured ([Open Parts of Documents](documents.md#open-parts)).
 - **A2, the premises of Linear Cost (outlined, with premises that no implementation meets).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
@@ -264,9 +266,9 @@ counterexample shows that A5 does not hold without A2.
 ## What the Proof Does Not Show
 
 - **Item 1.** $U \le U_0$ is A1. Without it the corollary's base $U_0$ is not an upper bound on the
-  units that $P$ counts, so the theorem does not follow. Proving A1 is the open part of the cost of a
-  Document parse, which [Open Parts of Documents](documents.md#open-parts) describes, with an
-  example of nested growths and one of the records of walks on which A1 is expected to fail.
+  units that $P$ counts, so the theorem does not follow. Where A1 is not proved, which
+  [Open Parts of Documents](documents.md#open-parts) describes, it is the open part of the cost of a
+  Document parse; on the example of nested growths there it is expected to fail.
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting

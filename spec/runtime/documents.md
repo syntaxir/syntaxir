@@ -739,24 +739,32 @@ Then, for a constant c:
    most what the parse from scratch counts for the same rest, also where the
    iterations of a keyed site advance only by the records of the sites inside it;
    and resuming a run counts nothing.
-   This is argued and checked by the tests on random edits, not proved: which
-   calls a parse evaluates also depends on the state of that parse, the memo
-   entries that it stores, the evaluations of a key that it keeps and the
-   records of its run sites and scan sites, which it keeps from the start of
-   the parse ([Run Sites](parsing.md#run-sites)), and that state differs
-   between P and the parse from scratch. The item is not expected to hold for
-   a grammar in which growths of several leaders of one left-recursion cycle
-   nest: an entry records the leaders of the growths in which its call was
-   made and not those that its evaluation called, so P can evaluate a call
-   again in a growth where an entry answers the parse from scratch. An
-   [example](../proofs/documents.md#example-nested-growths), argued by hand
-   and not measured, gives nearly three times U₀ with two leaders, and more
-   with more. Walks with and without values that use the records of one run
-   site are no such case, since in P the calls of merged rules leave each site
-   one kind of walk ([Reuse Model](#reuse-model)). Without that rule a
-   [grammar](../proofs/linear-cost.md#lemma-12-document-units) traced by hand,
-   and not measured, would scan a long literal 34 times in a segment of the text
-   where the parse from scratch scans it 19 times.
+   This is
+   [proved](../proofs/document-units.md#theorem-1-without-left-recursion) for a
+   text whose parse reaches no rule on a left-recursion cycle, in a parse
+   without missing-token insertion in which no memory limit drops entries, and
+   without two kinds of units that the proof leaves out: the entries of
+   recovered errors that storing a result takes and the comparisons of key
+   strings in lookups. Beyond that it is argued, not proved, and the tests check
+   it on random edits: which calls a parse evaluates also depends on the state
+   of that parse, the memo entries that it stores, the evaluations of a key that
+   it keeps and the records of its run sites and scan sites, and that state
+   differs between P and the parse from scratch. The item is not expected to
+   hold for a grammar with a left-recursion cycle: an entry records the leaders
+   of the growths in which its call was made and not those that its evaluation
+   called, so P can evaluate a call again in a growth where an entry answers the
+   parse from scratch. An
+   [example](../proofs/documents.md#example-nested-growths) with nested growths,
+   argued by hand and not measured, gives nearly three times U₀ with two
+   leaders, and more leaders give more. The records of walks are no such case,
+   by two rules of the [Reuse Model](#reuse-model): the calls of merged rules
+   leave each run site one kind of walk, and a repetition of a scan site that
+   resumes iterations and falls short of its minimum records its own start.
+   Without them P could count more, by one grammar [without the
+   first](../proofs/document-units.md#without-r8-records-with-values) and one
+   [without the
+   second](../proofs/document-units.md#without-r9-a-walk-that-falls-short), both
+   traced by hand and not measured.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost
