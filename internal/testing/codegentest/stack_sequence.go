@@ -13,6 +13,9 @@ type StackSequenceCase struct {
 	Shallow, Deep StackSide
 	// Stacks are the names of the stacks, as the engine names their high-water marks.
 	Stacks []string
+	// ShallowPeaks and DeepPeaks hold the most elements that one call of each side holds at once in each of
+	// Stacks, as the grammar of the side gives it.
+	ShallowPeaks, DeepPeaks map[string]int
 	// MissingTokens reports that the parses insert missing tokens, which they need to succeed.
 	MissingTokens bool
 }
@@ -35,34 +38,53 @@ func StackSequenceCases() []StackSequenceCase {
 	}
 	return []StackSequenceCase{
 		{
-			Name:    "saved frames and trail",
-			Shallow: sequenceOperators("postfix \".\" f:[a-z]", "1.a;"),
-			Deep:    sequenceOperators("postfix \":\" a:[a-z] b:[a-z] c:[a-z] d:[a-z] f:[a-z] g:[a-z] h:[a-z] i:[a-z]", "1:abcdefgh;"),
-			Stacks:  []string{"saved", "trail"},
+			// A line saves a frame and records an undo for each of its captures, one in the shallow grammar and
+			// eight in the deep one.
+			Name:         "saved frames and trail",
+			Shallow:      sequenceOperators("postfix \".\" f:[a-z]", "1.a;"),
+			Deep:         sequenceOperators("postfix \":\" a:[a-z] b:[a-z] c:[a-z] d:[a-z] f:[a-z] g:[a-z] h:[a-z] i:[a-z]", "1:abcdefgh;"),
+			Stacks:       []string{"saved", "trail"},
+			ShallowPeaks: map[string]int{"saved": 1, "trail": 1},
+			DeepPeaks:    map[string]int{"saved": 8, "trail": 8},
 		},
 		{
-			Name:    "growths and context tables",
-			Shallow: sequenceSide(nested, "1+1;"),
-			Deep:    sequenceSide(nested, "((1+1)+1)+1;"),
-			Stacks:  []string{"gamma", "ctxs"},
+			// A left recursion grows with a context table for each parenthesis that it is inside, counting the
+			// one of the call itself: one in 1+1 and three in ((1+1)+1)+1.
+			Name:         "growths and context tables",
+			Shallow:      sequenceSide(nested, "1+1;"),
+			Deep:         sequenceSide(nested, "((1+1)+1)+1;"),
+			Stacks:       []string{"gamma", "ctxs"},
+			ShallowPeaks: map[string]int{"gamma": 1, "ctxs": 1},
+			DeepPeaks:    map[string]int{"gamma": 3, "ctxs": 3},
 		},
 		{
-			Name:    "dependencies of lookaheads",
-			Shallow: sequenceSide(lookaheads+"rule la = e\n", "1+1;"),
-			Deep:    sequenceSide(lookaheads+"rule la = &(lb) e \"?\" / e\nrule lb = &(e) e\n", "1+1;"),
-			Stacks:  []string{"frames", "deps", "looks", "obsGuard"},
+			// The deep grammar nests three lookaheads, la, lb and that in lb, and the shallow one has la alone:
+			// each is a lookahead and a guard, with a frame of dependencies for each rule that it enters and one
+			// around them, and one dependency more than frames.
+			Name:         "dependencies of lookaheads",
+			Shallow:      sequenceSide(lookaheads+"rule la = e\n", "1+1;"),
+			Deep:         sequenceSide(lookaheads+"rule la = &(lb) e \"?\" / e\nrule lb = &(e) e\n", "1+1;"),
+			Stacks:       []string{"frames", "deps", "looks", "obsGuard"},
+			ShallowPeaks: map[string]int{"frames": 2, "deps": 3, "looks": 1, "obsGuard": 1},
+			DeepPeaks:    map[string]int{"frames": 4, "deps": 5, "looks": 3, "obsGuard": 3},
 		},
 		{
-			Name:    "structs that an action makes",
-			Shallow: structs("Pair{A: Num{V: $d}, B: Num{V: $d}}", "1;"),
-			Deep:    structs("Tri{A: Pair{A: Num{V: $d}, B: Num{V: $d}}, B: Num{V: $d}}", "1;"),
-			Stacks:  []string{"created"},
+			// The action makes a Pair and two Num, three structs, or a Tri, a Pair and three Num, five.
+			Name:         "structs that an action makes",
+			Shallow:      structs("Pair{A: Num{V: $d}, B: Num{V: $d}}", "1;"),
+			Deep:         structs("Tri{A: Pair{A: Num{V: $d}, B: Num{V: $d}}, B: Num{V: $d}}", "1;"),
+			Stacks:       []string{"created"},
+			ShallowPeaks: map[string]int{"created": 3},
+			DeepPeaks:    map[string]int{"created": 5},
 		},
 		{
+			// A call inserts each token that its text leaves out, one or three, and records an error for each.
 			Name:          "insertion path and recovered errors",
 			Shallow:       sequenceSide("rule u = (\"a\" \"x\" #missing \"!\") \";\" / \"a\" \";\"\n", "a;"),
 			Deep:          sequenceSide("rule u = (\"a\" \"x\" #missing \"y\" #missing \"z\" #missing \"!\") \";\" / \"a\" \";\"\n", "a;"),
 			Stacks:        []string{"path", "recovered"},
+			ShallowPeaks:  map[string]int{"path": 1, "recovered": 1},
+			DeepPeaks:     map[string]int{"path": 3, "recovered": 3},
 			MissingTokens: true,
 		},
 	}
@@ -80,13 +102,16 @@ const (
 // StackSameCases returns the cases without a deeper side: any number of calls of Shallow that follow one
 // another hold what one does.
 func StackSameCases() []StackSequenceCase {
-	side := func(name, grammar, unit string, stacks ...string) StackSequenceCase {
-		return StackSequenceCase{Name: name, Shallow: StackSide{grammar, unit}, Stacks: stacks}
+	side := func(name, grammar, unit string, peaks map[string]int, stacks ...string) StackSequenceCase {
+		return StackSequenceCase{Name: name, Shallow: StackSide{grammar, unit}, Stacks: stacks, ShallowPeaks: peaks}
 	}
 	return []StackSequenceCase{
-		side("trail", stackInfix, "1+1+1;", "trail"),
-		side("expectations and growths", stackRecursion, "1+1-1;", "exp", "gamma"),
-		side("recovered", stackRecovery, "ax;", "recovered"),
+		// The infix operator is one capture deep in the trail.
+		side("trail", stackInfix, "1+1+1;", map[string]int{"trail": 1}, "trail"),
+		// The two operators that may follow are expected at one position, inside one growth.
+		side("expectations and growths", stackRecursion, "1+1-1;", map[string]int{"exp": 2, "gamma": 1}, "exp", "gamma"),
+		// The one error that r recovers.
+		side("recovered", stackRecovery, "ax;", map[string]int{"recovered": 1}, "recovered"),
 	}
 }
 

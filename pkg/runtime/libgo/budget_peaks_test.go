@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"reflect"
 	"testing"
 	"unsafe"
 
@@ -177,5 +178,60 @@ func TestWalksCountAtTheirPeak(t *testing.T) {
 	p.SkipKids()
 	if got, want := p.noteWalks(), most*anyBytes; got != want {
 		t.Fatalf("the walks count %d bytes after they ended, want their peak, %d", got, want)
+	}
+}
+
+// TestEveryPeakReachesTheByteCount checks that the high-water mark of each working stack of stackPeaks adds
+// the size of one element to the memory count for each element it holds, in a node parser and in a typed one.
+func TestEveryPeakReachesTheByteCount(t *testing.T) {
+	// The size of an element in the count of a node parser and in the count that a typed parser adds, 0 for a
+	// stack that the parser does not have.
+	elements := []struct {
+		name        string
+		mark        func(k *stackPeaks) *int
+		node, typed uint64
+	}{
+		{"kids", func(k *stackPeaks) *int { return &k.kids }, ptrBytes, anyBytes},
+		{"saved", func(k *stackPeaks) *int { return &k.saved }, ptrBytes, anyBytes},
+		{"created", func(k *stackPeaks) *int { return &k.created }, ptrBytes, uint64(unsafe.Sizeof(TVal(nil)))},
+		{"recovered", func(k *stackPeaks) *int { return &k.recovered }, recEntryBytes, 0},
+		{"trail", func(k *stackPeaks) *int { return &k.trail }, uint64(unsafe.Sizeof(undo{})), uint64(unsafe.Sizeof(tundo{}))},
+		{"exp", func(k *stackPeaks) *int { return &k.exp }, expIDBytes, 0},
+		{"gamma", func(k *stackPeaks) *int { return &k.gamma }, uint64(unsafe.Sizeof(growRec{})), 0},
+		{"seedReadLog", func(k *stackPeaks) *int { return &k.seedReadLog }, 0, 0},
+		{"frames", func(k *stackPeaks) *int { return &k.frames }, uint64(unsafe.Sizeof(depFrame{})), 0},
+		{"deps", func(k *stackPeaks) *int { return &k.deps }, uint64(unsafe.Sizeof(dep{})), 0},
+		{"looks", func(k *stackPeaks) *int { return &k.looks }, uint64(unsafe.Sizeof(lookRec{})), 0},
+		{"obsGuard", func(k *stackPeaks) *int { return &k.obsGuard }, 4, 0},
+		{"ctxs", func(k *stackPeaks) *int { return &k.ctxs }, ptrBytes, 0},
+		{"keptSeedResults", func(k *stackPeaks) *int { return &k.keptSeedResults }, 0, 0},
+		{"path", func(k *stackPeaks) *int { return &k.path }, missingTokenBytes, 0},
+	}
+	// And the walks, whose mark is in bytes.
+	if n := reflect.TypeFor[stackPeaks]().NumField(); len(elements)+1 != n {
+		t.Fatalf("stackPeaks has %d fields, the test lists %d", n, len(elements)+1)
+	}
+	node := func(set func(k *stackPeaks)) uint64 {
+		p := &Parser{missing: &missingState{}}
+		set(&p.peaks)
+		return p.heldBytes()
+	}
+	typed := func(set func(k *stackPeaks)) uint64 {
+		p := &TParser{Parser: &Parser{}}
+		set(&p.tpeaks)
+		return p.heldBytes()
+	}
+	noNode, noTyped := node(func(*stackPeaks) {}), typed(func(*stackPeaks) {})
+	for _, e := range elements {
+		set := func(k *stackPeaks) { *e.mark(k) = 3 }
+		if got := node(set) - noNode; got != 3*e.node {
+			t.Errorf("3 elements of %s add %d bytes to a node parser, want %d", e.name, got, 3*e.node)
+		}
+		if got := typed(set) - noTyped; got != 3*e.typed {
+			t.Errorf("3 elements of %s add %d bytes to a typed parser, want %d", e.name, got, 3*e.typed)
+		}
+	}
+	if got := node(func(k *stackPeaks) { k.walks = 3 }) - noNode; got != 3 {
+		t.Errorf("3 bytes of walks add %d bytes", got)
 	}
 }
