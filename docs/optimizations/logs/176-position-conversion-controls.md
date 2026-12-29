@@ -2,8 +2,8 @@
 
 - **Status**: Adopted
 - **Date**: 2026-12-04
-- **Mechanisms**: [R200](../mechanisms/R200-ascii-prefix-positions.md), [R210](../mechanisms/R210-position-index-build-ahead.md), [R220](../mechanisms/R220-position-cursor.md)
-- **Reference controls**: `sxir_reference_ascii_positions`, `sxir_reference_index_ahead`, `sxir_reference_position_cursor`
+- **Mechanisms**: [R200](../mechanisms/R200-ascii-prefix-positions.md), R210 (retired, [Follow-Up](#follow-up)), [R220](../mechanisms/R220-position-cursor.md)
+- **Reference controls**: `sxir_reference_ascii_positions`, `sxir_reference_position_cursor`, and `sxir_reference_index_ahead` until R210 was retired
 
 ## Problem and Mechanism
 
@@ -34,7 +34,7 @@ of the parser can select them at no cost on the default path; each has a referen
 
 ```sh
 go test -run 'TestPosIndex|TestLeadBytes' ./pkg/runtime/libgo
-hack/test-reference-tags.sh sxir_reference_ascii_positions sxir_reference_index_ahead sxir_reference_position_cursor
+hack/test-reference-tags.sh sxir_reference_ascii_positions sxir_reference_position_cursor
 go test -c -o parse.test ./bench   # with -tags of each reference control for its build
 ./parse.test -test.run '^$' -test.bench 'BenchmarkParse/(JSON|JSON_CJK|CSV)/generated_ast$' -test.count 6 -test.benchmem
 ```
@@ -73,3 +73,11 @@ in record 088 and has no control; against the base, the default build parses JSO
 15% faster. Without the cursor CSV is 10% and JSON_CJK 4% slower; JSON is 1.6% faster without it,
 inside the overlap of the two ranges, so the cursor is kept and JSON is the workload to watch when
 the conversions next change. The prefix and the build-ahead each save 1–3%.
+
+## Follow-Up
+
+The numbers above are those of the index that counts characters from a block's start.
+[Design record 100](../../design/records/100-lazy-positions.md) replaces it with one that converts in
+constant time from a count and a mask per block. The new index builds each block when a conversion
+first needs it. It has no build-ahead, so R210 and its reference control are retired. R200 and R220
+keep their controls.

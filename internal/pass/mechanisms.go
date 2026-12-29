@@ -174,8 +174,6 @@ var mechanisms = []Mechanism{
 		Scope: "Document snapshots, when the tag is on", Partial: Engines, Experiment: "sxir_snapshot_position_overlays"},
 	{ID: "R200", Title: "ASCII-Prefix Positions", Page: "R200-ascii-prefix-positions.md",
 		Scope: "Positions of offsets in the ASCII prefix of a code-point input", Partial: GeneratedGo},
-	{ID: "R210", Title: "Position Index Build-Ahead", Page: "R210-position-index-build-ahead.md",
-		Scope: "Building the index of positions of a code-point input", Partial: GeneratedGo},
 	{ID: "R220", Title: "Position Cursor", Page: "R220-position-cursor.md",
 		Scope: "Positions of offsets in the ASCII run after a conversion, or less than a block after the last one in valid UTF-8", Partial: GeneratedGo},
 }
@@ -205,7 +203,6 @@ var referenceControls = []ReferenceControl{
 	{Mechanism: "R030", Tag: "sxir_reference_sparse_memo", Backends: Engines, Witnesses: []string{"many memoized rules"}, Record: 87},
 	{Mechanism: "R060", Tag: "sxir_reference_document_pieces", Backends: Engines, Witnesses: []string{"document moves", "document moves bytes", "document unit before"}, Record: 93},
 	{Mechanism: "R200", Tag: "sxir_reference_ascii_positions", Backends: GeneratedGo, Witnesses: []string{"multibyte positions", "capture frames", "typed text fields"}, Record: 176},
-	{Mechanism: "R210", Tag: "sxir_reference_index_ahead", Backends: GeneratedGo, Witnesses: []string{"multibyte positions"}, Record: 176},
 	{Mechanism: "R220", Tag: "sxir_reference_position_cursor", Backends: GeneratedGo, Witnesses: []string{"multibyte positions", "capture frames"}, Record: 176},
 	{Mechanism: "R230", Tag: "sxir_reference_document_copies", Backends: Engines | On(BackendGoNode), Witnesses: []string{"document moves", "document runs", "document insertion point", "document shared captures", "document moved growth"}, Record: 188},
 	{Mechanism: "R130", Tag: "sxir_snapshot_sharing_reference", Backends: Engines, Witnesses: []string{"document moves", "document pinned", "document lag moved"}, Record: 97},
@@ -230,5 +227,5 @@ var former = []string{
 	"G030", "G040", "G050", "G060", "G080", "G085", "G090", "G100", "G120", "G125", "G140", "G150", "G160",
 	"G170", "G180", "G190", "G200", "G210",
 	"M070", "M110", "M200",
-	"R010", "R020", "R040", "R050", "R090", "R100", "R110", "R120", "R170", "R180",
+	"R010", "R020", "R040", "R050", "R090", "R100", "R110", "R120", "R170", "R180", "R210",
 }

@@ -59,6 +59,6 @@ run ahead of a conversion behind it.
 The parser of the Go library holds the run and reads it before it converts through the index, the
 chunks of a Document or the window of a stream; the position index holds its own cursor.
 
-Related mechanisms: [R200](R200-ascii-prefix-positions.md), [R210](R210-position-index-build-ahead.md).
+Related mechanism: [R200](R200-ascii-prefix-positions.md).
 
 [Optimization Catalog](../README.md)

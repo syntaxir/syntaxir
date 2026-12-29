@@ -109,7 +109,6 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [R230](mechanisms/R230-shifted-document-values.md) | Shifted Document Values | Values that a Document reuses | ✓ | ✓ | ✓ | ✓ | — | — | — | `sxir_reference_document_copies` (reference) |
 | [R160](mechanisms/R160-relative-snapshot-position-overlays.md) | Relative Snapshot Position Overlays | Document snapshots, when the tag is on | Experiment | Experiment | Experiment | — | — | — | — | experiment (off by default): `sxir_snapshot_position_overlays` turns it on |
 | [R200](mechanisms/R200-ascii-prefix-positions.md) | ASCII-Prefix Positions | Positions of offsets in the ASCII prefix of a code-point input | — | — | — | Partial | Partial | Partial | — | `sxir_reference_ascii_positions` (reference) |
-| [R210](mechanisms/R210-position-index-build-ahead.md) | Position Index Build-Ahead | Building the index of positions of a code-point input | — | — | — | Partial | Partial | Partial | — | `sxir_reference_index_ahead` (reference) |
 | [R220](mechanisms/R220-position-cursor.md) | Position Cursor | Positions of offsets in the ASCII run after a conversion, or less than a block after the last one in valid UTF-8 | — | — | — | Partial | Partial | Partial | — | `sxir_reference_position_cursor` (reference) |
 <!-- /generated:index -->
 
@@ -204,7 +203,6 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_sparse_memo` | R030 | closure, recursive VM, iterative VM | [087](logs/087-sparse-deferred-memo-seen-pages.md) |
 | `sxir_reference_document_pieces` | R060 | closure, recursive VM, iterative VM | [093](logs/093-chunked-document-input.md) |
 | `sxir_reference_ascii_positions` | R200 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
-| `sxir_reference_index_ahead` | R210 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
 | `sxir_reference_position_cursor` | R220 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
 | `sxir_reference_document_copies` | R230 | closure, recursive VM, iterative VM, Go Node | [188](logs/188-shifted-document-values.md) |
 | `sxir_snapshot_sharing_reference` | R130 | closure, recursive VM, iterative VM | [097](logs/097-exact-document-snapshot-record-sharing.md) |
@@ -262,6 +260,7 @@ An ID that is no longer a mechanism stays reserved and is never reused. An imple
 | R120 | [Transient Rule Memo Policy](../design/implementation/transient-rule-memo-policy.md) | The specification fixes which rules an ordinary parse does not memoize, and the compute units depend on which calls the memo answers |
 | R170 | [Left-Recursion Member Memoization](../design/implementation/left-recursion-member-memo.md) | The specification defines how the memo answers and stores the calls of the rules of a left-recursion cycle in the context of growths, on every backend and in Documents |
 | R180 | [Skip-Run Records](../design/implementation/skip-run-records.md) | The specification defines skip-run sites, their records and the units of their walks, the same on every backend; a walk that takes a record neither performs nor counts what it skips |
+| R210 | [100. Lazy Positions](../design/records/100-lazy-positions.md) | Positions of an input in code points convert through an index whose blocks are built when a conversion needs them, in constant time each, so nothing builds ahead |
 <!-- /generated:former -->
 
 ## Optimization History
