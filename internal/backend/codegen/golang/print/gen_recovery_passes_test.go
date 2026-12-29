@@ -67,11 +67,11 @@ type passCase struct {
 
 // passEntryNames are the entry points that the comparisons run, in the order of their lines: the
 // node parse with the number of passes that its trace sees, recognition, the reader parses and the
-// typed parse.
+// typed parse with the number of passes that the trace of a second one sees.
 var passEntryNames = []string{"parse", "recognize", "reader", "reader at", "value"}
 
-// passLine renders the outcome of an entry point: its value, its error, its units and, for the
-// traced node parse, the passes it ran.
+// passLine renders the outcome of an entry point: its value, its error, its units and, for the node
+// parse and the typed parse, the passes that a trace of it sees.
 func passLine(entry string, n value.Node, err error, units uint64, passes int) string {
 	data, jerr := json.Marshal(n)
 	if jerr != nil {
@@ -86,7 +86,7 @@ func passLine(entry string, n value.Node, err error, units uint64, passes int) s
 
 // enginePassLines returns the lines of the engine's parses of c, in the order of the generated
 // program's: by input, mode and entry point. The typed parse is the engine's node parse without its
-// value, as a typed parse counts the units of the node parse and fails with its error.
+// value, as a typed parse counts the units of the node parse, fails with its error and runs its passes.
 func enginePassLines(t *testing.T, c passCase) []string {
 	t.Helper()
 	prog := enginetest.CompileBare(t, c.grammar)
@@ -121,7 +121,7 @@ func enginePassLines(t *testing.T, c passCase) []string {
 			})
 			lines = append(lines, passLine("reader at", n, err, u, 0))
 			_, err, u = run(false, nil, func(o engine.ParseOptions) (value.Node, error) { return prog.ParseWith(c.start, input, o) })
-			lines = append(lines, passLine("value", value.Node{}, err, u, 0))
+			lines = append(lines, passLine("value", value.Node{}, err, u, passes))
 		}
 	}
 	return lines
@@ -183,11 +183,12 @@ func generatedPassMismatches(t *testing.T, goBin, lib string, cases []passCase) 
 			}
 			var u uint64
 			passes := 0
-			n, err := %[1]s.Parse(input, with(&u, %[1]s.WithTrace(func(e %[1]s.TraceEvent) {
+			trace := %[1]s.WithTrace(func(e %[1]s.TraceEvent) {
 				if e.Kind == %[1]s.TraceEnter && e.Depth == 1 {
 					passes++
 				}
-			}))...)
+			})
+			n, err := %[1]s.Parse(input, with(&u, trace)...)
 			lines = append(lines, line("parse", n, err, u, passes))
 			err = %[1]s.Recognize(input, with(&u)...)
 			lines = append(lines, line("recognize", sxirvalue.Node{}, err, u, 0))
@@ -196,7 +197,10 @@ func generatedPassMismatches(t *testing.T, goBin, lib string, cases []passCase) 
 			n, err = %[1]s.ParseReaderAt(strings.NewReader(input), int64(len(input)), with(&u)...)
 			lines = append(lines, line("reader at", n, err, u, 0))
 			_, err = %[1]s.ParseValue(input, with(&u)...)
-			lines = append(lines, line("value", sxirvalue.Node{}, err, u, 0))
+			passes = 0
+			var traced uint64
+			%[1]s.ParseValue(input, with(&traced, trace)...)
+			lines = append(lines, line("value", sxirvalue.Node{}, err, u, passes))
 		}
 		return lines
 	},
