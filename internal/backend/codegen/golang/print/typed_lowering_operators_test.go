@@ -128,6 +128,9 @@ rule chain E = #operators {
 rule quoted W = "<" w:word ">" => $w
 rule word W = ([a-zé]+) #atomic`, Inputs: []string{"#<a>+<b>", "#<é>+<b>+<é>", "#<a>.", "#<a>;", "#<a>", "#<a>+", "#<a", "#", ""}}
 
+// operatorsCases are the grammars whose Operators Rules hold their operands in registers of static types.
+var operatorsCases = []codegentest.Case{operatorsRegisters, operatorsStructs, operatorsPasses, operatorsHits, operatorsStringHits, operatorsCells}
+
 // operatorsCells is the case of an Operators Rule whose operators' actions read the operator as a value of the
 // runtime, for a field that has no static type.
 var operatorsCells = codegentest.Case{Name: "static Operators Rule whose operators are values of the runtime", Src: `type Leaf = { Name node[string] }
@@ -149,7 +152,7 @@ rule chain E = #operators {
 func TestTypedLoweringOperators(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	cases := []codegentest.Case{operatorsRegisters, operatorsStructs, operatorsPasses, operatorsHits, operatorsStringHits, operatorsCells}
+	cases := operatorsCases
 	for _, c := range cases {
 		g, err := parseTest(c.Src)
 		if err != nil {
