@@ -63,7 +63,7 @@ of a Flow body, which holds the full implementation-int range.
 | Action | The action's action expression (an index of the action table), or -1 if there is none |
 | Node type | Name of the named node type a rule declared with one converts its value to (see Rule Completion), or -1 if there is none. For a rule with an Operators Rule and no action, it is the named node type every operator's value is converted to (see Operators Rule); with an action, it is the type the action's result is converted to |
 | Memoize, left-recursion leader, member, position-dependent | Results of static analysis. A member is a rule of a left-recursion cycle that is not its leader. |
-| Cycle | The number of the left-recursion cycle of a leader or member, from 1, the same for the rules of one cycle; 0 for any other rule |
+| Cycle | The number of the left-recursion cycle of a leader or member, the same for the rules of one cycle; 0 for any other rule. The compiler numbers the cycles from 1 in the order of the rules declared first on each |
 | Operators Rule | Index into the Operators Rule table, or -1 if there is none |
 | Value-free twin | Whether this entry is a value-free twin (see below). The value of a value-free twin is always nil. |
 | Transient | The rule is not memoized in normal parses ([Rule calls](#rule-calls)) |

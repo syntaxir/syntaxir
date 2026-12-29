@@ -44,8 +44,9 @@ type Rule struct {
 	// LeftCalls are the rules the body may call before it consumes input, in the order of the
 	// body; a rule called at several such places is listed at each.
 	LeftCalls []int
-	// Cycle numbers the rule's left-recursion cycle from 1, or is 0 for a rule on none: rules
-	// with the same number call each other through left calls.
+	// Cycle numbers the rule's left-recursion cycle, or is 0 for a rule on none: rules with the
+	// same number call each other through left calls. The cycles have the numbers from 1 in the
+	// order of the rules declared first on each, so that they depend on nothing but the cycles.
 	Cycle int
 	// Leader reports a left-recursion leader; Member, a rule on a cycle that is not one.
 	Leader, Member bool
@@ -293,14 +294,13 @@ func (c *computer) leftRecursion(ins bool) {
 	}
 	cycle := make([]int, len(c.m.Rules))
 	leaders := make([]bool, len(c.m.Rules))
-	for i, scc := range comps {
+	for _, scc := range comps {
 		if !cyclic[scc[0]] {
 			continue
 		}
 		in := make([]bool, len(c.m.Rules))
 		for _, id := range scc {
 			in[id] = true
-			cycle[id] = i + 1
 		}
 		// Until every cycle passes through a leader, the rule declared first on any cycle that passes
 		// through none becomes a leader.
@@ -311,6 +311,24 @@ func (c *computer) leftRecursion(ins bool) {
 			}
 			leaders[v] = true
 		}
+	}
+	component := make([]int, len(c.m.Rules))
+	for i, scc := range comps {
+		for _, id := range scc {
+			component[id] = i
+		}
+	}
+	number := make([]int, len(comps)) // of the cycle of each component
+	cycles := 0
+	for _, id := range c.order { // declaration order
+		if !cyclic[id] {
+			continue
+		}
+		if number[component[id]] == 0 {
+			cycles++
+			number[component[id]] = cycles
+		}
+		cycle[id] = number[component[id]]
 	}
 	for _, id := range c.order {
 		r := &c.rules[id]
