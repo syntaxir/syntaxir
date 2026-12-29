@@ -9,11 +9,11 @@ import (
 )
 
 // TestDocumentRunOfEntriesThatReadSeed checks the first Document parse of the grammars of
-// codegentest.LeftRecursionRunCases against a parse from scratch: a run whose elements reuse memo
+// codegentest.LeftRecursionRunCases and LeftRecursionRunControlCases against a parse from scratch: a run whose elements reuse memo
 // entries that read the seed of a growth is not recorded, though the growth ended within the
 // evaluation of the entry.
 func TestDocumentRunOfEntriesThatReadSeed(t *testing.T) {
-	for _, c := range codegentest.LeftRecursionRunCases() {
+	for _, c := range append(codegentest.LeftRecursionRunCases(), codegentest.LeftRecursionRunControlCases()...) {
 		prog := mustCompile(t, c.Src)
 		for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			opts := ParseOptions{Backend: backend}
@@ -37,10 +37,10 @@ func firstDocumentParse(t *testing.T, prog *Program, text string, opts ParseOpti
 }
 
 // TestDocumentRunOfEntriesThatReadSeedControl is the negative control: a reuse that does not count the
-// seeds that the evaluation of the entry read makes the first parse of the first input of each case
-// differ.
+// seeds that the evaluation of the entry read makes the first parse of the first input of each of
+// codegentest.LeftRecursionRunControlCases differ.
 func TestDocumentRunOfEntriesThatReadSeedControl(t *testing.T) {
-	for _, c := range codegentest.LeftRecursionRunCases() {
+	for _, c := range codegentest.LeftRecursionRunControlCases() {
 		prog := mustCompile(t, c.Src)
 		for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			opts := ParseOptions{Backend: backend, Tune: state.Tuning{RunMut: state.RunForgetsEntryReads}}

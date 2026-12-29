@@ -157,6 +157,7 @@ func testGeneratedDocumentLeftRecursionMemberReparse(t *testing.T) {
 	cases := append(codegentest.LeftRecursionMemberCases(), codegentest.LeftRecursionMemberSeedCases()...)
 	cases = append(cases, codegentest.LeftRecursionMemberDocumentCases()...)
 	cases = append(cases, codegentest.LeftRecursionRunCases()...)
+	cases = append(cases, codegentest.LeftRecursionRunControlCases()...)
 	cases = append(cases, codegentest.LeftRecursionResumedRunCases()...)
 	diffs, compared := runMemberDocuments(t, cases, codegentest.LibCopy())
 	for i, c := range cases {
@@ -249,7 +250,7 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 }
 
 // TestGeneratedDocumentLeftRecursionRunControl is the negative control of the cases of
-// LeftRecursionRunCases in TestGeneratedDocumentLeftRecursionMemberReparse: with a library whose reuse
+// LeftRecursionRunControlCases in TestGeneratedDocumentLeftRecursionMemberReparse: with a library whose reuse
 // of a memo entry does not count the seeds that its evaluation read, each differs from a parse from
 // scratch, untyped and typed.
 func TestGeneratedDocumentLeftRecursionRunControl(t *testing.T) {
@@ -268,7 +269,7 @@ func TestGeneratedDocumentLeftRecursionRunControl(t *testing.T) {
 		}
 		return strings.Replace(src, anchor, "\tif false {\n", 1)
 	}, nil)
-	cases := codegentest.LeftRecursionRunCases()
+	cases := codegentest.LeftRecursionRunControlCases()
 	diffs, _ := runMemberDocuments(t, cases, rt)
 	for i, c := range cases {
 		for _, typed := range []string{"typed=false", "typed=true"} {

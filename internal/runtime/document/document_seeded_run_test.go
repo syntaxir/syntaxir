@@ -74,12 +74,12 @@ func TestDocumentResumesRunInGrowth(t *testing.T) {
 
 // TestDocumentSeededRunControl is the negative control of the static condition: one that exempts the
 // repetitions whose element reaches a leader only through another rule records the runs of
-// codegentest.LeftRecursionRunCases, and the first Document parse of each differs from a parse from
+// codegentest.LeftRecursionRunControlCases, and the first Document parse of each differs from a parse from
 // scratch.
 func TestDocumentSeededRunControl(t *testing.T) {
 	corepass.SeededDirectOnly = true
 	defer func() { corepass.SeededDirectOnly = false }()
-	for _, c := range codegentest.LeftRecursionRunCases() {
+	for _, c := range codegentest.LeftRecursionRunControlCases() {
 		prog := mustCompile(t, c.Src)
 		for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			opts := ParseOptions{Backend: backend}

@@ -290,6 +290,36 @@ rule m = l / "w"`,
 	}}
 }
 
+// LeftRecursionRunControlCases returns grammars that show, in the first Document parse of their first
+// input, a run recorded though its elements read the seed of a growth that ended within them. In the cases of
+// LeftRecursionRunCases the entry of l at 0 that the first run leaves answers the later call of l, unless it was
+// computed inside a lookahead and does not answer the calls outside one. Here l calls g at its start and main
+// calls l while g grows, so no entry of l from outside that growth answers, l grows again, and its first
+// step evaluates r where the first run began: x fails there on the failing seed of l, and a resumed run
+// would match every x. The first lookahead of main stores the entries of x, one for each element of the run.
+func LeftRecursionRunControlCases() []Case {
+	xs := strings.Repeat("x", 16)
+	return []Case{{
+		Name: "run of entries that read a seed, and a leader that grows again",
+		Src: `rule main = &(x+ "?") r "!" / g $$
+rule l = g "%" / r "?" / "x"+ "?" "z"
+rule r = x*
+rule x = &l "x"
+rule g = g "+" / l`,
+		Inputs: []string{xs + "?z", xs + "xxx?z", xs + "?z+", xs + "?", xs + "!"},
+	}, {
+		Name: "run of entries whose evaluation reused an entry that read a seed, and a leader that grows again",
+		// x at 0 reuses the entry of l that the first lookahead stores, so its note has to pass to m and x.
+		Src: `rule main = &l &(x+ "?") r "!" / g $$
+rule l = g "%" / r "?" / "x"+ "?" "z"
+rule r = x*
+rule x = &m "x"
+rule m = l / "w"
+rule g = g "+" / l`,
+		Inputs: []string{xs + "?z", xs + "xxx?z", xs + "?z+", xs + "?", xs + "!"},
+	}}
+}
+
 // LeftRecursionResumedRunCases returns grammars whose repetition is not seeded and starts where a
 // growth of the rule that holds it is open: the first step of the growth records the run, whose
 // elements are left-recursive themselves, and a later step resumes it inside the growth, already in
