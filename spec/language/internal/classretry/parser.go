@@ -273,7 +273,7 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e7(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[1], rt.EmptyFrame, v, start)
 	} else {
@@ -284,4 +284,4 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol87
+const _ = rt.Protocol97

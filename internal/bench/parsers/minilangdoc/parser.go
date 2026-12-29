@@ -3463,7 +3463,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			if !matched && cut {
 				cutFailed = true
 			}
-			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.SaveFrame(f)
 			p.Reset(m0)
 			copy(f.Vals, p.Saved)
 		} else {
@@ -3675,7 +3675,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			if !matched && cut {
 				cutFailed = true
 			}
-			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.SaveFrame(f)
 			p.Reset(m0)
 			copy(f.Vals, p.Saved)
 		} else {
@@ -3712,7 +3712,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			if !matched && cut {
 				cutFailed = true
 			}
-			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.SaveFrame(f)
 			p.Reset(m0)
 			copy(f.Vals, p.Saved)
 		} else {
@@ -3749,7 +3749,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			if !matched && cut {
 				cutFailed = true
 			}
-			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.SaveFrame(f)
 			p.Reset(m0)
 			copy(f.Vals, p.Saved)
 		} else {
@@ -3817,8 +3817,8 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
-const _ = rt.Protocol87
+const _ = rt.Protocol97

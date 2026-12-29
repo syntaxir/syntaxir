@@ -27,8 +27,8 @@ and their slots, so the next call takes the same storage and the stack keeps no
 value of an earlier frame alive. Chunks never move while a frame is live; a
 frame of more slots than a chunk takes a chunk of its own, which a later larger
 frame may replace once nothing above the top lives in it. The memory count holds
-the stack by its capacity, and a parse with a finite memory limit starts from an
-empty stack. At the end of a parse the stack keeps its leading chunks within the
+the stack at the most frames and slots it has held at once, not by its chunks,
+and a parse with a finite memory limit starts from an empty stack. At the end of a parse the stack keeps its leading chunks within the
 parser's scratch keep budget ([A160](A160-whole-input-scratch-pooling.md)) and
 drops the others uncleared; a parse that ended early clears the kept chunks up
 to the top it left, and undo and saved references are cleared. Published Nodes

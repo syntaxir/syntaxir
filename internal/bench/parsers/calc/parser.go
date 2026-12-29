@@ -1136,7 +1136,7 @@ func skipTriviaOfRules1(p *rt.Parser, r *rt.Rule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
@@ -1147,7 +1147,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e3(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
 	} else {
@@ -1624,7 +1624,7 @@ func skipTriviaOfRecRules1(p *rt.Parser, r *rt.Rule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
@@ -2376,7 +2376,7 @@ func skipTriviaOfTyped1(p *rt.TParser, r *rt.TRule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
@@ -2508,4 +2508,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_15122a5dba5822a8
 
-const _ = rt.Protocol87
+const _ = rt.Protocol97

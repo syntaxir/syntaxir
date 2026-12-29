@@ -277,7 +277,7 @@ func (p *Parser) streamFail(err error) {
 // streamRelease releases what the committed elements held, for streamCommit.
 func (p *Parser) streamRelease() {
 	s := p.Stream
-	p.Trail = p.Trail[:0]
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, 0)
 	// Capture frames are referenced only by active calls, and the elements'
 	// calls have returned, so the frames taken since the repetition started
 	// are given back.
@@ -331,8 +331,9 @@ func (p *Parser) streamSettleErrors() {
 	// lists (recEntry), so clearing the record does not touch them.
 	if cap(p.Recovered) <= streamRecoveryScratchMax {
 		clear(p.Recovered[:cap(p.Recovered)])
-		p.Recovered = p.Recovered[:0]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, 0)
 	} else {
+		notePeak(&p.peaks.recovered, p.Recovered)
 		p.Recovered = nil
 	}
 	p.diagnosed, p.diagnosedSkip, p.diagnosedList = 0, 0, nil

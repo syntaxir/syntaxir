@@ -409,7 +409,7 @@ func (p *Parser) growBegin(r *Rule, min int) growState {
 	ctx := g.gp < g.gi && !p.insertsRule(r)
 	// The record is written in place: a growth is pushed for every call of a leader that misses.
 	if g.gi < cap(p.gamma) {
-		p.gamma = p.gamma[:g.gi+1]
+		p.gamma = cutStack(&p.peaks.gamma, p.gamma, g.gi+1)
 	} else {
 		p.gamma = append(p.gamma, growRec{})
 	}
@@ -494,7 +494,7 @@ func (p *Parser) growEnd(g *growState) ctxResult {
 	p.dropTable(g.gi)
 	best := *p.seedAt(g.gi)
 	clear(p.gamma[g.gi:]) // release the seeds
-	p.gamma = p.gamma[:g.gi]
+	p.gamma = cutStack(&p.peaks.gamma, p.gamma, g.gi)
 	if g.gi == 0 && len(p.interned) > 0 {
 		clear(p.interned)
 		p.internSeq = 0

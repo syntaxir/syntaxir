@@ -3955,8 +3955,8 @@ its element type, and for a map the size of its keys and values: node, list,
 field and capture-frame storage, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
-input that a reader parse holds, the working stacks by their capacity, the
-records of left recursion,
+input that a reader parse holds, the working stacks at the most elements each
+has held at once, whatever room its storage has, the records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
 strings that actions concatenate and the text they copy out of the input. Not
@@ -3971,7 +3971,7 @@ at the bytes the Go allocator takes for it, the size class of the request with
 the header of an object that holds pointers and is larger than 512 bytes, or
 the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
-took when it ends, form a working stack, counted by its capacity, so a reused
+took when it ends, form a working stack, counted at its peak, so a reused
 frame is counted once. A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
