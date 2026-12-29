@@ -37,7 +37,7 @@ func (p *Parser) confExpRecording() bool {
 // Printed from Exec IR function confExpReset of internal/ir/code/exec/compose.
 func (p *Parser) confExpReset(pos int) {
 	p.Farthest = pos
-	p.Exp = p.Exp[:p.ExpBase]
+	p.Exp = cutStack(&p.peaks.exp, p.Exp, p.ExpBase)
 	p.ExpBits = 0
 }
 

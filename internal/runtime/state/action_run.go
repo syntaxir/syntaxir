@@ -9,17 +9,24 @@ import (
 
 // actionRegs holds the registers of the action programs that a parser evaluates, in four files (see
 // ActionProgram). An evaluation takes its registers above the current tops and gives them back when
-// it returns.
+// it returns. peaks are the most registers of each file taken at once, by which the memory count
+// holds the files, a working stack (bytes).
 type actionRegs struct {
-	a []any
-	n []int
-	s [][]*valueimpl.Node
-	t []string
+	a     []any
+	n     []int
+	s     [][]*valueimpl.Node
+	t     []string
+	peaks actionPeaks
 }
 
+// actionPeaks are the high-water marks of the files of actionRegs.
+type actionPeaks struct{ a, n, s, t int }
+
+// bytes returns the bytes of the most registers of each file taken at once.
 func (r *actionRegs) bytes() uint64 {
-	return uint64(cap(r.a))*anyBytes + uint64(cap(r.n))*intBytes +
-		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof(""))
+	k := &r.peaks
+	return notePeak(&k.a, r.a)*anyBytes + notePeak(&k.n, r.n)*intBytes +
+		notePeak(&k.s, r.s)*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + notePeak(&k.t, r.t)*uint64(unsafe.Sizeof(""))
 }
 
 // growRegs extends s by n registers. The registers above the tops are zero: Eval clears what it
@@ -44,7 +51,8 @@ func (t *ActionProgram) Eval(c *EvalCtx) (any, error) {
 	clear(a)
 	clear(s)
 	clear(ts)
-	r.a, r.n, r.s, r.t = r.a[:ab], r.n[:nb], r.s[:sb], r.t[:tb]
+	k := &r.peaks
+	r.a, r.n, r.s, r.t = cutStack(&k.a, r.a, ab), cutStack(&k.n, r.n, nb), cutStack(&k.s, r.s, sb), cutStack(&k.t, r.t, tb)
 	return v, err
 }
 

@@ -137,7 +137,7 @@ func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec
 	var kids []*valueimpl.Node
 	if hit {
 		clear(p.KidStack[base:])
-		p.KidStack = p.KidStack[:base]
+		p.KidStack = cutStack(&p.peaks.kids, p.KidStack, base)
 		kids = rec.Kids()
 	} else {
 		kids = p.Kids(base)

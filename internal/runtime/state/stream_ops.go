@@ -20,7 +20,7 @@ func (p *Parser) streamReport() {
 // frames that only finished calls referred to, and the chunks that would chain the delivered
 // elements to the parser.
 func (p *Parser) streamRelease() {
-	p.Trail = p.Trail[:0]
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, 0)
 	if StreamFrameScratch {
 		// Only the frames taken before the repetition began are live at an element boundary.
 		p.RewindFrames(p.streamFrames)
@@ -54,8 +54,9 @@ func (p *Parser) streamDropRecords(pos int) {
 func (p *Parser) streamSettleErrors() {
 	if p.Tr == nil && cap(p.Recovered) <= streamRecoveryScratchMax {
 		clear(p.Recovered[:cap(p.Recovered)])
-		p.Recovered = p.Recovered[:0]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, 0)
 	} else {
+		notePeak(&p.peaks.recovered, p.Recovered)
 		p.Recovered = nil
 	}
 	p.diagnosed, p.diagnosedSkip, p.diagnosedList = 0, 0, nil

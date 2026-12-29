@@ -56,7 +56,7 @@ func (p *Parser) confFrameMarkTrail(m Mark) int {
 // Printed from Exec IR function confFrameUndo of internal/ir/code/exec/compose.
 func (p *Parser) confFrameUndo(trail int) {
 	p.UndoCaptures(trail)
-	p.Trail = p.Trail[:trail]
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, trail)
 }
 
 // confFrameCurrent runs frame.current for the conformance suite.
@@ -103,7 +103,7 @@ func (p *Parser) confFrameSlots(f *Frame) int {
 // confFrameSave runs frame.save for the conformance suite.
 // Printed from Exec IR function confFrameSave of internal/ir/code/exec/compose.
 func (p *Parser) confFrameSave(f *Frame) {
-	p.Saved = append(p.Saved[:0], f.Vals...)
+	p.Saved = append(cutStack(&p.peaks.saved, p.Saved, 0), f.Vals...)
 }
 
 // confFrameRestore runs frame.restore for the conformance suite.

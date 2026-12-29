@@ -43,7 +43,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			v, ok = p.invoke(r, min)
 			if !ok {
 				p.Pos = start
-				p.Recovered = p.Recovered[:rec]
+				p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 				if p.Missing != nil {
 					p.ResetMissing(mm)
 				}
@@ -121,7 +121,7 @@ func (p *Parser) callDoc(r *Rule, min int) (*valueimpl.Node, bool) {
 			v, ok = p.invoke(r, min)
 			if !ok {
 				p.Pos = start
-				p.Recovered = p.Recovered[:rec]
+				p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 				if p.Missing != nil {
 					p.ResetMissing(mm)
 				}
@@ -256,7 +256,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	oldExamined := st.examined
 	oldLow := st.low
 	if !r.Leader && !ok {
-		p.Recovered = p.Recovered[:rec]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 		if p.Missing != nil {
 			p.ResetMissing(st.missing)
 		}
@@ -348,14 +348,14 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				p.CheckUnits()
 				v, ok := p.invoke(r, min)
 				if !ok {
-					p.Recovered = p.Recovered[:rec]
+					p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 				}
 				if (len(p.Recovered) - rec) > 0 {
 					p.SpendN(uint64(len(p.Recovered) - rec))
 					p.CheckUnits()
 				}
 				s := p.growKeepStep(&g, v, ok, p.RecSince(rec))
-				p.Recovered = p.Recovered[:rec]
+				p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 				if !p.growGrew(&g, s) {
 					break
 				}
@@ -374,14 +374,14 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 					p.CheckUnits()
 				}
 				p.growAdopt(&g, v, p.RecSince(rec))
-				p.Recovered = p.Recovered[:rec]
+				p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 				if p.Missing != nil {
 					p.ResetMissing(mm)
 				}
 			}
 		}
 		best := p.growEnd(r, &g)
-		p.Recovered = p.Recovered[:rec]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 		if p.Missing != nil {
 			p.ResetMissing(mm)
 		}
@@ -413,7 +413,7 @@ func (p *Parser) Expect(pos int, id ExpID) {
 	}
 	if pos > p.Farthest {
 		p.Farthest = pos
-		p.Exp = p.Exp[:p.ExpBase]
+		p.Exp = cutStack(&p.peaks.exp, p.Exp, p.ExpBase)
 		p.ExpBits = 0
 	}
 	if !p.Expectations {
@@ -450,7 +450,7 @@ func (p *Parser) MergeExpected(far int, s []ExpID) {
 			if !(p.Silent > 0 || far < p.Farthest) {
 				if far > p.Farthest {
 					p.Farthest = far
-					p.Exp = p.Exp[:p.ExpBase]
+					p.Exp = cutStack(&p.peaks.exp, p.Exp, p.ExpBase)
 					p.ExpBits = 0
 				}
 				if len(p.Exp) == p.ExpBase {
