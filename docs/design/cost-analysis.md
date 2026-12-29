@@ -62,8 +62,7 @@ it has premises, and the steps before and after it have a different standing.
 records of repetitions, for example because of an action, a predicate or a variable; an Operators Rule without calls is
 one. When the start rule reaches no such rule, other than the scan-only rules that the specification exempts, the
 promises hold in full. When it reaches one, they hold for the cost apart from the evaluations of these rules, and no
-bound of those evaluations together is promised. No grammar is known that the conditions accept and in which they cost
-more. The classification does not tell the two cases apart.
+bound of those evaluations together is promised. The classification does not tell the two cases apart.
 [Classification](../../spec/runtime/parsing.md#classification) has the definition.
 
 **Compute units.** The bound is about logical events that the specification lists, so it is the same number on every
@@ -89,9 +88,10 @@ grammar. The proof gives the form of the bound; the constants themselves are che
 The classifier works with three notions for repeated scans.
 
 - A **scanning source** is an expression whose cost is the length of the input it examines: a repetition without an
-  upper bound, the skip of a `#recover`, the growth of a left-recursive rule at a new position, the operators that an
-  Operators Rule applies, and a copying operation whose operand is not bounded in size. A fold counts as a copy of the
-  list that it visits, although it builds nothing from the list.
+  upper bound, the skip of a `#recover` that is not a [reused skip](../../spec/runtime/parsing.md#skip-runs), the growth
+  of a left-recursive rule at a new position, the operators that an Operators Rule applies, and a copying operation
+  whose operand is not bounded in size. A fold counts as a copy of the list that it visits, although it builds nothing
+  from the list.
 - A **unit** is an expression after whose failure the parser continues at the position where the unit started: an
   alternative of a choice other than the last, one iteration of a repetition, the expression of an option or of a
   lookahead, the base of a `#recover`.
@@ -270,10 +270,16 @@ The engine and the generated parsers keep these records, and count the same comp
 one character in a rule that calls no rule they keep **scan sites**, simpler records that answer a later walk from the
 same start.
 
-The classifier relies on records in one place: a rule that only scans, such as one for whitespace, can be called again
-at the same position by every level of a nest, because its records make each later call cheap. It does not rely on them
-for a repetition that restarts at later positions, which stays a scanning source even if it is a run site. Such a
-grammar can cost linear steps and still be classified polynomial.
+The classifier relies on records in two places:
+
+- A rule that only scans, such as one for whitespace, can be called again at the same position by every level of a nest,
+  because its records make each later call cheap.
+- The skip of a `#recover` that calls no rule and meets the other conditions of a
+  [reused skip](../../spec/runtime/parsing.md#skip-runs) is no scanning source, because its **skip runs**, the records of
+  its repetitions, answer the later walks.
+
+It does not rely on run records for a repetition that restarts at later positions, which stays a scanning source even if
+it is a run site. Such a grammar can cost linear steps and still be classified polynomial.
 
 ## Reading the Report
 
