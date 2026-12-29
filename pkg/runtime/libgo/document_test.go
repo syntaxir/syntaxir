@@ -639,7 +639,8 @@ func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 }
 
 // TestDocumentKeepsTheChildStack checks that a Node parse of a Document leaves its stack of repetition
-// values to the next parse, empty and holding no value, and that ResetHistory drops it.
+// values to the next parse, empty and holding no value, that CacheStats reports its storage, and that
+// ResetHistory drops it.
 func TestDocumentKeepsTheChildStack(t *testing.T) {
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
 	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
@@ -676,7 +677,7 @@ func TestDocumentKeepsTheChildStack(t *testing.T) {
 			}
 		}
 		if want := uint64(cap(d.kids)) * 8; d.kidsBytes() != want {
-			t.Fatalf("parse %d: the kept stack counts %d bytes, want %d", i, d.kidsBytes(), want)
+			t.Fatalf("parse %d: the kept stack reports %d bytes, want %d", i, d.kidsBytes(), want)
 		}
 		if err := d.edit(0, 0, "a"); err != nil {
 			t.Fatal(err)
@@ -818,8 +819,9 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 
 // TestDocumentCountsTheTrueSizes checks that the memory count of a Document holds the true sizes of
 // the memo entries and of the kept child stack: the entry chunks in use at the size of an entry,
-// 72 bytes (80 for the typed library) where pointers have 8, and the stack once, by its capacity, held by the Document between
-// parses and by the parse during one.
+// 72 bytes (80 for the typed library) where pointers have 8, and the stack only in the parse that holds it,
+// at the most it holds at once: the Document reports its storage (kidsBytes) and counts none of it
+// between parses.
 func TestDocumentCountsTheTrueSizes(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 72 || unsafe.Sizeof(tmemoEntry{}) != 80) {
 		t.Fatalf("memo entries have %d and %d bytes; the records of the memo give 72 and 80", unsafe.Sizeof(memoEntry{}), unsafe.Sizeof(tmemoEntry{}))
@@ -833,7 +835,7 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
 	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		if d := p.Document; d.kids != nil || d.retainedBytes() != d.memo.chargedBytes()+d.historyBytes() {
-			during = append(during, fmt.Sprintf("parse %d: the Document counts a stack of capacity %d", parses, cap(d.kids)))
+			during = append(during, fmt.Sprintf("parse %d: the Document keeps a stack of capacity %d during the parse, or counts it", parses, cap(d.kids)))
 		}
 		if parses > 0 && cap(p.KidStack) < 300 {
 			during = append(during, fmt.Sprintf("parse %d: the parse holds a stack of capacity %d, not the kept one", parses, cap(p.KidStack)))
@@ -868,7 +870,7 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 			t.Fatalf("parse %d: %d entry chunks count %d bytes, their size is %d", i, m.used, counted, entries)
 		}
 		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); d.kidsBytes() != want || want == 0 {
-			t.Fatalf("parse %d: the kept stack counts %d bytes, its size is %d", i, d.kidsBytes(), want)
+			t.Fatalf("parse %d: the kept stack reports %d bytes, its size is %d", i, d.kidsBytes(), want)
 		}
 		if err := d.edit(0, 0, "a"); err != nil {
 			t.Fatal(err)
