@@ -78,7 +78,8 @@ Each assumption names the place where it is stated or argued, and what the repos
     most a constant times $A (L_s + 1)(Q + 1)$, where $A$ counts the calls, body evaluations and
     activations of the parse and $Q$ is the length of the longest chain past 32; and the indexes
     are at most $W_r$ plus a constant times $L_s + 1$ for each entry that the parse stores. $W_r$
-    and $Q$ grow with the entries that earlier texts left at a position.
+    and $Q$ grow with the entries that earlier texts left at a position. These parts of Lemma 12 count
+    the calls and the stores, not the reused iterations, so they do not rest on its assumption (R5).
   - $X_{\text{search}}$: by the operations of runs in
     [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), the search and
     the check after it pass each recorded iteration of the previous parse at most twice in a parse,
@@ -91,11 +92,19 @@ Each assumption names the place where it is stated or argued, and what the repos
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
   proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
   bound of these three terms in one parse is known.
-- **A4, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. The bound
-  fails without A2: the
+- **A4, reused iterations (refuted, under A2 too, for the engine as it is built).**
+  $R \le c \cdot U_0$. It is an assumption on the grammar and the texts, not a property of every parse.
+  Under A2 it fails for `e = "(" e? (w ")")? ("" z0 ... z39)` with `w = ("  ")*` and forty rules
+  `zi = ""`, on `(` $n$ times, $2n$ blanks and one more character. A lookup of a rule that only a
+  Document memoizes stops after 32 entries that do not lag, so each of the $n$ levels evaluates `w`
+  again and takes its recorded run of $n$ iterations whole
+  ([Setting](linear-cost.md#setting) of Linear Cost): $R$ is about $n^2$, while `w` is a scan-only rule,
+  whose records keep $U_0$ at a constant times $n$. With the assumption (R5) there, these reuses are
+  bounded, and the bound is open under A2 for the reuses across an edit. Without A2 it fails for
+  another reason: the
   [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
   $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
-  refute the theorem, which assumes A2. Under A2 the bound is open: an iteration that the parse
+  refute the theorem, which assumes A2. Under A2 and (R5) the bound is open: an iteration that the parse
   from scratch takes from the record of a run site before the first iteration of its walk counts
   no unit there ([Run Sites](../runtime/parsing.md#run-sites)), and the counterexample shows that
   $P$ can reuse such iterations from overlapping records of the previous parse, one for each
@@ -195,7 +204,8 @@ $L_s \ge 0$. $\square$
 The contribution of this chapter is the composition: item 2 of the bound, which the Corollary of
 Documents proves from A1, A3, A4 and A5, is combined with the Linear Cost bound of the base
 $U_0$, which Lemma 1 derives from A2. The chapter proves none of the assumptions; its
-counterexample shows that A4 does not hold without A2.
+counterexample shows that A4 does not hold without A2, and the grammar under A4 that it does not
+follow from A2 for the engine as it is built.
 
 ## What the Proof Does Not Show
 
