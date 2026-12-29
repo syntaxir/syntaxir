@@ -15,8 +15,8 @@ import (
 // each line, under the bindings that the first character of the line selects: "e" binds s in each
 // alternative to a string of the same content, "s" binds it once before the alternatives, and "d"
 // binds a string under which u fails in the first alternative and the one under which it matches in
-// the second. "t" binds the text of the line's head to s, so that a text of distinct heads fills the
-// table of interned strings.
+// the second. "t" binds the text of the line's head to s, so that a text of distinct heads binds
+// distinct strings.
 const thresholdKeyGrammar = "var s string\nrule main = line* $$\n" +
 	"rule line = \"e\" eq / \"s\" same / \"d\" diff / \"t\" table\n" +
 	"rule eq = h:head { s := text($h) + \"x\" } u \"!\" / h:head { s := text($h) + \"x\" } u \"\\n\"\n" +
@@ -26,24 +26,24 @@ const thresholdKeyGrammar = "var s string\nrule main = line* $$\n" +
 	"rule head = \"a\"* #atomic\nrule word = [a-z0-9]* #atomic\n" +
 	"rule u = { s == \"aax\" } (\"b\" @error(\"a b\"))*\n"
 
-// The key of a threshold rule in a generated Document holds the values of its string variables: a call
-// under a string that equals the one of an entry finds the entry although another assignment bound
-// it, a call under a different string is a miss, and the table of interned strings is part of the
-// Memory count of the parse and of the next one.
-func TestGeneratedDocumentThresholdKeysHoldValues(t *testing.T) {
+// The key of a threshold rule in a generated Document holds the assignments of its string variables, as
+// that of every rule that only a Document memoizes: a call under a string that another assignment
+// bound is a miss, whether the string equals the one of an entry or not, and the Memory count of the
+// parse and of the next one holds no strings for the keys.
+func TestGeneratedDocumentThresholdKeysHoldAssignments(t *testing.T) {
 	t.Parallel()
 	runDocumentBudgetFixture(t, thresholdKeyGrammar, fixtureThresholdKeys)
 }
 
 // The typed parses of a generated Document key a threshold rule the same way.
-func TestGeneratedTypedDocumentThresholdKeysHoldValues(t *testing.T) {
+func TestGeneratedTypedDocumentThresholdKeysHoldAssignments(t *testing.T) {
 	t.Parallel()
 	runDocumentBudgetFixtureWith(t, common.GenOptions{Package: "fixture", Start: "main", Types: true, Document: true},
 		thresholdKeyGrammar, fixtureThresholdKeys)
 }
 
-// A library whose key of a threshold rule holds the assignments, as the key of any other rule that
-// only a Document memoizes does, must fail the test of the keys: it evaluates the rule again under an
+// A library whose key of a rule that only a Document memoizes holds the values of the strings, as the
+// key of any other rule does, must fail the test of the keys: an entry answers the call under an
 // equal string that another assignment bound.
 func TestGeneratedDocumentThresholdKeysMutant(t *testing.T) {
 	t.Parallel()
@@ -51,17 +51,17 @@ func TestGeneratedDocumentThresholdKeysMutant(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs a generated parser")
 	}
-	const byValue = "if r.Threshold {\n\t\t\treturn p.memoInterned(r.varSlots)\n\t\t}\n"
+	const byAssignment, byValue = "return p.memoBindings(r.varSlots)", "return p.keyValues(r.varSlots)"
 	patched := 0
 	lib := codegentest.LibCopyWith(t, func(name, src string) string {
 		if name != "lib.go" {
 			return src
 		}
-		patched += strings.Count(src, byValue)
-		return strings.Replace(src, byValue, "", 1)
+		patched += strings.Count(src, byAssignment)
+		return strings.Replace(src, byAssignment, byValue, 1)
 	}, nil)
 	if patched != 1 {
-		t.Fatalf("lib.go has %d copies of %q, want 1", patched, byValue)
+		t.Fatalf("lib.go has %d copies of %q, want 1", patched, byAssignment)
 	}
 	g, err := parseTest(thresholdKeyGrammar)
 	if err != nil {
@@ -81,12 +81,12 @@ func TestGeneratedDocumentThresholdKeysMutant(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := childexec.Command("go", "test", "-count=1", "-run", "TestThresholdKeysHoldValues", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "-run", "TestThresholdKeysHoldAssignments", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	out, err := cmd.CombinedOutput()
 	if err == nil {
-		t.Fatalf("the library whose keys hold the assignments passes the test of the keys\n%s", out)
+		t.Fatalf("the library whose keys hold the values passes the test of the keys\n%s", out)
 	}
 	if !strings.Contains(string(out), "evaluations where each alternative binds an equal string") {
 		t.Fatalf("the mutant fails otherwise than by its evaluations: %v\n%s", err, out)
@@ -115,9 +115,9 @@ func evaluations(t *testing.T, kind string) int {
   if string(w) != string(g) { t.Errorf("%s: the Document parse returns a different tree than the parse from scratch", kind) }
   return d.Stats().Evaluated
 }
-func TestThresholdKeysHoldValues(t *testing.T) {
+func TestThresholdKeysHoldAssignments(t *testing.T) {
   e, s, d := evaluations(t, "e"), evaluations(t, "s"), evaluations(t, "d")
-  if e != s { t.Errorf("%d evaluations where each alternative binds an equal string, %d where one assignment binds it: want the same", e, s) }
+  if e != s+lines { t.Errorf("%d evaluations where each alternative binds an equal string, %d where one assignment binds it: want %d more", e, s, lines) }
   if d != s+lines { t.Errorf("%d evaluations where the alternatives bind different strings, %d where one assignment binds the string: want %d more", d, s, lines) }
 }
 // least returns the least Memory limit under which the first parse of a Document of text completes,
@@ -140,7 +140,7 @@ func least(t *testing.T, text string, second bool) uint64 {
   }
   return hi
 }
-func TestMemoryCountsInternedStrings(t *testing.T) {
+func TestMemoryHoldsNoStrings(t *testing.T) {
   var distinct, equal strings.Builder
   for i := 0; i < lines; i++ {
     fmt.Fprintf(&distinct, "t%s%04d;\n", strings.Repeat("a", width-4), i)
@@ -149,8 +149,8 @@ func TestMemoryCountsInternedStrings(t *testing.T) {
   for _, second := range []bool{false, true} {
     d, e := least(t, distinct.String(), second), least(t, equal.String(), second)
     t.Logf("second parse %t: %d bytes with distinct strings, %d with one", second, d, e)
-    if table := uint64(lines-1) * width; d < e+table {
-      t.Errorf("second parse %t: Memory is %d with %d distinct strings of %d bytes and %d with one: want at least %d more", second, d, lines, width, e, table)
+    if table := uint64(lines-1) * width; d >= e+table {
+      t.Errorf("second parse %t: Memory is %d with %d distinct strings of %d bytes and %d with one: want less than %d more", second, d, lines, width, e, table)
     }
   }
 }

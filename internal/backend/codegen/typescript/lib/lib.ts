@@ -1443,9 +1443,6 @@ export interface Grammar {
   // hasMissing reports that the grammar has #missing sites, which insert missing tokens in a parse
   // with a positive limit of them (ParseOptions.missingTokens).
   hasMissing: boolean;
-  // interns reports, by slot, the variables that a threshold rule reads: a Document parse interns the
-  // strings that it binds to them (DocumentParser.binding).
-  readonly interns: boolean[];
 }
 
 export interface StructFields {
@@ -1458,7 +1455,7 @@ export function structFieldsOf(pairs: [string, string][]): StructFields {
 }
 
 export function mkGrammar(maxDepth: number, sparse: boolean, observable: boolean, controlled = true): Grammar {
-  return { maxDepth, sparse, observable, controlled, sourceInfo: false, initialVars: [], initEnv: undefined, envDepth: 0, descs: [], expectations: false, structFields: new Map(), hasMissing: false, interns: [] };
+  return { maxDepth, sparse, observable, controlled, sourceInfo: false, initialVars: [], initEnv: undefined, envDepth: 0, descs: [], expectations: false, structFields: new Map(), hasMissing: false };
 }
 
 function ruleIn(table: Rule[], name: string): Rule | null {
@@ -1973,27 +1970,8 @@ export class DocumentMemo {
   // stamp them (DocumentParser.binding): over the life of the Document, so that no two assignments
   // whose bindings the memo's keys hold share a stamp.
   assignments = 0;
-  // strings holds the strings that the parses of the Document bound to the variables that threshold
-  // rules read, and the initial values of those variables that their keys held (intern), and
-  // stringBytes counts it for the memory limit (retainedBytes). The table grows by one entry for
-  // each distinct string, and it is dropped with the memo, whose keys hold its objects.
-  strings: Map<string, Interned> = new Map();
-  stringBytes = 0;
-
-  // intern returns the interned string of s, which it adds if s is new.
-  intern(s: string): Interned {
-    let x = this.strings.get(s);
-    if (x === undefined) {
-      x = new Interned(s);
-      this.strings.set(s, x);
-      this.stringBytes += mapEntryBytes + objectBytes(1) + stringBytes(s.length);
-    }
-    return x;
-  }
 
   clear(): void {
-    this.strings = new Map();
-    this.stringBytes = 0;
     this.slots = [];
     this.gap = 0;
     this.gapLen = 0;
@@ -2015,7 +1993,7 @@ export class DocumentMemo {
         for (const r of t.values()) n += objectBytes(2) + arrayBytes(r.elems.length) + r.elems.length * objectBytes(7);
       }
     }
-    return n + this.stringBytes + (this.edits.length === 0 ? 0 : arrayBytes(this.edits.length) + this.edits.length * objectBytes(3));
+    return n + (this.edits.length === 0 ? 0 : arrayBytes(this.edits.length) + this.edits.length * objectBytes(3));
   }
 
   // edit applies an edit to the memo and records it in the log. It counts no units: the work of a
@@ -2724,36 +2702,14 @@ export function newEnv(vals: Value[], depth: number): Env | null {
 export class Assigned {
   readonly s: string;
   readonly stamp: number;
-  // id is the interned string of the value (DocumentMemo.intern) when a threshold rule reads the
-  // variable (Grammar.interns), and null otherwise: the key of a threshold rule holds it, so that a
-  // lookup finds the entry of an equal string whatever assignment bound it, at a constant cost per
-  // variable too.
-  readonly id: Interned | null;
-  constructor(s: string, stamp: number, id: Interned | null = null) {
+  constructor(s: string, stamp: number) {
     this.s = s;
     this.stamp = stamp;
-    this.id = id;
   }
 }
 
-// Interned is what the key of a threshold rule holds in a Document parse for a string variable: the
-// one object of the string among the interned strings of the Document. Two keys hold the same object
-// exactly when the strings are equal, so the evaluations of the rule from one start are those of the
-// combinations of the values of its variables, not of the assignments that bound them (design record
-// 097).
-export class Interned {
-  readonly s: string;
-  constructor(s: string) {
-    this.s = s;
-  }
-}
-
-// Binding is what the slot of a variable holds.
+// Binding is what the slot of a variable holds, and what the key of a call holds for it.
 export type Binding = Value | Assigned;
-
-// KeyBinding is what the key of a call holds for a variable: its binding, or in the key of a threshold
-// rule of a Document parse the interned string of its value.
-export type KeyBinding = Binding | Interned;
 
 // envGet returns the value of the variable in slot i.
 export function envGet(e: Env, i: number, depth: number): Value {
@@ -2786,7 +2742,7 @@ export interface MemoEntry {
   errs: Errs; // errors recovered in this call, recorded again on reuse
   expected: number[]; // expectations at far, recorded again on reuse
   next: MemoEntry | null; // next entry at the same position
-  env: KeyBinding[] | null; // values of the rule's variables at the call (memo key)
+  env: Binding[] | null; // values of the rule's variables at the call (memo key)
   end: number;
   far: number;
   rule: number;
@@ -3172,7 +3128,7 @@ const memoScan = 32;
  * runs. Equal keys have equal hashes. A variable holds an int, a string or a bool, whose whole value is
  * hashed; other values (nodes) would all hash alike and be told apart by the key comparison.
  */
-function memoKeyHash(rule: number, min: number, env: KeyBinding[] | null): number {
+function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
   let h = 0x811c9dc5;
   const mix = (x: number): void => {
     h = Math.imul(h ^ x, 0x01000193);
@@ -3212,7 +3168,7 @@ function memoKeyHash(rule: number, min: number, env: KeyBinding[] | null): numbe
 }
 
 // sameValues reports whether two lists of variable values are equal.
-export function sameValues(a: KeyBinding[] | null, b: KeyBinding[] | null): boolean {
+export function sameValues(a: Binding[] | null, b: Binding[] | null): boolean {
   if (a === null || b === null) {
     return (a === null ? 0 : a.length) === (b === null ? 0 : b.length);
   }
@@ -3412,12 +3368,12 @@ interface CtxSlot {
   examined: number;
   from: number;
   silent: boolean;
-  env: KeyBinding[] | null;
+  env: Binding[] | null;
   deps: Sdep[];
   next: CtxSlot | null;
 }
 
-function newSlot(e: CtxResult | null, id: number, env: KeyBinding[] | null): CtxSlot {
+function newSlot(e: CtxResult | null, id: number, env: Binding[] | null): CtxSlot {
   return { e, id, far: 0, exp: noExp, examined: 0, from: 0, silent: false, env, deps: noSdeps, next: null };
 }
 
@@ -3979,7 +3935,7 @@ export class Parser {
   // it costs the size of its key and not the length of the chain. It counts no units: the call counted
   // its key (keyUnits). The key of a rule that only a Document memoizes holds the assignments of its
   // strings (memoKey), which are compared and hashed at a constant cost each.
-  memoGet(rule: number, pos: number, min: number, env: KeyBinding[] | null): MemoEntry | null {
+  memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
     let e = this.memoHead(pos);
     for (let n = 0; e && n < memoScan; e = e.next, n++) {
       if (e.rule === rule && e.min === min && sameValues(e.env, env)) {
@@ -4090,7 +4046,7 @@ export class Parser {
     this.memoByEntry = null;
   }
 
-  memoPut(rule: number, pos: number, min: number, env: KeyBinding[] | null, e: MemoEntry): MemoEntry {
+  memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
     this.alloc(entryBytes);
     const same = (x: MemoEntry): boolean => x === e || (x.rule === rule && x.min === min && sameValues(x.env, env));
     const m = this.slots.length === 0 ? this.memoPlace(pos) : null;
@@ -4181,7 +4137,7 @@ export class Parser {
   // memoKey returns the memo key of a call of r (env.key): the values of the variables r reads
   // (keyValues). A Document parse keys a rule that only it memoizes by the bindings instead
   // (DocumentParser.memoKey).
-  memoKey(r: Rule): KeyBinding[] | null {
+  memoKey(r: Rule): Binding[] | null {
     return this.keyValues(r.vars);
   }
 
@@ -5891,7 +5847,7 @@ export class Parser {
 
   // ctxLookup returns the result kept in the context c for a call of rule at level min with the
   // variable values env, or null.
-  ctxLookup(c: CtxCall, rule: number, min: number, env: KeyBinding[] | null): CtxResult | null {
+  ctxLookup(c: CtxCall, rule: number, min: number, env: Binding[] | null): CtxResult | null {
     if (!c.ctx) {
       return null;
     }
@@ -5933,7 +5889,7 @@ export class Parser {
 
   // ctxKeep keeps the result res of a call of rule at start and level min with the variable values
   // env in the table of the context c, with the dependencies that ctxPop ended.
-  ctxKeep(c: CtxCall, rule: number, start: number, min: number, env: KeyBinding[] | null, res: CtxResult): void {
+  ctxKeep(c: CtxCall, rule: number, start: number, min: number, env: Binding[] | null, res: CtxResult): void {
     const sd = this.stored(this.popped);
     // The result may be a seed, which the table then holds past its growth.
     this.ctxStore(start, c.gp, headKey(ctxCallKind, rule, min, c.present), sd, newSlot(res, 0, env), ctxResultBytes);
@@ -6169,7 +6125,7 @@ export class Parser {
 
   // ctxFind looks up a result of head h, whose present set is present, in the table of the growths
   // gamma[gp:] at pos for the current context, and leaves its set in foundSet.
-  ctxFind(pos: number, gp: number, h: string, present: number, env: KeyBinding[] | null): CtxSlot | null {
+  ctxFind(pos: number, gp: number, h: string, present: number, env: Binding[] | null): CtxSlot | null {
     const t = this.table(pos, gp, false);
     if (t === null) {
       return null;
@@ -7363,12 +7319,12 @@ export class Parser {
     if (old === val) return;
     // envSet copies one array of at most envWidth slots on each level.
     this.allocValue((this.envDepth + 1) * arrayBytes(envWidth));
-    this.env = envSet(this.env!, slot, this.envDepth, this.binding(slot, val));
+    this.env = envSet(this.env!, slot, this.envDepth, this.binding(val));
   }
 
-  // binding returns what slot holds once the assignment of val binds it: val, and in a Document parse
+  // binding returns what a slot holds once the assignment of val binds it: val, and in a Document parse
   // a string with the stamp of the assignment (DocumentParser.binding).
-  binding(_slot: number, val: Value): Binding {
+  binding(val: Value): Binding {
     return val;
   }
 
@@ -8015,7 +7971,7 @@ export class StreamParser extends Parser {
 
   // --- The memo below the floor ---
 
-  override memoGet(rule: number, pos: number, min: number, env: KeyBinding[] | null): MemoEntry | null {
+  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
     return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env);
   }
 
@@ -8029,7 +7985,7 @@ export class StreamParser extends Parser {
   // A store that adds no entry to the memo replaced the entry under its key or kept it, so the memo
   // holds one entry for the key: the count returns the bytes of the one it no longer holds, which
   // memoPrune would never find (spec/runtime/streaming.md, Memory).
-  override memoPut(rule: number, pos: number, min: number, env: KeyBinding[] | null, e: MemoEntry): MemoEntry {
+  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
     if (pos < this.memoFloor) return e;
     if (pos > this.memoHigh) this.memoHigh = pos;
     // The slots hold the positions from the memo floor on (the gap is at 0, gapLen is -memoFloor), and
@@ -9082,7 +9038,7 @@ export class DocumentParser extends TrackedParser {
 
   // A lookup walks the chain past the stale entries, which it removes, and applies the pending edits to
   // the entry it finds where the printed call reads it (memo.lookup).
-  override memoGet(rule: number, pos: number, min: number, env: KeyBinding[] | null): MemoEntry | null {
+  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
     this.unlinkStale(pos, memoScan);
     return super.memoGet(rule, pos, min, env);
   }
@@ -9096,44 +9052,27 @@ export class DocumentParser extends TrackedParser {
   }
 
   // A store records that the entry accounts for every edit of the log.
-  override memoPut(rule: number, pos: number, min: number, env: KeyBinding[] | null, e: MemoEntry): MemoEntry {
+  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
     e.vgen = this.memoState.edits.length;
     e.shift = 0;
     this.unlinkStale(pos, memoScan);
     return super.memoPut(rule, pos, min, env, e);
   }
 
-  // An assignment of a string binds it with a stamp of its own (Assigned). If a threshold rule reads the
-  // variable, the binding also holds the interned string, which the key of such a rule holds.
-  override binding(slot: number, val: Value): Binding {
-    if (typeof val !== "string") return val;
-    return new Assigned(val, ++this.memoState.assignments, this.g.interns[slot] === true ? this.internString(val) : null);
-  }
-
-  // internString returns the interned string of s in the Document's memo, counting the entry that a
-  // new string adds.
-  internString(s: string): Interned {
-    const m = this.memoState;
-    const before = m.stringBytes;
-    const x = m.intern(s);
-    if (m.stringBytes !== before) this.alloc(m.stringBytes - before);
-    return x;
+  // An assignment of a string binds it with a stamp of its own (Assigned).
+  override binding(val: Value): Binding {
+    return typeof val === "string" ? new Assigned(val, ++this.memoState.assignments) : val;
   }
 
   // The key of a rule that only a Document memoizes holds the bindings of its variables, so that its
   // lookup compares the assignments of strings instead of their bytes, at a constant cost: another
   // assignment of an equal string is a miss. The key of any other rule holds the values.
-  override memoKey(r: Rule): KeyBinding[] | null {
+  override memoKey(r: Rule): Binding[] | null {
     if (!r.docMemo || r.memo || r.leader || r.vars.length === 0) return super.memoKey(r);
-    const vals: KeyBinding[] = new Array(r.vars.length);
+    const vals: Binding[] = new Array(r.vars.length);
     this.chargeHeld(arrayBytes(r.vars.length));
-    // The key of a threshold rule holds each string by its interned string: the one that its
-    // assignment carries, or for the initial value of a variable, which no assignment bound, the one
-    // that the table gives it. The grammar bounds the initial values, so interning one costs a constant.
-    const byValue = r.threshold;
     for (let i = 0; i < r.vars.length; i++) {
-      const b = envBinding(this.env!, r.vars[i]!, this.envDepth);
-      vals[i] = !byValue ? b : b instanceof Assigned ? b.id : typeof b === "string" ? this.internString(b) : b;
+      vals[i] = envBinding(this.env!, r.vars[i]!, this.envDepth);
     }
     return vals;
   }
