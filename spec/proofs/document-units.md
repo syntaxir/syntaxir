@@ -95,9 +95,9 @@ The *forms* of a rule are the rule itself and its twin, if it has one. A form is
 start rule of the grammar is this form, or a reached form calls it, as
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) decides which of the two a call
 evaluates. A rule is **mixed** if both of its forms are reached and its body contains a run site
-whose iterations have values in the rule. The **merged** rules are the least set that contains the
-mixed rules and every rule that the body of a merged rule calls, wherever the call stands. The
-grammar decides the set.
+whose iterations have values in the rule. Take the least set that contains the mixed rules and every
+rule that the body of a rule in it calls, wherever the call stands. The **merged** rules are the
+rules of this set of which both forms are reached. The grammar decides them.
 
 ## Lemma 1 (Evaluations of an Independent Call)
 
@@ -173,7 +173,8 @@ It remains that $S$ evaluates it in the form that the key names. If the frame or
 one of a rule that is not merged, then $S$ and $P$ evaluate it in the same form, so they call the
 same forms, and by the first part its walks are of the kind of those that made their records. If it
 is one of a merged rule, $S$ may evaluate it in the other form. Every rule that it calls is merged
-too, and in the keys of merged rules and their elements the form does not count. $\square$
+too, or only one of its forms is reached and both parses evaluate that one. In the keys of merged
+rules and their elements the form does not count. $\square$
 
 ## Lemma 4 (Takes of Run Sites and Skip Runs)
 
