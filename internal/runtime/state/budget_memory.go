@@ -77,10 +77,12 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	c.memP = p
 	p.MemUsed, p.MemKept = 0, 0
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
+	p.peaks, p.actionExprs.peaks = stackPeaks{}, actionPeaks{}
 	if p.Scratch != nil {
 		p.KidStack = nil
 		p.frameStack = frameStack{}
 	}
+	p.frameStack.peakFrames, p.frameStack.peakSlots = p.frameStack.top.frames, p.frameStack.top.slots
 }
 
 // checkMemory fails the parse when the memory count exceeds the limit.
@@ -105,46 +107,48 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 }
 
 // heldBytes returns the bytes of the storage measured from its state: the decoded or buffered input
-// and the table of line starts by their lengths, a stream's read buffer, the working stacks by
-// their capacity (the capture-frame stack among them), the context tables and skip-run records by the counts they keep, and the state
-// of missing-token insertion, and the maps of moved nodes and shifts of a Document parse.
+// and the table of line starts by their lengths, a stream's read buffer, the working stacks and the
+// walks in progress at the most that each has held at once (stackPeaks; the capture-frame stack and
+// the action registers among them), the context tables and skip-run records by the counts they keep,
+// and the state of missing-token insertion, and the maps of moved nodes and shifts of a Document
+// parse.
 func (p *Parser) heldBytes() uint64 {
-	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(cap(p.Lines))*intBytes
+	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(len(p.Lines))*intBytes
 	if p.Reader != nil {
 		n += uint64(p.Reader.Size())
 	}
-	n += uint64(cap(p.KidStack))*ptrBytes + p.actionExprs.bytes() + p.frameStack.bytes
-	n += uint64(cap(p.Trail))*uint64(unsafe.Sizeof(Undo{})) + uint64(cap(p.Recovered))*recEntryBytes
-	n += uint64(cap(p.Created))*ptrBytes + uint64(cap(p.Exp))*expIDBytes
-	n += uint64(cap(p.gamma))*uint64(unsafe.Sizeof(growRec{})) + uint64(cap(p.seedReadLog))*intBytes
-	n += uint64(cap(p.frames))*uint64(unsafe.Sizeof(depFrame{})) + uint64(cap(p.deps))*uint64(unsafe.Sizeof(dep{}))
-	n += uint64(cap(p.looks))*uint64(unsafe.Sizeof(lookRec{})) + uint64(cap(p.obsGuard))*4
-	n += uint64(cap(p.keptSeedResults)) * uint64(unsafe.Sizeof(keptSeedResult{}))
-	n += uint64(cap(p.ctxs)) * ptrBytes
+	k := &p.peaks
+	n += notePeak(&k.kids, p.KidStack)*ptrBytes + p.actionExprs.bytes() + p.frameStack.peakBytes()
+	n += notePeak(&k.trail, p.Trail)*uint64(unsafe.Sizeof(Undo{})) + notePeak(&k.recovered, p.Recovered)*recEntryBytes
+	n += notePeak(&k.created, p.Created)*ptrBytes + notePeak(&k.exp, p.Exp)*expIDBytes
+	n += notePeak(&k.saved, p.Saved) * ptrBytes
+	n += notePeak(&k.gamma, p.gamma)*uint64(unsafe.Sizeof(growRec{})) + notePeak(&k.seedReadLog, p.seedReadLog)*intBytes
+	n += notePeak(&k.frames, p.frames)*uint64(unsafe.Sizeof(depFrame{})) + notePeak(&k.deps, p.deps)*uint64(unsafe.Sizeof(dep{}))
+	n += notePeak(&k.looks, p.looks)*uint64(unsafe.Sizeof(lookRec{})) + notePeak(&k.obsGuard, p.obsGuard)*4
+	n += notePeak(&k.keptSeedResults, p.keptSeedResults) * uint64(unsafe.Sizeof(keptSeedResult{}))
+	n += notePeak(&k.ctxs, p.ctxs) * ptrBytes
 	if p.Env != p.initEnv {
 		// The environment in use, which a stream keeps after it returns the copies made before.
 		n += uint64(p.envLevels+1) * envNodeBytes
 	}
 	if sl := p.streamLines; sl != nil {
-		n += uint64(unsafe.Sizeof(streamLines{})) + uint64(cap(sl.starts))*intBytes
+		n += uint64(unsafe.Sizeof(streamLines{})) + uint64(len(sl.starts))*intBytes
 	}
-	n += uint64(cap(p.DiagnosticTail.Errors))*ptrBytes + p.DiagnosticTail.bytes
+	n += uint64(len(p.DiagnosticTail.Errors))*ptrBytes + p.DiagnosticTail.bytes
 	for _, t := range p.ctxs {
 		n += t.bytes
 	}
-	n += uint64(cap(p.skipTables))*ptrBytes + uint64(cap(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
-	n += p.skipBytes
-	for i := range p.skips {
-		n += uint64(cap(p.skips[i].visits))*uint64(unsafe.Sizeof(skipVisit{})) + uint64(p.skips[i].valCap())*ptrBytes
-	}
+	// The stack of walks never shrinks: its length is the most walks in progress at once.
+	n += uint64(len(p.skipTables))*ptrBytes + uint64(len(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
+	n += p.skipBytes + p.noteWalks()
 	for _, s := range p.skipTables {
 		if s != nil {
-			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(cap(s.marks))*8 + s.expBytes
+			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(len(s.marks))*8 + s.expBytes
 			n += uint64(len(s.recs)) * (intBytes + uint64(unsafe.Sizeof(skipRecord{})))
 		}
 	}
 	if m := p.Missing; m != nil {
-		n += uint64(cap(m.Path)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
+		n += notePeak(&k.path, m.Path) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(MissingTokenSite{})+1)
 		if p.Memo != nil {
 			n += p.Memo.seedBytes + uint64(len(p.Memo.seeds))*(ptrBytes+uint64(unsafe.Sizeof([]MissingTokenEvent{})))

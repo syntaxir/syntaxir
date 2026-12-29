@@ -17,13 +17,15 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Frames and their slots are in chunks that never move, so a frame's address and its slots stay
 // valid until it is given back. The slots above the top of the stack are nil: giving frames back
 // clears their slots, so a new frame starts with no captures and the stack keeps no value of an
-// earlier frame alive. The memory count holds the stack by its capacity, as the other working
-// stacks (heldBytes).
+// earlier frame alive. The memory count holds the stack at the most frames and slots it has held at
+// once, as the other working stacks (heldBytes).
 
 // FrameMark is the top of the capture-frame stack at a point of the parse: the number of frames
-// taken, and the chunk and offset of the next free slot.
+// taken, the chunk and offset of the next free slot, and the number of slots taken.
 type FrameMark struct {
 	frames, chunk, slot int
+	// slots is the number of the slots of the frames taken.
+	slots int
 }
 
 const (
@@ -36,8 +38,11 @@ type frameStack struct {
 	frames [][]Frame
 	slots  [][]*valueimpl.Node
 	top    FrameMark
-	// bytes is the capacity of the chunks, in bytes.
+	// bytes is the capacity of the chunks, in bytes, which the scratch keep budget reads.
 	bytes uint64
+	// peakFrames and peakSlots are the most frames and slots taken at once, by which the memory count
+	// holds the stack (heldBytes).
+	peakFrames, peakSlots int
 	// poison holds the frames taken, by index, in the build that poisons the frames given back
 	// (FramePoison).
 	poison []*Frame
@@ -73,6 +78,8 @@ func (s *frameStack) push(n int) *Frame {
 	}
 	f := &s.frames[c][i%frameChunk]
 	s.top.frames++
+	s.top.slots += n
+	s.peakFrames, s.peakSlots = max(s.peakFrames, s.top.frames), max(s.peakSlots, s.top.slots)
 	if n == 0 {
 		f.Vals = nil
 	} else if t := s.top; t.chunk < len(s.slots) && t.slot+n <= len(s.slots[t.chunk]) {
@@ -125,6 +132,11 @@ func (s *frameStack) rewind(m FrameMark) {
 		s.poisonRewind(m.frames)
 	}
 	s.top = m
+}
+
+// peakBytes returns the bytes of the most frames and slots taken at once, whatever chunks hold them.
+func (s *frameStack) peakBytes() uint64 {
+	return uint64(s.peakFrames)*frameBytes + uint64(s.peakSlots)*ptrBytes
 }
 
 // reset gives back every frame, as at the start of a parse.

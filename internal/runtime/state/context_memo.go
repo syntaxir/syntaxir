@@ -205,7 +205,7 @@ func (p *Parser) lookRestore(m lookMark) {
 	if p.MissingLen > m.missing {
 		p.ResetMissing(m.missing)
 	}
-	p.Recovered = p.Recovered[:m.rec]
+	p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, m.rec)
 }
 
 // examRange returns the examined range of the current evaluation.

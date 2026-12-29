@@ -93,7 +93,7 @@ func (r *Rule) SetAction(t *ActionProgram) {
 // DropCreated releases tracking references without changing the created values.
 func (p *Parser) DropCreated(base int) {
 	clear(p.Created[base:])
-	p.Created = p.Created[:base]
+	p.Created = cutStack(&p.peaks.created, p.Created, base)
 }
 
 // ValKind is the operation val.kind, for the action expression compositions that the engine's backends print into

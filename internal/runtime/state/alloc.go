@@ -143,7 +143,7 @@ func (p *Parser) Kids(base int) []*valueimpl.Node {
 	ks := p.Nodes(n)
 	copy(ks, p.KidStack[base:])
 	clear(p.KidStack[base:])
-	p.KidStack = p.KidStack[:base]
+	p.KidStack = cutStack(&p.peaks.kids, p.KidStack, base)
 	return ks
 }
 
@@ -154,11 +154,17 @@ func (p *Parser) ElemsAbove(base int) []*valueimpl.Node {
 	return p.Kids(base)
 }
 
+// CutTrail drops the undo records from base on, whose captures are restored or whose frame returns,
+// recording the high-water mark of the stack (stackPeaks).
+//
+// CutTrail is for generated parsers; not a stable API.
+func (p *Parser) CutTrail(base int) { p.Trail = cutStack(&p.peaks.trail, p.Trail, base) }
+
 // DropKids discards p.KidStack[base:], as action.dropKids does (spec/exec-ir/values.md). Dropping
 // them is no event.
 func (p *Parser) DropKids(base int) {
 	clear(p.KidStack[base:])
-	p.KidStack = p.KidStack[:base]
+	p.KidStack = cutStack(&p.peaks.kids, p.KidStack, base)
 }
 
 // TruncateKids discards p.KidStack[base:] without a charge, as flow.dropKids does
@@ -166,7 +172,7 @@ func (p *Parser) DropKids(base int) {
 // nothing.
 func (p *Parser) TruncateKids(base int) {
 	clear(p.KidStack[base:])
-	p.KidStack = p.KidStack[:base]
+	p.KidStack = cutStack(&p.peaks.kids, p.KidStack, base)
 }
 
 // fields allocates an empty field list with capacity n from a chunk and returns it. Appending

@@ -25,7 +25,7 @@ func (p *Parser) StepCall(r *Rule) (*valueimpl.Node, bool) {
 	v, ok := p.invoke(r, 0)
 	if !ok {
 		p.Pos = start
-		p.Recovered = p.Recovered[:rec]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 	}
 	return v, ok
 }

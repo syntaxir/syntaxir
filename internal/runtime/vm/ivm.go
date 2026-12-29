@@ -128,12 +128,12 @@ func (c *plainCall) end(p *state.Parser, r *state.Rule, v *valueimpl.Node, ok bo
 		p.Depth--
 	}
 	p.Cut = c.inv.PrevCut
-	p.Trail = p.Trail[:state.Min2(c.inv.Trail, len(p.Trail))]
+	p.CutTrail(state.Min2(c.inv.Trail, len(p.Trail)))
 	if ok {
 		v = p.Finish(r, state.EmptyFrame, v, c.inv.Start)
 	} else {
 		p.Pos = c.inv.Start
-		p.Recovered = p.Recovered[:c.rec]
+		p.CutRecovered(c.rec)
 		p.ResetMissing(c.missing)
 	}
 	p.RewindFrames(c.inv.Frames)
@@ -475,7 +475,7 @@ func (f *callFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 		if !f.memoized {
 			if !ok {
 				p.Pos = f.start
-				p.Recovered = p.Recovered[:f.rec]
+				p.CutRecovered(f.rec)
 				p.ResetMissing(f.missing)
 			}
 			return nil, iresult{v: v, ok: ok}, true
