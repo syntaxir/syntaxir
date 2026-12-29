@@ -15,3 +15,11 @@ func SetMemoCount(on bool) func() {
 	memoCountOn = on
 	return func() { memoCountOn = true }
 }
+
+// SetKeyBytes sets whether a key counts the bytes of the strings in it (keyBytesOn), for the tests of
+// package complexity_test, and returns a function that restores the default. The off setting is the mutant
+// that counts one unit for each variable of a key.
+func SetKeyBytes(on bool) func() {
+	keyBytesOn = on
+	return func() { keyBytesOn = true }
+}

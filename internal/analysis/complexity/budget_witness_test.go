@@ -97,6 +97,40 @@ func TestBudgetBindingWitness(t *testing.T) {
 	}
 }
 
+// TestBudgetKeyWitness checks the charge of a key that holds a string of 1,000 letters against a parse:
+// the key of a call of a memoized rule, which each item counts for two calls, and the key of a walk of a
+// run site, which each of the walks counts when it starts. The budget bounds the units, and the mutant
+// that counts one unit for each variable of a key does not.
+func TestBudgetKeyWitness(t *testing.T) {
+	long := strings.Repeat("a", 1000)
+	for _, c := range []struct {
+		name, src, in string
+		least         uint64
+	}{
+		{"memo key", "var v string = \"" + long + "\"\n@start\nrule main = item* ({v := \"b\"} \"y\")? $$\n" +
+			"rule item = a \"1\" / a \"2\"\nrule a = {v != \"\"} b\nrule b = \"x\"\n",
+			strings.Repeat("x2", 500), 2 * 1002 * 500},
+		{"walk key", "var v string = \"" + long + "\"\n@start\nrule main = (r \";\")* $$\nrule r = (\"x\" {v != \"\"})*\n",
+			strings.Repeat("x;", 500), 1001 * 500},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			n := len(c.in)
+			b, units := budgetWitness(t, c.src, c.in)
+			if units < c.least {
+				t.Errorf("measured %d units, want at least %d for the keys", units, c.least)
+			}
+			if units > bound(b, n) {
+				t.Errorf("measured %d units over the budget %d*n+%d = %d", units, b.PerUnit, b.Fixed, bound(b, n))
+			}
+			defer complexity.SetKeyBytes(false)()
+			mb, _ := budgetWitness(t, c.src, c.in)
+			if units <= bound(mb, n) {
+				t.Errorf("the mutant budget %d*n+%d bounds the %d units: the witness does not tell it", mb.PerUnit, mb.Fixed, units)
+			}
+		})
+	}
+}
+
 // TestBudgetMemoWitness checks the evaluations of a memoized rule against a parse. r is called at
 // each position of item in a lookahead with a capture, in a lookahead without one, after both
 // (the twin, a discarded call) and in an optional capture that fails after r: its key is evaluated
