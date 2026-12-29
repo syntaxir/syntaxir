@@ -152,7 +152,7 @@ The operators, member reads and built-in functions of action expressions over th
 | `func elemsConform(t FType, items Seq) bool` | Returns whether every element of items, the elements of a list, is of the element type t of the list, taking a step (`seq.step`) for each element it examines; the type top takes every element and takes none. |
 | `func tupleConform(t FType, items Seq) bool` | Returns whether the elements items of a tuple are of the element types of the tuple type t: as many, and each of its own type, taking a step (`seq.step`) for each element it examines. |
 | `func predicate(t Action) bool` | Applies the action expression of a predicate to the context that `action.ctx` makes. It fails on the boolean false and on an action expression that fails, and holds on every other value. The value of an action expression is never a function. |
-| `func bind(slot int, t Action) bool` | Binds the value of the action expression of a binding to the variable in slot. An action expression that fails fails the binding and binds nothing. The compiler has checked that the value fits the variable. The value of an action expression is never a function. |
+| `func bind(slot int, t Action) bool` | Binds the value of the action expression of a binding to the variable in slot. An action expression that fails fails the binding and binds nothing. A string counts its bytes before it is compared with the value that the variable holds (`units.bind`). The compiler has checked that the value fits the variable. The value of an action expression is never a function. |
 
 ## Specializations
 

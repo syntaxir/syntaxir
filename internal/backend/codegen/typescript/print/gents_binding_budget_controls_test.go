@@ -16,8 +16,8 @@ func TestGeneratedTSBudgetControlBindings(t *testing.T) {
 		isolated            bool
 		// nameFree marks the cases of long identifiers: a variable is a slot, so its name costs
 		// nothing and the parse stays within the units of the baseline plus a margin. The other
-		// cases bind long strings: a binding counts nothing, and the comparisons that read the
-		// strings count the units of the engine's.
+		// cases bind long strings: a binding counts the bytes of its string, as the comparisons
+		// that read the strings do, and the units are the engine's.
 		nameFree bool
 	}{
 		{"head-equal", `type Box = { S string }
