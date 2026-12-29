@@ -191,15 +191,7 @@ func lowerFlat(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	l.regions = corepass.TerminalRegions(r)
 	// The #missing sites insert for the activation of the rule, which begins at its entry.
 	l.act = l.at.Start
-	s := newScope(r.Scope)
-	for i := range r.Scope {
-		if opts.TextRange(r.Scope[i]) {
-			if s.texts == nil {
-				s.texts = make([]bool, len(r.Scope))
-			}
-			s.texts[i] = true
-		}
-	}
+	s := l.ruleScope(r)
 	body := l.node(r.Body, s, r.Want, l.at.Fail)
 	if !l.dead {
 		l.finish(r, s, body)
@@ -410,12 +402,27 @@ type scope struct {
 	// function holds as a range (textSlot), or "" for the others.
 	spans [][2]string
 	// texts reports the slots that the function holds as ranges (lowerdata.Options.TextRange): only the
-	// scope of the rule of a flat function has them.
+	// scope of a rule whose body a local function lowers has them (ruleScope).
 	texts []bool
 }
 
 func newScope(slots []core.Slot) *scope {
 	return &scope{slots: slots, vars: make([]string, len(slots)), spans: make([][2]string, len(slots))}
+}
+
+// ruleScope returns a new scope of the rule r, whose body the function lowers: its text slots are held
+// as the ranges of their matches where the options say so, which the actions of r read them as.
+func (l *lowerer) ruleScope(r *core.Rule) *scope {
+	s := newScope(r.Scope)
+	for i := range r.Scope {
+		if l.opts.TextRange(r.Scope[i]) {
+			if s.texts == nil {
+				s.texts = make([]bool, len(r.Scope))
+			}
+			s.texts[i] = true
+		}
+	}
+	return s
 }
 
 func (l *lowerer) emit(s code.Stmt) {
@@ -553,7 +560,7 @@ func (l *lowerer) capVar(s *scope, slot int) string {
 }
 
 // textSlot reports whether the function holds the slot of s as the range of its match: a text slot of
-// the rule of a flat function that its options hold so (lowerdata.Options.TextRange).
+// a rule whose body a local function lowers (ruleScope).
 func (l *lowerer) textSlot(s *scope, slot int) bool {
 	return s.texts != nil && s.texts[slot]
 }
@@ -1700,9 +1707,16 @@ func (l *lowerer) exitLoop(lp *code.Loop) {
 	l.dead = true
 }
 
-// clearScope sets the capture slots of the element n in its own scope es to nil.
+// clearScope sets the capture slots that n, the element or the body of a rule whose scope is es, may
+// write to no capture: nil, or the empty range for a text slot.
 func (l *lowerer) clearScope(es *scope, n core.Node) {
 	for _, slot := range n.Attrs().Eff.Slots {
+		if l.textSlot(es, slot) {
+			for _, k := range l.spanVars(es, slot) {
+				l.set(k, num(0))
+			}
+			continue
+		}
 		l.set(l.capVar(es, slot), null())
 	}
 }

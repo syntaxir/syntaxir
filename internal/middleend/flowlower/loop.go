@@ -33,7 +33,8 @@ import (
 // made as a flat rule's end makes it. In a framed one (lowerdata.FramedLoop), for the table of the Node
 // runtime, whose actions read their captures from a frame, each of these evaluations opens an
 // activation of the rule (flow.openRule), whose frame holds the captures, and ends it with the rule's
-// value (flow.finishRule) or without one (flow.dropRule), as an invocation of the rule does. The current result is in variables in both.
+// value (flow.finishRule) or without one (flow.dropRule), as an invocation of the rule does. The current
+// result is in variables in both.
 
 // growthLoop is the loop being lowered: its leader, the step rules that its alternatives call and
 // the left calls, which the current result answers.
@@ -183,7 +184,7 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	if opts.Logical {
 		l.emit(do(flow.OpGrowStep, nil))
 	}
-	s := newScope(r.Scope)
+	s := l.ruleScope(r)
 	act := l.openRule(r, s)
 	if r.Policy.Rec {
 		l.emit(do(flow.OpEnterRule, prim.RuleOf(r.ID)))
@@ -314,7 +315,7 @@ func (l *lowerer) inlineStep(b *core.Rule, build bool, fail string) code.Expr {
 	if l.opts.Logical {
 		l.emit(do(flow.OpCallUnits, prim.RuleOf(b.ID)))
 	}
-	s := newScope(b.Scope)
+	s := l.ruleScope(b)
 	act := l.openRule(b, s)
 	if b.Policy.Rec {
 		l.emit(do(flow.OpEnterRule, prim.RuleOf(b.ID)))

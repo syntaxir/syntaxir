@@ -36,6 +36,7 @@ rule num N = ([0-9]+) #atomic
 	{Name: "a step rule that is a leader's base", Src: growthLoopNested, Inputs: growthLoopAtoms(growthLoopNestedAtoms, 40)},
 	{Name: "steps captured as a whole", Src: growthLoopCaptured, Inputs: growthLoopAtoms(growthLoopCapturedAtoms, 60)},
 	{Name: "steps that skip a capture that a step before set", Src: growthLoopOptional, Inputs: growthLoopOptionalInputs},
+	{Name: "a step rule that reads captures as text", Src: growthLoopText, Inputs: growthLoopTextInputs},
 	{Name: "a step rule that is also a start rule", Src: growthLoopStartStep, Inputs: growthLoopAtoms(growthLoopStartStepAtoms, 40)},
 	{Name: growthLoopStepLeaderName, Src: growthLoopStepLeader, Inputs: growthLoopAtoms(growthLoopStartStepAtoms, 40)},
 }
@@ -108,6 +109,24 @@ rule num = ([0-9]+) #atomic
 // steps after one that set them.
 var growthLoopOptionalInputs = []string{"1;", "1+2;", "1+2!3;", "1+2!3+4;", "1+2!3+4!5+6;", "1*2?3*4;", "1*2?3+4;", "1+2!3*4;",
 	"1+2!3*4?5*6+7;", "1+2!3+4!;", "1*2?3*4?;", "1+2!3+;", "1+2!3", ""}
+
+// growthLoopText is a grammar whose step rule reads two captures only as their text, one of them
+// optional, so that a typed function holds them as ranges of the input.
+const growthLoopText = `package p
+type N = node[string]
+type B = { L E; Op string; R N }
+type E ~ N | B
+@start
+rule main E = s:sum ";" $$ => $s
+rule sum E = add / num
+rule add E = l:sum op:sign r:num ("!" m:mark)? => B{L: $l, Op: text($op) + text($m), R: $r}
+rule sign = ([+\-]+) #atomic
+rule mark = ([a-z]+) #atomic
+rule num N = ([0-9]+) #atomic
+`
+
+// growthLoopTextInputs are inputs of growthLoopText that set, skip and fail the optional capture.
+var growthLoopTextInputs = []string{"1;", "1+2;", "1+-2!ab;", "1+2!ab-3;", "1+2!ab--3!c+4;", "1+2!;", "1+2!ab-;", "1+2!ab-3", ""}
 
 // growthLoopCapturedAtoms are the pieces of the inputs of growthLoopCaptured.
 var growthLoopCapturedAtoms = []string{"1", "22", "x", "y3", "z4", "y", "z", "x", ";"}
@@ -293,6 +312,7 @@ func TestGrowthLoopsLimits(t *testing.T) {
 		{Name: "nested", Src: growthLoopNested, Inputs: growthLoopAtoms(growthLoopNestedAtoms, 2*n)},
 		{Name: "captured", Src: growthLoopCaptured, Inputs: growthLoopAtoms(growthLoopCapturedAtoms, 2*n)},
 		{Name: "optional", Src: growthLoopOptional, Inputs: growthLoopOptionalInputs},
+		{Name: "text", Src: growthLoopText, Inputs: growthLoopTextInputs},
 	} {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()

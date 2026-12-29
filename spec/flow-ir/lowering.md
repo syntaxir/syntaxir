@@ -322,16 +322,16 @@ the checks, the nesting levels and the expectations of each evaluation of the bo
 
 A growth-loop function is local or framed. A local one keeps the captures of the leader and of its step rules in
 variables, a scope of variables for each rule, and makes their values with their finishes. It clears the variables of a
-rule before each evaluation of the rule's body, after the units of the step or of the call and before the nesting
-level: they outlive an iteration of the loop, and an evaluation starts with no capture set. A framed one is for the node
-runtime, whose actions and values read the captures of a rule from a frame. It opens an activation of the rule
-(`flow.openRule`) before each evaluation of the leader's body and of a step rule's, after the units of the step or of
-the call and before the nesting level, so that the captures of the body are in the frame of the activation. It ends the
-activation after the level is given back: with the rule's value (`flow.finishRule`), or, where the body failed or the
-rule makes no value, without one (`flow.dropRule`). These are the frame, the trail and the finish that the runtime
-gives an invocation of the rule, at the same points, so each evaluation holds the frames that the growth's holds.
-Between the activations the current frame is that of the function's caller. The current result is in variables in both
-forms.
+rule before each evaluation of the rule's body, after the units of the step or of the call and before the nesting level:
+they outlive an iteration of the loop, and an evaluation starts with no capture set. It holds the text slots of a rule
+(TextRanges) as the rule's own function does. A framed one is for the node runtime, whose actions and values read the
+captures of a rule from a frame. It opens an activation of the rule (`flow.openRule`) before each evaluation of the
+leader's body and of a step rule's, after the units of the step or of the call and before the nesting level, so that the
+captures of the body are in the frame of the activation. It ends the activation after the level is given back: with the
+rule's value (`flow.finishRule`), or, where the body failed or the rule makes no value, without one (`flow.dropRule`).
+These are the frame, the trail and the finish that the runtime gives an invocation of the rule, at the same points, so
+each evaluation holds the frames that the growth's holds. Between the activations the current frame is that of the
+function's caller. The current result is in variables in both forms.
 
 **Current choice.** The leaders that the build setting growth-loops marks, off by default, in the Go tables that are not
 traced and do not insert missing tokens.
