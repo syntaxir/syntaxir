@@ -72,7 +72,7 @@ and the final syntax error of a failed parse (the first and the eighth rows of t
 | A call of a rule | 1, and 1 more for each variable of the callee's memo key if the callee is memoized |
 | A literal | its length in bytes, and 1 for the syntax error that a failed match can build |
 | A character, a class or `.` | 4, and 1 for the error |
-| A capture, a predicate, a binding | 1, and the constant `k` of the charge of the predicate or the binding |
+| A capture, a predicate, a binding | 1, and the constant `k` of the charge of the predicate or the binding, which for a binding of a string variable includes the size of the new value (amended 2026-12-29) |
 | A recovery | 2: the syntax error that it builds, and the same error as one of the `P` errors that Lemma 14 charges once more at a take. Its skip expression is part of the body and counts as any other part |
 | In a grammar with a recovery: a call | 1 more, for the list of recovered errors that the call may record when it reuses a result (the `A` of Lemma 14) |
 | In a grammar with a recovery: the body of a rule | 1 more for the take at the store that ends its evaluation, and for an Operators Rule 1 more for each line (the `S` of Lemma 14) |
@@ -155,6 +155,9 @@ element, `.Value` or an index reaches and the sum of the deep sizes of the eleme
 | `foldl`, `foldr` over `xs` | 1 for each element of `xs`, and the charges of `f` summed over them | the values of the initial value and of `f` |
 | a struct, a constant, a scalar operation, a member, a cast, a conversion, a variable | nothing | a struct its fields |
 
+A binding of a string variable counts the size of its value besides the charge of its expression, for the comparison
+with the value that the variable holds (amended 2026-12-29).
+
 Each `+` counts the string it builds, so a left-associated chain of `m` operands of size `s` counts
 `(m * (m + 1) / 2 - 1) * s`: quadratic in the operands, which the grammar fixes, and linear in the input.
 
@@ -192,7 +195,9 @@ each level has no size form: condition 4 makes such a grammar polynomial, as
 `rule e = ("(" x:e ")" => text($x) + "!") / ("a" => "a")` is. When the classifier finds a grammar Linear and a charge
 reads a quantity that has no size form, it derives no budget and reports the expression.
 
-The derivation applies to the class Linear only, where there is no string variable and `L = 0` in the theorem. A count
+The derivation applies to the class Linear only, where every value of a string variable is built from literals, so that
+`L` in the theorem is a constant of the grammar (amended 2026-12-29: the record said that the class has no string
+variable). A count
 that passes what a counter holds makes the bound absent, not wrong.
 
 ### The Report

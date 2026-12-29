@@ -441,8 +441,10 @@ The **cost** of a parse is the sum of the following:
   applies;
 - the size of the values that actions and predicates build, the strings
   whose length `len` measures, the operands of comparisons of two strings, as
-  far as the length of the shorter one, the elements that `map`, `filter`,
-  `foldl` and `foldr` visit, and the elements that casts examine;
+  far as the length of the shorter one, the new value of each binding of a
+  string variable, which the binding compares with the value that the variable
+  holds, the elements that `map`, `filter`, `foldl` and `foldr` visit, and the
+  elements that casts examine;
 - the elements that a walk of a [run site](#run-sites) copies from the record
   it takes behind its own values (its suffix copies).
 
@@ -499,7 +501,8 @@ without limit controls counts no units.
 | The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up, and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list or a tuple and each byte of a string that it builds |
-| A comparison of two strings by an action, a predicate or a binding | The length in bytes of the shorter operand |
+| A comparison of two strings by the expression of an action, a predicate or a binding | The length in bytes of the shorter operand |
+| A binding of a string variable, which compares the new value with the one that the variable holds | The length in bytes of the new value, whatever the variable holds |
 | `len` of a string, in either position unit | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
 | A [cast](../language/actions.md#casts) that examines the elements of a list or a tuple | 1 for each element it examines, those of the lists and tuples inside the value included |
@@ -524,6 +527,16 @@ has. It tries the alternatives of a join in the order written, up to the first
 that admits the value, and each examination counts. A unit counts before the
 element is examined, so the [compute
 limit](#cancellation-and-compute-limits) can stop a cast between two elements.
+
+A binding counts its new value after its expression is evaluated and before the
+comparison. A string that the expression builds therefore counts twice, once for
+the bytes built and once for the binding: `{v := v + "0"}` counts the length of
+the new value for each. A binding whose expression fails binds nothing and counts
+no new value, a binding of an integer or a Boolean counts none, and restoring the
+variables on backtracking or at the end of a rule counts nothing. A walk that
+takes the record of a [run site](#run-sites) sets the variables to the recorded
+values without counting them: the key of that lookup counts the values held, and
+a comparison reads no more than the value held.
 
 A terminal that fails advances over nothing and counts nothing, and examining
 input without advancing counts nothing. Input that the parse advances over
@@ -3409,8 +3422,8 @@ at its position and with its values, a call of the parse; the [linear cost
 proof](../proofs/linear-cost.md#setting) shows where it does, and lists the
 places where that is not shown. In the class Linear all three are at most the
 bound below. L is the largest size
-of a variable's value that a copying operation copies or that a memo lookup
-or the lookup of a run-site record compares; it is zero when no variable holds a string. Under the conditions, a
+of a value that a string variable holds in the parse, its initial value
+included; it is zero when no variable holds a string. Under the conditions, a
 variable's value is built from literals, captures and other variables through a
 number of joins and other copies that the grammar bounds, though it can pass
 through one binding many times without being copied, so L is at most

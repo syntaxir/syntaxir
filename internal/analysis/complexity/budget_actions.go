@@ -19,7 +19,8 @@ import (
 // classifier derives it from the structure of the expression: each value that the expression
 // reads or builds has a size form for its size (the bytes of a string, the elements of a list or a
 // tuple), the bytes of its text and its deep size, which bounds every part that a member or an
-// element reaches.
+// element reaches. A binding of a string variable adds the size of the value that it binds, which the
+// parse counts for the comparison with the value that the variable holds.
 
 // relLevel is the level of the terms of the element of a list that count for each element: over
 // a list whose elements are distinct matches they add up to the terms of the list.
@@ -350,8 +351,12 @@ func (k *classifier) deriveCharges() *actionCharges {
 		if !k.reach[r.Name] {
 			continue
 		}
-		place := func(t core.ActionExpr, env *actionEnv, at func(uint64)) {
-			_, c := k.evalAction(ch, t, env)
+		// place adds the charge of t, and the size of its value if t is bound to a string variable.
+		place := func(t core.ActionExpr, env *actionEnv, bound bool, at func(uint64)) {
+			v, c := k.evalAction(ch, t, env)
+			if bound {
+				c = c.plus(v.size)
+			}
 			if c.inf {
 				if ch.reason == "" {
 					ch.reason = fmt.Sprintf("the charge of %s in rule %s reads a value with no size", k.showAction(t), r.Name)
@@ -372,27 +377,28 @@ func (k *classifier) deriveCharges() *actionCharges {
 			}
 		}
 		if t := k.ruleAction(r.Name); t != nil {
-			place(t, &actionEnv{rule: r.Name}, func(c uint64) { ch.k[r.Name] = sat(ch.k[r.Name], c) })
+			place(t, &actionEnv{rule: r.Name}, false, func(c uint64) { ch.k[r.Name] = sat(ch.k[r.Name], c) })
 		}
 		if pr, ok := r.Body.(*core.OperatorsRule); ok {
 			for _, l := range valueLines(pr) {
 				if l.Action != nil {
 					op := k.exprVal(ch, l.Body, r.Name, valDown)
-					place(l.Action, &actionEnv{rule: r.Name, op: op}, func(c uint64) { ch.k[r.Name] = sat(ch.k[r.Name], c) })
+					place(l.Action, &actionEnv{rule: r.Name, op: op}, false, func(c uint64) { ch.k[r.Name] = sat(ch.k[r.Name], c) })
 				}
 			}
 		}
 		walkNodes(r.Body, func(n core.Node) {
 			var t core.ActionExpr
+			bound := false
 			switch n := n.(type) {
 			case *core.Pred:
 				t = n.Action
 			case *core.BindNode:
-				t = n.Action
+				t, bound = n.Action, k.varType[n.Var] == "string"
 			default:
 				return
 			}
-			place(t, &actionEnv{rule: r.Name}, func(c uint64) { ch.at[n] = sat(ch.at[n], c) })
+			place(t, &actionEnv{rule: r.Name}, bound, func(c uint64) { ch.at[n] = sat(ch.at[n], c) })
 		})
 	}
 	return ch
