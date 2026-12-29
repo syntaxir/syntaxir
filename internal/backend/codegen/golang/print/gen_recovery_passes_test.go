@@ -2,6 +2,7 @@ package print_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -90,6 +91,10 @@ func passLine(entry string, n value.Node, err error, units uint64, passes int) s
 	e := ""
 	if err != nil {
 		e = err.Error()
+	}
+	var stop *sxirruntime.LimitError
+	if errors.As(err, &stop) {
+		e += ", pass " + stop.Pass.String()
 	}
 	return fmt.Sprintf("%s: node %s error %q units %d passes %d", entry, data, e, units, passes)
 }
@@ -222,6 +227,7 @@ func generatedPassMismatches(t *testing.T, goBin, lib string, cases []passCase) 
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -253,6 +259,10 @@ func line(entry string, n sxirvalue.Node, err error, units uint64, passes int) s
 	e := ""
 	if err != nil {
 		e = err.Error()
+	}
+	var stop *sxirruntime.LimitError
+	if errors.As(err, &stop) {
+		e += ", pass " + stop.Pass.String()
 	}
 	return fmt.Sprintf("%s: node %s error %q units %d passes %d", entry, data, e, units, passes)
 }

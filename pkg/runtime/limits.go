@@ -69,17 +69,32 @@ const (
 
 // LimitError reports a reservation that would exceed a limit. Used is the counter value before
 // the rejected reservation; Requested is the complete atomic reservation that could not be made.
-// For LimitInput, Limit is the Input limit, Used is zero and Requested is the length of the input
-// in the position unit; for a stream it is the number of units the parser had asked for, or the
-// length of the stream if that is shorter. An input in code points whose encoding is longer than the
-// longest input of any parse (2^31−1 units) fails before its code points are counted: Encoding
-// names the encoding, Limit is 2^31−1 and Requested is the length of the input in units of the
-// encoding; Encoding is empty otherwise. For LimitDepth, Limit is the resolved Depth limit,
-// Used is the depth reached (the limit) and Requested is one, the nested call that would exceed
-// it. For LimitMemory, Used is the count of bytes at the check that failed and Requested is zero,
-// since memory is checked at polls rather than reserved. The exception is the stop of a parse that
-// released what it kept for a recovery pass, a stop of that pass: its Used is the count at the
-// release and its Requested the increase in the count since the previous check.
+//
+// Pass is the pass of the parse that the limit stopped (instrument.Pass), for every kind. A parse
+// with recovery enabled runs its strict pass first, and its recovery pass only after a strict pass
+// that failed with a syntax error. A parse without recovery enabled, and a stop before the parse
+// starts, name the strict pass. The message of a stop in the recovery pass ends with ", in the
+// recovery pass".
+//
+// What Limit and Used count depends on the kind:
+//
+//   - LimitCompute: the default limit caps the strict pass and the recovery pass each on its own,
+//     so Limit is the default budget of the pass that stopped and Used counts the units of that pass
+//     alone. An explicit limit caps the sum of the passes, so Limit is that limit and Used counts
+//     the units of both passes, whichever pass stopped.
+//   - LimitInput: Limit is the Input limit, Used is zero and Requested is the length of the input in
+//     the position unit; for a stream it is the number of units the parser had asked for, or the
+//     length of the stream if that is shorter. An input in code points whose encoding is longer than
+//     the longest input of any parse (2^31−1 units) fails before its code points are counted:
+//     Encoding names the encoding, Limit is 2^31−1 and Requested is the length of the input in units
+//     of the encoding; Encoding is empty otherwise.
+//   - LimitDepth: Limit is the resolved Depth limit, which each pass has whole, Used is the depth
+//     reached (the limit) and Requested is one, the nested call that would exceed it.
+//   - LimitMemory: Limit is the Memory limit, Used is the count of bytes at the check that failed
+//     and Requested is zero, since memory is checked at polls rather than reserved. The exception is
+//     the stop of a parse that released what it kept for a recovery pass, a stop of that pass: its
+//     Used is the count at the release and its Requested the increase in the count since the previous
+//     check.
 //
 // For LimitCompute, Hotspot is the rule that the Profile of the parse ranks first when the limit is
 // exceeded (Profile.Hotspot: the most evaluations at one position and level, a tie going to the
@@ -87,14 +102,6 @@ const (
 // while the parse runs and ranks it this way. It is empty without a Profile and when no rule
 // evaluated twice at a position. A parse without a Profile does not name one: run it again with
 // WithProfile to find the hotspot.
-//
-// Pass is the pass of the parse that the limit stopped (instrument.Pass), for every kind: a parse
-// with recovery enabled runs its strict pass first and its recovery pass only after a strict pass
-// that failed with a syntax error. A parse without recovery enabled, and a stop before the parse
-// starts, name the strict pass. The message of a stop in the recovery pass ends with ", in the
-// recovery pass". For LimitCompute, the default limit caps each pass apart, and Limit and Used are
-// those of the pass that stopped; an explicit limit caps the sum of the passes, and Used counts the
-// units of both.
 type LimitError struct {
 	Kind      LimitKind
 	Limit     uint64

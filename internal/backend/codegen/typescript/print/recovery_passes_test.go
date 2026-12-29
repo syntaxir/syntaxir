@@ -441,20 +441,20 @@ for (const input of INPUTS) {
 // tsPassLimitScript runs the parse RUN of an input whose recovery pass exceeds any limit here: strict-only
 // and without a limit, then under the default compute limit and under an explicit one past the units of
 // the strict pass. It prints the units of the strict pass, the default of a pass over the input, the
-// explicit limit, and for each of the two stops the limit and the units of its error and the units of
-// the report.
+// explicit limit, and for each of the two stops the limit and the units of its error, the units of the
+// report and the pass that its error names.
 const tsPassLimitScript = `import * as p from "./parser.ts";
 const input = "!" + "a".repeat(10000);
 const run = (options: any): Error | null => { RUN };
-const strict = { units: 0 };
+const strict = { units: 0, strictUnits: 0, recoveryUnits: 0 };
 run({ withoutRecovery: true, limits: { compute: p.Unlimited }, computeReport: strict });
 const explicit = strict.units + (1 << 20);
 const out = [strict.units, Math.max(1 << 20, 1024 * input.length), explicit];
 for (const compute of [0, explicit]) {
-  const report = { units: 0 };
+  const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
   const e = run({ limits: { compute }, computeReport: report });
   if (!(e instanceof p.ParseInterruptionError) || e.kind !== "compute-limit") throw new Error("compute " + compute + ": " + e);
-  out.push(e.limit, e.used, report.units);
+  out.push(e.limit, e.used, report.units, e.pass);
 }
 console.log(...out);
 `
@@ -462,7 +462,7 @@ console.log(...out);
 // TestGeneratedTSRecoveryPassStopUnits checks what a compute stop in the recovery pass reports, for a
 // parse, a recognition, a Document and a stream: under the default limit, which caps each pass on its
 // own, the default and the units of the recovery pass, and under an explicit limit, which caps the sum
-// of the passes, that limit and the units of both. The mutant whose error counts the strict pass under
+// of the passes, that limit and the units of both; either error names the recovery pass. The mutant whose error counts the strict pass under
 // the default limit is caught.
 func TestGeneratedTSRecoveryPassStopUnits(t *testing.T) {
 	t.Parallel()
@@ -494,7 +494,10 @@ func TestGeneratedTSRecoveryPassStopUnits(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			type stop struct{ limit, used, units uint64 }
+			type stop struct {
+				limit, used, units uint64
+				pass               string
+			}
 			run := func(mutate func(string) string) (strict, one, explicit uint64, byDefault, byExplicit stop) {
 				script := strings.Replace(tsPassLimitScript, "RUN", c.run, 1)
 				out := codegentest.RunTSGrammarScriptBundle(t, mustParse(c.main+rules), script, c.opts, func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
@@ -505,7 +508,7 @@ func TestGeneratedTSRecoveryPassStopUnits(t *testing.T) {
 					return []byte(mutate(string(code))), nil
 				})
 				d, e := &byDefault, &byExplicit
-				if _, err := fmt.Sscan(out, &strict, &one, &explicit, &d.limit, &d.used, &d.units, &e.limit, &e.used, &e.units); err != nil {
+				if _, err := fmt.Sscan(out, &strict, &one, &explicit, &d.limit, &d.used, &d.units, &d.pass, &e.limit, &e.used, &e.units, &e.pass); err != nil {
 					t.Fatalf("%q: %v", out, err)
 				}
 				return
@@ -523,6 +526,9 @@ func TestGeneratedTSRecoveryPassStopUnits(t *testing.T) {
 			}
 			if e.limit != explicit || e.used <= e.limit || e.used != e.units {
 				t.Errorf("explicit limit %d: the error reports the limit %d and %d units, want the %d of both passes", explicit, e.limit, e.used, e.units)
+			}
+			if d.pass != "recovery" || e.pass != "recovery" {
+				t.Errorf("the errors name the %s pass under the default limit and the %s pass under an explicit one, want the recovery pass", d.pass, e.pass)
 			}
 			sum := replaceOnce(`"compute-limit", this.limit - this.base, units - this.base, 0`, `"compute-limit", this.limit, units, 0`)
 			if strict, _, _, d, _ := run(sum); d.used == d.units-strict {

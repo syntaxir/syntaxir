@@ -19,7 +19,7 @@ type ParseOptions struct {
 	Limits Limits
 	// MissingTokens bounds attempted #missing insertions. Zero disables insertion.
 	MissingTokens int
-	// NoRecovery turns recovery off: the parse is the strict parse alone (see WithoutRecovery).
+	// NoRecovery turns recovery off: the parse is the strict pass alone (see WithoutRecovery).
 	NoRecovery bool
 	// Expectations records what a syntax error expects (see WithExpectations).
 	Expectations bool
@@ -85,7 +85,7 @@ func WithMissingTokens(limit int) ParseOption {
 }
 
 // WithoutRecovery turns recovery off for the parse: #missing inserts nothing and #recover is inert,
-// failing when its expression fails, so the parse is the strict parse alone. A failed parse returns
+// failing when its expression fails, so the parse is the strict pass alone. A failed parse returns
 // its syntax error at once, without the recovery pass that a parse with recovery enabled runs after
 // a failed strict pass. It takes precedence over WithMissingTokens, whatever their order; a
 // negative missing-token limit is still invalid. A Document fixes it at construction.
