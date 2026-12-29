@@ -184,7 +184,7 @@ func GeneratedParsersMismatches(t *testing.T, goBin string, cases []Case, opts c
 // the copy of the library in the module directory lib (LibCopyWith, LibRunHotSpan).
 func GeneratedParsersMismatchesWithLib(t *testing.T, goBin, lib string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte) []string {
 	t.Helper()
-	got, want := generatedParsersOutputs(t, goBin, lib, cases, opts, mutate, false, false, 0)
+	got, want := generatedParsersOutputs(t, goBin, lib, cases, opts, mutate, false, false, 0, refProgram)
 	return outputMismatches(cases, got, want)
 }
 
@@ -205,7 +205,7 @@ func GeneratedParsersInsertionMismatchesWithLib(t *testing.T, goBin, lib string,
 	if opts.Document {
 		t.Fatal("parses with missing tokens are compared on parses from scratch")
 	}
-	got, want := generatedParsersOutputs(t, goBin, lib, cases, opts, mutate, false, FixtureBudgetControls(t), missing)
+	got, want := generatedParsersOutputs(t, goBin, lib, cases, opts, mutate, false, FixtureBudgetControls(t), missing, refProgram)
 	return outputMismatches(cases, got, want)
 }
 
@@ -214,7 +214,7 @@ func GeneratedParsersInsertionMismatchesWithLib(t *testing.T, goBin, lib string,
 // with comments and the limit controls of the fixtures.
 func GeneratedParsersEmbedCorpus(t *testing.T, goBin string, cases []Case, opts common.GenOptions) {
 	t.Helper()
-	got, want := generatedParsersOutputs(t, goBin, LibCopy(), cases, opts, nil, true, false, 0)
+	got, want := generatedParsersOutputs(t, goBin, LibCopy(), cases, opts, nil, true, false, 0, refProgram)
 	for _, m := range outputMismatches(cases, got, want) {
 		t.Error(m)
 	}
@@ -244,7 +244,7 @@ func outputMismatches(cases []Case, got, want []string) []string {
 // error.
 func GeneratedParsersOutputs(t *testing.T, goBin string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte) (got, want []string) {
 	t.Helper()
-	return generatedParsersOutputs(t, goBin, LibCopy(), cases, opts, mutate, false, false, 0)
+	return generatedParsersOutputs(t, goBin, LibCopy(), cases, opts, mutate, false, false, 0, refProgram)
 }
 
 // GeneratedParsersUnitsMismatches is GeneratedParsersMismatches that also compares the compute units of
@@ -262,11 +262,26 @@ func GeneratedParsersUnitsMismatches(t *testing.T, goBin string, cases []Case, o
 // that change what the library counts.
 func GeneratedParsersUnitsMismatchesWithLib(t *testing.T, goBin, lib string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte) []string {
 	t.Helper()
+	return generatedParsersUnitsMismatches(t, goBin, lib, cases, opts, mutate, refProgram)
+}
+
+// GeneratedParsersUnitsMismatchesWithReference is GeneratedParsersUnitsMismatches with the parses that
+// reference compiles in place of those of Reference: for an optimization that changes which places of a
+// result hold one node, a build of the engine with the same optimization.
+func GeneratedParsersUnitsMismatchesWithReference(t *testing.T, goBin string, cases []Case, opts common.GenOptions, reference func(t *testing.T, src string, opts check.Options) ReferenceParse) []string {
+	t.Helper()
+	return generatedParsersUnitsMismatches(t, goBin, LibCopy(), cases, opts, nil, reference)
+}
+
+// generatedParsersUnitsMismatches is GeneratedParsersUnitsMismatchesWithLib compared with the parses that
+// reference compiles.
+func generatedParsersUnitsMismatches(t *testing.T, goBin, lib string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte, reference func(t *testing.T, src string, opts check.Options) ReferenceParse) []string {
+	t.Helper()
 	if opts.Document || opts.NoLimitControls {
 		t.Fatal("the units of generated parsers are compared on parses from scratch with limit controls")
 	}
 	opts.Types = true
-	got, want := generatedParsersOutputs(t, goBin, lib, cases, opts, mutate, false, true, 0)
+	got, want := generatedParsersOutputs(t, goBin, lib, cases, opts, mutate, false, true, 0, reference)
 	return outputMismatches(cases, got, want)
 }
 
@@ -277,7 +292,8 @@ func GeneratedParsersUnitsMismatchesWithLib(t *testing.T, goBin, lib string, cas
 // recognition, "recognize units: R", which the engine's line gives as those of its recognition
 // (GeneratedParsersUnitsMismatches);
 // without types, of the node parse alone. Every parse has the limit of missing tokens missing.
-func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte, embed, units bool, missing int) (got, want []string) {
+// The engine's lines are those of the parses that reference compiles (refProgram).
+func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte, embed, units bool, missing int, reference func(t *testing.T, src string, opts check.Options) ReferenceParse) (got, want []string) {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name, content string) {
@@ -383,7 +399,7 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 		inputs = append(inputs, c.Inputs)
 		// The reference projects repetitions as the generated code does, since the projection decides
 		// which calls evaluate value-free twins and so the units, and records source information as asked.
-		prog := refProgram(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
+		prog := reference(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
 		var refStream ReferenceStreamParse
 		if streams[i] {
 			if ReferenceStream == nil {

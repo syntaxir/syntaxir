@@ -54,3 +54,53 @@ rule line = xs:(w:word -",")* ys:(-"=" w:word)* ";" => concat(map($xs, (x) => 10
 rule word = [a-z]*
 `, Inputs: []string{"", ";", "a,bb,;", "a,bb,=ccc=;", "a,,bb,;", ",;", "a,;b,;,;", "a,bb,", "=a=b;a,=;"}}
 }
+
+// SameListCases returns grammars whose actions make concat(x) of one list, so that the setting direct-lists
+// takes x itself where it proves that the copy equals it (core.SameLists): lists that the action of a
+// called rule makes of nodes, absent, empty or with elements, in structs, in lists, in a lambda, as the
+// value of a rule and in the lines of an Operators Rule. Beside them are the lists that are always
+// copied: those with scalar elements and the value of a repetition, whose range covers its delimiters.
+func SameListCases() []Case {
+	return []Case{
+		{Name: "lists as they are", Src: `type Obj = { Members []_; Name string }
+rule main = (v:value -" "?)* $$
+rule value = obj / arr / word
+rule obj = "{" ms:members? "}" => Obj{Members: concat($ms), Name: "obj"}
+rule members = -" "? first:value rest:(-"," r:value)* -" "? => concat(list($first), map($rest, (e) => e.$r))
+rule arr = "[" ms:(members / none) "]" => list(Obj{Members: concat($ms), Name: "in"}, concat($ms))
+rule none = "-" xs:word* => filter($xs, (x) => text(x) != "z")
+rule word = [a-z]
+`, Inputs: []string{"", "{}", "{a}", "{ a,b }", "{a,{b,c},{}}", "[-]", "[-z]", "[-ab]", "[ a,b ]", "[{a},[-],[-b]] {}", "{a,b", "[a,b]x{c}", "{a}\xff"}},
+		{Name: "lists as they are beside copies", Src: `rule main = (l:line ";")* $$
+rule line = ints / values / copied / parts / nested
+rule ints = "n" xs:nums => concat($xs)
+rule values = "r" xs:reps => concat($xs)
+rule copied = "c" a:words => concat($a)
+rule parts = "m" xs:(-"," z:words)* => map($xs, (e) => len(concat(e.$z)))
+rule nested = "l" a:words bs:word* => map($bs, (b) => concat($a))
+rule nums = xs:num* => map($xs, (x) => x)
+rule num int = d:[0-9] => len($d)
+rule reps = (-"." [a-z])*
+rule words = -"."* xs:word* -"."* => map($xs, (x) => x)
+rule word = [a-z]
+`, Inputs: []string{"", "n;", "n12;", "r;", "r.a.b;", "l.ab.;", "c;", "c..;", "c.ab.;", "m;", "m,ab,,.c.;", "l.;", "l.a.bc;", "c.ab.;n1;r.a;", "c.ab.", "cab\xff;"}},
+		{Name: "lists as they are in operators", Src: `type Call = { Fun _; Args []_ }
+rule main = e:expr $$ => $e
+rule expr = #operators {
+    operand "[" a:words? "]" => list(concat($a))
+    operand w:word => list($w)
+    level { postfix "(" b:words ")" => Call{Fun: $lhs, Args: concat($b)} }
+}
+rule words = -" "? xs:word* => map($xs, (x) => x)
+rule word = [a-z]
+`, Inputs: []string{"", "a", "[]", "[ ]", "[ab]", "a()", "a(b)( cd)", "[ab](c)", "[ab", "a(b"}},
+	}
+}
+
+// ListTakenTwice is a grammar whose rule takes the list ms, which the action of words makes, in two places
+// of its value.
+const ListTakenTwice = `type Pair = { Left []node[string]; Right []node[string] }
+rule main = ms:words $$ => Pair{Left: concat($ms), Right: concat($ms)}
+rule words = xs:word* => map($xs, (x) => x)
+rule word = [a-z]
+`

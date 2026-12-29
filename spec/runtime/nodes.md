@@ -144,6 +144,8 @@ added to every range that it and the values it reaches hold. Two `Node` values a
 exactly when they refer to the same stored node at the same distance; the same stored node
 at two distances is two nodes. Two handles of a scalar in a field are equal when they refer
 to the same field of the same node at the same distance. A `Node` is a valid map key.
+A result can hold one node in several places. Whether two equal lists that actions make are one
+node or two is unspecified, and can depend on the backend and on the optimization settings.
 `value.NodeOf`, `value.NodeAt` and `value.StoredOf` convert between handles and stored nodes
 for the runtime packages and generated parsers; they are an unstable bridge, not part of the
 stable API.

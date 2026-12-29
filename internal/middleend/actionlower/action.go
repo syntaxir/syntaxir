@@ -69,6 +69,9 @@ type Options struct {
 	// order in which the lowering reaches them, is fused (ConcatFusion); nil fuses each. A concat that
 	// is part of a fused one is fused with it, and the lowering does not reach it as a call of its own.
 	Fuse func(k int) bool
+	// Same are the calls concat(x) whose value is x itself when x has elements (ir.DirectLists.Same,
+	// lowerdata.Options.Same): they copy no element, and count the units of the copy.
+	Same []*ir.Builtin
 }
 
 // Lower lowers the action expression t. It reports an error if t is not an action expression that the front end builds: a
@@ -99,7 +102,7 @@ func lowerFunc(m *code.Module, name string, t ir.ActionExpr, o Options) (*code.F
 		return nil, nil, fmt.Errorf("lower: an action expression that the front end does not build: %s", ir.ActionExprString(t))
 	}
 	datum, failT := code.THandle(exec.Datum), code.THandle(action.Fail)
-	l := &actionLowerer{m: m, visits: o.Visits, proj: o.Proj, texts: o.Texts, control: o.Control, fuse: o.Fuse, params: map[*ir.Lambda][]code.Expr{}}
+	l := &actionLowerer{m: m, visits: o.Visits, proj: o.Proj, texts: o.Texts, control: o.Control, fuse: o.Fuse, same: o.Same, params: map[*ir.Lambda][]code.Expr{}}
 	fn := m.AddFunc(name, []code.Param{code.P(CtxParam, code.THandle(action.Act))}, []code.Type{datum, failT}, nil, func(b *code.Builder) {
 		if x, lits, ok := textMembership(t); ok {
 			l.membership = &action.Membership{Read: readOf(x), Lits: lits, Text: l.textSlot(x)}
@@ -271,6 +274,8 @@ type actionLowerer struct {
 	// has reached.
 	fuse    func(k int) bool
 	concats int
+	// same is Options.Same.
+	same []*ir.Builtin
 	// params holds the values of the parameters of each lambda whose body is being lowered.
 	params map[*ir.Lambda][]code.Expr
 	// membership and structs are the facts of the lowering (action.Site.Membership, Structs).
@@ -368,6 +373,9 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 		case "list":
 			return l.sequence(b, false, "list", l.values(b, t.Args))
 		case "concat":
+			if slices.Contains(l.same, t) {
+				return l.sameList(b, t)
+			}
 			if l.fused(t) {
 				// The elements of the arguments are pushed as they are made, without making the lists of
 				// the arguments.
@@ -514,6 +522,21 @@ func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
 			panic("lower: concat part " + call.Func)
 		}
 	}
+}
+
+// sameList lowers the call t = concat(x), whose value is x itself when x has elements (Options.Same): nil
+// and a list without elements make the empty list, whose range is where the build range begins.
+func (l *actionLowerer) sameList(b *code.Builder, t *ir.Builtin) code.Expr {
+	x := b.Let(l.local("tv"), l.value(b, t.Args[0]))
+	items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "concat"), x))
+	if l.visits {
+		// Logical units: the elements of the list that the copy would build.
+		b.Do("units.items", x, code.Int(1))
+	}
+	v := l.local("tv")
+	b.Let(v, x)
+	b.If(code.Eq(code.C("seq.len", items), code.Int(0)), func(b *code.Builder) { b.Set(v, l.sequence(b, false, "concat", nil)) })
+	return code.L(v)
 }
 
 // fused reports whether the lowering fuses the concat call t: whether t can be fused

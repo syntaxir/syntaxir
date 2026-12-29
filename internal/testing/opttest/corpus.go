@@ -52,7 +52,8 @@ func Corpus() []codegentest.Case {
 	)
 	held := codegentest.HeldListCases()
 	failing := codegentest.HeldListsThatFail().Name
-	return append(cases, slices.DeleteFunc(held, func(c codegentest.Case) bool { return c.Name == failing })...)
+	cases = append(cases, slices.DeleteFunc(held, func(c codegentest.Case) bool { return c.Name == failing })...)
+	return append(cases, codegentest.SameListCases()...)
 }
 
 // classForms is a grammar that matches single characters of classes of one, two and more ranges, negated

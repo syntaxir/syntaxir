@@ -96,14 +96,14 @@ var vmTableConfig = plandata.TableConfig{Values: true, Logical: true, Guards: lo
 // examined input nor resumes runs, which no parse that runs it does, and its guards are taken by
 // every parse that runs it, as no such parse memoizes the transient rules that only Documents
 // memoize (lowerdata.Guard.Outside). It holds the lists of stack-held captures on the working stack,
-// which no module that a Document runs does.
+// and takes the recorded lists of concat calls as they are, which no module that a Document runs does.
 func (t *vmTarget) tableConfig() plandata.TableConfig {
 	c := vmTableConfig
 	if t.role == Insertion || t.role == InsertionRecognizer {
 		c.Inserts, c.Guards = true, lowerdata.GuardsNone
 	}
 	if t.ordinary {
-		c.Document, c.Resume, c.Held = false, false, true
+		c.Document, c.Resume, c.Held, c.Same = false, false, true, true
 	}
 	return c
 }

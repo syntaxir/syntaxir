@@ -160,6 +160,10 @@ type Options struct {
 	// runtime drops them when the rule ends. It is never set with Document: a Document keeps the list of
 	// a repetition for its reuse.
 	Held bool
+	// Same lowers the recorded calls concat(x) of the actions (core.DirectLists.Same) to x itself where x
+	// has elements. It is never set for a table that a Document runs, whose lists may be chunked or
+	// shifted by their reuse, and their copy flat.
+	Same bool
 	// Commits holds the commit sites of the module, its committed calls and anchors
 	// (corepass.ComputeCommits on the module that the functions are lowered from), whose operations
 	// (flow.commit, flow.minReached, flow.scanHot, flow.anchor, flow.unanchor and committed calls) the

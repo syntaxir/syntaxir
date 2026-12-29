@@ -117,6 +117,7 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"direct-left-calls", []string{"direct-left-calls"}, nil},
 		{"operator-terminals", []string{"operator-terminals"}, nil},
 		{"concat-fusion", []string{"concat-fusion"}, nil},
+		{"direct-lists", nil, map[string]int{"direct-lists": 1}},
 		{"text-dispatch", []string{"text-dispatch"}, nil},
 		{"method-sharing", []string{"method-sharing"}, nil},
 		{"sparse-memo", []string{"sparse-memo"}, nil},

@@ -91,6 +91,9 @@ type TableConfig struct {
 	// Held holds the lists of stack-held captures on the working stack (lowerdata.Options.Held), for a
 	// table that serves no Document and no observed parse.
 	Held bool
+	// Same takes the recorded lists of concat calls as they are (lowerdata.Options.Same), for a table that
+	// serves no Document.
+	Same bool
 }
 
 // TableIR is the Core IR of a Node or recognizer table after its Core passes, the options that

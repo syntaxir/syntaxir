@@ -10,25 +10,29 @@
 
 A list of the form `first (sep item)*` is built by `concat(list($first), map($rest, (e) => e.$r))`. The repetition makes a
 list that only this action reads: a node and a copy of the elements that are dropped with the rule. With `direct-lists`,
-the elements stay on the working stack until the action has copied them into its list. This is the first part of Direct
-List Building in [design record 101](../../design/records/101-per-rule-printed-node-constructors.md).
+the elements stay on the working stack until the action has copied them into its list. Where the
+argument of `concat($ms)` is a list that another rule's action made of nodes, the value is that list, not a copy. These are the
+two parts of Direct List Building in [design record 101](../../design/records/101-per-rule-printed-node-constructors.md).
 
 ## Applicability
 
 | Execution profile | Status | Reason |
 |:--|:--|:--|
 | Closure engine, both VMs and Go Node, parses outside Documents | Partial | Captures of a repetition that the final action reads once, as the list of a `map` in a fused `concat` |
-| Documents | Not applied | A Document keeps the lists of repetitions for its reuse |
+| Both VMs, Go Node and TypeScript, parses outside Documents | Partial | Calls of `concat` whose one argument is a list that an action made of nodes |
+| Closure engine, calls of `concat` | Not applied | Its actions serve Documents too |
+| Documents | Not applied | A Document keeps the lists of repetitions for its reuse, and its lists can be chunked or shifted |
 | Closure engine and Go Node, parses that observe rule calls | Not applied | They run rules of their own, which keep every list |
 | Typed Go | Not applied | Its lists of structs have a mechanism of their own ([record 228](228-lists-on-scratch-stacks.md)) |
 | Go recognizer | Not applicable | It builds no value |
-| TypeScript | Not applied | Its printer does not hold lists |
+| TypeScript, held lists | Not applied | Its library does not hold lists |
 
 ## Reproduction
 
 ```sh
 go test -run 'TestDirectLists' ./internal/testing/opttest
 go test -run 'TestDirectLists' ./internal/backend/codegen/golang/print
+go test -run 'TestDirectLists' ./internal/backend/codegen/typescript/print
 go test -run 'TestHeld' ./internal/runtime/state ./internal/ir/core ./internal/frontend/elaborate
 ```
 

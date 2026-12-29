@@ -2,18 +2,21 @@
 # A370: Direct List Building
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Repetitions whose elements the final concat of an action reads
-- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node
+- **Path scope**: Repetitions whose elements the final concat of an action reads, and concats of one list
+- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, TypeScript
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `direct-lists` | setting (pass) | off | speed off, memory off, size off | experiment | closure, recursive VM, iterative VM, Go Node | [238](../logs/238-the-direct-lists-setting.md) |
+| `direct-lists` | setting (pass) | off | speed off, memory off, size off | experiment | closure, recursive VM, iterative VM, Go Node, TypeScript | [238](../logs/238-the-direct-lists-setting.md) |
 <!-- /generated:facts -->
 
 The action `concat(list($first), map($rest, (e) => e.$r))` reads the list of a repetition only to put its elements into
 another list. As written, the repetition gathers its elements on the working stack, copies them into a list with a node of
 its own, and the action copies them again. With the setting, the elements stay on the stack until the rule ends, and the
 action copies them once.
+
+The action of a rule that calls another often has `concat($ms)`, where the called rule's action has made the list `ms`.
+As written, it makes an equal list with a copy of the elements. With the setting, the value is `ms` itself.
 
 ## Mechanism and Invariants
 
@@ -29,13 +32,19 @@ it as any other list.
 - When the working stack moves to a larger array, a held list keeps reading the array it was made on until it is dropped.
 - A reader takes the elements without room behind them, so an append copies them and writes nothing over the stack.
 
+- `concat(x)` equals `x` where an action's `list`, `concat`, `map` or `filter` made `x` of elements that all have a range:
+  the range of both covers the elements. An empty list has the place of the action as its range, so an empty `x` or nil makes
+  a new one. The actions count the same units as for the copy.
+
 ## Scope
 
-The closure engine, both VMs and the Node table of generated Go parsers, in parses outside Documents. A Document keeps the list of a repetition for its reuse. A
+Held lists: the closure engine, both VMs and the Node table of generated Go parsers. Lists taken as they are: both VMs, the
+Node table of generated Go parsers and TypeScript. The closure engine runs the same actions for Documents, so it copies.
+Neither acts in Documents: a Document keeps the list of a repetition for its reuse, and its lists can be chunked or shifted. A
 parse that observes the calls of rules, a hot walk of a repetition that shares its list with the walks before it, and a
 repetition that a scan site records keep their lists.
 
-The setting acts only where `concat-fusion` does: without it, the concat reads a list of each argument.
+Lists are held only where `concat-fusion` acts: without it, the concat reads a list of each argument.
 
 ## Controls and Measurements
 
@@ -48,7 +57,8 @@ setting.
 Evidence records: [238](../logs/238-the-direct-lists-setting.md).
 
 Packages: `internal/ir/core` (the analysis), `internal/middleend/corepass` (the pass), `internal/middleend/flowlower` and
-`internal/backend/closure` (the loops), and `internal/runtime/state` and `pkg/runtime/libgo` (the held lists).
+`internal/backend/closure` (the loops), `internal/middleend/actionlower` (the actions), and `internal/runtime/state` and
+`pkg/runtime/libgo` (the held lists).
 
 Related mechanisms: [E060](E060-concat-input-fusion.md), [A350](A350-direct-list-fields.md).
 

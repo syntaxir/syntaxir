@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/middleend/corepass"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/bytecode"
 	"syntaxir.dev/sxir/pkg/runtime"
@@ -36,6 +37,37 @@ func holds(prog *engine.Program) int {
 		}
 	}
 	return n
+}
+
+// copies returns the number of concat arguments that the actions of the module that the ordinary parses
+// of prog run copy.
+func copies(prog *engine.Program) int {
+	n := 0
+	for _, a := range prog.Module().Actions {
+		for _, in := range a.Code {
+			if state.ActionOp(in.Op) == state.TPushAll {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// TestDirectListsTakeListsAsTheyAre checks that the VM's actions copy fewer lists with the setting on on
+// each grammar with such lists (codegentest.SameListCases), and still copy those that differ from
+// their copy.
+func TestDirectListsTakeListsAsTheyAre(t *testing.T) {
+	t.Parallel()
+	for i, c := range codegentest.SameListCases() {
+		off, on := copies(compileCase(t, c, pass.Settings{})), copies(compileCase(t, c, directLists(t)))
+		if on >= off {
+			t.Errorf("%s: %d lists are copied, %d without the setting", c.Name, on, off)
+		}
+		// The lists of ints, of a repetition and of a lambda's parameter.
+		if i == 1 && on != 3 {
+			t.Errorf("%s: %d lists are copied, want 3", c.Name, on)
+		}
+	}
 }
 
 // TestDirectListsKeepTheEngines checks that the engines that hold lists on the working stack return the
@@ -81,11 +113,101 @@ func TestDirectListsKeepTheEngines(t *testing.T) {
 	}
 }
 
+// walked returns the nodes of the tree of n in the order of value.Walk, once for each edge that leads to
+// one. The scalars and the nil values are left out.
+func walked(t *testing.T, n value.Node) []value.Node {
+	t.Helper()
+	var nodes []value.Node
+	if !n.IsValid() {
+		return nil
+	}
+	if err := value.Walk(n, func(v value.WalkVisit) (value.WalkAction, error) {
+		if v.Node.IsValid() && v.Node.Kind() != value.KindValue {
+			nodes = append(nodes, v.Node)
+		}
+		return value.WalkContinue, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return nodes
+}
+
+// TestDirectListsKeepTheNodes checks which places of a result hold one node. Both VMs with the setting on
+// give the same view of each result, the identity of its nodes included (codegentest.NodeViews). Against the
+// build without the setting, two places that held one node still do, and two places that held two nodes hold
+// one only where both are lists that actions make, of the same range and elements.
+func TestDirectListsKeepTheNodes(t *testing.T) {
+	t.Parallel()
+	joined := false
+	for _, c := range append(codegentest.HeldListCases(), codegentest.SameListCases()...) {
+		off, on := compileCase(t, c, pass.Settings{}), compileCase(t, c, directLists(t))
+		for _, in := range c.Inputs {
+			parse := func(p *engine.Program, b engine.Backend) value.Node {
+				n, _ := p.ParseWith("", in, engine.ParseOptions{Backend: b})
+				return n
+			}
+			vm := codegentest.NodeViews(parse(on, engine.Bytecode))
+			if got := codegentest.NodeViews(parse(on, engine.BytecodeIterative)); got != vm {
+				t.Errorf("%s: %q: the VMs give two views\n%s\n%s", c.Name, in, vm, got)
+			}
+			for _, b := range enginesRun {
+				a, n := walked(t, parse(off, b)), walked(t, parse(on, b))
+				if len(a) != len(n) {
+					t.Errorf("%s: %v on %q: %d nodes, %d without the setting", c.Name, b, in, len(n), len(a))
+					continue
+				}
+				to, from := map[value.Node]value.Node{}, map[value.Node]value.Node{}
+				for i := range a {
+					if x, ok := to[a[i]]; ok && x != n[i] {
+						t.Errorf("%s: %v on %q: one node is two with the setting: %v", c.Name, b, in, a[i])
+					}
+					if x, ok := from[n[i]]; ok && x != a[i] {
+						joined = true
+						if n[i].Kind() != value.KindListValue || x.Start() != a[i].Start() || x.End() != a[i].End() || x.String() != a[i].String() {
+							t.Errorf("%s: %v on %q: two nodes are one with the setting: %v and %v", c.Name, b, in, x, a[i])
+						}
+					}
+					to[a[i]], from[n[i]] = n[i], a[i]
+				}
+			}
+		}
+	}
+	if !joined {
+		t.Error("no action gives one list in two places")
+	}
+}
+
+// TestDirectListsTakenTwice pins the node of a list that an action takes twice: with the setting on, the VMs
+// give one node in both places, and without it, and on the closure engine, which copies, two equal ones. An
+// empty list is a new one in each place.
+func TestDirectListsTakenTwice(t *testing.T) {
+	t.Parallel()
+	c := codegentest.Case{Name: "taken twice", Src: codegentest.ListTakenTwice}
+	off, on := compileCase(t, c, pass.Settings{}), compileCase(t, c, directLists(t))
+	for _, in := range []string{"", "a", "abc"} {
+		for _, b := range enginesRun {
+			for _, p := range []*engine.Program{off, on} {
+				n, err := p.ParseWith("", in, engine.ParseOptions{Backend: b})
+				if err != nil {
+					t.Fatal(err)
+				}
+				l, r := n.Field("Left"), n.Field("Right")
+				if l.Len() != len(in) || l.String() != r.String() || l.Start() != r.Start() || l.End() != r.End() {
+					t.Errorf("%v on %q: the lists %v and %v differ", b, in, l, r)
+				}
+				if want := p == on && b != engine.Closure && in != ""; (l == r) != want {
+					t.Errorf("%v on %q, setting on %t: one node %t, want %t", b, in, p == on, l == r, want)
+				}
+			}
+		}
+	}
+}
+
 // TestDirectListsComputeLimit checks that a parse that holds lists passes with a compute limit of the
 // units that it counts and fails with one less, as the default build does, on every engine.
 func TestDirectListsComputeLimit(t *testing.T) {
 	t.Parallel()
-	for _, c := range codegentest.HeldListCases() {
+	for _, c := range append(codegentest.HeldListCases(), codegentest.SameListCases()...) {
 		off, on := compileCase(t, c, pass.Settings{}), compileCase(t, c, directLists(t))
 		for _, in := range c.Inputs {
 			for _, b := range enginesRun {

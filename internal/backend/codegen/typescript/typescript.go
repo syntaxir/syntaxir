@@ -192,7 +192,7 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 		// (lowerdata.GuardsNone), as the insertion modules of the VMs do; the other tables lower them
 		// as their literals, so that the parses without insertion pay nothing for them.
 		cfg := plandata.TableConfig{Values: table == "rules" && !o.RecognizeOnly || table == "insRules", Logical: !o.NoLimitControls, Observe: o.Observability,
-			Document: o.Document, Resume: o.Document, Inserts: inserts, Deep: true}
+			Document: o.Document, Resume: o.Document, Inserts: inserts, Deep: true, Same: !o.Document}
 		if inserts {
 			cfg.Guards = lowerdata.GuardsNone
 		}

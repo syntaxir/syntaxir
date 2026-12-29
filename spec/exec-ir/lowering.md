@@ -143,6 +143,10 @@ capture whose elements the target keeps as the captures `f` of the elements, mak
 `x` as they are with `action.copyList`; when it is an argument of a `concat` whose arguments are pushed as they are
 made, its elements are pushed with `pushItems`, as those of an argument of `concat`.
 
+A target can take a list as it is for a call `concat(x)` that has the value of its argument
+([Direct Lists](../core-ir/actions.md#direct-lists)): the call makes the empty list if `items` finds no element in `x`, and
+is `x` otherwise. A target that counts compute units counts one for each element, as for the list that the copy makes.
+
 A target that counts compute units calls `seq.step` for each element that a loop of `map`, `filter` or a fold visits:
 each visit is an event of one unit. A target that does not count them calls no `seq.step` there. The visits of the
 elements that a cast examines are inside `conforms`, for every target. A variable is read into a local where the action expression
