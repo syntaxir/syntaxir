@@ -95,11 +95,9 @@ func (t *MemoTable) slotOf(i int) int {
 // slot there, a new one if it has none. A store at another position makes a table kept by entry
 // dense (memoWhere).
 //
-// Only a store for which the table has no slot by position asks.
+// Only a store asks for which the table has no slot by position and is kept by entry or has no slots
+// (memoWhere.places).
 func (t *MemoTable) place(p *Parser, pos, i int) int {
-	if !t.byEntry && len(t.Slots) != 0 {
-		return t.slot(i)
-	}
 	if p != nil && p.thrMarked(pos) {
 		if s := p.tune.Stats; s != nil && !t.byEntry {
 			s.MemoByEntry.Add(1)
@@ -213,7 +211,10 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	}
 	at := i
 	if i = t.slot(i); i >= len(t.Slots) {
-		if i = t.place(p, k.Pos, at); i >= len(t.Slots) {
+		if t.places(len(t.Slots)) {
+			i = t.place(p, k.Pos, at)
+		}
+		if i >= len(t.Slots) {
 			t.Slots = t.grow(t.Slots, i, p.memoPositions())
 		}
 	}
