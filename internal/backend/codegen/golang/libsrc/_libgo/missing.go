@@ -180,7 +180,7 @@ func (p *Parser) ResetMissing(n int) {
 		}
 	}
 	clear(s.path[n:])
-	s.path = s.path[:n]
+	s.path = cutStack(&p.peaks.path, s.path, n)
 }
 
 // install puts the insertion t on the path, taking an attempt of the limit if charge is set, and reports

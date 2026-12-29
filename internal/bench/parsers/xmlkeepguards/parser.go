@@ -6138,7 +6138,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e5(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
 	} else {
@@ -6156,7 +6156,7 @@ func r5(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e14(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[5], rt.EmptyFrame, v, start)
 	} else {
@@ -6174,7 +6174,7 @@ func r7(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e17(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[7], rt.EmptyFrame, v, start)
 	} else {
@@ -6192,7 +6192,7 @@ func r9(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e22(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[9], rt.EmptyFrame, v, start)
 	} else {
@@ -6210,7 +6210,7 @@ func r12(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e27(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[12], rt.EmptyFrame, v, start)
 	} else {
@@ -6228,7 +6228,7 @@ func r14(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e32(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[14], rt.EmptyFrame, v, start)
 	} else {
@@ -6246,7 +6246,7 @@ func r17(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e39(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[17], rt.EmptyFrame, v, start)
 	} else {
@@ -6264,7 +6264,7 @@ func r18(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e42(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[18], rt.EmptyFrame, v, start)
 	} else {
@@ -6282,7 +6282,7 @@ func r23(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e49(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[23], rt.EmptyFrame, v, start)
 	} else {
@@ -6300,7 +6300,7 @@ func r24(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e50(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[24], rt.EmptyFrame, v, start)
 	} else {
@@ -6318,7 +6318,7 @@ func r26(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e52(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[26], rt.EmptyFrame, v, start)
 	} else {
@@ -6336,7 +6336,7 @@ func r27(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e53(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[27], rt.EmptyFrame, v, start)
 	} else {
@@ -6354,7 +6354,7 @@ func r29(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e56(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[29], rt.EmptyFrame, v, start)
 	} else {
@@ -6372,7 +6372,7 @@ func r30(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e58(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[30], rt.EmptyFrame, v, start)
 	} else {
@@ -6390,7 +6390,7 @@ func r31(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e60(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[31], rt.EmptyFrame, v, start)
 	} else {
@@ -6408,7 +6408,7 @@ func r37(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e76(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[37], rt.EmptyFrame, v, start)
 	} else {
@@ -6426,7 +6426,7 @@ func r40(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e83(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[40], rt.EmptyFrame, v, start)
 	} else {
@@ -6444,7 +6444,7 @@ func r41(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e85(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[41], rt.EmptyFrame, v, start)
 	} else {
@@ -6462,7 +6462,7 @@ func r42(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e86(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[42], rt.EmptyFrame, v, start)
 	} else {
@@ -6480,7 +6480,7 @@ func r43(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e95(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[43], rt.EmptyFrame, v, start)
 	} else {
@@ -6498,7 +6498,7 @@ func r46(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e101(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[46], rt.EmptyFrame, v, start)
 	} else {
@@ -6516,7 +6516,7 @@ func r50(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e107(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[50], rt.EmptyFrame, v, start)
 	} else {
@@ -6534,7 +6534,7 @@ func r51(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e108(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[51], rt.EmptyFrame, v, start)
 	} else {
@@ -6552,7 +6552,7 @@ func r53(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e111(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[53], rt.EmptyFrame, v, start)
 	} else {
@@ -6570,7 +6570,7 @@ func r58(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e120(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[58], rt.EmptyFrame, v, start)
 	} else {
@@ -6588,7 +6588,7 @@ func r59(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e121(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[59], rt.EmptyFrame, v, start)
 	} else {
@@ -6611,7 +6611,7 @@ func r60(p *rt.Parser) (*rt.StoredNode, bool) {
 	v, ok := e123(p, 0)
 	p.Depth--
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[60], rt.EmptyFrame, v, start)
 	} else {
@@ -6634,7 +6634,7 @@ func r61(p *rt.Parser) (*rt.StoredNode, bool) {
 	v, ok := e124(p, 0)
 	p.Depth--
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[61], rt.EmptyFrame, v, start)
 	} else {
@@ -6652,7 +6652,7 @@ func r63(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e127(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[63], rt.EmptyFrame, v, start)
 	} else {
@@ -6670,7 +6670,7 @@ func r65(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e131(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[65], rt.EmptyFrame, v, start)
 	} else {
@@ -6688,7 +6688,7 @@ func r67(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e135(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[67], rt.EmptyFrame, v, start)
 	} else {
@@ -6706,7 +6706,7 @@ func r68(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e137(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[68], rt.EmptyFrame, v, start)
 	} else {
@@ -6724,7 +6724,7 @@ func r69(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e138(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[69], rt.EmptyFrame, v, start)
 	} else {
@@ -12999,4 +12999,4 @@ fail:
 
 const _ = types.SXIRSchema_2ae2493bf6fece9a
 
-const _ = rt.Protocol87
+const _ = rt.Protocol97

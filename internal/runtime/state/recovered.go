@@ -157,9 +157,15 @@ func (p *Parser) recSinceSlow(m int) recEntry {
 	l := &errList{entries: appendSpend(p, make([]recEntry, 0, len(after)), after), n: countRecErrors(after)}
 	p.chargeMemoHeld(errListBytes + uint64(cap(l.entries))*recEntryBytes)
 	p.compactDiagnosed(m, l)
-	p.Recovered = append(p.Recovered[:m], recEntry{list: l})
+	p.Recovered = append(cutStack(&p.peaks.recovered, p.Recovered, m), recEntry{list: l})
 	return recEntry{list: l}
 }
+
+// CutRecovered drops the recovered errors from n on, which backtracking undoes, recording the
+// high-water mark of the stack (stackPeaks) (rec.truncate).
+//
+// CutRecovered is for generated parsers; not a stable API.
+func (c *core) CutRecovered(n int) { c.Recovered = cutStack(&c.peaks.recovered, c.Recovered, n) }
 
 // RecAdd records the errors of a result again, as one entry, at no cost (rec.add).
 func (c *core) RecAdd(e recEntry) {

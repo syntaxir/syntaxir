@@ -21,4 +21,7 @@ type core struct {
 	diagnosed     int
 	diagnosedSkip int
 	diagnosedList *errList
+	// peaks are the high-water marks of the parser's working stacks, by which the memory count holds
+	// them (budget_peaks.go).
+	peaks stackPeaks
 }

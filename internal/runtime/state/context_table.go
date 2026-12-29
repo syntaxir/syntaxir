@@ -137,9 +137,9 @@ func (p *Parser) pushFrame(pos, gp int) {
 // popFrame ends the innermost frame and returns its dependencies, valid until the next push.
 func (p *Parser) popFrame() (depFrame, []dep) {
 	f := p.frames[len(p.frames)-1]
-	p.frames = p.frames[:len(p.frames)-1]
+	p.frames = cutStack(&p.peaks.frames, p.frames, len(p.frames)-1)
 	ds := p.deps[f.base:]
-	p.deps = p.deps[:f.base]
+	p.deps = cutStack(&p.peaks.deps, p.deps, f.base)
 	return f, ds
 }
 
@@ -330,7 +330,7 @@ func (p *Parser) present(gp int) presentSet {
 // position.
 func (p *Parser) dropTable(i int) {
 	if n := len(p.ctxs); n > 0 && p.ctxs[n-1].pos == p.gamma[i].at() && p.ctxs[n-1].depth == i {
-		p.ctxs = p.ctxs[:n-1]
+		p.ctxs = cutStack(&p.peaks.ctxs, p.ctxs, n-1)
 	}
 }
 
@@ -482,7 +482,7 @@ func (p *Parser) replayObs(buf []dep, pos, gp int, present presentSet, site, dep
 		}
 	}
 	p.obsGuard = append(p.obsGuard, site)
-	defer func() { p.obsGuard = p.obsGuard[:len(p.obsGuard)-1] }()
+	defer func() { p.obsGuard = cutStack(&p.peaks.obsGuard, p.obsGuard, len(p.obsGuard)-1) }()
 	s, set := p.ctxFindSet(pos, gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, nil)
 	if s == nil {
 		return buf
@@ -539,7 +539,7 @@ func (p *Parser) obsValue(pos, gp int, present presentSet, site int32) uint64 {
 		}
 	}
 	p.obsGuard = append(p.obsGuard, site)
-	defer func() { p.obsGuard = p.obsGuard[:len(p.obsGuard)-1] }()
+	defer func() { p.obsGuard = cutStack(&p.peaks.obsGuard, p.obsGuard, len(p.obsGuard)-1) }()
 	s := p.ctxFind(pos, gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, nil)
 	if s == nil {
 		return obsNone
@@ -559,7 +559,7 @@ func (p *Parser) obsFree(pos, gp int, present presentSet, site int32, g growKey)
 		}
 	}
 	p.obsGuard = append(p.obsGuard, site)
-	defer func() { p.obsGuard = p.obsGuard[:len(p.obsGuard)-1] }()
+	defer func() { p.obsGuard = cutStack(&p.peaks.obsGuard, p.obsGuard, len(p.obsGuard)-1) }()
 	s, set := p.ctxFindSet(pos, gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, nil)
 	if s == nil {
 		return obsNone, false
@@ -924,7 +924,7 @@ func (p *Parser) lookBegin(site int) {
 // and turns the seeds it read into shadows.
 func (p *Parser) lookEnd(ok bool) {
 	l := p.looks[len(p.looks)-1]
-	p.looks = p.looks[:len(p.looks)-1]
+	p.looks = cutStack(&p.peaks.looks, p.looks, len(p.looks)-1)
 	p.lookRestore(l.mark)
 	site := l.site
 	if site < 0 {
