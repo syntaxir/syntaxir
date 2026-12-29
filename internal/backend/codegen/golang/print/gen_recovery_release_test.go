@@ -175,10 +175,12 @@ var forms = []struct {
 // checkpoints checks each form at the least limit at which the parse with recovery off ends, which
 // only the checkpoint passes: a valid input still parses, and an input whose strict pass fails returns
 // the memory stop of the recovery pass, whose Used is the count with the checkpoint and whose Requested
-// is its rise since a check within the limit. Under a larger limit the parse recovers.
+// is its rise since a check within the limit. Under a larger limit the parse recovers. Its elements after
+// the failure are no "ax", which no recovery pass matches: the choice of item takes the alternative that
+// inserts (spec/language/pragmas.md#missing).
 func checkpoints() {
 	elements := strings.Repeat("ax", 3000)
-	valid, invalid := "h("+elements+")", "h("+elements+"b"+elements[:20]+")"
+	valid, invalid := "h("+elements+")", "h("+elements+"bbb)"
 	for _, f := range forms {
 		parse := func(input string, limit uint64, opt option) error { return f.parse(input, opt, memory(limit)) }
 		off := func(input string) uint64 {
@@ -227,7 +229,8 @@ func document(text string, typed bool, edit func(d *l.Document), opts ...option)
 // recoveryMemo checks that the strict pass of a Document releases the recovery memo before it reports a
 // memory stop: under the least limit at which a Document with recovery off parses a valid text, whose
 // strict memo and the recovery memo pass the limit together, one with recovery on parses it too, and
-// recovers in the next parse.
+// recovers in the next parse, with the strict pass's error and the one that line recovered, which differs
+// from it as it does not expect the end of the input.
 func recoveryMemo(typed bool) {
 	valid := strings.Repeat("ab\n", 300)
 	broken := valid[:450] + "1" + valid[451:]
@@ -252,7 +255,7 @@ func recoveryMemo(typed bool) {
 	}
 	check(d.Edit(450, 451, "1"))
 	var errs sxirvalue.SyntaxErrors
-	if err := parse(); !errors.As(err, &errs) || len(errs) != 1 {
+	if err := parse(); !errors.As(err, &errs) || len(errs) != 2 {
 		fail("typed %v: the invalid text after the release: %v", typed, err)
 	}
 }
