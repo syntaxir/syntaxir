@@ -3982,10 +3982,10 @@ delivered, so the count of a stream bounds its window, not its length.
 There are two exceptions ([Streaming](streaming.md#memory)). A stream retains
 its recovered errors for its result unless a diagnostic limit keeps only the
 latest ones, so without one they grow its count. And in the engine the count of
-a left-recursive cycle with more than one leader whose rules insert missing
-tokens or recover errors grows with the stream, with or without a diagnostic
-limit. Counts depend on the backend, the position
-unit and the generated artifact, and for a given artifact, input and options
+a left-recursive cycle with more than one leader that inserts missing tokens or
+recovers errors, in its own rules or in rules that they call, grows with the
+stream, with or without a diagnostic limit. Counts depend on the backend, the
+position unit and the generated artifact, and for a given artifact, input and options
 they are the same on every run, whatever an earlier parse left in a reused
 parser.
 
