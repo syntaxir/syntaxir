@@ -60,9 +60,12 @@ var goSpecs = []goSpec{
 	{fn: "callMemo", typed: true, on: []string{exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemo"},
 	{fn: "memoBegin", typed: true, on: []string{exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemoBegin"},
 	{fn: "memoEnd", typed: true, on: []string{exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemoEnd"},
-	// The memo doors of the rule calls of the fast tier of a generated recognizer (design record 092).
+	// The memo doors of the rule calls of the fast tier of a generated parser (design record 092): of its
+	// recognizer, and of its Node table.
 	{fn: "fastLookup", on: []string{exec.Units}, name: "FastLookup"},
 	{fn: "fastStore", on: []string{exec.Units}, name: "FastStore"},
+	{fn: "fastLookupValue", on: []string{exec.Units}, name: "FastLookupNode"},
+	{fn: "fastStoreValue", on: []string{exec.Units}, name: "FastStoreNode"},
 	{fn: "grow", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "grow"},
 	// The observed calls and plain invocations of both libraries, which their callers take in an
 	// observed parse.
