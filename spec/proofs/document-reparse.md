@@ -57,11 +57,8 @@ Each assumption names the place where it is stated or argued, and what the repos
     The parse from scratch here is one that builds the tree of $t$, so the bound of a recognition does
     not give the assumption: for
     a [list rule](run-sites.md#lemma-9-rules-covered-by-records), as `("a" / "-")+`, the records are shown
-    to give (R4′) only where its value is not used, and a parse from scratch that builds the value can break
-    (R4′): it does where calls of the rule meet at one start without a constant bound and the recorded lists
-    there have no constant bound either, since each call copies the rest of the list. For a grammar in which that happens A2 is false of the engine's parse from scratch, and this proof
-    says nothing of it. Whether conditions 1 to 5 exclude every such grammar is open
-    ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
+    to give (R4′) only where its value is not used. Where the parse from scratch builds the value, A2 assumes
+    (R4′) of the rule ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
 - **A3, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
@@ -96,7 +93,7 @@ Each assumption names the place where it is stated or argued, and what the repos
   A2: the [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
   $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
   refute the theorem, which assumes A2. Under A2 the bound is open: an iteration that the parse
-  from scratch takes from the record of a run site before the first iteration of its walk counts
+  from scratch takes from the record of a run site, before or after the first iterations of its walk, counts
   no unit there ([Run Sites](../runtime/parsing.md#run-sites)), and the counterexample shows that
   $P$ can reuse such iterations from overlapping records of the previous parse, one for each
   position where the repetition starts. A proof under A2 needs a bound on the overlap of the

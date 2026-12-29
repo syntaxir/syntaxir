@@ -50,12 +50,12 @@ function fxMember(c: p.Actx, x: p.Value, name: string): p.Value {
   const kind = c.p.memberKind(name);
   return fxValue(c.p.actionMember(c, kind, x, name, c.p.memberName(kind, name)));
 }
-function fxItems(c: p.Actx, fn: string, v: p.Value): readonly (p.Node | null)[] {
+function fxItems(c: p.Actx, fn: string, v: p.Value): p.Items {
   return fxValue(c.p.actionItems(fn, v));
 }
 function fxFold(c: p.Actx, fn: string, right: boolean, acc: p.Value, list: p.Value, f: (acc: p.Value, item: p.Value) => p.Value): p.Value {
   const items = fxItems(c, fn, list);
-  for (let i = 0; i < items.length; i++) {
+  for (let i = 0; i < p.itemsLen(items); i++) {
     c.p.units++;
     acc = f(acc, c.p.actionItemAt(items, i, right));
   }
@@ -64,7 +64,7 @@ function fxFold(c: p.Actx, fn: string, right: boolean, acc: p.Value, list: p.Val
 function fxMap(c: p.Actx, list: p.Value, f: (item: p.Value) => p.Value): p.Value {
   const base = c.p.kidStack.length;
   const items = fxItems(c, "map", list);
-  for (let i = 0; i < items.length; i++) {
+  for (let i = 0; i < p.itemsLen(items); i++) {
     c.p.units++;
     fxPush(c, "map", f(c.p.actionItemAt(items, i, false)));
   }
@@ -73,10 +73,10 @@ function fxMap(c: p.Actx, list: p.Value, f: (item: p.Value) => p.Value): p.Value
 function fxFilter(c: p.Actx, list: p.Value, f: (item: p.Value) => p.Value): p.Value {
   const base = c.p.kidStack.length;
   const items = fxItems(c, "filter", list);
-  for (let i = 0; i < items.length; i++) {
+  for (let i = 0; i < p.itemsLen(items); i++) {
     c.p.units++;
     if (fxValue(c.p.actionFilterKeep(f(c.p.actionItemAt(items, i, false))))) {
-      c.p.kidStack.push(items[i]!);
+      c.p.kidStack.push(p.itemAt(items, i));
     }
   }
   return c.p.actionHullLogical(c, false, c.p.kids(base));

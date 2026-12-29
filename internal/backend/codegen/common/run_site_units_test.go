@@ -11,11 +11,11 @@ import (
 
 // TestRunSiteUnitsAgree checks that generated Go and TypeScript parsers count the units of the
 // engine's parse on the run-site grammars, on inputs long enough for their sites to turn hot at the
-// span of the charge model (RunHotSpan), so that walks reuse records and copy their suffixes: a
-// suffix copy counts a unit for each element it copies on every backend (spec/runtime/parsing.md,
-// Compute Units). The corpus of TestUnitsAgree has no input that turns a site hot. The negative
-// control builds the Go parsers against a library whose suffix copies count nothing, and expects a
-// difference, so the inputs reach the copies.
+// span of the charge model (RunHotSpan), so that walks reuse records and take their elements, which
+// counts nothing on any backend (spec/runtime/parsing.md, Compute Units). The corpus of TestUnitsAgree has no
+// input that turns a site hot. The negative control builds the Go parsers against a library whose takes count a
+// unit for each element taken, as a copy of the elements would, and expects a difference, so the inputs reach the
+// takes.
 func TestRunSiteUnitsAgree(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -30,20 +30,20 @@ func TestRunSiteUnitsAgree(t *testing.T) {
 			t.Error(m)
 		}
 	})
-	t.Run("go without suffix copies", func(t *testing.T) {
+	t.Run("go with counted takes", func(t *testing.T) {
 		t.Parallel()
-		const charge = "p.unitsSized(n) // a suffix copy"
+		const take = "\t\ttail, cut := rn.list.SuffixCounted(rn.at, p.shift)\n"
 		lib := codegentest.LibCopyWith(t, func(name, src string) string {
 			if name != "skip_runs_lib.go" {
 				return src
 			}
-			if !strings.Contains(src, charge) {
-				t.Fatalf("libgo/skip_runs_lib.go has no %q", charge)
+			if !strings.Contains(src, take) {
+				t.Fatalf("libgo/skip_runs_lib.go has no %q", take)
 			}
-			return strings.Replace(src, charge, "_ = n // a suffix copy", 1)
+			return strings.Replace(src, take, "\t\tp.unitsSized(taken)\n"+take, 1)
 		}, nil)
 		if ms := codegentest.GeneratedParsersUnitsMismatchesWithLib(t, goBin, lib, cases, common.GenOptions{}, nil); len(ms) == 0 {
-			t.Error("a library whose suffix copies count no unit agrees with the engine")
+			t.Error("a library whose takes count units agrees with the engine")
 		}
 	})
 	t.Run("typescript", func(t *testing.T) {

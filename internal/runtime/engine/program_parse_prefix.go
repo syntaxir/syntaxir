@@ -24,7 +24,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	}
 	defer func() {
 		if x := recover(); x != nil {
-			if f, ok := x.(state.Fatal); ok {
+			if f, ok := state.FatalOf(x); ok {
 				result, err = PrefixResult{}, f.Err
 			} else if cp, ok := x.(state.ContextPanic); ok {
 				panic(cp.Value)

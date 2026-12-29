@@ -21,7 +21,7 @@ func (prog *Program) NewDocumentWith(start, text string, o ParseOptions) (d *doc
 	}
 	defer func() {
 		if x := recover(); x != nil {
-			if f, ok := x.(state.Fatal); ok {
+			if f, ok := state.FatalOf(x); ok {
 				d, err = nil, f.Err
 			} else if cp, ok := x.(state.ContextPanic); ok {
 				panic(cp.Value)

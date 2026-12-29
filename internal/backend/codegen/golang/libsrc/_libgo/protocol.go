@@ -30,7 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol84 is declared because the library implements protocol version 84. Version 84 makes
+// Protocol90 is declared because the library implements protocol version 90. Version 90 lets a walk of
+// a Node parse end in a list node that shares the chunked list of the walk and of the record it took
+// (flow.skipList, SkipList), in place of a flat child list, and the node representation of valueimpl
+// is that of version 90, which holds the chunked lists of walks. A typed walk that shares its list ends in
+// a TRun, which TFlat reads as a list of its own; ListCheck checks the length of a list that an action is
+// about to build; and TConversion makes the lists of the structs that a result reaches, whose values in
+// the parse are boxes (TBox) where a field can hold a shared list.
+// Version 84 makes
 // MissingLen a mark of the path of insertions, which RestoreMissing, ResetMissing and MissingSince take,
 // and no longer the number of insertions on it: the path also holds entries that insert nothing, each of
 // which says that a result holding an insertion was taken where its insertions were on the path already.
@@ -154,7 +161,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol84 = 84
+const Protocol90 = 90
 
-// The node representation of protocol version 56, which value/impl must serve.
-const _ = valueimpl.Protocol56
+// The node representation of protocol version 90, which value/impl must serve.
+const _ = valueimpl.Protocol90

@@ -116,7 +116,9 @@ func tl0(a *tslabs, v any) []*types.Item {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Item{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Item{}
+		}
 	}
 	return tl0e(a, n.Kids)
 }
@@ -341,7 +343,7 @@ func init() {
 	rules[2].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(1)
 		tm2 := len(c.P.KidStack)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(2))
+		tf3 := c.P.ActionPushItems(c, tm2, "concat", c.Cap(2))
 		if tf3 != nil {
 			return nil, tf3
 		}
@@ -1486,7 +1488,7 @@ L12:
 		var tr16 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k7)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k7)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -1813,4 +1815,4 @@ fail:
 
 const _ = types.SXIRSchema_2f7beff7ab72d604
 
-const _ = rt.Protocol84
+const _ = rt.Protocol90

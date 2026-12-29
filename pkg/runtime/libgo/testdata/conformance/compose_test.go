@@ -70,7 +70,7 @@ func (c *ActCtx) fxMember(x any, name string) any {
 
 func (c *ActCtx) fxItems(fn string, v any) []*valueimpl.Node { return fxValue(c.P.ActionItems(fn, v)) }
 
-func (c *ActCtx) fxPushItems(v any) { fxRaise(c.P.ActionPushItems(c, "concat", v)) }
+func (c *ActCtx) fxPushItems(v any) { fxRaise(c.P.ActionPushItems(c, len(c.P.KidStack), "concat", v)) }
 
 func (c *ActCtx) fxFold(fn string, right bool, acc, list any, f func(acc, item any) any) any {
 	items := c.fxItems(fn, list)
@@ -117,7 +117,7 @@ func (c *TActCtx) fxMember(x any, name string) any {
 
 func (c *TActCtx) fxItems(fn string, v any) []any { return fxValue(c.P.ActionItems(fn, v)) }
 
-func (c *TActCtx) fxPushItems(v any) { fxRaise(c.P.ActionPushItems(c, "concat", v)) }
+func (c *TActCtx) fxPushItems(v any) { fxRaise(c.P.ActionPushItems(c, len(c.P.KidStack), "concat", v)) }
 
 func (c *TActCtx) fxFold(fn string, right bool, acc, list any, f func(acc, item any) any) any {
 	items := c.fxItems(fn, list)

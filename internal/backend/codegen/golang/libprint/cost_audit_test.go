@@ -293,9 +293,10 @@ var siteCost = map[string][]string{
 }
 
 // unitsOps are the operations that count the logical compute units their contracts name, of the
-// values that the plain evaluation of an action expression builds and the lowering does not: the units
-// are their effect, not the work of the operation, so they declare no cost.
-var unitsOps = map[string]bool{"units.add": true, "units.items": true, "units.since": true}
+// values that the plain evaluation of an action expression builds and the lowering does not, or of the
+// list that list.check refuses: the units are their effect, not the work of the operation, so they
+// declare no cost.
+var unitsOps = map[string]bool{"units.add": true, "units.items": true, "units.since": true, "list.check": true}
 
 // editForms are the operations that the engine and both libraries read and write while they apply an
 // edit to a memo entry that a lookup finds (memoAdvance). They declare no cost: the edit is the work of

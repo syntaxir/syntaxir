@@ -13,7 +13,7 @@ package valueimpl
 // either: what a copy reaches at a distance of 0 is the stored node itself, as in the default build,
 // and what it reaches at another distance is a copy.
 type Copies struct {
-	copies map[Ref[Node]]*Node
+	copies map[Ref[*Node]]*Node
 }
 
 // A CopyHost allocates the storage of copies from a parse and counts their work: Node returns a
@@ -34,12 +34,12 @@ func (c *Copies) At(x *Node, d int32, h *CopyHost) *Node {
 	if t == nil || d == 0 {
 		return t
 	}
-	key := Ref[Node]{Node: t, Dist: d}
+	key := Ref[*Node]{Node: t, Dist: d}
 	if n, ok := c.copies[key]; ok {
 		return n
 	}
 	if c.copies == nil {
-		c.copies = map[Ref[Node]]*Node{}
+		c.copies = map[Ref[*Node]]*Node{}
 	}
 	h.Step()
 	src := &t.d

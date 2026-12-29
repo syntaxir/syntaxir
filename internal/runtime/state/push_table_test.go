@@ -49,7 +49,7 @@ func TestEngineValuePushTable(t *testing.T) {
 			if call == conform.CallPush {
 				err = c.Push(conform.PushFn(call), vals[v])
 			} else {
-				err = p.actionPushItems(c, conform.PushFn(call), vals[v])
+				err = p.actionPushItems(c, 0, conform.PushFn(call), vals[v])
 			}
 			if controlled {
 				if units := p.Control.Used - before; units != 0 {

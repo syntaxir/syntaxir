@@ -26,7 +26,7 @@ expr line 12 #1	17	9acc43c37b
 expr line 13 #1	28	09cb063c2d
 expr line 14 #1	34	c47e06f5c3
 expr line 15 #1	23	dfa4817089
-expr line 16 #1	37	a6920d9fc6
+expr line 16 #1	37	e9c62ed5d4
 expr line 17 #1	37	ff324cdff1
 expr line 18 #1	14	37b285b933
 expr line 19 #1	17	51562b2362
@@ -58,7 +58,7 @@ in_column line 5 #1	26	437c49c1a1
 col_chained line 2 #1	20	5bb4e6848a
 col_chained line 3 #1	20	b35b9c68cb
 col_chained line 4 #1	36	c6e6e6b3ca
-call_chained line 2 #1	40	2b9d5638ac
+call_chained line 2 #1	40	ddd781dd36
 call_chained line 3 #1	20	da4b7b0a51
 call_chained line 4 #1	36	0e15cae520
 plain_literal action #1	5	a3d3d381f8
@@ -72,12 +72,12 @@ row_expr action #1	39	8d70d77b43
 paren_expr action #1	11	da378ff8a7
 func_expr action #1	5	27f299cd24
 func_call_plain action #1	5	7b44a497c3
-list_lit action #1	18	7a522ad1ac
+list_lit action #1	18	5eb12c37eb
 array_subquery action #1	11	7801e678dd
-array_lit action #1	18	eb661ed6b0
+array_lit action #1	18	51e7fdd93b
 struct_lit action #1	37	7b080996ef
 struct_field action #1	14	9ee1ea158b
-map_lit action #1	18	e0bf681fee
+map_lit action #1	18	1a393dc279
 map_entries action #1	31	0d573a2233
 map_entry action #1	14	41c20a8d22
 list_comp_if action #1	20	769fb5e1c8
@@ -85,14 +85,14 @@ list_comp action #1	17	4e34077321
 case_expr action #1	17	d3fe17cc4d
 when_clause_list action #1	31	f22eea84ae
 when_clause action #1	14	9978b5a1e5
-qualified_row action #1	20	d47fca3cf5
+qualified_row action #1	20	ba2ae405ae
 expr_list action #1	31	bee516602e
 expr_list_opt_comma action #1	5	a99a99a84a
 columns_expr action #1	13	0c7a07be73
 star_columns action #1	13	4f84b88855
 unpack_expr action #1	11	26fb9b631d
-star_expr action #1	38	c0a4654e86
-qualified_star action #1	41	f16f8b8926
+star_expr action #1	38	2cfe105dc6
+qualified_star action #1	41	839f782127
 lambda_expr action #1	16	e5077cf196
 except_name action #1	37	894c096f31
 except_name_list action #1	31	534a159005
@@ -128,13 +128,13 @@ sc_trim_chars action #1	28	4747eea6a5
 sc_trim action #1	25	83a2e132d4
 sc_collation action #1	25	34172ecdd7
 trim_from action #1	5	a45b1bf7cf
-func_call action #1	60	d0d60ce343
+func_call action #1	60	b784717f26
 typed_literal_args action #1	27	41458655f1
 func_arg_list action #1	31	a31213398b
 named_arg action #1	14	c8a2d71dcf
 filter_clause action #1	5	4e2814c7f6
 over_clause action #1	14	3252be29c6
-window_specification action #1	27	a88d4a762b
+window_specification action #1	27	71bd0bb7e3
 frame_clause action #1	5	90fe48877d
 frame_single action #1	25	da3bc0b6df
 frame_between action #1	28	b4fde911fb
@@ -147,43 +147,43 @@ array_dim action #1	11	8191d97ef0
 array_dims_only action #1	27	db2f802c50
 array_keyword_sized action #1	18	a5448d9bf7
 array_keyword action #1	15	f188d895c5
-type_mods action #1	12	4cf6204e15
-type_struct action #1	28	ab03f3a470
+type_mods action #1	12	186317d634
+type_struct action #1	28	6b24a309f6
 colid_type_list action #1	31	1b3ba23a91
 colid_type action #1	14	cb31fd57f4
-type_map action #1	28	abd7746263
-type_interval action #1	25	dff9e25667
-type_datetime action #1	57	1b4437c7c2
-type_char action #1	50	a0054a8d45
-type_bit action #1	35	6f149c2a1f
-type_double action #1	25	1243289fbc
-type_float action #1	50	92f6947731
-type_decimal action #1	35	5989641961
-type_numeric_plain action #1	25	86406469fd
-type_qualified action #1	25	01f3f7738b
-type_generic action #1	35	0d88456a80
+type_map action #1	28	06c82d5064
+type_interval action #1	25	4251afc298
+type_datetime action #1	57	1d41bc44b7
+type_char action #1	50	b9e5d2a04f
+type_bit action #1	35	32437faaa5
+type_double action #1	25	f43c2a780c
+type_float action #1	50	b0ab01c28a
+type_decimal action #1	35	95f7e247a9
+type_numeric_plain action #1	25	3722691d7e
+type_qualified action #1	25	9232bf8bfe
+type_generic action #1	35	e0a3653f96
 typed_literal action #1	5	dba10e220f
 typed_literal_nchar action #1	24	7a4009914b
 typed_literal_const action #1	14	56cb069324
 typed_literal_name action #1	24	548707708f
 type_double_const action #1	15	7bee5284b9
 type_float_const action #1	40	284783e4f0
-type_decimal_const action #1	25	2d6d2c6267
+type_decimal_const action #1	25	87d819b3ba
 type_numeric_plain_const action #1	15	35420043a4
 type_char_const action #1	40	c42e0cc433
-type_bit_const action #1	25	9af9f2c34f
+type_bit_const action #1	25	0449f16079
 type_datetime_const action #1	47	4178c826b2
 select_paren_stmt action #1	11	2199356389
 select_with_parens action #1	11	befd377e52
-select_no_parens action #1	37	748a4ff804
+select_no_parens action #1	37	a8294f6d6e
 with_recursive action #1	39	b7410c2a52
 with_plain action #1	37	a86d932e1b
-cte action #1	37	6a65fecd08
+cte action #1	37	c3bb740565
 select_body line 8 #1	38	4dd62ad2ce
 select_body line 9 #1	38	9802fe230d
-select_core action #1	59	8322ea20d3
-from_first action #1	54	8b4ebb8bd2
-distinct_clause action #1	18	a3014b525c
+select_core action #1	59	91aa515ac5
+from_first action #1	54	699fac4f43
+distinct_clause action #1	18	45995b8ac9
 target_list_opt_comma action #1	31	9620575e1b
 item_prefixed action #1	16	ab46970d50
 item_plain action #1	24	b626916523
@@ -203,11 +203,11 @@ window_definition action #1	14	1b3e07907a
 values_clause action #1	37	212bbe309e
 values_row action #1	11	28d7ff4af1
 table_query action #1	11	4ce286d25e
-pivot_query action #1	41	ba27ed2138
-unpivot_query action #1	27	2c66e504d1
+pivot_query action #1	41	c816868d9c
+unpivot_query action #1	27	d7bf333167
 bracketed_names action #1	5	da84c73f27
 pivot_column_list action #1	31	c2df8ff0c6
-pivot_column_entry action #1	27	3db76625f4
+pivot_column_entry action #1	27	7be74d9ffe
 sort_all action #1	24	ed047b5115
 sort_list action #1	37	03dcce99ac
 sortby_using action #1	25	12e447ccae
@@ -224,7 +224,7 @@ offset_plain action #1	11	36906ec86a
 offset_rows action #1	18	4147a74608
 locking_clauses action #1	31	fdfb42881e
 lock_read_only action #1	15	631dfbb598
-lock_for action #1	32	967957fe40
+lock_for action #1	32	d4e1c0da04
 qualified_name_list action #1	31	3fcc0f8947
 sample_clause action #1	5	729f0f9332
 tablesample_clause action #1	5	758e621b86
@@ -240,7 +240,7 @@ table_ref line 5 #1	24	9a3da09df5
 table_ref line 6 #1	24	da93f53c90
 table_ref line 7 #1	24	ed0db63332
 table_ref line 8 #1	24	72ec05c991
-table_ref line 9 #1	30	ad365a713f
+table_ref line 9 #1	30	5502bdc944
 table_ref line 10 #1	23	e865953d55
 join_qual_on action #1	5	b0ff6395bc
 join_qual_using action #1	5	e4ee5765d2
@@ -248,7 +248,7 @@ unpivot_single action #1	12	3ef919d4c4
 unpivot_value_list action #1	31	5ac5757f08
 unpivot_value action #1	14	1025bb5fb3
 pivot_value_list action #1	31	360e32cf0e
-pivot_value action #1	24	08b29b3bcb
+pivot_value action #1	24	0e7168642a
 pivot_header_list action #1	5	2dcfa07b13
 pivot_header_single action #1	12	042dbfae0b
 c_expr_list_opt_comma action #1	31	d612050207
@@ -265,8 +265,8 @@ func_ref action #1	40	a065307dfb
 func_ref predicate #1	9	87b7c5a1e1
 rows_from_ref action #1	56	0b9abf519a
 rows_from_ref predicate #1	9	b548b082e9
-rowsfrom_item action #1	21	987671cb8e
-func_call_bare action #1	41	5fbe6b1459
+rowsfrom_item action #1	21	8e343b6ac0
+func_call_bare action #1	41	4940e8367d
 alias_as_cols action #1	16	29fd03c49f
 alias_as action #1	13	2fdc95fe07
 alias_cols action #1	14	3e863fe7b5
@@ -277,10 +277,10 @@ falias_defs action #1	14	7ac7da0d34
 table_func_element_list action #1	31	17611db56c
 table_func_element action #1	17	0f08d2237b
 target_list action #1	31	c2b9579064
-insert_stmt action #1	74	396e2f6534
+insert_stmt action #1	74	7731c95930
 insert_columns action #1	5	b72bb8ca37
 insert_column_list action #1	31	a58b15d8f6
-on_conflict action #1	47	e201311a33
+on_conflict action #1	47	bd0c3deb80
 index_params action #1	31	570dac627d
 index_elem_col action #1	44	d51047e0dc
 index_elem_func action #1	31	7b9b908e66
@@ -290,23 +290,23 @@ set_clause_list_opt_comma action #1	31	0d800b45dd
 set_clause_one action #1	21	26d2e53cbc
 set_clause_paren action #1	42	be0661e448
 target_table action #1	44	34458345b6
-update_stmt action #1	40	36f7168579
-delete_stmt action #1	37	64bf92ca44
+update_stmt action #1	40	8179778ef3
+delete_stmt action #1	37	f4910f911b
 truncate_stmt action #1	13	9cca9f4fa6
-merge_stmt action #1	69	76988e806f
+merge_stmt action #1	69	7802265686
 merge_when_matched action #1	16	0a9d3dd772
 merge_when_not action #1	23	1267d68a24
 ma_update_set action #1	18	185f02c4c6
 ma_update_star action #1	17	2312bbc79e
 ma_update action #1	22	007749cd6f
 ma_delete action #1	15	669c9ffa2c
-ma_insert_values action #1	28	cac885c827
+ma_insert_values action #1	28	a384747cdb
 insert_column_ident_list action #1	31	34f0097a1e
 ma_insert_default action #1	17	329819768d
 ma_insert action #1	32	2053c0fe12
 ma_nothing action #1	15	d083e16f0c
 ma_error action #1	18	da0037c269
-create_table_stmt action #1	83	fb71c027ca
+create_table_stmt action #1	83	cdac3e87c3
 create_table_stmt predicate #1	13	dcc8980954
 table_element_list action #1	31	479e263ae1
 partition_sorted_option action #1	14	e2f701ea1d
@@ -322,38 +322,38 @@ definition action #1	5	18287692e1
 opt_definition action #1	5	a086773895
 column_def_regular action #1	39	c08e3084cf
 column_def_generated action #1	42	5be9e4ccfa
-gen_identity action #1	27	48a8679aa3
+gen_identity action #1	27	abbaad85f7
 gen_expr action #1	25	752de19384
 gen_as action #1	18	707ae87c60
 constraint_name action #1	5	9d7f85ae81
 cc_not_null action #1	18	24b2e7d4dd
 cc_null action #1	18	64fb913d16
-cc_unique action #1	28	876aa9bd2a
-cc_primary action #1	28	4d29c13d3d
+cc_unique action #1	28	c352504338
+cc_primary action #1	28	926cf4993e
 cc_check action #1	21	577234ba0e
 cc_compression action #1	21	b09064855d
 cc_default action #1	21	1b5c7ab002
 cc_references action #1	21	573bfb395c
 cc_attr action #1	15	0ee5d30611
 cc_collate action #1	18	dc277f39ff
-reference action #1	30	01be67b617
+reference action #1	30	c10bbeefb7
 column_list_opt_comma action #1	5	dcec8a5657
 constraint_attrs action #1	27	fe6c1407db
 tc_check action #1	24	6a65c5997c
-tc_unique action #1	34	ae1adeaa74
+tc_unique action #1	34	f60673fca5
 tc_unique_index action #1	24	0e9b31a7d8
-tc_primary action #1	34	83c38488a8
+tc_primary action #1	34	e7896efb35
 tc_primary_index action #1	24	40dcb0ca8d
 tc_foreign action #1	27	e33ab5c492
 table_like action #1	36	40e956f621
-create_table_as_stmt action #1	100	5ccfedca9c
+create_table_as_stmt action #1	100	2a05244b27
 create_table_as_stmt predicate #1	13	f2a354ef5f
-create_view_stmt action #1	78	f2a1278b13
+create_view_stmt action #1	78	186cd59f5c
 create_view_stmt predicate #1	13	3e16346ed0
-create_index_stmt action #1	63	3736a15a34
+create_index_stmt action #1	63	06de4a2fb0
 create_schema_stmt action #1	56	73bf4c45d5
 create_schema_stmt predicate #1	13	53e0bd97d6
-create_sequence_stmt action #1	48	9a117a5f1d
+create_sequence_stmt action #1	48	df15802632
 create_sequence_stmt predicate #1	13	e61815f3d4
 seq_opt_list action #1	31	a635fd8abe
 so_as action #1	18	4d51e625db
@@ -362,7 +362,7 @@ so_flag action #1	15	46656a5517
 so_owned action #1	18	d757795ed8
 so_seqname action #1	18	0444cae971
 so_restart action #1	22	f04327f512
-create_type_stmt action #1	64	59024d1175
+create_type_stmt action #1	64	3b1dbb04af
 create_type_stmt predicate #1	13	49399da84c
 enum_val_list action #1	31	aa66a8724d
 create_macro_stmt action #1	51	abe7b0c75d
@@ -373,7 +373,7 @@ macro_table_one_end action #1	5	5c55e2e445
 macro_table_one action #1	21	9fb0ae0143
 macro_table_many action #1	31	319edca974
 macro_table_paren action #1	14	8cad8533e6
-param_list action #1	12	0bc7ba795a
+param_list action #1	12	037b710ec2
 macro_params action #1	31	5ed868f41c
 macro_param action #1	27	1095eb92c9
 create_secret_stmt action #1	44	8cccaa1671
@@ -399,7 +399,7 @@ ac_col_statistics action #1	25	b2db7e77ea
 ac_col_set_options action #1	21	1fb27f9cd3
 ac_col_reset_options action #1	21	e4befa0ef5
 ac_col_storage action #1	25	534d3d428d
-ac_col_add_identity action #1	35	1b53002f7c
+ac_col_add_identity action #1	35	f3fa436eef
 ac_col_drop_identity action #1	28	a376bdc988
 ac_col_identity action #1	21	569f1d0dda
 identity_options action #1	31	7fe724e4df
@@ -434,8 +434,8 @@ drop_on action #1	58	51c1c4f853
 any_name_list action #1	31	5640c6204d
 name_as_name_list action #1	57	3de0cfa61f
 drop_secret_stmt action #1	31	825e9722c3
-copy_table action #1	96	ac44e77cdd
-copy_query action #1	73	9b971969bd
+copy_table action #1	96	2dbdc2f243
+copy_query action #1	73	d2567ebaaf
 copy_database action #1	21	4bb5fd3236
 copy_ident_file action #1	37	b1a4fe6f97
 generic_opt_list action #1	31	d541ec402f
@@ -446,9 +446,9 @@ co_force_cols action #1	18	7d966f969d
 co_force_star action #1	22	6ad1d82bcd
 co_partition_cols action #1	18	afae57c7ee
 co_partition_star action #1	22	2826417008
-export_stmt action #1	49	d9abbe72c6
+export_stmt action #1	49	dc24313cdb
 import_stmt action #1	11	fd1b789a56
-attach_stmt action #1	54	54dc562bb4
+attach_stmt action #1	54	8258d9bc48
 detach_database action #1	23	8a46e80927
 detach_plain action #1	11	520c390470
 use_stmt action #1	11	e1b2226c37
@@ -458,8 +458,8 @@ pragma_call action #1	16	c7475455fe
 pragma_set action #1	14	64cd053574
 pragma_plain action #1	11	5bf909633e
 var_name action #1	37	da1fdff592
-set_scoped action #1	48	a975f2a25f
-set_unscoped action #1	41	ce0830fd58
+set_scoped action #1	48	fffa012942
+set_unscoped action #1	41	8c0f734be0
 reset_scoped action #1	35	1239f434b0
 reset_unscoped action #1	28	ebe58a4e87
 show_query action #1	18	4270556c41
@@ -477,22 +477,22 @@ explain_verbose action #1	13	952b5c271b
 explain_plain action #1	11	78d8f1c68a
 explain_option_list action #1	31	99e1ee1035
 explain_option action #1	22	a81dbd1bbd
-prepare_stmt action #1	24	f529050545
-execute_stmt action #1	21	356f71950f
+prepare_stmt action #1	24	61ca53dd29
+execute_stmt action #1	21	88ca828e63
 execute_params action #1	31	d79937ca98
 deallocate_prepare action #1	21	36e99274b6
 deallocate_plain action #1	21	521d2e0a21
 tx_start action #1	29	21c2f537bd
 tx_end action #1	22	bbb12c58bc
-vacuum_options action #1	24	e284188d91
+vacuum_options action #1	24	f34babdfcd
 vacuum_option_list action #1	31	a34c023213
-vacuum_plain action #1	54	abd874fbbc
-analyze_stmt action #1	31	2bc9858c50
+vacuum_plain action #1	54	b0944840ec
+analyze_stmt action #1	31	13e694f191
 checkpoint_stmt action #1	21	69d07980e4
 call_stmt action #1	11	5f91df36a5
 comment_column action #1	21	25656899ed
 comment_object action #1	21	7f33105082
-update_extensions_stmt action #1	21	4bcbca76c1
-main action #1	44	4e58e43d37
+update_extensions_stmt action #1	21	cd6e20ba60
+main action #1	44	7394b992ff
 dq_close predicate #2	14	479a179598
 dollar_string binding tag #2	10	6fd1ce12da

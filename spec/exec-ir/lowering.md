@@ -105,7 +105,9 @@ returns the value in that type; `tval.box` gives the value of the runtime that i
 it. The lists of such a struct may be made from a scratch stack: the rule pushes the elements with `tval.push` where it
 matches them, cuts the stack with `tval.cut` on every way that drops them, and the function takes their range as a
 `tval.part` and makes the list with `tval.take`. A rule that returns such a list may return the `tval.range` instead, and
-its function then counts the units of the list with `tval.made`. A value of a string node type may stay as the two
+its function then counts the units of the list with `tval.made`. Where such a list takes the elements of a captured list
+after others, `tval.check` checks its length in place of the check of `pushItems`; a target leaves it out where the
+input bounds the length. A value of a string node type may stay as the two
 offsets of its match, `tval.offsets`, and `tval.str` makes the node where a struct field, a list or the result stores
 it. On an input whose texts are copies, `tval.offsets` makes the match cell instead, with the text of the literal in its
 operand if it has one, and the register holds the cell as it holds that of a memo entry. A held join takes such
@@ -117,7 +119,7 @@ one does not decide the result. An equality or inequality of two calls of `text`
 A tuple literal and a call of `list` take the mark of the elements gathered (the component `gathered`) with `action.kids`, push the
 value of each element with `push`, take the elements gathered above the
 mark with `action.elemsAbove` and make the tuple or list value of them with `hull`. A call of `concat` pushes the
-elements of each argument with `pushItems`; when every argument is a call of `list`
+elements of each argument with `pushItems`, which takes the mark to check the length of the list before it copies them; when every argument is a call of `list`
 or such a call of `concat`, the elements of the arguments are pushed as `list` pushes them, without making the lists
 of the arguments; a call of `map` among them pushes its elements as `map` pushes them, below. A struct literal evaluates its field values in the order written. The lowering makes
 an empty struct with `action.struct` and, for each field in that order, sets the field with

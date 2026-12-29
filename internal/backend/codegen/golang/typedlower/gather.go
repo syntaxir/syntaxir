@@ -73,7 +73,7 @@ func (l *lowering) gather(r *typedRule) *gatherer {
 func (w *gatherer) commit(r *typedRule) {
 	r.end, r.cuts = w.end, w.after
 	r.f.Body, r.f.Locals, w.a.Vars = w.f.Body, w.f.Locals, w.vars
-	r.parts, r.scratch = w.parts, w.scratch
+	r.parts, r.scratch, r.called = w.parts, w.scratch, w.lists
 }
 
 // entry is the height of a scratch stack before the first element of a rule: the local that holds it, and the
@@ -110,6 +110,8 @@ type gatherer struct {
 	// drop the elements at the end of the rule.
 	calls map[int]int
 	after []code.Stmt
+	// lists are the parts whose elements the calls of list rules leave, by their captures.
+	lists []string
 }
 
 // local declares a new local of the type t. The prefix is none that a target gives its functions (ls, lm,
@@ -249,6 +251,7 @@ func (w *gatherer) called(p tval.Part, c string, x flow) bool {
 	_, simple := w.f.Body.Stmts[x.call].(*code.If)
 	w.enter(p.List, entry{mark, x.first, !simple})
 	w.parts[p.Name] = c
+	w.lists = append(w.lists, p.Name)
 	for id, n := range x.rules {
 		w.calls[id] += n
 	}
@@ -296,7 +299,7 @@ func (w *gatherer) repetition(x code.Expr, at int) (int, int, string) {
 				return
 			}
 			switch c.Callee {
-			case prim.OpKidsLen, prim.OpKids, prim.OpSkipKids, prim.OpAppendError:
+			case prim.OpKidsLen, prim.OpKids, prim.OpAppendError:
 				ok = false
 			case prim.OpDropKids:
 				v, is := c.Args[0].(*code.Local)

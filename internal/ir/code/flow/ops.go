@@ -22,7 +22,7 @@ import (
 // The cost bound of an operation bounds its work. A function lowered with logical units
 // (lowerdata.Options.Logical) counts compute units: each operation counts the logical events that it
 // makes (spec/runtime/parsing.md#compute-units), such as the input a terminal advances over, a call
-// with its key, a syntax error built or a suffix copy, and nothing else.
+// with its key and a syntax error built, and nothing else.
 
 // Dialect is the name of the Flow dialect, the Dialect of its operations.
 const Dialect = "flow"
@@ -150,7 +150,7 @@ const (
 	OpStreamOn          = "flow.streamOn"
 	OpSkipHit           = "flow.skipHit"
 	OpRunHot            = "flow.runHot"
-	OpSkipKids          = "flow.skipKids"
+	OpSkipList          = "flow.skipList"
 	OpScanReach         = "flow.scanReach"
 	OpScanKids          = "flow.scanKids"
 	OpCommit            = "flow.commit"
@@ -341,8 +341,8 @@ flow.skipEnd. Beginning a walk charges nothing (spec/runtime/parsing.md#skip-run
 		"the site (Site)", immOf[prim.Site]())
 	withImm(op(&code.Op{Name: OpRunBegin, Writes: []string{State},
 		Contract: `Begins a walk of the hot run site at the position, as flow.skipBegin does for a skip-run site: the
-iterations that follow are its visits, until flow.skipEnd or flow.skipKids. With Build its iterations have
-values, which flow.skipValue adds and flow.skipKids gathers in a list; with KeyEnv its records are kept for
+iterations that follow are its visits, until flow.skipEnd or flow.skipList. With Build its iterations have
+values, which flow.skipValue adds and flow.skipList gathers in a list; with KeyEnv its records are kept for
 the position and the values of the variables of the site's key, otherwise for the position alone. Beginning
 a walk charges nothing (spec/runtime/parsing.md#run-sites).`,
 		Requires: "flow.runHot of the site holds."}),
@@ -353,16 +353,15 @@ it keeps the expectations of the iteration before and records them in the enclos
 key of the walk at the position (spec/runtime/parsing.md#skip-runs, #run-sites).`})
 	op(&code.Op{Name: OpSkipValue, Params: []code.Param{P("x", value)}, Writes: []string{State},
 		Contract: `Adds the value x of the iteration that matched to the walk begun with Build, and marks x, if it is a
-node, as no longer owned by its maker: the records of the walk share it. Adding the value charges nothing;
-flow.skipKids charges for it (spec/runtime/parsing.md#run-sites).`,
+node, as no longer owned by its maker: the records of the walk share it. Adding the value charges nothing
+(spec/runtime/parsing.md#run-sites).`,
 		Requires: "the walk in progress was begun with Build."})
 	op(&code.Op{Name: OpSkipEnd, NoReturn: true, Reads: pos, Writes: []string{State},
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}, {Coef: 1, Quantity: QRecords}, {Coef: 1, Quantity: QWalkVals}}},
 		Contract: `Ends the iteration of the walk before, if any, ends the walk and records the rest of it from each
 position it visited while recording, a unit for each record stored (spec/runtime/parsing.md#skip-runs). A
-walk begun with Build lays out the values it holds for its records and drops them, which charges nothing,
-and copies the elements of the record it took where it cannot share them, a unit for each
-(spec/runtime/parsing.md#run-sites).`})
+walk begun with Build makes the list of the values it holds, joined with the elements of the record it
+took, which its records share, and then drops them, which charges nothing (spec/runtime/parsing.md#run-sites).`})
 	withImm(op(&code.Op{Name: OpRunWalked, Params: []code.Param{P("start", i)}, Reads: pos, Writes: []string{State},
 		Contract: `Ends the walk of the run site that was not hot (flow.runHot), which began at start and ends at the
 position: a walk that began below the furthest position that the walks of the site passed, and walked
@@ -427,13 +426,16 @@ In a recording walk it charges a unit for the lookup and one more when the slot 
 		Contract: `Reports whether the walks of the run site keep records, separately inside and outside lookaheads. A
 walk of a site that is not hot is an ordinary repetition, which flow.runWalked ends. Testing whether the
 site is hot is free (spec/runtime/parsing.md#run-sites).`}), "the site (Site)", immOf[prim.Site]())
-	op(&code.Op{Name: OpSkipKids, NoReturn: true, Results: []code.Type{vals}, Reads: pos, Writes: []string{State},
+	op(&code.Op{Name: OpSkipList, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, NoReturn: true, Reads: pos, Writes: []string{State},
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QVals}, {Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}, {Coef: 1, Quantity: QRecords}}},
-		Contract: `Ends the walk begun with Build as flow.skipEnd does, and returns the child list of the values of its
-iterations, then those of the record it took, as flow.kids does for a repetition without records; the list
-may share its elements with the lists and records of other walks. Taking the values off charges nothing
-(spec/runtime/parsing.md#cost); it charges the expectations, the key, a unit for each record stored and a
-unit for each element of the record that it copies (spec/runtime/parsing.md#run-sites).`,
+		Contract: `Ends the walk begun with Build as flow.skipEnd does, and returns the list node from start to the
+position whose children are the values of its iterations, then those of the record it took. The list is a
+persistent chunked list that shares the nodes of the record's list, joined in constant work, and no flat
+sequence of its children is made. Taking the values off charges nothing (spec/runtime/parsing.md#cost); it
+charges the expectations, the key and a unit for each record stored (spec/runtime/parsing.md#run-sites).
+In a typed parse the list is lazy: its children are the elements of the same chunked list, which are
+materialized once, when a reader first takes them; a walk whose branch fails never materializes them,
+and materializing charges nothing and adds no memory count.`,
 		Requires: "the walk in progress was begun with Build."})
 	withImm(op(&code.Op{Name: OpScanReach, Params: []code.Param{P("start", i), P("count", i)}, Results: []code.Type{i}, Reads: pos, Writes: []string{State, prim.Pos},
 		NoReturn: true, Cost: code.Cost{Const: 2},

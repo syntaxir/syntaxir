@@ -474,7 +474,7 @@ type snapshotFrame struct {
 	dist     int32           // the distance at which the graph reaches node
 	id, next int
 	edge     snapshotEdge
-	elems    valueimpl.ElemCursor[valueimpl.Node] // the elements of node not yet visited
+	elems    valueimpl.ElemCursor[*valueimpl.Node] // the elements of node not yet visited
 }
 
 // newSnapshotFrame returns the frame of the reference (n, dist), whose element edges come before its

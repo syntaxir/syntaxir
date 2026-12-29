@@ -141,7 +141,9 @@ func tl0(a *tslabs, v any) []*types.Record {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Record{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Record{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
 	for i, c := range n.Kids {
@@ -158,7 +160,9 @@ func tl1(a *tslabs, v any) []*types.Field {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Field{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Field{}
+		}
 	}
 	return tl1e(a, n.Kids)
 }
@@ -370,7 +374,7 @@ func init() {
 			return nil, tf2
 		}
 		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
@@ -1457,7 +1461,7 @@ L2:
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k6, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k6)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k6)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -1797,4 +1801,4 @@ fail:
 
 const _ = types.SXIRSchema_e196bb263166aa3c
 
-const _ = rt.Protocol84
+const _ = rt.Protocol90

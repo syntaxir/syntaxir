@@ -110,6 +110,7 @@ handle type may be callable: its values are code that [an application](../code-i
 | `Act` | `value` | The context of the action expression being evaluated, in which a value is made. |
 | `Str` | `value` | A string of the target that is not a value, as text returns it. |
 | `Elem` | `value` | An element of a list or a tuple that an action expression makes, as a Seq holds it. |
+| `Reader` | `value` | A reader of the elements of a list or a tuple one at a time, as node.reader returns it. It may keep the place of its last read, which no result shows. |
 
 ## Quantities
 

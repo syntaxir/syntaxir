@@ -169,8 +169,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "p.SkipHit()"
 	case prim.OpRunHot:
 		return fmt.Sprintf("p.RunHot(%d)", c.Imm.(prim.Site))
-	case prim.OpSkipKids:
-		return "p.SkipKids()"
+	case prim.OpSkipList:
+		return fmt.Sprintf("p.SkipList(%s)", args[0])
 	case prim.OpScanReach:
 		return fmt.Sprintf("p.ScanReach(%d, %s, %s)", c.Imm.(prim.Site), args[0], args[1])
 	case prim.OpScanKids:
@@ -334,6 +334,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		x := c.Imm.(tval.Eval)
 		defer p.caps(x.Names, args[2:2+len(x.Names)])()
 		scratch := ""
+		p.g.lists = x
 		if len(x.Parts) > 0 {
 			scratch = args[len(args)-1]
 		}
@@ -347,8 +348,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case tval.OpPush:
 		list := string(c.Imm.(tval.Type))
 		x := args[1]
-		if !p.isStatic(c.Args[1]) {
-			x = g.typedGen.dconv(g.listType(list).Elem, x, args[0])
+		if elem := g.listType(list).Elem; !p.isStatic(c.Args[1]) && !g.typedGen.held(elem) {
+			x = g.typedGen.dconv(elem, x, args[0])
 		}
 		return args[0] + "." + g.stackOf(list) + ".Push(" + x + ")"
 	case tval.OpRange:

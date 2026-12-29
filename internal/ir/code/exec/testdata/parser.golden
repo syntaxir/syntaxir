@@ -206,6 +206,10 @@ handle Str of value
 handle Elem of value
   // An element of a list or a tuple that an action expression makes, as a Seq holds it.
 
+handle Reader of value
+  // A reader of the elements of a list or a tuple one at a time, as node.reader returns it. It may keep the
+  // place of its last read, which no result shows.
+
 handle NodeType of value
   // A named node type, to which a conversion converts a value.
 
@@ -3574,6 +3578,28 @@ op seq.items(x Datum) (Seq, bool)
     // Returns the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.
   law: pure: equal arguments give equal results
 
+op seq.flat(x Datum) (Seq, bool)
+  component value
+  cost <= 0
+  contract:
+    // Returns what seq.items returns for x and true if it can without copying the elements, and otherwise, as for a value
+    // that has no elements, no elements and false. It takes constant work.
+
+op seq.count(x Datum) (int, bool)
+  component value
+  cost <= 0
+  contract:
+    // Returns the number of the elements that seq.items returns for x, and true, or 0 and false where it returns
+    // false. It takes constant work, whatever the number.
+
+op seq.elem(x Datum, i int) Datum
+  component value
+  cost <= 0
+  contract:
+    // Returns element i of x as seq.at returns it, without gathering the other elements.
+  requires:
+    // x is a list or a tuple, and 0 <= i < seq.count(x).
+
 op node.of(x Datum) (Obj, bool)
   component value
   cost <= 0
@@ -3681,6 +3707,44 @@ op node.count(n Obj) Datum
   cost <= 0
   contract:
     // Returns the number of elements or children of n as an int.
+
+op node.size(n Obj) int
+  component value
+  cost <= 0
+  contract:
+    // Returns the number of elements or children of n, which node.children gathers.
+
+op node.flat(n Obj) (Seq, bool)
+  component value
+  cost <= 0
+  contract:
+    // Returns what node.children returns for n and true if it can without copying the elements, and otherwise no
+    // elements and false. It takes constant work.
+
+op node.reader(n Obj) Reader
+  component value
+  cost <= 0
+  contract:
+    // Returns a reader of the elements that node.children returns for n, without gathering them. Reading all of them in order, from
+    // either end, takes amortized constant work for each.
+  requires:
+    // n is a list or a tuple.
+
+op reader.at(r Reader, i int) Datum
+  component value
+  cost <= 0
+  contract:
+    // Returns element i of the node n that r reads as seq.at returns it from node.children.
+  requires:
+    // 0 <= i < node.size(n).
+
+op reader.elem(r Reader, i int) Elem
+  component value
+  cost <= 0
+  contract:
+    // Returns element i of the node n that r reads as an element of a list or a tuple: as n holds it (a box stays a box).
+  requires:
+    // 0 <= i < node.size(n).
 
 op node.heldText(n Obj) (Str, bool)
   component value
@@ -3826,7 +3890,7 @@ op act.pushAll(c Act, items Seq)
     // Pushes the elements of items in order, as act.push pushes each. A target that bounds the work charges one
     // unit for each element it copies.
   requires:
-    // items came from seq.items.
+    // items came from seq.items or seq.flat.
 
 op action.kids() int
   component gathered
@@ -3982,6 +4046,15 @@ host op units.since(mark int)
   cost <= 0
   contract:
     // Counts a logical compute unit for each element gathered since mark (action.kids).
+
+host op list.check(mark int, n int)
+  component value
+  noreturn
+  cost <= 0
+  contract:
+    // Fails the action with LimitLength if the elements gathered since mark (action.kids) with n more would make a list
+    // longer than the maximum list length. Only then does it take the sized event of that list (the compute count adds its length,
+    // then the length is checked); otherwise it counts nothing.
 
 op seq.len(items Seq) int
   component value

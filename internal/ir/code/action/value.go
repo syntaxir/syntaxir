@@ -306,6 +306,9 @@ const Act = "Act"
 // or nil in a target whose elements are nodes, and any value in a target whose elements are any values.
 const Elem = "Elem"
 
+// Reader is the handle type of a reader of the elements of a list or a tuple (node.reader).
+const Reader = "Reader"
+
 // NodeType is the handle type of a named node type, to which a conversion converts a value.
 const NodeType = "NodeType"
 
@@ -427,6 +430,15 @@ of the shorter operand; a target that otherwise bounds the work charges for the 
 	pure(&code.Op{Name: "seq.items", Params: []code.Param{x}, Results: []code.Type{code.THandle(Seq), code.TBool},
 		Contract: `Returns the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
+	pure(&code.Op{Name: "seq.flat", Params: []code.Param{x}, Results: []code.Type{code.THandle(Seq), code.TBool},
+		Contract: `Returns what seq.items returns for x and true if it can without copying the elements, and otherwise, as for a value
+that has no elements, no elements and false. It takes constant work.`})
+	pure(&code.Op{Name: "seq.count", Params: []code.Param{x}, Results: []code.Type{code.TInt, code.TBool},
+		Contract: `Returns the number of the elements that seq.items returns for x, and true, or 0 and false where it returns
+false. It takes constant work, whatever the number.`})
+	pure(&code.Op{Name: "seq.elem", Params: []code.Param{x, code.P("i", code.TInt)}, Results: []code.Type{datum},
+		Contract: `Returns element i of x as seq.at returns it, without gathering the other elements.`,
+		Requires: `x is a list or a tuple, and 0 <= i < seq.count(x).`})
 	obj := m.AddHandle(Obj, Val, "A value that has members: a node, a list, a tuple or a struct, as node.of returns it.")
 	name := m.AddHandle(Name, Val, "The name of a member: a string of the target.")
 	act := m.AddHandle(Act, Val, "The context of the action expression being evaluated, in which a value is made.")
@@ -476,6 +488,23 @@ bounds the work charges for the box it makes.`,
 		Contract: `Returns the length of the range of n, in the position unit, as an int.`})
 	pure(&code.Op{Name: "node.count", Params: []code.Param{n}, Results: []code.Type{datum},
 		Contract: `Returns the number of elements or children of n as an int.`})
+	pure(&code.Op{Name: "node.size", Params: []code.Param{n}, Results: []code.Type{code.TInt},
+		Contract: `Returns the number of elements or children of n, which node.children gathers.`})
+	pure(&code.Op{Name: "node.flat", Params: []code.Param{n}, Results: []code.Type{code.THandle(Seq), code.TBool},
+		Contract: `Returns what node.children returns for n and true if it can without copying the elements, and otherwise no
+elements and false. It takes constant work.`})
+	reader := code.P("r", m.AddHandle(Reader, Val, `A reader of the elements of a list or a tuple one at a time, as node.reader returns it. It may keep the
+place of its last read, which no result shows.`))
+	pure(&code.Op{Name: "node.reader", Params: []code.Param{n}, Results: []code.Type{reader.Type},
+		Contract: `Returns a reader of the elements that node.children returns for n, without gathering them. Reading all of them in order, from
+either end, takes amortized constant work for each.`,
+		Requires: `n is a list or a tuple.`})
+	pure(&code.Op{Name: "reader.at", Params: []code.Param{reader, code.P("i", code.TInt)}, Results: []code.Type{datum},
+		Contract: `Returns element i of the node n that r reads as seq.at returns it from node.children.`,
+		Requires: `0 <= i < node.size(n).`})
+	pure(&code.Op{Name: "reader.elem", Params: []code.Param{reader, code.P("i", code.TInt)}, Results: []code.Type{code.THandle(Elem)},
+		Contract: `Returns element i of the node n that r reads as an element of a list or a tuple: as n holds it (a box stays a box).`,
+		Requires: `0 <= i < node.size(n).`})
 	pure(&code.Op{Name: "node.heldText", Params: []code.Param{n}, Results: []code.Type{code.THandle(Str), code.TBool},
 		Contract: `Returns the text that n holds and true if n is a string node or an error, and false otherwise. The
 text is meaningful only for a string node. In a stream, a parse that counts compute units counts one unit
@@ -573,6 +602,12 @@ the step of map, filter and a fold only for a target that counts them (actionlow
 		Contract: `Counts k logical compute units for each element of the list or the tuple v.`})
 	pure(&code.Op{Name: "units.since", Kind: code.OpHost, NoReturn: true, Params: []code.Param{code.P("mark", code.TInt)},
 		Contract: `Counts a logical compute unit for each element gathered since mark (action.kids).`})
+	// The length check before the copy of an action-built list (spec/runtime/parsing.md#limits): the list that
+	// the n elements about to be pushed would make above mark is checked before they are copied.
+	pure(&code.Op{Name: "list.check", Kind: code.OpHost, NoReturn: true, Params: []code.Param{code.P("mark", code.TInt), code.P("n", code.TInt)},
+		Contract: `Fails the action with LimitLength if the elements gathered since mark (action.kids) with n more would make a list
+longer than the maximum list length. Only then does it take the sized event of that list (the compute count adds its length,
+then the length is checked); otherwise it counts nothing.`})
 	pure(&code.Op{Name: "seq.len", Params: []code.Param{code.P("items", items)}, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of elements.`, Requires: `items came from seq.items.`})
 	pure(&code.Op{Name: "seq.at", Params: []code.Param{code.P("items", items), code.P("i", code.TInt)}, Results: []code.Type{datum},

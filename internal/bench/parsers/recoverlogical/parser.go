@@ -70,6 +70,8 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
 		out := &types.TNode[types.Tuple1[*types.TNode[[]any]]]{Span: x.Span}
 		out.Value = tv2(a, x)
 		return out
+	case *rt.TRun:
+		return tv1(a, rt.TFlat(x))
 	case *rt.TError:
 		return nil
 	case rt.TVal:
@@ -92,7 +94,9 @@ func tv2(a *tslabs, v any) types.Tuple1[*types.TNode[[]any]] {
 	var out types.Tuple1[*types.TNode[[]any]]
 	x, _ := v.(*rt.TSeq)
 	if x == nil {
-		return out
+		if x = rt.TFlat(v); x == nil {
+			return out
+		}
 	}
 	out.E0 = tv3(a, rt.TKid(x.Kids, 0))
 	return out
@@ -108,6 +112,8 @@ func tv3(a *tslabs, v any) *types.TNode[[]any] {
 		out := &types.TNode[[]any]{Span: x.Span}
 		out.Value = tl0(a, x)
 		return out
+	case *rt.TRun:
+		return tv3(a, rt.TFlat(x))
 	case *rt.TError:
 		return nil
 	case rt.TVal:
@@ -132,7 +138,9 @@ func tl0(a *tslabs, v any) []any {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []any{}
+		if n = rt.TFlat(v); n == nil {
+			return []any{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
 	for i, c := range n.Kids {
@@ -593,7 +601,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		break
 	}
 	if x3 {
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
+		v10 = p.SkipList(x1)
 	} else {
 		if p.Pos-x1 >= rt.RunHotSpan {
 			p.RunWalked(2, x1)
@@ -1035,7 +1043,7 @@ func s4(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x3 {
-		v11 = p.NewNodeOrdinary("list", x1, p.Pos, p.SkipKids())
+		v11 = p.SkipList(x1)
 	} else {
 		if p.Pos-x1 >= rt.RunHotSpan {
 			p.RunWalked(2, x1)
@@ -1051,4 +1059,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol84
+const _ = rt.Protocol90

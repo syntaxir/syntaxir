@@ -15,11 +15,117 @@ type actionRegs struct {
 	n []int
 	s [][]*valueimpl.Node
 	t []string
+	// lists holds, for a register of s that is empty, the list whose elements it stands for and that is read in place,
+	// because having them as a slice would copy them (valFlat). It is empty until an evaluation reads such a list.
+	// The instructions look here only where they find an empty register, or an index beyond its elements: a program
+	// over lists that nothing shares pays nothing for them.
+	lists []sharedList
+	one   [1]*valueimpl.Node // the last element read of such a list (sharedOne)
+}
+
+// sharedList is a list that a register stands for, with the reader of the loop over the register: a loop reads the
+// elements in order, so it takes amortized constant time for each.
+type sharedList struct {
+	n *valueimpl.Node
+	r elemReader
+}
+
+// setList makes n, or no list if nil, the list of the register i of the evaluation whose registers are s.
+func (r *actionRegs) setList(s [][]*valueimpl.Node, i int32, n *valueimpl.Node) {
+	k := len(r.s) - len(s) + int(i)
+	if k >= len(r.lists) {
+		if n == nil {
+			return
+		}
+		r.lists = append(r.lists, make([]sharedList, k+1-len(r.lists))...)
+	}
+	if n == nil {
+		r.lists[k] = sharedList{}
+		return
+	}
+	r.lists[k] = sharedList{n: n, r: readerOf(n)}
+}
+
+// moveList makes the list of the register from, or no list, that of the register to.
+func (r *actionRegs) moveList(s [][]*valueimpl.Node, to, from int32) {
+	r.setList(s, to, r.list(s, from))
+}
+
+// list returns the list of the register i of the evaluation whose registers are s, or nil.
+func (r *actionRegs) list(s [][]*valueimpl.Node, i int32) *valueimpl.Node {
+	if k := len(r.s) - len(s) + int(i); k < len(r.lists) {
+		return r.lists[k].n
+	}
+	return nil
+}
+
+// reader returns the reader of the list of the register i of s, which has one.
+func (r *actionRegs) reader(s [][]*valueimpl.Node, i int32) *elemReader {
+	return &r.lists[len(r.s)-len(s)+int(i)].r
+}
+
+// seqLen returns the number of elements of the register i of s.
+func (r *actionRegs) seqLen(s [][]*valueimpl.Node, i int32) int {
+	if k := len(s[i]); k != 0 {
+		return k
+	}
+	if x := r.list(s, i); x != nil {
+		return nodeCount(x)
+	}
+	return 0
+}
+
+// seqAll returns the elements of the register i of s, for a reader of all of them.
+func (p *Parser) seqAll(s [][]*valueimpl.Node, i int32) []*valueimpl.Node {
+	if len(s[i]) == 0 {
+		if x := p.actionExprs.list(s, i); x != nil {
+			return p.nodeElems(x)
+		}
+	}
+	return s[i]
+}
+
+// emptyItems ends TItems for a value x of which valFlat returned no elements, and flat: a list that is shared is read in
+// place, since a loop over its elements may end at any of them and many loops may read one list; any other value has
+// no elements or fails.
+func (p *Parser) emptyItems(s [][]*valueimpl.Node, i int32, fn string, x any, flat bool) error {
+	n, _ := x.(*valueimpl.Node)
+	if flat || n == nil {
+		n = nil
+	}
+	p.actionExprs.setList(s, i, n)
+	if flat || n != nil {
+		return nil
+	}
+	_, err := p.actionItems(fn, x)
+	return err
+}
+
+// sharedItemAt is TItemAt for the index i, which is beyond the elements of the register r of s: that of an element of
+// the list that r stands for, or an index that no compiler makes.
+func (p *Parser) sharedItemAt(s [][]*valueimpl.Node, r int32, i int, right bool, pc int) any {
+	x := p.actionExprs.list(s, r)
+	if len(s[r]) != 0 || x == nil || uint(i) >= uint(nodeCount(x)) {
+		p.Fail("invalid bytecode: ITEMAT at %d: index %d of %d elements", pc, i, p.actionExprs.seqLen(s, r))
+	}
+	if right {
+		i = nodeCount(x) - 1 - i
+	}
+	return nodes.UnboxNode(p.readElem(p.actionExprs.reader(s, r), i))
+}
+
+// sharedOne returns element i of the list that the empty register r of s stands for, as the one element of a slice,
+// which the next call overwrites.
+func (p *Parser) sharedOne(s [][]*valueimpl.Node, r int32, i int) []*valueimpl.Node {
+	one := &p.actionExprs.one
+	one[0] = p.readElem(p.actionExprs.reader(s, r), i)
+	return one[:]
 }
 
 func (r *actionRegs) bytes() uint64 {
 	return uint64(cap(r.a))*anyBytes + uint64(cap(r.n))*intBytes +
-		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof(""))
+		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof("")) +
+		uint64(cap(r.lists))*uint64(unsafe.Sizeof(sharedList{}))
 }
 
 // growRegs extends s by n registers. The registers above the tops are zero: Eval clears what it
@@ -44,6 +150,11 @@ func (t *ActionProgram) Eval(c *EvalCtx) (any, error) {
 	clear(a)
 	clear(s)
 	clear(ts)
+	if len(r.lists) > sb {
+		clear(r.lists[sb:])
+		r.one[0] = nil
+		r.lists = r.lists[:sb]
+	}
 	r.a, r.n, r.s, r.t = r.a[:ab], r.n[:nb], r.s[:sb], r.t[:tb]
 	return v, err
 }
@@ -86,7 +197,9 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 		case TMoveN:
 			n[in.Dst] = n[in.A]
 		case TMoveS:
-			s[in.Dst] = s[in.A]
+			if s[in.Dst] = s[in.A]; len(s[in.A]) == 0 {
+				p.actionExprs.moveList(s, in.Dst, in.A)
+			}
 		case TMoveT:
 			ts[in.Dst] = ts[in.A]
 		case TCap:
@@ -160,32 +273,42 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 				return nil, err
 			}
 		case TPushAll:
-			if err = p.actionPushItems(c, t.Names[in.B], a[in.A]); err != nil {
+			if err = p.actionPushItems(c, n[in.C], t.Names[in.B], a[in.A]); err != nil {
 				return nil, err
 			}
 		case TAbove:
-			s[in.Dst] = p.ElemsAbove(n[in.A])
+			if s[in.Dst] = p.ElemsAbove(n[in.A]); len(s[in.Dst]) == 0 {
+				p.actionExprs.setList(s, in.Dst, nil)
+			}
 		case THull:
-			p.countUnits(len(s[in.A]))
-			a[in.Dst] = p.actionHull(c, in.B != 0, s[in.A])
+			p.countUnits(p.actionExprs.seqLen(s, in.A))
+			a[in.Dst] = p.actionHull(c, in.B != 0, p.seqAll(s, in.A))
 		case TItems:
-			if s[in.Dst], err = p.actionItems(t.Names[in.B], a[in.A]); err != nil {
-				return nil, err
+			items, flat := valFlat(a[in.A])
+			if s[in.Dst] = items; len(items) == 0 {
+				if err = p.emptyItems(s, in.Dst, t.Names[in.B], a[in.A], flat); err != nil {
+					return nil, err
+				}
 			}
 		case TItemAt:
 			// The loader cannot prove the index (it is not a loop index in general), so the module may hold a
 			// wrong one, and the parse ends with the error of invalid bytecode. The check is here and not in
 			// actionItemAt, which the generated parsers also use, from code that the compiler made.
 			if i := n[in.B]; uint(i) >= uint(len(s[in.A])) {
-				p.Fail("invalid bytecode: ITEMAT at %d: index %d of %d elements", pc, i, len(s[in.A]))
+				a[in.Dst] = p.sharedItemAt(s, in.A, i, in.C != 0, pc)
+				continue
 			}
 			a[in.Dst] = p.actionItemAt(s[in.A], n[in.B], in.C != 0)
 		case TSeqLen:
-			n[in.Dst] = len(s[in.A])
+			n[in.Dst] = p.actionExprs.seqLen(s, in.A)
 		case TStep:
 			p.Spend()
 		case TKeep:
-			p.KidStack = append(p.KidStack, s[in.A][n[in.B]])
+			items, i := s[in.A], n[in.B]
+			if uint(i) >= uint(len(items)) {
+				items, i = p.sharedOne(s, in.A, i), 0
+			}
+			p.KidStack = append(p.KidStack, items[i])
 		case TFilter:
 			var b bool
 			if b, err = p.actionFilterKeep(a[in.A]); err != nil {
@@ -194,7 +317,11 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			n[in.Dst] = b2i(b)
 		case TCopy:
 			// The elements that map visits and those of the list that it builds.
-			p.countUnits(2 * len(s[in.A]))
+			p.countUnits(2 * p.actionExprs.seqLen(s, in.A))
+			if x := p.actionExprs.list(s, in.A); x != nil && len(s[in.A]) == 0 {
+				a[in.Dst] = c.newListOf(x)
+				continue
+			}
 			a[in.Dst] = c.NewList(s[in.A])
 		case TStruct:
 			st := &t.Structs[in.A]
@@ -216,7 +343,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 				pc = int(in.Dst) - 1
 			}
 		case TLoop:
-			n[in.C], n[in.B] = len(s[in.A]), 0
+			n[in.C], n[in.B] = p.actionExprs.seqLen(s, in.A), 0
 			if n[in.C] == 0 {
 				pc = int(in.Dst) - 1
 			}
@@ -226,7 +353,11 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 				pc = int(in.Dst) - 1
 			}
 		case TEnter:
-			n[in.Dst], n[in.C] = p.actionEnter(c, s[in.A], n[in.B])
+			items, i := s[in.A], n[in.B]
+			if uint(i) >= uint(len(items)) {
+				items, i = p.sharedOne(s, in.A, i), 0
+			}
+			n[in.Dst], n[in.C] = p.actionEnter(c, items, i)
 		case TLeave:
 			c.setSpan(n[in.A], n[in.B])
 		case TRet:

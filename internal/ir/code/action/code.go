@@ -61,7 +61,7 @@ making.`})
 		Writes: []string{Gathered}, NoReturn: true, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QSeqLen}}},
 		Contract: `Pushes the elements of items in order, as act.push pushes each. A target that bounds the work charges one
 unit for each element it copies.`,
-		Requires: `items came from seq.items.`})
+		Requires: `items came from seq.items or seq.flat.`})
 	m.AddOp(&code.Op{Name: "action.kids", Component: Gathered, Results: []code.Type{code.TInt}, Reads: []string{Gathered},
 		Contract: `Returns the number of the elements gathered, which action.dropKids takes as a mark.`})
 	m.AddOp(&code.Op{Name: "action.dropKids", Component: Gathered, Params: []code.Param{code.P("mark", code.TInt)},

@@ -50,10 +50,8 @@ type ActionBind struct {
 // ActionBlock is the struct type ActionBlock.
 type ActionBlock struct {
 	sxirinput.Span
-	Actions        []ActionStmt
-	Comments       []Comment
-	sxirr_Actions  sxirinput.Span
-	sxirr_Comments sxirinput.Span
+	Actions  []ActionStmt
+	Comments []Comment
 }
 
 // ActionGroup is the struct type ActionGroup.
@@ -77,20 +75,16 @@ type Atomic struct {
 // Attr is the struct type Attr.
 type Attr struct {
 	sxirinput.Span
-	Name         *Ident
-	Args         []AttrValue
-	KwArgs       []*AttrNamed
-	sxirr_Args   sxirinput.Span
-	sxirr_KwArgs sxirinput.Span
+	Name   *Ident
+	Args   []AttrValue
+	KwArgs []*AttrNamed
 }
 
 // AttrArgs is the struct type AttrArgs.
 type AttrArgs struct {
 	sxirinput.Span
-	Args         []AttrValue
-	KwArgs       []*AttrNamed
-	sxirr_Args   sxirinput.Span
-	sxirr_KwArgs sxirinput.Span
+	Args   []AttrValue
+	KwArgs []*AttrNamed
 }
 
 // AttrNamed is the struct type AttrNamed.
@@ -124,9 +118,8 @@ type BinaryOp struct {
 // Call is the struct type Call.
 type Call struct {
 	sxirinput.Span
-	X          ActionExpr
-	Args       []ActionExpr
-	sxirr_Args sxirinput.Span
+	X    ActionExpr
+	Args []ActionExpr
 }
 
 // Capture is the struct type Capture.
@@ -180,7 +173,6 @@ type CommentGap struct {
 	Detached       []*SourceComment
 	HasNext        bool
 	sxirr_Trailing sxirinput.Span
-	sxirr_Detached sxirinput.Span
 }
 
 // CommentGroup is the struct type CommentGroup.
@@ -192,13 +184,11 @@ type CommentGroup struct {
 // Constructor is the struct type Constructor.
 type Constructor struct {
 	sxirinput.Span
-	X              ActionExpr
-	Inits          []*InitField
-	Args           []ActionExpr
-	Comments       []Comment
-	Head           *SourceLead
-	sxirr_Args     sxirinput.Span
-	sxirr_Comments sxirinput.Span
+	X        ActionExpr
+	Inits    []*InitField
+	Args     []ActionExpr
+	Comments []Comment
+	Head     *SourceLead
 }
 
 // Discard is the struct type Discard.
@@ -210,12 +200,11 @@ type Discard struct {
 // Field is the struct type Field.
 type Field struct {
 	sxirinput.Span
-	Name           *Ident
-	Type           Type
-	Comments       []Comment
-	SourceSpan     *FieldBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Name       *Ident
+	Type       Type
+	Comments   []Comment
+	SourceSpan *FieldBody
+	Source     *SourceItem
 }
 
 // FieldAccess is the struct type FieldAccess.
@@ -235,16 +224,13 @@ type FieldBody struct {
 // File is the struct type File.
 type File struct {
 	sxirinput.Span
-	Pkg                    PkgDecl
-	Decls                  []Decl
-	Comments               []Comment
-	TrailingComments       []Comment
-	Text                   string
-	Head                   *SourceLead
-	Gaps                   []*CommentGap
-	sxirr_Decls            sxirinput.Span
-	sxirr_Comments         sxirinput.Span
-	sxirr_TrailingComments sxirinput.Span
+	Pkg              PkgDecl
+	Decls            []Decl
+	Comments         []Comment
+	TrailingComments []Comment
+	Text             string
+	Head             *SourceLead
+	Gaps             []*CommentGap
 }
 
 // GapFlag is the struct type GapFlag.
@@ -261,24 +247,22 @@ type IgnoreCase struct {
 // Infix is the struct type Infix.
 type Infix struct {
 	sxirinput.Span
-	Assoc          string
-	Expr           RuleExpr
-	Action         Action
-	Comments       []Comment
-	SourceSpan     *OperatorsOperatorBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Assoc      string
+	Expr       RuleExpr
+	Action     Action
+	Comments   []Comment
+	SourceSpan *OperatorsOperatorBody
+	Source     *SourceItem
 }
 
 // InitField is the struct type InitField.
 type InitField struct {
 	sxirinput.Span
-	Name           *Ident
-	Val            ActionExpr
-	Comments       []Comment
-	SourceSpan     *InitFieldBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Name       *Ident
+	Val        ActionExpr
+	Comments   []Comment
+	SourceSpan *InitFieldBody
+	Source     *SourceItem
 }
 
 // InitFieldBody is the struct type InitFieldBody.
@@ -327,10 +311,9 @@ type LevelCall struct {
 // ListConstructor is the struct type ListConstructor.
 type ListConstructor struct {
 	sxirinput.Span
-	Elem           Type
-	Items          []ActionExpr
-	Comments       []Comment
-	sxirr_Comments sxirinput.Span
+	Elem     Type
+	Items    []ActionExpr
+	Comments []Comment
 }
 
 // ListType is the struct type ListType.
@@ -368,36 +351,31 @@ type OneOrMore struct {
 // OperatorsLevel is the struct type OperatorsLevel.
 type OperatorsLevel struct {
 	sxirinput.Span
-	Name            *Ident
-	Operators       []OpsOperator
-	Comments        []Comment
-	Head            *SourceLead
-	SourceSpan      *OperatorsLevelBody
-	Source          *SourceItem
-	sxirr_Operators sxirinput.Span
-	sxirr_Comments  sxirinput.Span
+	Name       *Ident
+	Operators  []OpsOperator
+	Comments   []Comment
+	Head       *SourceLead
+	SourceSpan *OperatorsLevelBody
+	Source     *SourceItem
 }
 
 // OperatorsLevelBody is the struct type OperatorsLevelBody.
 type OperatorsLevelBody struct {
 	sxirinput.Span
-	Name            *Ident
-	Operators       []OpsOperator
-	Head            *SourceLead
-	Comments        []Comment
-	sxirr_Operators sxirinput.Span
-	sxirr_Comments  sxirinput.Span
+	Name      *Ident
+	Operators []OpsOperator
+	Head      *SourceLead
+	Comments  []Comment
 }
 
 // OperatorsOperand is the struct type OperatorsOperand.
 type OperatorsOperand struct {
 	sxirinput.Span
-	Expr           RuleExpr
-	Action         Action
-	Comments       []Comment
-	SourceSpan     *OperatorsOperandBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Expr       RuleExpr
+	Action     Action
+	Comments   []Comment
+	SourceSpan *OperatorsOperandBody
+	Source     *SourceItem
 }
 
 // OperatorsOperandBody is the struct type OperatorsOperandBody.
@@ -418,20 +396,18 @@ type OperatorsOperatorBody struct {
 // OperatorsRule is the struct type OperatorsRule.
 type OperatorsRule struct {
 	sxirinput.Span
-	Items          []OperatorsStmt
-	Comments       []Comment
-	Head           *SourceLead
-	sxirr_Comments sxirinput.Span
+	Items    []OperatorsStmt
+	Comments []Comment
+	Head     *SourceLead
 }
 
 // OperatorsSkip is the struct type OperatorsSkip.
 type OperatorsSkip struct {
 	sxirinput.Span
-	Expr           RuleExpr
-	Comments       []Comment
-	SourceSpan     *OperatorsSkipBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Expr       RuleExpr
+	Comments   []Comment
+	SourceSpan *OperatorsSkipBody
+	Source     *SourceItem
 }
 
 // OperatorsSkipBody is the struct type OperatorsSkipBody.
@@ -455,53 +431,45 @@ type OptionalType struct {
 // Pkg is the struct type Pkg.
 type Pkg struct {
 	sxirinput.Span
-	Attrs          []*Attr
-	Name           *Ident
-	Comments       []Comment
-	Source         *SourceMetadata
-	sxirr_Attrs    sxirinput.Span
-	sxirr_Comments sxirinput.Span
+	Attrs    []*Attr
+	Name     *Ident
+	Comments []Comment
+	Source   *SourceMetadata
 }
 
 // PkgBody is the struct type PkgBody.
 type PkgBody struct {
 	sxirinput.Span
-	Attrs              []*Attr
-	AttrComments       []Comment
-	Name               *Ident
-	sxirr_Attrs        sxirinput.Span
-	sxirr_AttrComments sxirinput.Span
+	Attrs        []*Attr
+	AttrComments []Comment
+	Name         *Ident
 }
 
 // Postfix is the struct type Postfix.
 type Postfix struct {
 	sxirinput.Span
-	Expr           RuleExpr
-	Action         Action
-	Comments       []Comment
-	SourceSpan     *OperatorsOperatorBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Expr       RuleExpr
+	Action     Action
+	Comments   []Comment
+	SourceSpan *OperatorsOperatorBody
+	Source     *SourceItem
 }
 
 // Predicate is the struct type Predicate.
 type Predicate struct {
 	sxirinput.Span
-	Actions        []ActionStmt
-	Comments       []Comment
-	sxirr_Actions  sxirinput.Span
-	sxirr_Comments sxirinput.Span
+	Actions  []ActionStmt
+	Comments []Comment
 }
 
 // Prefix is the struct type Prefix.
 type Prefix struct {
 	sxirinput.Span
-	Expr           RuleExpr
-	Action         Action
-	Comments       []Comment
-	SourceSpan     *OperatorsOperatorBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Expr       RuleExpr
+	Action     Action
+	Comments   []Comment
+	SourceSpan *OperatorsOperatorBody
+	Source     *SourceItem
 }
 
 // Recover is the struct type Recover.
@@ -531,29 +499,25 @@ type RepeatBounds struct {
 // RuleDef is the struct type RuleDef.
 type RuleDef struct {
 	sxirinput.Span
-	Attrs          []*Attr
-	Name           *Ident
-	Type           Type
-	Expr           RuleExpr
-	Action         Action
-	Comments       []Comment
-	SourceSpan     *RuleDefBody
-	Source         *SourceItem
-	sxirr_Attrs    sxirinput.Span
-	sxirr_Comments sxirinput.Span
+	Attrs      []*Attr
+	Name       *Ident
+	Type       Type
+	Expr       RuleExpr
+	Action     Action
+	Comments   []Comment
+	SourceSpan *RuleDefBody
+	Source     *SourceItem
 }
 
 // RuleDefBody is the struct type RuleDefBody.
 type RuleDefBody struct {
 	sxirinput.Span
-	Attrs              []*Attr
-	AttrComments       []Comment
-	Name               *Ident
-	Type               Type
-	Expr               RuleExpr
-	Action             Action
-	sxirr_Attrs        sxirinput.Span
-	sxirr_AttrComments sxirinput.Span
+	Attrs        []*Attr
+	AttrComments []Comment
+	Name         *Ident
+	Type         Type
+	Expr         RuleExpr
+	Action       Action
 }
 
 // RuleGroup is the struct type RuleGroup.
@@ -583,7 +547,6 @@ type SourceBoundary struct {
 	Detached       []*SourceComment
 	HasNext        bool
 	sxirr_Trailing sxirinput.Span
-	sxirr_Detached sxirinput.Span
 }
 
 // SourceComment is the struct type SourceComment.
@@ -603,10 +566,9 @@ type SourceItem struct {
 // SourceLead is the struct type SourceLead.
 type SourceLead struct {
 	sxirinput.Span
-	Leading        string
-	Detached       []*SourceComment
-	HasNext        bool
-	sxirr_Detached sxirinput.Span
+	Leading  string
+	Detached []*SourceComment
+	HasNext  bool
 }
 
 // SourceMetadata is the struct type SourceMetadata.
@@ -618,7 +580,6 @@ type SourceMetadata struct {
 	Detached       []*SourceComment
 	Next           *SourceLead
 	sxirr_Trailing sxirinput.Span
-	sxirr_Detached sxirinput.Span
 }
 
 // Stream is the struct type Stream.
@@ -630,10 +591,9 @@ type Stream struct {
 // StructType is the struct type StructType.
 type StructType struct {
 	sxirinput.Span
-	Fields         []FieldSpec
-	Comments       []Comment
-	Head           *SourceLead
-	sxirr_Comments sxirinput.Span
+	Fields   []FieldSpec
+	Comments []Comment
+	Head     *SourceLead
 }
 
 // TupleType is the struct type TupleType.
@@ -645,12 +605,11 @@ type TupleType struct {
 // TypeAlias is the struct type TypeAlias.
 type TypeAlias struct {
 	sxirinput.Span
-	Name           *Ident
-	Type           Type
-	Comments       []Comment
-	SourceSpan     *TypeAliasBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Name       *Ident
+	Type       Type
+	Comments   []Comment
+	SourceSpan *TypeAliasBody
+	Source     *SourceItem
 }
 
 // TypeAliasBody is the struct type TypeAliasBody.
@@ -663,20 +622,18 @@ type TypeAliasBody struct {
 // TypeApp is the struct type TypeApp.
 type TypeApp struct {
 	sxirinput.Span
-	Name       *Ident
-	Args       []Type
-	sxirr_Args sxirinput.Span
+	Name *Ident
+	Args []Type
 }
 
 // TypeDef is the struct type TypeDef.
 type TypeDef struct {
 	sxirinput.Span
-	Name           *Ident
-	Type           DefinedType
-	Comments       []Comment
-	SourceSpan     *TypeDefBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Name       *Ident
+	Type       DefinedType
+	Comments   []Comment
+	SourceSpan *TypeDefBody
+	Source     *SourceItem
 }
 
 // TypeDefBody is the struct type TypeDefBody.
@@ -708,13 +665,12 @@ type UnaryOp struct {
 // VarDef is the struct type VarDef.
 type VarDef struct {
 	sxirinput.Span
-	Name           *Ident
-	Type           Type
-	Value          ActionExpr
-	Comments       []Comment
-	SourceSpan     *VarDefBody
-	Source         *SourceItem
-	sxirr_Comments sxirinput.Span
+	Name       *Ident
+	Type       Type
+	Value      ActionExpr
+	Comments   []Comment
+	SourceSpan *VarDefBody
+	Source     *SourceItem
 }
 
 // VarDefBody is the struct type VarDefBody.
@@ -1055,7 +1011,7 @@ func (v *ActionBind) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1077,69 +1033,17 @@ func (v *ActionBlock) TSetFresh(bool)          {}
 func (v *ActionBlock) TField(name string) (any, bool) {
 	switch name {
 	case "Actions":
-		if v.Actions == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Actions}
-			return func() any {
-				if v.Actions == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Actions))
-				for i, x := range v.Actions {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *ActionBlock) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Actions":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *ActionBlock) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 0:
-		v.sxirr_Actions = one
-	case 1:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *ActionBlock) TCopyRanges(from *ActionBlock) {
-	v.sxirr_Actions = from.sxirr_Actions
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *ActionGroup) TName() string           { return "ActionGroup" }
@@ -1153,7 +1057,7 @@ func (v *ActionGroup) TSetFresh(bool)          {}
 func (v *ActionGroup) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1175,27 +1079,13 @@ func (v *ActionTuple) TSetFresh(bool)          {}
 func (v *ActionTuple) TField(name string) (any, bool) {
 	switch name {
 	case "Elems":
-		if v.Elems == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Elems == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Elems))
-			for i, x := range v.Elems {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *ActionTuple) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Elems":
-		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -1211,7 +1101,7 @@ func (v *Atomic) TSetFresh(bool)          {}
 func (v *Atomic) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1235,69 +1125,17 @@ func (v *Attr) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Args":
-		if v.Args == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
-			return func() any {
-				if v.Args == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Args))
-				for i, x := range v.Args {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "KwArgs":
-		if v.KwArgs == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_KwArgs}
-			return func() any {
-				if v.KwArgs == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.KwArgs))
-				for i, x := range v.KwArgs {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Attr) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Args":
-		return c.NewList(nil), true
-	case "KwArgs":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Attr) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Args = one
-	case 2:
-		v.sxirr_KwArgs = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Attr) TCopyRanges(from *Attr) {
-	v.sxirr_Args = from.sxirr_Args
-	v.sxirr_KwArgs = from.sxirr_KwArgs
 }
 
 func (v *AttrArgs) TName() string           { return "AttrArgs" }
@@ -1311,69 +1149,17 @@ func (v *AttrArgs) TSetFresh(bool)          {}
 func (v *AttrArgs) TField(name string) (any, bool) {
 	switch name {
 	case "Args":
-		if v.Args == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
-			return func() any {
-				if v.Args == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Args))
-				for i, x := range v.Args {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "KwArgs":
-		if v.KwArgs == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_KwArgs}
-			return func() any {
-				if v.KwArgs == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.KwArgs))
-				for i, x := range v.KwArgs {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *AttrArgs) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Args":
-		return c.NewList(nil), true
-	case "KwArgs":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *AttrArgs) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 0:
-		v.sxirr_Args = one
-	case 1:
-		v.sxirr_KwArgs = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *AttrArgs) TCopyRanges(from *AttrArgs) {
-	v.sxirr_Args = from.sxirr_Args
-	v.sxirr_KwArgs = from.sxirr_KwArgs
 }
 
 func (v *AttrNamed) TName() string           { return "AttrNamed" }
@@ -1389,7 +1175,7 @@ func (v *AttrNamed) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Value":
-		return rt.TBack(SXIRHooks, v.Value), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1411,7 +1197,7 @@ func (v *AttrSlot) TSetFresh(bool)          {}
 func (v *AttrSlot) TField(name string) (any, bool) {
 	switch name {
 	case "Value":
-		return rt.TBack(SXIRHooks, v.Value), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1433,20 +1219,15 @@ func (v *Attributed) TSetFresh(bool)          {}
 func (v *Attributed) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Attr":
-		if v.Attr == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Attr), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Attributed) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Attr":
-		return c.MadeOf(new(Attr)), true
 	}
 	return nil, false
 }
@@ -1464,9 +1245,9 @@ func (v *BinaryOp) TField(name string) (any, bool) {
 	case "Op":
 		return any(v.Op), true
 	case "L":
-		return rt.TBack(SXIRHooks, v.L), true
+		return nil, true
 	case "R":
-		return rt.TBack(SXIRHooks, v.R), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1496,48 +1277,17 @@ func (v *Call) TSetFresh(bool)          {}
 func (v *Call) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Args":
-		if v.Args == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
-			return func() any {
-				if v.Args == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Args))
-				for i, x := range v.Args {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Call) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Args":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Call) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Args = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Call) TCopyRanges(from *Call) {
-	v.sxirr_Args = from.sxirr_Args
 }
 
 func (v *Capture) TName() string           { return "Capture" }
@@ -1553,7 +1303,7 @@ func (v *Capture) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1575,7 +1325,7 @@ func (v *CaptureAccess) TSetFresh(bool)          {}
 func (v *CaptureAccess) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Capture":
 		return tb1(v.Capture), true
 	}
@@ -1599,9 +1349,9 @@ func (v *Cast) TSetFresh(bool)          {}
 func (v *Cast) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1625,27 +1375,13 @@ func (v *CharClass) TField(name string) (any, bool) {
 	case "Not":
 		return any(v.Not), true
 	case "Items":
-		if v.Items == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Items == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Items))
-			for i, x := range v.Items {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *CharClass) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Items":
-		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -1685,9 +1421,9 @@ func (v *Choice) TSetFresh(bool)          {}
 func (v *Choice) TField(name string) (any, bool) {
 	switch name {
 	case "L":
-		return rt.TBack(SXIRHooks, v.L), true
+		return nil, true
 	case "R":
-		return rt.TBack(SXIRHooks, v.R), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1731,23 +1467,7 @@ func (v *CommentGap) TField(name string) (any, bool) {
 	case "Leading":
 		return any(v.Leading), true
 	case "Detached":
-		if v.Detached == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Detached}
-			return func() any {
-				if v.Detached == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Detached))
-				for i, x := range v.Detached {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "HasNext":
 		return any(v.HasNext), true
 	}
@@ -1766,8 +1486,6 @@ func (v *CommentGap) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
 		return c.NewList(nil), true
-	case "Detached":
-		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -1777,15 +1495,12 @@ func (v *CommentGap) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span)
 	switch i {
 	case 0:
 		v.sxirr_Trailing = one
-	case 3:
-		v.sxirr_Detached = one
 	}
 }
 
 // TCopyRanges copies the ranges of the lists and tuples of from.
 func (v *CommentGap) TCopyRanges(from *CommentGap) {
 	v.sxirr_Trailing = from.sxirr_Trailing
-	v.sxirr_Detached = from.sxirr_Detached
 }
 
 func (v *CommentGroup) TName() string           { return "CommentGroup" }
@@ -1799,27 +1514,13 @@ func (v *CommentGroup) TSetFresh(bool)          {}
 func (v *CommentGroup) TField(name string) (any, bool) {
 	switch name {
 	case "Lines":
-		if v.Lines == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Lines == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Lines))
-			for i, x := range v.Lines {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *CommentGroup) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Lines":
-		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -1835,94 +1536,23 @@ func (v *Constructor) TSetFresh(bool)          {}
 func (v *Constructor) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Inits":
-		if v.Inits == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Inits == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Inits))
-			for i, x := range v.Inits {
-				kids[i] = rt.TPtr(x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	case "Args":
-		if v.Args == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
-			return func() any {
-				if v.Args == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Args))
-				for i, x := range v.Args {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Head":
-		if v.Head == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Head), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Constructor) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Inits":
-		return c.NewList(nil), true
-	case "Args":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
-	case "Head":
-		return c.MadeOf(new(SourceLead)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Constructor) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Args = one
-	case 3:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Constructor) TCopyRanges(from *Constructor) {
-	v.sxirr_Args = from.sxirr_Args
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *Discard) TName() string           { return "Discard" }
@@ -1936,7 +1566,7 @@ func (v *Discard) TSetFresh(bool)          {}
 func (v *Discard) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -1960,62 +1590,21 @@ func (v *Field) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Field) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(FieldBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Field) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Field) TCopyRanges(from *Field) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *FieldAccess) TName() string           { return "FieldAccess" }
@@ -2029,7 +1618,7 @@ func (v *FieldAccess) TSetFresh(bool)          {}
 func (v *FieldAccess) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Name":
 		return tb0(v.Name), true
 	}
@@ -2055,7 +1644,7 @@ func (v *FieldBody) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2077,82 +1666,19 @@ func (v *File) TSetFresh(bool)          {}
 func (v *File) TField(name string) (any, bool) {
 	switch name {
 	case "Pkg":
-		return rt.TBack(SXIRHooks, v.Pkg), true
+		return nil, true
 	case "Decls":
-		if v.Decls == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Decls}
-			return func() any {
-				if v.Decls == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Decls))
-				for i, x := range v.Decls {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "TrailingComments":
-		if v.TrailingComments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_TrailingComments}
-			return func() any {
-				if v.TrailingComments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.TrailingComments))
-				for i, x := range v.TrailingComments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Text":
 		return any(v.Text), true
 	case "Head":
-		if v.Head == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Head), true
+		return nil, true
 	case "Gaps":
-		if v.Gaps == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Gaps == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Gaps))
-			for i, x := range v.Gaps {
-				kids[i] = rt.TPtr(x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2167,37 +1693,8 @@ func (v *File) TStrField(name string) (string, bool) {
 
 func (v *File) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Decls":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
-	case "TrailingComments":
-		return c.NewList(nil), true
-	case "Head":
-		return c.MadeOf(new(SourceLead)), true
-	case "Gaps":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *File) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Decls = one
-	case 2:
-		v.sxirr_Comments = one
-	case 3:
-		v.sxirr_TrailingComments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *File) TCopyRanges(from *File) {
-	v.sxirr_Decls = from.sxirr_Decls
-	v.sxirr_Comments = from.sxirr_Comments
-	v.sxirr_TrailingComments = from.sxirr_TrailingComments
 }
 
 func (v *GapFlag) TName() string           { return "GapFlag" }
@@ -2231,7 +1728,7 @@ func (v *IgnoreCase) TSetFresh(bool)          {}
 func (v *IgnoreCase) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2255,37 +1752,15 @@ func (v *Infix) TField(name string) (any, bool) {
 	case "Assoc":
 		return any(v.Assoc), true
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2300,27 +1775,8 @@ func (v *Infix) TStrField(name string) (string, bool) {
 
 func (v *Infix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(OperatorsOperatorBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Infix) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 3:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Infix) TCopyRanges(from *Infix) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *InitField) TName() string           { return "InitField" }
@@ -2336,62 +1792,21 @@ func (v *InitField) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Val":
-		return rt.TBack(SXIRHooks, v.Val), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *InitField) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(InitFieldBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *InitField) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *InitField) TCopyRanges(from *InitField) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *InitFieldBody) TName() string           { return "InitFieldBody" }
@@ -2407,7 +1822,7 @@ func (v *InitFieldBody) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Val":
-		return rt.TBack(SXIRHooks, v.Val), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2429,9 +1844,9 @@ func (v *InlineAction) TSetFresh(bool)          {}
 func (v *InlineAction) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2479,9 +1894,9 @@ func (v *JoinType) TSetFresh(bool)          {}
 func (v *JoinType) TField(name string) (any, bool) {
 	switch name {
 	case "L":
-		return rt.TBack(SXIRHooks, v.L), true
+		return nil, true
 	case "R":
-		return rt.TBack(SXIRHooks, v.R), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2503,29 +1918,15 @@ func (v *Lambda) TSetFresh(bool)          {}
 func (v *Lambda) TField(name string) (any, bool) {
 	switch name {
 	case "Params":
-		if v.Params == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Params == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Params))
-			for i, x := range v.Params {
-				kids[i] = tb0(x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	case "Body":
-		return rt.TBack(SXIRHooks, v.Body), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Lambda) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Params":
-		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -2565,64 +1966,19 @@ func (v *ListConstructor) TSetFresh(bool)          {}
 func (v *ListConstructor) TField(name string) (any, bool) {
 	switch name {
 	case "Elem":
-		return rt.TBack(SXIRHooks, v.Elem), true
+		return nil, true
 	case "Items":
-		if v.Items == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Items == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Items))
-			for i, x := range v.Items {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *ListConstructor) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Items":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *ListConstructor) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *ListConstructor) TCopyRanges(from *ListConstructor) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *ListType) TName() string           { return "ListType" }
@@ -2636,7 +1992,7 @@ func (v *ListType) TSetFresh(bool)          {}
 func (v *ListType) TField(name string) (any, bool) {
 	switch name {
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2660,7 +2016,7 @@ func (v *Lookahead) TField(name string) (any, bool) {
 	case "Op":
 		return any(v.Op), true
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2690,9 +2046,9 @@ func (v *MeetType) TSetFresh(bool)          {}
 func (v *MeetType) TField(name string) (any, bool) {
 	switch name {
 	case "L":
-		return rt.TBack(SXIRHooks, v.L), true
+		return nil, true
 	case "R":
-		return rt.TBack(SXIRHooks, v.R), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2714,7 +2070,7 @@ func (v *MissingPragma) TSetFresh(bool)          {}
 func (v *MissingPragma) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2736,7 +2092,7 @@ func (v *OneOrMore) TSetFresh(bool)          {}
 func (v *OneOrMore) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -2760,90 +2116,23 @@ func (v *OperatorsLevel) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Operators":
-		if v.Operators == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Operators}
-			return func() any {
-				if v.Operators == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Operators))
-				for i, x := range v.Operators {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Head":
-		if v.Head == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Head), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *OperatorsLevel) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Operators":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
-	case "Head":
-		return c.MadeOf(new(SourceLead)), true
-	case "SourceSpan":
-		return c.MadeOf(new(OperatorsLevelBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *OperatorsLevel) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Operators = one
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *OperatorsLevel) TCopyRanges(from *OperatorsLevel) {
-	v.sxirr_Operators = from.sxirr_Operators
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *OperatorsLevelBody) TName() string           { return "OperatorsLevelBody" }
@@ -2859,76 +2148,19 @@ func (v *OperatorsLevelBody) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Operators":
-		if v.Operators == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Operators}
-			return func() any {
-				if v.Operators == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Operators))
-				for i, x := range v.Operators {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Head":
-		if v.Head == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Head), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *OperatorsLevelBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Operators":
-		return c.NewList(nil), true
-	case "Head":
-		return c.MadeOf(new(SourceLead)), true
-	case "Comments":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *OperatorsLevelBody) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Operators = one
-	case 3:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *OperatorsLevelBody) TCopyRanges(from *OperatorsLevelBody) {
-	v.sxirr_Operators = from.sxirr_Operators
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *OperatorsOperand) TName() string           { return "OperatorsOperand" }
@@ -2942,64 +2174,23 @@ func (v *OperatorsOperand) TSetFresh(bool)          {}
 func (v *OperatorsOperand) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *OperatorsOperand) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(OperatorsOperandBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *OperatorsOperand) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *OperatorsOperand) TCopyRanges(from *OperatorsOperand) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *OperatorsOperandBody) TName() string           { return "OperatorsOperandBody" }
@@ -3013,9 +2204,9 @@ func (v *OperatorsOperandBody) TSetFresh(bool)          {}
 func (v *OperatorsOperandBody) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -3039,9 +2230,9 @@ func (v *OperatorsOperatorBody) TField(name string) (any, bool) {
 	case "Assoc":
 		return any(v.Assoc), true
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -3071,69 +2262,19 @@ func (v *OperatorsRule) TSetFresh(bool)          {}
 func (v *OperatorsRule) TField(name string) (any, bool) {
 	switch name {
 	case "Items":
-		if v.Items == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Items == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Items))
-			for i, x := range v.Items {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Head":
-		if v.Head == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Head), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *OperatorsRule) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Items":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
-	case "Head":
-		return c.MadeOf(new(SourceLead)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *OperatorsRule) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *OperatorsRule) TCopyRanges(from *OperatorsRule) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *OperatorsSkip) TName() string           { return "OperatorsSkip" }
@@ -3147,62 +2288,21 @@ func (v *OperatorsSkip) TSetFresh(bool)          {}
 func (v *OperatorsSkip) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *OperatorsSkip) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(OperatorsSkipBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *OperatorsSkip) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *OperatorsSkip) TCopyRanges(from *OperatorsSkip) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *OperatorsSkipBody) TName() string           { return "OperatorsSkipBody" }
@@ -3216,7 +2316,7 @@ func (v *OperatorsSkipBody) TSetFresh(bool)          {}
 func (v *OperatorsSkipBody) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -3238,7 +2338,7 @@ func (v *Optional) TSetFresh(bool)          {}
 func (v *Optional) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -3260,7 +2360,7 @@ func (v *OptionalType) TSetFresh(bool)          {}
 func (v *OptionalType) TField(name string) (any, bool) {
 	switch name {
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -3282,78 +2382,21 @@ func (v *Pkg) TSetFresh(bool)          {}
 func (v *Pkg) TField(name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		if v.Attrs == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Attrs}
-			return func() any {
-				if v.Attrs == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Attrs))
-				for i, x := range v.Attrs {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Name":
 		return tb0(v.Name), true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Pkg) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Attrs":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
-	case "Source":
-		return c.MadeOf(new(SourceMetadata)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Pkg) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 0:
-		v.sxirr_Attrs = one
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Pkg) TCopyRanges(from *Pkg) {
-	v.sxirr_Attrs = from.sxirr_Attrs
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *PkgBody) TName() string           { return "PkgBody" }
@@ -3367,41 +2410,9 @@ func (v *PkgBody) TSetFresh(bool)          {}
 func (v *PkgBody) TField(name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		if v.Attrs == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Attrs}
-			return func() any {
-				if v.Attrs == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Attrs))
-				for i, x := range v.Attrs {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "AttrComments":
-		if v.AttrComments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_AttrComments}
-			return func() any {
-				if v.AttrComments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.AttrComments))
-				for i, x := range v.AttrComments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Name":
 		return tb0(v.Name), true
 	}
@@ -3410,28 +2421,8 @@ func (v *PkgBody) TField(name string) (any, bool) {
 
 func (v *PkgBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Attrs":
-		return c.NewList(nil), true
-	case "AttrComments":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *PkgBody) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 0:
-		v.sxirr_Attrs = one
-	case 1:
-		v.sxirr_AttrComments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *PkgBody) TCopyRanges(from *PkgBody) {
-	v.sxirr_Attrs = from.sxirr_Attrs
-	v.sxirr_AttrComments = from.sxirr_AttrComments
 }
 
 func (v *Postfix) TName() string           { return "Postfix" }
@@ -3445,64 +2436,23 @@ func (v *Postfix) TSetFresh(bool)          {}
 func (v *Postfix) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Postfix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(OperatorsOperatorBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Postfix) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Postfix) TCopyRanges(from *Postfix) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *Predicate) TName() string           { return "Predicate" }
@@ -3516,69 +2466,17 @@ func (v *Predicate) TSetFresh(bool)          {}
 func (v *Predicate) TField(name string) (any, bool) {
 	switch name {
 	case "Actions":
-		if v.Actions == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Actions}
-			return func() any {
-				if v.Actions == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Actions))
-				for i, x := range v.Actions {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Predicate) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Actions":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Predicate) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 0:
-		v.sxirr_Actions = one
-	case 1:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Predicate) TCopyRanges(from *Predicate) {
-	v.sxirr_Actions = from.sxirr_Actions
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *Prefix) TName() string           { return "Prefix" }
@@ -3592,64 +2490,23 @@ func (v *Prefix) TSetFresh(bool)          {}
 func (v *Prefix) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *Prefix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(OperatorsOperatorBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *Prefix) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *Prefix) TCopyRanges(from *Prefix) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *Recover) TName() string           { return "Recover" }
@@ -3663,9 +2520,9 @@ func (v *Recover) TSetFresh(bool)          {}
 func (v *Recover) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Skip":
-		return rt.TBack(SXIRHooks, v.Skip), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -3687,7 +2544,7 @@ func (v *Repeat) TSetFresh(bool)          {}
 func (v *Repeat) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	case "Min":
 		return tb3(v.Min), true
 	case "Max":
@@ -3741,91 +2598,29 @@ func (v *RuleDef) TSetFresh(bool)          {}
 func (v *RuleDef) TField(name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		if v.Attrs == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Attrs}
-			return func() any {
-				if v.Attrs == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Attrs))
-				for i, x := range v.Attrs {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *RuleDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Attrs":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(RuleDefBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *RuleDef) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 0:
-		v.sxirr_Attrs = one
-	case 5:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *RuleDef) TCopyRanges(from *RuleDef) {
-	v.sxirr_Attrs = from.sxirr_Attrs
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *RuleDefBody) TName() string           { return "RuleDefBody" }
@@ -3839,77 +2634,25 @@ func (v *RuleDefBody) TSetFresh(bool)          {}
 func (v *RuleDefBody) TField(name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		if v.Attrs == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Attrs}
-			return func() any {
-				if v.Attrs == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Attrs))
-				for i, x := range v.Attrs {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "AttrComments":
-		if v.AttrComments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_AttrComments}
-			return func() any {
-				if v.AttrComments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.AttrComments))
-				for i, x := range v.AttrComments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	case "Action":
-		return rt.TBack(SXIRHooks, v.Action), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *RuleDefBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Attrs":
-		return c.NewList(nil), true
-	case "AttrComments":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *RuleDefBody) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 0:
-		v.sxirr_Attrs = one
-	case 1:
-		v.sxirr_AttrComments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *RuleDefBody) TCopyRanges(from *RuleDefBody) {
-	v.sxirr_Attrs = from.sxirr_Attrs
-	v.sxirr_AttrComments = from.sxirr_AttrComments
 }
 
 func (v *RuleGroup) TName() string           { return "RuleGroup" }
@@ -3923,7 +2666,7 @@ func (v *RuleGroup) TSetFresh(bool)          {}
 func (v *RuleGroup) TField(name string) (any, bool) {
 	switch name {
 	case "Expr":
-		return rt.TBack(SXIRHooks, v.Expr), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -3967,9 +2710,9 @@ func (v *Sequence) TSetFresh(bool)          {}
 func (v *Sequence) TField(name string) (any, bool) {
 	switch name {
 	case "L":
-		return rt.TBack(SXIRHooks, v.L), true
+		return nil, true
 	case "R":
-		return rt.TBack(SXIRHooks, v.R), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4011,23 +2754,7 @@ func (v *SourceBoundary) TField(name string) (any, bool) {
 	case "Leading":
 		return any(v.Leading), true
 	case "Detached":
-		if v.Detached == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Detached}
-			return func() any {
-				if v.Detached == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Detached))
-				for i, x := range v.Detached {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "HasNext":
 		return any(v.HasNext), true
 	}
@@ -4046,8 +2773,6 @@ func (v *SourceBoundary) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
 		return c.NewList(nil), true
-	case "Detached":
-		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -4057,15 +2782,12 @@ func (v *SourceBoundary) TSetRanges(i int, one sxirinput.Span, all []sxirinput.S
 	switch i {
 	case 0:
 		v.sxirr_Trailing = one
-	case 2:
-		v.sxirr_Detached = one
 	}
 }
 
 // TCopyRanges copies the ranges of the lists and tuples of from.
 func (v *SourceBoundary) TCopyRanges(from *SourceBoundary) {
 	v.sxirr_Trailing = from.sxirr_Trailing
-	v.sxirr_Detached = from.sxirr_Detached
 }
 
 func (v *SourceComment) TName() string           { return "SourceComment" }
@@ -4127,10 +2849,7 @@ func (v *SourceItem) TField(name string) (any, bool) {
 			}()
 		}(), true
 	case "Next":
-		if v.Next == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Next), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4139,8 +2858,6 @@ func (v *SourceItem) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
 		return c.NewList(nil), true
-	case "Next":
-		return c.MadeOf(new(SourceLead)), true
 	}
 	return nil, false
 }
@@ -4171,23 +2888,7 @@ func (v *SourceLead) TField(name string) (any, bool) {
 	case "Leading":
 		return any(v.Leading), true
 	case "Detached":
-		if v.Detached == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Detached}
-			return func() any {
-				if v.Detached == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Detached))
-				for i, x := range v.Detached {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "HasNext":
 		return any(v.HasNext), true
 	}
@@ -4204,23 +2905,8 @@ func (v *SourceLead) TStrField(name string) (string, bool) {
 
 func (v *SourceLead) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Detached":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *SourceLead) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Detached = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *SourceLead) TCopyRanges(from *SourceLead) {
-	v.sxirr_Detached = from.sxirr_Detached
 }
 
 func (v *SourceMetadata) TName() string           { return "SourceMetadata" }
@@ -4234,7 +2920,7 @@ func (v *SourceMetadata) TSetFresh(bool)          {}
 func (v *SourceMetadata) TField(name string) (any, bool) {
 	switch name {
 	case "Span":
-		return rt.TBack(SXIRHooks, v.Span_), true
+		return nil, true
 	case "Leading":
 		return any(v.Leading), true
 	case "Trailing":
@@ -4256,28 +2942,9 @@ func (v *SourceMetadata) TField(name string) (any, bool) {
 			}()
 		}(), true
 	case "Detached":
-		if v.Detached == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Detached}
-			return func() any {
-				if v.Detached == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Detached))
-				for i, x := range v.Detached {
-					kids[i] = rt.TPtr(x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Next":
-		if v.Next == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Next), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4294,10 +2961,6 @@ func (v *SourceMetadata) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
 		return c.NewList(nil), true
-	case "Detached":
-		return c.NewList(nil), true
-	case "Next":
-		return c.MadeOf(new(SourceLead)), true
 	}
 	return nil, false
 }
@@ -4307,15 +2970,12 @@ func (v *SourceMetadata) TSetRanges(i int, one sxirinput.Span, all []sxirinput.S
 	switch i {
 	case 2:
 		v.sxirr_Trailing = one
-	case 3:
-		v.sxirr_Detached = one
 	}
 }
 
 // TCopyRanges copies the ranges of the lists and tuples of from.
 func (v *SourceMetadata) TCopyRanges(from *SourceMetadata) {
 	v.sxirr_Trailing = from.sxirr_Trailing
-	v.sxirr_Detached = from.sxirr_Detached
 }
 
 func (v *Stream) TName() string           { return "Stream" }
@@ -4329,7 +2989,7 @@ func (v *Stream) TSetFresh(bool)          {}
 func (v *Stream) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4351,69 +3011,19 @@ func (v *StructType) TSetFresh(bool)          {}
 func (v *StructType) TField(name string) (any, bool) {
 	switch name {
 	case "Fields":
-		if v.Fields == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Fields == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Fields))
-			for i, x := range v.Fields {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "Head":
-		if v.Head == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Head), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *StructType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Fields":
-		return c.NewList(nil), true
-	case "Comments":
-		return c.NewList(nil), true
-	case "Head":
-		return c.MadeOf(new(SourceLead)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *StructType) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *StructType) TCopyRanges(from *StructType) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *TupleType) TName() string           { return "TupleType" }
@@ -4427,27 +3037,13 @@ func (v *TupleType) TSetFresh(bool)          {}
 func (v *TupleType) TField(name string) (any, bool) {
 	switch name {
 	case "Types":
-		if v.Types == nil {
-			return nil, false
-		}
-		return func() any {
-			if v.Types == nil {
-				return nil
-			}
-			kids := make([]any, len(v.Types))
-			for i, x := range v.Types {
-				kids[i] = rt.TBack(SXIRHooks, x)
-			}
-			return rt.TListOf(kids)
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *TupleType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Types":
-		return c.NewList(nil), true
 	}
 	return nil, false
 }
@@ -4465,62 +3061,21 @@ func (v *TypeAlias) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *TypeAlias) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(TypeAliasBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *TypeAlias) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *TypeAlias) TCopyRanges(from *TypeAlias) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *TypeAliasBody) TName() string           { return "TypeAliasBody" }
@@ -4536,7 +3091,7 @@ func (v *TypeAliasBody) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4560,46 +3115,15 @@ func (v *TypeApp) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Args":
-		if v.Args == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
-			return func() any {
-				if v.Args == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Args))
-				for i, x := range v.Args {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *TypeApp) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Args":
-		return c.NewList(nil), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *TypeApp) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 1:
-		v.sxirr_Args = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *TypeApp) TCopyRanges(from *TypeApp) {
-	v.sxirr_Args = from.sxirr_Args
 }
 
 func (v *TypeDef) TName() string           { return "TypeDef" }
@@ -4615,62 +3139,21 @@ func (v *TypeDef) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *TypeDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(TypeDefBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *TypeDef) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 2:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *TypeDef) TCopyRanges(from *TypeDef) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *TypeDefBody) TName() string           { return "TypeDefBody" }
@@ -4686,7 +3169,7 @@ func (v *TypeDefBody) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4708,7 +3191,7 @@ func (v *TypeGroup) TSetFresh(bool)          {}
 func (v *TypeGroup) TField(name string) (any, bool) {
 	switch name {
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4754,7 +3237,7 @@ func (v *UnaryOp) TField(name string) (any, bool) {
 	case "Op":
 		return any(v.Op), true
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4786,64 +3269,23 @@ func (v *VarDef) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	case "Value":
-		return rt.TBack(SXIRHooks, v.Value), true
+		return nil, true
 	case "Comments":
-		if v.Comments == nil {
-			return nil, false
-		}
-		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
-			return func() any {
-				if v.Comments == nil {
-					return nil
-				}
-				sp := zc.Next()
-				kids := make([]any, len(v.Comments))
-				for i, x := range v.Comments {
-					kids[i] = rt.TBack(SXIRHooks, x)
-				}
-				return sxirListAt(kids, sp)
-			}()
-		}(), true
+		return nil, true
 	case "SourceSpan":
-		if v.SourceSpan == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.SourceSpan), true
+		return nil, true
 	case "Source":
-		if v.Source == nil {
-			return nil, false
-		}
-		return rt.TPtr(v.Source), true
+		return nil, true
 	}
 	return nil, false
 }
 
 func (v *VarDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
-	case "Comments":
-		return c.NewList(nil), true
-	case "SourceSpan":
-		return c.MadeOf(new(VarDefBody)), true
-	case "Source":
-		return c.MadeOf(new(SourceItem)), true
 	}
 	return nil, false
-}
-
-// TSetRanges sets the ranges that the list or tuple of field i had where it was made.
-func (v *VarDef) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {
-	switch i {
-	case 3:
-		v.sxirr_Comments = one
-	}
-}
-
-// TCopyRanges copies the ranges of the lists and tuples of from.
-func (v *VarDef) TCopyRanges(from *VarDef) {
-	v.sxirr_Comments = from.sxirr_Comments
 }
 
 func (v *VarDefBody) TName() string           { return "VarDefBody" }
@@ -4859,9 +3301,9 @@ func (v *VarDefBody) TField(name string) (any, bool) {
 	case "Name":
 		return tb0(v.Name), true
 	case "Type":
-		return rt.TBack(SXIRHooks, v.Type), true
+		return nil, true
 	case "Value":
-		return rt.TBack(SXIRHooks, v.Value), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -4883,7 +3325,7 @@ func (v *ZeroOrMore) TSetFresh(bool)          {}
 func (v *ZeroOrMore) TField(name string) (any, bool) {
 	switch name {
 	case "X":
-		return rt.TBack(SXIRHooks, v.X), true
+		return nil, true
 	}
 	return nil, false
 }
@@ -5069,7 +3511,7 @@ func tb17(v *VarRef) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_44ed8b7685739a4c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_a99e08885a1dbad3 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_44ed8b7685739a4c = 0
+const SXIRSchema_a99e08885a1dbad3 = 0

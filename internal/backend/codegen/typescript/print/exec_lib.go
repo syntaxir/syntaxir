@@ -84,12 +84,14 @@ var tsSpecs = []struct {
 	// The operators of action expressions.
 	{fn: "equal", name: "actionEqual"},
 	{fn: "index", name: "actionIndex"},
+	{fn: "indexShared", name: "actionIndexShared"},
 	{fn: "binary", name: "actionBinary"},
 	{fn: "unary", name: "actionUnary"},
 	{fn: "logic", name: "actionLogic"},
 	{fn: "member", name: "actionMember"},
 	{fn: "push", name: "actionPush"},
 	{fn: "pushItems", name: "actionPushItems"},
+	{fn: "pushShared", name: "actionPushShared"},
 	{fn: "items", name: "actionItems"},
 	{fn: "itemAt", name: "actionItemAt"},
 	{fn: "filterKeep", name: "actionFilterKeep"},
@@ -104,6 +106,8 @@ var tsSpecs = []struct {
 	{fn: "valueConforms", name: "valueConforms"},
 	{fn: "elemsConform", name: "elemsConform"},
 	{fn: "tupleConform", name: "tupleConform"},
+	{fn: "elemsShared", name: "elemsShared"},
+	{fn: "tupleShared", name: "tupleShared"},
 	{fn: "streamEmit", on: []string{exec.Stream, exec.Units}, name: "streamEmit", target: tsStreamClass},
 	{fn: "streamCommit", on: []string{exec.Stream}, name: "streamCommit", target: tsStreamClass},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "streamsIn", target: tsStreamClass},
@@ -243,7 +247,7 @@ var tsLevelCalls = map[string]bool{"operatorsLevel": true}
 // tsTypeRecursion are the compositions that recurse along the structure of a declared type, not of the input: the check
 // that a value conforms to a type, whose depth is the nesting of the grammar's types. The nesting that the input adds
 // is that of the values, which the check reads without recursion into them (a named type is compared by name).
-var tsTypeRecursion = map[string]bool{"conforms": true, "valueConforms": true, "elemsConform": true, "tupleConform": true}
+var tsTypeRecursion = map[string]bool{"conforms": true, "valueConforms": true, "elemsConform": true, "tupleConform": true, "elemsShared": true, "tupleShared": true}
 
 // checkLibraryCycles reports an internal error if the compositions of the library lib call one another on a cycle that
 // no call of breaks cuts: a recursion of the library's own methods, not through the call of a rule, that the heap stack
@@ -736,8 +740,8 @@ var tsTarget = &Target{
 			exec.Ctx: "CtxCall", exec.Res: "CtxResult | null", exec.Grow: "GrowState", exec.Run: "RunState",
 			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
-			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
-			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null",
+			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "Items",
+			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null", action.Reader: "Items",
 			action.NodeType: "string", action.FType: "FieldType",
 		}[name]
 	},
@@ -789,12 +793,16 @@ var tsTarget = &Target{
 			return "(" + a[0] + " === 0)"
 		case "str.add", "str.cmp", "str.eq":
 			return "this.str" + strings.ToUpper(c.Callee[4:5]) + c.Callee[5:] + "(" + strings.Join(a, ", ") + ")"
-		case "seq.items":
+		case "seq.items", "seq.flat", "node.flat":
 			return "seqItems(" + a[0] + ")"
+		case "seq.count":
+			return "seqCount(" + a[0] + ")"
+		case "seq.elem":
+			return "seqElem(" + a[0] + ", " + a[1] + ")"
 		case "seq.len":
-			return a[0] + ".length"
+			return "itemsLen(" + a[0] + ")"
 		case "seq.at":
-			return "unboxValue(" + a[0] + "[" + a[1] + "]!)"
+			return "unboxValue(itemAt(" + a[0] + ", " + a[1] + "))"
 		case "val.name", "val.fromInt":
 			return a[0]
 		case "node.elem":
@@ -805,8 +813,8 @@ var tsTarget = &Target{
 			return a[0] + ".terminal"
 		case "node.width":
 			return "(" + a[0] + ".end - " + a[0] + ".start)"
-		case "node.count":
-			return a[0] + ".children.length"
+		case "node.count", "node.size":
+			return a[0] + ".childCount"
 		case "node.rangeText":
 			// The text of a node in a stream is an event (Parser.heldText, Parser.rangeText).
 			return "this.rangeText(" + a[0] + ".start, " + a[0] + ".end)"
@@ -832,6 +840,8 @@ var tsTarget = &Target{
 			return "this.created.push(" + a[1] + ")"
 		case "act.push":
 			return "this.kidStack.push(" + a[1] + ")"
+		case "list.check":
+			return "this.listCheck(" + a[0] + ", " + a[1] + ")"
 		case "act.pushAll":
 			return a[0] + ".pushAll(" + a[1] + ")"
 		case "ftype.kind":
@@ -848,13 +858,19 @@ var tsTarget = &Target{
 			return "(" + a[0] + ".type === " + a[1] + ".name)"
 		case "node.isMissing":
 			return "(" + a[0] + `.type === "missing")`
+		case "node.reader":
+			return "nodeItems(" + a[0] + ")"
+		case "reader.at":
+			return "unboxValue(itemAt(" + a[0] + ", " + a[1] + "))"
+		case "reader.elem":
+			return "itemAt(" + a[0] + ", " + a[1] + ")"
 		case "node.children":
-			return a[0] + ".children"
+			return "nodeItems(" + a[0] + ")"
 		case "seq.step":
 			// The visit of an element that a cast examines, counted and checked before the examination.
 			return "this.unitsSized(1)"
 		case "val.seq":
-			return fmt.Sprintf("this.counted(new Node(%s ? typeTupleValue : typeListValue, \"\", 0, 0, \"\", %s, noFields, false, false), nodeBytes)", a[1], a[2])
+			return fmt.Sprintf("this.counted(this.seqNode(%s, %s), nodeBytes)", a[1], a[2])
 		case "node.typeName":
 			return a[0]
 		case "node.hasBase":
@@ -1192,13 +1208,13 @@ var tsTarget = &Target{
 		case "seq.span":
 			var lines []string
 			if dst[0] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s.itemStart(%s[%s]);", lhs(dst[0]), a[0], a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s.itemStart(itemAt(%s, %s));", lhs(dst[0]), a[0], a[1], a[2]))
 			}
 			if dst[1] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s.itemEnd(%s[%s]);", lhs(dst[1]), a[0], a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s.itemEnd(itemAt(%s, %s));", lhs(dst[1]), a[0], a[1], a[2]))
 			}
 			if dst[2] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s[%s] !== null;", lhs(dst[2]), a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = itemAt(%s, %s) !== null;", lhs(dst[2]), a[1], a[2]))
 			}
 			return strings.Join(lines, "\n"), true
 		case "act.span":

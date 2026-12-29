@@ -307,16 +307,16 @@ func (n Node) Clone() Node {
 // distance it is reached at.
 type cloner struct {
 	nodes  map[Node]*valueimpl.Node
-	chunks map[chunkRef]*valueimpl.Chunked[valueimpl.Node]
+	chunks map[chunkRef]*valueimpl.Chunked[*valueimpl.Node]
 	slices map[sliceRef]any
 }
 
 func newCloner() cloner {
-	return cloner{nodes: map[Node]*valueimpl.Node{}, chunks: map[chunkRef]*valueimpl.Chunked[valueimpl.Node]{}, slices: map[sliceRef]any{}}
+	return cloner{nodes: map[Node]*valueimpl.Node{}, chunks: map[chunkRef]*valueimpl.Chunked[*valueimpl.Node]{}, slices: map[sliceRef]any{}}
 }
 
 type chunkRef struct {
-	c    *valueimpl.Chunked[valueimpl.Node]
+	c    *valueimpl.Chunked[*valueimpl.Node]
 	dist int32
 }
 
@@ -359,7 +359,7 @@ func (c *cloner) node(n Node) *valueimpl.Node {
 // chunked copies the chunked list ch of n into a chunked list of the copies of its elements. A
 // list reached again on a cycle through its elements before its copy is built is copied again,
 // with the same elements.
-func (c *cloner) chunked(n Node, ch *valueimpl.Chunked[valueimpl.Node]) *valueimpl.Chunked[valueimpl.Node] {
+func (c *cloner) chunked(n Node, ch *valueimpl.Chunked[*valueimpl.Node]) *valueimpl.Chunked[*valueimpl.Node] {
 	key := chunkRef{ch, n.dist}
 	if out, ok := c.chunks[key]; ok {
 		return out
@@ -443,7 +443,7 @@ type sexprFrame struct {
 	i     int
 	enter bool
 	// elems are the elements of a tuple or a list, taken once so that each is read in constant time.
-	elems []valueimpl.Ref[valueimpl.Node]
+	elems []valueimpl.Ref[*valueimpl.Node]
 	// labels maps the elements of the tuples being written to the names that capture them.
 	labels map[Node][]string
 	// side are the captures beside the elements, written after them; next counts those written.
@@ -635,8 +635,8 @@ func writeScalar(b *strings.Builder, v any) {
 }
 
 // refsOf returns the elements of d with the distances that its list places them at.
-func refsOf(d *valueimpl.Data[valueimpl.Node]) []valueimpl.Ref[valueimpl.Node] {
-	out := make([]valueimpl.Ref[valueimpl.Node], 0, d.Len())
+func refsOf(d *valueimpl.Data[valueimpl.Node]) []valueimpl.Ref[*valueimpl.Node] {
+	out := make([]valueimpl.Ref[*valueimpl.Node], 0, d.Len())
 	for _, r := range d.All() {
 		out = append(out, r)
 	}

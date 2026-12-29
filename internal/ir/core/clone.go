@@ -29,6 +29,7 @@ func (m *Module) Clone() *Module {
 	out.Starts = slices.Clone(m.Starts)
 	out.Exps = slices.Clone(m.Exps)
 	out.Classes = slices.Clone(m.Classes)
+	out.RunLists = slices.Clone(m.RunLists)
 	out.Vars = slices.Clone(m.Vars)
 	out.Calls = slices.Clone(m.Calls)
 	out.SCC = slices.Clone(m.SCC)

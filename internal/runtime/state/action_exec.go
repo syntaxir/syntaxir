@@ -155,9 +155,10 @@ func (p *Parser) actionEqual(l any, r any) (bool, bool) {
 //
 // Printed from Exec IR function index of internal/ir/code/exec/compose.
 func (p *Parser) actionIndex(l any, r any) (any, error) {
-	items, ok := p.valItems(l)
-	if !ok {
-		return nil, p.actionError(5, l, nil, 11, 0)
+	items, flat := valFlat(l)
+	if !flat {
+		x, fail := p.actionIndexShared(l, r)
+		return x, fail
 	}
 	if valKind(r) != 1 {
 		return nil, p.actionError(6, r, nil, 0, 0)
@@ -168,6 +169,26 @@ func (p *Parser) actionIndex(l any, r any) (any, error) {
 		return nil, p.actionError(7, r, nil, 0, n)
 	}
 	return nodes.UnboxNode(items[i]), nil
+}
+
+// actionIndexShared is index for a value whose elements cannot be had without copying them (seq.flat): it reads the
+// element in place, so that the read of one element of a list that other lists share does not take time proportional
+// to its length.
+//
+// Printed from Exec IR function indexShared of internal/ir/code/exec/compose.
+func (p *Parser) actionIndexShared(l any, r any) (any, error) {
+	n, ok := valLen(l)
+	if !ok {
+		return nil, p.actionError(5, l, nil, 11, 0)
+	}
+	if valKind(r) != 1 {
+		return nil, p.actionError(6, r, nil, 0, 0)
+	}
+	i, inside := intIndex(r, n)
+	if !inside {
+		return nil, p.actionError(7, r, nil, 0, n)
+	}
+	return nodes.UnboxNode(p.valElem(l, i)), nil
 }
 
 // actionBinary applies the binary operator that op indexes in exec.BinaryOps to l and r. Ints combine with + - *
@@ -342,17 +363,38 @@ func (p *Parser) actionPush(c *EvalCtx, fn string, v any) error {
 }
 
 // actionPushItems pushes the elements of v, an argument of the built-in function fn that concatenates lists, as the
-// next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. Any other value
-// fails and pushes nothing.
+// next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. The list that
+// it makes above mark (action.kids) is checked before the elements are copied (list.check). Any other value fails and pushes nothing.
 //
 // Printed from Exec IR function pushItems of internal/ir/code/exec/compose.
-func (p *Parser) actionPushItems(c *EvalCtx, fn string, v any) error {
-	items, ok := p.valItems(v)
-	if ok {
+func (p *Parser) actionPushItems(c *EvalCtx, mark int, fn string, v any) error {
+	items, flat := valFlat(v)
+	if flat {
+		p.ListCheck(mark, len(items))
 		p.KidStack = appendSpend(p, p.KidStack, items)
 		return nil
 	}
+	n, ok := nodeOf(v)
+	if ok {
+		return p.actionPushShared(c, mark, n)
+	}
 	return p.actionError(12, v, any(fn), 0, 0)
+}
+
+// actionPushShared is pushItems for a list or a tuple n whose elements cannot be had without copying them (seq.flat): it
+// pushes them one at a time from their places, after the check of the length. As act.pushAll, it counts no compute unit:
+// the list that fn makes counts its elements. It returns no failure.
+//
+// Printed from Exec IR function pushShared of internal/ir/code/exec/compose.
+func (p *Parser) actionPushShared(c *EvalCtx, mark int, n *valueimpl.Node) error {
+	var j int
+	count := nodeCount(n)
+	p.ListCheck(mark, count)
+	r := readerOf(n)
+	for j = 0; j < count; j++ {
+		p.KidStack = append(p.KidStack, p.readElem(&r, j))
+	}
+	return nil
 }
 
 // actionItems returns the elements of v, an argument of the built-in function fn that takes a list: none for nil,
@@ -601,13 +643,13 @@ func (p *Parser) actionConforms(t *program.FieldType, v any) bool {
 		if !(shape == 6) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, p.nodeElems(n))
+		return p.actionElemsConform(t.Elem, n)
 	}
 	if kt == 116 {
 		if !(shape == 5) {
 			return false
 		}
-		return p.actionTupleConform(t, p.nodeElems(n))
+		return p.actionTupleConform(t, n)
 	}
 	// node[T] takes a node whose value is of type T.
 	if kt == 118 {
@@ -634,13 +676,13 @@ func (p *Parser) actionValueConforms(t *program.FieldType, n *valueimpl.Node, sh
 		if !(shape == 2) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, p.nodeElems(n))
+		return p.actionElemsConform(t.Elem, n)
 	}
 	if kt == 116 {
 		if !(shape == 1) {
 			return false
 		}
-		return p.actionTupleConform(t, p.nodeElems(n))
+		return p.actionTupleConform(t, n)
 	}
 	if kt == 111 {
 		return p.actionValueConforms(t.Elem, n, shape)
@@ -657,14 +699,18 @@ func (p *Parser) actionValueConforms(t *program.FieldType, n *valueimpl.Node, sh
 	return false
 }
 
-// actionElemsConform returns whether every element of items, the elements of a list, is of the element type t
+// actionElemsConform returns whether every element of n, a list, is of the element type t
 // of the list, taking a step (seq.step) for each element it examines; the type _ takes every element, and takes none.
 //
 // Printed from Exec IR function elemsConform of internal/ir/code/exec/compose.
-func (p *Parser) actionElemsConform(t *program.FieldType, items []*valueimpl.Node) bool {
+func (p *Parser) actionElemsConform(t *program.FieldType, n *valueimpl.Node) bool {
 	var j int
 	if int(t.Kind) == 95 {
 		return true
+	}
+	items, flat := valFlat(n)
+	if !flat {
+		return p.actionElemsShared(t, n, nodeCount(n))
 	}
 	count := len(items)
 	for j = 0; j < count; j++ {
@@ -676,12 +722,20 @@ func (p *Parser) actionElemsConform(t *program.FieldType, items []*valueimpl.Nod
 	return true
 }
 
-// actionTupleConform returns whether the elements items of a tuple are of the element types of the tuple type t:
+// actionTupleConform returns whether the elements of n, a tuple, are of the element types of the tuple type t:
 // as many, and each of its own type, taking a step (seq.step) for each element it examines.
 //
 // Printed from Exec IR function tupleConform of internal/ir/code/exec/compose.
-func (p *Parser) actionTupleConform(t *program.FieldType, items []*valueimpl.Node) bool {
+func (p *Parser) actionTupleConform(t *program.FieldType, n *valueimpl.Node) bool {
 	var j int
+	items, flat := valFlat(n)
+	if !flat {
+		size := nodeCount(n)
+		if size != len(t.Alts) {
+			return false
+		}
+		return p.actionTupleShared(t, n, size)
+	}
 	count := len(items)
 	if count != len(t.Alts) {
 		return false
@@ -689,6 +743,38 @@ func (p *Parser) actionTupleConform(t *program.FieldType, items []*valueimpl.Nod
 	for j = 0; j < count; j++ {
 		p.countUnits(1)
 		if !p.actionConforms(t.Alts[j], nodes.UnboxNode(items[j])) {
+			return false
+		}
+	}
+	return true
+}
+
+// actionElemsShared returns whether each of the count elements of n is of its element type, as the check of a list that holds
+// its elements flat does, but reads them in place, one at a time.
+//
+// Printed from Exec IR function elemsShared of internal/ir/code/exec/compose.
+func (p *Parser) actionElemsShared(t *program.FieldType, n *valueimpl.Node, count int) bool {
+	var j int
+	r := readerOf(n)
+	for j = 0; j < count; j++ {
+		p.countUnits(1)
+		if !p.actionConforms(t, nodes.UnboxNode(p.readElem(&r, j))) {
+			return false
+		}
+	}
+	return true
+}
+
+// actionTupleShared returns whether each of the count elements of n is of its element type, as the check of a list that holds
+// its elements flat does, but reads them in place, one at a time.
+//
+// Printed from Exec IR function tupleShared of internal/ir/code/exec/compose.
+func (p *Parser) actionTupleShared(t *program.FieldType, n *valueimpl.Node, count int) bool {
+	var j int
+	r := readerOf(n)
+	for j = 0; j < count; j++ {
+		p.countUnits(1)
+		if !p.actionConforms(t.Alts[j], nodes.UnboxNode(p.readElem(&r, j))) {
 			return false
 		}
 	}

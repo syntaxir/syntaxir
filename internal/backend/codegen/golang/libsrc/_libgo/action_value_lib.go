@@ -12,6 +12,14 @@ import (
 
 // tvalItems is the operation seq.items in the typed library.
 func tvalItems(x any) ([]any, bool) {
+	if n, ok := x.(*TSeq); ok {
+		return n.Kids, true
+	}
+	return tvalOtherItems(x)
+}
+
+// tvalOtherItems is tvalItems for a value that is no TSeq, which nearly every list and tuple is.
+func tvalOtherItems(x any) ([]any, bool) {
 	if x == nil {
 		return nil, true
 	}
@@ -19,6 +27,17 @@ func tvalItems(x any) ([]any, bool) {
 		return n.TKids(), true
 	}
 	return nil, false
+}
+
+// tvalFlat is the operation seq.flat, and node.flat, in the typed library: only the elements of a TRun would be copied.
+func tvalFlat(x any) ([]any, bool) {
+	if n, ok := x.(*TSeq); ok {
+		return n.Kids, true
+	}
+	if _, shared := x.(*TRun); shared {
+		return nil, false
+	}
+	return tvalOtherItems(x)
 }
 
 // elemSpan is the operation seq.span in the typed library: a node adds its range, and an int, a string or a

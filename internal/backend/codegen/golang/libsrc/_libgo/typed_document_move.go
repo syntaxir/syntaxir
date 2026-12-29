@@ -5,6 +5,7 @@ import (
 	"unsafe"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Moving the values of a typed Document (spec/runtime/documents.md, "Reuse Model"). A typed Document
@@ -42,13 +43,24 @@ type tmoveCopies struct {
 	errors  map[*TErrorValue]*TError
 	missing map[*TMissingValue]*TMissing
 	seqs    map[*TSeq]*TSeq
+	// rest is the tuples and lists whose copies have yet to take the moved copies of their elements and
+	// fields: the move keeps them here rather than on the Go stack, whose depth the input would control.
+	rest []tseqMove
+}
+
+// tseqMove is the tuple or list from and its moved copy to, which is yet to be filled. list holds the elements of a
+// list that a walk shares (TRun), whose from has none, and is nil for any other.
+type tseqMove struct {
+	from, to *TSeq
+	list     *valueimpl.Chunked[any]
 }
 
 // TMover copies the struct values of a grammar for a move (the generated typedDocumentMove).
 //
 // TMover is for generated parsers; not a stable API.
 type TMover interface {
-	// TMoveStruct returns the copy of the struct value v that the move m makes.
+	// TMoveStruct returns the copy of the struct value v that the move m makes, and those of the structs that
+	// its fields hold.
 	TMoveStruct(m *TMove, v TVal) TVal
 	// TMoveForget forgets the copies of the parse that ends.
 	TMoveForget()
@@ -60,10 +72,26 @@ func (p *TParser) tmove(v any, shift int) any {
 	if shift == 0 || basicValue(v) {
 		return v
 	}
+	if p.TypedDocument != nil {
+		p.TypedDocument.shiftedMoves++
+	}
 	m := &p.move
 	m.p = p
 	m.turn(shift)
-	return m.Value(v)
+	out := m.Value(v)
+	m.finish()
+	return out
+}
+
+// finish fills the copies of the tuples and lists that the move reached, and of those that they hold.
+func (m *TMove) finish() {
+	for len(m.rest) > 0 {
+		i := len(m.rest) - 1
+		s := m.rest[i]
+		m.rest[i] = tseqMove{}
+		m.rest = m.rest[:i]
+		m.fill(s)
+	}
 }
 
 // turn makes shift the shift of the moves that follow, with the copies that the parse made at it.
@@ -110,7 +138,8 @@ func (m *TMove) Spans(s []sxirinput.Span) []sxirinput.Span {
 	return out
 }
 
-// Value returns the moved copy of the value v of the typed library.
+// Value returns the moved copy of the value v of the typed library. The elements and fields of a tuple or list
+// are moved when the move of the value that holds it ends (finish).
 //
 // Value is for generated parsers; not a stable API.
 func (m *TMove) Value(v any) any {
@@ -124,7 +153,10 @@ func (m *TMove) Value(v any) any {
 	case *TMissing:
 		return m.missingValue(x)
 	case *TSeq:
-		return m.seq(x)
+		return m.seq(x, nil)
+	case *TRun:
+		// The copy is a list with elements of its own.
+		return m.seq(&x.TSeq, x.list)
 	case TVal:
 		if x.TStruct() && m.p.mover != nil {
 			return m.p.mover.TMoveStruct(m, x)
@@ -252,8 +284,9 @@ func TMoveMissing[M any](m *TMove, v *M) *M {
 	return (*M)(unsafe.Pointer(&m.missingOf((*TMissingValue)(unsafe.Pointer(v))).TMissingValue))
 }
 
-// seq returns the moved copy of the tuple or list x, with its elements and fields moved.
-func (m *TMove) seq(x *TSeq) *TSeq {
+// seq returns the moved copy of the tuple or list x, whose elements are those of list if it is not nil, and leaves its
+// elements and fields to finish.
+func (m *TMove) seq(x *TSeq, list *valueimpl.Chunked[any]) *TSeq {
 	if c, ok := m.seqs[x]; ok {
 		return c
 	}
@@ -263,6 +296,19 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 		m.seqs = map[*TSeq]*TSeq{}
 	}
 	m.seqs[x] = c
+	m.rest = append(m.rest, tseqMove{x, c, list})
+	return c
+}
+
+// fill gives the copy s.to of the tuple or list s.from the moved copies of its elements and fields.
+func (m *TMove) fill(s tseqMove) {
+	x, c := s.from, s.to
+	if s.list != nil {
+		c.Kids = m.p.NewVals(s.list.Len())
+		for i, r := range s.list.All() {
+			c.Kids[i] = m.Value(r.Node)
+		}
+	}
 	if x.Kids != nil {
 		c.Kids = m.p.NewVals(len(x.Kids))
 		for i, k := range x.Kids {
@@ -275,5 +321,4 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 			c.fields = append(c.fields, tfield{f.name, m.Value(f.val)})
 		}
 	}
-	return c
 }

@@ -366,7 +366,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 		{"control: unchanged", `c.P.ActionHull(c, `, `c.P.ActionHull(c, `},
 		{"a tuple becomes a list", `c.P.ActionHull(c, true, `, `c.P.ActionHull(c, false, `},
 		{"a list becomes a tuple", `c.P.ActionHull(c, false, `, `c.P.ActionHull(c, true, `},
-		{"concat pushes no elements", `c.P.ActionPushItems(c, "concat", `, `c.P.ActionPushItems(c, "concat", any(nil)); _ = (`},
+		{"concat pushes no elements", `c.P.ActionPushItems(c, `, `pushNoItems(c.P, c, `},
 		{"an element is pushed as nil", `c.P.ActionPush(c, "list", `, `c.P.ActionPush(c, "list", any(nil)); _ = (`},
 		{"a field is set to nil", `c.ActionSetField(`, `c.ActionSetFieldNil(`},
 		{"a struct ignores the ranges of its fields", `c.P.ActionCover(`, `actionCoverFirst(c.P, `},
@@ -379,6 +379,9 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 				if strings.Contains(m.to, "ActionSetFieldNil") {
 					s += "\nfunc tsfNil(c *rt.ActCtx, n *rt.StoredNode, name string, _ any) { c.ActionSetField(n, name, nil) }\n"
 					s = strings.ReplaceAll(s, "c.ActionSetFieldNil(", "tsfNil(c, ")
+				}
+				if strings.HasPrefix(m.to, "pushNoItems(") {
+					s += pushNoItemsHelper
 				}
 				if strings.HasPrefix(m.to, "actionCoverFirst(") {
 					// Each field is covered as if it were the first, so the range is that of the last node.
@@ -394,7 +397,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 		{"control: unchanged", `c.P.ActionHull(c, `, `c.P.ActionHull(c, `},
 		{"a tuple becomes a list", `c.P.ActionHull(c, true, `, `c.P.ActionHull(c, false, `},
 		{"a list becomes a tuple", `c.P.ActionHull(c, false, `, `c.P.ActionHull(c, true, `},
-		{"concat pushes no elements", `c.P.ActionPushItems(c, "concat", `, `c.P.ActionPushItems(c, "concat", any(nil)); _ = (`},
+		{"concat pushes no elements", `c.P.ActionPushItems(c, `, `pushNoItems(c.P, c, `},
 		{"an element is pushed as nil", `c.P.ActionPush(c, "list", `, `c.P.ActionPush(c, "list", any(nil)); _ = (`},
 		// The constructor takes its first two fields in the other order, as a call that passed them
 		// out of declaration order would.
@@ -406,6 +409,9 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 			s, hit := mutateEitherForm(string(code), m.from, m.to)
 			if hit {
 				hits++
+				if strings.HasPrefix(m.to, "pushNoItems(") {
+					s += pushNoItemsHelper
+				}
 			}
 			return []byte(s)
 		}, 0)
@@ -416,7 +422,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 		{"control: unchanged", `c.p.actionHullLogical(c, `, `c.p.actionHullLogical(c, `},
 		{"a tuple becomes a list", `c.p.actionHullLogical(c, true, `, `c.p.actionHullLogical(c, false, `},
 		{"a list becomes a tuple", `c.p.actionHullLogical(c, false, `, `c.p.actionHullLogical(c, true, `},
-		{"concat pushes no elements", `c.p.actionPushItems(c, "concat", `, `c.p.actionPushItems(c, "concat", null); void (`},
+		{"concat pushes no elements", `c.p.actionPushItems(c, `, `((c: Actx, mark: number, fn: string, _v: Value) => c.p.actionPushItems(c, mark, fn, null))(c, `},
 		{"an element is pushed as nil", `c.p.actionPush(c, "list", `, `c.p.actionPush(c, "list", null); void (`},
 		{"a field is set to nil", `c.actionSetField(`, `((n: Node, f: string, _v: Value) => c.actionSetField(n, f, null))(`},
 		{"a struct ignores the ranges of its fields", `c.p.actionCover(`, `((n: Node, v: Value, _f: boolean) => c.p.actionCover(n, v, true))(`},
@@ -467,6 +473,14 @@ func TestActionIterationsDetectBrokenTargets(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testActionIterationsDetectBrokenTargets)
 }
+
+// pushNoItemsHelper is the function that a mutant of TestActionConstructorsDetectBrokenTargets calls in generated Go,
+// for the node and the typed parser alike: ActionPushItems of nil in place of the argument, which pushes no element.
+const pushNoItemsHelper = `
+func pushNoItems[C any, P interface{ ActionPushItems(C, int, string, any) any }](p P, c C, mark int, fn string, _ any) any {
+	return p.ActionPushItems(c, mark, fn, nil)
+}
+`
 
 // iterMutantHelpers are the functions that the mutants of TestActionIterationsDetectBrokenTargets call in
 // generated Go, for the node and the typed parser alike.

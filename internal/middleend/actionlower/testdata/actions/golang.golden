@@ -8,14 +8,14 @@ importName action #1	5	d3dcb30536
 constDecl action #1	13	09b40a33cd
 constOne action #1	12	6de702b028
 constGroup action #1	27	aa5303f4a5
-constSpec action #1	24	fcc056ac72
+constSpec action #1	24	4d452fd2d0
 typeSp action #1	5	0ad7592c9e
 identList action #1	31	fb9cccc0e8
 valuesSp action #1	5	46e0063460
 varDecl action #1	13	10903e3027
 varOne action #1	12	ee7dba787c
 varGroup action #1	27	78eeea88c1
-varSpecTyped action #1	24	4f7cdc075d
+varSpecTyped action #1	24	740641f781
 varSpecUntyped action #1	14	1e75bdc7f5
 typeDecl action #1	13	6910a59341
 typeOne action #1	12	96ba65c3cb
@@ -34,7 +34,7 @@ funcDecl predicate #1	9	2ae0637caf
 recvSp action #1	5	9c75b20f1f
 typeParamsSp action #1	5	e2308818a1
 bodySp action #1	5	d92f5a3653
-params action #1	18	b10f02b34f
+params action #1	18	0b03b9ecab
 namedParams action #1	31	6c42b6dc0a
 paramGroup action #1	5	1e261ed273
 variadicGroup action #1	21	0cc1918f0e
@@ -46,7 +46,7 @@ unnamedParam action #1	11	c1bf8b1e11
 unnamedType action #1	5	05ed33b040
 resultsSp action #1	5	89a9f47b3c
 resultType action #1	24	23730a63b6
-resultParams action #1	18	04be247830
+resultParams action #1	18	cc6d95e0a9
 namedResults action #1	31	699e032e6d
 unnamedResults action #1	31	6cb7d778d3
 unnamedResult action #1	11	5589755560
@@ -100,7 +100,7 @@ emptyStmt action #1	8	424ea47144
 implicitEmpty action #1	8	b3ddbf2ae2
 labeledEmpty action #1	14	73f6b2fc46
 labeledStmt action #1	14	7a8fbd1172
-clauseBody action #1	38	c28fb021f3
+clauseBody action #1	38	0503d633ea
 clauseStmt action #1	5	9c81200d03
 clauseTerminated action #1	5	6246cb9ee4
 lastClauseStmt action #1	12	3f6aec87b6
@@ -120,7 +120,7 @@ deferStmt action #1	11	28cb7f7d53
 goCallEmpty action #1	11	3f503859f1
 goCallArgs action #1	17	2793193766
 dotsWs action #1	5	e3a8ee0f4f
-returnStmt action #1	18	b7515e3c4a
+returnStmt action #1	18	e3f81d6b8d
 returnValues action #1	5	1a3000c643
 breakStmt action #1	13	3df1d08251
 continueStmt action #1	13	8ef48de83a
@@ -176,7 +176,7 @@ primaryOperand action #1	5	9421f0d2ce
 indexList action #1	31	df6a15846d
 parenExpr action #1	11	b2282f5651
 funcLit action #1	14	7a236ec1ce
-litValue action #1	12	666dfee0a0
+litValue action #1	12	5bafc51908
 elements action #1	31	6a396c4db8
 keyValue action #1	14	fd53a99375
 elidedLit action #1	11	1eb3a7d69a

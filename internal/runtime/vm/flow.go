@@ -629,8 +629,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			p.SkipValue(*at(n, r[0]))
 		case bytecode.FlowSkipEnd:
 			p.SkipEndDrop()
-		case bytecode.FlowSkipKids:
-			*at(vs, r[0]) = p.SkipKids()
+		case bytecode.FlowSkipList:
+			*at(n, r[0]) = p.SkipList(int(*at(w, r[1])))
 		case bytecode.FlowScanReach:
 			*at(w, r[0]) = p.ScanReach(in.k, *at(w, r[1]), *at(w, r[2]))
 		case bytecode.FlowScanEnd:

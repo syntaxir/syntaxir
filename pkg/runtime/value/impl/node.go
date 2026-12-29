@@ -98,7 +98,7 @@ func newHeapNode() *Node { return new(Node) }
 // either kind that the value holds more than once, or a []any that holds itself, is read once, so
 // the result shares and cycles as v does. Other values, and every value at distance 0, are returned
 // as they are.
-func ShiftField(v any, d int32, shift Shifter[Node]) any {
+func ShiftField(v any, d int32, shift Shifter[*Node]) any {
 	if d == 0 {
 		return v
 	}
@@ -109,7 +109,7 @@ func ShiftField(v any, d int32, shift Shifter[Node]) any {
 // fieldShifter reads the values of a field at one distance (ShiftField).
 type fieldShifter struct {
 	d      int32
-	shift  Shifter[Node]
+	shift  Shifter[*Node]
 	slices map[sliceKey]any
 }
 
