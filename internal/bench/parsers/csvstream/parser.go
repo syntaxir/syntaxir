@@ -552,7 +552,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e10(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
 	} else {
@@ -700,4 +700,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol87
+const _ = rt.Protocol97

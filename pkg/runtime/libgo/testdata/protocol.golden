@@ -1,4 +1,4 @@
-protocol 87
+protocol 97
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -185,8 +185,10 @@ method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, 
 method (*Parser) BacktrackCarry(int)
 method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
 method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) CutRecovered(int)
 method (*Parser) DiagnosticAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) DropKids(int)
+method (*Parser) DropTrail(int)
 method (*Parser) EmitStream(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 method (*Parser) Enter()
 method (*Parser) ErrorAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
@@ -283,6 +285,7 @@ method (*Parser) RewindFrames(FrameMark)
 method (*Parser) RunBegin(int, bool, bool)
 method (*Parser) RunHot(int) bool
 method (*Parser) RunWalked(int, int)
+method (*Parser) SaveFrame(*CaptureFrame)
 method (*Parser) ScanEnd(int, int, int)
 method (*Parser) ScanKids(int, int, int, int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ScanReach(int, int, int) int
@@ -455,6 +458,7 @@ method (*TParser) ResumeNext(*TRunState) (any, bool)
 method (*TParser) ResumeOn() bool
 method (*TParser) ResumeStart(int, int, int, bool, bool) *TRunState
 method (*TParser) RunBegin(int, bool, bool)
+method (*TParser) SaveFrame(*TCaptureFrame)
 method (*TParser) ScanKids(int, int, int, int) []any
 method (*TParser) ScopeValue(Shaper, any, int) any
 method (*TParser) SetCapture(int, any)

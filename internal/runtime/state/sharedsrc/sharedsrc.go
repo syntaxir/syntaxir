@@ -18,6 +18,7 @@ import (
 
 // Files are the shared files, by their name in both packages.
 var Files = []string{
+	"budget_peaks.go",
 	"budget_recount.go",
 	"budget_sizes.go",
 	"context_grow.go",

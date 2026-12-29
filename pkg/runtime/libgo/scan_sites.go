@@ -224,7 +224,7 @@ func (p *Parser) pruneScanRecords(pos int) {
 
 // scanBytes returns the bytes that the records of scan sites take, for the memory limit.
 func (p *Parser) scanBytes() uint64 {
-	n := uint64(cap(p.scanTables))*ptrBytes + uint64(cap(p.scanCold))*uint64(unsafe.Sizeof(scanCold{}))
+	n := uint64(len(p.scanTables))*ptrBytes + uint64(len(p.scanCold))*uint64(unsafe.Sizeof(scanCold{}))
 	for _, t := range p.scanTables {
 		n += uint64(len(t)) * (intBytes + uint64(unsafe.Sizeof(scanRecord{})))
 	}

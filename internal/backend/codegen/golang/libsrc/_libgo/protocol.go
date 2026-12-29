@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol87 is declared because the library implements protocol version 87. Version 87 adds
+// Protocol97 is declared because the library implements protocol version 97. In version 97
+// generated code truncates the working stacks through hooks that record their high-water marks, which
+// the memory count holds: DropTrail, which the Node parser gains, SaveFrame of either parser, which
+// refills the saved stack, DropKids, DropCreated and CutRecovered, in place of slicing the stacks
+// itself. A parser of an earlier version cuts them without a record, so its count misses what they held.
+// Version 87 adds
 // the dispatch tables of the Operators Rule (design record 087, Mechanism C): the fields
 // OperatorsRuleOp.Skip, OperatorsRule.PrefixTable and LedTable and their typed counterparts,
 // OperatorsRuleTable with NewOperatorsRuleTable, and OperatorsRuleRow, the row of the character at
@@ -166,7 +171,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol87 = 87
+const Protocol97 = 97
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

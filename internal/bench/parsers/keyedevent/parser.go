@@ -871,7 +871,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e10(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
 	} else {
@@ -889,7 +889,7 @@ func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e13(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[3], rt.EmptyFrame, v, start)
 	} else {
@@ -907,7 +907,7 @@ func r5(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e16(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[5], rt.EmptyFrame, v, start)
 	} else {
@@ -925,7 +925,7 @@ func r6(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = false
 	v, ok := e17(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[6], rt.EmptyFrame, v, start)
 	} else {
@@ -1405,4 +1405,4 @@ func s6(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_174cc691e5b9b3a8
 
-const _ = rt.Protocol87
+const _ = rt.Protocol97

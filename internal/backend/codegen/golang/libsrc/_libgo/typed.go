@@ -1296,6 +1296,8 @@ type TParser struct {
 	KidStack []any
 	ac       TActCtx
 	Saved    []any
+	// tpeaks are the high-water marks of the stacks above, as peaks are of the node parser's.
+	tpeaks stackPeaks
 	// Scratch memory, kept for the next parse (recycle).
 	stacks   any // the scratch stacks of the generated parser (StackSet)
 	nodes    tarena[TSeq]
@@ -1377,7 +1379,7 @@ func (p *TParser) Mark() Mark {
 // frame is returning. Clear its references before truncating the backing slice.
 func (p *TParser) DropTrail(base int) {
 	clear(p.Trail[base:])
-	p.Trail = p.Trail[:base]
+	p.Trail = cutStack(&p.tpeaks.trail, p.Trail, base)
 }
 
 // SetCapture stores v in the capture slot. v is a value of the grammar's value model, never a function
@@ -1462,13 +1464,24 @@ func (p *TParser) Kids(base int) []any {
 	ks := p.NewVals(len(p.KidStack) - base)
 	copy(ks, p.KidStack[base:])
 	clear(p.KidStack[base:])
-	p.KidStack = p.KidStack[:base]
+	p.KidStack = cutStack(&p.tpeaks.kids, p.KidStack, base)
 	return ks
 }
 
+// DropKids pops p.KidStack[base:].
+//
+// DropKids is for generated parsers; not a stable API.
 func (p *TParser) DropKids(base int) {
 	clear(p.KidStack[base:])
-	p.KidStack = p.KidStack[:base]
+	p.KidStack = cutStack(&p.tpeaks.kids, p.KidStack, base)
+}
+
+// SaveFrame saves the values of the frame f, for a reset that restores them (frame.save), recording the
+// high-water mark of the stack of saved values (stackPeaks).
+//
+// SaveFrame is for generated parsers; not a stable API.
+func (p *TParser) SaveFrame(f *TCaptureFrame) {
+	p.Saved = append(cutStack(&p.tpeaks.saved, p.Saved, 0), f.Vals...)
 }
 
 func (p *TParser) NewFrame(n int) *TCaptureFrame {
@@ -1909,7 +1922,7 @@ func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
 		v = p.Finish(r, EmptyTFrame, v, start)
 	} else {
 		p.Pos = start
-		p.Recovered = p.Recovered[:rec]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 		p.ResetMissing(mm)
 	}
 	p.Env = prevEnv
@@ -2431,9 +2444,12 @@ func (c *TActCtx) Finish(v any) any {
 	return t
 }
 
+// DropCreated drops the values that the action being evaluated made from base on.
+//
+// DropCreated is for generated parsers; not a stable API.
 func (p *TParser) DropCreated(base int) {
 	clear(p.Created[base:])
-	p.Created = p.Created[:base]
+	p.Created = cutStack(&p.tpeaks.created, p.Created, base)
 }
 
 // ActionRaise ends the parse with the failure f of the action that the generated rule evaluates in
