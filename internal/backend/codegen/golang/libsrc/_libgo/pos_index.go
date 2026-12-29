@@ -87,6 +87,22 @@ func lowBits(k int) uint64 {
 	return 1<<uint(k) - 1
 }
 
+// seqLen returns the length of the UTF-8 sequence that the byte c announces as its lead, 1 for a byte
+// that cannot lead a well-formed sequence of more than one byte.
+func seqLen(c byte) int {
+	switch {
+	case c < 0xC2:
+		return 1
+	case c < 0xE0:
+		return 2
+	case c < 0xF0:
+		return 3
+	case c < 0xF5:
+		return 4
+	}
+	return 1
+}
+
 // load64 returns the eight bytes of s from i as a little-endian word, in one load.
 func load64(s string, i int) uint64 {
 	_ = s[i+7]
@@ -128,71 +144,55 @@ func (x *posIndex) build(b int) {
 		count := uint32(x.chars)
 		var mask uint64
 		if i := x.next; i < end {
-			if i == start && asciiRun(s[start:end]) {
-				mask, x.next = lowBits(end-start), end
-			} else {
-				valid := true
-				if mask, x.next, valid = startMask(s, start, i, end); !valid {
-					count |= posInvalid
+			switch {
+			case i == start && asciiRun(s[start:end]):
+				mask = lowBits(end - start)
+				x.chars += end - start
+				x.next = end
+			case x.validBlock(i, end):
+				// Valid: every byte that is not a continuation byte starts a character, and the
+				// carried bytes before i are continuation bytes.
+				mask = leadMask(s, start, end)
+				x.chars += bits.OnesCount64(mask)
+			default:
+				// Invalid: decode one character at a time from the carry, one bit at each start.
+				count |= posInvalid
+				for i < end {
+					mask |= 1 << uint(i-start)
+					if s[i] < utf8.RuneSelf {
+						i++
+					} else {
+						_, size := utf8.DecodeRuneInString(s[i:])
+						i += size
+					}
+					x.chars++
 				}
+				x.next = i
 			}
-			x.chars += bits.OnesCount64(mask)
 		}
 		x.counts = append(x.counts, count)
 		x.starts = append(x.starts, mask)
 	}
 }
 
-// startMask returns the mask of the offsets of the block [start, end) of s at which a character
-// starts, as decoding from the character boundary i of the block on finds them, the first boundary at
-// or after end, and whether every one of these characters is well formed. The bytes before i belong
-// to a character of the block before. Every byte from i on starts a character except the bytes after
-// the first of a well-formed sequence, so the walk skips ASCII a word at a time and clears those
-// bytes for each other character.
-func startMask(s string, start, i, end int) (mask uint64, next int, valid bool) {
-	mask, valid = lowBits(end-start)&^lowBits(i-start), true
-	for i < end {
-		if i+8 <= len(s) {
-			w := load64(s, i) & highBits
-			if w == 0 {
-				i += 8
-				continue
-			}
-			i += bits.TrailingZeros64(w) >> 3
-			if i >= end {
-				break
-			}
-		} else if s[i] < utf8.RuneSelf {
-			i++
-			continue
-		}
-		size := runeSize(s, i)
-		if size == 1 {
-			valid = false
-		}
-		// The bytes past the block shift out: the next block starts after them.
-		mask &^= lowBits(size-1) << uint(i+1-start)
-		i += size
-		next = i
-	}
-	return mask, max(next, end), valid
-}
-
-// runeSize returns the number of bytes of the character of s at i, whose first byte is not ASCII, as
-// decoding takes it: that of a well-formed sequence, and 1 for a byte that starts none. It answers
-// most sequences of two and three bytes from their lead alone, and leaves the leads whose second byte
-// has a range of its own (E0, ED, F0 to F4), and the end of the input, to the decoder.
-func runeSize(s string, i int) int {
-	if i+2 < len(s) && s[i+1]&0xC0 == 0x80 {
-		switch c := s[i]; {
-		case 0xC2 <= c && c <= 0xDF:
-			return 2
-		case 0xE1 <= c && c <= 0xEF && c != 0xED && s[i+2]&0xC0 == 0x80:
-			return 3
+// validBlock reports whether every character that starts in [i, end), from the character boundary
+// i, is well formed, and if so sets next to the boundary at or after end. It validates the bytes
+// through the end of the last character that starts before end, which can lie up to three bytes past
+// it.
+func (x *posIndex) validBlock(i, end int) bool {
+	s := x.src
+	e := end
+	for j := end - 1; j >= i; j-- {
+		if s[j]&0xC0 != 0x80 {
+			e = max(end, j+seqLen(s[j]))
+			break
 		}
 	}
-	_, size := utf8.DecodeRuneInString(s[i:])
-	return size
+	if e > len(s) || !utf8.ValidString(s[i:e]) {
+		return false
+	}
+	x.next = e
+	return true
 }
 
 // count makes the counted bound cover the block b, building it if needed, and extends the ASCII

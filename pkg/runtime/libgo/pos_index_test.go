@@ -251,28 +251,6 @@ func TestPosIndexBorders(t *testing.T) {
 	}
 }
 
-// TestRuneSize checks the size of a character against the decoder for every lead byte that is not
-// ASCII, every second byte, and the third and fourth bytes around the range of continuation bytes, in
-// inputs that end after each of them.
-func TestRuneSize(t *testing.T) {
-	edges := []byte{0x00, 0x7f, 0x80, 0xbf, 0xc0, 0xff}
-	for lead := 0x80; lead <= 0xff; lead++ {
-		for second := range 256 {
-			for _, third := range edges {
-				for _, fourth := range edges {
-					s := string([]byte{'x', byte(lead), byte(second), third, fourth})
-					for end := 2; end <= len(s); end++ {
-						_, want := utf8.DecodeRuneInString(s[1:end])
-						if got := runeSize(s[:end], 1); got != want {
-							t.Fatalf("runeSize(%q, 1) = %d, want %d", s[:end], got, want)
-						}
-					}
-				}
-			}
-		}
-	}
-}
-
 // TestLeadMask checks the word-at-a-time mask of the bytes that are not continuation bytes against a
 // test byte by byte, on every length up to a block and alignment of random bytes.
 func TestLeadMask(t *testing.T) {

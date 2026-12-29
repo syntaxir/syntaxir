@@ -188,27 +188,15 @@ ill-formed byte advances decoding by one byte, so only a well-formed character c
 always continuation bytes.
 
 **The validity test of a block.** A block is **valid** when every character that starts in it is well formed. The
-build finds that and the mask together, in the Go library as follows:
+build tests it over `[64b + carry, e)`, where `e` is the block's end plus the continuation bytes that the lead of its
+last character announces, up to three bytes read from the next block or cut by the end of the input:
 
-- A block that takes no carry is first read eight bytes at a time for a byte that is not ASCII. If there is none, the
-  block is valid and every offset in it starts a character.
-- Any other block is walked from its carry to its end, one step for each character that is not ASCII. Its mask starts
-  with a bit at every offset from the carry on. The walk skips ASCII a word at a time, finds the size of each other
-  character as decoding takes it, and clears the bits of the bytes after the character's first. A character at the end
-  of the block is read whole, up to three bytes into the next block, and leaves its carry there.
-- A byte that starts no well-formed sequence has size 1. It keeps its bit, the walk goes on at the next byte, and the
-  block's flag is set: the block is **invalid**. So an orphan continuation byte, an overlong lead, the lead of an
-  encoded surrogate or of a value above U+10FFFF, and each of their following bytes get a bit each. A sequence cut
-  short by the next block's bytes is decided by those bytes, and one cut short by the end of the input gets one bit
-  per byte.
-
-A build can therefore read a byte more than once. A block without a carry that is not all ASCII is walked after the
-first read has met its first byte that is not ASCII, and the walk loads the eight bytes after each such character anew, so in
-dense text its loads overlap.
-
-The size of a sequence of two bytes, and of one of three whose lead is not 0xE0 or 0xED, follows from the lead and the
-top bits of the bytes after it. The decoder answers the other leads, whose second byte has a range of its own (0xE0,
-0xED and those of four bytes), every byte that starts no well-formed sequence, and the last two bytes of the input.
+- If those bytes are ASCII, or pass the word-at-a-time validation (`utf8.ValidString`), the block is valid. Its mask
+  is the complement of its continuation bits, which also clears the carried bytes, since they are continuation bytes.
+- Otherwise the block is **invalid**: its flag is set, and the mask is built by decoding one character at a time from
+  the carry, with a bit at each start. An orphan continuation byte, an overlong lead, the lead of an encoded
+  surrogate or of a value above U+10FFFF, and each of their following bytes get a bit each. A sequence cut short by
+  the next block's bytes is decided by those bytes, and one cut short by the end of the input gets one bit per byte.
 
 Either way the mask records exactly what decoding counts, and the conversion stays two loads, a mask and a population
 count. In a valid block the mask equals the decoded one, which the tests check (Testing).
@@ -240,17 +228,17 @@ and the text of a range given in positions use it. Edits of a Document convert t
 **Build.** The index is built on demand, block by block from the start of the input, through the block of the offset
 that a conversion needs and no further. A block is built only when it is decided: its 64 offsets and the up to three
 continuation bytes that its last character announces are loaded, or the input has ended. A string input is always
-loaded whole; a stream or a reader parse can hold an undecided tail (Streams). ASCII is classified eight bytes (or
-four units) at a time, and every other character costs a step of its own (the validity test above). A recognition
-builds only for the conversions it makes: a syntax error, and the hot thresholds of skip runs and scan sites. In the
-`Bytes` unit over UTF-8 there is no index.
+loaded whole; a stream or a reader parse can hold an undecided tail (Streams). Each step classifies eight bytes (or
+four units) at a time and decodes only the blocks that hold invalid input. A recognition builds only for the
+conversions it makes: a syntax error, and the hot thresholds of skip runs and scan sites. In the `Bytes` unit over
+UTF-8 there is no index.
 
 **Cost bound.** A conversion is O(1): a test of its block against the counted bound (Memory), two loads, a mask, a
 population count and an add. It does not depend on the conversions before it or on the bytes around it. Building is
-O(1) per byte, once per parse. Its worst case is input without ASCII. There each character costs a load of eight bytes
-and its size, so a block of 64 bytes takes up to 22 steps for characters of three bytes, 32 for those of two, and 16
-for those of four, each of the last with a call of the decoder. A block of ill-formed bytes takes the most, 64 steps
-with a call each.
+O(1) per byte, once per parse. A block that takes no carry is first read for a byte that is not ASCII. If it has one,
+or takes a carry, its bytes are validated and then read once more for the mask, a word at a time, so well-formed text
+costs at most three reads of a block, whatever its characters. The worst case is ill-formed text: the validation stops
+at the first ill-formed character, and the block is decoded one character at a time, at most 64 steps.
 
 **What it replaces.** The scan that finds the ASCII run after the last conversion, its look-ahead, and the counting of
 lead bytes at each conversion go with the scanning index. A run of offsets stays, found in the mask without reading
