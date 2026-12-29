@@ -407,6 +407,139 @@ func TestQueueStatusShowsTheDispatcher(t *testing.T) {
 	}
 }
 
+// TestWaitingJobSaysThatNobodyReleasesIt checks the notice of a job that waits while the dispatcher is absent, in its
+// own output and, for a timed job, in queue-status.sh with the command that releases it. A job that waits under a
+// dispatcher says nothing of the kind.
+func TestWaitingJobSaysThatNobodyReleasesIt(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	const notice = "NOBODY RELEASES THIS "
+	for _, c := range []struct {
+		name, class string
+		seen        time.Duration // the age of the dispatcher's last sign, 0 for none
+		window      bool
+		want        string // the notice of the job, or empty for none
+		status      string // the line of queue-status.sh on a timed job, or empty for none
+	}{
+		{"a timed job, no dispatcher", "exclusive", 0, false, "TIMED JOB (%s): the dispatcher is absent (never seen); ", "and the dispatcher is absent: "},
+		{"a timed job, a dispatcher gone", "exclusive", 20*time.Minute + 30*time.Second, false, "TIMED JOB (%s): the dispatcher is absent (last seen 20 minutes ago); ", "and the dispatcher is absent: "},
+		{"a timed job in a window, a dispatcher gone", "exclusive", 20 * time.Minute, true, "TIMED JOB (%s): ", "and the window is open and nothing runs: "},
+		{"a timed job in a window, a dispatcher present", "exclusive", time.Second, true, "", "and the window is open and nothing runs: "},
+		{"a timed job, a dispatcher present", "exclusive", time.Second, false, "", ""},
+		{"a shared job, no dispatcher", "shared", 0, false, "job (%s): the dispatcher is absent (never seen); tell the leader, who starts one\n", ""},
+		{"a shared job, a dispatcher present", "shared", time.Second, false, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			state := t.TempDir()
+			mem := filepath.Join(state, "mem")
+			env := append(queueEnv(t, state), "BENCHLOCK_CLASS="+c.class)
+			if c.window {
+				write(t, filepath.Join(state, "window"), "id=w owner=o start=1 until="+strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10)+" reason=test\n", 0o644)
+			}
+			if c.seen != 0 {
+				sign := filepath.Join(mem, "queue", "dispatcher")
+				write(t, sign, "", 0o644)
+				at := time.Now().Add(-c.seen)
+				if err := os.Chtimes(sign, at, at); err != nil {
+					t.Fatal(err)
+				}
+			}
+			log := filepath.Join(state, "log")
+			job := startScript(t, env, "-c", `exec "$@" 2> "$0"`, log, scriptPath(t, "benchlock.sh"), "a", "true")
+			seq := waitPending(t, mem, 1)[0]
+			said := "waits for its release"
+			if c.want != "" {
+				said = notice
+			}
+			for begin := time.Now(); !strings.Contains(readFile(t, log), said) && time.Since(begin) < time.Minute; {
+				time.Sleep(20 * time.Millisecond)
+			}
+			time.Sleep(time.Second) // no other notice follows
+			got := readFile(t, log)
+			if c.want == "" && strings.Contains(got, notice) {
+				t.Errorf("the job says that nobody releases it:\n%s", got)
+			}
+			if c.want != "" && (strings.Count(got, notice) != 1 || !strings.Contains(got, notice+fmt.Sprintf(c.want, seq))) {
+				t.Errorf("the job's output lacks one notice %q:\n%s", fmt.Sprintf(c.want, seq), got)
+			}
+			release := "release.sh --why TEXT " + seq
+			if c.want != "" && strings.Contains(got, release) != (c.class == "exclusive") {
+				t.Errorf("the command of the release belongs to a timed job only:\n%s", got)
+			}
+			out, err := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+			if c.status == "" && strings.Contains(out, "TIMED JOB WAITS") {
+				t.Errorf("queue-status.sh reports a timed job:\n%s", out)
+			}
+			if c.status != "" && (err == nil || !strings.Contains(out, "TIMED JOB WAITS: "+seq+" a has no release after ") || !strings.Contains(out, c.status+release)) {
+				t.Errorf("queue-status.sh does not report the timed job: %v\n%s", err, out)
+			}
+			mustRun(t, ".", env, "bash", scriptPath(t, "release.sh"), seq)
+			if code := waitExit(t, job); code != 0 {
+				t.Errorf("the job exited %d", code)
+			}
+		})
+	}
+}
+
+// TestNoticeOfAnAbsentDispatcherRepeats checks when a waiting job looks for the dispatcher and speaks: at once, again
+// after 10 minutes, and anew when a dispatcher came and went.
+func TestNoticeOfAnAbsentDispatcherRepeats(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	lib, err := filepath.Abs(filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mem := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(mem, "queue"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const script = `set -euo pipefail
+source "$1"
+mg_plan_class=heavy mg_q_seq=000000000001
+at() { SECONDS=$1; echo "$1 $(mg_q_unattended 2>&1 | grep -c NOBODY || true)"; SECONDS=$1; mg_q_unattended 2> /dev/null; }
+at 0; at 30; at 61; at 590; at 660
+touch "$SXIR_MEM_DIR/queue/dispatcher"; at 1300
+touch -t 202001010000 "$SXIR_MEM_DIR/queue/dispatcher"; at 1330; at 1361; at 1500`
+	out := mustRun(t, ".", append(inheritedEnv(), "SXIR_MEM_DIR="+mem), "bash", "-c", script, "bash", lib)
+	if want := "0 1\n30 0\n61 0\n590 0\n660 1\n1300 0\n1330 0\n1361 1\n1500 0\n"; out != want {
+		t.Errorf("the notices at each second:\n%s\nwant\n%s", out, want)
+	}
+}
+
+// TestRefusedJobSaysThatNobodyReleasesIt checks the notice of a job that a safety check refused after its release: it
+// waits for another release like a new job.
+func TestRefusedJobSaysThatNobodyReleasesIt(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	mem := filepath.Join(state, "mem")
+	env := queueEnv(t, state)
+	pid, start := liveJob(t)
+	hold(t, mem, pid, start, "0", "14", "heavy")
+	sign := filepath.Join(mem, "queue", "dispatcher")
+	write(t, sign, "", 0o644)
+	log := filepath.Join(state, "log")
+	job := startScript(t, env, "-c", `exec "$@" 2> "$0"`, log, scriptPath(t, "testslot.sh"), "true")
+	seq := waitPending(t, mem, 1)[0]
+	mustRun(t, ".", env, "bash", scriptPath(t, "release.sh"), seq)
+	waitRefusal(t, mem, "the reservations hold 14 of the 14 CPU threads")
+	old := time.Now().Add(-6 * time.Minute)
+	if err := os.Chtimes(sign, old, old); err != nil {
+		t.Fatal(err)
+	}
+	// The job looks for the dispatcher once a minute.
+	for begin := time.Now(); !strings.Contains(readFile(t, log), "NOBODY RELEASES THIS job ("+seq+")"); time.Sleep(100 * time.Millisecond) {
+		if time.Since(begin) > 3*time.Minute {
+			t.Fatalf("the refused job does not say that nobody releases it:\n%s", readFile(t, log))
+		}
+	}
+	_ = job.Process.Signal(syscall.SIGTERM)
+	if code := waitExit(t, job); code != 143 {
+		t.Errorf("the stopped job exited %d, want 143", code)
+	}
+}
+
 // TestWaiterRestoresItsRecord checks that a pending job whose record was removed writes it again, so that it can be
 // seen and released, and that a dispatcher in another time zone and locale takes no live job for a dead one.
 func TestWaiterRestoresItsRecord(t *testing.T) {

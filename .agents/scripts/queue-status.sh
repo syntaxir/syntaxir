@@ -21,8 +21,11 @@
 #   power          the power of the machine (sxir_power in lib.sh); a timed run does not start on a power refused here
 #   disk           shown when the free disk space lets no job start (SXIR_DISK_FLOOR_GB, hack/memguard-lib.sh mg_res_disk)
 #   stale          the records of jobs that are gone (release.sh and queue-watch.sh remove them)
-# Exit status 1 when the dispatcher is absent while jobs wait, when a record is stale, when the disk is short, or when a timed job is queued or
-# running on power that does not allow timing, so that a poll can act on it.
+#   timed job      shown when a timed job waits without a release while the dispatcher is absent, or while a window is
+#                  open and nothing runs, with the command that releases it
+# Exit status 1 when the dispatcher is absent while jobs wait, when a timed job waits as above, when a record is stale,
+# when the disk is short, or when a timed job is queued or running on power that does not allow timing, so that a poll
+# can act on it.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

@@ -221,6 +221,13 @@ def problems(q):
     out += [f"STALE: {s['what']} ({s['tag']}): its job is gone" for s in q["stale"]]
     if q["disk_refusal"]:
         out.append(f"DISK: no job starts: {q['disk_refusal']}")
+    for j in q["pending"]:
+        if j["class"] != "exclusive" or j["released"]:
+            continue
+        idle = q["window"] and not q["running"]
+        if idle or not q["dispatcher"]["present"]:
+            why = "the window is open and nothing runs" if idle else "the dispatcher is absent"
+            out.append(f"TIMED JOB WAITS: {j['seq']} {j['tag']} has no release after {dur(j['waited_s'])}, and {why}: release.sh --why TEXT {j['seq']}")
     timed = [j for j in q["running"] + q["pending"] if j["class"] == "exclusive"]
     if timed and q["power_refusal"]:
         out.append(f"POWER: {len(timed)} timed job(s) queued or running while the machine is {q['power_refusal']}")

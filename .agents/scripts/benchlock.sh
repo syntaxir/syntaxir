@@ -10,8 +10,8 @@
 # is the dispatcher's). Released, it takes its reservation only when the safety rules allow it then (mg_res_admit:
 # its memory fits the budget beside the live reservations, the free threads cover its minimum, an exclusive job finds
 # no other holder and no job starts beside one, no job but a timed one starts in a measurement window); otherwise it
-# records why (queue/refused/<seq>) and waits for the next release. With no dispatcher it waits; queue-status.sh says
-# the dispatcher is absent. An exclusive job also takes benchlock/owner ("<tag> <pid>") for its run and runs its
+# records why (queue/refused/<seq>) and waits for the next release. With no dispatcher it waits and says so on
+# stderr, at once and every 10 minutes (mg_q_unattended), and so does queue-status.sh. An exclusive job also takes benchlock/owner ("<tag> <pid>") for its run and runs its
 # command with SXIR_BENCHLOCK set to it, so that the command can check that it holds the lock (the timed harness of
 # syntaxir/bench does). Inside a testslot.sh job (SXIR_IN_TESTSLOT) an exclusive job would wait for its own job to
 # end, so it refuses at once with status 2.

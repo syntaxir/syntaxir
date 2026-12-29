@@ -594,19 +594,47 @@ mg_q_forget() {
   mg_q_seq=
 }
 
+# mg_q_unattended says on stderr that nobody releases this job, while the dispatcher is absent (as queue-status.sh
+# judges it: its last sign is older than 5 minutes). It looks when the wait starts and then once a minute, and repeats
+# the notice every 10 minutes, so that the tail of the job's log shows it. A timed job is told apart, with the command
+# that releases it: the leader who stopped the dispatcher for a measurement window has to release it.
+mg_q_look=0
+mg_q_told=
+mg_q_unattended() {
+  local age who=job how
+  [ "$SECONDS" -ge "$mg_q_look" ] || return 0
+  mg_q_look=$((SECONDS + 60))
+  age=$(perl -e 'my @s = stat $ARGV[0]; print @s ? time - $s[9] : ""' "$(mg_q_dir)/dispatcher")
+  if [ -n "$age" ] && [ "$age" -le 300 ]; then
+    mg_q_told=
+    return 0
+  fi
+  [ -z "$mg_q_told" ] || [ "$SECONDS" -ge "$((mg_q_told + 600))" ] || return 0
+  mg_q_told=$SECONDS
+  how="tell the leader, who starts one"
+  if [ "${mg_res_class:-$mg_plan_class}" = exclusive ]; then
+    who="TIMED JOB"
+    how="$how, or in a window releases it: release.sh --why TEXT $mg_q_seq"
+  fi
+  echo "${0##*/}: NOBODY RELEASES THIS $who ($mg_q_seq): the dispatcher is absent ($([ -n "$age" ] && echo "last seen $((age / 60)) minutes ago" || echo "never seen")); $how" >&2
+}
+
 # mg_q_wait waits, holding nothing, until the job is released and its reservation admitted (mg_res_admit). It polls
 # every SXIR_QUEUE_POLL seconds (default 1), and five times slower after a refusal under the standing release, so that
 # many light jobs that do not fit do not keep the reservation lock busy. Between polls it returns 143 when the caller's
 # TERM handler set mg_q_term. A job that the free disk space refused starts the trim of the build cache (sxir_cache_trim
 # of the queue scripts' lib.sh, when the caller sourced it), and again every 60 polls while the disk is short, released
 # or not: the dispatcher releases it again only once there is room, which the trim has to make. It says once that it
-# waits for the dispatcher, and why when a release was refused.
+# waits for the dispatcher, and why when a release was refused, and again and again that the dispatcher is absent
+# (mg_q_unattended).
 mg_q_term=
 mg_q_wait() {
   local said= own nap short= polls=0 poll=${SXIR_QUEUE_POLL:-1}
   case $poll in '' | *[!0-9.]* | *.*.* | .*) mg_die "SXIR_QUEUE_POLL must be a number of seconds, not '$poll'" ;; esac
+  mg_q_look=0 mg_q_told=
   while :; do
     [ -z "$mg_q_term" ] || return 143
+    own=
     # Without its record nobody can see or release the job.
     if [ ! -f "$(mg_q_dir)/pending/$mg_q_seq" ]; then
       echo "${0##*/}: the pending record $mg_q_seq of this job was removed; writing it again" >&2
@@ -614,7 +642,6 @@ mg_q_wait() {
     fi
     nap=$poll
     if mg_q_released; then
-      own=
       [ ! -f "$(mg_q_dir)/release/$mg_q_seq" ] || own=1
       if mg_res_admit; then
         mg_q_admitted
@@ -631,6 +658,7 @@ mg_q_wait() {
       echo "${0##*/}: queued as $mg_q_seq; waits for its release by the dispatcher (queue-status.sh)" >&2
       said=1
     fi
+    mg_q_unattended
     if [ -n "$short" ]; then
       if [ "$polls" -ge 60 ]; then
         polls=0

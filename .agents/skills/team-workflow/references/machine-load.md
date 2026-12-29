@@ -42,8 +42,10 @@ jobs, which then start on arrival without a release of their own.
 
 With no dispatcher, pending jobs wait (a standing release left on still starts light jobs). `queue-status.sh` reports the dispatcher absent when none of
 its scripts (`queue-watch.sh`, `release.sh`) has run for 5 minutes. Tell the leader, who starts one
-(the `queue-dispatcher` agent). There is no fallback: don't bypass the queue, release jobs yourself
-or edit its records. A direct `hack/gate.sh` run queues like any job. On a machine without
+(the `queue-dispatcher` agent). A job that waits without a dispatcher says `NOBODY RELEASES THIS` on stderr, at
+once and every 10 minutes. There is no fallback for a lane: don't bypass the queue, release jobs yourself
+or edit its records. The leader who stopped the dispatcher for a measurement window releases the timed job of that
+window (`$Q/release.sh --why TEXT <seq>`), and only that job. A direct `hack/gate.sh` run queues like any job. On a machine without
 `SXIR_AGENT_STATE` (a CI runner) there is no queue, and the run starts as soon as the safety rules
 allow it.
 
@@ -374,10 +376,11 @@ own `GOMAXPROCS` matters more than how many run at once.
 - `.agents/scripts/queue-status.sh` (`--json` for a program) shows the dispatcher, the standing release, the
   window, the budget held and free, the running and pending jobs (a refusal with its reason, "moved" when the
   worktree's HEAD is no longer the queued one), the last stops and the power. It exits 1 when the dispatcher is
-  absent while jobs wait, when a record is stale, or when a timed job is queued or running on power that does
-  not allow timing. Inspect at once when it does.
+  absent while jobs wait, when a timed job waits without a release though the dispatcher is absent or a window is
+  open with nothing running (`TIMED JOB WAITS`, with the command that releases it), when a record is stale, or when
+  a timed job is queued or running on power that does not allow timing. Inspect at once when it does.
 - Urgent work (a job that blocks a landing) is a message to the leader, who passes it to the dispatcher.
-  Only the dispatcher releases jobs.
+  Only the dispatcher releases jobs, except the timed job of a window that the leader stopped it for.
 - Use `zsh -f` for queued commands. A login shell profile can reset PATH and drop `node`.
   The TypeScript parity tests then fail with "Node is required", which is the environment,
   not the change.

@@ -58,6 +58,8 @@ present in `queue-status.sh`, which reports the dispatcher absent after 5 minute
 - A timed (`exclusive`) job needs an empty machine: release it only then. Release no other job while
   it waits at the front or runs, nor while a measurement window is open. Timed runs belong in a window;
   ask the leader about one queued without it.
+- Before you stop for a window, release the timed job that the window is for once nothing else runs, or tell the
+  leader its number: a timed job needs a release like any other, and nobody gives it while you are away.
 - Keep the standing release of light jobs on. Turn it off to drain for a timed job, and on again after.
 - Leave a superseded job unreleased and tell its owner: its worktree's HEAD has moved past the commit
   it tests (`moved`), or its owner says so. A newer `-rN` tag alone is no proof.
@@ -73,6 +75,7 @@ present in `queue-status.sh`, which reports the dispatcher absent after 5 minute
 | `refused` | Read the reason. For memory, threads or a window, release again after the job or window that blocks it ends, with its `--threads` again: a limit counts for one release only, and the standing release of light jobs gives none. Tell the leader about any other reason. |
 | `STALE` | The job is gone. `release.sh` and `queue-watch.sh` remove the record; do nothing by hand. |
 | `STOPPED by a signal` | The job still holds its reservation. Tell the leader; don't signal it. |
+| `TIMED JOB WAITS` | A window is open and nothing runs, or you were away. Release the job when its window is open; otherwise ask the leader. |
 | `POWER` | Don't release a timed job on this power, and tell the leader. |
 | `DISK`, `disk short`, or `refused` for the disk | No job starts until there is room. A refused job starts the trim of the build cache and repeats it while it waits; when none was refused yet, release one job so that it does. Tell the leader at once, and release again after `disk ok`; delete nothing. |
 | A job that waits unusually long | Tell the leader which job, how long and why. |
