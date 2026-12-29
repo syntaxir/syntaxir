@@ -178,13 +178,21 @@ func (p *Parser) heldBytes() uint64 {
 
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
 func (p *TParser) heldBytes() uint64 {
-	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
+	n := p.nodes.bytes() + p.vals.bytes() + p.frameBytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
 	t := &p.tpeaks
 	n += (notePeak(&t.kids, p.KidStack) + notePeak(&t.saved, p.Saved)) * anyBytes
 	n += notePeak(&t.created, p.Created) * uint64(unsafe.Sizeof(TVal(nil)))
 	n += notePeak(&t.trail, p.Trail) * uint64(unsafe.Sizeof(tundo{}))
 	return n
+}
+
+// frameBytes returns the bytes of the capture frames of the typed parser. A frame that its rule frees
+// serves the next frame of its size (slotFrame), and a new one is taken from the arena only when none is
+// free, so the frames taken are the most of each size that the parse has held at once: they count as a
+// working stack does, whatever room the arena has for more.
+func (p *TParser) frameBytes() uint64 {
+	return uint64(p.frames.before+p.frames.off) * uint64(unsafe.Sizeof(TCaptureFrame{}))
 }
 
 // stackBytes returns the bytes of the working stacks of the node parser, each at the most that it has
