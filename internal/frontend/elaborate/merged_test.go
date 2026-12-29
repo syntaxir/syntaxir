@@ -27,7 +27,7 @@ func TestMergedRules(t *testing.T) {
 		{"only the rule reached", "@start\nrule main = (r \".\")* $$" + tail, nil},
 		{"only the twin reached", "@start\nrule main = (-r \".\")* $$" + tail, nil},
 		{"only the twin reached from the start rule", "@start\nrule main = (-r \".\")* $$\nrule other = r" + tail, nil},
-		{"a repetition that no iteration reaches", "@start\nrule main = r \"!\" / -r" + tail, nil},
+		{"a repetition that cannot be started again", "@start\nrule main = r \"!\" / -r" + tail, nil},
 		{"iterations without values", "@start\nrule main = (r \"!\" / -r \".\")* $$\nrule r = \"x\" -(e*)\nrule e = \"ab\" c\nrule c = \"q\"?\n", nil},
 		{"iterations of one character", "@start\nrule main = (r \"!\" / -r \".\")* $$\nrule r = [ab]*\n", nil},
 		{"calls in a lookahead, a discard, an atomic and a capture", "@start\nrule main = ((r / a / b / d / f) \"!\" / -(r / a / b / d / f) \".\")* $$\n" +
