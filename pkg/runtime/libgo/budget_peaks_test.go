@@ -67,15 +67,16 @@ func TestTypedStacksCountAtTheirPeak(t *testing.T) {
 }
 
 // TestTypedFramesCountAtTheirPeak checks that the memory count holds the capture frames of a typed parse as
-// a working stack: every frame and slot taken since the calls in progress began, at the most they have been
-// at once, whether FreeFrame ended it or not, and nothing for the room of the chunks.
+// a working stack: the frames and slots in use at the most they have been at once, so that a frame that
+// FreeFrame gave back and the next one takes counts once, one that is not the one taken last until its call
+// ends, and nothing for the room of the chunks.
 func TestTypedFramesCountAtTheirPeak(t *testing.T) {
 	p := &TParser{Parser: &Parser{}}
 	frame := uint64(unsafe.Sizeof(TCaptureFrame{}))
 	call := func() {
 		m := p.FrameTop()
 		f := p.NewFrame(2)
-		for range 3 { // the elements of a repetition: one storage, each counted until the call ends
+		for range 3 { // the elements of a repetition: one storage, counted once
 			p.FreeFrame(p.NewFrame(1))
 		}
 		p.NewFrame(9) // a line of an Operators Rule, which nothing ends before the call
@@ -86,7 +87,7 @@ func TestTypedFramesCountAtTheirPeak(t *testing.T) {
 		}
 		p.RewindFrames(m)
 	}
-	want := 6*frame + (2+3+9+1)*anyBytes
+	want := 3*frame + (2+9+1)*anyBytes
 	for i := range 3 {
 		call()
 		if got := p.cframes.bytes(); got != want {
