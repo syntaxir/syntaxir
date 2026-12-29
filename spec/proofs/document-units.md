@@ -36,7 +36,9 @@ key they count as one rule here.
 A call is **independent** if its full evaluation reads no result of a growth that was open when the
 call began. A call of a rule on no left-recursion cycle is independent, and so is a call at a
 position where no rule of its cycle grows. Two evaluations of one key take the same steps until one
-of them reads the result of a growth open at its start, so if one of them is independent, both are.
+of them reads the result of a growth open at its start. So two independent evaluations of one key
+take the same steps, and an evaluation is independent if another one of its key is and no leader
+that this one calls at the start position grows there.
 
 A rule is **transient** if an ordinary parse does not memoize it. A **site** is a run site, a
 skip-run site or a scan site.
@@ -271,11 +273,12 @@ The same holds of a step. A result of a transient rule can be kept too, which on
 *$S$ evaluates every frame that $P$ evaluates.* The induction of Lemma 3 goes on as before where the
 call is independent: an entry holds an independent result, so an evaluation of the same key stored
 it. Let the call $c$ be rooted at $\iota$, where $S$ evaluates $\iota$ and makes $c$. No entry
-answers $c$, since then an evaluation of its key would be independent. If a kept result answers it,
-that result was kept by (R3) under the same sequence, which contains the growth of $\iota$ with its
-key. So it was made inside an evaluation of that key. This one took the same steps as $\iota$ and is
-independent too, and the result read equal growing results. So $S$ evaluated the extended key of $c$
-there. For a step the argument is the same.
+answers $c$: an entry answers a call in a growth only if the evaluation that stored it calls no
+leader that grows there, and $c$ calls one. If a kept result answers it, that result was kept by
+(R3) under the same sequence, which contains the growth of $\iota$ with its key. So it was made
+inside an evaluation of that key. The growths open at its start are those at $\iota$, so it took the
+same steps and is independent too, and the result read equal growing results. So $S$ evaluated the
+extended key of $c$ there. For a step the argument is the same.
 
 The element of a site calls no rule of a cycle ([Run Sites](../runtime/parsing.md#run-sites),
 [Skip Runs](../runtime/parsing.md#skip-runs)), and scan sites call no rule. So Lemmas 4 and 5 hold
@@ -312,3 +315,180 @@ for the entries. This is not proved, and no grammar is known on which $P$ counts
 Outside such walks each entry that $P$ takes is one that $S$ takes in the evaluation that stores the
 result, by Lemma 2, or falls under (R6).
 
+## Without One of the Rules
+
+The grammars below are traced by hand, not measured. `T` is one string literal of $W$ characters,
+and a text of segments has 100 equal ones. In the *second round* the text begins with `B` in each
+segment; it is parsed, each `B` is replaced by `A` in an edit of its own, it is parsed, each `A` is
+replaced by `B`, and it is parsed again. That last parse is $P$. An entry that the parse in between
+found lags by 100 edits and answers. One that no call reached there lags by 200, more than the 128
+of the rule on lag ([Reuse](../runtime/documents.md#reuse)), and is absent.
+
+### Without (R1): Twice
+
+*Let no rule that $t$ reaches be on a left-recursion cycle, and let $S$ and $P$ walk no site. Under
+(R7) and without (R1), $U_P \le 2\,U_S$.*
+
+*Proof.* Lemmas 2 and 3 use (R1) nowhere, and without sites (R8) only says which of two keys a call
+has, so let a twin have a key of its own in both parses. An entry fails to answer a call of its key
+only where it was made inside a lookahead and the call is outside. The evaluation of that call
+stores an entry that answers every later one. So $P$ evaluates a key at most twice, and
+$U_P \le \sum 2 X(x)$ over the keys that it evaluates, which is at most $2\,U_S$. $\square$
+
+The factor 2 is approached on segments `B.T;` in the second round:
+
+```text
+@start
+rule main = s* $$
+rule s = "A" "." o ";" / "B" "." (o "!" / &k k ";")
+rule o = k
+rule k = T e
+rule e = "q"?
+```
+
+The entry of `o` answers and that of `k` is absent. $S$ evaluates `k` once in a segment, within `o`,
+and $P$ twice, inside the lookahead and after it. With sites the proof stops at Lemma 4 (a), since
+the walks inside and outside lookaheads keep records apart; no bound is shown.
+
+### Without (R2): One More for Each Leader
+
+*Let a rule be on a cycle with $m$ pairs of a leader and a binding level. With the entries that
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) describes, which record the
+growths open at their call, $P$ evaluates one of its keys by independent calls at most $m + 1$ times
+under (R1), and at most $m + 2$ times without it.*
+
+*Proof.* A lookup that finds an entry of the key and does not take it has a growth in its context
+that the entry does not record, or is outside a lookahead while the entry was made inside one. The
+entry that the store then keeps records the growths of both and answers in both states if one of
+them does. So the number of growths that the entry records, plus 1 if it was made outside a
+lookahead, grows with each evaluation after the first. The number is between 0 and $m$, and the
+second term is always 1 under (R1). $\square$
+
+$S$ can evaluate the key once where $P$ needs all of them, when its first call lies in all $m$
+growths. The [example of nested growths](documents.md#example-nested-growths) has $m = 2$ and gives
+the ratio 3, and 4 without (R1). A cycle with more leaders gives more, so no constant bounds the
+ratio.
+
+### Without (R3): Order of the Growths
+
+Let both parses keep results under the set of the open growths. Take segments `B.T;` in the second
+round:
+
+```text
+@start
+rule main = s* $$
+rule s = "A" "." (o "!" / T ";") / "B" "." (o "!" / g "!" / h "!" / T ";")
+rule o = g "1" / h "2"
+rule g = x "3"
+rule h = x "4"
+rule x = g "5" / h "6" / T / o "7"
+```
+
+The leaders are `o`, `g` and `h`, and every growth fails at its first step. The entry of `o`
+answers, those of `g` and `h` are absent. These are the scans of `T` in one segment, by the growths
+open where `x` scans it:
+
+| Growths open at `x` | $S$ | $P$ |
+|:--|:--|:--|
+| `o`, `g` | 1 | hidden by the entry of `o` |
+| `o`, `g`, `h` | 1 | hidden |
+| `o`, `h` | 1 | hidden |
+| `o`, `h`, `g` | 0, the result kept for the same set | hidden |
+| `g`, and `g`, `h` | 0, the entry of `g` | 2 |
+| `h`, and `h`, `g` | 0, the entry of `h` | 2 |
+| `T ";"` in `s` | 1 | 1 |
+| Sum | 4 | 5 |
+
+So the ratio tends to $5/4$. The failing step is that $S$ evaluates every extended key. Under (R3)
+$S$ scans `T` once more, for `o`, `h`, `g`. No largest ratio is known.
+
+### Without (R4): No Bound
+
+If a Document parse took two equal growing results with different examined ranges as different, a
+first parse would already count more. On `T;` followed by $n$ letters `a`:
+
+```text
+@start
+rule main = l $$
+rule l = &m l "a" / &m T ";"
+rule m = m "c" / !(l "!") d
+rule d = m "d" / T ";"
+```
+
+Each step of `l` tests `!(l "!")` one position further on, so `m` has an equal result in each step
+and another range. $S$ takes the kept step of `m`, and $P$ evaluates `d` on the new result and scans
+`T` again: about $n W$ units against a constant times $n + W$. The specification compares by value,
+but finds two results different after 64 pairs of composites. For results that need more, the step
+that $P$ evaluates a frame at most once fails; no grammar is known on which $P$ then counts more.
+
+### Without (R5): No Record Where $P$ Needs One
+
+Lemma 4 (a) needs that $P$ evaluates an element once. With sites that are cold at first, or with
+lookups only after the minimum of a walk, the walks that heat a site or that record its positions
+can lie in calls that $P$ answers from entries, and then $P$ evaluates elements that $S$ takes.
+Lemma 4 (a) and (1) also need the exact form of a take: if a take counted $K$ where the rest counts
+less, $P$ would count more by taking a record where $S$ evaluates.
+
+### Without (R6)
+
+The theorems leave out these entries. If a store of a transient rule counted the errors that it
+takes, $P$ would count entries at calls where $S$ stores nothing.
+
+### Without (R7): No Bound
+
+Let a call of a threshold rule count its key once its start is marked by a long evaluation of
+another rule. The marks depend on the order of the calls. Schematically, with `v` a long string and
+`w` a short one:
+
+```text
+rule main = h:[a-z]+ ";" {v := text($h)} {w := "k"} (r "!" / &((&u .)*) q ".")
+rule r = q
+rule q = (t .)*
+rule t = "c"* {v != ""}
+rule u = [x]* {w == "k"}
+```
+
+On $n$ letters `x`, the evaluations of `t` are short and those of `u` long at nearly every start.
+$S$ evaluates `q` within `r`, before `u` marks a start, so its calls of `t` count no key. If the
+entry of `r` answers and that of `q` is absent, $P$ evaluates `u` first, and each call of `t` then
+counts the length of `v`: about $n \lvert v \rvert$ units more, against a constant times
+$n + \lvert v \rvert$ in all.
+
+### Without (R8): Records With Values
+
+This is the exception in the records of run sites. A walk without values takes a record that a walk
+with values made, and a walk with values takes none that a walk without them made. So $S$ can answer
+the first kind from the second, and never evaluate the twins that the element calls, while $P$ meets
+the two kinds in the other order. Take segments of `B.`, $n$ times `T`, and `;`, in the second
+round:
+
+```text
+@start
+rule main = s* $$
+rule s = "A" "." o ";" / "B" "." (o "!" / v / e e r) ";"
+rule o = r "!" / e r "!" / e e r
+rule v = e e r "?" => 1
+rule r = e*
+rule e = T c
+rule c = "q"?
+```
+
+The rule `v` has an action that reads no capture, so it calls the twins of `e` and `r`. The entry of
+`o` answers in $P$, and those of `r` and `e` are absent. In a segment after the site `e*` of `r` is
+hot:
+
+| Walk of `e*`, or call of `e` | $S$ | $P$ |
+|:--|:--|:--|
+| in `r`, from the first `T` | evaluates `e` $n$ times, marks the positions | hidden by the entry of `o` |
+| in `e r`, from the second | records, `e` answered | hidden |
+| in `e e r`, from the third | takes the record | hidden |
+| in `v`, the twins of `e` before the walk | evaluated 2 times | evaluated 2 times |
+| in `v`, from the third, without values | takes the record with values | evaluates the twin of `e` $n - 2$ times |
+| in `e e r` of `s`, with values | answered | evaluates `e` $n$ times |
+
+So $S$ scans `T` $n + 2$ times and $P$ $2n$ times. With $n = 17$ the walk in `v` has 15 iterations,
+too few for a run record of the Document, and the ratio tends to $34/19$ as $W$ grows. The step that
+fails is in Lemma 3: the walk of $S$ that made the record evaluated the rules and not their twins.
+Without (R8) the theorems still hold if no run site is reached both by a walk with values and by one
+without. Then each site keeps records of one kind, and a rule and its twin are two rules with keys
+of their own. No upper bound is shown for the other grammars.
