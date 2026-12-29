@@ -2944,7 +2944,7 @@ const noKey: WalkKey = { vals: null, h: 0 };
 
 // skipRecordBytes returns the storage of a record with its map entry, for the memory limit. (A
 // function: the bundle may define mapEntryBytes after this module's constants.)
-function skipRecordBytes(): number { return objectBytes(12) + mapEntryBytes; }
+function skipRecordBytes(): number { return objectBytes(15) + mapEntryBytes; }
 
 // SkipSlots holds the slots of a site: a bit for each position from base on in the 32-bit words
 // marks, set when the slot is not fresh, and the records of the recorded slots by the hash of the
@@ -4679,16 +4679,17 @@ export class Parser {
     return this.skips[this.skipN - 1]!;
   }
 
-  // skipHeld returns the bytes that the walks in progress hold: a slot for each walk, visit and value,
-  // and the record of each visit.
+  // skipHeld returns the bytes that the walks in progress hold: a slot for each walk, visit, value and
+  // iteration of a Document walk, and the record of each visit. (skipStart and skipSegmentElem count
+  // the iterations themselves.)
   skipHeld(): number {
     let slots = this.skips.length;
     let visits = 0;
     for (const w of this.skips) {
-      slots += w.visits.length + w.vals.length;
+      slots += w.visits.length + w.vals.length + w.starts.length;
       visits += w.visits.length;
     }
-    return 8 * slots + visits * objectBytes(9);
+    return 8 * slots + visits * objectBytes(14);
   }
 
   // runHot reports whether the walks of the run site keep records. A walk of a site that is not hot
@@ -4743,7 +4744,7 @@ export class Parser {
 
   walkBegin(site: number, build: boolean, key: RunKey | null): void {
     if (this.skipN === this.skips.length) {
-      this.alloc(objectBytes(21));
+      this.alloc(objectBytes(27));
       this.skips.push(new SkipWalk());
     }
     this.skipN++;
