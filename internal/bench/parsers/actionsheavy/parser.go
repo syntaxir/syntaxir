@@ -321,8 +321,8 @@ func init() {
 		tj4 := 0
 		for ; tj4 < ti3.Len(); tj4++ {
 			c.P.Units++
-			tbs6, tbe6 := c.P.ActionEnterView(c, &ti3, tj4)
-			tp7 := c.P.ActionViewAt(&ti3, tj4, false)
+			tbs6, tbe6 := c.P.ActionEnterView(c, ti3, tj4)
+			tp7 := rt.UnboxNode(ti3.At(tj4))
 			tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp7), "$s", "s")
 			if tf8 != nil {
 				return nil, tf8
@@ -353,7 +353,7 @@ func init() {
 		for ; tj17 < ti15.Len(); tj17++ {
 			c.P.Units++
 			tp19 := ta16
-			tp20 := c.P.ActionViewAt(&ti15, tj17, false)
+			tp20 := rt.UnboxNode(ti15.At(tj17))
 			tv21, tf21 := c.P.ActionBinary(rt.OpAdd, rt.UnboxValue(tp19), rt.UnboxValue(tp20))
 			if tf21 != nil {
 				return nil, tf21
@@ -369,8 +369,8 @@ func init() {
 		tj25 := 0
 		for ; tj25 < ti24.Len(); tj25++ {
 			c.P.Units++
-			tbs27, tbe27 := c.P.ActionEnterView(c, &ti24, tj25)
-			tp28 := c.P.ActionViewAt(&ti24, tj25, false)
+			tbs27, tbe27 := c.P.ActionEnterView(c, ti24, tj25)
+			tp28 := rt.UnboxNode(ti24.At(tj25))
 			tv29, tf29 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp28), "$s", "s")
 			if tf29 != nil {
 				return nil, tf29
@@ -400,8 +400,8 @@ func init() {
 		tj38 := 0
 		for ; tj38 < ti37.Len(); tj38++ {
 			c.P.Units++
-			tbs40, tbe40 := c.P.ActionEnterView(c, &ti37, tj38)
-			tp41 := c.P.ActionViewAt(&ti37, tj38, false)
+			tbs40, tbe40 := c.P.ActionEnterView(c, ti37, tj38)
+			tp41 := rt.UnboxNode(ti37.At(tj38))
 			tv42, tf42 := c.P.ActionBinary(rt.OpGt, rt.UnboxValue(tp41), any(3))
 			if tf42 != nil {
 				return nil, tf42
@@ -412,7 +412,7 @@ func init() {
 				return nil, tf44
 			}
 			if tb44 {
-				c.P.ActionKeepView(&ti37, tj38)
+				c.P.KidStack = append(c.P.KidStack, ti37.At(tj38))
 			}
 			c.ActionSetSpan(tbs40, tbe40)
 		}
@@ -430,8 +430,8 @@ func init() {
 		tj50 := 0
 		for ; tj50 < ti49.Len(); tj50++ {
 			c.P.Units++
-			tbs52, tbe52 := c.P.ActionEnterView(c, &ti49, tj50)
-			tp53 := c.P.ActionViewAt(&ti49, tj50, false)
+			tbs52, tbe52 := c.P.ActionEnterView(c, ti49, tj50)
+			tp53 := rt.UnboxNode(ti49.At(tj50))
 			tv54, tf54 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp53), "$s", "s")
 			if tf54 != nil {
 				return nil, tf54
@@ -458,7 +458,7 @@ func init() {
 		for ; tj62 < ti60.Len(); tj62++ {
 			c.P.Units++
 			tp64 := ta61
-			tp65 := c.P.ActionViewAt(&ti60, tj62, false)
+			tp65 := rt.UnboxNode(ti60.At(tj62))
 			tv66, tf66 := c.P.ActionBinary(rt.OpAdd, rt.UnboxValue(tp64), rt.UnboxValue(tp65))
 			if tf66 != nil {
 				return nil, tf66
@@ -474,8 +474,8 @@ func init() {
 		tj70 := 0
 		for ; tj70 < ti69.Len(); tj70++ {
 			c.P.Units++
-			tbs72, tbe72 := c.P.ActionEnterView(c, &ti69, tj70)
-			tp73 := c.P.ActionViewAt(&ti69, tj70, false)
+			tbs72, tbe72 := c.P.ActionEnterView(c, ti69, tj70)
+			tp73 := rt.UnboxNode(ti69.At(tj70))
 			tv74, tf74 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp73), "$s", "s")
 			if tf74 != nil {
 				return nil, tf74
@@ -506,7 +506,7 @@ func init() {
 		for ; tj83 < ti81.Len(); tj83++ {
 			c.P.Units++
 			tp85 := ta82
-			tp86 := c.P.ActionViewAt(&ti81, tj83, false)
+			tp86 := rt.UnboxNode(ti81.At(tj83))
 			tv87, tf87 := c.P.ActionBinary(rt.OpAdd, rt.UnboxValue(tp85), rt.UnboxValue(tp86))
 			if tf87 != nil {
 				return nil, tf87
@@ -1055,8 +1055,8 @@ func i1(p *rt.TParser) (any, bool) {
 			tj4 := 0
 			for ; tj4 < ti3.Len(); tj4++ {
 				c.P.Units++
-				tbs6, tbe6 := c.P.ActionEnterView(c, &ti3, tj4)
-				tp7 := c.P.ActionViewAt(&ti3, tj4, false)
+				tbs6, tbe6 := c.P.ActionEnterView(c, ti3, tj4)
+				tp7 := (ti3.At(tj4))
 				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp7), "$s", "s")
 				if tf8 != nil {
 					c.ActionRaise(tf8)
@@ -1087,7 +1087,7 @@ func i1(p *rt.TParser) (any, bool) {
 			for ; tj17 < ti15.Len(); tj17++ {
 				c.P.Units++
 				tp19 := ta16
-				tp20 := c.P.ActionViewAt(&ti15, tj17, false)
+				tp20 := (ti15.At(tj17))
 				tv21, tf21 := c.P.ActionBinary(rt.OpAdd, (tp19), (tp20))
 				if tf21 != nil {
 					c.ActionRaise(tf21)
@@ -1103,8 +1103,8 @@ func i1(p *rt.TParser) (any, bool) {
 			tj25 := 0
 			for ; tj25 < ti24.Len(); tj25++ {
 				c.P.Units++
-				tbs27, tbe27 := c.P.ActionEnterView(c, &ti24, tj25)
-				tp28 := c.P.ActionViewAt(&ti24, tj25, false)
+				tbs27, tbe27 := c.P.ActionEnterView(c, ti24, tj25)
+				tp28 := (ti24.At(tj25))
 				tv29, tf29 := c.P.ActionMember(c, rt.MemberCapture, (tp28), "$s", "s")
 				if tf29 != nil {
 					c.ActionRaise(tf29)
@@ -1134,8 +1134,8 @@ func i1(p *rt.TParser) (any, bool) {
 			tj38 := 0
 			for ; tj38 < ti37.Len(); tj38++ {
 				c.P.Units++
-				tbs40, tbe40 := c.P.ActionEnterView(c, &ti37, tj38)
-				tp41 := c.P.ActionViewAt(&ti37, tj38, false)
+				tbs40, tbe40 := c.P.ActionEnterView(c, ti37, tj38)
+				tp41 := (ti37.At(tj38))
 				tv42, tf42 := c.P.ActionBinary(rt.OpGt, (tp41), any(3))
 				if tf42 != nil {
 					c.ActionRaise(tf42)
@@ -1146,7 +1146,7 @@ func i1(p *rt.TParser) (any, bool) {
 					c.ActionRaise(tf44)
 				}
 				if tb44 {
-					c.P.ActionKeepView(&ti37, tj38)
+					c.P.KidStack = append(c.P.KidStack, ti37.At(tj38))
 				}
 				c.ActionSetSpan(tbs40, tbe40)
 			}
@@ -1164,8 +1164,8 @@ func i1(p *rt.TParser) (any, bool) {
 			tj50 := 0
 			for ; tj50 < ti49.Len(); tj50++ {
 				c.P.Units++
-				tbs52, tbe52 := c.P.ActionEnterView(c, &ti49, tj50)
-				tp53 := c.P.ActionViewAt(&ti49, tj50, false)
+				tbs52, tbe52 := c.P.ActionEnterView(c, ti49, tj50)
+				tp53 := (ti49.At(tj50))
 				tv54, tf54 := c.P.ActionMember(c, rt.MemberCapture, (tp53), "$s", "s")
 				if tf54 != nil {
 					c.ActionRaise(tf54)
@@ -1192,7 +1192,7 @@ func i1(p *rt.TParser) (any, bool) {
 			for ; tj62 < ti60.Len(); tj62++ {
 				c.P.Units++
 				tp64 := ta61
-				tp65 := c.P.ActionViewAt(&ti60, tj62, false)
+				tp65 := (ti60.At(tj62))
 				tv66, tf66 := c.P.ActionBinary(rt.OpAdd, (tp64), (tp65))
 				if tf66 != nil {
 					c.ActionRaise(tf66)
@@ -1208,8 +1208,8 @@ func i1(p *rt.TParser) (any, bool) {
 			tj70 := 0
 			for ; tj70 < ti69.Len(); tj70++ {
 				c.P.Units++
-				tbs72, tbe72 := c.P.ActionEnterView(c, &ti69, tj70)
-				tp73 := c.P.ActionViewAt(&ti69, tj70, false)
+				tbs72, tbe72 := c.P.ActionEnterView(c, ti69, tj70)
+				tp73 := (ti69.At(tj70))
 				tv74, tf74 := c.P.ActionMember(c, rt.MemberCapture, (tp73), "$s", "s")
 				if tf74 != nil {
 					c.ActionRaise(tf74)
@@ -1240,7 +1240,7 @@ func i1(p *rt.TParser) (any, bool) {
 			for ; tj83 < ti81.Len(); tj83++ {
 				c.P.Units++
 				tp85 := ta82
-				tp86 := c.P.ActionViewAt(&ti81, tj83, false)
+				tp86 := (ti81.At(tj83))
 				tv87, tf87 := c.P.ActionBinary(rt.OpAdd, (tp85), (tp86))
 				if tf87 != nil {
 					c.ActionRaise(tf87)

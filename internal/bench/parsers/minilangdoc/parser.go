@@ -257,7 +257,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListViewLogical(&ti1))
+		tv2 := any(c.NewListViewLogical(ti1))
 		return tv2, nil
 	}
 	rules[2].Body = e6

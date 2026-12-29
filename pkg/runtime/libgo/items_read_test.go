@@ -48,7 +48,7 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 		}
 		out := make([]any, s.Len())
 		for i := s.Len() - 1; i >= 0; i-- {
-			out[i] = p.ActionViewAt(&s, i, false)
+			out[i] = s.At(i)
 		}
 		return out
 	}
@@ -94,7 +94,7 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 	if f != nil {
 		t.Fatalf("ActionItemsView: %v", f)
 	}
-	want("map in place", c.NewListView(&view).(*TSeq).Kids)
+	want("map in place", c.NewListView(view).(*TSeq).Kids)
 	if count != 0 {
 		t.Fatalf("the readers copied %d children, want 0", count)
 	}
@@ -178,7 +178,7 @@ func TestItemsReadChunkedInPlace(t *testing.T) {
 		{"forward", func() int {
 			k := 0
 			for i := range items.Len() {
-				if p.viewElem(&items, i) == elems[i] {
+				if items.At(i) == elems[i] {
 					k++
 				}
 			}
@@ -187,7 +187,7 @@ func TestItemsReadChunkedInPlace(t *testing.T) {
 		{"backward", func() int {
 			k := 0
 			for i := items.Len() - 1; i >= 0; i-- {
-				if p.viewElem(&items, i) == elems[i] {
+				if items.At(i) == elems[i] {
 					k++
 				}
 			}
@@ -205,5 +205,64 @@ func TestItemsReadChunkedInPlace(t *testing.T) {
 	}
 	if allocs := testing.AllocsPerRun(20, func() { _ = D(list).MaterializeElemsAt(0, p.shift) }); allocs == 0 {
 		t.Fatal("the copy of the chunked list allocates nothing: the measure cannot see a copy")
+	}
+}
+
+// TestEnterViewAgrees is the proof that ActionEnterView does what ActionEnter does: over every kind of element of a list
+// held as a slice, and over a shared list, both return the build range before the lambda and leave the same range for
+// its body, whether or not the context has a build range of its own.
+func TestEnterViewAgrees(t *testing.T) {
+	p := &TParser{Parser: &Parser{g: &grammar{}}}
+	elems := []any{p.NewMatch(3, 5, "ab", true), p.NewNode(TypeListValue, 7, 11, nil), 42, "s", true, nil, 1.5}
+	q := &Parser{g: &grammar{}}
+	var stored []*valueimpl.Node
+	for i := range int32(4) {
+		stored = append(stored, shiftLeaf(i, "x"))
+	}
+	stored = append(stored, q.NewBox(7, 1, 2))
+	d := &Data{Start: 0, End: 5}
+	d.SetKind(valueimpl.ListKind)
+	d.SetChunked(valueimpl.NewChunked(stored))
+	type span [4]int
+	for _, built := range []bool{false, true} {
+		typed := func(enter func(c *TActCtx) (int, int)) span {
+			c := &TActCtx{P: p, Start: 20, End: 30}
+			if built {
+				c.setSpan(21, 22)
+			}
+			rs, re := enter(c)
+			s, e := c.span()
+			return span{rs, re, s, e}
+		}
+		shared := &TRun{TSeq: TSeq{Typ: "list"}, list: valueimpl.NewChunked(elems)}
+		for i := range elems {
+			want := typed(func(c *TActCtx) (int, int) { return p.ActionEnter(c, elems, i) })
+			for name, v := range map[string]TActionView{"slice": {flat: elems}, "shared": shared.view()} {
+				if got := typed(func(c *TActCtx) (int, int) { return p.ActionEnterView(c, v, i) }); got != want {
+					t.Errorf("typed, %s, built %v, element %d (%T): %v, want %v", name, built, i, elems[i], got, want)
+				}
+			}
+		}
+		untyped := func(enter func(c *ActCtx) (int, int)) span {
+			c := &ActCtx{P: q, start: 20, end: 30, conv: true}
+			if built {
+				c.setSpan(21, 22)
+			}
+			rs, re := enter(c)
+			s, e := c.span()
+			return span{rs, re, s, e}
+		}
+		view, f := q.ActionItemsView("map", nodeOfData(d))
+		if f != nil || view.list == nil {
+			t.Fatalf("ActionItemsView of a chunked list is not read in place: %v", f)
+		}
+		for i := range stored {
+			want := untyped(func(c *ActCtx) (int, int) { return q.ActionEnter(c, stored, i) })
+			for name, v := range map[string]ActionView{"slice": {flat: stored}, "shared": view} {
+				if got := untyped(func(c *ActCtx) (int, int) { return q.ActionEnterView(c, v, i) }); got != want {
+					t.Errorf("untyped, %s, built %v, element %d: %v, want %v", name, built, i, got, want)
+				}
+			}
+		}
 	}
 }

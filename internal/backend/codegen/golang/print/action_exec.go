@@ -2,7 +2,6 @@ package print
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -80,8 +79,8 @@ func (g *Generator) siteBody(m *code.Module, f *code.Func, s *check.Scope, local
 func (g *Generator) viewsItems() bool { return len(g.Exec.IR.M.RunLists) != 0 }
 
 // viewExports are the functions of ActionExports over the elements of a list for a loop that reads them in place
-// (viewsItems).
-var viewExports = map[string]string{"items": "ActionItemsView", "itemAt": "ActionViewAt", "enter": "ActionEnterView"}
+// (viewsItems). Such a loop reads an element with the method At of the view.
+var viewExports = map[string]string{"items": "ActionItemsView", "enter": "ActionEnterView"}
 
 // leaf returns the expression that reads the capture (or, if variable is set, the variable) name of
 // an action: a local that holds it (a parameter or $lhs, $rhs and $op, which may hold boxes that
@@ -121,17 +120,19 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views
 			return "c.P." + n
 		},
 		Call: func(name string, a []string) (string, bool) {
-			view, ok := viewExports[name]
-			if !ok || !views {
+			if !views {
 				return "", false
 			}
-			// The functions that read an element of a view move the place that it keeps, so they take its address.
-			a = slices.Clone(a)
-			switch name {
-			case "itemAt":
-				a[0] = "&" + a[0]
-			case "enter":
-				a[1] = "&" + a[1]
+			if name == "itemAt" {
+				i := a[1]
+				if a[2] == "true" {
+					i = a[0] + ".Len()-1-" + i
+				}
+				return g.pick("UnboxNode(", "(") + a[0] + ".At(" + i + "))", true
+			}
+			view, ok := viewExports[name]
+			if !ok {
+				return "", false
 			}
 			return "c.P." + view + "(" + strings.Join(a, ", ") + ")", true
 		},
@@ -237,7 +238,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views
 				return g.pick("UnboxValue(", "(") + a[0] + ")"
 			case action.OpActionKeep:
 				if views {
-					return "c.P.ActionKeepView(&" + a[0] + ", " + a[1] + ")"
+					return fmt.Sprintf("c.P.KidStack = append(c.P.KidStack, %s.At(%s))", a[0], a[1])
 				}
 				return fmt.Sprintf("c.P.KidStack = append(c.P.KidStack, %s[%s])", a[0], a[1])
 			case action.OpActionFieldOperand:
@@ -257,7 +258,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views
 			case action.OpActionCopyList:
 				list := "NewList"
 				if views {
-					list, a = "NewListView", []string{"&" + a[0]}
+					list = "NewListView"
 				}
 				return g.pick("any(c."+g.pickLogical(list)+"(", "(c."+g.pickLogical(list)+"(") + a[0] + "))"
 			case action.OpActionStruct:
@@ -316,7 +317,7 @@ func loweredActionNames() []string {
 	for _, n := range viewExports {
 		names = append(names, n)
 	}
-	return append(names, "ActionKeepView")
+	return names
 }
 
 // structKind returns the name of the package variable that holds the kind, with its layout, of the

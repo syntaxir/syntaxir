@@ -1120,7 +1120,7 @@ func (p *TParser) actionPushShared(c *TActCtx, mark int, n TVal) any {
 	p.ListCheck(mark, count)
 	r := treaderOf(n)
 	for j = 0; j < count; j++ {
-		p.KidStack = append(p.KidStack, r.at(j))
+		p.KidStack = append(p.KidStack, r.At(j))
 	}
 	return nil
 }
@@ -1498,7 +1498,7 @@ func (p *TParser) actionElemsShared(t *FieldType, n TVal, count int) bool {
 	r := treaderOf(n)
 	for j = 0; j < count; j++ {
 		p.unitsSized(1)
-		if !p.ActionConforms(t, r.at(j)) {
+		if !p.ActionConforms(t, r.At(j)) {
 			return false
 		}
 	}
@@ -1514,7 +1514,7 @@ func (p *TParser) actionTupleShared(t *FieldType, n TVal, count int) bool {
 	r := treaderOf(n)
 	for j = 0; j < count; j++ {
 		p.unitsSized(1)
-		if !p.ActionConforms(t.Alts[j], r.at(j)) {
+		if !p.ActionConforms(t.Alts[j], r.At(j)) {
 			return false
 		}
 	}

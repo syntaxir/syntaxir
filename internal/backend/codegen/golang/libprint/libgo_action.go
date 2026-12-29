@@ -321,12 +321,12 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		return "readerOf(" + a[0] + ")", true
 	case "reader.at":
 		if typed {
-			return fmt.Sprintf("%s.at(%s)", a[0], a[1]), true
+			return fmt.Sprintf("%s.At(%s)", a[0], a[1]), true
 		}
 		return fmt.Sprintf("UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
 	case "reader.elem":
 		if typed {
-			return fmt.Sprintf("%s.at(%s)", a[0], a[1]), true
+			return fmt.Sprintf("%s.At(%s)", a[0], a[1]), true
 		}
 		return fmt.Sprintf("p.readElem(&%s, %s)", a[0], a[1]), true
 	case "node.heldText":

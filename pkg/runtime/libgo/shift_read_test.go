@@ -245,7 +245,7 @@ func TestValItemsAtDistance(t *testing.T) {
 		}
 		read := make([]*valueimpl.Node, view.Len())
 		for i := len(read) - 1; i >= 0; i-- {
-			read[i] = p.viewElem(&view, i)
+			read[i] = view.At(i)
 		}
 		check(c.name+" by ActionItemsView", read)
 	}
