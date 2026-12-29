@@ -58,10 +58,11 @@ lets go. A Document keeps the first chunks between parses ([Document VM value
 stack](../../optimizations/mechanisms/A100-document-vm-value-stack.md)).
 
 Decoding changes no result: the units, the errors and the expectations of a parse are those of the Flow function, as
-on every backend. The memory count of a parse holds the chunks of the banks it takes into use, as working stacks by
-their capacity ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)); counts depend on the backend. A small
-parse on a VM counts, for each bank its bodies use, the whole slots that fit in 4 KiB (4,080 bytes for a slot of
-24 bytes), up to about 40 KiB for the ten banks, however short its input.
+on every backend. The memory count of a parse holds each bank as a working stack, at the most slots that the running
+bodies had in use in it at once ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)), whatever chunks hold
+them; counts depend on the backend. A bank records its high-water mark where it moves to another chunk or clears one,
+and within a chunk by the extent of the files that it keeps for the clear, so a call that stays in a chunk pays nothing
+for the count.
 
 ## Scope
 

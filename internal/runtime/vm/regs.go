@@ -71,7 +71,17 @@ type bank[T any] struct {
 	chunks [][]T
 	cur    int // the chunk the next file is taken from
 	top    int // the first free slot of the chunk cur
-	high   int // the slots of the chunk cur from top below high may hold values (clearInactive)
+	// high is the most slots of the chunk cur in use at once since the bank moved to it or cleared it
+	// (clearInactive), so that a push records the high-water mark of the bank without counting its slots.
+	high int
+	// dirty is the end of the slots of the chunk cur that may hold the values of files that high does not
+	// know: those of the time before the bank moved to it.
+	dirty int
+	// tops are the slots in use of the chunks before cur, below is their sum, and peak is the most slots
+	// in use at once, but for what below and high have reached since the bank moved to the chunk cur
+	// (peakSlots).
+	tops        []int
+	below, peak int
 }
 
 // bankTop is the top of a bank, which release returns to.
@@ -91,9 +101,17 @@ func (b *bank[T]) push(n int) []T {
 	return f
 }
 
+// peakSlots returns the high-water mark of the bank: the most slots that the files had in use at once
+// since the parse began, whatever chunks hold them. The slots that a file leaves free at the end of a
+// chunk that is too small for the next one are not in use.
+func (b *bank[T]) peakSlots() int { return max(b.peak, b.below+b.high) }
+
 // next moves to a chunk that holds n slots.
 func (b *bank[T]) next(n int) {
+	b.peak = b.peakSlots()
 	if len(b.chunks) > 0 {
+		b.tops = append(b.tops, b.top)
+		b.below += b.top
 		b.cur++
 	}
 	for b.cur < len(b.chunks) && len(b.chunks[b.cur]) < n {
@@ -102,13 +120,18 @@ func (b *bank[T]) next(n int) {
 	if b.cur == len(b.chunks) {
 		b.chunks = append(b.chunks, make([]T, max(n, MinRegChunkBytes/int(unsafe.Sizeof(*new(T))))))
 	}
-	b.top, b.high = 0, len(b.chunks[b.cur]) // a chunk taken again may hold the values of earlier files
+	b.top, b.high, b.dirty = 0, 0, len(b.chunks[b.cur]) // a chunk taken again may hold the values of earlier files
 }
 
 // release returns the bank to the mark m, taken before the files above it were pushed.
 func (b *bank[T]) release(m bankTop) {
 	if int(m.cur) != b.cur {
-		b.high = len(b.chunks[m.cur]) // the files of chunk m.cur above m.top are unknown
+		b.peak = b.peakSlots()
+		for _, n := range b.tops[m.cur:] {
+			b.below -= n
+		}
+		b.tops = b.tops[:m.cur]
+		b.high, b.dirty = int(m.top), len(b.chunks[m.cur]) // the files of chunk m.cur above m.top are unknown
 	}
 	b.cur, b.top = int(m.cur), int(m.top)
 }
@@ -119,8 +142,9 @@ func (b *bank[T]) clearInactive() {
 	if len(b.chunks) == 0 {
 		return
 	}
-	clear(b.chunks[b.cur][b.top:b.high])
-	b.high = b.top
+	clear(b.chunks[b.cur][b.top:max(b.high, b.dirty)])
+	b.peak = b.peakSlots()
+	b.high, b.dirty = b.top, 0
 	clear(b.chunks[b.cur+1:])
 	b.chunks = b.chunks[:b.cur+1]
 }
@@ -134,10 +158,15 @@ func (b *bank[T]) drop() {
 		clear(b.chunks[1:])
 		b.chunks = b.chunks[:1]
 	}
-	b.cur, b.top, b.high = 0, 0, 0
+	*b = bank[T]{chunks: b.chunks, tops: b.tops[:0]}
 }
 
-// bytes returns the bytes the bank holds.
+// peakBytes returns the bytes of the most slots that the files had in use at once (peakSlots).
+func (b *bank[T]) peakBytes() uint64 {
+	return uint64(b.peakSlots()) * uint64(unsafe.Sizeof(*new(T)))
+}
+
+// bytes returns the bytes of the chunks of the bank.
 func (b *bank[T]) bytes() uint64 {
 	var n int
 	for _, c := range b.chunks {
@@ -379,7 +408,14 @@ func (s *regFiles) drop() {
 	s.runs.drop()
 }
 
-// bytes returns the bytes the banks hold.
+// peakBytes returns the bytes of the most slots that the files had in use at once in each bank, a
+// working stack of the memory count.
+func (s *regFiles) peakBytes() uint64 {
+	return s.words.peakBytes() + s.nodes.peakBytes() + s.vals.peakBytes() + s.texts.peakBytes() + s.marks.peakBytes() +
+		s.xmarks.peakBytes() + s.exps.peakBytes() + s.frames.peakBytes() + s.errs.peakBytes() + s.runs.peakBytes()
+}
+
+// bytes returns the bytes of the chunks of the banks.
 func (s *regFiles) bytes() uint64 {
 	return s.words.bytes() + s.nodes.bytes() + s.vals.bytes() + s.texts.bytes() + s.marks.bytes() +
 		s.xmarks.bytes() + s.exps.bytes() + s.frames.bytes() + s.errs.bytes() + s.runs.bytes()

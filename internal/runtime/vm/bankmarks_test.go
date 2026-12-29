@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -107,4 +108,52 @@ func TestBankMarksUnreleased(t *testing.T) {
 		}
 	}()
 	regs.leave(mutant, &mi)
+}
+
+// TestBankPeak checks that a bank of registers counts the most slots that the files had in use at once
+// (spec/runtime/parsing.md#memory-limit), against a stack of the sizes of the files: over random calls
+// and returns that cross chunks, files too large for a chunk, returns of several files at once and
+// clears of the slots above the files in use. The room of the chunks counts nowhere, and neither do the slots that
+// a file leaves free at the end of one. The next parse starts at zero with the chunk it kept.
+func TestBankPeak(t *testing.T) {
+	const chunk = MinRegChunkBytes / 8
+	rng := rand.New(rand.NewPCG(1, 2))
+	var b bank[int]
+	for parse := range 20 {
+		if got := b.peakBytes(); got != 0 {
+			t.Fatalf("parse %d starts at %d bytes", parse, got)
+		}
+		type file struct {
+			mark bankTop
+			n    int
+		}
+		var files []file
+		live, peak := 0, 0
+		for step := range 2000 {
+			switch r := rng.IntN(20); {
+			case r < 11:
+				n := rng.IntN(chunk / 4)
+				if r == 0 {
+					n = chunk + rng.IntN(chunk)
+				}
+				files = append(files, file{b.mark(), n})
+				b.push(n)
+				live += n
+				peak = max(peak, live)
+			case r < 19 && len(files) > 0:
+				to := max(0, len(files)-1-rng.IntN(3))
+				b.release(files[to].mark)
+				for _, f := range files[to:] {
+					live -= f.n
+				}
+				files = files[:to]
+			case r == 19:
+				b.clearInactive()
+			}
+			if got, want := b.peakBytes(), uint64(peak)*8; got != want {
+				t.Fatalf("parse %d, step %d: the bank counts %d bytes, want its peak of %d slots, %d", parse, step, got, peak, want)
+			}
+		}
+		b.drop()
+	}
 }
