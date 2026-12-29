@@ -144,7 +144,11 @@ reports the end of the input only on a read after the last byte, a parse has rea
 `Needed(Examined)` of a call when the call's exit is reported, and when the parse
 returns it has read exactly `Needed(H)`, where `H` is the greater of the start
 call's `Examined` and, when the start call matched and the parse requires the whole
-input, its `End` plus one. A reader that delivers more in one read gives the parse
+input, its `End` plus one. When a recovery pass ran, `H` is the greatest of these
+over the start calls of both passes. In a recovery pass that
+[continues from a checkpoint](streaming.md#recovery-in-a-stream), the `Examined` of
+the start call covers what that pass examines and not what the strict pass examined
+before the checkpoint. A reader that delivers more in one read gives the parse
 input beyond `Needed(H)`, which is the buffering that
 [Streaming](streaming.md#delivery-and-finality) allows. The
 whole-input check belongs to the parse, not to the start call, so the start call's

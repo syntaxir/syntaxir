@@ -353,7 +353,8 @@ entry point, so a stream still delivers the elements of the batch parse of its i
 - **Resume.** When the strict pass fails after the first commit point, the recovery pass continues the start rule
   from the checkpoint with recovery on. If the repetition can take another element, it continues with the next
   iteration. If the repetition ended at the checkpoint, at the maximum of `#repeat(n,m)` or after an empty element,
-  it continues with the suffix after the repetition. When no element matched, the recovery pass starts at the
+  it ends as in any parse: below its minimum it fails, and the recovery pass with it; otherwise the pass continues
+  with the suffix after the repetition. When no element matched, the recovery pass starts at the
   beginning of the input. The resumed pass continues the call of the start rule that the strict pass counted: it
   counts neither that call nor its key again, and neither looks up nor stores its result, in a Document too.
 - **Values.** In a batch parse, the elements before the checkpoint keep their strict values, and their typed values
