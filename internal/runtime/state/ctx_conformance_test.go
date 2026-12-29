@@ -143,6 +143,9 @@ func (m *ctxMachine) testOp(name string, args []any) {
 		r := args[0].(*Rule)
 		p.gamma = append(p.gamma, growRec{key: MemoKey{Rule: r.ID, Pos: p.Pos, Min: int(args[1].(int64))},
 			seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64)), num: growthNumber(r, int(args[1].(int64))), cycle: int32(r.Cycle)})
+		if gp := p.gammaAt(p.Pos, int32(r.Cycle)); gp < len(p.gamma)-1 {
+			p.nestIn(p.Pos, gp)
+		}
 	case ref.CtxReseedOp:
 		g := &p.gamma[len(p.gamma)-1]
 		pos := p.Pos
@@ -322,7 +325,7 @@ func TestEngineCtxConformanceDetectsBrokenEngine(t *testing.T) {
 		name string
 		kind int
 	}{{"ignore seeds", CtxIgnoreSeeds}, {"ignore observations", CtxIgnoreObs}, {"ignore called sets", CtxIgnoreCalled},
-		{"one identity for wide present sets", CtxConstWide}, {"narrow present sets", CtxNarrowPresent},
+		{"a sequence of growths named by its last one", CtxNestAlone}, {"narrow present sets", CtxNarrowPresent},
 		{"a lookup replays no dependencies", CtxNoReplayLookup},
 		{"a lookup adds only what its own evaluation called", CtxStaleCalled},
 		{"equal steps share an identity without being compared", CtxNoCanonical},

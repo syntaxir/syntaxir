@@ -24,7 +24,7 @@ func (p *Parser) growMemoStep(g *growth) *ctxRes {
 			}
 			p.calls.set |= j.called
 			if !p.ctxMut(ctxMutNoJumpReplayDeps) {
-				p.replayDeps(g.start, g.gp, g.present, j.deps)
+				p.replayDeps(g.start, g.gp, j.deps)
 			}
 			if !p.ctxMut(ctxMutNoJumpMergeExp) {
 				p.MergeExpected(j.far, j.exp)
@@ -35,9 +35,7 @@ func (p *Parser) growMemoStep(g *growth) *ctxRes {
 			p.setSeed(g, j.end, j.id)
 			continue
 		}
-		k := g.growKey()
-		h := ctxHeadKey{kind: ctxStep, id: k.rule, min: k.min, ms: k.ms, present: g.present}
-		s := p.ctxFind(g.start, g.gp, h, nil)
+		s := p.ctxFind(g.start, g.gp, ctxHeadKey{kind: ctxStep, nest: p.nest()}, nil)
 		if s == nil || !p.reusable(s.silent) {
 			return nil
 		}
@@ -46,7 +44,7 @@ func (p *Parser) growMemoStep(g *growth) *ctxRes {
 		}
 		p.calls.set |= s.called
 		if !p.ctxMut(ctxMutNoStepReplayDeps) {
-			p.replayDeps(g.start, g.gp, g.present, s.deps)
+			p.replayDeps(g.start, g.gp, s.deps)
 		}
 		if !p.ctxMut(ctxMutNoStepMergeExp) {
 			p.MergeExpected(s.far, s.exp)
@@ -74,8 +72,8 @@ func (p *Parser) growIsolate(g *growth) {
 }
 
 // growStepEnd ends the evaluation of a step of a growth in a context that growIsolate began, restoring
-// the called set, the examined range and the expectations around it, and returns the dependencies that the step
-// recorded and what else it recorded (its deps are left to growKeep).
+// the called set, the examined range and the expectations around it, and returns the dependencies
+// that the step recorded and what else it recorded (its deps are left to growKeep).
 func (p *Parser) growStepEnd(g *growth) ([]dep, runStep) {
 	id := p.gamma[g.gi].id
 	_, ds := p.popFrame()
@@ -93,11 +91,9 @@ func (p *Parser) growStepEnd(g *growth) ([]dep, runStep) {
 // record st that it returned, in the table of the context, and returns the result that stands for it
 // (canonicalSeed). It holds the step until growAdoptStep adopts it.
 func (p *Parser) growKeep(g *growth, res *ctxRes, ds []dep, st runStep) *ctxRes {
-	k := g.growKey()
-	res, rid := p.canonicalSeed(g.start, g.gp, k, res)
+	res, rid := p.canonicalSeed(g.start, g.gp, res)
 	sd, _ := p.stored(ds)
-	h := ctxHeadKey{kind: ctxStep, id: k.rule, min: k.min, ms: k.ms, present: g.present}
-	p.ctxStore(g.start, g.gp, h, sd, &ctxSlot{e: res, id: rid, far: st.far, exp: st.exp, examined: st.examined, from: st.from, silent: st.silent, called: st.called})
+	p.ctxStore(g.start, g.gp, ctxHeadKey{kind: ctxStep, nest: p.nest()}, sd, &ctxSlot{e: res, id: rid, far: st.far, exp: st.exp, examined: st.examined, from: st.from, silent: st.silent, called: st.called})
 	p.mergeDeps(ds)
 	st.deps = sd
 	g.pendID, g.pendStep = rid, st
@@ -173,7 +169,7 @@ func (p *Parser) recordJumps(g *growth) {
 		acc.silent = acc.silent || s.silent
 		acc.called |= s.called
 		acc.deps = mergeSdeps(acc.deps, s.deps)
-		k := jumpKey{g: g.growKey(), present: g.present, seed: s.seed}
+		k := jumpKey{nest: p.gamma[g.gi].nest, seed: s.seed}
 		if !p.jumpShadowed(t.jumps[k], &acc) {
 			t.jumps[k] = append(t.jumps[k], acc)
 			t.bytes += jumpBytes + uint64(len(acc.deps))*sdepBytes + uint64(len(acc.exp))*expIDBytes
@@ -211,7 +207,7 @@ func (p *Parser) findJump(g *growth, id uint64) *jumpRec {
 		return nil
 	}
 	p.spendMemo()
-	js := t.jumps[jumpKey{g: g.growKey(), present: g.present, seed: id}]
+	js := t.jumps[jumpKey{nest: p.gamma[g.gi].nest, seed: id}]
 next:
 	for i := range js {
 		j := &js[i]
@@ -226,7 +222,7 @@ next:
 			if d.kind != depObs || p.ctxMut(ctxMutIgnoreObs) {
 				continue
 			}
-			if v, free := p.obsFree(g.start, g.gp, g.present, d.site, g.growKey()); v != d.val || !free && !p.ctxMut(ctxMutJumpAnySeed) {
+			if v, free := p.obsFree(g.start, g.gp, d.site, g.growKey()); v != d.val || !free && !p.ctxMut(ctxMutJumpAnySeed) {
 				continue next
 			}
 		}

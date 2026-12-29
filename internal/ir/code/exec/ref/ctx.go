@@ -26,13 +26,12 @@ type CtxRule struct {
 
 // CtxGrowthBits is the number of growths of a cycle that have a bit in a word of bits of present and
 // called sets, the same on every backend: those whose number (growthNumber) is below it. A context with
-// another growth has as its present set an identity that names the set of its growths
-// (presentWide): a memo entry holds a word of bits, so no entry answers a call in such a context and
-// every result there goes to the table of the context. A binding gives the same growths a bit.
+// another growth has the present set presentWide, which names none of its growths: a memo entry holds a
+// word of bits, so no entry answers a call in such a context and every result there goes to the
+// table of the context. A binding gives the same growths a bit.
 const CtxGrowthBits = 31
 
-// presentWide tags the present set of a context with a growth that has no bit: no word of bits has
-// it.
+// presentWide is the present set of a context with a growth that has no bit: no word of bits has it.
 const presentWide uint64 = 1 << CtxGrowthBits
 
 // The values of ctx.pop.
@@ -129,6 +128,9 @@ type growthRec struct {
 	id         uint64
 	// serial tells the growths apart, so that a Grow handle names only the growth it began.
 	serial uint64
+	// nest is the identity of the sequence of growths that the growth ends in the table of its context
+	// (ctxModel.nestIn), 0 for the first growth.
+	nest int64
 }
 
 // GrowState is the model's Grow handle: the growth that grow.begin began, at index gi of the growths
@@ -137,8 +139,6 @@ type GrowState struct {
 	gi, gp int
 	start  int64
 	serial uint64
-	// present is the present set of the context of a growth in one.
-	present uint64
 	// evaluating is set while a step is between grow.isolate and grow.keepStep, with the number of
 	// frames after the step's frame began and the isolation of its expectations; missed is set when the
 	// last grow.memoStep found no step.
@@ -168,7 +168,7 @@ type ctxHead struct {
 	look    bool
 	step    bool
 	id, min int64
-	present uint64
+	nest    int64
 }
 
 // ctxSlot is a result of a head under the values of the dependencies of its set: the result of a call
@@ -197,6 +197,16 @@ type ctxTable struct {
 	// canon holds the results of the steps of the growths in the table by growth, end and success,
 	// with the identity that equal results share (grow.go).
 	canon map[canonKey]canonRec
+	// nests holds the identities of the sequences of growths of the contexts of the table, from 1:
+	// the first growth alone has 0.
+	nests map[nestKey]int64
+}
+
+// nestKey is a sequence of growths, from the first one of a context inwards: the identity of all
+// but the last one, and the last one.
+type nestKey struct {
+	outer int64
+	key   growKey
 }
 
 type lookRec struct {
@@ -219,11 +229,8 @@ type ctxModel struct {
 	calls callSet
 	open  []*CtxState
 	guard []int64
-	// wide holds the identities of the present sets with a growth that has no bit, by their growths,
-	// while a growth is in progress.
-	wide map[string]uint64
-	// units counts the table, dependency and present-set work of the operation in progress.
-	tableUnits, depUnits, presentUnits int64
+	// tableUnits and depUnits count the table and dependency work of the operation in progress.
+	tableUnits, depUnits int64
 	// keyCost is Model.keyCost: what comparing the key of a result inspects.
 	keyCost func(int64) int64
 	// serials counts the growths begun, seeds the seeds that grow.adopt adopted and the steps of a growth in a context made.
@@ -297,40 +304,40 @@ func (s *ctxModel) gammaFind(gp int, k growKey) int {
 	return -1
 }
 
-// present returns the present set of the context growths[gp:]: the bits of its growths, or, if a
-// growth has no bit, the identity of the set of their numbers, which naming counts in presentUnits:
-// one for each growth, and one when the set gets its identity.
+// nestIn gives the innermost growth, which began at pos in the context of the growths from gp, the
+// identity of the sequence that it ends, which counts one lookup in the table. Results of a context are
+// kept under the sequence of its growths, not under the set of them, so that what a call counts
+// does not depend on an order in which another call grew the same leaders before.
+func (s *ctxModel) nestIn(pos int64, gp int) {
+	n := len(s.growths) - 1
+	k := nestKey{outer: s.growths[n-1].nest, key: s.growths[n].key}
+	t := s.table(pos, gp, true)
+	s.tableUnits++
+	id, ok := t.nests[k]
+	if !ok {
+		if t.nests == nil {
+			t.nests = map[nestKey]int64{}
+		}
+		id = int64(len(t.nests)) + 1
+		t.nests[k] = id
+	}
+	s.growths[n].nest = id
+}
+
+// nest returns the identity of the sequence of growths of the current context.
+func (s *ctxModel) nest() int64 { return s.growths[len(s.growths)-1].nest }
+
+// present returns the present set of the context growths[gp:]: the bits of its growths, or presentWide
+// if a growth has no bit.
 func (s *ctxModel) present(gp int) uint64 {
 	var p uint64
 	for _, g := range s.growths[gp:] {
 		if g.bit == 0 {
-			return s.presentWide(gp)
+			return presentWide
 		}
 		p |= g.bit
 	}
 	return p
-}
-
-func (s *ctxModel) presentWide(gp int) uint64 {
-	var ks []int64
-	for _, g := range s.growths[gp:] {
-		s.presentUnits++
-		if !slices.Contains(ks, g.num) {
-			ks = append(ks, g.num)
-		}
-	}
-	slices.Sort(ks)
-	key := fmt.Sprint(ks)
-	if v, ok := s.wide[key]; ok {
-		return v
-	}
-	s.presentUnits++
-	if s.wide == nil {
-		s.wide = map[string]uint64{}
-	}
-	v := presentWide | uint64(len(s.wide)+1)
-	s.wide[key] = v
-	return v
 }
 
 // addCalled adds the set called at pos by an evaluation of a rule of the cycle to that of the call in
@@ -433,7 +440,7 @@ next:
 			v = append(v, s.growths[i].id)
 		}
 		for _, o := range set.obs {
-			x := s.obsValue(pos, gp, h.present, o)
+			x := s.obsValue(pos, gp, o)
 			if x == obsNone {
 				continue next
 			}
@@ -452,13 +459,13 @@ next:
 	return nil, nil
 }
 
-func (s *ctxModel) obsValue(pos int64, gp int, present uint64, site int64) uint64 {
+func (s *ctxModel) obsValue(pos int64, gp int, site int64) uint64 {
 	if slices.Contains(s.guard, site) {
 		return obsNone
 	}
 	s.guard = append(s.guard, site)
 	defer func() { s.guard = s.guard[:len(s.guard)-1] }()
-	slot, _ := s.find(pos, gp, ctxHead{look: true, id: site, present: present}, 0)
+	slot, _ := s.find(pos, gp, ctxHead{look: true, id: site, nest: s.nest()}, 0)
 	if slot == nil {
 		return obsNone
 	}
@@ -509,7 +516,7 @@ func (s *ctxModel) store(pos int64, gp int, h ctxHead, ds []ctxSDep, slot *ctxSl
 
 // replayDeps passes the stored dependencies ds of a result reused at pos to the innermost frame, as if
 // the evaluation that produced them had run in the current context.
-func (s *ctxModel) replayDeps(pos int64, gp int, present uint64, ds []ctxSDep) {
+func (s *ctxModel) replayDeps(pos int64, gp int, ds []ctxSDep) {
 	if len(s.frames) == 0 || len(ds) == 0 {
 		return
 	}
@@ -517,9 +524,10 @@ func (s *ctxModel) replayDeps(pos int64, gp int, present uint64, ds []ctxSDep) {
 	var buf []ctxDep
 	for _, d := range ds {
 		if d.kind == depObs {
-			// The lookahead calls in the current context what the evaluation of its outcome there called.
+			// The lookahead calls in the current context what the evaluation of its outcome there
+			// called.
 			buf = append(buf, ctxDep{kind: depObs, idx: int(d.site), d: depth, val: d.val})
-			buf = s.replayObs(buf, pos, gp, present, d.site, depth)
+			buf = s.replayObs(buf, pos, gp, d.site, depth)
 			continue
 		}
 		if i := s.gammaFind(gp, growKey{d.rule, d.min}); i >= 0 {
@@ -529,13 +537,13 @@ func (s *ctxModel) replayDeps(pos int64, gp int, present uint64, ds []ctxSDep) {
 	s.mergeDeps(buf)
 }
 
-func (s *ctxModel) replayObs(buf []ctxDep, pos int64, gp int, present uint64, site int64, depth int) []ctxDep {
+func (s *ctxModel) replayObs(buf []ctxDep, pos int64, gp int, site int64, depth int) []ctxDep {
 	if slices.Contains(s.guard, site) {
 		return buf
 	}
 	s.guard = append(s.guard, site)
 	defer func() { s.guard = s.guard[:len(s.guard)-1] }()
-	slot, set := s.find(pos, gp, ctxHead{look: true, id: site, present: present}, 0)
+	slot, set := s.find(pos, gp, ctxHead{look: true, id: site, nest: s.nest()}, 0)
 	if slot == nil {
 		return buf
 	}
@@ -546,9 +554,9 @@ func (s *ctxModel) replayObs(buf []ctxDep, pos int64, gp int, present uint64, si
 		}
 	}
 	for _, o := range set.obs {
-		if v := s.obsValue(pos, gp, present, o); v != obsNone {
+		if v := s.obsValue(pos, gp, o); v != obsNone {
 			buf = append(buf, ctxDep{kind: depObs, idx: int(o), d: depth, val: v})
-			buf = s.replayObs(buf, pos, gp, present, o, depth)
+			buf = s.replayObs(buf, pos, gp, o, depth)
 		}
 	}
 	return buf
@@ -642,7 +650,7 @@ func (m *Model) allowsCtx(o *code.Op, args []any) bool {
 // callCtx runs the operations of the component growth and the conformance operations of its cases.
 func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 	s := &m.ctx
-	s.tableUnits, s.depUnits, s.presentUnits, s.keyCost = 0, 0, 0, m.keyCost
+	s.tableUnits, s.depUnits, s.keyCost = 0, 0, m.keyCost
 	switch o.Name {
 	case CtxGrowOp:
 		r := args[0].(RuleRef)
@@ -651,6 +659,9 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		s.growths = append(s.growths, growthRec{pos: pos, cycle: m.ctxRule(r).Cycle, key: growKey{r.Index, args[1].(int64)},
 			bit: m.growthBit(r, args[1].(int64)), num: m.growthNumber(r, args[1].(int64)), id: uint64(args[4].(int64)), serial: s.serials,
 			seed: &CtxResult{ok: args[2].(bool), end: args[3].(int64), examined: args[3].(int64), from: pos}})
+		if gp := s.gammaAt(pos, m.ctxRule(r).Cycle); gp < len(s.growths)-1 {
+			s.nestIn(pos, gp)
+		}
 		return nil, true
 	case "grow.begin":
 		r := args[0].(RuleRef)
@@ -661,8 +672,7 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 			bit: m.growthBit(r, args[1].(int64)), num: m.growthNumber(r, args[1].(int64)), id: failSeed, serial: g.serial,
 			seed: &CtxResult{end: pos, examined: pos, from: pos}})
 		if g.gp < g.gi {
-			// The growth names the present set of its context, its own growth included.
-			g.present = s.present(g.gp)
+			s.nestIn(pos, g.gp)
 		}
 		return []any{g}, true
 	case "grow.memoStep", "grow.isolate", "grow.keepStep", "grow.grew", "grow.adoptStep", "grow.end":
@@ -692,10 +702,6 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 			s.tables = s.tables[:n-1]
 		}
 		s.growths = s.growths[:i]
-		if i == 0 {
-			// Nothing outside the growths in progress holds the identities of present sets.
-			clear(s.wide)
-		}
 		return nil, true
 	case CtxLookBeginOp:
 		pos := m.pos()
@@ -733,9 +739,8 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 			return nil, true
 		}
 		val := obsOutcome(args[0].(bool), f.pos, examined)
-		present := s.present(f.gp)
 		sd, _ := s.stored(ds)
-		s.store(f.pos, f.gp, ctxHead{look: true, id: l.site, present: present}, sd, &ctxSlot{outcome: val, called: called})
+		s.store(f.pos, f.gp, ctxHead{look: true, id: l.site, nest: s.nest()}, sd, &ctxSlot{outcome: val, called: called})
 		out := []ctxDep{{kind: depObs, idx: int(l.site), d: f.depth, val: val}}
 		for _, d := range ds {
 			if d.kind == depSeed {
@@ -801,12 +806,12 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		}
 		r := args[1].(RuleRef)
 		pos := m.pos()
-		slot, _ := s.find(pos, c.gp, ctxHead{id: r.Index, min: args[2].(int64), present: c.present}, args[3].(int64))
+		slot, _ := s.find(pos, c.gp, ctxHead{id: r.Index, min: args[2].(int64), nest: s.nest()}, args[3].(int64))
 		if slot == nil || slot.res.silent && !m.silent() {
 			return []any{nil}, true
 		}
 		s.addCalled(pos, m.ctxRule(r).Cycle, slot.called)
-		s.replayDeps(pos, c.gp, c.present, slot.deps)
+		s.replayDeps(pos, c.gp, slot.deps)
 		return []any{slot.res}, true
 	case "ctx.push":
 		c := args[0].(*CtxState)
@@ -859,13 +864,13 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 			*res = *s.grown
 			res.far, res.kept = args[10].(int64), args[11].(*ExpKept)
 			s.grown = nil
-			s.store(args[2].(int64), c.gp, ctxHead{id: r.Index, min: args[3].(int64), present: c.present}, c.sd,
+			s.store(args[2].(int64), c.gp, ctxHead{id: r.Index, min: args[3].(int64), nest: s.nest()}, c.sd,
 				&ctxSlot{res: res, key: args[4].(int64), called: s.calls.set})
 			return nil, true
 		}
 		res := &CtxResult{ok: args[5].(bool), end: args[6].(int64), silent: args[7].(bool), value: args[8], errs: args[9],
 			far: args[10].(int64), kept: args[11].(*ExpKept), examined: m.doc.examined, from: m.doc.low}
-		s.store(args[2].(int64), c.gp, ctxHead{id: r.Index, min: args[3].(int64), present: c.present}, c.sd,
+		s.store(args[2].(int64), c.gp, ctxHead{id: r.Index, min: args[3].(int64), nest: s.nest()}, c.sd,
 			&ctxSlot{res: res, key: args[4].(int64), called: s.calls.set})
 		return nil, true
 	case "ctx.done":
@@ -910,13 +915,13 @@ func (m *Model) ctxPop(c *CtxState) int64 {
 // clone returns a copy of s that operations change apart from s.
 func (s *ctxModel) clone() ctxModel {
 	c := ctxModel{growths: slices.Clone(s.growths), looks: slices.Clone(s.looks), calls: s.calls, open: slices.Clone(s.open), guard: slices.Clone(s.guard), keyCost: s.keyCost,
-		wide: maps.Clone(s.wide), serials: s.serials, seeds: s.seeds, grown: s.grown, grownRule: s.grownRule}
+		serials: s.serials, seeds: s.seeds, grown: s.grown, grownRule: s.grownRule}
 	for _, f := range s.frames {
 		f.deps = slices.Clone(f.deps)
 		c.frames = append(c.frames, f)
 	}
 	for _, t := range s.tables {
-		u := &ctxTable{pos: t.pos, depth: t.depth, heads: map[ctxHead][]*ctxSet{}, canon: maps.Clone(t.canon)}
+		u := &ctxTable{pos: t.pos, depth: t.depth, heads: map[ctxHead][]*ctxSet{}, canon: maps.Clone(t.canon), nests: maps.Clone(t.nests)}
 		for h, sets := range t.heads {
 			for _, set := range sets {
 				x := &ctxSet{seeds: set.seeds, obs: set.obs, vals: map[string][]*ctxSlot{}}
@@ -941,15 +946,15 @@ func (m *Model) ctxQuantity(name string, o *code.Op, args []any) (int64, bool) {
 		return 0, false
 	}
 	switch o.Name {
-	case "ctx.enter", "grow.begin":
-		if name != exec.QPresent {
+	case "grow.begin":
+		if name != exec.QTable {
 			return 0, false
 		}
 		saved := m.ctx
 		m.ctx = saved.clone()
 		defer func() { m.ctx = saved }()
 		m.callCtx(o, args)
-		return m.ctx.presentUnits, true
+		return m.ctx.tableUnits, true
 	case "ctx.lookup", "ctx.keep", "ctx.pop", "ctx.done":
 	default:
 		return 0, false
@@ -966,8 +971,6 @@ func (m *Model) ctxQuantity(name string, o *code.Op, args []any) (int64, bool) {
 	}
 	m.callCtx(o, a)
 	switch name {
-	case exec.QPresent:
-		return m.ctx.presentUnits, true
 	case exec.QTable:
 		return m.ctx.tableUnits, true
 	case exec.QDeps:

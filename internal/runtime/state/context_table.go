@@ -117,16 +117,12 @@ type ctxTable struct {
 	heads map[ctxHeadKey]*[]*ctxSet
 	jumps map[jumpKey][]jumpRec
 	canon map[canonKey]canonRec
+	// nests holds the identities of the sequences of growths of the table, from 1 (nestIn).
+	nests map[nestKey]nestID
 	// bytes counts the storage the table has taken, for the memory limit (heldBytes). It goes with
 	// the table when the table is dropped.
 	bytes uint64
 }
-
-// The kinds of keys that intern holds.
-const (
-	internPresent = iota
-	internOutcome
-)
 
 // pushFrame starts recording the dependencies of an evaluation at pos, in the context of the
 // growths gamma[gp:] there.
@@ -190,10 +186,11 @@ type growthSet = uint32
 
 // callSet is the called set of the memoized call in progress: the growths of the cycle whose leader
 // its evaluation called at pos, the start of the call, itself or through the calls and the answers it
-// took there, in lookaheads and in alternatives that failed too. The result of the call is the same in a
-// context that has none of these growths, so its memo entry keeps the set (callsBegin, callsEnd). It is
-// that of the innermost call of a rule of a cycle, as no other rule is on a path from one call of
-// a cycle to another at a position. Outside every such call cycle is 0, and nothing is added.
+// took there, in lookaheads and in alternatives that failed too. The result of the call is the same
+// in a context that has none of these growths, so its memo entry keeps the set (callsBegin,
+// callsEnd). It is that of the innermost call of a rule of a cycle, as no other rule is on a path
+// from one call of a cycle to another at a position. Outside every such call cycle is 0, and
+// nothing is added.
 type callSet struct {
 	set        growthSet
 	pos, cycle int32
@@ -295,7 +292,7 @@ type ctxHeadKey struct {
 	kind    uint8
 	id, min int32
 	ms      missingBit
-	present presentSet
+	nest    nestID
 }
 
 type growKey struct {
@@ -304,10 +301,53 @@ type growKey struct {
 }
 
 type jumpKey struct {
-	g       growKey
-	present presentSet
-	seed    uint64
+	nest nestID // of the growth
+	seed uint64
 }
+
+// nestID is the identity of the sequence of growths of a context, from the first one inwards, each a
+// leader at a binding level (growKey), among the contexts of one table. The results that a table keeps
+// belong to one sequence, not to the set of its growths: a result kept while g grew in h answers
+// nothing while h grows in g. So what the evaluation of a call counts does not depend on whether
+// another call grew the same leaders in another order before. The sequence of the first growth
+// alone is 0.
+type nestID = uint32
+
+// nestKey is a sequence of growths: the identity of all but the last one, and the last one.
+type nestKey struct {
+	outer nestID
+	g     growKey
+}
+
+// nestIn gives the innermost growth, which begins in the context of the growths gamma[gp:] at pos, the
+// identity of the sequence that it ends: that of an earlier growth of the table with the same sequence.
+func (p *Parser) nestIn(pos, gp int) {
+	i := len(p.gamma) - 1
+	k := nestKey{outer: p.gamma[i-1].nest, g: p.gamma[i].gkey()}
+	if p.ctxMut(ctxMutNestAlone) {
+		k.outer = 0
+	}
+	t := p.table(pos, gp, true)
+	p.spendMemo()
+	if p.ctxMut(ctxMutNestSet) {
+		p.gamma[i].nest = nestID(p.present(gp))
+		return
+	}
+	id, ok := t.nests[k]
+	if !ok {
+		if t.nests == nil {
+			t.nests = map[nestKey]nestID{}
+		}
+		id = nestID(len(t.nests)) + 1
+		t.nests[k] = id
+		t.bytes += nestBytes
+	}
+	p.gamma[i].nest = id
+}
+
+// nest returns the identity of the sequence of growths of the current context, whose last one is the
+// innermost growth.
+func (p *Parser) nest() nestID { return p.gamma[len(p.gamma)-1].nest }
 
 // gammaAt returns the index of the first growth of the cycle at pos that the innermost growths
 // there are (len(gamma) if the innermost growth is not one).
@@ -338,11 +378,10 @@ func (p *Parser) gammaFind(gp int, k growKey) int {
 	return -1
 }
 
-// presentWide tags the present set of a context with a growth that has no bit, one numbered
-// maxGrowthBits or more in its cycle: the identity that intern gives the set, which no set of bits
-// has, as their bits are below maxGrowthBits. A memo entry holds a set of bits, so a result in such a
-// context goes to the table of the context even if it read no seed (ctxPop), and no memo entry
-// answers a call there.
+// presentWide is the present set of a context with a growth that has no bit, one numbered
+// maxGrowthBits or more in its cycle. No set of bits has it, as their bits are below maxGrowthBits. A
+// memo entry holds a set of bits, so a result in such a context goes to the table of the context
+// even if it read no seed (ctxPop), and no memo entry answers a call there.
 const presentWide presentSet = 1 << maxGrowthBits
 
 // growthBit returns the bit of the growth in present sets, or 0 if it has none: the bit 1<<num of
@@ -355,14 +394,14 @@ func (g *growRec) growthBit() presentSet {
 	return 1 << g.num
 }
 
-// present returns the present set of the context gamma[gp:]: the bits of its growths, or the
-// identity of the set if a growth has no bit (presentWide).
+// present returns the present set of the context gamma[gp:]: the bits of its growths, or
+// presentWide if a growth has no bit.
 func (p *Parser) present(gp int) presentSet {
 	var m presentSet
 	for i := gp; i < len(p.gamma); i++ {
 		b := p.gamma[i].growthBit()
 		if b == 0 {
-			return p.presentWide(gp)
+			return presentWide
 		}
 		m |= b
 	}
@@ -389,11 +428,12 @@ const (
 	ctxMutStaleReplay                 // a reuse replays the seeds its observations read where they were made
 	ctxMutNoReplayObs                 // a reuse passes on only the seeds its observations read where they were made
 	ctxMutCapDeps                     // a result with more than maxCtxDeps dependencies is not stored
-	ctxMutNarrowPresent               // a context whose present set needs more than a word records nothing
+	ctxMutNarrowPresent               // a context with a growth that has no bit records nothing
 	ctxMutNarrowOutcome               // a lookahead whose examined range needs more than a word is not stored
 	ctxMutStrictMissing               // a parse with missing-token insertion keeps no result in a context
 	ctxMutStoreInserts                // rules that insert tokens keep their results in contexts too
-	ctxMutConstWide                   // all present sets of growths without bits have one identity
+	ctxMutNestAlone                   // the identity of a sequence of growths names only its last growth
+	ctxMutNestSet                     // the identity of a sequence of growths is the set of its growths
 	ctxMutNoReplayLookup              // a reused result of a lookup passes no dependencies to the enclosing call
 	ctxMutNoStepMemo                  // a growth in a context takes no memoized step or jump and evaluates the body
 	ctxMutKeepInPlace                 // the keep of a leader's result changes the result that grow.end returned
@@ -415,38 +455,13 @@ const (
 	obsWide uint64 = 1<<63 | 1<<60
 )
 
-// presentWide returns the identity of the present set of the context gamma[gp:]: its words of bits,
-// by the numbers of its growths, interned.
-func (p *Parser) presentWide(gp int) presentSet {
-	var w []uint64
-	for i := gp; i < len(p.gamma); i++ {
-		p.spendMemo()
-		k := int(p.gamma[i].num)
-		for len(w) <= k/64 {
-			w = append(w, 0)
-		}
-		w[k/64] |= 1 << (k % 64)
-	}
-	if p.ctxMut(ctxMutConstWide) {
-		return presentWide | 1
-	}
-	key := make([]byte, 1, 1+8*len(w))
-	key[0] = internPresent
-	for _, x := range w {
-		key = binary.LittleEndian.AppendUint64(key, x)
-	}
-	return presentSet(p.intern(key, uint64(presentWide)))
-}
-
-// intern returns the identity of key: tag with a number from 1 that no other key has while a growth
-// is in progress. The identities are those of present sets and outcomes too large for a word
-// (presentWide, obsWide); they appear only in the context tables and dependencies of growths in
-// progress, so the parser forgets them and numbers again from 1 when the last growth ends
-// (the end of growth). The numbers stay below 2^31, as more keys would not fit in memory, so a tag
-// above them leaves them intact in a present set of either width. Like the chunks of the allocators,
-// an entry is charged to the memory used when it is made (useMem) and is not given back when it is
-// forgotten: the charge is bounded by the compute units of the calls whose growths make the keys.
-func (p *Parser) intern(key []byte, tag uint64) uint64 {
+// intern returns the identity of the outcome key: obsWide with a number from 1 that no other key has
+// while a growth is in progress. It appears only in the context tables and dependencies of growths in
+// progress, so the parser forgets the identities and numbers again from 1 when the last growth ends
+// (the end of growth). Like the chunks of the allocators, an entry is charged to the memory used
+// when it is made (useMem) and is not given back when it is forgotten: the charge is bounded by the
+// compute units of the lookaheads whose outcomes make the keys.
+func (p *Parser) intern(key []byte) uint64 {
 	if v, ok := p.interned[string(key)]; ok {
 		return v
 	}
@@ -455,7 +470,7 @@ func (p *Parser) intern(key []byte, tag uint64) uint64 {
 	}
 	p.spendMemo()
 	p.internSeq++
-	v := tag | p.internSeq
+	v := obsWide | p.internSeq
 	p.interned[string(key)] = v
 	p.useMem(internBytes + uint64(len(key)))
 	return v
@@ -484,12 +499,12 @@ func (p *Parser) stored(ds []dep) ([]sdep, bool) {
 	return out, ctx
 }
 
-// replayDeps passes the stored dependencies of a reused result at pos, whose present set is
-// present, to the innermost frame, as if the evaluation that produced them had run in the current
-// context gamma[gp:]: the seeds it read with their current identities, and each observation with
-// the seeds that its outcome read in the current context (replayObs) as well as those it read where
-// it was made. A frame that cannot check an observation depends on those seeds instead.
-func (p *Parser) replayDeps(pos, gp int, present presentSet, ds []sdep) {
+// replayDeps passes the stored dependencies of a reused result at pos to the innermost frame, as if the
+// evaluation that produced them had run in the current context gamma[gp:]: the seeds it read with their
+// current identities, and each observation with the seeds that its outcome read in the current context
+// (replayObs) as well as those it read where it was made. A frame that cannot check an observation
+// depends on those seeds instead.
+func (p *Parser) replayDeps(pos, gp int, ds []sdep) {
 	if len(p.frames) == 0 || len(ds) == 0 {
 		return
 	}
@@ -510,7 +525,7 @@ func (p *Parser) replayDeps(pos, gp int, present presentSet, ds []sdep) {
 		case depObs:
 			buf = append(buf, dep{kind: depObs, idx: d.site, d: depth, val: d.val})
 			if !p.ctxMut(ctxMutStaleReplay) && !p.ctxMut(ctxMutNoReplayObs) {
-				buf = p.replayObs(buf, pos, gp, present, d.site, depth)
+				buf = p.replayObs(buf, pos, gp, d.site, depth)
 			}
 		}
 	}
@@ -519,7 +534,7 @@ func (p *Parser) replayDeps(pos, gp int, present presentSet, ds []sdep) {
 
 // replayObs appends to buf the shadows of the seeds that the outcome memoized for the lookahead
 // site at pos in the current context read, and the observations it depends on with their shadows.
-func (p *Parser) replayObs(buf []dep, pos, gp int, present presentSet, site, depth int32) []dep {
+func (p *Parser) replayObs(buf []dep, pos, gp int, site, depth int32) []dep {
 	for _, s := range p.obsGuard {
 		if s == site {
 			return buf
@@ -527,7 +542,7 @@ func (p *Parser) replayObs(buf []dep, pos, gp int, present presentSet, site, dep
 	}
 	p.obsGuard = append(p.obsGuard, site)
 	defer func() { p.obsGuard = p.obsGuard[:len(p.obsGuard)-1] }()
-	s, set := p.ctxFindSet(pos, gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, nil)
+	s, set := p.ctxFindSet(pos, gp, ctxHeadKey{kind: ctxLook, id: site, nest: p.nest()}, nil)
 	if s == nil {
 		return buf
 	}
@@ -542,9 +557,9 @@ func (p *Parser) replayObs(buf []dep, pos, gp int, present presentSet, site, dep
 		}
 	}
 	for _, o := range set.obs {
-		if v := p.obsValue(pos, gp, present, o); v != obsNone {
+		if v := p.obsValue(pos, gp, o); v != obsNone {
 			buf = append(buf, dep{kind: depObs, idx: o, d: depth, val: v})
-			buf = p.replayObs(buf, pos, gp, present, o, depth)
+			buf = p.replayObs(buf, pos, gp, o, depth)
 		}
 	}
 	return buf
@@ -560,14 +575,13 @@ func (p *Parser) obsOutcome(ok bool, pos, examined, from int) (v uint64, ok2 boo
 		if p.ctxMut(ctxMutNarrowOutcome) {
 			return obsWide, false
 		}
-		key := make([]byte, 2, 18)
-		key[0] = internOutcome
+		key := make([]byte, 1, 17)
 		if ok {
-			key[1] = 1
+			key[0] = 1
 		}
 		key = binary.LittleEndian.AppendUint64(key, uint64(hi))
 		key = binary.LittleEndian.AppendUint64(key, uint64(lo))
-		return p.intern(key, obsWide), true
+		return p.intern(key), true
 	}
 	v = uint64(hi)<<1 | uint64(lo)<<31
 	if ok {
@@ -578,7 +592,7 @@ func (p *Parser) obsOutcome(ok bool, pos, examined, from int) (v uint64, ok2 boo
 
 // obsValue returns the outcome memoized for the lookahead site at pos in the current context
 // (obsOutcome), or obsNone.
-func (p *Parser) obsValue(pos, gp int, present presentSet, site int32) uint64 {
+func (p *Parser) obsValue(pos, gp int, site int32) uint64 {
 	if p.ctxMut(ctxMutIgnoreObs) {
 		return obsIgnored
 	}
@@ -589,7 +603,7 @@ func (p *Parser) obsValue(pos, gp int, present presentSet, site int32) uint64 {
 	}
 	p.obsGuard = append(p.obsGuard, site)
 	defer func() { p.obsGuard = p.obsGuard[:len(p.obsGuard)-1] }()
-	s := p.ctxFind(pos, gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, nil)
+	s := p.ctxFind(pos, gp, ctxHeadKey{kind: ctxLook, id: site, nest: p.nest()}, nil)
 	if s == nil {
 		return obsNone
 	}
@@ -601,7 +615,7 @@ func (p *Parser) obsValue(pos, gp int, present presentSet, site int32) uint64 {
 // or through the observations it depends on. Such an outcome is the outcome of the lookahead for
 // every seed of g: an evaluation follows the same path, and reads the same seeds, as long as the
 // seeds it reads are equal.
-func (p *Parser) obsFree(pos, gp int, present presentSet, site int32, g growKey) (uint64, bool) {
+func (p *Parser) obsFree(pos, gp int, site int32, g growKey) (uint64, bool) {
 	for _, s := range p.obsGuard {
 		if s == site {
 			return obsNone, false
@@ -609,7 +623,7 @@ func (p *Parser) obsFree(pos, gp int, present presentSet, site int32, g growKey)
 	}
 	p.obsGuard = append(p.obsGuard, site)
 	defer func() { p.obsGuard = p.obsGuard[:len(p.obsGuard)-1] }()
-	s, set := p.ctxFindSet(pos, gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, nil)
+	s, set := p.ctxFindSet(pos, gp, ctxHeadKey{kind: ctxLook, id: site, nest: p.nest()}, nil)
 	if s == nil {
 		return obsNone, false
 	}
@@ -619,7 +633,7 @@ func (p *Parser) obsFree(pos, gp int, present presentSet, site int32, g growKey)
 		}
 	}
 	for _, o := range set.obs {
-		if _, free := p.obsFree(pos, gp, present, o, g); !free {
+		if _, free := p.obsFree(pos, gp, o, g); !free {
 			return s.id, false
 		}
 	}
@@ -654,7 +668,7 @@ next:
 			rest = k.add(v, rest)
 		}
 		for _, o := range s.obs {
-			v := p.obsValue(pos, gp, h.present, o)
+			v := p.obsValue(pos, gp, o)
 			if v == obsNone {
 				continue next
 			}
@@ -778,11 +792,11 @@ type jumpRec struct {
 	deps           []sdep
 }
 
-// canonKey keys the canonical results of growth steps (canonicalSeed): the leader and the end of
-// a successful result.
+// canonKey keys the canonical results of growth steps (canonicalSeed): the sequence of growths that the
+// growth ends and the end of a successful result.
 type canonKey struct {
-	g   growKey
-	end int
+	nest nestID
+	end  int
 }
 
 // canonRec is a canonical result of a growth step and its identity as a seed.
@@ -808,12 +822,12 @@ func (p *Parser) nextSeedID() uint64 {
 	return p.seedSeq + failSeed
 }
 
-// canonicalSeed returns the identity of the result e of a growth step of the leader g at pos, in the
-// context of the growths gamma[gp:] there: the same as an earlier equal result's, whose result it
-// then returns instead of e. Only a successful result without errors is shared; results are equal
-// when they examined the same range (where the parse compares ranges, rangeKept) and sameResult shows
-// them equal.
-func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint64) {
+// canonicalSeed returns the identity of the result e of a step of the innermost growth, at pos in the
+// context of the growths gamma[gp:] there: the same as that of an earlier equal result of a growth
+// of the same sequence, whose result it then returns instead of e. Only a successful result without
+// errors is shared; results are equal when they examined the same range (where the parse compares
+// ranges, rangeKept) and sameResult shows them equal.
+func (p *Parser) canonicalSeed(pos, gp int, e *ctxRes) (*ctxRes, uint64) {
 	id := p.nextSeedID()
 	if !e.succeeded() || !e.errFree() {
 		return e, id
@@ -822,7 +836,7 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 	if t.canon == nil {
 		t.canon = map[canonKey]canonRec{}
 	}
-	ck := canonKey{g: g, end: e.resultEnd()}
+	ck := canonKey{nest: p.nest(), end: e.resultEnd()}
 	p.spendMemo()
 	if c, ok := t.canon[ck]; ok {
 		if p.ctxMut(ctxMutNoCanonical) {
@@ -1006,10 +1020,9 @@ func (p *Parser) lookEnd(ok bool) {
 		examined, from = f.pos, f.pos
 	}
 	val, keep := p.obsOutcome(ok, f.pos, examined, from)
-	present := p.present(f.gp)
 	sd, _ := p.stored(ds)
-	if keep && p.recordsIn(present) {
-		p.ctxStore(f.pos, f.gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, sd, &ctxSlot{id: val, called: called})
+	if keep && p.recordsIn(p.present(f.gp)) {
+		p.ctxStore(f.pos, f.gp, ctxHeadKey{kind: ctxLook, id: site, nest: p.nest()}, sd, &ctxSlot{id: val, called: called})
 	}
 	out := make([]dep, 0, len(ds)+1)
 	out = append(out, dep{kind: depObs, idx: site, d: int32(f.depth), val: val})

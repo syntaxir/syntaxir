@@ -548,12 +548,11 @@ type GrowState struct {
 	Best    *MemoEntry
 	gi      int // the index of the growth in gamma
 	gp      int // the index in gamma of the first growth of the leader's cycle at the position
-	// ctx reports a growth in a context, whose steps are memoized with the present set present.
+	// ctx reports a growth in a context, whose steps are memoized.
 	ctx bool
 	// inCtx reports a growth that began where another growth was in progress at its position.
-	inCtx   bool
-	present uint64
-	done    bool
+	inCtx bool
+	done  bool
 	// evaluated reports that a growth in a context evaluated the body for a step (growIsolate); one that took
 	// every step from the context memo evaluated nothing, and its call reuses that memo (GrowEnd). A
 	// growth outside a context evaluates every step and does not set it.
@@ -588,8 +587,9 @@ func (p *Parser) GrowBegin(key MemoKey, r *Rule) GrowState {
 	}
 	p.gamma = append(p.gamma, growRec{key: key, seed: g.Best, id: failSeed, num: growthNumber(r, key.Min), cycle: int32(cycle)})
 	if gp < g.gi && !p.strictCtx() && !p.inserts(r) {
-		g.present = p.present(gp)
-		g.ctx = p.recordsIn(g.present)
+		if g.ctx = p.recordsIn(p.present(gp)); g.ctx {
+			p.nestIn(g.start, gp)
+		}
 	}
 	return g
 }

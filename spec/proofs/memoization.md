@@ -57,7 +57,9 @@ call **reads** an open growth when it, or a call evaluated within it, is
 answered with that growth's current result. The **context** of a call of $A$
 at $p$ is $\Gamma$, the sequence of the growths of the leaders of the cycle of
 $A$ that are open at $p$ when it starts, each with its leader and its current
-result, and its **present set** $P$ is the set of those leaders. By Lemma 2 a
+result; its **present set** $P$ is the set of those leaders, and its
+**nesting** $N$ is their sequence, in the order in which the growths started.
+By Lemma 2 a
 call reads no other open growth. A lookahead at $p$ in a context can **observe** its outcome: whether
 its expression matched, and its examined range; (D) states which lookaheads do.
 
@@ -101,7 +103,7 @@ A rule is **inserting** when its body has a `#missing` literal or calls an
 inserting rule, anywhere in it, a lookahead included: the fact Missing of
 [Rule Facts](../core-ir/attributes.md#rule-facts). A rule that is not
 inserting calls only rules that are not inserting, so a left-recursion cycle
-holds only inserting rules or none. The growths, contexts and present sets
+holds only inserting rules or none. The growths, contexts, present sets and nestings
 above enter the conditions below only for rules that are not inserting. Which
 growth answers a call of an inserting leader, and whether a growth of it that
 began inside a lookahead is told apart from one that began outside, is the
@@ -138,9 +140,9 @@ evaluating it, under these conditions:
   $P' \cap C = \emptyset$.
 - **(D) Dependent results.** While a growth is open at $p$, $\mathcal{M}$ may
   also keep, apart from the table, the outcome and range of a call at $p$ that
-  read open growths, with its key, state and present set $P$, the current
+  read open growths, with its key, state and nesting $N$, the current
   results that it read, and the observations of the lookaheads at $p$ within
-  it that read one. It answers a call with the same key, the present set $P$
+  it that read one. It answers a call with the same key, the nesting $N$
   and a lookahead state at least the state of the result, as (L) allows for an
   entry, from it only if each growth that it read is open with an
   equal current result and each observed lookahead has the same observation,
@@ -525,10 +527,10 @@ $F(\kappa, 1)$. $\square$
 ## Lemma 4 (Answering From a Dependent Result)
 
 Let a call $x$ in $\mathcal{R}$, of key $\kappa$ in state $\lambda$ at $p$
-in a context $\Gamma_1$ with the present set $P$, of a rule that is not
+in a context $\Gamma_1$ with the nesting $N$, of a rule that is not
 inserting if the parse inserts, have the outcome $\omega$
 and the range $\rho$, and let a call $y$ of the same key in a state
-$\lambda' \ge \lambda$, in a context $\Gamma_2$ with the present set $P$, find
+$\lambda' \ge \lambda$, in a context $\Gamma_2$ with the nesting $N$, find
 each growth that $x$ read open with a current result that **matches** the one
 that $x$ read, and each lookahead at $p$ that $x$ observed with an observation
 that matches the one that $x$ made. Apart from their examined ranges, a
@@ -560,7 +562,7 @@ A step inside a lookahead within $x$ is in state $1$ in both.
 
 A call of a leader at $p$ is answered with a current result in both or in
 neither: only a growth of the cycle of the rule can answer it (Lemma 2), and
-the present sets are equal; when it is, the results match, since $x$ read it,
+the present sets, those of equal nestings, are equal; when it is, the results match, since $x$ read it,
 so they have the same $s$ and $q$ and values that agree. A
 lookahead at $p$ that reads such a growth and that
 $x$ observed matched in both or failed in both, and nothing else of it

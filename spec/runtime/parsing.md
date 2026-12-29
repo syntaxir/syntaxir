@@ -828,7 +828,9 @@ exceptions are these.
   that they have reached. A growth is of a leader at a binding level: a
   leader that grows at a position at two binding levels has two growths
   there, and a call of the leader there reads only the growth at its own
-  level. The memo stores a result only if it read no growing result and
+  level. The **nesting** of a call at a position is the sequence of the
+  growths of its context, from the first one inwards. The nesting of a step of
+  a growth ends with that growth. The memo stores a result only if it read no growing result and
   observed no lookahead that read one; such a result is the one that the call
   has outside every context. A memo entry of a rule of a cycle records its
   **called set**: the leaders of the cycle, each with the binding level, that
@@ -850,14 +852,17 @@ exceptions are these.
   context with a growth numbered beyond the first 31 reuses no memoized result:
   its own is kept in the context. A call outside every context does not look
   at the growths.
-  Otherwise it reuses a result computed in a context of the same growths only
+  Otherwise it reuses a result computed in a context of the same nesting only
   if every growing result that it read is equal to the one there now and every
   such lookahead has the same outcome. In a parse of a
   [Document](documents.md), whose reuse after an edit depends on them, equal
   growing results and equal outcomes also need equal examined ranges, on
   every backend; every other parse, an observed one included, compares them
   without their ranges, so observing a parse changes neither what it reuses
-  nor its compute units. A
+  nor its compute units. A result computed while one leader grew inside
+  another is not reused while the second grows inside the first, although it
+  would be the same: what an evaluation counts does not depend on an order in
+  which an earlier call at the position grew the leaders. A
   result that read a growing result is kept only until the first growth of
   its context ends, and never enters the memo of a later parse.
   A lookahead counts as observed by its outcome only if nothing else of it
@@ -870,8 +875,9 @@ exceptions are these.
   consumes. A leader that grows at a position where another growth of its
   cycle is in progress grows again in each context in which it is called
   there, unless the call reuses a memoized result or a result kept in a
-  context of the same growths, as the item above describes. A step of such a growth reuses the step that an earlier growth of the
-  leader took from the same growing result under the same condition, and a run
+  context of the same nesting, as the item above describes. A step of such a
+  growth reuses the step that an earlier growth of the leader took in the same
+  nesting from the same growing result under the same condition, and a run
   of steps that read no other growing result is taken at once when every
   lookahead that those steps observed has the same outcome now and that
   outcome read no growing result of the leader itself.
@@ -880,7 +886,7 @@ exceptions are these.
   memoized rule in that context, and a step of a growth in it, is evaluated
   at most once in each of the two lookahead states for each variant, binding
   level, combination of the values of the variables that the rule reads,
-  present set and combination of the growing results that it reads,
+  nesting and combination of the growing results that it reads,
   directly or through the lookaheads that it observes and those that they
   observe in turn, and of the outcomes of those lookaheads, apart from the
   first call of the variant at the position, which leaves no result exactly
@@ -892,7 +898,7 @@ exceptions are these.
   of the cycle and one outcome for each lookahead in the bodies of the rules
   of the cycle, so finding and keeping it costs a constant of the grammar
   besides comparing the values of its variables. A lookup of a call or step
-  finds a kept result with the same key and present set when each growing
+  finds a kept result with the same key and nesting when each growing
   result that the result recorded is equal to the one there now and each
   outcome that it recorded is equal to the outcome kept there now for that
   lookahead, which the lookup finds in the same way, by the growing results
@@ -905,7 +911,7 @@ exceptions are these.
 
   A step of a growth of a leader at a position and binding level that
   succeeds without recovering an error is compared with the result recorded
-  there for the leader, the level and the end of the step, if there is one.
+  there for the nesting and the end of the step, if there is one.
   If the two are equal, the result of the step is the recorded result, the
   same growing result; otherwise the result of the step becomes the result
   recorded for its end. A step that fails or recovers an error is equal to no
@@ -1596,7 +1602,7 @@ The conditions below use these action expressions.
   of another rule of the cycle evaluates its body, unless it reuses a memoized
   result, which a call inside a growth at its position does only from an
   entry whose evaluation called no leader whose growth is in its context, or a
-  result kept in a context of the same growths (see
+  result kept in a context of the same nesting (see
   [Evaluations of Rules](#evaluations-of-rules)), and its left calls reach a
   leader, which grows there. A call that is not a left call is outside every
   growth of its cycle at its position: such a growth would be evaluating the

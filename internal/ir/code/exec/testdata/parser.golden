@@ -132,8 +132,8 @@ handle ExpKept of expected
 
 handle Ctx of growth
   // The context state of a memoized call: the growths of its rule's cycle at its
-  // position, their present set, whether the call records its dependencies, and the called set of the call that
-  // encloses it.
+  // position in the order in which they began, whether the call records its dependencies, and the called set of
+  // the call that encloses it.
 
 handle CtxResult of growth
   // A result that a context keeps (a seed, or the result of a call or a growth step
@@ -1015,7 +1015,7 @@ op ctx.enter(r Rule, min int) (Ctx, CtxResult)
   reads growth, rules
   writes growth
   noreturn
-  cost <= 1 + 1*present
+  cost <= 1
   contract:
     // Begins a memoized call of the rule at the position: returns its context state and, if the
     // rule is a leader that grows at the position, its current seed, which the call reads (with the
@@ -1226,11 +1226,12 @@ op grow.begin(r Rule, min int) Grow
   reads growth, rules, pos
   writes growth
   noreturn
-  cost <= 1 + 1*present
+  cost <= 1 + 1*table
   contract:
     // Starts the growth of the leader at the binding level min at the position from a failure,
-    // at a cost of one step, and present for naming the present set of its context when it is in one: the growth
-    // becomes the innermost, with a failed seed that ends at the position. Every failed seed has the same
+    // at a cost of one step, and one for naming the sequence of the growths of its context when it is in one: the
+    // growth becomes the innermost, with a failed seed that ends at the position. The results kept in the context
+    // from then until it ends are those of that sequence. Every failed seed has the same
     // identity, and every seed that grow.adopt or grow.adoptStep adopts has a new one. The growth is in a context
     // when other growths of its cycle are in progress at the position, of other leaders or of the leader at
     // other binding levels.

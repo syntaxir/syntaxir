@@ -53,7 +53,7 @@ The proof cites the following, and no other rule about growth.
   growths of the rule's own cycle form the context of a call. A leader that
   grows where another growth of its cycle is in progress grows again in each
   context in which it is called there, unless the call reuses a memoized
-  result or a result kept in a context of the same growths; a step of such a growth may reuse an
+  result or a result kept in a context of the same nesting; a step of such a growth may reuse an
   earlier step under the same condition, and a run of steps that read no other
   growing result may be taken at once.
 
@@ -62,7 +62,7 @@ The proof cites the following, and no other rule about growth.
 Fix a grammar, a start rule, an input of length $n$ and a position unit. The
 reference parse $\mathcal{R}$ and the memoized parse $\mathcal{M}$ are those of
 the Memoization proof, with its outcomes $\omega = (s, q, v, \varepsilon, o)$,
-its growths, current results, contexts $\Gamma$ and present sets. The parse
+its growths, current results, contexts $\Gamma$ and nestings. The parse
 records no insertion of [`#missing`](../language/pragmas.md#missing) tokens,
 and no limit stops it, as in that proof.
 
@@ -243,7 +243,7 @@ function of its start in each step; it is not shared between steps, which is
 (G5) "grows again in each context", except where a call reuses a memoized
 result, which reads no growth open at its start ([Lemma 3 of the memoization
 proof](memoization.md#lemma-3-answering-from-a-sound-entry)), or a result kept
-in a context of the same growths ([Lemma
+in a context of the same nesting ([Lemma
 4](memoization.md#lemma-4-answering-from-a-dependent-result)); either is the
 result it would grow to. Its result is determined as above.
 
@@ -257,7 +257,7 @@ in state $0$ and one that agrees with it in state $1$. The step is one of:
   $B(r_{i-1})$ by the Memoization theorem, item 5 (its nested evaluations
   satisfy (I1)).
 - *Answered from a memoized step.* $\mathcal{M}$ takes it under the conditions
-  of (D) of the Memoization proof, with the same present set and each growth
+  of (D) of the Memoization proof, with the same nesting and each growth
   that the step read open with an equal current result, and each observed
   lookahead with the same observation. By Memoization Lemma 4 the outcome is
   that of $B(r_{i-1})$: equal to it in state $0$, and in state $1$ one that

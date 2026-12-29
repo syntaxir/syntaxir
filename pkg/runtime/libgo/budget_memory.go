@@ -48,6 +48,8 @@ const (
 	// valsKey, besides the bytes of its values.
 	wideKeyBytes = uint64(unsafe.Sizeof(wideKey{})) - uint64(unsafe.Sizeof(valsKey{}))
 	jumpBytes    = uint64(unsafe.Sizeof(jumpKey{})) + uint64(unsafe.Sizeof(jumpRec{}))
+	// nestBytes is the identity of a sequence of growths with its key.
+	nestBytes = uint64(unsafe.Sizeof(nestKey{})) + uint64(unsafe.Sizeof(nestID(0)))
 	// envNodeBytes bounds a node of a variable environment that a rebind copies: the node and its
 	// values.
 	envNodeBytes = uint64(unsafe.Sizeof(Env{})) + envWidth*anyBytes

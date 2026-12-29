@@ -1,6 +1,7 @@
 package print
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -13,6 +14,17 @@ func BreakCallsResumable() (restore func()) {
 	old := mutateCallsResumable
 	mutateCallsResumable = func(bool) bool { return false }
 	return func() { mutateCallsResumable = old }
+}
+
+// LibSwitchFlags returns the settings that turn texts of the library into their reference forms (libSwitches), each once.
+func LibSwitchFlags() []string {
+	var out []string
+	for _, sw := range libSwitches {
+		if !slices.Contains(out, sw.flag) {
+			out = append(out, sw.flag)
+		}
+	}
+	return out
 }
 
 // TsPrintRuns returns the code points that strconv.IsPrint accepts, for the library's quoteGo: the

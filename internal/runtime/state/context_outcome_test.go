@@ -66,5 +66,5 @@ func lookaheadStoredAt(p *Parser, pos, examined, from int) bool {
 	p.Hw, p.lw = examined, from
 	p.LookEnd(true)
 	want, _ := p.obsOutcome(true, pos, examined, from)
-	return p.obsValue(pos, 0, p.present(0), site) == want
+	return p.obsValue(pos, 0, site) == want
 }

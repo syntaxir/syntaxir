@@ -69,25 +69,25 @@ func TestCanonicalSeedComparesByValue(t *testing.T) {
 	step := func(n *valueimpl.Node) *MemoEntry {
 		return &MemoEntry{Ok: true, End: 3, Examined: 4, From: 0, Node: n}
 	}
-	g := growKey{rule: 1}
+	gamma := []growRec{{key: MemoKey{Rule: 1}}}
 	for name, held := range equal {
-		p := &Parser{Gen: gen, MemoAll: true}
+		p := &Parser{Gen: gen, MemoAll: true, gamma: gamma}
 		first := step(held())
-		e, id := p.canonicalSeed(0, 0, g, first)
+		e, id := p.canonicalSeed(0, 0, first)
 		if e != first {
 			t.Fatalf("%s: the first result was replaced", name)
 		}
 		later := step(fresh())
-		if e, id2 := p.canonicalSeed(0, 0, g, later); e != first || id2 != id {
+		if e, id2 := p.canonicalSeed(0, 0, later); e != first || id2 != id {
 			t.Errorf("%s: an equal result got identity %d, not %d", name, id2, id)
 		}
 	}
 	for _, change := range different {
-		p := &Parser{Gen: gen, MemoAll: true}
+		p := &Parser{Gen: gen, MemoAll: true, gamma: gamma}
 		first := step(fresh())
-		_, id := p.canonicalSeed(0, 0, g, first)
+		_, id := p.canonicalSeed(0, 0, first)
 		later := step(canonTree(0, change))
-		if e, id2 := p.canonicalSeed(0, 0, g, later); e != later || id2 == id {
+		if e, id2 := p.canonicalSeed(0, 0, later); e != later || id2 == id {
 			t.Errorf("%s: a different result shared identity %d", change, id)
 		}
 	}
@@ -125,12 +125,11 @@ func TestCanonicalSeedComparesStructRepresentations(t *testing.T) {
 		{"another order", values("l", "r"), values("r", "l"), false},
 		{"another order of pairs", values("l", "r"), pairs("r", "l"), false},
 	} {
-		p := &Parser{Gen: 3}
-		g := growKey{rule: 1}
+		p := &Parser{Gen: 3, gamma: []growRec{{key: MemoKey{Rule: 1}}}}
 		first := step(c.first)
-		_, id := p.canonicalSeed(0, 0, g, first)
+		_, id := p.canonicalSeed(0, 0, first)
 		later := step(c.later)
-		e, id2 := p.canonicalSeed(0, 0, g, later)
+		e, id2 := p.canonicalSeed(0, 0, later)
 		if equal := e == first && id2 == id; equal != c.equal {
 			t.Errorf("%s: shares the identity %v, want %v", c.name, equal, c.equal)
 		}
