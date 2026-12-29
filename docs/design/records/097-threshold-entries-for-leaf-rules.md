@@ -17,8 +17,8 @@ This record adds the **threshold policy**. An evaluation of such a rule that goe
 body ends 16 or more position units past its start. Only long evaluations store, so the entries are few: by a static
 estimate about 0.003 to 0.006 for each byte of Go and Python source, against 0.16 to 0.18 for memoizing these rules
 at every call. A threshold entry is a memo entry, the lookup is made at the start of a call, and no evaluation is
-left from inside. The policy gives the proof, for these rules, the property that it has for scan-only rules, and
-removes the assumption. It also lets the classifier share calls of these rules where evaluations nest.
+left from inside. Outside a Document, the policy gives the proof, for these rules, the property that it has for
+scan-only rules, and removes the assumption. It also lets the classifier share calls of these rules where evaluations nest.
 
 The policy is feasible on every backend. The engine has the entry, the lookup and the store, which it uses for these
 rules in a Document. The generated parsers emit memo code only for the rules that an ordinary parse memoizes, so
@@ -309,8 +309,8 @@ that property in several places. Each is read as follows.
   which calls take an entry, as they do not change the memo of an ordinary parse. A trace shows a call that an entry
   answers as a call that the memo answers.
 - **Documents.** Unchanged. A Document memoizes every transient rule at every call, the threshold rules among them,
-  so in a Document the evaluations of such a rule from one start are those of a key. A Document keeps no threshold
-  entry and no start table.
+  and looks them up by the same key. A Document keeps no threshold entry and no start table, and no bound is promised
+  for a threshold rule there that is not scan-only (decision 6).
 - **Missing-token insertion.** A parse that inserts missing tokens keeps no threshold entries, as it keeps no
   records of scan sites.
 
@@ -387,8 +387,8 @@ that the classifier accepts today (Decision 3).
 The proof gains one property beside (R4) of its Setting and one lemma, and no other lemma changes its form. The
 changes land with or after the revision of the proof that states step 1 in terms of `m(p)`.
 
-**(R4′)** For every threshold rule and every position `p`, all the evaluations of calls of the rule at `p` that resume
-no repetition of a Document but a constant number take at most a constant number of steps each, and each step costs at
+**(R4′)** In a parse that is not a Document parse, for every threshold rule and every position `p`, all the evaluations
+of calls of the rule at `p` but a constant number take at most a constant number of steps each, and each step costs at
 most a constant times `L + 1`. Each of the others takes at most a constant factor of the steps, and costs at most a
 constant factor, of what the first evaluation of the rule at `p` would without entries. Each call that takes an entry
 takes a constant number of steps and costs at most a constant and the size of its key.
@@ -396,18 +396,19 @@ takes a constant number of steps and costs at most a constant and the size of it
 The number of steps is stated beside the cost because the cost alone does not bound it: a constant times `L + 1` would
 allow a number of steps that grows with a string.
 
-It follows from the policy outside a Document. From one start, one binding level and one combination of the values of
+It follows from the policy. From one start, one binding level and one combination of the values of
 the variables, at most one evaluation in each of the two states and of each variant is long without finding an entry;
 every later call there takes the entry. An evaluation that is not long takes a number of steps bounded by the grammar
 and `T`, each at most a constant times `L + 1`, by [Long Evaluations](#long-evaluations). A long evaluation makes the
 walks of the first evaluation, or takes records that its sites keep, so its steps and its cost are at most a constant
 factor of the first.
 
-In a Document the rule is memoized at every call, as [Documents](../../../spec/runtime/documents.md#reuse-model)
-requires of every transient rule, and the caveat of (R4) on resumed repetitions carries over as it stands. This
-argument needs the memo at every call. It does not cover a Document that leaves the twins that build no value out of
-its memo ([Limitations](#limitations-and-open-questions)). If such a Document keeps the entries of the long
-evaluations of these twins, the argument outside a Document covers them.
+(R4′) is not claimed for a Document. There the rule is memoized at every call, as
+[Documents](../../../spec/runtime/documents.md#reuse-model) requires of every transient rule, but a lookup can miss an
+earlier result: one that another assignment of an equal string keys, and one behind many other entries of the
+position. So the evaluations from one start are not bounded by the keys. The specification keeps its reservation for
+the threshold rules of a Document that are not scan-only, until a rule for Documents settles it
+([Decisions](#decisions), decision 6).
 
 **Lemma A (Calls of a Rule That Calls No Rule).** The calls of a threshold rule at a position are the same in the
 parse with the policy and in the parse without it.
@@ -518,11 +519,18 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 
 5. **`#stream` in a leaf rule.** A rule that calls no rule and has a `#stream` repetition is a threshold rule;
    outside the top call of a stream the repetition is an ordinary one.
-6. **Documents and string variables.** Replaced on 2026-12-29; the rule that takes its place is open. The decision
-   keyed a transient threshold rule that reads string variables, in a Document, by the interned value of each string
-   and not by the assignment that bound it, so that its evaluations from one start are bounded by the combinations of
-   values. For that, the Document numbered every string at each binding of a variable that a threshold rule reads, in
-   a table that lives as long as its memo. This is rejected for two reasons.
+6. **Documents.** A Document looks a threshold rule up as every other transient rule: by the assignments of the string
+   variables that the rule reads. No bound is promised for a threshold rule in a Document that is not scan-only, as
+   before this record. The policy gives ordinary parses and streams their bound without it.
+
+   The rule for Documents is open and follows as a change of its own. Two rules of the lookups have to be settled
+   before it: how many entries of a position a lookup of a rule that only a Document memoizes reads, which today is a
+   constant, so that an entry behind them is missed; and what a comparison of two strings of a key counts.
+
+   An earlier form of this decision keyed a transient threshold rule that reads string variables by the interned value
+   of each string and not by the assignment that bound it, so that its evaluations from one start are bounded by the
+   combinations of values. For that, the Document numbered every string at each binding of a variable that a threshold
+   rule reads, in a table that lives as long as its memo. This is rejected for two reasons.
 
    The work of a parse was not bounded by its units. Finding the number of a string reads the whole string, at every
    binding, whether or not a lookup needs it, and no unit counts it. The decision held that the parses had counted the
@@ -542,7 +550,7 @@ The owner decided the cases that the proof of linear cost raised afterwards:
    The table also grew with the parses and not with the text: it held one entry for each distinct string bound since
    the memo was last dropped, in parses of texts that the Document no longer has.
 
-   A comparison of the strings in the key stays rejected, since its cost grows with the strings.
+   A comparison of the strings in the key that no unit counts stays rejected, since its cost grows with the strings.
 7. **The unit of the start table and the exact test.** The table has one bit for each unit by which the backend
    addresses its input, and a backend that addresses by offsets tests for a long evaluation exactly, as
    [The Start Table](#the-start-table) states. Rejected: a table in position units on every backend, which would
