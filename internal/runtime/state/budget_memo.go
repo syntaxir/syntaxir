@@ -221,7 +221,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 		return e
 	}
 	at := i
-	if i = t.slot(i); i >= len(t.Slots) {
+	if i = t.slot(i); i >= len(t.Slots) && t.places(len(t.Slots)) {
 		i = t.place(p, k.Pos, at)
 	}
 	slots := t.Slots
