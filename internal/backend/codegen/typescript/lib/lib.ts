@@ -5494,9 +5494,9 @@ export class Parser {
   }
 
   // thrReach is thr.reach: a repetition without an upper bound stopped at the position after it
-  // consumed n units of the input, or with n = 1 the skip of a #recover, an operand or the application
-  // of an operator part ended there. The evaluation of the threshold rule in progress is long if n > 0 and the
-  // position is the threshold or more past its start.
+  // consumed n units of the input, or with n = 1 the skip of a #recover, an operand or the application of
+  // an operator part ended there. The evaluation of the threshold rule in progress is long if n > 0 and
+  // the position is the threshold or more past its start.
   thrReach(n: number): void {
     if (n > 0 && this.pos - this.thrStart >= thresholdUnits) this.thrLong = true;
   }
@@ -9334,9 +9334,8 @@ export class DocumentParser extends TrackedParser {
     return super.memoPut(rule, pos, min, env, e);
   }
 
-  // An assignment of a string binds it with a stamp of its own (Assigned).
-  // If a threshold rule reads the variable, the binding also holds the interned string, which the key
-  // of such a rule holds.
+  // An assignment of a string binds it with a stamp of its own (Assigned). If a threshold rule reads the
+  // variable, the binding also holds the interned string, which the key of such a rule holds.
   override binding(slot: number, val: Value): Binding {
     if (typeof val !== "string") return val;
     return new Assigned(val, ++this.memoState.assignments, this.g.interns[slot] === true ? this.internString(val) : null);

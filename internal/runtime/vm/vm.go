@@ -72,7 +72,6 @@ func (vm *Program) lineMatcher(xf *xflow) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) { return execFlow(vm, p, xf) }
 }
 
-// vmBodies returns the body of the rule r in vm. Each driver of the VM passes its own to
 // callRoute is the way that the CALLs of a rule take, which the module decides once for each rule, so
 // that a CALL tests nothing of the ways that its rule does not take.
 type callRoute uint8
@@ -104,6 +103,7 @@ func routeOf(r *bytecode.RuleInfo, inlined bool) callRoute {
 	return routeCall
 }
 
+// vmBodies returns the body of the rule r in vm. Each driver of the VM passes its own to
 // buildVMProgram, deciding how a body runs the rule's Flow body (Program.flows) or the expression
 // of its Operators Rule: the recursive VM's execBody recurses for each rule call.
 type vmBodies func(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*valueimpl.Node, bool)
