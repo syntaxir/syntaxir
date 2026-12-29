@@ -3859,15 +3859,17 @@ For a `Document`, `n` is the length of the text at each `Parse`. A parse of a
 explicit `Compute` limit and the default count the same events. A result that a
 later parse reuses counts as a call, and its key if the rule is memoized, where
 the parse from scratch counts at least that call. A first or later parse counts
-no more than a parse of the same text from scratch, and so succeeds under the
-default limit whenever that parse does and returns its result: this is
+no more than a parse of the same text from scratch: this is
 [proved](../proofs/document-units.md#theorem-1-without-left-recursion) for the
 parses and the units that [Compute Units](#compute-units) names, and
-[argued](../proofs/linear-cost.md#lemma-12-document-units) for the others. One
+[argued](../proofs/linear-cost.md#lemma-12-document-units) for the others. Where
+it holds of the whole total, a parse of the `Document` succeeds under the
+default limit whenever the parse from scratch does, and returns its result. One
 case is left out: on a left-recursion cycle, where the calls inside and outside
-a growth can need an evaluation each, a later parse is expected to count more.
-An [example](../proofs/documents.md#example-nested-growths) with two nested
-growths, argued by hand and not measured, gives nearly three times the units.
+a growth can need an evaluation each, a later parse is expected to count more
+for some grammars. An [example](../proofs/documents.md#example-nested-growths)
+with two nested growths, argued by hand and not measured, gives nearly three
+times the units.
 The work of the `Document` itself is not an
 event, under an explicit limit as under the default: applying pending edits to
 the memo entries that a parse finds, moving or copying the values it reuses,

@@ -765,8 +765,8 @@ that needs it.
   entries of recovered errors that a store takes. Those entries are open: a walk
   of $P$ can evaluate iterations that recover errors where the parse from
   scratch takes a record and with it one entry for the whole rest ([Recovered
-  Errors](document-units.md#recovered-errors)). On a left-recursion cycle the
-  item is not expected to hold as the rules stand: [Nested
+  Errors](document-units.md#recovered-errors)). The item is not expected to hold
+  for every grammar with a left-recursion cycle as the rules stand: [Nested
   growths](#example-nested-growths) below gives a grammar with two leaders on
   which, by an argument by hand that no measurement checks, $U$ is nearly three
   times $U_0$, and more leaders on one cycle give more. An entry records the

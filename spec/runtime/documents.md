@@ -282,12 +282,13 @@ normative, and the same on every backend:
 - the run records: which runs a parse records, with at least 16 iterations,
   and which recorded iterations a repetition resumes, at most once for each
   record in a parse ([Reuse Model](#reuse-model));
-- the records of run sites and scan sites, which a Document parse keeps from
-  the start of the parse, every site hot before its first walk, and which a
-  repetition uses where it reuses no recorded iteration
-  ([Reuse Model](#reuse-model)), and among them the record of the start of a
-  repetition that resumed iterations and fell short of its minimum
-  ([Scan Sites](parsing.md#scan-sites)).
+- the records of run sites, scan sites and skip runs, which a Document parse
+  keeps from the start of the parse, every run site and scan site hot before its
+  first walk and every walk of a skip run recording from its first iteration,
+  and which a repetition uses where it reuses no recorded iteration ([Reuse
+  Model](#reuse-model)), and among them the record of the start of a repetition
+  that resumed iterations and fell short of its minimum ([Scan
+  Sites](parsing.md#scan-sites)).
 
 These decisions are the whole of the reuse policy. They depend on the text, the
 edits and the parses since the Document was created, never on the backend,
@@ -750,17 +751,18 @@ Then, for a constant c:
    of that parse, the memo entries that it stores, the evaluations of a key that
    it keeps and the records of its run sites and scan sites, and that state
    differs between P and the parse from scratch. The item is not expected to
-   hold for a grammar with a left-recursion cycle: an entry records the leaders
-   of the growths in which its call was made and not those that its evaluation
-   called, so P can evaluate a call again in a growth where an entry answers the
-   parse from scratch. An
+   hold for every grammar with a left-recursion cycle, one with a single leader
+   included: an entry records the leaders of the growths in which its call was
+   made and not those that its evaluation called, so P can evaluate a call again
+   in a growth where an entry answers the parse from scratch. An
    [example](../proofs/documents.md#example-nested-growths) with nested growths,
    argued by hand and not measured, gives nearly three times U₀ with two
-   leaders, and more leaders give more. The records of walks are no such case,
-   by two rules of the [Reuse Model](#reuse-model): the calls of merged rules
-   leave each run site one kind of walk, and a repetition of a scan site that
-   resumes iterations and falls short of its minimum records its own start.
-   Without them P could count more, by one grammar [without the
+   leaders; one leader can give nearly twice, and more leaders give more. The
+   records of walks are no such case, by two rules of the [Reuse
+   Model](#reuse-model): the calls of merged rules leave each run site one kind
+   of walk, and a repetition of a scan site that resumes iterations and falls
+   short of its minimum records its own start. Without them P could count more,
+   by one grammar [without the
    first](../proofs/document-units.md#without-r8-records-with-values) and one
    [without the
    second](../proofs/document-units.md#without-r9-a-walk-that-falls-short), both
