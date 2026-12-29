@@ -142,6 +142,46 @@ func contextErr(ctx context.Context) error {
 	return ctx.Err()
 }
 
+// ObserveRead observes cancellation before or after a read of the caller's reader, which is no event
+// and counts no unit. It observes neither the memory count nor starts the interval of Charge's polls
+// again: how the reader splits the input into reads decides when reads happen, and the memory limit
+// is observed only at the checks that the events and the deliveries place, so that its decision does
+// not depend on the reads (spec/runtime/parsing.md, Memory Limit). It is safe on a nil receiver.
+func (c *BudgetControl) ObserveRead() {
+	if c != nil && c.memP != nil && c.memP.tune.MemoryMut == MemoryObservesReads {
+		c.Check()
+		return
+	}
+	if c == nil || c.Ctx == nil {
+		return
+	}
+	if err := contextErr(c.Ctx); err != nil {
+		panic(Fatal{Err: err})
+	}
+}
+
+// checkDemand is the check before the demand at which the Input limit ends the parse
+// (spec/runtime/parsing.md, Checks and Interruptions, check 6), which is Check: each charge has compared
+// the counter with the compute limit. It is safe on a nil receiver.
+func (c *BudgetControl) checkDemand() {
+	if c != nil && c.memP != nil && c.memP.tune.MemoryMut == MemorySkipsDemandChecks {
+		c.ObserveRead()
+		return
+	}
+	c.Check()
+}
+
+// checkReaderEnd is the check before the demand at which an error or a panic of the reader ends the
+// parse. The context has been observed before the read (ObserveRead), and an error or a panic of the
+// read wins over a cancellation first observed after it, so what is left to observe is the memory
+// count. It is safe on a nil receiver.
+func (c *BudgetControl) checkReaderEnd() {
+	if c == nil || c.Limits.Memory == 0 || c.memP != nil && c.memP.tune.MemoryMut == MemorySkipsDemandChecks {
+		return
+	}
+	c.checkMemory()
+}
+
 // Check observes cancellation, then the memory limit, whatever the units counted since they were
 // last observed, as the check at the end of a parse and the engine's explicit checkpoints do. An
 // observation that finds neither starts the interval of Charge's polls again. It is safe on a nil

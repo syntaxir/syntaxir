@@ -26,12 +26,14 @@ func TestGeneratedReaderEndsMutants(t *testing.T) {
 		edit   mutanttest.Edit
 		broken string
 	}{
-		{"no check before a read", mutanttest.Edit{File: "pkg/runtime/libgo/stream.go",
-			Old: "func (p *Parser) streamRead() {\n\tp.demandCheck()\n", New: "func (p *Parser) streamRead() {\n\tp.Control.Check()\n"}, "error at"},
-		{"no compute limit before a read", mutanttest.Edit{File: "pkg/runtime/libgo/stream.go",
-			Old: "func (p *Parser) streamRead() {\n\tp.demandCheck()\n", New: "func (p *Parser) streamRead() {\n\tp.streamCheck()\n"}, "panic at"},
+		{"no check before an error of the reader", mutanttest.Edit{File: "pkg/runtime/libgo/stream.go",
+			Old: "if p.Stream.asked {\n\t\tp.demandCheckRead()\n", New: "if p.Stream.asked {\n"}, "error at"},
+		{"no check before a panic of the reader", mutanttest.Edit{File: "pkg/runtime/libgo/stream.go",
+			Old: "if !returned {\n\t\t\tp.demandCheckRead()\n", New: "if !returned {\n"}, "panic at"},
+		{"no compute limit at the end of a read", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
+			Old: "p.units.mem.checkMemory()\n\t}\n\tp.unitsExceeded()\n", New: "p.units.mem.checkMemory()\n\t}\n"}, "panic at"},
 		{"no check before the Input limit", mutanttest.Edit{File: "pkg/runtime/libgo/stream.go",
-			Old: "if loaded > max {\n\t\t\tp.demandCheck()\n", New: "if loaded > max {\n"}, "Input at"},
+			Old: "\t\t\ts.demanded = before\n\t\t\tp.demandCheck()\n", New: "\t\t\ts.demanded = before\n"}, "Input at"},
 		{"a sequence of classes counts at its end", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
 			Old: "ClassesSkipLogical(steps []ClassStep) bool {\n\tif p.Stream != nil {", New: "ClassesSkipLogical(steps []ClassStep) bool {\n\tif false {"}, "error at"},
 	} {

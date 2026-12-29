@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 	"unicode/utf8"
+	"unsafe"
 
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
@@ -55,6 +56,26 @@ type farRecord struct {
 // kept returns the number of units that the anchor keeps.
 func (a *Anchor) kept() int { return len(a.bs) + len(a.rs) }
 
+// bytes returns the memory count of what the anchor keeps of its own: the units that it copied, at
+// the size of their element type, and the words of its first evaluations. Its memo entries are
+// counted where they were allocated, in the chunks of the memo.
+func (a *Anchor) bytes() uint64 {
+	return uint64(len(a.bs)) + uint64(len(a.rs))*4 + uint64(len(a.first))*8
+}
+
+// anchorsHeldBytes returns the memory count of the held anchors of a reader parse with commit
+// points (budget_memory.go): the stack of anchors at the most that the parse has held at once, which
+// does not depend on what an earlier parse left in a reused parser, what each anchor keeps, and the
+// farthest positions that the open expectation records set aside, a working stack at its most
+// (stackPeaks).
+func (p *Parser) anchorsHeldBytes() uint64 {
+	if p.anchored == nil {
+		return 0
+	}
+	return uint64(p.maxAnchors)*uint64(unsafe.Sizeof(Anchor{})) + p.anchorBytes +
+		notePeak(&p.farMarksPeak, p.farMarks)*uint64(unsafe.Sizeof(farRecord{}))
+}
+
 // readerCommits is the state of the commit points of a parse.
 type readerCommits struct {
 	// commitCall reports that the next rule body that starts runs in a committed frame: a committed
@@ -82,8 +103,13 @@ type readerCommits struct {
 	// (Parser.Isolate): a commit point inside the record can move the watermark past that position,
 	// and the record around it may end the parse with the error there.
 	farMarks []farRecord
+	// farMarksPeak is the most elements that farMarks has held at once (notePeak).
+	farMarksPeak int
 	// maxAnchors is the most anchors that the parse has held at once.
 	maxAnchors int
+	// anchorBytes is the memory count of what the held anchors keep (Anchor.bytes): the units that
+	// they copied as the watermark passed them and the bits of their first evaluations.
+	anchorBytes uint64
 }
 
 // MaxAnchors returns the most anchors that the parse has held at once.
@@ -95,6 +121,14 @@ const (
 	CommitDropKept
 	CommitDropAnchorMemo
 	CommitDropAnchorFirst
+)
+
+// The mutants of the memory count of the input (Tuning.MemoryMut).
+const (
+	MemoryCountsReadAhead = 1 + iota
+	MemoryLeavesOutAnchors
+	MemoryObservesReads
+	MemorySkipsDemandChecks
 )
 
 // PoisonUnit is the unit that Tuning.PoisonDropped writes: a byte that is never valid UTF-8, and in
@@ -176,6 +210,9 @@ func (p *Parser) Unanchor(n int) {
 	}
 	if p.Farthest < p.Floor && p.anchored != nil {
 		p.keepFar(p.Anchors[n:])
+	}
+	for i := n; i < len(p.Anchors); i++ {
+		p.anchorBytes -= p.Anchors[i].bytes()
 	}
 	clear(p.Anchors[n:])
 	p.Anchors = p.Anchors[:n]
@@ -268,6 +305,7 @@ func (p *Parser) copyKept(a *Anchor, f int) {
 	if p.tune.CommitMut == CommitDropKept {
 		return
 	}
+	before := a.bytes()
 	for i := a.Pos + a.kept(); i < min(a.Pos+a.Keep, f); i++ {
 		if p.Unit == input.Bytes {
 			a.bs = append(a.bs, p.Bs[i-p.Base])
@@ -275,6 +313,7 @@ func (p *Parser) copyKept(a *Anchor, f int) {
 			a.rs = append(a.rs, p.In[i-p.Base])
 		}
 	}
+	p.anchorBytes += a.bytes() - before
 }
 
 // pruneBelow prunes the memo, the records and the slot marks below w, and moves the memo entries and
@@ -287,7 +326,9 @@ func (p *Parser) pruneBelow(w int) {
 			continue
 		}
 		if p.tune.CommitMut != CommitDropAnchorFirst {
+			before := a.bytes()
 			a.first = t.firstCalls.calledAt(a.Pos, a.first)
+			p.anchorBytes += a.bytes() - before
 		}
 		if p.tune.CommitMut == CommitDropAnchorMemo {
 			continue
@@ -455,6 +496,7 @@ func (p *Parser) firstBelow(pos, r int) (first, table bool) {
 	c.call()
 	w, b := r>>6, uint64(1)<<(r&63)
 	if w >= len(a.first) {
+		p.anchorBytes += uint64(w+1-len(a.first)) * 8
 		a.first = append(a.first, make([]uint64, w+1-len(a.first))...)
 	}
 	if a.first[w]&b == 0 {
@@ -551,7 +593,7 @@ func (p *Parser) markFar() int32 {
 // ends, which the record around it may merge, when the watermark has passed inner too.
 func (p *Parser) restoreFar(i int32, inner int) {
 	r := p.farMarks[i]
-	p.farMarks = p.farMarks[:i]
+	p.farMarks = cutStack(&p.farMarksPeak, p.farMarks, int(i))
 	if r.pos >= p.Floor {
 		return
 	}

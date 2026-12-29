@@ -211,7 +211,7 @@ func (p *Parser) setReaderSource(src *ReaderSource, o parseOptions) {
 		p.setFast(0)
 	}
 	reader := src.read()
-	if p.units.on && p.units.observes() {
+	if p.units.on {
 		reader = &unitsReader{reader: reader, p: p}
 	}
 	p.Stream = &streamInput{reader: bufio.NewReader(reader), baseLine: 1, baseCol: 1, start: -1, whole: true}
