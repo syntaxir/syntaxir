@@ -3469,10 +3469,12 @@ In a [stream](streaming.md), where `text` costs the length of its result (see
 [Cost](#cost)), the promises of the first two classes add the total length of
 the results of `text`.
 
-The promises of the first two classes hold for an implementation that keeps
-the records of [scan sites](#scan-sites) and [run sites](#run-sites) and the
-[threshold entries](#threshold-entries) as those sections describe them, and an
-implementation that reports these classes MUST keep them. The conditions share a
+The promises of the first two classes hold for a parse that inserts no missing
+token, in an implementation that keeps the records of
+[scan sites](#scan-sites) and [run sites](#run-sites) and the
+[threshold entries](#threshold-entries) as those sections describe them. An
+implementation that reports these classes MUST keep them in the parses for which
+those sections describe them. The conditions share a
 call of a [scan-only rule](#conditions-for-linear-cost) where nested evaluations
 reach it again at one position, which costs a constant only once the walks of its
 sites from there are recorded: without records, `e = "(" e? (ws ")")?` with

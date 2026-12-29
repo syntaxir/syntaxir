@@ -35,8 +35,9 @@ the backend.
 ## Scope
 
 Every backend: the closure engine, both VMs, the generated Go Node, typed and recognizer parsers and
-the TypeScript parsers. Documents and parses that insert missing tokens memoize a threshold rule at
-every call instead, and the start rule of a stream keeps no entry at its top call.
+the TypeScript parsers. A Document memoizes a threshold rule at every call instead. A parse that
+inserts missing tokens keeps no threshold entry and evaluates the rule at every call, and the start
+rule of a stream keeps no entry at its top call.
 
 ## Controls and Measurements
 
