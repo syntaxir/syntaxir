@@ -35,8 +35,9 @@ empty). So it is built to be **conservative in one direction**: the two best cla
 The constant c depends on the grammar and the backend, not on the input. K is the largest number of different
 combinations of variable values with which a parse of the text from scratch reaches one position;
 [Classification](../../spec/runtime/parsing.md#classification) has the exact definition. L is the length of the longest
-string in a variable that the parse copies or compares, and 0 when no variable holds a string. L is at most in
-proportion to n, so the second bound can be quadratic even when K is a constant, and higher when K grows with the input.
+string that a variable holds in the parse, its initial value included, and 0 when no variable holds a string. L is at
+most in proportion to n, so the second bound can be quadratic even when K is a constant, and higher when K grows with the
+input.
 Only the first class promises linear cost.
 
 The asymmetry is deliberate. A promise that is wrong costs a user an outage; an estimate that is pessimistic costs a

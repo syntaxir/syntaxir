@@ -156,9 +156,9 @@ on the grammar and the backend:
 
 K is the largest number of different combinations of variable values with which a parse of the text from scratch reaches
 one position; [Classification](../../spec/runtime/parsing.md#classification) has the exact definition. L is the length
-of the longest string in a variable that the parse copies or compares, and 0 when no variable holds a string. L can be
-as long as the input. So `linear-env` can be quadratic, as when a variable holds half of the input and a predicate
-measures it at each later position, and it can be worse when K grows with the input too.
+of the longest string that a variable holds in the parse, its initial value included, and 0 when no variable holds a
+string. L can be as long as the input. So `linear-env` can be quadratic, as when a variable holds half of the input and
+a predicate measures it at each later position, and it can be worse when K grows with the input too.
 
 The class `linear` also shows a **budget**, a bound on the
 [compute units](../../spec/runtime/parsing.md#compute-units) with constants that the linter derives from the grammar, as
