@@ -100,9 +100,12 @@ func TestBudgetBindingWitness(t *testing.T) {
 // TestBudgetKeyWitness checks the charge of a key that holds a string of 1,000 letters against a parse:
 // the key of a call of a memoized rule, which each item counts for each alternative that calls it; the key
 // of a left-recursive rule, which each growth step counts for the call of the rule in its body; and the
-// key of a walk of a run site, which a walk counts when it starts, and at each iteration if its element
-// binds a variable of the key. The budget bounds the units, and the mutant
-// that counts one unit for each variable of a key does not.
+// key of a walk of a run site, which a walk counts when it starts, or, if its element binds a variable of
+// the key, at each lookup of a record. The run site counts keys once its walks have gone over 64
+// characters again, which the first item of 300 makes them do. Each later item is walked three times: each
+// walk counts the key at its start, and with an element that binds a variable the second walk, which
+// records, looks up each of the 51 positions of its item and the third the first one. The budget bounds
+// the units, and the mutant that counts one unit for each variable of a key does not.
 func TestBudgetKeyWitness(t *testing.T) {
 	long := strings.Repeat("a", 1000)
 	for _, c := range []struct {
@@ -112,16 +115,16 @@ func TestBudgetKeyWitness(t *testing.T) {
 		{"memo key", "var v string = \"" + long + "\"\n@start\nrule main = item* ({v := \"b\"} \"y\")? $$\n" +
 			"rule item = a \"1\" / a \"2\"\nrule a = {v != \"\"} b\nrule b = \"x\"\n",
 			strings.Repeat("x2", 500), 2 * 1002 * 500},
-		{"walk key", "var v string = \"" + long + "\"\n@start\nrule main = (r \";\")* $$\nrule r = (\"x\" {v != \"\"})*\n",
-			strings.Repeat("x;", 500), 1001 * 500},
+		{"walk key", "var v string = \"" + long + "\"\n@start\nrule main = (r \"!\" / r \"?\" / r \";\")* $$\nrule r = (\"x\" {v != \"\"})*\n",
+			strings.Repeat("x", 300) + ";" + strings.Repeat("x;", 400), 3 * 1001 * 400},
 		{"memo key of twenty alternatives", "var v string = \"" + long + "\"\n@start\nrule main = item* $$\nrule item = " +
 			callsBefore("abcdefghijklmnopqrst") + "\nrule a = {v != \"\"} b\nrule b = \"x\"\n",
 			strings.Repeat("xt", 500), 20 * 1002 * 500},
 		{"left recursion", "var v string = \"" + long + "\"\n@start\nrule main = e $$\nrule e = e \"+\" t / {v != \"\"} t\nrule t = \"x\"\n",
 			"x" + strings.Repeat("+x", 500), 1002 * 500},
-		{"walk key that the element binds", "var v string = \"" + long + "\"\nvar w int = 0\n@start\nrule main = r $$\n" +
-			"rule r = (\"x\" {v != \"\"} {w == 0} {w := 0})*\n",
-			strings.Repeat("x", 1000), 1002 * 1000},
+		{"walk key that the element binds", "var v string = \"" + long + "\"\nvar w int = 0\n@start\n" +
+			"rule main = (r \"!\" / r \"?\" / r \";\")* $$\nrule r = (\"x\" {v != \"\"} {w == 0} {w := 0})*\n",
+			strings.Repeat("x", 300) + ";" + strings.Repeat(strings.Repeat("x", 50)+";", 20), 52 * 1002 * 20},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			n := len(c.in)
