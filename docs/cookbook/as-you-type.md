@@ -127,9 +127,9 @@ parse from scratch ...
 - **`Stats` shows what was reused.** `Evaluated` is the number of rule bodies that ran, `Reused` the number of results
   that were taken instead of run. The first parse ran 90,005 rule bodies. After a keystroke, 6 to 9 ran: the root, the
   setting being typed and the rules inside it, and the 15,000 to 25,000 other results were reused. The first error is
-  the exception: the letter `t` ran 10,009, because a parse runs a second time, with recovery on, only when the text is
-  invalid, and this second run had no results of its own yet, so it ran `setting` once for each line. The first parse is
-  slower than a plain `Parse` (19 ms against 5 ms here), because a `Document` memoizes every rule call so that an edit
+  the exception: the letter `t` ran 10,009, because a recovery pass runs only when the strict pass, the one without
+  recovery, finds the text invalid, and this one had no results of its own yet, so it ran `setting` once for each line.
+  The first parse is slower than a plain `Parse` (19 ms against 5 ms here), because a `Document` memoizes every rule call so that an edit
   can reuse any of them.
 - **Why only a few.** A result is kept if the edit is outside the text that its rule looked at. A setting looks at its own
   text and the character after it, so settings elsewhere are kept; the root and the rules that contain the edit look at

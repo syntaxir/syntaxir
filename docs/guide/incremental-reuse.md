@@ -195,8 +195,8 @@ everything in one rule       evaluated 1        evaluated 1     reused 999
   after it, so every call before the edit is dropped (503 evaluations for an edit in the middle). `line*` keeps the
   list flat, and only the one rule that contains the repetition runs again.
 - `^` and variables cost nothing noticeable. `#recover` costs nothing while the text is valid. While the text has an
-  error, a parse runs a second time, with recovery on, and that run reuses results of its own: here it ran 3 more rule
-  bodies after the edit and about 900 more in the first parse.
+  error, a parse has a recovery pass after the strict pass, and that pass reuses results of its own: here it ran 3 more
+  rule bodies after the edit and about 900 more in the first parse.
 - **Avoid `.Start` and `.End` in rules that appear in every line.** Here the edit made every `line` after it, and
   its `num`, run again (1,004 evaluations). Take positions from the nodes instead (`Node.Start()`, `Node.End()`, shifted
   for you) when you walk the tree.
