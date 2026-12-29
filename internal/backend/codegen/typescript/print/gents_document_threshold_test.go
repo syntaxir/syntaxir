@@ -15,8 +15,8 @@ import (
 // each line, under the bindings that the first character of the line selects: "e" binds s in each
 // alternative to a string of the same content, "s" binds it once before the alternatives, and "d"
 // binds a string under which u fails in the first alternative and the one under which it matches in
-// the second. "t" binds the text of the line's head to s, so that a text of distinct heads fills the
-// table of interned strings.
+// the second. "t" binds the text of the line's head to s, so that a text of distinct heads binds
+// distinct strings.
 const thresholdKeyGrammar = "var s string\n@start\nrule main = line* $$\n" +
 	"rule line = \"e\" eq / \"s\" same / \"d\" diff / \"t\" table\n" +
 	"rule eq = h:head { s := text($h) + \"x\" } u \"!\" / h:head { s := text($h) + \"x\" } u \"\\n\"\n" +
@@ -26,13 +26,14 @@ const thresholdKeyGrammar = "var s string\n@start\nrule main = line* $$\n" +
 	"rule head = \"a\"* #atomic\nrule word = [a-z0-9]* #atomic\n" +
 	"rule u = { s == \"aax\" } (\"b\" @error(\"a b\"))*\n"
 
-// TestTSDocumentThresholdKeysHoldValues checks the key of a threshold rule in a generated TypeScript
-// Document: a call under a string that equals the one of an entry finds the entry although another
-// assignment bound it, so the parse evaluates what the parse that binds the string once does; a call
-// under a different string is a miss, and the tree is that of a parse from scratch; and the table of
-// interned strings is part of the Memory count of the parse and of the next one. As a negative
-// control, a library whose key holds the assignments evaluates the rule once more for each line.
-func TestTSDocumentThresholdKeysHoldValues(t *testing.T) {
+// TestTSDocumentThresholdKeysHoldAssignments checks the key of a threshold rule in a generated
+// TypeScript Document, which is that of every rule that only a Document memoizes: a call under a
+// string that another assignment bound is a miss, whether the string equals the one of an entry or
+// not, so the parse evaluates the rule once more for each line than the parse that binds the string
+// once; the tree is that of a parse from scratch; and the Memory count of the parse and of the next
+// one holds no strings for the keys. As a negative control, a library whose key holds the values
+// evaluates what the parse that binds the string once does.
+func TestTSDocumentThresholdKeysHoldAssignments(t *testing.T) {
 	g, err := parser.Parse(thresholdKeyGrammar)
 	if err != nil {
 		t.Fatal(err)
@@ -74,8 +75,8 @@ for (let i = 0; i < lines; i++) {
   equal += "t" + "a".repeat(width) + ";\n";
 }
 const [d1, d2] = least(distinct), [e1, e2] = least(equal);
-out.first = d1 - e1 >= (lines - 1) * width;
-out.second = d2 - e2 >= (lines - 1) * width;
+out.first = d1 - e1 < (lines - 1) * width;
+out.second = d2 - e2 < (lines - 1) * width;
 console.log(JSON.stringify(out));
 `
 	run := func(mutate func(string) string) map[string]any {
@@ -95,8 +96,8 @@ console.log(JSON.stringify(out));
 	const lines = 200
 	out := run(nil)
 	e, s, d := out["e"].(float64), out["s"].(float64), out["d"].(float64)
-	if e != s {
-		t.Errorf("%v evaluations where each alternative binds an equal string, %v where one assignment binds it: want the same", e, s)
+	if e != s+lines {
+		t.Errorf("%v evaluations where each alternative binds an equal string, %v where one assignment binds it: want %d more", e, s, lines)
 	}
 	if d != s+lines {
 		t.Errorf("%v evaluations where the alternatives bind different strings, %v where one assignment binds the string: want %d more", d, s, lines)
@@ -107,19 +108,19 @@ console.log(JSON.stringify(out));
 		}
 	}
 	if out["first"] != true {
-		t.Errorf("the Memory count of the parse leaves out the table of interned strings")
+		t.Errorf("the Memory count of the parse holds the strings of the keys")
 	}
 	if out["second"] != true {
-		t.Errorf("the Memory count that the next parse starts with leaves out the table of interned strings")
+		t.Errorf("the Memory count that the next parse starts with holds the strings of the keys")
 	}
-	const old = "const byValue = r.threshold;"
+	const old = "  override memoKey(r: Rule): Binding[] | null {\n"
 	mut := run(func(src string) string {
 		if strings.Count(src, old) != 1 {
 			t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, old), old)
 		}
-		return strings.Replace(src, old, "const byValue = false;", 1)
+		return strings.Replace(src, old, old+"    return super.memoKey(r);\n", 1)
 	})
-	if me := mut["e"].(float64); me < s+lines {
-		t.Errorf("the library whose keys hold the assignments evaluates %v rules under equal strings, and the one whose keys hold the values %v: want at least %d more", me, e, lines)
+	if me := mut["e"].(float64); me != s {
+		t.Errorf("the library whose keys hold the values evaluates %v rules under equal strings: want %v, those under one assignment", me, s)
 	}
 }
