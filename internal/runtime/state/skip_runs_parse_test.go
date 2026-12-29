@@ -231,10 +231,12 @@ func TestSkipRunsDocument(t *testing.T) {
 }
 
 // skipRunLineStart is a grammar whose rule x, called after a "\n" or a "=", skips an "a" before a
-// "z" only at the start of a line. In "~11\naz!" the calls of x after each "1" walk over the "a",
-// so that the call after the "\n" takes its walk from the record there, whose examined range starts
-// at the "\n". The result of that call changes when an edit makes the "\n" a "=", and only the start
-// of the range tells it.
+// "z" only at the start of a line. In "~11=az!" the calls of x after each "1" walk up to the "a", where
+// the second of them makes a record, so that the call after the "=" takes its walk from it. The
+// examined range of the record starts at the "=", and its walk ends where it began, so that call
+// fails. It succeeds when an edit makes the "=" a "\n", and only the start of the range tells it. The
+// call must fail before the edit: a Document drops every result with recovered errors after an edit,
+// whatever it examined.
 const skipRunLineStart = `
 rule main = lead ln* rest $$
 rule lead = "#" #recover(skip="~")
@@ -249,14 +251,14 @@ rule x = "b" #recover(skip=(^ "a" / [1=\n] / "a" !"z")* "z"?)
 func skipRunLineStartDiff(t *testing.T, prog *engine.Program, b engine.Backend, mutation int) string {
 	t.Helper()
 	o := engine.ParseOptions{Backend: b, Expectations: true, Tune: state.Tuning{SkipMut: mutation}}
-	doc, err := prog.NewDocumentWith("main", "~11\naz!", o)
+	doc, err := prog.NewDocumentWith("main", "~11=az!", o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if diff := skipRunFreshDiff(t, prog, doc, b); diff != "" {
 		return diff
 	}
-	if err := doc.Edit(3, 4, "="); err != nil {
+	if err := doc.Edit(3, 4, "\n"); err != nil {
 		t.Fatal(err)
 	}
 	return skipRunFreshDiff(t, prog, doc, b)
