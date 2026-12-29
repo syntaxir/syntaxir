@@ -32,6 +32,66 @@ func TestTypedListCopyKeepsElements(t *testing.T) {
 	}
 }
 
+// TestTypedSharedListConverts checks that a typed parser converts a list that the walks of a run site share to a named node
+// type, by an action and as the result of a rule declared with the type: item i counts the elements of the converted
+// list, n-i.
+func TestTypedSharedListConverts(t *testing.T) {
+	const test = `package generatedcheck
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
+)
+
+var itemCount = regexp.MustCompile("(?i)\"n\":([0-9]+)")
+
+func TestSharedListConverts(t *testing.T) {
+	placed := 0
+	sxirrt.X_placedHook = func() { placed++ }
+	defer func() { sxirrt.X_placedHook = nil }()
+	for _, n := range []int{SIZES} {
+		v, err := ParseValue(strings.Repeat("a", n))
+		if err != nil {
+			t.Fatalf("n=%d: %v", n, err)
+		}
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got, want []string
+		for _, m := range itemCount.FindAllStringSubmatch(string(b), -1) {
+			got = append(got, m[1])
+		}
+		for i := range n {
+			want = append(want, fmt.Sprint(n-i))
+		}
+		if strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Fatalf("n=%d: the converted lists have the lengths %v, want %v", n, got, want)
+		}
+	}
+	if placed == 0 {
+		t.Fatal("the parses placed no list, so no shared list was converted")
+	}
+}
+`
+	const rest = "type L = node[_]\ntype T = { N int }\nrule main = xs:item* $$\nrule e = c:\"a\"\n"
+	for name, rules := range map[string]string{
+		"action": "rule item = &(t:tail) e => T{N: len(L{$t})}\nrule tail = e*",
+		"rule":   "rule item = &(t:tail) e => T{N: len($t)}\nrule tail L = e*",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if passed, out := codegentest.GeneratedCheck(t, rest+rules, test, []int{10, 200}, common.GenOptions{Types: true}); !passed {
+				t.Fatalf("a shared list does not convert to a named node type:\n%s", out)
+			}
+		})
+	}
+}
+
 // TestLenMaterializesNothing checks that len of the walks of the keyed run reads their length without
 // materializing the children: a linear parse that takes len of each walk stays linear.
 func TestLenMaterializesNothing(t *testing.T) {

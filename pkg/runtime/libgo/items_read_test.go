@@ -116,6 +116,38 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 	}
 }
 
+// TestSharedListsConvertToNodeTypes is the proof that a list that a walk shares converts to a named node type as every
+// list node does, through the operations that an action and the result of a rule call: the result shares the elements,
+// has the type and is called by its name, the type of the original stays, and a list value converts to none.
+func TestSharedListsConvertToNodeTypes(t *testing.T) {
+	const name = "SharedListsConvertToNodeTypes"
+	nt := TRegisterNodeType(name, nil)
+	p := &TParser{Parser: &Parser{g: &grammar{}}}
+	x := sharedTestList(300)
+	action, fail := p.ActionConvert(nt, x)
+	if fail != nil {
+		t.Fatalf("ActionConvert: %v", fail)
+	}
+	for how, v := range map[string]any{"action": action, "rule": p.TConvertResult(&TRule{Nt: nt}, x)} {
+		y, ok := v.(*TRun)
+		if !ok || y == x || y.list != x.list {
+			t.Fatalf("%s: %T, want a new list that shares the elements", how, v)
+		}
+		if y.nt != nt || ttypeName(y) != name {
+			t.Errorf("%s: the type is %s, want %s", how, ttypeName(y), name)
+		}
+		if again, ok := p.tconvert(nt, y); !ok || again != any(y) {
+			t.Errorf("%s: a list of the type converts to %v, want itself", how, again)
+		}
+	}
+	if x.nt != 0 || ttypeName(x) != "node[[]_]" {
+		t.Errorf("the original list became a %s", ttypeName(x))
+	}
+	if v, ok := p.tconvert(nt, p.nodeValue(x)); ok {
+		t.Errorf("a list value converts to %T", v)
+	}
+}
+
 // TestItemsReadChunkedInPlace is the proof that the loops of a predicate (ActionView) read a chunked list of nodes in place:
 // once the view is made, reading every element, in either order, and appending them all to a slice with room
 // allocates nothing. The copy that the reads replace, measured the same way, allocates: the control that

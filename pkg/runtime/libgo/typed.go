@@ -501,7 +501,7 @@ func TPubMissing(v any) *TMissingValue {
 type budgetControlSetter interface{ SetBudgetControl(*BudgetControl) }
 
 // TVal is a node value of the typed library: a value of a struct type, *TMatch,
-// *TError, *TMissing or *TSeq.
+// *TError, *TMissing, *TSeq or *TRun.
 //
 // TVal is for generated parsers; not a stable API.
 type TVal interface {
@@ -1983,6 +1983,8 @@ func tnamed(n TVal) bool {
 		return x.Nt != 0
 	case *TSeq:
 		return x.nt != 0
+	case *TRun:
+		return x.nt != 0
 	}
 	return false
 }
@@ -2005,6 +2007,8 @@ func tnodeHasBase(n TVal) bool {
 	case *TMatch, *TMatchV:
 		return true
 	case *TSeq:
+		return x.Typ == "tuple" || x.Typ == "list"
+	case *TRun:
 		return x.Typ == "tuple" || x.Typ == "list"
 	}
 	return false
