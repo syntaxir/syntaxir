@@ -740,6 +740,9 @@ that needs it.
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
+  In the engine as it is built it fails under them too, where a transient rule whose entry stands
+  behind 32 others takes one recorded run whole again and again
+  ([A4 of Document Reparse Cost](document-reparse.md#assumptions)).
 - **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
   earlier texts left at a position, $X_{\text{search}}$ with the recorded
   iterations of the previous parse, and $X_{\text{slots}}$ with the length of the

@@ -853,7 +853,7 @@ counts and compares the string variables of its key by the assignments that
 bound their values, at a constant for each variable, and a key has at most the variables of $G$, so the work of $D$ is at
 most a constant of $G$ for each unit of $C'_P - D$. The other
 Document units are those of Lemma 12, which bounds them in terms of the parse
-itself; this proof adds nothing to them. $\square$
+itself under its assumption (R5), which no backend meets; this proof adds nothing to them. $\square$
 
 ## Measured Controls
 

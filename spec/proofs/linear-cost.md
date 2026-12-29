@@ -576,8 +576,8 @@ scan sites and the run sites, with no entry.
 [Lemma 9](run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites
 proof shows it outside a Document, where the parse evaluates every call of the
 rule. In a Document the rule and its twin are memoized at every call
-([Documents](../runtime/documents.md#reuse-model)), as the argument on
-resumed repetitions below states for a rule that is memoized so. A covered
+([Documents](../runtime/documents.md#reuse-model)), but a lookup can miss the entry, so
+the argument on resumed repetitions below takes (R4′) from the records there too. A covered
 rule reads no variable and takes no level, so its start is its position. What
 this proof says below of a threshold rule from (R4′) alone, in part (S′) of
 step 1, before *Families in every parse* and in Lemma 18, it says of a covered rule as well; what it says of the
@@ -682,9 +682,26 @@ is out of reach stays in its chain as any other does. So the statements that res
 12 and what follows from it for the work of a Document parse among them, hold of a Document with
 (R5) and are not shown for the backends.
 
-Without (R5) the theorem still bounds the units, but 3 of *Resumed repetitions in a rule that
-calls no rule* below fails, and with it the proof of Lemma 12, whose $A$ holds the iterations
-of the whole reuses. Let a lookup of a transient rule give up after 32 entries, and let `e =
+The bound of the units needs (R5) for one kind of rule only, the threshold rules that a Document
+memoizes at every call and that are not scan-only: 1 of *Resumed repetitions in a rule that calls no
+rule* below takes (R4′) for them from the entry that a lookup finds. For these rules (R5) is one
+more of the assumed rules of threshold entries. For the scan-only rules and the covered rules the
+records give (R4) and (R4′) without (R5), and a rule that calls a rule is counted without the
+entries of transient rules (Lemma 3). So without (R5) and without threshold entries, as the backends
+are, the theorem and Lemma 19 bound the cost and the units of a Document parse apart from the
+evaluations of the threshold rules that are not scan-only, which is what
+[Classification](../runtime/parsing.md#classification) promises. Those evaluations can repeat: with
+an Operators Rule `w` that calls no rule in the grammar below, on `(` $n$ times and an operand with
+$n$ operators, each of the $n$ levels applies the $n$ operators again, about $n^2$ units, though a
+Document with (R5) applies them once. A parse from scratch without threshold entries does the same,
+and condition 2 refuses that grammar, since it shares no call of `w` between the levels: `w` is not
+memoized outside a Document and is not scan-only.
+No grammar that the conditions accept is known in which such evaluations repeat without a bound, and
+none is shown not to exist.
+
+The work needs (R5) for the scan-only rules and the covered rules as well: without it 3 of *Resumed
+repetitions in a rule that calls no rule* fails, and with it the proof of Lemma 12, whose $A$ holds
+the iterations of the whole reuses. Let a lookup of a transient rule give up after 32 entries, and let `e =
 "(" e? (w ")")? ("" z0 ... z39)` with `w = ("  ")*` and forty rules `zi = ""`. On `(` $n$
 times, $2n$ blanks and one more character, the entries of the rules `zi` stand in front of that
 of `w` when the next level calls `w`, so each of the $n$ levels evaluates `w` again and takes
@@ -745,7 +762,7 @@ the records that its sites keep, and it does the operations of the first on the
 same values, so its steps and its cost are at most a constant factor of those of
 the first. In
 a Document the evaluations of a threshold rule from one start with one
-combination of values are those of a key, and a value-less lexical
+combination of values are those of a key, whose entry every later lookup finds by (R5), and a value-less lexical
 threshold rule is bounded by the argument outside a Document, whether an
 evaluation resumes a repetition or not (*Resumed repetitions in a rule that
 calls no rule* below). By (R1′) the calls
@@ -854,6 +871,33 @@ the suffix copies that Lemma 8 counts when it takes a record, at most one for
 each iteration that the record answers; so it costs at most a constant factor
 of the first evaluation without records. This is (R4).
 
+Let $\rho$ be a covered rule. The proof of
+[Lemma 9](run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites proof carries over to the
+evaluations that resume repetitions, and uses no entry. Take a run site $\sigma$ of $\rho$ with the
+element $e$ and a start $s$, and let $B_\sigma$ be the constant of that proof, which is above the
+minimum of $\sigma$. Its walks from $s$ visit the same positions $r_0 < r_1 < \dots$ and have the same
+end $t$. They are of two kinds.
+
+- *Walks at which the parse may resume a run*: outside a lookahead and a `skip`, at a repetition
+  that records runs. The rule and its twin have runs of their own. In each of the two, at most one
+  walk from $s$ resumes a record across an edit, by (a), and at most one resumes none and evaluates
+  $e$ more than $\max(16, B_\sigma)$ times: it has passed its minimum, so it matches, and it stores its run
+  when it ends, since $\rho$ reads no variable, calls no rule and recovers no error, and every later
+  one resumes that run whole. That leaves out at most four walks. Each of the others takes a run
+  whole and evaluates $e$ at most once more, at $t$, or resumes none and evaluates $e$ at most
+  $\max(16, B_\sigma)$ times, at the first of the $r_i$. These walks are no walks of the site: they
+  read and change none of its records and slots, and copy none of its records.
+- *The other walks* resume nothing, and the claim of Lemma 9 holds of them: at most ten are left out,
+  and each of the rest evaluates $e$ at most $B_\sigma$ times, at the first of the $r_i$.
+
+So every walk of $\sigma$ from $s$ but fourteen evaluates $e$ at most once at each of
+$\max(16, B_\sigma) + 1$ positions, which $s$ fixes. A walk of a scan site of $\rho$ is as in the
+scan-only case above. With these numbers the induction of *Costly evaluations* there gives constants
+$N$ and $D$ such that all but $N$ of the evaluations of $\rho$ at one position cost at most $D$, the
+iterations that they reuse left out. An evaluation that costs more evaluates only what $\mathcal{R}$
+evaluates at its place, with the steps and the copies that Lemma 9 counts besides. This is (R4′) for
+$\rho$, whatever the lookups of its calls find.
+
 Let $\rho$ be a threshold rule, with one position, level restriction and
 combination of values. If the parse memoizes $\rho$ at every call, the first
 evaluation that completes in each lookahead state stores an entry, and every
@@ -862,7 +906,7 @@ nothing drops it
 within the parse: $\rho$ calls no rule, so no result of it reads a
 growth, which alone would do so, and a store never narrows the calls that the entry
 of its key answers. So the evaluations
-number at most a constant. A covered rule is always of this case. If $\rho$ is a value-less lexical threshold rule, an
+number at most a constant. If $\rho$ is a value-less lexical threshold rule, an
 evaluation that is not long takes at most a constant number of steps, and the iterations that it
 reuses are at most a constant number too, by (i) above; by the definition it has
 no operation on the value of a variable. One that is long stores an entry, whether it evaluated
@@ -884,7 +928,7 @@ in an evaluation of $\rho$ from a start of $\sigma$ at $q$, and one such
 evaluation, which holds no growth, has at most $J$ of them. So the iterations
 at $q$ number at most $2 J U_q$.
 
-3\. The parse memoizes $\rho$ at every call, or $\rho$ is a value-less lexical threshold rule. In
+3\. The count rests on (R5) for every $\rho$; that these iterations count no unit does not. The parse memoizes $\rho$ at every call, or $\rho$ is a value-less lexical threshold rule. In
 the first case the evaluations of $\rho$ from one start with one combination of
 values number at
 most a constant, by (R5) as in 1: this
@@ -21715,11 +21759,14 @@ No term of the bound depends on the edits, on their number or on what the Docume
 retains.
 
 *Proof.* Let $A$ be the sum of the calls, the body evaluations and the
-activations of the parse. As the proof of the theorem shows, $A$ is at most a
+activations of the parse, without the iterations that a rule that calls no rule takes in whole
+reuses. No row below needs those: they count no unit, and the parse evaluates nothing in them. As the
+proof of the theorem shows, $A$ is at most a
 constant times $K \hat{n}$: Lemmas 2 to 5, 10, 13 and 17 count the parse itself,
 and in a Document an iteration that a resumed run reuses is an activation
-([Setting](#setting)). In a rule that calls no rule, 2 and 3 of *Resumed repetitions in a rule
-that calls no rule* there bound these iterations, those of whole reuses included. By the
+([Setting](#setting)). In a rule that calls no rule, 2 of *Resumed repetitions in a rule
+that calls no rule* there bounds the iterations reused across an edit. So the lemma uses (R5) only
+where the theorem does, for (R4′) of the threshold rules that are not scan-only. By the
 argument of Lemma 2, which holds of any step in place
 of a call, a step of a body that lies outside the scanning sources of the body is
 made at most a constant number of times for each body evaluation, and one inside
@@ -21772,7 +21819,7 @@ length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
     no stream.
 
 The iterations of a recorded run that a repetition of a Document resumes count no
-unit, though $A$ counts them. No other work counts a unit, the work of a Document
+unit, though $A$ counts some of them. No other work counts a unit, the work of a Document
 included ([Compute Units](../runtime/parsing.md#compute-units)). By the theorem $C$
 is at most a constant times $K (L + 1) \hat{n}$, and so is each of the rows.
 $\square$
@@ -22053,7 +22100,8 @@ most
 
 $$c \cdot K (L + 1) \hat{n}$$
 
-compute units and does at most
+compute units and, given the assumption (R5) of the [Setting](#setting), which the engine does not
+meet, does at most
 
 $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
 
@@ -23174,7 +23222,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    The iterations that a Document parse reuses, from records of the previous
    parse or whole, add at most a constant times $\sum_q U_q$ to it and a constant for each
    call of $\rho$, by 2 and 3 of *Resumed repetitions in a rule that calls no rule* in the
-   [Setting](#setting).
+   [Setting](#setting). Those of whole reuses, whose count rests on (R5), enter neither the cost nor
+   the units, only the $A$ of Lemma 12.
    The same count bounds the activations, the copies and the suffix
    copies of the sources of scan-only rules that the claims of Lemma 5 read
    in $\mathcal{P}$ for the other sources. It uses neither the links nor
@@ -23479,7 +23528,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    by earlier parses costs, as the clearing of the whole stack of repetition
    values at the end of a parse does; and account for a text that crosses the
    pieces of an edited text, which can copy the whole text in each parse after
-   an edit. In the form of Lemma 12 the work of the resumed iterations is not open: they are
+   an edit. In the form of Lemma 12, given (R5), the work of the resumed iterations is not open: they are
    activations, those of whole reuses included, so its $A$ holds them, at most a constant times
    $K \hat{n}$. Open is their comparison with the parse from scratch.
    The memory that a Document keeps between parses is not a cost, and

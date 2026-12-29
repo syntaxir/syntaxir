@@ -655,7 +655,7 @@ Then, for a constant c:
    each iteration that P reuses, or copies it as a suffix copy of a run site,
    which counts one unit for each element ([Cost](parsing.md#cost)); where a
    record of its own lets the parse from scratch take an iteration in another
-   way, this is argued, not proved. In a parse without missing-token
+   way, it can fail, as for the repeated evaluations that the list below names. In a parse without missing-token
    insertion, D is at most c · U₀, since the parse from scratch lists the same
    errors and an outcome reports at most a constant times the input that its
    parse matched; with insertion the specification gives no such bound. What P
@@ -718,14 +718,17 @@ grow with what the Document retains:
 - the removal of lagging entries, the indexes of chains and their probes, and
   the walk of a store to the entry it replaces, which grow with the entries
   that earlier texts left at a position;
-- the iterations that a rule that only a Document memoizes reuses when a parse
-  evaluates it again at a position because its entry stands behind 32 others
-  that do not lag: the evaluation can take a recorded run whole, for whose
-  iterations the parse counts nothing;
 - the search in a recorded run of the previous parse, which passes the
   recorded iterations of that parse;
 - the growth of the slots of the memo table, which grows with the slots that
   deletions leave.
+
+This exceeds item 2 whatever the Document retains, in its first parse too:
+
+- the iterations that a rule that only a Document memoizes reuses when a parse
+  evaluates it again at a position because its entry stands behind 32 others
+  that do not lag: the evaluation can take a recorded run whole, for whose
+  iterations the parse counts nothing. They are part of R.
 
 These exceed items 2 and 3, since they grow with the length of a reused value:
 
