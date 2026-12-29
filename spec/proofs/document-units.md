@@ -2,16 +2,37 @@
 
 Arata Furukawa · Last revised 2026-12-29
 
-This proof compares the [compute units](../runtime/parsing.md#compute-units) of a parse of a
-[Document](../runtime/documents.md) after edits with those of a parse of its text from scratch. It
-shows that the Document parse counts at most as many under eight rules, named (R1) to (R8), and it
-shows what remains when one of them is missing. The principle behind the rules is that what a parse
-counts for a set of calls must not depend on which of them comes first: a kept result of an outer
-rule hides the calls inside it, so the calls that remain can come in another order than in the parse
-from scratch. The specification states (R1), (R4), (R5) and (R6) today. It does not state (R2), (R3)
-and (R8), and (R7) concerns threshold entries, which no implementation keeps. So the theorem is not
-a statement about the parses that the specification describes today;
-[Without One of the Rules](#without-one-of-the-rules) says what holds of them.
+This proof compares the [compute units](../runtime/parsing.md#compute-units) of a parse $P$ of a
+[Document](../runtime/documents.md) after edits with those of a parse $S$ of its text from scratch,
+under eight rules named (R1) to (R8). The principle behind the rules is that what a parse counts for
+a set of calls must not depend on which of them comes first: a kept result of an outer rule hides
+the calls inside it, so the calls that remain can come in another order than in the parse from
+scratch.
+
+**What is shown.** $P$ counts at most as many units as $S$
+
+- without left recursion, under (R1), (R5), (R7) and (R8)
+  ([Theorem 1](#theorem-1-without-left-recursion));
+- with left recursion, under (R1) to (R5), (R7) and (R8), if $S$ follows (R3) and (R4) too and no
+  result observes a lookahead that reads a growing result, which is assumption (L)
+  ([Theorem 2](#theorem-2-with-left-recursion)).
+
+**What is left out.** Both theorems leave out two kinds of units: the entries of recovered errors
+that a store takes, and the comparisons of the strings of a key that a lookup makes. Neither covers
+a parse with missing-token insertion, a parse in which a memory limit drops entries, or a scan site
+whose walk falls short of a minimum above 16 after it resumed a run
+([Lemma 5](#lemma-5-scan-sites)). So item 1 of the
+[bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse) is not proved in full
+even under all the rules.
+
+**What holds today.** The specification states (R1), (R5) and (R6), and (R4) up to a cap of 64
+compared pairs. It does not state (R2), (R3) and (R8). (R7) is about threshold entries; as long as
+no parse from scratch keeps them, a threshold rule is an ordinary transient rule and (R7) is not
+needed. So with the same units and parses left out, a parse of a Document counts at most the units
+of a parse from scratch for a grammar without left recursion in which no rule is mixed: a rule is
+mixed if a parse can reach both it and its value-free twin and it contains a run site whose
+iterations have values ([The Rules](#the-rules)). For other grammars
+[Without One of the Rules](#without-one-of-the-rules) gives examples in which it counts more.
 
 ## Setting
 
@@ -30,8 +51,9 @@ All three parses give the same outcome to each call and to each walk of a repeti
 of an evaluation, only what it records ((A1) of the [Memoization](memoization.md#assumptions)
 proof). The **key** of a call is its rule, position, binding level and the values of the variables
 that the rule reads. A rule and its value-free twin make the same steps with the same units, except
-that the twin calls twins ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)); in a
-key they count as one rule here.
+that the twin calls twins ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). They
+are two rules with keys of their own, except for the merged rules of (R8), where the two count as
+one rule in a key, here also for $S$.
 
 A call is **independent** if its full evaluation reads no result of a growth that was open when the
 call began. A call of a rule on no left-recursion cycle is independent, and so is a call at a
@@ -66,8 +88,16 @@ skip-run site or a scan site.
   recovered errors at no unit.
 - **(R7) Threshold entries.** The entries of threshold rules are found by the values of all
   variables of the key, and the key counts no unit in a Document parse.
-- **(R8) One kind of evaluation.** A Document parse evaluates a call of a twin as a call of its
-  rule, and a walk without values as one with values.
+- **(R8) Merged rules.** A Document parse evaluates a call of the twin of a merged rule as a call of
+  the rule and leaves the value out, except the call of a text capture.
+
+The *forms* of a rule are the rule itself and its twin, if it has one. A form is *reached* if a
+start rule of the grammar is this form, or a reached form calls it, as
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) decides which of the two a call
+evaluates. A rule is **mixed** if both of its forms are reached and its body contains a run site
+whose iterations have values in the rule. The **merged** rules are the least set that contains the
+mixed rules and every rule that the body of a merged rule calls, wherever the call stands. The
+grammar decides the set.
 
 ## Lemma 1 (Evaluations of an Independent Call)
 
@@ -116,19 +146,34 @@ out steps and add none. $\square$
 
 ## Lemma 3 (The Parse From Scratch Makes Every Frame and Element)
 
-*Let no rule be on a left-recursion cycle. Under (R8), $S$ evaluates every frame and every element
-that $P$ evaluates.*
+*Let no rule be on a left-recursion cycle. Under (R8), $P$ walks each run site of a rule in one kind
+only, with values or without, for each form of a rule that is not merged and for each merged rule.
+$S$ evaluates every frame and every element that $P$ evaluates, where an element of a merged rule
+counts as the same in both kinds.*
 
-*Proof.* Each frame and element of $P$ is one of $\mathcal R$, since the calls and walks of $P$ have
-the outcomes of $\mathcal R$. By induction on what contains it in $\mathcal R$: the start is a frame
-of $S$. Let $S$ evaluate the frame or element around it. Then $S$ makes the call or begins the walk
-by Lemma 2. A call is evaluated, or answered by an entry that an evaluation of the same key in $S$
-stored. A walk arrives at the position of the element, unless it takes a record before it, and at
-the position it evaluates the element or takes a record. A record was made by an earlier walk of the
-same site from the same position with the same values of the key, which evaluated the element there
-or took an earlier record. The earliest walk of $S$ that has the element in its rest evaluated it.
-That walk may be one with values where the walk of $P$ is one without, or the other way round. By
-(R8) this makes no difference to $P$, and in a key a rule and its twin are one. $\square$
+*Proof.* *Kinds.* In one form of a rule, the place of a repetition decides whether its iterations
+have values. $P$ evaluates a merged rule as the rule only, or as the twin where a text capture calls
+it. The body of a rule that a text capture calls has repetitions only inside an `#atomic`, whose
+iterations have values in neither form. So the first claim holds. Let a rule $f$ that is not merged
+contain a run site. Either only one form of $f$ is reached, or the iterations of the site have
+values in neither form. So all walks of the site, in $S$ and in $P$, are of one kind. Hence a record
+that a walk with values makes and one without takes exists only at the sites of merged rules.
+
+*Frames and elements.* Each frame and element of $P$ is one of $\mathcal R$, since the calls and
+walks of $P$ have the outcomes of $\mathcal R$. By induction on what contains it in $\mathcal R$:
+the start is a frame of $S$. Let $S$ evaluate the frame or element around it. Then $S$ makes the
+call or begins the walk by Lemma 2. A call is evaluated, or answered by an entry that an evaluation
+of the same key in $S$ stored. A walk arrives at the position of the element, unless it takes a
+record before it, and at the position it evaluates the element or takes a record. A record was made
+by an earlier walk of the same site from the same position with the same values of the key, which
+evaluated the element there or took an earlier record. The earliest walk of $S$ that has the element
+in its rest evaluated it.
+
+It remains that $S$ evaluates it in the form that the key names. If the frame or element around is
+one of a rule that is not merged, then $S$ and $P$ evaluate it in the same form, so they call the
+same forms, and by the first part its walks are of the kind of those that made their records. If it
+is one of a merged rule, $S$ may evaluate it in the other form. Every rule that it calls is merged
+too, and in the keys of merged rules and their elements the form does not count. $\square$
 
 ## Lemma 4 (Takes of Run Sites and Skip Runs)
 
@@ -157,11 +202,12 @@ evaluations of $S$ that are not the first of their frame or element, together wi
 item (b) of Lemma 5 that belong to starts of such evaluations, count at least $T^*$.*
 
 *Proof of (a).* Every walk of $P$ is outside lookaheads or inside one of its own rule, by (R1), so
-each site has one set of records, and by (R8) these all hold elements. An element of a site does not
-reach the site again at the same position, since that would be a left-recursion cycle. So a walk
-that begins inside an iteration at $u$ visits only positions after $u$, and it ends before the outer
-walk goes on. So when a walk arrives at $v$ and an earlier walk evaluated the element there, that
-walk has ended and recorded $v$. This gives the first claim.
+each site has one set of records, and by Lemma 3 these all come from walks of one kind, so every one
+serves every later walk. An element of a site does not reach the site again at the same position,
+since that would be a left-recursion cycle. So a walk that begins inside an iteration at $u$ visits
+only positions after $u$, and it ends before the outer walk goes on. So when a walk arrives at $v$
+and an earlier walk evaluated the element there, that walk has ended and recorded $v$. This gives
+the first claim.
 
 Join each live $v$ that $P$ or $S$ reaches to $v^+$. The live positions form trees, each with one
 root, whose $v^+$ is not live. *A site with a key.* $P$ resumes no run there. Let $v$ be live and
@@ -204,29 +250,51 @@ record holds, and $S$ evaluated them where it made the record.
 Let a walk of a scan site from $w$ advance over $\ell(w)$ units, and over $a(w) \le \ell(w)$ units
 in its first 16 characters, or in all of them if there are fewer.
 
-*Let no rule be on a left-recursion cycle. With $m \ge 1$ walks from $w$: (a) under (R1), (R5) and
-(R8), $P$ counts at most $\ell(w) + (m - 1)\,a(w)$ units for them. (b) $S$ counts at least that.*
+*Let no rule be on a left-recursion cycle, and let $m \ge 1$ walks of one kind begin at $w$; at a
+site of a merged rule both kinds count as one. (a) Under (R1), (R5) and (R8), $P$ counts at most
+$\ell(w) + (m - 1)\,a(w)$ units for them, except in case (iii) below. (b) $S$ counts at least that.*
 
-*Proof.* In $P$ the site is hot and by (R1) and (R8) keeps one set of records, so each walk after
-the first takes the record of $w$ after 16 characters, or ends before. A run that supplies
-characters counts less. In $S$ a take needs a record of a walk from $w$ in the same state and of the
-same kind, so the first of all walks from $w$ takes none, and every other one advances over at least
-$a(w)$. $\square$
+*Proof of (a).* The site is hot. By (R1) and (R8) all these walks look in the same set of records.
+Without a resumed run, the first walk advances over $\ell(w)$ and records $w$, and every later one
+ends or takes this record after 16 characters. A record without elements belongs to a walk that fell
+short of the minimum, and a later walk from $w$ matches the same characters and falls short too, so
+it takes it.
+
+Let a repetition resume a run at $w$, and let $w'$ be the first position after the reused
+iterations.
+
+- (i) *The first repetition from $w$.* It begins a walk at $w'$, which advances over at most
+  $\ell(w') \le \ell(w)$ units, also where the record of $w'$ has no elements and the walk needs
+  them and goes on.
+- (ii) *A later one, when the first matched its minimum.* If the repetition has at least 16
+  iterations, its run was recorded in $P$, and the later one resumes it whole and counts nothing.
+  Otherwise it advances over at most $\ell(w) = a(w)$ units.
+- (iii) *A later one, when the first fell short of its minimum.* No run was recorded, and the first
+  walk recorded $w'$ and not $w$. With fewer than 16 iterations $\ell(w) = a(w)$ as before. With
+  more, the second one can advance over $\ell(w)$ and records $w$ then. So $P$ can count up to
+  $\ell(w') - a(w)$ units more than the claim, once for $w$. This needs a minimum above 16, a run
+  that an earlier parse recorded and an edit shortened, and two frames that walk the site from $w$,
+  as a rule called with two values of a variable. The theorems leave this case out. A rule that made
+  such a walk record the start of its repetition would close it.
+
+*Proof of (b).* A take in $S$ needs a record of a walk from $w$, and $S$ records walks with values
+and walks without them apart. So the first of these walks takes none and advances over $\ell(w)$,
+and every other one advances over at least $a(w)$. $\square$
 
 ## Theorem 1 (Without Left Recursion)
 
-*Let no rule that $t$ reaches be on a left-recursion cycle. Under (R1), (R5), (R7) and (R8),
-$U_P \le U_S$.*
+*Let no rule that $t$ reaches be on a left-recursion cycle, and leave out case (iii) of Lemma 5.
+Under (R1), (R5), (R7) and (R8), $U_P \le U_S$.*
 
 *Proof.* Let $F$ be the set of the frames and elements of $S$. By Lemma 3 those of $P$ are in $F$.
 $P$ evaluates each at most once: a frame of a memoized rule by Lemma 1, a long evaluation of a
-threshold rule by (R7), since its entry is found by the values of the key, and an element by Lemma
-4. By Lemma 2 the own units of $P$ are at most $\sum_{x \in F} X(x)$. By Lemma 4 its takes count at
-   most $T^*$. By Lemmas 2 and 5 its scan sites count at most
-   $\sum_w (\ell(w) + (m^*(w) - 1)\,a(w))$, with $m^*(w)$ the walks from $w$ among the starts of the
-   first evaluations in $S$. $S$ counts $\sum_{x \in F} X(x)$ for the own steps of the first
-   evaluations, the same sum for the walks of scan sites that they begin, and $T^*$ for the rest, by
-   Lemma 4 (b). $\square$
+threshold rule by (R7), since its entry is found by the values of the key, and an element by Lemma 4
+(a). By Lemma 2 the own units of $P$ are at most $\sum_{x \in F} X(x)$. By Lemma 4 its takes count
+at most $T^*$. By Lemmas 2 and 5 its scan sites count at most
+$\sum_w (\ell(w) + (m^*(w) - 1)\,a(w))$, with $m^*(w)$ the walks from $w$ among the starts of the
+first evaluations in $S$. $S$ counts $\sum_{x \in F} X(x)$ for the own steps of the first
+evaluations, the same sum for the walks of scan sites that they begin, and $T^*$ for the rest, by
+Lemma 4 (b). $\square$
 
 Nesting does not multiply anything here: the sums run over keys and not over paths of calls, and a
 frame inside another one has a key of its own.
@@ -253,10 +321,13 @@ starts too. Assume
 
 - **(L)** no call or step observes by its outcome a lookahead that reads a growing result.
 
-Then the steps that $c$ makes outside the independent evaluations inside it are a function of its
-extended key, since a step can differ only after a call is answered with a different growing result.
+This is a condition on the parse. A grammar meets it if no lookahead in a rule of a cycle calls a
+rule of the cycle at its own start position, directly or through other rules. With (L), the steps
+that $c$ makes outside the independent evaluations inside it are a function of its extended key,
+since a step can differ only after a call is answered with a different growing result.
 
-*Assume (L). Under (R1) to (R5), (R7) and (R8), with (R3) and (R4) for $S$ too, $U_P \le U_S$.*
+*Assume (L), and leave out case (iii) of Lemma 5. Under (R1) to (R5), (R7) and (R8), with (R3) and
+(R4) for $S$ too, $U_P \le U_S$.*
 
 *Proof.* Take as frames the evaluations of memoized rules by independent calls, the evaluations of
 memoized rules rooted at some $\iota$, the evaluated steps of growths and the long evaluations of
@@ -295,9 +366,9 @@ are not a function of what the kept result records: item (2) fails, and with it 
 can then evaluate $c$ first at different growing results. This needs a difference in what the two
 parses keep in one growth, and two are known: $S$ leaves the first result of a memoized rule at a
 position without an entry, and $P$ keeps the results of transient rules. So the open grammars are
-those with a cycle that has a lookahead that calls a rule of the cycle at its own start position, as
-`!(l "!")` in a rule that `l` calls, inside a rule that is transient or whose first evaluation $S$
-does not keep. No grammar of this kind is known on which $P$ counts more.
+those that do not meet the condition on lookaheads above, as `!(l "!")` in a rule that `l` calls,
+inside a rule that is transient or whose first evaluation $S$ does not keep. No grammar of this kind
+is known on which $P$ counts more.
 
 ## Recovered Errors
 
@@ -330,8 +401,8 @@ of the rule on lag ([Reuse](../runtime/documents.md#reuse)), and is absent.
 (R7) and without (R1), $U_P \le 2\,U_S$.*
 
 *Proof.* Lemmas 2 and 3 use (R1) nowhere, and without sites (R8) only says which of two keys a call
-has, so let a twin have a key of its own in both parses. An entry fails to answer a call of its key
-only where it was made inside a lookahead and the call is outside. The evaluation of that call
+has, so let every twin have a key of its own in both parses. An entry fails to answer a call of its
+key only where it was made inside a lookahead and the call is outside. The evaluation of that call
 stores an entry that answers every later one. So $P$ evaluates a key at most twice, and
 $U_P \le \sum 2 X(x)$ over the keys that it evaluates, which is at most $2\,U_S$. $\square$
 
@@ -366,8 +437,8 @@ second term is always 1 under (R1). $\square$
 
 $S$ can evaluate the key once where $P$ needs all of them, when its first call lies in all $m$
 growths. The [example of nested growths](documents.md#example-nested-growths) has $m = 2$ and gives
-the ratio 3, and 4 without (R1). A cycle with more leaders gives more, so no constant bounds the
-ratio.
+a ratio near 3, $300/101$ for its 100 segments, and near 4 without (R1). A cycle with more leaders
+gives more, so no constant bounds the ratio.
 
 ### Without (R3): Order of the Growths
 
@@ -489,6 +560,5 @@ hot:
 So $S$ scans `T` $n + 2$ times and $P$ $2n$ times. With $n = 17$ the walk in `v` has 15 iterations,
 too few for a run record of the Document, and the ratio tends to $34/19$ as $W$ grows. The step that
 fails is in Lemma 3: the walk of $S$ that made the record evaluated the rules and not their twins.
-Without (R8) the theorems still hold if no run site is reached both by a walk with values and by one
-without. Then each site keeps records of one kind, and a rule and its twin are two rules with keys
-of their own. No upper bound is shown for the other grammars.
+Here `r` is mixed, and `r`, `e` and `c` are merged. Without (R8) the theorems still hold if no rule
+is mixed, since then no rule is merged. No upper bound is shown for the other grammars.
