@@ -169,8 +169,10 @@ func TestGeneratedTSCheckpointMemory(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs generated code")
 	}
-	// The recovery pass parses more than the strict pass did, so its count decides the least limit.
-	rest := "ax" + strings.Repeat("ax", 100) + "b" + strings.Repeat("ax", 400)
+	// The recovery pass parses more than the strict pass did, so its count decides the least limit. The
+	// elements after the failure are no "ax", which no recovery pass matches: the choice of item takes the
+	// first alternative that matches, the one that inserts (spec/language/pragmas.md#missing).
+	rest := "ax" + strings.Repeat("ax", 100) + "b" + strings.Repeat("b;", 400)
 	inputs := []string{strings.Repeat("h", 4000) + "." + rest}
 	counted := tsCheckpointMemory(t, headStreamGrammar, inputs, nil)
 	for _, m := range []struct{ name, from string }{
