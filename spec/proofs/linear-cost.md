@@ -20857,8 +20857,8 @@ resuming counts nothing. The body of a memoized call in a lookahead or a `skip` 
 outside it, which makes the same steps and records expectations besides, at no unit. And a store
 that the parse from scratch would not make at that call takes its recovered errors at no unit.
 Item 1 of the [bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse)
-argues the takes and the stores, and [Cost](../runtime/parsing.md#cost) gives the units of a
-take. A call pays its key whether or not it
+argues the takes and the stores, and [Compute Units](../runtime/parsing.md#compute-units) gives
+the units of a take. A call pays its key whether or not it
 looks the key up. A first parse of a Document counts at most the total of the parse from scratch,
 since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
 and not by the work that an implementation does, and it can count less: a Document stores the
