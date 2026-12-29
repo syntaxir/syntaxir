@@ -15,6 +15,7 @@ var (
 	goSiteRecordsRun      = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentSiteRecordsAgreeWithEngine", ""}
 	goTypedSiteRecordsRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedTypedDocumentSiteRecords", ""}
 	engineShortWalksRun   = engineObservationRun{"./internal/runtime/document", "TestDocumentShortWalks", ""}
+	engineTwinWalkRun     = engineObservationRun{"./internal/runtime/document", "TestDocumentShortWalks/in_a_twin", ""}
 	engineMergedRulesRun  = engineObservationRun{"./internal/runtime/document", "TestDocumentMergedRules", ""}
 	mergedSetRun          = engineObservationRun{"./internal/frontend/elaborate", "TestMergedRules", ""}
 	goMergedRulesRun      = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentMergedRulesAgreeWithEngine", ""}
@@ -94,6 +95,9 @@ var siteRecordMutants = []engineObservationMutant{
 	{name: "engine short repetitions leave no record of their start", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
 		Old: "if r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&", New: "if false &&"},
 		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "made no scan take"), expecting(engineShortWalksRun, "want at most")}},
+	{name: "engine short repetitions of twins leave no record of their start", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "if r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&", New: "if false &&"},
+		runs: []engineObservationRun{expecting(engineTwinWalkRun, "want at most")}},
 	{name: "engine short repetitions whose walk took a record leave none of their start", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
 		Old: "if r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&", New: "if !w.hit && r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&"},
 		runs: []engineObservationRun{expecting(engineShortWalksRun, "want at most")}},

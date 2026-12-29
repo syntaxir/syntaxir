@@ -21,12 +21,15 @@ type ShortWalkCase struct {
 //   - few evaluated resumes 195 and evaluates 4, fewer than the 16 after which a walk looks for a record;
 //   - after a record calls f first from the position where the resumed characters will end, so that the
 //     walk after them takes the record of that call;
-//   - without values is resumed in a twin of f, whose repetition builds no list.
+//   - in a twin calls the value-free twin of f, whose repetition builds its list for the capture that the
+//     predicate reads. A repetition of one character that builds no list is a plain scan, which no
+//     Document resumes, so there is no case of one.
 func ShortWalkCases() []ShortWalkCase {
 	const calls = `{v := "a"} f "!"ACT / {v := "b"} f "!"ACT / [xy]*ACT`
-	grammar := func(item, act string) string {
+	const list = `[xy] #repeat(200,) {v != ""}`
+	grammar := func(item, act, f string) string {
 		return "var v string\n@start\nrule main = (item \";\")* $$\nrule item = " + strings.ReplaceAll(item, "ACT", act) +
-			"\nrule f = [xy] #repeat(200,) {v != \"\"}\n"
+			"\nrule f = " + f + "\n"
 	}
 	first := strings.Repeat("x", 20)
 	text := first + ";" + strings.Repeat("x", 200) + ";"
@@ -34,10 +37,10 @@ func ShortWalkCases() []ShortWalkCase {
 		return DocumentEdit{Start: 21 + resumed, End: 221, Text: strings.Repeat("y", 199-resumed)}
 	}
 	return []ShortWalkCase{
-		{"resumed", grammar(calls, ""), text, at(20), 450},
-		{"few evaluated", grammar(calls, ""), text, at(195), 100},
-		{"after a record", grammar(`{v := "c"} "`+first+`" f "!" / `+calls, ""), text, at(20), 500},
-		{"without values", grammar(calls, " => 1"), text, at(20), 450},
+		{"resumed", grammar(calls, "", list), text, at(20), 450},
+		{"few evaluated", grammar(calls, "", list), text, at(195), 100},
+		{"after a record", grammar(`{v := "c"} "`+first+`" f "!" / `+calls, "", list), text, at(20), 500},
+		{"in a twin", grammar(calls, " => 1", `x:([xy] #repeat(200,)) {v != "" && len($x) > 0}`), text, at(20), 450},
 	}
 }
 
