@@ -808,11 +808,9 @@ missing token also keeps **threshold entries**
 the result of an evaluation of a threshold rule, a rule that calls no rule,
 when the evaluation is long, and looks the key up at a call of the rule whose
 start such a store marked. The rule is one that an ordinary parse does
-not memoize. A Document memoizes the threshold rules at every call, and its parses keep threshold
-entries only for those whose key holds a string variable, each parse its own: the memo compares a
-string by the assignment that bound it, and a threshold entry by its value. When the memo answers a
-call of such a rule with the result of a long evaluation, the parse stores that result, the outcome
-of the call, as a threshold entry. A parse with threshold entries is an instance of
+not memoize. A parse of a Document memoizes the threshold rules at every call and keeps no
+threshold entry; the [linear-cost proof](linear-cost.md#setting) assumes them there beside the
+memo. A parse with threshold entries is an instance of
 $\mathcal{M}$:
 
 - (S) holds. A read of an open growth inside a call is the answer to a call of
