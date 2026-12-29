@@ -63,6 +63,9 @@ var goSpecs = []goSpec{
 	// The memo doors of the rule calls of the fast tier of a generated recognizer (design record 092).
 	{fn: "fastLookup", on: []string{exec.Units}, name: "FastLookup"},
 	{fn: "fastStore", on: []string{exec.Units}, name: "FastStore"},
+	// Those of the fast tier of ParseValue, whose entries hold values.
+	{fn: "fastValueLookup", typed: true, on: []string{exec.Typed, exec.Units}, name: "FastLookup"},
+	{fn: "fastValueStore", typed: true, on: []string{exec.Typed, exec.Units}, name: "FastStore"},
 	{fn: "grow", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "grow"},
 	// The observed calls and plain invocations of both libraries, which their callers take in an
 	// observed parse.

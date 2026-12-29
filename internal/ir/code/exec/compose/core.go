@@ -500,29 +500,39 @@ restores the state from before the call, as callMemo does after it runs the body
 	// own calls: a bail-out drops its parser. The generated code grows a left-recursion leader itself,
 	// between the two (design record 098): the left calls, which are the only calls that would read the
 	// growth, do not come here, and the end of a failed growth is its start.
-	fastLookup := m.AddFunc("fastLookup", []Param{P("r", rule)}, []Type{TInt}, []string{exec.Units}, func(b *Builder) {
-		b.Let("start", R(exec.Pos))
-		b.Let("env", C("env.key", r))
-		b.LetN([]string{"e", "found"}, C("memo.lookup", id, L("start"), Int(0), L("env"), BoolC(false)))
-		e := L("e")
-		b.If(And(L("found"), Bin("||", Not(C("memo.silent", e)), silent)), func(b *Builder) {
-			b.If(Not(C("memo.ok", e)), func(b *Builder) { b.Return(Int(FastFailed)) })
-			b.SetReg(exec.Pos, C("memo.end", e))
-			b.Return(Int(FastMatched))
+	// fastValueLookup and fastValueStore are their forms for the fast tier of a generated parser of typed
+	// values, whose entries hold the values of the calls.
+	fastLookup := func(name string, results []Type, ret func(b *Builder, v Expr, outcome int)) *Func {
+		return m.AddFunc(name, []Param{P("r", rule)}, results, []string{exec.Units}, func(b *Builder) {
+			b.Let("start", R(exec.Pos))
+			b.Let("env", C("env.key", r))
+			b.LetN([]string{"e", "found"}, C("memo.lookup", id, L("start"), Int(0), L("env"), BoolC(false)))
+			e := L("e")
+			b.If(And(L("found"), Bin("||", Not(C("memo.silent", e)), silent)), func(b *Builder) {
+				b.If(Not(C("memo.ok", e)), func(b *Builder) { ret(b, Null(value), FastFailed) })
+				b.SetReg(exec.Pos, C("memo.end", e))
+				ret(b, C("memo.value", e), FastMatched)
+			})
+			ret(b, Null(value), FastStore)
 		})
-		b.Return(Int(FastStore))
-	})
-	fastLookup.Doc = `fastLookup looks up a call of the memoized rule r at binding level 0 in the fast tier of a
+	}
+	fastStore := func(name string, params []Param, v Expr) *Func {
+		return m.AddFunc(name, params, nil, []string{exec.Units}, func(b *Builder) {
+			b.Let("env", C("env.key", r))
+			b.Let("entry", C("memo.store", id, L("start"), Int(0), L("env"), L("ok"), R(exec.Pos), silent, v, C("rec.since", C("rec.mark")), BoolC(false)))
+		})
+	}
+	fastLookup("fastLookup", []Type{TInt}, func(b *Builder, _ Expr, outcome int) { b.Return(Int(int64(outcome))) }).Doc = `fastLookup looks up a call of the memoized rule r at binding level 0 in the fast tier of a
 generated parser, which has counted the call and whose memoization is not deferred: it returns
 FastMatched or FastFailed if the memo answers the call, with the position at the end of a match, and
 FastStore if the call evaluates the body and stores the result with fastStore.`
-	fastStore := m.AddFunc("fastStore", []Param{P("r", rule), P("start", TInt), P("ok", TBool)}, nil, []string{exec.Units}, func(b *Builder) {
-		b.Let("env", C("env.key", r))
-		b.Let("entry", C("memo.store", id, L("start"), Int(0), L("env"), L("ok"), R(exec.Pos), silent, Null(value), C("rec.since", C("rec.mark")), BoolC(false)))
-	})
-	fastStore.Doc = `fastStore stores the outcome ok of the evaluation of the body of rule r from start, which
+	fastStore("fastStore", []Param{P("r", rule), P("start", TInt), P("ok", TBool)}, Null(value)).Doc = `fastStore stores the outcome ok of the evaluation of the body of rule r from start, which
 fastLookup returned FastStore for, with the position as its end (the end of a match, and for a
 failure the position before the restore), as call stores it.`
+	fastLookup("fastValueLookup", []Type{value, TInt}, func(b *Builder, v Expr, outcome int) { b.Return(v, Int(int64(outcome))) }).Doc = `fastValueLookup is fastLookup for the fast tier of a generated parser of typed values: it also returns
+the value of a match that the memo answers.`
+	fastStore("fastValueStore", []Param{P("r", rule), P("start", TInt), P("v", value), P("ok", TBool)}, L("v")).Doc = `fastValueStore is fastStore for the fast tier of a generated parser of typed values: v is the value of
+the body.`
 
 	// step counts, in a parse that counts compute units, a step of a growth: one unit, checked.
 	step := func(b *Builder) {

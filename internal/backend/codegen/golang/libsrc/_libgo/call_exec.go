@@ -814,6 +814,39 @@ func (p *Parser) FastStore(r *Rule, start int, ok bool) {
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
 }
 
+// FastLookup is fastLookup for the fast tier of a generated parser of typed values: it also returns
+// the value of a match that the memo answers.
+//
+// Printed from Exec IR function fastValueLookup of internal/ir/code/exec/compose, specialized for typed, units.
+func (p *TParser) FastLookup(r *TRule) (any, int) {
+	start := p.Pos
+	env := p.memoEnv(r.Rule)
+	e := p.memoGet(r.Id, start, 0, env, false)
+	found := e != nil
+	if found && (!e.silent || p.Silent > 0) {
+		if !e.ok {
+			return nil, 2
+		}
+		p.Pos = int(e.end)
+		return e.val, 1
+	}
+	return nil, 0
+}
+
+// FastStore is fastStore for the fast tier of a generated parser of typed values: v is the value of
+// the body.
+//
+// Printed from Exec IR function fastValueStore of internal/ir/code/exec/compose, specialized for typed, units.
+func (p *TParser) FastStore(r *TRule, start int, v any, ok bool) {
+	env := p.memoEnv(r.Rule)
+	entry := p.memoSlab.one()
+	entry.val, entry.next = v, nil
+	entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+	entry.setVgen(&p.memoSides, p.gen)
+	entry.setRecs(&p.memoSides, p.RecSince(len(p.Recovered)))
+	entry = p.memoPut(r.Id, start, 0, env, false, entry)
+}
+
 // grow grows the seed of a left-recursive leader from a failure: it evaluates the body again while
 // the match gets longer, and returns the last longer result. A growth in a context takes its steps
 // through the context, which may give them without evaluating the body. Outside a context, the form
