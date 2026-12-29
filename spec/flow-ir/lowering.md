@@ -359,9 +359,10 @@ back (`flow.leaveRule`) and makes the rule's value with its finish, whose action
 the body fails it gives the level back and restores the position; nothing else that the body changed outlives a failed
 call, since the rule binds no variable, recovers no error and has captures of its own.
 
-The function of a rule that is evaluated in place calls its rules. So a body is lowered at most twice, in the function
-of its rule and in one function that holds the chain of rules in place above it, and the chain is finite: a rule on a
-cycle of such rules would be called from the cycle only.
+The function of a rule that is evaluated in place calls its rules, and a growth loop calls the rules of a step rule that
+the build does not mark. So a body is lowered at most twice, in the function of its rule and in one function that holds
+the chain of rules in place above it, and the chain is finite: a rule on a cycle of such rules would be called from the
+cycle only.
 
 **Current choice.** The rules that the build setting in-place-rules marks, off by default, in the typed table of
 generated Go, where the call is made by a rule with a local function or by the growth-loop function of a leader.

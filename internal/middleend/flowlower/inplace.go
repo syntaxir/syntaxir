@@ -25,7 +25,7 @@ import (
 // place has one call, so the calls from it up lead by one path to a rule that is not in place, whose
 // function holds the chain. The function of a rule that is itself in place therefore calls its rules
 // (lowerer.places is nil in it): lowering them there again would make the code quadratic in the length of a chain
-// of rules. No chain is a cycle: a rule on such a cycle would be called from the cycle only, so no
+// of rules; so does a step rule that a growth loop evaluates in place without the mark. No chain is a cycle: a rule on such a cycle would be called from the cycle only, so no
 // function outside it reaches it, and those on it call their rules.
 
 // InPlace returns the rules of the module m that the functions lowered with the options opts evaluate
@@ -91,6 +91,11 @@ func (l *lowerer) inPlace(b *core.Rule, build bool, fail string) code.Expr {
 	}
 	at := l.at
 	prevStart, prevResult, prevCtx, prevCut, prevCuts, prevAct := at.Start, at.Result, at.Ctx, l.cut, l.localCuts, l.act
+	places := l.places
+	if !places[b.ID] {
+		// A step rule that is not itself marked: its own function holds the rules in place below it.
+		l.places = nil
+	}
 	start := l.decl("x", prim.TypeInt)
 	l.set(start, pos())
 	// The end of b makes its value in a variable of its own; a value-free rule has none, so that the
@@ -138,7 +143,7 @@ func (l *lowerer) inPlace(b *core.Rule, build bool, fail string) code.Expr {
 	}
 	l.close(bd)
 	at.Start, at.Result, at.Ctx = prevStart, prevResult, prevCtx
-	l.cut, l.localCuts, l.act = prevCut, prevCuts, prevAct
+	l.cut, l.localCuts, l.act, l.places = prevCut, prevCuts, prevAct, places
 	if !build || result == "" {
 		return null()
 	}

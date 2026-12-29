@@ -135,3 +135,48 @@ func TestInPlaceUnmarked(t *testing.T) {
 		}
 	}
 }
+
+// TestInPlaceUnmarkedStep checks that a growth loop that evaluates a step rule without the mark calls the
+// rules of the step, which the step rule's own function evaluates in place, and that with the mark the loop
+// holds them.
+func TestInPlaceUnmarkedStep(t *testing.T) {
+	t.Parallel()
+	const src = "@start\nrule main = v:a $$\nrule a = x:s / \"y\"\nrule s = l:a \"+\" r:t\nrule t = z:\"1\" w:\"2\""
+	callT := regexp.MustCompile(`flow\.callRule\(`)
+	for _, marked := range []bool{true, false} {
+		m := inPlaceModule(t, src)
+		elaborate.DecideLoops(m, nil)
+		opts := lowerdata.Options{Logical: true, InPlace: true, Loops: true}
+		if n := len(flowlower.Loops(m, opts)); n != 1 {
+			t.Fatalf("%d growth loops, want 1", n)
+		}
+		var fs []lowerdata.Func
+		for _, r := range m.Rules {
+			switch {
+			case r == nil || r.Policy.NoValue:
+			case r.Name == "a":
+				fs = append(fs, lowerdata.Func{Form: lowerdata.Loop, Rule: r, Name: r.Name})
+			case r.Name == "s":
+				r.Policy.InPlace = marked
+				fs = append(fs, lowerdata.Func{Form: lowerdata.Flat, Rule: r, Name: r.Name})
+			}
+		}
+		out, err := flowlower.LowerUnit(lowerdata.Unit{Module: m, Opts: opts, Funcs: fs})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := flowlower.Verify(out); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range out.Funcs {
+			// The left call of s's own function is a call; the loop reads the result instead.
+			want := map[string]int{"a": 0, "s": 1}[f.Name]
+			if marked == (f.Name == "s") {
+				want++
+			}
+			if text := code.FuncStringIn(out, f); len(callT.FindAllString(text, -1)) != want {
+				t.Errorf("marked %v: %s has %d calls, want %d:\n%s", marked, f.Name, len(callT.FindAllString(text, -1)), want, text)
+			}
+		}
+	}
+}
