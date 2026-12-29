@@ -137,10 +137,9 @@ method (*ActCtx) ActionStruct(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, in
 method (*ActCtx) Cap(int) any
 method (*ActCtx) NewList([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) NewListLogical([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*ActCtx) NewListView(*ActionView) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*ActCtx) NewListViewLogical(*ActionView) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) NewListView(ActionView) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) NewListViewLogical(ActionView) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) Var(int) any
-method (*ActionView) Len() int
 method (*BudgetControl) Check()
 method (*Chunk) MemoryBytes() uint64
 method (*Class) Has(rune) bool
@@ -159,14 +158,13 @@ method (*Parser) ActionConforms(*FieldType, any) bool
 method (*Parser) ActionConvert(*nodeTypeKinds, any) (any, any)
 method (*Parser) ActionCover(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, any, bool) bool
 method (*Parser) ActionEnter(*ActCtx, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) (int, int)
-method (*Parser) ActionEnterView(*ActCtx, *ActionView, int) (int, int)
+method (*Parser) ActionEnterView(*ActCtx, ActionView, int) (int, int)
 method (*Parser) ActionFilterKeep(any) (bool, any)
 method (*Parser) ActionHull(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ActionHullLogical(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ActionItemAt([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int, bool) any
 method (*Parser) ActionItems(string, any) ([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, any)
 method (*Parser) ActionItemsView(string, any) (ActionView, any)
-method (*Parser) ActionKeepView(*ActionView, int)
 method (*Parser) ActionLength(any) (any, any)
 method (*Parser) ActionLogic(int, any) (bool, any)
 method (*Parser) ActionMade(*ActCtx, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
@@ -176,7 +174,6 @@ method (*Parser) ActionPush(*ActCtx, string, any) any
 method (*Parser) ActionPushItems(*ActCtx, int, string, any) any
 method (*Parser) ActionText(any) (string, any)
 method (*Parser) ActionUnary(int, any) (any, any)
-method (*Parser) ActionViewAt(*ActionView, int, bool) any
 method (*Parser) Anchor(bool, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) AppendElemsOf([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) At(int) int32
@@ -338,12 +335,11 @@ method (*TActCtx) Finish(any) any
 method (*TActCtx) MadeOf(TVal, ...any) any
 method (*TActCtx) NewList([]any) any
 method (*TActCtx) NewListLogical([]any) any
-method (*TActCtx) NewListView(*TActionView) any
-method (*TActCtx) NewListViewLogical(*TActionView) any
+method (*TActCtx) NewListView(TActionView) any
+method (*TActCtx) NewListViewLogical(TActionView) any
 method (*TActCtx) Range() (int, int)
 method (*TActCtx) Result(func(*TActCtx) (any, any), string) any
 method (*TActCtx) Var(int) any
-method (*TActionView) Len() int
 method (*TConversion) Finish(any)
 method (*TConversion) Later(TFiller)
 method (*TConversion) MemoryBytes() uint64
@@ -393,14 +389,13 @@ method (*TParser) ActionConforms(*FieldType, any) bool
 method (*TParser) ActionConvert(uint16, any) (any, any)
 method (*TParser) ActionCover(TVal, any, bool) bool
 method (*TParser) ActionEnter(*TActCtx, []any, int) (int, int)
-method (*TParser) ActionEnterView(*TActCtx, *TActionView, int) (int, int)
+method (*TParser) ActionEnterView(*TActCtx, TActionView, int) (int, int)
 method (*TParser) ActionFilterKeep(any) (bool, any)
 method (*TParser) ActionHull(*TActCtx, bool, []any) TVal
 method (*TParser) ActionHullLogical(*TActCtx, bool, []any) TVal
 method (*TParser) ActionItemAt([]any, int, bool) any
 method (*TParser) ActionItems(string, any) ([]any, any)
 method (*TParser) ActionItemsView(string, any) (TActionView, any)
-method (*TParser) ActionKeepView(*TActionView, int)
 method (*TParser) ActionLength(any) (any, any)
 method (*TParser) ActionLogic(int, any) (bool, any)
 method (*TParser) ActionMade(*TActCtx, TVal, bool)
@@ -409,7 +404,6 @@ method (*TParser) ActionPush(*TActCtx, string, any) any
 method (*TParser) ActionPushItems(*TActCtx, int, string, any) any
 method (*TParser) ActionText(any) (string, any)
 method (*TParser) ActionUnary(int, any) (any, any)
-method (*TParser) ActionViewAt(*TActionView, int, bool) any
 method (*TParser) Anchor(bool, ExpID) (any, bool)
 method (*TParser) AttachCaptures(any, []string, []any, int, int) any
 method (*TParser) BacktrackCarry(int)
@@ -600,7 +594,11 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Start() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Type() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Value() any
+method (ActionView) At(int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (ActionView) Len() int
 method (StackRange) Len() int
+method (TActionView) At(int) any
+method (TActionView) Len() int
 method (recEntry) None() bool
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithBox(any) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithElems([]*N) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]

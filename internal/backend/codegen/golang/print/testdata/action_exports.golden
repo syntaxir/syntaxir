@@ -17,7 +17,6 @@ Parser.ActionHullLogical
 Parser.ActionItemAt
 Parser.ActionItems
 Parser.ActionItemsView
-Parser.ActionKeepView
 Parser.ActionLength
 Parser.ActionLogic
 Parser.ActionMade
@@ -27,7 +26,6 @@ Parser.ActionPush
 Parser.ActionPushItems
 Parser.ActionText
 Parser.ActionUnary
-Parser.ActionViewAt
 TActCtx.ActionCastFailed
 TActCtx.ActionCompare
 TActCtx.ActionFieldOperand
@@ -45,7 +43,6 @@ TParser.ActionHullLogical
 TParser.ActionItemAt
 TParser.ActionItems
 TParser.ActionItemsView
-TParser.ActionKeepView
 TParser.ActionLength
 TParser.ActionLogic
 TParser.ActionMade
@@ -54,7 +51,6 @@ TParser.ActionPush
 TParser.ActionPushItems
 TParser.ActionText
 TParser.ActionUnary
-TParser.ActionViewAt
 const MemberCapture
 const MemberEnd
 const MemberField

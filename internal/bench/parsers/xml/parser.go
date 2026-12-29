@@ -1940,7 +1940,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListViewLogical(&ti1))
+		tv2 := any(c.NewListViewLogical(ti1))
 		return tv2, nil
 	}
 	rules[3].Body = e8
@@ -2017,7 +2017,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListViewLogical(&ti1))
+		tv2 := any(c.NewListViewLogical(ti1))
 		return tv2, nil
 	}
 	rules[19].Body = e43
@@ -2075,8 +2075,8 @@ func init() {
 		tj3 := 0
 		for ; tj3 < ti2.Len(); tj3++ {
 			c.P.Units++
-			tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
-			tp6 := c.P.ActionViewAt(&ti2, tj3, false)
+			tbs5, tbe5 := c.P.ActionEnterView(c, ti2, tj3)
+			tp6 := rt.UnboxNode(ti2.At(tj3))
 			tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp6), "$n", "n")
 			if tf7 != nil {
 				return nil, tf7
@@ -2171,7 +2171,7 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tv3 := any(c.NewListViewLogical(&ti2))
+		tv3 := any(c.NewListViewLogical(ti2))
 		tn4 := c.ActionStruct(structKind163, 2)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Name", tf1)
@@ -2322,7 +2322,7 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tv3 := any(c.NewListViewLogical(&ti2))
+		tv3 := any(c.NewListViewLogical(ti2))
 		tm4 := len(c.P.KidStack)
 		tf5 := c.P.ActionPushItems(c, tm4, "concat", c.Cap(2))
 		if tf5 != nil {
@@ -12358,7 +12358,7 @@ func i1(p *rt.TParser) (any, bool) {
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListViewLogical(&ti1))
+			tv2 := (c.NewListViewLogical(ti1))
 			tr40 = tv2
 		}
 		v = tr40
@@ -13664,7 +13664,7 @@ func i16(p *rt.TParser) (any, bool) {
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListViewLogical(&ti1))
+			tv2 := (c.NewListViewLogical(ti1))
 			tr49 = tv2
 		}
 		v = tr49
@@ -14701,8 +14701,8 @@ L19:
 			tj3 := 0
 			for ; tj3 < ti2.Len(); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
-				tp6 := c.P.ActionViewAt(&ti2, tj3, false)
+				tbs5, tbe5 := c.P.ActionEnterView(c, ti2, tj3)
+				tp6 := (ti2.At(tj3))
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$n", "n")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -15221,7 +15221,7 @@ func i38(p *rt.TParser) (any, bool) {
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListViewLogical(&ti1))
+			tv2 := (c.NewListViewLogical(ti1))
 			tv3 := tmk_AttlistDecl(c, true, k1, tv2)
 			tr60 = tv3
 		}
@@ -16616,7 +16616,7 @@ L21:
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListViewLogical(&ti1))
+			tv2 := (c.NewListViewLogical(ti1))
 			tm3 := len(c.P.KidStack)
 			tf4 := c.P.ActionPushItems(c, tm3, "concat", k15)
 			if tf4 != nil {

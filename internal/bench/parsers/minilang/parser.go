@@ -1638,7 +1638,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListViewLogical(&ti1))
+		tv2 := any(c.NewListViewLogical(ti1))
 		return tv2, nil
 	}
 	rules[2].Body = e6
@@ -7777,7 +7777,7 @@ func i1(p *rt.TParser) (any, bool) {
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListViewLogical(&ti1))
+			tv2 := (c.NewListViewLogical(ti1))
 			tr30 = tv2
 		}
 		v = tr30

@@ -117,7 +117,7 @@ func tvalElem(x any, i int) any {
 // treaderOf is the operation node.reader in the typed library: a reader of the elements of n, a list or a tuple.
 func treaderOf(n TVal) TActionView {
 	if r, ok := n.(*TRun); ok {
-		return TActionView{list: r, f: r.list.Finger()}
+		return r.view()
 	}
 	return TActionView{flat: n.TKids()}
 }
