@@ -63,13 +63,15 @@ grammar-size term. `c` sums `E(r) * B(r)` over every rule that the start rule re
 each of them, so `c` contains one evaluation of every reached rule with the memo keys of its calls: a grammar whose
 memo keys read 280 variables has a large `c` and therefore a large `k`, which is why the default of 2^20 rejects it on a
 one-character input. The second term, 2, is the two events that no position carries: the entry call of the start rule
-and the final syntax error of a failed parse (the first and the eighth rows of the table of record 076).
+and the final syntax error of a failed parse (the first and the eighth rows of the table of record 076). The key of the
+entry call counts with it where the start rule is not transient and reads variables (amended 2026-12-29).
 
 `B(r)` is the events of one evaluation of the body of `r`:
 
 | Part of the body | Events |
 | --- | --- |
-| A call of a rule | 1, and 1 more for each variable of the callee's memo key if the callee is memoized |
+| A call of a rule | 1, and the units of the callee's memo key if the callee is not transient: 1 for each variable, and for a string variable the size of the largest value that it can hold, its initial value included (amended 2026-12-29) |
+| In a repetition that is a run site keyed by variables: the walk, and each iteration if the element binds a variable of the key | the units of that key, counted as those of a memo key (added 2026-12-29) |
 | A literal | its length in bytes, and 1 for the syntax error that a failed match can build |
 | A character, a class or `.` | 4, and 1 for the error |
 | A capture, a predicate, a binding | 1, and the constant `k` of the charge of the predicate or the binding, which for a binding of a string variable includes the size of the new value (amended 2026-12-29) |
@@ -116,7 +118,7 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Cover of a repetition | 2: the spans of one scanning construct overlap only at their ends | Lemmas 4 and 13 |
 | Growth steps of a cycle | one for each rule of the cycle, plus one | Lemma 5 |
 | Evaluations of a rule that is not memoized | as often as its call sites in its callers | Lemma 10 |
-| The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 |
+| The memo key and the key of a walk | 1 per variable, and the size of the largest value of a string variable, a constant in the class Linear (amended 2026-12-29) | Lemma 2 and record 076 |
 | A value that an action builds | its charge `k + a * u + sum of i * it`, with `a` counted `2 * W` times for each position | Lemma 6 |
 | The width of a class | 4 | the UTF-8 encoding |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 |

@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"fmt"
 	"math"
 
 	"syntaxir.dev/sxir/internal/ir/core"
@@ -80,6 +81,10 @@ const (
 // for each variant and binding level. The variable is a test hook: off is the mutant that counts
 // two, as the record first did (TestBudgetMemoWitness).
 var memoCountOn = true
+
+// keyBytesOn says whether a key counts the bytes of the strings in it. The variable is a test hook: off
+// is the mutant that counts one unit for each variable and no byte (TestBudgetKeyWitness).
+var keyBytesOn = true
 
 // deriveBudget returns the bound of the grammar from the start rule, or nil when it is not
 // derived: for a grammar that is not of the class Linear (the other classes depend on what no
@@ -162,6 +167,11 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		c.NoBudget = ch.reason
 		return nil
 	}
+	keys, reason := k.keyCharges(ch)
+	if reason != "" {
+		c.NoBudget = reason
+		return nil
+	}
 	// The charge of the actions of a rule for each byte of read input counts for each evaluation
 	// of the rule at a position, twice for the cover of a copy (Lemma 6 through Lemma 4), and W
 	// times for the bytes of a position unit.
@@ -172,7 +182,7 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		if !k.reach[r.Name] {
 			continue
 		}
-		events := add(k.bodyEvents(r, recovers, ch), mul(perByte, ch.a[r.Name]))
+		events := add(add(k.bodyEvents(r, recovers, ch, keys), k.walkKeyEvents(r, keys)), mul(perByte, ch.a[r.Name]))
 		total = add(total, mul(evalsOf(r.Name, map[string]bool{}), events))
 	}
 	if over {
@@ -182,7 +192,112 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	if over {
 		return nil
 	}
-	return &Budget{PerUnit: per, Fixed: add(per, budgetEntry), Combinations: max(c.Combinations, 1)}
+	fixed := add(per, add(budgetEntry, keys.call(k.start)))
+	if over {
+		return nil
+	}
+	return &Budget{PerUnit: per, Fixed: fixed, Combinations: max(c.Combinations, 1)}
+}
+
+// keyCharges is what the keys of the calls and of the walks of run sites count: one unit for each variable
+// of the key and one for each byte of each string among their values.
+type keyCharges struct {
+	k *classifier
+	// units is the units of each variable in a key: 1, and for a string the size of the largest value
+	// that the variable can hold.
+	units map[string]uint64
+}
+
+// keyCharges returns the charges of the keys, or why there are none: a string variable holds a value with no
+// size. In the class Linear every binding of a string variable binds a constant expression, so the
+// largest of its initial value and of the values bound to it is a constant of the grammar.
+func (k *classifier) keyCharges(ch *actionCharges) (keyCharges, string) {
+	keys := keyCharges{k: k, units: map[string]uint64{}}
+	for _, v := range k.g.Vars() {
+		keys.units[v.Name] = 1
+		if init, ok := initExpr(v); ok && keyBytesOn && k.varType[v.Name] == "string" {
+			if c, ok := init.(*core.Const); ok {
+				if s, ok := c.Value.(string); ok {
+					keys.units[v.Name] = 1 + uint64(len(s))
+				}
+			}
+		}
+	}
+	if !keyBytesOn {
+		return keys, ""
+	}
+	for _, b := range k.binds {
+		if k.varType[b.n.Var] != "string" {
+			continue
+		}
+		v, _ := k.evalAction(ch, b.n.Action, &actionEnv{rule: b.rule})
+		if !v.size.isConst() {
+			return keys, fmt.Sprintf("the variable %s, which %s in rule %s sets, holds a string with no constant size",
+				b.n.Var, k.showAction(b.n.Action), b.rule)
+		}
+		keys.units[b.n.Var] = max(keys.units[b.n.Var], sat(1, v.size.k))
+	}
+	return keys, ""
+}
+
+// of returns the units of a key of the variables vars.
+func (c keyCharges) of(vars []string) uint64 {
+	var n uint64
+	for _, v := range vars {
+		n = sat(n, c.units[v])
+	}
+	return n
+}
+
+// call returns the units of the key of a call of the rule name, 0 for a transient rule, whose calls
+// count none. Every other rule is memoized in some parse from scratch, a member of a left-recursion
+// cycle outside the growths of its cycle.
+func (c keyCharges) call(name string) uint64 {
+	if !c.k.memo[name] && c.k.facts.source.Facts.Rules[c.k.ruleIDs[name]].Transient {
+		return 0
+	}
+	return c.of(c.k.vars[name])
+}
+
+// walkKeyEvents returns the units of the keys of the walks of run sites in one evaluation of the body of
+// r. A walk whose element binds no variable of the key counts the key when it starts; any other counts it
+// at each lookup, one more than its iterations. The iterations cover each position budgetCover times, and
+// what an enclosing repetition holds counts once more for it, as in bodyEvents. The sites are those that
+// the compiler numbers, so the walk is over the body that the grammar writes, which holds their nodes,
+// and not over that of the cost view.
+func (k *classifier) walkKeyEvents(r *core.Rule, keys keyCharges) uint64 {
+	body, ok := k.writtenBody(r.Name)
+	if !ok {
+		return 0
+	}
+	sites := k.compilerSites()
+	// lookup is the units of the key at each iteration, and walk those of a walk and one cover of its
+	// iterations.
+	lookup := func(rep *core.Repeat) uint64 {
+		if key := sites.RunKeys[sites.Run[rep]]; len(key.Bind) > 0 {
+			return keys.of(key.Vars)
+		}
+		return 0
+	}
+	walk := func(n core.Node) uint64 {
+		rep, ok := n.(*core.Repeat)
+		if !ok {
+			return 0
+		}
+		return sat(keys.of(sites.RunKeys[sites.Run[rep]].Vars), lookup(rep))
+	}
+	var total uint64
+	core.Walk(body, func(n core.Node) {
+		total = sat(total, walk(n))
+		if rep, ok := n.(*core.Repeat); ok && rep.Max != 1 {
+			inner := lookup(rep)
+			core.Walk(rep.Body, func(y core.Node) { inner = sat(inner, walk(y)) })
+			for range budgetCover - 1 {
+				total = sat(total, inner)
+			}
+		}
+	})
+	return total
 }
 
 // callLevels returns, for each rule, the number of distinct binding levels of the calls of it that
@@ -251,7 +366,7 @@ func (k *classifier) hasRecover() bool {
 }
 
 // bodyEvents returns the events of one evaluation of the body of r at one position, as the
-// units of record 076 count them: a call and the key of a call that the memo answers, the
+// units of record 076 count them: a call and its key (keys), the
 // advance of a terminal, a syntax error that a terminal or a recovery can build, a capture, and
 // the constant charges of ch: of the actions of the rule, of each predicate and binding, and of
 // each iteration of a repetition whose list an action reads, which counts as a part of its body.
@@ -260,19 +375,15 @@ func (k *classifier) hasRecover() bool {
 // inside a repetition happen once for each iteration, and the iterations cover each position
 // budgetCover times (Lemma 4), so they count budgetCover times, once more for each enclosing
 // repetition.
-func (k *classifier) bodyEvents(r *core.Rule, recovers bool, ch *actionCharges) uint64 {
+func (k *classifier) bodyEvents(r *core.Rule, recovers bool, ch *actionCharges, keys keyCharges) uint64 {
 	var total uint64
 	var node func(n core.Node) uint64
 	node = func(n core.Node) uint64 {
 		switch x := n.(type) {
 		case *core.Call:
-			name := k.rules[x.Rule].Name
-			units := uint64(1)
-			if k.memo[name] {
-				units += uint64(len(k.vars[name]))
-			}
+			units := sat(1, keys.call(k.rules[x.Rule].Name))
 			if recovers {
-				units += budgetRecoverList
+				units = sat(units, budgetRecoverList)
 			}
 			return units
 		case *core.Recover:
