@@ -220,11 +220,95 @@ $U_P \le U_S$.*
 $P$ evaluates each at most once: a frame of a memoized rule by Lemma 1, a long evaluation of a
 threshold rule by (R7), since its entry is found by the values of the key, and an element by Lemma
 4. By Lemma 2 the own units of $P$ are at most $\sum_{x \in F} X(x)$. By Lemma 4 its takes count at
-most $T^*$. By Lemmas 2 and 5 its scan sites count at most $\sum_w (\ell(w) + (m^*(w) - 1)\,a(w))$,
-with $m^*(w)$ the walks from $w$ among the starts of the first evaluations in $S$. $S$ counts
-$\sum_{x \in F} X(x)$ for the own steps of the first evaluations, the same sum for the walks of scan
-sites that they begin, and $T^*$ for the rest, by Lemma 4 (b). $\square$
+   most $T^*$. By Lemmas 2 and 5 its scan sites count at most
+   $\sum_w (\ell(w) + (m^*(w) - 1)\,a(w))$, with $m^*(w)$ the walks from $w$ among the starts of the
+   first evaluations in $S$. $S$ counts $\sum_{x \in F} X(x)$ for the own steps of the first
+   evaluations, the same sum for the walks of scan sites that they begin, and $T^*$ for the rest, by
+   Lemma 4 (b). $\square$
 
 Nesting does not multiply anything here: the sums run over keys and not over paths of calls, and a
 frame inside another one has a key of its own.
+
+## Theorem 2 (With Left Recursion)
+
+On a cycle an independent evaluation contains calls that read the growths open around them. Let
+$\iota$ be an independent evaluation. A call or a step of a growth is **rooted** at $\iota$ if it
+reads the result of a growth open at its start and $\iota$ is the innermost independent evaluation
+around it.
+
+**(1) The root is the first growth.** Let $c$ at $p$ be rooted at $\iota$ and read the growth of
+$g$. This growth began inside $\iota$, or is that of $\iota$ itself: otherwise $\iota$ would lie
+between the start of the growth at $p$ and $c$, so it would begin at $p$ and read a growth open at
+its start. Let $g_1$ be the first growth at $p$ that began in $\iota$ and is open at $c$. The call
+that began it read no growth that began in $\iota$, since none was open at $p$, and none that was
+open before, since $\iota$ is independent. So it is independent and contains $c$, and it is $\iota$.
+Hence $\iota$ is a call of a leader at $p$, and the sequence of the growths open at $c$ is that at
+$\iota$, followed by a sequence $N$ that begins with the growth of $\iota$.
+
+**(2) Extended keys.** The *extended key* of $c$ is the key of $\iota$, the sequence $N$, the key of
+$c$ and the growing results that $c$ reads. For a step it holds the result from which the step
+starts too. Assume
+
+- **(L)** no call or step observes by its outcome a lookahead that reads a growing result.
+
+Then the steps that $c$ makes outside the independent evaluations inside it are a function of its
+extended key, since a step can differ only after a call is answered with a different growing result.
+
+*Assume (L). Under (R1) to (R5), (R7) and (R8), with (R3) and (R4) for $S$ too, $U_P \le U_S$.*
+
+*Proof.* Take as frames the evaluations of memoized rules by independent calls, the evaluations of
+memoized rules rooted at some $\iota$, the evaluated steps of growths and the long evaluations of
+threshold rules, each with its key or extended key. With (2), Lemma 2 holds as before. A run that
+$P$ resumes hides no rooted call: a run of a seeded repetition read no growing result, and an
+element of another one reads no growth open at its start.
+
+*$P$ evaluates each frame at most once.* For independent calls this is Lemma 1. So $P$ evaluates
+$\iota$ once. The results kept at $p$ live until the first growth there ends, which is not before
+$\iota$ ends. A second call in $\iota$ with the same extended key has the same sequence of growths,
+so by (R3) and (R4) the kept result of the first answers it, and by (R1) in either lookahead state.
+The same holds of a step. A result of a transient rule can be kept too, which only leaves out steps.
+
+*$S$ evaluates every frame that $P$ evaluates.* The induction of Lemma 3 goes on as before where the
+call is independent: an entry holds an independent result, so an evaluation of the same key stored
+it. Let the call $c$ be rooted at $\iota$, where $S$ evaluates $\iota$ and makes $c$. No entry
+answers $c$, since then an evaluation of its key would be independent. If a kept result answers it,
+that result was kept by (R3) under the same sequence, which contains the growth of $\iota$ with its
+key. So it was made inside an evaluation of that key. This one took the same steps as $\iota$ and is
+independent too, and the result read equal growing results. So $S$ evaluated the extended key of $c$
+there. For a step the argument is the same.
+
+The element of a site calls no rule of a cycle ([Run Sites](../runtime/parsing.md#run-sites),
+[Skip Runs](../runtime/parsing.md#skip-runs)), and scan sites call no rule. So Lemmas 4 and 5 hold
+with these frames, and the sum of Theorem 1 gives the claim. $\square$
+
+**Why (R3) must hold for $S$.** If $S$ kept results under the set of the open growths, a result kept
+under the sequence $(\iota, h)$ would answer a call under $(h, \iota)$, which has another root. $S$
+would then not evaluate the extended key of that call, and $P$ might.
+
+**Where the proof stops without (L).** Let a call $c$ observe the outcome of a lookahead, and let a
+call in the lookahead read a growing result. A kept result of $c$ answers whenever the outcome is
+the same, also where the lookahead would now read another result. So the steps inside the lookahead
+are not a function of what the kept result records: item (2) fails, and with it Lemma 2. $P$ and $S$
+can then evaluate $c$ first at different growing results. This needs a difference in what the two
+parses keep in one growth, and two are known: $S$ leaves the first result of a memoized rule at a
+position without an entry, and $P$ keeps the results of transient rules. So the open grammars are
+those with a cycle that has a lookahead that calls a rule of the cycle at its own start position, as
+`!(l "!")` in a rule that `l` calls, inside a rule that is transient or whose first evaluation $S$
+does not keep. No grammar of this kind is known on which $P$ counts more.
+
+## Recovered Errors
+
+The theorems leave out the entries of recovered errors that a store takes. In a parse that recovers
+no error there are none. Otherwise the proof stops at one step. Let a frame $x$ walk a run site
+whose elements recover errors. Where $S$ takes a record in that walk, it records one entry for the
+whole rest, and the store of $x$ takes one. $P$ evaluates the elements there if the record of $S$
+was made in a frame that $P$ answers from an entry, and its store of $x$ takes an entry for each
+error. The parse from scratch makes this store too, so (R6) does not apply. $S$ took the entries of
+these elements where it evaluated them, but only if it stored that frame, and the first evaluation
+of a rule at a position may leave no result. $S$ evaluates an element twice before a record holds
+it, and the second evaluation counts the errors that it builds again, which suggests that $S$ pays
+for the entries. This is not proved, and no grammar is known on which $P$ counts more.
+
+Outside such walks each entry that $P$ takes is one that $S$ takes in the evaluation that stores the
+result, by Lemma 2, or falls under (R6).
 
