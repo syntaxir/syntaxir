@@ -135,8 +135,8 @@ comes last.
 An entry point that has a fast tier resolves its options as today, and checks the `Input` limit before any work, as
 today. It runs the fast tier only when all of these hold:
 
-- the entry point is `Recognize`, `Parse` or `ParseValue` on a string input (the first stage prints `Recognize`
-  only);
+- the entry point is `Recognize`, `Parse` or `ParseValue` on a string input (`Recognize` and `Parse` are
+  printed; see [Positions and Nodes for `Parse`](#positions-and-nodes-for-parse));
 - no `WithMissingTokens` limit is set;
 - no expectations, trace, profile or other observation is requested;
 - `Memory` resolves to `Unlimited`;
@@ -502,6 +502,32 @@ The Operators Rule will be lowered as precedence climbing:
 - the loop records the failure;
 - any line whose operator parts are not literals falls back, per Operators Rule, to the general evaluation.
 
+### Positions and Nodes for `Parse`
+
+The fast tier of `Parse` is printed from the lowered table that builds nodes. A function `fastNK(p, pos, adj)` returns
+the value of rule K, the end of the match and the outcome. One function matches the body of the rule and makes its
+value.
+
+- **Position.** It is a local, `pos`. Beside it, `adj` is the number of continuation bytes of UTF-8 before it, so
+  `pos - adj` is the position in code points and no range of a node converts an offset. In a parse in bytes `adj` stays
+  0. Every offset that a function keeps has its own `adj`. An operation of the library that reads the position of the
+  parser is preceded by a store into the host, and one that moves it is followed by a load.
+- **Nodes and values.** The library makes them with the operations of the exact tier, or with ones that make the same
+  node from a range in positions, in the same order. Their storage and the units of actions need no second statement.
+- **Captures.** They are locals, one for each slot of each frame that the function opens. The frame current at a capture
+  is known from the control flow. A mark that restores the captures saves them in locals.
+- **Actions** run in place over the locals. An action that fails ends the fast parse without an outcome.
+- **Invalid UTF-8** ends the fast parse. The text of a match is therefore its bytes in the input.
+- **Memo.** `FastDoorNode` and `FastStoreNode` are `FastDoor` and `FastStore` with a value.
+- **Runs of ASCII.** A scan loop that builds no value reads a stretch of ASCII members of its class in one inner loop.
+  The stretch ends before the character at which its site looks for a record, and before the next check of the counter.
+- **Empty walks.** A run site whose element begins with a literal leaves out the walk where the literal does not match
+  and the site keeps no records. It counts the failed iteration's unit.
+- **Subset.** Operators Rules, left recursion, bindings, `#cut`, recovery, `#missing`, U+FFFD in a literal and the
+  operations of streams and Documents are outside. The generated `Parse` states the first construct outside.
+- **Entry.** `StartFast` applies the selection above, and `FinishFastNode` runs the parse. The entry points that read a
+  stream, `ParseRule` and Documents run the exact tier.
+
 ### Consumed analysis
 
 The fast tier takes from the analysis of record 095, which the exact tier's guards share:
@@ -568,7 +594,8 @@ The differential tests run every corpus grammar both with and without limit cont
   within the overshoot. [Optimization settings](../../../spec/runtime/optimization-settings.md) states this
   exception.
 - **Library.** The library interface grows by `rt.StartFast`, `rt.FinishFast`, `FastFirst`, `FastLookup`,
-  `FastStore` and `FastSkip`, under a new protocol version.
+  `FastStore` and `FastSkip`, under a new protocol version, and for `Parse` by `FinishFastNode` and its operations on
+  positions, under another one.
 - **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. The setting
   `go-fast-tier` turned off prints the exact tier only and keeps today's size.
 - **Serialized formats, the VM and generated TypeScript.** No change.
@@ -587,7 +614,7 @@ The differential tests run every corpus grammar both with and without limit cont
    - a timed window for JSON, calculator, minilang and golang `Recognize`.
 4. **Typed `ParseValue`.**
 5. **Operators Rule** precedence climbing.
-6. **Positions and nodes** for `Parse`.
+6. **Positions and nodes** for `Parse`, as [Positions and Nodes for `Parse`](#positions-and-nodes-for-parse) states.
 7. **The default limit discharged** for Linear grammars, after record 079's proof.
 8. **TypeScript.**
 9. **Memo-door elision** in the fast tier.

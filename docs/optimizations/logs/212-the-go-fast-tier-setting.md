@@ -20,6 +20,10 @@ nesting limit it calls, so the counter is exact at every check and every host ca
 reports success and the interruptions by the compute limit, the depth limit or the context. Any other
 outcome ends the fast parse, and the exact tier parses the input again and reports it.
 
+The same setting gives Parse a fast tier, printed from the table that builds nodes. Its functions keep
+the number of continuation bytes before the position beside it and the captures in locals, and make the
+nodes that the exact tier makes.
+
 This stage counts each event where it occurs and keeps the ordered evaluation of the exact tier, with
 one body and one call function per rule. The dispatch, the inlined calls and the block units of the
 record's later steps are not part of it.
@@ -28,7 +32,7 @@ record's later steps are not part of it.
 
 ```sh
 go test -run 'TestStartFast|TestFast' ./pkg/runtime/libgo
-go test -run 'TestFastTierParity$|TestFastTierMutants' ./internal/backend/codegen/golang/print
+go test -run 'TestFastTierParity$|TestFastTierMutants|TestFastNodes' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestFastTierParityCases' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestBackendClaims$/go-fast-tier' ./internal/testing/opttest
 ```
@@ -46,6 +50,11 @@ units and one below them on long inputs), and under the depth limit of its deepe
 below it. The fast tier reports those interruptions itself. Under a finite Memory limit the fast tier
 does not run, and both parsers decide alike. The mutant test prints the recognizer without each
 lowering of the fast tier in turn and checks that the parity checks fail.
+
+The tests of Parse compare the nodes with their ranges and captures as well. They run on the grammar
+above, on grammars with captures in failed alternatives, nested captures, an action that fails, and
+walks of every length around the ones that make a site keep records, and on JSON, CSV and XML. The
+inputs include every prefix of small inputs, and an invalid byte at every offset.
 
 ## Axes Measured
 
