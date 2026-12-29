@@ -16,7 +16,8 @@
 # syntaxir/bench does). Inside a testslot.sh job (SXIR_IN_TESTSLOT) an exclusive job would wait for its own job to
 # end, so it refuses at once with status 2.
 # The command runs in a process group of its own, recorded in runs/<tag>.<pid> while it runs (state=queued, then
-# state=running with its pgid), so benchstop.sh can stop exactly the groups this script started and nothing else.
+# state=running with its pgid, written before the command starts), so benchstop.sh can stop exactly the groups this
+# script started and nothing else.
 #
 # The command runs in a process group of its own (job control), created as the command is forked,
 # so TERM, INT or HUP to this script, even one that arrives while the command starts, signals
@@ -134,6 +135,7 @@ if [ "$class" = exclusive ] && [ -n "$nested" ]; then
 fi
 mkdir -p "$R"
 rec=$R/$tag.$$
+rectmp=$R/.$tag.$$  # the next record while it is written; no reader of runs/* sees it
 # release frees the timed job's lock. It never changes the command's exit status.
 release() {
   [ "$class" = exclusive ] || return 0
@@ -245,7 +247,7 @@ stop_sampler() {
   wait "$sampler" 2>/dev/null || true
   sampler=
 }
-trap 'stop_sampler; release; mg_res_release; rm -f "$rec"' EXIT
+trap 'stop_sampler; release; mg_res_release; rm -f "$rec" "$rectmp"' EXIT
 # The job is admitted: its run time starts now, with the time a rerun has left, and a rerun with none fails without
 # running (hack/memguard-lib.sh mg_deadline_begin).
 if ! mg_deadline_begin; then
@@ -281,11 +283,27 @@ else
 fi
 # The command gets this job's reservation (SXIR_MEM_RESERVED): a job it starts keeps it rather than reserving again.
 reserved=${nested:-$mg_job $$}
+# start_command writes the record, now running with the process group, and then becomes the command, so a command that
+# reads its record at once finds it so. It runs as the leader of the group, whose process ID bash 3.2 gives a subshell
+# only through a child. The rename keeps a reader from a half-written record. If the record cannot be written, the
+# command does not start. Its variables are named for this script, since the command inherits the caller's exported
+# ones, a caller's pgid or start too.
+benchlock_start=$(date +%FT%T)
+start_command() {
+  local benchlock_pgid
+  # shellcheck disable=SC2016  # expanded by the child
+  if ! benchlock_pgid=$(exec sh -c 'echo "$PPID"') ||
+    ! printf '%s\n' "state=running seq=$seq class=$class tag=$tag wrapper=$$ pgid=$benchlock_pgid goflags=$jflags cwd=$PWD start=$benchlock_start cmd=$*" > "$rectmp" ||
+    ! mv -f "$rectmp" "$rec"; then
+    echo "benchlock.sh: cannot write $rec; the command was not started" >&2
+    exit 1
+  fi
+  SXIR_MEM_RESERVED="$reserved" exec nice -n "$mg_nice" "$@"
+}
 set -m
-SXIR_MEM_RESERVED="$reserved" nice -n "$mg_nice" "$@" < /dev/null &
+start_command "$@" < /dev/null &
 child=$!
 set +m
-printf '%s\n' "state=running seq=$seq class=$class tag=$tag wrapper=$$ pgid=$child goflags=$jflags cwd=$PWD start=$(date +%FT%T) cmd=$*" > "$rec"
 if [ -n "$term" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
 mg_watch_start "$child"
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
@@ -315,7 +333,7 @@ mg_finish "$rc"
 rc=$mg_rc
 with_flock release || true
 mg_res_release
-rm -f "$rec"
+rm -f "$rec" "$rectmp"
 if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$term" ] && [ -z "$nested" ]; then
   # The command passed its reservation. It reruns as a new queue entry of this script, and the rerun's status
   # is the job's: shared, planned from the reservation it passed (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach

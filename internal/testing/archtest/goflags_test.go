@@ -316,6 +316,65 @@ func TestBenchlockRecordsBuildFlags(t *testing.T) {
 	}
 }
 
+// TestBenchlockRecordsRunBeforeStart checks that the record of a job says running, with the process group of its
+// command, before the command starts, whatever the wrapper still does then: a command that reads its record at once
+// must not find the job queued. It also checks that a command that cannot start leaves no record, and that a command
+// whose record cannot be written does not start.
+func TestBenchlockRecordsRunBeforeStart(t *testing.T) {
+	needTools(t)
+	script := scriptPath(t, "benchlock.sh")
+	// job runs the command as a shared job with the stub of a tool of the wrapper first in PATH, and returns its
+	// output and the records left.
+	job := func(tool, stub string, cmd ...string) (string, []string, error) {
+		t.Helper()
+		state, bin := t.TempDir(), t.TempDir()
+		write(t, filepath.Join(bin, tool), stub, 0o755)
+		env := append(scriptEnv(t, state), "BENCHLOCK_CLASS=shared", "STATE="+state)
+		for i, kv := range env {
+			if p, ok := strings.CutPrefix(kv, "PATH="); ok {
+				env[i] = "PATH=" + bin + string(os.PathListSeparator) + p
+			}
+		}
+		out, err := runIn(t, ".", env, "bash", append([]string{script, "ab"}, cmd...)...)
+		left, rerr := os.ReadDir(filepath.Join(state, "runs"))
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+		var names []string
+		for _, e := range left {
+			names = append(names, e.Name())
+		}
+		return out, names, err
+	}
+	// A slow date holds the wrapper up wherever it takes the time for a record.
+	const slowDate = "#!/bin/sh\nsleep 0.5\nexec /bin/date \"$@\"\n"
+	out, left, err := job("date", slowDate, "sh", "-c", `echo "$$"; cat "$STATE"/runs/ab.*`)
+	if err != nil {
+		t.Fatalf("a job: %v\n%s", err, out)
+	}
+	// The wrapper's own lines (stderr) may stand around the command's two.
+	m := regexp.MustCompile(`(?m)^(\d+)\n(state=.*)$`).FindStringSubmatch(out)
+	if m == nil || !strings.HasPrefix(m[2], "state=running ") || !strings.Contains(m[2], " pgid="+m[1]+" ") {
+		t.Errorf("the command's process ID and the record it reads at its start: %q, want state=running with that pgid", out)
+	}
+	if len(left) != 0 {
+		t.Errorf("records left after the job: %q", left)
+	}
+
+	var exit *exec.ExitError
+	out, left, err = job("date", "#!/bin/sh\nexec /bin/date \"$@\"\n", filepath.Join(t.TempDir(), "missing"))
+	if !errors.As(err, &exit) || exit.ExitCode() != 127 || len(left) != 0 {
+		t.Errorf("a command that does not exist: %v, records %q, want status 127 and no record\n%s", err, left, out)
+	}
+
+	const failingMv = "#!/bin/sh\nfor a; do case $a in */runs/*) exit 1 ;; esac; done\nexec /bin/mv \"$@\"\n"
+	out, left, err = job("mv", failingMv, "echo", "the command ran")
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 || strings.Contains(out, "the command ran\n") ||
+		!strings.Contains(out, "the command was not started") || len(left) != 0 {
+		t.Errorf("a job whose record cannot be written: %v, records %q, want status 1 and no start\n%s", err, left, out)
+	}
+}
+
 // hackGoCommand matches a line of a script that runs a go command which builds or lists packages.
 var hackGoCommand = regexp.MustCompile(`(^|[;&|(]|\bexec|\bif|\bGOWORK=\S+|\bGOFLAGS="[^"]*")\s*go (build|vet|test|run|list|generate|install)\b`)
 
