@@ -770,7 +770,12 @@ that needs it.
   or a resumed run spares $P$ delays the position from which a later walk of the
   site records. But a walk that a kept entry spares leaves no record in $P$, so a
   later walk can evaluate a rest for which the parse from scratch takes a record.
-  No example is known in which $P$ counts more for it, and no lemma excludes it. On a
+  A walk without values takes a record that a walk with values made, and not the
+  reverse, and the two parses can meet the two kinds of walks in a different order. A
+  grammar traced by hand, and not measured, scans a long literal 34 times in a
+  segment of the text in $P$ and 19 times in the parse from scratch (after
+  [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units), *The
+  units that a limit counts*). On a
   left-recursion cycle the item is not expected to hold as the rules stand:
   [Nested growths](#example-nested-growths) below gives a grammar with two
   leaders on which, by an argument by hand that no measurement checks, $U$ is

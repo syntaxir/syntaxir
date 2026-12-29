@@ -20854,10 +20854,15 @@ It is not expected to hold on a left-recursion cycle with nested growths: there 
 Document parse stores can fail to answer a call that an entry of the parse from scratch
 answers, since an entry does not record the leaders that its evaluation called. The example of
 [Nested growths](documents.md#example-nested-growths), argued by hand and not measured, gives nearly
-three times the units of the parse from scratch, and more with more leaders. Nor is it shown for
+three times the units of the parse from scratch, and more with more leaders. Nor is it expected to hold for
 the records of walks: a walk inside a call that the memo answers leaves no record, so a later walk of
-its site can evaluate a rest for which the parse from scratch takes a record. No example is known in
-which the Document parse counts more for it, and no lemma excludes it. The argument leaves these two
+its site can evaluate a rest for which the parse from scratch takes a record. A walk without values
+takes a record that a walk with values made, and not the reverse, and the two parses can meet the two
+kinds of walks in a different order. In `s = "A" "." o ";" / "B" "." (o "!" / v / e e r) ";"` with
+`o = r "!" / e r "!" / e e r`, `v = e e r "?" => 1`, `r = e*`, `e = T c`, `c = "q"?` and a long
+literal `T`, a parse after edits in which the entry of `o` answers and those of `r` and `e` lag scans
+`T` 34 times in a segment `B.`, 17 times `T`, `;`, where the parse from scratch scans it 19 times once
+the site `e*` keeps records, traced by hand and not measured. The argument leaves these two
 cases out.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
