@@ -23,8 +23,10 @@ type core struct {
 	diagnosedList *errList
 	// strides are the stride records of the walks of scan sites by site, each by the offset of its
 	// crossing, scan the walk of a scan site that reached the scan hot span of characters, and scanHeld the
-	// bytes of the runs and element buffers that the records share (scan_strides.go).
-	strides  []map[int]strideRecord
-	scan     scanWalk
-	scanHeld uint64
+	// bytes of the runs and element buffers that the records share (scan_strides.go). valuesLetGo
+	// counts how often a stream let go of the values that the parse had built (scanSeq).
+	strides     []map[int]strideRecord
+	scan        scanWalk
+	scanHeld    uint64
+	valuesLetGo int
 }

@@ -319,27 +319,9 @@ func TestReaderPruneCountsRunsOnce(t *testing.T) {
 	if !BudgetControlsEnabled {
 		t.Skip("budget controls are unavailable in the reference build")
 	}
-	const end = 4000
-	p := hotStrideParser(t, 0, end, 1)
-	p.Control = NewBudgetControl(nil, runtime.Limits{Memory: 1 << 30})
-	p.Memo = NewMemoTable()
-	walk := func(start int) {
-		p.Pos = start
-		base, count, due := len(p.KidStack), 0, p.ScanFirst()
-		for p.Pos < end {
-			p.Pos++
-			p.Hw = max(p.Hw, p.Pos)
-			p.KidStack = append(p.KidStack, nil)
-			if count++; p.Pos >= due {
-				count, due = p.ScanReach(3, start, count)
-			}
-		}
-		if kids := p.ScanKids(3, start, base, count); len(kids) != end-start {
-			t.Fatalf("the walk from %d has %d elements", start, len(kids))
-		}
-	}
+	p := runMemoryParser(t)
 	held := func() uint64 { return p.MemUsed + p.scanBytes() }
-	walk(2000)
+	valueWalk(t, p, 2000)
 	if got := p.MemUsed; got < 2000*ptrBytes {
 		t.Fatalf("the values of a list of 2000 elements count %d bytes", got)
 	}
@@ -348,10 +330,65 @@ func TestReaderPruneCountsRunsOnce(t *testing.T) {
 	if after := held(); after > before || len(p.strideTable(3)) == 0 {
 		t.Errorf("a prune that keeps %d records raises the memory from %d to %d", len(p.strideTable(3)), before, after)
 	}
-	walk(1000)
+	valueWalk(t, p, 1000)
 	before = held()
 	p.pruneBelow(2040)
 	if after := held(); after > before || p.scanHeld < 3000*ptrBytes {
 		t.Errorf("a prune after a move changes the memory from %d to %d, of which the runs hold %d", before, after, p.scanHeld)
+	}
+}
+
+// TestStreamPruneCountsRunsOnce checks that a prune of a stream counts the elements of a live run as
+// memory of the runs only once the stream has let go of the values that it delivered, which it does
+// when its chunks are nearly used up and not at every commit.
+func TestStreamPruneCountsRunsOnce(t *testing.T) {
+	if !BudgetControlsEnabled {
+		t.Skip("budget controls are unavailable in the reference build")
+	}
+	p := runMemoryParser(t)
+	valueWalk(t, p, 2000)
+	before := p.MemUsed + p.scanBytes()
+	p.PruneStrideRecords(2020)
+	if after := p.MemUsed + p.scanBytes(); after > before {
+		t.Errorf("a prune before the values are let go of raises the memory from %d to %d", before, after)
+	}
+	p.NodeChunks = 2
+	p.splitChunks()
+	if p.MemUsed >= 2000*ptrBytes {
+		t.Fatalf("the values count %d bytes after the stream let go of them", p.MemUsed)
+	}
+	p.PruneStrideRecords(2040)
+	if p.scanHeld < 2000*ptrBytes {
+		t.Errorf("the runs hold %d bytes once the values are let go of, less than their 2000 elements", p.scanHeld)
+	}
+}
+
+// runMemoryEnd is the end of the run that valueWalk walks.
+const runMemoryEnd = 4000
+
+// runMemoryParser returns a parser with a memory limit whose scan sites 2 and 3 are hot.
+func runMemoryParser(t *testing.T) *Parser {
+	t.Helper()
+	p := hotStrideParser(t, 0, runMemoryEnd, 1)
+	p.Control = NewBudgetControl(nil, runtime.Limits{Memory: 1 << 30})
+	p.Memo = NewMemoTable()
+	return p
+}
+
+// valueWalk walks the scan site from start to runMemoryEnd, building a list.
+func valueWalk(t *testing.T, p *Parser, start int) {
+	t.Helper()
+	p.Pos = start
+	base, count, due := len(p.KidStack), 0, p.ScanFirst()
+	for p.Pos < runMemoryEnd {
+		p.Pos++
+		p.Hw = max(p.Hw, p.Pos)
+		p.KidStack = append(p.KidStack, nil)
+		if count++; p.Pos >= due {
+			count, due = p.ScanReach(3, start, count)
+		}
+	}
+	if kids := p.ScanKids(3, start, base, count); len(kids) != runMemoryEnd-start {
+		t.Fatalf("the walk from %d has %d elements", start, len(kids))
 	}
 }

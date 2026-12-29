@@ -20,8 +20,8 @@ type scanElems struct {
 	tvals scanSeq[any]
 }
 
-// bytes returns the bytes of the buffers of the elements that scanHeld counts (scanSeq.bytes).
-func (e *scanElems) bytes(letGo bool) uint64 { return e.nodes.bytes(letGo) + e.tvals.bytes(letGo) }
+// bytes returns the bytes of the buffers of the elements that are no values of the parse (scanSeq.bytes).
+func (e *scanElems) bytes(letGo int) uint64 { return e.nodes.bytes(letGo) + e.tvals.bytes(letGo) }
 
 // scanExam is the examined end of the enclosing call before the walk reached ScanHotSpan
 // characters, in a Document parse.
@@ -168,7 +168,7 @@ func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	kids := p.Kids(base)
 	if run != nil {
 		finalNodes(kids)
-		run.elems.nodes = scanSeq[*valueimpl.Node]{a: kids}
+		run.elems.nodes = scanSeq[*valueimpl.Node]{a: kids, letGo: p.valuesLetGo}
 	}
 	return kids
 }
@@ -193,7 +193,7 @@ func (p *TParser) ScanKids(site, start, base, count int) []any {
 	kids := p.Kids(base)
 	if run != nil {
 		finalVals(kids)
-		run.elems.tvals = scanSeq[any]{a: kids}
+		run.elems.tvals = scanSeq[any]{a: kids, letGo: p.valuesLetGo}
 	}
 	return kids
 }

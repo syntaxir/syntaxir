@@ -97,7 +97,7 @@ func (p *Parser) NoteGuardRun(n int) {
 
 // PruneStrideRecords drops the stride records of the crossings before pos, where a stream that
 // committed at pos never parses again.
-func (p *Parser) PruneStrideRecords(pos int) { p.pruneStrideRecords(pos, true) }
+func (p *Parser) PruneStrideRecords(pos int) { p.pruneStrideRecords(pos) }
 
 // ScanHot reports whether the site keeps records for a walk that begins at the position.
 func (p *Parser) ScanHot(site int) bool { return p.skipOn() && p.RunHot(scanHotSite(site)) }
@@ -169,7 +169,7 @@ func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	kids := p.Kids(base)
 	if run != nil {
 		finalNodes(kids)
-		run.elems = scanSeq[*valueimpl.Node]{a: kids}
+		run.elems = scanSeq[*valueimpl.Node]{a: kids, letGo: p.valuesLetGo}
 	}
 	return kids
 }

@@ -24,6 +24,7 @@ const (
 // (large elements, after which the loss is small in comparison).
 func (p *Parser) splitChunks() {
 	if len(p.NodeSlab) < NodeChunk/8 || p.NodeChunks >= 2 {
+		p.valuesLetGo++
 		letGo := p.MemUsed + uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes
 		if p.Control != nil {
 			letGo += p.Control.values

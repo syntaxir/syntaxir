@@ -290,6 +290,7 @@ func (p *Parser) streamRelease() {
 	// would chain every emitted element to the parser. New chunks start once
 	// the node chunk is nearly used up or more than one chunk was started.
 	if len(p.nodeSlab) < nodeChunk/8 || p.nodeChunks-s.splitChunks >= 2 {
+		p.valuesLetGo++
 		letGo := p.memUsed
 		p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 		if !nodeFrameScratch {
@@ -321,7 +322,7 @@ func (p *Parser) streamDropRecords(pos int) {
 	// its inactive capacity can still refer to committed elements.
 	clear(p.Trail[:cap(p.Trail)])
 	p.pruneSkipRecords(pos)
-	p.pruneStrideRecords(pos, true)
+	p.pruneStrideRecords(pos)
 	p.Observation.dropDiscarded(pos)
 }
 
