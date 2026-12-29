@@ -38,12 +38,34 @@ func TestWorkingStacksCountAtTheirPeak(t *testing.T) {
 	}
 }
 
+// heldStacks is the storage of a generated parser with two scratch stacks.
+type heldStacks struct {
+	ints    Stack[int]
+	strings Stack[string]
+}
+
+func (h *heldStacks) HeldBytes() uint64 {
+	return h.ints.MemoryBytes() + h.strings.MemoryBytes()
+}
+
+// limitedParser returns a typed parser with the storage h, in a parse with a finite Memory limit.
+func limitedParser(h *heldStacks) *TParser {
+	p := &TParser{Parser: &Parser{}, Ext: h}
+	c := &BudgetControl{}
+	c.limits.Memory = 1
+	c.attachTypedMemory(p, h)
+	return p
+}
+
 // TestTypedStacksCountAtTheirPeak is TestWorkingStacksCountAtTheirPeak for the stacks of a typed
 // parser and the scratch stacks of a generated one.
 func TestTypedStacksCountAtTheirPeak(t *testing.T) {
 	run := func(room int) (uint64, uint64) {
-		p := &TParser{Parser: &Parser{}, KidStack: make([]any, 0, room), Trail: make([]tundo, 0, room)}
-		s := Stack[int]{vals: make([]int, 0, room)}
+		h := &heldStacks{}
+		p := limitedParser(h)
+		p.KidStack, p.Trail = make([]any, 0, room), make([]tundo, 0, room)
+		h.ints.vals = make([]int, 0, room)
+		s := &h.ints
 		for i := range 4 {
 			p.KidStack = append(p.KidStack, i)
 			p.Trail = append(p.Trail, tundo{})
@@ -51,8 +73,25 @@ func TestTypedStacksCountAtTheirPeak(t *testing.T) {
 		}
 		p.DropKids(0)
 		p.DropTrail(2)
-		s.Cut(1)
-		return p.heldBytes(), s.MemoryBytes()
+		typed := p.heldBytes()
+		if got := s.MemoryBytes(); got != 4*uint64(unsafe.Sizeof(0)) {
+			t.Fatalf("the scratch stack holds %d bytes before the cut", got)
+		}
+		s.CutHeld(p, 1)
+		if got := s.MemoryBytes(); got != uint64(unsafe.Sizeof(0)) {
+			t.Fatalf("the scratch stack holds %d bytes after the cut", got)
+		}
+		bare := &TParser{Parser: &Parser{}, KidStack: make([]any, 0, room), Trail: make([]tundo, 0, room)}
+		for i := range 4 {
+			bare.KidStack = append(bare.KidStack, i)
+			bare.Trail = append(bare.Trail, tundo{})
+		}
+		bare.DropKids(0)
+		bare.DropTrail(2)
+		if got := p.heldBytes(); got != typed {
+			t.Fatalf("after the cut the parse counts %d bytes, before it %d", got, typed)
+		}
+		return bare.heldBytes(), typed - bare.heldBytes()
 	}
 	small, smallStack := run(0)
 	large, largeStack := run(1000)
@@ -64,6 +103,61 @@ func TestTypedStacksCountAtTheirPeak(t *testing.T) {
 	}
 	if want := 4 * uint64(unsafe.Sizeof(0)); smallStack != want {
 		t.Fatalf("scratch stack bytes = %d, want the peak %d", smallStack, want)
+	}
+}
+
+// TestHeldStacksCountTogether checks that the memory count holds the kid stack and the scratch stacks as one
+// stack: at the most bytes that all of them have held at one moment, and not at the sum of the most that each has
+// held, which no moment held.
+func TestHeldStacksCountTogether(t *testing.T) {
+	const intBytes, stringBytes = uint64(unsafe.Sizeof(0)), uint64(unsafe.Sizeof(""))
+	h := &heldStacks{}
+	p := limitedParser(h)
+	kids := func(n int) {
+		for i := range n {
+			p.KidStack = append(p.KidStack, i)
+		}
+	}
+	for _, step := range []struct {
+		name string
+		do   func()
+		want uint64
+	}{
+		{"five kids", func() { kids(5); p.DropKids(0) }, 5 * anyBytes},
+		{"seven ints, fewer bytes", func() {
+			for i := range 7 {
+				h.ints.Push(i)
+			}
+			h.ints.CutHeld(p, 0)
+		}, 5 * anyBytes},
+		{"four strings above two kids", func() {
+			kids(2)
+			for range 4 {
+				h.strings.Push("")
+			}
+			h.strings.CutHeld(p, 0)
+		}, 2*anyBytes + 4*stringBytes},
+		{"a list made of five kids above the two and an int", func() {
+			h.ints.Push(1)
+			kids(5)
+			p.Kids(2)
+		}, 7*anyBytes + intBytes},
+		{"a push that no cut follows", func() {
+			for i := range 100 {
+				h.ints.Push(i)
+			}
+		}, 2*anyBytes + 101*intBytes},
+	} {
+		step.do()
+		// The list that Kids makes counts by itself, in the chunks of p.vals.
+		if got := p.heldBytes() - p.vals.bytes(); got != step.want {
+			t.Fatalf("%s: the parse counts %d bytes for the stacks, want %d", step.name, got, step.want)
+		}
+	}
+	h.ints.Cut(0)
+	p.DropKids(0)
+	if q := limitedParser(h); q.heldBytes() != 0 {
+		t.Fatalf("a new parse starts at %d bytes", q.heldBytes())
 	}
 }
 

@@ -165,6 +165,7 @@ func newGenerator(p *Parser) *Generator {
 	nodes := NoNodeRules(o)
 	g := &Generator{typedOnly: nodes, keepTableRules: nodes, Document: o.Document, Ordinary: !o.Document, Prog: p.Prog, Table: "rules"}
 	g.Logical = o.LogicalUnits()
+	g.countsMemory = !o.NoLimitControls
 	if o.Stream {
 		g.streamStart = p.Start
 	}
@@ -551,6 +552,8 @@ type Generator struct {
 	// params are the parameters of the printing (Params), whose common part is common.Generator.Params.
 	params              Params
 	directTypedDocument bool
+	// countsMemory says that a parse can have a Memory limit: that the parser has budget controls.
+	countsMemory bool
 	// boxed holds the functions that boxedCall has written.
 	boxed map[string]bool
 	// rangeDemand, for a grammar generated with spanless-values, says which rules build string nodes that keep

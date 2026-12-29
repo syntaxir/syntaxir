@@ -356,7 +356,11 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case tval.OpEnd:
 		return args[0] + ".End"
 	case tval.OpCut:
-		return args[0] + "." + g.stackOf(p.handleOf(c.Args[1])) + ".Cut(" + args[1] + ")"
+		stack := args[0] + "." + g.stackOf(p.handleOf(c.Args[1]))
+		if g.countsMemory {
+			return stack + ".CutHeld(p, " + args[1] + ")"
+		}
+		return stack + ".Cut(" + args[1] + ")"
 	case tval.OpBox:
 		m := g.table.Module.Module()
 		if t := p.exprType(c.Args[0]); t.Kind == code.KStr && m.Static(t.Handle).String {
