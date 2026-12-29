@@ -934,10 +934,11 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 	n := &core.Repeat{Min: e.Min, Max: e.Max, Project: field, Site: b.prog.SkipSite(e), ScanSite: b.prog.ScanSite(e)}
 	stream := b.streaming
 	b.streaming = false
-	if !stream {
-		n.Run = b.prog.RunSite(e)
-		n.RunEnvFree = n.Run != 0 && b.prog.EnvFree(n.Run)
-	}
+	// The #stream repetition of a rule that another rule or the rule itself calls can be a run site:
+	// those calls walk it as one, and the call that the parse makes of the rule as its start rule leaves
+	// the site alone (state.Parser.TopBody).
+	n.Run = b.prog.RunSite(e)
+	n.RunEnvFree = n.Run != 0 && b.prog.EnvFree(n.Run)
 	// A skip-run site is never resumed, nor is a value-free repetition of one character outside a
 	// stream, which matches as a scan. A projected repetition is resumed as the repetition it was
 	// written as: its run records the projected values of its elements, so whether a Document
