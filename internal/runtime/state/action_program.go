@@ -84,7 +84,7 @@ const (
 	TCastErr  // a[dst] = the failure of the cast casts[b] of a[a]
 	TKids     // n[dst] = the number of gathered elements
 	TPush     // fallible: push(names[b], a[a])
-	TPushAll  // fallible: pushItems(names[b], a[a])
+	TPushAll  // fallible: pushItems(names[b], a[a]) above the mark n[c] of the kid stack
 	TAbove    // s[dst] = the elements gathered above n[a], taken off
 	THull     // a[dst] = hull(b != 0, s[a]), counting a unit for each element
 	TItems    // fallible: s[dst] = items(names[b], a[a])

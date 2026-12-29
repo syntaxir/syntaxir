@@ -696,8 +696,8 @@ func (p *Parser) UnitsOfItems(v any, k int) {
 
 // UnitsOfItems is the typed Parser.UnitsOfItems.
 func (p *TParser) UnitsOfItems(v any, k int) {
-	if items, ok := tvalItems(v); ok {
-		p.unitsSized(k * len(items))
+	if n, ok := tvalLen(v); ok {
+		p.unitsSized(k * n)
 	}
 }
 
@@ -776,3 +776,29 @@ func (p *TParser) memoLines() []string {
 	}
 	return out
 }
+
+// ListCheck is list.check: an action that pushes n more elements above the mark of its kid stack would make a list of
+// len(p.KidStack)-mark+n elements. If that is longer than the maximum list length, the sized event of the list counts
+// its length, and then the parse fails with LimitLength, before any element is copied. Otherwise it counts nothing.
+//
+// ListCheck is for generated parsers; not a stable API.
+func (p *Parser) ListCheck(mark, n int) { p.CheckGathered(len(p.KidStack) - mark + n) }
+
+// CheckGathered is ListCheck for a list of kids elements so far, wherever they are gathered (tval.check).
+//
+// CheckGathered is for generated parsers; not a stable API.
+func (p *Parser) CheckGathered(kids int) {
+	if uint64(kids) > maxListLen {
+		p.listTooLong(kids)
+	}
+}
+
+// listTooLong ends the parse for a list of n elements, more than the maximum. It is a function of its own, so that
+// the check of the length is inlined.
+func (p *Parser) listTooLong(n int) {
+	p.unitsSized(n)
+	p.checkListLen(n)
+}
+
+// ListCheck is the typed ListCheck over the kid stack of the typed parser.
+func (p *TParser) ListCheck(mark, n int) { p.CheckGathered(len(p.KidStack) - mark + n) }

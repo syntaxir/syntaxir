@@ -27,7 +27,7 @@ type Shaper struct {
 // chunked list plus the distance of v. It is not inlined, as a chunked list takes a call to read;
 // the engine, which calls it for every expression of its kind, inlines OneFlat and calls One only
 // when OneFlat reports a chunked list or a shift object.
-func (s Shaper) One(v *valueimpl.Node, shift valueimpl.Shifter[valueimpl.Node]) *valueimpl.Node {
+func (s Shaper) One(v *valueimpl.Node, shift valueimpl.Shifter[*valueimpl.Node]) *valueimpl.Node {
 	if x, ok := s.OneFlat(v); ok {
 		return x
 	}

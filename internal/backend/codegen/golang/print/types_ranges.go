@@ -14,7 +14,8 @@ import (
 // action reads in an unexported field next to it (sxirr_Field), written where the constructor converts the
 // value (tmk_) and read back where the field is read (TField). A field holds
 //
-//   - no range unless it is read and its type is a list or a tuple (rangeNone);
+//   - no range unless it is read and its type is a list or a tuple (rangeNone). The box of the struct holds a
+//     field that can reach a shared list as the value that the action made, with its range (held);
 //   - the one range of its list or tuple if no element is a list or a tuple (rangeOne);
 //   - the ranges of its list or tuple and of those inside it, in the order that a read builds them
 //     (rangeAll): a list or tuple before its elements, a nil list not at all.
@@ -54,7 +55,7 @@ func nestsCarrier(x types.Ty) bool {
 // rangeKind returns what the field name of type x keeps of the ranges of its lists and tuples.
 func (t *TypedGen) rangeKind(name string, x types.Ty) int {
 	switch {
-	case !t.direct || !t.reads[name] || !carrierTy(x):
+	case !t.direct || !t.reads[name] || !carrierTy(x) || t.held(x):
 		return rangeNone
 	case nestsCarrier(x):
 		return rangeAll
@@ -182,14 +183,14 @@ func (t *TypedGen) rangeFunc(x types.Ty) string {
 // rangeFuncs writes the functions that rangeFunc names, and any that they name.
 func (t *TypedGen) rangeFuncs(b *strings.Builder) {
 	if t.anyRanges() {
-		b.WriteString("// trOne returns the range of the list or tuple value v that an action made, for the struct that is made of it\n// to keep, and the empty range at 0 for a value that holds none.\nfunc trOne(v any) Span {\n\tif n, _ := v.(*TSeq); n != nil {\n\t\treturn n.Span\n\t}\n\treturn Span{}\n}\n\n")
+		b.WriteString("// trOne returns the range of the list or tuple value v that an action made, for the struct that is made of it\n// to keep, and the empty range at 0 for a value that holds none.\nfunc trOne(v any) Span {\n\tif n, _ := v.(*TSeq); n != nil {\n\t\treturn n.Span\n\t}\n\tif n, _ := v.(*TRun); n != nil {\n\t\treturn n.Span\n\t}\n\treturn Span{}\n}\n\n")
 	}
 	for i := 0; i < len(t.rfuncList); i++ {
 		f := t.rfuncList[i]
 		fmt.Fprintf(b, "// %s appends the ranges of the lists and tuples in the value v, a value of type %s.\nfunc %[1]s(v any, rs []Span) []Span {\n", f.name, f.elem)
 		switch x := f.elem.(type) {
 		case types.ListTy:
-			b.WriteString("\tif v == nil {\n\t\treturn rs\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn append(rs, sxirinput.Span{})\n\t}\n\trs = append(rs, n.Span)\n")
+			b.WriteString("\tif v == nil {\n\t\treturn rs\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\tif n = TFlat(v); n == nil {\n\t\t\treturn append(rs, sxirinput.Span{})\n\t\t}\n\t}\n\trs = append(rs, n.Span)\n")
 			if carrierTy(x.Elem) {
 				fmt.Fprintf(b, "\tfor _, c := range n.Kids {\n\t\trs = %s(c, rs)\n\t}\n", t.rangeFunc(x.Elem))
 			}
@@ -199,9 +200,9 @@ func (t *TypedGen) rangeFuncs(b *strings.Builder) {
 				nested = nested || carrierTy(e)
 			}
 			if nested {
-				b.WriteString("\tn, _ := v.(*TSeq)\n\tvar sp sxirinput.Span\n\tvar kids []any\n\tif n != nil {\n\t\tsp, kids = n.Span, n.Kids\n\t}\n\trs = append(rs, sp)\n")
+				b.WriteString("\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\tn = TFlat(v)\n\t}\n\tvar sp sxirinput.Span\n\tvar kids []any\n\tif n != nil {\n\t\tsp, kids = n.Span, n.Kids\n\t}\n\trs = append(rs, sp)\n")
 			} else {
-				b.WriteString("\tn, _ := v.(*TSeq)\n\tvar sp sxirinput.Span\n\tif n != nil {\n\t\tsp = n.Span\n\t}\n\trs = append(rs, sp)\n")
+				b.WriteString("\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\tn = TFlat(v)\n\t}\n\tvar sp sxirinput.Span\n\tif n != nil {\n\t\tsp = n.Span\n\t}\n\trs = append(rs, sp)\n")
 			}
 			for i, e := range x.Elems {
 				if carrierTy(e) {

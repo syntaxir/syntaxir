@@ -442,9 +442,7 @@ The **cost** of a parse is the sum of the following:
 - the size of the values that actions and predicates build, the strings
   whose length `len` measures, the operands of comparisons of two strings, as
   far as the length of the shorter one, the elements that `map`, `filter`,
-  `foldl` and `foldr` visit, and the elements that casts examine;
-- the elements that a walk of a [run site](#run-sites) copies from the record
-  it takes behind its own values (its suffix copies).
+  `foldl` and `foldr` visit, and the elements that casts examine.
 
 A **text value**, the result of `text` of a node, denotes a range of the
 input. In a parse of a whole input, in bytes or in code points and whether or
@@ -503,7 +501,6 @@ without limit controls counts no units.
 | `len` of a string, in either position unit | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
 | A [cast](../language/actions.md#casts) that examines the elements of a list or a tuple | 1 for each element it examines, those of the lists and tuples inside the value included |
-| A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
 | An entry of recovered errors taken where a result is stored (below) | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
@@ -1342,13 +1339,61 @@ Besides what a record of a skip-run site holds, it holds
   values of the others;
 - the elements of the rest of the walk, for a run site whose iterations have
   values: a walk that reuses the record lists them after its own elements. The
-  list a walk returns and the records of its positions share one sequence of
-  elements, which later lists hold as a suffix; a list that is made from its
-  own elements and a recorded suffix copies the suffix, except where the
-  sequence has room before the suffix that no record uses. A walk that takes
-  a record before its first iteration has no elements of its own, and its
-  list is the recorded suffix, shared without a copy. The elements of a
-  record are final: no later step of the parse changes them. A rule and its
+  elements of a record are final: no later step of the parse changes them.
+
+  A list of nodes is a persistent chunked list: a tree of chunk nodes, whose
+  leaves hold the elements in order. Its **height** is the number of inner
+  levels above the leaves. Every list keeps this fill invariant: each non-root
+  node holds 16 to 32 entries; a root inner node has at least 2 children; a root
+  leaf holds 1 to 32 entries. A list whose root is an inner node of height H ≥ 1
+  has at least 2·16^H elements, so a list of at most 2^32−1 elements (the
+  [maximum list length](#limits)) has height at most 7, and at most 8 levels
+  counting the leaves.
+
+  A record holds a reference to the list of its walk and the index of its
+  iteration, so the records of one walk share one list. A walk that takes a
+  record makes a chunked list of its own elements, takes the suffix of the
+  record's list from the index of the record, and joins the two. A walk that
+  takes a record before its first iteration has no elements of its own and
+  returns the suffix as it is. Every take and join keeps the fill invariant and
+  shares every chunk node that it does not create:
+
+  - a take of the suffix of a list of height h creates at most 2h+1 chunk nodes,
+    15 at height 7, and moves at most 15 elements between leaves;
+  - a join of two lists whose heights differ by Δ creates at most 2Δ+3 chunk
+    nodes, 17 for lists of height at most 7.
+
+  Each created node has at most 32 entries and is a node of the result, so a
+  take and a join are constant work. The linear-cost proof derives the bounds.
+  A leaf holds its own elements and no storage of the leaf it was cut from, so a
+  list keeps alive its own elements and no others.
+
+  No read of the elements of a list within the parse materializes it: indexing,
+  iteration, concatenation, a cast that checks the elements, a conversion, the
+  shape of a result and every other read by an action or by the parser reads the
+  chunked list in place, in amortized constant time per element when it reads
+  the elements in order, forward or backward, and in time proportional to the
+  height of the list at an arbitrary index. The length takes constant time. A
+  read that builds a new list, such as `concat` or `map`, takes the elements from
+  their places into the list it builds, with no copy in between. `concat` checks
+  the length of its result before it takes the elements of an argument. A copy of
+  a list node, its conversion to a named node type and its value share the list.
+
+  A reader outside the parse reads the chunked list of a node value, and charges
+  nothing. The list node of a typed walk holds the chunked form too. The
+  conversion of the result of the parse makes its children into a contiguous
+  slice once for each place of the result that holds the list, in time
+  proportional to the list, and a list that the result does not hold, as that of
+  a walk whose branch fails, is never made into one. A reused value of a typed
+  [Document](documents.md) whose positions move takes a slice of moved elements
+  in the same way. Making a slice charges no unit and adds no memory count; the
+  chunk nodes were counted when they were created. In a generated TypeScript
+  parser the chunks hold the nodes themselves, at absolute positions: the
+  records of a walk belong to one parse, so a take never moves an element, and a
+  take or a join copies no node. The first read of `children` of a list node
+  materializes its elements once, and charges nothing.
+
+  A rule and its
   [value-free twin](#evaluations-of-rules) walk the same sites, and a walk
   whose iterations have values takes no record that a walk without values
   made, which holds no elements; it records the position again. A record
@@ -1393,7 +1438,7 @@ lookahead, a run site that the document can resume is resumed as before.
 Parsers generated as Go or TypeScript source keep the records of run sites as
 this section describes, with the same threshold for turning a site hot, the
 same keys and the same compute units for looking up and storing records,
-taking a record over and moving and copying the elements of lists. A generated
+taking a record over and joining the lists of its elements. A generated
 [Document](documents.md) resumes no run: each walk of a run site in its parse
 walks as in a parse of the text alone, with the input it examines tracked as
 for a memoized call. A generated stream drops the records of the positions
@@ -1897,12 +1942,11 @@ The conditions below use these action expressions.
   `t = d "x"`, `d = [0-9]+` is memoized and quadratic, since `.` extends the run
   and starts it at every digit. Nor does a bound on the run suffice:
   `sp = (" " / "\t")+` in `e = "a" e (sp "!")? / "b"` is evaluated once for each
-  level of the recursion at the end of the same nest, which is quadratic on `a`
-  n times, `b` and n spaces when the parse builds the value of `sp`: its
-  minimum is 1, so it is no scan-only rule, and each of those walks evaluates
-  its first iteration and then takes the record of its run, copying the
-  recorded rest of the list behind its first element. A parse that builds no
-  value for it, such as Recognize, copies nothing and is linear. With
+  level of the recursion at the end of the same nest, on `a` n times, `b` and n
+  spaces: without the records of [Run Sites](#run-sites) each of those walks
+  scans all the spaces, which is quadratic. Its minimum is 1, so it is no
+  scan-only rule, and the bound asks nothing of its records, though each of
+  those walks evaluates its first iteration and then takes the record of its run. With
   `sp = [ ]*` instead, `sp` is a scan-only rule below, and the records of its
   scan site answer all but a constant number of those evaluations, so the
   grammar is linear.
@@ -2203,9 +2247,12 @@ The conditions below use these action expressions.
   site hot, one that marks the position visited, and one that records for
   each kind of walk, with or without values. A later walk from the position
   then takes the record of the position before its first iteration, and so
-  copies no recorded elements behind its own; with a higher minimum, a walk
-  that builds values would take a record after its first iterations and copy
-  the rest of the list. A call nests at one end when
+  joins no recorded list behind its own elements: its list is the record's.
+  The minimum of 0 is what the count needs: with it every walk from a position
+  begins at the position, and the walks that take a record take it before their
+  first iteration. A higher minimum lets a walk take a record after its first
+  iterations and join its own elements to the rest of the list, and the count
+  of walks of Lemma 8 is not shown for that case. A call nests at one end when
   the evaluations of its caller can nest through it without a bound, each in
   the call of the one around it, with all of those calls ending where the
   innermost one ends. A call `t` of a rule `Y` from a rule `Z` of its
@@ -2254,10 +2301,9 @@ The conditions below use these action expressions.
   scan-only rule, so the call is shared all the same, and with the records that
   [Classification](#classification) requires, all but a constant number of the
   evaluations of `ws` at the position take the record of its scan site; with
-  `ws = (" " / "\t")+`, which is not scan-only since its minimum is 1, a
-  walk that builds a value copies the recorded rest of the list behind its
-  first element, so the cost is quadratic when the parse builds values; a
-  parse that builds no value for it is linear.
+  `ws = (" " / "\t")+`, which is not scan-only since its minimum is 1, the
+  classification asks nothing of the records, so it takes the call for one that
+  every level scans again.
 - A unit is **committing** when, for each of its continuations, the first
   characters of the unit and of the continuation are disjoint after the calls
   that the two share are removed from their starts, one after another, each
@@ -3123,19 +3169,18 @@ Document resumes a run at them. For a constant c_R ≥ 1:
 - (R3) outside the iterations that it evaluates, a recorded walk makes at most
   c_R steps, and at most c_R more for each iteration that it evaluates,
   counting the hash and each comparison of a value of the key of a site that
-  is not free of the environment at most L + 1, as in a memo lookup, and
-  apart from its suffix copies, the elements of a record that a walk whose
-  iterations build values copies behind its own when it takes the record, and
-  apart from the recovered errors that it takes over with a record.
+  is not free of the environment at most L + 1, as in a memo lookup, the joins
+  of its own elements with the list of a record it takes, which are constant
+  work ([Run Sites](#run-sites)), and apart from the recovered errors that it
+  takes over with a record.
 
 The bound is then the one of [Classification](#classification) with K the
-greater of its K and the largest K_σ of the recorded sites, apart
-from the suffix copies. The condition is shown for a parse that inserts no
-missing token, of the reference implementation or of a parser generated as Go
-or TypeScript source, in which every recorded site that the parse walks is a
-run site. It is not shown for a parse that walks a repetition of a single
-character outside the reused skips, whose record answers only a walk from the
-same start; the proof says nothing of such a parse.
+greater of its K and the largest K_σ of the recorded sites. The condition is
+shown for a parse that inserts no missing token, of the reference implementation
+or of a parser generated as Go or TypeScript source, in which every recorded
+site that the parse walks is a run site. It is not shown for a parse that walks
+a repetition of a single character outside the reused skips, whose record
+answers only a walk from the same start; the proof says nothing of such a parse.
 
 ### Cost View
 
@@ -3535,6 +3580,48 @@ does not nest, so a Document parse can complete where a parse of its text from
 scratch exceeds the limit, and return a tree that nests deeper than the limit.
 Code that recurses over a tree must not rely on the limit to bound its own depth.
 
+The **maximum list length** is 2^32−1: a list of values holds at most that many
+elements, whether the elements are the iterations of a repetition, the elements
+that an action builds, or the elements of a list that a walk of a
+[run site](#run-sites) joins. It is normative, so that the cost of the
+operations on lists, which share their nodes, has a bound that depends on it
+alone: a chunked list of at most that length has height at most 7 inner levels.
+
+It is not the input limit, and no other limit implies it. A repetition alone
+cannot reach it: it has at most one element for each unit of the input, of
+which there are at most 2^31−1, and one more for an iteration that consumes
+nothing ([Repetition](../language/parser-expressions.md#repetition)). The list
+of a walk of a run site is that of a repetition. An action can: `concat($x, $x)`
+doubles a list, so that 32 rules, each with such an action, make 2^32 elements
+from an input of one unit; a rule can fold a list with an action that appends to
+it; and repetitions in [lookaheads](../language/parser-expressions.md#lookahead)
+that match the same input can give one `concat` more elements than the input has.
+Such a parse counts about 2^33 [compute units](#compute-units), far below
+2^53−1. The default of `Compute` admits it for an input of 2^23 units, and the
+default of `Memory` is no limit ([Default Limits](#default-limits)). A finite
+`Memory` limit below the size of the list ends the parse first, with
+`LimitMemory`.
+
+A parse that would build a longer list fails where it would build it, with a
+`LimitError` of kind `LimitLength` whose message is `list too long: more than
+2^32−1 elements`; every backend reports the same error at the same position. It
+is a run-time error with no value. Its `Limit` is 2^32−1, `Used` is zero and
+`Requested` is the length that the list would reach.
+
+The length is checked before any part of the longer list is built: before
+`concat` adds the elements of an argument to those it has gathered, and before a
+walk of a run site joins its elements with those of the record that it takes. A
+list whose elements are gathered one at a time is checked when the list is made,
+and so is what `concat` gathers of its arguments one at a time. `Requested` is
+therefore the length up to the argument of `concat` that passes the maximum, or
+the length of the whole list if its elements are gathered one at a time. An
+implementation MAY leave out a check that no input can fail.
+The sized event of a list that an action builds is checked in this order: the
+context and the memory, then the compute count, to which the event adds the
+length that the list would reach, and then the length. If the compute count then
+exceeds a finite compute limit, the parse reports `LimitCompute`; otherwise it
+reports `LimitLength`.
+
 ## Cancellation and Compute Limits
 
 The reference Go API accepts invocation-local cancellation and a compute limit
@@ -3580,7 +3667,7 @@ error.
   add them in any grouping, but never before the event happens: a block adds
   the units of its events at its exits, and a loop that scans input adds what
   it advanced over after the scan or after each chunk of it. A **sized event**,
-  a value of n elements or bytes, a string comparison, a key, a suffix copy
+  a value of n elements or bytes, a string comparison, a key
   or a text of a stream, adds its n units once, when n is known and before
   its work; the event has begun when it adds them.
 - **Checks.** A check first adds the units of the events performed so far that
@@ -3959,6 +4046,16 @@ the parses after it then differ between them
 The reference engine, generated Go and generated TypeScript have the memory
 limit; generated TypeScript counts by a model of the sizes of its objects, as
 [Generated Parsers](generated-parsers.md) states.
+
+A chunk node of a list counts its entries once, when it is created, in the size
+model of its backend: an element of a leaf at the size of the slot that holds
+it, and a child of an inner node at the size of a reference. A join and a take of a suffix count the nodes they create,
+and each of them is a node of the result, so a node that several lists share
+counts once and no list counts per element of the lists that share it. The
+memory of a set of lists is the sum of the entries of the nodes that they reach,
+each node counted once. Typed values count by their chunked form until the
+result is returned; the slices built for the caller at that handover are not
+counted, like any value already handed over.
 
 ## Modes
 

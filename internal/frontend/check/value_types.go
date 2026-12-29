@@ -80,6 +80,8 @@ type ValueRecord struct {
 	// LambdaParams holds the type of the parameter of each lambda of map and filter: the type of the elements of
 	// its list, with rule types replaced by the rules' value types.
 	LambdaParams map[*ast.Lambda]Ty
+	// RepeatElems holds the type of the value that each iteration of a repetition gives its list.
+	RepeatElems map[*ast.Repeat]Ty
 	// MayReadNode reports, for each member access of an action, whether the member may be read off a node at run
 	// time: some type its receiver may have (in any typing of the access, as in a lambda body typed more than once)
 	// is a node, or is not known (any, _): the access may then read the range of a node, which NodeMembers does not
@@ -104,7 +106,7 @@ func (r *ValueRecord) LambdaParamNoScalar(l *ast.Lambda) bool {
 }
 
 func newValueRecord() *ValueRecord {
-	return &ValueRecord{ActionExprs: map[ast.ActionExpr]Ty{}, Proven: map[*ast.Constructor]bool{}, Scopes: map[ast.Expr]map[string]Ty{}, LambdaParams: map[*ast.Lambda]Ty{}, MayReadNode: map[*ast.FieldAccess]bool{}}
+	return &ValueRecord{ActionExprs: map[ast.ActionExpr]Ty{}, Proven: map[*ast.Constructor]bool{}, Scopes: map[ast.Expr]map[string]Ty{}, LambdaParams: map[*ast.Lambda]Ty{}, RepeatElems: map[*ast.Repeat]Ty{}, MayReadNode: map[*ast.FieldAccess]bool{}}
 }
 
 // scope records the capture types of the scope with the body e and the captures caps.
@@ -727,7 +729,11 @@ func (v *ValueInference) exprElems(e ast.Expr) []ValueElem {
 			// type whose only value is the empty list (a+ has the type _|_, see bottom).
 			return []ValueElem{{t: NodeTy{Value: ListTy{Elem: TyBottom}}}}
 		}
-		return []ValueElem{{t: NodeTy{Value: ListTy{Elem: v.ScopeValue(e.Expr)}}}}
+		elem := v.ScopeValue(e.Expr)
+		if v.rec != nil && !v.Quiet {
+			v.rec.RepeatElems[e] = elem
+		}
+		return []ValueElem{{t: NodeTy{Value: ListTy{Elem: elem}}}}
 	case *ast.Capture:
 		el, ok := v.single(e.Expr)
 		if !ok {

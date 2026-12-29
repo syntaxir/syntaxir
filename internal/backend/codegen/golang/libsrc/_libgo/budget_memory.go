@@ -157,7 +157,7 @@ func (p *Parser) heldBytes() uint64 {
 	n += uint64(cap(p.skipTables))*ptrBytes + uint64(cap(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
 	n += p.skipBytes
 	for _, w := range p.skips {
-		n += uint64(cap(w.visits))*uint64(unsafe.Sizeof(skipVisit{})) + uint64(w.valCap())*ptrBytes
+		n += uint64(cap(w.visits))*uint64(unsafe.Sizeof(skipVisit{})) + w.valStackBytes()
 	}
 	n += p.scanBytes()
 	for _, s := range p.skipTables {
@@ -177,7 +177,7 @@ func (p *Parser) heldBytes() uint64 {
 
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
 func (p *TParser) heldBytes() uint64 {
-	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
+	n := p.nodes.bytes() + p.runs.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
 	n += uint64(cap(p.KidStack)+cap(p.Saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))

@@ -97,6 +97,7 @@ func tinit() {
 		s, _ := a.(*tslabs)
 		if s == nil {
 			s = &tslabs{}
+			defer s.Finish(s)
 		}
 		switch x.TName() {
 		case "Bool":
@@ -123,298 +124,1062 @@ func tinit() {
 func tmk_ArrayLit(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tArrayLit)
-	v.Elems = tl0(a, f0)
+	b := rt.Alloc(&a.bArrayLit)
+	b.ArrayLit = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Assign(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAssign)
-	v.Target = tv4(a, f0)
-	v.Value = tv4(a, f1)
+	b := rt.Alloc(&a.bAssign)
+	b.Assign = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Binary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tBinary)
-	v.Left = tv4(a, f0)
+	b := rt.Alloc(&a.bBinary)
+	b.Binary = v
+	b.h0 = f0
 	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f1))
-	v.Right = tv4(a, f2)
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_Block(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tBlock)
-	v.Body = tl1(a, f0)
+	b := rt.Alloc(&a.bBlock)
+	b.Block = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Call(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCall)
-	v.Fn = tv4(a, f0)
-	v.Args = tl0(a, f1)
+	b := rt.Alloc(&a.bCall)
+	b.Call = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Cond(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCond)
-	v.Cond = tv4(a, f0)
-	v.Then = tv4(a, f1)
-	v.Else = tv4(a, f2)
+	b := rt.Alloc(&a.bCond)
+	b.Cond = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_ExprStmt(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tExprStmt)
-	v.X = tv4(a, f0)
+	b := rt.Alloc(&a.bExprStmt)
+	b.ExprStmt = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Func(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFunc)
+	b := rt.Alloc(&a.bFunc)
+	b.Func = v
 	v.Name = tv1(a, f0)
-	v.Params = tl2(a, f1)
-	v.Body = rt.TAs[*types.Block](f2)
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_If(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tIf)
-	v.Cond = tv4(a, f0)
-	v.Then = rt.TAs[*types.Block](f1)
-	v.Else = tv5(a, f2)
+	b := rt.Alloc(&a.bIf)
+	b.If = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_Index(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tIndex)
-	v.X = tv4(a, f0)
-	v.Index = tv4(a, f1)
+	b := rt.Alloc(&a.bIndex)
+	b.Index = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Let(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tLet)
+	b := rt.Alloc(&a.bLet)
+	b.Let = v
 	v.Name = tv1(a, f0)
-	v.Value = tv4(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Member(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMember)
-	v.X = tv4(a, f0)
+	b := rt.Alloc(&a.bMember)
+	b.Member = v
+	b.h0 = f0
 	v.Name = tv1(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Program(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tProgram)
-	v.Body = tl1(a, f0)
+	b := rt.Alloc(&a.bProgram)
+	b.Program = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Return(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tReturn)
-	v.Value = tv4(a, f0)
+	b := rt.Alloc(&a.bReturn)
+	b.Return = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tUnary)
+	b := rt.Alloc(&a.bUnary)
+	b.Unary = v
 	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f0))
-	v.X = tv4(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_While(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tWhile)
-	v.Cond = tv4(a, f0)
-	v.Body = rt.TAs[*types.Block](f1)
+	b := rt.Alloc(&a.bWhile)
+	b.While = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_ArrayLit_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tArrayLit)
-	a.spend()
-	v.Elems = tl0e(a, f0)
+	b := rt.Alloc(&a.bArrayLit)
+	b.ArrayLit = v
+	b.h0 = c.P.NewListValue(f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
 func tmk_Call_e2(c *rt.TActCtx, f0 any, f1 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCall)
-	v.Fn = tv4(a, f0)
-	a.spend()
-	v.Args = tl0e(a, f1)
+	b := rt.Alloc(&a.bCall)
+	b.Call = v
+	b.h0 = f0
+	b.h1 = c.P.NewListValue(f1)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
 func tmk_Func_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFunc)
+	b := rt.Alloc(&a.bFunc)
+	b.Func = v
 	v.Name = tv1(a, f0)
 	a.spend()
-	v.Params = tl2e(a, f1)
-	v.Body = rt.TAs[*types.Block](f2)
+	v.Params = tl0e(a, f1)
+	b.h2 = f2
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
-func tl0(a *tslabs, v any) []types.Expr {
+type tbox_ArrayLit struct {
+	*types.ArrayLit
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ArrayLit)(nil)
+
+func (b *tbox_ArrayLit) TField(name string) (any, bool) {
+	switch name {
+	case "Elems":
+		return b.h0, b.h0 != nil
+	}
+	return b.ArrayLit.TField(name)
+}
+
+func (b *tbox_ArrayLit) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Elems":
+		return c.NewList(nil), true
+	}
+	return b.ArrayLit.TZeroField(c, name)
+}
+
+func (b *tbox_ArrayLit) TPublic(s any) any { return tpub_ArrayLit(s.(*tslabs), b) }
+
+func (b *tbox_ArrayLit) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.ArrayLit.Elems = tl1(a, b.h0)
+	}
+}
+
+func tpub_ArrayLit(a *tslabs, v any) *types.ArrayLit {
+	a.spend()
+	b, _ := v.(*tbox_ArrayLit)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ArrayLit
+}
+
+type tbox_Assign struct {
+	*types.Assign
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Assign)(nil)
+
+func (b *tbox_Assign) TField(name string) (any, bool) {
+	switch name {
+	case "Target":
+		return b.h0, true
+	case "Value":
+		return b.h1, true
+	}
+	return b.Assign.TField(name)
+}
+
+func (b *tbox_Assign) TPublic(s any) any { return tpub_Assign(s.(*tslabs), b) }
+
+func (b *tbox_Assign) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Assign.Target = tv4(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Assign.Value = tv4(a, b.h1)
+	}
+}
+
+func tpub_Assign(a *tslabs, v any) *types.Assign {
+	a.spend()
+	b, _ := v.(*tbox_Assign)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Assign
+}
+
+type tbox_Binary struct {
+	*types.Binary
+	h0     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Binary)(nil)
+
+func (b *tbox_Binary) TField(name string) (any, bool) {
+	switch name {
+	case "Left":
+		return b.h0, true
+	case "Right":
+		return b.h2, true
+	}
+	return b.Binary.TField(name)
+}
+
+func (b *tbox_Binary) TPublic(s any) any { return tpub_Binary(s.(*tslabs), b) }
+
+func (b *tbox_Binary) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Binary.Left = tv4(a, b.h0)
+	}
+	if b.h2 != nil {
+		b.Binary.Right = tv4(a, b.h2)
+	}
+}
+
+func tpub_Binary(a *tslabs, v any) *types.Binary {
+	a.spend()
+	b, _ := v.(*tbox_Binary)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Binary
+}
+
+type tbox_Block struct {
+	*types.Block
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Block)(nil)
+
+func (b *tbox_Block) TField(name string) (any, bool) {
+	switch name {
+	case "Body":
+		return b.h0, b.h0 != nil
+	}
+	return b.Block.TField(name)
+}
+
+func (b *tbox_Block) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Body":
+		return c.NewList(nil), true
+	}
+	return b.Block.TZeroField(c, name)
+}
+
+func (b *tbox_Block) TPublic(s any) any { return tpub_Block(s.(*tslabs), b) }
+
+func (b *tbox_Block) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Block.Body = tl2(a, b.h0)
+	}
+}
+
+func tpub_Block(a *tslabs, v any) *types.Block {
+	a.spend()
+	b, _ := v.(*tbox_Block)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Block
+}
+
+type tbox_Call struct {
+	*types.Call
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Call)(nil)
+
+func (b *tbox_Call) TField(name string) (any, bool) {
+	switch name {
+	case "Fn":
+		return b.h0, true
+	case "Args":
+		return b.h1, b.h1 != nil
+	}
+	return b.Call.TField(name)
+}
+
+func (b *tbox_Call) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Args":
+		return c.NewList(nil), true
+	}
+	return b.Call.TZeroField(c, name)
+}
+
+func (b *tbox_Call) TPublic(s any) any { return tpub_Call(s.(*tslabs), b) }
+
+func (b *tbox_Call) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Call.Fn = tv4(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Call.Args = tl1(a, b.h1)
+	}
+}
+
+func tpub_Call(a *tslabs, v any) *types.Call {
+	a.spend()
+	b, _ := v.(*tbox_Call)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Call
+}
+
+type tbox_Cond struct {
+	*types.Cond
+	h0     any
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Cond)(nil)
+
+func (b *tbox_Cond) TField(name string) (any, bool) {
+	switch name {
+	case "Cond":
+		return b.h0, true
+	case "Then":
+		return b.h1, true
+	case "Else":
+		return b.h2, true
+	}
+	return b.Cond.TField(name)
+}
+
+func (b *tbox_Cond) TPublic(s any) any { return tpub_Cond(s.(*tslabs), b) }
+
+func (b *tbox_Cond) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Cond.Cond = tv4(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Cond.Then = tv4(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Cond.Else = tv4(a, b.h2)
+	}
+}
+
+func tpub_Cond(a *tslabs, v any) *types.Cond {
+	a.spend()
+	b, _ := v.(*tbox_Cond)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Cond
+}
+
+type tbox_ExprStmt struct {
+	*types.ExprStmt
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ExprStmt)(nil)
+
+func (b *tbox_ExprStmt) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.ExprStmt.TField(name)
+}
+
+func (b *tbox_ExprStmt) TPublic(s any) any { return tpub_ExprStmt(s.(*tslabs), b) }
+
+func (b *tbox_ExprStmt) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.ExprStmt.X = tv4(a, b.h0)
+	}
+}
+
+func tpub_ExprStmt(a *tslabs, v any) *types.ExprStmt {
+	a.spend()
+	b, _ := v.(*tbox_ExprStmt)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ExprStmt
+}
+
+type tbox_Func struct {
+	*types.Func
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Func)(nil)
+
+func (b *tbox_Func) TField(name string) (any, bool) {
+	switch name {
+	case "Params":
+		return b.h1, b.h1 != nil
+	case "Body":
+		return b.h2, b.h2 != nil
+	}
+	return b.Func.TField(name)
+}
+
+func (b *tbox_Func) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Params":
+		return c.NewList(nil), true
+	case "Body":
+		return c.MadeOf(&tbox_Block{Block: new(types.Block)}), true
+	}
+	return b.Func.TZeroField(c, name)
+}
+
+func (b *tbox_Func) TPublic(s any) any { return tpub_Func(s.(*tslabs), b) }
+
+func (b *tbox_Func) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Func.Params = tl0(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Func.Body = tpub_Block(a, b.h2)
+	}
+}
+
+func tpub_Func(a *tslabs, v any) *types.Func {
+	a.spend()
+	b, _ := v.(*tbox_Func)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Func
+}
+
+type tbox_If struct {
+	*types.If
+	h0     any
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_If)(nil)
+
+func (b *tbox_If) TField(name string) (any, bool) {
+	switch name {
+	case "Cond":
+		return b.h0, true
+	case "Then":
+		return b.h1, b.h1 != nil
+	case "Else":
+		return b.h2, true
+	}
+	return b.If.TField(name)
+}
+
+func (b *tbox_If) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Then":
+		return c.MadeOf(&tbox_Block{Block: new(types.Block)}), true
+	}
+	return b.If.TZeroField(c, name)
+}
+
+func (b *tbox_If) TPublic(s any) any { return tpub_If(s.(*tslabs), b) }
+
+func (b *tbox_If) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.If.Cond = tv4(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.If.Then = tpub_Block(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.If.Else = tv5(a, b.h2)
+	}
+}
+
+func tpub_If(a *tslabs, v any) *types.If {
+	a.spend()
+	b, _ := v.(*tbox_If)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.If
+}
+
+type tbox_Index struct {
+	*types.Index
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Index)(nil)
+
+func (b *tbox_Index) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	case "Index":
+		return b.h1, true
+	}
+	return b.Index.TField(name)
+}
+
+func (b *tbox_Index) TPublic(s any) any { return tpub_Index(s.(*tslabs), b) }
+
+func (b *tbox_Index) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Index.X = tv4(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Index.Index = tv4(a, b.h1)
+	}
+}
+
+func tpub_Index(a *tslabs, v any) *types.Index {
+	a.spend()
+	b, _ := v.(*tbox_Index)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Index
+}
+
+type tbox_Let struct {
+	*types.Let
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Let)(nil)
+
+func (b *tbox_Let) TField(name string) (any, bool) {
+	switch name {
+	case "Value":
+		return b.h1, true
+	}
+	return b.Let.TField(name)
+}
+
+func (b *tbox_Let) TPublic(s any) any { return tpub_Let(s.(*tslabs), b) }
+
+func (b *tbox_Let) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Let.Value = tv4(a, b.h1)
+	}
+}
+
+func tpub_Let(a *tslabs, v any) *types.Let {
+	a.spend()
+	b, _ := v.(*tbox_Let)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Let
+}
+
+type tbox_Member struct {
+	*types.Member
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Member)(nil)
+
+func (b *tbox_Member) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.Member.TField(name)
+}
+
+func (b *tbox_Member) TPublic(s any) any { return tpub_Member(s.(*tslabs), b) }
+
+func (b *tbox_Member) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Member.X = tv4(a, b.h0)
+	}
+}
+
+func tpub_Member(a *tslabs, v any) *types.Member {
+	a.spend()
+	b, _ := v.(*tbox_Member)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Member
+}
+
+type tbox_Program struct {
+	*types.Program
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Program)(nil)
+
+func (b *tbox_Program) TField(name string) (any, bool) {
+	switch name {
+	case "Body":
+		return b.h0, b.h0 != nil
+	}
+	return b.Program.TField(name)
+}
+
+func (b *tbox_Program) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Body":
+		return c.NewList(nil), true
+	}
+	return b.Program.TZeroField(c, name)
+}
+
+func (b *tbox_Program) TPublic(s any) any { return tpub_Program(s.(*tslabs), b) }
+
+func (b *tbox_Program) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Program.Body = tl2(a, b.h0)
+	}
+}
+
+func tpub_Program(a *tslabs, v any) *types.Program {
+	a.spend()
+	b, _ := v.(*tbox_Program)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Program
+}
+
+type tbox_Return struct {
+	*types.Return
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Return)(nil)
+
+func (b *tbox_Return) TField(name string) (any, bool) {
+	switch name {
+	case "Value":
+		return b.h0, true
+	}
+	return b.Return.TField(name)
+}
+
+func (b *tbox_Return) TPublic(s any) any { return tpub_Return(s.(*tslabs), b) }
+
+func (b *tbox_Return) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Return.Value = tv4(a, b.h0)
+	}
+}
+
+func tpub_Return(a *tslabs, v any) *types.Return {
+	a.spend()
+	b, _ := v.(*tbox_Return)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Return
+}
+
+type tbox_Unary struct {
+	*types.Unary
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Unary)(nil)
+
+func (b *tbox_Unary) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h1, true
+	}
+	return b.Unary.TField(name)
+}
+
+func (b *tbox_Unary) TPublic(s any) any { return tpub_Unary(s.(*tslabs), b) }
+
+func (b *tbox_Unary) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Unary.X = tv4(a, b.h1)
+	}
+}
+
+func tpub_Unary(a *tslabs, v any) *types.Unary {
+	a.spend()
+	b, _ := v.(*tbox_Unary)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Unary
+}
+
+type tbox_While struct {
+	*types.While
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_While)(nil)
+
+func (b *tbox_While) TField(name string) (any, bool) {
+	switch name {
+	case "Cond":
+		return b.h0, true
+	case "Body":
+		return b.h1, b.h1 != nil
+	}
+	return b.While.TField(name)
+}
+
+func (b *tbox_While) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Body":
+		return c.MadeOf(&tbox_Block{Block: new(types.Block)}), true
+	}
+	return b.While.TZeroField(c, name)
+}
+
+func (b *tbox_While) TPublic(s any) any { return tpub_While(s.(*tslabs), b) }
+
+func (b *tbox_While) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.While.Cond = tv4(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.While.Body = tpub_Block(a, b.h1)
+	}
+}
+
+func tpub_While(a *tslabs, v any) *types.While {
+	a.spend()
+	b, _ := v.(*tbox_While)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.While
+}
+
+func tl0(a *tslabs, v any) []*types.Ident {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.Expr{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Ident{}
+		}
 	}
 	return tl0e(a, n.Kids)
 }
 
-func tl0e(a *tslabs, kids []any) []types.Expr {
+func tl0e(a *tslabs, kids []any) []*types.Ident {
 	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
 	for i, c := range kids {
+		a.spend()
+		out[i] = tv1(a, c)
+	}
+	return out
+}
+
+func tl1(a *tslabs, v any) []types.Expr {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []types.Expr{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
+	for i, c := range n.Kids {
 		a.spend()
 		out[i] = tv4(a, c)
 	}
 	return out
 }
 
-func tl1(a *tslabs, v any) []types.Stmt {
+func tl2(a *tslabs, v any) []types.Stmt {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.Stmt{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.Stmt{}
+		}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
+	out := rt.AllocSlice(&a.tl2Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
 		out[i] = tv6(a, c)
-	}
-	return out
-}
-
-func tl2(a *tslabs, v any) []*types.Ident {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []*types.Ident{}
-	}
-	return tl2e(a, n.Kids)
-}
-
-func tl2e(a *tslabs, kids []any) []*types.Ident {
-	out := rt.AllocSlice(&a.tl2Chunk, len(kids))
-	for i, c := range kids {
-		a.spend()
-		out[i] = tv1(a, c)
 	}
 	return out
 }
@@ -457,20 +1222,20 @@ func tv3(a *tslabs, v any) *types.String {
 
 func tv4(a *tslabs, v any) types.Expr {
 	switch x := v.(type) {
-	case *types.Binary:
-		return x
-	case *types.Unary:
-		return x
-	case *types.Call:
-		return x
-	case *types.Index:
-		return x
-	case *types.Member:
-		return x
-	case *types.Cond:
-		return x
-	case *types.ArrayLit:
-		return x
+	case *tbox_Binary:
+		return tpub_Binary(a, x)
+	case *tbox_Unary:
+		return tpub_Unary(a, x)
+	case *tbox_Call:
+		return tpub_Call(a, x)
+	case *tbox_Index:
+		return tpub_Index(a, x)
+	case *tbox_Member:
+		return tpub_Member(a, x)
+	case *tbox_Cond:
+		return tpub_Cond(a, x)
+	case *tbox_ArrayLit:
+		return tpub_ArrayLit(a, x)
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[2]:
@@ -488,61 +1253,78 @@ func tv4(a *tslabs, v any) types.Expr {
 
 func tv5(a *tslabs, v any) types.IfOrBlock {
 	switch x := v.(type) {
-	case *types.If:
-		return x
-	case *types.Block:
-		return x
+	case *tbox_If:
+		return tpub_If(a, x)
+	case *tbox_Block:
+		return tpub_Block(a, x)
 	}
 	return rt.TAs[types.IfOrBlock](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 func tv6(a *tslabs, v any) types.Stmt {
 	switch x := v.(type) {
-	case *types.Let:
-		return x
-	case *types.Assign:
-		return x
-	case *types.If:
-		return x
-	case *types.While:
-		return x
-	case *types.Return:
-		return x
-	case *types.Func:
-		return x
-	case *types.ExprStmt:
-		return x
-	case *types.Block:
-		return x
+	case *tbox_Let:
+		return tpub_Let(a, x)
+	case *tbox_Assign:
+		return tpub_Assign(a, x)
+	case *tbox_If:
+		return tpub_If(a, x)
+	case *tbox_While:
+		return tpub_While(a, x)
+	case *tbox_Return:
+		return tpub_Return(a, x)
+	case *tbox_Func:
+		return tpub_Func(a, x)
+	case *tbox_ExprStmt:
+		return tpub_ExprStmt(a, x)
+	case *tbox_Block:
+		return tpub_Block(a, x)
 	}
 	return rt.TAs[types.Stmt](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 type tslabs struct {
+	rt.TConversion
 	control   *rt.BudgetControl
 	result    bool
 	steps     uint64
 	tArrayLit rt.Chunk[types.ArrayLit]
+	bArrayLit rt.Chunk[tbox_ArrayLit]
 	tAssign   rt.Chunk[types.Assign]
+	bAssign   rt.Chunk[tbox_Assign]
 	tBinary   rt.Chunk[types.Binary]
+	bBinary   rt.Chunk[tbox_Binary]
 	tBlock    rt.Chunk[types.Block]
+	bBlock    rt.Chunk[tbox_Block]
 	tCall     rt.Chunk[types.Call]
+	bCall     rt.Chunk[tbox_Call]
 	tCond     rt.Chunk[types.Cond]
+	bCond     rt.Chunk[tbox_Cond]
 	tExprStmt rt.Chunk[types.ExprStmt]
+	bExprStmt rt.Chunk[tbox_ExprStmt]
 	tFunc     rt.Chunk[types.Func]
+	bFunc     rt.Chunk[tbox_Func]
 	tIf       rt.Chunk[types.If]
+	bIf       rt.Chunk[tbox_If]
 	tIndex    rt.Chunk[types.Index]
+	bIndex    rt.Chunk[tbox_Index]
 	tLet      rt.Chunk[types.Let]
+	bLet      rt.Chunk[tbox_Let]
 	tMember   rt.Chunk[types.Member]
+	bMember   rt.Chunk[tbox_Member]
 	tProgram  rt.Chunk[types.Program]
+	bProgram  rt.Chunk[tbox_Program]
 	tReturn   rt.Chunk[types.Return]
+	bReturn   rt.Chunk[tbox_Return]
 	tUnary    rt.Chunk[types.Unary]
+	bUnary    rt.Chunk[tbox_Unary]
 	tWhile    rt.Chunk[types.While]
+	bWhile    rt.Chunk[tbox_While]
 	pubMatch  rt.Chunk[rt.TNode[string]]
 	pubMatchV rt.Chunk[rt.TValue[string]]
-	tl0Chunk  rt.Chunk[types.Expr]
-	tl1Chunk  rt.Chunk[types.Stmt]
-	tl2Chunk  rt.Chunk[*types.Ident]
+	tl0Chunk  rt.Chunk[*types.Ident]
+	tl1Chunk  rt.Chunk[types.Expr]
+	tl2Chunk  rt.Chunk[types.Stmt]
 	move      typedDocumentMove
 }
 
@@ -575,7 +1357,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.move.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.TConversion.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.bArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.bAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.bBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.bBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.bCall.MemoryBytes() + a.tCond.MemoryBytes() + a.bCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.bExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.bFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.bIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.bIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.bLet.MemoryBytes() + a.tMember.MemoryBytes() + a.bMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.bProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.bReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.bUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.bWhile.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.move.MemoryBytes()
 }
 
 type typedDocumentClone struct {
@@ -1339,44 +2121,57 @@ type typedDocumentMove struct {
 	shift        int
 	others       map[int]typedDocumentMoveCopies
 	tArrayLit    rt.Chunk[types.ArrayLit]
+	bArrayLit    rt.Chunk[tbox_ArrayLit]
 	tAssign      rt.Chunk[types.Assign]
+	bAssign      rt.Chunk[tbox_Assign]
 	tBinary      rt.Chunk[types.Binary]
+	bBinary      rt.Chunk[tbox_Binary]
 	tBlock       rt.Chunk[types.Block]
+	bBlock       rt.Chunk[tbox_Block]
 	tCall        rt.Chunk[types.Call]
+	bCall        rt.Chunk[tbox_Call]
 	tCond        rt.Chunk[types.Cond]
+	bCond        rt.Chunk[tbox_Cond]
 	tExprStmt    rt.Chunk[types.ExprStmt]
+	bExprStmt    rt.Chunk[tbox_ExprStmt]
 	tFunc        rt.Chunk[types.Func]
+	bFunc        rt.Chunk[tbox_Func]
 	tIf          rt.Chunk[types.If]
+	bIf          rt.Chunk[tbox_If]
 	tIndex       rt.Chunk[types.Index]
+	bIndex       rt.Chunk[tbox_Index]
 	tLet         rt.Chunk[types.Let]
+	bLet         rt.Chunk[tbox_Let]
 	tMember      rt.Chunk[types.Member]
+	bMember      rt.Chunk[tbox_Member]
 	tProgram     rt.Chunk[types.Program]
+	bProgram     rt.Chunk[tbox_Program]
 	tReturn      rt.Chunk[types.Return]
+	bReturn      rt.Chunk[tbox_Return]
 	tUnary       rt.Chunk[types.Unary]
+	bUnary       rt.Chunk[tbox_Unary]
 	tWhile       rt.Chunk[types.While]
-	seenArrayLit map[*types.ArrayLit]*types.ArrayLit
-	seenAssign   map[*types.Assign]*types.Assign
-	seenBinary   map[*types.Binary]*types.Binary
-	seenBlock    map[*types.Block]*types.Block
-	seenCall     map[*types.Call]*types.Call
-	seenCond     map[*types.Cond]*types.Cond
-	seenExprStmt map[*types.ExprStmt]*types.ExprStmt
-	seenFunc     map[*types.Func]*types.Func
-	seenIf       map[*types.If]*types.If
-	seenIndex    map[*types.Index]*types.Index
-	seenLet      map[*types.Let]*types.Let
-	seenMember   map[*types.Member]*types.Member
-	seenProgram  map[*types.Program]*types.Program
-	seenReturn   map[*types.Return]*types.Return
-	seenUnary    map[*types.Unary]*types.Unary
-	seenWhile    map[*types.While]*types.While
-	list0Chunk   rt.Chunk[types.Expr]
-	list1Chunk   rt.Chunk[types.Stmt]
-	list2Chunk   rt.Chunk[*types.Ident]
+	bWhile       rt.Chunk[tbox_While]
+	seenArrayLit map[*tbox_ArrayLit]*tbox_ArrayLit
+	seenAssign   map[*tbox_Assign]*tbox_Assign
+	seenBinary   map[*tbox_Binary]*tbox_Binary
+	seenBlock    map[*tbox_Block]*tbox_Block
+	seenCall     map[*tbox_Call]*tbox_Call
+	seenCond     map[*tbox_Cond]*tbox_Cond
+	seenExprStmt map[*tbox_ExprStmt]*tbox_ExprStmt
+	seenFunc     map[*tbox_Func]*tbox_Func
+	seenIf       map[*tbox_If]*tbox_If
+	seenIndex    map[*tbox_Index]*tbox_Index
+	seenLet      map[*tbox_Let]*tbox_Let
+	seenMember   map[*tbox_Member]*tbox_Member
+	seenProgram  map[*tbox_Program]*tbox_Program
+	seenReturn   map[*tbox_Return]*tbox_Return
+	seenUnary    map[*tbox_Unary]*tbox_Unary
+	seenWhile    map[*tbox_While]*tbox_While
 }
 
 func (c *typedDocumentMove) MemoryBytes() uint64 {
-	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
+	return c.tArrayLit.MemoryBytes() + c.bArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.bAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.bBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.bBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.bCall.MemoryBytes() + c.tCond.MemoryBytes() + c.bCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.bExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.bFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.bIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.bIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.bLet.MemoryBytes() + c.tMember.MemoryBytes() + c.bMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.bProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.bReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.bUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.bWhile.MemoryBytes()
 }
 func (c *typedDocumentMove) Finish() {
 	for len(c.Tasks) > 0 {
@@ -1385,101 +2180,69 @@ func (c *typedDocumentMove) Finish() {
 		c.Tasks[i] = rt.TypedDocumentCloneTask{}
 		c.Tasks = c.Tasks[:i]
 		switch v := task.Source.(type) {
-		case *types.ArrayLit:
-			out := task.Target.(*types.ArrayLit)
-			_ = out
-			_ = v
-			out.Elems = c.list0(v.Elems)
-		case *types.Assign:
-			out := task.Target.(*types.Assign)
-			_ = out
-			_ = v
-			out.Target = c.toTypeExpr(v.Target)
-			out.Value = c.toTypeExpr(v.Value)
-		case *types.Binary:
-			out := task.Target.(*types.Binary)
-			_ = out
-			_ = v
-			out.Left = c.toTypeExpr(v.Left)
-			out.Op = c.mv0(v.Op)
-			out.Right = c.toTypeExpr(v.Right)
-		case *types.Block:
-			out := task.Target.(*types.Block)
-			_ = out
-			_ = v
-			out.Body = c.list1(v.Body)
-		case *types.Call:
-			out := task.Target.(*types.Call)
-			_ = out
-			_ = v
-			out.Fn = c.toTypeExpr(v.Fn)
-			out.Args = c.list0(v.Args)
-		case *types.Cond:
-			out := task.Target.(*types.Cond)
-			_ = out
-			_ = v
-			out.Cond = c.toTypeExpr(v.Cond)
-			out.Then = c.toTypeExpr(v.Then)
-			out.Else = c.toTypeExpr(v.Else)
-		case *types.ExprStmt:
-			out := task.Target.(*types.ExprStmt)
-			_ = out
-			_ = v
-			out.X = c.toTypeExpr(v.X)
-		case *types.Func:
-			out := task.Target.(*types.Func)
-			_ = out
-			_ = v
-			out.Name = c.mv1(v.Name)
-			out.Params = c.list2(v.Params)
-			out.Body = c.toTypeBlock(v.Body)
-		case *types.If:
-			out := task.Target.(*types.If)
-			_ = out
-			_ = v
-			out.Cond = c.toTypeExpr(v.Cond)
-			out.Then = c.toTypeBlock(v.Then)
-			out.Else = c.toTypeIfOrBlock(v.Else)
-		case *types.Index:
-			out := task.Target.(*types.Index)
-			_ = out
-			_ = v
-			out.X = c.toTypeExpr(v.X)
-			out.Index = c.toTypeExpr(v.Index)
-		case *types.Let:
-			out := task.Target.(*types.Let)
-			_ = out
-			_ = v
-			out.Name = c.mv1(v.Name)
-			out.Value = c.toTypeExpr(v.Value)
-		case *types.Member:
-			out := task.Target.(*types.Member)
-			_ = out
-			_ = v
-			out.X = c.toTypeExpr(v.X)
-			out.Name = c.mv1(v.Name)
-		case *types.Program:
-			out := task.Target.(*types.Program)
-			_ = out
-			_ = v
-			out.Body = c.list1(v.Body)
-		case *types.Return:
-			out := task.Target.(*types.Return)
-			_ = out
-			_ = v
-			out.Value = c.toTypeExpr(v.Value)
-		case *types.Unary:
-			out := task.Target.(*types.Unary)
-			_ = out
-			_ = v
-			out.Op = c.mv0(v.Op)
-			out.X = c.toTypeExpr(v.X)
-		case *types.While:
-			out := task.Target.(*types.While)
-			_ = out
-			_ = v
-			out.Cond = c.toTypeExpr(v.Cond)
-			out.Body = c.toTypeBlock(v.Body)
+		case *tbox_ArrayLit:
+			out := task.Target.(*tbox_ArrayLit)
+			out.h0 = c.held(v.h0)
+		case *tbox_Assign:
+			out := task.Target.(*tbox_Assign)
+			out.h0 = c.held(v.h0)
+			out.h1 = c.held(v.h1)
+		case *tbox_Binary:
+			out := task.Target.(*tbox_Binary)
+			out.h0 = c.held(v.h0)
+			out.Binary.Op = c.mv0(v.Binary.Op)
+			out.h2 = c.held(v.h2)
+		case *tbox_Block:
+			out := task.Target.(*tbox_Block)
+			out.h0 = c.held(v.h0)
+		case *tbox_Call:
+			out := task.Target.(*tbox_Call)
+			out.h0 = c.held(v.h0)
+			out.h1 = c.held(v.h1)
+		case *tbox_Cond:
+			out := task.Target.(*tbox_Cond)
+			out.h0 = c.held(v.h0)
+			out.h1 = c.held(v.h1)
+			out.h2 = c.held(v.h2)
+		case *tbox_ExprStmt:
+			out := task.Target.(*tbox_ExprStmt)
+			out.h0 = c.held(v.h0)
+		case *tbox_Func:
+			out := task.Target.(*tbox_Func)
+			out.Func.Name = c.mv1(v.Func.Name)
+			out.h1 = c.held(v.h1)
+			out.h2 = c.held(v.h2)
+		case *tbox_If:
+			out := task.Target.(*tbox_If)
+			out.h0 = c.held(v.h0)
+			out.h1 = c.held(v.h1)
+			out.h2 = c.held(v.h2)
+		case *tbox_Index:
+			out := task.Target.(*tbox_Index)
+			out.h0 = c.held(v.h0)
+			out.h1 = c.held(v.h1)
+		case *tbox_Let:
+			out := task.Target.(*tbox_Let)
+			out.Let.Name = c.mv1(v.Let.Name)
+			out.h1 = c.held(v.h1)
+		case *tbox_Member:
+			out := task.Target.(*tbox_Member)
+			out.h0 = c.held(v.h0)
+			out.Member.Name = c.mv1(v.Member.Name)
+		case *tbox_Program:
+			out := task.Target.(*tbox_Program)
+			out.h0 = c.held(v.h0)
+		case *tbox_Return:
+			out := task.Target.(*tbox_Return)
+			out.h0 = c.held(v.h0)
+		case *tbox_Unary:
+			out := task.Target.(*tbox_Unary)
+			out.Unary.Op = c.mv0(v.Unary.Op)
+			out.h1 = c.held(v.h1)
+		case *tbox_While:
+			out := task.Target.(*tbox_While)
+			out.h0 = c.held(v.h0)
+			out.h1 = c.held(v.h1)
 
 		default:
 			_ = v
@@ -1503,400 +2266,328 @@ func (c *typedDocumentMove) toMatch(v *types.TNode[string]) *types.TNode[string]
 	return rt.TMoveMatch(c.M, v)
 }
 func (c *typedDocumentMove) toError(v *types.Error) *types.Error { return rt.TMoveError(c.M, v) }
-func (c *typedDocumentMove) toTypeArrayLit(v *types.ArrayLit) *types.ArrayLit {
+func (c *typedDocumentMove) toTypeArrayLit(v *tbox_ArrayLit) *tbox_ArrayLit {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenArrayLit[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tArrayLit)
+	out := rt.Alloc(&c.bArrayLit)
+	out.ArrayLit = rt.Alloc(&c.tArrayLit)
 	out.Span = c.M.Span(v.Span)
 	if c.seenArrayLit == nil {
-		c.seenArrayLit = make(map[*types.ArrayLit]*types.ArrayLit)
+		c.seenArrayLit = make(map[*tbox_ArrayLit]*tbox_ArrayLit)
 	}
 	c.seenArrayLit[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeAssign(v *types.Assign) *types.Assign {
+func (c *typedDocumentMove) toTypeAssign(v *tbox_Assign) *tbox_Assign {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenAssign[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tAssign)
+	out := rt.Alloc(&c.bAssign)
+	out.Assign = rt.Alloc(&c.tAssign)
 	out.Span = c.M.Span(v.Span)
 	if c.seenAssign == nil {
-		c.seenAssign = make(map[*types.Assign]*types.Assign)
+		c.seenAssign = make(map[*tbox_Assign]*tbox_Assign)
 	}
 	c.seenAssign[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeBinary(v *types.Binary) *types.Binary {
+func (c *typedDocumentMove) toTypeBinary(v *tbox_Binary) *tbox_Binary {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenBinary[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tBinary)
+	out := rt.Alloc(&c.bBinary)
+	out.Binary = rt.Alloc(&c.tBinary)
 	out.Span = c.M.Span(v.Span)
 	if c.seenBinary == nil {
-		c.seenBinary = make(map[*types.Binary]*types.Binary)
+		c.seenBinary = make(map[*tbox_Binary]*tbox_Binary)
 	}
 	c.seenBinary[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeBlock(v *types.Block) *types.Block {
+func (c *typedDocumentMove) toTypeBlock(v *tbox_Block) *tbox_Block {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenBlock[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tBlock)
+	out := rt.Alloc(&c.bBlock)
+	out.Block = rt.Alloc(&c.tBlock)
 	out.Span = c.M.Span(v.Span)
 	if c.seenBlock == nil {
-		c.seenBlock = make(map[*types.Block]*types.Block)
+		c.seenBlock = make(map[*tbox_Block]*tbox_Block)
 	}
 	c.seenBlock[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeCall(v *types.Call) *types.Call {
+func (c *typedDocumentMove) toTypeCall(v *tbox_Call) *tbox_Call {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenCall[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tCall)
+	out := rt.Alloc(&c.bCall)
+	out.Call = rt.Alloc(&c.tCall)
 	out.Span = c.M.Span(v.Span)
 	if c.seenCall == nil {
-		c.seenCall = make(map[*types.Call]*types.Call)
+		c.seenCall = make(map[*tbox_Call]*tbox_Call)
 	}
 	c.seenCall[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeCond(v *types.Cond) *types.Cond {
+func (c *typedDocumentMove) toTypeCond(v *tbox_Cond) *tbox_Cond {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenCond[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tCond)
+	out := rt.Alloc(&c.bCond)
+	out.Cond = rt.Alloc(&c.tCond)
 	out.Span = c.M.Span(v.Span)
 	if c.seenCond == nil {
-		c.seenCond = make(map[*types.Cond]*types.Cond)
+		c.seenCond = make(map[*tbox_Cond]*tbox_Cond)
 	}
 	c.seenCond[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeExprStmt(v *types.ExprStmt) *types.ExprStmt {
+func (c *typedDocumentMove) toTypeExprStmt(v *tbox_ExprStmt) *tbox_ExprStmt {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenExprStmt[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tExprStmt)
+	out := rt.Alloc(&c.bExprStmt)
+	out.ExprStmt = rt.Alloc(&c.tExprStmt)
 	out.Span = c.M.Span(v.Span)
 	if c.seenExprStmt == nil {
-		c.seenExprStmt = make(map[*types.ExprStmt]*types.ExprStmt)
+		c.seenExprStmt = make(map[*tbox_ExprStmt]*tbox_ExprStmt)
 	}
 	c.seenExprStmt[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeFunc(v *types.Func) *types.Func {
+func (c *typedDocumentMove) toTypeFunc(v *tbox_Func) *tbox_Func {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenFunc[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tFunc)
+	out := rt.Alloc(&c.bFunc)
+	out.Func = rt.Alloc(&c.tFunc)
 	out.Span = c.M.Span(v.Span)
 	if c.seenFunc == nil {
-		c.seenFunc = make(map[*types.Func]*types.Func)
+		c.seenFunc = make(map[*tbox_Func]*tbox_Func)
 	}
 	c.seenFunc[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeIf(v *types.If) *types.If {
+func (c *typedDocumentMove) toTypeIf(v *tbox_If) *tbox_If {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenIf[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tIf)
+	out := rt.Alloc(&c.bIf)
+	out.If = rt.Alloc(&c.tIf)
 	out.Span = c.M.Span(v.Span)
 	if c.seenIf == nil {
-		c.seenIf = make(map[*types.If]*types.If)
+		c.seenIf = make(map[*tbox_If]*tbox_If)
 	}
 	c.seenIf[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeIndex(v *types.Index) *types.Index {
+func (c *typedDocumentMove) toTypeIndex(v *tbox_Index) *tbox_Index {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenIndex[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tIndex)
+	out := rt.Alloc(&c.bIndex)
+	out.Index = rt.Alloc(&c.tIndex)
 	out.Span = c.M.Span(v.Span)
 	if c.seenIndex == nil {
-		c.seenIndex = make(map[*types.Index]*types.Index)
+		c.seenIndex = make(map[*tbox_Index]*tbox_Index)
 	}
 	c.seenIndex[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeLet(v *types.Let) *types.Let {
+func (c *typedDocumentMove) toTypeLet(v *tbox_Let) *tbox_Let {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenLet[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tLet)
+	out := rt.Alloc(&c.bLet)
+	out.Let = rt.Alloc(&c.tLet)
 	out.Span = c.M.Span(v.Span)
 	if c.seenLet == nil {
-		c.seenLet = make(map[*types.Let]*types.Let)
+		c.seenLet = make(map[*tbox_Let]*tbox_Let)
 	}
 	c.seenLet[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeMember(v *types.Member) *types.Member {
+func (c *typedDocumentMove) toTypeMember(v *tbox_Member) *tbox_Member {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenMember[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tMember)
+	out := rt.Alloc(&c.bMember)
+	out.Member = rt.Alloc(&c.tMember)
 	out.Span = c.M.Span(v.Span)
 	if c.seenMember == nil {
-		c.seenMember = make(map[*types.Member]*types.Member)
+		c.seenMember = make(map[*tbox_Member]*tbox_Member)
 	}
 	c.seenMember[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeProgram(v *types.Program) *types.Program {
+func (c *typedDocumentMove) toTypeProgram(v *tbox_Program) *tbox_Program {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenProgram[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tProgram)
+	out := rt.Alloc(&c.bProgram)
+	out.Program = rt.Alloc(&c.tProgram)
 	out.Span = c.M.Span(v.Span)
 	if c.seenProgram == nil {
-		c.seenProgram = make(map[*types.Program]*types.Program)
+		c.seenProgram = make(map[*tbox_Program]*tbox_Program)
 	}
 	c.seenProgram[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeReturn(v *types.Return) *types.Return {
+func (c *typedDocumentMove) toTypeReturn(v *tbox_Return) *tbox_Return {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenReturn[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tReturn)
+	out := rt.Alloc(&c.bReturn)
+	out.Return = rt.Alloc(&c.tReturn)
 	out.Span = c.M.Span(v.Span)
 	if c.seenReturn == nil {
-		c.seenReturn = make(map[*types.Return]*types.Return)
+		c.seenReturn = make(map[*tbox_Return]*tbox_Return)
 	}
 	c.seenReturn[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeUnary(v *types.Unary) *types.Unary {
+func (c *typedDocumentMove) toTypeUnary(v *tbox_Unary) *tbox_Unary {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenUnary[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tUnary)
+	out := rt.Alloc(&c.bUnary)
+	out.Unary = rt.Alloc(&c.tUnary)
 	out.Span = c.M.Span(v.Span)
 	if c.seenUnary == nil {
-		c.seenUnary = make(map[*types.Unary]*types.Unary)
+		c.seenUnary = make(map[*tbox_Unary]*tbox_Unary)
 	}
 	c.seenUnary[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeWhile(v *types.While) *types.While {
+func (c *typedDocumentMove) toTypeWhile(v *tbox_While) *tbox_While {
 	if v == nil {
 		return nil
 	}
 	if old, ok := c.seenWhile[v]; ok {
 		return old
 	}
-	out := rt.Alloc(&c.tWhile)
+	out := rt.Alloc(&c.bWhile)
+	out.While = rt.Alloc(&c.tWhile)
 	out.Span = c.M.Span(v.Span)
 	if c.seenWhile == nil {
-		c.seenWhile = make(map[*types.While]*types.While)
+		c.seenWhile = make(map[*tbox_While]*tbox_While)
 	}
 	c.seenWhile[v] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
-func (c *typedDocumentMove) toTypeExpr(v types.Expr) types.Expr {
-	switch v := v.(type) {
-	case *types.Error:
-		return c.toError(v)
-	case *types.Ident:
-		return c.mv1(v)
-	case *types.Number:
-		return c.mv2(v)
-	case *types.String:
-		return c.mv3(v)
-	case *types.Bool:
-		return c.mv4(v)
-	case *types.Binary:
-		return c.toTypeBinary(v)
-	case *types.Unary:
-		return c.toTypeUnary(v)
-	case *types.Call:
-		return c.toTypeCall(v)
-	case *types.Index:
-		return c.toTypeIndex(v)
-	case *types.Member:
-		return c.toTypeMember(v)
-	case *types.Cond:
-		return c.toTypeCond(v)
-	case *types.ArrayLit:
-		return c.toTypeArrayLit(v)
-	}
-	return nil
-}
-func (c *typedDocumentMove) toTypeStmt(v types.Stmt) types.Stmt {
-	switch v := v.(type) {
-	case *types.Error:
-		return c.toError(v)
-	case *types.Let:
-		return c.toTypeLet(v)
-	case *types.Assign:
-		return c.toTypeAssign(v)
-	case *types.If:
-		return c.toTypeIf(v)
-	case *types.While:
-		return c.toTypeWhile(v)
-	case *types.Return:
-		return c.toTypeReturn(v)
-	case *types.Func:
-		return c.toTypeFunc(v)
-	case *types.ExprStmt:
-		return c.toTypeExprStmt(v)
-	case *types.Block:
-		return c.toTypeBlock(v)
-	}
-	return nil
-}
-func (c *typedDocumentMove) toTypeIfOrBlock(v types.IfOrBlock) types.IfOrBlock {
-	switch v := v.(type) {
-	case *types.Error:
-		return c.toError(v)
-	case *types.If:
-		return c.toTypeIf(v)
-	case *types.Block:
-		return c.toTypeBlock(v)
-	}
-	return nil
-}
 func (c *typedDocumentMove) toOpen(v any) any {
-	switch v := v.(type) {
-	case *types.TNode[string]:
-		return c.toMatch(v)
-	case *types.TNode[any]:
-		return c.toNode(v)
-	case *types.Error:
-		return c.toError(v)
-	case []any:
-		return c.toElems(v)
-	case *types.ArrayLit:
+	if v, ok := v.(*tbox_ArrayLit); ok {
 		return c.toTypeArrayLit(v)
-	case *types.Assign:
+	}
+	if v, ok := v.(*tbox_Assign); ok {
 		return c.toTypeAssign(v)
-	case *types.Binary:
+	}
+	if v, ok := v.(*tbox_Binary); ok {
 		return c.toTypeBinary(v)
-	case *types.Block:
+	}
+	if v, ok := v.(*tbox_Block); ok {
 		return c.toTypeBlock(v)
-	case *types.Call:
+	}
+	if v, ok := v.(*tbox_Call); ok {
 		return c.toTypeCall(v)
-	case *types.Cond:
+	}
+	if v, ok := v.(*tbox_Cond); ok {
 		return c.toTypeCond(v)
-	case *types.ExprStmt:
+	}
+	if v, ok := v.(*tbox_ExprStmt); ok {
 		return c.toTypeExprStmt(v)
-	case *types.Func:
+	}
+	if v, ok := v.(*tbox_Func); ok {
 		return c.toTypeFunc(v)
-	case *types.If:
+	}
+	if v, ok := v.(*tbox_If); ok {
 		return c.toTypeIf(v)
-	case *types.Index:
+	}
+	if v, ok := v.(*tbox_Index); ok {
 		return c.toTypeIndex(v)
-	case *types.Let:
+	}
+	if v, ok := v.(*tbox_Let); ok {
 		return c.toTypeLet(v)
-	case *types.Member:
+	}
+	if v, ok := v.(*tbox_Member); ok {
 		return c.toTypeMember(v)
-	case *types.Program:
+	}
+	if v, ok := v.(*tbox_Program); ok {
 		return c.toTypeProgram(v)
-	case *types.Return:
+	}
+	if v, ok := v.(*tbox_Return); ok {
 		return c.toTypeReturn(v)
-	case *types.Unary:
+	}
+	if v, ok := v.(*tbox_Unary); ok {
 		return c.toTypeUnary(v)
-	case *types.While:
+	}
+	if v, ok := v.(*tbox_While); ok {
 		return c.toTypeWhile(v)
-	case *types.Bool:
-		return c.mv4(v)
-	case *types.Ident:
-		return c.mv1(v)
-	case *types.Number:
-		return c.mv2(v)
-	case *types.String:
-		return c.mv3(v)
 	}
 	return v
-}
-func (c *typedDocumentMove) toNode(v *types.TNode[any]) *types.TNode[any] {
-	if v == nil {
-		return nil
-	}
-	if old, ok := c.Values[v]; ok {
-		return old.(*types.TNode[any])
-	}
-	out := &types.TNode[any]{Span: c.M.Span(v.Span)}
-	c.Remember(v, out)
-	if elems, ok := v.Value.([]any); ok {
-		out.Value = c.toElems(elems)
-	} else {
-		out.Value = v.Value
-	}
-	return out
-}
-func (c *typedDocumentMove) toElems(v []any) []any {
-	out := make([]any, len(v))
-	for i, x := range v {
-		out[i] = c.toOpen(x)
-	}
-	return out
 }
 func (c *typedDocumentMove) mv0(v *types.TNode[string]) *types.TNode[string] {
 	if v == nil {
@@ -1913,96 +2604,19 @@ func (c *typedDocumentMove) mv0(v *types.TNode[string]) *types.TNode[string] {
 func (c *typedDocumentMove) mv1(v *types.Ident) *types.Ident {
 	return rt.TMoveMatch(c.M, v)
 }
-func (c *typedDocumentMove) mv2(v *types.Number) *types.Number {
-	return rt.TMoveMatch(c.M, v)
-}
-func (c *typedDocumentMove) mv3(v *types.String) *types.String {
-	return rt.TMoveMatch(c.M, v)
-}
-func (c *typedDocumentMove) mv4(v *types.Bool) *types.Bool {
-	return rt.TMoveMatch(c.M, v)
-}
-func (c *typedDocumentMove) list0(v []types.Expr) []types.Expr {
-	if v == nil {
-		return nil
-	}
-	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
-	if cap(v) > 0 {
-		key.First = &v[:1][0]
-	}
-	if key.First != nil {
-		if old, ok := c.Slices[key]; ok {
-			return old.([]types.Expr)
-		}
-	}
-	out := rt.AllocSlice(&c.list0Chunk, len(v))
-	if key.First != nil {
-		if c.Slices == nil {
-			c.Slices = make(map[rt.DocumentSliceKey]any)
-		}
-		c.Slices[key] = out
-	}
-	for i, item := range v {
-		out[i] = c.toTypeExpr(item)
-	}
-	return out
-}
-func (c *typedDocumentMove) list1(v []types.Stmt) []types.Stmt {
-	if v == nil {
-		return nil
-	}
-	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
-	if cap(v) > 0 {
-		key.First = &v[:1][0]
-	}
-	if key.First != nil {
-		if old, ok := c.Slices[key]; ok {
-			return old.([]types.Stmt)
-		}
-	}
-	out := rt.AllocSlice(&c.list1Chunk, len(v))
-	if key.First != nil {
-		if c.Slices == nil {
-			c.Slices = make(map[rt.DocumentSliceKey]any)
-		}
-		c.Slices[key] = out
-	}
-	for i, item := range v {
-		out[i] = c.toTypeStmt(item)
-	}
-	return out
-}
-func (c *typedDocumentMove) list2(v []*types.Ident) []*types.Ident {
-	if v == nil {
-		return nil
-	}
-	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
-	if cap(v) > 0 {
-		key.First = &v[:1][0]
-	}
-	if key.First != nil {
-		if old, ok := c.Slices[key]; ok {
-			return old.([]*types.Ident)
-		}
-	}
-	out := rt.AllocSlice(&c.list2Chunk, len(v))
-	if key.First != nil {
-		if c.Slices == nil {
-			c.Slices = make(map[rt.DocumentSliceKey]any)
-		}
-		c.Slices[key] = out
-	}
-	for i, item := range v {
-		out[i] = c.mv1(item)
-	}
-	return out
-}
 func (c *typedDocumentMove) TMoveStruct(m *rt.TMove, v rt.TVal) rt.TVal {
 	c.M = m
 	c.turn(m.Shift)
 	out, _ := c.toOpen(v).(rt.TVal)
 	c.Finish()
 	return out
+}
+
+func (c *typedDocumentMove) held(v any) any {
+	if x, ok := v.(rt.TVal); ok && x.TStruct() {
+		return c.toOpen(v)
+	}
+	return c.M.Value(v)
 }
 func (c *typedDocumentMove) TMoveForget() {
 	c.M, c.shift, c.others = nil, 0, nil
@@ -2029,22 +2643,22 @@ func (c *typedDocumentMove) TMoveForget() {
 type typedDocumentMoveCopies struct {
 	values       map[any]any
 	slices       map[rt.DocumentSliceKey]any
-	seenArrayLit map[*types.ArrayLit]*types.ArrayLit
-	seenAssign   map[*types.Assign]*types.Assign
-	seenBinary   map[*types.Binary]*types.Binary
-	seenBlock    map[*types.Block]*types.Block
-	seenCall     map[*types.Call]*types.Call
-	seenCond     map[*types.Cond]*types.Cond
-	seenExprStmt map[*types.ExprStmt]*types.ExprStmt
-	seenFunc     map[*types.Func]*types.Func
-	seenIf       map[*types.If]*types.If
-	seenIndex    map[*types.Index]*types.Index
-	seenLet      map[*types.Let]*types.Let
-	seenMember   map[*types.Member]*types.Member
-	seenProgram  map[*types.Program]*types.Program
-	seenReturn   map[*types.Return]*types.Return
-	seenUnary    map[*types.Unary]*types.Unary
-	seenWhile    map[*types.While]*types.While
+	seenArrayLit map[*tbox_ArrayLit]*tbox_ArrayLit
+	seenAssign   map[*tbox_Assign]*tbox_Assign
+	seenBinary   map[*tbox_Binary]*tbox_Binary
+	seenBlock    map[*tbox_Block]*tbox_Block
+	seenCall     map[*tbox_Call]*tbox_Call
+	seenCond     map[*tbox_Cond]*tbox_Cond
+	seenExprStmt map[*tbox_ExprStmt]*tbox_ExprStmt
+	seenFunc     map[*tbox_Func]*tbox_Func
+	seenIf       map[*tbox_If]*tbox_If
+	seenIndex    map[*tbox_Index]*tbox_Index
+	seenLet      map[*tbox_Let]*tbox_Let
+	seenMember   map[*tbox_Member]*tbox_Member
+	seenProgram  map[*tbox_Program]*tbox_Program
+	seenReturn   map[*tbox_Return]*tbox_Return
+	seenUnary    map[*tbox_Unary]*tbox_Unary
+	seenWhile    map[*tbox_While]*tbox_While
 }
 
 func (c *typedDocumentMove) turn(shift int) {
@@ -2081,7 +2695,7 @@ func (c *typedDocumentMove) turn(shift int) {
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.Program, error) {
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) *types.Program { a.result = true; return rt.TAs[*types.Program](v) })
+	return rt.TParse(trules[0], input, opts, a, func(v any) *types.Program { a.result = true; r := tpub_Program(a, v); a.Finish(a); return r })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -2091,7 +2705,7 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.Program, 
 // the input that it reads.
 func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.Program, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.Program { a.result = true; return rt.TAs[*types.Program](v) })
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.Program { a.result = true; r := tpub_Program(a, v); a.Finish(a); return r })
 }
 
 // ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
@@ -2100,7 +2714,7 @@ func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.Prog
 // that it reads.
 func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*types.Program, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.Program { a.result = true; return rt.TAs[*types.Program](v) })
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.Program { a.result = true; r := tpub_Program(a, v); a.Finish(a); return r })
 }
 
 // ParseValue directly parses the Document and returns typed values. The values are shared with the
@@ -2118,10 +2732,7 @@ func (d *Document) ParseValue(opts ...sxirruntime.ParseOption) (*types.Program, 
 		return zero, err
 	}
 	a := &tslabs{}
-	return rt.TypedDocumentParse(d.doc, trules[0], o, a, &a.move, func(v any) *types.Program {
-		a.result = true
-		return rt.TAs[*types.Program](v)
-	})
+	return rt.TypedDocumentParse(d.doc, trules[0], o, a, &a.move, func(v any) *types.Program { a.result = true; r := tpub_Program(a, v); a.Finish(a); return r })
 }
 
 // CloneValue returns a copy of a value that ParseValue returned. The copy shares nothing with the
@@ -2148,7 +2759,7 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	switch name {
 	case "main", "":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.Program { a.result = true; return rt.TAs[*types.Program](v) })
+		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.Program { a.result = true; r := tpub_Program(a, v); a.Finish(a); return r })
 	default:
 		return nil, sxirGrammar.StartError(name)
 	}
@@ -2348,11 +2959,11 @@ func init() {
 	}
 	rules[1].Body = e3
 	rules[1].Action = func(c *rt.ActCtx) (any, any) {
-		ti1, tf1 := c.P.ActionItems("map", c.Cap(0))
+		ti1, tf1 := c.P.ActionItemsView("map", c.Cap(0))
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListLogical(ti1))
+		tv2 := any(c.NewListViewLogical(&ti1))
 		return tv2, nil
 	}
 	rules[2].Body = e6
@@ -2442,7 +3053,7 @@ func init() {
 	rules[10].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tm2 := len(c.P.KidStack)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm2, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
@@ -2470,7 +3081,7 @@ func init() {
 			return nil, tf2
 		}
 		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
@@ -2504,7 +3115,7 @@ func init() {
 			}, Value: sh57},
 			&rt.OperatorsRuleLine{Scope: []string{"xs"}, M: e81, Action: func(c *rt.ActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
-				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+				tf2 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(0))
 				if tf2 != nil {
 					return nil, tf2
 				}
@@ -2624,7 +3235,7 @@ func init() {
 			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"xs"}, M: e109, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tm2 := len(c.P.KidStack)
-				tf3 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+				tf3 := c.P.ActionPushItems(c, tm2, "concat", c.Cap(0))
 				if tf3 != nil {
 					return nil, tf3
 				}
@@ -2675,7 +3286,7 @@ func init() {
 			return nil, tf2
 		}
 		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
@@ -2731,7 +3342,7 @@ func init() {
 			}, Value: sh57},
 			&rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e122, Action: func(c *rt.TActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
-				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+				tf2 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(0))
 				if tf2 != nil {
 					return nil, tf2
 				}
@@ -2771,7 +3382,7 @@ func init() {
 			}, Value: sh38}},
 			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e130, Action: func(c *rt.TActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
-				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+				tf2 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(0))
 				if tf2 != nil {
 					return nil, tf2
 				}
@@ -4211,7 +4822,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.ResumeFinish(x4)
 	}
 	if x5 {
-		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
+		v42 = p.SkipList(x1)
 	} else {
 		if !x3 {
 			if p.Pos-x1 >= rt.RunHotSpan {
@@ -6239,11 +6850,11 @@ func i1(p *rt.TParser) (any, bool) {
 	{
 		var tr30 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k1)
+			ti1, tf1 := c.P.ActionItemsView("map", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tr30 = tv2
 		}
 		v = tr30
@@ -6870,7 +7481,7 @@ L10:
 		var tr38 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k4)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -6988,7 +7599,7 @@ func i11(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -8433,7 +9044,7 @@ func i15(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -9177,7 +9788,7 @@ func ds30(p *rt.TParser) (any, bool) {
 		p.ResumeFinish(x4)
 	}
 	if x5 {
-		v45 = p.NewNode("list", x1, p.Pos, p.SkipKids())
+		v45 = p.SkipList(x1)
 	} else {
 		if !x3 {
 			if p.Pos-x1 >= rt.RunHotSpan {
@@ -9769,6 +10380,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_3d80f28183f628e3
+const _ = types.SXIRSchema_fa66cc0b5b578f51
 
-const _ = rt.Protocol83
+const _ = rt.Protocol90

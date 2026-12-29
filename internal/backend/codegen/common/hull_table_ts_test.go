@@ -133,7 +133,7 @@ func TestPrintedHullMutantsTypeScript(t *testing.T) {
 	}
 	t.Parallel()
 	mutants := []struct{ name, sig, old, new string }{
-		{"an element of a hull counts no unit", "actionHullLogical(c: Actx", "this.unitsSized(kids.length);", ""},
+		{"an element of a hull counts no unit", "actionHullLogical(c: Actx", "this.unitsSized(itemsLen(kids));", ""},
 		{"an element that adds no range widens the range", "actionHull(c: Actx", "if (has) {", "if (has || true) {"},
 		{"the start of a hull is the latest", "actionHull(c: Actx", "es < lo", "es > lo"},
 		{"the end of a hull is the earliest", "actionHull(c: Actx", "ee > hi", "ee < hi"},

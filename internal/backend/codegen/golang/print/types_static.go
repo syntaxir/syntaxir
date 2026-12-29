@@ -14,8 +14,8 @@ import (
 )
 
 // Values in registers of their static types (design record 102): the operations of the dialect tval as Go code.
-// A static value type is the Go type of its type of the grammar (goType): a pointer to the struct, or the
-// interface of the join.
+// A static value type is the Go type of its type of the grammar during the parse (parseType): a pointer to the
+// struct or to its box, or the interface of the join.
 
 // staticType returns the Go type of the static value type name of the module m.
 func (g *Generator) staticType(m *code.Module, name string) string {
@@ -23,7 +23,7 @@ func (g *Generator) staticType(m *code.Module, name string) string {
 	if s == nil {
 		panic("internal error: no static value type " + name)
 	}
-	return g.typedGen.goType(s.Source.(types.Ty))
+	return g.typedGen.parseType(s.Source.(types.Ty))
 }
 
 // pickRange returns the Go type in which a rule or an action returns a value of the static value type name of
@@ -212,22 +212,27 @@ func (t *TypedGen) staticCtorDecl(b *strings.Builder, k staticCtor) {
 		case k.elems&bit != 0:
 			typ = "[]any"
 		case k.static&bit != 0:
-			typ = t.goType(f.T)
+			typ = t.staticParam(f.T)
 		}
 		params = append(params, fmt.Sprintf("f%d %s", i, typ))
 	}
 	ref := "*" + t.ref(k.typ)
-	fmt.Fprintf(b, "// %[1]s makes the %[2]s that is the result of a rule.\nfunc %[1]s(%[3]s) %[4]s {\n\ta := %[5]s.Ext.(*tslabs)\n\tv := astNew(&a.t%[2]s)\n", k.name(), k.typ, strings.Join(params, ", "), ref, parser)
+	if t.boxed(k.typ) {
+		ref = "*" + boxName(k.typ)
+	}
+	fmt.Fprintf(b, "// %[1]s makes the %[2]s that is the result of a rule.\nfunc %[1]s(%[3]s) %[4]s {\n\ta := %[5]s.Ext.(*tslabs)\n", k.name(), k.typ, strings.Join(params, ", "), ref, parser)
+	stmts, self := t.newStruct(k.typ)
+	b.WriteString(stmts)
 	for i, f := range fields {
-		x := fmt.Sprintf("f%d", i)
+		field, x := t.fieldGo(f.Name), fmt.Sprintf("f%d", i)
 		switch bit := uint64(1) << i; {
 		case k.elems&bit != 0:
-			b.WriteString("\ta.spend()\n")
-			x = t.elemsConv(f.T.(types.ListTy), x, "a")
-		case k.static&bit == 0:
-			x = t.dconv(f.T, x, "a")
+			b.WriteString(t.setElems(i, field, f.T.(types.ListTy), x, parser))
+		case k.static&bit != 0:
+			b.WriteString(t.setStatic(i, field, f.T, x, parser))
+		default:
+			b.WriteString(t.setField(i, field, f.T, x))
 		}
-		fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), x)
 	}
 	b.WriteString(t.rangeStatements(k.typ))
 	switch {
@@ -237,7 +242,7 @@ func (t *TypedGen) staticCtorDecl(b *strings.Builder, k staticCtor) {
 	default:
 		b.WriteString("\tv.Span = Span{Start: start, End: end}\n")
 	}
-	b.WriteString("\treturn v\n}\n\n")
+	b.WriteString("\treturn " + self + "\n}\n\n")
 }
 
 // stacksDecl writes the scratch stacks of the lists that the tables printed so far gather (stackOf), and the methods
@@ -250,7 +255,7 @@ func (t *TypedGen) stacksDecl(b *strings.Builder) {
 	var keep strings.Builder
 	for _, l := range t.tlistOrder {
 		if t.stacks[l.name] {
-			fmt.Fprintf(b, "\t%sStack Stack[%s]\n", l.name, t.goType(l.elem))
+			fmt.Fprintf(b, "\t%sStack Stack[%s]\n", l.name, t.elemType(l.elem))
 			fmt.Fprintf(&keep, "\ta.%sStack.Keep(b)\n", l.name)
 		}
 	}

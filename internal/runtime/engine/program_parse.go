@@ -297,7 +297,7 @@ func recoverParse(x any, b Backend, err *error) {
 	if x == nil {
 		return
 	}
-	if f, ok := x.(state.Fatal); ok {
+	if f, ok := state.FatalOf(x); ok {
 		*err = f.Err
 		return
 	}
@@ -396,7 +396,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	// Preserve their panic values rather than classifying them as VM faults.
 	defer func() {
 		if x := recover(); x != nil {
-			if f, ok := x.(state.Fatal); ok {
+			if f, ok := state.FatalOf(x); ok {
 				err = f.Err
 			} else if cp, ok := x.(state.ContextPanic); ok {
 				panic(cp.Value)

@@ -178,9 +178,6 @@ const (
 	// FlowSkipEnd ends the walk, recording the rest of it, and drops the values it holds
 	// (flow.skipEnd).
 	FlowSkipEnd
-	// FlowSkipKids ends a walk that builds a value as FlowSkipEnd does and sets Dst[0] to the list of
-	// the values of its iterations (flow.skipKids).
-	FlowSkipKids
 	// FlowScanReach sets Dst[0] to the count of a walk of the scan site of the immediate that began at
 	// the int Args[0] and has matched the int Args[1] characters, taking the rest from a record of its
 	// start where the site is hot and has one (flow.scanReach).
@@ -434,6 +431,10 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowSkipList ends a walk that builds a value as FlowSkipEnd does and sets Dst[0] to the list node from
+	// the position Args[0] to the current one, whose children are the values of its iterations and then those
+	// of the record it took: the chunked list of the walk, shared with the record (flow.skipList).
+	FlowSkipList
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -590,7 +591,6 @@ var FlowShapes = [...]FlowShape{
 	FlowSkipHit:           {Name: "SKIPHIT", Dst: 1, DstTypes: []FlowType{tb}},
 	FlowSkipValue:         {Name: "SKIPVALUE", Args: 1, ArgTypes: []FlowType{tn}},
 	FlowSkipEnd:           {Name: "SKIPEND"},
-	FlowSkipKids:          {Name: "SKIPKIDS", Dst: 1, DstTypes: []FlowType{tv}},
 	FlowScanReach:         {Name: "SCANREACH", Dst: 1, Args: 2, Imm: FlowImmScanSite, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{ti, ti}},
 	FlowScanEnd:           {Name: "SCANEND", Args: 2, Imm: FlowImmScanSite, ArgTypes: []FlowType{ti, ti}},
 	FlowScanKids:          {Name: "SCANKIDS", Dst: 1, Args: 3, Imm: FlowImmScanSite, DstTypes: []FlowType{tv}, ArgTypes: []FlowType{ti, ti, ti}},
@@ -653,6 +653,7 @@ var FlowShapes = [...]FlowShape{
 	FlowCallIf:            {Name: "CALLIF", Dst: 2, Args: 1, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
+	FlowSkipList:          {Name: "SKIPLIST", Dst: 1, Args: 1, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
 }
 
@@ -782,7 +783,7 @@ type FlowShapeOf struct {
 }
 
 // FlowRunWalkOf is the immediate of FlowRunBegin: the run site, whether the iterations of the walk
-// have values (FlowSkipValue), which FlowSkipKids gathers in a list, and whether its records are
+// have values (FlowSkipValue), which the walk gathers in a list, and whether its records are
 // keyed by the values of the variables of the site's run key (Module.RunKeys) besides the position.
 type FlowRunWalkOf struct {
 	Site          int

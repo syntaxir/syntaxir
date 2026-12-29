@@ -188,7 +188,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 		case types.OptTy:
 			fmt.Fprintf(b, "\tif v == nil {\n\t\treturn nil\n\t}\n\tx := %s\n\treturn &x\n", t.dconv(x.Elem, "v", "a"))
 		case types.TupleTy:
-			fmt.Fprintf(b, "\tvar out %s\n\tx, _ := v.(*TSeq)\n\tif x == nil {\n\t\treturn out\n\t}\n", g)
+			fmt.Fprintf(b, "\tvar out %s\n\tx, _ := v.(*TSeq)\n\tif x == nil {\n\t\tif x = TFlat(v); x == nil {\n\t\t\treturn out\n\t\t}\n\t}\n", g)
 			for i, e := range x.Elems {
 				fmt.Fprintf(b, "\tout.E%d = %s\n", i, t.dconv(e, fmt.Sprintf("TKid(x.Kids, %d)", i), "a"))
 			}
@@ -224,7 +224,14 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 				// remembered so that the node converts to one value everywhere (as astConv does).
 				g := t.ref(x.Name)
 				fmt.Fprintf(b, "\tx := AsTval(v)\n\tif x == nil || x.TName() != %q {\n\t\treturn nil\n\t}\n\tif out, ok := a.named[x]; ok {\n\t\treturn out.(*%s)\n\t}\n", x.Name, g)
-				fmt.Fprintf(b, "\tu := %s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tout := astNew(&a.t%s)\n\tout.TNode = *u\n\tif a.named == nil {\n\t\ta.named = map[any]any{}\n\t}\n\ta.named[x] = out\n\treturn out\n", t.dconv(x.Underlying(), "v", "a"), x.Name)
+				remember := "\tif a.named == nil {\n\t\ta.named = map[any]any{}\n\t}\n\ta.named[x] = out\n"
+				if t.held(x) {
+					// The node can nest as deep as the input, so the conversion fills it later (TConversion).
+					fmt.Fprintf(b, "\tout := astNew(&a.t%[1]s)\n%[2]s\ta.Later(&tfill_%[1]s{x, out})\n\treturn out\n}\n\n", x.Name, remember)
+					fmt.Fprintf(b, "// tfill_%[1]s is the public form to of the node from, a %[1]s, which TFill fills.\ntype tfill_%[1]s struct {\n\tfrom TVal\n\tto *%[2]s\n}\n\nfunc (f *tfill_%[1]s) TFill(s any) {\n\ta := s.(*tslabs)\n\tif u := %[3]s; u != nil {\n\t\tf.to.TNode = *u\n\t}\n", x.Name, g, t.dconv(x.Underlying(), "f.from", "a"))
+					break
+				}
+				fmt.Fprintf(b, "\tu := %s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tout := astNew(&a.t%s)\n\tout.TNode = *u\n%s\treturn out\n", t.dconv(x.Underlying(), "v", "a"), x.Name, remember)
 				break
 			}
 			fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TSeq:\n\t\tif x.Typ == TypeTupleValue || x.Typ == TypeListValue {\n\t\t\treturn nil\n\t\t}\n\t\tout := &%s{%s}\n", g[1:], t.rangeLit("x.Span"))
@@ -240,7 +247,8 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			if t.missing() {
 				recovered = "*TError, *TMissing"
 			}
-			fmt.Fprintf(b, "\t\treturn out\n\tcase %s:\n\t\treturn nil\n\tcase TVal:\n\t\tif x.TStruct() {\n\t\t\treturn nil\n\t\t}\n\t\ts, e := x.TSpan()\n\t\t_, _ = s, e\n\t\ttext, _ := x.TText()\n\t\t_ = text\n\t\tout := &%s{%s}\n", recovered, g[1:], t.rangeLit("Span{Start: int32(s), End: int32(e)}"))
+			fmt.Fprintf(b, "\t\treturn out\n\tcase *TRun:\n\t\treturn %s(a, TFlat(x))\n", h.name)
+			fmt.Fprintf(b, "\tcase %s:\n\t\treturn nil\n\tcase TVal:\n\t\tif x.TStruct() {\n\t\t\treturn nil\n\t\t}\n\t\ts, e := x.TSpan()\n\t\t_, _ = s, e\n\t\ttext, _ := x.TText()\n\t\t_ = text\n\t\tout := &%s{%s}\n", recovered, g[1:], t.rangeLit("Span{Start: int32(s), End: int32(e)}"))
 			fmt.Fprintf(b, "\t\tout.Value = %s\n\t\treturn out\n\t}\n\treturn nil\n", t.dconv(x.Value, "text", "a"))
 		}
 		b.WriteString("}\n\n")
@@ -331,7 +339,7 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 }
 
 // joinDirectCases writes the conversions of the values of the join u that need no lookup: a struct value of a
-// member is its own public form, and a string node of a named member is converted by the member's helper, as the
+// member is its own public form, or the box of it, and a string node of a named member is converted by the member's helper, as the
 // registered public form of its node type (TPubIn) converts it. Any other value falls through.
 func (t *TypedGen) joinDirectCases(b *strings.Builder, u types.JoinTy) {
 	var structs, nodes []string
@@ -339,7 +347,11 @@ func (t *TypedGen) joinDirectCases(b *strings.Builder, u types.JoinTy) {
 		switch m := m.(type) {
 		case types.NamedTy:
 			if m.Kind == 's' {
-				structs = append(structs, t.goType(m))
+				if t.held(m) {
+					structs = append(structs, fmt.Sprintf("\tcase *%s:\n\t\treturn %s(a, x)\n", boxName(m.Name), boxConv(m.Name)))
+				} else {
+					structs = append(structs, fmt.Sprintf("\tcase %s:\n\t\treturn x\n", t.goType(m)))
+				}
 			}
 		case types.NodeTy:
 			if m.Name != "" && m.Value == types.TyString {
@@ -351,9 +363,7 @@ func (t *TypedGen) joinDirectCases(b *strings.Builder, u types.JoinTy) {
 		return
 	}
 	b.WriteString("\tswitch x := v.(type) {\n")
-	for _, g := range structs {
-		fmt.Fprintf(b, "\tcase %s:\n\t\treturn x\n", g)
-	}
+	b.WriteString(strings.Join(structs, ""))
 	if len(nodes) > 0 {
 		cells := []string{"*TMatch"}
 		if t.spanless() {

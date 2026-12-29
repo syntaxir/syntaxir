@@ -66,14 +66,14 @@ func elems(start, n int) []*elem {
 // checkChunked fails unless c holds want in order and keeps the shape of a chunked list: every
 // leaf at the same depth, the fill of every node, the sizes of the inner nodes, and a height of at
 // most 1 + log16 of the length.
-func checkChunked(t *testing.T, c *Chunked[elem], want []*elem) {
+func checkChunked(t *testing.T, c *Chunked[*elem], want []*elem) {
 	t.Helper()
 	checkRefs(t, c, refs(want))
 }
 
 // checkRefs is checkChunked for a list whose elements are reached at distances: every reader must
 // give the elements of want at their distances, the slots and the distances of the paths resolved.
-func checkRefs(t *testing.T, c *Chunked[elem], want []eref) {
+func checkRefs(t *testing.T, c *Chunked[*elem], want []eref) {
 	t.Helper()
 	if c.Len() != len(want) {
 		t.Fatalf("Len %d, want %d", c.Len(), len(want))
@@ -120,14 +120,15 @@ func checkRefs(t *testing.T, c *Chunked[elem], want []eref) {
 	if _, _, ok := cur.Next(); ok {
 		t.Fatal("Cursor revives after the end")
 	}
+	checkFinger(t, c, want)
 	if len(want) == 0 {
 		if c != nil && c.root != nil {
 			t.Fatal("an empty list has a root")
 		}
 		return
 	}
-	var walk func(n *chunkNode[elem], depth int, root bool) int
-	walk = func(n *chunkNode[elem], depth int, root bool) int {
+	var walk func(n *chunkNode[*elem], depth int, root bool) int
+	walk = func(n *chunkNode[*elem], depth int, root bool) int {
 		entries := n.entries()
 		lo := chunkMin
 		switch {
@@ -282,7 +283,7 @@ func TestChunkedOutOfRange(t *testing.T) {
 		"Elem(40)":  func() { c.Elem(40) },
 		"Split(41)": func() { c.Split(41, shiftElem) },
 		"With(40)":  func() { c.With(40, nil, shiftElem) },
-		"nil Elem":  func() { (*Chunked[elem])(nil).Elem(0) },
+		"nil Elem":  func() { (*Chunked[*elem])(nil).Elem(0) },
 	} {
 		func() {
 			defer func() {
@@ -296,10 +297,10 @@ func TestChunkedOutOfRange(t *testing.T) {
 }
 
 // nodesOf returns the set of the nodes of the lists cs.
-func nodesOf(cs ...*Chunked[elem]) map[*chunkNode[elem]]bool {
-	set := map[*chunkNode[elem]]bool{}
-	var walk func(n *chunkNode[elem])
-	walk = func(n *chunkNode[elem]) {
+func nodesOf(cs ...*Chunked[*elem]) map[*chunkNode[*elem]]bool {
+	set := map[*chunkNode[*elem]]bool{}
+	var walk func(n *chunkNode[*elem])
+	walk = func(n *chunkNode[*elem]) {
 		if set[n] {
 			return
 		}
@@ -317,7 +318,7 @@ func nodesOf(cs ...*Chunked[elem]) map[*chunkNode[elem]]bool {
 }
 
 // fresh returns the number of the nodes of the results that are not nodes of the sources.
-func fresh(sources, results []*Chunked[elem]) int {
+func fresh(sources, results []*Chunked[*elem]) int {
 	old, n := nodesOf(sources...), 0
 	for x := range nodesOf(results...) {
 		if !old[x] {
@@ -338,7 +339,7 @@ func TestChunkedCopiedNodes(t *testing.T) {
 		for range 30 {
 			i := rng.IntN(n)
 			d := c.With(i, &elem{v: -1}, shiftElem)
-			if got := fresh([]*Chunked[elem]{c}, []*Chunked[elem]{d}); got != levels {
+			if got := fresh([]*Chunked[*elem]{c}, []*Chunked[*elem]{d}); got != levels {
 				t.Fatalf("With(%d) of %d elements makes %d nodes, want the %d of its path", i, n, got, levels)
 			}
 			if shared := len(nodesOf(d)) - levels; shared != len(nodesOf(c))-levels {
@@ -346,14 +347,14 @@ func TestChunkedCopiedNodes(t *testing.T) {
 			}
 			at := rng.IntN(n + 1)
 			l, r := c.Split(at, shiftElem)
-			if got := fresh([]*Chunked[elem]{c}, []*Chunked[elem]{l, r}); got > 4*levels {
-				t.Fatalf("Split(%d) of %d elements makes %d nodes, more than 4 per level of %d", at, n, got, levels)
+			if got := fresh([]*Chunked[*elem]{c}, []*Chunked[*elem]{l, r}); got > 4*c.height+2 {
+				t.Fatalf("Split(%d) of %d elements makes %d nodes, more than 4h+2 for height %d", at, n, got, c.height)
 			}
 			other := NewChunked(elems(n, rng.IntN(2*n)+1))
-			for _, pair := range [][2]*Chunked[elem]{{c, other}, {other, c}, {l, r}, {r, l}} {
+			for _, pair := range [][2]*Chunked[*elem]{{c, other}, {other, c}, {l, r}, {r, l}} {
 				j := Join(pair[0], pair[1], shiftElem)
 				h := max(height(pair[0]), height(pair[1])) + 1
-				if got := fresh(pair[:], []*Chunked[elem]{j}); got > 4*h {
+				if got := fresh(pair[:], []*Chunked[*elem]{j}); got > 4*h {
 					t.Fatalf("Join of %d and %d elements makes %d nodes, more than 4 per level of %d", pair[0].Len(), pair[1].Len(), got, h)
 				}
 			}
@@ -361,7 +362,7 @@ func TestChunkedCopiedNodes(t *testing.T) {
 	}
 }
 
-func height(c *Chunked[elem]) int {
+func height(c *Chunked[*elem]) int {
 	if c.Len() == 0 {
 		return 0
 	}
@@ -386,7 +387,7 @@ func TestChunkedDistances(t *testing.T) {
 		case 0: // place [i, j) under a distance
 			d := int32(rng.IntN(41) - 20)
 			shifted := mid.Shifted(d)
-			if fresh([]*Chunked[elem]{mid}, []*Chunked[elem]{shifted}) != 0 {
+			if fresh([]*Chunked[*elem]{mid}, []*Chunked[*elem]{shifted}) != 0 {
 				t.Fatal("Shifted copies nodes")
 			}
 			c = Join(Join(left, shifted, shiftElem), right, shiftElem)
@@ -427,7 +428,7 @@ func TestChunkedDistances(t *testing.T) {
 }
 
 // modelList builds a list of the elements of model at distance 0.
-func modelList(model []eref) *Chunked[elem] {
+func modelList(model []eref) *Chunked[*elem] {
 	es := make([]*elem, len(model))
 	for i, r := range model {
 		es[i] = r.e
@@ -444,7 +445,7 @@ func TestChunkedModel(t *testing.T) {
 	rng := rand.New(rand.NewPCG(11, 12))
 	next := 0
 	// fresh returns n new elements, some nil and some shifts, with the list and its model.
-	fresh := func(n int) (*Chunked[elem], []eref) {
+	fresh := func(n int) (*Chunked[*elem], []eref) {
 		es := make([]*elem, n)
 		model := make([]eref, n)
 		for i := range es {

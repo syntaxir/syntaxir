@@ -25,6 +25,7 @@ func tinit() {
 		s, _ := a.(*tslabs)
 		if s == nil {
 			s = &tslabs{}
+			defer s.Finish(s)
 		}
 		switch x.TName() {
 		case "Any":
@@ -97,214 +98,239 @@ func tinit() {
 func tmk_ActionBind(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionBind)
+	b := rt.Alloc(&a.bActionBind)
+	b.ActionBind = v
 	v.Name = tv11(a, f0)
-	v.Expr = tv18(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_ActionBlock(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionBlock)
-	v.Actions = tl0(a, f0)
-	v.Comments = tl1(a, f1)
-	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(1, trOne(f1), nil)
+	b := rt.Alloc(&a.bActionBlock)
+	b.ActionBlock = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_ActionGroup(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionGroup)
-	v.Expr = tv18(a, f0)
+	b := rt.Alloc(&a.bActionGroup)
+	b.ActionGroup = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_ActionTuple(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionTuple)
-	v.Elems = tl2(a, f0)
+	b := rt.Alloc(&a.bActionTuple)
+	b.ActionTuple = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Atomic(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAtomic)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bAtomic)
+	b.Atomic = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Attr(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttr)
+	b := rt.Alloc(&a.bAttr)
+	b.Attr = v
 	v.Name = tv11(a, f0)
-	v.Args = tl3(a, f1)
-	v.KwArgs = tl4(a, f2)
-	v.TSetRanges(1, trOne(f1), nil)
-	v.TSetRanges(2, trOne(f2), nil)
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_AttrArgs(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttrArgs)
-	v.Args = tl3(a, f0)
-	v.KwArgs = tl4(a, f1)
-	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(1, trOne(f1), nil)
+	b := rt.Alloc(&a.bAttrArgs)
+	b.AttrArgs = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_AttrNamed(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttrNamed)
+	b := rt.Alloc(&a.bAttrNamed)
+	b.AttrNamed = v
 	v.Name = tv11(a, f0)
-	v.Value = tv20(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_AttrSlot(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttrSlot)
-	v.Value = tv20(a, f0)
+	b := rt.Alloc(&a.bAttrSlot)
+	b.AttrSlot = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Attributed(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttributed)
-	v.X = tv19(a, f0)
-	v.Attr = rt.TAs[*types.Attr](f1)
+	b := rt.Alloc(&a.bAttributed)
+	b.Attributed = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_BinaryOp(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tBinaryOp)
+	b := rt.Alloc(&a.bBinaryOp)
+	b.BinaryOp = v
 	v.Op = astString(f0)
-	v.L = tv18(a, f1)
-	v.R = tv18(a, f2)
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_Call(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCall)
-	v.X = tv18(a, f0)
-	v.Args = tl2(a, f1)
-	v.TSetRanges(1, trOne(f1), nil)
+	b := rt.Alloc(&a.bCall)
+	b.Call = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Capture(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCapture)
+	b := rt.Alloc(&a.bCapture)
+	b.Capture = v
 	v.Name = tv11(a, f0)
-	v.Expr = tv19(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_CaptureAccess(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCaptureAccess)
-	v.X = tv18(a, f0)
+	b := rt.Alloc(&a.bCaptureAccess)
+	b.CaptureAccess = v
+	b.h0 = f0
 	v.Capture = tv4(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Cast(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCast)
-	v.X = tv18(a, f0)
-	v.Type = tv21(a, f1)
+	b := rt.Alloc(&a.bCast)
+	b.Cast = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_CharClass(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCharClass)
+	b := rt.Alloc(&a.bCharClass)
+	b.CharClass = v
 	v.Not = astBool(f0)
-	v.Items = tl5(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_CharRng(c *rt.TActCtx, final bool, f0 any, f1 any) any {
@@ -323,138 +349,149 @@ func tmk_CharRng(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Choice(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tChoice)
-	v.L = tv19(a, f0)
-	v.R = tv19(a, f1)
+	b := rt.Alloc(&a.bChoice)
+	b.Choice = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_CommentGap(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCommentGap)
-	v.Trailing = tl6(a, f0)
+	b := rt.Alloc(&a.bCommentGap)
+	b.CommentGap = v
+	v.Trailing = tl0(a, f0)
 	v.HasTrailing = astBool(f1)
 	v.Leading = astString(f2)
-	v.Detached = tl7(a, f3)
+	b.h3 = f3
 	v.HasNext = astBool(f4)
 	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_CommentGroup(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCommentGroup)
-	v.Lines = tl8(a, f0)
+	b := rt.Alloc(&a.bCommentGroup)
+	b.CommentGroup = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Constructor(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tConstructor)
-	v.X = tv18(a, f0)
-	v.Inits = tl9(a, f1)
-	v.Args = tl2(a, f2)
-	v.Comments = tl1(a, f3)
-	v.Head = rt.TAs[*types.SourceLead](f4)
-	v.TSetRanges(2, trOne(f2), nil)
-	v.TSetRanges(3, trOne(f3), nil)
+	b := rt.Alloc(&a.bConstructor)
+	b.Constructor = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_Discard(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDiscard)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bDiscard)
+	b.Discard = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Field(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tField)
+	b := rt.Alloc(&a.bField)
+	b.Field = v
 	v.Name = tv11(a, f0)
-	v.Type = tv21(a, f1)
-	v.Comments = tl1(a, f2)
-	v.SourceSpan = rt.TAs[*types.FieldBody](f3)
-	v.Source = rt.TAs[*types.SourceItem](f4)
-	v.TSetRanges(2, trOne(f2), nil)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_FieldAccess(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFieldAccess)
-	v.X = tv18(a, f0)
+	b := rt.Alloc(&a.bFieldAccess)
+	b.FieldAccess = v
+	b.h0 = f0
 	v.Name = tv11(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_FieldBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFieldBody)
+	b := rt.Alloc(&a.bFieldBody)
+	b.FieldBody = v
 	v.Name = tv11(a, f0)
-	v.Type = tv21(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_File(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any, f6 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFile)
-	v.Pkg = tv22(a, f0)
-	v.Decls = tl10(a, f1)
-	v.Comments = tl1(a, f2)
-	v.TrailingComments = tl1(a, f3)
+	b := rt.Alloc(&a.bFile)
+	b.File = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
 	v.Text = astString(f4)
-	v.Head = rt.TAs[*types.SourceLead](f5)
-	v.Gaps = tl11(a, f6)
-	v.TSetRanges(1, trOne(f1), nil)
-	v.TSetRanges(2, trOne(f2), nil)
-	v.TSetRanges(3, trOne(f3), nil)
+	b.h5 = f5
+	b.h6 = f6
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4, f5, f6)
+	return c.MadeOf(b, f0, f1, f2, f3, f4, f5, f6)
 }
 
 func tmk_GapFlag(c *rt.TActCtx, final bool) any {
@@ -471,74 +508,82 @@ func tmk_GapFlag(c *rt.TActCtx, final bool) any {
 func tmk_IgnoreCase(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tIgnoreCase)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bIgnoreCase)
+	b.IgnoreCase = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Infix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tInfix)
+	b := rt.Alloc(&a.bInfix)
+	b.Infix = v
 	v.Assoc = astString(f0)
-	v.Expr = tv19(a, f1)
-	v.Action = tv23(a, f2)
-	v.Comments = tl1(a, f3)
-	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f4)
-	v.Source = rt.TAs[*types.SourceItem](f5)
-	v.TSetRanges(3, trOne(f3), nil)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
+	b.h5 = f5
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4, f5)
+	return c.MadeOf(b, f0, f1, f2, f3, f4, f5)
 }
 
 func tmk_InitField(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tInitField)
+	b := rt.Alloc(&a.bInitField)
+	b.InitField = v
 	v.Name = tv11(a, f0)
-	v.Val = tv18(a, f1)
-	v.Comments = tl1(a, f2)
-	v.SourceSpan = rt.TAs[*types.InitFieldBody](f3)
-	v.Source = rt.TAs[*types.SourceItem](f4)
-	v.TSetRanges(2, trOne(f2), nil)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_InitFieldBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tInitFieldBody)
+	b := rt.Alloc(&a.bInitFieldBody)
+	b.InitFieldBody = v
 	v.Name = tv11(a, f0)
-	v.Val = tv18(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_InlineAction(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tInlineAction)
-	v.Expr = tv19(a, f0)
-	v.Action = tv23(a, f1)
+	b := rt.Alloc(&a.bInlineAction)
+	b.InlineAction = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_InlineComment(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
@@ -558,27 +603,31 @@ func tmk_InlineComment(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_JoinType(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tJoinType)
-	v.L = tv21(a, f0)
-	v.R = tv21(a, f1)
+	b := rt.Alloc(&a.bJoinType)
+	b.JoinType = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Lambda(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tLambda)
-	v.Params = tl12(a, f0)
-	v.Body = tv18(a, f1)
+	b := rt.Alloc(&a.bLambda)
+	b.Lambda = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_LevelCall(c *rt.TActCtx, final bool, f0 any, f1 any) any {
@@ -597,335 +646,365 @@ func tmk_LevelCall(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_ListConstructor(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tListConstructor)
-	v.Elem = tv21(a, f0)
-	v.Items = tl2(a, f1)
-	v.Comments = tl1(a, f2)
-	v.TSetRanges(2, trOne(f2), nil)
+	b := rt.Alloc(&a.bListConstructor)
+	b.ListConstructor = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_ListType(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tListType)
-	v.Type = tv21(a, f0)
+	b := rt.Alloc(&a.bListType)
+	b.ListType = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Lookahead(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tLookahead)
+	b := rt.Alloc(&a.bLookahead)
+	b.Lookahead = v
 	v.Op = astString(f0)
-	v.X = tv19(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_MeetType(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMeetType)
-	v.L = tv21(a, f0)
-	v.R = tv21(a, f1)
+	b := rt.Alloc(&a.bMeetType)
+	b.MeetType = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_MissingPragma(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMissingPragma)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bMissingPragma)
+	b.MissingPragma = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_OneOrMore(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOneOrMore)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bOneOrMore)
+	b.OneOrMore = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_OperatorsLevel(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsLevel)
+	b := rt.Alloc(&a.bOperatorsLevel)
+	b.OperatorsLevel = v
 	v.Name = tv11(a, f0)
-	v.Operators = tl13(a, f1)
-	v.Comments = tl1(a, f2)
-	v.Head = rt.TAs[*types.SourceLead](f3)
-	v.SourceSpan = rt.TAs[*types.OperatorsLevelBody](f4)
-	v.Source = rt.TAs[*types.SourceItem](f5)
-	v.TSetRanges(1, trOne(f1), nil)
-	v.TSetRanges(2, trOne(f2), nil)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
+	b.h5 = f5
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4, f5)
+	return c.MadeOf(b, f0, f1, f2, f3, f4, f5)
 }
 
 func tmk_OperatorsLevelBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsLevelBody)
+	b := rt.Alloc(&a.bOperatorsLevelBody)
+	b.OperatorsLevelBody = v
 	v.Name = tv11(a, f0)
-	v.Operators = tl13(a, f1)
-	v.Head = rt.TAs[*types.SourceLead](f2)
-	v.Comments = tl1(a, f3)
-	v.TSetRanges(1, trOne(f1), nil)
-	v.TSetRanges(3, trOne(f3), nil)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3)
+	return c.MadeOf(b, f0, f1, f2, f3)
 }
 
 func tmk_OperatorsOperand(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsOperand)
-	v.Expr = tv19(a, f0)
-	v.Action = tv23(a, f1)
-	v.Comments = tl1(a, f2)
-	v.SourceSpan = rt.TAs[*types.OperatorsOperandBody](f3)
-	v.Source = rt.TAs[*types.SourceItem](f4)
-	v.TSetRanges(2, trOne(f2), nil)
+	b := rt.Alloc(&a.bOperatorsOperand)
+	b.OperatorsOperand = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_OperatorsOperandBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsOperandBody)
-	v.Expr = tv19(a, f0)
-	v.Action = tv23(a, f1)
+	b := rt.Alloc(&a.bOperatorsOperandBody)
+	b.OperatorsOperandBody = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_OperatorsOperatorBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsOperatorBody)
+	b := rt.Alloc(&a.bOperatorsOperatorBody)
+	b.OperatorsOperatorBody = v
 	v.Assoc = astString(f0)
-	v.Expr = tv19(a, f1)
-	v.Action = tv23(a, f2)
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_OperatorsRule(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsRule)
-	v.Items = tl14(a, f0)
-	v.Comments = tl1(a, f1)
-	v.Head = rt.TAs[*types.SourceLead](f2)
-	v.TSetRanges(1, trOne(f1), nil)
+	b := rt.Alloc(&a.bOperatorsRule)
+	b.OperatorsRule = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_OperatorsSkip(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsSkip)
-	v.Expr = tv19(a, f0)
-	v.Comments = tl1(a, f1)
-	v.SourceSpan = rt.TAs[*types.OperatorsSkipBody](f2)
-	v.Source = rt.TAs[*types.SourceItem](f3)
-	v.TSetRanges(1, trOne(f1), nil)
+	b := rt.Alloc(&a.bOperatorsSkip)
+	b.OperatorsSkip = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3)
+	return c.MadeOf(b, f0, f1, f2, f3)
 }
 
 func tmk_OperatorsSkipBody(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsSkipBody)
-	v.Expr = tv19(a, f0)
+	b := rt.Alloc(&a.bOperatorsSkipBody)
+	b.OperatorsSkipBody = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Optional(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOptional)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bOptional)
+	b.Optional = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_OptionalType(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOptionalType)
-	v.Type = tv21(a, f0)
+	b := rt.Alloc(&a.bOptionalType)
+	b.OptionalType = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_Pkg(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPkg)
-	v.Attrs = tl15(a, f0)
+	b := rt.Alloc(&a.bPkg)
+	b.Pkg = v
+	b.h0 = f0
 	v.Name = tv11(a, f1)
-	v.Comments = tl1(a, f2)
-	v.Source = rt.TAs[*types.SourceMetadata](f3)
-	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(2, trOne(f2), nil)
+	b.h2 = f2
+	b.h3 = f3
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3)
+	return c.MadeOf(b, f0, f1, f2, f3)
 }
 
 func tmk_PkgBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPkgBody)
-	v.Attrs = tl15(a, f0)
-	v.AttrComments = tl1(a, f1)
+	b := rt.Alloc(&a.bPkgBody)
+	b.PkgBody = v
+	b.h0 = f0
+	b.h1 = f1
 	v.Name = tv11(a, f2)
-	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_Postfix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPostfix)
-	v.Expr = tv19(a, f0)
-	v.Action = tv23(a, f1)
-	v.Comments = tl1(a, f2)
-	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f3)
-	v.Source = rt.TAs[*types.SourceItem](f4)
-	v.TSetRanges(2, trOne(f2), nil)
+	b := rt.Alloc(&a.bPostfix)
+	b.Postfix = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_Predicate(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPredicate)
-	v.Actions = tl0(a, f0)
-	v.Comments = tl1(a, f1)
-	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(1, trOne(f1), nil)
+	b := rt.Alloc(&a.bPredicate)
+	b.Predicate = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Prefix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPrefix)
-	v.Expr = tv19(a, f0)
-	v.Action = tv23(a, f1)
-	v.Comments = tl1(a, f2)
-	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f3)
-	v.Source = rt.TAs[*types.SourceItem](f4)
-	v.TSetRanges(2, trOne(f2), nil)
+	b := rt.Alloc(&a.bPrefix)
+	b.Prefix = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_Recover(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRecover)
-	v.X = tv19(a, f0)
-	v.Skip = tv19(a, f1)
+	b := rt.Alloc(&a.bRecover)
+	b.Recover = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_Repeat(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRepeat)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bRepeat)
+	b.Repeat = v
+	b.h0 = f0
 	v.Min = tv12(a, f1)
 	v.Max = tv12(a, f2)
 	v.Range_ = astBool(f3)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3)
+	return c.MadeOf(b, f0, f1, f2, f3)
 }
 
 func tmk_RepeatBounds(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
@@ -945,53 +1024,55 @@ func tmk_RepeatBounds(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_RuleDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any, f6 any, f7 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRuleDef)
-	v.Attrs = tl15(a, f0)
+	b := rt.Alloc(&a.bRuleDef)
+	b.RuleDef = v
+	b.h0 = f0
 	v.Name = tv11(a, f1)
-	v.Type = tv21(a, f2)
-	v.Expr = tv19(a, f3)
-	v.Action = tv23(a, f4)
-	v.Comments = tl1(a, f5)
-	v.SourceSpan = rt.TAs[*types.RuleDefBody](f6)
-	v.Source = rt.TAs[*types.SourceItem](f7)
-	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(5, trOne(f5), nil)
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
+	b.h5 = f5
+	b.h6 = f6
+	b.h7 = f7
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4, f5, f6, f7)
+	return c.MadeOf(b, f0, f1, f2, f3, f4, f5, f6, f7)
 }
 
 func tmk_RuleDefBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRuleDefBody)
-	v.Attrs = tl15(a, f0)
-	v.AttrComments = tl1(a, f1)
+	b := rt.Alloc(&a.bRuleDefBody)
+	b.RuleDefBody = v
+	b.h0 = f0
+	b.h1 = f1
 	v.Name = tv11(a, f2)
-	v.Type = tv21(a, f3)
-	v.Expr = tv19(a, f4)
-	v.Action = tv23(a, f5)
-	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(1, trOne(f1), nil)
+	b.h3 = f3
+	b.h4 = f4
+	b.h5 = f5
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4, f5)
+	return c.MadeOf(b, f0, f1, f2, f3, f4, f5)
 }
 
 func tmk_RuleGroup(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRuleGroup)
-	v.Expr = tv19(a, f0)
+	b := rt.Alloc(&a.bRuleGroup)
+	b.RuleGroup = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_RuleRef(c *rt.TActCtx, final bool, f0 any) any {
@@ -1009,31 +1090,34 @@ func tmk_RuleRef(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Sequence(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSequence)
-	v.L = tv19(a, f0)
-	v.R = tv19(a, f1)
+	b := rt.Alloc(&a.bSequence)
+	b.Sequence = v
+	b.h0 = f0
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_SourceBoundary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSourceBoundary)
-	v.Trailing = tl6(a, f0)
+	b := rt.Alloc(&a.bSourceBoundary)
+	b.SourceBoundary = v
+	v.Trailing = tl0(a, f0)
 	v.Leading = astString(f1)
-	v.Detached = tl7(a, f2)
+	b.h2 = f2
 	v.HasNext = astBool(f3)
 	v.TSetRanges(0, trOne(f0), nil)
-	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3)
+	return c.MadeOf(b, f0, f1, f2, f3)
 }
 
 func tmk_SourceComment(c *rt.TActCtx, final bool, f0 any) any {
@@ -1051,173 +1135,191 @@ func tmk_SourceComment(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_SourceItem(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSourceItem)
-	v.Trailing = tl6(a, f0)
-	v.Next = rt.TAs[*types.SourceLead](f1)
+	b := rt.Alloc(&a.bSourceItem)
+	b.SourceItem = v
+	v.Trailing = tl0(a, f0)
+	b.h1 = f1
 	v.TSetRanges(0, trOne(f0), nil)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_SourceLead(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSourceLead)
+	b := rt.Alloc(&a.bSourceLead)
+	b.SourceLead = v
 	v.Leading = astString(f0)
-	v.Detached = tl7(a, f1)
+	b.h1 = f1
 	v.HasNext = astBool(f2)
-	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_SourceMetadata(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSourceMetadata)
-	v.Span_ = tv24(a, f0)
+	b := rt.Alloc(&a.bSourceMetadata)
+	b.SourceMetadata = v
+	b.h0 = f0
 	v.Leading = astString(f1)
-	v.Trailing = tl6(a, f2)
-	v.Detached = tl7(a, f3)
-	v.Next = rt.TAs[*types.SourceLead](f4)
+	v.Trailing = tl0(a, f2)
+	b.h3 = f3
+	b.h4 = f4
 	v.TSetRanges(2, trOne(f2), nil)
-	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_Stream(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tStream)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bStream)
+	b.Stream = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_StructType(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tStructType)
-	v.Fields = tl16(a, f0)
-	v.Comments = tl1(a, f1)
-	v.Head = rt.TAs[*types.SourceLead](f2)
-	v.TSetRanges(1, trOne(f1), nil)
+	b := rt.Alloc(&a.bStructType)
+	b.StructType = v
+	b.h0 = f0
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_TupleType(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTupleType)
-	v.Types = tl17(a, f0)
+	b := rt.Alloc(&a.bTupleType)
+	b.TupleType = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_TypeAlias(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeAlias)
+	b := rt.Alloc(&a.bTypeAlias)
+	b.TypeAlias = v
 	v.Name = tv11(a, f0)
-	v.Type = tv21(a, f1)
-	v.Comments = tl1(a, f2)
-	v.SourceSpan = rt.TAs[*types.TypeAliasBody](f3)
-	v.Source = rt.TAs[*types.SourceItem](f4)
-	v.TSetRanges(2, trOne(f2), nil)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_TypeAliasBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeAliasBody)
+	b := rt.Alloc(&a.bTypeAliasBody)
+	b.TypeAliasBody = v
 	v.Name = tv11(a, f0)
-	v.Type = tv21(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_TypeApp(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeApp)
+	b := rt.Alloc(&a.bTypeApp)
+	b.TypeApp = v
 	v.Name = tv11(a, f0)
-	v.Args = tl17(a, f1)
-	v.TSetRanges(1, trOne(f1), nil)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_TypeDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeDef)
+	b := rt.Alloc(&a.bTypeDef)
+	b.TypeDef = v
 	v.Name = tv11(a, f0)
-	v.Type = tv25(a, f1)
-	v.Comments = tl1(a, f2)
-	v.SourceSpan = rt.TAs[*types.TypeDefBody](f3)
-	v.Source = rt.TAs[*types.SourceItem](f4)
-	v.TSetRanges(2, trOne(f2), nil)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4)
+	return c.MadeOf(b, f0, f1, f2, f3, f4)
 }
 
 func tmk_TypeDefBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeDefBody)
+	b := rt.Alloc(&a.bTypeDefBody)
+	b.TypeDefBody = v
 	v.Name = tv11(a, f0)
-	v.Type = tv25(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_TypeGroup(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeGroup)
-	v.Type = tv21(a, f0)
+	b := rt.Alloc(&a.bTypeGroup)
+	b.TypeGroup = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_TypeRef(c *rt.TActCtx, final bool, f0 any) any {
@@ -1235,238 +1337,3973 @@ func tmk_TypeRef(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_UnaryOp(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tUnaryOp)
+	b := rt.Alloc(&a.bUnaryOp)
+	b.UnaryOp = v
 	v.Op = astString(f0)
-	v.X = tv18(a, f1)
+	b.h1 = f1
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1)
+	return c.MadeOf(b, f0, f1)
 }
 
 func tmk_VarDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tVarDef)
+	b := rt.Alloc(&a.bVarDef)
+	b.VarDef = v
 	v.Name = tv11(a, f0)
-	v.Type = tv21(a, f1)
-	v.Value = tv18(a, f2)
-	v.Comments = tl1(a, f3)
-	v.SourceSpan = rt.TAs[*types.VarDefBody](f4)
-	v.Source = rt.TAs[*types.SourceItem](f5)
-	v.TSetRanges(3, trOne(f3), nil)
+	b.h1 = f1
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
+	b.h5 = f5
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2, f3, f4, f5)
+	return c.MadeOf(b, f0, f1, f2, f3, f4, f5)
 }
 
 func tmk_VarDefBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tVarDefBody)
+	b := rt.Alloc(&a.bVarDefBody)
+	b.VarDefBody = v
 	v.Name = tv11(a, f0)
-	v.Type = tv21(a, f1)
-	v.Value = tv18(a, f2)
+	b.h1 = f1
+	b.h2 = f2
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0, f1, f2)
+	return c.MadeOf(b, f0, f1, f2)
 }
 
 func tmk_ZeroOrMore(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tZeroOrMore)
-	v.X = tv19(a, f0)
+	b := rt.Alloc(&a.bZeroOrMore)
+	b.ZeroOrMore = v
+	b.h0 = f0
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-		return v
+		return b
 	}
-	return c.MadeOf(v, f0)
+	return c.MadeOf(b, f0)
 }
 
 func tmk_ActionTuple_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionTuple)
-	a.spend()
-	v.Elems = tl2e(a, f0)
+	b := rt.Alloc(&a.bActionTuple)
+	b.ActionTuple = v
+	b.h0 = c.P.NewListValue(f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
 func tmk_CommentGroup_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCommentGroup)
+	b := rt.Alloc(&a.bCommentGroup)
+	b.CommentGroup = v
 	a.spend()
-	v.Lines = tl8e(a, f0)
+	v.Lines = tl1e(a, f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
 func tmk_Constructor_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tConstructor)
-	v.X = tv18(a, f0)
-	a.spend()
-	v.Inits = tl9e(a, f1)
-	v.Args = tl2(a, f2)
-	v.Comments = tl1(a, f3)
-	v.Head = rt.TAs[*types.SourceLead](f4)
-	v.TSetRanges(2, trOne(f2), nil)
-	v.TSetRanges(3, trOne(f3), nil)
+	b := rt.Alloc(&a.bConstructor)
+	b.Constructor = v
+	b.h0 = f0
+	b.h1 = c.P.NewListValue(f1)
+	b.h2 = f2
+	b.h3 = f3
+	b.h4 = f4
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
 func tmk_ListConstructor_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tListConstructor)
-	v.Elem = tv21(a, f0)
-	a.spend()
-	v.Items = tl2e(a, f1)
-	v.Comments = tl1(a, f2)
-	v.TSetRanges(2, trOne(f2), nil)
+	b := rt.Alloc(&a.bListConstructor)
+	b.ListConstructor = v
+	b.h0 = f0
+	b.h1 = c.P.NewListValue(f1)
+	b.h2 = f2
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
 func tmk_OperatorsRule_e1(c *rt.TActCtx, f0 []any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsRule)
-	a.spend()
-	v.Items = tl14e(a, f0)
-	v.Comments = tl1(a, f1)
-	v.Head = rt.TAs[*types.SourceLead](f2)
-	v.TSetRanges(1, trOne(f1), nil)
+	b := rt.Alloc(&a.bOperatorsRule)
+	b.OperatorsRule = v
+	b.h0 = c.P.NewListValue(f0)
+	b.h1 = f1
+	b.h2 = f2
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
-	return v
+	return b
 }
 
-func tl0(a *tslabs, v any) []types.ActionStmt {
+type tbox_ActionBind struct {
+	*types.ActionBind
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ActionBind)(nil)
+
+func (b *tbox_ActionBind) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h1, true
+	}
+	return b.ActionBind.TField(name)
+}
+
+func (b *tbox_ActionBind) TPublic(s any) any { return tpub_ActionBind(s.(*tslabs), b) }
+
+func (b *tbox_ActionBind) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.ActionBind.Expr = tv18(a, b.h1)
+	}
+}
+
+func tpub_ActionBind(a *tslabs, v any) *types.ActionBind {
+	a.spend()
+	b, _ := v.(*tbox_ActionBind)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ActionBind
+}
+
+type tbox_ActionBlock struct {
+	*types.ActionBlock
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ActionBlock)(nil)
+
+func (b *tbox_ActionBlock) TField(name string) (any, bool) {
+	switch name {
+	case "Actions":
+		return b.h0, b.h0 != nil
+	case "Comments":
+		return b.h1, b.h1 != nil
+	}
+	return b.ActionBlock.TField(name)
+}
+
+func (b *tbox_ActionBlock) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Actions":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	}
+	return b.ActionBlock.TZeroField(c, name)
+}
+
+func (b *tbox_ActionBlock) TPublic(s any) any { return tpub_ActionBlock(s.(*tslabs), b) }
+
+func (b *tbox_ActionBlock) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.ActionBlock.Actions = tl2(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.ActionBlock.Comments = tl3(a, b.h1)
+	}
+}
+
+func tpub_ActionBlock(a *tslabs, v any) *types.ActionBlock {
+	a.spend()
+	b, _ := v.(*tbox_ActionBlock)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ActionBlock
+}
+
+type tbox_ActionGroup struct {
+	*types.ActionGroup
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ActionGroup)(nil)
+
+func (b *tbox_ActionGroup) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	}
+	return b.ActionGroup.TField(name)
+}
+
+func (b *tbox_ActionGroup) TPublic(s any) any { return tpub_ActionGroup(s.(*tslabs), b) }
+
+func (b *tbox_ActionGroup) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.ActionGroup.Expr = tv18(a, b.h0)
+	}
+}
+
+func tpub_ActionGroup(a *tslabs, v any) *types.ActionGroup {
+	a.spend()
+	b, _ := v.(*tbox_ActionGroup)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ActionGroup
+}
+
+type tbox_ActionTuple struct {
+	*types.ActionTuple
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ActionTuple)(nil)
+
+func (b *tbox_ActionTuple) TField(name string) (any, bool) {
+	switch name {
+	case "Elems":
+		return b.h0, b.h0 != nil
+	}
+	return b.ActionTuple.TField(name)
+}
+
+func (b *tbox_ActionTuple) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Elems":
+		return c.NewList(nil), true
+	}
+	return b.ActionTuple.TZeroField(c, name)
+}
+
+func (b *tbox_ActionTuple) TPublic(s any) any { return tpub_ActionTuple(s.(*tslabs), b) }
+
+func (b *tbox_ActionTuple) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.ActionTuple.Elems = tl4(a, b.h0)
+	}
+}
+
+func tpub_ActionTuple(a *tslabs, v any) *types.ActionTuple {
+	a.spend()
+	b, _ := v.(*tbox_ActionTuple)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ActionTuple
+}
+
+type tbox_Atomic struct {
+	*types.Atomic
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Atomic)(nil)
+
+func (b *tbox_Atomic) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.Atomic.TField(name)
+}
+
+func (b *tbox_Atomic) TPublic(s any) any { return tpub_Atomic(s.(*tslabs), b) }
+
+func (b *tbox_Atomic) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Atomic.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_Atomic(a *tslabs, v any) *types.Atomic {
+	a.spend()
+	b, _ := v.(*tbox_Atomic)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Atomic
+}
+
+type tbox_Attr struct {
+	*types.Attr
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Attr)(nil)
+
+func (b *tbox_Attr) TField(name string) (any, bool) {
+	switch name {
+	case "Args":
+		return b.h1, b.h1 != nil
+	case "KwArgs":
+		return b.h2, b.h2 != nil
+	}
+	return b.Attr.TField(name)
+}
+
+func (b *tbox_Attr) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Args":
+		return c.NewList(nil), true
+	case "KwArgs":
+		return c.NewList(nil), true
+	}
+	return b.Attr.TZeroField(c, name)
+}
+
+func (b *tbox_Attr) TPublic(s any) any { return tpub_Attr(s.(*tslabs), b) }
+
+func (b *tbox_Attr) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Attr.Args = tl5(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Attr.KwArgs = tl6(a, b.h2)
+	}
+}
+
+func tpub_Attr(a *tslabs, v any) *types.Attr {
+	a.spend()
+	b, _ := v.(*tbox_Attr)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Attr
+}
+
+type tbox_AttrArgs struct {
+	*types.AttrArgs
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_AttrArgs)(nil)
+
+func (b *tbox_AttrArgs) TField(name string) (any, bool) {
+	switch name {
+	case "Args":
+		return b.h0, b.h0 != nil
+	case "KwArgs":
+		return b.h1, b.h1 != nil
+	}
+	return b.AttrArgs.TField(name)
+}
+
+func (b *tbox_AttrArgs) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Args":
+		return c.NewList(nil), true
+	case "KwArgs":
+		return c.NewList(nil), true
+	}
+	return b.AttrArgs.TZeroField(c, name)
+}
+
+func (b *tbox_AttrArgs) TPublic(s any) any { return tpub_AttrArgs(s.(*tslabs), b) }
+
+func (b *tbox_AttrArgs) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.AttrArgs.Args = tl5(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.AttrArgs.KwArgs = tl6(a, b.h1)
+	}
+}
+
+func tpub_AttrArgs(a *tslabs, v any) *types.AttrArgs {
+	a.spend()
+	b, _ := v.(*tbox_AttrArgs)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.AttrArgs
+}
+
+type tbox_AttrNamed struct {
+	*types.AttrNamed
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_AttrNamed)(nil)
+
+func (b *tbox_AttrNamed) TField(name string) (any, bool) {
+	switch name {
+	case "Value":
+		return b.h1, true
+	}
+	return b.AttrNamed.TField(name)
+}
+
+func (b *tbox_AttrNamed) TPublic(s any) any { return tpub_AttrNamed(s.(*tslabs), b) }
+
+func (b *tbox_AttrNamed) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.AttrNamed.Value = tv20(a, b.h1)
+	}
+}
+
+func tpub_AttrNamed(a *tslabs, v any) *types.AttrNamed {
+	a.spend()
+	b, _ := v.(*tbox_AttrNamed)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.AttrNamed
+}
+
+type tbox_AttrSlot struct {
+	*types.AttrSlot
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_AttrSlot)(nil)
+
+func (b *tbox_AttrSlot) TField(name string) (any, bool) {
+	switch name {
+	case "Value":
+		return b.h0, true
+	}
+	return b.AttrSlot.TField(name)
+}
+
+func (b *tbox_AttrSlot) TPublic(s any) any { return tpub_AttrSlot(s.(*tslabs), b) }
+
+func (b *tbox_AttrSlot) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.AttrSlot.Value = tv20(a, b.h0)
+	}
+}
+
+func tpub_AttrSlot(a *tslabs, v any) *types.AttrSlot {
+	a.spend()
+	b, _ := v.(*tbox_AttrSlot)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.AttrSlot
+}
+
+type tbox_Attributed struct {
+	*types.Attributed
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Attributed)(nil)
+
+func (b *tbox_Attributed) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	case "Attr":
+		return b.h1, b.h1 != nil
+	}
+	return b.Attributed.TField(name)
+}
+
+func (b *tbox_Attributed) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Attr":
+		return c.MadeOf(&tbox_Attr{Attr: new(types.Attr)}), true
+	}
+	return b.Attributed.TZeroField(c, name)
+}
+
+func (b *tbox_Attributed) TPublic(s any) any { return tpub_Attributed(s.(*tslabs), b) }
+
+func (b *tbox_Attributed) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Attributed.X = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Attributed.Attr = tpub_Attr(a, b.h1)
+	}
+}
+
+func tpub_Attributed(a *tslabs, v any) *types.Attributed {
+	a.spend()
+	b, _ := v.(*tbox_Attributed)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Attributed
+}
+
+type tbox_BinaryOp struct {
+	*types.BinaryOp
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_BinaryOp)(nil)
+
+func (b *tbox_BinaryOp) TField(name string) (any, bool) {
+	switch name {
+	case "L":
+		return b.h1, true
+	case "R":
+		return b.h2, true
+	}
+	return b.BinaryOp.TField(name)
+}
+
+func (b *tbox_BinaryOp) TPublic(s any) any { return tpub_BinaryOp(s.(*tslabs), b) }
+
+func (b *tbox_BinaryOp) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.BinaryOp.L = tv18(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.BinaryOp.R = tv18(a, b.h2)
+	}
+}
+
+func tpub_BinaryOp(a *tslabs, v any) *types.BinaryOp {
+	a.spend()
+	b, _ := v.(*tbox_BinaryOp)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.BinaryOp
+}
+
+type tbox_Call struct {
+	*types.Call
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Call)(nil)
+
+func (b *tbox_Call) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	case "Args":
+		return b.h1, b.h1 != nil
+	}
+	return b.Call.TField(name)
+}
+
+func (b *tbox_Call) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Args":
+		return c.NewList(nil), true
+	}
+	return b.Call.TZeroField(c, name)
+}
+
+func (b *tbox_Call) TPublic(s any) any { return tpub_Call(s.(*tslabs), b) }
+
+func (b *tbox_Call) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Call.X = tv18(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Call.Args = tl4(a, b.h1)
+	}
+}
+
+func tpub_Call(a *tslabs, v any) *types.Call {
+	a.spend()
+	b, _ := v.(*tbox_Call)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Call
+}
+
+type tbox_Capture struct {
+	*types.Capture
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Capture)(nil)
+
+func (b *tbox_Capture) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h1, true
+	}
+	return b.Capture.TField(name)
+}
+
+func (b *tbox_Capture) TPublic(s any) any { return tpub_Capture(s.(*tslabs), b) }
+
+func (b *tbox_Capture) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Capture.Expr = tv19(a, b.h1)
+	}
+}
+
+func tpub_Capture(a *tslabs, v any) *types.Capture {
+	a.spend()
+	b, _ := v.(*tbox_Capture)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Capture
+}
+
+type tbox_CaptureAccess struct {
+	*types.CaptureAccess
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_CaptureAccess)(nil)
+
+func (b *tbox_CaptureAccess) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.CaptureAccess.TField(name)
+}
+
+func (b *tbox_CaptureAccess) TPublic(s any) any { return tpub_CaptureAccess(s.(*tslabs), b) }
+
+func (b *tbox_CaptureAccess) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.CaptureAccess.X = tv18(a, b.h0)
+	}
+}
+
+func tpub_CaptureAccess(a *tslabs, v any) *types.CaptureAccess {
+	a.spend()
+	b, _ := v.(*tbox_CaptureAccess)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.CaptureAccess
+}
+
+type tbox_Cast struct {
+	*types.Cast
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Cast)(nil)
+
+func (b *tbox_Cast) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	case "Type":
+		return b.h1, true
+	}
+	return b.Cast.TField(name)
+}
+
+func (b *tbox_Cast) TPublic(s any) any { return tpub_Cast(s.(*tslabs), b) }
+
+func (b *tbox_Cast) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Cast.X = tv18(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Cast.Type = tv21(a, b.h1)
+	}
+}
+
+func tpub_Cast(a *tslabs, v any) *types.Cast {
+	a.spend()
+	b, _ := v.(*tbox_Cast)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Cast
+}
+
+type tbox_CharClass struct {
+	*types.CharClass
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_CharClass)(nil)
+
+func (b *tbox_CharClass) TField(name string) (any, bool) {
+	switch name {
+	case "Items":
+		return b.h1, b.h1 != nil
+	}
+	return b.CharClass.TField(name)
+}
+
+func (b *tbox_CharClass) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Items":
+		return c.NewList(nil), true
+	}
+	return b.CharClass.TZeroField(c, name)
+}
+
+func (b *tbox_CharClass) TPublic(s any) any { return tpub_CharClass(s.(*tslabs), b) }
+
+func (b *tbox_CharClass) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.CharClass.Items = tl7(a, b.h1)
+	}
+}
+
+func tpub_CharClass(a *tslabs, v any) *types.CharClass {
+	a.spend()
+	b, _ := v.(*tbox_CharClass)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.CharClass
+}
+
+type tbox_Choice struct {
+	*types.Choice
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Choice)(nil)
+
+func (b *tbox_Choice) TField(name string) (any, bool) {
+	switch name {
+	case "L":
+		return b.h0, true
+	case "R":
+		return b.h1, true
+	}
+	return b.Choice.TField(name)
+}
+
+func (b *tbox_Choice) TPublic(s any) any { return tpub_Choice(s.(*tslabs), b) }
+
+func (b *tbox_Choice) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Choice.L = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Choice.R = tv19(a, b.h1)
+	}
+}
+
+func tpub_Choice(a *tslabs, v any) *types.Choice {
+	a.spend()
+	b, _ := v.(*tbox_Choice)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Choice
+}
+
+type tbox_CommentGap struct {
+	*types.CommentGap
+	h3     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_CommentGap)(nil)
+
+func (b *tbox_CommentGap) TField(name string) (any, bool) {
+	switch name {
+	case "Detached":
+		return b.h3, b.h3 != nil
+	}
+	return b.CommentGap.TField(name)
+}
+
+func (b *tbox_CommentGap) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Detached":
+		return c.NewList(nil), true
+	}
+	return b.CommentGap.TZeroField(c, name)
+}
+
+func (b *tbox_CommentGap) TPublic(s any) any { return tpub_CommentGap(s.(*tslabs), b) }
+
+func (b *tbox_CommentGap) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h3 != nil {
+		b.CommentGap.Detached = tl8(a, b.h3)
+	}
+}
+
+func tpub_CommentGap(a *tslabs, v any) *types.CommentGap {
+	a.spend()
+	b, _ := v.(*tbox_CommentGap)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.CommentGap
+}
+
+type tbox_CommentGroup struct {
+	*types.CommentGroup
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_CommentGroup)(nil)
+
+func (b *tbox_CommentGroup) TField(name string) (any, bool) {
+	switch name {
+	case "Lines":
+		return b.h0, b.h0 != nil
+	}
+	return b.CommentGroup.TField(name)
+}
+
+func (b *tbox_CommentGroup) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Lines":
+		return c.NewList(nil), true
+	}
+	return b.CommentGroup.TZeroField(c, name)
+}
+
+func (b *tbox_CommentGroup) TPublic(s any) any { return tpub_CommentGroup(s.(*tslabs), b) }
+
+func (b *tbox_CommentGroup) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.CommentGroup.Lines = tl1(a, b.h0)
+	}
+}
+
+func tpub_CommentGroup(a *tslabs, v any) *types.CommentGroup {
+	a.spend()
+	b, _ := v.(*tbox_CommentGroup)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.CommentGroup
+}
+
+type tbox_Constructor struct {
+	*types.Constructor
+	h0     any
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Constructor)(nil)
+
+func (b *tbox_Constructor) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	case "Inits":
+		return b.h1, b.h1 != nil
+	case "Args":
+		return b.h2, b.h2 != nil
+	case "Comments":
+		return b.h3, b.h3 != nil
+	case "Head":
+		return b.h4, b.h4 != nil
+	}
+	return b.Constructor.TField(name)
+}
+
+func (b *tbox_Constructor) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Inits":
+		return c.NewList(nil), true
+	case "Args":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	case "Head":
+		return c.MadeOf(&tbox_SourceLead{SourceLead: new(types.SourceLead)}), true
+	}
+	return b.Constructor.TZeroField(c, name)
+}
+
+func (b *tbox_Constructor) TPublic(s any) any { return tpub_Constructor(s.(*tslabs), b) }
+
+func (b *tbox_Constructor) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Constructor.X = tv18(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Constructor.Inits = tl9(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Constructor.Args = tl4(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.Constructor.Comments = tl3(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.Constructor.Head = tpub_SourceLead(a, b.h4)
+	}
+}
+
+func tpub_Constructor(a *tslabs, v any) *types.Constructor {
+	a.spend()
+	b, _ := v.(*tbox_Constructor)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Constructor
+}
+
+type tbox_Discard struct {
+	*types.Discard
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Discard)(nil)
+
+func (b *tbox_Discard) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.Discard.TField(name)
+}
+
+func (b *tbox_Discard) TPublic(s any) any { return tpub_Discard(s.(*tslabs), b) }
+
+func (b *tbox_Discard) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Discard.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_Discard(a *tslabs, v any) *types.Discard {
+	a.spend()
+	b, _ := v.(*tbox_Discard)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Discard
+}
+
+type tbox_Field struct {
+	*types.Field
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Field)(nil)
+
+func (b *tbox_Field) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "SourceSpan":
+		return b.h3, b.h3 != nil
+	case "Source":
+		return b.h4, b.h4 != nil
+	}
+	return b.Field.TField(name)
+}
+
+func (b *tbox_Field) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_FieldBody{FieldBody: new(types.FieldBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.Field.TZeroField(c, name)
+}
+
+func (b *tbox_Field) TPublic(s any) any { return tpub_Field(s.(*tslabs), b) }
+
+func (b *tbox_Field) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Field.Type = tv21(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Field.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.Field.SourceSpan = tpub_FieldBody(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.Field.Source = tpub_SourceItem(a, b.h4)
+	}
+}
+
+func tpub_Field(a *tslabs, v any) *types.Field {
+	a.spend()
+	b, _ := v.(*tbox_Field)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Field
+}
+
+type tbox_FieldAccess struct {
+	*types.FieldAccess
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_FieldAccess)(nil)
+
+func (b *tbox_FieldAccess) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.FieldAccess.TField(name)
+}
+
+func (b *tbox_FieldAccess) TPublic(s any) any { return tpub_FieldAccess(s.(*tslabs), b) }
+
+func (b *tbox_FieldAccess) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.FieldAccess.X = tv18(a, b.h0)
+	}
+}
+
+func tpub_FieldAccess(a *tslabs, v any) *types.FieldAccess {
+	a.spend()
+	b, _ := v.(*tbox_FieldAccess)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.FieldAccess
+}
+
+type tbox_FieldBody struct {
+	*types.FieldBody
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_FieldBody)(nil)
+
+func (b *tbox_FieldBody) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	}
+	return b.FieldBody.TField(name)
+}
+
+func (b *tbox_FieldBody) TPublic(s any) any { return tpub_FieldBody(s.(*tslabs), b) }
+
+func (b *tbox_FieldBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.FieldBody.Type = tv21(a, b.h1)
+	}
+}
+
+func tpub_FieldBody(a *tslabs, v any) *types.FieldBody {
+	a.spend()
+	b, _ := v.(*tbox_FieldBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.FieldBody
+}
+
+type tbox_File struct {
+	*types.File
+	h0     any
+	h1     any
+	h2     any
+	h3     any
+	h5     any
+	h6     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_File)(nil)
+
+func (b *tbox_File) TField(name string) (any, bool) {
+	switch name {
+	case "Pkg":
+		return b.h0, true
+	case "Decls":
+		return b.h1, b.h1 != nil
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "TrailingComments":
+		return b.h3, b.h3 != nil
+	case "Head":
+		return b.h5, b.h5 != nil
+	case "Gaps":
+		return b.h6, b.h6 != nil
+	}
+	return b.File.TField(name)
+}
+
+func (b *tbox_File) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Decls":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	case "TrailingComments":
+		return c.NewList(nil), true
+	case "Head":
+		return c.MadeOf(&tbox_SourceLead{SourceLead: new(types.SourceLead)}), true
+	case "Gaps":
+		return c.NewList(nil), true
+	}
+	return b.File.TZeroField(c, name)
+}
+
+func (b *tbox_File) TPublic(s any) any { return tpub_File(s.(*tslabs), b) }
+
+func (b *tbox_File) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.File.Pkg = tv22(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.File.Decls = tl10(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.File.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.File.TrailingComments = tl3(a, b.h3)
+	}
+	if b.h5 != nil {
+		b.File.Head = tpub_SourceLead(a, b.h5)
+	}
+	if b.h6 != nil {
+		b.File.Gaps = tl11(a, b.h6)
+	}
+}
+
+func tpub_File(a *tslabs, v any) *types.File {
+	a.spend()
+	b, _ := v.(*tbox_File)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.File
+}
+
+type tbox_IgnoreCase struct {
+	*types.IgnoreCase
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_IgnoreCase)(nil)
+
+func (b *tbox_IgnoreCase) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.IgnoreCase.TField(name)
+}
+
+func (b *tbox_IgnoreCase) TPublic(s any) any { return tpub_IgnoreCase(s.(*tslabs), b) }
+
+func (b *tbox_IgnoreCase) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.IgnoreCase.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_IgnoreCase(a *tslabs, v any) *types.IgnoreCase {
+	a.spend()
+	b, _ := v.(*tbox_IgnoreCase)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.IgnoreCase
+}
+
+type tbox_Infix struct {
+	*types.Infix
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	h5     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Infix)(nil)
+
+func (b *tbox_Infix) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h1, true
+	case "Action":
+		return b.h2, true
+	case "Comments":
+		return b.h3, b.h3 != nil
+	case "SourceSpan":
+		return b.h4, b.h4 != nil
+	case "Source":
+		return b.h5, b.h5 != nil
+	}
+	return b.Infix.TField(name)
+}
+
+func (b *tbox_Infix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_OperatorsOperatorBody{OperatorsOperatorBody: new(types.OperatorsOperatorBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.Infix.TZeroField(c, name)
+}
+
+func (b *tbox_Infix) TPublic(s any) any { return tpub_Infix(s.(*tslabs), b) }
+
+func (b *tbox_Infix) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Infix.Expr = tv19(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Infix.Action = tv23(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.Infix.Comments = tl3(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.Infix.SourceSpan = tpub_OperatorsOperatorBody(a, b.h4)
+	}
+	if b.h5 != nil {
+		b.Infix.Source = tpub_SourceItem(a, b.h5)
+	}
+}
+
+func tpub_Infix(a *tslabs, v any) *types.Infix {
+	a.spend()
+	b, _ := v.(*tbox_Infix)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Infix
+}
+
+type tbox_InitField struct {
+	*types.InitField
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_InitField)(nil)
+
+func (b *tbox_InitField) TField(name string) (any, bool) {
+	switch name {
+	case "Val":
+		return b.h1, true
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "SourceSpan":
+		return b.h3, b.h3 != nil
+	case "Source":
+		return b.h4, b.h4 != nil
+	}
+	return b.InitField.TField(name)
+}
+
+func (b *tbox_InitField) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_InitFieldBody{InitFieldBody: new(types.InitFieldBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.InitField.TZeroField(c, name)
+}
+
+func (b *tbox_InitField) TPublic(s any) any { return tpub_InitField(s.(*tslabs), b) }
+
+func (b *tbox_InitField) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.InitField.Val = tv18(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.InitField.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.InitField.SourceSpan = tpub_InitFieldBody(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.InitField.Source = tpub_SourceItem(a, b.h4)
+	}
+}
+
+func tpub_InitField(a *tslabs, v any) *types.InitField {
+	a.spend()
+	b, _ := v.(*tbox_InitField)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.InitField
+}
+
+type tbox_InitFieldBody struct {
+	*types.InitFieldBody
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_InitFieldBody)(nil)
+
+func (b *tbox_InitFieldBody) TField(name string) (any, bool) {
+	switch name {
+	case "Val":
+		return b.h1, true
+	}
+	return b.InitFieldBody.TField(name)
+}
+
+func (b *tbox_InitFieldBody) TPublic(s any) any { return tpub_InitFieldBody(s.(*tslabs), b) }
+
+func (b *tbox_InitFieldBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.InitFieldBody.Val = tv18(a, b.h1)
+	}
+}
+
+func tpub_InitFieldBody(a *tslabs, v any) *types.InitFieldBody {
+	a.spend()
+	b, _ := v.(*tbox_InitFieldBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.InitFieldBody
+}
+
+type tbox_InlineAction struct {
+	*types.InlineAction
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_InlineAction)(nil)
+
+func (b *tbox_InlineAction) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	case "Action":
+		return b.h1, true
+	}
+	return b.InlineAction.TField(name)
+}
+
+func (b *tbox_InlineAction) TPublic(s any) any { return tpub_InlineAction(s.(*tslabs), b) }
+
+func (b *tbox_InlineAction) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.InlineAction.Expr = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.InlineAction.Action = tv23(a, b.h1)
+	}
+}
+
+func tpub_InlineAction(a *tslabs, v any) *types.InlineAction {
+	a.spend()
+	b, _ := v.(*tbox_InlineAction)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.InlineAction
+}
+
+type tbox_JoinType struct {
+	*types.JoinType
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_JoinType)(nil)
+
+func (b *tbox_JoinType) TField(name string) (any, bool) {
+	switch name {
+	case "L":
+		return b.h0, true
+	case "R":
+		return b.h1, true
+	}
+	return b.JoinType.TField(name)
+}
+
+func (b *tbox_JoinType) TPublic(s any) any { return tpub_JoinType(s.(*tslabs), b) }
+
+func (b *tbox_JoinType) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.JoinType.L = tv21(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.JoinType.R = tv21(a, b.h1)
+	}
+}
+
+func tpub_JoinType(a *tslabs, v any) *types.JoinType {
+	a.spend()
+	b, _ := v.(*tbox_JoinType)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.JoinType
+}
+
+type tbox_Lambda struct {
+	*types.Lambda
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Lambda)(nil)
+
+func (b *tbox_Lambda) TField(name string) (any, bool) {
+	switch name {
+	case "Params":
+		return b.h0, b.h0 != nil
+	case "Body":
+		return b.h1, true
+	}
+	return b.Lambda.TField(name)
+}
+
+func (b *tbox_Lambda) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Params":
+		return c.NewList(nil), true
+	}
+	return b.Lambda.TZeroField(c, name)
+}
+
+func (b *tbox_Lambda) TPublic(s any) any { return tpub_Lambda(s.(*tslabs), b) }
+
+func (b *tbox_Lambda) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Lambda.Params = tl12(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Lambda.Body = tv18(a, b.h1)
+	}
+}
+
+func tpub_Lambda(a *tslabs, v any) *types.Lambda {
+	a.spend()
+	b, _ := v.(*tbox_Lambda)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Lambda
+}
+
+type tbox_ListConstructor struct {
+	*types.ListConstructor
+	h0     any
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ListConstructor)(nil)
+
+func (b *tbox_ListConstructor) TField(name string) (any, bool) {
+	switch name {
+	case "Elem":
+		return b.h0, true
+	case "Items":
+		return b.h1, b.h1 != nil
+	case "Comments":
+		return b.h2, b.h2 != nil
+	}
+	return b.ListConstructor.TField(name)
+}
+
+func (b *tbox_ListConstructor) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Items":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	}
+	return b.ListConstructor.TZeroField(c, name)
+}
+
+func (b *tbox_ListConstructor) TPublic(s any) any { return tpub_ListConstructor(s.(*tslabs), b) }
+
+func (b *tbox_ListConstructor) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.ListConstructor.Elem = tv21(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.ListConstructor.Items = tl4(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.ListConstructor.Comments = tl3(a, b.h2)
+	}
+}
+
+func tpub_ListConstructor(a *tslabs, v any) *types.ListConstructor {
+	a.spend()
+	b, _ := v.(*tbox_ListConstructor)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ListConstructor
+}
+
+type tbox_ListType struct {
+	*types.ListType
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ListType)(nil)
+
+func (b *tbox_ListType) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h0, true
+	}
+	return b.ListType.TField(name)
+}
+
+func (b *tbox_ListType) TPublic(s any) any { return tpub_ListType(s.(*tslabs), b) }
+
+func (b *tbox_ListType) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.ListType.Type = tv21(a, b.h0)
+	}
+}
+
+func tpub_ListType(a *tslabs, v any) *types.ListType {
+	a.spend()
+	b, _ := v.(*tbox_ListType)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ListType
+}
+
+type tbox_Lookahead struct {
+	*types.Lookahead
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Lookahead)(nil)
+
+func (b *tbox_Lookahead) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h1, true
+	}
+	return b.Lookahead.TField(name)
+}
+
+func (b *tbox_Lookahead) TPublic(s any) any { return tpub_Lookahead(s.(*tslabs), b) }
+
+func (b *tbox_Lookahead) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.Lookahead.X = tv19(a, b.h1)
+	}
+}
+
+func tpub_Lookahead(a *tslabs, v any) *types.Lookahead {
+	a.spend()
+	b, _ := v.(*tbox_Lookahead)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Lookahead
+}
+
+type tbox_MeetType struct {
+	*types.MeetType
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_MeetType)(nil)
+
+func (b *tbox_MeetType) TField(name string) (any, bool) {
+	switch name {
+	case "L":
+		return b.h0, true
+	case "R":
+		return b.h1, true
+	}
+	return b.MeetType.TField(name)
+}
+
+func (b *tbox_MeetType) TPublic(s any) any { return tpub_MeetType(s.(*tslabs), b) }
+
+func (b *tbox_MeetType) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.MeetType.L = tv21(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.MeetType.R = tv21(a, b.h1)
+	}
+}
+
+func tpub_MeetType(a *tslabs, v any) *types.MeetType {
+	a.spend()
+	b, _ := v.(*tbox_MeetType)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.MeetType
+}
+
+type tbox_MissingPragma struct {
+	*types.MissingPragma
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_MissingPragma)(nil)
+
+func (b *tbox_MissingPragma) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.MissingPragma.TField(name)
+}
+
+func (b *tbox_MissingPragma) TPublic(s any) any { return tpub_MissingPragma(s.(*tslabs), b) }
+
+func (b *tbox_MissingPragma) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.MissingPragma.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_MissingPragma(a *tslabs, v any) *types.MissingPragma {
+	a.spend()
+	b, _ := v.(*tbox_MissingPragma)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.MissingPragma
+}
+
+type tbox_OneOrMore struct {
+	*types.OneOrMore
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OneOrMore)(nil)
+
+func (b *tbox_OneOrMore) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.OneOrMore.TField(name)
+}
+
+func (b *tbox_OneOrMore) TPublic(s any) any { return tpub_OneOrMore(s.(*tslabs), b) }
+
+func (b *tbox_OneOrMore) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.OneOrMore.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_OneOrMore(a *tslabs, v any) *types.OneOrMore {
+	a.spend()
+	b, _ := v.(*tbox_OneOrMore)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OneOrMore
+}
+
+type tbox_OperatorsLevel struct {
+	*types.OperatorsLevel
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	h5     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OperatorsLevel)(nil)
+
+func (b *tbox_OperatorsLevel) TField(name string) (any, bool) {
+	switch name {
+	case "Operators":
+		return b.h1, b.h1 != nil
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "Head":
+		return b.h3, b.h3 != nil
+	case "SourceSpan":
+		return b.h4, b.h4 != nil
+	case "Source":
+		return b.h5, b.h5 != nil
+	}
+	return b.OperatorsLevel.TField(name)
+}
+
+func (b *tbox_OperatorsLevel) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Operators":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	case "Head":
+		return c.MadeOf(&tbox_SourceLead{SourceLead: new(types.SourceLead)}), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_OperatorsLevelBody{OperatorsLevelBody: new(types.OperatorsLevelBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.OperatorsLevel.TZeroField(c, name)
+}
+
+func (b *tbox_OperatorsLevel) TPublic(s any) any { return tpub_OperatorsLevel(s.(*tslabs), b) }
+
+func (b *tbox_OperatorsLevel) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.OperatorsLevel.Operators = tl13(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.OperatorsLevel.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.OperatorsLevel.Head = tpub_SourceLead(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.OperatorsLevel.SourceSpan = tpub_OperatorsLevelBody(a, b.h4)
+	}
+	if b.h5 != nil {
+		b.OperatorsLevel.Source = tpub_SourceItem(a, b.h5)
+	}
+}
+
+func tpub_OperatorsLevel(a *tslabs, v any) *types.OperatorsLevel {
+	a.spend()
+	b, _ := v.(*tbox_OperatorsLevel)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OperatorsLevel
+}
+
+type tbox_OperatorsLevelBody struct {
+	*types.OperatorsLevelBody
+	h1     any
+	h2     any
+	h3     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OperatorsLevelBody)(nil)
+
+func (b *tbox_OperatorsLevelBody) TField(name string) (any, bool) {
+	switch name {
+	case "Operators":
+		return b.h1, b.h1 != nil
+	case "Head":
+		return b.h2, b.h2 != nil
+	case "Comments":
+		return b.h3, b.h3 != nil
+	}
+	return b.OperatorsLevelBody.TField(name)
+}
+
+func (b *tbox_OperatorsLevelBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Operators":
+		return c.NewList(nil), true
+	case "Head":
+		return c.MadeOf(&tbox_SourceLead{SourceLead: new(types.SourceLead)}), true
+	case "Comments":
+		return c.NewList(nil), true
+	}
+	return b.OperatorsLevelBody.TZeroField(c, name)
+}
+
+func (b *tbox_OperatorsLevelBody) TPublic(s any) any { return tpub_OperatorsLevelBody(s.(*tslabs), b) }
+
+func (b *tbox_OperatorsLevelBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.OperatorsLevelBody.Operators = tl13(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.OperatorsLevelBody.Head = tpub_SourceLead(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.OperatorsLevelBody.Comments = tl3(a, b.h3)
+	}
+}
+
+func tpub_OperatorsLevelBody(a *tslabs, v any) *types.OperatorsLevelBody {
+	a.spend()
+	b, _ := v.(*tbox_OperatorsLevelBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OperatorsLevelBody
+}
+
+type tbox_OperatorsOperand struct {
+	*types.OperatorsOperand
+	h0     any
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OperatorsOperand)(nil)
+
+func (b *tbox_OperatorsOperand) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	case "Action":
+		return b.h1, true
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "SourceSpan":
+		return b.h3, b.h3 != nil
+	case "Source":
+		return b.h4, b.h4 != nil
+	}
+	return b.OperatorsOperand.TField(name)
+}
+
+func (b *tbox_OperatorsOperand) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_OperatorsOperandBody{OperatorsOperandBody: new(types.OperatorsOperandBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.OperatorsOperand.TZeroField(c, name)
+}
+
+func (b *tbox_OperatorsOperand) TPublic(s any) any { return tpub_OperatorsOperand(s.(*tslabs), b) }
+
+func (b *tbox_OperatorsOperand) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.OperatorsOperand.Expr = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.OperatorsOperand.Action = tv23(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.OperatorsOperand.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.OperatorsOperand.SourceSpan = tpub_OperatorsOperandBody(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.OperatorsOperand.Source = tpub_SourceItem(a, b.h4)
+	}
+}
+
+func tpub_OperatorsOperand(a *tslabs, v any) *types.OperatorsOperand {
+	a.spend()
+	b, _ := v.(*tbox_OperatorsOperand)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OperatorsOperand
+}
+
+type tbox_OperatorsOperandBody struct {
+	*types.OperatorsOperandBody
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OperatorsOperandBody)(nil)
+
+func (b *tbox_OperatorsOperandBody) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	case "Action":
+		return b.h1, true
+	}
+	return b.OperatorsOperandBody.TField(name)
+}
+
+func (b *tbox_OperatorsOperandBody) TPublic(s any) any {
+	return tpub_OperatorsOperandBody(s.(*tslabs), b)
+}
+
+func (b *tbox_OperatorsOperandBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.OperatorsOperandBody.Expr = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.OperatorsOperandBody.Action = tv23(a, b.h1)
+	}
+}
+
+func tpub_OperatorsOperandBody(a *tslabs, v any) *types.OperatorsOperandBody {
+	a.spend()
+	b, _ := v.(*tbox_OperatorsOperandBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OperatorsOperandBody
+}
+
+type tbox_OperatorsOperatorBody struct {
+	*types.OperatorsOperatorBody
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OperatorsOperatorBody)(nil)
+
+func (b *tbox_OperatorsOperatorBody) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h1, true
+	case "Action":
+		return b.h2, true
+	}
+	return b.OperatorsOperatorBody.TField(name)
+}
+
+func (b *tbox_OperatorsOperatorBody) TPublic(s any) any {
+	return tpub_OperatorsOperatorBody(s.(*tslabs), b)
+}
+
+func (b *tbox_OperatorsOperatorBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.OperatorsOperatorBody.Expr = tv19(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.OperatorsOperatorBody.Action = tv23(a, b.h2)
+	}
+}
+
+func tpub_OperatorsOperatorBody(a *tslabs, v any) *types.OperatorsOperatorBody {
+	a.spend()
+	b, _ := v.(*tbox_OperatorsOperatorBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OperatorsOperatorBody
+}
+
+type tbox_OperatorsRule struct {
+	*types.OperatorsRule
+	h0     any
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OperatorsRule)(nil)
+
+func (b *tbox_OperatorsRule) TField(name string) (any, bool) {
+	switch name {
+	case "Items":
+		return b.h0, b.h0 != nil
+	case "Comments":
+		return b.h1, b.h1 != nil
+	case "Head":
+		return b.h2, b.h2 != nil
+	}
+	return b.OperatorsRule.TField(name)
+}
+
+func (b *tbox_OperatorsRule) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Items":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	case "Head":
+		return c.MadeOf(&tbox_SourceLead{SourceLead: new(types.SourceLead)}), true
+	}
+	return b.OperatorsRule.TZeroField(c, name)
+}
+
+func (b *tbox_OperatorsRule) TPublic(s any) any { return tpub_OperatorsRule(s.(*tslabs), b) }
+
+func (b *tbox_OperatorsRule) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.OperatorsRule.Items = tl14(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.OperatorsRule.Comments = tl3(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.OperatorsRule.Head = tpub_SourceLead(a, b.h2)
+	}
+}
+
+func tpub_OperatorsRule(a *tslabs, v any) *types.OperatorsRule {
+	a.spend()
+	b, _ := v.(*tbox_OperatorsRule)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OperatorsRule
+}
+
+type tbox_OperatorsSkip struct {
+	*types.OperatorsSkip
+	h0     any
+	h1     any
+	h2     any
+	h3     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OperatorsSkip)(nil)
+
+func (b *tbox_OperatorsSkip) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	case "Comments":
+		return b.h1, b.h1 != nil
+	case "SourceSpan":
+		return b.h2, b.h2 != nil
+	case "Source":
+		return b.h3, b.h3 != nil
+	}
+	return b.OperatorsSkip.TField(name)
+}
+
+func (b *tbox_OperatorsSkip) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_OperatorsSkipBody{OperatorsSkipBody: new(types.OperatorsSkipBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.OperatorsSkip.TZeroField(c, name)
+}
+
+func (b *tbox_OperatorsSkip) TPublic(s any) any { return tpub_OperatorsSkip(s.(*tslabs), b) }
+
+func (b *tbox_OperatorsSkip) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.OperatorsSkip.Expr = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.OperatorsSkip.Comments = tl3(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.OperatorsSkip.SourceSpan = tpub_OperatorsSkipBody(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.OperatorsSkip.Source = tpub_SourceItem(a, b.h3)
+	}
+}
+
+func tpub_OperatorsSkip(a *tslabs, v any) *types.OperatorsSkip {
+	a.spend()
+	b, _ := v.(*tbox_OperatorsSkip)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OperatorsSkip
+}
+
+type tbox_OperatorsSkipBody struct {
+	*types.OperatorsSkipBody
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OperatorsSkipBody)(nil)
+
+func (b *tbox_OperatorsSkipBody) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	}
+	return b.OperatorsSkipBody.TField(name)
+}
+
+func (b *tbox_OperatorsSkipBody) TPublic(s any) any { return tpub_OperatorsSkipBody(s.(*tslabs), b) }
+
+func (b *tbox_OperatorsSkipBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.OperatorsSkipBody.Expr = tv19(a, b.h0)
+	}
+}
+
+func tpub_OperatorsSkipBody(a *tslabs, v any) *types.OperatorsSkipBody {
+	a.spend()
+	b, _ := v.(*tbox_OperatorsSkipBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OperatorsSkipBody
+}
+
+type tbox_Optional struct {
+	*types.Optional
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Optional)(nil)
+
+func (b *tbox_Optional) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.Optional.TField(name)
+}
+
+func (b *tbox_Optional) TPublic(s any) any { return tpub_Optional(s.(*tslabs), b) }
+
+func (b *tbox_Optional) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Optional.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_Optional(a *tslabs, v any) *types.Optional {
+	a.spend()
+	b, _ := v.(*tbox_Optional)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Optional
+}
+
+type tbox_OptionalType struct {
+	*types.OptionalType
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_OptionalType)(nil)
+
+func (b *tbox_OptionalType) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h0, true
+	}
+	return b.OptionalType.TField(name)
+}
+
+func (b *tbox_OptionalType) TPublic(s any) any { return tpub_OptionalType(s.(*tslabs), b) }
+
+func (b *tbox_OptionalType) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.OptionalType.Type = tv21(a, b.h0)
+	}
+}
+
+func tpub_OptionalType(a *tslabs, v any) *types.OptionalType {
+	a.spend()
+	b, _ := v.(*tbox_OptionalType)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.OptionalType
+}
+
+type tbox_Pkg struct {
+	*types.Pkg
+	h0     any
+	h2     any
+	h3     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Pkg)(nil)
+
+func (b *tbox_Pkg) TField(name string) (any, bool) {
+	switch name {
+	case "Attrs":
+		return b.h0, b.h0 != nil
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "Source":
+		return b.h3, b.h3 != nil
+	}
+	return b.Pkg.TField(name)
+}
+
+func (b *tbox_Pkg) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Attrs":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceMetadata{SourceMetadata: new(types.SourceMetadata)}), true
+	}
+	return b.Pkg.TZeroField(c, name)
+}
+
+func (b *tbox_Pkg) TPublic(s any) any { return tpub_Pkg(s.(*tslabs), b) }
+
+func (b *tbox_Pkg) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Pkg.Attrs = tl15(a, b.h0)
+	}
+	if b.h2 != nil {
+		b.Pkg.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.Pkg.Source = tpub_SourceMetadata(a, b.h3)
+	}
+}
+
+func tpub_Pkg(a *tslabs, v any) *types.Pkg {
+	a.spend()
+	b, _ := v.(*tbox_Pkg)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Pkg
+}
+
+type tbox_PkgBody struct {
+	*types.PkgBody
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_PkgBody)(nil)
+
+func (b *tbox_PkgBody) TField(name string) (any, bool) {
+	switch name {
+	case "Attrs":
+		return b.h0, b.h0 != nil
+	case "AttrComments":
+		return b.h1, b.h1 != nil
+	}
+	return b.PkgBody.TField(name)
+}
+
+func (b *tbox_PkgBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Attrs":
+		return c.NewList(nil), true
+	case "AttrComments":
+		return c.NewList(nil), true
+	}
+	return b.PkgBody.TZeroField(c, name)
+}
+
+func (b *tbox_PkgBody) TPublic(s any) any { return tpub_PkgBody(s.(*tslabs), b) }
+
+func (b *tbox_PkgBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.PkgBody.Attrs = tl15(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.PkgBody.AttrComments = tl3(a, b.h1)
+	}
+}
+
+func tpub_PkgBody(a *tslabs, v any) *types.PkgBody {
+	a.spend()
+	b, _ := v.(*tbox_PkgBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.PkgBody
+}
+
+type tbox_Postfix struct {
+	*types.Postfix
+	h0     any
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Postfix)(nil)
+
+func (b *tbox_Postfix) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	case "Action":
+		return b.h1, true
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "SourceSpan":
+		return b.h3, b.h3 != nil
+	case "Source":
+		return b.h4, b.h4 != nil
+	}
+	return b.Postfix.TField(name)
+}
+
+func (b *tbox_Postfix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_OperatorsOperatorBody{OperatorsOperatorBody: new(types.OperatorsOperatorBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.Postfix.TZeroField(c, name)
+}
+
+func (b *tbox_Postfix) TPublic(s any) any { return tpub_Postfix(s.(*tslabs), b) }
+
+func (b *tbox_Postfix) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Postfix.Expr = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Postfix.Action = tv23(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Postfix.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.Postfix.SourceSpan = tpub_OperatorsOperatorBody(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.Postfix.Source = tpub_SourceItem(a, b.h4)
+	}
+}
+
+func tpub_Postfix(a *tslabs, v any) *types.Postfix {
+	a.spend()
+	b, _ := v.(*tbox_Postfix)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Postfix
+}
+
+type tbox_Predicate struct {
+	*types.Predicate
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Predicate)(nil)
+
+func (b *tbox_Predicate) TField(name string) (any, bool) {
+	switch name {
+	case "Actions":
+		return b.h0, b.h0 != nil
+	case "Comments":
+		return b.h1, b.h1 != nil
+	}
+	return b.Predicate.TField(name)
+}
+
+func (b *tbox_Predicate) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Actions":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	}
+	return b.Predicate.TZeroField(c, name)
+}
+
+func (b *tbox_Predicate) TPublic(s any) any { return tpub_Predicate(s.(*tslabs), b) }
+
+func (b *tbox_Predicate) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Predicate.Actions = tl2(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Predicate.Comments = tl3(a, b.h1)
+	}
+}
+
+func tpub_Predicate(a *tslabs, v any) *types.Predicate {
+	a.spend()
+	b, _ := v.(*tbox_Predicate)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Predicate
+}
+
+type tbox_Prefix struct {
+	*types.Prefix
+	h0     any
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Prefix)(nil)
+
+func (b *tbox_Prefix) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	case "Action":
+		return b.h1, true
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "SourceSpan":
+		return b.h3, b.h3 != nil
+	case "Source":
+		return b.h4, b.h4 != nil
+	}
+	return b.Prefix.TField(name)
+}
+
+func (b *tbox_Prefix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_OperatorsOperatorBody{OperatorsOperatorBody: new(types.OperatorsOperatorBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.Prefix.TZeroField(c, name)
+}
+
+func (b *tbox_Prefix) TPublic(s any) any { return tpub_Prefix(s.(*tslabs), b) }
+
+func (b *tbox_Prefix) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Prefix.Expr = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Prefix.Action = tv23(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.Prefix.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.Prefix.SourceSpan = tpub_OperatorsOperatorBody(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.Prefix.Source = tpub_SourceItem(a, b.h4)
+	}
+}
+
+func tpub_Prefix(a *tslabs, v any) *types.Prefix {
+	a.spend()
+	b, _ := v.(*tbox_Prefix)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Prefix
+}
+
+type tbox_Recover struct {
+	*types.Recover
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Recover)(nil)
+
+func (b *tbox_Recover) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	case "Skip":
+		return b.h1, true
+	}
+	return b.Recover.TField(name)
+}
+
+func (b *tbox_Recover) TPublic(s any) any { return tpub_Recover(s.(*tslabs), b) }
+
+func (b *tbox_Recover) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Recover.X = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Recover.Skip = tv19(a, b.h1)
+	}
+}
+
+func tpub_Recover(a *tslabs, v any) *types.Recover {
+	a.spend()
+	b, _ := v.(*tbox_Recover)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Recover
+}
+
+type tbox_Repeat struct {
+	*types.Repeat
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Repeat)(nil)
+
+func (b *tbox_Repeat) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.Repeat.TField(name)
+}
+
+func (b *tbox_Repeat) TPublic(s any) any { return tpub_Repeat(s.(*tslabs), b) }
+
+func (b *tbox_Repeat) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Repeat.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_Repeat(a *tslabs, v any) *types.Repeat {
+	a.spend()
+	b, _ := v.(*tbox_Repeat)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Repeat
+}
+
+type tbox_RuleDef struct {
+	*types.RuleDef
+	h0     any
+	h2     any
+	h3     any
+	h4     any
+	h5     any
+	h6     any
+	h7     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_RuleDef)(nil)
+
+func (b *tbox_RuleDef) TField(name string) (any, bool) {
+	switch name {
+	case "Attrs":
+		return b.h0, b.h0 != nil
+	case "Type":
+		return b.h2, true
+	case "Expr":
+		return b.h3, true
+	case "Action":
+		return b.h4, true
+	case "Comments":
+		return b.h5, b.h5 != nil
+	case "SourceSpan":
+		return b.h6, b.h6 != nil
+	case "Source":
+		return b.h7, b.h7 != nil
+	}
+	return b.RuleDef.TField(name)
+}
+
+func (b *tbox_RuleDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Attrs":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_RuleDefBody{RuleDefBody: new(types.RuleDefBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.RuleDef.TZeroField(c, name)
+}
+
+func (b *tbox_RuleDef) TPublic(s any) any { return tpub_RuleDef(s.(*tslabs), b) }
+
+func (b *tbox_RuleDef) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.RuleDef.Attrs = tl15(a, b.h0)
+	}
+	if b.h2 != nil {
+		b.RuleDef.Type = tv21(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.RuleDef.Expr = tv19(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.RuleDef.Action = tv23(a, b.h4)
+	}
+	if b.h5 != nil {
+		b.RuleDef.Comments = tl3(a, b.h5)
+	}
+	if b.h6 != nil {
+		b.RuleDef.SourceSpan = tpub_RuleDefBody(a, b.h6)
+	}
+	if b.h7 != nil {
+		b.RuleDef.Source = tpub_SourceItem(a, b.h7)
+	}
+}
+
+func tpub_RuleDef(a *tslabs, v any) *types.RuleDef {
+	a.spend()
+	b, _ := v.(*tbox_RuleDef)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.RuleDef
+}
+
+type tbox_RuleDefBody struct {
+	*types.RuleDefBody
+	h0     any
+	h1     any
+	h3     any
+	h4     any
+	h5     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_RuleDefBody)(nil)
+
+func (b *tbox_RuleDefBody) TField(name string) (any, bool) {
+	switch name {
+	case "Attrs":
+		return b.h0, b.h0 != nil
+	case "AttrComments":
+		return b.h1, b.h1 != nil
+	case "Type":
+		return b.h3, true
+	case "Expr":
+		return b.h4, true
+	case "Action":
+		return b.h5, true
+	}
+	return b.RuleDefBody.TField(name)
+}
+
+func (b *tbox_RuleDefBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Attrs":
+		return c.NewList(nil), true
+	case "AttrComments":
+		return c.NewList(nil), true
+	}
+	return b.RuleDefBody.TZeroField(c, name)
+}
+
+func (b *tbox_RuleDefBody) TPublic(s any) any { return tpub_RuleDefBody(s.(*tslabs), b) }
+
+func (b *tbox_RuleDefBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.RuleDefBody.Attrs = tl15(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.RuleDefBody.AttrComments = tl3(a, b.h1)
+	}
+	if b.h3 != nil {
+		b.RuleDefBody.Type = tv21(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.RuleDefBody.Expr = tv19(a, b.h4)
+	}
+	if b.h5 != nil {
+		b.RuleDefBody.Action = tv23(a, b.h5)
+	}
+}
+
+func tpub_RuleDefBody(a *tslabs, v any) *types.RuleDefBody {
+	a.spend()
+	b, _ := v.(*tbox_RuleDefBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.RuleDefBody
+}
+
+type tbox_RuleGroup struct {
+	*types.RuleGroup
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_RuleGroup)(nil)
+
+func (b *tbox_RuleGroup) TField(name string) (any, bool) {
+	switch name {
+	case "Expr":
+		return b.h0, true
+	}
+	return b.RuleGroup.TField(name)
+}
+
+func (b *tbox_RuleGroup) TPublic(s any) any { return tpub_RuleGroup(s.(*tslabs), b) }
+
+func (b *tbox_RuleGroup) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.RuleGroup.Expr = tv19(a, b.h0)
+	}
+}
+
+func tpub_RuleGroup(a *tslabs, v any) *types.RuleGroup {
+	a.spend()
+	b, _ := v.(*tbox_RuleGroup)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.RuleGroup
+}
+
+type tbox_Sequence struct {
+	*types.Sequence
+	h0     any
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Sequence)(nil)
+
+func (b *tbox_Sequence) TField(name string) (any, bool) {
+	switch name {
+	case "L":
+		return b.h0, true
+	case "R":
+		return b.h1, true
+	}
+	return b.Sequence.TField(name)
+}
+
+func (b *tbox_Sequence) TPublic(s any) any { return tpub_Sequence(s.(*tslabs), b) }
+
+func (b *tbox_Sequence) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Sequence.L = tv19(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.Sequence.R = tv19(a, b.h1)
+	}
+}
+
+func tpub_Sequence(a *tslabs, v any) *types.Sequence {
+	a.spend()
+	b, _ := v.(*tbox_Sequence)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Sequence
+}
+
+type tbox_SourceBoundary struct {
+	*types.SourceBoundary
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_SourceBoundary)(nil)
+
+func (b *tbox_SourceBoundary) TField(name string) (any, bool) {
+	switch name {
+	case "Detached":
+		return b.h2, b.h2 != nil
+	}
+	return b.SourceBoundary.TField(name)
+}
+
+func (b *tbox_SourceBoundary) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Detached":
+		return c.NewList(nil), true
+	}
+	return b.SourceBoundary.TZeroField(c, name)
+}
+
+func (b *tbox_SourceBoundary) TPublic(s any) any { return tpub_SourceBoundary(s.(*tslabs), b) }
+
+func (b *tbox_SourceBoundary) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h2 != nil {
+		b.SourceBoundary.Detached = tl8(a, b.h2)
+	}
+}
+
+func tpub_SourceBoundary(a *tslabs, v any) *types.SourceBoundary {
+	a.spend()
+	b, _ := v.(*tbox_SourceBoundary)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.SourceBoundary
+}
+
+type tbox_SourceItem struct {
+	*types.SourceItem
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_SourceItem)(nil)
+
+func (b *tbox_SourceItem) TField(name string) (any, bool) {
+	switch name {
+	case "Next":
+		return b.h1, b.h1 != nil
+	}
+	return b.SourceItem.TField(name)
+}
+
+func (b *tbox_SourceItem) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Next":
+		return c.MadeOf(&tbox_SourceLead{SourceLead: new(types.SourceLead)}), true
+	}
+	return b.SourceItem.TZeroField(c, name)
+}
+
+func (b *tbox_SourceItem) TPublic(s any) any { return tpub_SourceItem(s.(*tslabs), b) }
+
+func (b *tbox_SourceItem) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.SourceItem.Next = tpub_SourceLead(a, b.h1)
+	}
+}
+
+func tpub_SourceItem(a *tslabs, v any) *types.SourceItem {
+	a.spend()
+	b, _ := v.(*tbox_SourceItem)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.SourceItem
+}
+
+type tbox_SourceLead struct {
+	*types.SourceLead
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_SourceLead)(nil)
+
+func (b *tbox_SourceLead) TField(name string) (any, bool) {
+	switch name {
+	case "Detached":
+		return b.h1, b.h1 != nil
+	}
+	return b.SourceLead.TField(name)
+}
+
+func (b *tbox_SourceLead) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Detached":
+		return c.NewList(nil), true
+	}
+	return b.SourceLead.TZeroField(c, name)
+}
+
+func (b *tbox_SourceLead) TPublic(s any) any { return tpub_SourceLead(s.(*tslabs), b) }
+
+func (b *tbox_SourceLead) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.SourceLead.Detached = tl8(a, b.h1)
+	}
+}
+
+func tpub_SourceLead(a *tslabs, v any) *types.SourceLead {
+	a.spend()
+	b, _ := v.(*tbox_SourceLead)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.SourceLead
+}
+
+type tbox_SourceMetadata struct {
+	*types.SourceMetadata
+	h0     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_SourceMetadata)(nil)
+
+func (b *tbox_SourceMetadata) TField(name string) (any, bool) {
+	switch name {
+	case "Span":
+		return b.h0, true
+	case "Detached":
+		return b.h3, b.h3 != nil
+	case "Next":
+		return b.h4, b.h4 != nil
+	}
+	return b.SourceMetadata.TField(name)
+}
+
+func (b *tbox_SourceMetadata) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Detached":
+		return c.NewList(nil), true
+	case "Next":
+		return c.MadeOf(&tbox_SourceLead{SourceLead: new(types.SourceLead)}), true
+	}
+	return b.SourceMetadata.TZeroField(c, name)
+}
+
+func (b *tbox_SourceMetadata) TPublic(s any) any { return tpub_SourceMetadata(s.(*tslabs), b) }
+
+func (b *tbox_SourceMetadata) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.SourceMetadata.Span_ = tv24(a, b.h0)
+	}
+	if b.h3 != nil {
+		b.SourceMetadata.Detached = tl8(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.SourceMetadata.Next = tpub_SourceLead(a, b.h4)
+	}
+}
+
+func tpub_SourceMetadata(a *tslabs, v any) *types.SourceMetadata {
+	a.spend()
+	b, _ := v.(*tbox_SourceMetadata)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.SourceMetadata
+}
+
+type tbox_Stream struct {
+	*types.Stream
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_Stream)(nil)
+
+func (b *tbox_Stream) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.Stream.TField(name)
+}
+
+func (b *tbox_Stream) TPublic(s any) any { return tpub_Stream(s.(*tslabs), b) }
+
+func (b *tbox_Stream) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.Stream.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_Stream(a *tslabs, v any) *types.Stream {
+	a.spend()
+	b, _ := v.(*tbox_Stream)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.Stream
+}
+
+type tbox_StructType struct {
+	*types.StructType
+	h0     any
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_StructType)(nil)
+
+func (b *tbox_StructType) TField(name string) (any, bool) {
+	switch name {
+	case "Fields":
+		return b.h0, b.h0 != nil
+	case "Comments":
+		return b.h1, b.h1 != nil
+	case "Head":
+		return b.h2, b.h2 != nil
+	}
+	return b.StructType.TField(name)
+}
+
+func (b *tbox_StructType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Fields":
+		return c.NewList(nil), true
+	case "Comments":
+		return c.NewList(nil), true
+	case "Head":
+		return c.MadeOf(&tbox_SourceLead{SourceLead: new(types.SourceLead)}), true
+	}
+	return b.StructType.TZeroField(c, name)
+}
+
+func (b *tbox_StructType) TPublic(s any) any { return tpub_StructType(s.(*tslabs), b) }
+
+func (b *tbox_StructType) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.StructType.Fields = tl16(a, b.h0)
+	}
+	if b.h1 != nil {
+		b.StructType.Comments = tl3(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.StructType.Head = tpub_SourceLead(a, b.h2)
+	}
+}
+
+func tpub_StructType(a *tslabs, v any) *types.StructType {
+	a.spend()
+	b, _ := v.(*tbox_StructType)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.StructType
+}
+
+type tbox_TupleType struct {
+	*types.TupleType
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_TupleType)(nil)
+
+func (b *tbox_TupleType) TField(name string) (any, bool) {
+	switch name {
+	case "Types":
+		return b.h0, b.h0 != nil
+	}
+	return b.TupleType.TField(name)
+}
+
+func (b *tbox_TupleType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Types":
+		return c.NewList(nil), true
+	}
+	return b.TupleType.TZeroField(c, name)
+}
+
+func (b *tbox_TupleType) TPublic(s any) any { return tpub_TupleType(s.(*tslabs), b) }
+
+func (b *tbox_TupleType) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.TupleType.Types = tl17(a, b.h0)
+	}
+}
+
+func tpub_TupleType(a *tslabs, v any) *types.TupleType {
+	a.spend()
+	b, _ := v.(*tbox_TupleType)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.TupleType
+}
+
+type tbox_TypeAlias struct {
+	*types.TypeAlias
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_TypeAlias)(nil)
+
+func (b *tbox_TypeAlias) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "SourceSpan":
+		return b.h3, b.h3 != nil
+	case "Source":
+		return b.h4, b.h4 != nil
+	}
+	return b.TypeAlias.TField(name)
+}
+
+func (b *tbox_TypeAlias) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_TypeAliasBody{TypeAliasBody: new(types.TypeAliasBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.TypeAlias.TZeroField(c, name)
+}
+
+func (b *tbox_TypeAlias) TPublic(s any) any { return tpub_TypeAlias(s.(*tslabs), b) }
+
+func (b *tbox_TypeAlias) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.TypeAlias.Type = tv21(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.TypeAlias.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.TypeAlias.SourceSpan = tpub_TypeAliasBody(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.TypeAlias.Source = tpub_SourceItem(a, b.h4)
+	}
+}
+
+func tpub_TypeAlias(a *tslabs, v any) *types.TypeAlias {
+	a.spend()
+	b, _ := v.(*tbox_TypeAlias)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.TypeAlias
+}
+
+type tbox_TypeAliasBody struct {
+	*types.TypeAliasBody
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_TypeAliasBody)(nil)
+
+func (b *tbox_TypeAliasBody) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	}
+	return b.TypeAliasBody.TField(name)
+}
+
+func (b *tbox_TypeAliasBody) TPublic(s any) any { return tpub_TypeAliasBody(s.(*tslabs), b) }
+
+func (b *tbox_TypeAliasBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.TypeAliasBody.Type = tv21(a, b.h1)
+	}
+}
+
+func tpub_TypeAliasBody(a *tslabs, v any) *types.TypeAliasBody {
+	a.spend()
+	b, _ := v.(*tbox_TypeAliasBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.TypeAliasBody
+}
+
+type tbox_TypeApp struct {
+	*types.TypeApp
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_TypeApp)(nil)
+
+func (b *tbox_TypeApp) TField(name string) (any, bool) {
+	switch name {
+	case "Args":
+		return b.h1, b.h1 != nil
+	}
+	return b.TypeApp.TField(name)
+}
+
+func (b *tbox_TypeApp) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Args":
+		return c.NewList(nil), true
+	}
+	return b.TypeApp.TZeroField(c, name)
+}
+
+func (b *tbox_TypeApp) TPublic(s any) any { return tpub_TypeApp(s.(*tslabs), b) }
+
+func (b *tbox_TypeApp) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.TypeApp.Args = tl17(a, b.h1)
+	}
+}
+
+func tpub_TypeApp(a *tslabs, v any) *types.TypeApp {
+	a.spend()
+	b, _ := v.(*tbox_TypeApp)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.TypeApp
+}
+
+type tbox_TypeDef struct {
+	*types.TypeDef
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_TypeDef)(nil)
+
+func (b *tbox_TypeDef) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	case "Comments":
+		return b.h2, b.h2 != nil
+	case "SourceSpan":
+		return b.h3, b.h3 != nil
+	case "Source":
+		return b.h4, b.h4 != nil
+	}
+	return b.TypeDef.TField(name)
+}
+
+func (b *tbox_TypeDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_TypeDefBody{TypeDefBody: new(types.TypeDefBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.TypeDef.TZeroField(c, name)
+}
+
+func (b *tbox_TypeDef) TPublic(s any) any { return tpub_TypeDef(s.(*tslabs), b) }
+
+func (b *tbox_TypeDef) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.TypeDef.Type = tv25(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.TypeDef.Comments = tl3(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.TypeDef.SourceSpan = tpub_TypeDefBody(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.TypeDef.Source = tpub_SourceItem(a, b.h4)
+	}
+}
+
+func tpub_TypeDef(a *tslabs, v any) *types.TypeDef {
+	a.spend()
+	b, _ := v.(*tbox_TypeDef)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.TypeDef
+}
+
+type tbox_TypeDefBody struct {
+	*types.TypeDefBody
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_TypeDefBody)(nil)
+
+func (b *tbox_TypeDefBody) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	}
+	return b.TypeDefBody.TField(name)
+}
+
+func (b *tbox_TypeDefBody) TPublic(s any) any { return tpub_TypeDefBody(s.(*tslabs), b) }
+
+func (b *tbox_TypeDefBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.TypeDefBody.Type = tv25(a, b.h1)
+	}
+}
+
+func tpub_TypeDefBody(a *tslabs, v any) *types.TypeDefBody {
+	a.spend()
+	b, _ := v.(*tbox_TypeDefBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.TypeDefBody
+}
+
+type tbox_TypeGroup struct {
+	*types.TypeGroup
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_TypeGroup)(nil)
+
+func (b *tbox_TypeGroup) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h0, true
+	}
+	return b.TypeGroup.TField(name)
+}
+
+func (b *tbox_TypeGroup) TPublic(s any) any { return tpub_TypeGroup(s.(*tslabs), b) }
+
+func (b *tbox_TypeGroup) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.TypeGroup.Type = tv21(a, b.h0)
+	}
+}
+
+func tpub_TypeGroup(a *tslabs, v any) *types.TypeGroup {
+	a.spend()
+	b, _ := v.(*tbox_TypeGroup)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.TypeGroup
+}
+
+type tbox_UnaryOp struct {
+	*types.UnaryOp
+	h1     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_UnaryOp)(nil)
+
+func (b *tbox_UnaryOp) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h1, true
+	}
+	return b.UnaryOp.TField(name)
+}
+
+func (b *tbox_UnaryOp) TPublic(s any) any { return tpub_UnaryOp(s.(*tslabs), b) }
+
+func (b *tbox_UnaryOp) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.UnaryOp.X = tv18(a, b.h1)
+	}
+}
+
+func tpub_UnaryOp(a *tslabs, v any) *types.UnaryOp {
+	a.spend()
+	b, _ := v.(*tbox_UnaryOp)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.UnaryOp
+}
+
+type tbox_VarDef struct {
+	*types.VarDef
+	h1     any
+	h2     any
+	h3     any
+	h4     any
+	h5     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_VarDef)(nil)
+
+func (b *tbox_VarDef) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	case "Value":
+		return b.h2, true
+	case "Comments":
+		return b.h3, b.h3 != nil
+	case "SourceSpan":
+		return b.h4, b.h4 != nil
+	case "Source":
+		return b.h5, b.h5 != nil
+	}
+	return b.VarDef.TField(name)
+}
+
+func (b *tbox_VarDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
+	switch name {
+	case "Comments":
+		return c.NewList(nil), true
+	case "SourceSpan":
+		return c.MadeOf(&tbox_VarDefBody{VarDefBody: new(types.VarDefBody)}), true
+	case "Source":
+		return c.MadeOf(&tbox_SourceItem{SourceItem: new(types.SourceItem)}), true
+	}
+	return b.VarDef.TZeroField(c, name)
+}
+
+func (b *tbox_VarDef) TPublic(s any) any { return tpub_VarDef(s.(*tslabs), b) }
+
+func (b *tbox_VarDef) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.VarDef.Type = tv21(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.VarDef.Value = tv18(a, b.h2)
+	}
+	if b.h3 != nil {
+		b.VarDef.Comments = tl3(a, b.h3)
+	}
+	if b.h4 != nil {
+		b.VarDef.SourceSpan = tpub_VarDefBody(a, b.h4)
+	}
+	if b.h5 != nil {
+		b.VarDef.Source = tpub_SourceItem(a, b.h5)
+	}
+}
+
+func tpub_VarDef(a *tslabs, v any) *types.VarDef {
+	a.spend()
+	b, _ := v.(*tbox_VarDef)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.VarDef
+}
+
+type tbox_VarDefBody struct {
+	*types.VarDefBody
+	h1     any
+	h2     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_VarDefBody)(nil)
+
+func (b *tbox_VarDefBody) TField(name string) (any, bool) {
+	switch name {
+	case "Type":
+		return b.h1, true
+	case "Value":
+		return b.h2, true
+	}
+	return b.VarDefBody.TField(name)
+}
+
+func (b *tbox_VarDefBody) TPublic(s any) any { return tpub_VarDefBody(s.(*tslabs), b) }
+
+func (b *tbox_VarDefBody) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h1 != nil {
+		b.VarDefBody.Type = tv21(a, b.h1)
+	}
+	if b.h2 != nil {
+		b.VarDefBody.Value = tv18(a, b.h2)
+	}
+}
+
+func tpub_VarDefBody(a *tslabs, v any) *types.VarDefBody {
+	a.spend()
+	b, _ := v.(*tbox_VarDefBody)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.VarDefBody
+}
+
+type tbox_ZeroOrMore struct {
+	*types.ZeroOrMore
+	h0     any
+	public bool
+}
+
+var _ rt.TBox = (*tbox_ZeroOrMore)(nil)
+
+func (b *tbox_ZeroOrMore) TField(name string) (any, bool) {
+	switch name {
+	case "X":
+		return b.h0, true
+	}
+	return b.ZeroOrMore.TField(name)
+}
+
+func (b *tbox_ZeroOrMore) TPublic(s any) any { return tpub_ZeroOrMore(s.(*tslabs), b) }
+
+func (b *tbox_ZeroOrMore) TFill(s any) {
+	a := s.(*tslabs)
+	if b.h0 != nil {
+		b.ZeroOrMore.X = tv19(a, b.h0)
+	}
+}
+
+func tpub_ZeroOrMore(a *tslabs, v any) *types.ZeroOrMore {
+	a.spend()
+	b, _ := v.(*tbox_ZeroOrMore)
+	if b == nil {
+		return nil
+	}
+	if !b.public {
+		b.public = true
+		a.Later(b)
+	}
+	return b.ZeroOrMore
+}
+
+func tl0(a *tslabs, v any) []string {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.ActionStmt{}
+		if n = rt.TFlat(v); n == nil {
+			return []string{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = tv26(a, c)
-	}
-	return out
-}
-
-func tl1(a *tslabs, v any) []types.Comment {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.Comment{}
-	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = tv27(a, c)
-	}
-	return out
-}
-
-func tl2(a *tslabs, v any) []types.ActionExpr {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.ActionExpr{}
-	}
-	return tl2e(a, n.Kids)
-}
-
-func tl2e(a *tslabs, kids []any) []types.ActionExpr {
-	out := rt.AllocSlice(&a.tl2Chunk, len(kids))
-	for i, c := range kids {
-		a.spend()
-		out[i] = tv18(a, c)
-	}
-	return out
-}
-
-func tl3(a *tslabs, v any) []types.AttrValue {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.AttrValue{}
-	}
-	out := rt.AllocSlice(&a.tl3Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = tv20(a, c)
-	}
-	return out
-}
-
-func tl4(a *tslabs, v any) []*types.AttrNamed {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []*types.AttrNamed{}
-	}
-	out := rt.AllocSlice(&a.tl4Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = rt.TAs[*types.AttrNamed](c)
-	}
-	return out
-}
-
-func tl5(a *tslabs, v any) []types.CharClassItem {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.CharClassItem{}
-	}
-	out := rt.AllocSlice(&a.tl5Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = tv28(a, c)
-	}
-	return out
-}
-
-func tl6(a *tslabs, v any) []string {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []string{}
-	}
-	out := rt.AllocSlice(&a.tl6Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
 		out[i] = astString(c)
@@ -1474,40 +5311,158 @@ func tl6(a *tslabs, v any) []string {
 	return out
 }
 
-func tl7(a *tslabs, v any) []*types.SourceComment {
+func tl1(a *tslabs, v any) []*types.TNode[string] {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.SourceComment{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.TNode[string]{}
+		}
 	}
-	out := rt.AllocSlice(&a.tl7Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl1e(a, n.Kids)
+}
+
+func tl1e(a *tslabs, kids []any) []*types.TNode[string] {
+	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
-		out[i] = rt.TAs[*types.SourceComment](c)
+		out[i] = (*types.TNode[string])(rt.TPubMatch(a, c))
 	}
 	return out
 }
 
-func tl8(a *tslabs, v any) []*types.TNode[string] {
+func tl2(a *tslabs, v any) []types.ActionStmt {
 	a.spend()
 	if v == nil {
 		return nil
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.TNode[string]{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.ActionStmt{}
+		}
 	}
-	return tl8e(a, n.Kids)
+	out := rt.AllocSlice(&a.tl2Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = tv26(a, c)
+	}
+	return out
 }
 
-func tl8e(a *tslabs, kids []any) []*types.TNode[string] {
-	out := rt.AllocSlice(&a.tl8Chunk, len(kids))
-	for i, c := range kids {
+func tl3(a *tslabs, v any) []types.Comment {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []types.Comment{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl3Chunk, len(n.Kids))
+	for i, c := range n.Kids {
 		a.spend()
-		out[i] = (*types.TNode[string])(rt.TPubMatch(a, c))
+		out[i] = tv27(a, c)
+	}
+	return out
+}
+
+func tl4(a *tslabs, v any) []types.ActionExpr {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []types.ActionExpr{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl4Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = tv18(a, c)
+	}
+	return out
+}
+
+func tl5(a *tslabs, v any) []types.AttrValue {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []types.AttrValue{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl5Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = tv20(a, c)
+	}
+	return out
+}
+
+func tl6(a *tslabs, v any) []*types.AttrNamed {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []*types.AttrNamed{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl6Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = tpub_AttrNamed(a, c)
+	}
+	return out
+}
+
+func tl7(a *tslabs, v any) []types.CharClassItem {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []types.CharClassItem{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl7Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = tv28(a, c)
+	}
+	return out
+}
+
+func tl8(a *tslabs, v any) []*types.SourceComment {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		if n = rt.TFlat(v); n == nil {
+			return []*types.SourceComment{}
+		}
+	}
+	out := rt.AllocSlice(&a.tl8Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = rt.TAs[*types.SourceComment](c)
 	}
 	return out
 }
@@ -1519,16 +5474,14 @@ func tl9(a *tslabs, v any) []*types.InitField {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.InitField{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.InitField{}
+		}
 	}
-	return tl9e(a, n.Kids)
-}
-
-func tl9e(a *tslabs, kids []any) []*types.InitField {
-	out := rt.AllocSlice(&a.tl9Chunk, len(kids))
-	for i, c := range kids {
+	out := rt.AllocSlice(&a.tl9Chunk, len(n.Kids))
+	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[*types.InitField](c)
+		out[i] = tpub_InitField(a, c)
 	}
 	return out
 }
@@ -1540,7 +5493,9 @@ func tl10(a *tslabs, v any) []types.Decl {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.Decl{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.Decl{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl10Chunk, len(n.Kids))
 	for i, c := range n.Kids {
@@ -1557,12 +5512,14 @@ func tl11(a *tslabs, v any) []*types.CommentGap {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.CommentGap{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.CommentGap{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl11Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[*types.CommentGap](c)
+		out[i] = tpub_CommentGap(a, c)
 	}
 	return out
 }
@@ -1574,7 +5531,9 @@ func tl12(a *tslabs, v any) []*types.Ident {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Ident{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Ident{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl12Chunk, len(n.Kids))
 	for i, c := range n.Kids {
@@ -1591,7 +5550,9 @@ func tl13(a *tslabs, v any) []types.OpsOperator {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.OpsOperator{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.OpsOperator{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl13Chunk, len(n.Kids))
 	for i, c := range n.Kids {
@@ -1608,14 +5569,12 @@ func tl14(a *tslabs, v any) []types.OperatorsStmt {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.OperatorsStmt{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.OperatorsStmt{}
+		}
 	}
-	return tl14e(a, n.Kids)
-}
-
-func tl14e(a *tslabs, kids []any) []types.OperatorsStmt {
-	out := rt.AllocSlice(&a.tl14Chunk, len(kids))
-	for i, c := range kids {
+	out := rt.AllocSlice(&a.tl14Chunk, len(n.Kids))
+	for i, c := range n.Kids {
 		a.spend()
 		out[i] = tv31(a, c)
 	}
@@ -1629,12 +5588,14 @@ func tl15(a *tslabs, v any) []*types.Attr {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Attr{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Attr{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl15Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[*types.Attr](c)
+		out[i] = tpub_Attr(a, c)
 	}
 	return out
 }
@@ -1646,7 +5607,9 @@ func tl16(a *tslabs, v any) []types.FieldSpec {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.FieldSpec{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.FieldSpec{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl16Chunk, len(n.Kids))
 	for i, c := range n.Kids {
@@ -1663,7 +5626,9 @@ func tl17(a *tslabs, v any) []types.Type {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.Type{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.Type{}
+		}
 	}
 	out := rt.AllocSlice(&a.tl17Chunk, len(n.Kids))
 	for i, c := range n.Kids {
@@ -1837,28 +5802,28 @@ func tv17(a *tslabs, v any) *types.VarRef {
 
 func tv18(a *tslabs, v any) types.ActionExpr {
 	switch x := v.(type) {
-	case *types.BinaryOp:
-		return x
-	case *types.UnaryOp:
-		return x
-	case *types.FieldAccess:
-		return x
-	case *types.CaptureAccess:
-		return x
-	case *types.Cast:
-		return x
-	case *types.Call:
-		return x
-	case *types.Constructor:
-		return x
-	case *types.ListConstructor:
-		return x
-	case *types.ActionTuple:
-		return x
-	case *types.ActionGroup:
-		return x
-	case *types.Lambda:
-		return x
+	case *tbox_BinaryOp:
+		return tpub_BinaryOp(a, x)
+	case *tbox_UnaryOp:
+		return tpub_UnaryOp(a, x)
+	case *tbox_FieldAccess:
+		return tpub_FieldAccess(a, x)
+	case *tbox_CaptureAccess:
+		return tpub_CaptureAccess(a, x)
+	case *tbox_Cast:
+		return tpub_Cast(a, x)
+	case *tbox_Call:
+		return tpub_Call(a, x)
+	case *tbox_Constructor:
+		return tpub_Constructor(a, x)
+	case *tbox_ListConstructor:
+		return tpub_ListConstructor(a, x)
+	case *tbox_ActionTuple:
+		return tpub_ActionTuple(a, x)
+	case *tbox_ActionGroup:
+		return tpub_ActionGroup(a, x)
+	case *tbox_Lambda:
+		return tpub_Lambda(a, x)
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[13]:
@@ -1886,46 +5851,46 @@ func tv19(a *tslabs, v any) types.RuleExpr {
 		return x
 	case *types.LevelCall:
 		return x
-	case *types.RuleGroup:
-		return x
-	case *types.InlineAction:
-		return x
-	case *types.Sequence:
-		return x
-	case *types.Choice:
-		return x
-	case *types.Discard:
-		return x
-	case *types.Lookahead:
-		return x
-	case *types.CharClass:
-		return x
-	case *types.Optional:
-		return x
-	case *types.ZeroOrMore:
-		return x
-	case *types.OneOrMore:
-		return x
-	case *types.Repeat:
-		return x
-	case *types.Capture:
-		return x
-	case *types.Predicate:
-		return x
-	case *types.Atomic:
-		return x
-	case *types.Stream:
-		return x
-	case *types.MissingPragma:
-		return x
-	case *types.IgnoreCase:
-		return x
-	case *types.Recover:
-		return x
-	case *types.Attributed:
-		return x
-	case *types.OperatorsRule:
-		return x
+	case *tbox_RuleGroup:
+		return tpub_RuleGroup(a, x)
+	case *tbox_InlineAction:
+		return tpub_InlineAction(a, x)
+	case *tbox_Sequence:
+		return tpub_Sequence(a, x)
+	case *tbox_Choice:
+		return tpub_Choice(a, x)
+	case *tbox_Discard:
+		return tpub_Discard(a, x)
+	case *tbox_Lookahead:
+		return tpub_Lookahead(a, x)
+	case *tbox_CharClass:
+		return tpub_CharClass(a, x)
+	case *tbox_Optional:
+		return tpub_Optional(a, x)
+	case *tbox_ZeroOrMore:
+		return tpub_ZeroOrMore(a, x)
+	case *tbox_OneOrMore:
+		return tpub_OneOrMore(a, x)
+	case *tbox_Repeat:
+		return tpub_Repeat(a, x)
+	case *tbox_Capture:
+		return tpub_Capture(a, x)
+	case *tbox_Predicate:
+		return tpub_Predicate(a, x)
+	case *tbox_Atomic:
+		return tpub_Atomic(a, x)
+	case *tbox_Stream:
+		return tpub_Stream(a, x)
+	case *tbox_MissingPragma:
+		return tpub_MissingPragma(a, x)
+	case *tbox_IgnoreCase:
+		return tpub_IgnoreCase(a, x)
+	case *tbox_Recover:
+		return tpub_Recover(a, x)
+	case *tbox_Attributed:
+		return tpub_Attributed(a, x)
+	case *tbox_OperatorsRule:
+		return tpub_OperatorsRule(a, x)
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[16]:
@@ -1957,46 +5922,46 @@ func tv20(a *tslabs, v any) types.AttrValue {
 		return x
 	case *types.LevelCall:
 		return x
-	case *types.RuleGroup:
-		return x
-	case *types.InlineAction:
-		return x
-	case *types.Sequence:
-		return x
-	case *types.Choice:
-		return x
-	case *types.Discard:
-		return x
-	case *types.Lookahead:
-		return x
-	case *types.CharClass:
-		return x
-	case *types.Optional:
-		return x
-	case *types.ZeroOrMore:
-		return x
-	case *types.OneOrMore:
-		return x
-	case *types.Repeat:
-		return x
-	case *types.Capture:
-		return x
-	case *types.Predicate:
-		return x
-	case *types.Atomic:
-		return x
-	case *types.Stream:
-		return x
-	case *types.MissingPragma:
-		return x
-	case *types.IgnoreCase:
-		return x
-	case *types.Recover:
-		return x
-	case *types.Attributed:
-		return x
-	case *types.OperatorsRule:
-		return x
+	case *tbox_RuleGroup:
+		return tpub_RuleGroup(a, x)
+	case *tbox_InlineAction:
+		return tpub_InlineAction(a, x)
+	case *tbox_Sequence:
+		return tpub_Sequence(a, x)
+	case *tbox_Choice:
+		return tpub_Choice(a, x)
+	case *tbox_Discard:
+		return tpub_Discard(a, x)
+	case *tbox_Lookahead:
+		return tpub_Lookahead(a, x)
+	case *tbox_CharClass:
+		return tpub_CharClass(a, x)
+	case *tbox_Optional:
+		return tpub_Optional(a, x)
+	case *tbox_ZeroOrMore:
+		return tpub_ZeroOrMore(a, x)
+	case *tbox_OneOrMore:
+		return tpub_OneOrMore(a, x)
+	case *tbox_Repeat:
+		return tpub_Repeat(a, x)
+	case *tbox_Capture:
+		return tpub_Capture(a, x)
+	case *tbox_Predicate:
+		return tpub_Predicate(a, x)
+	case *tbox_Atomic:
+		return tpub_Atomic(a, x)
+	case *tbox_Stream:
+		return tpub_Stream(a, x)
+	case *tbox_MissingPragma:
+		return tpub_MissingPragma(a, x)
+	case *tbox_IgnoreCase:
+		return tpub_IgnoreCase(a, x)
+	case *tbox_Recover:
+		return tpub_Recover(a, x)
+	case *tbox_Attributed:
+		return tpub_Attributed(a, x)
+	case *tbox_OperatorsRule:
+		return tpub_OperatorsRule(a, x)
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[13]:
@@ -2034,22 +5999,22 @@ func tv21(a *tslabs, v any) types.Type {
 	switch x := v.(type) {
 	case *types.TypeRef:
 		return x
-	case *types.TypeApp:
-		return x
-	case *types.TypeGroup:
-		return x
-	case *types.TupleType:
-		return x
-	case *types.StructType:
-		return x
-	case *types.OptionalType:
-		return x
-	case *types.ListType:
-		return x
-	case *types.JoinType:
-		return x
-	case *types.MeetType:
-		return x
+	case *tbox_TypeApp:
+		return tpub_TypeApp(a, x)
+	case *tbox_TypeGroup:
+		return tpub_TypeGroup(a, x)
+	case *tbox_TupleType:
+		return tpub_TupleType(a, x)
+	case *tbox_StructType:
+		return tpub_StructType(a, x)
+	case *tbox_OptionalType:
+		return tpub_OptionalType(a, x)
+	case *tbox_ListType:
+		return tpub_ListType(a, x)
+	case *tbox_JoinType:
+		return tpub_JoinType(a, x)
+	case *tbox_MeetType:
+		return tpub_MeetType(a, x)
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[4]:
@@ -2061,38 +6026,38 @@ func tv21(a *tslabs, v any) types.Type {
 
 func tv22(a *tslabs, v any) types.PkgDecl {
 	switch x := v.(type) {
-	case *types.Pkg:
-		return x
+	case *tbox_Pkg:
+		return tpub_Pkg(a, x)
 	}
 	return rt.TAs[types.PkgDecl](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 func tv23(a *tslabs, v any) types.Action {
 	switch x := v.(type) {
-	case *types.BinaryOp:
-		return x
-	case *types.UnaryOp:
-		return x
-	case *types.FieldAccess:
-		return x
-	case *types.CaptureAccess:
-		return x
-	case *types.Cast:
-		return x
-	case *types.Call:
-		return x
-	case *types.Constructor:
-		return x
-	case *types.ListConstructor:
-		return x
-	case *types.ActionTuple:
-		return x
-	case *types.ActionGroup:
-		return x
-	case *types.Lambda:
-		return x
-	case *types.ActionBlock:
-		return x
+	case *tbox_BinaryOp:
+		return tpub_BinaryOp(a, x)
+	case *tbox_UnaryOp:
+		return tpub_UnaryOp(a, x)
+	case *tbox_FieldAccess:
+		return tpub_FieldAccess(a, x)
+	case *tbox_CaptureAccess:
+		return tpub_CaptureAccess(a, x)
+	case *tbox_Cast:
+		return tpub_Cast(a, x)
+	case *tbox_Call:
+		return tpub_Call(a, x)
+	case *tbox_Constructor:
+		return tpub_Constructor(a, x)
+	case *tbox_ListConstructor:
+		return tpub_ListConstructor(a, x)
+	case *tbox_ActionTuple:
+		return tpub_ActionTuple(a, x)
+	case *tbox_ActionGroup:
+		return tpub_ActionGroup(a, x)
+	case *tbox_Lambda:
+		return tpub_Lambda(a, x)
+	case *tbox_ActionBlock:
+		return tpub_ActionBlock(a, x)
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[13]:
@@ -2118,68 +6083,68 @@ func tv23(a *tslabs, v any) types.Action {
 
 func tv24(a *tslabs, v any) types.SourceSpan {
 	switch x := v.(type) {
-	case *types.PkgBody:
-		return x
-	case *types.TypeDefBody:
-		return x
-	case *types.TypeAliasBody:
-		return x
-	case *types.VarDefBody:
-		return x
-	case *types.RuleDefBody:
-		return x
-	case *types.FieldBody:
-		return x
-	case *types.OperatorsSkipBody:
-		return x
-	case *types.OperatorsOperandBody:
-		return x
-	case *types.OperatorsLevelBody:
-		return x
-	case *types.OperatorsOperatorBody:
-		return x
-	case *types.InitFieldBody:
-		return x
+	case *tbox_PkgBody:
+		return tpub_PkgBody(a, x)
+	case *tbox_TypeDefBody:
+		return tpub_TypeDefBody(a, x)
+	case *tbox_TypeAliasBody:
+		return tpub_TypeAliasBody(a, x)
+	case *tbox_VarDefBody:
+		return tpub_VarDefBody(a, x)
+	case *tbox_RuleDefBody:
+		return tpub_RuleDefBody(a, x)
+	case *tbox_FieldBody:
+		return tpub_FieldBody(a, x)
+	case *tbox_OperatorsSkipBody:
+		return tpub_OperatorsSkipBody(a, x)
+	case *tbox_OperatorsOperandBody:
+		return tpub_OperatorsOperandBody(a, x)
+	case *tbox_OperatorsLevelBody:
+		return tpub_OperatorsLevelBody(a, x)
+	case *tbox_OperatorsOperatorBody:
+		return tpub_OperatorsOperatorBody(a, x)
+	case *tbox_InitFieldBody:
+		return tpub_InitFieldBody(a, x)
 	}
 	return rt.TAs[types.SourceSpan](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 func tv25(a *tslabs, v any) types.DefinedType {
 	switch x := v.(type) {
-	case *types.StructType:
-		return x
-	case *types.TypeApp:
-		return x
+	case *tbox_StructType:
+		return tpub_StructType(a, x)
+	case *tbox_TypeApp:
+		return tpub_TypeApp(a, x)
 	}
 	return rt.TAs[types.DefinedType](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 func tv26(a *tslabs, v any) types.ActionStmt {
 	switch x := v.(type) {
-	case *types.ActionBind:
-		return x
-	case *types.BinaryOp:
-		return x
-	case *types.UnaryOp:
-		return x
-	case *types.FieldAccess:
-		return x
-	case *types.CaptureAccess:
-		return x
-	case *types.Cast:
-		return x
-	case *types.Call:
-		return x
-	case *types.Constructor:
-		return x
-	case *types.ListConstructor:
-		return x
-	case *types.ActionTuple:
-		return x
-	case *types.ActionGroup:
-		return x
-	case *types.Lambda:
-		return x
+	case *tbox_ActionBind:
+		return tpub_ActionBind(a, x)
+	case *tbox_BinaryOp:
+		return tpub_BinaryOp(a, x)
+	case *tbox_UnaryOp:
+		return tpub_UnaryOp(a, x)
+	case *tbox_FieldAccess:
+		return tpub_FieldAccess(a, x)
+	case *tbox_CaptureAccess:
+		return tpub_CaptureAccess(a, x)
+	case *tbox_Cast:
+		return tpub_Cast(a, x)
+	case *tbox_Call:
+		return tpub_Call(a, x)
+	case *tbox_Constructor:
+		return tpub_Constructor(a, x)
+	case *tbox_ListConstructor:
+		return tpub_ListConstructor(a, x)
+	case *tbox_ActionTuple:
+		return tpub_ActionTuple(a, x)
+	case *tbox_ActionGroup:
+		return tpub_ActionGroup(a, x)
+	case *tbox_Lambda:
+		return tpub_Lambda(a, x)
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[13]:
@@ -2203,8 +6168,8 @@ func tv26(a *tslabs, v any) types.ActionStmt {
 
 func tv27(a *tslabs, v any) types.Comment {
 	switch x := v.(type) {
-	case *types.CommentGroup:
-		return x
+	case *tbox_CommentGroup:
+		return tpub_CommentGroup(a, x)
 	case *types.InlineComment:
 		return x
 	}
@@ -2226,46 +6191,46 @@ func tv28(a *tslabs, v any) types.CharClassItem {
 
 func tv29(a *tslabs, v any) types.Decl {
 	switch x := v.(type) {
-	case *types.TypeDef:
-		return x
-	case *types.TypeAlias:
-		return x
-	case *types.VarDef:
-		return x
-	case *types.RuleDef:
-		return x
+	case *tbox_TypeDef:
+		return tpub_TypeDef(a, x)
+	case *tbox_TypeAlias:
+		return tpub_TypeAlias(a, x)
+	case *tbox_VarDef:
+		return tpub_VarDef(a, x)
+	case *tbox_RuleDef:
+		return tpub_RuleDef(a, x)
 	}
 	return rt.TAs[types.Decl](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 func tv30(a *tslabs, v any) types.OpsOperator {
 	switch x := v.(type) {
-	case *types.Prefix:
-		return x
-	case *types.Postfix:
-		return x
-	case *types.Infix:
-		return x
+	case *tbox_Prefix:
+		return tpub_Prefix(a, x)
+	case *tbox_Postfix:
+		return tpub_Postfix(a, x)
+	case *tbox_Infix:
+		return tpub_Infix(a, x)
 	}
 	return rt.TAs[types.OpsOperator](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 func tv31(a *tslabs, v any) types.OperatorsStmt {
 	switch x := v.(type) {
-	case *types.OperatorsSkip:
-		return x
-	case *types.OperatorsOperand:
-		return x
-	case *types.OperatorsLevel:
-		return x
+	case *tbox_OperatorsSkip:
+		return tpub_OperatorsSkip(a, x)
+	case *tbox_OperatorsOperand:
+		return tpub_OperatorsOperand(a, x)
+	case *tbox_OperatorsLevel:
+		return tpub_OperatorsLevel(a, x)
 	}
 	return rt.TAs[types.OperatorsStmt](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 func tv32(a *tslabs, v any) types.FieldSpec {
 	switch x := v.(type) {
-	case *types.Field:
-		return x
+	case *tbox_Field:
+		return tpub_Field(a, x)
 	}
 	return rt.TAs[types.FieldSpec](rt.TPubIn(types.SXIRHooks, a, v))
 }
@@ -2274,108 +6239,188 @@ func trOne(v any) sxirinput.Span {
 	if n, _ := v.(*rt.TSeq); n != nil {
 		return n.Span
 	}
+	if n, _ := v.(*rt.TRun); n != nil {
+		return n.Span
+	}
 	return sxirinput.Span{}
 }
 
 type tslabs struct {
+	rt.TConversion
 	control                *rt.BudgetControl
 	result                 bool
 	steps                  uint64
 	tActionBind            rt.Chunk[types.ActionBind]
+	bActionBind            rt.Chunk[tbox_ActionBind]
 	tActionBlock           rt.Chunk[types.ActionBlock]
+	bActionBlock           rt.Chunk[tbox_ActionBlock]
 	tActionGroup           rt.Chunk[types.ActionGroup]
+	bActionGroup           rt.Chunk[tbox_ActionGroup]
 	tActionTuple           rt.Chunk[types.ActionTuple]
+	bActionTuple           rt.Chunk[tbox_ActionTuple]
 	tAtomic                rt.Chunk[types.Atomic]
+	bAtomic                rt.Chunk[tbox_Atomic]
 	tAttr                  rt.Chunk[types.Attr]
+	bAttr                  rt.Chunk[tbox_Attr]
 	tAttrArgs              rt.Chunk[types.AttrArgs]
+	bAttrArgs              rt.Chunk[tbox_AttrArgs]
 	tAttrNamed             rt.Chunk[types.AttrNamed]
+	bAttrNamed             rt.Chunk[tbox_AttrNamed]
 	tAttrSlot              rt.Chunk[types.AttrSlot]
+	bAttrSlot              rt.Chunk[tbox_AttrSlot]
 	tAttributed            rt.Chunk[types.Attributed]
+	bAttributed            rt.Chunk[tbox_Attributed]
 	tBinaryOp              rt.Chunk[types.BinaryOp]
+	bBinaryOp              rt.Chunk[tbox_BinaryOp]
 	tCall                  rt.Chunk[types.Call]
+	bCall                  rt.Chunk[tbox_Call]
 	tCapture               rt.Chunk[types.Capture]
+	bCapture               rt.Chunk[tbox_Capture]
 	tCaptureAccess         rt.Chunk[types.CaptureAccess]
+	bCaptureAccess         rt.Chunk[tbox_CaptureAccess]
 	tCast                  rt.Chunk[types.Cast]
+	bCast                  rt.Chunk[tbox_Cast]
 	tCharClass             rt.Chunk[types.CharClass]
+	bCharClass             rt.Chunk[tbox_CharClass]
 	tCharRng               rt.Chunk[types.CharRng]
 	tChoice                rt.Chunk[types.Choice]
+	bChoice                rt.Chunk[tbox_Choice]
 	tCommentGap            rt.Chunk[types.CommentGap]
+	bCommentGap            rt.Chunk[tbox_CommentGap]
 	tCommentGroup          rt.Chunk[types.CommentGroup]
+	bCommentGroup          rt.Chunk[tbox_CommentGroup]
 	tConstructor           rt.Chunk[types.Constructor]
+	bConstructor           rt.Chunk[tbox_Constructor]
 	tDiscard               rt.Chunk[types.Discard]
+	bDiscard               rt.Chunk[tbox_Discard]
 	tField                 rt.Chunk[types.Field]
+	bField                 rt.Chunk[tbox_Field]
 	tFieldAccess           rt.Chunk[types.FieldAccess]
+	bFieldAccess           rt.Chunk[tbox_FieldAccess]
 	tFieldBody             rt.Chunk[types.FieldBody]
+	bFieldBody             rt.Chunk[tbox_FieldBody]
 	tFile                  rt.Chunk[types.File]
+	bFile                  rt.Chunk[tbox_File]
 	tGapFlag               rt.Chunk[types.GapFlag]
 	tIgnoreCase            rt.Chunk[types.IgnoreCase]
+	bIgnoreCase            rt.Chunk[tbox_IgnoreCase]
 	tInfix                 rt.Chunk[types.Infix]
+	bInfix                 rt.Chunk[tbox_Infix]
 	tInitField             rt.Chunk[types.InitField]
+	bInitField             rt.Chunk[tbox_InitField]
 	tInitFieldBody         rt.Chunk[types.InitFieldBody]
+	bInitFieldBody         rt.Chunk[tbox_InitFieldBody]
 	tInlineAction          rt.Chunk[types.InlineAction]
+	bInlineAction          rt.Chunk[tbox_InlineAction]
 	tInlineComment         rt.Chunk[types.InlineComment]
 	tJoinType              rt.Chunk[types.JoinType]
+	bJoinType              rt.Chunk[tbox_JoinType]
 	tLambda                rt.Chunk[types.Lambda]
+	bLambda                rt.Chunk[tbox_Lambda]
 	tLevelCall             rt.Chunk[types.LevelCall]
 	tListConstructor       rt.Chunk[types.ListConstructor]
+	bListConstructor       rt.Chunk[tbox_ListConstructor]
 	tListType              rt.Chunk[types.ListType]
+	bListType              rt.Chunk[tbox_ListType]
 	tLookahead             rt.Chunk[types.Lookahead]
+	bLookahead             rt.Chunk[tbox_Lookahead]
 	tMeetType              rt.Chunk[types.MeetType]
+	bMeetType              rt.Chunk[tbox_MeetType]
 	tMissingPragma         rt.Chunk[types.MissingPragma]
+	bMissingPragma         rt.Chunk[tbox_MissingPragma]
 	tOneOrMore             rt.Chunk[types.OneOrMore]
+	bOneOrMore             rt.Chunk[tbox_OneOrMore]
 	tOperatorsLevel        rt.Chunk[types.OperatorsLevel]
+	bOperatorsLevel        rt.Chunk[tbox_OperatorsLevel]
 	tOperatorsLevelBody    rt.Chunk[types.OperatorsLevelBody]
+	bOperatorsLevelBody    rt.Chunk[tbox_OperatorsLevelBody]
 	tOperatorsOperand      rt.Chunk[types.OperatorsOperand]
+	bOperatorsOperand      rt.Chunk[tbox_OperatorsOperand]
 	tOperatorsOperandBody  rt.Chunk[types.OperatorsOperandBody]
+	bOperatorsOperandBody  rt.Chunk[tbox_OperatorsOperandBody]
 	tOperatorsOperatorBody rt.Chunk[types.OperatorsOperatorBody]
+	bOperatorsOperatorBody rt.Chunk[tbox_OperatorsOperatorBody]
 	tOperatorsRule         rt.Chunk[types.OperatorsRule]
+	bOperatorsRule         rt.Chunk[tbox_OperatorsRule]
 	tOperatorsSkip         rt.Chunk[types.OperatorsSkip]
+	bOperatorsSkip         rt.Chunk[tbox_OperatorsSkip]
 	tOperatorsSkipBody     rt.Chunk[types.OperatorsSkipBody]
+	bOperatorsSkipBody     rt.Chunk[tbox_OperatorsSkipBody]
 	tOptional              rt.Chunk[types.Optional]
+	bOptional              rt.Chunk[tbox_Optional]
 	tOptionalType          rt.Chunk[types.OptionalType]
+	bOptionalType          rt.Chunk[tbox_OptionalType]
 	tPkg                   rt.Chunk[types.Pkg]
+	bPkg                   rt.Chunk[tbox_Pkg]
 	tPkgBody               rt.Chunk[types.PkgBody]
+	bPkgBody               rt.Chunk[tbox_PkgBody]
 	tPostfix               rt.Chunk[types.Postfix]
+	bPostfix               rt.Chunk[tbox_Postfix]
 	tPredicate             rt.Chunk[types.Predicate]
+	bPredicate             rt.Chunk[tbox_Predicate]
 	tPrefix                rt.Chunk[types.Prefix]
+	bPrefix                rt.Chunk[tbox_Prefix]
 	tRecover               rt.Chunk[types.Recover]
+	bRecover               rt.Chunk[tbox_Recover]
 	tRepeat                rt.Chunk[types.Repeat]
+	bRepeat                rt.Chunk[tbox_Repeat]
 	tRepeatBounds          rt.Chunk[types.RepeatBounds]
 	tRuleDef               rt.Chunk[types.RuleDef]
+	bRuleDef               rt.Chunk[tbox_RuleDef]
 	tRuleDefBody           rt.Chunk[types.RuleDefBody]
+	bRuleDefBody           rt.Chunk[tbox_RuleDefBody]
 	tRuleGroup             rt.Chunk[types.RuleGroup]
+	bRuleGroup             rt.Chunk[tbox_RuleGroup]
 	tRuleRef               rt.Chunk[types.RuleRef]
 	tSequence              rt.Chunk[types.Sequence]
+	bSequence              rt.Chunk[tbox_Sequence]
 	tSourceBoundary        rt.Chunk[types.SourceBoundary]
+	bSourceBoundary        rt.Chunk[tbox_SourceBoundary]
 	tSourceComment         rt.Chunk[types.SourceComment]
 	tSourceItem            rt.Chunk[types.SourceItem]
+	bSourceItem            rt.Chunk[tbox_SourceItem]
 	tSourceLead            rt.Chunk[types.SourceLead]
+	bSourceLead            rt.Chunk[tbox_SourceLead]
 	tSourceMetadata        rt.Chunk[types.SourceMetadata]
+	bSourceMetadata        rt.Chunk[tbox_SourceMetadata]
 	tStream                rt.Chunk[types.Stream]
+	bStream                rt.Chunk[tbox_Stream]
 	tStructType            rt.Chunk[types.StructType]
+	bStructType            rt.Chunk[tbox_StructType]
 	tTupleType             rt.Chunk[types.TupleType]
+	bTupleType             rt.Chunk[tbox_TupleType]
 	tTypeAlias             rt.Chunk[types.TypeAlias]
+	bTypeAlias             rt.Chunk[tbox_TypeAlias]
 	tTypeAliasBody         rt.Chunk[types.TypeAliasBody]
+	bTypeAliasBody         rt.Chunk[tbox_TypeAliasBody]
 	tTypeApp               rt.Chunk[types.TypeApp]
+	bTypeApp               rt.Chunk[tbox_TypeApp]
 	tTypeDef               rt.Chunk[types.TypeDef]
+	bTypeDef               rt.Chunk[tbox_TypeDef]
 	tTypeDefBody           rt.Chunk[types.TypeDefBody]
+	bTypeDefBody           rt.Chunk[tbox_TypeDefBody]
 	tTypeGroup             rt.Chunk[types.TypeGroup]
+	bTypeGroup             rt.Chunk[tbox_TypeGroup]
 	tTypeRef               rt.Chunk[types.TypeRef]
 	tUnaryOp               rt.Chunk[types.UnaryOp]
+	bUnaryOp               rt.Chunk[tbox_UnaryOp]
 	tVarDef                rt.Chunk[types.VarDef]
+	bVarDef                rt.Chunk[tbox_VarDef]
 	tVarDefBody            rt.Chunk[types.VarDefBody]
+	bVarDefBody            rt.Chunk[tbox_VarDefBody]
 	tZeroOrMore            rt.Chunk[types.ZeroOrMore]
+	bZeroOrMore            rt.Chunk[tbox_ZeroOrMore]
 	pubMatch               rt.Chunk[rt.TNode[string]]
 	pubMatchV              rt.Chunk[rt.TValue[string]]
-	tl0Chunk               rt.Chunk[types.ActionStmt]
-	tl1Chunk               rt.Chunk[types.Comment]
-	tl2Chunk               rt.Chunk[types.ActionExpr]
-	tl3Chunk               rt.Chunk[types.AttrValue]
-	tl4Chunk               rt.Chunk[*types.AttrNamed]
-	tl5Chunk               rt.Chunk[types.CharClassItem]
-	tl6Chunk               rt.Chunk[string]
-	tl7Chunk               rt.Chunk[*types.SourceComment]
-	tl8Chunk               rt.Chunk[*types.TNode[string]]
+	tl0Chunk               rt.Chunk[string]
+	tl1Chunk               rt.Chunk[*types.TNode[string]]
+	tl2Chunk               rt.Chunk[types.ActionStmt]
+	tl3Chunk               rt.Chunk[types.Comment]
+	tl4Chunk               rt.Chunk[types.ActionExpr]
+	tl5Chunk               rt.Chunk[types.AttrValue]
+	tl6Chunk               rt.Chunk[*types.AttrNamed]
+	tl7Chunk               rt.Chunk[types.CharClassItem]
+	tl8Chunk               rt.Chunk[*types.SourceComment]
 	tl9Chunk               rt.Chunk[*types.InitField]
 	tl10Chunk              rt.Chunk[types.Decl]
 	tl11Chunk              rt.Chunk[*types.CommentGap]
@@ -2416,7 +6461,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tActionBind.MemoryBytes() + a.tActionBlock.MemoryBytes() + a.tActionGroup.MemoryBytes() + a.tActionTuple.MemoryBytes() + a.tAtomic.MemoryBytes() + a.tAttr.MemoryBytes() + a.tAttrArgs.MemoryBytes() + a.tAttrNamed.MemoryBytes() + a.tAttrSlot.MemoryBytes() + a.tAttributed.MemoryBytes() + a.tBinaryOp.MemoryBytes() + a.tCall.MemoryBytes() + a.tCapture.MemoryBytes() + a.tCaptureAccess.MemoryBytes() + a.tCast.MemoryBytes() + a.tCharClass.MemoryBytes() + a.tCharRng.MemoryBytes() + a.tChoice.MemoryBytes() + a.tCommentGap.MemoryBytes() + a.tCommentGroup.MemoryBytes() + a.tConstructor.MemoryBytes() + a.tDiscard.MemoryBytes() + a.tField.MemoryBytes() + a.tFieldAccess.MemoryBytes() + a.tFieldBody.MemoryBytes() + a.tFile.MemoryBytes() + a.tGapFlag.MemoryBytes() + a.tIgnoreCase.MemoryBytes() + a.tInfix.MemoryBytes() + a.tInitField.MemoryBytes() + a.tInitFieldBody.MemoryBytes() + a.tInlineAction.MemoryBytes() + a.tInlineComment.MemoryBytes() + a.tJoinType.MemoryBytes() + a.tLambda.MemoryBytes() + a.tLevelCall.MemoryBytes() + a.tListConstructor.MemoryBytes() + a.tListType.MemoryBytes() + a.tLookahead.MemoryBytes() + a.tMeetType.MemoryBytes() + a.tMissingPragma.MemoryBytes() + a.tOneOrMore.MemoryBytes() + a.tOperatorsLevel.MemoryBytes() + a.tOperatorsLevelBody.MemoryBytes() + a.tOperatorsOperand.MemoryBytes() + a.tOperatorsOperandBody.MemoryBytes() + a.tOperatorsOperatorBody.MemoryBytes() + a.tOperatorsRule.MemoryBytes() + a.tOperatorsSkip.MemoryBytes() + a.tOperatorsSkipBody.MemoryBytes() + a.tOptional.MemoryBytes() + a.tOptionalType.MemoryBytes() + a.tPkg.MemoryBytes() + a.tPkgBody.MemoryBytes() + a.tPostfix.MemoryBytes() + a.tPredicate.MemoryBytes() + a.tPrefix.MemoryBytes() + a.tRecover.MemoryBytes() + a.tRepeat.MemoryBytes() + a.tRepeatBounds.MemoryBytes() + a.tRuleDef.MemoryBytes() + a.tRuleDefBody.MemoryBytes() + a.tRuleGroup.MemoryBytes() + a.tRuleRef.MemoryBytes() + a.tSequence.MemoryBytes() + a.tSourceBoundary.MemoryBytes() + a.tSourceComment.MemoryBytes() + a.tSourceItem.MemoryBytes() + a.tSourceLead.MemoryBytes() + a.tSourceMetadata.MemoryBytes() + a.tStream.MemoryBytes() + a.tStructType.MemoryBytes() + a.tTupleType.MemoryBytes() + a.tTypeAlias.MemoryBytes() + a.tTypeAliasBody.MemoryBytes() + a.tTypeApp.MemoryBytes() + a.tTypeDef.MemoryBytes() + a.tTypeDefBody.MemoryBytes() + a.tTypeGroup.MemoryBytes() + a.tTypeRef.MemoryBytes() + a.tUnaryOp.MemoryBytes() + a.tVarDef.MemoryBytes() + a.tVarDefBody.MemoryBytes() + a.tZeroOrMore.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.tl3Chunk.MemoryBytes() + a.tl4Chunk.MemoryBytes() + a.tl5Chunk.MemoryBytes() + a.tl6Chunk.MemoryBytes() + a.tl7Chunk.MemoryBytes() + a.tl8Chunk.MemoryBytes() + a.tl9Chunk.MemoryBytes() + a.tl10Chunk.MemoryBytes() + a.tl11Chunk.MemoryBytes() + a.tl12Chunk.MemoryBytes() + a.tl13Chunk.MemoryBytes() + a.tl14Chunk.MemoryBytes() + a.tl15Chunk.MemoryBytes() + a.tl16Chunk.MemoryBytes() + a.tl17Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.TConversion.MemoryBytes() + a.tActionBind.MemoryBytes() + a.bActionBind.MemoryBytes() + a.tActionBlock.MemoryBytes() + a.bActionBlock.MemoryBytes() + a.tActionGroup.MemoryBytes() + a.bActionGroup.MemoryBytes() + a.tActionTuple.MemoryBytes() + a.bActionTuple.MemoryBytes() + a.tAtomic.MemoryBytes() + a.bAtomic.MemoryBytes() + a.tAttr.MemoryBytes() + a.bAttr.MemoryBytes() + a.tAttrArgs.MemoryBytes() + a.bAttrArgs.MemoryBytes() + a.tAttrNamed.MemoryBytes() + a.bAttrNamed.MemoryBytes() + a.tAttrSlot.MemoryBytes() + a.bAttrSlot.MemoryBytes() + a.tAttributed.MemoryBytes() + a.bAttributed.MemoryBytes() + a.tBinaryOp.MemoryBytes() + a.bBinaryOp.MemoryBytes() + a.tCall.MemoryBytes() + a.bCall.MemoryBytes() + a.tCapture.MemoryBytes() + a.bCapture.MemoryBytes() + a.tCaptureAccess.MemoryBytes() + a.bCaptureAccess.MemoryBytes() + a.tCast.MemoryBytes() + a.bCast.MemoryBytes() + a.tCharClass.MemoryBytes() + a.bCharClass.MemoryBytes() + a.tCharRng.MemoryBytes() + a.tChoice.MemoryBytes() + a.bChoice.MemoryBytes() + a.tCommentGap.MemoryBytes() + a.bCommentGap.MemoryBytes() + a.tCommentGroup.MemoryBytes() + a.bCommentGroup.MemoryBytes() + a.tConstructor.MemoryBytes() + a.bConstructor.MemoryBytes() + a.tDiscard.MemoryBytes() + a.bDiscard.MemoryBytes() + a.tField.MemoryBytes() + a.bField.MemoryBytes() + a.tFieldAccess.MemoryBytes() + a.bFieldAccess.MemoryBytes() + a.tFieldBody.MemoryBytes() + a.bFieldBody.MemoryBytes() + a.tFile.MemoryBytes() + a.bFile.MemoryBytes() + a.tGapFlag.MemoryBytes() + a.tIgnoreCase.MemoryBytes() + a.bIgnoreCase.MemoryBytes() + a.tInfix.MemoryBytes() + a.bInfix.MemoryBytes() + a.tInitField.MemoryBytes() + a.bInitField.MemoryBytes() + a.tInitFieldBody.MemoryBytes() + a.bInitFieldBody.MemoryBytes() + a.tInlineAction.MemoryBytes() + a.bInlineAction.MemoryBytes() + a.tInlineComment.MemoryBytes() + a.tJoinType.MemoryBytes() + a.bJoinType.MemoryBytes() + a.tLambda.MemoryBytes() + a.bLambda.MemoryBytes() + a.tLevelCall.MemoryBytes() + a.tListConstructor.MemoryBytes() + a.bListConstructor.MemoryBytes() + a.tListType.MemoryBytes() + a.bListType.MemoryBytes() + a.tLookahead.MemoryBytes() + a.bLookahead.MemoryBytes() + a.tMeetType.MemoryBytes() + a.bMeetType.MemoryBytes() + a.tMissingPragma.MemoryBytes() + a.bMissingPragma.MemoryBytes() + a.tOneOrMore.MemoryBytes() + a.bOneOrMore.MemoryBytes() + a.tOperatorsLevel.MemoryBytes() + a.bOperatorsLevel.MemoryBytes() + a.tOperatorsLevelBody.MemoryBytes() + a.bOperatorsLevelBody.MemoryBytes() + a.tOperatorsOperand.MemoryBytes() + a.bOperatorsOperand.MemoryBytes() + a.tOperatorsOperandBody.MemoryBytes() + a.bOperatorsOperandBody.MemoryBytes() + a.tOperatorsOperatorBody.MemoryBytes() + a.bOperatorsOperatorBody.MemoryBytes() + a.tOperatorsRule.MemoryBytes() + a.bOperatorsRule.MemoryBytes() + a.tOperatorsSkip.MemoryBytes() + a.bOperatorsSkip.MemoryBytes() + a.tOperatorsSkipBody.MemoryBytes() + a.bOperatorsSkipBody.MemoryBytes() + a.tOptional.MemoryBytes() + a.bOptional.MemoryBytes() + a.tOptionalType.MemoryBytes() + a.bOptionalType.MemoryBytes() + a.tPkg.MemoryBytes() + a.bPkg.MemoryBytes() + a.tPkgBody.MemoryBytes() + a.bPkgBody.MemoryBytes() + a.tPostfix.MemoryBytes() + a.bPostfix.MemoryBytes() + a.tPredicate.MemoryBytes() + a.bPredicate.MemoryBytes() + a.tPrefix.MemoryBytes() + a.bPrefix.MemoryBytes() + a.tRecover.MemoryBytes() + a.bRecover.MemoryBytes() + a.tRepeat.MemoryBytes() + a.bRepeat.MemoryBytes() + a.tRepeatBounds.MemoryBytes() + a.tRuleDef.MemoryBytes() + a.bRuleDef.MemoryBytes() + a.tRuleDefBody.MemoryBytes() + a.bRuleDefBody.MemoryBytes() + a.tRuleGroup.MemoryBytes() + a.bRuleGroup.MemoryBytes() + a.tRuleRef.MemoryBytes() + a.tSequence.MemoryBytes() + a.bSequence.MemoryBytes() + a.tSourceBoundary.MemoryBytes() + a.bSourceBoundary.MemoryBytes() + a.tSourceComment.MemoryBytes() + a.tSourceItem.MemoryBytes() + a.bSourceItem.MemoryBytes() + a.tSourceLead.MemoryBytes() + a.bSourceLead.MemoryBytes() + a.tSourceMetadata.MemoryBytes() + a.bSourceMetadata.MemoryBytes() + a.tStream.MemoryBytes() + a.bStream.MemoryBytes() + a.tStructType.MemoryBytes() + a.bStructType.MemoryBytes() + a.tTupleType.MemoryBytes() + a.bTupleType.MemoryBytes() + a.tTypeAlias.MemoryBytes() + a.bTypeAlias.MemoryBytes() + a.tTypeAliasBody.MemoryBytes() + a.bTypeAliasBody.MemoryBytes() + a.tTypeApp.MemoryBytes() + a.bTypeApp.MemoryBytes() + a.tTypeDef.MemoryBytes() + a.bTypeDef.MemoryBytes() + a.tTypeDefBody.MemoryBytes() + a.bTypeDefBody.MemoryBytes() + a.tTypeGroup.MemoryBytes() + a.bTypeGroup.MemoryBytes() + a.tTypeRef.MemoryBytes() + a.tUnaryOp.MemoryBytes() + a.bUnaryOp.MemoryBytes() + a.tVarDef.MemoryBytes() + a.bVarDef.MemoryBytes() + a.tVarDefBody.MemoryBytes() + a.bVarDefBody.MemoryBytes() + a.tZeroOrMore.MemoryBytes() + a.bZeroOrMore.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.tl3Chunk.MemoryBytes() + a.tl4Chunk.MemoryBytes() + a.tl5Chunk.MemoryBytes() + a.tl6Chunk.MemoryBytes() + a.tl7Chunk.MemoryBytes() + a.tl8Chunk.MemoryBytes() + a.tl9Chunk.MemoryBytes() + a.tl10Chunk.MemoryBytes() + a.tl11Chunk.MemoryBytes() + a.tl12Chunk.MemoryBytes() + a.tl13Chunk.MemoryBytes() + a.tl14Chunk.MemoryBytes() + a.tl15Chunk.MemoryBytes() + a.tl16Chunk.MemoryBytes() + a.tl17Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -2425,7 +6470,7 @@ func (a *tslabs) MemoryBytes() uint64 {
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.File, error) {
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) *types.File { a.result = true; return rt.TAs[*types.File](v) })
+	return rt.TParse(trules[0], input, opts, a, func(v any) *types.File { a.result = true; r := tpub_File(a, v); a.Finish(a); return r })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -2435,7 +6480,7 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.File, err
 // the input that it reads.
 func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.File, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.File { a.result = true; return rt.TAs[*types.File](v) })
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.File { a.result = true; r := tpub_File(a, v); a.Finish(a); return r })
 }
 
 // ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
@@ -2444,7 +6489,7 @@ func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.File
 // that it reads.
 func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*types.File, error) {
 	a := &tslabs{}
-	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.File { a.result = true; return rt.TAs[*types.File](v) })
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.File { a.result = true; r := tpub_File(a, v); a.Finish(a); return r })
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
@@ -2462,10 +6507,10 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	switch name {
 	case "main", "":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.File { a.result = true; return rt.TAs[*types.File](v) })
+		return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.File { a.result = true; r := tpub_File(a, v); a.Finish(a); return r })
 	case "file":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[1], input, o, a, func(v any) *types.File { a.result = true; return rt.TAs[*types.File](v) })
+		return rt.TParseResolved(trules[1], input, o, a, func(v any) *types.File { a.result = true; r := tpub_File(a, v); a.Finish(a); return r })
 	default:
 		return nil, sxirGrammar.StartError(name)
 	}
@@ -4566,15 +8611,15 @@ L13:
 		var tr32 any
 		{
 			tm1 := len(c.P.KidStack)
-			ti2, tf2 := c.P.ActionItems("map", k15)
+			ti2, tf2 := c.P.ActionItemsView("map", k15)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < len(ti2); tj3++ {
+			for ; tj3 < ti2.Len(); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
+				tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
+				tp6 := c.P.ActionViewAt(&ti2, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$d", "d")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -4708,15 +8753,15 @@ L15:
 				c.ActionRaise(tf3)
 			}
 			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k7)
+			tf5 := c.P.ActionPushItems(c, tm4, "concat", k7)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tf6 := c.P.ActionPushItems(c, "concat", tv3)
+			tf6 := c.P.ActionPushItems(c, tm4, "concat", tv3)
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tf7 := c.P.ActionPushItems(c, "concat", k19)
+			tf7 := c.P.ActionPushItems(c, tm4, "concat", k19)
 			if tf7 != nil {
 				c.ActionRaise(tf7)
 			}
@@ -4835,15 +8880,15 @@ L28:
 		var tr34 any
 		{
 			tm1 := len(c.P.KidStack)
-			ti2, tf2 := c.P.ActionItems("map", k1)
+			ti2, tf2 := c.P.ActionItemsView("map", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < len(ti2); tj3++ {
+			for ; tj3 < ti2.Len(); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
+				tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
+				tp6 := c.P.ActionViewAt(&ti2, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$a", "a")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -4860,26 +8905,26 @@ L28:
 			tm11 := len(c.P.KidStack)
 			tk12 := c.P.Kids(tm11)
 			tn13 := c.P.ActionHullLogical(c, false, tk12)
-			ti14, tf14 := c.P.ActionItems("foldl", k1)
+			ti14, tf14 := c.P.ActionItemsView("foldl", k1)
 			if tf14 != nil {
 				c.ActionRaise(tf14)
 			}
 			ta15 := any(tn13)
 			tj16 := 0
-			for ; tj16 < len(ti14); tj16++ {
+			for ; tj16 < ti14.Len(); tj16++ {
 				c.P.Units++
 				tp18 := ta15
-				tp19 := c.P.ActionItemAt(ti14, tj16, false)
+				tp19 := c.P.ActionViewAt(&ti14, tj16, false)
 				tv20, tf20 := c.P.ActionMember(c, rt.MemberCapture, (tp19), "$gap", "gap")
 				if tf20 != nil {
 					c.ActionRaise(tf20)
 				}
 				tm21 := len(c.P.KidStack)
-				tf22 := c.P.ActionPushItems(c, "concat", (tp18))
+				tf22 := c.P.ActionPushItems(c, tm21, "concat", (tp18))
 				if tf22 != nil {
 					c.ActionRaise(tf22)
 				}
-				tf23 := c.P.ActionPushItems(c, "concat", tv20)
+				tf23 := c.P.ActionPushItems(c, tm21, "concat", tv20)
 				if tf23 != nil {
 					c.ActionRaise(tf23)
 				}
@@ -5058,11 +9103,11 @@ L9:
 		var tr38 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -5189,11 +9234,11 @@ L10:
 		var tr40 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -5251,11 +9296,11 @@ L10:
 		var tr41 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -5805,11 +9850,11 @@ L12:
 				c.ActionRaise(tf2)
 			}
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k4)
+			tf4 := c.P.ActionPushItems(c, tm3, "concat", k4)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k16)
+			tf5 := c.P.ActionPushItems(c, tm3, "concat", k16)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -5882,11 +9927,11 @@ L9:
 				c.ActionRaise(tf2)
 			}
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			tf4 := c.P.ActionPushItems(c, tm3, "concat", k1)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
+			tf5 := c.P.ActionPushItems(c, tm3, "concat", k13)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -6405,11 +10450,11 @@ L9:
 				c.ActionRaise(tf2)
 			}
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			tf4 := c.P.ActionPushItems(c, tm3, "concat", k1)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
+			tf5 := c.P.ActionPushItems(c, tm3, "concat", k13)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -7144,11 +11189,11 @@ L25:
 	{
 		var tr55 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k7)
+			ti1, tf1 := c.P.ActionItemsView("map", k7)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tv3 := tmk_StructType(c, true, tv2, k18, k4)
 			tr55 = tv3
 		}
@@ -7285,7 +11330,7 @@ L18:
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -7536,11 +11581,11 @@ L18:
 	{
 		var tr61 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k1)
+			ti1, tf1 := c.P.ActionItemsView("map", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tm3 := len(c.P.KidStack)
 			tf4 := c.P.ActionPush(c, "list", k12)
 			if tf4 != nil {
@@ -7549,15 +11594,15 @@ L18:
 			tk5 := c.P.Kids(tm3)
 			tn6 := c.P.ActionHullLogical(c, false, tk5)
 			tm7 := len(c.P.KidStack)
-			ti8, tf8 := c.P.ActionItems("filter", any(tn6))
+			ti8, tf8 := c.P.ActionItemsView("filter", any(tn6))
 			if tf8 != nil {
 				c.ActionRaise(tf8)
 			}
 			tj9 := 0
-			for ; tj9 < len(ti8); tj9++ {
+			for ; tj9 < ti8.Len(); tj9++ {
 				c.P.Units++
-				tbs11, tbe11 := c.P.ActionEnter(c, ti8, tj9)
-				tp12 := c.P.ActionItemAt(ti8, tj9, false)
+				tbs11, tbe11 := c.P.ActionEnterView(c, &ti8, tj9)
+				tp12 := c.P.ActionViewAt(&ti8, tj9, false)
 				tv13, tf13 := c.P.ActionBinary(rt.OpNe, (tp12), any(nil))
 				if tf13 != nil {
 					c.ActionRaise(tf13)
@@ -7568,18 +11613,18 @@ L18:
 					c.ActionRaise(tf15)
 				}
 				if tb15 {
-					c.P.KidStack = append(c.P.KidStack, ti8[tj9])
+					c.P.ActionKeepView(&ti8, tj9)
 				}
 				c.ActionSetSpan(tbs11, tbe11)
 			}
 			tk16 := c.P.Kids(tm7)
 			tn17 := c.P.ActionHullLogical(c, false, tk16)
 			tm18 := len(c.P.KidStack)
-			tf19 := c.P.ActionPushItems(c, "concat", tv2)
+			tf19 := c.P.ActionPushItems(c, tm18, "concat", tv2)
 			if tf19 != nil {
 				c.ActionRaise(tf19)
 			}
-			tf20 := c.P.ActionPushItems(c, "concat", any(tn17))
+			tf20 := c.P.ActionPushItems(c, tm18, "concat", any(tn17))
 			if tf20 != nil {
 				c.ActionRaise(tf20)
 			}
@@ -7668,11 +11713,11 @@ L9:
 				c.ActionRaise(tf3)
 			}
 			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k1)
+			tf5 := c.P.ActionPushItems(c, tm4, "concat", k1)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tf6 := c.P.ActionPushItems(c, "concat", k13)
+			tf6 := c.P.ActionPushItems(c, tm4, "concat", k13)
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
@@ -7958,15 +12003,15 @@ L9:
 				c.ActionRaise(tf6)
 			}
 			tm7 := len(c.P.KidStack)
-			tf8 := c.P.ActionPushItems(c, "concat", k1)
+			tf8 := c.P.ActionPushItems(c, tm7, "concat", k1)
 			if tf8 != nil {
 				c.ActionRaise(tf8)
 			}
-			tf9 := c.P.ActionPushItems(c, "concat", tv6)
+			tf9 := c.P.ActionPushItems(c, tm7, "concat", tv6)
 			if tf9 != nil {
 				c.ActionRaise(tf9)
 			}
-			tf10 := c.P.ActionPushItems(c, "concat", k13)
+			tf10 := c.P.ActionPushItems(c, tm7, "concat", k13)
 			if tf10 != nil {
 				c.ActionRaise(tf10)
 			}
@@ -8158,15 +12203,15 @@ L62:
 		var tr67 any
 		{
 			tm1 := len(c.P.KidStack)
-			ti2, tf2 := c.P.ActionItems("map", k1)
+			ti2, tf2 := c.P.ActionItemsView("map", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < len(ti2); tj3++ {
+			for ; tj3 < ti2.Len(); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
+				tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
+				tp6 := c.P.ActionViewAt(&ti2, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$a", "a")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -8183,26 +12228,26 @@ L62:
 			tm11 := len(c.P.KidStack)
 			tk12 := c.P.Kids(tm11)
 			tn13 := c.P.ActionHullLogical(c, false, tk12)
-			ti14, tf14 := c.P.ActionItems("foldl", k1)
+			ti14, tf14 := c.P.ActionItemsView("foldl", k1)
 			if tf14 != nil {
 				c.ActionRaise(tf14)
 			}
 			ta15 := any(tn13)
 			tj16 := 0
-			for ; tj16 < len(ti14); tj16++ {
+			for ; tj16 < ti14.Len(); tj16++ {
 				c.P.Units++
 				tp18 := ta15
-				tp19 := c.P.ActionItemAt(ti14, tj16, false)
+				tp19 := c.P.ActionViewAt(&ti14, tj16, false)
 				tv20, tf20 := c.P.ActionMember(c, rt.MemberCapture, (tp19), "$gap", "gap")
 				if tf20 != nil {
 					c.ActionRaise(tf20)
 				}
 				tm21 := len(c.P.KidStack)
-				tf22 := c.P.ActionPushItems(c, "concat", (tp18))
+				tf22 := c.P.ActionPushItems(c, tm21, "concat", (tp18))
 				if tf22 != nil {
 					c.ActionRaise(tf22)
 				}
-				tf23 := c.P.ActionPushItems(c, "concat", tv20)
+				tf23 := c.P.ActionPushItems(c, tm21, "concat", tv20)
 				if tf23 != nil {
 					c.ActionRaise(tf23)
 				}
@@ -8354,11 +12399,11 @@ func i82(p *rt.TParser) (any, bool) {
 		var tr69 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -8467,11 +12512,11 @@ func i83(p *rt.TParser) (any, bool) {
 	{
 		var tr70 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k5)
+			ti1, tf1 := c.P.ActionItemsView("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tr70 = tv2
 		}
 		v = tr70
@@ -11903,7 +15948,7 @@ L18:
 				c.ActionRaise(tf4)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf5 := c.P.ActionPushItems(c, "concat", k4)
+			tf5 := c.P.ActionPushItems(c, tm3, "concat", k4)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -12026,15 +16071,15 @@ L28:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			ti4, tf4 := c.P.ActionItems("map", k4)
+			ti4, tf4 := c.P.ActionItemsView("map", k4)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
 			tj5 := 0
-			for ; tj5 < len(ti4); tj5++ {
+			for ; tj5 < ti4.Len(); tj5++ {
 				c.P.Units++
-				tbs7, tbe7 := c.P.ActionEnter(c, ti4, tj5)
-				tp8 := c.P.ActionItemAt(ti4, tj5, false)
+				tbs7, tbe7 := c.P.ActionEnterView(c, &ti4, tj5)
+				tp8 := c.P.ActionViewAt(&ti4, tj5, false)
 				tv9, tf9 := c.P.ActionMember(c, rt.MemberCapture, (tp8), "$a", "a")
 				if tf9 != nil {
 					c.ActionRaise(tf9)
@@ -12911,15 +16956,15 @@ L35:
 		var tr102 any
 		{
 			tm1 := len(c.P.KidStack)
-			ti2, tf2 := c.P.ActionItems("map", k13)
+			ti2, tf2 := c.P.ActionItemsView("map", k13)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < len(ti2); tj3++ {
+			for ; tj3 < ti2.Len(); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
+				tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
+				tp6 := c.P.ActionViewAt(&ti2, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$i", "i")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -13031,11 +17076,11 @@ L9:
 				c.ActionRaise(tf1)
 			}
 			tm2 := len(c.P.KidStack)
-			tf3 := c.P.ActionPushItems(c, "concat", k1)
+			tf3 := c.P.ActionPushItems(c, tm2, "concat", k1)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tf4 := c.P.ActionPushItems(c, "concat", k13)
+			tf4 := c.P.ActionPushItems(c, tm2, "concat", k13)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
@@ -13167,11 +17212,11 @@ L9:
 				c.ActionRaise(tf2)
 			}
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			tf4 := c.P.ActionPushItems(c, tm3, "concat", k1)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
+			tf5 := c.P.ActionPushItems(c, tm3, "concat", k13)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -13316,15 +17361,15 @@ L9:
 				c.ActionRaise(tf3)
 			}
 			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k1)
+			tf5 := c.P.ActionPushItems(c, tm4, "concat", k1)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tf6 := c.P.ActionPushItems(c, "concat", tv3)
+			tf6 := c.P.ActionPushItems(c, tm4, "concat", tv3)
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tf7 := c.P.ActionPushItems(c, "concat", k13)
+			tf7 := c.P.ActionPushItems(c, tm4, "concat", k13)
 			if tf7 != nil {
 				c.ActionRaise(tf7)
 			}
@@ -13476,15 +17521,15 @@ L43:
 		var tr108 any
 		{
 			tm1 := len(c.P.KidStack)
-			ti2, tf2 := c.P.ActionItems("map", k21)
+			ti2, tf2 := c.P.ActionItemsView("map", k21)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < len(ti2); tj3++ {
+			for ; tj3 < ti2.Len(); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
+				tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
+				tp6 := c.P.ActionViewAt(&ti2, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$o", "o")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -13598,11 +17643,11 @@ L9:
 				c.ActionRaise(tf2)
 			}
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			tf4 := c.P.ActionPushItems(c, tm3, "concat", k1)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
+			tf5 := c.P.ActionPushItems(c, tm3, "concat", k13)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -13743,11 +17788,11 @@ L9:
 				c.ActionRaise(tf2)
 			}
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			tf4 := c.P.ActionPushItems(c, tm3, "concat", k1)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
+			tf5 := c.P.ActionPushItems(c, tm3, "concat", k13)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -13892,11 +17937,11 @@ L9:
 				c.ActionRaise(tf3)
 			}
 			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k1)
+			tf5 := c.P.ActionPushItems(c, tm4, "concat", k1)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tf6 := c.P.ActionPushItems(c, "concat", k13)
+			tf6 := c.P.ActionPushItems(c, tm4, "concat", k13)
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
@@ -14244,11 +18289,11 @@ L19:
 	{
 		var tr116 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k1)
+			ti1, tf1 := c.P.ActionItemsView("map", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tv3 := tmk_ActionBlock(c, true, tv2, k12)
 			tr116 = tv3
 		}
@@ -15986,7 +20031,7 @@ L7:
 		var tr125 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -16091,7 +20136,7 @@ L18:
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -16479,11 +20524,11 @@ L24:
 	{
 		var tr131 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k1)
+			ti1, tf1 := c.P.ActionItemsView("map", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tm3 := len(c.P.KidStack)
 			tf4 := c.P.ActionPush(c, "list", k12)
 			if tf4 != nil {
@@ -16492,15 +20537,15 @@ L24:
 			tk5 := c.P.Kids(tm3)
 			tn6 := c.P.ActionHullLogical(c, false, tk5)
 			tm7 := len(c.P.KidStack)
-			ti8, tf8 := c.P.ActionItems("filter", any(tn6))
+			ti8, tf8 := c.P.ActionItemsView("filter", any(tn6))
 			if tf8 != nil {
 				c.ActionRaise(tf8)
 			}
 			tj9 := 0
-			for ; tj9 < len(ti8); tj9++ {
+			for ; tj9 < ti8.Len(); tj9++ {
 				c.P.Units++
-				tbs11, tbe11 := c.P.ActionEnter(c, ti8, tj9)
-				tp12 := c.P.ActionItemAt(ti8, tj9, false)
+				tbs11, tbe11 := c.P.ActionEnterView(c, &ti8, tj9)
+				tp12 := c.P.ActionViewAt(&ti8, tj9, false)
 				tv13, tf13 := c.P.ActionBinary(rt.OpNe, (tp12), any(nil))
 				if tf13 != nil {
 					c.ActionRaise(tf13)
@@ -16511,18 +20556,18 @@ L24:
 					c.ActionRaise(tf15)
 				}
 				if tb15 {
-					c.P.KidStack = append(c.P.KidStack, ti8[tj9])
+					c.P.ActionKeepView(&ti8, tj9)
 				}
 				c.ActionSetSpan(tbs11, tbe11)
 			}
 			tk16 := c.P.Kids(tm7)
 			tn17 := c.P.ActionHullLogical(c, false, tk16)
 			tm18 := len(c.P.KidStack)
-			tf19 := c.P.ActionPushItems(c, "concat", tv2)
+			tf19 := c.P.ActionPushItems(c, tm18, "concat", tv2)
 			if tf19 != nil {
 				c.ActionRaise(tf19)
 			}
-			tf20 := c.P.ActionPushItems(c, "concat", any(tn17))
+			tf20 := c.P.ActionPushItems(c, tm18, "concat", any(tn17))
 			if tf20 != nil {
 				c.ActionRaise(tf20)
 			}
@@ -16720,7 +20765,7 @@ L17:
 		var tr135 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k4)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -16838,7 +20883,7 @@ L18:
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -16969,7 +21014,7 @@ L25:
 		var tr138 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k9)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k9)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -17124,14 +21169,14 @@ L39:
 		var tr140 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k12)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k12)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
 			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k14)
+			tf5 := c.P.ActionPushItems(c, tm4, "concat", k14)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -17245,7 +21290,7 @@ L18:
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -18046,11 +22091,11 @@ func i180(p *rt.TParser) (any, bool) {
 	{
 		var tr146 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k5)
+			ti1, tf1 := c.P.ActionItemsView("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tr146 = tv2
 		}
 		v = tr146
@@ -18152,11 +22197,11 @@ func i181(p *rt.TParser) (any, bool) {
 	{
 		var tr147 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k5)
+			ti1, tf1 := c.P.ActionItemsView("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tr147 = tv2
 		}
 		v = tr147
@@ -18245,11 +22290,11 @@ func i186(p *rt.TParser) (any, bool) {
 	{
 		var tr148 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k5)
+			ti1, tf1 := c.P.ActionItemsView("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tr148 = tv2
 		}
 		v = tr148
@@ -18413,7 +22458,7 @@ func i193(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -19561,7 +23606,7 @@ L7:
 		goto fail
 	}
 	if x14 {
-		v28 = p.NewNodeOrdinary("list", x12, p.Pos, p.SkipKids())
+		v28 = p.SkipList(x12)
 	} else {
 		if p.Pos-x12 >= rt.RunHotSpan {
 			p.RunWalked(17, x12)
@@ -19993,11 +24038,11 @@ func i214(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", tv1)
+			tf4 := c.P.ActionPushItems(c, tm3, "concat", tv1)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", tv2)
+			tf5 := c.P.ActionPushItems(c, tm3, "concat", tv2)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
@@ -20571,7 +24616,7 @@ func i225(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	if x5 {
-		v18 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+		v18 = p.SkipList(x3)
 	} else {
 		if p.Pos-x3 >= rt.RunHotSpan {
 			p.RunWalked(20, x3)
@@ -20593,15 +24638,15 @@ func i225(p *rt.TParser) (any, bool) {
 		var tr166 any
 		{
 			tm1 := len(c.P.KidStack)
-			ti2, tf2 := c.P.ActionItems("map", k1)
+			ti2, tf2 := c.P.ActionItemsView("map", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < len(ti2); tj3++ {
+			for ; tj3 < ti2.Len(); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
+				tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
+				tp6 := c.P.ActionViewAt(&ti2, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$c", "c")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -20620,11 +24665,11 @@ func i225(p *rt.TParser) (any, bool) {
 			tk11 := c.P.Kids(tm1)
 			tn12 := c.P.ActionHullLogical(c, false, tk11)
 			tm13 := len(c.P.KidStack)
-			tf14 := c.P.ActionPushItems(c, "concat", any(tn12))
+			tf14 := c.P.ActionPushItems(c, tm13, "concat", any(tn12))
 			if tf14 != nil {
 				c.ActionRaise(tf14)
 			}
-			tf15 := c.P.ActionPushItems(c, "concat", k19)
+			tf15 := c.P.ActionPushItems(c, tm13, "concat", k19)
 			if tf15 != nil {
 				c.ActionRaise(tf15)
 			}
@@ -21673,11 +25718,11 @@ L26:
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk2 := c.P.Kids(tm1)
-			ti3, tf3 := c.P.ActionItems("map", k7)
+			ti3, tf3 := c.P.ActionItemsView("map", k7)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4 := (c.NewListLogical(ti3))
+			tv4 := (c.NewListViewLogical(&ti3))
 			tv5 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), any(""), tv4, any(false))
 			tr176 = tv5
 		}
@@ -21815,7 +25860,7 @@ func i242(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x11 {
-		v30 = p.NewNodeOrdinary("list", x9, p.Pos, p.SkipKids())
+		v30 = p.SkipList(x9)
 	} else {
 		if p.Pos-x9 >= rt.RunHotSpan {
 			p.RunWalked(28, x9)
@@ -21904,15 +25949,15 @@ L49:
 				c.ActionRaise(tf3)
 			}
 			tm4 := len(c.P.KidStack)
-			ti5, tf5 := c.P.ActionItems("map", k7)
+			ti5, tf5 := c.P.ActionItemsView("map", k7)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
 			tj6 := 0
-			for ; tj6 < len(ti5); tj6++ {
+			for ; tj6 < ti5.Len(); tj6++ {
 				c.P.Units++
-				tbs8, tbe8 := c.P.ActionEnter(c, ti5, tj6)
-				tp9 := c.P.ActionItemAt(ti5, tj6, false)
+				tbs8, tbe8 := c.P.ActionEnterView(c, &ti5, tj6)
+				tp9 := c.P.ActionViewAt(&ti5, tj6, false)
 				tv10, tf10 := c.P.ActionMember(c, rt.MemberCapture, (tp9), "$c", "c")
 				if tf10 != nil {
 					c.ActionRaise(tf10)
@@ -22259,7 +26304,7 @@ func i252(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x8 {
-		v21 = p.NewNodeOrdinary("list", x6, p.Pos, p.SkipKids())
+		v21 = p.SkipList(x6)
 	} else {
 		if p.Pos-x6 >= rt.RunHotSpan {
 			p.RunWalked(32, x6)
@@ -22276,16 +26321,16 @@ func i252(p *rt.TParser) (any, bool) {
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			ti2, tf2 := c.P.ActionItems("foldl", k4)
+			ti2, tf2 := c.P.ActionItemsView("foldl", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			ta3 := tv1
 			tj4 := 0
-			for ; tj4 < len(ti2); tj4++ {
+			for ; tj4 < ti2.Len(); tj4++ {
 				c.P.Units++
 				tp6 := ta3
-				tp7 := c.P.ActionItemAt(ti2, tj4, false)
+				tp7 := c.P.ActionViewAt(&ti2, tj4, false)
 				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp7), "$c", "c")
 				if tf8 != nil {
 					c.ActionRaise(tf8)
@@ -22506,7 +26551,7 @@ func i254(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x8 {
-		v28 = p.NewNodeOrdinary("list", x6, p.Pos, p.SkipKids())
+		v28 = p.SkipList(x6)
 	} else {
 		if p.Pos-x6 >= rt.RunHotSpan {
 			p.RunWalked(33, x6)
@@ -22532,16 +26577,16 @@ func i254(p *rt.TParser) (any, bool) {
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			ti2, tf2 := c.P.ActionItems("foldl", k4)
+			ti2, tf2 := c.P.ActionItemsView("foldl", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			ta3 := tv1
 			tj4 := 0
-			for ; tj4 < len(ti2); tj4++ {
+			for ; tj4 < ti2.Len(); tj4++ {
 				c.P.Units++
 				tp6 := ta3
-				tp7 := c.P.ActionItemAt(ti2, tj4, false)
+				tp7 := c.P.ActionViewAt(&ti2, tj4, false)
 				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp7), "$line", "line")
 				if tf8 != nil {
 					c.ActionRaise(tf8)
@@ -22642,7 +26687,7 @@ func i256(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x5 {
-		v15 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+		v15 = p.SkipList(x3)
 	} else {
 		if p.Pos-x3 >= rt.RunHotSpan {
 			p.RunWalked(34, x3)
@@ -22655,16 +26700,16 @@ func i256(p *rt.TParser) (any, bool) {
 	{
 		var tr184 any
 		{
-			ti1, tf1 := c.P.ActionItems("foldl", k1)
+			ti1, tf1 := c.P.ActionItemsView("foldl", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			ta2 := any("")
 			tj3 := 0
-			for ; tj3 < len(ti1); tj3++ {
+			for ; tj3 < ti1.Len(); tj3++ {
 				c.P.Units++
 				tp5 := ta2
-				tp6 := c.P.ActionItemAt(ti1, tj3, false)
+				tp6 := c.P.ActionViewAt(&ti1, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$c", "c")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -23108,15 +27153,15 @@ L7:
 			tk3 := c.P.Kids(tm1)
 			tn4 := c.P.ActionHullLogical(c, false, tk3)
 			tm5 := len(c.P.KidStack)
-			ti6, tf6 := c.P.ActionItems("filter", any(tn4))
+			ti6, tf6 := c.P.ActionItemsView("filter", any(tn4))
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
 			tj7 := 0
-			for ; tj7 < len(ti6); tj7++ {
+			for ; tj7 < ti6.Len(); tj7++ {
 				c.P.Units++
-				tbs9, tbe9 := c.P.ActionEnter(c, ti6, tj7)
-				tp10 := c.P.ActionItemAt(ti6, tj7, false)
+				tbs9, tbe9 := c.P.ActionEnterView(c, &ti6, tj7)
+				tp10 := c.P.ActionViewAt(&ti6, tj7, false)
 				tv11, tf11 := c.P.ActionBinary(rt.OpNe, (tp10), any(nil))
 				if tf11 != nil {
 					c.ActionRaise(tf11)
@@ -23127,22 +27172,22 @@ L7:
 					c.ActionRaise(tf13)
 				}
 				if tb13 {
-					c.P.KidStack = append(c.P.KidStack, ti6[tj7])
+					c.P.ActionKeepView(&ti6, tj7)
 				}
 				c.ActionSetSpan(tbs9, tbe9)
 			}
 			tk14 := c.P.Kids(tm5)
 			tn15 := c.P.ActionHullLogical(c, false, tk14)
 			tm16 := len(c.P.KidStack)
-			ti17, tf17 := c.P.ActionItems("map", k13)
+			ti17, tf17 := c.P.ActionItemsView("map", k13)
 			if tf17 != nil {
 				c.ActionRaise(tf17)
 			}
 			tj18 := 0
-			for ; tj18 < len(ti17); tj18++ {
+			for ; tj18 < ti17.Len(); tj18++ {
 				c.P.Units++
-				tbs20, tbe20 := c.P.ActionEnter(c, ti17, tj18)
-				tp21 := c.P.ActionItemAt(ti17, tj18, false)
+				tbs20, tbe20 := c.P.ActionEnterView(c, &ti17, tj18)
+				tp21 := c.P.ActionViewAt(&ti17, tj18, false)
 				tv22, tf22 := c.P.ActionMember(c, rt.MemberCapture, (tp21), "$g", "g")
 				if tf22 != nil {
 					c.ActionRaise(tf22)
@@ -23157,11 +27202,11 @@ L7:
 			tk25 := c.P.Kids(tm16)
 			tn26 := c.P.ActionHullLogical(c, false, tk25)
 			tm27 := len(c.P.KidStack)
-			tf28 := c.P.ActionPushItems(c, "concat", any(tn15))
+			tf28 := c.P.ActionPushItems(c, tm27, "concat", any(tn15))
 			if tf28 != nil {
 				c.ActionRaise(tf28)
 			}
-			tf29 := c.P.ActionPushItems(c, "concat", any(tn26))
+			tf29 := c.P.ActionPushItems(c, tm27, "concat", any(tn26))
 			if tf29 != nil {
 				c.ActionRaise(tf29)
 			}
@@ -31574,6 +35619,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_44ed8b7685739a4c
+const _ = types.SXIRSchema_a99e08885a1dbad3
 
-const _ = rt.Protocol83
+const _ = rt.Protocol90

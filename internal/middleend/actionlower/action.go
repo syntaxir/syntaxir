@@ -372,13 +372,13 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 				// The elements of the arguments are pushed as they are made, without making the lists of
 				// the arguments.
 				base := b.Let(l.local("tm"), code.C(action.OpActionKids))
-				l.concatParts(b, t)
+				l.concatParts(b, t, base)
 				return l.hull(b, false, base)
 			}
 			vals := l.values(b, t.Args)
 			base := b.Let(l.local("tm"), code.C(action.OpActionKids))
 			for _, v := range vals {
-				l.check(b, code.C("pushItems", code.L(CtxParam), imm(action.OpActionName, "concat"), v))
+				l.check(b, code.C("pushItems", code.L(CtxParam), base, imm(action.OpActionName, "concat"), v))
 			}
 			return l.hull(b, false, base)
 		case "map":
@@ -477,7 +477,7 @@ func (l *actionLowerer) hull(b *code.Builder, tuple bool, base code.Expr) code.E
 // concatParts pushes the elements of the arguments of the fusable concat call t: those of a list call
 // as list pushes them, those of a map call as map pushes them, and those of a concat call by its own
 // arguments. The calls themselves are not subexpressions that are evaluated, and charge no step for one.
-func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
+func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin, base code.Expr) {
 	for _, a := range t.Args {
 		call := a.(*ir.Builtin)
 		switch call.Func {
@@ -496,19 +496,19 @@ func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
 					// Logical units: the elements that map would visit and the list it would build.
 					b.Do("units.items", v, code.Int(2))
 				}
-				l.check(b, code.C("pushItems", code.L(CtxParam), imm(action.OpActionName, "concat"), v))
+				l.check(b, code.C("pushItems", code.L(CtxParam), base, imm(action.OpActionName, "concat"), v))
 				break
 			}
 			l.mapPushFused(b, l.value(b, call.Args[0]), call.Args[1].(*ir.Lambda), true)
 		case "concat":
-			var base code.Expr
+			var inner code.Expr
 			if l.visits {
-				base = b.Let(l.local("tm"), code.C(action.OpActionKids))
+				inner = b.Let(l.local("tm"), code.C(action.OpActionKids))
 			}
-			l.concatParts(b, call)
+			l.concatParts(b, call, base)
 			if l.visits {
 				// Logical units: the list that the inner concat would build.
-				b.Do("units.since", base)
+				b.Do("units.since", inner)
 			}
 		default:
 			panic("lower: concat part " + call.Func)

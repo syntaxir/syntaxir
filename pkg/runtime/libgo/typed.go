@@ -305,6 +305,10 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 			return tnodeTypeOf(x.nt).pub(a, x)
 		}
 		return tpubElems(h, a, x)
+	case *TRun:
+		return TPubIn(h, a, x.flat())
+	case TBox:
+		return x.TPublic(a)
 	}
 	return v
 }
@@ -347,9 +351,15 @@ func tpubElems(h *TPubHooks, a any, x *TSeq) any {
 	return h.Node(&TNode[any]{elems, x.Span})
 }
 
-// tpubKids returns the public forms of the elements of x.
+// tpubKids returns the public forms of the elements of x, which the conversion a, if it is a TConversion, fills
+// later.
 func tpubKids(h *TPubHooks, a any, x *TSeq) []any {
 	elems := make([]any, len(x.Kids))
+	if s, ok := a.(tconverting); ok {
+		c := s.tconversion()
+		c.elems = append(c.elems, telemsFill{h, elems, x.Kids})
+		return elems
+	}
 	for i, k := range x.Kids {
 		elems[i] = TPubIn(h, a, k)
 	}
@@ -375,6 +385,8 @@ func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
 			return &TNode[any]{tpubKids(h, a, x), x.Span}
 		}
+	case *TRun:
+		return TPubNodeIn(h, a, x.flat())
 	}
 	return nil
 }
@@ -405,6 +417,8 @@ func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
 			return node(tpubKids(h, a, x), x.Span)
 		}
+	case *TRun:
+		return TPubNodeVIn(h, a, x.flat())
 	}
 	return nil
 }
@@ -508,7 +522,7 @@ func TPubMissing(v any) *TMissingValue {
 type budgetControlSetter interface{ SetBudgetControl(*BudgetControl) }
 
 // TVal is a node value of the typed library: a value of a struct type, *TMatch,
-// *TError, *TMissing or *TSeq.
+// *TError, *TMissing, *TSeq or *TRun.
 //
 // TVal is for generated parsers; not a stable API.
 type TVal interface {
@@ -653,6 +667,8 @@ func tshape(n TVal) valueimpl.Shape {
 			return valueimpl.ShapeListValue
 		}
 		return valueimpl.ShapeTuple
+	case *TRun:
+		return tshape(&x.TSeq)
 	}
 	if n.TStruct() {
 		return valueimpl.ShapeStruct
@@ -675,6 +691,9 @@ func tisNode(n TVal) bool {
 	if t, ok := n.(*TSeq); ok {
 		return t.Typ == "tuple" || t.Typ == "list"
 	}
+	if r, ok := n.(*TRun); ok {
+		return tisNode(&r.TSeq)
+	}
 	return !n.TStruct()
 }
 
@@ -688,6 +707,8 @@ func (p *TParser) nodeValue(n TVal) any {
 	typ := TypeTupleValue
 	if t, ok := n.(*TSeq); ok && t.Typ == "list" {
 		typ = TypeListValue
+	} else if r, ok := n.(*TRun); ok {
+		return p.newRun(TSeq{Span: r.Span, Typ: r.valueType()}, r.list)
 	}
 	v := p.newNodeAt(typ, s, e, n.TKids())
 	v.fresh = false
@@ -1105,12 +1126,11 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
 	defer func() {
 		if x := recover(); x != nil {
-			switch x := x.(type) {
-			case fatal:
-				v, err, p.stopped = nil, x.err, true
-			default:
+			e, ok := fatalOf(x)
+			if !ok {
 				panic(x)
 			}
+			v, err, p.stopped = nil, e, true
 		}
 	}()
 	var ok bool
@@ -1166,6 +1186,7 @@ func (p *TParser) recycle() {
 	p.memoSlab.reset(&b)
 	p.memoSides = memoSides{} // the cleared entries refer to none of its records
 	p.nodes.reset(&b)
+	p.runs.reset(&b)
 	p.vals.reset(&b)
 	p.frames.reset(&b)
 	p.fields.reset(&b)
@@ -1190,7 +1211,7 @@ func (p *TParser) recycle() {
 	*q = Parser{idx: idx, exp: exp, arena: arena}
 	q.memo = memo
 	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
-		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free, stacks: stacks}
+		nodes: p.nodes, runs: p.runs, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free, stacks: stacks}
 }
 
 // arena allocates values of type T in chunks that are kept from one parse to the next (tpool):
@@ -1233,6 +1254,11 @@ func (a *arena[T, S]) slice(n int) []T {
 		a.large += n
 		return make([]T, n)
 	}
+	return a.small(n)
+}
+
+// small is slice for at most tchunk/4 elements, which it takes from a chunk.
+func (a *arena[T, S]) small(n int) []T {
 	if a.ci < len(a.chunks) && a.off+n > len(a.chunks[a.ci]) {
 		a.before += len(a.chunks[a.ci])
 		a.ci++
@@ -1286,6 +1312,7 @@ type TParser struct {
 	// Scratch memory, kept for the next parse (recycle).
 	stacks   any // the scratch stacks of the generated parser (StackSet)
 	nodes    tarena[TSeq]
+	runs     tarena[TRun]
 	vals     tarena[any]
 	frames   tarena[TCaptureFrame]
 	fields   tarena[tfield]
@@ -1444,9 +1471,17 @@ func (p *TParser) tfields(n int) []tfield {
 	return p.fields.slice(n)[:0]
 }
 
-// Kids returns p.KidStack[base:] as a value list and pops it. It charges nothing, as Parser.Kids.
+// Kids returns p.KidStack[base:] as a value list and pops it. It charges nothing, as Parser.Kids. The elements
+// that an action pushed one at a time may be more than a list holds, which fails the parse before they are copied
+// (ListCheck).
 func (p *TParser) Kids(base int) []any {
-	ks := p.NewVals(len(p.KidStack) - base)
+	var ks []any
+	if n := len(p.KidStack) - base; uint(n-1) < tchunk/4 {
+		ks = p.vals.small(n)
+	} else {
+		p.ListCheck(base, 0)
+		ks = p.NewVals(n)
+	}
 	copy(ks, p.KidStack[base:])
 	clear(p.KidStack[base:])
 	p.KidStack = p.KidStack[:base]
@@ -1774,6 +1809,9 @@ type typedDocumentState struct {
 	// parse resumes, as the runs of a Document's Node parses (documentState.runs).
 	runs   map[runKey]*trunRecord
 	runGen uint32
+	// shiftedMoves counts the moves of this Document's typed values by a non-zero shift (tmove): a count of
+	// the work of reuse after edits, which the tests of the generated parsers read (X_shiftedMoves).
+	shiftedMoves int
 }
 
 // splice applies the last edit of log to the memo (memo.splice), as memoTable.splice does. No parse
@@ -1967,6 +2005,8 @@ func tnamed(n TVal) bool {
 		return x.Nt != 0
 	case *TSeq:
 		return x.nt != 0
+	case *TRun:
+		return x.nt != 0
 	}
 	return false
 }
@@ -1990,6 +2030,8 @@ func tnodeHasBase(n TVal) bool {
 		return true
 	case *TSeq:
 		return x.Typ == "tuple" || x.Typ == "list"
+	case *TRun:
+		return x.Typ == "tuple" || x.Typ == "list"
 	}
 	return false
 }
@@ -2009,6 +2051,15 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 			return x
 		}
 		return &TMatchV{TValue: x.TValue, Nt: nt}
+	}
+	if r, ok := n.(*TRun); ok {
+		if r.nt == nt {
+			return r
+		}
+		c := p.newRun(r.TSeq, r.list)
+		c.nt, c.fresh = nt, false
+		c.fields = append([]tfield(nil), r.fields...)
+		return c
 	}
 	x := n.(*TSeq)
 	if x.nt == nt {
@@ -2044,6 +2095,8 @@ func TSetNodeType(v any, nt uint16) any {
 	case *TMatchV:
 		x.Nt = nt
 	case *TSeq:
+		x.nt = nt
+	case *TRun:
 		x.nt = nt
 	}
 	return v
@@ -2099,10 +2152,16 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 		return v
 	}
 	t, isNode := n.(*TSeq)
+	var out any = t
 	if wrap || !isNode {
-		kids := p.NewVals(1)
-		kids[0] = v
-		t = p.NewNode("tuple", start, end, kids)
+		if r, shared := n.(*TRun); shared && !wrap {
+			t, out = &r.TSeq, r
+		} else {
+			kids := p.NewVals(1)
+			kids[0] = v
+			t = p.NewNode("tuple", start, end, kids)
+			out = t
+		}
 	}
 	if t.fields == nil {
 		t.fields = p.tfields(len(names))
@@ -2112,7 +2171,7 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 			t.set(name, vals[i])
 		}
 	}
-	return t
+	return out
 }
 
 // --- Shapes of values (see lib.go) ---
@@ -2120,10 +2179,13 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 // shapeTuple returns the tuple node of the result v of a match of [start, p.Pos).
 func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	if s.Elems {
-		if n, _ := v.(*TSeq); s.Shared && n != nil {
+		if !s.Shared {
+			return v
+		}
+		if n, _ := v.(*TSeq); n != nil {
 			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids)
 		}
-		return v
+		return p.shapeSharedTuple(v)
 	}
 	var kids []any
 	if s.K == 1 {
@@ -2133,16 +2195,37 @@ func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	return p.NewNode("tuple", start, p.Pos, kids)
 }
 
-// tone returns the one element of the result v.
+// shapeSharedTuple is shapeTuple for a result whose elements are in no slice of its own: a list that records share
+// gives a tuple that shares it, and any other v is returned. It stands apart so that shapeTuple keeps the frame of the
+// ordinary case.
+func (p *TParser) shapeSharedTuple(v any) any {
+	if r, _ := v.(*TRun); r != nil {
+		return p.newRun(TSeq{Span: r.Span, Typ: "tuple", fresh: true}, r.list)
+	}
+	return v
+}
+
+// tone returns the one element of the result v. Most results are that element: tone is small enough to be inlined for
+// them, and toneElem takes the element out of the others.
 func tone(s Shaper, v any) any {
-	if s.Elems {
-		n, _ := v.(*TSeq)
-		if n == nil || len(n.Kids) == 0 {
+	if !s.Elems {
+		return v
+	}
+	return toneElem(v)
+}
+
+// toneElem returns the first element of the sequence v, nil if it has none.
+func toneElem(v any) any {
+	if n, _ := v.(*TSeq); n != nil {
+		if len(n.Kids) == 0 {
 			return nil
 		}
 		return n.Kids[0]
 	}
-	return v
+	if r, _ := v.(*TRun); r != nil {
+		return r.at(0) // (a list that records share is never empty)
+	}
+	return nil
 }
 
 // ShapeSingle returns the value of the result v where the expression takes one element; ok is
@@ -2452,7 +2535,7 @@ func ttypeName(v any) string {
 		if tnamed(t) {
 			return t.TName()
 		}
-		return valueTypeName(tshape(t), t.TName(), len(t.TKids()))
+		return valueTypeName(tshape(t), t.TName(), tkidsLen(t))
 	}
 	return fmt.Sprintf("%T", v)
 }

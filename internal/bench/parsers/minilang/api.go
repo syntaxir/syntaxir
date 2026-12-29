@@ -149,6 +149,10 @@ const LimitDepth = sxirruntime.LimitDepth
 // LimitMemory is the kind of a parse whose storage passed the Memory limit.
 const LimitMemory = sxirruntime.LimitMemory
 
+// LimitLength is the kind of a list that a parse would build with more than 2^32−1 elements, the
+// maximum list length of the language (spec/runtime/parsing.md#limits).
+const LimitLength = sxirruntime.LimitLength
+
 // Unlimited is the value of a limit that disables it. Every field of Limits is a uint64 and
 // takes it, so one constant serves them all.
 const Unlimited = sxirruntime.Unlimited

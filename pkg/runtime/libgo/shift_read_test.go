@@ -64,7 +64,7 @@ func TestNodesEqualChunkDistances(t *testing.T) {
 		stored = append(stored, shiftLeaf(i, "x"))
 		moved = append(moved, shiftLeaf(i+7, "x"))
 	}
-	list := func(c *valueimpl.Chunked[valueimpl.Node], start, end int32) *valueimpl.Node {
+	list := func(c *valueimpl.Chunked[*valueimpl.Node], start, end int32) *valueimpl.Node {
 		d := new(valueimpl.NewData(valueimpl.ListKind, start, end, 0))
 		d.SetChunked(c)
 		return nodeOfData(d)
@@ -239,6 +239,15 @@ func TestValItemsAtDistance(t *testing.T) {
 		check(c.name, items)
 		check(c.name+" by AppendElemsOf", p.AppendElemsOf(nil, c.node))
 		check(c.name+" by nodeElems", p.nodeElems(c.node))
+		view, f := p.ActionItemsView("map", c.node)
+		if f != nil || view.list == nil {
+			t.Fatalf("%s: ActionItemsView does not read the list in place: %v", c.name, f)
+		}
+		read := make([]*valueimpl.Node, view.Len())
+		for i := len(read) - 1; i >= 0; i-- {
+			read[i] = p.viewElem(&view, i)
+		}
+		check(c.name+" by ActionItemsView", read)
 	}
 }
 

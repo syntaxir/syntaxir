@@ -143,7 +143,9 @@ func tl0(a *tslabs, v any) []types.Value {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []types.Value{}
+		if n = rt.TFlat(v); n == nil {
+			return []types.Value{}
+		}
 	}
 	return tl0e(a, n.Kids)
 }
@@ -164,7 +166,9 @@ func tl1(a *tslabs, v any) []*types.Member {
 	}
 	n, _ := v.(*rt.TSeq)
 	if n == nil {
-		return []*types.Member{}
+		if n = rt.TFlat(v); n == nil {
+			return []*types.Member{}
+		}
 	}
 	return tl1e(a, n.Kids)
 }
@@ -439,7 +443,7 @@ func init() {
 	rules[2].Body = e5
 	rules[2].Action = func(c *rt.ActCtx) (any, any) {
 		tm1 := len(c.P.KidStack)
-		tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+		tf2 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(0))
 		if tf2 != nil {
 			return nil, tf2
 		}
@@ -462,7 +466,7 @@ func init() {
 			return nil, tf2
 		}
 		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
@@ -486,7 +490,7 @@ func init() {
 	rules[5].Body = e13
 	rules[5].Action = func(c *rt.ActCtx) (any, any) {
 		tm1 := len(c.P.KidStack)
-		tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+		tf2 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(0))
 		if tf2 != nil {
 			return nil, tf2
 		}
@@ -509,7 +513,7 @@ func init() {
 			return nil, tf2
 		}
 		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
@@ -1688,7 +1692,7 @@ L6:
 		var tr8 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -1780,7 +1784,7 @@ func i3(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -1924,7 +1928,7 @@ L6:
 		var tr11 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -2016,7 +2020,7 @@ func i6(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -2634,4 +2638,4 @@ fail:
 
 const _ = types.SXIRSchema_c70711e4fe421783
 
-const _ = rt.Protocol83
+const _ = rt.Protocol90

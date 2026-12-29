@@ -664,6 +664,15 @@ func (c *actionCompiler) fallible(e *code.Call, dst actionReg) error {
 		if e.Callee == "items" {
 			at, nameAt = 1, 0
 		}
+		if e.Callee == "pushItems" {
+			// pushItems(c, mark, fn, v): the mark is the kid stack length above which the list is made (list.check).
+			at, nameAt = 3, 2
+			mark, err := c.args(e, 1)
+			if err != nil {
+				return err
+			}
+			in.C = mark[0]
+		}
 		name, err := immArg(e, nameAt, action.OpActionName)
 		if err != nil {
 			return err

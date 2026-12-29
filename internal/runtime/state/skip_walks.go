@@ -4,6 +4,10 @@ package state
 
 import "unsafe"
 
+// recordedHook, if set, is told the number of visits that a walk which reused no record recorded at its end
+// (skipEnd). It is a test hook like placedHook (X_recordedHook): nil in production.
+var recordedHook func(n int)
+
 // Skip runs: the walks of skip-run sites, which record what the rest of a walk from each position did
 // (see skip_records.go; "Skip Runs" in spec/runtime/parsing.md and the proofs in
 // spec/proofs/skip-runs.md).
@@ -332,6 +336,9 @@ func (p *Parser) skipEnd() {
 		return
 	}
 	vs := w.visits
+	if recordedHook != nil && !w.hitOK {
+		recordedHook(len(vs))
+	}
 	endBind := p.walkBind()
 	var next skipRecord
 	if w.hitOK && !p.skipMut(skipKeepEnv) {

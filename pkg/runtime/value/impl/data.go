@@ -67,7 +67,7 @@ const (
 	formText    Flags = 1 << formShift // a string: p its bytes, n their number
 	formElems   Flags = 2 << formShift // flat elements: p the first, n their number
 	formFields  Flags = 3 << formShift // fields: p the first, n their number
-	formChunked Flags = 4 << formShift // a chunked list: p the *Chunked[N], n its length
+	formChunked Flags = 4 << formShift // a chunked list: p the *Chunked[*N], n its length
 	formBox     Flags = 5 << formShift // a box: p a *any cell that holds a non-nil value
 	formTarget  Flags = 7 << formShift // a shift object: p the stored node it targets
 

@@ -3,7 +3,7 @@ package ref
 import "slices"
 
 // Stacks is the model of the scratch stacks on which the typed table of a parser gathers the elements of lists
-// (the operations tval.mark, push, range, len, end, cut, join and take): the elements of each stack, as
+// (the operations tval.mark, push, range, len, end, cut, join, take and check): the elements of each stack, as
 // conformance identifiers, by its list type. A mark is a height, the number of elements below it.
 type Stacks struct{ elems map[string][]int64 }
 
@@ -32,3 +32,10 @@ func (s *Stacks) Cut(list string, mark int) { s.elems[list] = s.elems[list][:mar
 func (s *Stacks) Take(list string, start, end int) []int64 {
 	return slices.Clone(s.elems[list][start:end])
 }
+
+// MaxListLen is the maximum list length (spec/runtime/parsing.md#limits).
+const MaxListLen = 1<<32 - 1
+
+// Check reports whether a list of n elements is no longer than a list can be; if it is longer, the parse fails with
+// LimitLength.
+func (s *Stacks) Check(n int) bool { return n <= MaxListLen }

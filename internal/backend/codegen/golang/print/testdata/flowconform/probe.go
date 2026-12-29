@@ -80,7 +80,7 @@ type ConfEvent struct {
 //   - "taken": N recovered entries taken into a result that is stored;
 //   - "step": a growth step of a left-recursive rule;
 //   - "call": N calls that a skip makes in place of the alternative it skips;
-//   - "suffix": N elements of a record's suffix copied.
+//   - "suffix": N elements of a record's suffix that a walk shares, which count no units.
 type ConfFact struct {
 	Kind string
 	N    int

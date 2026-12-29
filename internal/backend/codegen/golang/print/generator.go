@@ -19,6 +19,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/types"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
+	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
@@ -598,8 +599,9 @@ type Generator struct {
 	// return their values in (valueLine), by line number, for those that have one.
 	lineTypes map[int]code.Type
 	// scratch is the variable of the storage of the scratch stacks, for a typed action function that takes the
-	// elements of lists from them, or empty.
+	// elements of lists from them, or empty, and lists the call of it.
 	scratch string
+	lists   tval.Eval
 	// streamStart is the start rule of ParseStream, whose separate body
 	// (generated while streamBody is set) emits its #stream elements.
 	streamStart *common.Rule

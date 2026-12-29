@@ -217,6 +217,13 @@ func (c *EvalCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
 	return c.ListNode(kids)
 }
 
+// newListOf is NewList for the elements of the list x, which it takes from their places into the list that it makes.
+func (c *EvalCtx) newListOf(x *valueimpl.Node) *valueimpl.Node {
+	t, d := valueimpl.Follow(x, 0)
+	kids := c.P.Nodes(D(t).Len())
+	return c.ListNode(D(t).AppendElemsAt(kids[:0], d, c.P.shift))
+}
+
 // ListNode returns a list value with the child slice kids (which it takes over). Its range,
 // which the value model does not show, covers the elements that are nodes.
 func (c *EvalCtx) ListNode(kids []*valueimpl.Node) *valueimpl.Node {

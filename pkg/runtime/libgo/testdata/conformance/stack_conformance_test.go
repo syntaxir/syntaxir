@@ -1,10 +1,12 @@
 package libgo
 
 import (
+	"errors"
 	"math/rand/v2"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // The scratch stacks of the library under conformance. A generated parser prints each operation as the call or
@@ -40,6 +42,20 @@ func (m *stackMachine) Cut(list string, mark int) { m.stacks[list].Cut(mark) }
 
 func (m *stackMachine) Take(list string, start, end int) conform.StackList {
 	return stackList(m.stacks[list].Take(AllocSlice(&m.chunk, end-start), start))
+}
+
+func (m *stackMachine) Check(n int) (ok bool) {
+	defer func() {
+		if x := recover(); x != nil {
+			f, is := x.(fatal)
+			var limit *sxirruntime.LimitError
+			if !is || !errors.As(f.err, &limit) || limit.Kind != sxirruntime.LimitLength || limit.Requested != uint64(n) {
+				panic(x)
+			}
+		}
+	}()
+	new(Parser).CheckGathered(n)
+	return true
 }
 
 func (m *stackMachine) Elems(list string) []int64 { return stackList(m.stacks[list].vals).IDs() }

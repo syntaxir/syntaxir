@@ -254,9 +254,8 @@ positions `[lo, end)` that its walks covered, aligned to the end of the run. The
 
 So no list copies a recorded suffix element by element. The only copies are the geometric growths of
 one sequence per run, at most twice its final length in total. Whether those moves count compute
-units, as the suffix copies of run sites do (one per copied element), or none, as a capacity growth
-does, is Decision 4. Either way the Run Sites proof needs an explicit lemma, bounding the moves, and
-also the units if they count.
+units, one per copied element, or none, as a capacity growth does, is Decision 4. Either way the Run
+Sites proof needs an explicit lemma, bounding the moves, and also the units if they count.
 
 ### Hot State and Lookahead
 
@@ -324,8 +323,8 @@ place of stride records, so the change can be bisected (Decision 5).
   - The stream sentence gains the drop below the base.
   - "The lookup, the record that it finds and the record that a walk makes count no compute units,
     nor do the characters that a walk skips by taking a record" stays, and covers stride records.
-- Compute Units table and Cost list: if Decision 4 charges the sequence moves, the suffix-copy items of
-  run sites extend to them. Otherwise the Cost list states that they count nothing.
+- Compute Units table and Cost list: if Decision 4 charges the sequence moves, both gain an item for
+  them, of one unit per copied element. Otherwise the Cost list states that they count nothing.
 - [Skip Runs](../../../spec/runtime/parsing.md#skip-runs): the sentence on "a walk of a hot scan site
   ... the record of its start once it has matched `T` characters; a parse from a reader keeps that
   start until then" becomes the lookup at crossings at or above the base.

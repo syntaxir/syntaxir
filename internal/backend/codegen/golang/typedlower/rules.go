@@ -183,8 +183,10 @@ type typedRule struct {
 	// lists is the function of the action that takes the elements of lists from scratch stacks, or nil. If the
 	// rule gathers them there (gather), parts holds the locals of the ranges by their captures, scratch is the local
 	// of the storage, and cuts are the statements after the end that drop the elements.
-	lists   *code.Func
+	lists *code.Func
+	// called are the captures of the parts whose elements the calls of list rules leave.
 	parts   map[string]string
+	called  []string
 	scratch string
 	cuts    []code.Stmt
 	// list reports a list rule: static is the type of the list, and the rule returns the range of its elements.
@@ -707,7 +709,7 @@ func (w *rewriter) end(r *typedRule) error {
 	}
 	eval := tval.Eval{Action: act, Type: r.static.Name, Captures: types}
 	if r.parts != nil {
-		eval.Parts = tval.Parts(r.end.action)
+		eval.Parts, eval.Called = tval.Parts(r.end.action), r.called
 		args = append(args, code.L(r.scratch))
 	}
 	var value code.Expr = code.CI(tval.OpEval, eval, args...)

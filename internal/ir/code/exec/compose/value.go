@@ -54,8 +54,11 @@ which equals only nil, a box counting as the value it holds. It returns false fo
 equality, which is every other pair.`
 
 	index := m.AddFunc("index", []Param{P("l", datum), P("r", datum)}, val, nil, func(b *Builder) {
-		it := b.LetN([]string{"items", "ok"}, C("seq.items", l))
-		b.If(Not(it[1]), func(b *Builder) { fail(b, action.ErrNotList, l, none, k(action.OpIndex), Int(0)) })
+		it := b.LetN([]string{"items", "flat"}, C("seq.flat", l))
+		b.If(Not(it[1]), func(b *Builder) {
+			x := b.LetN([]string{"x", "fail"}, C("indexShared", l, r))
+			b.Return(x[0], x[1])
+		})
 		b.If(Bin("!=", kind(r), k(action.KindInt)), func(b *Builder) { fail(b, action.ErrIndexType, r, none, Int(0), Int(0)) })
 		b.Let("n", C("seq.len", it[0]))
 		at := b.LetN([]string{"i", "inside"}, C("int.index", r, L("n")))
@@ -64,6 +67,17 @@ equality, which is every other pair.`
 	})
 	index.Doc = `index returns element r of l, a list or a tuple (nil has no elements), with a box opened. It fails if l is
 another value, if r is not an int, and if r is not an index of l.`
+	indexShared := m.AddFunc("indexShared", []Param{P("l", datum), P("r", datum)}, val, nil, func(b *Builder) {
+		it := b.LetN([]string{"n", "ok"}, C("seq.count", l))
+		b.If(Not(it[1]), func(b *Builder) { fail(b, action.ErrNotList, l, none, k(action.OpIndex), Int(0)) })
+		b.If(Bin("!=", kind(r), k(action.KindInt)), func(b *Builder) { fail(b, action.ErrIndexType, r, none, Int(0), Int(0)) })
+		at := b.LetN([]string{"i", "inside"}, C("int.index", r, L("n")))
+		b.If(Not(at[1]), func(b *Builder) { fail(b, action.ErrIndexRange, r, none, Int(0), L("n")) })
+		b.Return(C("seq.elem", l, at[0]), ok)
+	})
+	indexShared.Doc = `indexShared is index for a value whose elements cannot be had without copying them (seq.flat): it reads the
+element in place, so that the read of one element of a list that other lists share does not take time proportional
+to its length.`
 
 	binary := m.AddFunc("binary", []Param{P("op", TInt), P("l", datum), P("r", datum)}, val, nil, func(b *Builder) {
 		b.If(opIs(action.OpIndex), func(b *Builder) {
@@ -198,17 +212,33 @@ capture of a struct and a field that a struct does not declare fail.`
 nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it, with the build range. Any other
 value, such as a function, fails and pushes nothing.`
 
-	pushItems := m.AddFunc("pushItems", []Param{act, fn, P("v", datum)}, []Type{failT}, nil, func(b *Builder) {
-		it := b.LetN([]string{"items", "ok"}, C("seq.items", L("v")))
+	pushItems := m.AddFunc("pushItems", []Param{act, P("mark", TInt), fn, P("v", datum)}, []Type{failT}, nil, func(b *Builder) {
+		it := b.LetN([]string{"items", "flat"}, C("seq.flat", L("v")))
 		b.If(it[1], func(b *Builder) {
+			b.Do("list.check", L("mark"), C("seq.len", it[0]))
 			b.Do("act.pushAll", L("c"), it[0])
 			b.Return(ok)
 		})
+		o := b.LetN([]string{"n", "ok"}, C("node.of", L("v")))
+		b.If(o[1], func(b *Builder) { b.Return(C("pushShared", L("c"), L("mark"), o[0])) })
 		b.Return(failure(action.ErrArgList, L("v"), C("val.name", L("fn")), Int(0), Int(0)))
 	})
 	pushItems.Doc = `pushItems pushes the elements of v, an argument of the built-in function fn that concatenates lists, as the
-next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. Any other value
-fails and pushes nothing.`
+next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. The list that
+it makes above mark (action.kids) is checked before the elements are copied (list.check). Any other value fails and pushes nothing.`
+	pushShared := m.AddFunc("pushShared", []Param{act, P("mark", TInt), P("n", THandle(action.Obj))}, []Type{failT}, nil, func(b *Builder) {
+		b.Let("count", C("node.size", L("n")))
+		b.Do("list.check", L("mark"), L("count"))
+		b.Let("r", C("node.reader", L("n")))
+		b.Var("j", TInt)
+		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
+			b.Do("act.push", L("c"), C("reader.elem", L("r"), L("j")))
+		})
+		b.Return(ok)
+	})
+	pushShared.Doc = `pushShared is pushItems for a list or a tuple n whose elements cannot be had without copying them (seq.flat): it
+pushes them one at a time from their places, after the check of the length. As act.pushAll, it counts no compute unit:
+the list that fn makes counts its elements. It returns no failure.`
 
 	items := m.AddFunc("items", []Param{fn, P("v", datum)}, []Type{THandle(action.Seq), failT}, nil, func(b *Builder) {
 		it := b.LetN([]string{"items", "ok"}, C("seq.items", L("v")))
@@ -365,9 +395,28 @@ returns the build range before, which act.setSpan restores after the body.`
 		})
 		b.Return(BoolC(false))
 	}
-	elems := m.AddFunc("elemsConform", []Param{P("t", ftype), P("items", seqT)}, []Type{TBool}, nil, func(b *Builder) {
+	// shared adds the check of the elements of n one at a time, for a list whose elements cannot be had without copying
+	// them (node.flat): a check ends at the first element that is of another type, and many checks may read one shared list.
+	shared := func(name string, elem func() Expr) {
+		f := m.AddFunc(name, []Param{P("t", ftype), P("n", THandle(action.Obj)), P("count", TInt)}, []Type{TBool}, nil, func(b *Builder) {
+			b.Let("r", C("node.reader", n))
+			b.Var("j", TInt)
+			b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
+				b.Do("seq.step")
+				b.If(Not(C("conforms", elem(), C("reader.at", L("r"), L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
+			})
+			b.Return(BoolC(true))
+		})
+		f.Doc = name + ` returns whether each of the count elements of n is of its element type, as the check of a list that holds
+its elements flat does, but reads them in place, one at a time.`
+	}
+	shared("elemsShared", func() Expr { return t })
+	shared("tupleShared", func() Expr { return C("ftype.alt", t, L("j")) })
+	elems := m.AddFunc("elemsConform", []Param{P("t", ftype), P("n", THandle(action.Obj))}, []Type{TBool}, nil, func(b *Builder) {
 		b.If(Eq(C("ftype.kind", t), k(action.FtTop)), func(b *Builder) { b.Return(BoolC(true)) })
-		b.Let("count", C("seq.len", L("items")))
+		it := b.LetN([]string{"items", "flat"}, C("node.flat", n))
+		b.If(Not(it[1]), func(b *Builder) { b.Return(C("elemsShared", t, n, C("node.size", n))) })
+		b.Let("count", C("seq.len", it[0]))
 		b.Var("j", TInt)
 		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
 			b.Do("seq.step")
@@ -375,10 +424,16 @@ returns the build range before, which act.setSpan restores after the body.`
 		})
 		b.Return(BoolC(true))
 	})
-	elems.Doc = `elemsConform returns whether every element of items, the elements of a list, is of the element type t
+	elems.Doc = `elemsConform returns whether every element of n, a list, is of the element type t
 of the list, taking a step (seq.step) for each element it examines; the type _ takes every element, and takes none.`
-	tuple := m.AddFunc("tupleConform", []Param{P("t", ftype), P("items", seqT)}, []Type{TBool}, nil, func(b *Builder) {
-		b.Let("count", C("seq.len", L("items")))
+	tuple := m.AddFunc("tupleConform", []Param{P("t", ftype), P("n", THandle(action.Obj))}, []Type{TBool}, nil, func(b *Builder) {
+		it := b.LetN([]string{"items", "flat"}, C("node.flat", n))
+		b.If(Not(it[1]), func(b *Builder) {
+			b.Let("size", C("node.size", n))
+			b.If(Bin("!=", L("size"), C("ftype.count", t)), func(b *Builder) { b.Return(BoolC(false)) })
+			b.Return(C("tupleShared", t, n, L("size")))
+		})
+		b.Let("count", C("seq.len", it[0]))
 		b.If(Bin("!=", L("count"), C("ftype.count", t)), func(b *Builder) { b.Return(BoolC(false)) })
 		b.Var("j", TInt)
 		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
@@ -387,7 +442,7 @@ of the list, taking a step (seq.step) for each element it examines; the type _ t
 		})
 		b.Return(BoolC(true))
 	})
-	tuple.Doc = `tupleConform returns whether the elements items of a tuple are of the element types of the tuple type t:
+	tuple.Doc = `tupleConform returns whether the elements of n, a tuple, are of the element types of the tuple type t:
 as many, and each of its own type, taking a step (seq.step) for each element it examines.`
 	valueConforms := m.AddFunc("valueConforms", []Param{P("t", ftype), P("n", THandle(action.Obj)), P("shape", TInt)}, []Type{TBool}, nil, func(b *Builder) {
 		kt := b.Let("kt", C("ftype.kind", t))
@@ -399,11 +454,11 @@ as many, and each of its own type, taking a step (seq.step) for each element it 
 		b.If(isKind(action.FtString), func(b *Builder) { b.Return(shapeIs(action.ShapeString)) })
 		b.If(isKind(action.FtList), func(b *Builder) {
 			b.If(Not(shapeIs(action.ShapeList)), func(b *Builder) { b.Return(BoolC(false)) })
-			b.Return(C("elemsConform", C("ftype.elem", t), C("node.children", n)))
+			b.Return(C("elemsConform", C("ftype.elem", t), n))
 		})
 		b.If(isKind(action.FtTuple), func(b *Builder) {
 			b.If(Not(shapeIs(action.ShapeTuple)), func(b *Builder) { b.Return(BoolC(false)) })
-			b.Return(C("tupleConform", t, C("node.children", n)))
+			b.Return(C("tupleConform", t, n))
 		})
 		// A node always has a value.
 		b.If(isKind(action.FtOptional), func(b *Builder) { b.Return(C("valueConforms", C("ftype.elem", t), n, shape)) })
@@ -451,11 +506,11 @@ node has a string, and a tuple node or a list node its elements as value.`
 		b.Comment("A list type takes a list value, and a tuple type a tuple value, whose elements are of its types.")
 		b.If(isKind(action.FtList), func(b *Builder) {
 			b.If(Not(shapeIs(action.ShapeListValue)), func(b *Builder) { b.Return(BoolC(false)) })
-			b.Return(C("elemsConform", C("ftype.elem", t), C("node.children", n)))
+			b.Return(C("elemsConform", C("ftype.elem", t), n))
 		})
 		b.If(isKind(action.FtTuple), func(b *Builder) {
 			b.If(Not(shapeIs(action.ShapeTupleValue)), func(b *Builder) { b.Return(BoolC(false)) })
-			b.Return(C("tupleConform", t, C("node.children", n)))
+			b.Return(C("tupleConform", t, n))
 		})
 		b.Comment("node[T] takes a node whose value is of type T.")
 		b.If(isKind(action.FtNodeOf), func(b *Builder) { b.Return(C("valueConforms", C("ftype.elem", t), n, shape)) })

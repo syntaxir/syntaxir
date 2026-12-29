@@ -18,7 +18,7 @@ type nodeJSONFrame struct {
 	fields valueimpl.Fields
 	caps   []valueimpl.CaptureLocation
 	index  int
-	elems  valueimpl.ElemCursor[valueimpl.Node] // the elements of a node not yet written
+	elems  valueimpl.ElemCursor[*valueimpl.Node] // the elements of a node not yet written
 	phase  uint8
 	slice  nodeJSONSliceID
 	// closeSide reports that the value of a capture beside the tuple was written and its object

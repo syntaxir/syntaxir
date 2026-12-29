@@ -595,10 +595,11 @@ their entries. Outside a Document there are three cases:
 - A [list rule](run-sites.md#lemma-9-rules-covered-by-records), as `("a" / "-")+`
   or `&(x:"q" (!"*/" .)+) "q"`, is kept from being covered only by a run site
   with a minimum above 0 that builds a list. The records of its sites give (R4′)
-  for the evaluations of its twin, which build no value, and not for those of
-  the rule itself, where each walk that takes a record copies the rest of the
-  recorded list. Where a parse uses its value, the records alone are not shown to
-  give (R4′), and this proof takes it from the entries.
+  for the evaluations of its twin, which build no value. In an evaluation of the
+  rule itself, a walk that takes a record joins its own elements to the recorded
+  list, at constant work ([Values](run-sites.md#values)), but Lemma 9 is stated for the
+  twin alone. Where a parse uses the value of the rule, this proof takes (R4′)
+  from the entries.
 - For every other threshold rule, one that reads or binds a variable, has an
   action, a predicate, a `#recover` or a `#stream`, is an Operators Rule, has a
   repetition that is no recorded site of the kinds that the definition admits,
@@ -620,10 +621,7 @@ recognition does when no capture or action asks for their values. Then
 the parse meets (R4′) with the records alone, so the bound of the theorem holds
 of it without entries. Where this proof and the proofs that use it say that they
 cover the parses of no implementation for the sources of the threshold rules
-that are not scan-only, they leave these parses aside. The same grammar can take
-quadratic time when the parse builds a tree: in `e = "(" e? (r ")")?` with
-`r = ("a" / "-")+`, on `(` n times followed by `a` n times, each level of the
-nest copies the list of `r` again.
+that are not scan-only, they leave these parses aside.
 
 For the threshold rules, this proof assumes the following rules of **threshold entries**, which
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) and
@@ -867,8 +865,7 @@ evaluation costs a constant. In an evaluation that was left out, each walk,
 whether it resumes a run, takes a record or both, evaluates only iterations
 and a last attempt that $\mathcal{R}$ makes in the walk at its place, each at
 a constant cost, with at most a constant number of steps besides for each and
-the suffix copies that Lemma 8 counts when it takes a record, at most one for
-each iteration that the record answers; so it costs at most a constant factor
+one join of constant work when it takes a record; so it costs at most a constant factor
 of the first evaluation without records. This is (R4).
 
 Let $\rho$ be a covered rule. The proof of
@@ -982,10 +979,10 @@ unresumed walks of a recorded site are its **recorded walks**:
   a position, not one for each combination of the values of the key that
   the position holds, as a memo lookup does
   ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and
-  apart from its **suffix copies**, the elements of a record that
-  a walk whose iterations build values copies behind its own when it takes
-  the record, and apart from the recovered errors that it takes over with a
-  record, whose work $C$ does not count (Lemma 14).
+  the **joins** of a walk with the list of the record it takes, which are
+  constant work ([Run Sites](../runtime/parsing.md#run-sites)), and apart from
+  the recovered errors that it takes over with a record, whose work $C$ does
+  not count (Lemma 14).
 
 So the recorded sites are a property of the parse, and the proof covers a
 parse whatever they are. A candidate site that is no recorded site of the
@@ -1377,7 +1374,7 @@ $\Phi = K_R \hat{n} + B + A_u + 1$. Then, for a constant $c_{17}$:
 1. $A_r \le c_{17} \Phi$, and the recorded walks number at most
    $c_{17} \Phi$;
 2. the steps that the recorded walks make outside the iterations that they
-   evaluate, apart from their suffix copies, number at most
+   evaluate, number at most
    $c_{17} (L + 1) \Phi$, counting a hash or a comparison of a value of a key
    at most $L + 1$ steps as (R3) does;
 3. the steps that the other walks of the candidate sites that keep records
@@ -1780,16 +1777,12 @@ that keeps records and is no recorded site of the parse, which are
 activations of a source of this list: the same claims count them. Step 8 of [Open Steps](#open-steps) lists both, as its sixth
 and seventh parts.
 
-Beside these, the suffix copies of the walks that take records and whose iterations build
-values are in no activation, and (R3) leaves them out. A walk that takes a
-record copies at most as many elements as the remaining iterations matched,
-which by (R1) are the iterations that the walk would evaluate without the
-record. So the suffix copies of a site are at most the iterations that the
-walks which take its records would evaluate in their place. *Suffix copies
-in every parse* in Lemma 5 counts those as iterations of the parse
-$\mathcal{P}$ of *Families in every parse*, which keeps no record, through
-the evaluations that hold the walks, not through a parse that keeps no
-record of the site and makes the same walks, which is not shown. A call inside an iteration that a record answers is not made.
+Beside these, the joins of the walks that take records are in no activation:
+each is constant work, which (R3) counts as steps of the walk, so they add no
+iteration. The bound on a join does not depend on the length of the record it
+takes; it is shown in *Joins in every parse* in Lemma 5. The claim does not
+need a parse that keeps no record of the site and makes the same walks, which
+is not shown. A call inside an iteration that a record answers is not made.
 The walk that made the record made that call in its own iteration at the
 same position, and when its evaluation was the first of its rule at the
 position, the memo need not have stored its result
@@ -1852,8 +1845,8 @@ it is a source without records in the list above.
 body evaluations, other than the iterations of the recorded walks, which
 Lemma 17 counts, and the bounded scans that Lemma 13 counts, number at
 most a constant times $K\hat{n}$, and the scanned cost of all body evaluations,
-apart from the copying operations, which Lemma 6 bounds, from the suffix
-copies of the walks that take records, and from the steps that the walks of
+apart from the copying operations, which Lemma 6 bounds, from the joins
+of the walks that take records, each of constant work, and from the steps that the walks of
 a site that keeps records and is no recorded site of the parse
 make outside their iterations, which part 3 of Lemma 17 bounds, is at
 most a constant times the number of
@@ -1885,26 +1878,25 @@ walks.
 
 **Activations carry the scanned cost.** The scanned cost of all body
 evaluations, apart from the copying operations, which Lemma 6 bounds by their
-activations, is at most a constant $c_3$ times
-the number of activations. A step of a scanning source outside the calls that
-it makes lies in one activation of the innermost scanning source of the body
-that encloses it. An activation evaluates a fixed part of the grammar once:
-an iteration evaluates the expression of its repetition, an activation of
-the operators of an Operators Rule its tries with the heads and last rounds of
-their right operands (*Operators Rules* below), and an evaluation of a skip
-expression that expression. The head and the last round of a top level of an
-Operators Rule lie in no activation and are evaluated once in a body
-evaluation. Outside the calls that it makes and the scanning sources
-nested in it, that part is a finite expression, each part of which is
-evaluated at most as many times as the product of the upper bounds of the
-bounded repetitions that enclose it, and each evaluation of a terminal, a
-character class or `.` examines a constant amount of the input. The growth
-of a cycle makes no steps of its own beyond the body evaluations of its steps,
-which Lemma 5 counts. A recorded walk also makes steps outside its
-iterations, to look up, store and take records; Lemma 17 counts them with
-the recorded walks, apart from the suffix copies, which *Suffix copies in
-every parse* in Lemma 5 counts. So the claim of this lemma comes down to a bound on the
-number of activations, and the scanned cost of each is a constant.
+activations, is at most a constant $c_3$ times the number of activations. A step
+of a scanning source outside the calls that it makes lies in one activation of
+the innermost scanning source of the body that encloses it. An activation
+evaluates a fixed part of the grammar once: an iteration evaluates the
+expression of its repetition, an activation of the operators of an Operators
+Rule its tries with the heads and last rounds of their right operands
+(*Operators Rules* below), and an evaluation of a skip expression that
+expression. The head and the last round of a top level of an Operators Rule lie
+in no activation and are evaluated once in a body evaluation. Outside the calls
+that it makes and the scanning sources nested in it, that part is a finite
+expression, each part of which is evaluated at most as many times as the product
+of the upper bounds of the bounded repetitions that enclose it, and each
+evaluation of a terminal, a character class or `.` examines a constant amount of
+the input. The growth of a cycle makes no steps of its own beyond the body
+evaluations of its steps, which Lemma 5 counts. A recorded walk also makes steps
+outside its iterations, to look up, store and take records; Lemma 17 counts them
+with the recorded walks, and their joins, each of constant work, which (R3)
+counts. So the claim of this lemma comes down to a bound on the number of
+activations, and the scanned cost of each is a constant.
 
 **Failure after a source.** Condition 2 applies to a unit that can fail after
 one of its scanning sources has examined input, a property of the grammar. It
@@ -5372,8 +5364,8 @@ $Z_{l'}$ lies in that exception.
 
 **Calls of scan-only rules.** Let the rule $r$ of the links $i$ to $k$ be a
 scan-only rule ([Conditions for Linear
-Cost](../runtime/parsing.md#conditions-for-linear-cost)) that is not memoized
-at its calls, in a parse with the records of scan sites, and let every link
+Cost](../runtime/parsing.md#conditions-for-linear-cost)) that is not memoized at
+its calls, in a parse with the records of scan sites, and let every link
 evaluate $r$ at one position $p$, as in the claim above, but without its bound
 on the parser between them. Such a parse keeps the records of run sites too:
 both are kept in every parse but one with missing-token insertion, and neither
@@ -5396,7 +5388,7 @@ most $m$ iterations, the failing one included, and by [Lemma
 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start), which rests on
 [Lemma 1](run-sites.md#lemma-1-exactness) and (R2), make each walk of a run
 site either in at most $c_{\mathrm{hot}}$ iterations or by taking the record
-of its start before its first iteration, without a suffix copy. Apart from
+of its start before its first iteration, with the list of its record as it is. Apart from
 $10w$ more evaluations, five in each lookahead state for each walk, each of
 them makes at most $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations, at most
 $c_R$ steps for each iteration of a run site and $c_R$ for each walk, which
@@ -5405,8 +5397,8 @@ site: at most a fixed number, which is charged to the call that the link
 evaluates and Lemma 2 counts; each of the others, at most $22w$ in all ([Lemma
 8](run-sites.md#lemma-8-scan-only-rules)), makes the activations of the first
 evaluation at $p$ again, with the excess of Lemma 5 of that proof for the
-walks of scan sites and that of (R3) and the suffix copies for those of run
-sites. So the links through the calls of $r$ at one position restart at most
+walks of scan sites and that of (R3) and the joins for those of run sites, each
+of constant work in (R3). So the links through the calls of $r$ at one position restart at most
 $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations each, plus at most $22w$
 whole evaluations at that position, which is what the claim above gives for a
 rule that calls no rule, and the call is shared in the sense of condition 2.
@@ -13272,8 +13264,8 @@ iterations of its recorded walks, and the hypothesis on the records in case
 hold no activation at $q$. The claims remain needed for the sources without
 records in a rule that calls no rule: a repetition there that is no recorded
 site, a `#recover` whose skip is not reused, the walks
-that a Document resumes, and, through the parse without records, the suffix
-copies of a site whose iterations build values. If the parse memoized $R$ at
+that a Document resumes, and, through the parse without records, the walks
+of a site whose iterations build values. If the parse memoized $R$ at
 its calls, every link of such a source would be memoized, and *Links to
 heads* and *Activations held by heads*, which use none of the claims on leaf
 links, would apply to it as they do to a source in a rule that calls a rule;
@@ -14815,18 +14807,16 @@ evaluates the body of a rule that is not memoized, which Lemma 10 counts
 with the others by the body evaluations of memoized rules, growth steps
 included, and the activations. The bounded scans are counted by Lemma 13.
 
-The claims that take the hypothesis on kept steps, *Growths inside a step*
-and through it *Results that do not include the seed*, *Failures at the
-position of the growth*, *Reuse in a context*, *Suffix copies in every
-parse* and *Growths at many positions*, take it for growths of two leaders
-that nest at one position, since every growth is at no binding level
-(*Calls in a context of growths*): for the leaders of a cycle with more than
-one leader, which reach another leader
-through a call in the body of another rule and so contain a scanning source.
-For $G$, *Results that do not include the seed*
-holds by part 1 without them, and *Failures at the position of the growth*
-has nothing to bound, since a step of $G$ evaluates no scanning source other
-than a bounded scan, which the conditions do not check. $\square$
+The claims that take the hypothesis on kept steps, *Growths inside a step* and
+through it *Results that do not include the seed*, *Failures at the position of
+the growth*, *Reuse in a context* and *Growths at many positions*, take it for
+growths of two leaders that nest at one position, since every growth is at no
+binding level (*Calls in a context of growths*): for the leaders of a cycle with
+more than one leader, which reach another leader through a call in the body of
+another rule and so contain a scanning source. For $G$, *Results that do not
+include the seed* holds by part 1 without them, and *Failures at the position of
+the growth* has nothing to bound, since a step of $G$ evaluates no scanning
+source other than a bounded scan, which the conditions do not check. $\square$
 
 **Reads across leaders.** Let $C$ be a left-recursion cycle with more than
 one leader, $p$ a position, and let the values of the variables not change
@@ -16091,9 +16081,8 @@ the claims that cite this one use nothing else of the open parts:
 *Steps that begin anew* and *Growths inside a step*: in (A) a nested growth is
 of the first kind, and includes the growing result of $G$ in none of its
 results; in (B) the steps of $G$ are among a constant number that the claims
-leave out. *Results that do not include the seed*, *Failures at the position
-of the growth* and *Suffix copies in every parse* bound a number of steps of
-$G$: in (A) the results of the nested growths are one for each place, and in
+leave out. *Results that do not include the seed* and *Failures at the position
+of the growth* bound a number of steps of $G$: in (A) the results of the nested growths are one for each place, and in
 (B) all the steps are a constant number. 3 of *Growths at many positions* uses
 that the growths that a step starts at $p$ have a constant number of results
 over the steps of $G$, which holds in both cases. *Reuse in a context* and the
@@ -16115,7 +16104,7 @@ begin anew*:
 *Growths inside a step*, which takes the hypothesis on kept steps as a
 premise and uses the claim for a nested growth, and through it *Results
 that do not include the seed*, *Failures at the position of the growth*,
-*Reuse in a context*, *Suffix copies in every parse*, *Growths at many
+*Reuse in a context*, *Growths at many
 positions* and the claims that cite them. The third bears on *Failures at
 the position of the growth* and the claims that cite it.
 
@@ -17357,8 +17346,8 @@ $\mathcal{P}$ keeps no record, so it does not keep the records of (R4) of the
 [Setting](#setting), and the theorem does not cover it: the counts that the
 claims below read in $\mathcal{P}$ bound it only for the sources outside the
 scan-only rules, since *Calls of scan-only rules* needs those records. For a
-source of a scan-only rule, the activations, the copies and the suffix copies
-of the parse are counted in the parse itself instead: at one position by (R4),
+source of a scan-only rule, the activations and the copies of the parse
+are counted in the parse itself instead: at one position by (R4),
 and over the positions by part (S) of step 1 of [Open Steps](#open-steps).
 $\mathcal{P}$ evaluates every call of a threshold rule as well, so for a
 source of a threshold rule the same holds: at one start by (R4′), and over
@@ -17772,53 +17761,52 @@ are those of Lemma 17, whose sites hold no call of a rule of a cycle
 one of them. The theorem adds no other count of a Document parse, so none of
 its counts asks for (N3).
 
-**Suffix copies in every parse.** Let the parse and $\mathcal{P}$ be as in
-*Families in every parse*. Then the suffix copies of the walks of the parse
-that take records are at most a constant times the iterations of the walks
-of $\mathcal{P}$, which keeps no record: each walk $W$ of the parse that
-takes a record has an image, a walk $\bar{W}$ of $\mathcal{P}$ of the same
-repetition at the same position whose iterations are those of
-$\mathcal{R}(W)$, each walk of $\mathcal{P}$ is the image of at most a
-constant number of walks of the parse, and $W$ copies at most a constant
-times as many elements as $\bar{W}$ evaluates iterations after the position
-at which $W$ takes its record.
+**Joins in every parse.** Let the parse be as in *Families in every parse*. Then
+each join of two lists, each split of a list at an index, and each take of the
+suffix of a list from an index is constant work.
 
-*Proof.* Let $e$ be the body evaluation of the parse that contains $W$
-with no call between them, or the evaluation where the parse begins, and
-let $\bar{e}$ be its image (*Copies in every parse*), so that
-$\mathcal{R}(e)$ and $\mathcal{R}(\bar{e})$ take the same steps. $W$ is an
-evaluation of the parse inside $e$, so $\mathcal{R}(W)$ lies inside
-$\mathcal{R}(e)$ (*Counterparts in the reference parse*), and the
-evaluation at its place in $\mathcal{R}(\bar{e})$, which takes the same
-steps, evaluates the iterations of $\mathcal{R}(W)$. Between
-$\mathcal{R}(\bar{e})$ and it lies no call and so no step of a growth, it
-lies in no alternative that $\mathcal{P}$ skips, since the skip depends on
-the input alone and the parse, which made $W$ there, did not skip it, as in
-*Images of owners*, and $\mathcal{P}$ takes no record and resumes no run; so
-$\mathcal{P}$ evaluates it, a walk $\bar{W}$ that evaluates every
-iteration of $\mathcal{R}(W)$ (*Counterparts*). Distinct walks of the
-parse inside one $e$ are distinct evaluations inside $\mathcal{R}(e)$,
-which correspond to distinct evaluations inside $\mathcal{R}(\bar{e})$,
-the counterparts of distinct walks of $\mathcal{P}$; and each $\bar{e}$ is
-the image of at most a constant number of evaluations $e$. By (R1) the
-record that $W$ takes at a position $u$ answers the iterations that the
-walk would evaluate from $u$ on, those of $\mathcal{R}(W)$ from $u$ on,
-which $\bar{W}$ evaluates, and $W$ copies at most a constant number of
-elements for each of them ([Run Sites](../runtime/parsing.md#run-sites),
-[Skip Runs](../runtime/parsing.md#skip-runs)). $\square$
+Every list keeps the fill invariant and has height at most 7, since its length
+is at most 2^32−1 ([Run Sites](../runtime/parsing.md#run-sites)), and each node
+has at most 32 entries. A join of lists whose heights differ by $\Delta$ creates
+at most $2\Delta+3$ nodes. A split of a list of height $h$ creates at most
+$4h+2$ nodes, which is at most 30 for $h \le 7$, and a take of a suffix, which
+builds only the right side of the split, at most $2h+1$, which is at most 15.
+Every node that a join, a split or a take creates is a node of its result. Each
+walk that takes a record makes one take of the suffix of its list and one join,
+so by (R3) they cost at most a constant times the steps of the walk.
 
-So the suffix copies are counted with the iterations of the walks of
-$\mathcal{P}$, whose sites keep no record there: they are sources without
-records of $\mathcal{P}$, whose successful iterations *Successful activations over the positions*
-bounds, with the $K$ of
-$\mathcal{P}$, at most $K$ ([Setting](#setting)), and
-whose other iterations are one for each walk (*Activations that do not
-succeed*). The
-claim needs no comparison of the walks of the parse with those of a parse
-that keeps no record of the site: the parse with records can evaluate a
-call that the parse without them answers, and the reverse, but every walk
-of the parse has its image in $\mathcal{P}$ through the evaluation that
-holds it.
+*Proof.* A join descends one edge of the taller list to the height of the
+shorter one. At each of the $\Delta$ levels it creates at most two nodes, which
+replace the nodes on that edge. At the bottom, the two end nodes that meet merge
+into at most two nodes, since their union has at most 64 entries, and a new root
+adds at most one node. That is at most $2\Delta+2+1 = 2\Delta+3$ nodes.
+
+A split descends one path to the deepest level $b$ where the cut falls inside a
+node. Each side then carries a forest: a nonempty sequence of at most 31 items
+of one height, all valid non-root nodes, or the elements of one leaf. Going up,
+each level adds the path node's entries on that side. A forest of 16 or more
+items is wrapped at once into one node of the next height, so every created node
+has between 16 and 32 entries, or, for a root, between 2 and 15, or is a root
+leaf of 1 to 32 elements, and every created node is a node of the result of its
+side. When the forest is shorter than the entries it meets, it merges into the
+adjacent entry along that entry's edge; each edge node on the way takes one or
+two replacements, and it splits in two only when that makes 33 entries, so each
+created edge node has at least 16 entries. Forest heights only rise across the
+events of one side, and each event creates at most two nodes at each height it
+raises the forest through, one node at the height of the result. So one side
+creates at most $2(r-b)+1 \le 2h+1$ nodes, where $r$ is the height of its
+result, and moves at most 15 elements between leaves. The two sides are built
+apart, so a take, which builds the right side alone, creates at most $2h+1$
+nodes, and a split at most $4h+2$. The bound of a split is attained: a list of
+height 7 whose path nodes hold 16 entries, with full siblings, makes 30 nodes.
+
+The bounds depend on the maximum list length and the chunk sizes alone, not on
+the number of walks that take the record, nor on the iterations after the
+position. $\square$
+
+The joins need no source of their own in $\mathcal{P}$: they are steps of the walks, which
+(R3) bounds, and they add no iteration, so the claim needs no image of a walk in
+$\mathcal{P}$.
 
 The growth steps themselves remain. By *Calls in a context of growths* and
 *Growths inside a step*, apart from *Open parts of the kept steps*, the steps of the growths that are not outer are
@@ -21695,22 +21683,9 @@ for the growth steps and the evaluations in a context of growths. By Lemma 4 and
 walks are at most a constant times $K \hat{n}$, and by Lemma 17 so are the iterations of the recorded
 walks and the recorded walks, and the steps that they and the walks of the
 other sites that keep records make outside their
-iterations other than their suffix copies are at most a constant times
-$K (L + 1) \hat{n}$. The suffix copies of the walks of sites outside the scan-only rules are at
-most a constant times the iterations of the walks of $\mathcal{P}$ (*Suffix
-copies in every parse* in Lemma 5), which the counts of Lemmas 4 and 10 in
-$\mathcal{P}$ bound in the same way, with the $K$ of $\mathcal{P}$, which is
-at most $K$ ([Setting](#setting)). A walk of a site of a scan-only rule that
-takes the record of its start before its first iteration copies nothing
-([Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start) of the
-Run Sites proof), and by that lemma at most five walks from one start in each
-lookahead state do otherwise, each copying at most its own length; (R4),
-which counts the evaluations at one call position, does not give this count,
-since the walks of one start can come from calls at different positions, as
-in `"x"? [ ]*`, so these suffix
-copies are at most a constant times the walks of those sites without records
-from distinct starts, which part (S) of step 1 of [Open Steps](#open-steps)
-counts. The activations that do not succeed
+iterations, the joins included, are at most a constant times
+$K (L + 1) \hat{n}$.
+The activations that do not succeed
 follow from these and the body evaluations (*Activations that do not
 succeed* in Lemma 4). So the activations are at most a constant times $K \hat{n}$, and by Lemma 10 the
 body evaluations of the other rules are at most a constant times those two
@@ -21724,7 +21699,7 @@ $L$ by its definition. A call in a context of growths also looks for a result
 kept in its context and keeps its own, which costs at most a constant times
 $L + 1$ as well (*Dependencies of a kept result* in Lemma 5); so each call
 costs at most a constant times $L + 1$.
-The scanned cost, the suffix copies included, is at most a constant times the
+The scanned cost, the joins included, is at most a constant times the
 activations and the recorded walks by Lemmas 4 and 17, plus
 what Lemma 5 adds, the walk cost is bounded by Lemma 9, and the values by
 Lemma 6. Each bound is a constant times $K (L + 1) \hat{n}$, so the sum is too.
@@ -21810,13 +21785,12 @@ length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
    nested cast. Those of an operation over a bounded list, and those of a cast that is neither
    flat nor nested, which examines elements of tuples alone, are a constant for each
    evaluation of the operation, as in Lemmas 1 and 7.
-7. *Suffix copies.* $C$ counts them, and the proof of the theorem bounds them.
-8. *Errors.* A recovery builds at most one error in an evaluation, and a failed parse
+7. *Errors.* A recovery builds at most one error in an evaluation, and a failed parse
    one more: at most a constant times $A + 1$.
-9. *Entries of recovered errors.* By Lemma 14 these units are at most a constant
+8. *Entries of recovered errors.* By Lemma 14 these units are at most a constant
    times $C$.
-10. *Insertions and texts of a stream.* None, since the parse inserts no token and is
-    no stream.
+9. *Insertions and texts of a stream.* None, since the parse inserts no token and is
+   no stream.
 
 The iterations of a recorded run that a repetition of a Document resumes count no
 unit, though $A$ counts some of them. No other work counts a unit, the work of a Document
@@ -23206,13 +23180,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    costs beyond its iterations is bounded by
    [Lemmas 5 and 6](run-sites.md#lemma-5-cost-of-scan-records) of the Run
    Sites proof, at most two steps for each walk; a walk of a run site of
-   $\rho$ copies nothing when it takes the record of its start before its
-   first iteration, and by
-   [Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start) of
-   that proof at most five walks from one start in each lookahead state do
-   otherwise, each copying at most its own length, so these suffix copies
-   are at most $5 J \sum_q U_q$ for each lookahead state; and the copies
-   are activations. So the count over the positions holds with
+   $\rho$ that takes a record makes one join of constant work; and the
+   copies are activations. So the count over the positions holds with
    $\sum_q X_q$ in place of what step 1 leaves of it for every source, and
    it is proved for a grammar with no left-recursion cycle, where every
    $X_q$ is $0$. The count uses $U_q$ only as a bound on the starts of
@@ -23271,15 +23240,14 @@ records of scan sites is outside the theorem, which asks (R4) of the
    $\sum_q (U_q + 1)$ steps beyond a constant for each call, at most a constant
    times $(J + 1)(n + 1) + \sum_q X_q$, as in (S). The sites inside $\rho$
    keep their records by their own rules, and what a walk costs beyond its
-   iterations and its suffix copies is bounded as in (S); a call that takes
+   iterations is bounded as in (S); a call that takes
    an entry makes no walk. So the first two open parts above, the count of the
    runs and of the links at one start and of the heads and the activations
    that one head holds for the leaf links, are not needed for the sources of
    a threshold rule in a parse with (R4′): the count over the positions holds
    for them with the starts that *Starts through fresh activations* in
    Lemma 4 bounds over the positions, as in (S), and it bounds the
-   activations, the copies and the suffix copies of the sources of threshold
-   rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
+   activations and the copies of the sources of threshold rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
    sources, as (S) does for the scan-only rules. The iterations that a
    Document parse reuses, across an edit or whole, are counted as in (S). (S′) rests on
    (R4′). For a covered rule the records of its sites give it, in the parses
@@ -23378,7 +23346,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    parts of the kept steps* lists too, as that claim shows (step 2). The
    claims that use these
    bounds, *Results that do not include the seed*, *Failures at the
-   position of the growth*, *Suffix copies in every parse* and *Growths at
+   position of the growth* and *Growths at
    many positions* among them, rest on no hypothesis for those parts. The
    bound
    $c_5$ of *Calls in a context of growths* needs the bodies of the cycle to
@@ -23570,17 +23538,12 @@ records of scan sites is outside the theorem, which asks (R4) of the
    [Classification](../runtime/parsing.md#classification), which counts
    the combinations among the calls at one position and not among the visits
    of walks, so the theorem states its bound with a $K$ that is at least both.
-   Second, the suffix copies of the walks that take records and whose
-   iterations build values: they are at most the iterations that the walks
-   which take the records would evaluate in their place, and *Suffix copies
-   in every parse* in Lemma 5 counts those as iterations of walks of the
-   parse $\mathcal{P}$ of *Families in every parse*, which that count bounds too, with the $K$ of
-   $\mathcal{P}$, which can exceed the $K$ of the parse when the parse
-   answers from entries of an earlier parse, resumes a run or keeps records
-   that (R1) alone allows, and is at most $K$ ([Setting](#setting)); it needs no parse
-   that keeps no record of the site and makes the same walks, which is not
-   shown, since a call inside an iteration that a record answers stores
-   nothing in the memo (*Sources without records* in Lemma 17).
+   Second, the joins of the walks that take records and whose iterations build
+   values: each is constant work, at most a fixed number of steps of its walk,
+   which (R3) counts, so it needs no part of its own, and the claim needs no
+   parse that keeps no record of the site and makes the same walks, which is not
+   shown, since a call inside an iteration that a record answers stores nothing
+   in the memo (*Sources without records* in Lemma 17).
    Third, the walks at which a Document
    resumes a run are walks without records, and so are the repetitions that
    are not restartable and that *Sites that are walked a constant number of
@@ -23782,8 +23745,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    *Activations held by heads*, leaves out as it leaves out the activations
    of the sixth part, and step 1 counts them. The steps that its walks make
    outside their iterations, the lookups and the stores, are bounded by
-   part 3 of Lemma 17, from (R3′) and the number of the walks; its suffix
-   copies are counted as in the second part. Eighth, the parses that resume
+   part 3 of Lemma 17, from (R3′) and the number of the walks; its joins
+   are counted as in the second part. Eighth, the parses that resume
    runs of a [Document](../runtime/documents.md). Those of the claims named here
    that follow the links and the growths of the parse itself ask that the
    resumed runs be growth-free, (N3) of *Covered keys through resumed runs*;

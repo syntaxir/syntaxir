@@ -15,11 +15,11 @@ const goActionsFile = "pkg/runtime/libgo/action_exec.go"
 
 // actionFuncs are the compositions of the operators of action expressions, in the order they are printed.
 var actionFuncs = []struct{ fn, name string }{
-	{"equal", "actionEqual"}, {"index", "actionIndex"}, {"binary", "actionBinary"}, {"unary", "actionUnary"}, {"logic", "actionLogic"},
-	{"member", "actionMember"}, {"push", "actionPush"}, {"pushItems", "actionPushItems"}, {"items", "actionItems"}, {"itemAt", "actionItemAt"}, {"filterKeep", "actionFilterKeep"}, {"length", "actionLength"}, {"text", "actionText"},
+	{"equal", "actionEqual"}, {"index", "actionIndex"}, {"indexShared", "actionIndexShared"}, {"binary", "actionBinary"}, {"unary", "actionUnary"}, {"logic", "actionLogic"},
+	{"member", "actionMember"}, {"push", "actionPush"}, {"pushItems", "actionPushItems"}, {"pushShared", "actionPushShared"}, {"items", "actionItems"}, {"itemAt", "actionItemAt"}, {"filterKeep", "actionFilterKeep"}, {"length", "actionLength"}, {"text", "actionText"},
 	{"convert", "actionConvert"}, {"cover", "actionCover"}, {"made", "actionMade"}, {"hull", "actionHull"}, {"enter", "actionEnter"},
 	{"conforms", "actionConforms"}, {"valueConforms", "actionValueConforms"}, {"elemsConform", "actionElemsConform"},
-	{"tupleConform", "actionTupleConform"},
+	{"tupleConform", "actionTupleConform"}, {"elemsShared", "actionElemsShared"}, {"tupleShared", "actionTupleShared"},
 }
 
 // goActionSpecs are the compositions of the operators of action expressions in the node and the typed library.
@@ -268,6 +268,21 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 			return "tvalItems(" + a[0] + ")", true
 		}
 		return "p.valItems(" + a[0] + ")", true
+	case "seq.flat", "node.flat":
+		if typed {
+			return "tvalFlat(" + a[0] + ")", true
+		}
+		return "valFlat(" + a[0] + ")", true
+	case "seq.count":
+		if typed {
+			return "tvalLen(" + a[0] + ")", true
+		}
+		return "valLen(" + a[0] + ")", true
+	case "seq.elem":
+		if typed {
+			return fmt.Sprintf("tvalElem(%s, %s)", a[0], a[1]), true
+		}
+		return fmt.Sprintf("UnboxNode(p.valElem(%s, %s))", a[0], a[1]), true
 	case "seq.len":
 		return "len(" + a[0] + ")", true
 	case "val.name", "val.fromInt":
@@ -291,9 +306,29 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		return "any(nodeWidth(" + a[0] + "))", true
 	case "node.count":
 		if typed {
-			return "any(len(" + a[0] + ".TKids()))", true
+			return "any(tkidsLen(" + a[0] + "))", true
 		}
 		return "any(nodeCount(" + a[0] + "))", true
+	case "node.size":
+		if typed {
+			return "tkidsLen(" + a[0] + ")", true
+		}
+		return "nodeCount(" + a[0] + ")", true
+	case "node.reader":
+		if typed {
+			return "treaderOf(" + a[0] + ")", true
+		}
+		return "readerOf(" + a[0] + ")", true
+	case "reader.at":
+		if typed {
+			return fmt.Sprintf("%s.at(%s)", a[0], a[1]), true
+		}
+		return fmt.Sprintf("UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
+	case "reader.elem":
+		if typed {
+			return fmt.Sprintf("%s.at(%s)", a[0], a[1]), true
+		}
+		return fmt.Sprintf("p.readElem(&%s, %s)", a[0], a[1]), true
 	case "node.heldText":
 		if typed {
 			return a[0] + ".TText()", true
@@ -424,6 +459,8 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		return "p.UnitsOfItems(" + a[0] + ", " + a[1] + ")", true
 	case "units.since":
 		return "p.UnitsSized(len(p.KidStack) - " + a[0] + ")", true
+	case "list.check":
+		return "p.ListCheck(" + a[0] + ", " + a[1] + ")", true
 	}
 	return "", false
 }
@@ -507,8 +544,12 @@ func engineValueOp(callee string, a []string) (string, bool) {
 		return fmt.Sprintf("p.actionError(%s, %s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4]), true
 	case "seq.items":
 		return "p.valItems(" + a[0] + ")", true
+	case "seq.elem":
+		return fmt.Sprintf("nodes.UnboxNode(p.valElem(%s, %s))", a[0], a[1]), true
 	case "seq.at":
 		return fmt.Sprintf("nodes.UnboxNode(%s[%s])", a[0], a[1]), true
+	case "reader.at":
+		return fmt.Sprintf("nodes.UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
 	case "node.isNode":
 		return "nodes.IsNode(" + a[0] + ")", true
 	case "node.start":

@@ -64,6 +64,9 @@ func (p *Parser) valItems(x any) ([]*valueimpl.Node, bool) {
 		if d == 0 && D(t).Chunked() == nil {
 			return D(t).MaterializeElems(nil), true
 		}
+		if elemsCopied != nil {
+			elemsCopied(D(t).Len())
+		}
 		return D(t).MaterializeElemsAt(d, p.shift), true
 	}
 	return nil, false
@@ -81,6 +84,25 @@ func valLen(x any) (int, bool) {
 		return 0, true
 	}
 	return D(valueimpl.Target(n)).Len(), true
+}
+
+// elemsCopied, if set, is told the number of elements that valItems or nodeElems copies out of a list. It is a test
+// hook, nil in production.
+var elemsCopied func(n int)
+
+// valFlat is the operation seq.flat, and node.flat: what valItems returns for x and true if it copies nothing, and otherwise false.
+func valFlat(x any) ([]*valueimpl.Node, bool) {
+	n, ok := x.(*valueimpl.Node)
+	if !ok {
+		return nil, x == nil
+	}
+	if n == nil {
+		return nil, true
+	}
+	if t, d := valueimpl.Follow(n, 0); d == 0 && D(t).Chunked() == nil {
+		return D(t).MaterializeElems(nil), true
+	}
+	return nil, false
 }
 
 // nodeOf is the operation node.of in the node library: x as a node, list, tuple or struct.
@@ -128,11 +150,41 @@ func nodeWidth(n *valueimpl.Node) int {
 // nodeCount is the operation node.count: the number of the elements of the node n.
 func nodeCount(n *valueimpl.Node) int { return D(valueimpl.Target(n)).Len() }
 
+// valElem returns the element i of x, a list or a tuple, for i in [0, valLen(x)), at the distance of x: the operation
+// seq.elem, before a box is opened.
+func (p *Parser) valElem(x any, i int) *valueimpl.Node { return p.nodeItem(x.(*valueimpl.Node), i) }
+
+// elemReader reads the elements of a list or a tuple one at a time: what node.reader returns.
+type elemReader = valueimpl.ElemReader[valueimpl.Node]
+
+// readerOf is the operation node.reader: a reader of the elements of n, a list or a tuple, at its distance.
+func readerOf(n *valueimpl.Node) elemReader {
+	t, d := valueimpl.Follow(n, 0)
+	return D(t).ReaderAt(d)
+}
+
+// readElem returns the element i that r reads, at its distance: the operation reader.elem, and reader.at before a box is
+// opened.
+func (p *Parser) readElem(r *elemReader, i int) *valueimpl.Node {
+	e, d := r.At(i)
+	return p.shift(e, d)
+}
+
+// nodeItem returns the element i of n, a list or a tuple, at its distance, for a reader of one element. It takes time proportional to the height of a chunked list.
+func (p *Parser) nodeItem(n *valueimpl.Node, i int) *valueimpl.Node {
+	t, d := valueimpl.Follow(n, 0)
+	e, dist := D(t).Elem(i)
+	return p.shift(e, d+dist)
+}
+
 // nodeElems is the operation node.children: the elements of the node n at its distance.
 func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
 	t, d := valueimpl.Follow(n, 0)
 	if d == 0 && D(t).Chunked() == nil {
 		return D(t).MaterializeElems(nil)
+	}
+	if elemsCopied != nil {
+		elemsCopied(D(t).Len())
 	}
 	return D(t).MaterializeElemsAt(d, p.shift)
 }

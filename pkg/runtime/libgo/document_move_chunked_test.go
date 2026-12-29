@@ -16,7 +16,7 @@ type movedList struct {
 	root, earlier *valueimpl.Node   // earlier holds the list of the root before the move
 	elems         []*valueimpl.Node // the elements at the start
 	fieldNodes    map[int]*valueimpl.Node
-	tree          *valueimpl.Chunked[valueimpl.Node]
+	tree          *valueimpl.Chunked[*valueimpl.Node]
 }
 
 func newMovedList(n int, chunked, emptyRoot bool) *movedList {
