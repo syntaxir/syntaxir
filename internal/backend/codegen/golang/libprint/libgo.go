@@ -66,6 +66,9 @@ var goSpecs = []goSpec{
 	{fn: "fastStore", on: []string{exec.Units}, name: "FastStore"},
 	{fn: "fastLookupValue", on: []string{exec.Units}, name: "FastLookupNode"},
 	{fn: "fastStoreValue", on: []string{exec.Units}, name: "FastStoreNode"},
+	// Those of the typed table, for the fast tier of ParseValue.
+	{fn: "fastLookupValue", typed: true, on: []string{exec.Typed, exec.Units}, name: "FastLookup"},
+	{fn: "fastStoreValue", typed: true, on: []string{exec.Typed, exec.Units}, name: "FastStore"},
 	{fn: "grow", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "grow"},
 	// The observed calls and plain invocations of both libraries, which their callers take in an
 	// observed parse.
