@@ -53,6 +53,16 @@ func (p *Parser) countUnits(n int) {
 	}
 }
 
+// BindUnits is units.bind: it counts the binding of val to a variable, the bytes of a string, whatever the
+// variable holds, and nothing for another value (spec/runtime/parsing.md#compute-units). The binding counts
+// them before Bind compares val with the value held; a walk that sets the variables from its record calls
+// Bind alone.
+func (p *Parser) BindUnits(val any) {
+	if s, ok := val.(string); ok {
+		p.countUnits(len(s))
+	}
+}
+
 // Advance moves the position past the size units of a character that a terminal matched, and counts
 // them.
 func (p *Parser) Advance(size int) {

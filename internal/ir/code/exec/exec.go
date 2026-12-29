@@ -318,6 +318,13 @@ performed so far before it checks, so that the count compared is exactly their s
 		Contract: `Counts the key of a call of the rule, a sized event: one unit for each variable that the rule reads
 and one for each byte of the UTF-8 encoding of each string value that such a variable holds, and checks
 the counter as units.check does when it counts any. A rule that reads no variable counts nothing.`})
+	m.AddOp(&code.Op{Name: "units.bind", Component: Bud, Params: []code.Param{code.P("v", datum)},
+		Reads: []string{Bud}, Writes: []string{Bud}, NoReturn: true,
+		Contract: `In a parse that counts compute units, counts the binding of v to a variable, a sized event: one unit
+for each byte of the UTF-8 encoding of v if it is a string, whatever the variable holds, and checks the
+counter as units.check does. Any other value counts nothing, and so does a parse that counts no units. The
+binding calls it before env.bind compares v with the value that the variable holds; env.bind itself
+counts nothing, so that a walk that sets the variables from its record does not count them.`})
 
 	m.AddOp(&code.Op{Name: "depth.enter", Component: Depth, Reads: []string{Depth}, Writes: []string{Depth}, NoReturn: true,
 		Contract: `Enters a rule call: adds one to the depth. When the depth then exceeds the limit, the parse

@@ -7199,8 +7199,16 @@ export class Parser {
     return l === r;
   }
 
+  // bindUnits counts the binding of val to a variable: the bytes of UTF-8 of a string, whatever the
+  // variable holds, and nothing for another value (spec/runtime/parsing.md, Compute Units). The binding
+  // counts them before bindValue compares val with the value held.
+  bindUnits(val: Value): void {
+    if (this.control !== null && typeof val === "string") this.unitsSized(utf8Len(val));
+  }
+
   // bindValue rebinds the variable in slot i, copying the path to the slot and preserving
-  // environments saved for rollback. Binding the value it has already is a no-op.
+  // environments saved for rollback. Binding the value it has already is a no-op. It counts no units
+  // (bindUnits), so that a walk that sets the variables from its record counts none.
   bindValue(slot: number, val: Value): void {
     const old = envGet(this.env!, slot, this.envDepth);
     // Variables are checked scalar values; an equal binding has no effect.

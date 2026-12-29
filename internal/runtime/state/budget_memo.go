@@ -151,7 +151,8 @@ func (p *Parser) memoKeyEqual(l, r []any) bool {
 }
 
 // bindControlled is Bind under budget controls, which counts the memory of the levels+1 nodes that a
-// rebind copies on the path to the slot. A binding is no event: it counts no compute unit.
+// rebind copies on the path to the slot. It counts no compute unit: the binding of an action expression counts its
+// string before it calls Bind (BindUnits), and a walk that takes a record sets its variables uncounted.
 func (p *Parser) bindControlled(slot int, val any) {
 	if p.rawValueEqual(p.Env.Get(slot, p.envLevels), val) {
 		return
