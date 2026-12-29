@@ -67,6 +67,10 @@ cost per element is higher than 1024 on average, such as a grammar that backtrac
 node, err := p.Parse(input, runtime.WithLimits(runtime.Limits{Compute: runtime.Unlimited}))
 ```
 
+The default caps each pass of a [parse with recovery](recovery.md#when-recovery-runs) apart: at a stop in the recovery pass, the
+`Limit` and `Used` of the error are that pass's own. A `Compute` that you pass caps the sum of the passes, and `Used`
+counts both.
+
 A parse with `Unlimited` and no context runs without any control, which is the fastest form. A stream does not know
 its length in advance: its default is `max(2^20, 1024 * d)`, where `d` is the furthest position the parser has asked the stream for, so it does not
 depend on how your reader splits the input. A `Document` resolves the
