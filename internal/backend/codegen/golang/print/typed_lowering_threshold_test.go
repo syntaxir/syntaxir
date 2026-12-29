@@ -15,7 +15,8 @@ const longWord = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"
 // thresholdHits is the case of lowered threshold rules that two alternatives call at one position, so the second
 // call takes the entry of a long evaluation: a rule of a string node type, whose value is held as offsets, a rule
 // of a struct type, a rule of a join held in the offsets form, an Operators Rule over a join of struct types, and
-// a rule of a list, whose elements no entry could keep on a scratch stack.
+// a rule of a list, whose elements no entry could keep on a scratch stack. The elements are made in the action of
+// the rule: an action inside a repetition would be a rule of its own, and a rule that calls one is no threshold rule.
 var thresholdHits = codegentest.Case{Name: "threshold entries of lowered rules", Src: `type W = node[string]
 type P = { Name node[string] }
 type J ~ W | P
@@ -35,7 +36,7 @@ rule chain E = #operators {
     operand w:(([a-z]+) #atomic) => P{Name: $w}
     level { infix left "+" => Bin{L: $lhs, R: $rhs} }
 }
-rule items = xs:(p:(w:(([a-z]) #atomic) => P{Name: $w}) ","?)+ => map($xs, (x) => x.$p)`, Inputs: []string{
+rule items = xs:(w:(([a-z]+) #atomic) ","?)+ => map($xs, (x) => P{Name: x.$w})`, Inputs: []string{
 	"#a|b|c|d|e.", "#a|b|<c>|d+e|f,g;",
 	"#" + longWord + "|" + longWord + "|" + longWord + "|" + longWord + "|" + longWord + ".",
 	"#" + longWord + "|" + longWord + "|" + longWord + "|" + longWord + "+" + longWord + "|" + longWord + ";",
@@ -78,6 +79,9 @@ func TestTypedLoweringThreshold(t *testing.T) {
 	}
 	if body := calls["tstr"]; !regexp.MustCompile(`(?s)if p\.ThresholdLong\(\) \{\s*if v\.c == nil \{.*?p\.ThresholdStore\([^\n]*, v\.c, true\)`).MatchString(body) {
 		t.Errorf("the store of a string node makes no match cell of its offsets:\n%s", body)
+	}
+	if body := calls["any"]; !strings.Contains(body, "p.ThresholdStore(") {
+		t.Errorf("no call of a threshold rule returns its list as the runtime holds it; the calls by type: %v", calls)
 	}
 	for typ := range calls {
 		if strings.HasSuffix(typ, "StackRange") {
