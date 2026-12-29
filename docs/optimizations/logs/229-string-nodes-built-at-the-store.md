@@ -128,8 +128,28 @@ five parses:
 | XML, 256 KiB | 9,733,405 → 5,662,349 | 2,158,032 → 2,101,072 | 193 → 191 | 2,098,552 → 2,098,552 |
 
 These figures are of string input, and were taken before the test of the input that each match now makes
-([Correctness and Tradeoffs](#correctness-and-tradeoffs)), whose cost on CSV is given there. The figures of reader input
-(`ParseValueReader` and `ParseValueReaderAt`) have not been counted.
+([Correctness and Tradeoffs](#correctness-and-tradeoffs)), whose cost on CSV is given there.
+
+On reader input, off and on, in code points, the retained heap the least of three counts. The first three inputs are
+the benchmark's, the others files of `testdata/grammars` repeated to 256 KiB:
+
+| Input | Least `Memory` limit | Retained heap |
+|:--|--:|--:|
+| CSV, 5,000 records | 4,351,469 → 2,944,413 | 1,505,952 → 1,505,952 |
+| JSON | 5,419,344 → 3,687,536 | 2,069,560 → 2,069,544 |
+| XML | 10,307,087 → 7,097,231 | 2,361,048 → 2,361,032 |
+| Python, `module.txt` | 100,560,703 → 100,323,151 | 3,896,392 → 3,896,392 |
+| TypeScript, `declarations.txt` | 80,152,654 → 80,152,654 | 4,905,960 → 4,905,960 |
+| DuckDB, `query.txt` | 139,696,156 → 139,418,852 | 4,400,744 → 4,548,104 |
+| DuckDB, `statements.txt` | 118,256,737 → 117,457,073 | 4,883,840 → 5,022,936 |
+| cue, `expressions.txt` | 140,991,265 → 140,516,193 | 6,700,400 → 6,700,400 |
+| YAML, `flow.txt` | 173,145,017 → 169,974,745 | 12,828,792 → 12,828,776 |
+
+These are figures of `ParseValueReader`; those of `ParseValueReaderAt` rise on the same inputs. Of the 35 inputs of
+the eight grammars, the least `Memory` falls on 17, is equal on 6 and rises on 12, none longer than 602 bytes, by 16 to
+152 bytes; the largest rise is 0.11%, on `doctype.txt` of XML. The retained heap rises on the two inputs of DuckDB, by
+3.3% and 2.8%, and differs by at most 48 bytes on the others.
+[Correctness and Tradeoffs](#correctness-and-tradeoffs) gives the causes.
 
 Against record 228, the least `Memory` falls from 2,480,728 to 1,251,608 on CSV, the figure of the hand edit that set
 the acceptance of the stage, from 3,113,982 to 1,846,462 on JSON and from 6,523,549 to 5,662,349 on XML, with the same
@@ -172,6 +192,20 @@ the grammar, decided over the lowered module, so it does not depend on the input
 
 `Memory` counts the nodes made at the store in the typed result storage, as it counts structs.
 
+Two costs do not depend on the kind of input. A push on a scratch stack is a store, so it builds the node of a string
+node element, although the rule can still fail: DuckDB's `qn_dotted` pushes the first name and fails where no dot
+follows, and `qn_string` then builds the node of the same name again. The parser off keeps the match cell on the kid
+stack and publishes it when the action makes the list. On `query.txt` of DuckDB repeated to 256 KiB, the parser on
+builds 33,903 string nodes, of which the result holds 28,006, and the parser off builds the 28,006; on `statements.txt`
+the counts are 27,999 and 22,814. The 5,185 nodes left behind on `statements.txt` are those of `qn_dotted`. The 5,897
+on `query.txt` are those of the two alternatives of `func_name`: 2,949 of `fn_single`, which pushes the name before its
+lookahead for a parenthesis fails, and 2,948 of `fn_dotted`, which fails as `qn_dotted` does. The nodes left behind lie
+in chunks with nodes of the result, which keep them alive, and are the whole rise of the retained heap. It is the same
+on string input. And each list type has a scratch stack of its own, where the parser off has one kid stack. `Memory`
+counts each by its capacity, so on a short input the sum of the stacks can pass the one: 280 bytes against 128 on
+`doctype.txt` of XML, while every other part of the count is equal. Only that rise was broken down into its parts, not
+the other 11.
+
 On reader input (`ParseValueReader` and `ParseValueReaderAt`) the match makes the match cell, and the register holds it
 in place of the offsets, as it holds the cell of a memo entry. The parser copies the texts of such an input, and short
 texts share a snapshot of up to 1024 bytes while they lie in it. A text taken at the store, after the rest of its rule,
@@ -187,5 +221,6 @@ median of three runs; with one exit for both inputs in every rule it took 142.3 
 ## Decision and Limits
 
 An experiment, off in every profile. The third stage of the design record is not accepted until the figures of its
-witnesses on reader input show no rise of `Memory` or of the retained heap. The setting is decided for a profile after that, when a window has timed it. The large grammars of the corpus
-keep many values in the dynamic form, for the reasons under Applicability and in record 228.
+witnesses on reader input show no rise of `Memory` or of the retained heap. They show both. The setting is decided for a
+profile after that, when a window has timed it. The large grammars of the corpus keep many values in the dynamic form,
+for the reasons under Applicability and in record 228.

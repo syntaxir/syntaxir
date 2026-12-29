@@ -4,8 +4,8 @@
   control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3 and the acceptance of
   stage 2. Amended 2026-12-19: the acceptance of stage 3. Amended 2026-12-21: memo entries hold the match cell of
   offsets, and only held joins hold offsets, in Selection rule 3. Amended 2026-12-22: stage 6 is split into 6a,
-  Operators Rules, and 6b, framed bodies). Stage 3 is not accepted yet: its figures of `Memory` and retained heap
-  on reader input are not taken ([Implementation Sequence](#implementation-sequence))
+  Operators Rules, and 6b, framed bodies). Stage 3 is not accepted yet: its condition that `Memory`
+  and the retained heap do not rise on reader input is not met ([Implementation Sequence](#implementation-sequence))
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -1040,8 +1040,13 @@ value (shared job, no window) and in the window that follows its train.
 
    The test of the input at each match adds two conditions, and until both hold stage 3 is not accepted and the setting
    stays off in every profile:
-   - open: the least `Memory` and the retained heap of the witnesses on reader input, of which no figure is taken, do
-     not rise. The figures above are of string input;
+   - not met: the least `Memory` and the retained heap of the witnesses on reader input do not rise. The figures above
+     are of string input. On reader input the least `Memory` rises on 12 of 35 inputs, all of at most 602 bytes, by 16
+     to 152 bytes (at most 0.11%), and the retained heap of DuckDB rises by 3.3% and 2.8% on its two inputs of 256 KiB.
+     Neither cause is particular to readers
+     ([record 229](../../optimizations/logs/229-string-nodes-built-at-the-store.md#correctness-and-tradeoffs)): each
+     list type has a scratch stack of its own, counted by its capacity, and a string node pushed on a stack is built at
+     the push, so a rule that fails after the push leaves it behind;
    - met: CSV on string input stays at or below 139.4 instructions per input byte in code points and 100.2 in bytes,
      with the margin of 2%, so at or below 142.2 and 102.2. Counted with the test, it takes 141.0 and 101.8. That holds
      because a rule that does nothing between its value and its return returns the cell from the test itself; with one
