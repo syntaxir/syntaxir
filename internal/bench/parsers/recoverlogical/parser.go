@@ -614,54 +614,51 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e8(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
 	} else {
 		p.Restore(start, rec)
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e9(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[3], rt.EmptyFrame, v, start)
 	} else {
 		p.Restore(start, rec)
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e11(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[4], rt.EmptyFrame, v, start)
 	} else {
 		p.Restore(start, rec)
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -868,6 +865,7 @@ func v1(p *rt.TParser) (any, bool) {
 }
 
 func i1(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(0)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -884,6 +882,7 @@ func i1(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -1059,4 +1058,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol90
+const _ = rt.Protocol97

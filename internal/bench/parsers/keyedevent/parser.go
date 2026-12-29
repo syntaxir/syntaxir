@@ -887,72 +887,68 @@ func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e10(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e13(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[3], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r5(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e16(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[5], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r6(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e17(p, 0)
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(rules[6], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -1425,4 +1421,4 @@ func s6(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_174cc691e5b9b3a8
 
-const _ = rt.Protocol90
+const _ = rt.Protocol97

@@ -751,7 +751,7 @@ func (p *TParser) CallMemoEnd(r *TRule, st *TCallState, v any, ok bool) (any, bo
 	rec := st.rec
 	m := st.exp
 	if !ok {
-		p.Recovered = p.Recovered[:rec]
+		p.CutRecovered(rec)
 		p.ResetMissing(st.missing)
 	}
 	far, inner := p.Unisolate(m)

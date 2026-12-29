@@ -1188,7 +1188,7 @@ func (p *TParser) recycle() {
 	p.nodes.reset(&b)
 	p.runs.reset(&b)
 	p.vals.reset(&b)
-	p.frames.reset(&b)
+	p.cframes.reset(&b)
 	p.fields.reset(&b)
 	p.matches.reset(&b)
 	p.matchesV.reset(&b)
@@ -1201,17 +1201,13 @@ func (p *TParser) recycle() {
 	if s, ok := p.Ext.(StackSet); ok {
 		stacks = s.KeepStacks(&b)
 	}
-	free := p.free
-	for i := range free {
-		free[i] = keepStack(&b, free[i], ptrBytes) // the frames are the arena's: none outlives it
-	}
 	exp := keepFlat(&b, q.exp, expIDBytes)
 	arena := keepFlat(&b, q.arena, expIDBytes)
 	idx := q.idx.keep(&b)
 	*q = Parser{idx: idx, exp: exp, arena: arena}
 	q.memo = memo
 	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
-		nodes: p.nodes, runs: p.runs, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free, stacks: stacks}
+		nodes: p.nodes, runs: p.runs, vals: p.vals, cframes: p.cframes, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, stacks: stacks}
 }
 
 // arena allocates values of type T in chunks that are kept from one parse to the next (tpool):
@@ -1311,7 +1307,6 @@ type TParser struct {
 	nodes    tarena[TSeq]
 	runs     tarena[TRun]
 	vals     tarena[any]
-	frames   tarena[TCaptureFrame]
 	fields   tarena[tfield]
 	memoSlab tarena[tmemoEntry]
 	// memoSides holds the records of the entries of memoSlab (memoSide.x).
@@ -1341,7 +1336,8 @@ type TParser struct {
 	// grammar for it (TMove), in a typed Document parse.
 	move  TMove
 	mover TMover
-	free  [8][]*TCaptureFrame // frames freed by FreeFrame, by size
+	// cframes is the capture-frame stack.
+	cframes tframeStack
 	// CutFailed reports that a candidate of the last longest failed after a cut. It is last, so
 	// that it moves no other field. It and the next two shadow the fields of Parser of the same
 	// names: the typed Operators Rule functions and the typed carry read and write these.
@@ -1359,17 +1355,9 @@ type TParser struct {
 // TCaptureFrame is for generated parsers; not a stable API.
 type TCaptureFrame struct{ Vals []any }
 
-// FreeFrame makes the frame f, which nothing refers to any more, available to NewFrame. A rule's
-// frame is dead when the rule returns: the values have been copied into its result, and the
-// trail entries that refer to it are gone.
-func (p *TParser) FreeFrame(f *TCaptureFrame) {
-	n := len(f.Vals)
-	if n == 0 || n >= len(p.free) {
-		return
-	}
-	clear(f.Vals)
-	p.free[n] = append(p.free[n], f)
-}
+// FreeFrame ends the frame f, which nothing refers to any more. The storage of the frame taken last serves
+// the next one at once; any other goes back when its call ends (RewindFrames).
+func (p *TParser) FreeFrame(f *TCaptureFrame) { p.cframes.free(f) }
 
 // EmptyTFrame is for generated parsers; not a stable API.
 var EmptyTFrame = &TCaptureFrame{}
@@ -1519,22 +1507,11 @@ func (p *TParser) OpenFrame(n int, fresh bool) *TCaptureFrame {
 }
 
 // FreshFrame returns a capture frame of no slots of its own, rather than the shared EmptyTFrame, for a
-// scope whose frames the setting empty-scopes leaves fresh. FreeFrame keeps no frame of no slots.
+// scope whose frames the setting empty-scopes leaves fresh.
 func (p *TParser) FreshFrame() *TCaptureFrame { return p.slotFrame(0) }
 
-// slotFrame returns a capture frame with n slots, a freed one of that size if there is one.
-func (p *TParser) slotFrame(n int) *TCaptureFrame {
-	if n < len(p.free) {
-		if fs := p.free[n]; len(fs) > 0 {
-			f := fs[len(fs)-1]
-			p.free[n] = fs[:len(fs)-1]
-			return f
-		}
-	}
-	f := p.frames.one()
-	f.Vals = p.NewVals(n)
-	return f
-}
+// slotFrame takes a capture frame with n slots.
+func (p *TParser) slotFrame(n int) *TCaptureFrame { return p.cframes.open(n) }
 
 // --- Memo ---
 
@@ -1882,6 +1859,7 @@ func (p *TParser) invoke(r *TRule, min int) (any, bool) {
 	if p.TypedDocument != nil {
 		p.Document.stats.Evaluated++
 	}
+	frames := p.FrameTop()
 	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -1901,6 +1879,7 @@ func (p *TParser) invoke(r *TRule, min int) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -1919,7 +1898,7 @@ func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
 		p.Document.stats.Evaluated++
 	}
 	start, rec, trail, mm := p.Pos, len(p.Recovered), len(p.Trail), p.MissingLen()
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	if r.Rec {
 		p.Enter()
@@ -1939,6 +1918,7 @@ func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
 		p.ResetMissing(mm)
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 

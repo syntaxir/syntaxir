@@ -8661,6 +8661,7 @@ func u3(p *rt.TParser) (any, bool) {
 }
 
 func i3(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(1)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -8675,6 +8676,7 @@ func i3(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -8959,6 +8961,7 @@ func u7(p *rt.TParser) (any, bool) {
 }
 
 func i7(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(1)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -8973,6 +8976,7 @@ func i7(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -9139,6 +9143,7 @@ func u10(p *rt.TParser) (any, bool) {
 }
 
 func i10(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(1)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -9153,6 +9158,7 @@ func i10(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -9172,6 +9178,7 @@ func u11(p *rt.TParser) (any, bool) {
 }
 
 func i11(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(1)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -9186,6 +9193,7 @@ func i11(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -10370,6 +10378,7 @@ func u64(p *rt.TParser) (any, bool) {
 }
 
 func i64(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(1)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -10386,6 +10395,7 @@ func i64(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -11079,7 +11089,7 @@ func skipTriviaOfTyped67(p *rt.TParser, r *rt.TRule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
@@ -13891,7 +13901,7 @@ func longestLedOfTyped86(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 		if !matched && cut {
 			cutFailed = true
 		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.Reset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -13922,7 +13932,7 @@ func longestLedOfTyped86(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 		if !matched && cut {
 			cutFailed = true
 		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.Reset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -13953,7 +13963,7 @@ func longestLedOfTyped86(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 		if !matched && cut {
 			cutFailed = true
 		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.Reset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -14022,7 +14032,7 @@ func longestPrefixOfTyped86(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt
 		if !matched && cut {
 			cutFailed = true
 		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.Reset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -14096,7 +14106,7 @@ func skipTriviaOfTyped86(p *rt.TParser, r *rt.TRule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
@@ -17006,6 +17016,7 @@ func u130(p *rt.TParser) (any, bool) {
 }
 
 func i130(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(1)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -17020,6 +17031,7 @@ func i130(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -17569,6 +17581,7 @@ func u137(p *rt.TParser) (any, bool) {
 }
 
 func i137(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(1)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -17583,6 +17596,7 @@ func i137(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -18322,6 +18336,7 @@ func u147(p *rt.TParser) (any, bool) {
 }
 
 func i147(p *rt.TParser) (any, bool) {
+	frames := p.FrameTop()
 	f := p.NewFrame(1)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -18336,6 +18351,7 @@ func i147(p *rt.TParser) (any, bool) {
 	}
 	p.Env = prevEnv
 	p.FreeFrame(f)
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -19610,7 +19626,7 @@ func longestLedOfTyped152(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 		if !matched && cut {
 			cutFailed = true
 		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.Reset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -19641,7 +19657,7 @@ func longestLedOfTyped152(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 		if !matched && cut {
 			cutFailed = true
 		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.Reset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -19672,7 +19688,7 @@ func longestLedOfTyped152(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 		if !matched && cut {
 			cutFailed = true
 		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.Reset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -19703,7 +19719,7 @@ func longestLedOfTyped152(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 		if !matched && cut {
 			cutFailed = true
 		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
+		p.SaveFrame(f)
 		p.Reset(m0)
 		copy(f.Vals, p.Saved)
 	}
@@ -19757,7 +19773,7 @@ func skipTriviaOfTyped152(p *rt.TParser, r *rt.TRule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
@@ -35621,4 +35637,4 @@ fail:
 
 const _ = types.SXIRSchema_a99e08885a1dbad3
 
-const _ = rt.Protocol90
+const _ = rt.Protocol97

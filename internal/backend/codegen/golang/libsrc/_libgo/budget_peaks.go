@@ -11,7 +11,7 @@ package libgo
 type stackPeaks struct {
 	kids, saved, created, recovered, trail, exp, gamma, seedReadLog int
 	frames, deps, looks, obsGuard, ctxs, keptSeedResults            int
-	path                                                            int
+	path, moves                                                     int
 	walks                                                           uint64
 }
 
