@@ -22063,15 +22063,18 @@ the growth that $Q$ starts, where *Calls in a context of growths* in Lemma 5
 bounds how deep they nest. A body evaluation makes at most a constant number of
 calls at one position, as shown there outside an Operators Rule. In one, a
 derivation holds at most a constant number of them too: a prefix or postfix part
-that matches nothing is no candidate, and an infix part that consumes nothing
-ends the expression, so the operands and the operator parts that succeed at one
-position are at most a constant number. So at most a constant number of routes
-from $Q$ have one trace. The evaluations with the key of $Q$ outside contexts
-are at most three ([Lemma 3](#lemma-3-body-evaluations)), all with the
-derivation below them that the key fixes, and the value at a place is the part
-of the value of one of them that its route names. So the evaluations of $\rho$
-from $s$ that gave a value to the result number at most a constant times the
-traces from $s$ in $D_G$.
+that matches nothing is no candidate, an infix operator that is applied without
+consuming input, its right operand included, ends the expression, and the right
+operand of an operator part that consumed nothing applies no such part before it
+has consumed input ([Parsing
+Rules](../language/operators-rule.md#parsing-rules)). So the operands and the
+operator parts that succeed at one position are at most a constant number. So at
+most a constant number of routes from $Q$ have one trace. The evaluations with
+the key of $Q$ outside contexts are at most three ([Lemma
+3](#lemma-3-body-evaluations)), all with the derivation below them that the key
+fixes, and the value at a place is the part of the value of one of them that its
+route names. So the evaluations of $\rho$ from $s$ that gave a value to the
+result number at most a constant times the traces from $s$ in $D_G$.
 
 Each trace in $D_G$ is one in $D_V$. By [Lemma
 3](cost-view.md#lemma-3-one-rewrite) of the Cost View proof a rewrite evaluates
@@ -22089,31 +22092,42 @@ leaders are those of the grammar as written.
 its own derivation: by the walks in it, those in its positive lookaheads
 included, and by the actions and bindings in it, but not in an alternative or an
 option that failed. So what an evaluation of $\rho$ costs in the parts that fail
-does not count here. Let $\tau$ be the number of the terminals in the derivation
-of a place that match and consume input. The place in $D_V$ with the same trace
-has the same number, up to a constant factor: the parts that a rewrite keeps
-match in the same states, and an evaluation that the view leaves out fails,
-consumes nothing, or is again one of a prefix that the view matches in the same
-derivation. Each iteration and each applied operator of a derivation but the
-last of its walk or level consumes input, so it holds such a terminal, and they
-nest at most as deep as the body of $\rho$ is written. So the walks at a place
-return lists with at most a constant times $1 + \tau$ elements together, and it
-evaluates at most a constant times $1 + \tau$ actions and bindings.
+does not count here. Nor does the skip expression of a `#recover`: the value of
+a recovery is an error value, and the skip builds no list and evaluates no
+action. So a skip counts here as one item, whatever it consumes. Let $\tau$ be
+the number of the **items** in the derivation of a place that match and consume
+input: the terminals outside the skips, and the evaluations of the skips. The
+place in $D_V$ with the same trace has the same number, up to a constant factor:
+the parts that a rewrite keeps match in the same states, and an evaluation that
+the view leaves out fails, consumes nothing, or is again one of a prefix that
+the view matches in the same derivation. Each iteration and each applied
+operator of a derivation but the last of its walk or level consumes input, so,
+outside the skips, it holds such an item, and they nest at most as deep as the
+body of $\rho$ is written. So the walks at a place return lists with at most a
+constant times $1 + \tau$ elements together, and it evaluates at most a constant
+times $1 + \tau$ actions and bindings.
 
 *Starts without a long scan.* Call $s$ **wide** when the derivation of the
-evaluation of $\rho$ from $s$ in the view holds an activation that succeeds and
-consumes input, of a scanning source that is neither a bounded scan nor a
-copying operation. Let $s$ not be wide, and let $B$ be the number of the
-successful activations of bounded scans in that derivation. Every terminal in it
-that consumes input stands in an iteration of a bounded scan or outside all of
-them, so $\tau$ is at most a constant times $1 + B$. An operation that copies
-costs at most a constant times $L + 1$ and its activations ([Lemma
-6](#lemma-6-values-and-copies)). Those lie at positions that the
-derivation consumes, at most $\tau + 1$ times a constant, with at most $J$ at
-each in one evaluation, as in 4 of the proof of Lemma 5 of the Cost View proof.
-So the lists of a place from $s$, those of its actions included, have at most a
-constant times $(L + 1)(1 + B)$ elements, and its other values are built in at
-most as many steps, apart from the values that Lemma 18 bounds.
+evaluation of $\rho$ from $s$ in the view holds, outside the skips of its
+recoveries, an activation that succeeds and consumes input, of a repetition
+without an upper bound that is no bounded scan or of the operators of an
+Operators Rule. Let $s$ not be wide, and let $B$ be the number of the successful
+activations of bounded scans in that derivation. Every item in it that consumes
+input stands in an iteration of a bounded scan or outside all repetitions
+without an upper bound, so $\tau$ is at most a constant times $1 + B$.
+
+An operation that builds a list takes its elements from the lists that it reads,
+beside a constant number: from values of variables, at most a constant times
+$L + 1$ in each evaluation, and from captures. An element of a list in a capture
+was made by an iteration or an operator that holds an item, or is one of a
+constant number at an item. The operation reads each at most a constant number
+of times in one evaluation of $\rho$, as it has at most $J$ activations at a
+position there, by 4 of the proof of Lemma 5 of the Cost View proof. So the
+lists of a place from $s$, those of its actions included, have at most a
+constant times $(L + 1)(1 + B)$ elements. Its other values number at most as
+many, a string counted as one value whatever its length: a string that a copy
+builds can be longer, as the text over a skip is. This leaves out the values
+that Lemma 18 bounds.
 
 In the parse $V^\circ$, which answers nothing in contexts, read without entries
 for $\rho$, each trace of $D_V$ is that of an evaluation of $\rho$ that the
@@ -22225,26 +22239,45 @@ outside these calls.
 
 Then $v$ holds $c$, and $c$ lies in some $y_b$ or $c'$ in some $y'_b$. Suppose
 not. Then $c$ lies in no $y_b$ and $c'$ in no $y'_b$, since a $v$ in $c$ holds
-no call and shares only literals. Let the shared calls end at $t$. They end
-before $\alpha(c)$ in $v$ and before $\alpha(c')$ on the route: a shared literal
-can stand in $c$, but then it begins what $c$ examines, it holds no activation
-of a repetition, and $c'$ begins with it as well. So a scanning source remains
-in $v$, and $v$ and the route each examine the character at $t$ first after the
-shared calls, on the way to $\alpha(c)$ and $\alpha(c')$ or in them, as these
-consume input at $t$ or after it. So the first characters are not disjoint.
+no call and shares only literals. Let the shared calls end at $t$. A shared
+literal can stand in $c$, and then $c'$ begins with it as well, at the same
+place of their derivation. It can also be a part of $\alpha(c)$, or all of it,
+as the first iteration of `("ab")+` is.
 
-Nor do the words of $v$ exclude the route. Let the path of $v$ to $\alpha(c)$
-begin at $t$ with the word $w$. It is one literal, with a negative lookahead
-perhaps, that matched at $t$ outside the lookaheads of $v$, before $\alpha(c)$.
-When it stands before $c$, it ends at or before $q$, and the route, which
-succeeds up to $c'$ at $q$, reaches its end. When $v$ holds $c$ and $w$ stands
-in $c$, the same literal stands in the derivation of $c'$, at the same position,
-and the route consumes it there. When $v$ is a lookahead in $c$, $c'$ has the
-same positive lookahead, at the same position, and the route comes to it, so it
-consumes all of $w$ before it or meets it where it can examine the next
-character of $w$. In each case the route does not fail before the end of $w$,
-meets no negative lookahead `!K` where `K` matches, and examines more, so it is
-not excluded. So $v$ would not be committing.
+Let the shared literals first end in $\alpha(c)$ or after it. No lookahead of
+$\rho$ holds $\alpha(c)$ then, since a lookahead examines the input and ends the
+shared literals, and $v$ holds $c$: when $v$ lies in $c$, nothing is consumed
+from $q$ to $c'$, and $c'$ comes to the same lookahead before it consumes input,
+so nothing is shared. So $v$ and the route passed the same literals from the
+start of $\rho$, and both can go on, by the grammar, along the path of $\rho$
+that has made $\alpha(c)$, or is in it, and makes further iterations of the same
+repetition, or applies further operators of the same Operators Rule. This path
+begins with the shared literals, as every path does that examines the input
+there, so in both it stands after them at one point of $\rho$, in or before an
+activation of a source that is no bounded scan. So that source remains in $v$.
+The characters with which this path goes on are first characters of both sides,
+so these are not disjoint. And when the path has a word in $v$, the same path of
+the route consumes that word, so it does not exclude the route. So $v$ would not
+be committing.
+
+Otherwise the shared calls end before $\alpha(c)$ in $v$ and before $\alpha(c')$
+on the route. So a scanning source remains in $v$, and $v$ and the route each
+examine the character at $t$ first after the shared calls, on the way to
+$\alpha(c)$ and $\alpha(c')$ or in them, as these consume input at $t$ or after
+it. So the first characters are not disjoint.
+
+Nor do the words of $v$ exclude the route in this case. Let the path of $v$ to
+$\alpha(c)$ begin at $t$ with the word $w$. It is one literal, with a negative
+lookahead perhaps, that matched at $t$ outside the lookaheads of $v$, before
+$\alpha(c)$. When it stands before $c$, it ends at or before $q$, and the route,
+which succeeds up to $c'$ at $q$, reaches its end. When $v$ holds $c$ and $w$
+stands in $c$, the same literal stands in the derivation of $c'$, at the same
+position, and the route consumes it there. When $v$ is a lookahead in $c$, $c'$
+has the same positive lookahead, at the same position, and the route comes to
+it, so it consumes all of $w$ before it or meets it where it can examine the
+next character of $w$. In each case the route does not fail before the end of
+$w$, meets no negative lookahead `!K` where `K` matches, and examines more, so
+it is not excluded. So $v$ would not be committing.
 
 In particular a place never stands before another one on a path that passes no
 lookahead that holds the first and not the second.
@@ -22333,8 +22366,10 @@ $p_0$, $T$ starts before $p_0$ and holds the place of the copy of a later $u_j$,
 so a successful activation of a source that is no bounded scan, no step on the
 path is dropped, every abandoned evaluation on it is the expression of a
 lookahead, as everywhere in a derivation, and the kept steps up to the one at
-which $X$ stops read their seeds outside lookaheads by (1). So its hypotheses
-hold.
+which $X$ stops read their seeds outside lookaheads by (1). $T$ is not started
+by the call of $X$: the steps of the growth of $X$ before the one at which $X$
+stops end before $p_0$, and that step does not hold itself. So the hypotheses of
+the claim hold.
 
 As $X$ is an evaluation of the rule that $t'$ calls, $t'$ nests at one end. So
 does $t$: it is $t'$, or a left call from a rule of a cycle to a rule of that
@@ -22359,17 +22394,24 @@ the cost counts. Under claim 2 the same holds of the values that the other rules
 made. The others were made at the places of unrecorded rules. From a wide start
 each is built by a step that $F_G(\rho, s)$ counts, and the proof of claim 2
 bounds the sum of $F_G(\rho, s)$ over the wide starts, with a constant number of
-traces from each. From a start that is not wide, that proof bounds the steps
-that build them together with the elements of the lists. $\square$
+traces from each. From a start that is not wide, that proof bounds their number
+together with the elements of the lists. A string is one value here, and the
+premise of the claim gives the conversion a constant amount of work for it: it
+hands the string on, or takes the text of its node, which is a step of constant
+cost ([Constant-Cost
+Text](constant-cost-text.md#lemma-1-text-is-a-constant-step)) and no copy. The
+length of a string enters no bound of this claim. $\square$
 
 **What the claims leave out.** Without threshold entries, no bound is shown of
 the lists that an unrecorded rule makes in alternatives that fail. In
-`r = ("a" / "-")+` each walk that takes a record copies the rest behind its first
-element, so its walks from one start make different lists. The result holds at
-most a constant number of them for each start, because the conditions refuse a
-grammar such as `e = "(" e? &(x:r)`, which would hold one for each level: the
-lookahead shares no call of `r` with what follows it, since that call comes after
-the end of `e`, which nests at one end. A conversion that keys a list by the node that holds it
+`r = ("a" / "-")+` each walk that takes a record copies the rest behind its
+first element, so its walks from one start make different lists. The result
+holds at most a constant number of them for each start, because the conditions
+refuse a grammar such as `e = "(" e? &(x:r)`, which would hold one for each
+level: the lookahead shares no call of `r` with what follows it, since that call
+comes after the end of `e`, which nests at one end. A conversion that copies the
+text of the strings of the result does work for their lengths besides, which
+claim 3 does not count. A conversion that keys a list by the node that holds it
 has no bound from these claims: in a grammar where many evaluations of a
 scan-only rule start at one position, each makes a node around the one recorded
 list. In a parse with missing-token insertion no record is kept and the classes
