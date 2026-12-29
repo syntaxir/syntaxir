@@ -1294,6 +1294,11 @@ type TParser struct {
 	Saved    []any
 	// tpeaks are the high-water marks of the stacks above, as peaks are of the node parser's.
 	tpeaks stackPeaks
+	// holder is the storage of the generated parser that holds working stacks beside KidStack, nil if it has none
+	// or the parse has no finite Memory limit. heldPeak is the most bytes that they and KidStack have held
+	// at one moment (noteHeld).
+	holder   THolder
+	heldPeak uint64
 	// Scratch memory, kept for the next parse (recycle).
 	stacks   any // the scratch stacks of the generated parser (StackSet)
 	nodes    tarena[TSeq]
@@ -1450,6 +1455,7 @@ func (p *TParser) tfields(n int) []tfield {
 // Kids returns p.KidStack[base:] as a value list and pops it. It charges nothing, as Parser.Kids.
 func (p *TParser) Kids(base int) []any {
 	ks := p.NewVals(len(p.KidStack) - base)
+	p.noteStacks()
 	copy(ks, p.KidStack[base:])
 	clear(p.KidStack[base:])
 	p.KidStack = cutStack(&p.tpeaks.kids, p.KidStack, base)
@@ -1460,6 +1466,7 @@ func (p *TParser) Kids(base int) []any {
 //
 // DropKids is for generated parsers; not a stable API.
 func (p *TParser) DropKids(base int) {
+	p.noteStacks()
 	clear(p.KidStack[base:])
 	p.KidStack = cutStack(&p.tpeaks.kids, p.KidStack, base)
 }

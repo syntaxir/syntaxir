@@ -3956,7 +3956,9 @@ field and capture-frame storage, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
 input that a reader parse holds, the working stacks at the most elements each
-has held at once, whatever room its storage has, the records of left recursion,
+has held at once, whatever room its storage has (stacks that do the work of one
+stack, one for each type of element, together at the most bytes that all of them
+have held at one moment), the records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
 strings that actions concatenate and the text they copy out of the input. Not

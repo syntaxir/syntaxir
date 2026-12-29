@@ -119,8 +119,9 @@ func testTypedLoweringStorage(t *testing.T) {
 					if stacks {
 						lists++
 					}
-					if on == 0 && stacks || stacks != strings.Contains(text, "Stack.MemoryBytes()") {
-						t.Errorf("%s, %s: the parser has scratch stacks: %v, which its memory count has or not", c.Name, pkg, stacks)
+					// Only a parser with limit controls counts memory.
+					if counted := stacks && !opts.NoLimitControls; on == 0 && stacks || counted != strings.Contains(text, "Stack.MemoryBytes()") {
+						t.Errorf("%s, %s: the parser has scratch stacks: %v, and its memory count is to hold them: %v", c.Name, pkg, stacks, counted)
 					}
 				}
 				inputs := make([][]byte, len(c.Inputs)) // as bytes, since an input need not be valid UTF-8
