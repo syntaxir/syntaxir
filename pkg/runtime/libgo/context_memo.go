@@ -369,8 +369,8 @@ type growState struct {
 	// ms reports a growth in a lookahead of the missing-token mode (growRec.ms).
 	ms    bool
 	start int
-	// missing is the number of insertions on the path when the growth began, after which the insertions
-	// of a step are its seed's (missingSince).
+	// missing is the length in entries of the insertion path when the growth began, after which the
+	// insertions of a step are its seed's (missingSince).
 	missing int
 	gi      int // the index of the growth in gamma
 	gp      int // the index in gamma of the first growth of the leader's cycle at the position

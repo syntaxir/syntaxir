@@ -255,10 +255,11 @@ the stream, with two exceptions.
   or not a diagnostic callback receives them. With a diagnostic limit of `n`, an
   element's recovered errors are returned when it is delivered, and the count
   holds only the `n` errors of the retained tail.
-- In the engine, a left-recursive cycle with more than one leader whose rules
-  insert [missing tokens](#missing-tokens) or recover errors. The count of such
-  a parse grows with the length of the stream, with or without a diagnostic
-  limit. Generated Go and TypeScript parsers do not share this exception.
+- In the engine, a left-recursive cycle with more than one leader that inserts
+  [missing tokens](#missing-tokens) or recovers errors, in its own rules or in
+  rules that they call. The count of such a parse grows with the length of the
+  stream, with or without a diagnostic limit. Generated Go and TypeScript
+  parsers do not share this exception.
 
 ## Compatibility and Support
 
