@@ -840,12 +840,13 @@ exceptions are these.
   what the evaluation of that result called, and what the evaluation of the
   outcome kept now called for each lookahead that the result observed. Only
   the iterations that a Document parse resumes from a recorded run add
-  nothing: they read no growing result in any context. A call in a context
-  reuses a memoized result exactly when no growth of the context, a leader at
-  a binding level, is in the called set of the entry: the call then takes the
-  steps of the evaluation that stored the result and reads no growing result.
-  If a growth of the context is in the set, the call would read the growing
-  result where that evaluation started its own growth. In a cycle whose leaders
+  nothing: in no context do they read the result of a growth open where they
+  start. A call in a context reuses a memoized result exactly when no growth
+  of the context, a leader at a binding level, is in the called set of the
+  entry: the call then takes the steps of the evaluation that stored the
+  result and reads no growing result of the context. If a growth of the
+  context is in the set, the call would read the growing result where that
+  evaluation started its own growth. In a cycle whose leaders
   have more than 31 pairs of a leader and a binding level, the pairs are
   numbered by level and then by leader, in declaration order, and a call in a
   context with a growth numbered beyond the first 31 reuses no memoized result:
