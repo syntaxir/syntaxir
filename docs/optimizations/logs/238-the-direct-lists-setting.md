@@ -33,6 +33,7 @@ two parts of Direct List Building in [design record 101](../../design/records/10
 go test -run 'TestDirectLists' ./internal/testing/opttest
 go test -run 'TestDirectLists' ./internal/backend/codegen/golang/print
 go test -run 'TestDirectLists' ./internal/backend/codegen/typescript/print
+go test -tags sxir_long -run 'TestDirectListsMutantsFail' ./internal/testing/opttest
 go test -run 'TestHeld' ./internal/runtime/state ./internal/ir/core ./internal/frontend/elaborate
 ```
 
@@ -41,6 +42,8 @@ off, on grammars that hold lists and on the corpus of the optimization settings,
 at the least compute limit that a parse needs and one unit below it. `TestDirectListsOfStream` compares streams, and
 `TestDirectListsReuseTheScratch` parses that follow one that a limit ended. The test build `sxir_frame_poison` fills the
 elements of a dropped list with a node that no parse builds.
+
+`TestDirectListsMutantsFail` drops the conditions of the analysis one at a time.
 
 ## Results
 
