@@ -1213,27 +1213,11 @@ func TParseResolved[T any](r *TRule, input string, o parseOptions, ext any, conv
 // tparsePrepared is TParseResolved with the options o prepared, for the input string, or the input
 // of src if src is not nil (a reader parse).
 func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOptions, ext any, conv func(any) T) (res T, err error) {
-	var p *TParser
-	if scratchPools {
-		p, _ = tpool.Get().(*TParser)
-	}
-	if p == nil {
-		p = &TParser{Parser: &Parser{}}
-	}
-	defer func() {
-		if !scratchPools {
-			p.Observation.release()
-			return
-		}
-		p.recycle()
-		tpool.Put(p)
-	}()
+	p := takeTParser()
+	defer p.giveBack()
 	p.setControl(o.control)
 	o.control.attachTypedMemory(p, ext)
-	if s, ok := ext.(StackSet); ok {
-		s.LendStacks(p.stacks)
-	}
-	p.stacks = nil
+	p.lendStacks(ext)
 	p.Observation = newObservation(&o.observe, p.Parser, nil)
 	if c := o.control.memoryControl(); c != nil {
 		if target, ok := ext.(budgetControlSetter); ok {
@@ -1251,14 +1235,44 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	return res, err
 }
 
+// takeTParser returns a typed parser of the pool, or a new one, for a parse that gives it back at its end
+// (giveBack).
+func takeTParser() *TParser {
+	if scratchPools {
+		if p, _ := tpool.Get().(*TParser); p != nil {
+			return p
+		}
+	}
+	return &TParser{Parser: &Parser{}}
+}
+
+// giveBack ends the parse of p and returns p to the pool.
+func (p *TParser) giveBack() {
+	if !scratchPools {
+		p.Observation.release()
+		return
+	}
+	p.recycle()
+	tpool.Put(p)
+}
+
+// lendStacks lends the scratch stacks that p kept from an earlier parse to ext, the storage of the typed
+// values, if it takes them.
+func (p *TParser) lendStacks(ext any) {
+	if s, ok := ext.(StackSet); ok {
+		s.LendStacks(p.stacks)
+	}
+	p.stacks = nil
+}
+
 // run parses the whole input, a string, with the typed rule r.
 func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (any, error) {
 	return p.runSource(r, input, nil, o, ext)
 }
 
-// runSource parses the whole input with the typed rule r: the string input, or the input of src if
-// src is not nil.
-func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOptions, ext any) (v any, err error) {
+// setUp sets p up for a parse of the whole input with the typed rule r, up to the start of its units, and
+// returns the rule that the parse runs.
+func (p *TParser) setUp(r *TRule, input string, src *ReaderSource, o parseOptions, ext any) *TRule {
 	p.stopped = false
 	p.MaxDepth = o.maxDepth
 	p.Ext = ext
@@ -1272,6 +1286,13 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	p.startMissing(o)
 	r = r.forMissing(o).forParse(p.Parser)
 	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
+	return r
+}
+
+// runSource parses the whole input with the typed rule r: the string input, or the input of src if
+// src is not nil.
+func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOptions, ext any) (v any, err error) {
+	r = p.setUp(r, input, src, o, ext)
 	defer func() {
 		if x := recover(); x != nil {
 			switch x := x.(type) {
@@ -2070,6 +2091,9 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 func (p *TParser) TConvertResult(r *TRule, v any) any {
 	n, ok := p.tconvert(r.Nt, v)
 	if !ok {
+		if p.bails {
+			FastBail()
+		}
 		panic(fatal{fmt.Errorf("cannot convert %s to %s in result of rule %s", ttypeName(v), r.NodeType, r.where())})
 	}
 	return n
