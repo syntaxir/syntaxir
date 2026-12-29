@@ -28,7 +28,8 @@ import (
 // recovery pass with the strict error first, or the strict error when both fail, with the units of both
 // passes (R3). Every entry point of a generated parser runs with recovery enabled and with
 // WithoutRecovery, the export of the generated package, before and after WithMissingTokens; a compute
-// limit stops the pass that exceeds it; and a traced parse sees one call of the start rule per pass.
+// limit stops the pass that exceeds it; and a traced parse sees one call of the start rule per pass, which
+// names that pass, also where the recovery pass resumes at a commit point.
 // Each check must catch the mutants of the library's driver.
 
 // passMode is a set of options of the parses of a comparison: src is the Go source of the options in
@@ -65,13 +66,22 @@ type passCase struct {
 	modes                []passMode
 }
 
+// resumedPassCase is a start rule with a #stream repetition whose recovery pass resumes at the last
+// commit point, on inputs where it resumes and matches, resumes and fails, and starts at the beginning,
+// and one that the strict pass matches.
+func resumedPassCase() passCase {
+	return passCase{name: "resumed", grammar: checkpointGrammar, start: "main",
+		inputs: []string{"axb", "axcz;", "axq", "cz;", "axax"}, modes: []passMode{recoveringMode}}
+}
+
 // passEntryNames are the entry points that the comparisons run, in the order of their lines: the
 // node parse with the number of passes that its trace sees, recognition, the reader parses and the
 // typed parse with the number of passes that the trace of a second one sees.
 var passEntryNames = []string{"parse", "recognize", "reader", "reader at", "value"}
 
 // passLine renders the outcome of an entry point: its value, its error, its units and, for the node
-// parse and the typed parse, the passes that a trace of it sees.
+// parse and the typed parse, the passes that a trace of it sees: a digit per call of the start rule, 1
+// for the strict pass and 2 for the recovery pass.
 func passLine(entry string, n value.Node, err error, units uint64, passes int) string {
 	data, jerr := json.Marshal(n)
 	if jerr != nil {
@@ -100,7 +110,7 @@ func enginePassLines(t *testing.T, c passCase) []string {
 				if passes != nil {
 					o.Trace = func(e engine.TraceEvent) {
 						if e.Kind == engine.TraceEnter && e.Depth == 1 {
-							*passes++
+							*passes = *passes*10 + 1 + int(e.Pass)
 						}
 					}
 				}
@@ -178,29 +188,29 @@ func generatedPassMismatches(t *testing.T, goBin, lib string, cases []passCase) 
 		fmt.Fprintf(&runs, `	func(input string) (lines []string) {
 		for _, opts := range [][]sxirruntime.ParseOption{
 %[2]s		} {
-			with := func(units *uint64, more ...sxirruntime.ParseOption) []sxirruntime.ParseOption {
+			with := func(units *sxirruntime.ComputeReport, more ...sxirruntime.ParseOption) []sxirruntime.ParseOption {
 				return append(append(append([]sxirruntime.ParseOption(nil), opts...), sxirruntime.WithComputeReport(units)), more...)
 			}
-			var u uint64
+			var u sxirruntime.ComputeReport
 			passes := 0
 			trace := %[1]s.WithTrace(func(e %[1]s.TraceEvent) {
 				if e.Kind == %[1]s.TraceEnter && e.Depth == 1 {
-					passes++
+					passes = passes*10 + 1 + int(e.Pass)
 				}
 			})
 			n, err := %[1]s.Parse(input, with(&u, trace)...)
-			lines = append(lines, line("parse", n, err, u, passes))
+			lines = append(lines, line("parse", n, err, u.Units, passes))
 			err = %[1]s.Recognize(input, with(&u)...)
-			lines = append(lines, line("recognize", sxirvalue.Node{}, err, u, 0))
+			lines = append(lines, line("recognize", sxirvalue.Node{}, err, u.Units, 0))
 			n, err = %[1]s.ParseReader(&smallReads{s: input}, with(&u)...)
-			lines = append(lines, line("reader", n, err, u, 0))
+			lines = append(lines, line("reader", n, err, u.Units, 0))
 			n, err = %[1]s.ParseReaderAt(strings.NewReader(input), int64(len(input)), with(&u)...)
-			lines = append(lines, line("reader at", n, err, u, 0))
+			lines = append(lines, line("reader at", n, err, u.Units, 0))
 			_, err = %[1]s.ParseValue(input, with(&u)...)
 			passes = 0
-			var traced uint64
+			var traced sxirruntime.ComputeReport
 			%[1]s.ParseValue(input, with(&traced, trace)...)
-			lines = append(lines, line("value", sxirvalue.Node{}, err, u, passes))
+			lines = append(lines, line("value", sxirvalue.Node{}, err, u.Units, passes))
 		}
 		return lines
 	},
@@ -412,8 +422,10 @@ func defaultLimitCases(t *testing.T) []passCase {
 		var strict, total uint64
 		count := func(units *uint64, opts ...sxirruntime.ParseOption) {
 			o := engine.ParseOptions{}
-			engine.Apply(&o, append(opts, sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}), sxirruntime.WithComputeReport(units)))
+			var report sxirruntime.ComputeReport
+			engine.Apply(&o, append(opts, sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}), sxirruntime.WithComputeReport(&report)))
 			prog.ParseWith(c.start, c.inputs[0], o)
+			*units = report.Units
 		}
 		count(&strict, sxirruntime.WithoutRecovery())
 		count(&total)
@@ -465,6 +477,7 @@ func TestGeneratedRecoveryPasses(t *testing.T) {
 	goBin := goCommand(t)
 	defaults := defaultLimitCases(t)
 	cases := append(append(passCases(t), stopsCases(t)...), defaults...)
+	cases = append(cases, resumedPassCase())
 	for _, m := range generatedPassMismatches(t, goBin, codegentest.LibCopy(), cases) {
 		t.Error(m)
 	}

@@ -55,11 +55,11 @@ for (const way of Object.keys(ways)) {
     const events: string[] = [];
     const profile = new p.Profile();
     const trace = (e: any) => {
-      if (e.depth === 1) events.push(JSON.stringify([e.kind, e.rule, e.level, e.pos, e.matched, e.end, e.memo, e.evals, e.examined]));
+      if (e.depth === 1) events.push(JSON.stringify([e.kind, e.pass, e.rule, e.level, e.pos, e.matched, e.end, e.memo, e.evals, e.examined]));
     };
     ways[way]!(input, { trace, profile });
     const s = profile.snapshot();
-    console.log(JSON.stringify({ way, input, events, parses: s.parses, calls: s.rules.find((r: any) => r.rule === "main").calls }));
+    console.log(JSON.stringify({ way, input, events, parses: s.parses, calls: s.rules.find((r: any) => r.rule === "main").calls, byPass: s.passes.map((x: any) => x.rules.find((r: any) => r.rule === "main")?.calls ?? 0) }));
   }
 }
 `
@@ -69,6 +69,7 @@ type resumedTraceLine struct {
 	Way, Input    string
 	Events        []string
 	Parses, Calls int
+	ByPass        []int // the calls of main in the profile of the strict pass and of the recovery pass
 }
 
 // engineTopEvents returns the events of the calls at depth 1 of the engine's batch parse of in or, with
@@ -80,7 +81,7 @@ func engineTopEvents(t *testing.T, prog *engine.Program, in string, stream bool)
 		if e.Depth != 1 {
 			return
 		}
-		b, err := json.Marshal([]any{e.Kind, e.Rule, e.Level, e.Pos, e.Matched, e.End, e.Memo, e.Evals, e.Examined})
+		b, err := json.Marshal([]any{e.Kind, e.Pass, e.Rule, e.Level, e.Pos, e.Matched, e.End, e.Memo, e.Evals, e.Examined})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,6 +137,9 @@ func resumedTraceMismatches(t *testing.T, src string, typed bool, mutate func(st
 			if !slices.Equal(got.Events, want) {
 				found[got.Way] = append(found[got.Way], fmt.Sprintf("%s of %q: events\n generated %v\n engine    %v", got.Way, got.Input, got.Events, want))
 			}
+			if byPass := []int{1, passes - 1}; !slices.Equal(got.ByPass, byPass) {
+				found[got.Way] = append(found[got.Way], fmt.Sprintf("%s of %q: the profile counts %v calls of main by pass, want %v", got.Way, got.Input, got.ByPass, byPass))
+			}
 			if got.Parses != passes || got.Calls != passes {
 				found[got.Way] = append(found[got.Way], fmt.Sprintf("%s of %q: the profile counts %d parses and %d calls of main, want %d", got.Way, got.Input, got.Parses, got.Calls, passes))
 			}
@@ -148,7 +152,8 @@ func resumedTraceMismatches(t *testing.T, src string, typed bool, mutate func(st
 // one call of the start rule at depth 1 in each pass, also in a recovery pass that resumes at the last
 // commit point (spec/runtime/observability.md#engine-tracing), with the fields of the engine's events, in
 // every form of a parse. The mutants, which do not report the call of a pass that resumes in a batch parse,
-// in a stream and in a Document, are caught in the forms that they change.
+// in a stream and in a Document, and the one that does not name the recovery pass, are caught in the forms
+// that they change.
 func TestGeneratedTSResumedTopCallTrace(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -166,6 +171,8 @@ func TestGeneratedTSResumedTopCallTrace(t *testing.T) {
 		{"batch", batch, "    override resumeTop(r: Rule): R {\n      if (r !== null) return super.resumeTop(r);\n      const o = this.observation!;\n", []string{"parse", "recognize", "value"}},
 		{"stream", stream, "    override *resumeTopGen(r: Rule): Generator<number, R, void> {\n      if (r !== null) return yield* super.resumeTopGen(r);\n      const o = this.observation!;\n", []string{"stream"}},
 		{"Document", document, "  override resumeTop(r: Rule): R {\n    const o = this.observation;\n    if (r !== null) return", []string{"document"}},
+		// The events and the counts of the recovery pass then name the strict pass.
+		{"pass", "    this.observation?.startRecoveryPass();\n", "", []string{"parse", "recognize", "value", "stream", "document"}},
 	}
 	for _, g := range resumedTraceGrammars {
 		for _, ms := range resumedTraceMismatches(t, g.src, g.typed, nil) {
@@ -184,7 +191,7 @@ func TestGeneratedTSResumedTopCallTrace(t *testing.T) {
 			}
 			for _, way := range m.ways {
 				if len(found[way]) == 0 && (g.typed || way != "value") {
-					t.Errorf("%s: the %s mutant that reports no call of a pass that resumes: every %s parse matched", g.name, m.name, way)
+					t.Errorf("%s: the %s mutant: every %s parse matched", g.name, m.name, way)
 				}
 			}
 		}
