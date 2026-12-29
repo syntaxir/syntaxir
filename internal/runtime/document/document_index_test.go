@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime"
 )
@@ -14,6 +15,9 @@ func documentIndexVariants(t *testing.T, f func(t *testing.T, o ParseOptions)) {
 	for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		for _, limits := range []runtime.Limits{{}, {Memory: 1 << 40}} {
 			t.Run(fmt.Sprintf("%s/memory=%d", backend, limits.Memory), func(t *testing.T) {
+				if limits.Memory > 0 && !state.BudgetControlsEnabled {
+					t.Skip("budget controls are unavailable in the reference build")
+				}
 				f(t, ParseOptions{Backend: backend, Limits: limits})
 			})
 		}
