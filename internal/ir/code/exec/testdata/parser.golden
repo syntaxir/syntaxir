@@ -513,6 +513,19 @@ op units.key(r Rule)
     // and one for each byte of the UTF-8 encoding of each string value that such a variable holds, and checks
     // the counter as units.check does when it counts any. A rule that reads no variable counts nothing.
 
+op units.bind(v Datum)
+  component budget
+  reads budget
+  writes budget
+  noreturn
+  cost <= 0
+  contract:
+    // In a parse that counts compute units, counts the binding of v to a variable, a sized event: one unit
+    // for each byte of the UTF-8 encoding of v if it is a string, whatever the variable holds, and checks the
+    // counter as units.check does. Any other value counts nothing, and so does a parse that counts no units. The
+    // binding calls it before env.bind compares v with the value that the variable holds; env.bind itself
+    // counts nothing, so that a walk that sets the variables from its record does not count them.
+
 op depth.enter()
   component depth
   reads depth

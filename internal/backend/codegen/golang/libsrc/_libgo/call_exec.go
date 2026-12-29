@@ -2035,7 +2035,8 @@ func (p *Parser) Predicate(t func(*ActCtx) (any, any)) bool {
 }
 
 // Bind binds the value of the action expression of a binding to the variable in slot. An action expression that fails fails the
-// binding and binds nothing. The compiler has checked that the value fits the variable. The value of an action expression is never a
+// binding and binds nothing. A string counts its bytes before it is compared with the value that the variable holds
+// (units.bind). The compiler has checked that the value fits the variable. The value of an action expression is never a
 // function.
 //
 // Printed from Exec IR function bind of internal/ir/code/exec/compose.
@@ -2053,6 +2054,7 @@ func (p *Parser) Bind(slot int, t func(*ActCtx) (any, any)) bool {
 	}
 	clear(p.created[created:])
 	p.created = p.created[:created]
+	p.bindUnits(v)
 	p.bind(slot, v)
 	return true
 }
@@ -2079,7 +2081,8 @@ func (p *TParser) Predicate(t func(*TActCtx) (any, any)) bool {
 }
 
 // Bind binds the value of the action expression of a binding to the variable in slot. An action expression that fails fails the
-// binding and binds nothing. The compiler has checked that the value fits the variable. The value of an action expression is never a
+// binding and binds nothing. A string counts its bytes before it is compared with the value that the variable holds
+// (units.bind). The compiler has checked that the value fits the variable. The value of an action expression is never a
 // function.
 //
 // Printed from Exec IR function bind of internal/ir/code/exec/compose.
@@ -2097,6 +2100,7 @@ func (p *TParser) Bind(slot int, t func(*TActCtx) (any, any)) bool {
 	}
 	clear(p.Created[created:])
 	p.Created = p.Created[:created]
+	p.bindUnits(v)
 	p.bind(slot, v)
 	return true
 }
