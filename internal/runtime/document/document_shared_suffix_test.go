@@ -28,14 +28,35 @@ rule R0 = R0 "a" (R2)? / !!R0 R2 / "a"
 rule R1 = R1 / (("a")?)+
 rule R2 = !R1`
 
-// TestDocumentSharedSuffixFirstParse holds the first parse of a Document of sharedSuffixF25m to at most
-// the units of a parse from scratch, with the same result. The mutant whose takes count a unit for each
-// element of the suffix, as a copy outside a Document does, counts more at the largest length.
+// sharedSuffixTwoWalks walks the site of W at 1 and then at 0. A parse from scratch keeps no record of the
+// first walk, since the site is not hot, and the second advances over each of the n letters again, at
+// n units. The second walk of a Document evaluates one iteration and takes the record at 1: at 2 units, or
+// at n + 1 with a unit for each of the n - 1 elements of the suffix.
+const sharedSuffixTwoWalks = `@start
+rule main = "a" W "b" / W !.
+rule W = "z" W / (("a")?)+`
+
+// TestDocumentSharedSuffixFirstParse holds the first parse of a Document of sharedSuffixF25m and
+// sharedSuffixTwoWalks to at most the units of a parse from scratch, with the same result. The mutant whose
+// takes count a unit for each element of the suffix, as a copy outside a Document does, counts more on
+// the second grammar. On the first it does so only if the walks of a lookahead do not answer the calls outside it,
+// since only the last walk then takes a record after iterations of its own.
 func TestDocumentSharedSuffixFirstParse(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("built without budget controls")
 	}
-	prog := mustCompile(t, sharedSuffixF25m)
+	for _, c := range []struct {
+		name, grammar string
+		control       bool
+	}{{"nested lookaheads", sharedSuffixF25m, false}, {"two walks", sharedSuffixTwoWalks, true}} {
+		t.Run(c.name, func(t *testing.T) { sharedSuffixFirstParse(t, c.grammar, c.control) })
+	}
+}
+
+// sharedSuffixFirstParse is TestDocumentSharedSuffixFirstParse for one grammar, with the mutant's check at the
+// largest length if control is set.
+func sharedSuffixFirstParse(t *testing.T, grammar string, control bool) {
+	prog := mustCompile(t, grammar)
 	for _, b := range siteRecordBackends {
 		for _, n := range []int{16, 32, 64} {
 			t.Run(fmt.Sprintf("%v/%d", b, n), func(t *testing.T) {
@@ -57,7 +78,7 @@ func TestDocumentSharedSuffixFirstParse(t *testing.T) {
 					}
 					over[mut] = u > fresh
 				}
-				if n == 64 && !over[state.SkipDocCopy] {
+				if control && n == 64 && !over[state.SkipDocCopy] {
 					t.Errorf("the mutant whose takes count the suffix counts no more than a parse from scratch")
 				}
 			})
