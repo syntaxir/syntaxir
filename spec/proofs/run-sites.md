@@ -387,7 +387,7 @@ sites, in every kind of parse they run, and the generated parsers:
   Lemma 2 for the iterations before the minimum at recorded slots is zero there.
   A walk that
   takes a record there shares the recorded suffix of values and counts for the
-  take alone ([Cost](../runtime/parsing.md#cost)), no unit for the values, so the copies of [Values](#values) add nothing to the units of a
+  take alone ([Compute Units](../runtime/parsing.md#compute-units)), no unit for the values, so the copies of [Values](#values) add nothing to the units of a
   Document parse.
 
 - **Generated parsers.** Parsers generated as Go or TypeScript source keep

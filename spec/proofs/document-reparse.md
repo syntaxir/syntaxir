@@ -109,9 +109,10 @@ Each assumption names the place where it is stated or argued, and what the repos
   [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
   $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
   refute the theorem, which assumes A2. Under A2 the bound is open: an iteration that the parse
-  from scratch takes from a record of a run site counts nothing of its own: the take counts once for
-  the walk, one unit at a site without a key, however many iterations it takes
-  ([Cost](../runtime/parsing.md#cost)), and the counterexample shows that
+  from scratch takes from the record of a run site before the first iteration of its walk counts
+  nothing of its own: the take counts once for the walk, at most one unit at a site without a key,
+  however many iterations it takes
+  ([Compute Units](../runtime/parsing.md#compute-units)), and the counterexample shows that
   $P$ can reuse such iterations from overlapping records of the previous parse, one for each
   position where the repetition starts. A proof under A2 needs a bound on the overlap of the
   recorded runs that $P$ resumes, which the conditions for linear cost do not state.
@@ -201,7 +202,7 @@ $x^{m+1}$, `y` is called at each position $i \le m$, and its first alternative w
 to the end, where `"!"` fails. Once the walks of the site have turned it hot and one walk has
 recorded the positions it visited, a later walk from $i$ takes the record of $i$ before its first
 iteration, which counts at most one unit, since the site has no key
-([Cost](../runtime/parsing.md#cost)), and copies no element
+([Compute Units](../runtime/parsing.md#compute-units)), and copies no element
 ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)). The walks before
 that are a constant number, each at most $m + 1$ iterations, and every other event of the parse is
 a constant for each position, so $U_0 \le c \cdot m$.
