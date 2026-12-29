@@ -4166,8 +4166,8 @@ parser.
 
 The input of a stream and of a [reader parse](#reader-input) is counted by its
 window, not by what the reads delivered, so that no count depends on how the
-reader splits the input into reads. Let `examined` be the end of the furthest
-input the parse has examined: the position after each unit that it examines,
+reader splits the input into reads. Let `reach` be the end of the furthest
+input that the parse has examined: the position after each unit that it examines,
 whether or not the input it holds has that unit already (a literal examines
 its units one at a time up to its first mismatch), and, where a backend holds
 the input as UTF-8 bytes, after the bytes that decoding a character examined.
@@ -4175,19 +4175,19 @@ This is not the `d` of [Checks and Interruptions](#checks-and-interruptions),
 which counts demands: a test by which a parser skips an alternative examines
 input and demands none. Let `loaded` be the end of the input read so far and
 `base` the first position the buffer still holds. The window is
-`[base, min(examined, loaded))`, counted as its elements times the size of the
-element type of the buffer; `min(examined, loaded)` differs from `examined`
+`[base, min(reach, loaded))`, counted as its elements times the size of the
+element type of the buffer; `min(reach, loaded)` differs from `reach`
 only at the end of the input, where a parse may examine the position past it.
-Input that a read delivered beyond `examined`, a chunk that the caller fed
+Input that a read delivered beyond `reach`, a chunk that the caller fed
 beyond it, and the capacity of the buffer are not counted, like the caller's
 input string. A commit at `keep`, the unit before a commit point, discards the
 input before `keep` and makes `keep` the new `base` when `k = keep - base` is
-positive and `2k ≥ min(examined, loaded) - base`, that is, once at least half
+positive and `2k ≥ min(reach, loaded) - base`, that is, once at least half
 of the window can go; `base` enters the count, so the trigger is part of the
 decision. A copy that a stream makes of its window to serve the texts of nodes
-from it ends at `min(start + 1024, min(examined, loaded))`; a text longer than
+from it ends at `min(start + 1024, min(reach, loaded))`; a text longer than
 1024 units, or one that starts fewer than 64 units before the end of the
-window, is copied alone. `examined`, the commit points and so `base` depend on
+window, is copied alone. `reach`, the commit points and so `base` depend on
 the input and the grammar only. Of a window's line starts, those are counted
 that the parse has found and not dropped with the input before `base`: it
 looks for them up to a position when it needs the line of that position, and
@@ -4214,7 +4214,9 @@ comes before the demand at which an error or a panic of the reader, or the
 `Input` limit, ends the parse, and that demand is the same however the reader
 splits the input. The window that it counts ends where the input that the parse
 examined before that demand ends or at the end of the input read, whichever
-comes first.
+comes first. Where an error or a panic of the reader cuts a character of
+several bytes, a backend that holds the input as bytes counts the first byte
+of that character and none of the others.
 
 A finite `Memory` makes a parse controlled, and its checks
 ([Checks and Interruptions](#checks-and-interruptions)) then observe even

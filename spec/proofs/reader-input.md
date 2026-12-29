@@ -23,7 +23,6 @@ cancellation and no read error stops, with or without the insertion of
 `#missing` tokens. Lemmas 1 to 5 were checked
 against the analysis of the reference compiler and the reader parses of the
 reference engine; [Conformance](#conformance) lists what the check found.
-Lemmas 6 and 7 and the theorem await an independent review.
 
 ## Setting
 
@@ -535,11 +534,12 @@ evaluation has set aside, changes only in these ways:
    insertion at the start of the literal. The skip expression is evaluated
    after the position set aside has been restored, so its failures count by
    (1), (2) and (4).
-4. A memo entry that the parse takes, and a record of a run site or of a scan
-   site or a slot of a skip run that a walk takes, merges the farthest
-   position stored in it in the same way. That position is the farthest
-   position of an evaluation that began at the position of the entry or of
-   the record, so it is at least that position.
+4. A memo entry, a memoized step of a growth or a jump over such steps that
+   the parse takes, and a record of a run site or of a scan site or a slot of
+   a skip run that a walk takes, merges the farthest position stored in it in
+   the same way. That position is the farthest position of evaluations that
+   began at the position of the entry, of the growth or of the record, so it
+   is at least that position.
 
 A position set aside does not change until the evaluation that set it aside
 ends.
@@ -559,7 +559,7 @@ or of a message recorded at $p$, has the farthest position $p$. So the record
 of the parse so far changes by $\cdot$ with the record of a terminal or a
 message (1), with the record of an evaluation that has ended (2), with that of
 a base or a literal unless the parse recovered or inserted, when it does not
-change (3), or with the record that an entry stored for an evaluation (4). A
+change (3), or with a record stored for evaluations made before (4). A
 predicate that fails and a repetition that stops record nothing ([Syntax
 Errors](../runtime/parsing.md#syntax-errors)). $\square$
 
@@ -679,7 +679,9 @@ merged or dropped when they end. A memo entry taken after $c$ is at a position
 $p \ge c$, and the position stored in it is at least $p$, or it is at such an
 $s$, the entry of a call in a later alternative: that call fails at its first
 terminal at $s$ whenever it is evaluated (Lemma 3; a call has one result at a
-position), so the entry stores $s$. No record or slot at a position below $c$
+position), so the entry stores $s$. A memoized step or a jump
+is taken at the start of its growth, which is at least $c$, since no growth is
+open below $c$. No record or slot at a position below $c$
 is taken (Corollary), and one at $p \ge c$ stores a position of at least $p$.
 Each of the four ways takes the larger of two positions, starts at the start
 of an evaluation or restores a position that was set aside, so by induction on
