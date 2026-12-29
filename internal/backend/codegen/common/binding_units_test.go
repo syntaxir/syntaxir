@@ -28,7 +28,8 @@ rule word = [a-zé]+ #atomic`
 var bindingInputs = []string{
 	"E", "S", "L", "D", "M", "J", "Pab,ab", "Pab,cdefg", "Péé,é", "Ux", "Uy", "U", "N", "",
 	"E S L D M J Pab,ab Ux Uy U N",
-	"P" + strings.Repeat("a", 700) + "," + strings.Repeat("a", 700),
+	// Many short bindings, so that a parse that the limit stops ends close to it.
+	strings.Repeat("Pab,cdefg J ", 60),
 }
 
 // TestBindingUnitsAgree checks that a binding counts the same compute units in the engine, generated
