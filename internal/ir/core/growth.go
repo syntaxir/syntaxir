@@ -44,24 +44,7 @@ func (m *Module) GrowthShapes(inline bool) map[int]GrowthShape {
 	if !slices.ContainsFunc(m.Rules, func(r *Rule) bool { return r != nil && r.Policy.Leader }) {
 		return nil
 	}
-	calls := make([]int, len(m.Rules))
-	for _, r := range m.Rules {
-		if r == nil {
-			continue
-		}
-		Walk(r.Body, func(n Node) {
-			switch c := n.(type) {
-			case *Call:
-				if c.Rule < len(calls) {
-					calls[c.Rule]++
-				}
-			case *Nest:
-				if c.Rule < len(calls) {
-					calls[c.Rule]++
-				}
-			}
-		})
-	}
+	calls := m.callSites()
 	reach := m.leftReach()
 	shapes := map[int]GrowthShape{}
 	for _, l := range m.Rules {
@@ -98,13 +81,13 @@ func (m *Module) GrowthShapes(inline bool) map[int]GrowthShape {
 
 // stepOf returns the rule Bi that the alternative n of the body of the leader l calls, if Bi is a step
 // rule of l (GrowthShape), or nil.
-func (m *Module) stepOf(l *Rule, n Node, calls []int, reach [][]bool) *Rule {
+func (m *Module) stepOf(l *Rule, n Node, calls []callSites, reach [][]bool) *Rule {
 	c, ok := Uncaptured(n).(*Call)
 	if !ok || c.Level != 0 || c.Rule == l.ID || c.Rule >= len(m.Rules) {
 		return nil
 	}
 	b := m.Rules[c.Rule]
-	if b == nil || b.Policy.Leader || b.Policy.Memo && !b.Policy.Transient || len(b.Policy.Vars) > 0 || calls[b.ID] != 1 || !plainBody(b.Body) {
+	if b == nil || b.Policy.Leader || b.Policy.Memo && !b.Policy.Transient || len(b.Policy.Vars) > 0 || calls[b.ID].n != 1 || !plainBody(b.Body) {
 		return nil
 	}
 	if !m.leftFirst(l, b.Body, reach) {
