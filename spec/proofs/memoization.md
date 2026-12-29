@@ -163,6 +163,13 @@ evaluating it, under these conditions:
   that observation, as a result kept in the same way gives it, read no current
   result of $L$, directly or through the lookaheads that it observed. It drops
   what it keeps when the first growth open at $p$ ends.
+- **(O) Calls inside a lookahead.** $\mathcal{M}$ may evaluate a call that it
+  makes in state $1$, or grow its leader, in state $0$ instead, as a
+  [Document](documents.md) parse does with each call of a memoized rule: with the
+  same key, open growths and current results, its body recording into the
+  outcome of the call alone. The result that it stores or keeps is then one
+  of state $0$. At the end of the call it restores state $1$ before the caller
+  records the outcome. A parse with insertion does this for no call.
 - **(N) Inserting rules.** In a parse with insertion, $\mathcal{M}$ stores no
   outcome of a call of an inserting rule and answers no such call from an
   entry, and it keeps and takes under (D) no result, step or run of steps of
@@ -728,8 +735,25 @@ following.
    $\mathcal{M}$ evaluates each step of an inserting leader, as $\mathcal{R}$
    does.
 
+   This compares evaluations in one state. Where $\mathcal{M}$ makes the call in
+   state $1$ and evaluates it in state $0$ by (O), it gives the outcome and the
+   range that $\mathcal{R}$ has for the call in state $0$, with the current
+   results of $\mathcal{M}$. In $\mathcal{R}$ the call is in state $1$, and (I1)
+   asks that the two outcomes agree. If the call reads no growth open at its
+   start, they are $F(\kappa, 0)$ and $F(\kappa, 1)$, which agree by Lemma 1, with
+   the same range. Otherwise the current results that it reads agree in the
+   two parses by (I1), and Lemma 4 applies with $\lambda = 0$ and
+   $\lambda' = 1$, the call having observed no lookahead, so that each growth
+   that one of its lookaheads reads counts as read by it: the outcomes agree,
+   and the range in $\mathcal{R}$ is contained in the hull of the range in state
+   $0$ and of those of the current results, which by (I2) the range of the call
+   in $\mathcal{M}$ contains. The caller records the outcome in state $1$, where
+   by (A1) recording expectations is the identity, so what the body recorded
+   reaches no farthest failure of the caller.
+
 If $x$ is a call whose outcome $\mathcal{M}$ stores, then by (S) $x$ read no
-growth open at its start, and by (N) its rule is not inserting. By Lemma 1 its outcome in $\mathcal{R}$ is
+growth open at its start, and by (N) its rule is not inserting. Let $\lambda$ be
+the state in which $\mathcal{M}$ evaluated it, which is $0$ under (O). By Lemma 1 its outcome in $\mathcal{R}$ in that state is
 $F(\kappa, \lambda)$, by (I1) and (I2) the stored entry is sound, and (I3)
 holds after storing it.
 
