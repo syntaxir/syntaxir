@@ -147,7 +147,7 @@ rule line node[[]Word] = r:row ";" => $r
 rule unit node[()] = -"u"
 rule part Part = row / tag
 rule tag Tag = "#" t:[a-z]+ #atomic => Tag{Name: text($t)}
-rule word Word = [a-zé] #atomic`, []string{"ab,c,d;ef;,u,xy!", " a,,,u,#t!", "  é,éb,é;,u,z!", "a,b,c,u,!", ""}, "none"},
+rule word Word = [a-zé] #atomic`, []string{"ab,c,d;ef;,u,xy!", "  é,éb,é;,u,z!", " a,,,u,#t!", "a,b,c,u,!", ""}, "none"},
 }
 
 // A parser generated with spanless-values has no range on its structs and nodes, and returns the values
