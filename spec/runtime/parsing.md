@@ -581,7 +581,8 @@ so it counts nothing:
 - the evaluations of rule bodies, which follow calls and steps of growths;
 - the iterations of repetitions: each iteration but the last advances the
   position, by a terminal, a call or a take that skips an iteration that
-  advanced, or ends the walk by taking a record, and the last one happens once each time the repetition is entered;
+  advanced, or ends the walk by taking a record, and the last one happens once
+  each time the repetition is entered;
 - the operators of an Operators Rule, tried and applied at most a constant of
   the grammar times for each operand;
 - the retries of alternatives, the tests of the next character by which a
@@ -662,13 +663,23 @@ except in a parse with missing-token insertion, which records the errors of
 every reused result one by one; the syntax errors that it builds are events,
 which bound them.
 
-The first parse of a [Document](documents.md) counts at most the total of an
-ordinary parse of its text from scratch, and can count less: an ordinary parse
-may leave the first evaluation of a memoized rule at a position without a result
-([Evaluations of Rules](#evaluations-of-rules)) and evaluates the rule again at
-the next call there, while a Document stores the result of every evaluation and
-also memoizes the transient rules that carry a memo, so it answers such calls
-from its memo. A later parse counts the events it performs: a result that it
+The first parse of a [Document](documents.md) can count less than an ordinary
+parse of its text from scratch: an ordinary parse may leave the first evaluation
+of a memoized rule at a position without a result ([Evaluations of
+Rules](#evaluations-of-rules)) and evaluates the rule again at the next call
+there, while a Document stores the result of every evaluation and also memoizes
+the transient rules that carry a memo, so it answers such calls from its memo.
+That it counts at most the total of the ordinary parse is argued, not proved,
+and two cases are left out, for which no factor is promised. In the context of a
+growth, an entry answers a call only if it records every growth of the context,
+and the growths that the entries of the two parses record can differ. And what a
+walk of a [run site](#run-sites), a [scan site](#scan-sites) or a [skip
+run](#skip-runs) evaluates depends on the records that earlier walks left, which
+can differ too: a walk without values takes a record made with values, and not
+the reverse. The examples known, all by hand and not measured, are of later
+parses.
+
+A later parse counts the events it performs: a result that it
 reuses from an earlier parse counts as a call, and its key if the rule is
 memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
@@ -3800,23 +3811,29 @@ splits the input into reads, on what a parser reads ahead or on which
 alternatives it skips. A parser generated without limit controls spends no
 budget and accepts only a zero `Compute` and `Unlimited`.
 
-For a `Document`, `n` is the length of the text at each `Parse`. The first
-parse of a `Document` counts at most the total of a parse of its text from
-scratch, and a later parse counts the events that it performs
-([Compute Units](#compute-units)); an explicit `Compute` limit and the default
-count the same events. A result that a later parse reuses counts as a call,
-and its key if the rule is memoized, where the parse from scratch counts at
-least that call, so a later parse counts no more than a parse of the same text
-from scratch, and under the default limit it succeeds whenever that parse does,
-and returns its result; the
-[linear cost proof](../proofs/linear-cost.md#lemma-12-document-units) argues
-this and does not prove it. The work of the `Document` itself is not an
-event, under an explicit limit as under the default: applying pending edits
-to the memo entries that a parse finds, moving or copying the values it reuses, working through what it retains from earlier parses and
-copying the diagnostics it returns. Pending edits add at most 128 steps to a
-call, since a memo entry that lags behind by more edits is evaluated again
-instead of brought up to date, and
-[Work of a Document Parse](documents.md#work-of-a-document-parse) bounds the
+For a `Document`, `n` is the length of the text at each `Parse`. The first parse
+of a `Document` is argued to count at most the total of a parse of its text from
+scratch, outside the cases that [Compute Units](#compute-units) names, and a
+later parse counts the events that it performs; an explicit `Compute` limit and
+the default count the same events. A result that a later parse reuses counts as
+a call, and its key if the rule is memoized, where the parse from scratch counts
+at least that call. So a later parse too is argued to count no more than a parse
+of the same text from scratch, outside the same cases, and there to succeed
+under the default limit whenever that parse does and to return its result. Where
+growths of several leaders of one left-recursion cycle nest, a later parse is
+expected to count more: an
+[example](../proofs/documents.md#example-nested-growths), argued by hand and not
+measured, gives nearly three times the units. The same is expected where walks
+with and without values share a run site: a grammar traced by hand, and not
+measured, scans a literal 34 times where the parse from scratch scans it 19
+times. The [linear cost proof](../proofs/linear-cost.md#lemma-12-document-units)
+gives the argument for the other cases, which is no proof. The work of the `Document` itself is not an
+event, under an explicit limit as under the default: applying pending edits to
+the memo entries that a parse finds, moving or copying the values it reuses,
+working through what it retains from earlier parses and copying the diagnostics
+it returns. Pending edits add at most 128 steps to a call, since a memo entry
+that lags behind by more edits is evaluated again instead of brought up to date,
+and [Work of a Document Parse](documents.md#work-of-a-document-parse) bounds the
 rest: each entry that a lookup or a store passes was stored by a counted call,
 and a `Document` drops an entry that more than 128 edits have passed since a
 parse stored it or found it to answer a lookup.
