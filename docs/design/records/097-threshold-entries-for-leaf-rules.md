@@ -518,14 +518,31 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 
 5. **`#stream` in a leaf rule.** A rule that calls no rule and has a `#stream` repetition is a threshold rule;
    outside the top call of a stream the repetition is an ordinary one.
-6. **Documents and string variables.** In a Document, a transient threshold rule that reads string variables is
-   keyed by the interned value of each string, not by the assignment that bound it, so that its evaluations from
-   one start are bounded by the combinations of values. The Document numbers the distinct strings that its
-   parses bind to the variables that threshold rules read; the key holds the numbers, so its comparison stays a
-   constant for each variable. The table of the strings is part of the Memory count and is dropped with the memo.
-   It is not pruned: it holds one entry for each distinct string bound since the memo was last dropped, and the
-   parses counted the construction of each. Rejected: a comparison of the strings in the key, whose cost grows
-   with the strings.
+6. **Documents and string variables.** Replaced on 2026-12-29; the rule that takes its place is open. The decision
+   keyed a transient threshold rule that reads string variables, in a Document, by the interned value of each string
+   and not by the assignment that bound it, so that its evaluations from one start are bounded by the combinations of
+   values. For that, the Document numbered every string at each binding of a variable that a threshold rule reads, in
+   a table that lives as long as its memo. This is rejected for two reasons.
+
+   The work of a parse was not bounded by its units. Finding the number of a string reads the whole string, at every
+   binding, whether or not a lookup needs it, and no unit counts it. The decision held that the parses had counted the
+   construction of each string, but an assignment `v := w` constructs none:
+
+   ```
+   var v string
+   var w string
+   @start
+   rule main = x:[a-z]* {w := text($x)} ("," {v := w} {v := ""} t)* $$
+   rule t = {v != "q"} [0-9]*
+   ```
+
+   On `n` letters and `n` commas, each of the `n` iterations binds `v` to a string of `n` bytes and overwrites it before
+   `t` is called. No call of `t` sees the long string, the units are linear in `n`, and the bindings read n² bytes.
+
+   The table also grew with the parses and not with the text: it held one entry for each distinct string bound since
+   the memo was last dropped, in parses of texts that the Document no longer has.
+
+   A comparison of the strings in the key stays rejected, since its cost grows with the strings.
 7. **The unit of the start table and the exact test.** The table has one bit for each unit by which the backend
    addresses its input, and a backend that addresses by offsets tests for a long evaluation exactly, as
    [The Start Table](#the-start-table) states. Rejected: a table in position units on every backend, which would
@@ -653,10 +670,10 @@ policy:
 | `("a" / "-")+`, a threshold rule: a minimum of 1 and a list | 82.2 | 162.2 | 322.2 |
 | The same, recognized without values | 5.60 | 5.60 | 5.60 |
 
-The fourth row is what an entry is for. The fifth is the same rule where its value is not used: without the
-policy the records of its run site bound it. Its value-free twin is a threshold rule as it is, so with the policy
-entries answer the later calls there too, and it counts fewer units. The classifier does not call that grammar Linear
-today.
+The fourth row is what an entry is for. The fifth is the same rule where its value is not used, and it needs no entry:
+the records of its run site bound it without the policy, at 5.60. Its value-free twin is a threshold rule all the
+same, by the definition, so with the policy entries answer the later calls and it counts fewer units. The classifier
+does not call that grammar Linear today.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
