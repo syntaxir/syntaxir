@@ -2569,7 +2569,8 @@ func (e *Env) setLeaf(i int, v any) *Env {
 }
 
 // bind rebinds the variable in slot i, copying the path to the slot and preserving saved
-// environments. Binding the value it has already is a no-op.
+// environments. Binding the value it has already is a no-op. It counts no compute units; the binding of
+// an action expression counts them first (bindUnits).
 func (p *Parser) bind(slot int, val any) {
 	p.use(featureVars)
 	// Variables are checked scalar values; an equal binding has no effect.
