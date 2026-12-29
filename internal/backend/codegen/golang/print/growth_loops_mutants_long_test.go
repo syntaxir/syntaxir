@@ -4,9 +4,7 @@ package print_test
 
 import (
 	"path"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -125,7 +123,7 @@ func TestGrowthLoopsMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	on := common.GenOptions{Document: true, Opt: growthLoopsOn}
 	variants := []codegentest.OptionVariant{{Gen: common.GenOptions{Document: true}}}
 	for _, m := range growthLoopMutants {
@@ -153,7 +151,7 @@ func TestGrowthLoopsCapturedMutant(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	m := growthLoopMutant{"no capture of a step", func(body string) string {
 		return capturedStep.ReplaceAllString(body, "${1}_ = ${2}\n")
 	}}
@@ -201,7 +199,7 @@ func TestGrowthLoopsDoorMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	inputs := growthLoopMutantInputs()
 	options := growthLoopsLimitOptions()
 	off := codegentest.OptionVariant{Gen: common.GenOptions{Document: true}}

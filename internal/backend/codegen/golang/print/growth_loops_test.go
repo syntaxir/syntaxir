@@ -3,9 +3,7 @@ package print_test
 import (
 	"fmt"
 	"math/rand/v2"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -210,7 +208,7 @@ func growthLoopInputs(n int) []string {
 func TestGrowthLoops(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	n := 40
 	if codegentest.Long() {
 		n = 400
@@ -267,7 +265,7 @@ func TestGrowthLoops(t *testing.T) {
 func TestGrowthLoopsLimits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	n := 12
 	if codegentest.Long() {
 		n = 120
