@@ -44,9 +44,9 @@ case node.IsValid():
 `Compute` counts the [compute units](../../spec/runtime/parsing.md#compute-units) of a parse in one counter: its
 logical events, such as rule calls, the input that terminals advance over and the values built or compared, in
 proportion to their size. The count is the same on every backend and optimization setting; it is neither a time
-nor a memory limit, and backtracking never refunds it. An invalid input of a grammar with recovery runs twice,
-[without recovery and then with it](recovery.md#when-recovery-runs). A limit that you set covers both runs together;
-the default budget applies to each run on its own. Input read again after backtracking counts again, so one
+nor a memory limit, and backtracking never refunds it. An invalid input of a grammar with recovery has two
+passes, the [strict pass and the recovery pass](recovery.md#when-recovery-runs). A limit that you set covers both
+together; the default budget applies to each pass on its own. Input read again after backtracking counts again, so one
 limit bounds the cost of large input, rule calls and values that grow. The memory a parse allocates, long values included, is at most proportional to the budget it
 spends plus the input, so a smaller budget also bounds memory; [`Memory`](#bounding-memory) bounds it in bytes
 without cutting the time a parse may take. An interruption is fatal to the parse and `#recover` cannot consume it,

@@ -77,7 +77,7 @@ On failure, `#recover(skip=e)` records the syntax error and starts matching
 consumes input, the expression produces an error value covering the skipped
 input and parsing continues.
 
-A parse recovers only on an input that the strict parse rejects
+A parse recovers only on an input that the strict pass rejects
 ([Strict-First Recovery](../runtime/parsing.md#strict-first-recovery)). In the
 strict pass, and in a [strict-only](../runtime/parsing.md#strict-only-parses)
 parse, `#recover` is inert: it fails when its expression fails, records nothing
@@ -232,7 +232,7 @@ not accepted.
 parse that supports insertion, a positive `WithMissingTokens(n)`
 allows that literal to insert its entire expected string when the ordinary
 match fails, in the [recovery pass](../runtime/parsing.md#strict-first-recovery),
-which runs only on an input that the strict parse rejects. The strict pass and a
+which runs only on an input that the strict pass rejects. The strict pass and a
 [strict-only](../runtime/parsing.md#strict-only-parses) parse insert nothing.
 Omission or zero disables insertion. A negative effective limit
 is a configuration error; parse options resolve once in order, last value wins,
