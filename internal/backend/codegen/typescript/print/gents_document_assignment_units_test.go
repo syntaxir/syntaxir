@@ -93,7 +93,7 @@ func TestTSDocumentUnitsAgreeWithEngineOnAssignments(t *testing.T) {
 			}
 			t.Logf("units of %q: %s", c.inputs, w)
 			if got := run(func(src string) string {
-				const key = "  override memoKey(r: Rule): KeyBinding[] | null {\n"
+				const key = "  override memoKey(r: Rule): Binding[] | null {\n"
 				if !strings.Contains(src, key) {
 					t.Fatalf("the library has no %q", key)
 				}
