@@ -448,8 +448,9 @@ unless one of the following holds:
 2. **It lags.** $k > 128$.
 3. **A transient rule misses it.** Its rule is one that only a Document
    memoizes, and the call differs from $\varepsilon$ in the assignment that
-   bound a string variable of its key, or the lookup passes 32 entries of the
-   chain that do not lag before it reaches $\varepsilon$
+   bound a string variable of its key. An assignment of an earlier parse binds
+   no variable of $P$, so this holds whenever the key of $\varepsilon$ holds one:
+   $\varepsilon$ is then out of reach
    ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 
 So the calls that $P$ evaluates are the calls whose key no earlier completed
@@ -490,8 +491,8 @@ and a store never narrows the calls that the entry of its key answers, so where
 a store of $P$ replaced $\varepsilon$ before the call, the entry that replaced
 it answers the call. A lookup of such a rule finds the entry of its key in the
 chain of its position, through the index once the chain holds more than 32
-entries that do not lag; a lookup of a transient rule compares at most 32 such
-entries and its string variables by the assignments that bound them
+entries that stay; a lookup of a transient rule finds it in the same way, but
+compares its string variables by the assignments that bound them
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
 which is case 3. Outside every context of growths a lookup does not look at the
 leaders that an entry records, so these are all the ways in which the call can
@@ -530,8 +531,9 @@ in a syntax error or a run-time error of an action, or is interrupted, its work
 counted up to its outcome or interruption. The capture of a `Snapshot` and the
 comparison of change notifications lie outside the bounds
 ([Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)).
-Let $X_{\text{chain}}$ be the work of removing the lagging entries that its
-lookups and stores meet, of building and probing the indexes of chains and of
+Let $X_{\text{chain}}$ be the work of removing the entries that lag
+or are out of reach that its lookups and stores meet, of building and probing the
+indexes of chains and of
 the walks of its stores beyond the first 32 entries of a chain; $X_{\text{search}}$ the steps of the searches
 in the recorded runs of the previous parse for the iteration at which a run
 resumes after the edit; and $X_{\text{slots}}$ the work of growing the slots of
@@ -598,8 +600,8 @@ it, but each application ends at 128 edits by the rule on lag, one unit each by
 (W2). There is at most one lookup and one store for each call and step, so these
 come to at most $256\,A$, however often an entry is found again.
 
-*Chains.* A lookup compares at most 32 entries that do not lag, and a store
-walks as its lookup does; a comparison costs at most a constant plus the
+*Chains.* A lookup compares at most 32 entries that stay before it goes on to the
+index, and a store walks as its lookup does; a comparison costs at most a constant plus the
 length of the key of the call, which the call counts as units when an ordinary
 parse memoizes its rule, and a constant for each variable of a transient rule.
 So these come to at most $c \cdot U$. The rest of the work on chains is
@@ -740,9 +742,6 @@ that needs it.
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
-  In the engine as it is built it fails under them too, where a transient rule whose entry stands
-  behind 32 others takes one recorded run whole again and again
-  ([A4 of Document Reparse Cost](document-reparse.md#assumptions)).
 - **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
   earlier texts left at a position, $X_{\text{search}}$ with the recorded
   iterations of the previous parse, and $X_{\text{slots}}$ with the length of the

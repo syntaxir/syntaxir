@@ -797,8 +797,8 @@ whatever the reason. The ways in which a record of a start can be missing are th
   Input proof). It costs a constant and needs no record.
 - *A Document.* Records of sites last for one parse, so an edit leaves none, inside a run or not. A
   Document memoizes $\rho$, and its twin with it, at every call
-  ([Results that are stored](../runtime/documents.md#reuse-model)), but a lookup of such a rule stops
-  after 32 entries that do not lag, so the parse can evaluate $\rho$ again from one start. The records
-  bound these evaluations as in any parse where they resume no repetition, and *Resumed repetitions in a
-  rule that calls no rule* in the [Setting](linear-cost.md#setting) of the linear-cost proof bounds the
-  others.
+  ([Results that are stored](../runtime/documents.md#reuse-model)), and a lookup finds the entry of its
+  key whatever else stands at the position, so in one parse at most one evaluation of each completes
+  from a start in each lookahead state, whether it resumes a repetition or not. The records bound the
+  evaluations without the entries too, as *Resumed repetitions in a rule that calls no rule* in the
+  [Setting](linear-cost.md#setting) of the linear-cost proof shows.
