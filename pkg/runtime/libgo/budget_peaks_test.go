@@ -65,3 +65,55 @@ func TestTypedStacksCountAtTheirPeak(t *testing.T) {
 		t.Fatalf("scratch stack bytes = %d, want the peak %d", smallStack, want)
 	}
 }
+
+// TestTypedFramesCountAtTheirPeak checks that the memory count holds the capture frames of a typed parse
+// at the most of each size that it has held at once: a frame that a rule freed serves the next one of
+// its size, and the room of the arena counts nowhere.
+func TestTypedFramesCountAtTheirPeak(t *testing.T) {
+	p := &TParser{Parser: &Parser{}}
+	frame := uint64(unsafe.Sizeof(TCaptureFrame{}))
+	for range 3 {
+		a, b, c := p.NewFrame(1), p.NewFrame(1), p.NewFrame(2)
+		p.FreeFrame(c)
+		p.FreeFrame(b)
+		p.FreeFrame(a)
+	}
+	if got, want := p.frameBytes(), 3*frame; got != want {
+		t.Fatalf("frames of %d bytes, want those of the three held at once, %d", got, want)
+	}
+	if got, want := p.heldBytes(), p.vals.bytes()+3*frame; got != want {
+		t.Fatalf("the parse holds %d bytes, want the slots and the three frames, %d", got, want)
+	}
+	for range tchunk {
+		p.NewFrame(1) // two of them are the freed ones
+	}
+	if got, want := p.frameBytes(), (tchunk+1)*frame; got != want {
+		t.Fatalf("frames of %d bytes over two chunks, want %d", got, want)
+	}
+}
+
+// TestWalksCountAtTheirPeak checks that the memory count holds the walks in progress at the most that
+// they have held at once: the elements that each gathered at the size of their type, a typed value being
+// a value of an interface type, with those of the walks around it, also after the walks end.
+func TestWalksCountAtTheirPeak(t *testing.T) {
+	p := &TParser{Parser: &Parser{Expectations: true}}
+	p.RunBegin(0, true, false)
+	p.SkipValue(1)
+	p.SkipValue(2)
+	p.RunBegin(1, true, false)
+	for i := range 3 {
+		p.SkipValue(i)
+	}
+	const most = 5
+	if got, want := p.walkBytes(), most*anyBytes; got != want {
+		t.Fatalf("the walks hold %d bytes, want the %d elements, %d", got, most, want)
+	}
+	p.SkipKids()
+	if got, want := p.walkBytes(), 2*anyBytes; got != want {
+		t.Fatalf("after the inner walk the other holds %d bytes, want %d", got, want)
+	}
+	p.SkipKids()
+	if got, want := p.noteWalks(), most*anyBytes; got != want {
+		t.Fatalf("the walks count %d bytes after they ended, want their peak, %d", got, want)
+	}
+}
