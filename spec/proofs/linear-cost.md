@@ -678,24 +678,13 @@ stores:
   removes an entry that is **out of reach**, one of an earlier parse whose key holds an
   assignment, as it removes one that lags.
 
-The bound of the units needs (R5) for one kind of rule only, the threshold rules that a Document
-memoizes at every call and that are not scan-only: 1 of *Resumed repetitions in a rule that calls no
-rule* below takes (R4′) for them from the entry that a lookup finds. For the scan-only rules and the
-covered rules the records give (R4) and (R4′) without (R5), and a rule that calls a rule is counted
-without the entries of transient rules (Lemma 3). Without (R5) the evaluations of the threshold rules
-that are not scan-only could repeat: with an Operators Rule `w` that calls no rule in the grammar
-below, on `(` $n$ times and an operand with $n$ operators, each of the $n$ levels would apply the $n$
-operators again, about $n^2$ units, though a Document with (R5) applies them once. A parse from
-scratch without threshold entries applies them at each level, and condition 2 refuses that grammar,
-since it shares no call of `w` between the levels: `w` is not memoized outside a Document and is not
-scan-only. (R5) does not replace the assumed rules of threshold entries: they also key a string
-variable by its value and bound the value-less lexical threshold rules. Without them, as the backends
-are, the theorem and Lemma 19 bound the cost and the units of a Document parse apart from the
-evaluations of the threshold rules that are not scan-only, which is what
-[Classification](../runtime/parsing.md#classification) promises. Lemma 12 and its corollary need them
-for the work too, wherever the parse evaluates such a rule.
+The bound of the units needs (R5) for no rule. The records of the scan-only rules and of the covered
+rules give (R4) and (R4′) without it, the assumed entries give (R4′) for the other threshold rules, as 1 of
+*Resumed repetitions in a rule that calls no rule* below shows, and a rule that calls a rule is
+counted without the entries of transient rules (Lemma 3). (R5) does not replace the assumed entries,
+which key a string variable by its value, as the paragraph on that key says.
 
-The work needs (R5) for the scan-only rules and the covered rules as well: without it 3 of *Resumed
+The work needs (R5) for the scan-only rules and the covered rules: without it 3 of *Resumed
 repetitions in a rule that calls no rule* would fail, and with it the proof of Lemma 12, whose $A$ holds
 the iterations of the whole reuses. Suppose that a lookup of a transient rule gave up after 32 entries, and let `e =
 "(" e? (w ")")? ("" z0 ... z39)` with `w = ("  ")*` and forty rules `zi = ""`. On `(` $n$
@@ -21844,8 +21833,8 @@ proof of the theorem shows, $A$ is at most a
 constant times $K \hat{n}$: Lemmas 2 to 5, 10, 13 and 17 count the parse itself,
 and in a Document an iteration that a resumed run reuses is an activation
 ([Setting](#setting)). In a rule that calls no rule, 2 of *Resumed repetitions in a rule
-that calls no rule* there bounds the iterations reused across an edit. So the lemma uses (R5) only
-where the theorem does, for (R4′) of the threshold rules that are not scan-only. By the
+that calls no rule* there bounds the iterations reused across an edit. So the lemma does not use
+(R5), as the theorem does not. By the
 argument of Lemma 2, which holds of any step in place
 of a call, a step of a body that lies outside the scanning sources of the body is
 made at most a constant number of times for each body evaluation, and one inside
