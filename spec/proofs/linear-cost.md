@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -84,7 +84,8 @@ retains drops out, and the lengths of its chains and the gap of its memo
 remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
 Lemma 12 an argument, not a proof, shows that the units
 which a Compute limit counts for a Document parse are at most those of a
-parse of the same text from scratch, outside the cases that it names.
+parse of the same text from scratch, outside the case that it names; the
+[Units of a Document Parse](document-units.md) proof proves a part of it.
 Lemma 14 bounds the work of the recovered errors, which $C$ does not count, by a
 constant times $C$, and Lemma 16 bounds the number of the recovered errors of an
 outcome by a constant times the input, so that listing them outside a Document
@@ -690,8 +691,8 @@ twin. A long walk at which the parse resumes no run, as in a lookahead or a
 at most three in each of the four modes at a scan site, and five in each
 lookahead state at a run site. So the evaluations left out are at most
 $2w + 2w + 12w$, no more than the $22w$ of the lemma. A walk of a scan site that
-falls short of its minimum is not long: it can store neither a run nor a record,
-so every evaluation can make it again, but it evaluates at most $m$
+falls short of its minimum is not long: it stores no run, and every evaluation
+can make it again, but it evaluates at most $m$
 iterations, the failing one included. In every evaluation that is left,
 a walk that resumes nothing costs at most a constant, and each other walk is a
 whole reuse. A whole reuse takes every iteration of a run that matched
@@ -5010,8 +5011,8 @@ first walk from a start that resumes nothing and is long enough leaves a record
 of the start, which every later one in the mode takes, whatever the resumed
 walks recorded; that is one walk in a mode where the bounds above allow three
 and five, so at most $4w$ evaluations. A walk of a scan site that falls short of
-its minimum is not long enough in this sense: where it builds a value or a run
-may be resumed it stores no record, and it evaluates at most $m$ iterations.
+its minimum is not long enough in this sense: it stores no run, and it evaluates
+at most $m$ iterations, whether or not it takes a record.
 A walk that resumes a whole run evaluates at most one iteration, the
 attempt that ended the run: the text is the same, and the element reads its
 position and the input alone, so the attempt fails again. So the evaluations
@@ -20849,32 +20850,33 @@ Document parse depend on the grammar and the text, not on what the Document reta
 comparisons with the entries of earlier texts charge nothing, and their work is bounded by the
 window of 128 edits (step 6 of [Open Steps](#open-steps)). The claim that the counted units of a
 Document parse are at most the units that a parse of the same text from scratch reserves is
-argued here, not proved by a lemma, and the tests of the repository check it on random edits.
-It is not expected to hold on a left-recursion cycle with nested growths: there an entry that a
-Document parse stores can fail to answer a call that an entry of the parse from scratch
-answers, since an entry does not record the leaders that its evaluation called. The example of
-[Nested growths](documents.md#example-nested-growths), argued by hand and not measured, gives nearly
-three times the units of the parse from scratch, and more with more leaders. Nor is it expected to hold for
-the records of walks: a walk inside a call that the memo answers leaves no record, so a later walk of
-its site can evaluate a rest for which the parse from scratch takes a record. A walk without values
-takes a record that a walk with values made, and not the reverse, and the two parses can meet the two
-kinds of walks in a different order. In `s = "A" "." o ";" / "B" "." (o "!" / v / e e r) ";"` with
-`o = r "!" / e r "!" / e e r`, `v = e e r "?" => 1`, `r = e*`, `e = T c`, `c = "q"?` and a long
-literal `T`, a parse after edits in which the entry of `o` answers and those of `r` and `e` lag scans
-`T` 34 times in a segment `B.`, 17 times `T`, `;`, where the parse from scratch scans it 19 times once
-the site `e*` keeps records, traced by hand and not measured. The argument leaves these two
-cases out.
+[proved](document-units.md#theorem-1-without-left-recursion) for a text whose parse reaches no rule
+on a left-recursion cycle, in a parse in which no missing token is inserted and no memory limit
+drops entries, and without two kinds of units that the proof leaves out: the entries of recovered
+errors that a store takes and the comparisons of key strings in lookups. Beyond that it is argued
+here, not proved, and the tests of the repository check it on random edits. It is not expected to
+hold on a left-recursion cycle: there an entry that a Document parse stores can fail to answer a
+call that an entry of the parse from scratch answers, since an entry does not record the leaders
+that its evaluation called. The example of [Nested growths](documents.md#example-nested-growths),
+argued by hand and not measured, gives nearly three times the units of the parse from scratch, and
+more with more leaders. The argument leaves this case out.
 The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
 entry. Outside them the Document parse makes each of these for the text at most as often as the parse from
-scratch does: it evaluates the same bodies on the same input in the same order, with four
+scratch does: it evaluates the same bodies on the same input in the same order, with five
 differences. A memo entry can answer a call, and the body is not evaluated; the call costs its
 unit and its key, as in the parse from scratch, and recording the list of recovered errors of the
 entry costs no unit. A walk of a run site or a skip run can take a record, or resume a run, where the
 walk of the parse from scratch evaluates, since the sites of a Document keep records from the
 start of the parse; a take counts at most what the evaluation of the same rest counts, and
-resuming counts nothing. The body of a memoized call in a lookahead or a `skip` is evaluated as
-outside it, which makes the same steps and records expectations besides, at no unit. And a store
+resuming counts nothing. A walk that a memo entry spares leaves no record, and no later walk counts
+more for that: the calls of merged rules leave each run site one kind of walk, and a repetition of a
+scan site that resumes iterations and falls short of its minimum records its own start ([Lemmas 4
+and 5](document-units.md#lemma-4-takes-of-run-sites-and-skip-runs) of that proof). A call of the
+twin of a [merged rule](../runtime/parsing.md#evaluations-of-rules) evaluates the rule, which makes
+the same steps and counts the same units. The body of a memoized call in a lookahead or a `skip` is
+evaluated as outside it, which makes the same steps and records expectations besides, at no unit.
+And a store
 that the parse from scratch would not make at that call takes its recovered errors at no unit.
 Item 1 of the [bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse)
 argues the takes and the stores, and [Compute Units](../runtime/parsing.md#compute-units) gives
@@ -20890,7 +20892,7 @@ evaluates a call again where an entry lagged behind by more than 128 edits. This
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
 the default budget is argued not to fail where the parse from scratch of its text does not, outside
-the two cases above. Its
+the case above. Its
 default budget, raised by the Document units, is at most that budget plus the bound on the
 Document units above (the terms $W$, $G$ and $Q$ are bounded by the retained state, not by
 $n$, $K$ and $L$, as step 6 leaves open). A grammar whose counted units alone pass the default is
@@ -22427,20 +22429,18 @@ records of scan sites is outside the theorem, which asks (R4) of the
    make a read of the elements of a shifted list or of the children of a
    shifted node take constant work, where today it builds every element at its
    distance; prove the units claim, that the counted units of a Document parse
-   are at most those of a parse from scratch, which is not expected to hold on a
-   left-recursion cycle with nested growths until an entry records the leaders
-   that its evaluation called
-   ([Nested growths](documents.md#example-nested-growths)), nor where walks with and
-   without values use the records of one run site, by the grammar that the argument after
-   Lemma 12 gives, and which that argument leaves unproved elsewhere because the memo entries that a parse stores, the
-   evaluations of a key that it keeps and the records and walks of its run
-   sites differ between the two parses; count the resumed iterations and the
-   publication of reused errors, which the units do not count; remove the work that the capacity left
-   by earlier parses costs, as the clearing of the whole stack of repetition
-   values at the end of a parse does; and account for a text that crosses the
-   pieces of an edited text, which can copy the whole text in each parse after
-   an edit. The memory that a Document keeps between parses is not a cost, and
-   this proof does not bound it.
+   are at most those of a parse from scratch, where the [Units of a Document
+   Parse](document-units.md) proof leaves it open: for the entries of recovered
+   errors that a store takes and the comparisons of key strings in lookups, and
+   on a left-recursion cycle, where it is not expected to hold until an entry
+   records the leaders that its evaluation called ([Nested
+   growths](documents.md#example-nested-growths)); count the resumed iterations
+   and the publication of reused errors, which the units do not count; remove
+   the work that the capacity left by earlier parses costs, as the clearing of
+   the whole stack of repetition values at the end of a parse does; and account
+   for a text that crosses the pieces of an edited text, which can copy the
+   whole text in each parse after an edit. The memory that a Document keeps
+   between parses is not a cost, and this proof does not bound it.
 7. **Elements of reshaped captures.** Proved, as claim 5 of Lemma 18 is, of
    which it is a part. Lemma 18 covers the values
    that actions build from a value that a rewrite of [Rewrites That Change

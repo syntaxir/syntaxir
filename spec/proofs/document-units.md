@@ -23,19 +23,22 @@ a parse with missing-token insertion or a parse in which a memory limit drops en
 the [bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse) is not proved in
 full even under all the rules.
 
-**What holds today.** The specification states (R1), (R5) and (R6), and (R4) up to a cap of 64
-compared pairs. It does not state (R2), (R3), (R8) and (R9). (R7) is about threshold entries; as
-long as no parse from scratch keeps them, a threshold rule is an ordinary transient rule and (R7) is
-not needed. So with the same units and parses left out, a parse of a Document counts at most the
-units of a parse from scratch for a grammar without left recursion in which no rule is mixed and no
-scan site has a minimum above 16. A rule is mixed if a parse can reach both it and its value-free
-twin and it contains a run site whose iterations have values ([The Rules](#the-rules)). For other
-grammars [Without One of the Rules](#without-one-of-the-rules) gives examples in which it counts
-more.
+**What holds today.** The specification states (R1), (R5) and (R6), (R8) under
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules), (R9) under
+[Scan Sites](../runtime/parsing.md#scan-sites), and (R4) up to a cap of 64 compared pairs. It does
+not state (R2) and (R3). (R7) is about threshold entries; as long as no parse from scratch keeps
+them, a threshold rule is an ordinary transient rule and (R7) is not needed. So with the same units
+and parses left out, a parse of a Document counts at most the units of a parse from scratch for
+every text whose parse reaches no rule on a left-recursion cycle. On a left-recursion cycle the
+examples without [(R2)](#without-r2-one-more-for-each-leader) and
+[(R3)](#without-r3-order-of-the-growths) are ones in which it counts more.
+[Without One of the Rules](#without-one-of-the-rules) shows for the other rules what they are needed
+for.
 
 ## Setting
 
-$P$ is a parse of a Document on its current text $t$, after any edits and any earlier parses. $S$ is
+$P$ is a parse of a Document on its current text $t$, after any edits and any earlier parses, or
+the first one. $S$ is
 the ordinary parse of $t$ from scratch with the same grammar, start rule and options, and
 $\mathcal R$ the reference parse of $t$, which answers no call from a memo and takes no record. No
 limit stops any of them, no memory limit drops an entry, and none inserts missing tokens. $U_P$ and
@@ -535,11 +538,11 @@ $n + \lvert v \rvert$ in all.
 
 ### Without (R8): Records With Values
 
-This is the exception in the records of run sites. A walk without values takes a record that a walk
-with values made, and a walk with values takes none that a walk without them made. So $S$ can answer
-the first kind from the second, and never evaluate the twins that the element calls, while $P$ meets
-the two kinds in the other order. Take segments of `B.`, $n$ times `T`, and `;`, in the second
-round:
+Without it the records of run sites are an exception. A walk without values takes a record that a
+walk with values made, and a walk with values takes none that a walk without them made. So $S$ can
+answer the first kind from the second, and never evaluate the twins that the element calls, while
+$P$ meets the two kinds in the other order. Take segments of `B.`, $n$ times `T`, and `;`, in the
+second round:
 
 ```text
 @start

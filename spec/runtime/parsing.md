@@ -669,15 +669,20 @@ of a memoized rule at a position without a result ([Evaluations of
 Rules](#evaluations-of-rules)) and evaluates the rule again at the next call
 there, while a Document stores the result of every evaluation and also memoizes
 the transient rules that carry a memo, so it answers such calls from its memo.
-That it counts at most the total of the ordinary parse is argued, not proved,
-and two cases are left out, for which no factor is promised. In the context of a
-growth, an entry answers a call only if it records every growth of the context,
-and the growths that the entries of the two parses record can differ. And what a
-walk of a [run site](#run-sites), a [scan site](#scan-sites) or a [skip
-run](#skip-runs) evaluates depends on the records that earlier walks left, which
-can differ too: a walk without values takes a record made with values, and not
-the reverse. The examples known, all by hand and not measured, are of later
-parses.
+That it counts at most the total of the ordinary parse is
+[proved](../proofs/document-units.md#theorem-1-without-left-recursion) for a
+text whose parse reaches no rule on a left-recursion cycle, in a parse without
+missing-token insertion in which no memory limit drops entries, and without the
+two kinds of units that the proof leaves out: the entries of recovered errors
+that storing a result takes and the comparisons of key strings in lookups.
+Beyond that it is argued, not proved, and one case is left out, for which no
+factor is promised: in the context of a growth, an entry answers a call only if
+it records every growth of the context, and the growths that the entries of the
+two parses record can differ. The examples known, all by hand and not measured,
+are of later parses. The records that walks leave are no such case: the calls of
+[merged rules](#evaluations-of-rules) leave each [run site](#run-sites) one kind
+of walk, and a repetition of a [scan site](#scan-sites) that resumes iterations
+and falls short of its minimum records its own start.
 
 A later parse counts the events it performs: a result that it
 reuses from an earlier parse counts as a call, and its key if the rule is
@@ -3849,23 +3854,21 @@ splits the input into reads, on what a parser reads ahead or on which
 alternatives it skips. A parser generated without limit controls spends no
 budget and accepts only a zero `Compute` and `Unlimited`.
 
-For a `Document`, `n` is the length of the text at each `Parse`. The first parse
-of a `Document` is argued to count at most the total of a parse of its text from
-scratch, outside the cases that [Compute Units](#compute-units) names, and a
-later parse counts the events that it performs; an explicit `Compute` limit and
-the default count the same events. A result that a later parse reuses counts as
-a call, and its key if the rule is memoized, where the parse from scratch counts
-at least that call. So a later parse too is argued to count no more than a parse
-of the same text from scratch, outside the same cases, and there to succeed
-under the default limit whenever that parse does and to return its result. Where
-growths of several leaders of one left-recursion cycle nest, a later parse is
-expected to count more: an
-[example](../proofs/documents.md#example-nested-growths), argued by hand and not
-measured, gives nearly three times the units. The same is expected where walks
-with and without values share a run site: a grammar traced by hand, and not
-measured, scans a literal 34 times where the parse from scratch scans it 19
-times. The [linear cost proof](../proofs/linear-cost.md#lemma-12-document-units)
-gives the argument for the other cases, which is no proof. The work of the `Document` itself is not an
+For a `Document`, `n` is the length of the text at each `Parse`. A parse of a
+`Document`, the first one included, counts the events that it performs; an
+explicit `Compute` limit and the default count the same events. A result that a
+later parse reuses counts as a call, and its key if the rule is memoized, where
+the parse from scratch counts at least that call. A first or later parse counts
+no more than a parse of the same text from scratch, and so succeeds under the
+default limit whenever that parse does and returns its result: this is
+[proved](../proofs/document-units.md#theorem-1-without-left-recursion) for the
+parses and the units that [Compute Units](#compute-units) names, and
+[argued](../proofs/linear-cost.md#lemma-12-document-units) for the others. One
+case is left out: on a left-recursion cycle, where the calls inside and outside
+a growth can need an evaluation each, a later parse is expected to count more.
+An [example](../proofs/documents.md#example-nested-growths) with two nested
+growths, argued by hand and not measured, gives nearly three times the units.
+The work of the `Document` itself is not an
 event, under an explicit limit as under the default: applying pending edits to
 the memo entries that a parse finds, moving or copying the values it reuses,
 working through what it retains from earlier parses and copying the diagnostics
