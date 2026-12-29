@@ -1141,9 +1141,15 @@ type Parser struct {
 	fieldSlab      []valueimpl.NodeField
 	valueSlab      []any
 	sideSlab       []valueimpl.Side
-	lines          []int // positions where lines start (MakeError)
-	ac             ActCtx
-	Saved          []*valueimpl. // captures saved across a reset in longest
+	// own is set in a parse whose values each have storage of their own (own_values.go), nil in every
+	// other, and ownShift is the number of times that such a parse halves the length of a node chunk,
+	// down to one node, 0 in every other: the builders of nodes read it in place of own, which would
+	// take them over the inlining budget.
+	own      *ownValues
+	ownShift uint8
+	lines    []int // positions where lines start (MakeError)
+	ac       ActCtx
+	Saved    []*valueimpl. // captures saved across a reset in longest
 			Node
 	// skipTables are the records of the walks of skip-run and run sites, indexed by 2*site, plus 1
 	// in a lookahead; skips[:skipN] are the walks in progress, the innermost last, and runCold the
@@ -1161,12 +1167,12 @@ type Parser struct {
 	scanWalk   scanWalk
 	// Stream is set only by ParseStream: positions then index its buffer.
 	Stream *streamInput
-	// memUsed counts the bytes of the chunks the allocators have taken (budget_memory.go); a
-	// stream's commit returns them. memKept counts those that stay in use for the whole parse.
+	// memUsed counts the bytes of the chunks the allocators have taken, except those of nodes, which
+	// nodeChunks counts (takenBytes); a stream's commit returns them. memKept counts those that stay in use for the whole parse.
 	memUsed, memKept uint64
-	// nodeChunks counts the node chunks the parse has started; a #stream repetition compares it
-	// with its count at the last split (Stream.splitChunks). The builders count unconditionally,
-	// which keeps them within the inlining budget.
+	// nodeChunks counts the node chunks the parse has started, in a #stream repetition those since the
+	// last split of the chunks. The builders count nothing else, which keeps them within the inlining
+	// budget.
 	nodeChunks int
 	// sideRecords counts the side records the parse has taken (NewSide): one per node that holds
 	// both a payload and fields, such as a captured node, whether the result reaches it or not.
@@ -1499,10 +1505,21 @@ const sideErrList = 1 << 31
 // record up to 256, and counts their bytes, their capacities times their sizes, for the memory limit.
 // A nil memoSides takes them from the heap.
 type memoSides struct {
+	// own gives each record storage of its own, for entries that no table keeps in chunks
+	// (typedDocumentState).
+	own         bool
 	exts        []memoExt
 	rares       []memoRare
 	nExt, nRare int
 	bytes       uint64
+}
+
+// chunkLen returns the length of the chunk of records after n others.
+func (s *memoSides) chunkLen(n int) int {
+	if s.own {
+		return 1
+	}
+	return 1 << min(n, 8)
 }
 
 // ext returns a new record of edits.
@@ -1511,7 +1528,7 @@ func (s *memoSides) ext() *memoExt {
 		return new(memoExt)
 	}
 	if len(s.exts) == 0 {
-		s.exts = make([]memoExt, 1<<min(s.nExt, 8))
+		s.exts = make([]memoExt, s.chunkLen(s.nExt))
 		s.nExt++
 		s.bytes += uint64(len(s.exts)) * uint64(unsafe.Sizeof(memoExt{}))
 	}
@@ -1526,7 +1543,7 @@ func (s *memoSides) rare() *memoRare {
 		return new(memoRare)
 	}
 	if len(s.rares) == 0 {
-		s.rares = make([]memoRare, 1<<min(s.nRare, 8))
+		s.rares = make([]memoRare, s.chunkLen(s.nRare))
 		s.nRare++
 		s.bytes += uint64(len(s.rares)) * uint64(unsafe.Sizeof(memoRare{}))
 	}
@@ -2022,9 +2039,15 @@ type CaptureFrame struct{ Vals []*valueimpl.Node }
 var EmptyFrame = &CaptureFrame{}
 
 const (
-	nodeChunk = 256
-	ptrChunk  = 1024
+	nodeChunkShift = 8
+	nodeChunk      = 1 << nodeChunkShift
+	ptrChunk       = 1024
 )
+
+// startOwnValues makes the parse give each value that it builds storage of its own (own_values.go).
+func (p *Parser) startOwnValues() {
+	p.own, p.ownShift = &ownValues{}, nodeChunkShift
+}
 
 // NewNode returns a copy of v allocated from the node slab, charging a unit for a value that an action expression
 // or a Document makes. A slab stays alive while any of its nodes is referenced.
@@ -2060,8 +2083,7 @@ func (p *Parser) blankNode() *valueimpl.Node { return p.buildNode(Data{}) }
 // parse builds are not an item of the cost (spec/runtime/parsing.md#cost).
 func (p *Parser) buildNode(v Data) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2086,8 +2108,7 @@ func (p *Parser) NewNodeElems(v Data, elems []*valueimpl.Node) *valueimpl.Node {
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2104,8 +2125,7 @@ func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 // small enough to inline.
 func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2117,8 +2137,7 @@ func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
 // NewTerminalOrdinary is NewTerminal in an ordinary parse.
 func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2133,8 +2152,7 @@ func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.N
 // the call would take it over the inlining budget.
 func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2146,8 +2164,7 @@ func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*v
 // NewBranchOrdinary is NewBranch in an ordinary parse.
 func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2161,11 +2178,11 @@ func (p *Parser) Nodes(n int) []*valueimpl.Node {
 	if n == 0 {
 		return []*valueimpl.Node{}
 	}
-	if n > ptrChunk/4 {
-		p.memUsed += uint64(n) * ptrBytes
-		return make([]*valueimpl.Node, n)
-	}
-	if len(p.ptrSlab) < n {
+	if len(p.ptrSlab) < n || n > ptrChunk/4 {
+		if n > ptrChunk/4 || p.own != nil {
+			p.memUsed += uint64(n) * ptrBytes
+			return make([]*valueimpl.Node, n)
+		}
 		p.ptrSlab = make([]*valueimpl.Node, ptrChunk)
 		p.memUsed += ptrChunk * ptrBytes
 	}
@@ -2177,11 +2194,11 @@ func (p *Parser) Nodes(n int) []*valueimpl.Node {
 // fields returns an empty field list with capacity n from a chunk. Appending beyond n
 // reallocates, so neighbouring lists in the chunk are never overwritten.
 func (p *Parser) fields(n int) valueimpl.Fields {
-	if n > nodeChunk/4 {
-		p.memUsed += uint64(n) * fieldBytes
-		return make(valueimpl.Fields, 0, n)
-	}
-	if len(p.fieldSlab) < n {
+	if len(p.fieldSlab) < n || n > nodeChunk/4 {
+		if n > nodeChunk/4 || p.own != nil {
+			p.memUsed += uint64(n) * fieldBytes
+			return make(valueimpl.Fields, 0, n)
+		}
 		p.fieldSlab = make([]valueimpl.NodeField, nodeChunk)
 		p.memUsed += nodeChunk * fieldBytes
 	}
@@ -2193,11 +2210,11 @@ func (p *Parser) fields(n int) valueimpl.Fields {
 // values allocates an empty list of field values with capacity n from a chunk and returns it, as
 // fields does for fields.
 func (p *Parser) values(n int) []any {
-	if n > nodeChunk/4 {
-		p.memUsed += uint64(n) * anyBytes
-		return make([]any, 0, n)
-	}
-	if len(p.valueSlab) < n {
+	if len(p.valueSlab) < n || n > nodeChunk/4 {
+		if n > nodeChunk/4 || p.own != nil {
+			p.memUsed += uint64(n) * anyBytes
+			return make([]any, 0, n)
+		}
 		p.valueSlab = make([]any, nodeChunk)
 		p.memUsed += nodeChunk * anyBytes
 	}
@@ -2220,8 +2237,8 @@ func (p *Parser) NewBox(v any, start, end int32) *valueimpl.Node {
 func (p *Parser) NewSide() *valueimpl.Side {
 	p.sideRecords++
 	if len(p.sideSlab) == 0 {
-		p.sideSlab = make([]valueimpl.Side, nodeChunk)
-		p.memUsed += nodeChunk * sideBytes
+		p.sideSlab = make([]valueimpl.Side, nodeChunk>>p.ownShift)
+		p.memUsed += uint64(len(p.sideSlab)) * sideBytes
 	}
 	s := &p.sideSlab[0]
 	p.sideSlab = p.sideSlab[1:]
@@ -3052,6 +3069,9 @@ func (p *Parser) Text(start, end int) string {
 		return p.streamText(start, end)
 	}
 	if d := p.Document; d != nil && d.chunks != nil {
+		if p.own != nil {
+			return p.ownText(start, end, d.size())
+		}
 		s, copied := d.textOf(start, end)
 		if copied {
 			// Text across chunks is copied, as a decoded text is.

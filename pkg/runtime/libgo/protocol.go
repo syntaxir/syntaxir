@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol84 is declared because the library implements protocol version 84. Version 84 makes
+// Protocol85 is declared because the library implements protocol version 85. Version 85 adds
+// OwnValues to the storage of the typed values that a generated parser passes to TypedDocumentParse,
+// and to Chunk: a Document parse that reuses results of earlier parses calls it, so that each value
+// that the parse builds has storage of its own and a Document does not keep what its edits replaced.
+// Generated code of an earlier version has no such method, so it does not build against this library.
+// Version 84 makes
 // MissingLen a mark of the path of insertions, which RestoreMissing, ResetMissing and MissingSince take,
 // and no longer the number of insertions on it: the path also holds entries that insert nothing, each of
 // which says that a result holding an insertion was taken where its insertions were on the path already.
@@ -154,7 +159,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol84 = 84
+const Protocol85 = 85
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

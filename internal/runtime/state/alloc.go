@@ -8,11 +8,13 @@ import (
 
 // Nodes and child slices created during a parse are allocated in bulk from per-parse chunks.
 // This reduces the number of allocations and the number of objects the GC has to track. A chunk
-// stays alive as long as any of its nodes is referenced.
+// stays alive as long as any of its nodes is referenced. A parse of a Document that reuses results of
+// earlier parses allocates each value by itself instead (OwnValues).
 
 const (
-	NodeChunk = 256
-	PtrChunk  = 1024
+	nodeChunkShift = 8
+	NodeChunk      = 1 << nodeChunkShift
+	PtrChunk       = 1024
 )
 
 // splitChunks starts new chunks for the elements of a stream that follow, at an element boundary.
@@ -24,7 +26,7 @@ const (
 // (large elements, after which the loss is small in comparison).
 func (p *Parser) splitChunks() {
 	if len(p.NodeSlab) < NodeChunk/8 || p.NodeChunks >= 2 {
-		letGo := p.MemUsed + uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes
+		letGo := p.MemUsed + p.nodeMemory()
 		if p.Control != nil {
 			letGo += p.Control.values
 		}
@@ -63,6 +65,15 @@ func (p *Parser) PrivatePrefixAlloc() bool {
 	return false
 }
 
+// OwnValues makes the parse give each value that it builds storage of its own (own_values.go). It is
+// called before the parse builds the first.
+func (p *Parser) OwnValues() { p.own, p.ownShift = &ownValues{}, nodeChunkShift }
+
+// nodeMemory returns the bytes of the node chunks that NodeChunks counts.
+func (p *Parser) nodeMemory() uint64 {
+	return uint64(max(p.NodeChunks, 0)) * (NodeChunk >> p.ownShift) * nodeBytes
+}
+
 // NewNode allocates a node with the representation d from a chunk and returns it.
 func (p *Parser) NewNode(d nodes.Data) *valueimpl.Node {
 	if len(p.NodeSlab) == 0 {
@@ -71,7 +82,7 @@ func (p *Parser) NewNode(d nodes.Data) *valueimpl.Node {
 			*nodes.D(n) = d
 			return n
 		}
-		p.NodeSlab = make([]valueimpl.Node, NodeChunk)
+		p.NodeSlab = make([]valueimpl.Node, NodeChunk>>p.ownShift)
 		p.NodeChunks++
 	}
 	n := &p.NodeSlab[0]
@@ -103,24 +114,25 @@ func (p *Parser) NewNodeElems(d nodes.Data, elems []*valueimpl.Node) *valueimpl.
 }
 
 // Nodes allocates a child slice of length n (and capacity n) from a chunk and returns it.
-func (p *Parser) Nodes(n int) []*valueimpl.Node {
+// Its named result keeps it within the inlining budget.
+func (p *Parser) Nodes(n int) (s []*valueimpl.Node) {
 	if n == 0 {
 		return []*valueimpl.Node{}
 	}
-	if n > PtrChunk/4 {
-		p.MemUsed += uint64(n) * ptrBytes
-		return make([]*valueimpl.Node, n)
-	}
-	if len(p.PtrSlab) < n {
+	if len(p.PtrSlab) < n || n > PtrChunk/4 {
+		if n > PtrChunk/4 || p.own != nil {
+			p.MemUsed += uint64(n) * ptrBytes
+			return make([]*valueimpl.Node, n)
+		}
 		if p.PrivatePrefixAlloc() {
 			return make([]*valueimpl.Node, n)
 		}
 		p.PtrSlab = make([]*valueimpl.Node, PtrChunk)
 		p.MemUsed += PtrChunk * ptrBytes
 	}
-	s := p.PtrSlab[:n:n]
+	s = p.PtrSlab[:n:n]
 	p.PtrSlab = p.PtrSlab[n:]
-	return s
+	return
 }
 
 // Kids returns p.KidStack[base:] as a child slice and resets the stack to base. It charges nothing:
@@ -160,11 +172,11 @@ func (p *Parser) TruncateKids(base int) {
 // fields allocates an empty field list with capacity n from a chunk and returns it. Appending
 // beyond n reallocates, so neighbouring lists in the chunk are never overwritten.
 func (p *Parser) fields(n int) valueimpl.Fields {
-	if n > NodeChunk/4 {
-		p.MemUsed += uint64(n) * fieldBytes
-		return make(valueimpl.Fields, 0, n)
-	}
-	if len(p.fieldSlab) < n {
+	if len(p.fieldSlab) < n || n > NodeChunk/4 {
+		if n > NodeChunk/4 || p.own != nil {
+			p.MemUsed += uint64(n) * fieldBytes
+			return make(valueimpl.Fields, 0, n)
+		}
 		if p.PrivatePrefixAlloc() {
 			return make(valueimpl.Fields, 0, n)
 		}
@@ -179,11 +191,11 @@ func (p *Parser) fields(n int) valueimpl.Fields {
 // values allocates an empty list of field values with capacity n from a chunk and returns it, as
 // fields does for fields.
 func (p *Parser) values(n int) []any {
-	if n > NodeChunk/4 {
-		p.MemUsed += uint64(n) * anyBytes
-		return make([]any, 0, n)
-	}
-	if len(p.valueSlab) < n {
+	if len(p.valueSlab) < n || n > NodeChunk/4 {
+		if n > NodeChunk/4 || p.own != nil {
+			p.MemUsed += uint64(n) * anyBytes
+			return make([]any, 0, n)
+		}
 		if p.PrivatePrefixAlloc() {
 			return make([]any, 0, n)
 		}
@@ -221,8 +233,8 @@ func (p *Parser) NewSide() *valueimpl.Side {
 		if p.PrivatePrefixAlloc() {
 			return new(valueimpl.Side)
 		}
-		p.sideSlab = make([]valueimpl.Side, NodeChunk)
-		p.MemUsed += NodeChunk * sideBytes
+		p.sideSlab = make([]valueimpl.Side, NodeChunk>>p.ownShift)
+		p.MemUsed += uint64(len(p.sideSlab)) * sideBytes
 	}
 	s := &p.sideSlab[0]
 	p.sideSlab = p.sideSlab[1:]
@@ -318,7 +330,7 @@ func (p *Parser) StartStreamChunks() {
 	// The chunks of the prefix stay live for the whole stream: keep them charged once NodeChunks
 	// and MemUsed no longer count them. The backend charges again the chunks it keeps
 	// (SplitChunks), which then move from the prefix's count to MemUsed.
-	p.MemKept += uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes + p.MemUsed
+	p.MemKept += p.nodeMemory() + p.MemUsed
 	p.MemUsed = 0
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 	if p.Backend != nil {

@@ -95,7 +95,7 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 	used := c.counted()
 	if p := c.memP; p != nil {
 		used = limits.SaturatingAdd(used, p.MemUsed+p.MemKept)
-		used = limits.SaturatingAdd(used, uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes)
+		used = limits.SaturatingAdd(used, p.nodeMemory())
 		if p.Memo != nil {
 			used = limits.SaturatingAdd(used, p.Memo.ChargedBytes())
 		}

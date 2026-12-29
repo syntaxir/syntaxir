@@ -12,6 +12,53 @@ recovered errors and the expectations. Pruning a stream keeps a seed that an act
 replacing a seed retires the old entry only after the frame has installed its next result. A free entry is reused
 without changing any result already handed out. This bounds the storage of obsolete entries, not what results keep.
 
+## Storage of the Values That Entries Keep
+
+A Document also has to let go of the values that no entry refers to any more. The values that one parse builds have two
+lifetimes. Those at the place of an edit stay in use until that place is edited again. The root, the lists above the
+place and the other values that contain it are replaced after the next edit, wherever it is. In a common chunk, a value of
+the first kind keeps the chunk, the chunk keeps the root of its parse, and the root keeps every value that later edits
+replaced, so the storage grows with every edit. Taking new chunks for each parse, or smaller ones, does not help.
+
+One property, fixed when a parse starts, therefore decides where its values go:
+
+- **A parse from scratch** (every parse outside Documents, the first parse of a Document and the first after its history
+  was dropped) takes values, lists, field lists, side records, sets of expectations and typed values from chunks, and its
+  texts are parts of the text. A Document keeps the values of at most one such parse for each memo table.
+- **A parse that starts with entries or run records of an earlier one** gives each of them an allocation of its own size.
+  Only the code that would take a new chunk asks which kind of parse it is, so the path of a parse from scratch is the
+  same.
+
+A text of a parse of the second kind is a copy. Otherwise a token would keep the text that an edit made, or the text that
+the caller inserted. A text of at most 64 bytes is copied on its own. A longer one is a part of a block of fewer than 16
+times its length, which the parse makes once, so nested values, whose texts contain one another, share their bytes; the
+blocks of one size overlap at most twice, and there are fewer than ten sizes, so a parse copies at most a constant times
+the text. The pieces and chunks of the text itself keep at most a constant times its length of the strings that edits
+inserted: the engine copies the pieces of a string of which less than a quarter is left, and generated Go gives each text
+chunk its own string.
+
+The storage that a Document keeps is then at most the values that its entries, runs and results reach, the values and text
+of one parse from scratch, the memo table and the log of at most 65,536 edits (24 bytes for each in the engine and 16 in
+generated Go, at most about 2 MB). The worst case, one value left in use by each edit at any places, is within it: each
+such value keeps only itself and its own parts.
+
+In the engine and in the library of generated Go, one function drops the whole history, and storage that a Document gains
+belongs there. Generated Go has a memo for Node trees and one for typed values. Neither takes values from the other, and
+each decides by its own entries and runs, so a Document that has parsed both keeps the values of one parse from scratch
+for each.
+
+Within this bound the storage still rises while edits reach new places, ever more slowly, until the edit that finds a
+full log drops the history. In a CSV text of 10,000 lines it went from 17 MB to 22 MB in the first 16,384 edits and to
+26 MB in 65,000. An entry takes a record of 24 bytes when an edit first moves it and keeps the record when it is
+reused, so there is at most one for each entry, and the values that parses build at new places come beside the chunks
+of the first parse, which stay while any value in them is in use.
+
+The price is one allocation for each value that a parse after an edit builds. Such a parse builds the values at the place
+of the edit and those that contain them; a typed Document also copies the values that an edit moved.
+
+The memory limit counts the table, the runs, the edits and the stacks that a Document keeps, not the values and texts that
+the entries refer to, so it reports less than is kept.
+
 ## Scope
 
 The memo storage of the engine, shared by the closure engine and both VMs, in streams and Documents in particular. The
@@ -33,7 +80,8 @@ bounds obsolete ownership on those workloads; it is not a bound on the total hea
 
 Evidence records: [067](../../optimizations/logs/067-retire-memo-entries-when-their-lookup-slots-are-removed.md).
 
-Packages: `internal/runtime/state` (the memo and the ownership of left-recursion seeds) and `internal/runtime/document`
+Packages: `internal/runtime/state` (the memo, the ownership of left-recursion seeds and the storage of values),
+`pkg/runtime/libgo` (the storage of the values of generated Go) and `internal/runtime/document`
 (the invalidation of entries by edits).
 
 Related: [left-recursion growth](../../optimizations/mechanisms/M060-left-recursion-growth.md),

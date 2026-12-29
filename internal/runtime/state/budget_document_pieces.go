@@ -23,7 +23,7 @@ func NewControlledDocumentInput(text string, unit input.PositionUnit, c *BudgetC
 	if !DocumentPieceInput || in.Loaded() < DocumentPieceMinSize {
 		return in
 	}
-	piece := DocumentPiece{Text: text, Runes: in.In, Offs: in.Offs}
+	piece := DocumentPiece{Text: text, Runes: in.In, Offs: in.Offs, source: &pieceSource{}}
 	if !in.SrcOK {
 		piece.Text = in.detachedText(0, len(in.In))
 		piece.Offs = nil
@@ -47,6 +47,7 @@ func NewControlledDocumentInput(text string, unit input.PositionUnit, c *BudgetC
 			piece.Offs[len(in.In)] = int32(offset)
 		}
 	}
+	piece.source.size = len(piece.Text)
 	in.Pieces = &documentPieces{unit: unit, Parts: []DocumentPiece{piece}, N: len(in.In)}
 	in.In, in.Offs, in.Src, in.SrcOK = nil, nil, "", false
 	return in

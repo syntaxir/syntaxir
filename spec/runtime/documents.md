@@ -129,6 +129,27 @@ builds, as [Memory Limit](parsing.md#memory-limit) lets them: `Parse` and `Parse
 storage, so a memory limit between their counts can end one of them and not the other, while their compute units are
 the same.
 
+The count does not include the values that the memo entries and the repetition
+records refer to, or the texts of those values: a document keeps more than the
+count says, by at most the size of those values and texts, for which the next
+section states a bound.
+
+### Retained Storage
+
+However many edits a document has had, at whatever places, the storage that it
+keeps between two calls is at most a constant times the storage that it would
+keep after the first parse of the longest text that it has had since its history
+was last dropped, plus its edit log. `ResetHistory`, a batch of edits, the edit
+that finds 65,536 edits in the log
+([Work of a Document Parse](#work-of-a-document-parse)), the memory limit
+([Parsing](#parsing)) and the interruption of a parse drop the history, so the
+log holds at most 65,536 edits.
+The constant depends on the grammar and the backend. The bound is in the longest
+text, not in the current one: after a deletion of most of a long text, a document
+can keep the values of its last parse from scratch until its history is dropped.
+Results that the caller keeps are outside the bound. Each stays valid and
+unchanged for as long as the caller keeps it.
+
 ### Statistics
 
 | Operation | Behavior |
@@ -689,9 +710,12 @@ P is its compute units together with the units of work of
 start of `Parse` to its outcome, the publication of its diagnostics included.
 Let:
 
-- J be the length of the text that P copies to make constant the texts that
-  cross the pieces of its text ([Cost](parsing.md#cost)): at most a constant
-  times n, and 0 when P takes no such text;
+- J be the length of the text that P copies for the texts of values
+  ([Cost](parsing.md#cost)): to make constant those that cross the pieces of its
+  text and, in a parse that starts with results of earlier parses, to give the
+  texts of more than 64 bytes storage that does not keep the text of a revision
+  alive ([Retained Storage](#retained-storage)). J is at most a constant times n,
+  and 0 when P takes no such text;
 - R be the number of recorded iterations that P reuses when it resumes runs
   ([Reuse Model](#reuse-model));
 - D be the number of recovered errors that P publishes, with their expected
@@ -739,10 +763,9 @@ Item 3 bounds the work by U, R, D and J; a reparse after a local edit is
 fast only if these stay small, and the Reuse Model and the model of values
 decide that, not this section. Today they need not: a resumed repetition takes each
 reused iteration and builds the list of its values again with every element
-(R); the dropped entries after an edit are evaluated again (U); and a text
-that crosses the pieces of an edited text is copied, so that a parse after
-each edit that takes such a text, the text of the whole result for one, copies
-up to the whole text (J). Beyond item 3, the reads of the elements of a shifted
+(R); the dropped entries after an edit are evaluated again (U); and the long
+texts that a parse after an edit takes are copied, so that a parse after
+each edit that takes the text of the whole result copies the whole text (J). Beyond item 3, the reads of the elements of a shifted
 list or of the children of a shifted node, and the backends that copy reused
 values, do work that grows with the length of the reused value (see the lists
 below).
@@ -771,8 +794,9 @@ the text and to the graph that they capture, which includes the values that the
 parse reused ([Snapshots](#snapshots)). An edit does its own work outside every
 parse: in proportion to its text, to the entries at the positions that it
 replaces and to its distance from the previous edit ([Reuse](#reuse)), and,
-once the text is held in pieces, a walk over the pieces and, when their number
-passes a bound, a copy of the whole text into one piece. A backend meets the
+once the text is held in pieces, a walk over the pieces, a copy of the rest of an
+inserted text of which edits removed more than three quarters and, when the number
+of the pieces passes a bound, a copy of the whole text into one piece. A backend meets the
 bounds without moving work of a parse into the edits beyond that.
 
 Until the bounds are implemented, these bounds of

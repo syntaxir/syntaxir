@@ -30,7 +30,7 @@ var (
 // TestStreamRangeTextBeforeCommitFails there.
 var streamTextCommitMutants = []engineObservationMutant{
 	{name: "engine text cut at the base", edit: mutanttest.Edit{File: "internal/runtime/state/input.go",
-		Old: "start, end = max(start, in.TextFloor), max(end, in.TextFloor)", New: "start, end = max(start, in.Base), max(end, in.Base)"},
+		Old: "start, end = in.TextFloor, max(end, in.TextFloor)", New: "start, end = max(start, in.Base), max(end, in.Base)"},
 		runs: []engineObservationRun{engineTextCommitRun, generatedTextCommitRun}},
 	{name: "engine text not cut at the commit point", edit: mutanttest.Edit{File: "internal/runtime/state/stream_exec.go",
 		Old: "\tp.TextFloor = pos\n", New: ""},

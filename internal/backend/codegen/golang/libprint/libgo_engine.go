@@ -768,7 +768,7 @@ func engineTarget() *print.Target {
 			// The kept sets fill append-only chunks of the arena.
 			return fmt.Sprintf(`if cap(p.Arena)-len(p.Arena) < len(%[1]s) {
 // A new chunk; the previous one lives while sets in it remain.
-p.Arena = make([]ExpID, 0, max(1024, len(%[1]s)))
+p.Arena = make([]ExpID, 0, p.chunkLen(len(%[1]s), 1024))
 p.MemUsed += uint64(cap(p.Arena)) * expIDBytes
 }
 off := len(p.Arena)

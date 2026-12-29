@@ -507,6 +507,13 @@ func TPubMissing(v any) *TMissingValue {
 // SetBudgetControl is for generated parsers; not a stable API.
 type budgetControlSetter interface{ SetBudgetControl(*BudgetControl) }
 
+// typedDocumentStorage is implemented by the storage of the typed values of a generated parser, for a
+// typed Document parse. OwnValues makes it allocate each value that follows by itself.
+type typedDocumentStorage interface {
+	budgetControlSetter
+	OwnValues()
+}
+
 // TVal is a node value of the typed library: a value of a struct type, *TMatch,
 // *TError, *TMissing or *TSeq.
 //
@@ -1202,6 +1209,8 @@ type arena[T any, S chunkSizes] struct {
 	before int // the elements of the chunks before the one in use
 	// large counts the elements of the slices allocated on their own (bytes).
 	large int
+	// own gives every slice storage of its own (TParser.startOwnValues). Such an arena has no chunk.
+	own bool
 }
 
 // chunkSizes gives the size of an arena's next chunk from the elements of the chunks before it. The size
@@ -1239,6 +1248,10 @@ func (a *arena[T, S]) slice(n int) []T {
 		a.off = 0
 	}
 	if a.ci == len(a.chunks) {
+		if a.own {
+			a.large += n
+			return make([]T, n)
+		}
 		var s S
 		a.chunks = append(a.chunks, make([]T, max(n, s.size(a.before))))
 	}

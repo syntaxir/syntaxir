@@ -47,7 +47,7 @@ func (c *TypedDocumentCloneBase) ReleaseBase() {
 // allocation chunks.
 //
 // TypedDocumentParse is for generated parsers; not a stable API.
-func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budgetControlSetter, mover TMover, publish func(any) T) (res T, err error) {
+func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a typedDocumentStorage, mover TMover, publish func(any) T) (res T, err error) {
 	defer recoverParse(&res, &err)
 	if o.unit != d.State.unit {
 		return res, fmt.Errorf("document parse cannot change unit")
@@ -90,6 +90,10 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	} else {
 		p.truns = map[runKey]*trunRecord{}
 	}
+	if len(cache.slots) != 0 || len(cache.runs) != 0 {
+		p.startOwnValues()
+		a.OwnValues()
+	}
 	p.setControl(o.control)
 	if o.control != nil && o.control.limits.Memory != 0 {
 		o.control.attachTypedMemory(p, a)
@@ -129,6 +133,16 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	cache.runs, cache.runGen = p.truns, p.gen
 	completed = true
 	return res, err
+}
+
+// startOwnValues is Parser.startOwnValues for the values of the typed library and for the memo entries,
+// which hold them and stay in the memo of the Document. The capture frames stay in chunks: no value and
+// no entry refers to one.
+func (p *TParser) startOwnValues() {
+	p.Parser.startOwnValues()
+	p.nodes.own, p.vals.own, p.fields.own = true, true, true
+	p.matches.own, p.matchesV.own = true, true
+	p.memoSlab.own, p.memoSides.own = true, true
 }
 
 // typedDocumentError copies the diagnostics of err. Diagnostics are private memo data

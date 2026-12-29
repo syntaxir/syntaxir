@@ -813,7 +813,7 @@ func goTarget(s goSpec) *print.Target {
 			// The kept sets fill append-only chunks of the arena.
 			return fmt.Sprintf(`if cap(p.arena)-len(p.arena) < len(%[1]s) {
 // A new chunk; the previous one lives while sets in it remain.
-p.arena = make([]ExpID, 0, max(1024, len(%[1]s)))
+p.arena = make([]ExpID, 0, p.chunkLen(len(%[1]s), 1024))
 p.memUsed += uint64(cap(p.arena)) * expIDBytes
 }
 off := len(p.arena)

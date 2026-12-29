@@ -188,8 +188,8 @@ func TestNodeChunksCharged(t *testing.T) {
 		for range n {
 			alloc(p)
 		}
-		if want := uint64(4) * nodeChunk * nodeBytes; p.memUsed != want {
-			t.Errorf("%s: %d nodes charged %d bytes, want the 4 chunks, %d", name, n, p.memUsed, want)
+		if want := uint64(4) * nodeChunk * nodeBytes; p.takenBytes() != want {
+			t.Errorf("%s: %d nodes charged %d bytes, want the 4 chunks, %d", name, n, p.takenBytes(), want)
 		}
 	}
 }

@@ -650,10 +650,22 @@ func (in *Input) byteAt(i int) (byte, bool) {
 	return in.Bs[i-in.Base], true
 }
 
+// Text returns the text of the range [start, end) of positions. A Document parse whose values have storage
+// of their own (own_values.go) gets a copy, and every other parse a part of the input where it has one.
+func (p *Parser) Text(start, end int) string {
+	if p.own != nil {
+		return p.ownInputText(start, end)
+	}
+	return p.Input.Text(start, end)
+}
+
+// Text returns the text of the range [start, end) of positions, a part of the input where it has one.
 func (in *Input) Text(start, end int) string {
 	// A stream cuts the text at its last commit point, below which input may be discarded (possibly
 	// leaving nothing). Only a trace reads there: no text of a node begins before it (RangeText).
-	start, end = max(start, in.TextFloor), max(end, in.TextFloor)
+	if start < in.TextFloor {
+		start, end = in.TextFloor, max(end, in.TextFloor)
+	}
 	if start < in.Floor && in.anchored != nil {
 		return in.textBelow(start, end)
 	}

@@ -409,6 +409,14 @@ type typedDocumentClone struct {
 			chunks = []string{"0"}
 		}
 		b.WriteString("}\nfunc (c *typedDocumentMove) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n")
+		b.WriteString("// OwnValues makes the copies that follow each have storage of their own.\nfunc (c *typedDocumentMove) OwnValues() {\n")
+		for _, name := range t.structs {
+			fmt.Fprintf(b, "\tc.t%s.OwnValues()\n", name)
+		}
+		for _, list := range lists {
+			fmt.Fprintf(b, "\tc.%sChunk.OwnValues()\n", list.name)
+		}
+		b.WriteString("}\n")
 	} else {
 		b.WriteString("}\n")
 	}

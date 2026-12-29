@@ -13,11 +13,17 @@ import (
 // construction options or last parse statistics. Previously returned trees are
 // detached from future node movement; this does not undo earlier movement.
 func (d *Document) ResetHistory() {
+	d.dropHistory()
+	d.in.Offs, d.in.Lines = nil, nil
+	d.previousSnapshot, d.previousRoot = weak.Pointer[snapshotGraph]{}, 0
+}
+
+// dropHistory drops everything that the Document keeps of its earlier parses for later ones, for
+// ResetHistory, for a batch of edits, for the edit that finds the log full and for an interrupted parse.
+func (d *Document) dropHistory() {
 	d.memo = state.NewMemoTable()
 	d.edits, d.runs, d.kids, d.machine = nil, nil, nil, nil
 	d.runGen, d.resumed = 0, 0
-	d.in.Offs, d.in.Lines = nil, nil
-	d.previousSnapshot, d.previousRoot = weak.Pointer[snapshotGraph]{}, 0
 }
 
 // historyBytes returns the bytes of the repetition records and edits the Document retains, as a

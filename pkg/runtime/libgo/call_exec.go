@@ -369,7 +369,7 @@ func (p *Parser) Keep(s []ExpID) []ExpID {
 copy:
 	if cap(p.arena)-len(p.arena) < len(s) {
 		// A new chunk; the previous one lives while sets in it remain.
-		p.arena = make([]ExpID, 0, max(1024, len(s)))
+		p.arena = make([]ExpID, 0, p.chunkLen(len(s), 1024))
 		p.memUsed += uint64(cap(p.arena)) * expIDBytes
 	}
 	off := len(p.arena)

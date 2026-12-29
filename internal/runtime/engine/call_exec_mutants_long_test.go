@@ -128,7 +128,7 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 		{"a chunk charges no memory",
 			[]printedEdit{{"\t\tp.MemUsed += uint64(cap(p.Arena)) * expIDBytes\n", ""}}, chunks, here},
 		{"a chunk is smaller than a large set",
-			[]printedEdit{{"max(1024, len(s))", "1024"}}, chunks, here},
+			[]printedEdit{{"p.chunkLen(len(s), 1024)", "1024"}}, chunks, here},
 		{"a set overflows the room left in the chunk",
 			[]printedEdit{{"if cap(p.Arena)-len(p.Arena) < len(s) {", "if cap(p.Arena) < len(s) {"}}, chunks, here},
 		{"a copy does not become the set kept last",

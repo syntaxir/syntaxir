@@ -185,6 +185,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	}
 	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, Reach: d.memo.Assignments(), NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
 		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
+	if len(d.memo.Slots) != 0 || len(d.runs) != 0 {
+		p.OwnValues()
+	}
 	p.Control = c
 	p.SetTuning(o.Tune)
 	if o.MissingTokens > 0 && p.Prog.HasMissing {
@@ -283,12 +286,12 @@ func (d *Document) finishParse(p *state.Parser) {
 	}
 }
 
+// invalidateParseState drops the history after an interrupted parse, whose state is incomplete.
 func (d *Document) invalidateParseState() {
 	if d.machine != nil {
 		d.machine.Release()
 	}
-	d.memo = state.NewMemoTable()
-	d.runs, d.kids, d.machine, d.resumed = nil, nil, nil, 0
+	d.dropHistory()
 }
 
 // Edit replaces [start, end) of the text (in the Document's position unit) with text.
@@ -326,7 +329,7 @@ func (d *Document) Edit(start, end int, text string) error {
 		d.in.In, d.in.Bs, d.in.Src, d.in.Offs, d.in.SrcOK = nil, nil, "", nil, false
 	}
 	if len(d.edits) == maxEdits {
-		d.memo, d.edits, d.runs = state.NewMemoTable(), nil, nil
+		d.dropHistory()
 		return nil
 	}
 	d.edits = state.EditMemo(d.memo, d.edits, state.DocEdit{Start: start, End: end, Delta: delta})

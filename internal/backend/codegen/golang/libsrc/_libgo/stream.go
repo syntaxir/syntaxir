@@ -74,8 +74,6 @@ type streamInput struct {
 	// repetition started. Frames taken after it belong to committed elements
 	// and are given back at each commit.
 	scratch FrameMark
-	// splitChunks is the parser's node chunk count (Parser.nodeChunks) at the last split.
-	splitChunks int
 	// diagnostic receives the committed recovered errors; p.diagnosed counts
 	// the entries of p.Recovered already delivered to it or to tail.
 	diagnostic func(*sxirvalue.SyntaxError) error
@@ -233,11 +231,10 @@ func (p *Parser) StreamStart() {
 		p.frameSlab = nil
 	}
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
-	p.Stream.splitChunks = p.nodeChunks
 	// The chunks of the prefix stay in use for the whole stream; commits return only those taken
 	// since.
-	p.memKept += p.memUsed
-	p.memUsed = 0
+	p.memKept += p.takenBytes()
+	p.memUsed, p.nodeChunks = 0, 0
 }
 
 // streamReport delivers the recovered errors committed since the last report; an error of the
@@ -289,13 +286,13 @@ func (p *Parser) streamRelease() {
 	// what its objects point to, so chunks shared by consecutive elements
 	// would chain every emitted element to the parser. New chunks start once
 	// the node chunk is nearly used up or more than one chunk was started.
-	if len(p.nodeSlab) < nodeChunk/8 || p.nodeChunks-s.splitChunks >= 2 {
-		letGo := p.memUsed
+	if len(p.nodeSlab) < nodeChunk/8 || p.nodeChunks >= 2 {
+		letGo := p.takenBytes()
 		p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 		if !nodeFrameScratch {
 			p.frameSlab = nil
 		}
-		s.splitChunks = p.nodeChunks
+		p.nodeChunks = 0
 		// The chunks let go of hold the elements delivered so far, and so does the text copied
 		// for them: their bytes are returned, except those of the expectation chunk in use and
 		// the frame chunk kept.

@@ -141,7 +141,8 @@ func (d *Document) Unit() sxirinput.PositionUnit { return d.State.unit }
 // earlier movement.
 func (d *Document) ResetHistory() { d.State.resetHistory() }
 
-// resetHistory is ResetHistory.
+// resetHistory drops everything that the Document keeps of its earlier parses, for ResetHistory, for the
+// edit that finds the log full and for a parse whose memory limit it alone passes.
 func (d *documentState) resetHistory() {
 	d.memo, d.typedMemo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil, nil
 }
@@ -301,7 +302,7 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 	if len(d.edits) == maxDocumentEdits {
 		// The log is full: the next parse starts without the memos and the runs, as a parse from scratch
 		// does.
-		d.memo, d.typedMemo, d.edits, d.runs = memoTable{}, nil, nil, nil
+		d.resetHistory()
 	} else {
 		d.edits = append(d.edits, ed)
 		d.memo.splice(d.edits)
@@ -490,6 +491,9 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 		p.lastRuns = nil
 	} else {
 		p.runs = map[runKey]*runRecord{}
+	}
+	if len(d.memo.slots) != 0 || len(d.runs) != 0 {
+		p.startOwnValues()
 	}
 	p.setTracking()
 	p.setDeferMemo()

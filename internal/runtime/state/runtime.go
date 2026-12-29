@@ -159,6 +159,13 @@ type Parser struct {
 	fieldSlab []valueimpl.NodeField
 	valueSlab []any
 	sideSlab  []valueimpl.Side
+	// own is set in a parse whose values each have storage of their own (own_values.go), nil in every
+	// other.
+	own *ownValues
+	// ownShift is the number of times that such a parse halves the length of a node chunk, down to one
+	// node, and 0 in every other parse: the allocators read it where they take a chunk, in place of own,
+	// which would take NewNode over the inlining budget.
+	ownShift uint8
 	// frameStack holds the capture frames (frame_stack.go); streamFrames is its top when a #stream
 	// repetition began, to which each commit rewinds it.
 	frameStack   frameStack

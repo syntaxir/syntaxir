@@ -9,6 +9,8 @@ type Chunk[T any] struct {
 	free      []T
 	next      int
 	bootstrap uint8
+	// own gives every value and list storage of its own (OwnValues). free then stays empty.
+	own bool
 	// allocated counts the values allocated (MemoryBytes).
 	allocated int
 }
@@ -41,6 +43,12 @@ func (s *Chunk[T]) grow(n, initial, limit int) {
 	s.next = min(size*2, chunkLimit(limit, s.allocated))
 }
 
+// OwnValues makes s, from which nothing was taken yet, allocate every value and every list by itself, for
+// a typed Document parse that reuses values of earlier parses (own_values.go).
+//
+// OwnValues is for generated parsers; not a stable API.
+func (s *Chunk[T]) OwnValues() { s.own = true }
+
 // Alloc returns a new zero value from the chunk, which grows from 8 values to at least 256 (chunkRatio). It allocates the
 // first three values independently, so a later published value cannot retain discarded early
 // siblings through a chunk.
@@ -48,8 +56,8 @@ func (s *Chunk[T]) grow(n, initial, limit int) {
 // Alloc is for generated parsers; not a stable API.
 func Alloc[T any](s *Chunk[T]) *T {
 	if len(s.free) == 0 {
-		if s.bootstrap < 3 {
-			s.bootstrap++
+		if s.bootstrap < 3 || s.own {
+			s.bootstrap = min(s.bootstrap+1, 3)
 			s.allocated++
 			return new(T)
 		}
@@ -75,7 +83,7 @@ func AllocSlice[T any](s *Chunk[T], n int) []T {
 		return make([]T, n)
 	}
 	if len(s.free) < n {
-		if s.bootstrap == 0 {
+		if s.bootstrap == 0 || s.own {
 			s.bootstrap = 1
 			s.allocated += n
 			return make([]T, n)

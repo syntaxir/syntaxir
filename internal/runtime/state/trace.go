@@ -97,7 +97,7 @@ func (t *Tracer) Text(start, end int) string {
 	if t.p.anchored != nil && start < t.p.Floor {
 		return ""
 	}
-	return t.p.Text(start, end)
+	return t.p.Input.Text(start, end)
 }
 
 // Failure returns the farthest failure of the exit being reported.

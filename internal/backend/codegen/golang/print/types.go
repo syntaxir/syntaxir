@@ -1865,6 +1865,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
 	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself.\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
 	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
+	if t.G.directTypedDocument {
+		t.ownValues(b, remembered)
+	}
 	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local
 	// chunk helpers of the measurement references do not count, and their values are not charged; the
 	// scratch stacks are the library's with every form of the chunks.
@@ -1897,6 +1900,24 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		chunks = append(chunks, "a.move.MemoryBytes()")
 	}
 	b.WriteString("// MemoryBytes returns the bytes of the typed values allocated from the chunks.\nfunc (a *tslabs) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n\n")
+}
+
+// ownValues writes tslabs.OwnValues, which a typed Document parse that reuses values of earlier parses
+// calls before it builds a value (TypedDocumentParse). remembered names the node types with public forms.
+// The local chunk helpers of the measurement references keep their chunks.
+func (t *TypedGen) ownValues(b *strings.Builder, remembered []string) {
+	b.WriteString("// OwnValues makes the values that follow each have storage of their own.\nfunc (a *tslabs) OwnValues() {\n")
+	if t.G.chunksInLib {
+		b.WriteString("\ta.pubMatch.OwnValues()\n\ta.pubMatchV.OwnValues()\n")
+		for _, name := range slices.Concat(t.structs, remembered) {
+			fmt.Fprintf(b, "\ta.t%s.OwnValues()\n", name)
+		}
+		for _, l := range t.tlistOrder {
+			fmt.Fprintf(b, "\ta.%sChunk.OwnValues()\n", l.name)
+		}
+		b.WriteString("\ta.move.OwnValues()\n")
+	}
+	b.WriteString("}\n\n")
 }
 
 // chunkNames rewrites the names of the local chunk helpers (astChunk, astNew, astSlice) to those of the

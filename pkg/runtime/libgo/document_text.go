@@ -241,6 +241,25 @@ func (d *documentState) textOf(start, end int) (string, bool) {
 	return b.String(), true
 }
 
+// size returns the length of the text in bytes, that of its encoding in CodePoints.
+func (d *documentState) size() int {
+	if len(d.chunks) == 0 {
+		return 0
+	}
+	last := &d.chunks[len(d.chunks)-1]
+	return last.off + len(last.s)
+}
+
+// copyText returns a copy of the text of the byte range [start, end) of the Document (ownText).
+func (p *Parser) copyText(start, end int) string {
+	s, copied := p.Document.textOf(start, end)
+	if !copied {
+		s = strings.Clone(s)
+	}
+	p.chargeValueBytes(len(s))
+	return s
+}
+
 // units returns the length of the text in the position unit, without reading it.
 func (d *documentState) units() int { return d.length }
 
@@ -258,9 +277,8 @@ func (d *documentState) around(at int) (string, int) {
 	if len(d.chunks) == 0 {
 		return "", 0
 	}
-	last := &d.chunks[len(d.chunks)-1]
 	lo := max(0, at-utf8.UTFMax+1)
-	s, _ := d.textOf(lo, min(last.off+len(last.s), at+utf8.UTFMax))
+	s, _ := d.textOf(lo, min(d.size(), at+utf8.UTFMax))
 	return s, at - lo
 }
 
@@ -292,7 +310,7 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	d.text, d.textOK = "", false
 	cs := d.chunks
 	if len(cs) == 0 {
-		d.chunks = cutChunks(cs, replacement, 0, 0, k)
+		d.chunks = ownChunks(cutChunks(cs, replacement, 0, 0, k))
 		d.lastChunk, d.offsLen = 0, offsLen(d.chunks)
 		d.spliceBuf(0, 0, replacement)
 		d.setASCII()
@@ -339,12 +357,23 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 		clear(cs[len(cs)+delta:])
 		cs = cs[:len(cs)+delta]
 	}
-	d.offsLen += offsLen(cutChunks(cs[lo:lo], s, atOff, at, count))
+	d.offsLen += offsLen(ownChunks(cutChunks(cs[lo:lo], s, atOff, at, count)))
 	d.chunks = cs
 	d.lastChunk = lo
 	d.spliceBuf(soff, eoff, replacement)
 	d.setASCII()
 	return soff, eoff
+}
+
+// ownChunks gives each of the chunks cs of one text storage of its own, if there are several, so that a
+// chunk that later edits leave does not keep the rest of a long replacement. It returns cs.
+func ownChunks(cs []docChunk) []docChunk {
+	if len(cs) > 1 {
+		for i := range cs {
+			cs[i].s = strings.Clone(cs[i].s)
+		}
+	}
+	return cs
 }
 
 // spliceBuf replaces the bytes [soff, eoff) of the buffer with replacement in place, moving the bytes

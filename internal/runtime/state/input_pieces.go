@@ -12,16 +12,26 @@ import (
 // DocumentPiece is an immutable range of source text. In CodePoints mode text
 // is normalized to the same rune sequence that the flat Document stores.
 type DocumentPiece struct {
-	start int
+	start int // its first position in the text
+	off   int // its first byte in the text
 	Text  string
 	Runes []rune
 	Offs  []int32
 	// Large source chunks need native-width byte offsets. Ordinary chunks keep
 	// the smaller table, including when they are slices of a larger document.
 	LargeOffs []int
+	// source is the string that the piece is a part of, with every other piece that is a part of it.
+	source *pieceSource
 }
 
 func newDocumentPiece(text string, unit input.PositionUnit) DocumentPiece {
+	p := documentPieceOf(text, unit)
+	p.source = &pieceSource{size: len(p.Text)}
+	return p
+}
+
+// documentPieceOf returns the piece of the whole of text, without its source.
+func documentPieceOf(text string, unit input.PositionUnit) DocumentPiece {
 	if unit == input.Bytes {
 		return DocumentPiece{Text: text}
 	}
@@ -61,10 +71,10 @@ func (p DocumentPiece) length(unit input.PositionUnit) int {
 
 func (p DocumentPiece) Sub(from, to int, unit input.PositionUnit) DocumentPiece {
 	if unit == input.Bytes {
-		return DocumentPiece{Text: p.Text[from:to]}
+		return DocumentPiece{Text: p.Text[from:to], source: p.source}
 	}
 	lo, hi := p.byteOffset(from), p.byteOffset(to)
-	sub := DocumentPiece{Text: p.Text[lo:hi], Runes: p.Runes[from:to]}
+	sub := DocumentPiece{Text: p.Text[lo:hi], Runes: p.Runes[from:to], source: p.source}
 	if p.LargeOffs != nil {
 		sub.LargeOffs = p.LargeOffs[from : to+1]
 	} else {
@@ -248,12 +258,7 @@ func (d *documentPieces) Replace(start, end int, text string) int {
 		parts = append(parts, added)
 	}
 	parts = append(parts, right...)
-	n := 0
-	for i := range parts {
-		parts[i].start = n
-		n += parts[i].length(d.unit)
-	}
-	d.Parts, d.N = parts, n
+	d.place(parts)
 	d.Full, d.FullOK, d.fullOffs, d.fullLargeOffs, d.copied = "", false, nil, nil, 0
 	if len(d.Parts) > 512 {
 		// Bound descriptor search and references to abandoned source chunks.
@@ -295,14 +300,7 @@ func (d *documentPieces) crossingText(i, start, end int, spend func(uint64)) str
 		p := d.Parts[i]
 		until := min(end, p.start+p.length(d.unit))
 		text := p.Substring(pos-p.start, until-p.start, d.unit)
-		for off := 0; off < len(text); {
-			n := min(4096, len(text)-off)
-			if spend != nil {
-				spend(uint64(n))
-			}
-			b.WriteString(text[off : off+n])
-			off += n
-		}
+		writeSteps(&b, text, spend)
 		pos = until
 	}
 	d.copied += end - start
@@ -343,14 +341,7 @@ func (d *documentPieces) flatten(spend func(uint64)) {
 		if spend != nil {
 			spend(1)
 		}
-		for off := 0; off < len(p.Text); {
-			n := min(4096, len(p.Text)-off)
-			if spend != nil {
-				spend(uint64(n))
-			}
-			b.WriteString(p.Text[off : off+n])
-			off += n
-		}
+		writeSteps(&b, p.Text, spend)
 	}
 	d.Full, d.FullOK = b.String(), true
 }

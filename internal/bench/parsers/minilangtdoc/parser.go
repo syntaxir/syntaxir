@@ -574,6 +574,31 @@ func (a *tslabs) spend() {
 	}
 }
 
+func (a *tslabs) OwnValues() {
+	a.pubMatch.OwnValues()
+	a.pubMatchV.OwnValues()
+	a.tArrayLit.OwnValues()
+	a.tAssign.OwnValues()
+	a.tBinary.OwnValues()
+	a.tBlock.OwnValues()
+	a.tCall.OwnValues()
+	a.tCond.OwnValues()
+	a.tExprStmt.OwnValues()
+	a.tFunc.OwnValues()
+	a.tIf.OwnValues()
+	a.tIndex.OwnValues()
+	a.tLet.OwnValues()
+	a.tMember.OwnValues()
+	a.tProgram.OwnValues()
+	a.tReturn.OwnValues()
+	a.tUnary.OwnValues()
+	a.tWhile.OwnValues()
+	a.convList0Chunk.OwnValues()
+	a.convList1Chunk.OwnValues()
+	a.convList2Chunk.OwnValues()
+	a.move.OwnValues()
+}
+
 func (a *tslabs) MemoryBytes() uint64 {
 	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes() + a.move.MemoryBytes()
 }
@@ -1377,6 +1402,28 @@ type typedDocumentMove struct {
 
 func (c *typedDocumentMove) MemoryBytes() uint64 {
 	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
+}
+
+func (c *typedDocumentMove) OwnValues() {
+	c.tArrayLit.OwnValues()
+	c.tAssign.OwnValues()
+	c.tBinary.OwnValues()
+	c.tBlock.OwnValues()
+	c.tCall.OwnValues()
+	c.tCond.OwnValues()
+	c.tExprStmt.OwnValues()
+	c.tFunc.OwnValues()
+	c.tIf.OwnValues()
+	c.tIndex.OwnValues()
+	c.tLet.OwnValues()
+	c.tMember.OwnValues()
+	c.tProgram.OwnValues()
+	c.tReturn.OwnValues()
+	c.tUnary.OwnValues()
+	c.tWhile.OwnValues()
+	c.list0Chunk.OwnValues()
+	c.list1Chunk.OwnValues()
+	c.list2Chunk.OwnValues()
 }
 func (c *typedDocumentMove) Finish() {
 	for len(c.Tasks) > 0 {
@@ -9771,4 +9818,4 @@ fail:
 
 const _ = types.SXIRSchema_0aceccb5ad4f4d0c
 
-const _ = rt.Protocol84
+const _ = rt.Protocol85
