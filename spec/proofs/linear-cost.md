@@ -21980,11 +21980,12 @@ from scratch stored one at that call or before it, possibly within a call that t
 in the Document parse. A store after an evaluation takes the entries of recovered errors that
 the evaluation recorded, as from scratch. A store after an answer of the memo takes the one
 entry that the call recorded for the result, one unit if the result has recovered errors, where
-the parse from scratch took at least one, and none otherwise. The stores that only a Document
-makes, those of the transient rules in its memo or in a context of growths, count none
+the parse from scratch took at least one, and none otherwise. The stores of a Document that the
+parse from scratch does not make at that call count none, those of the transient rules and those of
+the first evaluations of a memoized rule that the parse from scratch leaves without a result
 ([Compute Units](../runtime/parsing.md#compute-units)).
 
-Two cases escape the argument, so the comparison with the parse from scratch does not hold in
+Three cases escape the argument, so the comparison with the parse from scratch does not hold in
 them.
 
 - *Lookaheads.* That earlier evaluation can stand outside a lookahead, where its entry answers
@@ -22003,9 +22004,11 @@ them.
   also takes equal growing results as different where they examined different ranges, and
   evaluates again what a parse from scratch keeps, in a first parse too. No factor is shown here
   for these contexts.
+- *Records.* What a walk of a site evaluates depends on the records that earlier walks of the
+  site left, and the two parses need not make the same walks before it, in a first parse either.
+  No factor is shown here for these walks.
 
-Outside the contexts of growths, a first parse
-of a Document counts at most the total of the parse from scratch,
+Outside the contexts of growths and these walks, a first parse of a Document counts at most the total of the parse from scratch,
 since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
 and not by the work that an implementation does, and it can count less: a Document stores the
 result of every first evaluation of a memoized rule, where the parse from scratch defers it
@@ -22015,7 +22018,8 @@ its units is the Document work. A parse after edits
 evaluates a call again where an entry lagged behind by more than 128 edits. This holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
-the default budget is argued not to fail where the parse from scratch of its text does not. Its
+the default budget is argued not to fail where the parse from scratch of its text does not,
+outside the cases above. Its
 default budget counts none of the Document units, whose bound above depends on the retained state
 through $W$, $G$ and $Q$, as step 6 leaves open. A grammar whose counted units alone pass the default is
 stopped by it, whatever the Document retains: the operations on the recovered errors count
@@ -22205,8 +22209,9 @@ list is 1 for an error, and 1 plus the unrolled sizes of its entries for any
 other list: the number of lists that listing its errors visits, a shared list
 counted where it occurs.
 
-A take where a Document stores the result of a rule that a parse from scratch does not memoize
-charges no unit; the lemma counts for it the units that it would charge, and so bounds its work.
+Some takes, where a Document stores a result that a parse from scratch does not store at that
+call, charge no unit ([Compute Units](../runtime/parsing.md#compute-units)); the lemma counts for
+them the units that they would charge, and so bounds their work.
 
 **Lemma 14.** In every parse:
 
