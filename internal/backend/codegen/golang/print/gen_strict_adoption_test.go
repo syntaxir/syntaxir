@@ -86,6 +86,13 @@ rule l = [a-z]`, "(a1);(b2);(9);(c3);"),
 rule item = (&(k "!") k / k "." / k ";") #recover(skip=[^;]* ";") => 1
 rule k = l [0-9]
 rule l = [a-z]`, items),
+		// The strict pass calls k at an item in lookaheads alone, and the recovery pass first outside one, in
+		// the skip of pre: the entry of the lookaheads does not answer that call.
+		c("entry of a lookahead, first call outside", `rule main = item* $$
+rule item = pre / &(k "!") [a-z] "x" / &(k "?") [a-z] "y" / &(k ",") [a-z] "z"
+rule pre = "@" #recover(skip=k ";")
+rule k = l [0-9]
+rule l = [a-z]`, items),
 		c("deferred", adoptionTwice, items),
 		c("deferred, left recursion", adoptionTwice+"\nrule e = e \"+\" k / k", items),
 		c("deferred, left recursion, no value", `rule main = item* $$
