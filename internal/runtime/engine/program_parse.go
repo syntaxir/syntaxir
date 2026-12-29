@@ -627,5 +627,5 @@ func reportCompute(o ParseOptions, c *state.BudgetControl) {
 		*o.ComputeReport = 0
 		return
 	}
-	*o.ComputeReport = c.Used - c.Doc // what a Compute limit counts, as LimitError.Used does
+	*o.ComputeReport = c.Used - c.Doc // what an explicit Compute limit counts: the units of both passes
 }
