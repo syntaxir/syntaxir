@@ -791,9 +791,10 @@ total of the recovery pass. Each pass counts the events that it performs, the
 syntax error of a failed strict pass included; a recovery pass that fails builds
 and counts no final error, and it counts a memo answer for each call whose result
 it takes from the [strict memo](#pass-independent-rules). An input that the strict pass
-accepts therefore counts what a [strict-only](#strict-only-parses) parse counts. One
-`Compute` limit covers the sum: the parse stops when the counter exceeds it, in either
-pass.
+accepts therefore counts what a [strict-only](#strict-only-parses) parse counts. An
+explicit `Compute` limit covers the sum: the parse stops when the total of its passes
+exceeds it, in either pass. The default limit covers each pass on its own
+([Default Limits](#default-limits)).
 
 | Event | Units |
 |:--|:--|
@@ -1585,6 +1586,12 @@ repetition for which all of the following hold:
   directly or indirectly. Any other repetition is reached once by a derivation through
   sequences, alternatives and calls, so a walk of it begins at each position
   at most once per environment and no walk could reuse the record of another.
+
+The call that a parse makes of its start rule, at call depth 1, walks the
+`#stream` repetition of the rule outside the run site: the walk neither reads nor
+makes records there. This holds in every entry point and in both passes of
+[strict-first recovery](#strict-first-recovery), with recovery enabled or not. Any
+other call of the rule walks the repetition as any repetition.
 
 The result of the rest of a walk from a position is a function of the
 position, the variables and the input: an iteration reads the variables that
@@ -3552,7 +3559,10 @@ error.
   which no check after which the parse goes on splits.
 - **The decision.** A parse ends with a `LimitError` of kind `LimitCompute` if
   and only if its total exceeds `Compute`, also when it would otherwise fail
-  with a syntax error. A stream under its default limit, which rises with
+  with a syntax error. Under the default limit, which applies to each pass on
+  its own ([Default Limits](#default-limits)), the total and the counter in
+  these rules are those of the pass, and each pass has a limit of its own. A
+  stream under its default limit, which rises with
   each demand, ends with it if and only if the events before some demand
   exceed the limit before that demand, or its total exceeds its final limit.
   The decision depends only on the events, so it is the same on every backend
@@ -3790,8 +3800,12 @@ parse used and `Used` the counter at that check, so
 `Limit < Used <= Limit + K + B`, or up to the units of the sized event that
 the check follows ([Checks and Interruptions](#checks-and-interruptions)).
 When the check at the end of the parse stops it, `Used` is the total of the
-parse. For a stream under its default limit, `Limit` is the limit before the
-demand that the stopping comparison concerns: that of the check before the
+parse. `Used` is counted as the limit is: under an explicit limit it is the
+sum of the units of both passes, and under the default limit the units of the
+pass that stopped, without those of a pass before it. `Limit` is then the
+default budget of that pass, and when the check at the end of the pass stops
+it, `Used` is the total of the pass. For a stream under its default limit,
+`Limit` is the limit before the demand that the stopping comparison concerns: that of the check before the
 demand, or of the comparison after a literal or a chunk of a scan that stands
 for it, which can be below the limit at that check; when that comparison and
 the comparison of the check's own counter with the limit at the check both
@@ -3939,10 +3953,10 @@ A parse that releases cached entries under `Memory`, the kept entries of a reade
 parse or a Document's recovery memo, evaluates the released calls
 again in its recovery pass, unless it can answer them from the strict memo. It can
 then count more [compute units](#compute-units) than the same parse without the
-release. Its result is the same unless it reaches an explicit `Compute` limit:
-it can then return a compute `LimitError` where a parse without memory pressure
-would not. The default budget of the recovery pass does not stop it for this. The
-strict pass reads none of these caches, so the units of a valid input do not
+release. These units count as any others, against an explicit `Compute` limit and
+against the default budget of the recovery pass, so either can stop the parse with a
+compute `LimitError` where a parse without memory pressure would not stop. Otherwise
+the result is the same. The strict pass reads none of these caches, so the units of a valid input do not
 change.
 
 A `Document` parse counts the caches the Document retains from earlier parses

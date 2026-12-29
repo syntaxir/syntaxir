@@ -255,12 +255,12 @@ performs and can count more than the recovery pass of a parse from scratch.
   rules of a parse without insertion. So a Document with insertion reuses, on a
   valid text, the results of rules that reach `#missing`.
 - The recovery pass looks up a call in the recovery memo. When that lookup finds no
-  entry of the call's key and the rule is
+  entry of the call's key, or only one that an edit dropped, and the rule is
   [pass-independent](parsing.md#pass-independent-rules), it reads the strict memo,
   and when it finds an entry there that answers the call, it answers the call from
   it. Such an answer counts a memo answer and stores nothing. When the recovery
-  memo has an entry of the key that does not answer the call, the pass evaluates
-  the call and does not read the strict memo.
+  memo has an entry of the key that no edit dropped and that does not answer the
+  call, the pass evaluates the call and does not read the strict memo.
 - The recovery pass stores the results that it computes only in
   the recovery memo, those of pass-independent rules included, and none in the
   strict memo. The recovery memo keeps no result that depends on insertions

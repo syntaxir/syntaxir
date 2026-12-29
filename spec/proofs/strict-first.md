@@ -188,11 +188,13 @@ it uses them.
   counts none; the errors that it recovered before were counted as they
   were built. The compute counter of the recovery
   pass continues from that of the strict pass, and a limit that the options
-  give holds for the sum. The default budget, which a zero `Compute`
+  give holds for the sum of the passes. The default budget, which a zero `Compute`
   selects, applies per pass: each pass is stopped when its own units exceed
   the default budget of a parse of its mode
   ([Default Limits](../runtime/parsing.md#default-limits)), and an explicit
-  limit is not per pass.
+  limit is not per pass. A limit error under the default budget reports the
+  budget and the units of the pass that stopped, and one under an explicit
+  limit that limit and the sum.
   A memory limit bounds every parse. The memory count of a parse with
   recovery enabled is that of the parse with recovery off plus what it keeps
   only for a possible recovery pass: the input and the strict entries that it
@@ -246,7 +248,13 @@ it uses them.
   step after iteration $k$. That step is the attempt of iteration $k + 1$,
   or, when $\rho$ ended at $c_k$, at the maximum of a `#repeat(n,m)` or after
   an iteration that matched the empty string, the start of the items after
-  $\rho$. The recovery pass resumes with that step. That state holds the position $c_k$ with its
+  $\rho$. The recovery pass resumes with that step. It continues the call of
+  the start rule that the strict pass made and counted, so it counts neither
+  that call nor its key, neither looks up nor stores a result of it, in a
+  batch parse and in a Document too, and takes no entry of recovered errors
+  for one ([Recovery in a
+  Stream](../runtime/streaming.md#recovery-in-a-stream)). The call is active
+  in the resumed pass and counts in the depth of the calls. That state holds the position $c_k$ with its
   line and column, the captures and variables of the start rule's frame, the
   scope of its cuts, the `@error` label in force and the count $k$ of
   iterations. The values of iterations $1$ to $k$ are kept. The checkpoint
@@ -262,7 +270,7 @@ it uses them.
   rule's frame and of each capture, group, `@error` label and `@diagnostic`
   attribute of the start
   rule that is open at $c_k$, each with its line and column: the resumed pass
-  reads them below $c_k$ to store the start call's result, to build the range
+  reads them below $c_k$ to build the range
   of a node and to report a run-time error of the start rule's action. A source
   with a size retains no input for the recovery pass: the recovery pass
   reads its input from the source again. The theorems below take a source
@@ -943,8 +951,13 @@ every backend.
 its own budget (D4). The units of a pass are the events of that pass alone,
 and its checks are those of rule (K) within it, the end of the strict pass
 included. So the Interruptions theorem applies to each pass as a parse of its
-own, with its units in place of the total, and the decision and the overshoot
-are those of that theorem for each pass.
+own, with its units in place of the total and its own budget as the limit,
+and the decision and the overshoot are those of that theorem for each pass.
+In Lemma 7 of that proof `Used` is then the units of the pass at the check
+that stopped it, which the error reports (D4), and
+$\mathit{Limit} < \mathit{Used} \le \mathit{Limit} + K + B$, or up to the units of a sized
+event, holds for them. The counter from the start of the parse would exceed
+the budget by the units of the strict pass as well.
 
 **Memory.** The strict pass takes the steps of the parse with recovery off
 (Lemma 1 and Theorem 1), so it observes its memory at the same checks. At
