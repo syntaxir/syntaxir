@@ -83,6 +83,9 @@ type ValueRecord struct {
 	// LambdaParams holds the type of the parameter of each lambda of map and filter: the type of the elements of
 	// its list, with rule types replaced by the rules' value types.
 	LambdaParams map[*ast.Lambda]Ty
+	// ListElems holds the type of the elements of each call of a built-in function whose value is a list, with rule
+	// types replaced by the rules' value types.
+	ListElems map[*ast.Call]Ty
 	// MayReadNode reports, for each member access of an action, whether the member may be read off a node at run
 	// time: some type its receiver may have (in any typing of the access, as in a lambda body typed more than once)
 	// is a node, or is not known (any, _): the access may then read the range of a node, which NodeMembers does not
@@ -106,8 +109,18 @@ func (r *ValueRecord) LambdaParamNoScalar(l *ast.Lambda) bool {
 	return ok && !types.AdmitsScalar(t)
 }
 
+// ListElemsNoScalar reports that the call t of a built-in function has a recorded list type whose elements admit no
+// int, string, bool or nil (types.AdmitsScalar); false when it has none, or r is nil.
+func (r *ValueRecord) ListElemsNoScalar(t *ast.Call) bool {
+	if r == nil {
+		return false
+	}
+	elem, ok := r.ListElems[t]
+	return ok && !types.AdmitsScalar(elem)
+}
+
 func newValueRecord() *ValueRecord {
-	return &ValueRecord{ActionExprs: map[ast.ActionExpr]Ty{}, Proven: map[*ast.Constructor]bool{}, Scopes: map[ast.Expr]map[string]Ty{}, LambdaParams: map[*ast.Lambda]Ty{}, MayReadNode: map[*ast.FieldAccess]bool{}}
+	return &ValueRecord{ActionExprs: map[ast.ActionExpr]Ty{}, Proven: map[*ast.Constructor]bool{}, Scopes: map[ast.Expr]map[string]Ty{}, LambdaParams: map[*ast.Lambda]Ty{}, ListElems: map[*ast.Call]Ty{}, MayReadNode: map[*ast.FieldAccess]bool{}}
 }
 
 // scope records the capture types of the scope with the body e and the captures caps.

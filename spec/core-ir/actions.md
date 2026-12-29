@@ -17,7 +17,7 @@ only built-in functions call it.
 | `New` | Makes a struct of a type from the fields given. Final marks the struct that is the result of the rule or line, whose range is the rule's. |
 | `Convert` | Converts a value to a named node type. Proven records that the checker proved that every value converts |
 | `Tuple` | Makes a tuple |
-| `Builtin` | Calls a built-in function: `len`, `text`, `foldl`, `foldr`, `map`, `filter`, `list` or `concat` |
+| `Builtin` | Calls a built-in function: `len`, `text`, `foldl`, `foldr`, `map`, `filter`, `list` or `concat`. A call whose value is a list also carries `ElemsNoScalar`: its elements' checked type admits no `int`, `string`, `bool` or `nil` |
 | `Lambda` | A function literal, an argument of a built-in. A lambda of `map` or `filter` also carries `ParamNoScalar`: its parameter's checked type admits no `int`, `string`, `bool` or `nil` |
 | `Binary`, `Unary` | An operation on one or two action expressions |
 | `Cast` | Converts a value to a checked type |
@@ -46,6 +46,33 @@ checked type of the elements of `L`, with rule types replaced by the rules' valu
 not known reads it. A `filter` never does, and a lambda nested in a `map` over node
 elements does not make the outer call read it. The marks are computed when the module is built; every other call has
 none.
+
+## Direct Lists
+
+A rule can record **direct lists**: lists of its actions that a target may build without a copy of their elements.
+They are facts of the rule. The lowering of a target decides whether it uses them, and one that serves Documents uses
+none, since a Document keeps the list of a repetition for its reuse. A rule that records none has its lists built as
+the action expressions say.
+
+A slot of a rule's scope is **stack-held** when the loop of the repetition that it captures may leave the elements on
+the working stack until the rule ends, without a list of them:
+
+1. The rule ends with an action, and it is not an Operators Rule.
+2. The action reads the slot once, outside every lambda, as the list of a `map` that is an argument of a `concat` whose
+   arguments are all calls of `list`, `map` or such a `concat`.
+3. No predicate and no binding reads the slot.
+4. The body of every capture of the slot is a repetition that is no `Stream`, and the value of the capture is not wanted.
+5. No path through the body makes two captures of the slot. The slot has one place on the stack, and undoing the second
+   capture would have to bring back the first.
+6. No capture of the slot is in another capture, a repetition or a lookahead. A captured sequence attaches the captures
+   made inside it to its value.
+
+A call `concat(x)` in the action of a rule, or of a line of an Operators Rule, has **the value of its argument** when `x`
+has elements, if `x` is a slot and every capture of the slot holds nil or the value of a called rule, where that rule
+ends with an action that is a call of `list`, `concat`, `map` or `filter`, does not convert the value to a node type,
+and its elements admit no `int`, `string`, `bool` or `nil` (`ElemsNoScalar` of the call). The range of such a list is the
+one that covers its elements, which the copy would have too. For an empty list or nil, the call makes the empty list,
+whose range is where the action begins.
 
 ## Identity and Origin
 

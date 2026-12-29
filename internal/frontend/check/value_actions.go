@@ -760,6 +760,13 @@ func (v *ValueInference) actionExpr(t ast.ActionExpr, env *valueEnv) Ty {
 	r := v.actionExprType(t, env)
 	if v.rec != nil && !v.Quiet {
 		v.rec.ActionExprs[t] = r
+		if call, ok := t.(*ast.Call); ok {
+			if list, ok := r.(ListTy); ok {
+				v.rec.ListElems[call] = v.Expand(list.Elem)
+			} else {
+				delete(v.rec.ListElems, call)
+			}
+		}
 	}
 	return r
 }

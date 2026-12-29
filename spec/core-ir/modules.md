@@ -51,6 +51,7 @@ A rule has the following parts.
 | Want | Whether the body's value is used. False for a value-free twin, and for a rule whose action reads only captures |
 | Scope | The rule's capture slots, in slot order. A slot has a name and a checked type |
 | Finish | How the rule makes its value |
+| Direct | The lists of the rule's actions that a target may build without a copy of their elements ([direct lists](actions.md#direct-lists)) |
 | Policy | How the rule is called |
 | Twin | The value-free twin of the rule, if it has one |
 

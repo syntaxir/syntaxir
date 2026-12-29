@@ -106,6 +106,9 @@ func Verify(m *Module) error {
 		if err := verifyElementWise(r); err != nil {
 			return fmt.Errorf("rule %s: %w", r.Name, err)
 		}
+		if err := verifyDirectLists(m, r); err != nil {
+			return fmt.Errorf("rule %s: %w", r.Name, err)
+		}
 	}
 	return nil
 }

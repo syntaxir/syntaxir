@@ -1090,7 +1090,7 @@ func (b *coreBuilder) actionExprNode(t ast.ActionExpr, s *coreScope, env map[str
 		}
 		return n, nil
 	case *ast.Call:
-		n := &core.Builtin{Func: t.Func}
+		n := &core.Builtin{Func: t.Func, ElemsNoScalar: b.rec.ListElemsNoScalar(t)}
 		for _, a := range t.Args {
 			v, err := sub(a)
 			if err != nil {

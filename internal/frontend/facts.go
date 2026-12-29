@@ -141,6 +141,11 @@ func recordTypes(m *core.Module, rec *check.ValueRecord, set func(core.ActionExp
 				if typ, ok := rec.ActionExprs[m.Origin.OfActionExpr(x)]; ok {
 					set(x, typ)
 				}
+				if b, ok := x.(*core.Builtin); ok {
+					if a, ok := m.Origin.OfActionExpr(b).(*ast.Call); ok {
+						b.ElemsNoScalar = rec.ListElemsNoScalar(a)
+					}
+				}
 				if l, ok := x.(*core.Lambda); ok {
 					if a, ok := m.Origin.OfActionExpr(l).(*ast.Lambda); ok {
 						l.ParamNoScalar = rec.LambdaParamNoScalar(a)

@@ -52,3 +52,8 @@ analysis, and the verifier of the IR package checks them on an analyzed module, 
 
 - The [element-wise marks](actions.md#element-wise-marks) of the built-in calls of every rule are those that the rules
   give: a mark that the rules do not give, a missing one, another number, another reads-positions bit or another reads-build-range bit is an error.
+
+## Direct Lists
+
+- The [direct lists](actions.md#direct-lists) that a rule records are stack-held slots of its scope, each once and in
+  increasing order, and calls `concat(x)` whose value is their argument. A rule may record fewer than it has.

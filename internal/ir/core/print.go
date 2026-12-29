@@ -83,6 +83,9 @@ func (p *printer) rule(r *Rule) {
 	if r.Finish.NodeType != "" {
 		p.b.WriteString(" as " + r.Finish.NodeType)
 	}
+	if !r.Direct.IsZero() {
+		p.b.WriteString(" direct=[" + directListsString(r.Direct, r.Scope) + "]")
+	}
 	p.b.WriteString("\n")
 	p.node(r.Body, 1)
 }

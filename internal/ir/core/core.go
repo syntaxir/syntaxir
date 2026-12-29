@@ -138,6 +138,9 @@ type Rule struct {
 	FreshFrame bool
 	// Finish is how the rule makes its value from its body's value and its captures.
 	Finish Finish
+	// Direct are the lists of the rule's action that a target may build without a copy of their elements, which
+	// a pass records and Verify checks; elaboration records none.
+	Direct DirectLists
 	Policy Policy
 	// Twin is the value-free twin of the rule, if it has one.
 	Twin *Rule

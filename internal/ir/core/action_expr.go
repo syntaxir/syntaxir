@@ -118,6 +118,10 @@ type Builtin struct {
 	// ElementWise marks an element-wise occurrence of map or filter (ElementWiseMarks); the zero value marks
 	// none. Elaboration sets it (MarkElementWise) and Verify requires the marks that ElementWiseMarks derives.
 	ElementWise ElementWise
+	// ElemsNoScalar reports that the checked type of the call is a list whose elements admit no int, string, bool or
+	// nil, so that each element adds its range to the list (elaboration computes it from the checked type). It is
+	// false where the type is no list, admits one or is not known, as in an untyped module.
+	ElemsNoScalar bool
 }
 
 // FusableConcat reports whether every argument of the concat call t is a call of list or map or a
