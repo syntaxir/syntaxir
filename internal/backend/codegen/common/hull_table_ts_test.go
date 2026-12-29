@@ -21,6 +21,7 @@ const hullScript = `import { readFileSync } from "node:fs";
 import * as p from "./parser.ts";
 ` + tsCompose + `const CONTROLLED = false;
 const P = Object.create(p.Parser.prototype);
+P.pk = new p.StackPeaks();
 P.control = null;
 P.memControl = null;
 P.units = 0;

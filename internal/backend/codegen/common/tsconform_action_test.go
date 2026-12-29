@@ -78,11 +78,11 @@ func TestTypeScriptConformanceActionDetectsMutants(t *testing.T) {
 		{name: "pushAll pushes nothing", sig: "pushAll(items: readonly (Node | null)[])", old: "this.p.kidStack.push(it);", new: "void it;"},
 		{name: "pushAll pushes the first element", sig: "pushAll(items: readonly (Node | null)[])", old: "this.p.kidStack.push(it);", new: "this.p.kidStack.push(items[0]!);"},
 		{name: "pushAll counts the elements it pushes", sig: "pushAll(items: readonly (Node | null)[])", old: "this.p.kidStack.push(it);", new: "this.p.units++;\n      this.p.kidStack.push(it);", charges: true, controlled: true},
-		{name: "kids leaves the elements", sig: "kids(base: number): (Node | null)[]", old: "const ks = this.kidStack.slice(base);\n    truncate(this.kidStack, base);", new: "const ks = this.kidStack.slice(base);"},
-		{name: "kids takes one element too many", sig: "kids(base: number): (Node | null)[]", old: "const ks = this.kidStack.slice(base);\n    truncate(this.kidStack, base);", new: "const ks = this.kidStack.slice(base);\n    truncate(this.kidStack, Math.max(base - 1, 0));"},
+		{name: "kids leaves the elements", sig: "kids(base: number): (Node | null)[]", old: "const ks = this.kidStack.slice(base);\n    this.pk.kids = truncatePeak(this.kidStack, base, this.pk.kids);", new: "const ks = this.kidStack.slice(base);"},
+		{name: "kids takes one element too many", sig: "kids(base: number): (Node | null)[]", old: "const ks = this.kidStack.slice(base);\n    this.pk.kids = truncatePeak(this.kidStack, base, this.pk.kids);", new: "const ks = this.kidStack.slice(base);\n    this.pk.kids = truncatePeak(this.kidStack, Math.max(base - 1, 0), this.pk.kids);"},
 		{name: "elemsAbove counts a unit for each element", sig: "elemsAbove(base: number)", old: "return this.kids(base);", new: "this.units += this.kidStack.length - base;\n    return this.kids(base);", charges: true, controlled: true},
-		{name: "dropKids drops one fewer", sig: "dropAbove(values: unknown[], base: number)", old: "truncate(values, base);", new: "truncate(values, Math.min(base + 1, values.length));"},
-		{name: "dropAbove counts the values it drops", sig: "dropAbove(values: unknown[], base: number)", old: "truncate(values, base);", new: "this.units += values.length - base;\n    truncate(values, base);", charges: true, controlled: true},
+		{name: "dropKids drops one fewer", sig: "dropAbove(values: unknown[], base: number, peak: number)", old: "truncatePeak(values, base, peak);", new: "truncatePeak(values, Math.min(base + 1, values.length), peak);"},
+		{name: "dropAbove counts the values it drops", sig: "dropAbove(values: unknown[], base: number, peak: number)", old: "return truncatePeak(values, base, peak);", new: "this.units += values.length - base;\n    return truncatePeak(values, base, peak);", charges: true, controlled: true},
 	}
 	for _, m := range libMutants {
 		t.Run(m.name, func(t *testing.T) {
@@ -108,8 +108,8 @@ func TestTypeScriptConformanceActionDetectsMutants(t *testing.T) {
 		{name: "action.kids is one more", method: "op_action_kids", old: "this.kidStack.length", new: "this.kidStack.length + 1"},
 		{name: "act.made records nothing", method: "op_act_made", old: "this.created.push(p1);", new: "void p1;"},
 		{name: "action.created is one more", method: "op_action_created", old: "this.created.length", new: "this.created.length + 1"},
-		{name: "action.dropCreated is ignored", method: "op_action_dropCreated", old: "this.dropAbove(this.created, p0);", new: "void p0;"},
-		{name: "action.dropKids is ignored", method: "op_action_dropKids", old: "this.dropAbove(this.kidStack, p0);", new: "void p0;"},
+		{name: "action.dropCreated is ignored", method: "op_action_dropCreated", old: "this.pk.created = this.dropAbove(this.created, p0, this.pk.created);", new: "void p0;"},
+		{name: "action.dropKids is ignored", method: "op_action_dropKids", old: "this.pk.kids = this.dropAbove(this.kidStack, p0, this.pk.kids);", new: "void p0;"},
 		{name: "action.dropKids drops one fewer", method: "op_action_dropKids", old: "this.kidStack, p0", new: "this.kidStack, p0 + 1"},
 		{name: "act.pushAll pushes through a wrong context", method: "op_act_pushAll", old: "p0.pushAll(p1);", new: "p0.pushAll(p1.slice(1));"},
 	}

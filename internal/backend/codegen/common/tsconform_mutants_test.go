@@ -72,7 +72,7 @@ func TestTypeScriptConformanceExecDetectsMutants(t *testing.T) {
 		{name: "the units of a key leave out its strings", sig: "keyUnits(r: Rule)", old: "n += utf8Len(v);", new: "n += 0;", suite: 1, charges: true},
 		{name: "a key counts its reads", sig: "keyValues(slots: number[]", old: "vals[i] = envGet(this.env!, slots[i]!, this.envDepth);", new: "this.units++;\n      vals[i] = envGet(this.env!, slots[i]!, this.envDepth);", suite: 1, charges: true},
 		// The recovered errors.
-		{name: "since leaves the entries in place", sig: "recSince(rec: number", old: "truncate(this.recovered, rec);", new: "", suite: 2},
+		{name: "since leaves the entries in place", sig: "recSince(rec: number", old: "this.pk.recovered = truncatePeak(this.recovered, rec, this.pk.recovered);", new: "", suite: 2},
 		// The guard of truncate itself.
 		{name: "the guard of truncate keeps one entry too many", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "if (a.length > n + 1) a.length = n;", suite: 2, noPops: true},
 		{name: "the guard of truncate lengthens a short array", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "if (a.length < n) a.length = n;", suite: 2, noPops: true},
