@@ -271,7 +271,7 @@ func (g *Generator) plainGenCall(r *common.Rule) {
 		g.printErr(err)
 		return
 	}
-	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), g.genBodies[r], r.Rec, r.Novalue, tplGen, ""), 1)
+	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), g.genBodies[r], r.Rec, r.Novalue, execdata.OpensFrames(g.table, r.ID), tplGen, ""), 1)
 	if err != nil {
 		g.printErr(err)
 		return

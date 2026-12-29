@@ -1143,7 +1143,7 @@ func skipTriviaOfRules1(p *rt.Parser, r *rt.Rule) {
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	v, ok := e3(p, 0)
 	p.Cut = prevCut
@@ -1154,7 +1154,6 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -1766,7 +1765,6 @@ func i0(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	if v3, ok = p.Call(trules[1], 0); !ok {
 		goto fail
 	}
@@ -1788,10 +1786,8 @@ func i0(p *rt.TParser) (any, bool) {
 		v = tr6
 	}
 	v = c.Finish(v)
-	p.RewindFrames(frames)
 	return v, true
 fail:
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -2390,7 +2386,6 @@ func s2(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start = p.Pos
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = p.Pos
 	x3 = 0
@@ -2469,11 +2464,9 @@ L6:
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[2], v, bv)
-	p.RewindFrames(frames)
 	return v, true
 fail:
 	p.Pos = start
-	p.RewindFrames(frames)
 	return nil, false
 }
 
@@ -2483,7 +2476,6 @@ func s4(p *rt.TParser) (any, bool) {
 	var ch rune
 	var size, x1, x2 int
 	var ok bool
-	frames := p.FrameTop()
 	x1 = p.Pos
 	x2 = 0
 	for {
@@ -2510,7 +2502,6 @@ func s4(p *rt.TParser) (any, bool) {
 		p.ScanEnd(5, x1, x2)
 	}
 	v = nil
-	p.RewindFrames(frames)
 	return v, true
 }
 
