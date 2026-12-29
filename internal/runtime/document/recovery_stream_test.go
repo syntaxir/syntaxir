@@ -301,6 +301,42 @@ func TestDocumentRecoveryStreamMemory(t *testing.T) {
 	}
 }
 
+// TestDocumentRecoveryStreamUnboundVariable checks that a variable that is never rebound adds nothing to
+// the memory count of a Document whose recovery pass resumes at a commit point
+// (spec/runtime/parsing.md#memory-limit): the least limit at which the first parse recovers is that of
+// the grammar without the variable. The recovery pass inserts tokens, so it runs another program than
+// the strict pass, with an initial environment of its own; the mutant that resumes in that of the
+// strict pass counts the variable.
+func TestDocumentRecoveryStreamUnboundVariable(t *testing.T) {
+	needsControls(t)
+	t.Parallel()
+	grammar := streamDocCases[0].grammar
+	with, without := mustCompile(t, "var v string\n"+grammar), mustCompile(t, grammar)
+	// The recovery pass needs more memory than the strict pass, as it holds the longer rest.
+	text := ax(100) + "b" + strings.Repeat("a;", 3000)
+	for _, b := range docBackends {
+		least := func(prog *Program, mut int) uint64 {
+			return leastMemoryOf(func(limit uint64) error {
+				o := docRecovering(b, state.Tuning{PassMut: mut})
+				o.Limits.Memory = limit
+				d, err := prog.NewDocumentWith("", text, o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = d.Parse()
+				return err
+			})
+		}
+		got, want := least(with, 0), least(without, 0)
+		if got != want {
+			t.Errorf("%s: least memory %d with a variable that is never rebound, %d without it", b, got, want)
+		}
+		if mut := least(with, state.PassForeignInitEnv); mut <= got {
+			t.Errorf("%s: the mutant that resumes in the strict pass's environment is not caught: least memory %d, want more than %d", b, mut, got)
+		}
+	}
+}
+
 // strictStopOf parses d with the options o under the memory limit and returns what the strict pass
 // ended with, or the memory stop of the recovery pass when the strict pass dropped the checkpoint. It
 // ends without a memory stop when the strict pass fits and keeps what the recovery pass needs.
