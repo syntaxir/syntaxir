@@ -112,7 +112,7 @@ io.ReaderAt, size, ...)` and `RecognizeReaderAt`, which read the first `size`
 bytes of `r`; generated Go has the same entry points, and `ParseValueReader` and
 `ParseValueReaderAt` beside `ParseValue` ([Generated
 Parsers](generated-parsers.md#reader-input)). The parse reads the input as its
-evaluation demands it, and never more than the decision needs: a parse that
+evaluation examines it, and never more than the decision needs: a parse that
 fails or succeeds before the end of the input need not read the rest.
 
 Let `s` be the input that the reader yields. A reader parse returns what the
@@ -198,11 +198,13 @@ reaches and for the rest of the parse after it:
    slot of a [skip run](#skip-runs), at a position before `c`.
 4. No action or predicate takes the text of a range that begins before `c`. A
    string node holds its text, so the text of a string node is no such text.
-5. Every failure is recorded at a position at or after `c`, or at the
-   position of a held anchor: the start of a choice whose later alternative
-   fails there, or of an `@error` label that records its message there. So the syntax error of the parse is at such
-   a position, or at a farthest failure that the parse had recorded before it
-   reached `c`.
+5. Every failure is recorded at a position at or after `c`, at the position of
+   a held anchor, such as the start of a choice whose later alternative fails
+   there, or, for the message of an `@error` label, at the farthest failure
+   inside the label, which the parse [keeps](#anchors). So the syntax error of
+   the parse is at a position at or after `c`, at the position of an anchor
+   that was held when the failure was recorded, or at a farthest failure that
+   the parse had recorded before it reached `c`.
 
 The [Reader Input proof](../proofs/reader-input.md) states the conditions under
 which the compiler marks a commit site and shows that they give the five.
@@ -249,15 +251,28 @@ An anchor keeps what the parse would otherwise drop at its position:
 
 Besides its anchors, a parse keeps its farthest failure, with the line and
 column there, from the time the commit point of the parse passes it. It keeps
-in the same way the farthest failure of every evaluation that tracks the
-failures inside it apart from those before it, the call of a rule whose result
-the memo stores and an `@error` or `@diagnostic` label, since the evaluation
-restores that failure when it ends. A failure that becomes the farthest at a
-position below the window is at the position of a held anchor (condition 5):
-it takes its line and column from the anchor, and the parse keeps them after
-the anchor is released, for as long as the failure is its farthest or one
-that an evaluation has set aside. A recovered error
-keeps the line and column that it had when the parse made it.
+in the same way the farthest failure that every evaluation which tracks the
+failures inside it apart from those before it set aside when it began, since
+the parse restores that failure when the evaluation ends. These evaluations are
+
+- the call of a rule whose result the memo stores and an `@error` or
+  `@diagnostic` label, whose own farthest failure then counts for the parse
+  around them;
+- the base of a [`#recover`](../language/pragmas.md#recover) and, in a parse
+  that inserts, the literal of a [`#missing`](../language/pragmas.md#missing).
+  Where the parse recovers or inserts, their own farthest failure belongs to
+  the recovered error and does not count for the parse around them;
+  otherwise it counts as that of a call does. No commit point is reached inside
+  them.
+
+A failure that becomes the farthest at a position below the window is at the
+position of a held anchor, or it is the message of an `@error` label at the
+farthest failure inside the label (condition 5). At an anchor it takes its
+line and column from the anchor, and the parse keeps them after the anchor is
+released, for as long as the failure is its farthest or one that an evaluation
+has set aside. The message of a label takes the line and column that the parse
+keeps for the farthest failure inside the label. A recovered error keeps the
+line and column that it had when the parse made it.
 
 ### Window
 
@@ -470,6 +485,11 @@ and anchors (`beginning of input`, `end of input`, `beginning of line`,
   records its message ([Attributes](../language/attributes.md#error)): `"ab" { false }` on `abcd`
   fails at `1:1`, where nothing was expected, not at `1:3`, and `"ab" ({ false } @error("m"))`
   fails at `1:3`, with the message `m` when the parse records expectations.
+- Where a [`#recover`](../language/pragmas.md#recover) recovers, or a parse inserts a
+  [`#missing`](../language/pragmas.md#missing) literal, the failures inside the recovered
+  expression or the literal belong to the recovered error and are not included: the farthest
+  position and the items expected there are again those from before the expression, which the
+  failures after it, those of the skip expression among them, can move.
 - If the start rule matches but input remains, `end of input` is expected at the
   position where the start rule stopped (see [Whole input](#whole-input)).
 - If nothing was expected at the farthest position, or the parse does not record
@@ -4144,33 +4164,36 @@ unit and the generated artifact, and for a given artifact, input and options
 they are the same on every run, whatever an earlier parse left in a reused
 parser.
 
-The input of a stream and of a [reader parse](#reader-input) is counted by
-its window, not by what the reads delivered, so that no count depends on how
-the reader splits the input into reads. Let `d` be the end of the furthest
-input the parse has demanded: the position after each unit that a read
-examines, whether or not the input it holds has that unit already (a literal
-demands its units one at a time up to its first mismatch), and, where a
-backend holds the input as UTF-8 bytes, after the bytes that decoding a
-character examined. Let `loaded` be the end of the input read so far and
-`base` the first position the buffer still holds. The window is `[base,
-min(d, loaded))`, counted as its elements times the size of the element type
-of the buffer; `min(d, loaded)` differs from `d` only at the end of the input,
-where a read may demand past it. Input that a read delivered beyond `d`, a
-chunk that the caller fed beyond it, and the capacity of the buffer are not
-counted, like the caller's input string. A commit at `keep`, the unit before a
-commit point, discards the input before `keep` and makes `keep` the new
-`base` when `k = keep - base` is positive and `2k ≥ min(d, loaded) - base`,
-that is, once at least half of the window can go; `base` enters the count, so
-the trigger is part of the decision. A copy that a stream makes of its window
-to serve the texts of nodes from it ends at `min(start + 1024, min(d,
-loaded))`; a text longer than 1024 units, or one that starts fewer than 64
-units before the end of the window, is copied alone. `d`, the commit points
-and so `base` depend on the input and the grammar only. Of a window's line
-starts, those are counted that the parse has found and not dropped with the
-input before `base`: it looks for them up to a position when it needs the line
-of that position, and up to the new `base` when it discards input, never up to
-`loaded`. A table whose size could follow the reads is counted by its elements,
-not by its capacity.
+The input of a stream and of a [reader parse](#reader-input) is counted by its
+window, not by what the reads delivered, so that no count depends on how the
+reader splits the input into reads. Let `examined` be the end of the furthest
+input the parse has examined: the position after each unit that it examines,
+whether or not the input it holds has that unit already (a literal examines
+its units one at a time up to its first mismatch), and, where a backend holds
+the input as UTF-8 bytes, after the bytes that decoding a character examined.
+This is not the `d` of [Checks and Interruptions](#checks-and-interruptions),
+which counts demands: a test by which a parser skips an alternative examines
+input and demands none. Let `loaded` be the end of the input read so far and
+`base` the first position the buffer still holds. The window is
+`[base, min(examined, loaded))`, counted as its elements times the size of the
+element type of the buffer; `min(examined, loaded)` differs from `examined`
+only at the end of the input, where a parse may examine the position past it.
+Input that a read delivered beyond `examined`, a chunk that the caller fed
+beyond it, and the capacity of the buffer are not counted, like the caller's
+input string. A commit at `keep`, the unit before a commit point, discards the
+input before `keep` and makes `keep` the new `base` when `k = keep - base` is
+positive and `2k ≥ min(examined, loaded) - base`, that is, once at least half
+of the window can go; `base` enters the count, so the trigger is part of the
+decision. A copy that a stream makes of its window to serve the texts of nodes
+from it ends at `min(start + 1024, min(examined, loaded))`; a text longer than
+1024 units, or one that starts fewer than 64 units before the end of the
+window, is copied alone. `examined`, the commit points and so `base` depend on
+the input and the grammar only. Of a window's line starts, those are counted
+that the parse has found and not dropped with the input before `base`: it
+looks for them up to a position when it needs the line of that position, and
+up to the new `base` when it discards input, never up to `loaded`. A table
+whose size could follow the reads is counted by its elements, not by its
+capacity.
 
 A reader parse with commit points also counts its held
 [anchors](#anchors): their stack by the most anchors that it has held at
@@ -4189,8 +4212,9 @@ the grammar, and not on how the reader splits the input into reads.
 The check at the end of the parse is the one check that a reader can cause: it
 comes before the demand at which an error or a panic of the reader, or the
 `Input` limit, ends the parse, and that demand is the same however the reader
-splits the input. The window that it counts ends where the demands before that
-one end or at the end of the input read, whichever comes first.
+splits the input. The window that it counts ends where the input that the parse
+examined before that demand ends or at the end of the input read, whichever
+comes first.
 
 A finite `Memory` makes a parse controlled, and its checks
 ([Checks and Interruptions](#checks-and-interruptions)) then observe even
