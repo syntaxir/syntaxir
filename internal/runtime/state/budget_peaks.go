@@ -20,9 +20,7 @@ type stackPeaks struct {
 // cutStack returns the stack s truncated to n elements, after recording its length in the high-water mark
 // *peak.
 func cutStack[T any](peak *int, s []T, n int) []T {
-	if len(s) > n {
-		*peak = max(*peak, len(s))
-	}
+	*peak = max(*peak, len(s))
 	return s[:n]
 }
 

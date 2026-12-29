@@ -694,7 +694,7 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	if r.Rec && g.lib.DeepCalls {
 		g.deepGensRead = true
 	}
-	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue, g.plainMode(), g.deepGensName()+fmt.Sprintf("[%d]", r.ID)), 1)
+	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue, execdata.OpensFrames(g.table, r.ID), g.plainMode(), g.deepGensName()+fmt.Sprintf("[%d]", r.ID)), 1)
 	if err != nil {
 		g.printErr(err)
 		return

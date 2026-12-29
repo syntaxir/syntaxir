@@ -999,11 +999,10 @@ func addInvoke(m *Module) {
 	r := L("r")
 	// plainBody runs the body of the plain rule r after the unit of the call, with the mark mm of the
 	// insertions taken before it, or nil outside the missing-token mode: a failure drops the tokens that
-	// the body inserted too.
-	plainBody := func(b *Builder, start, rec, mm Expr) {
+	// the body inserted too. frames is the top of the stack of the frames in use, taken before the body, or nil
+	// for a rule whose body opens none.
+	plainBody := func(b *Builder, start, rec, mm, frames Expr) {
 		trail := b.Let("trail", C("frame.trail"))
-		// The body may open frames, for a repetition or a line of an Operators Rule.
-		frames := b.Let("frames", C("frame.top"))
 		env := b.Let("prevEnv", C("env.scope"))
 		cut := b.Let("prevCut", R(exec.Cut))
 		b.SetReg(exec.Cut, BoolC(false))
@@ -1026,8 +1025,14 @@ func addInvoke(m *Module) {
 			}
 		})
 		b.Do("env.restore", env)
-		b.Do("frame.rewind", frames)
+		if frames != nil {
+			b.Do("frame.rewind", frames)
+		}
 		b.Return(L("v"), L("ok"))
+	}
+	plain := func(b *Builder, start, rec, mm Expr) {
+		b.IfElse(C("rule.opensFrames", r), func(b *Builder) { plainBody(b, start, rec, mm, b.Let("frames", C("frame.top"))) },
+			func(b *Builder) { plainBody(b, start, rec, mm, nil) })
 	}
 	invokePlain := m.AddFunc("invokePlain", []Param{P("r", rule), P("min", TInt)}, []Type{value, TBool}, []string{exec.Missing, exec.Units}, func(b *Builder) {
 		// The unit of the call comes before the nesting level, as in rule.invoke.
@@ -1037,8 +1042,8 @@ func addInvoke(m *Module) {
 		})
 		start := b.Let("start", R(exec.Pos))
 		rec := b.Let("rec", C("rec.mark"))
-		b.IfElse(F(exec.Missing), func(b *Builder) { plainBody(b, start, rec, b.Let("mm", C("missing.mark"))) },
-			func(b *Builder) { plainBody(b, start, rec, nil) })
+		b.IfElse(F(exec.Missing), func(b *Builder) { plain(b, start, rec, b.Let("mm", C("missing.mark"))) },
+			func(b *Builder) { plain(b, start, rec, nil) })
 	})
 	invoke := m.AddFunc("invoke", []Param{P("r", rule), P("min", TInt)}, []Type{value, TBool}, nil, func(b *Builder) {
 		frames := b.Let("frames", C("frame.top"))

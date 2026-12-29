@@ -46,9 +46,10 @@ func (g *Generator) typedRuleFunc(r *common.Rule) *flatRule {
 	}
 	l := g.planned(spec.Key)
 	g.Cur = r
-	// The call of a typed flat rule gives back the frames that its body took before it returns (flatMethod),
-	// so the body cannot return for it.
-	return g.execFlatRule(newPrimPrinter(g, false, l), l, false)
+	// The body may return for the rule's call only if the call does nothing between the value and its return
+	// (flatMethod), which includes giving back the frames that the body took.
+	_, rewind := g.frameMarks(r)
+	return g.execFlatRule(newPrimPrinter(g, false, l), l, flatExit(r, prim.AttrsOf(l.Func).Binds) == "" && rewind == "")
 }
 
 // frameBody prints the body of the typed rule r from Exec IR as the matcher of its frame body, the
