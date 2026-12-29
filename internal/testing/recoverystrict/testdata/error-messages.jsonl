@@ -1,0 +1,31 @@
+{"engine":"5c8e9e172b6a74799a9f177f169bf9d267e9f919"}
+{"input":"a;a;","result":"{\"node\":{\"start\":0,\"end\":4,\"value\":[{\"start\":0,\"end\":4,\"value\":[{\"start\":0,\"end\":2,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\";\"}]},{\"start\":2,\"end\":4,\"value\":[{\"start\":2,\"end\":3,\"value\":\"a\"},{\"start\":3,\"end\":4,\"value\":\";\"}]}]}]}}","kunits":12,"units":12}
+{"result":"{\"node\":{\"start\":0,\"end\":0,\"value\":[{\"start\":0,\"end\":0,\"value\":[]}]}}","kunits":4,"units":4}
+{"input":"a,b","result":"{\"node\":{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\",\"},{\"start\":2,\"end\":3,\"value\":\"b\"}]}]}]}}","kunits":11,"units":11}
+{"input":"a,ba,b","result":"{\"node\":{\"start\":0,\"end\":6,\"value\":[{\"start\":0,\"end\":6,\"value\":[{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\",\"},{\"start\":2,\"end\":3,\"value\":\"b\"}]},{\"start\":3,\"end\":6,\"value\":[{\"start\":3,\"end\":4,\"value\":\"a\"},{\"start\":4,\"end\":5,\"value\":\",\"},{\"start\":5,\"end\":6,\"value\":\"b\"}]}]}]}}","kunits":18,"units":18}
+{"input":"a,ba,ba,b","result":"{\"node\":{\"start\":0,\"end\":9,\"value\":[{\"start\":0,\"end\":9,\"value\":[{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\",\"},{\"start\":2,\"end\":3,\"value\":\"b\"}]},{\"start\":3,\"end\":6,\"value\":[{\"start\":3,\"end\":4,\"value\":\"a\"},{\"start\":4,\"end\":5,\"value\":\",\"},{\"start\":5,\"end\":6,\"value\":\"b\"}]},{\"start\":6,\"end\":9,\"value\":[{\"start\":6,\"end\":7,\"value\":\"a\"},{\"start\":7,\"end\":8,\"value\":\",\"},{\"start\":8,\"end\":9,\"value\":\"b\"}]}]}]}}","kunits":25,"units":25}
+{"input":"a;","result":"{\"node\":{\"start\":0,\"end\":2,\"value\":[{\"start\":0,\"end\":2,\"value\":[{\"start\":0,\"end\":2,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\";\"}]}]}]}}","kunits":8,"units":8}
+{"input":"a,ba;","result":"{\"node\":{\"start\":0,\"end\":5,\"value\":[{\"start\":0,\"end\":5,\"value\":[{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\",\"},{\"start\":2,\"end\":3,\"value\":\"b\"}]},{\"start\":3,\"end\":5,\"value\":[{\"start\":3,\"end\":4,\"value\":\"a\"},{\"start\":4,\"end\":5,\"value\":\";\"}]}]}]}}","kunits":15,"units":15}
+{"input":"a,ba;a,b","result":"{\"node\":{\"start\":0,\"end\":8,\"value\":[{\"start\":0,\"end\":8,\"value\":[{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\",\"},{\"start\":2,\"end\":3,\"value\":\"b\"}]},{\"start\":3,\"end\":5,\"value\":[{\"start\":3,\"end\":4,\"value\":\"a\"},{\"start\":4,\"end\":5,\"value\":\";\"}]},{\"start\":5,\"end\":8,\"value\":[{\"start\":5,\"end\":6,\"value\":\"a\"},{\"start\":6,\"end\":7,\"value\":\",\"},{\"start\":7,\"end\":8,\"value\":\"b\"}]}]}]}}","kunits":22,"units":22}
+{"input":"a;a;a;","result":"{\"node\":{\"start\":0,\"end\":6,\"value\":[{\"start\":0,\"end\":6,\"value\":[{\"start\":0,\"end\":2,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\";\"}]},{\"start\":2,\"end\":4,\"value\":[{\"start\":2,\"end\":3,\"value\":\"a\"},{\"start\":3,\"end\":4,\"value\":\";\"}]},{\"start\":4,\"end\":6,\"value\":[{\"start\":4,\"end\":5,\"value\":\"a\"},{\"start\":5,\"end\":6,\"value\":\";\"}]}]}]}}","kunits":16,"units":16}
+{"input":"a,ba;a;","result":"{\"node\":{\"start\":0,\"end\":7,\"value\":[{\"start\":0,\"end\":7,\"value\":[{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\",\"},{\"start\":2,\"end\":3,\"value\":\"b\"}]},{\"start\":3,\"end\":5,\"value\":[{\"start\":3,\"end\":4,\"value\":\"a\"},{\"start\":4,\"end\":5,\"value\":\";\"}]},{\"start\":5,\"end\":7,\"value\":[{\"start\":5,\"end\":6,\"value\":\"a\"},{\"start\":6,\"end\":7,\"value\":\";\"}]}]}]}}","kunits":19,"units":19}
+{"input_base64":"YTv/YTs=","result":"nil at err=1:3: syntax error","rejected":true,"kunits":9,"units":9}
+{"input_base64":"YTthO+KC","result":"nil at err=1:5: syntax error","rejected":true,"kunits":13,"units":13}
+{"input_base64":"/w==","result":"nil at err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"4oI=","result":"nil at err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"Yf8sYg==","result":"nil at err=1:2: syntax error","rejected":true,"kunits":7,"units":7}
+{"input_base64":"YSxi4oI=","result":"nil at err=1:4: syntax error","rejected":true,"kunits":12,"units":12}
+{"input_base64":"YSxi/2EsYg==","result":"nil at err=1:4: syntax error","rejected":true,"kunits":12,"units":12}
+{"input_base64":"YSxiYSxi4oI=","result":"nil at err=1:7: syntax error","rejected":true,"kunits":19,"units":19}
+{"input_base64":"YSxiYf8sYmEsYg==","result":"nil at err=1:5: syntax error","rejected":true,"kunits":14,"units":14}
+{"input_base64":"YSxiYSxiYSxi4oI=","result":"nil at err=1:10: syntax error","rejected":true,"kunits":26,"units":26}
+{"input_base64":"Yf87","result":"nil at err=1:2: syntax error","rejected":true,"kunits":7,"units":7}
+{"input_base64":"YTvigg==","result":"nil at err=1:3: syntax error","rejected":true,"kunits":9,"units":9}
+{"input_base64":"YSz/YmE7","result":"nil at err=1:3: syntax error","rejected":true,"kunits":8,"units":8}
+{"input_base64":"YSxiYTvigg==","result":"nil at err=1:6: syntax error","rejected":true,"kunits":16,"units":16}
+{"input_base64":"YSxiYf87YSxi","result":"nil at err=1:5: syntax error","rejected":true,"kunits":14,"units":14}
+{"input_base64":"YSxiYTthLGLigg==","result":"nil at err=1:9: syntax error","rejected":true,"kunits":23,"units":23}
+{"input_base64":"YTth/zthOw==","result":"nil at err=1:4: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"YTthO2E74oI=","result":"nil at err=1:7: syntax error","rejected":true,"kunits":17,"units":17}
+{"input_base64":"YSxi/2E7YTs=","result":"nil at err=1:4: syntax error","rejected":true,"kunits":12,"units":12}
+{"input_base64":"YSxiYTthO+KC","result":"nil at err=1:8: syntax error","rejected":true,"kunits":20,"units":20}
