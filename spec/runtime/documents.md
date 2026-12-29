@@ -256,14 +256,19 @@ deeper path than in the parse from scratch, whose own memo answers it. Such a
 parse is stopped by its limit as any parse is, and returns no result to
 compare. Reuse does change the
 [compute units](parsing.md#compute-units) of a parse. A later parse counts
-only the events that it performs: a result that it reuses counts one call, and
-its key if the rule is memoized, and a result that it evaluates again counts
+only the events that it performs: a result that it reuses counts one call, its
+key if an ordinary parse memoizes the rule or if the rule is a string rule and
+the start is marked, and what a store of a threshold entry counts, where the
+call makes one ([Threshold Entries](parsing.md#threshold-entries)), and a result
+that it evaluates again counts
 the events of its evaluation. Which results a parse reuses is therefore
 normative, and the same on every backend:
 
 - the results that a parse stores, under the rules of
   [Evaluations of Rules](parsing.md#evaluations-of-rules) and the transient
   rules that only a Document memoizes ([Reuse Model](#reuse-model));
+- the threshold entries that each parse keeps for itself, for the string rules,
+  and the starts that they mark ([Reuse Model](#reuse-model));
 - the examined range that each entry records, as [Reuse Model](#reuse-model)
   defines it;
 - what each edit does to an entry: keep it, shift it or drop it
@@ -384,30 +389,50 @@ every entry and run ([Edits](#edits)).
 memoizes the rules that the first exception there leaves unmemoized in an
 ordinary parse (the transient rules); since a leader is memoized in every
 case, no leader is memoized only by a Document. A Document memoizes the
-[threshold rules](parsing.md#threshold-entries) at every call with them, and
-keeps no threshold entry and no start table. The key of a transient rule
-holds, for each string variable that the rule reads, the assignment that bound
-its value: each assignment of a string that changes the variable is one of its
-own over the life of the Document, and backtracking restores the assignments of
-the variables with their values. A lookup of a transient rule finds an entry
-only where each such variable holds the value of the same assignment, or the
-initial value of the variable on both sides, at a constant cost for each
-variable; an equal string that another assignment bound, in the same parse or
-an earlier one, is a miss, and the rule is evaluated again. The key of a
-[threshold rule](parsing.md#threshold-entries) holds the value of each string
-variable instead, as an **interned string**: a Document numbers the distinct
-strings that its parses bind to the variables that a threshold rule reads, and
-the initial values of those variables, and a lookup of a threshold rule finds
-an entry where each such variable holds an equal string, whatever assignment
-bound it, at a constant cost for each variable. So the evaluations of a
-threshold rule from one start are bounded by the combinations of the values of
-its variables, as in an ordinary parse, and not by the assignments. The table
-of interned strings holds one entry for each distinct string bound to such a
-variable since the memo was last dropped, so it is bounded by the strings that
-the parses since then built, whose construction they counted; it is part of
-the [`Memory`](parsing.md#memory-limit) count, and it is dropped with the
-memo. A result that read the
-growing result of a left recursion is dropped within the parse and never
+[threshold rules](parsing.md#threshold-entries) at every call with them. The key
+of a transient rule holds, for each string variable that the rule reads, the
+assignment that bound its value: each assignment of a string that changes the
+variable is one of its own over the life of the Document, and backtracking
+restores the assignments of the variables with their values. A lookup of a
+transient rule finds an entry only where each such variable holds the value of
+the same assignment, or the initial value of the variable on both sides, at a
+constant cost for each variable; an equal string that another assignment bound,
+in the same parse or an earlier one, is a miss. The key holds the value of a
+variable of type `int` or `bool` itself.
+
+An equal string of another assignment must not repeat a long evaluation, so each
+parse of a Document also keeps [threshold
+entries](parsing.md#threshold-entries), for the [string
+rules](parsing.md#threshold-entries) alone. They belong to that parse: it starts
+with none, no later parse finds one, and they are dropped when the parse ends,
+however it ends. An entry of the memo for a string rule records whether its
+evaluation was long, which no edit that keeps the entry changes. A call of a
+string rule goes as follows:
+
+1. It looks in the memo. If the memo answers it and the evaluation of that entry
+   was not long, the call ends there.
+2. If the memo answers it with the result of a long evaluation, the call leaves
+   the state that the evaluation would leave. At a marked start it looks up the
+   threshold entry of its key, with the values of the variables. If no threshold
+   entry answers the call, the parse stores one with that result, under the
+   lookahead state that the entry of the memo has, which marks the start.
+3. If the memo does not answer it, the call looks up the threshold entry of its
+   key where the start is marked, and takes it if there is one. The memo then
+   stores nothing.
+4. Otherwise it evaluates the rule. The memo stores the result, and if the
+   evaluation was long the parse stores the threshold entry too, which marks the
+   start.
+
+So a parse reads a string for the key of a threshold rule only in a lookup at a
+marked start and in a store of a threshold entry, and never at a binding. A long
+result that reads an assigned string is evaluated again in each later parse that
+calls the rule, at most once for each key and lookahead state. A threshold rule
+that is no string rule keeps no threshold entry in a Document and marks nothing:
+the key of its entry in the memo holds the values of its variables, so the memo
+answers every later call of the key.
+
+A result that read the growing result of a left recursion is dropped within the
+parse and never
 reaches a later one. A parse that does not complete, because it is
 [interrupted](#interruption) or aborted by a run-time error of an action, the
 nesting limit or another fatal error, drops the memo entries and the runs, and
@@ -474,8 +499,8 @@ counts it, and it does not change the units that a parse reports, so a parse
 reaches the same decision on the same limit whichever way a backend does it:
 placing a value under a shift, copying it, applying an edit at once or when a
 lookup finds the entry. What a parse counts is its calls, their keys and the other events of the
-table in [Cost](parsing.md#cost); a result that it reuses counts one call and
-its key, whatever the work to bring it up to date.
+table in [Cost](parsing.md#cost); a result that it reuses counts what
+[Reuse](#reuse) says, whatever the work to bring it up to date.
 
 This section bounds that work instead, in units of work: the steps that an
 implementation makes and that the polls for cancellation and the memory limit
@@ -521,7 +546,16 @@ compares. The work of a lookup stays bounded by that payment:
 - when the entry it finds does not account for every edit of the log, it
   applies the pending edits to the entry, one unit of work for each, at most 128
   ([Reuse](#reuse)), since an entry that lags is never found. This is the only
-  work of a lookup beyond the bound above, and no limit counts it.
+  work of a lookup beyond the bound above, and no limit counts it;
+- the threshold entries of a parse stand in chains of their own, by start, to
+  which the same bounds apply; the parse stored all of them, so none lags or is
+  out of reach. A lookup among them and a store of one read the strings of the
+  key, which the call and the store count. The storage grows with the entries
+  that the parse stores and not with its text: a parse that stores none takes
+  none, finding the chain of a start takes a constant, and the growth of the
+  storage adds up to a constant for each store. Dropping the entries at the end
+  of the parse takes a constant, and a parse that uses storage of an earlier one
+  again clears no more of it than its own stores take.
 
 **Stores.** A store does only bounded work: it walks and indexes the chain as a lookup
 does to find the entry it replaces, and links the new entry. When the entry it
@@ -648,8 +682,10 @@ Let:
 Then, for a constant c:
 
 1. **Units.** U is at most U₀. P counts the events that it performs: a result
-   that it reuses counts its call, and its key if an ordinary parse memoizes
-   the rule, which the parse from scratch counts at that call too, and a
+   that it reuses counts its call, its key if an ordinary parse memoizes the
+   rule or if it is that of a string rule at a marked start, and what a store of
+   a threshold entry counts, where the call makes one, which the parse from
+   scratch counts at that call or before it, and a
    result that it evaluates again counts its evaluation ([Reuse](#reuse)).
    This is argued and checked by the tests on random edits, not proved: which
    calls a parse evaluates also depends on the state of that parse, the memo
