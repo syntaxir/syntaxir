@@ -240,8 +240,9 @@ The theorem therefore bounds $C'_G$, the cost $C_G$ less the values that such
 actions build, on inputs on which no action that reads a reshaped value stops
 either parse with a run-time error. [Lemma 18](linear-cost.md#lemma-18-reshaped-values)
 of the Linear Cost proof covers the rest: no predicate reads a value that such
-an action builds, so the parse of $G$ makes the steps of $G$ with those actions
-replaced by `nil` until a run-time error of one of them ends it, and the
+an action builds, so until a run-time error of one of them ends it, the parse
+of $G$ makes only steps that the parse of $G$ with those actions replaced by
+`nil` makes when it answers nothing in contexts of growths, and the
 theorem applies to that grammar on every input; the values that the actions
 build are bounded by the judgments that the classifier makes on the captures
 of the view, which hold of the values of $G$, the size degrees of an element
