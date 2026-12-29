@@ -4026,7 +4026,10 @@ strings that actions concatenate and the text they copy out of the input. Not
 counted are the caller's input string, which `Input` bounds; the compiled
 grammar and other state shared by every parse of it; values handed to the
 caller, such as the elements a stream delivers, after they are handed over;
-trace and observation output, which goes to the caller's sink; and what the
+trace and observation output, which goes to the caller's sink; storage that a
+parser keeps for reuse after its last use, beyond the peak of its working
+stack, if a constant that depends on neither the grammar nor the input bounds
+it, as for the closed capture frames of a TypeScript parser; and what the
 allocator adds beyond the logical size, such as size-class rounding and map
 overhead, except in the chunks of the engine's memo table: the engine counts
 each chunk of memo entries, of their records of edits and of their rare parts
