@@ -41,7 +41,9 @@ These are the only parameters the theorem uses.
 Each assumption names the place where it is stated or argued, and what the repository shows of it.
 
 - **A1, item 1 (open).** $U \le U_0$. [Open Parts of Documents](documents.md#open-parts) lists it,
-  and no lemma of the repository's proofs shows it.
+  and no lemma of the repository's proofs shows it. It is not expected to hold for a grammar in
+  which growths of several leaders of one left-recursion cycle nest, by an
+  [example](documents.md#example-nested-growths) that is argued by hand and not measured.
 - **A2, the premises of Linear Cost (outlined, with premises that no implementation meets).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
@@ -249,7 +251,8 @@ counterexample shows that A5 does not hold without A2.
 
 - **Item 1.** $U \le U_0$ is A1. Without it the corollary's base $U_0$ is not an upper bound on the
   units that $P$ counts, so the theorem does not follow. Proving A1 is the open part of the cost of a
-  Document parse, which [Open Parts of Documents](documents.md#open-parts) describes.
+  Document parse, which [Open Parts of Documents](documents.md#open-parts) describes, with an
+  example of nested growths on which A1 is expected to fail.
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
