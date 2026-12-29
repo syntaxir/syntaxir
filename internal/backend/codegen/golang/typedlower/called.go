@@ -10,7 +10,7 @@ import (
 
 // Lists between rules. A rule whose value is a list that its callers read only for its elements (a list
 // rule) leaves the elements on the scratch stack and returns their range. It can if it is a flat rule
-// without a memo, if the end of its body gives the list in the form of a part or of an action that has a
+// without a memo and without threshold entries, which would outlive the elements, if the end of its body gives the list in the form of a part or of an action that has a
 // function of lists, and if each of its calls gives a part of a rule that gathers. Any other rule of such
 // a type returns the list of the runtime.
 
@@ -19,7 +19,7 @@ func (l *lowering) listRule(id int, f *code.Func) *typedRule {
 	r := l.t.IR.M.Rules[id]
 	static := l.m.Static(r.List)
 	p := r.Policy
-	if static == nil || !static.IsList() || p.Memo && !p.Transient || p.Step || slices.Contains(l.t.IR.M.Starts, id) {
+	if static == nil || !static.IsList() || p.Memo && !p.Transient || p.Threshold || p.Step || slices.Contains(l.t.IR.M.Starts, id) {
 		return nil
 	}
 	end, ok := endOf(f, prim.AttrsOf(f), l.lists)

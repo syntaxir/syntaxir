@@ -523,7 +523,8 @@ func (g *Generator) operatorsApply(r *common.Rule, co *core.OperatorsRule, v *St
 // with its binding level, and which returns the register. It does what the library's call does for the rule
 // (callBody): the unit of the call, the split memo door of a memoized rule (splitDoor), which only calls
 // without a binding level reach (typed-rules selects no other memoized rule), and the invocation inv<id> as
-// invokePlainBody runs it. The value of the rule is that of its lines as it is.
+// invokePlainBody runs it. The call of a threshold rule, which no binding level reaches either, keeps the
+// threshold policy around the invocation (thresholdFolded). The value of the rule is that of its lines as it is.
 func (g *Generator) operatorsDoor(r *common.Rule, parse string, v *StaticValues) {
 	m := &g.Methods
 	d := &flatRule{static: v.Type}
@@ -540,7 +541,12 @@ func (g *Generator) operatorsDoor(r *common.Rule, parse string, v *StaticValues)
 	if memo {
 		g.splitDoor(r, d, inv+"Outer")
 	}
-	fmt.Fprintf(m, "\treturn %s(p, min)\n}\n\n", inv)
+	if g.Core().Rules[r.ID].Policy.Threshold {
+		fold := g.thresholdFolded(r, d, false)
+		fmt.Fprintf(m, "%s\tv, ok := %s(p, 0)\n%s\treturn v, ok\n}\n\n", fold.pre, inv, fold.post("ok"))
+	} else {
+		fmt.Fprintf(m, "\treturn %s(p, min)\n}\n\n", inv)
+	}
 	if memo {
 		fmt.Fprintf(m, "// %s, called without a binding level\nfunc %sOuter(p *TParser) (%s, bool) { return %[2]s(p, 0) }\n\n", r.Name, inv, v.Type)
 	}
