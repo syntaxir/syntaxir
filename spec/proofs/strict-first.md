@@ -247,8 +247,10 @@ it uses them.
   rule from the **checkpoint** at $c_k$: the state of the strict pass at its
   step after iteration $k$. That step is the attempt of iteration $k + 1$,
   or, when $\rho$ ended at $c_k$, at the maximum of a `#repeat(n,m)` or after
-  an iteration that matched the empty string, the start of the items after
-  $\rho$. The recovery pass resumes with that step. It continues the call of
+  an iteration that matched the empty string, the end of $\rho$: $\rho$ fails
+  when $k$ is below its minimum, which only an iteration that matched the empty
+  string can cause there, and the pass with it; otherwise the step is the start
+  of the items after $\rho$. The recovery pass resumes with that step. It continues the call of
   the start rule that the strict pass made and counted, so it counts neither
   that call nor its key, neither looks up nor stores a result of it, in a
   batch parse and in a Document too, and takes no entry of recovered errors
@@ -726,7 +728,10 @@ $\mathcal{B}$ at the step after iteration $k$. That step is the same in both:
 whether $\rho$ ends at $c_k$ is decided by $k$, the maximum of its `#repeat`
 and whether iteration $k$ matched the empty string, which are the same in
 both. So both checkpoints are the attempt of iteration $k + 1$, or both are
-the start of the items after $\rho$. The only difference is the
+the end of $\rho$. There $k$ and the minimum of the `#repeat`, the same in both,
+decide whether $\rho$ fails or the items after it start. If it fails, both
+recovery passes fail at once, by placement (T), and both parses end with $E_s$
+(D1). The only difference is the
 list of $\rho$, which holds no element in $\mathcal{S}$ and which no later step
 reads. Every part of the checkpoint of (D6) is part of that state, or is set
 by (D6) itself. So the two checkpoints are equal, apart from the list.
