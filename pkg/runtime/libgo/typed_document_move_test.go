@@ -3,6 +3,7 @@ package libgo
 import (
 	"runtime/debug"
 	"testing"
+	"unsafe"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -152,5 +153,41 @@ func TestTypedMoveNestedSharedLists(t *testing.T) {
 	}
 	if c, ok := got.(*TMatch); !ok || c.start != 1+shift || leaf.start != 1 {
 		t.Fatalf("the element is %v, want the moved copy of the string node", got)
+	}
+}
+
+// TestTypedMoveStackCountsAtItsPeak checks that the memory count holds the lists that a move has yet to
+// fill as a working stack: at the most that they have been at once in the parse, after the move ended and
+// after a smaller one, and nothing for the room that the stack has.
+func TestTypedMoveStackCountsAtItsPeak(t *testing.T) {
+	const width, shift = 40, 5
+	p := &TParser{Parser: &Parser{g: &grammar{}}}
+	list := func(n int) *TSeq {
+		kids := make([]any, n)
+		for i := range kids {
+			kids[i] = p.NewNode("list", 1, 2, nil)
+		}
+		return p.NewNode("list", 1, 2, kids)
+	}
+	moved := func(v *TSeq) uint64 {
+		p.tmove(v, shift)
+		if len(p.move.rest) != 0 {
+			t.Fatalf("%d lists are left to fill", len(p.move.rest))
+		}
+		moves := p.tpeaks.moves
+		p.tpeaks.moves = 0
+		without := p.heldBytes()
+		p.tpeaks.moves = moves
+		return p.heldBytes() - without
+	}
+	wide, narrow := list(width), list(1)
+	// The list itself is filled before its elements are reached, so the stack holds the elements.
+	want := uint64(width) * uint64(unsafe.Sizeof(tseqMove{}))
+	if got := moved(wide); got != want {
+		t.Fatalf("after the move the stack holds %d bytes, want %d", got, want)
+	}
+	p.move.rest = make([]tseqMove, 0, 4*width)
+	if got := moved(narrow); got != want {
+		t.Fatalf("after a smaller move the stack holds %d bytes, want the peak, %d", got, want)
 	}
 }

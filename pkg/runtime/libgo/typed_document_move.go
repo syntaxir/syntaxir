@@ -89,7 +89,7 @@ func (m *TMove) finish() {
 		i := len(m.rest) - 1
 		s := m.rest[i]
 		m.rest[i] = tseqMove{}
-		m.rest = m.rest[:i]
+		m.rest = cutStack(&m.p.tpeaks.moves, m.rest, i)
 		m.fill(s)
 	}
 }

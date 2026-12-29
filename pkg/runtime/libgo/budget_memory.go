@@ -177,6 +177,8 @@ func (p *TParser) heldBytes() uint64 {
 	n += (notePeak(&t.kids, p.KidStack) + notePeak(&t.saved, p.Saved)) * anyBytes
 	n += notePeak(&t.created, p.Created) * uint64(unsafe.Sizeof(TVal(nil)))
 	n += notePeak(&t.trail, p.Trail) * uint64(unsafe.Sizeof(tundo{}))
+	// The lists that a move has yet to fill (TMove.finish).
+	n += notePeak(&t.moves, p.move.rest) * uint64(unsafe.Sizeof(tseqMove{}))
 	return n
 }
 
