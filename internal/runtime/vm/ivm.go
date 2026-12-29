@@ -190,7 +190,15 @@ func (mc *ivmMachine) callChild(r *state.Rule, min int) iframe {
 // and returns the frame that runs its body.
 func (mc *ivmMachine) plainCallFrame(r *state.Rule, min int) iframe {
 	p := mc.p
-	if f := mc.ruleFlow(r); f != nil {
+	if mc.streams[r.ID] != nil {
+		// Which body the call runs depends on its depth (state.Parser.TopBody), which begin counts.
+		var c plainCall
+		c.begin(p, r)
+		ff := mc.flowFrame(r, mc.ruleFlow(r))
+		ff.call, ff.plain = true, c
+		return ff
+	}
+	if f := mc.flows[r.ID]; f != nil {
 		ff := mc.flowFrame(r, f)
 		ff.call = true
 		ff.plain.begin(p, r)
