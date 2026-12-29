@@ -23,13 +23,16 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
+// readerGrammar is a grammar of reader runs, whose parser parses streams if stream is set.
+type readerGrammar struct {
+	src    string
+	stream bool
+}
+
 // readerLimitGrammars are the grammars of the runs: texts and positions of characters of every
 // width; records whose first costs more than the default budget of its input up to its end; a
 // character after "a"; a stream of characters; and a literal whose last character a read cuts.
-var readerLimitGrammars = []struct {
-	src    string
-	stream bool
-}{
+var readerLimitGrammars = []readerGrammar{
 	{src: codegentest.ReaderTextCase().Src},
 	{src: `rule main = ^^ header items:record* $$
 rule header = "#records\n"
@@ -84,7 +87,7 @@ func checkGeneratedReaderRuns(t *testing.T, goBin string, progs []*engine.Progra
 	for k, v := range runs {
 		want[k] = engineReaderRun(progs[v.Grammar], v)
 	}
-	got := generatedReaderRuns(t, goBin, runs)
+	got := generatedReaderRuns(t, goBin, readerLimitGrammars, common.GenOptions{}, runs)
 	if len(got) != len(runs) {
 		t.Fatalf("got %d results, want %d:\n%s", len(got), len(runs), strings.Join(got, "\n"))
 	}
@@ -286,9 +289,9 @@ func engineReaderRun(prog *engine.Program, v readerRun) string {
 	return renderRun(v, err, units, elements)
 }
 
-// generatedReaderRuns generates the parsers of the grammars, runs the runs with their reader entry
-// points and returns a line of result for each run.
-func generatedReaderRuns(t *testing.T, goBin string, runs []readerRun) []string {
+// generatedReaderRuns generates the parsers of the grammars with the options opts, whose start rule is
+// main, runs the runs with their reader entry points and returns a line of result for each run.
+func generatedReaderRuns(t *testing.T, goBin string, grammars []readerGrammar, opts common.GenOptions, runs []readerRun) []string {
 	dir := t.TempDir()
 	write := func(name, content string) {
 		path := filepath.Join(dir, name)
@@ -299,14 +302,16 @@ func generatedReaderRuns(t *testing.T, goBin string, runs []readerRun) []string 
 	}
 	write("go.mod", codegentest.GoMod("codegentest"))
 	var imports, parsers strings.Builder
-	for i, g := range readerLimitGrammars {
+	for i, g := range grammars {
 		ast, err := parseTest(g.src)
 		if err != nil {
 			t.Fatal(err)
 		}
-		codegentest.GeneratePackage(t, dir, fmt.Sprintf("g%d", i), ast, common.GenOptions{Start: "main", Stream: g.stream})
+		o := opts
+		o.Start, o.Stream = "main", g.stream
+		codegentest.GeneratePackage(t, dir, fmt.Sprintf("g%d", i), ast, o)
 		fmt.Fprintf(&imports, "\tg%d \"codegentest/g%d\"\n", i, i)
-		stream := `return nil, 0, errors.New("no stream")`
+		stream := `return nil, 0, fmt.Errorf("no stream")`
 		if g.stream {
 			stream = fmt.Sprintf(`n := 0
 			err := g%d.ParseStream(r, func(g%[1]d.Node) error { n++; return nil }, opts...)
@@ -328,7 +333,6 @@ func generatedReaderRuns(t *testing.T, goBin string, runs []readerRun) []string 
 import (
 	"context"
 	"encoding/gob"
-	"errors"
 	"fmt"
 	"io"
 	"os"

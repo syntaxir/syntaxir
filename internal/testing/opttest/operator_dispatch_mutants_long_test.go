@@ -22,6 +22,11 @@ import (
 // The reads of the Go and TypeScript libraries have their mutants in the conformance cases of the
 // Exec IR (conform.OprBrokenOps), which bind the libraries.
 //
+// The mutants that read the row at the start of the longest match, as no result of a parse whose input
+// is there shows, must fail the tests of where a parse demands its input: in the compositions, from
+// which the functions printed per rule and the TypeScript parsers are printed when they are
+// generated, and in the two printed forms of the engine.
+//
 // A row that leaves out a line without first terminals must fail the test of the table itself: every
 // reader runs an operator without expectations to record and does not look for it in the row, so no
 // parse shows the mutant.
@@ -34,13 +39,24 @@ import (
 func TestOperatorDispatchMutantsFail(t *testing.T) {
 	const all = "^(TestNewOpTable|TestOperatorDispatchEngines|TestOperatorDispatchUnits|TestOperatorDispatchTSUnits)$"
 	everywhere := []string{"syntaxir.dev/sxir/internal/testing/opttest", "syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}
+	const demand = "^(TestOperatorDispatchDemand|TestOperatorDispatchDemandGo|TestOperatorDispatchDemandTS)$"
+	generated := []string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}
 	engines := []string{"syntaxir.dev/sxir/internal/testing/opttest"}
 	table := []string{"syntaxir.dev/sxir/internal/ir/core"}
-	mutants := []struct {
+	type mutant struct {
 		name  string
 		pkgs  []string
 		edits []mutanttest.Edit
-	}{
+	}
+	// The tests of demand run on the mutants of demand alone, and the others on the rest.
+	demands := []mutant{
+		{"the generated parsers read the row before the operators", generated, []mutanttest.Edit{
+			{File: "internal/ir/code/exec/compose/operators.go", Old: "\t\t\tfirst := slices.IndexFunc(ops, func(op StaticOperator) bool { return op.Passed })\n", New: "\t\t\tfirst := slices.IndexFunc(ops, func(op StaticOperator) bool { return op.Passed })\n\t\t\tif first >= 0 {\n\t\t\t\tb.Set(\"row\", C(\"opr.row\", t))\n\t\t\t}\n"},
+			{File: "internal/ir/code/exec/compose/operators.go", Old: "\t\t\t\tb.Var(\"read\", TBool)\n", New: "\t\t\t\tb.Var(\"read\", TBool)\n\t\t\t\tb.Set(\"row\", C(\"opr.row\", t))\n"}}},
+		{"the closure engine and the recursive VM read the row before the operators", engines, []mutanttest.Edit{{File: "internal/runtime/state/operators_exec.go", Old: "\tif t != nil {\n", New: "\tif t != nil {\n\t\trow = p.OperatorsRuleRow(t)\n"}}},
+		{"the iterative VM reads the row before the operators", engines, []mutanttest.Edit{{File: "internal/runtime/state/operators_exec.go", Old: "\tst.T = t\n", New: "\tst.T = t\n\tif t != nil {\n\t\tp.OperatorsRuleRow(t)\n\t}\n"}}},
+	}
+	mutants := []mutant{
 		{"the rows leave out a line without first terminals", table, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "if !ok || slices.ContainsFunc(firsts, func(f *First) bool { return f.begins(c) }) {", New: "if slices.ContainsFunc(firsts, func(f *First) bool { return f.begins(c) }) {"}}},
 		{"a choice with an alternative without first terminals is passed over", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "\t\t\tif !ok {\n\t\t\t\treturn nil, false\n\t\t\t}\n", New: "\t\t\tif !ok {\n\t\t\t\tcontinue\n\t\t\t}\n"}}},
 		{"the table decides at a character that is not ASCII", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "\tcase c == OpRowOther:\n\t\treturn true\n", New: "\tcase c == OpRowOther:\n\t\treturn false\n"}}},
@@ -65,7 +81,11 @@ func TestOperatorDispatchMutantsFail(t *testing.T) {
 	}
 	var entries []entry
 	var batch []mutanttest.Mutant
-	for _, m := range mutants {
+	for i, m := range append(demands, mutants...) {
+		run := all
+		if i < len(demands) {
+			run = demand
+		}
 		e := entry{name: m.name, pkgs: m.pkgs, index: len(batch)}
 		replace := map[string]string{}
 		for _, ed := range m.edits {
@@ -86,7 +106,7 @@ func TestOperatorDispatchMutantsFail(t *testing.T) {
 			replace[abs] = text
 		}
 		if e.broken == "" {
-			batch = append(batch, mutanttest.Mutant{Replace: replace, Pkgs: m.pkgs, Run: all})
+			batch = append(batch, mutanttest.Mutant{Replace: replace, Pkgs: m.pkgs, Run: run})
 		}
 		entries = append(entries, e)
 	}

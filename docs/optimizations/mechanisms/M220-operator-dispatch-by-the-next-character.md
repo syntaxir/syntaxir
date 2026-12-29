@@ -70,7 +70,10 @@ operator. The differential tests compare, with the setting on and off, the resul
 units of every backend, the examined input of every call of a traced parse and the reuse of a
 Document after an edit at every position, on grammars at the edges of a table: characters that are
 not ASCII, bytes that are no character, the end of the input, lists of 64 and of 65 operators and
-lines that begin with choices, classes, case-insensitive literals, calls and predicates.
+lines that begin with choices, classes, case-insensitive literals, calls and predicates. They also
+compare where a parse demands its input: with a reader that fails after each prefix of an input, and
+a stream that waits there, at every compute limit, on lists whose operators call rules before,
+between and after those that a table leaves out.
 
 ## Evidence and Implementation
 

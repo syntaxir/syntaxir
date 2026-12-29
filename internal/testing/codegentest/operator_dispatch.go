@@ -5,6 +5,96 @@ import (
 	"strings"
 )
 
+// OperatorDispatchDemandCases are grammars of Operators Rules, each under a #stream repetition of the
+// start rule main, for the tests of where a parse with the dispatch tables demands its input: a reader
+// error, an Input limit or the wait of a stream for more input must come after the units and the calls
+// that come before it without the tables. The edges are operators that call a rule, or begin with a
+// lookahead, before, between and after operators that a table can leave out, among the infix and
+// postfix operators and among the prefix operators, with trivia and without it, and a list whose
+// first operator begins with a terminal.
+func OperatorDispatchDemandCases() []Case {
+	return []Case{
+		{Name: "a call first", Src: `rule main = (e:expr ";")* #stream $$
+rule expr = #operators {
+    operand [0-9]
+    level { infix left plus }
+    level { infix left "-" }
+}
+rule plus = "+"
+`, Inputs: []string{"1", "1+2-3;", "1-2;3;", "1é2;", "1\xff;"}},
+		{Name: "calls around terminals", Src: `rule main = (e:expr ";")* #stream $$
+rule expr = #operators {
+    operand [0-9]
+    level { infix left plus / minus }
+    level { infix left times }
+    level { infix left "/" / [%&] }
+    level { infix right power }
+    level { postfix "!" }
+    level { postfix &"?" "?" }
+}
+rule plus = sign
+rule sign = "+"
+rule minus = "-"
+rule times = "*"
+rule power = "^"
+`, Inputs: []string{"1", "1+2/3;", "1^2!;", "1?%2;", "1;2*3;"}},
+		{Name: "prefix operators", Src: `rule main = (e:expr ";")* #stream $$
+rule expr = #operators {
+    operand [0-9]
+    level { prefix bang }
+    level { prefix "-" / "~" }
+    level { prefix tilde }
+    level { infix left "+" }
+}
+rule bang = "!"
+rule tilde = "@"
+`, Inputs: []string{"", "1;", "!-1;", "-@~1+!2;", "é;"}},
+		{Name: "trivia", Src: `rule main = (e:expr ws ";")* #stream $$
+rule expr = #operators {
+    skip ws
+    operand [0-9]
+    level { prefix bang }
+    level { prefix "-" }
+    level { infix left plus }
+    level { infix left "*" }
+}
+rule bang = "!"
+rule plus = "+"
+rule ws = " "*
+`, Inputs: []string{"1", "1 + 2;", " - 1*2 ;", "1  ;"}},
+		{Name: "a terminal first", Src: `rule main = (e:expr ";")* #stream $$
+rule expr = #operators {
+    operand [0-9]
+    level { infix left "-" }
+    level { infix left plus }
+}
+rule plus = "+"
+`, Inputs: []string{"1", "1-2+3;", "1;"}},
+	}
+}
+
+// OperatorDispatchLiteralDemandCases are the grammars of OperatorDispatchDemandCases whose operators begin with
+// literals of several units. A parse demands a literal unit by unit and stops at its first difference, so the
+// tables change no demand, except in a resumable TypeScript parser: its stream waits for the length of a whole
+// literal before it matches it, and for one unit where a table passes over the operator, so with the tables it can
+// go on after an earlier feed (design record 087, Mechanism C). The operator that is one literal reaches that; the
+// literals of a choice wait only where the character that the choice reads first can begin them.
+func OperatorDispatchLiteralDemandCases() []Case {
+	return []Case{
+		{Name: "literals of several units", Src: `rule main = (e:expr ";")* #stream $$
+rule expr = #operators {
+    operand [0-9]
+    level { infix left plus }
+    level { infix left "<=" / "and" #ignorecase }
+    level { infix left "-" }
+    level { infix right "**" }
+    level { prefix "not" / "~" }
+}
+rule plus = "+"
+`, Inputs: []string{"1", "1;2;", "1-2;3;", "1<=2-3;", "1**2;", "1*2;", "1aNd2;~3;", "not1;", "1<2;", "1+2;no;", "1é2;", "1;2\xff;"}},
+	}
+}
+
 // OperatorDispatchCases are grammars of Operators Rules for the differential tests of the dispatch
 // tables of design record 087 (the setting operator-dispatch) and the inputs at the edges of a table.
 // A parse must make the same values, errors, units and examined input with the tables and without
