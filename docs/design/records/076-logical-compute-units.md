@@ -507,7 +507,10 @@ The parts of the earlier plan that have not landed are re-judged under the event
 - **Comparison of strings in a binding.** The earlier ruling charged one unit plus the bytes compared up to the first
   difference. Under the event table, a comparison charges the length of the shorter operand. That number is known
   from the lengths in constant time, needs no comparison loop that reports where the strings differ, and bounds the
-  work. It overcharges strings that differ early, which no attack exploits.
+  work. It overcharges strings that differ early, which no attack exploits. (Amended 2026-12-29: that is the charge of
+  a comparison in the expression of a binding. The comparison that the binding itself makes with the value that the
+  variable holds charges the length of the new value, whatever the variable holds, so the units of a binding follow
+  from the value it binds alone.)
 - **Units that have landed but are not events.** These are the unit of a body evaluation, the unit of an iteration
   and the units of operators. Each is a constant of the grammar for each counted event. They are removed when the
   backends switch, behind the conformance suites. Removing them changes no decision rule.
