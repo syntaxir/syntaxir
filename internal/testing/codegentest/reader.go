@@ -199,3 +199,16 @@ const readerCheckSource = `	func(s string, bytes bool) {
 		}
 	},
 `
+
+// ReaderEndCases returns the cases of the parses that their input ends, by an error of the reader or by
+// the Input limit, whose compute limit decides first: streams that demand their input in calls of
+// rules, literals, sequences of classes, scans, lookaheads and characters of several bytes. The last
+// matches parts without values, whose classes the typed parsers match in one call. Every input is a
+// sentence. No alternative of a choice calls a rule or skips trivia before its first terminal.
+func ReaderEndCases() []Case {
+	return []Case{
+		{Name: "calls", Src: "rule main = items:item* #stream $$\nrule item = one two\nrule one = \"a\"\nrule two = \"b\"\n", Inputs: []string{"ababab"}},
+		{Name: "scans and literals", Src: "rule main = items:item* #stream $$\nrule item = [a-z]+ \";\" / [0-9] [0-9] [a-z] \"é\" / &\"=\" \"==\"\n", Inputs: []string{"abc;12xé=="}},
+		{Name: "classes without values", Src: "rule main = items:item* #stream $$\nrule item = -([xyz] [0-9] [0-9] [a-z] \";\") / &([0-9] [0-9]) [0-9]+ / .\n", Inputs: []string{"x12a;12ab3é"}},
+	}
+}
