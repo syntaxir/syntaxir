@@ -48,7 +48,7 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 		}
 		out := make([]any, s.Len())
 		for i := s.Len() - 1; i >= 0; i-- {
-			out[i] = p.ActionViewAt(s, i, false)
+			out[i] = p.ActionViewAt(&s, i, false)
 		}
 		return out
 	}
@@ -94,7 +94,7 @@ func TestTypedReadsMaterializeNothing(t *testing.T) {
 	if f != nil {
 		t.Fatalf("ActionItemsView: %v", f)
 	}
-	want("map in place", c.NewListView(view).(*TSeq).Kids)
+	want("map in place", c.NewListView(&view).(*TSeq).Kids)
 	if count != 0 {
 		t.Fatalf("the readers copied %d children, want 0", count)
 	}
@@ -178,7 +178,7 @@ func TestItemsReadChunkedInPlace(t *testing.T) {
 		{"forward", func() int {
 			k := 0
 			for i := range items.Len() {
-				if p.viewElem(items, i) == elems[i] {
+				if p.viewElem(&items, i) == elems[i] {
 					k++
 				}
 			}
@@ -187,7 +187,7 @@ func TestItemsReadChunkedInPlace(t *testing.T) {
 		{"backward", func() int {
 			k := 0
 			for i := items.Len() - 1; i >= 0; i-- {
-				if p.viewElem(items, i) == elems[i] {
+				if p.viewElem(&items, i) == elems[i] {
 					k++
 				}
 			}

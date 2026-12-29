@@ -250,7 +250,7 @@ func engineTarget() *print.Target {
 		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
 		action.Seq: "[]*valueimpl.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
-		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node",
+		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node", action.Reader: "elemReader",
 		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
 	}
 	names := map[string]string{"engineCall": "Call", "engineCallDoc": "callDoc", "firstCall": "FirstCall", "callBegin": "CallBegin", "callEnd": "CallEnd", "grow": "grow",

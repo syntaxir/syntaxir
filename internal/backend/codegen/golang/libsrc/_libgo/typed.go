@@ -501,7 +501,7 @@ func TPubMissing(v any) *TMissingValue {
 type budgetControlSetter interface{ SetBudgetControl(*BudgetControl) }
 
 // TVal is a node value of the typed library: a value of a struct type, *TMatch,
-// *TError, *TMissing or *TSeq.
+// *TError, *TMissing, *TSeq or *TRun.
 //
 // TVal is for generated parsers; not a stable API.
 type TVal interface {
@@ -1983,6 +1983,8 @@ func tnamed(n TVal) bool {
 		return x.Nt != 0
 	case *TSeq:
 		return x.nt != 0
+	case *TRun:
+		return x.nt != 0
 	}
 	return false
 }
@@ -2005,6 +2007,8 @@ func tnodeHasBase(n TVal) bool {
 	case *TMatch, *TMatchV:
 		return true
 	case *TSeq:
+		return x.Typ == "tuple" || x.Typ == "list"
+	case *TRun:
 		return x.Typ == "tuple" || x.Typ == "list"
 	}
 	return false
@@ -2126,21 +2130,17 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 		return v
 	}
 	t, isNode := n.(*TSeq)
-	if r, ok := n.(*TRun); ok && !wrap {
-		p.attachFields(&r.TSeq, names, vals)
-		return r
-	}
+	var out any = t
 	if wrap || !isNode {
-		kids := p.NewVals(1)
-		kids[0] = v
-		t = p.NewNode("tuple", start, end, kids)
+		if r, shared := n.(*TRun); shared && !wrap {
+			t, out = &r.TSeq, r
+		} else {
+			kids := p.NewVals(1)
+			kids[0] = v
+			t = p.NewNode("tuple", start, end, kids)
+			out = t
+		}
 	}
-	p.attachFields(t, names, vals)
-	return t
-}
-
-// attachFields sets the non-nil captures vals (named names) as fields of t.
-func (p *TParser) attachFields(t *TSeq, names []string, vals []any) {
 	if t.fields == nil {
 		t.fields = p.tfields(len(names))
 	}
@@ -2149,6 +2149,7 @@ func (p *TParser) attachFields(t *TSeq, names []string, vals []any) {
 			t.set(name, vals[i])
 		}
 	}
+	return out
 }
 
 // --- Shapes of values (see lib.go) ---
@@ -2156,13 +2157,13 @@ func (p *TParser) attachFields(t *TSeq, names []string, vals []any) {
 // shapeTuple returns the tuple node of the result v of a match of [start, p.Pos).
 func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	if s.Elems {
-		if n, _ := v.(*TSeq); s.Shared && n != nil {
+		if !s.Shared {
+			return v
+		}
+		if n, _ := v.(*TSeq); n != nil {
 			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids)
 		}
-		if r, _ := v.(*TRun); s.Shared && r != nil {
-			return p.newRun(TSeq{Span: r.Span, Typ: "tuple", fresh: true}, r.list)
-		}
-		return v
+		return p.shapeSharedTuple(v)
 	}
 	var kids []any
 	if s.K == 1 {
@@ -2172,22 +2173,37 @@ func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	return p.NewNode("tuple", start, p.Pos, kids)
 }
 
-// tone returns the one element of the result v.
+// shapeSharedTuple is shapeTuple for a result whose elements are in no slice of its own: a list that records share
+// gives a tuple that shares it, and any other v is returned. It stands apart so that shapeTuple keeps the frame of the
+// ordinary case.
+func (p *TParser) shapeSharedTuple(v any) any {
+	if r, _ := v.(*TRun); r != nil {
+		return p.newRun(TSeq{Span: r.Span, Typ: "tuple", fresh: true}, r.list)
+	}
+	return v
+}
+
+// tone returns the one element of the result v. Most results are that element: tone is small enough to be inlined for
+// them, and toneElem takes the element out of the others.
 func tone(s Shaper, v any) any {
-	if s.Elems {
-		n, _ := v.(*TSeq)
-		if n == nil {
-			if r, _ := v.(*TRun); r != nil {
-				return r.at(0) // (a list that records share is never empty)
-			}
-			return nil
-		}
+	if !s.Elems {
+		return v
+	}
+	return toneElem(v)
+}
+
+// toneElem returns the first element of the sequence v, nil if it has none.
+func toneElem(v any) any {
+	if n, _ := v.(*TSeq); n != nil {
 		if len(n.Kids) == 0 {
 			return nil
 		}
 		return n.Kids[0]
 	}
-	return v
+	if r, _ := v.(*TRun); r != nil {
+		return r.at(0) // (a list that records share is never empty)
+	}
+	return nil
 }
 
 // ShapeSingle returns the value of the result v where the expression takes one element; ok is

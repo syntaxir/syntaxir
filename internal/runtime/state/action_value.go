@@ -156,8 +156,23 @@ func nodeCount(n *valueimpl.Node) int { return D(valueimpl.Target(n)).Len() }
 // seq.elem, before a box is opened.
 func (p *Parser) valElem(x any, i int) *valueimpl.Node { return p.nodeItem(x.(*valueimpl.Node), i) }
 
-// nodeItem returns the element i of n, a list or a tuple, at its distance: the operation node.item, before a box is
-// opened. It takes time proportional to the height of a chunked list.
+// elemReader reads the elements of a list or a tuple one at a time: what node.reader returns.
+type elemReader = valueimpl.ElemReader[valueimpl.Node]
+
+// readerOf is the operation node.reader: a reader of the elements of n, a list or a tuple, at its distance.
+func readerOf(n *valueimpl.Node) elemReader {
+	t, d := valueimpl.Follow(n, 0)
+	return D(t).ReaderAt(d)
+}
+
+// readElem returns the element i that r reads, at its distance: the operation reader.elem, and reader.at before a box is
+// opened.
+func (p *Parser) readElem(r *elemReader, i int) *valueimpl.Node {
+	e, d := r.At(i)
+	return p.shift(e, d)
+}
+
+// nodeItem returns the element i of n, a list or a tuple, at its distance, for a reader of one element. It takes time proportional to the height of a chunked list.
 func (p *Parser) nodeItem(n *valueimpl.Node, i int) *valueimpl.Node {
 	t, d := valueimpl.Follow(n, 0)
 	e, dist := D(t).Elem(i)

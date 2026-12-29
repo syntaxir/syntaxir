@@ -229,10 +229,11 @@ it makes above mark (action.kids) is checked before the elements are copied (lis
 	pushShared := m.AddFunc("pushShared", []Param{act, P("mark", TInt), P("n", THandle(action.Obj))}, []Type{failT}, nil, func(b *Builder) {
 		b.Let("count", C("node.size", L("n")))
 		b.Do("list.check", L("mark"), L("count"))
+		b.Let("r", C("node.reader", L("n")))
 		b.Var("j", TInt)
 		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
 			b.Do("seq.step")
-			b.Do("act.push", L("c"), C("node.elemAt", L("n"), L("j")))
+			b.Do("act.push", L("c"), C("reader.elem", L("r"), L("j")))
 		})
 		b.Return(ok)
 	})
@@ -399,10 +400,11 @@ returns the build range before, which act.setSpan restores after the body.`
 	// them (node.flat): a check ends at the first element that is of another type, and many checks may read one shared list.
 	shared := func(name string, elem func() Expr) {
 		f := m.AddFunc(name, []Param{P("t", ftype), P("n", THandle(action.Obj)), P("count", TInt)}, []Type{TBool}, nil, func(b *Builder) {
+			b.Let("r", C("node.reader", n))
 			b.Var("j", TInt)
 			b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
 				b.Do("seq.step")
-				b.If(Not(C("conforms", elem(), C("node.item", n, L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
+				b.If(Not(C("conforms", elem(), C("reader.at", L("r"), L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
 			})
 			b.Return(BoolC(true))
 		})

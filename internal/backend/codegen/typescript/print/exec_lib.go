@@ -741,7 +741,7 @@ var tsTarget = &Target{
 			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
 			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "Items",
-			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null",
+			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null", action.Reader: "Items",
 			action.NodeType: "string", action.FType: "FieldType",
 		}[name]
 	},
@@ -858,10 +858,12 @@ var tsTarget = &Target{
 			return "(" + a[0] + ".type === " + a[1] + ".name)"
 		case "node.isMissing":
 			return "(" + a[0] + `.type === "missing")`
-		case "node.item":
-			return "unboxValue(itemAt(nodeItems(" + a[0] + "), " + a[1] + "))"
-		case "node.elemAt":
-			return "itemAt(nodeItems(" + a[0] + "), " + a[1] + ")"
+		case "node.reader":
+			return "nodeItems(" + a[0] + ")"
+		case "reader.at":
+			return "unboxValue(itemAt(" + a[0] + ", " + a[1] + "))"
+		case "reader.elem":
+			return "itemAt(" + a[0] + ", " + a[1] + ")"
 		case "node.children":
 			return "nodeItems(" + a[0] + ")"
 		case "seq.step":

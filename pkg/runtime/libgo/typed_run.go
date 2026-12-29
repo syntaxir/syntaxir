@@ -114,6 +114,14 @@ func tvalElem(x any, i int) any {
 	return x.(TVal).TKids()[i]
 }
 
+// treaderOf is the operation node.reader in the typed library: a reader of the elements of n, a list or a tuple.
+func treaderOf(n TVal) TActionView {
+	if r, ok := n.(*TRun); ok {
+		return TActionView{list: r, f: r.list.Finger()}
+	}
+	return TActionView{flat: n.TKids()}
+}
+
 // placedHook, if set, is told each time a walk's values are placed as a typed list (valPlace). It is a test hook
 // like kidsMaterialized (the fixtures read it through X_placedHook): it is nil in production.
 var placedHook func()

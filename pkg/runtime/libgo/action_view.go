@@ -8,25 +8,27 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // one shared list. The loops of any other grammar take the elements as a slice (ActionItems).
 
 // ActionView is the elements of a list or a tuple that a loop visits: its slice, or the list that is
-// read in place because gathering its elements would copy them.
+// read in place because gathering its elements would copy them. A loop makes a view of its own, which keeps the place of the
+// last read, so that the loop takes amortized constant time for each element.
 //
 // ActionView is for generated parsers; not a stable API.
 type ActionView struct {
 	flat []*valueimpl.Node
 	list *valueimpl.Node
+	r    elemReader // of list
 }
 
 // Len returns the number of elements.
-func (v ActionView) Len() int {
+func (v *ActionView) Len() int {
 	if v.list != nil {
-		return nodeCount(v.list)
+		return v.r.Len()
 	}
 	return len(v.flat)
 }
 
-func (p *Parser) viewElem(v ActionView, i int) *valueimpl.Node {
+func (p *Parser) viewElem(v *ActionView, i int) *valueimpl.Node {
 	if v.list != nil {
-		return p.nodeItem(v.list, i)
+		return p.readElem(&v.r, i)
 	}
 	return v.flat[i]
 }
@@ -39,7 +41,7 @@ func (p *Parser) ActionItemsView(fn string, x any) (ActionView, any) {
 		return ActionView{flat: items}, nil
 	}
 	if n, ok := x.(*valueimpl.Node); ok {
-		return ActionView{list: n}, nil
+		return ActionView{list: n, r: readerOf(n)}, nil
 	}
 	items, f := p.ActionItems(fn, x)
 	return ActionView{flat: items}, f
@@ -48,7 +50,7 @@ func (p *Parser) ActionItemsView(fn string, x any) (ActionView, any) {
 // ActionViewAt is ActionItemAt of a view.
 //
 // ActionViewAt is for generated parsers; not a stable API.
-func (p *Parser) ActionViewAt(v ActionView, i int, right bool) any {
+func (p *Parser) ActionViewAt(v *ActionView, i int, right bool) any {
 	if right {
 		i = v.Len() - 1 - i
 	}
@@ -58,33 +60,31 @@ func (p *Parser) ActionViewAt(v ActionView, i int, right bool) any {
 // ActionEnterView is ActionEnter for element i of a view.
 //
 // ActionEnterView is for generated parsers; not a stable API.
-func (p *Parser) ActionEnterView(c *ActCtx, v ActionView, i int) (int, int) {
+func (p *Parser) ActionEnterView(c *ActCtx, v *ActionView, i int) (int, int) {
 	return p.ActionEnter(c, []*valueimpl.Node{p.viewElem(v, i)}, 0)
 }
 
 // ActionKeepView pushes element i of a view, which filter keeps.
 //
 // ActionKeepView is for generated parsers; not a stable API.
-func (p *Parser) ActionKeepView(v ActionView, i int) {
+func (p *Parser) ActionKeepView(v *ActionView, i int) {
 	p.KidStack = append(p.KidStack, p.viewElem(v, i))
 }
 
 // NewListView is NewList for the elements of a view, which it takes from their places into the list that it makes.
 //
 // NewListView is for generated parsers; not a stable API.
-func (c *ActCtx) NewListView(v ActionView) *valueimpl.Node {
+func (c *ActCtx) NewListView(v *ActionView) *valueimpl.Node {
 	if v.list == nil {
 		return c.NewList(v.flat)
 	}
-	t, d := valueimpl.Follow(v.list, 0)
-	kids := c.P.Nodes(D(t).Len())
-	return c.listNode(D(t).AppendElemsAt(kids[:0], d, c.P.shift))
+	return c.listNode(v.r.AppendTo(c.P.Nodes(v.Len())[:0], c.P.shift))
 }
 
 // NewListViewLogical is NewListView that counts as NewListLogical does, before it takes an element.
 //
 // NewListViewLogical is for generated parsers; not a stable API.
-func (c *ActCtx) NewListViewLogical(v ActionView) *valueimpl.Node {
+func (c *ActCtx) NewListViewLogical(v *ActionView) *valueimpl.Node {
 	c.P.unitsSized(2 * v.Len())
 	return c.NewListView(v)
 }
@@ -95,19 +95,21 @@ func (c *ActCtx) NewListViewLogical(v ActionView) *valueimpl.Node {
 type TActionView struct {
 	flat []any
 	list *TRun
+	f    valueimpl.Finger[any] // on list
 }
 
 // Len returns the number of elements.
-func (v TActionView) Len() int {
+func (v *TActionView) Len() int {
 	if v.list != nil {
 		return v.list.list.Len()
 	}
 	return len(v.flat)
 }
 
-func (v TActionView) at(i int) any {
+func (v *TActionView) at(i int) any {
 	if v.list != nil {
-		return v.list.at(i)
+		x, _ := v.f.At(i)
+		return x
 	}
 	return v.flat[i]
 }
@@ -120,7 +122,7 @@ func (p *TParser) ActionItemsView(fn string, x any) (TActionView, any) {
 		return TActionView{flat: items}, nil
 	}
 	if r, ok := x.(*TRun); ok {
-		return TActionView{list: r}, nil
+		return TActionView{list: r, f: r.list.Finger()}, nil
 	}
 	items, f := p.ActionItems(fn, x)
 	return TActionView{flat: items}, f
@@ -129,7 +131,7 @@ func (p *TParser) ActionItemsView(fn string, x any) (TActionView, any) {
 // ActionViewAt is ActionItemAt of a view.
 //
 // ActionViewAt is for generated parsers; not a stable API.
-func (p *TParser) ActionViewAt(v TActionView, i int, right bool) any {
+func (p *TParser) ActionViewAt(v *TActionView, i int, right bool) any {
 	if right {
 		i = v.Len() - 1 - i
 	}
@@ -139,19 +141,19 @@ func (p *TParser) ActionViewAt(v TActionView, i int, right bool) any {
 // ActionEnterView is ActionEnter for element i of a view.
 //
 // ActionEnterView is for generated parsers; not a stable API.
-func (p *TParser) ActionEnterView(c *TActCtx, v TActionView, i int) (int, int) {
+func (p *TParser) ActionEnterView(c *TActCtx, v *TActionView, i int) (int, int) {
 	return p.ActionEnter(c, []any{v.at(i)}, 0)
 }
 
 // ActionKeepView pushes element i of a view, which filter keeps.
 //
 // ActionKeepView is for generated parsers; not a stable API.
-func (p *TParser) ActionKeepView(v TActionView, i int) { p.KidStack = append(p.KidStack, v.at(i)) }
+func (p *TParser) ActionKeepView(v *TActionView, i int) { p.KidStack = append(p.KidStack, v.at(i)) }
 
 // NewListView is NewList for the elements of a view, which it takes from their places into the list that it makes.
 //
 // NewListView is for generated parsers; not a stable API.
-func (c *TActCtx) NewListView(v TActionView) any {
+func (c *TActCtx) NewListView(v *TActionView) any {
 	if v.list == nil {
 		return c.NewList(v.flat)
 	}
@@ -161,7 +163,7 @@ func (c *TActCtx) NewListView(v TActionView) any {
 // NewListViewLogical is NewListView that counts as NewListLogical does, before it takes an element.
 //
 // NewListViewLogical is for generated parsers; not a stable API.
-func (c *TActCtx) NewListViewLogical(v TActionView) any {
+func (c *TActCtx) NewListViewLogical(v *TActionView) any {
 	c.P.unitsSized(2 * v.Len())
 	return c.NewListView(v)
 }

@@ -314,16 +314,21 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 			return "tkidsLen(" + a[0] + ")", true
 		}
 		return "nodeCount(" + a[0] + ")", true
-	case "node.item":
+	case "node.reader":
 		if typed {
-			return fmt.Sprintf("tvalElem(%s, %s)", a[0], a[1]), true
+			return "treaderOf(" + a[0] + ")", true
 		}
-		return fmt.Sprintf("UnboxNode(p.nodeItem(%s, %s))", a[0], a[1]), true
-	case "node.elemAt":
+		return "readerOf(" + a[0] + ")", true
+	case "reader.at":
 		if typed {
-			return fmt.Sprintf("tvalElem(%s, %s)", a[0], a[1]), true
+			return fmt.Sprintf("%s.at(%s)", a[0], a[1]), true
 		}
-		return fmt.Sprintf("p.nodeItem(%s, %s)", a[0], a[1]), true
+		return fmt.Sprintf("UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
+	case "reader.elem":
+		if typed {
+			return fmt.Sprintf("%s.at(%s)", a[0], a[1]), true
+		}
+		return fmt.Sprintf("p.readElem(&%s, %s)", a[0], a[1]), true
 	case "node.heldText":
 		if typed {
 			return a[0] + ".TText()", true
@@ -545,8 +550,8 @@ func engineValueOp(callee string, a []string) (string, bool) {
 		return fmt.Sprintf("nodes.UnboxNode(p.valElem(%s, %s))", a[0], a[1]), true
 	case "seq.at":
 		return fmt.Sprintf("nodes.UnboxNode(%s[%s])", a[0], a[1]), true
-	case "node.item":
-		return fmt.Sprintf("nodes.UnboxNode(p.nodeItem(%s, %s))", a[0], a[1]), true
+	case "reader.at":
+		return fmt.Sprintf("nodes.UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
 	case "node.isNode":
 		return "nodes.IsNode(" + a[0] + ")", true
 	case "node.start":

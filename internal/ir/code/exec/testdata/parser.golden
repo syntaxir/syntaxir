@@ -206,6 +206,10 @@ handle Str of value
 handle Elem of value
   // An element of a list or a tuple that an action expression makes, as a Seq holds it.
 
+handle Reader of value
+  // A reader of the elements of a list or a tuple one at a time, as node.reader returns it. It may keep the
+  // place of its last read, which no result shows.
+
 handle NodeType of value
   // A named node type, to which a conversion converts a value.
 
@@ -3630,13 +3634,30 @@ op node.flat(n Obj) (Seq, bool)
     // Returns what node.children returns for n and true if it can without copying the elements, and otherwise no
     // elements and false. It takes constant work.
 
-op node.item(n Obj, i int) Datum
+op node.reader(n Obj) Reader
   component value
   cost <= 0
   contract:
-    // Returns element i of n as seq.at returns it from node.children, without gathering the other elements.
+    // Returns a reader of the elements that node.children returns for n, without gathering them. Reading all of them in order, from
+    // either end, takes amortized constant work for each.
   requires:
-    // n is a list or a tuple, and 0 <= i < node.size(n).
+    // n is a list or a tuple.
+
+op reader.at(r Reader, i int) Datum
+  component value
+  cost <= 0
+  contract:
+    // Returns element i of the node n that r reads as seq.at returns it from node.children.
+  requires:
+    // 0 <= i < node.size(n).
+
+op reader.elem(r Reader, i int) Elem
+  component value
+  cost <= 0
+  contract:
+    // Returns element i of the node n that r reads as an element of a list or a tuple: as n holds it (a box stays a box).
+  requires:
+    // 0 <= i < node.size(n).
 
 op node.heldText(n Obj) (Str, bool)
   component value
@@ -3782,7 +3803,7 @@ op act.pushAll(c Act, items Seq)
     // Pushes the elements of items in order, as act.push pushes each. A target that bounds the work charges one
     // unit for each element it copies.
   requires:
-    // items came from seq.items.
+    // items came from seq.items or seq.flat.
 
 op action.kids() int
   component gathered

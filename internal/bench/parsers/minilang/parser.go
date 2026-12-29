@@ -1634,11 +1634,11 @@ func init() {
 	}
 	rules[1].Body = e3
 	rules[1].Action = func(c *rt.ActCtx) (any, any) {
-		ti1, tf1 := c.P.ActionItems("map", c.Cap(0))
+		ti1, tf1 := c.P.ActionItemsView("map", c.Cap(0))
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListLogical(ti1))
+		tv2 := any(c.NewListViewLogical(&ti1))
 		return tv2, nil
 	}
 	rules[2].Body = e6
@@ -7773,11 +7773,11 @@ func i1(p *rt.TParser) (any, bool) {
 	{
 		var tr30 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k1)
+			ti1, tf1 := c.P.ActionItemsView("map", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tr30 = tv2
 		}
 		v = tr30

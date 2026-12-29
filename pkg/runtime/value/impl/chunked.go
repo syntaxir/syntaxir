@@ -308,32 +308,33 @@ func (n *chunkNode[S]) eachBackward(i *int, d int32, yield func(int, Ref[S]) boo
 	return true
 }
 
+// fingerPath is the most nodes on a path of a list from the root to a leaf. A list holds at most 2^32-1 elements
+// (spec/runtime/parsing.md#limits), and one with h inner levels at least 2·chunkMin^h, so h is at most 7.
+const fingerPath = 8
+
 // Finger reads the elements of a list by index without materializing them. It keeps the path from
 // the root to the leaf of the element it read last, so a read of an element of that leaf takes
 // constant time, a read that goes up and down the path from there takes time proportional to the
 // nodes it passes, and any read takes O(height) nodes. A reader that takes the elements in order,
 // either way, therefore takes amortized constant time per element; a reader that takes one element
-// takes O(height). The zero value reads no elements.
+// takes O(height). The finger holds the path itself, so that making one allocates nothing. The zero
+// value reads no elements.
 type Finger[S comparable] struct {
 	c    *Chunked[S]
-	path []fingerStep[S] // the nodes from the root to the leaf of the last read
+	path [fingerPath]fingerStep[S] // path[:k] are the nodes from the root to the leaf of the last read
+	k    int
 	// Steps, if not nil, counts the nodes that the reads enter. It is for tests of the bounds.
 	Steps *int
 }
 
 type fingerStep[S comparable] struct {
 	n     *chunkNode[S]
-	start int   // the index of the first element below n
-	d     int32 // the distance of n
+	start uint32 // the index of the first element below n
+	d     int32  // the distance of n
 }
 
 // Finger returns a finger on c that has read nothing yet.
-func (c *Chunked[S]) Finger() Finger[S] {
-	if c.Len() == 0 {
-		return Finger[S]{}
-	}
-	return Finger[S]{c: c, path: make([]fingerStep[S], 0, c.height+1)}
-}
+func (c *Chunked[S]) Finger() Finger[S] { return Finger[S]{c: c} }
 
 // Len returns the number of elements of the list of f.
 func (f *Finger[S]) Len() int { return f.c.Len() }
@@ -341,34 +342,47 @@ func (f *Finger[S]) Len() int { return f.c.Len() }
 // At returns the element i and the distance of its path, as Elem does. It panics if i is out of the
 // range [0, Len()).
 func (f *Finger[S]) At(i int) (S, int32) {
+	if f.k > 0 {
+		s := &f.path[f.k-1]
+		if j := uint(i) - uint(s.start); j < uint(len(s.n.elems)) {
+			return s.n.elems[j], s.d
+		}
+	}
+	return f.seek(i)
+}
+
+// seek is At for an element outside the leaf of the last read.
+func (f *Finger[S]) seek(i int) (S, int32) {
 	if i < 0 || i >= f.c.Len() {
 		panic("valueimpl: chunked list index out of range")
 	}
 	// Go up to the lowest node of the path that holds i, or start at the root.
-	k := len(f.path)
-	for k > 0 && (i < f.path[k-1].start || i >= f.path[k-1].start+f.path[k-1].n.size) {
+	k := f.k
+	for k > 0 && (i < int(f.path[k-1].start) || i >= int(f.path[k-1].start)+f.path[k-1].n.size) {
 		k--
 	}
-	f.path = f.path[:k]
 	if k == 0 {
-		f.path = append(f.path, fingerStep[S]{n: f.c.root, d: f.c.dist})
+		f.path[0] = fingerStep[S]{n: f.c.root, d: f.c.dist}
+		k = 1
 		f.step()
 	}
-	s := f.path[len(f.path)-1]
+	s := f.path[k-1]
 	for s.n.kids != nil {
-		start := s.start
+		start := int(s.start)
 		for j, kid := range s.n.kids {
 			if i < start+kid.size {
-				s = fingerStep[S]{n: kid, start: start, d: s.d + s.n.kidDist(j)}
+				s = fingerStep[S]{n: kid, start: uint32(start), d: s.d + s.n.kidDist(j)}
 				break
 			}
 			start += kid.size
 			f.step()
 		}
-		f.path = append(f.path, s)
+		f.path[k] = s
+		k++
 		f.step()
 	}
-	return s.n.elems[i-s.start], s.d
+	f.k = k
+	return s.n.elems[i-int(s.start)], s.d
 }
 
 func (f *Finger[S]) step() {

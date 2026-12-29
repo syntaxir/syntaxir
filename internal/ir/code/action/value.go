@@ -306,6 +306,9 @@ const Act = "Act"
 // or nil in a target whose elements are nodes, and any value in a target whose elements are any values.
 const Elem = "Elem"
 
+// Reader is the handle type of a reader of the elements of a list or a tuple (node.reader).
+const Reader = "Reader"
+
 // NodeType is the handle type of a named node type, to which a conversion converts a value.
 const NodeType = "NodeType"
 
@@ -490,13 +493,18 @@ bounds the work charges for the box it makes.`,
 	pure(&code.Op{Name: "node.flat", Params: []code.Param{n}, Results: []code.Type{code.THandle(Seq), code.TBool},
 		Contract: `Returns what node.children returns for n and true if it can without copying the elements, and otherwise no
 elements and false. It takes constant work.`})
-	pure(&code.Op{Name: "node.item", Params: []code.Param{n, code.P("i", code.TInt)}, Results: []code.Type{datum},
-		Contract: `Returns element i of n as seq.at returns it from node.children, without gathering the other elements.`,
-		Requires: `n is a list or a tuple, and 0 <= i < node.size(n).`})
-	pure(&code.Op{Name: "node.elemAt", Params: []code.Param{n, code.P("i", code.TInt)}, Results: []code.Type{code.THandle(Elem)},
-		Contract: `Returns element i of n as an element of a list or a tuple: as n holds it (a box stays a box), without gathering
-the other elements.`,
-		Requires: `n is a list or a tuple, and 0 <= i < node.size(n).`})
+	reader := code.P("r", m.AddHandle(Reader, Val, `A reader of the elements of a list or a tuple one at a time, as node.reader returns it. It may keep the
+place of its last read, which no result shows.`))
+	pure(&code.Op{Name: "node.reader", Params: []code.Param{n}, Results: []code.Type{reader.Type},
+		Contract: `Returns a reader of the elements that node.children returns for n, without gathering them. Reading all of them in order, from
+either end, takes amortized constant work for each.`,
+		Requires: `n is a list or a tuple.`})
+	pure(&code.Op{Name: "reader.at", Params: []code.Param{reader, code.P("i", code.TInt)}, Results: []code.Type{datum},
+		Contract: `Returns element i of the node n that r reads as seq.at returns it from node.children.`,
+		Requires: `0 <= i < node.size(n).`})
+	pure(&code.Op{Name: "reader.elem", Params: []code.Param{reader, code.P("i", code.TInt)}, Results: []code.Type{code.THandle(Elem)},
+		Contract: `Returns element i of the node n that r reads as an element of a list or a tuple: as n holds it (a box stays a box).`,
+		Requires: `0 <= i < node.size(n).`})
 	pure(&code.Op{Name: "node.heldText", Params: []code.Param{n}, Results: []code.Type{code.THandle(Str), code.TBool},
 		Contract: `Returns the text that n holds and true if n is a string node or an error, and false otherwise. The
 text is meaningful only for a string node. In a stream, a parse that counts compute units counts one unit

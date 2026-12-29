@@ -61,6 +61,40 @@ func (d *Data[N]) Elem(i int) (*N, int32) {
 //go:noinline
 func (d *Data[N]) chunkedElem(i int) (*N, int32) { return d.Chunked().Elem(i) }
 
+// ElemReader reads the elements of a node by index, each at its distance, without materializing them: in
+// amortized constant time for each element when they are read in order, either way (Finger). Making one
+// allocates nothing.
+type ElemReader[N any] struct {
+	d    *Data[N]
+	dist int32
+	f    Finger[*N] // of a chunked list
+}
+
+// ReaderAt returns a reader of the elements of d, a node reached at the distance dist.
+func (d *Data[N]) ReaderAt(dist int32) ElemReader[N] {
+	if d.form() != formChunked {
+		return ElemReader[N]{d: d, dist: dist}
+	}
+	return ElemReader[N]{d: d, dist: dist, f: d.Chunked().Finger()}
+}
+
+// Len returns the number of elements.
+func (r *ElemReader[N]) Len() int { return r.d.Len() }
+
+// At returns the element i and its distance. It panics if i is out of the range [0, Len()).
+func (r *ElemReader[N]) At(i int) (*N, int32) {
+	if r.f.c == nil {
+		return r.d.flat()[i], r.dist
+	}
+	e, dist := r.f.At(i)
+	return e, r.dist + dist
+}
+
+// AppendTo appends every element to dst, as AppendElemsAt does.
+func (r *ElemReader[N]) AppendTo(dst []*N, shift Shifter[*N]) []*N {
+	return r.d.AppendElemsAt(dst, r.dist, shift)
+}
+
 // All returns the elements of d in order, with the index of each and the distance of its path: a chunked list in constant time
 // per element, where Elem takes time logarithmic in its length for each.
 func (d *Data[N]) All() iter.Seq2[int, Ref[*N]] {

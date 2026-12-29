@@ -1936,11 +1936,11 @@ func init() {
 	}
 	rules[1].Body = e4
 	rules[1].Action = func(c *rt.ActCtx) (any, any) {
-		ti1, tf1 := c.P.ActionItems("map", c.Cap(0))
+		ti1, tf1 := c.P.ActionItemsView("map", c.Cap(0))
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListLogical(ti1))
+		tv2 := any(c.NewListViewLogical(&ti1))
 		return tv2, nil
 	}
 	rules[3].Body = e8
@@ -2013,11 +2013,11 @@ func init() {
 	}
 	rules[16].Body = e38
 	rules[16].Action = func(c *rt.ActCtx) (any, any) {
-		ti1, tf1 := c.P.ActionItems("map", c.Cap(0))
+		ti1, tf1 := c.P.ActionItemsView("map", c.Cap(0))
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListLogical(ti1))
+		tv2 := any(c.NewListViewLogical(&ti1))
 		return tv2, nil
 	}
 	rules[19].Body = e43
@@ -2068,15 +2068,15 @@ func init() {
 	rules[32].Body = e68
 	rules[32].Action = func(c *rt.ActCtx) (any, any) {
 		tm1 := len(c.P.KidStack)
-		ti2, tf2 := c.P.ActionItems("map", c.Cap(0))
+		ti2, tf2 := c.P.ActionItemsView("map", c.Cap(0))
 		if tf2 != nil {
 			return nil, tf2
 		}
 		tj3 := 0
-		for ; tj3 < len(ti2); tj3++ {
+		for ; tj3 < ti2.Len(); tj3++ {
 			c.P.Units++
-			tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-			tp6 := c.P.ActionItemAt(ti2, tj3, false)
+			tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
+			tp6 := c.P.ActionViewAt(&ti2, tj3, false)
 			tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp6), "$n", "n")
 			if tf7 != nil {
 				return nil, tf7
@@ -2167,11 +2167,11 @@ func init() {
 	rules[38].Body = e79
 	rules[38].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
-		ti2, tf2 := c.P.ActionItems("map", c.Cap(1))
+		ti2, tf2 := c.P.ActionItemsView("map", c.Cap(1))
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tv3 := any(c.NewListLogical(ti2))
+		tv3 := any(c.NewListViewLogical(&ti2))
 		tn4 := c.ActionStruct(structKind163, 2)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Name", tf1)
@@ -2318,11 +2318,11 @@ func init() {
 	rules[55].Body = e117
 	rules[55].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
-		ti2, tf2 := c.P.ActionItems("map", c.Cap(1))
+		ti2, tf2 := c.P.ActionItemsView("map", c.Cap(1))
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tv3 := any(c.NewListLogical(ti2))
+		tv3 := any(c.NewListViewLogical(&ti2))
 		tm4 := len(c.P.KidStack)
 		tf5 := c.P.ActionPushItems(c, tm4, "concat", c.Cap(2))
 		if tf5 != nil {
@@ -12354,11 +12354,11 @@ func i1(p *rt.TParser) (any, bool) {
 	{
 		var tr40 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k1)
+			ti1, tf1 := c.P.ActionItemsView("map", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tr40 = tv2
 		}
 		v = tr40
@@ -13660,11 +13660,11 @@ func i16(p *rt.TParser) (any, bool) {
 	{
 		var tr49 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k1)
+			ti1, tf1 := c.P.ActionItemsView("map", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tr49 = tv2
 		}
 		v = tr49
@@ -14694,15 +14694,15 @@ L19:
 		var tr56 any
 		{
 			tm1 := len(c.P.KidStack)
-			ti2, tf2 := c.P.ActionItems("map", k1)
+			ti2, tf2 := c.P.ActionItemsView("map", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < len(ti2); tj3++ {
+			for ; tj3 < ti2.Len(); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
+				tbs5, tbe5 := c.P.ActionEnterView(c, &ti2, tj3)
+				tp6 := c.P.ActionViewAt(&ti2, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$n", "n")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -15217,11 +15217,11 @@ func i38(p *rt.TParser) (any, bool) {
 	{
 		var tr60 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k4)
+			ti1, tf1 := c.P.ActionItemsView("map", k4)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tv3 := tmk_AttlistDecl(c, true, k1, tv2)
 			tr60 = tv3
 		}
@@ -16612,11 +16612,11 @@ L21:
 	{
 		var tr70 any
 		{
-			ti1, tf1 := c.P.ActionItems("map", k4)
+			ti1, tf1 := c.P.ActionItemsView("map", k4)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := (c.NewListLogical(ti1))
+			tv2 := (c.NewListViewLogical(&ti1))
 			tm3 := len(c.P.KidStack)
 			tf4 := c.P.ActionPushItems(c, tm3, "concat", k15)
 			if tf4 != nil {

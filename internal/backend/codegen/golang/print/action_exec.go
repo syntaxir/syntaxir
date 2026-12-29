@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -113,14 +114,26 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views
 			if !ok {
 				panic("gogen: the library does not export the composition " + name)
 			}
-			if view, ok := viewExports[name]; ok && views {
-				n = view
-			}
 			if g.Logical && name == "hull" {
 				// The list or tuple built counts one unit for each element.
 				n += "Logical"
 			}
 			return "c.P." + n
+		},
+		Call: func(name string, a []string) (string, bool) {
+			view, ok := viewExports[name]
+			if !ok || !views {
+				return "", false
+			}
+			// The functions that read an element of a view move the place that it keeps, so they take its address.
+			a = slices.Clone(a)
+			switch name {
+			case "itemAt":
+				a[0] = "&" + a[0]
+			case "enter":
+				a[1] = "&" + a[1]
+			}
+			return "c.P." + view + "(" + strings.Join(a, ", ") + ")", true
 		},
 		Op: func(c *code.Call, a []string) string {
 			switch c.Callee {
@@ -224,7 +237,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views
 				return g.pick("UnboxValue(", "(") + a[0] + ")"
 			case action.OpActionKeep:
 				if views {
-					return "c.P.ActionKeepView(" + a[0] + ", " + a[1] + ")"
+					return "c.P.ActionKeepView(&" + a[0] + ", " + a[1] + ")"
 				}
 				return fmt.Sprintf("c.P.KidStack = append(c.P.KidStack, %s[%s])", a[0], a[1])
 			case action.OpActionFieldOperand:
@@ -244,7 +257,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views
 			case action.OpActionCopyList:
 				list := "NewList"
 				if views {
-					list = "NewListView"
+					list, a = "NewListView", []string{"&" + a[0]}
 				}
 				return g.pick("any(c."+g.pickLogical(list)+"(", "(c."+g.pickLogical(list)+"(") + a[0] + "))"
 			case action.OpActionStruct:

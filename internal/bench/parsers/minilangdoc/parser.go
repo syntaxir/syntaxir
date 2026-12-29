@@ -253,11 +253,11 @@ func init() {
 	}
 	rules[1].Body = e3
 	rules[1].Action = func(c *rt.ActCtx) (any, any) {
-		ti1, tf1 := c.P.ActionItems("map", c.Cap(0))
+		ti1, tf1 := c.P.ActionItemsView("map", c.Cap(0))
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2 := any(c.NewListLogical(ti1))
+		tv2 := any(c.NewListViewLogical(&ti1))
 		return tv2, nil
 	}
 	rules[2].Body = e6

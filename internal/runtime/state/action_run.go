@@ -19,8 +19,15 @@ type actionRegs struct {
 	// because having them as a slice would copy them (valFlat). It is empty until an evaluation reads such a list.
 	// The instructions look here only where they find an empty register, or an index beyond its elements: a program
 	// over lists that nothing shares pays nothing for them.
-	lists []*valueimpl.Node
+	lists []sharedList
 	one   [1]*valueimpl.Node // the last element read of such a list (sharedOne)
+}
+
+// sharedList is a list that a register stands for, with the reader of the loop over the register: a loop reads the
+// elements in order, so it takes amortized constant time for each.
+type sharedList struct {
+	n *valueimpl.Node
+	r elemReader
 }
 
 // setList makes n, or no list if nil, the list of the register i of the evaluation whose registers are s.
@@ -30,9 +37,13 @@ func (r *actionRegs) setList(s [][]*valueimpl.Node, i int32, n *valueimpl.Node) 
 		if n == nil {
 			return
 		}
-		r.lists = append(r.lists, make([]*valueimpl.Node, k+1-len(r.lists))...)
+		r.lists = append(r.lists, make([]sharedList, k+1-len(r.lists))...)
 	}
-	r.lists[k] = n
+	if n == nil {
+		r.lists[k] = sharedList{}
+		return
+	}
+	r.lists[k] = sharedList{n: n, r: readerOf(n)}
 }
 
 // moveList makes the list of the register from, or no list, that of the register to.
@@ -43,9 +54,14 @@ func (r *actionRegs) moveList(s [][]*valueimpl.Node, to, from int32) {
 // list returns the list of the register i of the evaluation whose registers are s, or nil.
 func (r *actionRegs) list(s [][]*valueimpl.Node, i int32) *valueimpl.Node {
 	if k := len(r.s) - len(s) + int(i); k < len(r.lists) {
-		return r.lists[k]
+		return r.lists[k].n
 	}
 	return nil
+}
+
+// reader returns the reader of the list of the register i of s, which has one.
+func (r *actionRegs) reader(s [][]*valueimpl.Node, i int32) *elemReader {
+	return &r.lists[len(r.s)-len(s)+int(i)].r
 }
 
 // seqLen returns the number of elements of the register i of s.
@@ -95,21 +111,21 @@ func (p *Parser) sharedItemAt(s [][]*valueimpl.Node, r int32, i int, right bool,
 	if right {
 		i = nodeCount(x) - 1 - i
 	}
-	return nodes.UnboxNode(p.nodeItem(x, i))
+	return nodes.UnboxNode(p.readElem(p.actionExprs.reader(s, r), i))
 }
 
 // sharedOne returns element i of the list that the empty register r of s stands for, as the one element of a slice,
 // which the next call overwrites.
 func (p *Parser) sharedOne(s [][]*valueimpl.Node, r int32, i int) []*valueimpl.Node {
 	one := &p.actionExprs.one
-	one[0] = p.nodeItem(p.actionExprs.list(s, r), i)
+	one[0] = p.readElem(p.actionExprs.reader(s, r), i)
 	return one[:]
 }
 
 func (r *actionRegs) bytes() uint64 {
 	return uint64(cap(r.a))*anyBytes + uint64(cap(r.n))*intBytes +
 		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof("")) +
-		uint64(cap(r.lists))*uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
+		uint64(cap(r.lists))*uint64(unsafe.Sizeof(sharedList{}))
 }
 
 // growRegs extends s by n registers. The registers above the tops are zero: Eval clears what it

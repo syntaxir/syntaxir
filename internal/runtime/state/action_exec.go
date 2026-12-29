@@ -368,13 +368,33 @@ func (p *Parser) actionPush(c *EvalCtx, fn string, v any) error {
 //
 // Printed from Exec IR function pushItems of internal/ir/code/exec/compose.
 func (p *Parser) actionPushItems(c *EvalCtx, mark int, fn string, v any) error {
-	items, ok := p.valItems(v)
-	if ok {
+	items, flat := valFlat(v)
+	if flat {
 		p.ListCheck(mark, len(items))
 		p.KidStack = appendSpend(p, p.KidStack, items)
 		return nil
 	}
+	n, ok := nodeOf(v)
+	if ok {
+		return p.actionPushShared(c, mark, n)
+	}
 	return p.actionError(12, v, any(fn), 0, 0)
+}
+
+// actionPushShared is pushItems for a list or a tuple n whose elements cannot be had without copying them (seq.flat): it
+// pushes them one at a time from their places, after the check of the length. It returns no failure.
+//
+// Printed from Exec IR function pushShared of internal/ir/code/exec/compose.
+func (p *Parser) actionPushShared(c *EvalCtx, mark int, n *valueimpl.Node) error {
+	var j int
+	count := nodeCount(n)
+	p.ListCheck(mark, count)
+	r := readerOf(n)
+	for j = 0; j < count; j++ {
+		p.stepElem()
+		p.KidStack = append(p.KidStack, p.readElem(&r, j))
+	}
+	return nil
 }
 
 // actionItems returns the elements of v, an argument of the built-in function fn that takes a list: none for nil,
@@ -736,9 +756,10 @@ func (p *Parser) actionTupleConform(t *program.FieldType, n *valueimpl.Node) boo
 // Printed from Exec IR function elemsShared of internal/ir/code/exec/compose.
 func (p *Parser) actionElemsShared(t *program.FieldType, n *valueimpl.Node, count int) bool {
 	var j int
+	r := readerOf(n)
 	for j = 0; j < count; j++ {
 		p.stepElem()
-		if !p.actionConforms(t, nodes.UnboxNode(p.nodeItem(n, j))) {
+		if !p.actionConforms(t, nodes.UnboxNode(p.readElem(&r, j))) {
 			return false
 		}
 	}
@@ -751,9 +772,10 @@ func (p *Parser) actionElemsShared(t *program.FieldType, n *valueimpl.Node, coun
 // Printed from Exec IR function tupleShared of internal/ir/code/exec/compose.
 func (p *Parser) actionTupleShared(t *program.FieldType, n *valueimpl.Node, count int) bool {
 	var j int
+	r := readerOf(n)
 	for j = 0; j < count; j++ {
 		p.stepElem()
-		if !p.actionConforms(t.Alts[j], nodes.UnboxNode(p.nodeItem(n, j))) {
+		if !p.actionConforms(t.Alts[j], nodes.UnboxNode(p.readElem(&r, j))) {
 			return false
 		}
 	}

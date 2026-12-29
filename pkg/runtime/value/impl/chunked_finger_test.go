@@ -97,6 +97,31 @@ func TestFingerInOrderLinear(t *testing.T) {
 	}
 }
 
+// TestFingerPathHoldsLongestList checks that the path of a finger has room for the path of every list that the length
+// limit admits: a list with fingerPath inner levels, one more than fit, holds more than 2^32-1 elements.
+func TestFingerPathHoldsLongestList(t *testing.T) {
+	least := uint64(2)
+	for range fingerPath {
+		least *= chunkMin
+	}
+	if least <= 1<<32-1 {
+		t.Fatalf("a list of %d elements can have %d nodes on a path, more than the %d of a finger", least, fingerPath+1, fingerPath)
+	}
+}
+
+// TestFingerAllocatesNothing checks that making a finger and reading a list through it allocates nothing.
+func TestFingerAllocatesNothing(t *testing.T) {
+	c := NewChunked(elems(0, 1<<12))
+	if got := testing.AllocsPerRun(10, func() {
+		f := c.Finger()
+		for i := range f.Len() {
+			f.At(i)
+		}
+	}); got != 0 {
+		t.Errorf("reading a list through a finger allocates %v times, want 0", got)
+	}
+}
+
 // TestFingerRestartMutantQuadratic is the negative control of TestFingerInOrderLinear: a reader that
 // starts every read at the root, which is what a finger without its path does, enters more than 3
 // nodes per element in order, so the bound of that test rejects it.

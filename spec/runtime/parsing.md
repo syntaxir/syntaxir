@@ -1341,12 +1341,13 @@ Besides what a record of a skip-run site holds, it holds
   No read of the elements of a list within the parse materializes it: indexing,
   iteration, concatenation, a cast that checks the elements, a conversion, the
   shape of a result and every other read by an action or by the parser reads the
-  chunked list in place, each element in time proportional to at most the height
-  of the list. The length takes constant time. A read that builds a new list,
-  such as `concat` or `map`, counts the units of its work and checks the length
-  of the list from the length that it reads, and then takes the elements from
-  their places into the list it builds, with no copy in between. A copy of a
-  list node, its conversion to a named node type and its value share the list.
+  chunked list in place, in amortized constant time per element when it reads
+  the elements in order, forward or backward, and in time proportional to the
+  height of the list at an arbitrary index. The length takes constant time. A
+  read that builds a new list, such as `concat` or `map`, takes the elements from
+  their places into the list it builds, with no copy in between. `concat` checks
+  the length of its result before it takes the elements of an argument. A copy of
+  a list node, its conversion to a named node type and its value share the list.
 
   A reader outside the parse reads the chunked list of a node value, and charges
   nothing. The list node of a typed walk holds the chunked form too. The

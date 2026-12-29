@@ -419,13 +419,32 @@ func (p *Parser) ActionPush(c *ActCtx, fn string, v any) any {
 //
 // Printed from Exec IR function pushItems of internal/ir/code/exec/compose.
 func (p *Parser) ActionPushItems(c *ActCtx, mark int, fn string, v any) any {
-	items, ok := p.valItems(v)
-	if ok {
+	items, flat := valFlat(v)
+	if flat {
 		p.ListCheck(mark, len(items))
 		p.KidStack = appendSpend(p, p.KidStack, items)
 		return nil
 	}
+	n, ok := nodeOf(v)
+	if ok {
+		return p.actionPushShared(c, mark, n)
+	}
 	return p.actionError(12, v, any(fn), 0, 0)
+}
+
+// actionPushShared is pushItems for a list or a tuple n whose elements cannot be had without copying them (seq.flat): it
+// pushes them one at a time from their places, after the check of the length. It returns no failure.
+//
+// Printed from Exec IR function pushShared of internal/ir/code/exec/compose.
+func (p *Parser) actionPushShared(c *ActCtx, mark int, n *valueimpl.Node) any {
+	var j int
+	count := nodeCount(n)
+	p.ListCheck(mark, count)
+	r := readerOf(n)
+	for j = 0; j < count; j++ {
+		p.KidStack = append(p.KidStack, p.readElem(&r, j))
+	}
+	return nil
 }
 
 // ActionItems returns the elements of v, an argument of the built-in function fn that takes a list: none for nil,
@@ -796,8 +815,9 @@ func (p *Parser) actionTupleConform(t *FieldType, n *valueimpl.Node) bool {
 // Printed from Exec IR function elemsShared of internal/ir/code/exec/compose.
 func (p *Parser) actionElemsShared(t *FieldType, n *valueimpl.Node, count int) bool {
 	var j int
+	r := readerOf(n)
 	for j = 0; j < count; j++ {
-		if !p.ActionConforms(t, UnboxNode(p.nodeItem(n, j))) {
+		if !p.ActionConforms(t, UnboxNode(p.readElem(&r, j))) {
 			return false
 		}
 	}
@@ -810,8 +830,9 @@ func (p *Parser) actionElemsShared(t *FieldType, n *valueimpl.Node, count int) b
 // Printed from Exec IR function tupleShared of internal/ir/code/exec/compose.
 func (p *Parser) actionTupleShared(t *FieldType, n *valueimpl.Node, count int) bool {
 	var j int
+	r := readerOf(n)
 	for j = 0; j < count; j++ {
-		if !p.ActionConforms(t.Alts[j], UnboxNode(p.nodeItem(n, j))) {
+		if !p.ActionConforms(t.Alts[j], UnboxNode(p.readElem(&r, j))) {
 			return false
 		}
 	}
@@ -1070,13 +1091,32 @@ func (p *TParser) ActionPush(c *TActCtx, fn string, v any) any {
 //
 // Printed from Exec IR function pushItems of internal/ir/code/exec/compose.
 func (p *TParser) ActionPushItems(c *TActCtx, mark int, fn string, v any) any {
-	items, ok := tvalItems(v)
-	if ok {
+	items, flat := tvalFlat(v)
+	if flat {
 		p.ListCheck(mark, len(items))
 		p.KidStack = appendSpend(p.Parser, p.KidStack, items)
 		return nil
 	}
+	n, ok := tnodeOf(v)
+	if ok {
+		return p.actionPushShared(c, mark, n)
+	}
 	return p.actionError(12, v, any(fn), 0, 0)
+}
+
+// actionPushShared is pushItems for a list or a tuple n whose elements cannot be had without copying them (seq.flat): it
+// pushes them one at a time from their places, after the check of the length. It returns no failure.
+//
+// Printed from Exec IR function pushShared of internal/ir/code/exec/compose.
+func (p *TParser) actionPushShared(c *TActCtx, mark int, n TVal) any {
+	var j int
+	count := tkidsLen(n)
+	p.ListCheck(mark, count)
+	r := treaderOf(n)
+	for j = 0; j < count; j++ {
+		p.KidStack = append(p.KidStack, r.at(j))
+	}
+	return nil
 }
 
 // ActionItems returns the elements of v, an argument of the built-in function fn that takes a list: none for nil,
@@ -1447,8 +1487,9 @@ func (p *TParser) actionTupleConform(t *FieldType, n TVal) bool {
 // Printed from Exec IR function elemsShared of internal/ir/code/exec/compose.
 func (p *TParser) actionElemsShared(t *FieldType, n TVal, count int) bool {
 	var j int
+	r := treaderOf(n)
 	for j = 0; j < count; j++ {
-		if !p.ActionConforms(t, tvalElem(n, j)) {
+		if !p.ActionConforms(t, r.at(j)) {
 			return false
 		}
 	}
@@ -1461,8 +1502,9 @@ func (p *TParser) actionElemsShared(t *FieldType, n TVal, count int) bool {
 // Printed from Exec IR function tupleShared of internal/ir/code/exec/compose.
 func (p *TParser) actionTupleShared(t *FieldType, n TVal, count int) bool {
 	var j int
+	r := treaderOf(n)
 	for j = 0; j < count; j++ {
-		if !p.ActionConforms(t.Alts[j], tvalElem(n, j)) {
+		if !p.ActionConforms(t.Alts[j], r.at(j)) {
 			return false
 		}
 	}

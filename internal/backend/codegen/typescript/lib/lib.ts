@@ -353,10 +353,55 @@ function shareChunk(n: Node, v: Node): void {
 }
 
 // Items is the elements of a list or a tuple as the actions read them (the Seq handle of the action IR): an
-// array, or the chunked list of a list node of a skip walk whose children are not materialized. The actions
-// read an element in O(height) and the length in constant time, and never materialize the list
-// (spec/runtime/parsing.md#run-sites).
-export type Items = readonly (Node | null)[] | Chunked;
+// array, or a reader of the chunked list of a list node of a skip walk whose children are not materialized. The
+// actions read the elements in order in amortized constant time for each and the length in constant time, and
+// never materialize the list (spec/runtime/parsing.md#run-sites).
+export type Items = readonly (Node | null)[] | ChunkItems;
+
+/**
+ * ChunkItems reads the elements of a chunked list by index. It keeps the path from the root to the leaf of its last
+ * read, so that reading in order, from either end, takes amortized constant time for each element, and one read
+ * takes O(height) steps.
+ */
+export class ChunkItems {
+  private leaf: readonly (Node | null)[] = noNodes;
+  private start = 0; // the index of the first element of leaf
+  private readonly path: ChunkNode[] = []; // the inner nodes above leaf, from the root
+  private readonly starts: number[] = []; // the index of the first element below each node of path
+
+  constructor(readonly list: Chunked) {}
+
+  /** at returns the element i < list.root.size. */
+  at(i: number): Node | null {
+    const j = i - this.start;
+    return j >= 0 && j < this.leaf.length ? this.leaf[j]! : this.seek(i);
+  }
+
+  /** seek is at for an element outside leaf. */
+  private seek(i: number): Node | null {
+    const { path, starts } = this;
+    let k = path.length;
+    while (k > 0 && (i < starts[k - 1]! || i >= starts[k - 1]! + path[k - 1]!.size)) k--;
+    path.length = starts.length = k;
+    let n = k === 0 ? this.list.root : path[k - 1]!;
+    let start = k === 0 ? 0 : starts[k - 1]!;
+    while (n.kids !== null) {
+      if (path.length === 0 || path[path.length - 1] !== n) {
+        path.push(n);
+        starts.push(start);
+      }
+      let j = 0;
+      while (i >= start + n.kids[j]!.size) {
+        start += n.kids[j]!.size;
+        j++;
+      }
+      n = n.kids[j]!;
+    }
+    this.leaf = n.elems!;
+    this.start = start;
+    return this.leaf[i - start]!;
+  }
+}
 
 function isItemsArray(x: Items): x is readonly (Node | null)[] {
   return Array.isArray(x);
@@ -364,17 +409,17 @@ function isItemsArray(x: Items): x is readonly (Node | null)[] {
 
 // nodeItems returns the elements of the node n as Items, without materializing them.
 export function nodeItems(n: Node): Items {
-  return n.kids !== null ? n.kids : n.chunk === null ? noNodes : n.chunk;
+  return n.kids !== null ? n.kids : n.chunk === null ? noNodes : new ChunkItems(n.chunk);
 }
 
 // itemsLen returns the number of elements of x.
 export function itemsLen(x: Items): number {
-  return isItemsArray(x) ? x.length : x.root.size;
+  return isItemsArray(x) ? x.length : x.list.root.size;
 }
 
 // itemAt returns the element i < itemsLen(x) of x.
 export function itemAt(x: Items, i: number): Node | null {
-  return isItemsArray(x) ? x[i]! : chunkElem(x, i);
+  return isItemsArray(x) ? x[i]! : x.at(i);
 }
 
 // itemsEach calls f with each element of x, in order, without materializing the list.
@@ -382,14 +427,14 @@ export function itemsEach(x: Items, f: (it: Node | null) => void): void {
   if (isItemsArray(x)) {
     for (const it of x) f(it);
   } else {
-    chunkEach(x.root, f);
+    chunkEach(x.list.root, f);
   }
 }
 
 // itemsArray returns the elements of x as an array: x itself, or a new array of the elements of the chunked
 // list, which takes time proportional to them; its callers do work proportional to them.
 export function itemsArray(x: Items): readonly (Node | null)[] {
-  return isItemsArray(x) ? x : chunkChildren(x);
+  return isItemsArray(x) ? x : chunkChildren(x.list);
 }
 
 // isTyped reports whether n is a node of a named node type.
@@ -5267,7 +5312,7 @@ export class Parser {
     if (!tuple && !isItemsArray(kids)) {
       const n = new Node(typeListValue, "", 0, 0, "", noNodes, noFields, false, false);
       n.kids = null;
-      n.chunk = kids;
+      n.chunk = kids.list;
       return n;
     }
     return new Node(tuple ? typeTupleValue : typeListValue, "", 0, 0, "", itemsArray(kids), noFields, false, false);
@@ -9628,7 +9673,7 @@ export class Actx {
   }
 
   newList(items: Items): Node {
-    return this.listNode(isItemsArray(items) ? items.slice() : chunkChildren(items));
+    return this.listNode(isItemsArray(items) ? items.slice() : chunkChildren(items.list));
   }
 
   // newListLogical is newList for the list that map makes of a projection: it counts the elements that
@@ -9728,7 +9773,7 @@ export class Actx {
     if (isItemsArray(items)) {
       for (const it of items) stack.push(it);
     } else {
-      chunkEach(items.root, it => stack.push(it));
+      chunkEach(items.list.root, it => stack.push(it));
     }
   }
 
@@ -9918,7 +9963,7 @@ export function seqCount(x: Value): [number, boolean] {
 
 // seqElem is the operation seq.elem.
 export function seqElem(x: Value, i: number): Value {
-  return unboxValue(itemAt(nodeItems(x as Node), i));
+  return unboxValue((x as Node).childAt(i));
 }
 
 
