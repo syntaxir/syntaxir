@@ -35,9 +35,19 @@ its bound is in terms of the body evaluations of
 the memoized rules, which it reads from Lemmas 3 and 5, and of the
 successful activations of the sources without records.
 
-The theorem covers every parse whose records are exact, whatever its
-recorded sites are; which repetitions are recorded sites decides only which
-lemma counts them. As the [Setting](#setting) states under *Sites that meet
+The theorem covers every parse whose records are exact and add a constant
+number of steps to each walk and iteration, (R3′) of the
+[Setting](#setting), and that keeps the
+records of the scan-only rules, (R4) there, and the records of the rules
+covered by records and the threshold entries of the threshold rules, which
+give (R4′) there, whatever its recorded sites are. The threshold entries are rules that this proof
+assumes and that no implementation keeps, so for the sources of the
+threshold rules that are not scan-only the theorem covers the parses of no
+implementation; which repetitions are recorded sites decides only which
+lemma counts them. A parse without the records of (R4) is outside it: the
+conditions share a call of a scan-only rule where the continuations of nested
+evaluations reach it again at one position, and without records each of those
+evaluations walks the input of the call again. As the [Setting](#setting) states under *Sites that meet
 the conditions*, (R2) and (R3) are shown for the run sites and the scan
 sites in the parses of the three backends of the engine and of the generated
 Go and TypeScript parsers that insert no missing token. They are not shown
@@ -650,43 +660,44 @@ the parse resumes a record across an edit.
 its evaluations at $p$ takes the same path and makes the same walks from the
 same starts, a number $w$ that the grammar bounds
 ([Lemma 8](run-sites.md#lemma-8-scan-only-rules) of the Run Sites proof), and
-an evaluation costs a constant outside its walks. Let $m$ be the greatest
-minimum of a scan site of $\rho$, a constant of the grammar. Leave out the
+an evaluation costs a constant outside its walks. Leave out the
 evaluations with a walk that resumes a record across an edit, at most $w$
 for $\rho$ and at most $w$ for its twin by (a), and those with a **long** walk:
-one that resumes nothing, evaluates more than $\max(16, T, c_{\mathrm{hot}}, m)$
-iterations, where 16 is the length of the shortest run that a parse records, and
-takes no record of its start. A long walk at which the parse may resume a run
-has passed its minimum, so it matches, and it stores its run when it ends, with
-every iteration that it matched, those that a record gave it included, since
-$\rho$ calls no rule and recovers no error; every later walk of the repetition
-from its start that may resume a run resumes that record whole. So there is at
-most one such long walk for each walk of $\rho$, and one for each walk of its
-twin. A long walk at which the parse resumes no run, as in a lookahead or a
-`skip`, is one that the proof of that lemma counts, whatever the other walks do:
-at most three in each of the four modes at a scan site, and five in each
-lookahead state at a run site. So the evaluations left out are at most
-$2w + 2w + 12w$, no more than the $22w$ of the lemma. A walk of a scan site that
-falls short of its minimum is not long: it can store neither a run nor a record,
-so every evaluation can make it again, but it evaluates at most $m$
-iterations, the failing one included. In every evaluation that is left,
-a walk that resumes nothing costs at most a constant, and each other walk is a
-whole reuse. A whole reuse takes every iteration of a run that matched
-from the same start on the same text. The run ended at its upper bound, after an
+one that resumes nothing, evaluates more than $\max(16, T, c_{\mathrm{hot}})$
+iterations that succeed, where 16 is the length of the shortest run that a parse
+records, takes no record of its start or, at a scan site, of its first crossing, and
+does not fall short of its minimum where the parse may resume a run. A long walk
+at which the parse may resume a run has passed its minimum, so it matches, and
+it stores its run when it ends, with every iteration that it matched, those that
+a record gave it included, since $\rho$ calls no rule and recovers no error;
+every later walk of the repetition from its start that may resume a run resumes
+that record whole. So there is at most one such long walk for each walk of
+$\rho$, and one for each walk of its twin. A long walk at which the parse
+resumes no run, as in a lookahead or a `skip`, is one that the proof of that
+lemma counts, whatever the other walks do: at most three in each of the four
+modes at a scan site, and five in each lookahead state at a run site. So the
+evaluations left out are at most $2w + 2w + 12w$, no more than the $22w$ of the
+lemma. A walk that falls short of its minimum where the parse may resume a run
+stores neither a run nor a record, so every evaluation can make it again, but it
+evaluates at most as many iterations as its minimum, a constant of the grammar,
+the failing one included. It is not long. In every evaluation that is left, a
+walk that resumes nothing costs at most a constant, and each other walk is a
+whole reuse. A whole reuse takes every iteration of a run that matched from the
+same start on the same text. The run ended at its upper bound, after an
 iteration that consumed nothing, or at an attempt that failed. After the reuse
-the repetition stops in the first two cases. In the third it makes that
-attempt again, which reads the input from the same position and nothing else,
-so it fails again and the repetition ends, or, where a walk that resumes a run
-can take a record, it takes one of that position, which answers no iteration.
-The attempt evaluates the element of a site of a scan-only rule, which has no
-call and no repetition without an upper bound, at a constant cost. So the
-evaluation costs a constant. In an evaluation that was left out, each walk,
-whether it resumes a run, takes a record or both, evaluates only iterations
-and a last attempt that $\mathcal{R}$ makes in the walk at its place, each at
-a constant cost, with at most a constant number of steps besides for each and
-the suffix copies that Lemma 8 counts when it takes a record, at most one for
-each iteration that the record answers; so it costs at most a constant factor
-of the first evaluation without records. This is (R4).
+the repetition stops in the first two cases. In the third it makes that attempt
+again, which reads the input from the same position and nothing else, so it
+fails again and the repetition ends, or, where a walk that resumes a run can
+take a record, it takes one of that position, which answers no iteration. The
+attempt evaluates the element of a site of a scan-only rule, which has no call
+and no repetition without an upper bound, at a constant cost. So the evaluation
+costs a constant. In an evaluation that was left out, each walk, whether it
+resumes a run, takes a record or both, evaluates only iterations and a last
+attempt that $\mathcal{R}$ makes in the walk at its place, each at a constant
+cost, with at most a constant number of steps besides for each and the suffix
+copies that Lemma 8 counts when it takes a record, at most one for each
+iteration that the record answers; so it costs at most a constant factor of the
+first evaluation without records. This is (R4).
 
 Let $\rho$ be a threshold rule, with one position, level restriction and
 combination of values. If the parse memoizes $\rho$ at every call, the first
@@ -743,8 +754,8 @@ unresumed walks of a recorded site are its **recorded walks**:
   the record, apart from the **moves** of the sequence of elements that the
   lists of a scan site share, which in the whole parse copy fewer than twice
   as many elements as the unresumed walks of $\sigma$ evaluate iterations
-  that succeed ([Lemma 9 of the Run Sites
-  proof](run-sites.md#lemma-9-shared-elements-of-scan-sites)), and apart from
+  that succeed ([Lemma 10 of the Run Sites
+  proof](run-sites.md#lemma-10-shared-elements-of-scan-sites)), and apart from
   the recovered errors that it takes over with a
   record, whose work $C$ does not count (Lemma 14).
 
@@ -772,7 +783,7 @@ The theorem asks of the other sites that keep records only what (R3) says
 of one walk:
 
 - (R3′) the bound of (R3) on the steps of one walk outside its iterations,
-  with the same $c_R$, the same counting and the same two exceptions, holds
+  with the same $c_R$, the same counting and the same exceptions, holds
   of every walk of a candidate site that keeps records in the parse, whether
   or not the site is a recorded site and whether or not a Document resumes a
   run at the walk, and of every walk of a [skip-run
@@ -788,13 +799,15 @@ implementation and no consequence of (R1): a store that passed every record
 of the site would keep exact records and cost more. Every implementation
 meets it:
 
-- *Scan sites.* A walk looks for one record, that of its start, once it has
-  matched $T$ characters at a hot site, and makes at most one
-  ([Scan Sites](../runtime/parsing.md#scan-sites)), and
+- *Scan sites.* A walk at a hot site looks for one record at each crossing that
+  it reaches, and makes at most one there
+  ([Scan Sites](../runtime/parsing.md#scan-sites)). By claim 1 of
   [Lemma 5](run-sites.md#lemma-5-cost-of-scan-records) of the Run Sites
-  proof bounds by two the steps that this adds to the walk. The key of a
-  record is a position. The elements that a walk takes with a record of its
-  start are shared.
+  proof it reaches at most as many crossings as it matches characters, and
+  the steps that this adds are at most a constant number for each of them and
+  a constant number for the walk. The key of a record is a position. The
+  elements that a walk takes with a record are shared, and what placing them
+  copies are the moves that (R3) leaves out.
 - *Run sites and skip-run sites.* A walk looks up at most one slot before
   each iteration that it evaluates and one more where it ends, it notes its
   end once, and it marks and records only positions that it visited, each
@@ -895,7 +908,7 @@ site of a parse depends on the records that the implementation keeps:
   claim 3 of [Lemma 5](run-sites.md#lemma-5-cost-of-scan-records) they
   evaluate the element at most $(T + S + 1) W_\sigma + 6n$ times, which is
   (R2). By claim 1 of that lemma and
-  [Lemma 9](run-sites.md#lemma-9-shared-elements-of-scan-sites) a walk makes at
+  [Lemma 10](run-sites.md#lemma-10-shared-elements-of-scan-sites) a walk makes at
   most a constant number of steps besides, and a constant number for each
   iteration that it evaluates, apart from the moves, and copies no suffix of
   a record, which is (R3). So, with $c_R$ at least $T + S + 1$ and the
@@ -912,9 +925,9 @@ a generated Go or TypeScript parser in that Scope that inserts no missing
 token. No other candidate site is shown to be a recorded site of any parse. A
 parse that walks such a site is covered, with the site among the sources
 without records: its successful iterations are in $A_u$ of Lemma 17, and their
-bound rests on the count of Lemma 4 and on the parts of it that step 1 of
-[Open Steps](#open-steps) leaves open. Where such a site keeps records, the
-bound rests on the seventh part of step 8 as well.
+bound rests on the count of Lemma 4, under the hypothesis (H2) of
+[Open Steps](#open-steps). Where such a site keeps records, part 3 of Lemma 17
+bounds the steps that its walks make outside their iterations, from (R3′).
 
 ## Lemma 1 (Local Cost)
 
@@ -1278,6 +1291,20 @@ which is 1. By (R3) the steps of 2 are at most $c_R (L + 1)$ for each
 recorded walk and $c_R (L + 1)$ for each iteration that one evaluates, and
 the moves copy fewer than two elements for each iteration that succeeds, one
 step each, which with 1 gives 2.
+
+*The other walks of the sites that keep records.* Let $\sigma$ be a site with
+walks of 3. It lies outside the reused skips, so it is a place, and each of
+its walks is an evaluation of that place: they number at most
+$N(\sigma) \le c_\sigma' \Phi$, where $c_\sigma'$ is the constant $c_x$ of
+the induction for the place $\sigma$. The walks of 3 are no recorded walks, so
+their iterations that succeed are counted in $A_u$, and a walk
+evaluates at most one that does not, its last. So these walks evaluate at
+most $A_u + N(\sigma) \le (1 + c_\sigma') \Phi$ iterations. By (R3′) they
+make at most $c_R (L + 1)$ steps for each walk and $c_R (L + 1)$ for each
+iteration that they evaluate, at most $c_R (L + 1)(1 + 2 c_\sigma') \Phi$ in
+all. The moves that (R3) leaves out copy fewer than two elements for each
+iteration that succeeds, at most $2 A_u$ in all. The grammar has finitely many
+sites. This gives 3.
 $\square$
 
 The lemma takes the place, for the recorded walks, of the count of Lemma 4:
@@ -4878,9 +4905,8 @@ evaluate $r$ at one position $p$, as in the claim above, but without its bound
 on the parser between them. Such a parse keeps the records of run sites too:
 both are kept in every parse but one with missing-token insertion, and neither
 for a repetition that a Document resumes ([Scope](run-sites.md#scope)). Then
-each link restarts at most $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations,
-where $m$ is the greatest minimum of a scan site of $r$, a constant of the
-grammar, apart from at most $22w$ evaluations of $r$ at $p$, each of which
+each link restarts at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations,
+apart from at most $22w$ evaluations of $r$ at $p$, each of which
 makes the activations of the first evaluation of $r$ at $p$ again, where $w$
 is the number of walks of sites that one evaluation of $r$ makes: the sum,
 over the repetitions without an upper bound in $r$, of the product of the
@@ -4890,9 +4916,9 @@ with no minimum, whose element calls no rule and repeats nothing without a
 bound. By [Lemma 6 of the Run Sites
 proof](run-sites.md#lemma-6-walks-again-from-one-start), all but $12w$ of the
 evaluations of $r$ at $p$, three in each of the four modes for each walk, make
-each walk of a scan site in fewer than $T + 1$ iterations, by taking a record
-after its first $T$ iterations or, when it falls short of its minimum, in at
-most $m$ iterations, the failing one included, and by [Lemma
+each walk of a scan site in at most $T + 1$ iterations, the failing one
+included, by ending before its $T$-th character or by taking the record of its
+first crossing, whether or not it falls short of its minimum, and by [Lemma
 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start), which rests on
 [Lemma 1](run-sites.md#lemma-1-exactness) and (R2), make each walk of a run
 site either in at most $c_{\mathrm{hot}}$ iterations or by taking the record
@@ -4907,11 +4933,12 @@ charged to the call that the link evaluates and Lemma 2 counts; each of the
 others, at most $22w$ in all ([Lemma
 8](run-sites.md#lemma-8-scan-only-rules)), makes at most the activations of
 the first evaluation at $p$ again, with the steps of claim 1 of Lemma 5 of that
-proof and the moves of its Lemma 9 for the walks of scan sites, and those of
-(R3) and the suffix copies for those of run sites. So the links through the calls of $r$ at one position restart at most
-$w(\max(T, c_{\mathrm{hot}}) + 1)$ activations each, plus at most $22w$
-whole evaluations at that position, which is what the claim above gives for
-a rule that calls no rule, and the call is shared in the sense of condition 2.
+proof and the moves of its Lemma 10 for the walks of scan sites, and those of
+(R3) and the suffix copies for those of run sites. So the links through the
+calls of $r$ at one position restart at most $w(\max(T, c_{\mathrm{hot}}) + 1)$
+activations each, plus at most $22w$ whole evaluations at that position, which
+is what the claim above gives for a rule that calls no rule, and the call is
+shared in the sense of condition 2.
 
 An Operators Rule that nests repeats in the same way: each enclosing level tries
 the operator parts after an operand again where the inner operand ended, so a
@@ -10732,7 +10759,7 @@ the kind as in *Heads in a parse that keeps records*:
 These claims keep the hypotheses, the cases that they leave unshown and
 the open points that they state without records. *Calls of scan-only
 rules* is a claim about a parse that keeps the records of scan sites and
-rests on Lemmas 1 and 4 to 9 of the Run Sites proof and on (R2) and (R3),
+rests on Lemmas 1, 4 to 8 and 10 of the Run Sites proof and on (R2) and (R3),
 and on no claim of this lemma; a scan-only rule calls no rule and holds no
 source but its scan sites and run sites, so no other record is kept inside
 it. *Seed reads* proves nothing. Neither is shown
@@ -21802,86 +21829,83 @@ records of scan sites is outside the theorem, which asks (R4) of the
    most $U_q$ starts, at most $J$ from each. What a walk of a scan site
    costs beyond its iterations is bounded by
    [Lemmas 5 and 6](run-sites.md#lemma-5-cost-of-scan-records) of the Run
-   Sites proof, at most two steps for each walk; a walk of a run site of
-   $\rho$ copies nothing when it takes the record of its start before its
-   first iteration, and by
-   [Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start) of
-   that proof at most five walks from one start in each lookahead state do
-   otherwise, each copying at most its own length, so these suffix copies
-   are at most $5 J \sum_q U_q$ for each lookahead state; and the copies
-   are activations. So the count over the positions holds with
-   $\sum_q X_q$ in place of what step 1 leaves of it for every source, and
-   it is proved for a grammar with no left-recursion cycle, where every
-   $X_q$ is $0$. The count uses $U_q$ only as a bound on the starts of
-   $\sigma$ at $q$, so for a grammar with a cycle it holds with the
-   bound of *Starts through fresh activations* in Lemma 4 on the starts
-   over the positions.
-   The iterations that a Document parse reuses from records of the previous
-   parse add at most a constant times $\sum_q U_q$ to it, by 2 of *Resumed
-   repetitions in a rule that calls no rule* in the [Setting](#setting).
-   The same count bounds the activations, the copies and the suffix
-   copies of the sources of scan-only rules that the claims of Lemma 5 read
-   in $\mathcal{P}$ for the other sources. It uses neither the links nor
+   Sites proof, at most a constant number of steps for each walk and for each
+   iteration that it evaluates, and by the moves of
+   [Lemma 10](run-sites.md#lemma-10-shared-elements-of-scan-sites) of that
+   proof, fewer than two elements for each iteration that succeeds; a walk of a
+   run site of $\rho$ copies nothing when it takes the record of its start
+   before its first iteration, and by [Lemma
+   7](run-sites.md#lemma-7-run-site-walks-again-from-one-start) of that proof at
+   most five walks from one start in each lookahead state do otherwise, each
+   copying at most its own length, so these suffix copies are at most $5 J
+   \sum_q U_q$ for each lookahead state; and the copies are activations. So the
+   count over the positions holds with $\sum_q X_q$ in place of what step 1
+   leaves of it for every source, and it is proved for a grammar with no
+   left-recursion cycle, where every $X_q$ is $0$. The count uses $U_q$ only as
+   a bound on the starts of $\sigma$ at $q$, so for a grammar with a cycle it
+   holds with the bound of *Starts through fresh activations* in Lemma 4 on the
+   starts over the positions. The iterations that a Document parse reuses from
+   records of the previous parse add at most a constant times $\sum_q U_q$ to
+   it, by 2 of *Resumed repetitions in a rule that calls no rule* in the
+   [Setting](#setting). The same count bounds the activations, the copies and
+   the suffix copies of the sources of scan-only rules that the claims of Lemma
+   5 read in $\mathcal{P}$ for the other sources. It uses neither the links nor
    the heads: (R4) bounds the evaluations from one start, and *Starts at a
-   position* the starts, from the semantics of the grammar alone. It rests
-   on the conditions, which the classifier checks on the cost view, so it
-   holds of a parse of the grammar that the classifier reads;
-   [Lemma 5](cost-view.md#lemma-5-leaf-rules) of the Cost View proof carries
-   it to the grammar as written.
-   **(S′) Sources of threshold rules and covered rules.** Let $\sigma$ be a
-   scanning source of a threshold rule or a covered rule $\rho$, other than a bounded scan, in a parse with
-   (R4′). The count of (S) holds for $\sigma$, read at the starts of
-   *Starts at a position* in place of the positions: for $\rho$, which calls
-   no rule, a start is the position $p$ of a call with its level restriction
-   and the values of the variables that $\rho$ reads. At each start, (R4′)
-   leaves a constant number of the evaluations of calls of $\rho$ there, each
-   costing at most a constant factor of what the
-   first evaluation of $\rho$ at that start costs without records and without
-   memo entries of $\rho$; each of the others costs at most a constant, and
-   Lemma 10 counts those evaluations among the body evaluations of the rules
-   that are not memoized, and the calls that the parse answers without an
-   evaluation among the calls of Lemma 2. Without records and entries, that
+   position* the starts, from the semantics of the grammar alone. It rests on
+   the conditions, which the classifier checks on the cost view, so it holds of
+   a parse of the grammar that the classifier reads; [Lemma
+   5](cost-view.md#lemma-5-leaf-rules) of the Cost View proof carries it to the
+   grammar as written. **(S′) Sources of threshold rules and covered rules.**
+   Let $\sigma$ be a scanning source of a threshold rule or a covered rule
+   $\rho$, other than a bounded scan, in a parse with (R4′). The count of (S)
+   holds for $\sigma$, read at the starts of *Starts at a position* in place of
+   the positions: for $\rho$, which calls no rule, a start is the position $p$
+   of a call with its level restriction and the values of the variables that
+   $\rho$ reads. At each start, (R4′) leaves a constant number of the
+   evaluations of calls of $\rho$ there, each costing at most a constant factor
+   of what the first evaluation of $\rho$ at that start costs without records
+   and without memo entries of $\rho$; each of the others costs at most a
+   constant, and Lemma 10 counts those evaluations among the body evaluations of
+   the rules that are not memoized, and the calls that the parse answers without
+   an evaluation among the calls of Lemma 2. Without records and entries, that
    first evaluation takes the steps of every evaluation of $\mathcal{R}$ of a
-   call of $\rho$ at that start, since $\rho$ calls no rule and the
-   evaluation reads only the input from $p$ and the values of the start
-   (*Counterparts in the reference parse*), and $\mathcal{R}$ makes one when
-   the start is a start of $\sigma$ at some position: the evaluation of the
-   parse is the counterpart of one of $\mathcal{R}$. A call of $\rho$ inside
-   an iteration that a walk of a site that keeps records evaluates is such an
-   evaluation too, as in (S). The cost of that evaluation, apart from the
-   copying operations, is at most $c_3$ times its activations plus a constant
-   (*Activations carry the scanned cost*), its activations that do not
-   succeed follow from those that succeed (*Activations that do not
-   succeed*), and $\rho$ makes no call and is no leader, an Operators Rule
-   included, since the levels of an Operators Rule are not rule calls: no
-   growth lies in its body evaluations, case 5 of *Direct activations* does
-   not arise in them, and the successful activations of $\sigma$ at a
-   position $q$ in that evaluation are at most $J$, which exist only when its
-   start is a start of $\sigma$ at $q$. The starts of $\sigma$ at $q$ number
-   at most $U_q \le J + X_q$, and each counts its level restriction and its
-   values, so the evaluations that (R4′) leaves cost at most a constant times
-   $\sum_q (U_q + 1)$ beyond a constant for each call, at most a constant
-   times $(J + 1)(n + 1) + \sum_q X_q$, as in (S). The sites inside $\rho$
-   keep their records by their own rules, and what a walk costs beyond its
-   iterations and its suffix copies is bounded as in (S); a call that takes
-   an entry makes no walk. So the first two open parts above, the count of the
-   runs and of the links at one start and of the heads and the activations
-   that one head holds for the leaf links, are not needed for the sources of
-   a threshold rule in a parse with (R4′): the count over the positions holds
-   for them with the starts that *Starts through fresh activations* in
-   Lemma 4 bounds over the positions, as in (S), and it bounds the
-   activations, the copies and the suffix copies of the sources of threshold
-   rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
-   sources, as (S) does for the scan-only rules. The iterations that a
-   Document parse reuses across an edit are counted as in (S). (S′) rests on
-   (R4′). For a covered rule the records of its sites give it, in the parses
-   of every implementation that keeps them. For a threshold rule the
-   threshold entries of the [Setting](#setting) give it; the
-   proof assumes those rules of the language as they are stated there, which
-   the specification does not state and no implementation keeps. A rule with
-   `#stream` in its body is covered wherever a call other than the top call of
-   a stream evaluates it, where it is a threshold rule; the top call is made
-   once.
+   call of $\rho$ at that start, since $\rho$ calls no rule and the evaluation
+   reads only the input from $p$ and the values of the start (*Counterparts in
+   the reference parse*), and $\mathcal{R}$ makes one when the start is a start
+   of $\sigma$ at some position: the evaluation of the parse is the counterpart
+   of one of $\mathcal{R}$. A call of $\rho$ inside an iteration that a walk of
+   a site that keeps records evaluates is such an evaluation too, as in (S). The
+   cost of that evaluation, apart from the copying operations, is at most $c_3$
+   times its activations plus a constant (*Activations carry the scanned cost*),
+   its activations that do not succeed follow from those that succeed
+   (*Activations that do not succeed*), and $\rho$ makes no call and is no
+   leader, an Operators Rule included, since the levels of an Operators Rule are
+   not rule calls: no growth lies in its body evaluations, case 5 of *Direct
+   activations* does not arise in them, and the successful activations of
+   $\sigma$ at a position $q$ in that evaluation are at most $J$, which exist
+   only when its start is a start of $\sigma$ at $q$. The starts of $\sigma$ at
+   $q$ number at most $U_q \le J + X_q$, and each counts its level restriction
+   and its values, so the evaluations that (R4′) leaves cost at most a constant
+   times $\sum_q (U_q + 1)$ beyond a constant for each call, at most a constant
+   times $(J + 1)(n + 1) + \sum_q X_q$, as in (S). The sites inside $\rho$ keep
+   their records by their own rules, and what a walk costs beyond its iterations
+   and its suffix copies is bounded as in (S); a call that takes an entry makes
+   no walk. So the first two open parts above, the count of the runs and of the
+   links at one start and of the heads and the activations that one head holds
+   for the leaf links, are not needed for the sources of a threshold rule in a
+   parse with (R4′): the count over the positions holds for them with the starts
+   that *Starts through fresh activations* in Lemma 4 bounds over the positions,
+   as in (S), and it bounds the activations, the copies and the suffix copies of
+   the sources of threshold rules that the claims of Lemma 5 read in
+   $\mathcal{P}$ for the other sources, as (S) does for the scan-only rules. The
+   iterations that a Document parse reuses across an edit are counted as in (S).
+   (S′) rests on (R4′). For a covered rule the records of its sites give it, in
+   the parses of every implementation that keeps them. For a threshold rule the
+   threshold entries of the [Setting](#setting) give it; the proof assumes those
+   rules of the language as they are stated there, which the specification does
+   not state and no implementation keeps. A rule with `#stream` in its body is
+   covered wherever a call other than the top call of a stream evaluates it,
+   where it is a threshold rule; the top call is made once.
 
 2. **Continuations of growing units.** Lemma 5 bounds, in all but a constant
    number of steps of a growth, a unit followed by a growing unit with which it

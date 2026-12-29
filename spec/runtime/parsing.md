@@ -1032,28 +1032,33 @@ passes over exactly where the evaluation would store them.
 
 A parser may also skip an alternative through leading trivia. The way to the
 terminal is as above, except that its last call is of a scan rule, whose body
-is a repetition of one character class with no minimum and no maximum, and the
-item after that call is the terminal: a non-empty literal, a class or a choice
-of those. Every rule called on the way is called at binding level 0, reads no
-variable, and is not memoized outside a Document. The skip reads the run of
-the class from the position and the character after it, without advancing, and
-skips the alternative only where none of the terminal's first characters can
-begin after the run, and only where the calls on the way stay within the
-nesting limit. The evaluation that it skips would enter the calls, consume the
-run, record the expectation of the class and fail at the terminal where the run
-stops, recording there the expected item of the terminal, or of each
-alternative of a choice, and fail with the position where it began. The skip
-records those expectations at that position too, or, in a parse that does not
-record expectations, no expected item, while outside a lookahead and the
-`skip` of an Operators Rule it still moves the farthest position there when
-that position is past it, as the evaluation would. It counts the compute
-units that the evaluation would count, one for each call on the way and the
-units of the walk of the run as [Scan Sites](#scan-sites) counts it, keeps the
-records and the state of the scan site of the repetition as that walk keeps
-them, and leaves the position unchanged. In a stream it demands the
-characters of the run and the character after it as the evaluation would: the
-units of the calls on the way first, then each character of the run as the
-walk examines it, and reading the run for the test demands nothing. Reading
+is a repetition of one character class with no minimum and no maximum and
+whose evaluation makes no value, and the item after that call is the terminal:
+a non-empty literal, a class or a choice of those. The scan rule is the one
+rule on the way that the evaluation completes, so what it does after its body
+belongs to the evaluation: an alternative whose last call evaluates a rule
+with an action, which can count compute units or end the parse with an error,
+is evaluated. The action of another rule on the way does not run, since the
+rule fails with the terminal. Every rule called on the way is called at
+binding level 0, reads no variable, and is not memoized outside a Document.
+The skip reads the run of the class from the position and the character after
+it, without advancing, and skips the alternative only where none of the
+terminal's first characters can begin after the run, and only where the calls
+on the way stay within the nesting limit. The evaluation that it skips would
+enter the calls, consume the run, record the expectation of the class and fail
+at the terminal where the run stops, recording there the expected item of the
+terminal, or of each alternative of a choice, and fail with the position where
+it began. The skip records those expectations at that position too, or, in a
+parse that does not record expectations, no expected item, while outside a
+lookahead and the `skip` of an Operators Rule it still moves the farthest
+position there when that position is past it, as the evaluation would. It
+counts the compute units that the evaluation would count, one for each call on
+the way and the units of the walk of the run as [Scan Sites](#scan-sites)
+counts it, keeps the records and the state of the scan site of the repetition
+as that walk keeps them, and leaves the position unchanged. In a stream it
+demands the characters of the run and the character after it as the evaluation
+would: the units of the calls on the way first, then each character of the run
+as the walk examines it, and reading the run for the test demands nothing. Reading
 the run for the test counts no unit, so it must cost no more than the walk
 after it: where that walk would take a record of the scan site, the reading
 goes on from the end of the same record, and it makes no record and leaves the
@@ -1474,9 +1479,9 @@ these stretches is shorter than `S` position units and one character. A walk
 from a start that an earlier hot walk of the site left takes the record of its
 first crossing and tests `T` characters; a walk from another position of a run
 that is recorded records its first crossing and takes the record of the first
-stride position after it, if the run reaches one. The walks of a site together test the input that
-they cover once, and a bounded number of characters more for each walk, in
-every order of their starts.
+stride position after it, if the run reaches one. The walks of a site together
+test the input that they cover once, and a bounded number of characters more for
+each walk, in every order of their starts.
 
 A record holds no expectation and no failure: the only ones a walk produces
 are those of that last test, which every walk makes. The lookups, the records
@@ -1507,7 +1512,11 @@ them in front of it. An implementation that moves the sequence to make room
 moves at most twice the elements that the walks of the run gathered, and the
 moves count no compute units. The elements are final, as those of run sites
 are. A walk whose number of characters falls short of the repetition's minimum
-fails as it would without records.
+fails as it would without records. It ends as any other walk does: it makes and
+takes records, a site that is not hot notes it, and the input it examined counts
+for the rules around it. Its records hold their elements too, since a walk that
+starts earlier in the run can take one of them and reach the minimum with the
+characters of both.
 
 A scan site that a [document](documents.md) resumes is resumed as before: a
 repetition that is resumed neither looks up nor makes records. That affects only
