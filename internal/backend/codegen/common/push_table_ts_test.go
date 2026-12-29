@@ -188,6 +188,7 @@ var listLimitTS = mutanttest.Edit{
 // prints, for each push, the message of its error, the length of the stack and the units counted so far.
 const pushLimitScript = `
 const list = values["[1, 2]"]!;
+const before = P.units; // the units counted in making the values
 console.log(JSON.stringify([0, 1, 2].map((mark) => {
   let err = "";
   try {
@@ -195,7 +196,7 @@ console.log(JSON.stringify([0, 1, 2].map((mark) => {
   } catch (e) {
     err = e instanceof p.Fatal ? e.err.message : "not fatal: " + String(e);
   }
-  return err + "\t" + P.kidStack.length + "\t" + P.units;
+  return err + "\t" + P.kidStack.length + "\t" + (P.units - before);
 })));
 `
 
