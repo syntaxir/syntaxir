@@ -481,7 +481,9 @@ adds an eighth of a byte for each position unit. The figures of a landing come f
 - Equality of results, errors, expectations and compute units across the backends, and of `Memory` within each
   backend across the optimization settings, with `plain-calls` on and off, on the corpus and on the cases above, at
   inputs around the threshold (15, 16 and 17 units, in bytes and in code points).
-- A Document parse of the same inputs keeps no threshold entry.
+- In a Document, a long evaluation under equal strings of different assignments happens once within a parse, and once more
+  in the parse after an edit; a rule without a string in its key counts no key; the strings that a parse reads for keys
+  are bounded by its units on the example of the amendment.
 - The classifier cases of the table.
 - A scaling test of case 1 with the threshold rule `ws`: the evaluations of `ws` that no entry answers stay constant
   for each start as the input doubles.
@@ -518,14 +520,13 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 
 5. **`#stream` in a leaf rule.** A rule that calls no rule and has a `#stream` repetition is a threshold rule;
    outside the top call of a stream the repetition is an ordinary one.
-6. **Documents and string variables.** In a Document, a transient threshold rule that reads string variables is
-   keyed by the interned value of each string, not by the assignment that bound it, so that its evaluations from
-   one start are bounded by the combinations of values. The Document numbers the distinct strings that its
-   parses bind to the variables that threshold rules read; the key holds the numbers, so its comparison stays a
-   constant for each variable. The table of the strings is part of the Memory count and is dropped with the memo.
-   It is not pruned: it holds one entry for each distinct string bound since the memo was last dropped, and the
-   parses counted the construction of each. Rejected: a comparison of the strings in the key, whose cost grows
-   with the strings.
+6. **Documents and string variables.** Replaced on 2026-12-29. In a Document, a threshold rule whose key holds a
+   string variable is looked up by the assignment that bound the string, as every transient rule is, and by the
+   value of the string only at a start where the parse has stored a threshold entry. The entries belong to one
+   parse, and nothing about strings is kept between parses. The
+   [amendment](#amendment-threshold-entries-in-a-document) gives the rule, the reason and the cost. Rejected: the key by
+   the interned value of each string, which this decision held from 2026-12-19, and a comparison of the strings in the
+   key at every call. The first reads each string at its binding, the second at every call, whether or not an entry can answer.
 7. **The unit of the start table and the exact test.** The table has one bit for each unit by which the backend
    addresses its input, and a backend that addresses by offsets tests for a long evaluation exactly, as
    [The Start Table](#the-start-table) states. Rejected: a table in position units on every backend, which would
@@ -653,10 +654,10 @@ policy:
 | `("a" / "-")+`, a threshold rule: a minimum of 1 and a list | 82.2 | 162.2 | 322.2 |
 | The same, recognized without values | 5.60 | 5.60 | 5.60 |
 
-The fourth row is what an entry is for. The fifth is the same rule where its value is not used: without the
-policy the records of its run site bound it. Its value-free twin is a threshold rule as it is, so with the policy
-entries answer the later calls there too, and it counts fewer units. The classifier does not call that grammar Linear
-today.
+The fourth row is what an entry is for. The fifth is the same rule where its value is not used, and it needs no entry:
+the records of its run site bound it without the policy, at 5.60. Its value-free twin is a threshold rule all the
+same, by the definition, so with the policy entries answer the later calls and it counts fewer units. The classifier
+does not call that grammar Linear today.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
@@ -670,3 +671,54 @@ considered:
 - *Predicates and actions that copy nothing.* `len($d) < 4` costs a constant, so a rule with it could be covered. The
   proof for covered rules uses that nothing but the position decides what an evaluation does; a capture that a
   predicate reads needs its own argument, which is left open.
+
+## Amendment: Threshold Entries in a Document
+
+2026-12-29. This amendment replaces Decision 6 and changes what the record says of Documents. The text above is kept as it
+was accepted, except Decision 6; where it says that a Document keeps no threshold entries, this section decides.
+
+**The defect.** Decision 6 keyed a threshold rule in a Document by the interned value of each string. To know the number of
+a string, the parse looked it up in a table at each binding of a variable that a threshold rule reads, which reads the
+whole string, for each binding and not only for those that a lookup needs. No unit counted the lookup in the table, and
+an assignment `v := w` builds no string whose construction would count. So the work of a parse was not bounded by its
+units:
+
+```
+var v string
+var w string
+@start
+rule main = x:[a-z]* {w := text($x)} ("," {v := w} {v := ""} t)* $$
+rule t = {v != "q"} [0-9]*
+```
+
+On `n` letters and `n` commas each of the `n` iterations binds `v` to a string of `n` bytes and overwrites it before `t`
+is called. No call of `t` sees the long string, the units are linear, and the bindings read n² bytes.
+
+**The rule.** The memo of a Document holds the assignment of each string variable in the key, for threshold rules as for the
+other transient rules, and answers a call first. Beside it each parse of a Document keeps threshold entries, by the values
+of the variables, for the threshold rules whose key holds a string variable. A start is marked when the parse holds an
+entry there; a Document has no start table, whose size would follow the input and not the entries. A call reads the
+strings of its key only at a marked start, and a store reads them once more, and both count the key. A call that the
+memo answers with the result of a long evaluation stores that result as an entry, so that a later call under an equal
+string of another assignment finds it. The entries are dropped when the parse ends. A threshold rule without a string
+variable in its key needs none: its key in the memo holds the values.
+[Threshold Entries](../../../spec/runtime/parsing.md#threshold-entries) and the
+[Reuse Model](../../../spec/runtime/documents.md#reuse-model) state it.
+
+**Why the bound of the proof still holds.** From one start, one binding level and one combination of values, at most one
+long evaluation in each lookahead state finds no entry within a parse, as in an ordinary parse; the others are short.
+
+**The cost.** An entry by value does not outlive its parse, and an assignment of an earlier parse is never bound again. So a
+long result that reads an assigned string is evaluated again in each later parse that calls the rule, at most once for each
+key and lookahead state, where Decision 6 found it again. A result under the initial values of the variables is reused across edits as before.
+
+**Rejected.**
+
+- **Interned values, as decided on 2026-12-19.** The defect above. If a binding counts the length of its value, those units
+  also cover the lookup in the table, so the bound alone would not decide against it. But every binding of such a variable
+  would still read its string for a lookup that may never come, and the table is kept between the parses and grows with
+  every distinct string. Against that stands the one evaluation after an edit that the rule costs.
+- **Interning at the first lookup instead of at the binding.** A lookup at a start without an entry would still read the
+  string, and there the key counts nothing.
+- **Entries by value that are kept across edits.** Their marks would stand where a parse from scratch has none, so a
+  Document parse would count keys that the parse from scratch does not.
