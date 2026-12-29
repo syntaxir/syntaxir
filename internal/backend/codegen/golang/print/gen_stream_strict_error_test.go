@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -64,10 +63,7 @@ func TestGeneratedStreamStrictErrorLimit(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := goCommand(t)
 	want := engineStrictLimitResults(t)
 	for i, c := range strictLimitInputs {
 		all := want[i][0]

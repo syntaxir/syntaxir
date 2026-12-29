@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -459,10 +458,7 @@ func TestGeneratedRecoveryPasses(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := goCommand(t)
 	defaults := defaultLimitCases(t)
 	cases := append(append(passCases(t), stopsCases(t)...), defaults...)
 	for _, m := range generatedPassMismatches(t, goBin, codegentest.LibCopy(), cases) {
