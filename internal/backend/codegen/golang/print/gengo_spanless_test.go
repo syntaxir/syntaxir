@@ -124,9 +124,10 @@ type In = { Named Words; Maybe *node[[]Word]; Rows node[[]node[[]Word]]; Unit no
 type Out = { Named Words; Maybe *node[[]Word]; Rows node[[]node[[]Word]]; Unit node[()]; Part Part; At int }
 @start
 rule main Out = " "* i:in e:"!" => Out{Named: $i.Named, Maybe: $i.Maybe, Rows: $i.Rows, Unit: $i.Unit, Part: $i.Part, At: $e.Start}
-rule in In = n:words "," m:row? "," rs:(row -";")* "," u:unit "," p:part => In{Named: $n, Maybe: $m, Rows: $rs, Unit: $u, Part: $p}
+rule in In = n:words "," m:row? "," rs:line* "," u:unit "," p:part => In{Named: $n, Maybe: $m, Rows: $rs, Unit: $u, Part: $p}
 rule words Words = word+
 rule row node[[]Word] = word+
+rule line node[[]Word] = r:row ";" => $r
 rule unit node[()] = -"u"
 rule part Part = row / tag
 rule tag Tag = "#" t:[a-z]+ #atomic => Tag{Name: text($t)}
@@ -139,9 +140,10 @@ type In = { Named Words; Maybe *node[[]Word]; Rows node[[]node[[]Word]]; Unit no
 type Out = { In In; NAt int; NTo int; Maybe string; RAt int; RTo int; UAt int; Part int }
 @start
 rule main Out = " "* i:in "!" => Out{In: $i, NAt: $i.Named.Start, NTo: $i.Named.End, Maybe: text($i.Maybe), RAt: $i.Rows.Start, RTo: $i.Rows.End, UAt: $i.Unit.Start, Part: $i.Part.(node[[]Word]).Start}
-rule in In = n:words "," m:row? "," rs:(row -";")* "," u:unit "," p:part => In{Named: $n, Maybe: $m, Rows: $rs, Unit: $u, Part: $p}
+rule in In = n:words "," m:row? "," rs:line* "," u:unit "," p:part => In{Named: $n, Maybe: $m, Rows: $rs, Unit: $u, Part: $p}
 rule words Words = word+
 rule row node[[]Word] = word+
+rule line node[[]Word] = r:row ";" => $r
 rule unit node[()] = -"u"
 rule part Part = row / tag
 rule tag Tag = "#" t:[a-z]+ #atomic => Tag{Name: text($t)}
