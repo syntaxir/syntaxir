@@ -164,7 +164,11 @@ storage at a point it controls:
   at its backend's element size, on the engine, in generated Go and in generated TypeScript, never by its capacity or
   its chunks: the stacks above, the registers of the virtual machines, the capture frames of typed generated Go
   and of generated TypeScript, and the walks in progress with the elements they gather. So the count depends on the
-  parse alone, not on how storage grows. Where this record says that a working stack is counted by its capacity, this amendment replaces it.
+  parse alone, not on how storage grows. A TypeScript parser keeps closed capture frames for reuse, at most 256 of each
+  size from 1 to 16 slots, so at most 34,816 slots in 4,096 arrays, whatever the grammar, the input and the nesting. The
+  sum over the sizes can exceed the most frames in use at once, and that excess is not counted: it is a constant of the
+  library, and counting it would make the limit depend on `ts-frame-reuse`. Where this record says that a working stack
+  is counted by its capacity, this amendment replaces it.
 - *Returned*: a stream's commit, for the storage it no longer holds: the variable environments of the elements it
   delivered, the memo slots it prunes, and, with a diagnostic limit, the recovered errors it hands to the diagnostic
   tail. The nodes, lists, copied text and concatenated strings of the delivered elements are returned when the memo

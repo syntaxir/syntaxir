@@ -31,7 +31,8 @@ frame (`frame.top`) and restores it when it ends (`frame.rewind`), which gives b
 those of its repetitions and operator lines included; a stream restores the level at each release to that at the
 start of its repetition. Calls one after another count the frame of one, and nested calls count one for each
 level. The level counts frames as they are opened and not as they are closed or reused, so the parse's units and
-limits do not depend on the setting.
+limits do not depend on the setting. The closed frames that the library keeps are bounded for each size by itself,
+whatever the nesting: at most 4,096 frames of 34,816 slots together, a constant that the count leaves out.
 
 ## Scope
 
