@@ -59,11 +59,13 @@ type machine struct {
 	// exps holds the expectations of each entry (memo.setExpected).
 	exps                   map[*ref.Entry]record
 	spends, steps, memoHit int
-	// units counts the compute units that units.count and units.key counted, and checks the checks
+	// units counts the compute units that units.count, units.key and units.bind counted, and checks the checks
 	// (units.check), of the forms specialized for exec.Units.
 	units, checks int
 	// kids and created count what action expressions left (Apply of an action expression), binds the bindings they made (env.bind).
 	kids, created, binds int
+	// boundAt is the units counted when env.bind ran last.
+	boundAt int
 	// ctx is what the context operations answer (exec.Growth): the context state of every call.
 	ctx ctxModel
 	// events lists what the observation was told (obs.enter, obs.exit); examinedEnd is the examined end
@@ -202,6 +204,12 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	switch o.Name {
 	case "env.bind":
 		m.binds++
+		m.boundAt = m.units
+		return nil
+	case "units.bind":
+		if s, ok := args[0].(string); ok {
+			m.units += len(s)
+		}
 		return nil
 	case "action.ctx":
 		return []any{"ctx"}
@@ -1278,12 +1286,15 @@ func TestActions(t *testing.T) {
 		predicate, bind  bool
 		binds            bool
 		kidsLeft, charge int
+		units            int // the compute units of the binding, which counts them before env.bind
 	}{
 		{name: "true", t: actionExpr{value: true}, predicate: true, bind: true, binds: true},
 		{name: "false", t: actionExpr{value: false}, bind: true, binds: true},
 		{name: "nil holds", t: actionExpr{value: nil}, predicate: true, bind: true, binds: true},
 		{name: "a number holds", t: actionExpr{value: int64(0)}, predicate: true, bind: true, binds: true},
 		{name: "an empty string holds", t: actionExpr{value: ""}, predicate: true, bind: true, binds: true},
+		{name: "a string counts its bytes", t: actionExpr{value: "té"}, predicate: true, bind: true, binds: true, units: 3},
+		{name: "a string that fails counts nothing", t: actionExpr{value: "text", fails: true}},
 		{name: "another value holds", t: actionExpr{value: struct{}{}}, predicate: true, bind: true, binds: true},
 		{name: "created nodes go", t: actionExpr{value: true, created: 3}, predicate: true, bind: true, binds: true, charge: 3},
 		// A successful action expression consumed its gathered values into a list; none stays above the mark.
@@ -1322,6 +1333,13 @@ func TestActions(t *testing.T) {
 				}
 				if bound := m.binds == 1; bound != (fn == "bind" && c.binds) {
 					t.Errorf("%s made %d bindings", fn, m.binds)
+				}
+				units := 0
+				if fn == "bind" {
+					units = c.units
+				}
+				if m.units != units || m.boundAt != units {
+					t.Errorf("%s counts %d units, %d of them before env.bind, want %d", fn, m.units, m.boundAt, units)
 				}
 			}
 		})
