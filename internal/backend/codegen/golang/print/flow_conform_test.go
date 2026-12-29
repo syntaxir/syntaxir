@@ -188,6 +188,13 @@ rule main = "h" ";" (item ";")* #stream $$
 rule item = [a-z]+ #recover(skip=[^;]*)
 `, opts: common.GenOptions{Stream: true, Types: true}, inputs: []string{"h;ab;c;", "h;ab;1;c;", "h;1", "h;"},
 		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)", "_, err = ParseValue(in, opts...)"}},
+	// The same with a capture in an item before the repetition: the checkpoint records its slot, and the
+	// resume restores it.
+	{name: "streamcaptures", src: `@start
+rule main = h:("h" / "g") ";" xs:(item ";")* #stream $$
+rule item = [a-z]+ #recover(skip=[^;]*)
+`, opts: common.GenOptions{Stream: true, Types: true}, inputs: []string{"h;ab;c;", "g;ab;1;c;", "h;1"},
+		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)", "_, err = ParseValue(in, opts...)"}},
 	// Insertions of missing tokens, which the parses with a limit run on the tables of the insertion
 	// program: under an @error label, backtracked past by an alternative, in a repetition, a lookahead and
 	// left recursion, where w grows only through its insertion and reuses a result whose insertion its
