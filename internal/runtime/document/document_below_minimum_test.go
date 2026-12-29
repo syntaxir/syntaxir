@@ -128,7 +128,7 @@ func TestOrdinaryParseTakesNoRecordBelowTheMinimum(t *testing.T) {
 // groups "bba;", whose inner site I has a minimum too.
 const evaluationsShape = `@start
 rule main = (V "!" / N "?" / W)* !.
-rule V = x:S => x
+rule V = S
 rule N = S => 1
 rule W = [ab;]
 rule S = (E ";"?)#repeat(2,)

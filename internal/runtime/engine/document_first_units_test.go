@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -163,8 +164,8 @@ func TestResumingARunCountsNothing(t *testing.T) {
 						if _, err := prog.ParseWith("main", text, of); err != nil {
 							t.Fatal(err)
 						}
-						if stats.WalkHits.Load() == 0 {
-							t.Errorf("parse %d: no walk takes a record", i)
+						if took, want := stats.WalkHits.Load() > 0, !slices.Contains(c.NoTake, i); took != want {
+							t.Errorf("parse %d: a walk takes a record: %v, want %v", i, took, want)
 						}
 						if got > fresh {
 							t.Errorf("parse %d: %d units, more than the %d of a parse from scratch", i, got, fresh)

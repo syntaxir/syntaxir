@@ -388,12 +388,20 @@ rule x = "x"
 `, opts: common.GenOptions{Document: true},
 		inputs:  []string{strings.Repeat("x", 300) + "z", strings.Repeat("xxq", 100) + "y", strings.Repeat("xyq", 40), "xq"},
 		entries: []string{flowConformParse, flowConformDocument}},
-	// A run site with a minimum whose element may be empty: the walks of a Document parse tell their
-	// records of an empty last iteration (flow.skipEmpty), and take records before the minimum
-	// (flow.skipTaken).
+	// Run sites with a minimum whose element may be empty: the walks of a Document parse take records
+	// before the minimum (flow.skipTaken) and tell their records of an empty last iteration. A run that
+	// may be resumed tells of it itself; the walk of a site that reads a variable, which never is, calls
+	// flow.skipEmpty.
 	{name: "documentrunmin", src: `@start
 rule main = (L "!" / . L "?" / .)* !.
 rule L = ("x"? "ab"?)#repeat(3,)
+`, opts: common.GenOptions{Document: true},
+		inputs:  []string{strings.Repeat("xab", 20) + "?", "xab?xabab!", "xx"},
+		entries: []string{flowConformParse, flowConformDocument}},
+	{name: "documentkeyedmin", src: `var v int = 0
+@start
+rule main = (L "!" / . L "?" / .)* !.
+rule L = ({ v != 3 } "x"? "ab"?)#repeat(3,)
 `, opts: common.GenOptions{Document: true},
 		inputs:  []string{strings.Repeat("xab", 20) + "?", "xab?xabab!", "xx"},
 		entries: []string{flowConformParse, flowConformDocument}},

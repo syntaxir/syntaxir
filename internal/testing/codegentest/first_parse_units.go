@@ -98,9 +98,7 @@ func nestedColdWalkGrammar(rep string) string {
 	return `var v string
 var w string
 rule main = s* $$
-rule s = "#" { v := "" } ({ w := "1" } c "!" / { w := "2" } c "!" / [abcd]* ";")
-  / !"#" { v := "bbbbbbbbbbbbbbb" } ({ w := "1" } c "!" / { w := "2" } c "!" / { w := "3" } c "!"
-  / { w := "4" } c "!" / { w := "5" } c "!" / { w := "6" } c "!" / [abcd]* ";")
+rule s = "#" { v := "" } ({ w := "1" } c "!" / { w := "2" } c "!" / [abcd]* ";") / !"#" { v := "bbbbbbbbbbbbbbb" } ({ w := "1" } c "!" / { w := "2" } c "!" / { w := "3" } c "!" / { w := "4" } c "!" / { w := "5" } c "!" / { w := "6" } c "!" / [abcd]* ";")
 rule c = { w != "" } (("ab")* ("cd")* { v != "" })` + rep
 }
 
@@ -158,11 +156,12 @@ rule X = ""`,
 
 // ResumeTakeCase is a Document whose walks resume a recorded run and then take a record, or take one
 // that a walk made of evaluated iterations and a resumed run. Units are the units of its parses after
-// the edits.
+// the edits, and NoTake the numbers of the edits, from 1, after which no walk takes a record.
 type ResumeTakeCase struct {
 	Name, Grammar, Text string
 	Edits               []DocumentEdit
 	Units               []uint64
+	NoTake              []int
 }
 
 // resumeTakeGrammar walks the site of c from the fourth iteration and then from the first. The variable w
@@ -192,14 +191,17 @@ rule X = ""`
 //   - after the edit at the front, the walk from the fourth iteration resumes the iterations before
 //     the edit, evaluates two and resumes the rest, and the one from the first takes a record of those
 //     evaluated iterations and that resumed run, for the one unit that a record of evaluated ones counts;
-//   - after the edits of empty last, the walk that takes the record of the end takes the last iteration
-//     alone, which matched the empty string, for nothing, whether its maker evaluated or resumed it.
+//   - empty last ends with an iteration that matched the empty string, where the second walk starts.
+//     After the first two edits, which leave the text that this iteration examined, the first walk
+//     resumes it as part of a run, which leaves no record of its position, so the second walk evaluates
+//     it; the third edit changes that text, so the first walk evaluates the iteration and the second
+//     takes its record, for nothing.
 func ResumeTakeCases(n int) []ResumeTakeCase {
 	text := strings.Repeat("ab", n) + "?"
 	return []ResumeTakeCase{
-		{"edit of the end", resumeTakeGrammar, text, []DocumentEdit{{2*n - 2, 2*n - 2, "ab"}}, nil},
-		{"edit at the front", resumeTakeGrammar, text, []DocumentEdit{{10, 10, "ab"}}, nil},
-		{"empty last", resumeEmptyGrammar, text, []DocumentEdit{{10, 10, "ab"}, {2*n + 2, 2*n + 2, "ab"}, {2*n + 4, 2*n + 5, "??"}}, nil},
+		{"edit of the end", resumeTakeGrammar, text, []DocumentEdit{{2*n - 2, 2*n - 2, "ab"}}, []uint64{20}, nil},
+		{"edit at the front", resumeTakeGrammar, text, []DocumentEdit{{10, 10, "ab"}}, []uint64{20}, nil},
+		{"empty last", resumeEmptyGrammar, text, []DocumentEdit{{10, 10, "ab"}, {2*n + 2, 2*n + 2, "ab"}, {2*n + 4, 2*n + 5, "??"}}, []uint64{16, 16, 20}, []int{1, 2}},
 	}
 }
 
