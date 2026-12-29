@@ -441,7 +441,6 @@ func (g *grammar) indexInitVals() {
 		if len(r.Vars) == 0 {
 			continue
 		}
-
 		r.initVals = make([]any, len(r.Vars))
 		r.varSlots = make([]int, len(r.Vars))
 		for i, name := range r.Vars {

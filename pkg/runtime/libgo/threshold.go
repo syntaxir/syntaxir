@@ -58,9 +58,9 @@ func (p *Parser) ThresholdLong() bool { return p.thrLong }
 func (p *Parser) ThresholdMarked(pos int) bool { return p.starts.marked(pos) }
 
 // ThrReach is thr.reach: a repetition without an upper bound stopped at the position after it consumed
-// n units of the input, or with n = 1 the skip of a #recover, an operand or the application of an operator part
-// ended there. The evaluation of the threshold rule in progress is long if n > 0 and the position is
-// the threshold or more position units past its start.
+// n units of the input, or with n = 1 the skip of a #recover, an operand or the application of an
+// operator part ended there. The evaluation of the threshold rule in progress is long if n > 0 and
+// the position is the threshold or more position units past its start.
 //
 // ThrReach is for generated parsers; not a stable API.
 func (p *Parser) ThrReach(n int) {

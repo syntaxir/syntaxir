@@ -11,8 +11,8 @@ import (
 // leader, reads variables or is called at a binding level, or where the scan rule or the terminal has
 // another form. The scan rule must make no value, whatever its action is: the skip would leave out
 // what the rule does after its walk. It must be no threshold rule, as the value-free twin of a scan rule
-// with an action is one: the skip would leave out the entry of a long evaluation. An action of another rule on the way never runs, since the rule
-// fails with the terminal, so it keeps the guard.
+// with an action is one: the skip would leave out the entry of a long evaluation. An action of another
+// rule on the way never runs, since the rule fails with the terminal, so it keeps the guard.
 func TestTriviaGuardOf(t *testing.T) {
 	sp := class(' ', ' ')
 	digit := class('0', '9')
