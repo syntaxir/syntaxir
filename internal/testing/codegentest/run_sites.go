@@ -196,3 +196,8 @@ rule e = ""`
 // DocumentTwinEntriesText returns the text of DocumentTwinEntriesGrammar with n copies of the literal
 // of lam.
 func DocumentTwinEntriesText(n int) string { return strings.Repeat("abcdefghij", n) + ";" }
+
+// DocumentTwinEntriesEdits are edits of DocumentTwinEntriesText(20), each followed by a parse, which
+// remove and insert copies of the literal of lam, so that the later parses answer the calls of its
+// twin from entries that moved, and break one copy and mend it.
+var DocumentTwinEntriesEdits = []DocumentEdit{{100, 110, "abcdefghij"}, {50, 60, ""}, {0, 0, "abcdefghij"}, {155, 156, "!"}, {155, 156, "f"}, {200, 200, "abcdefghijabcdefghij"}}

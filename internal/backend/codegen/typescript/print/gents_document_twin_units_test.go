@@ -81,3 +81,15 @@ func TestTSDocumentTwinCallsAnsweredByRuleEntries(t *testing.T) {
 		t.Errorf("the parser whose twins are not linked to their rules counts the engine's units %s", w)
 	}
 }
+
+// TestTSDocumentTwinCallsAgreeWithEngine holds a TypeScript Document of the same grammar to the engine's
+// Document over codegentest.DocumentTwinEntriesEdits.
+func TestTSDocumentTwinCallsAgreeWithEngine(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	codegentest.NeedsBudgetControls(t)
+	edits := make([]contextEdit, len(codegentest.DocumentTwinEntriesEdits))
+	for i, e := range codegentest.DocumentTwinEntriesEdits {
+		edits[i] = contextEdit(e)
+	}
+	tsDocumentParsesAgree(t, node, codegentest.DocumentTwinEntriesGrammar, codegentest.DocumentTwinEntriesText(20), edits)
+}
