@@ -357,7 +357,8 @@ and its fallback is `value`, the form of today. The rules are applied in order; 
    by `tval.str` only when the value is stored into a struct field, a list or the result, once per register. A memo
    entry of such a rule holds the match cell of the offsets, as the runtime's entry does, and a hit hands out that
    cell, so a memoized match has one node however often a parse stores it. Building at the store rather than at the
-   rule end leaves no node behind when a caller backtracks.
+   rule end leaves no node behind when a caller backtracks before it stores the value. A push on a scratch stack is a
+   store too: a rule that fails after the push leaves the node behind.
 
    A join that holds a string node type is **held** when a function may drop a value of it on a way that the parse
    goes on from: a way from an assignment of a register of the join reaches another assignment of the register, the
@@ -1046,7 +1047,9 @@ value (shared job, no window) and in the window that follows its train.
      Neither cause is particular to readers
      ([record 229](../../optimizations/logs/229-string-nodes-built-at-the-store.md#correctness-and-tradeoffs)): each
      list type has a scratch stack of its own, counted by its capacity, and a string node pushed on a stack is built at
-     the push, so a rule that fails after the push leaves it behind;
+     the push, so a rule that fails after the push leaves it behind. The figures of stage 2, which show no rise, are
+     of string input too, and only of CSV, JSON and XML made for the measurement, from 50 records or 4 KiB to 256 KiB;
+     they say nothing of the small files of the corpus and of DuckDB, on which the rises above show;
    - met: CSV on string input stays at or below 139.4 instructions per input byte in code points and 100.2 in bytes,
      with the margin of 2%, so at or below 142.2 and 102.2. Counted with the test, it takes 141.0 and 101.8. That holds
      because a rule that does nothing between its value and its return returns the cell from the test itself; with one
