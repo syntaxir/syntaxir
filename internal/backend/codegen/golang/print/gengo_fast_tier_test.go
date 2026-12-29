@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -516,6 +517,9 @@ func (e fastTierEntry) run(t *testing.T, cases []fastTierCase, lib string) []str
 			if c.oracle {
 				write(fast+"/oracle_test.go", strings.NewReplacer("PKG", fast, "ACCEPTED", accepted).Replace(fixtureOracle))
 			}
+			if c.mutant != "" {
+				write(fast+"/bound_test.go", fill.Replace(fixtureBound))
+			}
 			if run != "" {
 				write(fast+"/tier_test.go", fill.Replace(e.tier))
 			}
@@ -540,6 +544,11 @@ func (e fastTierEntry) run(t *testing.T, cases []fastTierCase, lib string) []str
 	}
 	if len(failed) > 0 && cases[0].mutant == "" && lib == codegentest.LibCopy() {
 		t.Logf("%s", out)
+	}
+	for _, m := range regexp.MustCompile(`(?m)^runaway parse in (?:ord)?fastcase(\d+)`).FindAllSubmatch(out, -1) {
+		if i, err := strconv.Atoi(string(m[1])); err == nil && i < len(cases) {
+			t.Logf("%s: %s", cases[i].name, m[0])
+		}
 	}
 	return failed
 }
@@ -816,6 +825,33 @@ func TestFastSkipSize(t *testing.T) {
 		t.Errorf("20 more rules add %d bytes, and 40 more after them %d: more than linear growth", a, b)
 	}
 }
+
+// fixtureBound ends the checks of a mutant whose parse does not end: a lowering left out can take the position
+// back in a repetition, which then adds values without end. The heap of the checks of these small inputs is far
+// below the bound, so a mutant that passes it fails its package, as one with a wrong result does.
+const fixtureBound = `package PKG
+
+import (
+	"fmt"
+	"os"
+	"runtime"
+	"testing"
+	"time"
+)
+
+func TestMain(m *testing.M) {
+	go func() {
+		var s runtime.MemStats
+		for range time.Tick(20 * time.Millisecond) {
+			if runtime.ReadMemStats(&s); s.HeapAlloc > 1<<30 {
+				fmt.Println("\nrunaway parse in PKG: the heap passed 1 GiB")
+				os.Exit(1)
+			}
+		}
+	}()
+	os.Exit(m.Run())
+}
+`
 
 // fixtureFastTier checks an entry point with a fast tier (fastTierEntry), here Recognize, against the exact one,
 // on each input in both position units:
