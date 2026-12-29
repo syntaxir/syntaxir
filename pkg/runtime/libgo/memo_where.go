@@ -30,6 +30,11 @@ const whereBytes = 8
 // never that of a Document, which alone has a gap of its own.
 const pastSlots = math.MaxInt / 2
 
+// places reports whether a store at a position that has no slot chooses the form of a table with n slots:
+// the table is kept by entry, or has no slots yet. Any other table is dense and stays so, and its slots grow.
+// A parse grows them at each position that it stores at first, so the store tests this in place.
+func (w *memoWhere) places(n int) bool { return w.byEntry || n == 0 }
+
 // entrySlot returns the slot of the position pos, which has none by position: the slot of its entry in
 // a table kept by entry, and -1 without one.
 func (w *memoWhere) entrySlot(pos int) int {
