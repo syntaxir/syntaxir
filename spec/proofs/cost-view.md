@@ -699,7 +699,10 @@ For every input, a parse of $G$ in the scope above and the parse of $V$ from
 scratch satisfy
 $$C'_G - S_G \le 3A \cdot (C_V - S_V), \qquad A = \prod_{i < m} c_i = \prod_{i < m} \big(a_{\rho_i} + b_{\rho_i} M_{e_i}\big),$$
 where $\rho_i$ and $e_i$ are the rewrite and the occurrence of step $i$. $A$
-depends only on $G$. In the compute units of each backend $b$,
+depends only on $G$. For a parse of a Document, 3 becomes $g + 3$, with $g$ the
+largest number of pairs of a leader and a binding level of one left-recursion
+cycle of $G$, as *Documents* in the proof states.
+In the compute units of each backend $b$,
 $$U'_b(G) \le 3A\,u_b \cdot U_b(V) + u_b S^R_G,$$
 where $U_b(G)$ is the units that $b$ charges for the parse of $G$, $U'_b(G)$ is
 $U_b(G)$ less the units that it charges for the values that actions build from
@@ -735,13 +738,18 @@ rewrites of its body change only $S_G$ and $S_V$. The
 own cost of a keyed evaluation is a function of its key: by (F1) the evaluations
 with one key make the same steps outside the keyed evaluations and growth runs
 that they start, in either lookahead state by (A1), and each call costs the same
-whether the memo answers it or not. So is the own cost of a growth run: the growth starts in the state of its call
-and evaluates its steps and the calls in its context as that state and the input
-decide, and the evaluations again that $G$ adds inside it call no rule of a
-cycle (Lemma 2), so they change no result of the context. Applying
+whether the memo answers it or not. The own cost of a growth run is no function
+of its key alone, since the memo can answer a call in its context in one run and
+not in another. The growth runs are compared one by one: the evaluations again
+that $G$ adds call no rule of a cycle (Lemma 2), so the parses of $G$ and $V$
+make the same calls of the rules of cycles in the same order, the memo answers
+the same ones of them, and the contexts keep the same results. So each growth
+run of one parse has a counterpart in the other, which evaluates the same steps
+and the same calls in context. Applying
 *One rewrite in every evaluation* along $G_0, \ldots, G_m$, the own cost in $G$ of
-the keyed evaluation, growth run or start with a key or state is at most $A$
-times the own cost of the one of $V$ with the same key or state.
+the keyed evaluation or start with a key or state is at most $A$ times the own
+cost of the one of $V$ with the same key or state, and that of a growth run at
+most $A$ times that of its counterpart.
 
 By Lemma 3 of the [Linear Cost](linear-cost.md#lemma-3-body-evaluations) proof,
 which holds for every grammar, the parse of $G$ makes at most three keyed
@@ -794,17 +802,19 @@ scratch does not ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-ru
 it may evaluate again a call or a step that the parse from scratch takes as
 equal to an earlier result. Let $G^\rho$ and $V^\rho$ be the parses of $G$
 and of $V$ from scratch that compare them as $P$ does, $C^\rho_V$ the cost
-of $V^\rho$, and $S^\rho_V$ its scan cost as in the [Scope](#scope). The proof above uses of the comparison only that a parse makes
-the same one in every growth run, so that the own cost of a growth run is a
-function of its key; it holds of $G^\rho$ and $V^\rho$ as it holds of the
+of $V^\rho$, and $S^\rho_V$ its scan cost as in the [Scope](#scope).
+The proof above uses of the comparison only that both parses make the same one;
+it holds
+of $G^\rho$ and $V^\rho$ as it holds of the
 parses of $G$ and $V$.
 
 By the [Documents](documents.md#theorem-document-parses-equal-fresh-parses)
 theorem and its proof, $P$ evaluates the expressions of the reference parse of
 $G$ on its text at the same states, less those inside the calls that the memo or
 a carried entry answers and the iterations that a repetition reuses from a
-recorded run. So outside $D$ the keyed evaluation, growth run or start of $P$
-with a key makes the steps of the one of $G^\rho$ with that
+recorded run.
+So outside $D$ the keyed evaluation or start of $P$ with a key makes the steps
+of the one of $G^\rho$ with that
 key, by (F1) and (A1), with three differences, each of which only removes cost:
 a call of a rule that both memoize can be answered in one and evaluated in the
 other, and costs the same either way; a call of a rule that only a Document
@@ -815,14 +825,44 @@ evaluation of the iterations that it reuses, whose operations are Document units
 outside $D$ is at most the own cost in $G^\rho$ with the same key, which
 the proof above bounds by $A$ times that of $V^\rho$.
 
+The growth runs of $P$ have no counterparts in $V^\rho$, since an entry of an
+earlier parse can hide calls whose entries $V^\rho$ uses later. Call the
+evaluation of a call in a context of growths, with the growth that it starts if
+it is one of a leader, **independent** when it reads no growth that was open at
+its start. Take each independent evaluation out of the own cost of what it
+stands in, in $P$ and in $V^\rho$ alike, and give it an own cost of its own. By
+(F1) and (A1) its steps are a function of the key of its call, whatever growths
+are open around it. The results that a context keeps from inside it read only
+growths that end inside it, so no later call takes them. So what is left of a
+growth run, its steps and the evaluations that read a growth, is a function of
+the key of the run, up to calls that the memo answers, which cost the same
+either way. So these own costs too are in $P$ at most $A$ times those in
+$V^\rho$ with the same key, with the three differences above.
+
 The calls of $P$ have the keys of calls of that reference parse, which the proof
 of Lemma 4 gives to $V^\rho$. Lemma 3 of the Linear Cost proof counts
 the parse itself, and the proof of Lemma 12 applies it to a Document parse: at
 most three keyed evaluations with one key. No leader is memoized only by a
-Document, and a carried entry holds no result that read a
-growing result, so a growth run with a key is started at most once in each
-lookahead state, as above. The count above gives
-$C'_P - D - S_P \le 3A \cdot (C^\rho_V - S^\rho_V)$, with $S_P$ the scan cost of $P$ as in the
+Document, and a carried entry holds no result that read
+a growing result, so a growth run with a key is started at most once in each
+lookahead state, as above.
+
+Let $g$ be the largest number of pairs of a leader and a binding level of one
+cycle of $G$, 0 without left recursion. $P$ makes at most $g + 3$ evaluations
+with one key that are keyed or independent. For a rule on no cycle this is the
+count of Lemma 3. For another, an entry of the key answers a call unless a
+growth of the context is not among those that the entry records, or the call is
+outside a lookahead and the entry was computed inside one
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The store
+after the evaluation keeps an entry that records the growths of both and answers
+in the states of both. So each evaluation after the first that stores adds a
+growth, of at most $g$, or the state outside lookaheads, and at most one
+evaluation stores nothing. $V^\rho$ makes at least one evaluation with each such
+key, as in *Keys of the view*: no entry answers the first call with the key, and
+a call that stands inside an answered call has been made inside the evaluation
+that this answer comes from. The count above gives
+$C'_P - D - S_P \le (g + 3) A \cdot (C^\rho_V - S^\rho_V)$, with
+$S_P$ the scan cost of $P$ as in the
 [Scope](#scope). The bounds of the
 [Linear Cost](linear-cost.md#lemma-5-growth) proof on the view hold in every
 parse, whatever it answers in contexts of growths (*Reuse in a context* in its
@@ -855,8 +895,12 @@ the default budget counts*). Each such lookup belongs to a call that $C'_P - D$
 counts and compares the string variables of its key by the assignments that
 bound their values, at a constant for each variable,
 and a key has at most the variables of $G$, so the work of $D$ is at
-most a constant of $G$ for each unit of $C'_P - D$. The keys of threshold entries are no part of
-$D$: a Document parse counts them where it reads them. The other
+most a constant of $G$ for each unit of $C'_P - D$.
+The keys of threshold entries hold a number for each string, so their lookups
+and stores cost a constant for each variable too, and the units of the bindings
+pay for the numbering (*The key of a string variable* in the
+[Setting](linear-cost.md#setting) of Linear Cost).
+The other
 Document units are those of Lemma 12, which bounds them in terms of the parse
 itself; this proof adds nothing to them. $\square$
 
