@@ -104,3 +104,12 @@ on `46c8cd728`, the tree of a 100,000-line CSV text keeps 110.6 MB instead of 11
 while a Document keeps 0.2 MB more, which the heap before the parse no longer holds. So the ratios of a CSV Document
 to its tree here are about 8% low (2.30 times instead of 2.13 on that tree), the Minilang ratios are not affected, and
 the Document figures and their differences between the commits compared here change by that 0.2 MB only.
+
+## Correction of 2026-12-27
+
+The memory limit no longer counts the kept stack by its capacity. Every working stack counts at the most it has held
+at once, whatever room its storage has, so the empty stack that a Document keeps between parses counts nowhere: the
+bytes that the Document retains leave it out, in generated Go and in the engine alike, and the Node parse that takes it
+counts it at its high-water mark, as it counts a stack it grew. `CacheStats.EstimatedBytes` still includes its
+capacity, and `ResetHistory` still drops it. `TestDocumentMemoryLimitCountsBothMemos` now checks that a larger kept
+stack adds no bytes to the count of a Node or a typed parse that reuses the memo.
