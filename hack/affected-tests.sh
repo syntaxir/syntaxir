@@ -5,9 +5,11 @@
 #	hack/affected-tests.sh -why [base [head]] each package with the changed file that selected it
 #
 # The set is the reverse closure, over imports, test imports and external test imports, of
-#   - the packages that contain a changed file, or embed it;
-#   - the packages whose Go files name the path of a changed non-Go file or one of its parent directories
-#     (testdata/grammars, spec/language, docs, ...): tests read such files by path;
+#   - the packages that contain a changed Go or assembly file, or embed a changed file;
+#   - the packages whose Go files name a parent directory, at least two levels deep (testdata/grammars, spec/language,
+#     ...), of a changed file that is no Go file or lies in no package, or that contain a changed file that is no Go
+#     file: tests read such files by path.
+#     They are selected without their importers, unless they also import, directly or not, a package of another item;
 #   - the packages that build generated programs (HEAVY below), when a file of the Go or TypeScript library
 #     of generated parsers, of core or of the generator test helpers changed, because those programs reach
 #     it through a copy or a replace directive that the import graph does not show.
@@ -67,11 +69,11 @@ embed = {}
 for p, o in pk.items():
     for f in (o.get("EmbedFiles") or []) + (o.get("TestEmbedFiles") or []) + (o.get("XTestEmbedFiles") or []):
         embed.setdefault(os.path.relpath(os.path.join(o["Dir"], f), root), set()).add(p)
-sel = {}
-prop = set()
+sel = {}      # the packages to test, each with a changed file that selects it
+prop = set()  # those of them whose importers are affected too, not only their own tests: sel has a file that affects both
 def add(p, f, up=False):
+    if up and p not in prop: prop.add(p); sel[p] = f
     sel.setdefault(p, f)
-    if up: prop.add(p)
 allp = False; gen = False; alpha = False
 sxir = pk.get(mod + "/cmd/sxir")
 if sxir is None: sys.exit("affected-tests: no package cmd/sxir, the generator")
@@ -108,11 +110,12 @@ for f in files:
         gen = True
     if f.startswith(("testdata/grammars/", "internal/backend/codegen/common/", "internal/frontend/check/", "internal/runtime/engine/", "internal/frontend/parser/", "pkg/compiler/", "pkg/runtime/", "internal/ir/")):
         alpha = True
-work = list(prop); seen = {}
+# Every importer of a package in prop is in prop too, also one that a rule above selected without its importers.
+work = sorted(prop)
 while work:
     p = work.pop()
-    for r in rev.get(p, ()):
-        if r not in sel: sel[r] = sel[p]; work.append(r)
+    for r in sorted(rev.get(p, ())):
+        if r not in prop: add(r, sel[p], True); work.append(r)
 # A package that the change deleted is no longer in pk: it has no tests to run (the HEAVY list and the rules
 # above can still name it), and its reverse dependencies at the head were selected through pk.
 for p in sorted(p for p in sel if p in pk):
