@@ -53,6 +53,9 @@ Without limit controls, the left-recursive calculator goes from 1304.7 to 1001.5
 1060.0 to 782.9 (−26.1%) in `Recognize`, in code points. The grammars without an eligible leader generate the same parser with the setting on, so
 their changes, at most 0.5%, are differences between runs. Time and generated code size are not measured.
 
+These counts are of a loop that did not clear the captures before each evaluation of a body, which a grammar with an
+optional capture in a step needs. The clears add a few stores to each step and are not counted yet.
+
 The typed loop still holds the current result as a dynamic value; the typed register of the design record is a later
 stage.
 

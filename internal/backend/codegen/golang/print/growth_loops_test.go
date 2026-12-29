@@ -35,6 +35,7 @@ rule num N = ([0-9]+) #atomic
 	{Name: "cuts and predicates in steps", Src: growthLoopCuts, Inputs: growthLoopAtoms(growthLoopCutsAtoms, 40)},
 	{Name: "a step rule that is a leader's base", Src: growthLoopNested, Inputs: growthLoopAtoms(growthLoopNestedAtoms, 40)},
 	{Name: "steps captured as a whole", Src: growthLoopCaptured, Inputs: growthLoopAtoms(growthLoopCapturedAtoms, 60)},
+	{Name: "steps that skip a capture that a step before set", Src: growthLoopOptional, Inputs: growthLoopOptionalInputs},
 	{Name: "a step rule that is also a start rule", Src: growthLoopStartStep, Inputs: growthLoopAtoms(growthLoopStartStepAtoms, 40)},
 	{Name: growthLoopStepLeaderName, Src: growthLoopStepLeader, Inputs: growthLoopAtoms(growthLoopStartStepAtoms, 40)},
 }
@@ -92,6 +93,21 @@ rule a = x:(a "x") / y:(l:a "y" n:num) / z:b / num
 rule b = a "z" num
 rule num = ([0-9]+) #atomic
 `
+
+// growthLoopOptional is a grammar whose steps, in place and through the step rule b, have a capture that a
+// step may skip after a step that set it. The rules have no action, so their values carry the captures.
+const growthLoopOptional = `package p
+@start
+rule main = s:a ";" $$
+rule a = (l:a "+" r:num ("!" t:num)?) / b / num
+rule b = m:a "*" n:num ("?" o:num)?
+rule num = ([0-9]+) #atomic
+`
+
+// growthLoopOptionalInputs are inputs of growthLoopOptional that skip, set and fail the optional captures in
+// steps after one that set them.
+var growthLoopOptionalInputs = []string{"1;", "1+2;", "1+2!3;", "1+2!3+4;", "1+2!3+4!5+6;", "1*2?3*4;", "1*2?3+4;", "1+2!3*4;",
+	"1+2!3*4?5*6+7;", "1+2!3+4!;", "1*2?3*4?;", "1+2!3+;", "1+2!3", ""}
 
 // growthLoopCapturedAtoms are the pieces of the inputs of growthLoopCaptured.
 var growthLoopCapturedAtoms = []string{"1", "22", "x", "y3", "z4", "y", "z", "x", ";"}
@@ -276,6 +292,7 @@ func TestGrowthLoopsLimits(t *testing.T) {
 		{Name: "cuts", Src: growthLoopCuts, Inputs: growthLoopAtoms(growthLoopCutsAtoms, 2*n)},
 		{Name: "nested", Src: growthLoopNested, Inputs: growthLoopAtoms(growthLoopNestedAtoms, 2*n)},
 		{Name: "captured", Src: growthLoopCaptured, Inputs: growthLoopAtoms(growthLoopCapturedAtoms, 2*n)},
+		{Name: "optional", Src: growthLoopOptional, Inputs: growthLoopOptionalInputs},
 	} {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()

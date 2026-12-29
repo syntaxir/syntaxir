@@ -24,9 +24,9 @@ var (
 // a call made in place print it.
 const unitsChecked = `\t*p\.Units\+\+\n\t*if p\.Units > p\.UnitsCheck \{\n\t*p\.PollUnits\(\)\n\t*\}\n`
 
-// openedRule is the printed activation that a framed growth loop, of the Node table, opens between the
-// units of an evaluation and its nesting level; a local loop prints none.
-const openedRule = `(?:\t*a\d+ = p\.OpenRule\(rules\[\d+\]\)\n)?`
+// openedRule is what a growth loop prints between the units of an evaluation and its nesting level: the
+// activation that a framed loop, of the Node table, opens, or the captures that a local loop clears.
+const openedRule = `(?:\t*(?:a\d+ = p\.OpenRule\(rules\[\d+\]\)|k\d+ = nil)\n)*`
 
 // growthLoopMutant changes the printed growth-loop functions of a parser.
 type growthLoopMutant struct {
@@ -158,6 +158,30 @@ func TestGrowthLoopsCapturedMutant(t *testing.T) {
 	runs := codegentest.GeneratedOptionRuns(t, goBin, codegentest.LibCopy(), growthLoopCaptured,
 		[]codegentest.OptionVariant{{}, {Gen: common.GenOptions{Opt: growthLoopsOn}, Mutate: requireMutated(t, m.applyNode)}},
 		growthLoopsLimitOptions(), growthLoopAtoms(growthLoopCapturedAtoms, 24))
+	if runs[1] == runs[0] {
+		t.Errorf("the mutant %q changes no parse", m.name)
+	}
+}
+
+// typedLoopFunc matches the start of a printed growth-loop function of the typed table, whose prefix is s.
+var typedLoopFunc = regexp.MustCompile(`\nfunc gs\d+\(p \*rt\.`)
+
+// clearedCaptures are the captures that a local growth loop clears before the nesting level of an evaluation.
+var clearedCaptures = regexp.MustCompile(`(?:\t*k\d+ = nil\n)+(\t*p\.Enter\(\)\n)`)
+
+// TestGrowthLoopsClearedMutant checks that the comparison of TestGrowthLoopsLimits on growthLoopOptional
+// notices a local loop that keeps the captures of the step before.
+func TestGrowthLoopsClearedMutant(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	m := growthLoopMutant{"captures not cleared", func(body string) string {
+		return clearedCaptures.ReplaceAllString(body, "${1}")
+	}}
+	typed := func(code []byte) []byte { return m.applyTo(typedLoopFunc, code) }
+	runs := codegentest.GeneratedOptionRuns(t, "go", codegentest.LibCopy(), growthLoopOptional,
+		[]codegentest.OptionVariant{{}, {Gen: common.GenOptions{Opt: growthLoopsOn}, Mutate: requireMutated(t, typed)}},
+		growthLoopsLimitOptions(), growthLoopOptionalInputs)
 	if runs[1] == runs[0] {
 		t.Errorf("the mutant %q changes no parse", m.name)
 	}

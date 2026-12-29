@@ -306,8 +306,10 @@ without one (`flow.dropRule`): the frame, the trail and the finish of an
 invocation of the rule, taken and given back where the invocation takes and
 gives them. The activation holds state that only the body it encloses and the
 rule's finish read. Opening and dropping one make no event, and the finish
-makes those that the finish of the invocation makes, so the proof below is of
-both forms. The proof relies on two facts of
+makes those that the finish of the invocation makes. In the local form the
+captures of a rule are variables of the function, cleared before each
+evaluation of the rule's body, so the evaluation starts with no capture set, as
+one in a new frame does. So the proof below is of both forms. The proof relies on two facts of
 their placement, which the Flow verifier checks
 ([Invariants](../flow-ir/invariants.md)): each iteration counts exactly one
 step, first, and each read of $r$ is in the loop of $L$'s own function. Without

@@ -29,11 +29,11 @@ import (
 // in the same order, with the same checks.
 //
 // The function has two forms. In a local one (lowerdata.Loop) the captures of the rules are variables,
-// and each rule's value is made as a flat rule's end makes it. In a framed one (lowerdata.FramedLoop),
-// for the table of the Node runtime, whose actions read their captures from a frame, each evaluation of
-// the leader's body and of a step rule's opens an activation of the rule (flow.openRule), whose frame
-// holds the captures, and ends it with the rule's value (flow.finishRule) or without one
-// (flow.dropRule), as an invocation of the rule does. The current result is in variables in both.
+// cleared before each evaluation of the leader's body and of a step rule's, and each rule's value is
+// made as a flat rule's end makes it. In a framed one (lowerdata.FramedLoop), for the table of the Node
+// runtime, whose actions read their captures from a frame, each of these evaluations opens an
+// activation of the rule (flow.openRule), whose frame holds the captures, and ends it with the rule's
+// value (flow.finishRule) or without one (flow.dropRule), as an invocation of the rule does. The current result is in variables in both.
 
 // growthLoop is the loop being lowered: its leader, the step rules that its alternatives call and
 // the left calls, which the current result answers.
@@ -183,14 +183,14 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	if opts.Logical {
 		l.emit(do(flow.OpGrowStep, nil))
 	}
-	act := l.openRule(r)
+	s := newScope(r.Scope)
+	act := l.openRule(r, s)
 	if r.Policy.Rec {
 		l.emit(do(flow.OpEnterRule, prim.RuleOf(r.ID)))
 	}
 	stop, failed := l.label(), l.label()
 	bs := l.open(stop)
 	bf := l.open(failed)
-	s := newScope(r.Scope)
 	body := l.node(r.Body, s, r.Want, failed)
 	if !l.dead {
 		if r.Policy.Rec {
@@ -235,11 +235,13 @@ func lowerLoop(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	return l.module(nil)
 }
 
-// openRule begins an evaluation of the body of the rule r in a framed growth-loop function and returns
-// the variable of its activation. In a local function, whose captures are variables, it emits nothing
-// and returns "".
-func (l *lowerer) openRule(r *core.Rule) string {
+// openRule begins an evaluation of the body of the rule r, whose captures are those of the scope s, with
+// no capture set. In a framed growth-loop function it opens the activation that holds them and returns
+// its variable. In a local function it clears their variables, which hold the captures of the step
+// before: a capture that this evaluation skips would keep that value otherwise. It then returns "".
+func (l *lowerer) openRule(r *core.Rule, s *scope) string {
 	if !l.frame {
+		l.clearScope(s, r.Body)
 		return ""
 	}
 	act := l.decl("a", prim.TypeActivation)
@@ -312,7 +314,8 @@ func (l *lowerer) inlineStep(b *core.Rule, build bool, fail string) code.Expr {
 	if l.opts.Logical {
 		l.emit(do(flow.OpCallUnits, prim.RuleOf(b.ID)))
 	}
-	act := l.openRule(b)
+	s := newScope(b.Scope)
+	act := l.openRule(b, s)
 	if b.Policy.Rec {
 		l.emit(do(flow.OpEnterRule, prim.RuleOf(b.ID)))
 	}
@@ -338,7 +341,6 @@ func (l *lowerer) inlineStep(b *core.Rule, build bool, fail string) code.Expr {
 	done, f := l.label(), l.label()
 	bd := l.open(done)
 	bf := l.open(f)
-	s := newScope(b.Scope)
 	body := l.node(b.Body, s, b.Want, f)
 	if !l.dead {
 		if b.Policy.Rec {

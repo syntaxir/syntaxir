@@ -34,7 +34,8 @@ evaluation of the body is made in the same order with the same checks, and the v
 units and the points where a limit stops the parse are those of the growth
 ([Growth Loop](../../../spec/proofs/left-recursion.md#theorem-3-growth-loop)).
 
-In the recognizer and typed tables the function is local: the captures of L and of the Bi are its variables. The Node
+In the recognizer and typed tables the function is local: the captures of L and of the Bi are its variables,
+cleared before each evaluation of their rule's body. The Node
 table, whose actions and values read their captures from a frame of the runtime, takes the framed form: the same loop,
 which opens and closes such a frame around each evaluation that it makes in place, as an invocation does.
 

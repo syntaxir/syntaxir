@@ -321,7 +321,9 @@ result and returns its value, or fails if no step matched. So it makes the event
 the checks, the nesting levels and the expectations of each evaluation of the body.
 
 A growth-loop function is local or framed. A local one keeps the captures of the leader and of its step rules in
-variables, a scope of variables for each rule, and makes their values with their finishes. A framed one is for the node
+variables, a scope of variables for each rule, and makes their values with their finishes. It clears the variables of a
+rule before each evaluation of the rule's body, after the units of the step or of the call and before the nesting
+level: they outlive an iteration of the loop, and an evaluation starts with no capture set. A framed one is for the node
 runtime, whose actions and values read the captures of a rule from a frame. It opens an activation of the rule
 (`flow.openRule`) before each evaluation of the leader's body and of a step rule's, after the units of the step or of
 the call and before the nesting level, so that the captures of the body are in the frame of the activation. It ends the
