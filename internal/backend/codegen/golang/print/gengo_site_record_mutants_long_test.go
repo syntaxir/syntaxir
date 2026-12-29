@@ -11,9 +11,11 @@ import (
 var (
 	// The tests of codegentest.SiteRecordCases on the engine, the generated Go parsers and the
 	// TypeScript ones.
-	engineSiteRecordsRun = engineObservationRun{"./internal/runtime/document", "TestDocumentSiteRecordsAfterEdits", ""}
-	goSiteRecordsRun     = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentSiteRecordsAgreeWithEngine", ""}
-	tsSiteRecordsRun     = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestTSDocumentSiteRecordsAgreeWithEngine", ""}
+	engineSiteRecordsRun  = engineObservationRun{"./internal/runtime/document", "TestDocumentSiteRecordsAfterEdits", ""}
+	goSiteRecordsRun      = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentSiteRecordsAgreeWithEngine", ""}
+	goTypedSiteRecordsRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedTypedDocumentSiteRecords", ""}
+	engineShortWalksRun   = engineObservationRun{"./internal/runtime/document", "TestDocumentShortWalks", ""}
+	tsSiteRecordsRun      = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestTSDocumentSiteRecordsAgreeWithEngine", ""}
 )
 
 // siteRecordMutants change, one way each, what a Document run takes from a site record on each backend:
@@ -37,7 +39,9 @@ var (
 // is that of the element evaluated. A record of a scan site stored by a resumed run that leaves out
 // the test ending the walk (RunState.LastExamined): the run that takes the record evaluates that test
 // again, which examines the same input, so the record holds it as the record of a walk from scratch
-// does, without a parse depending on it.
+// does, without a parse depending on it. For the same reason no case tells apart the record at the start of
+// a repetition that fell short (ScanFinish) from one that leaves out the input that its resumed
+// iterations examined: in code points no test of a character examines input past the one that ends the walk.
 var siteRecordMutants = []engineObservationMutant{
 	{name: "repetitions whose predicates read variables are resumed", edit: mutanttest.Edit{File: "internal/frontend/result.go",
 		Old: "\t\tcase *ast.Predicate:\n\t\t\tok = false\n", New: "\t\tcase *ast.Predicate:\n"},
@@ -79,6 +83,25 @@ var siteRecordMutants = []engineObservationMutant{
 		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
 	{name: "typescript scan record elements examine their characters only", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
 		Old: "push({ start, end, from: start, examined: rec.examined, far: 0, exp: [],", New: "push({ start, end, from: end, examined: rec.examined, far: 0, exp: [],"},
+		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
+
+	{name: "engine short repetitions leave no record of their start", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "if r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&", New: "if false &&"},
+		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "made no scan take"), expecting(engineShortWalksRun, "want at most")}},
+	{name: "engine short repetitions whose walk took a record leave none of their start", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "if r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&", New: "if !w.hit && r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&"},
+		runs: []engineObservationRun{expecting(engineShortWalksRun, "want at most")}},
+	{name: "engine short repetitions that evaluated few characters leave no record of their start", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "if r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&", New: "if w.looked && r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() &&"},
+		runs: []engineObservationRun{expecting(engineShortWalksRun, "want at most")}},
+	{name: "generated short repetitions leave no record of their start", edit: mutanttest.Edit{File: "pkg/runtime/libgo/document_runs.go",
+		Old: "p.scanFinish(r.scan, r.key.start,", New: "p.scanFinish(r.scan, p.Pos,"},
+		runs: []engineObservationRun{expecting(goSiteRecordsRun, "parse ")}},
+	{name: "generated typed short repetitions leave no record of their start", edit: mutanttest.Edit{File: "pkg/runtime/libgo/typed_document_runs.go",
+		Old: "p.scanFinish(r.scan, r.key.start,", New: "p.scanFinish(r.scan, p.Pos,"},
+		runs: []engineObservationRun{expecting(goTypedSiteRecordsRun, "units, a parse from scratch")}},
+	{name: "typescript short repetitions leave no record of their start", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "if (r.count < r.min && r.count >= SCAN_HOT_SPAN &&", New: "if (false &&"},
 		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
 }
 

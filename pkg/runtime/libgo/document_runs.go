@@ -87,7 +87,9 @@ type RunState struct {
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	key                     runKey
-	mid, post               []runElem
+	// taken is the end of the input that the old elements that the run took examined, 0 if it took none.
+	taken     int
+	mid, post []runElem
 	// build tells that the repetition builds a list: the values of the elements that it evaluates are on
 	// the stack of kids from base on.
 	build bool
@@ -153,7 +155,7 @@ func (p *Parser) ResumeStart(site, min, max int, shiftable, seeded, build bool) 
 // ResumeFinish is for generated parsers; not a stable API.
 func (p *Parser) ResumeFinish(r *RunState) {
 	met := r.Count >= r.Min
-	p.scanFinish(r.scan, r.build && met, r.LastExamined)
+	p.scanFinish(r.scan, r.key.start, r.Count, r.Min, r.build, max(r.taken, r.LastExamined), r.LastExamined)
 	r.scan = nil
 	p.runFinish(r)
 	if !r.build || !met {
@@ -265,7 +267,9 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 	if r.walk {
 		p.runSegment(r, i, n, shift, valueShift)
 	}
-	if r.scan.add(n, r.spanSummary(i, n).Examined+shift) && r.build {
+	examined := r.spanSummary(i, n).Examined + shift
+	r.taken = max(r.taken, examined)
+	if r.scan.add(n, examined) && r.build {
 		// The span is a segment of the walk of the scan site.
 		r.scan.kids = append(r.scan.kids, p.runListValues(r.oldList, i, n, valueShift)...)
 	}

@@ -136,9 +136,11 @@ type RunState struct {
 	Pending int
 	// The search for the old element to resync at resumes at Seek; the run resyncs at none before
 	// Barred (runResync).
-	Seek, Barred            int
-	ElemStart               int
-	LastExamined            int
+	Seek, Barred int
+	ElemStart    int
+	LastExamined int
+	// taken is the end of the input that the old elements that the run took examined, 0 if it took none.
+	taken                   int
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	Key                     RunKey
@@ -301,10 +303,12 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 	if r.Walk {
 		p.runSegment(r, i, n, shift, valueShift)
 	}
+	examined := r.spanSummary(i, n).Examined + shift
+	r.taken = max(r.taken, examined)
 	if w := r.scan; w != nil && !w.hit {
 		// The span is a segment of the walk of the scan site.
 		w.count += n
-		w.examined = max(w.examined, r.spanSummary(i, n).Examined+shift)
+		w.examined = max(w.examined, examined)
 		if r.Build {
 			w.kids = append(w.kids, p.runListValues(r.old.List, i, n, valueShift)...)
 		}
@@ -601,6 +605,7 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 		return 0
 	}
 	n := max(rec.Count()-w.count, 0)
+	examined := max(w.examined, rec.examined)
 	var kids []*valueimpl.Node
 	if r.Build {
 		if kids = rec.Kids(); kids == nil {
@@ -609,14 +614,14 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 			if r.Count+n >= r.Min {
 				return 0
 			}
-			w.hit = true
+			w.hit, w.examined = true, examined
 			p.ScanJump(rec)
 			p.countScanTake(n)
 			r.Count += n
 			return n
 		}
 	}
-	w.hit = true
+	w.hit, w.examined = true, examined
 	pos := p.Pos
 	p.ScanJump(rec)
 	for x := w.count; x < rec.Count(); x++ {
@@ -645,6 +650,12 @@ func (p *Parser) countScanTake(n int) {
 // itself, with the input that the last element the run evaluated examined, the test that ended the walk,
 // as an ordinary walk records it (ScanStore of the high-water mark). Where the repetition falls short of
 // its minimum, the record holds no elements.
+//
+// A repetition that falls short leaves no run record, and one that resumed iterations began its walk after
+// them. If it has ScanHotSpan iterations in all, it makes a record at its own start too, without elements,
+// with the count of all its iterations and the end of the input that any of them, a record that its walk
+// took and the last test examined: a later walk from there falls short too and takes it. It replaces no record with elements. The site number of
+// the walk is that of the repetitions that build a value as this one does, so the record is of its kind.
 func (p *Parser) ScanFinish(r *RunState) {
 	w := r.scan
 	if w == nil {
@@ -657,5 +668,10 @@ func (p *Parser) ScanFinish(r *RunState) {
 			kids = w.kids
 		}
 		p.ScanStore(w.site, w.start, max(w.examined, r.LastExamined), w.count, kids)
+	}
+	if r.Count < r.Min && r.Count >= p.tune.ScanHotSpan() && w.start > r.Key.start && p.ScanHot(w.site) {
+		if p.scanSlots(w.site).get(r.Key.start, nil).Kids() == nil {
+			p.ScanStore(w.site, r.Key.start, max(w.examined, r.LastExamined, r.taken), r.Count, nil)
+		}
 	}
 }

@@ -283,7 +283,7 @@ func (p *Parser) resumeScan(pw **runScan, site int, build bool, need int) (scanR
 	if !ok || build && rec.kids == nil && rec.tkids == nil && rec.count-w.count >= need {
 		return scanRecord{}, false
 	}
-	w.hit = true
+	w.hit, w.examined = true, max(w.examined, rec.examined)
 	return rec, true
 }
 
@@ -298,28 +298,46 @@ func (p *Parser) scanElems(end int, elem func(x, start, end int)) {
 	}
 }
 
-// scanFinish ends the walk w of the scan site of a run, before the test of the minimum of the repetition:
-// unless it took the rest from a record, a walk that looked for one at a hot site records itself, with
-// last, the examined end of the last element the run evaluated, the test that ended the walk, as an
-// ordinary walk records it. keep tells whether the record holds the elements: those of a run that builds
-// a list and has its minimum.
-func (p *Parser) scanFinish(w *runScan, keep bool, last int) {
-	if w == nil || !w.looked || !w.hot || w.hit {
+// scanFinish ends the walk w of the scan site of a run that began at start and has count iterations, of
+// which its repetition needs min, before the test of that minimum: unless it took the rest from a record, a walk that looked for
+// one at a hot site records itself, with last, the examined end of the last element the run evaluated, the
+// test that ended the walk, as an ordinary walk records it. The record holds the elements of a run that
+// builds a list (build) and has its minimum.
+//
+// A run that falls short leaves no run record, and one that resumed iterations began its walk after them. If
+// it has scanHotSpan iterations in all, it makes a record at its own start too, without elements, with the
+// count of all its iterations and the end of the input that any of them (all: the old elements that it took
+// and the last test), and a record that its walk took, examined: a later walk from there falls short too and
+// takes it. It replaces no record with elements. The site number of the walk is that of the repetitions that build a value as this one does, so
+// the record is of its kind.
+func (p *Parser) scanFinish(w *runScan, start, count, min int, build bool, all, last int) {
+	if w == nil {
 		return
 	}
-	rec := scanRecord{end: p.Pos, count: w.count, examined: max(w.examined, last)}
-	if keep {
-		for _, k := range w.kids {
-			if k != nil {
-				D(k).SetFresh(false)
+	if w.looked && w.hot && !w.hit {
+		rec := scanRecord{end: p.Pos, count: w.count, examined: max(w.examined, last)}
+		if build && count >= min {
+			for _, k := range w.kids {
+				if k != nil {
+					D(k).SetFresh(false)
+				}
 			}
-		}
-		for _, k := range w.tkids {
-			if t := AsTval(k); t != nil {
-				t.TSetFresh(false)
+			for _, k := range w.tkids {
+				if t := AsTval(k); t != nil {
+					t.TSetFresh(false)
+				}
 			}
+			rec.kids, rec.tkids = w.kids, w.tkids
 		}
-		rec.kids, rec.tkids = w.kids, w.tkids
+		p.scanStore(w.site, w.start, rec)
 	}
-	p.scanStore(w.site, w.start, rec)
+	if count < min && count >= scanHotSpan && w.start > start && p.scanHot(w.site) {
+		var old scanRecord
+		if w.site < len(p.scanTables) {
+			old = p.scanTables[w.site][start]
+		}
+		if old.kids == nil && old.tkids == nil {
+			p.scanStore(w.site, start, scanRecord{end: p.Pos, count: count, examined: max(w.examined, all)})
+		}
+	}
 }

@@ -61,11 +61,13 @@ type TRunState struct {
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	key                     runKey
-	old                     []trunElem // the run that this one takes over, updated in place
-	mid, post               []trunElem
-	out, shift, valueShift  int
-	rec0, seedReads0        int
-	reached0                int // the insertion sites reached at the start (missingState.reached)
+	// taken is the end of the input that the old elements that the run took examined, 0 if it took none.
+	taken                  int
+	old                    []trunElem // the run that this one takes over, updated in place
+	mid, post              []trunElem
+	out, shift, valueShift int
+	rec0, seedReads0       int
+	reached0               int // the insertion sites reached at the start (missingState.reached)
 	// build tells that the repetition builds a list. walk tells that the run is a walk of its run site,
 	// the innermost walk between its iterations, from the first ResumeHit on: the spans that it takes are
 	// segments of the walk (runSegment), and segVals that the walk keeps the values that runHandOut hands
@@ -106,7 +108,7 @@ func (p *TParser) ResumeStart(site, min, max int, shiftable, seeded, build bool)
 //
 // ResumeFinish is for generated parsers; not a stable API.
 func (p *TParser) ResumeFinish(r *TRunState) {
-	p.scanFinish(r.scan, r.build && r.Count >= r.Min, r.LastExamined)
+	p.scanFinish(r.scan, r.key.start, r.Count, r.Min, r.build, max(r.taken, r.LastExamined), r.LastExamined)
 	r.scan = nil
 	p.runFinish(r)
 	clear(r.mid)
@@ -229,7 +231,9 @@ func (p *TParser) runTakeSpan(r *TRunState, i, n, shift, valueShift, _ int) {
 	if r.walk {
 		p.runSegment(r, i, n, shift)
 	}
-	r.scanVals = r.scan.add(n, r.spanSummary(i, n).Examined+shift) && r.build
+	examined := r.spanSummary(i, n).Examined + shift
+	r.taken = max(r.taken, examined)
+	r.scanVals = r.scan.add(n, examined) && r.build
 }
 
 // runSegment makes the n old elements of the run r from i, which it takes moved by shift offsets, a

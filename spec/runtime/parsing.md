@@ -1556,7 +1556,7 @@ a site turns hot after walks of `T` characters that overlap, as a run site does
 after its own hot span). If the site is hot, the walk that has matched `T`
 characters looks for the record of its start. A scan site keeps at most one
 record for a walk, at the start of the walk, and none for the positions inside
-it. A walk that builds a value and one that does not are recorded apart.
+it, except the record of a repetition that a document resumed, which is below. A walk that builds a value and one that does not are recorded apart.
 
 A record holds what a later walk from its start cannot obtain without walking
 again:
@@ -1617,7 +1617,24 @@ minimum with the iterations before the walk, it needs the elements: the walk the
 goes on as if there were no record, and its own record, which holds them, takes the
 place of the other. Otherwise the repetition fails, and the walk takes the record.
 That affects only cost and reuse, since every record
-is exact (see the proof). The records of scan
+is exact (see the proof).
+
+A walk that begins after resumed iterations records its own start, which is not
+that of the repetition, and a repetition that ends below its minimum leaves no
+run record. So a repetition of a scan site that resumed at least one iteration,
+ends below its minimum and has at least `T` iterations in all makes a second
+record, at the start of the repetition, however few characters it evaluated
+after the resumed iterations, and also if its walk took a record. The record
+holds the position where the repetition ended, the number of all its iterations,
+no elements, and the range of input from the start of the repetition that its
+resumed iterations, its evaluated ones, a record that it took and the last test
+examined together. It is kept with the records of the walks that build a value
+if the repetition builds one, and with the others otherwise. A later walk from
+this start matches the same characters and falls short too, so it takes the
+record once it has matched `T` characters. The record never replaces one with
+elements that the site has there, and making it counts no compute units.
+
+The records of scan
 sites last for one parse. A parse with missing-token insertion keeps no records
 of scan sites.
 

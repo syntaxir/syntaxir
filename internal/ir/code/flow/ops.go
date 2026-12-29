@@ -573,7 +573,8 @@ value x, before a failed element resets the state: it adds the element's examine
 those of the enclosing call, and records the element if it matched (runEnd).`})
 	op(&code.Op{Name: OpResumeFinish, Params: []code.Param{P("r", run)}, Writes: []string{State},
 		Contract: `Ends the run r of a repetition, before its value is built: records the walk of its scan site, whether or not
-the repetition has its minimum, and the run if it has (runFinish). It is called before the test of the minimum
+the repetition has its minimum, the start of a repetition of a scan site that resumed iterations and fell short
+of its minimum, and the run if it has the minimum (runFinish). It is called before the test of the minimum
 of a scan site and after that of any other repetition; a repetition that fails otherwise drops its run without
 a call.`})
 	withImm(op(&code.Op{Name: OpHasLit, Results: []code.Type{b}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: per(QLit),

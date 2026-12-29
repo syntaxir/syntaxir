@@ -2138,6 +2138,8 @@ export class RunState {
   pending = 0;
   elemStart = 0;
   lastExamined = 0;
+  // taken is the end of the input that the old elements that the run took examined, 0 if it took none.
+  taken = 0;
   outerExamined = 0;
   outerLow = 0;
   markFar = 0;
@@ -9353,6 +9355,7 @@ export class DocumentParser extends TrackedParser {
     const bare = r.build && rec.kids === null;
     if (bare && r.count + n >= r.min) return 0;
     w.hit = true;
+    w.examined = Math.max(w.examined, rec.examined);
     this.documentTouch(rec.examined);
     if (bare) {
       this.pos = rec.end;
@@ -9386,18 +9389,30 @@ export class DocumentParser extends TrackedParser {
   // itself, with the input that the last element the run evaluated examined, the test that ended the walk,
   // as an ordinary walk records it. Where the repetition falls short of its minimum, the record holds no
   // elements.
+  //
+  // A repetition that falls short leaves no run record, and one that resumed iterations began its walk
+  // after them. If it has SCAN_HOT_SPAN iterations in all, it makes a record at its own start too, without
+  // elements, with the count of all its iterations and the end of the input that any of them, a record that
+  // its walk took and the last test examined: a later walk from there falls short too and takes it. It
+  // replaces no record with elements. The site number of the walk is that of the repetitions that build a value as this one does, so the record is of
+  // its kind.
   scanFinish(r: RunState): void {
     const w = r.scan;
     r.scan = null;
-    if (w === null || !w.looked || !w.hot || w.hit) return;
-    let kids: (Node | null)[] | null = null;
-    if (r.build && r.count >= r.min) {
-      for (const k of w.kids) {
-        if (k !== null) k.fresh = false;
+    if (w === null) return;
+    if (w.looked && w.hot && !w.hit) {
+      let kids: (Node | null)[] | null = null;
+      if (r.build && r.count >= r.min) {
+        for (const k of w.kids) {
+          if (k !== null) k.fresh = false;
+        }
+        kids = w.kids;
       }
-      kids = w.kids;
+      this.scanStore(w.site, w.start, { end: this.pos, count: w.count, examined: Math.max(w.examined, r.lastExamined), kids });
     }
-    this.scanStore(w.site, w.start, { end: this.pos, count: w.count, examined: Math.max(w.examined, r.lastExamined), kids });
+    if (r.count < r.min && r.count >= SCAN_HOT_SPAN && w.start > r.start && !this.inserting() && !this.scanTables[w.site]?.get(r.start)?.kids) {
+      this.scanStore(w.site, r.start, { end: this.pos, count: r.count, examined: Math.max(w.examined, r.lastExamined, r.taken), kids: null });
+    }
   }
 
   // freeRun keeps the run r for the next run that starts.
@@ -9431,6 +9446,7 @@ export class DocumentParser extends TrackedParser {
     r.pending = 0;
     r.elemStart = 0;
     r.lastExamined = 0;
+    r.taken = 0;
     r.outerExamined = 0;
     r.outerLow = 0;
     r.markFar = 0;
@@ -9537,6 +9553,7 @@ export class DocumentParser extends TrackedParser {
     }
     for (let x = i; x < i + n; x++) {
       const el = r.old[x]!;
+      r.taken = Math.max(r.taken, el.examined + shift);
       if (valueShift !== 0) {
         el.v = this.moveRunValue(el.v, valueShift);
       }
