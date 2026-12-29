@@ -188,15 +188,27 @@ ill-formed byte advances decoding by one byte, so only a well-formed character c
 always continuation bytes.
 
 **The validity test of a block.** A block is **valid** when every character that starts in it is well formed. The
-build tests it over `[64b + carry, e)`, where `e` is the block's end plus the continuation bytes that the lead of its
-last character announces, up to three bytes read from the next block or cut by the end of the input:
+build finds that and the mask together, in the Go library as follows:
 
-- If those bytes are ASCII, or pass the word-at-a-time validation (`utf8.ValidString`), the block is valid. Its mask
-  is the complement of its continuation bits, which also clears the carried bytes, since they are continuation bytes.
-- Otherwise the block is **invalid**: its flag is set, and the mask is built by decoding one character at a time from
-  the carry, with a bit at each start. An orphan continuation byte, an overlong lead, the lead of an encoded
-  surrogate or of a value above U+10FFFF, and each of their following bytes get a bit each. A sequence cut short by
-  the next block's bytes is decided by those bytes, and one cut short by the end of the input gets one bit per byte.
+- A block that takes no carry is first read eight bytes at a time for a byte that is not ASCII. If there is none, the
+  block is valid and every offset in it starts a character.
+- Any other block is walked from its carry to its end, one step for each character that is not ASCII. Its mask starts
+  with a bit at every offset from the carry on. The walk skips ASCII a word at a time, finds the size of each other
+  character as decoding takes it, and clears the bits of the bytes after the character's first. A character at the end
+  of the block is read whole, up to three bytes into the next block, and leaves its carry there.
+- A byte that starts no well-formed sequence has size 1. It keeps its bit, the walk goes on at the next byte, and the
+  block's flag is set: the block is **invalid**. So an orphan continuation byte, an overlong lead, the lead of an
+  encoded surrogate or of a value above U+10FFFF, and each of their following bytes get a bit each. A sequence cut
+  short by the next block's bytes is decided by those bytes, and one cut short by the end of the input gets one bit
+  per byte.
+
+A build can therefore read a byte more than once. A block without a carry that is not all ASCII is walked after the
+first read has met its first byte that is not ASCII, and the walk loads the eight bytes after each such character anew, so in
+dense text its loads overlap.
+
+The size of a sequence of two bytes, and of one of three whose lead is not 0xE0 or 0xED, follows from the lead and the
+top bits of the bytes after it. The decoder answers the other leads, whose second byte has a range of its own (0xE0,
+0xED and those of four bytes), every byte that starts no well-formed sequence, and the last two bytes of the input.
 
 Either way the mask records exactly what decoding counts, and the conversion stays two loads, a mask and a population
 count. In a valid block the mask equals the decoded one, which the tests check (Testing).
@@ -227,20 +239,25 @@ and the text of a range given in positions use it. Edits of a Document convert t
 
 **Build.** The index is built on demand, block by block from the start of the input, through the block of the offset
 that a conversion needs and no further. A block is built only when it is decided: its 64 offsets and the up to three
-continuation bytes that its last character announces are loaded, or the input has ended. A string input is always loaded
-whole; a stream or a reader parse can hold an undecided tail (Streams). Each step classifies eight bytes (or four units)
-at a time and decodes only the blocks that hold invalid input. A recognition builds only for the conversions it makes: a
-syntax error, and the hot thresholds of skip runs and scan sites. In the `Bytes` unit over UTF-8 there is no index.
+continuation bytes that its last character announces are loaded, or the input has ended. A string input is always
+loaded whole; a stream or a reader parse can hold an undecided tail (Streams). ASCII is classified eight bytes (or
+four units) at a time, and every other character costs a step of its own (the validity test above). A recognition
+builds only for the conversions it makes: a syntax error, and the hot thresholds of skip runs and scan sites. In the
+`Bytes` unit over UTF-8 there is no index.
 
 **Cost bound.** A conversion is O(1): a test of its block against the counted bound (Memory), two loads, a mask, a
-population count and an add. It does not depend on the conversions before it or on the bytes around it. Building is O(1)
-per byte, once per parse.
+population count and an add. It does not depend on the conversions before it or on the bytes around it. Building is
+O(1) per byte, once per parse. Its worst case is input without ASCII. There each character costs a load of eight bytes
+and its size, so a block of 64 bytes takes up to 22 steps for characters of three bytes, 32 for those of two, and 16
+for those of four, each of the last with a call of the decoder. A block of ill-formed bytes takes the most, 64 steps
+with a call each.
 
-**What it replaces.** The ASCII run after the last conversion and its look-ahead and the counting of lead bytes at
-each conversion go with the scanning index. The ASCII prefix (R200) is a test of the offset against one bound before
-the two loads. That bound is the end of the blocks under the **counted** bound (Memory) that are all ASCII from the
-start, so only the parse's own conversions extend it, never a block that only an observer built. A conversion below
-it is below the counted bound, so it changes no count.
+**What it replaces.** The scan that finds the ASCII run after the last conversion, its look-ahead, and the counting of
+lead bytes at each conversion go with the scanning index. A run of offsets stays, found in the mask without reading
+the input (What stays inlined). The ASCII prefix (R200) is a test of the offset against one bound before the two
+loads. That bound is the end of the blocks under the **counted** bound (Memory) that are all ASCII from the start, so
+only the parse's own conversions extend it, never a block that only an observer built. A conversion below it is below
+the counted bound, so it changes no count.
 
 **What stays inlined.** The whole conversion costs 115 against Go's inlining budget of 80, so it cannot be inlined.
 `Parser.At` and `Parser.position` inline a test of one run of offsets, each of which is its position plus the same
@@ -252,15 +269,15 @@ no count. An observer's conversion does not move it, and one behind it leaves it
 
 **Build-ahead (R210), retired, and the cursor (R220), proposed for removal.** R210 built 64 blocks past the one that a
 conversion needs, so that the scanning index entered its build once per 64 blocks. Under this record the build is
-constant time per block and is entered only when a conversion passes the last block built, about once per 64 bytes at a
-parse's frontier, and a block built ahead is storage that no conversion has needed yet. R220 saves the count of the
+constant time per block and is entered only when a conversion passes the last block built, about once per 64 bytes at
+a parse's frontier, and a block built ahead is storage that no conversion has needed yet. R220 saves the count of the
 bytes between two nearby conversions, which the constant-time conversion no longer has. Record 080 removes an
-optimization with the standing measurement that shows another mechanism supersedes it. Step 1 therefore measures both:
-the constant-time index against the same index with build-ahead, and against it with a cursor, in instructions per byte
-and in the timed window. The cursor is removed if it shows no gain beyond the noise, and otherwise stays as an
-optimization with its reference control, as R200 does. The new index has no build-ahead, so the reference control of
-R210 selected nothing and is gone with it; a gain in that measurement would bring a build-ahead back as a new
-mechanism. If the call per block shows, the first remedy is a cheaper entry to the build.
+optimization with the standing measurement that shows another mechanism supersedes it. Step 1 therefore measures the
+constant-time index with the inline run of R220 and without it, in instructions per byte and in the timed window. The
+run is removed if it shows no gain beyond the noise, and otherwise stays as an optimization with its reference
+control, as R200 does. The new index has no build-ahead, so the reference control of R210 selected nothing and is gone
+with it. The scanning index built 64 blocks ahead, so the comparison with it covers R210. If the call per
+block shows, the first remedy is a cheaper entry to the build.
 
 ### Memory
 
@@ -590,13 +607,15 @@ Under [record 080](080-optimization-management.md):
      of the block's mask. A block whose mask has no bit below the offset, such as the empty end block or a last
      block that holds only the carried bytes of a character, has no character to count there, so the count is that
      of the block's start.
-   - The gap measurement and the timed window below decide the step, and the measurements of R200, R210 and R220 decide
-     their rows (Registry). For each mechanism that is removed: its mechanism row and its reference control row in the
-     compiler's registry of mechanisms go, and its ID joins the former IDs there, which the catalog's Former
-     Mechanism IDs table shows with the page that carries it; its reference tag's files in the Go library and their
-     embedded copy are deleted (`sxir_reference_ascii_positions`, `sxir_reference_position_cursor`); this record
-     carries its former ID; and optimization log 176, which adopted the three, gets the follow-up entry. The catalog
-     generator rewrites the catalog from the registry. R210 has gone this way.
+   - The gap measurement and the timed window below decide the step, and the measurements of R200 and R220 decide
+     their rows (Registry). R210 has no measurement of its own: it is removed because its control selected nothing
+     once the index built no block ahead, and the comparison with the scanning index, which built 64 blocks ahead,
+     covers it. For each mechanism that is removed: its mechanism row and its reference control row in the compiler's
+     registry of mechanisms go, and its ID joins the former IDs there, which the catalog's Former Mechanism IDs table
+     shows with the page that carries it; its reference tag's files in the Go library and their embedded copy are
+     deleted (`sxir_reference_ascii_positions`, `sxir_reference_position_cursor`); this record carries its former ID;
+     and optimization log 176, which adopted the three, gets the follow-up entry. The catalog generator rewrites the
+     catalog from the registry. R210 has gone this way.
 2. **Offsets until publication in typed Go.** Cells and sequence nodes keep offsets. The constructors
    (`NewMatchOrdinary`, `NewNodeOrdinary`) already take offsets and keep their signatures. What changes is the
    `TVal` interface that printed code calls on every value: `TSpan` and `TSetSpan` of a cell would read and write
