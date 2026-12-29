@@ -5,8 +5,8 @@ package engine_test
 import "testing"
 
 // TestEnvironmentMutantsFail is the negative control of the conformance of the engine's variable
-// environment: each mutant breaks one part of env.bind, env.lookup or env.key. A binding is no event
-// of the compute units, so the controlled bind has no charge left to break.
+// environment: each mutant breaks one part of env.bind, env.lookup or env.key. env.bind counts no
+// compute unit, which units.bind does before it, so the controlled bind has no charge left to break.
 func TestEnvironmentMutantsFail(t *testing.T) {
 	const conformance = "^TestEngineExecConformance$"
 	core := []string{"syntaxir.dev/sxir/internal/runtime/state"}
