@@ -842,6 +842,11 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("_, %s%s%s.OperatorsRule.Skip(p)", dst[0], op, a[0]), true
 		case "memo.lookup":
 			s := dst[0] + op + "p.memoGet(" + key() + ", " + a[4] + ")"
+			if a[4] == "false" {
+				// Only the call of a threshold rule asks for a key that no Document compares by assignment;
+				// its entry alone can be in a table kept by entry (thrGet).
+				s = dst[0] + op + "p.thrGet(" + key() + ")"
+			}
 			if dst[1] != "_" {
 				s += "\n" + dst[1] + op + dst[0] + " != nil"
 				// A Document applies its edits to an entry when the entry is found (advanceEntry).
