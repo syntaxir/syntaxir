@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-30
+Arata Furukawa · Last revised 2026-12-31
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -80,7 +80,7 @@ beyond the cost: they are proved given the same counts and the bounds of
 terms of what the Document retains, for a parse whose actions read neither the
 elements of a shifted list nor the children of a shifted node; over a sequence
 of parses, the total that it retains drops out, and the lengths of its chains
-and the gap of its memo remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
+and the sizes of their keys remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
 Lemma 12 an argument, not a proof, shows that the units
 which a Compute limit counts for a Document parse are at most those of a
 parse of the same text from scratch; the bound of Lemma 19 does not rest on it.
@@ -22587,19 +22587,18 @@ that lookups apply; the steps along
 a chain beyond the entries that the lookup of $C$ compares, the removal of
 entries that lag or are out of reach, and the hashing and probing of the indexes of
 chains; the shifts
-of reused values; the operations of the runs; and the growth of the slots of the
+of reused values; the operations of the runs; and the work on the slots of the
 memo. The lemma counts each step of the walks along chains, of the removals, of the
-hashing and probing and of the growth of the slots as one Document unit too, so its
+hashing and probing and of the work on the slots as one Document unit too, so its
 bound covers the time of all of that work.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus
 the size of the key of each memo entry and the number of iterations of the run
-records. Let $G$ be the number of
-slots of the gap of the memo. Let $Q$ be the greatest length
+records. Let $Q$ be the greatest length
 of a chain during the parse if it exceeds 32, and $0$ otherwise. Given Lemmas 4
 and 5, the Document units number at most
 
-$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
+$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W \big)$$
 
 for a constant $c$.
 
@@ -22686,10 +22685,9 @@ holds a value for each iteration of the repetitions in progress, and the room
 asked for is the iterations of one record, so that length is at most a constant
 times $W + A$, and so are the charges.
 
-*Slots.* A store grows the slots, which charges no unit, only where the number
-of binary digits of their length grows, by the old length. So the growth in one
-parse adds up to at most twice the last length, and a store at position $p$ needs
-at most $p + 1 + G$ slots, so at most $2 (\hat{n} + G)$.
+*Slots.* By [Slots of a Document's memo](#slots-of-a-documents-memo) below, the
+work on the slots, which charges no unit, comes to at most a constant times
+$A + \hat{n}$, whatever earlier parses and edits left in the memo.
 
 Summing, with $A$ at most a constant times $K \hat{n}$ and $K \ge 1$, gives the
 bound. $\square$
@@ -22704,7 +22702,7 @@ its creation, and so are their charges
 the Document units of Lemma 12 that the parse reserves in regions
 of Document work: the edits that a lookup applies, the shifts of reused values, the operations of recorded runs, the extra units that decoding a piece of the
 text costs, the copy of the diagnostics that the parse publishes, and the capture below. The other Document units of
-Lemma 12, the walks, removals, hashing and probing of chains and the growth of the slots, charge
+Lemma 12, the walks, removals, hashing and probing of chains and the work on the slots, charge
 no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
 call of a rule that a parse from scratch memoizes, the evaluation of the body of a rule, the
 examination of the input, the values that the parse builds, and the operations on the recovered
@@ -22744,12 +22742,12 @@ three backends of the engine and for generated Go, whose Documents memoize the s
 parse from scratch and also store the results of the transient rules. So a Document parse under
 the default budget is argued not to fail where the parse from scratch of its text does not. Its
 default budget counts none of the Document units, whose bound above depends on the retained state
-through $W$, $G$ and $Q$, as step 6 leaves open. A grammar whose counted units alone pass the default is
+through $W$ and $Q$, as step 6 leaves open. A grammar whose counted units alone pass the default is
 stopped by it, whatever the Document retains: the operations on the recovered errors count
 (Lemma 14), and the tests run a grammar of recovered errors at lengths that a parse from scratch
 completes and expect a Document parse to complete with a constant factor of its units. A grammar
 whose cost is high only in work that is left out of the count (the walks of the chains, the
-growth of the table, the edits, the shifts, and the retained state of step 6) is not stopped by
+work on the slots, the edits, the shifts, and the retained state of step 6) is not stopped by
 the default in proportion to that work.
 
 *Capture.* A `Snapshot`, and a `Parse` of a Document with change notifications,
@@ -22772,7 +22770,7 @@ a constant times $N + V + D$. No lemma bounds $V$ by the counted units: the
 graph includes the values that the Document reused.
 
 An entry counts in $W$ whichever text it was stored for, and whether or not a call of the parse
-reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of [Open
+reaches it. No lemma bounds $W$ or $Q$ by $n$, $K$ and $L$: see step 6 of [Open
 Steps](#open-steps). A chain has at most $E + 1$ entries under one key of a rule that a parse
 from scratch memoizes too ([Setting](#setting)), so $Q$ is at most $E + 1$ times the number of
 such keys at its position, plus the entries of the transient rules: those of earlier parses
@@ -22780,19 +22778,19 @@ whose key holds no assignment, again at most $E + 1$ under one key, and those th
 itself stored, one for each key by assignment. The entries of earlier parses under an
 assignment are out of reach, and the full walk that a parse makes before it builds the index of
 a position removes them. The keys of the chain include keys of earlier texts, which the $K$ of
-the parse does not count. $G$ grows with deletions and shrinks with insertions.
+the parse does not count.
 
 **Over a sequence of parses.** Let $P_1, \dots, P_m$ be the Document parses, in
 order, that follow the last drop of the memo entries and the run records of a
 Document, or its creation, that satisfy the hypotheses of Lemma 12 and that
 complete, so that none of them drops the memo ([Reuse Model](../runtime/documents.md#reuse-model)). For $P_j$, let
-$\hat{n}_j$, $K_j$, $L_j$, $Q_j$ and $G_j$ be the terms of
+$\hat{n}_j$, $K_j$, $L_j$ and $Q_j$ be the terms of
 Lemma 12, and $A_j$ its $A$, with $A_0 = 0$. Let $\Lambda_j$ be one plus the
 greatest size of a key that $P_j$ hashes to build an index, or $1$ if it builds
 none. Then the Document units of $P_1, \dots, P_m$ add up to at
 most
 
-$$c \sum_{j=1}^{m} \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \log_2 (A_{j-1} + 2) + 1 \big) A_j + A_{j-1} + \hat{n}_j + G_j \Big)$$
+$$c \sum_{j=1}^{m} \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \log_2 (A_{j-1} + 2) + 1 \big) A_j + A_{j-1} + \hat{n}_j \Big)$$
 
 for a constant $c$, where $A_j$ is at most a constant times $K_j \hat{n}_j$, as in
 Lemma 12. A Document parse that does not complete drops the memo and ends the
@@ -22825,13 +22823,110 @@ already in the form above.
   activations, so the length of the stack and the charges for the room are at
   most a constant times $A_{j-1} + A_j$.
 
-The slots charge at most $2 (\hat{n}_j + G_j)$ in $P_j$, as in Lemma 12, and the
+The work on the slots is at most a constant times $A_j + \hat{n}_j$ in $P_j$, as in Lemma 12, and the
 other charges are those of Lemma 12, bounded by the terms in $A_j$. Summing over
 the parses gives the bound. $\square$
 
 So over the sequence the walks, the indexes, the records and the shifts cost a
 constant times the work of the parses, for given chain lengths and key sizes,
-and the total size that the Document retains enters no term.
+and the total size that the Document retains enters no term. The work of the edits between the
+parses is not in the sum. On the slots it is that of *One edit* in
+[Slots of a Document's memo](#slots-of-a-documents-memo).
+
+### Slots of a Document's memo
+
+The memo has a **slot** for a position that has entries, the head of their chain. The
+engine keeps the slots of a Document in **chunks** ([Reuse](../runtime/documents.md#reuse)),
+each for the positions of an interval. The chunks lie side by side and **cover** the positions
+from $0$ up to the last one that a store reached or a little further, never past the end of the text,
+so they cover at most $\hat{n}$ positions. A chunk has one of three forms.
+An *empty* one has no slots. A *plain* one has a slot for each of its positions. A *packed* one
+has a list of the slots of the positions with entries, in their order, and one mark for each position in words of
+64, each word with the number of the marks before it.
+
+*Sizes.* A store past the cover adds chunks of 2,048 positions up to its own, the last of
+which is shorter where the text ends. An edit within one chunk changes its size, and leaves it
+if it has at most 4,096 positions and, unless it is the only one, at least 512.
+Every other edit makes the chunks that it touches anew, together with one beside them if they
+have fewer than 512 positions left: one chunk if these are fewer than 4,096 positions, and else
+chunks of 2,048 to 3,072. An edit
+that shortens the text and reaches the end of the cover ends the cover behind its start, and joins the
+last chunk with the one before it if it has fewer than 512 positions. A
+chunk that a store adds has fewer than 2,048 positions only if the cover then reaches the end of the text; from
+then on no edit ends the cover elsewhere, so no store adds a chunk behind it. So a chunk
+has at most 4,096 positions, all but the first and the last have at least 512, and the
+number $m$ of the chunks is at most $\hat{n} / 512 + 2$.
+
+*A search.* A lookup or a store at a position outside the chunk found last searches the
+chunks by halving, in at most $\lceil \log_2 (m + 1) \rceil$ steps. A text has at most $2^{31} - 1$
+units ([Default Limits](../runtime/parsing.md#default-limits)), so $m \le 2^{22} + 2$ and a search takes at
+most 23 steps. The bounds below count it as a constant on that ground alone; without the
+limit on the text each lookup and store would have the factor $\log_2 (\hat{n} + 2)$.
+
+*A change of a packed chunk.* A chunk is packed only when at most a quarter of its positions
+have entries, so its list then has at most 1,024 slots. A store at a position without a slot inserts one, and
+a lookup that removes the last entry of a chain takes its slot out. Each of the two is a **change**. After 64
+changes since it was packed, the next one makes the chunk plain. So a list never has more than
+1,088 slots, nor room for more than 1,223, since an insertion into a full list of $l \le 1{,}087$
+slots makes one with room for $l + 1 + \lfloor l / 8 \rfloor$. An insertion
+moves at most the $l$ slots and makes at most 1,223, 2,310 in all, and counts the marks of at
+most 64 words. A removal moves at most 1,087 slots and, where the list then has less than half
+of its room, moves its at most 611 slots to a list made for them, 2,309 in all, and counts the same words.
+
+*Making a chunk plain and packing it.* A store or a removal makes an empty chunk (a store only) or a
+packed one plain: it makes at most 4,096 slots, moves at most 1,088 and reads or makes at
+most 64 words. The chunk stays plain until the parse ends. The end of the parse passes only the
+chunks that became plain since the end of the parse or the edit before, whichever was later. For each it counts the
+marks, and packs the chunk if a quarter of its positions or fewer have entries: it passes at most 64 words twice, and makes and
+moves at most 1,024 slots. Together that is at most 7,232 slots and 192 words, once for each such chunk.
+
+*One parse.* A call makes a constant number of lookups and stores, and so does a step of a growth;
+a lookup makes at most one removal of a slot. Each lookup, store and
+removal searches at most a constant number of times, and causes at most
+one insertion, one removal, or one chunk made plain and later packed, so at most 7,424 slots and
+words besides. So these come to at most a constant times $A$. The stores also add chunks where they pass the
+cover, one for each 2,048 positions or fewer at the end of the text, and the list of the chunks can move when it grows: at most a constant
+times $m$ steps, so times $\hat{n} / 512 + 2$. The edit before the parse stores the entries that it keeps
+at no more than two positions, so it leaves at most two chunks for the end of the parse to pack. In all, the work on
+the slots in one parse is at most
+
+$$c \cdot (A + \hat{n} / 512 + 1)$$
+
+for a constant $c$. The second bound of the same work goes by the chunks: a parse makes at most 64
+changes in a chunk before it makes it plain, and makes it plain at most once, so apart from the
+searches and the added chunks it does at most $64 \cdot 2{,}374 + 7{,}424 = 159{,}360$ steps in a chunk,
+in whatever order its stores go from chunk to chunk. No term depends on the edits
+before the parse or on the texts before them. A parse that does not complete replaces the table by an empty one, a constant.
+
+*One edit.* An edit is no part of a parse, and Lemma 12 does not count it. Let it replace $r$
+positions of the cover, the position behind them included, by $q$ positions. It touches at most $r / 512 + 2$ chunks. It looks
+at the $r$ positions for entries, and at no position past the cover, and takes the slots of these
+positions out of the packed chunks that it touches, at most 2,310 slots and a constant number of
+passes over 64 words in each. An edit within one chunk then makes or moves at most 8,192 slots of a plain
+chunk, or passes at most 65 words of marks of a packed one a constant number of times. Every other edit walks the chunks that it touches and one
+beside them twice, and the slots that it moves lie in three of them, the first, the last and the one beside
+them, since the others have lost theirs: at most $3 \cdot 4{,}096 = 12{,}288$ slots. The chunks that it makes
+have at most $12{,}288 + q$ positions. The entries that it keeps go to at most two positions, a constant
+for each. It first packs the at most two chunks that an edit since the last parse left plain. Last, it moves the start of each chunk behind it. So the work of an edit on the slots is at most
+
+$$c \cdot (q + r + 1) + c \cdot m, \quad m \le \hat{n} / 512 + 2 ,$$
+
+for a constant $c$, wherever the edits before it were. The last term is a constant number of steps for a chunk,
+not for a slot. An edit that keeps the length of the text has no such term. Over a
+sequence of edits, a position that an edit replaces was one of the first text or was inserted by an earlier edit, apart
+from the one behind it, so the sum of the $r$ is at most $\hat{n}$ of the first text plus the sum of the $q + 1$.
+
+*Generated parsers.* Lemma 12 is about the engine. For the slots alone the following holds of the generated parsers, with $A$
+the calls and the steps of growths of their own parse.
+
+- The memo of a Document in generated Go, which `Parse` and `ParseValue` share, has the chunks, the sizes and the
+  rules above, so the bounds of a parse and of an edit hold of it with the same constants.
+- Generated TypeScript has chunks of the same sizes and searches them in the same way, but no packed
+  form. The first store in a chunk makes its at most 4,096 slots, and the chunk keeps them as long as it lives; a removal makes
+  or moves none, and the end of a parse does nothing. So a parse makes at most $4{,}096$ slots for each store and
+  at most $\hat{n}$ in all, and adds chunks as above: again at most $c \cdot (A + \hat{n} / 512 + 1)$ steps. An edit
+  within a chunk makes, moves or clears at most a constant times 4,096 slots; every other one moves at most 12,288 and
+  makes at most $12{,}288 + q$. So the bound of an edit holds too, with another constant.
 
 ## Corollary (Compute of a Document Parse)
 
@@ -22843,7 +22938,7 @@ $$c \cdot K (L + 1) \hat{n}$$
 
 compute units and does at most
 
-$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
+$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W \big)$$
 
 units of work, the compute units included, for a constant $c$, whether or not it recovers errors. The
 second bound is for a parse whose actions read neither the elements of a shifted list nor the
@@ -22863,7 +22958,7 @@ constant does not depend on the number of pending edits $E$, up to the 65,536 of
 whole of the constant factor that the proof gives. The other Document units are not a constant factor of
 $K \hat{n}$: the removals of entries that lag or are out of reach, the builds of the
 indexes and the scans of the records
-cost up to the size $W$ that the Document retains, and the walks, the growth of the slots and $G$ depend on what earlier texts left
+cost up to the size $W$ that the Document retains, and the walks depend on what earlier texts left
 in the memo (step 6 of [Open Steps](#open-steps)). The total of a Document parse is therefore bounded by
 the second displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
 the part of the lookups and their edits only. The tests of the repository measure the
@@ -24239,13 +24334,13 @@ records of scan sites is outside the theorem, which asks (R4) of the
    shifted list and of the children of a shifted node by an action: each read places every
    element at its distance, so their work is bounded neither by the units nor by what the
    Document retains, until such a read takes constant work. For the other work, the bound of
-   Lemma 12 is in terms of $W$, $G$ and $Q$, which depend on the history of the Document.
+   Lemma 12 is in terms of $W$ and $Q$, which depend on the history of the Document.
    *Over a sequence of parses* removes the total retained size $W$: over the
    parses since the memo was last dropped, a removed entry counts where a parse
    stored it, an index and a record count in the parses that use them, and a
    shift of a reused value counts one unit where a lookup or a reused iteration
-   makes it, so what remains is $G_j$, $Q_j$ and the key sizes $\Lambda_j$ of
-   each parse. $Q$, $G$ and the keys that $\Lambda_j$ measures count what earlier texts left in the memo,
+   makes it, so what remains is $Q_j$ and the key sizes $\Lambda_j$ of
+   each parse. $Q$ and the keys that $\Lambda_j$ measures count what earlier texts left in the memo,
    which it keeps until a store, an edit, the walk of a chain or the drop of the
    table removes it. An entry that no parse has stored or found to answer a
    lookup in the last 128 edits lags: a lookup treats it as a miss, and a walk
@@ -24253,7 +24348,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
    so the entries of earlier texts that a chain holds are bounded by the work of
    that window of edits, not by $n$, $K$ and $L$. The step is to bound
-   $G_j$, $Q_j$ and $\Lambda_j$, or to change what a Document reuses so
+   $Q_j$ and $\Lambda_j$, or to change what a Document reuses so
    that they are bounded, and then to restate that section with the tighter
    bounds. The bound to reach is stated in
    [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse):
@@ -24261,7 +24356,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    text from scratch, with a constant that depends only on the grammar and the
    backend, and, finer, a constant times its own units, the
    recorded iterations it reuses, the errors it publishes and the text it
-   joins. Reaching it leaves these obligations: bound $G_j$, $Q_j$ and
+   joins. Reaching it leaves these obligations: bound $Q_j$ and
    $\Lambda_j$ by constants of the grammar, or remove the work that they count;
    make a read of the elements of a shifted list or of the children of a
    shifted node take constant work, where today it builds every element at its

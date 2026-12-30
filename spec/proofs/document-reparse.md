@@ -1,6 +1,6 @@
 # Document Reparse Cost
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-31
 
 This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
 after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
@@ -68,9 +68,9 @@ Each assumption names the place where it is stated or argued, and what the repos
   $X_{\text{slots}}$ are each at most a constant times $U + R$. The
   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the three terms
   of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
-  its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of the
-  three is bounded by what the Document retains, and none is shown bounded by the units of the
-  parse:
+  its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. The first
+  two are bounded by what the Document retains and the third by the units and the length of the
+  text, and none is shown bounded by the units of the parse:
   - $X_{\text{chain}}$: by the part *Long chains* of
     [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals
     of the entries that lag or are out of reach are at most the retained size $W_r$ of that lemma, since each entry is removed once,
@@ -84,9 +84,9 @@ Each assumption names the place where it is stated or argued, and what the repos
     the check after it pass each recorded iteration of the previous parse at most twice in a parse,
     so $X_{\text{search}}$ is at most twice the number of those iterations, which the previous parse
     recorded and $P$ need not reuse.
-  - $X_{\text{slots}}$: by Lemma 12 of Linear Cost it is at most $2 (\hat{n} + G)$, where $G$ is the
-    gap that deletions leave in the slots of the memo, a bound in the length of the table, not in
-    $U$.
+  - $X_{\text{slots}}$: by [Slots of a Document's memo](linear-cost.md#slots-of-a-documents-memo)
+    it is at most $c \cdot (U + \hat{n} / 512 + 1)$, whatever earlier texts left. The part in
+    $\hat{n}$ is the chunks of slots that the parse adds, which are not bounded by $U$.
 
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
   proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the

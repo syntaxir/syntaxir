@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-31
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -919,16 +919,17 @@ or are out of reach that its lookups and stores meet, of building and probing th
 indexes of chains and of
 the walks of its stores beyond the first 32 entries of a chain; $X_{\text{search}}$ the steps of the searches
 in the recorded runs of the previous parse for the iteration at which a run
-resumes after the edit; and $X_{\text{slots}}$ the work of growing the slots of
-its memo table. Then the work of $P$ is at most
+resumes after the edit; and $X_{\text{slots}}$ the work on the slots of
+its memo table, which finds, makes, moves and packs them. Then the work of $P$ is at most
 
 $$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
 
-for a constant $c$. The three terms are the work that the list after "Until the
+for a constant $c$. The first two terms are the work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-names, apart from the reads of shifted values and the runtimes that copy reused
-values, which the lemma excludes; each is zero where its work does not arise.
+names for the engine, apart from the reads of shifted values and the runtimes that copy reused
+values, which the lemma excludes; each is zero where its work does not arise. The third
+is bounded in [Slots of a Document's memo](linear-cost.md#slots-of-a-documents-memo).
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
 and $I$ the number of iterations of repetitions that $P$ evaluates, as opposed to
@@ -1026,7 +1027,7 @@ expected items and its messages; an error lists each expected item and each
 message at most once ([Syntax Errors](../runtime/parsing.md#syntax-errors)), so
 the copies come to at most $c \cdot D$. Making texts constant takes $J$ by (W3).
 
-*Slots.* The growth of the slots is $X_{\text{slots}}$.
+*Slots.* The work on the slots is $X_{\text{slots}}$.
 
 *End of the parse.* At its end the engine clears the slots of the stack of
 repetition values that still hold values, so that the Document keeps no node of
@@ -1127,11 +1128,13 @@ that needs it.
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
 - **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
   earlier texts left at a position, $X_{\text{search}}$ with the recorded
-  iterations of the previous parse, and $X_{\text{slots}}$ with the length of the
-  memo table: by [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units)
-  it is at most $2 (\hat{n} + G)$, where $G$ is the gap that deletions leave, and
-  the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
-  in one parse that the list of the specification does not name.
+  iterations of the previous parse. $X_{\text{slots}}$ does not grow with what earlier
+  texts left: by [Slots of a Document's memo](linear-cost.md#slots-of-a-documents-memo)
+  it is at most $c \cdot (U + \hat{n} / 512 + 1)$, since the calls and the steps of growths
+  number at most $U$. The part in $\hat{n}$ is the chunks of slots that the parse adds
+  where its stores pass those of earlier parses. It is not bounded by $U$, since a
+  reused entry can take the parse over any length of text at one call, so item 3
+  needs a bound on that part that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
   Lemma 6, which is about the engine. Generated Go places a reused value under a
   shift as the engine does, and its `ParseValue` adds the view of the result, a
