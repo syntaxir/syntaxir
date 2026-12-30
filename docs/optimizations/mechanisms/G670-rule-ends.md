@@ -27,8 +27,11 @@ flat rule. The form of the action expression decides what finishing its result t
 | A length, a text, a comparison or a constant | Boxed |
 | Any other | The general finish, which searches the structs that the action recorded |
 
-An end takes the value of the body, the frame of the captures and the start. It reads each capture by its slot and passes
-the range to the library as arguments, and the failure of its action is a branch of its own.
+An end takes the rule, the value of the body, the frame of the captures and the start. It names no entry of a rule
+table, so rules whose ends do the same share one function, also between the tables of a parser: the text rules, the
+rules that pass on their body with a name, and most ends of a recognizer, which its Node table has too. It reads each
+capture by its slot and passes the range to the library as arguments, and the failure of its action is a branch of its
+own.
 
 The value of a text rule, whose body is an `#atomic` expression without captures, depends on the range of its match
 alone. Its body therefore builds no value, and its end makes the node from the start and the position, with the kind of
@@ -65,7 +68,7 @@ struct or of a text, or the node type of a scope or of a text, must differ. `Tes
 method of a text rule, and `TestPlanTextRules` its plan.
 `TestRuleEndsCorpus` compares the parsers of the corpus with the engine, and `TestRuleEndsRecognizers` recognizers whose
 rules have ends; a recognizer whose end takes a wrong text must differ. `TestRuleEndsOnlyWhereMade` checks that a parser
-without ends does not change.
+without ends does not change, and `TestRuleEndsShared` which rules share a function.
 
 `TestRuleEndsAgree` compares the parsers with and without the setting on the smallest limits, the trace and the edits of
 a Document. `TestRuleEndsMemory` compares the memory count, the storage of nodes and the memo; a parser whose ends drop

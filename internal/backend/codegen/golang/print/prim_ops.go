@@ -244,7 +244,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpTextValue:
 		if r := int(c.Imm.(prim.RuleOf)); g.textRule(r) {
 			// The end of a text rule, which makes the terminal with the kind of the rule.
-			return fmt.Sprintf("p.FinishText(%s[%d], p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos))", g.tableVar(), r, args[0], args[0])
+			return fmt.Sprintf("p.FinishText(%s, p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos))", g.ruleRow(r), args[0], args[0])
 		}
 		// The rule's end (Finish) of a marked terminal of the match, as the rule's own call makes it.
 		return fmt.Sprintf("p.Finish(%s[%d], %s, p.%s(p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos), %s), %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), g.frameVar(), g.helper("NewTerminal"), args[0], args[0], terminalFlags(true), args[0])
@@ -334,14 +334,14 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpConvertResult:
 		x := c.Imm.(prim.Conversion)
 		if p.untyped() {
-			return fmt.Sprintf("p.FinishConvert(%s[%d], %s)", g.tableVar(), x.Rule, args[0])
+			return fmt.Sprintf("p.FinishConvert(%s, %s)", g.ruleRow(x.Rule), args[0])
 		}
 		if x.Owned {
 			return fmt.Sprintf("p.TConvertResultOwned(%s[%d], %s, %s)", p.g.Table, x.Rule, args[0], args[1])
 		}
 		return fmt.Sprintf("p.TConvertResult(%s[%d], %s)", p.g.Table, x.Rule, args[0])
 	case prim.OpFinishScope:
-		return fmt.Sprintf("p.FinishScope(%s[%d], %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), args[0])
+		return fmt.Sprintf("p.FinishScope(%s, %s)", g.ruleRow(int(c.Imm.(prim.RuleOf))), args[0])
 	case prim.OpFinishMade:
 		return fmt.Sprintf("p.FinishMade(%s, p.At(%s), p.At(p.Pos))", args[0], args[1])
 	case prim.OpFinishRead:

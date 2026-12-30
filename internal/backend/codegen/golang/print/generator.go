@@ -643,6 +643,8 @@ type Generator struct {
 	table *plandata.Table[code.Exec]
 	// ends names the ends of the rules of the table being printed (ruleEnd), by rule ID.
 	ends map[int]string
+	// inEnd is true while the end of a rule is printed, which takes its row as a parameter (ruleRow).
+	inEnd bool
 }
 
 func (g *Generator) literal(value string) string {
@@ -1462,6 +1464,15 @@ func (g *Generator) plainPrefix() string {
 // traced copy in the traced pass.
 func (g *Generator) tableVar() string { return g.Table + g.TracedSuffix() }
 
+// ruleRow is the row of the rule id in the table being generated. The end of a rule takes its row as the
+// parameter r, so that the rules and the tables whose ends do the same share one function.
+func (g *Generator) ruleRow(id int) string {
+	if g.inEnd {
+		return "r"
+	}
+	return fmt.Sprintf("%s[%d]", g.tableVar(), id)
+}
+
 // ruleFunc names the generated function prefix<id> of the rule id, with the suffix of the traced
 // pass (TracedSuffix), which prints a copy of each function for observed parses. The functions of the
 // typed table of the insertion program (insTrules) have the prefix m before.
@@ -1628,7 +1639,7 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 // matched from start with the value body: the call of the end of its own of r, or of the library.
 func (g *Generator) finishCall(r *common.Rule, body string) string {
 	if end := g.ends[r.ID]; end != "" && !g.streamed(r) {
-		return fmt.Sprintf("%s(p, %s, %s, start)", end, g.frameVar(), body)
+		return fmt.Sprintf("%s(p, %s, %s, %s, start)", end, g.ruleRow(r.ID), g.frameVar(), body)
 	}
 	return fmt.Sprintf("p.Finish(%s[%d], %s, %s, start)", g.tableVar(), r.ID, g.frameVar(), body)
 }

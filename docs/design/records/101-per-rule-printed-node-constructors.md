@@ -224,9 +224,10 @@ the units. The cost of `flow.ctxFinish` declares a bound in the number of values
 
 **Rule ends.** The lowering's finish becomes the end of every rule. A rule that is lowered to a framed function gets
 its end as a Flow function of its own, which takes the frame, the body's value and the start, and which the rule table
-holds; the printed wrapper and the call protocol call it where they call the general end today, so the order of the
-end against the restoring of the cut flag, the trail and the frames stays the same. A local function keeps its end in
-place. The finish uses finer operations where the facts allow, and the general ones elsewhere:
+holds. The printed function takes the rule too, so rules whose ends do the same share it; the printed wrapper and the
+call protocol call it where they call the general end today, so the order of the end against the restoring of the cut
+flag, the trail and the frames stays the same. A local function keeps its end in place. The finish uses finer
+operations where the facts allow, and the general ones elsewhere:
 
 - `flow.finishMade` for an action whose result is a struct literal it makes: the struct takes the rule's range and is
   no longer fresh, with no search;

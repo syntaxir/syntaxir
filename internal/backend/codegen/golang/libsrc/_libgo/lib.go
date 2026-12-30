@@ -204,10 +204,10 @@ type Rule struct {
 	// Action returns the value of the rule's action and the failure that ends its evaluation, nil if
 	// it does not fail.
 	Action func(c *ActCtx) (any, any)
-	// End, if not nil, is the end of the rule's own that the parser was generated with: it returns the
-	// value of the rule, entered at the offset start, from the captures f and the value v of its body,
-	// as finishValue and the conversion to the node type make it.
-	End   func(p *Parser, f *CaptureFrame, v *valueimpl.Node, start int) *valueimpl.Node
+	// End, if not nil, is the end that the parser was generated with for the rule: it returns the value of
+	// the rule r, entered at the offset start, from the captures f and the value v of its body, as
+	// finishValue and the conversion to the node type make it. Rules whose ends do the same share it.
+	End   func(p *Parser, r *Rule, f *CaptureFrame, v *valueimpl.Node, start int) *valueimpl.Node
 	Value Shaper // makes the rule's value from the value of its body, without an action
 	// NodeType, if not "", is the named node type the rule's value is converted to, whose kinds
 	// are nodeKinds.
@@ -3373,7 +3373,7 @@ func (p *Parser) Finish(r *Rule, f *CaptureFrame, v *valueimpl.Node, start int) 
 	}
 	if usedFeatures&featureRuleEnds != 0 && r.End != nil {
 		p.use(featureRuleEnds)
-		return r.End(p, f, v, start)
+		return r.End(p, r, f, v, start)
 	}
 	v, owned := p.finishValue(r, f, v, start)
 	if r.nodeKinds != nil {

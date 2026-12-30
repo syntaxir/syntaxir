@@ -358,7 +358,9 @@ func (g *Generator) execEnd(r *common.Rule, l *execdata.Lowered) string {
 	fn := l.Func
 	a := prim.AttrsOf(fn)
 	p := newPrimPrinter(g, true, l)
+	g.inEnd = true
 	res := p.execBody(l)
+	g.inEnd = false
 	st := res.Stores
 	vars := []dvar{{a.Result, g.valType()}}
 	dead, quiet := map[string]bool{}, map[string]bool{}
@@ -391,8 +393,8 @@ func (g *Generator) execEnd(r *common.Rule, l *execdata.Lowered) string {
 	fmt.Fprintf(&b, "return %s\n", a.Result)
 	name, shared := g.MethodName(g.recv()+"/"+g.valType()+"/end", b.String())
 	if !shared {
-		fmt.Fprintf(&g.Methods, "// The end of %s.\nfunc %s(p *%s, %s *CaptureFrame, %s %s, %s int) %s {\n%s}\n\n",
-			r.Name, name, g.recv(), a.Captures, a.Body, g.valType(), a.Start, g.valType(), b.String())
+		fmt.Fprintf(&g.Methods, "// The end of %s.\nfunc %s(p *%s, r *%s, %s *CaptureFrame, %s %s, %s int) %s {\n%s}\n\n",
+			r.Name, name, g.recv(), g.pick("Rule", "TRule"), a.Captures, a.Body, g.valType(), a.Start, g.valType(), b.String())
 	}
 	return name
 }

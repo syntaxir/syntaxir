@@ -178,7 +178,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return g.castTypeVar(c.Imm.(action.Cast))
 			case action.OpActionRaise:
 				if !g.typed() {
-					return fmt.Sprintf("c.RuleFailed(%s[%d], %s)", g.tableVar(), g.Cur.ID, a[0])
+					return fmt.Sprintf("c.RuleFailed(%s, %s)", g.ruleRow(g.Cur.ID), a[0])
 				}
 				return "c.ActionRaise(" + a[0] + ")"
 			case "act.setSpan":

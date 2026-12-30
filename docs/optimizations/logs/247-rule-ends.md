@@ -15,7 +15,8 @@ the one to give the range of the rule. A struct literal first takes the range th
 the rule then replaces. All of it but the test of the value itself is fixed by the grammar.
 
 `rule-ends` gives each rule a function that does what is left, lowered from the Core IR of the rule. The general end calls
-it where a rule has one, and the printed call of a plain rule calls it directly.
+it where a rule has one, and the printed call of a plain rule calls it directly. The function takes the rule as a
+parameter, so the rules whose ends do the same share one, in all tables of the parser.
 
 An Operators Rule makes a value at each application of an operator, and the library makes it through a closure of the
 line, a context and a deferred release. With `rule-ends`, one function of the rule applies its operators: it evaluates
@@ -58,12 +59,28 @@ millions. `go/parser` takes 37.1 on the calculator's input.
 `Recognize` makes no value on these grammars and does not change. The allocated bytes are equal on the calculator and
 6.1% fewer on minilang. The values and the compute units are equal.
 
+A program with the parser, its recognizer, its typed table and the limits, linked without symbols, in bytes, with this
+setting alone. The first form of the ends named the entry of the rule in the rule table, so each rule had a function of
+its own in each table:
+
+| Grammar | Off | One function per rule and table | Shared |
+|:--|--:|--:|--:|
+| Python | 8,642,418 | 8,775,426 | 8,427,314 |
+| Go | 7,820,722 | 7,820,530 | 7,638,034 |
+| TypeScript | 10,971,170 | 10,938,418 | 10,556,674 |
+| DuckDB | 15,576,306 | 15,825,474 | 15,559,234 |
+| CUE | 6,219,858 | 6,253,282 | 6,186,690 |
+
+In Python, 161 of the 425 ends were copies of another but for the table that they named, with 157 KB of code. The
+instructions of `Parse`, `ParseValue` and `Recognize` on the calculator, JSON and Python do not differ between the two
+forms beyond the spread of the readings.
+
 ## Correctness and Tradeoffs
 
 The end evaluates the function of the action that the closure of the rule table evaluated, with the same units. It
 leaves out the record of a struct that is the result, so `Memory` may count a lower peak of that
-record and never a higher one. A parser has one more function for each rule that makes a value, and no closure for its
-action.
+record and never a higher one. A parser has a function for each different end, and no closure for the action of a rule
+that has one.
 
 ## Decision and Limits
 

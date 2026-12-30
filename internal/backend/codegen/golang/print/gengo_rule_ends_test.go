@@ -86,7 +86,7 @@ func testRuleEnds(t *testing.T) {
 		{"the range of a struct", "p.FinishMade(", "endAsIs(p, "},
 		{"the node type of a scope", "p.FinishScope(", "endOfScope(p, "},
 		{"the node type of a text", "p.FinishText(", "endOfText(p, "},
-		{"the start of a text", "], p.At(start), p.At(p.Pos), p.Text(", "], p.At(p.Pos), p.At(p.Pos), p.Text("},
+		{"the start of a text", "(r, p.At(start), p.At(p.Pos), p.Text(", "(r, p.At(p.Pos), p.At(p.Pos), p.Text("},
 	} {
 		mutate := func(src []byte) []byte {
 			out := bytes.ReplaceAll(src, []byte(m.from), []byte(m.to))
@@ -237,6 +237,55 @@ func TestRuleEndsOnlyWhereMade(t *testing.T) {
 		}
 		if changed := out[0] != out[1]; changed != c.ends {
 			t.Errorf("%s: rule-ends changes the parser: %v, want %v", c.name, changed, c.ends)
+		}
+	}
+}
+
+// TestRuleEndsShared checks that rules whose ends do the same have one function: two text rules, two rules
+// with captures of the same shape, and the rules of the recognizer with those of the Node table. A rule
+// whose action differs has a function of its own.
+func TestRuleEndsShared(t *testing.T) {
+	codegentest.PinOrdinary(t)
+	g, err := parseTest(`rule main = a:first b:second c:left d:right e:other {text($c[0]) == text($d[0])} $$
+rule first = [a-z]+ #atomic
+rule second = [0-9]+ #atomic
+rule left = x:first "," => list($x)
+rule right = x:second ";" => list($x)
+rule other = x:first "." => list($x, $x)
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := codegentest.GenerateCode(t, g, ruleEndOptions(common.GenOptions{Package: "g", Start: "main", Recognize: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends := map[string]map[string]string{}
+	for _, m := range regexp.MustCompile(`\t(\w+)\[(\d+)\]\.End = (\w+)\n`).FindAllStringSubmatch(string(code), -1) {
+		if ends[m[1]] == nil {
+			ends[m[1]] = map[string]string{}
+		}
+		ends[m[1]][m[2]] = m[3]
+	}
+	node := ends["rules"]
+	if len(node) != 6 {
+		t.Fatalf("the Node table has the ends %v, want those of 6 rules", node)
+	}
+	if node["1"] != node["2"] {
+		t.Error("two text rules have ends of their own")
+	}
+	if node["3"] != node["4"] {
+		t.Error("two rules with the same action have ends of their own")
+	}
+	if node["5"] == node["3"] {
+		t.Error("two rules with different actions share an end")
+	}
+	if len(ends["recRules"]) == 0 {
+		t.Error("the recognizer has no ends")
+	}
+	for id, end := range ends["recRules"] {
+		if node[id] != end {
+			t.Errorf("rule %s: the end %s in the recognizer, %s in the Node table", id, end, node[id])
 		}
 	}
 }
