@@ -629,3 +629,60 @@ console.log("mismatches", bad, "of", n);
 		t.Fatalf("%d Documents differ from a new Document", bad)
 	}
 }
+
+// TestTSDocumentStopsThenEdits checks that a parse of a Document that stops, by a compute limit at several points
+// or by a signal, leaves nothing for the next parse when edits follow the stop at once: that parse reuses no
+// result and gives what a parse of the text from scratch gives, and so does the parse after one more edit. As a
+// negative control, a library whose stopped parse keeps its memo reuses results.
+func TestTSDocumentStopsThenEdits(t *testing.T) {
+	g, err := parseTest("@start\nrule main = item* $$\nrule item = word \";\"\nrule word = [a-z]+")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const script = `import { createDocument, parse } from "./parser.ts";
+const text = "ab;".repeat(3000);
+const spans = n => n === null ? "-" : n.start + ":" + n.end + "(" + n.children.map(spans).join(",") + ")";
+let units = 0;
+for (let step = 1 << 20; step > 0; step >>= 1) {
+  if (createDocument(text).document.parse({ limits: { compute: units + step } }).error !== null) units += step;
+}
+const aborts = n => ({ get aborted() { return --n < 0; }, reason: "stop" });
+const stops = [1, 2, 3].map(q => ({ limits: { compute: Math.floor(units * q / 4) } }));
+stops.push({ signal: aborts(3) });
+let reused = 0, wrong = 0;
+for (const stop of stops) {
+  const d = createDocument(text).document;
+  if (d.parse(stop).error === null) throw new Error("the parse did not stop");
+  // Edits in the first two chunks of the slots and at the end of the first, and one over several chunks.
+  for (const [start, end, by] of [[1, 1, "c"], [2047, 2049, ""], [100, 5000, "x;"]]) d.edit(start, end, by);
+  const parses = () => { if (spans(d.parse().node) !== spans(parse(d.text()).node)) wrong++; };
+  parses();
+  reused += d.stats().reused;
+  d.edit(1, 2, "de");
+  parses();
+}
+console.log(reused !== 0, wrong);
+`
+	run := func(mutate func(string) string) string {
+		return codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Document: true}, func(g *ast.Grammar, opts common.GenOptions) ([]byte, error) {
+			code, err := codegentest.GenerateTSBundle(g, opts)
+			if err != nil || mutate == nil {
+				return code, err
+			}
+			return []byte(mutate(string(code))), nil
+		})
+	}
+	if got, want := run(nil), "false 0\n"; got != want {
+		t.Fatalf("a parse after a stop reused results, and the parses that differ: %swant %s", got, want)
+	}
+	const old = "    document?.clear();\n"
+	got := run(func(src string) string {
+		if strings.Count(src, old) != 1 {
+			t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, old), old)
+		}
+		return strings.Replace(src, old, "", 1)
+	})
+	if !strings.HasPrefix(got, "true ") {
+		t.Errorf("the library whose stopped parse keeps its memo reuses nothing: %s", got)
+	}
+}

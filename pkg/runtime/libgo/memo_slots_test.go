@@ -580,7 +580,9 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 
 // TestDocumentParseStopsBetweenStores checks that a parse that stops while its stores go through the chunks of
 // the slots, by a limit, a canceled context or another panic, leaves an empty memo that counts no bytes,
-// and that one that ends with an error of the text leaves its entries in a valid table without open chunks.
+// and that one that ends with an error of the text leaves its entries in a valid table without open chunks. Edits
+// may follow a stop at once: the next parse finds no entry of the parse that stopped, and its own move with the
+// text.
 func TestDocumentParseStopsBetweenStores(t *testing.T) {
 	t.Parallel()
 	const text = 10 * docChunkSlots
@@ -623,6 +625,28 @@ func TestDocumentParseStopsBetweenStores(t *testing.T) {
 				if doc := d.State.memo.doc; !d.State.memo.empty() || doc.bytes() != 0 {
 					t.Fatalf("%s: the memo keeps %d bytes of slots", name, doc.bytes())
 				}
+				// The edits fall where a chunk was open.
+				if err := d.State.edit(docChunkSlots-2, docChunkSlots-1, "aa"); err != nil {
+					t.Fatal(err)
+				}
+				var stored *memoEntry
+				_ = d.run(t, func(m reachMemo) {
+					for pos := range text + 2 {
+						if m.memoGet(1, pos, 0, nil, false) != nil {
+							t.Fatalf("%s: an entry of the stopped parse is left at %d", name, pos)
+						}
+					}
+					stored = m.memoPut(1, 3*docChunkSlots, 0, nil, false, m.memo.alloc())
+				})
+				d.State.memo.doc.check(t, text+2)
+				if err := d.State.edit(docChunkSlots-2, docChunkSlots, "a"); err != nil {
+					t.Fatal(err)
+				}
+				if e := firstEntry(&d.State.memo, 3*docChunkSlots-1); e == nil || e != stored {
+					t.Fatalf("%s: the entry did not move with the edit", name)
+				}
+				d.State.memo.doc.check(t, text+1)
+				d.State.resetHistory()
 				continue
 			}
 			doc := d.State.memo.doc
