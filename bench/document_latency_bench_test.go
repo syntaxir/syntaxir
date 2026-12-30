@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math/rand/v2"
 	"regexp"
+	"runtime/metrics"
 	"slices"
 	"strings"
 	"testing"
@@ -229,8 +230,14 @@ func TestDocumentTrace(t *testing.T) {
 // lines, over the seeded traces of documentTrace: same-length edits and length-changing ones, with
 // the engine on every backend and with the generated parsers (generated with -document). ns/op is
 // the mean of an edit with its reparse; p50-ns/op and p99-ns/op are the median and the 99th
-// percentile over the run's edits, which need at least a hundred edits (a run of about a second)
-// to mean anything.
+// percentile over the run's edits. To cite a p99, run whole traces (-benchtime=4096x, of which 41
+// edits are slower than it) in several processes, and report the spread of their values.
+//
+// The slow edits have causes that a percentile alone hides, so the benchmark reports two of them:
+// gc-edits-% is the share of the edits during which a collection ended, and p99-quiet-ns/op
+// the 99th percentile of the others; p99-first-, p99-middle- and p99-last-ns/op are those of the
+// edits in the first, the middle and the last third of the text, which differ if an edit costs
+// what follows it, or the distance from the edit before it.
 func BenchmarkDocumentEdit(b *testing.B) {
 	for i := range docGrammars {
 		g := &docGrammars[i]
@@ -252,6 +259,13 @@ func BenchmarkDocumentEdit(b *testing.B) {
 					}
 					// One latency per edit, in a slice that does not grow inside the loop.
 					lat := make([]time.Duration, 0, 1<<20)
+					quiet := make([]time.Duration, 0, 1<<20)
+					var thirds [3][]time.Duration
+					for i := range thirds {
+						thirds[i] = make([]time.Duration, 0, 1<<20)
+					}
+					units := utf8.RuneCountInString(input)
+					gc := newGCWatch()
 					b.ReportAllocs()
 					n := 0
 					for b.Loop() {
@@ -264,17 +278,53 @@ func BenchmarkDocumentEdit(b *testing.B) {
 						if _, err := doc.parse(); err != nil {
 							b.Fatal(err)
 						}
+						took := time.Since(start)
+						collected := gc.ran()
 						if len(lat) < cap(lat) {
-							lat = append(lat, time.Since(start))
+							lat = append(lat, took)
+							if !collected {
+								quiet = append(quiet, took)
+							}
+							third := min(3*e.start/units, 2)
+							thirds[third] = append(thirds[third], took)
 						}
 					}
 					slices.Sort(lat)
 					b.ReportMetric(float64(percentile(lat, 50)), "p50-ns/op")
 					b.ReportMetric(float64(percentile(lat, 99)), "p99-ns/op")
+					b.ReportMetric(100*float64(len(lat)-len(quiet))/float64(max(len(lat), 1)), "gc-edits-%")
+					slices.Sort(quiet)
+					b.ReportMetric(float64(percentile(quiet, 99)), "p99-quiet-ns/op")
+					for i, name := range []string{"first", "middle", "last"} {
+						slices.Sort(thirds[i])
+						b.ReportMetric(float64(percentile(thirds[i], 99)), "p99-"+name+"-ns/op")
+					}
 				})
 			}
 		}
 	}
+}
+
+// gcWatch tells the edits during which a collection ended from the others.
+type gcWatch struct {
+	sample []metrics.Sample
+	cycles uint64
+}
+
+func newGCWatch() *gcWatch {
+	w := &gcWatch{sample: []metrics.Sample{{Name: "/gc/cycles/total:gc-cycles"}}}
+	w.ran()
+	return w
+}
+
+// ran reports whether a collection ended since the last call. The runtime counts a cycle when its
+// marking ends, so an edit that only the start of one overlaps is not told apart.
+func (w *gcWatch) ran() bool {
+	metrics.Read(w.sample)
+	cycles := w.sample[0].Value.Uint64()
+	ran := cycles != w.cycles
+	w.cycles = cycles
+	return ran
 }
 
 // percentile returns the p-th percentile of sorted by the nearest rank, 0 for no values.
