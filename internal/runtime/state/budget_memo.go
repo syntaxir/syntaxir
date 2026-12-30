@@ -187,7 +187,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	}
 	t := p.Memo
 	head := t.at(k.Pos - t.Base)
-	if head == nil {
+	if head == nil || *head == nil {
 		return nil, false
 	}
 	link := p.unlinkStale(head, memoScan)

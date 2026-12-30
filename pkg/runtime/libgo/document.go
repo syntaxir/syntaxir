@@ -473,6 +473,7 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 			panic(x)
 		}
 		p.memo.dropIndexes()
+		p.memo.doc.close()
 		d.memo, d.runs, d.runGen = p.memo, p.runs, p.gen
 		// Every pop clears what it takes off, so only what the parse left on the stack holds values.
 		clear(p.KidStack)

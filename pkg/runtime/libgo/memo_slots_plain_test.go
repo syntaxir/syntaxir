@@ -274,4 +274,6 @@ func (d *plainSlots[S]) work() int { return d.moved }
 
 func (d *plainSlots[S]) drop(int) {}
 
+func (d *plainSlots[S]) close() {}
+
 func (d *plainSlots[S]) occupied() int { return -1 }
