@@ -246,7 +246,10 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	}
 	// Taking slots charges no unit: the table takes them for positions of counted calls, up to those of
 	// the whole input, and once.
-	head := t.need(i, p.memoPositions())
+	head := t.held(i)
+	if head == nil {
+		head = t.need(i, p.memoPositions())
+	}
 	link := head
 	var replaced *MemoEntry
 	same := func(x *MemoEntry) bool {

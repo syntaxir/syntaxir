@@ -32,9 +32,11 @@ import (
 //
 // S is what a slot holds, the head of the chain of its position. Its zero value is a slot without entries.
 type docSlots[S comparable] struct {
-	// cur is the slots of the plain chunk found last, whose first position is lo (at, need).
-	cur []S
-	lo  int
+	// cur is the slots of the plain chunk found last, whose first position is lo, and marks its marks, which
+	// are nil if it was plain when the last parse ended.
+	cur   []S
+	lo    int
+	marks []docSlotWord
 	// last is the index of the chunk found last, of any form (chunk).
 	last int
 	// list holds the chunks in the order of their positions, which cover [0, n) without gaps: the
@@ -52,17 +54,19 @@ type docSlots[S comparable] struct {
 
 // docSlotChunk is the slots of the positions [start, start+n). It is empty (neither s nor marks), plain (s holds
 // the slot of each position) or packed (marks holds the marks of the positions that have a slot, and s these
-// slots in the order of the positions).
+// slots in the order of the positions). A chunk that became plain since the last close has marks too, of every
+// position that has entries; those of other plain chunks are nil.
 type docSlotChunk[S comparable] struct {
 	start, n int
 	s        []S
 	marks    []docSlotWord
+	packed   bool
 	// changes is the number of slots that stores and drops made or removed since the chunk was packed.
 	changes int
 }
 
-// docSlotWord is the marks of 64 positions of a packed chunk: bit i of mask is set if the i-th one has a slot.
-// rank is the number of slots of the chunk before them.
+// docSlotWord is the marks of 64 positions of a chunk. In a packed chunk bit i of mask is set if the i-th
+// one has a slot, and rank is the number of slots of the chunk before them.
 type docSlotWord struct {
 	mask uint64
 	rank int
@@ -87,7 +91,8 @@ const docSlotInserts = 64
 // docSlotPacks reports whether a chunk of n positions, used of them with entries, is packed.
 func docSlotPacks(used, n int) bool { return 4*used <= n }
 
-// at returns the slot of the position pos, or nil if it has none: no entry is there.
+// at returns the slot of the position pos, or nil if it has none: no entry is there. The caller stores no entry
+// through it (need).
 func (d *docSlots[S]) at(pos int) *S {
 	if i := pos - d.lo; uint(i) < uint(len(d.cur)) {
 		return &d.cur[i]
@@ -102,11 +107,11 @@ func (d *docSlots[S]) find(pos int) *S {
 	}
 	c := d.chunk(pos)
 	i := pos - c.start
-	if c.marks == nil {
+	if !c.packed {
 		if c.s == nil {
 			return nil
 		}
-		d.cur, d.lo = c.s, c.start
+		d.hold(c)
 		return &c.s[i]
 	}
 	w, bit := &c.marks[i>>6], uint64(1)<<(i&63)
@@ -136,99 +141,86 @@ func (d *docSlots[S]) chunkOf(pos int) int {
 // without entries until the caller stores one, which is a valid table too. positions is the number of
 // positions of the text and its end, which no chunk passes. The chunks come to cover the positions up to
 // the one of the store only, so that a parse pays for the part of the text that it reaches.
+//
+// Every store takes its slot from need, or from the memo's held, which marks the position too: close goes by
+// the marks.
 func (d *docSlots[S]) need(pos, positions int) *S {
-	if s := d.at(pos); s != nil {
-		return s
-	}
 	for d.n <= pos {
 		n := min(docChunkSlots, max(positions, pos+1)-d.n)
 		d.list = append(d.list, docSlotChunk[S]{start: d.n, n: n})
 		d.n += n
 	}
 	c := d.chunk(pos)
-	if c.marks != nil && c.changes < docSlotInserts {
-		return d.insert(c, pos-c.start)
+	i := pos - c.start
+	if c.packed && c.marks[i>>6].mask>>(i&63)&1 != 0 {
+		return &c.s[c.rank(i)]
 	}
-	d.open(d.last)
-	return &c.s[pos-c.start]
+	if c.packed && c.changes < docSlotInserts {
+		return d.insert(c, i)
+	}
+	if c.packed || c.s == nil {
+		d.open(d.last)
+	}
+	d.hold(c)
+	if c.marks != nil {
+		c.marks[i>>6].mask |= 1 << (i & 63)
+	}
+	return &c.s[i]
 }
+
+// hold makes the plain chunk c the one that at and held find without a call.
+func (d *docSlots[S]) hold(c *docSlotChunk[S]) { d.cur, d.lo, d.marks = c.s, c.start, c.marks }
 
 // open makes the empty or packed chunk of the index k plain until the parse ends.
 func (d *docSlots[S]) open(k int) {
 	d.opened = append(d.opened, k)
 	c := &d.list[k]
 	s := make([]S, c.n)
-	c.each(func(i int, x S) { s[i] = x })
-	if c.marks != nil {
+	d.taken += cap(s) - cap(c.s)
+	if c.packed {
+		c.each(func(i int, x S) { s[i] = x })
 		d.moved += len(c.s)
+	} else {
+		c.marks = make([]docSlotWord, (c.n+63)>>6)
+		d.words += cap(c.marks)
 	}
-	d.release(c)
-	d.taken += cap(s)
-	c.s, c.marks = s, nil
-	d.cur, d.lo = s, c.start
+	c.s, c.packed = s, false
 }
 
-// close packs the chunks that became plain since the last close and in which few positions have entries. A
-// Document calls it at the end of each parse; the table is valid without.
+// close packs the chunks that became plain since the last close and in which few positions have entries, which
+// their marks tell without a look at the slots. A Document calls it at the end of each parse; the table
+// is valid without.
 func (d *docSlots[S]) close() {
 	if d == nil || len(d.opened) == 0 {
 		return
 	}
-	d.cur, d.lo = nil, 0
+	d.cur, d.lo, d.marks = nil, 0, nil
 	for _, k := range d.opened {
 		c := &d.list[k]
-		var masks [2 * docChunkSlots / 64]uint64
-		used := 0
-		for w := range (c.n + 63) >> 6 {
-			masks[w] = slotMask(c.s[w<<6 : min(w<<6+64, c.n)])
-			used += bits.OnesCount64(masks[w])
-		}
-		if docSlotPacks(used, c.n) {
-			d.pack(c, masks[:(c.n+63)>>6], used)
+		c.count(0)
+		last := c.marks[len(c.marks)-1]
+		if used := last.rank + bits.OnesCount64(last.mask); docSlotPacks(used, c.n) {
+			d.pack(c, used)
+		} else {
+			d.words -= cap(c.marks)
+			c.marks = nil
 		}
 	}
 	d.opened = nil
 }
 
-// slotMask returns the mask of the slots of s, at most 64, that have entries. Most chunks that it reads have
-// few, so it passes over four empty ones at a time.
-func slotMask[S comparable](s []S) (mask uint64) {
-	var none S
-	i := 0
-	for ; i+4 <= len(s); i += 4 {
-		q := (*[4]S)(s[i:])
-		if q[0] == none && q[1] == none && q[2] == none && q[3] == none {
-			continue
-		}
-		for j := range q {
-			if q[j] != none {
-				mask |= 1 << (i + j)
-			}
-		}
-	}
-	for ; i < len(s); i++ {
-		if s[i] != none {
-			mask |= 1 << i
-		}
-	}
-	return mask
-}
-
-// pack makes the plain chunk c packed. masks are those of its slots, used of which have entries.
-func (d *docSlots[S]) pack(c *docSlotChunk[S], masks []uint64, used int) {
-	s, marks := d.room(used), make([]docSlotWord, len(masks))
-	n := 0
-	for w, m := range masks {
-		marks[w] = docSlotWord{mask: m, rank: n}
-		for ; m != 0; m &= m - 1 {
+// pack makes the plain chunk c, used of whose positions are marked, packed.
+func (d *docSlots[S]) pack(c *docSlotChunk[S], used int) {
+	s, n := d.room(used), 0
+	for w := range c.marks {
+		for m := c.marks[w].mask; m != 0; m &= m - 1 {
 			s[n] = c.s[w<<6+bits.TrailingZeros64(m)]
 			n++
 		}
 	}
 	d.taken -= cap(c.s)
-	d.words += cap(marks)
 	d.moved += used
-	c.s, c.marks, c.changes = s, marks, 0
+	c.s, c.packed, c.changes = s, true, 0
 }
 
 // room returns a list of n slots for a packed chunk, with what the allocator has beyond them as room.
@@ -277,17 +269,20 @@ func (c *docSlotChunk[S]) count(k int) {
 	}
 }
 
-// drop removes the slot of the position pos, whose chain has become empty, from a packed chunk.
+// drop removes the slot of the position pos, whose chain has become empty, from a packed chunk, and the mark of
+// the position from a plain one.
 func (d *docSlots[S]) drop(pos int) {
 	if pos >= d.n {
 		return
 	}
 	c := d.chunk(pos)
-	if c.marks == nil {
-		return
-	}
-	if c.changes == docSlotInserts {
+	if c.packed && c.changes == docSlotInserts {
 		d.open(d.last)
+	}
+	if !c.packed {
+		if i := pos - c.start; c.marks != nil {
+			c.marks[i>>6].mask &^= 1 << (i & 63)
+		}
 		return
 	}
 	d.vacate(c, pos-c.start, pos-c.start+1)
@@ -297,7 +292,7 @@ func (d *docSlots[S]) drop(pos int) {
 // vacate removes the slots of the positions [from, to) of the chunk c, 0 <= from < to <= c.n, whose chains are
 // empty, if it is packed.
 func (d *docSlots[S]) vacate(c *docSlotChunk[S], from, to int) {
-	if c.marks == nil {
+	if !c.packed {
 		return
 	}
 	first, last := c.rank(from), c.rank(to)
@@ -350,7 +345,7 @@ func (d *docSlots[S]) edit(start, end, delta int) {
 	if delta == 0 {
 		return
 	}
-	d.cur, d.lo = nil, 0
+	d.cur, d.lo, d.marks = nil, 0, nil
 	next := j + 1
 	if i != j || !d.resize(c, start-c.start, end-c.start, delta) {
 		next = d.rebuild(i, j, start, end, delta)
@@ -371,12 +366,12 @@ func (d *docSlots[S]) cut(n int) {
 	d.list = d.list[:i+1]
 	c := &d.list[i]
 	c.n = n - c.start
-	if c.marks != nil {
+	if c.packed {
 		c.marks = c.marks[:(c.n+63)>>6]
 	} else if c.s != nil {
 		c.s = c.s[:c.n]
 	}
-	d.cur, d.lo, d.n = nil, 0, n
+	d.cur, d.lo, d.marks, d.n = nil, 0, nil, n
 	if i > 0 && c.n < docSlotMin {
 		// Without this each cut could leave a chunk of one position behind.
 		d.rebuild(i-1, i, n, n, 0)
@@ -398,7 +393,7 @@ func (d *docSlots[S]) resize(c *docSlotChunk[S], from, to, delta int) bool {
 	if n > 2*docChunkSlots || n < docSlotMin && len(d.list) > 1 {
 		return false
 	}
-	if c.marks != nil {
+	if c.packed {
 		d.shiftMarks(c, from, to, delta)
 	} else if c.s != nil {
 		old := c.s
@@ -511,7 +506,7 @@ func (d *docSlots[S]) rebuild(i, j, start, end, delta int) int {
 		switch c := &made[k]; {
 		case n == 0:
 		case docSlotPacks(n, c.n):
-			c.s, c.marks = d.room(n)[:0], make([]docSlotWord, (c.n+63)>>6)
+			c.s, c.marks, c.packed = d.room(n)[:0], make([]docSlotWord, (c.n+63)>>6), true
 			d.words += cap(c.marks)
 		default:
 			c.s = make([]S, c.n)
@@ -519,7 +514,7 @@ func (d *docSlots[S]) rebuild(i, j, start, end, delta int) int {
 		}
 	}
 	walk(func(k, i int, s S) {
-		if c := &made[k]; c.marks == nil {
+		if c := &made[k]; !c.packed {
 			c.s[i] = s
 		} else {
 			c.marks[i>>6].mask |= 1 << (i & 63)
@@ -528,7 +523,7 @@ func (d *docSlots[S]) rebuild(i, j, start, end, delta int) int {
 		d.moved++
 	})
 	for k := range made {
-		if made[k].marks != nil {
+		if made[k].packed {
 			made[k].count(0)
 		}
 	}
@@ -543,20 +538,8 @@ func (d *docSlots[S]) rebuild(i, j, start, end, delta int) int {
 	return i + pieces
 }
 
-// slotAt returns the slot of the position pos in the table of a memo whose slots are the array slots,
-// or doc in a Document, or nil if the table has none there: no entry is stored there.
-func slotAt[S comparable](slots []S, doc *docSlots[S], pos int) *S {
-	if uint(pos) < uint(len(slots)) {
-		return &slots[pos]
-	}
-	if doc == nil {
-		return nil
-	}
-	return doc.at(pos)
-}
-
 // eachSlot calls f with every position that has entries and the head of its chain, in the order of
-// the positions, in the table that slotAt reads.
+// the positions, in the table of a memo whose slots are the array slots, or doc in a Document.
 func eachSlot[S comparable](slots []S, doc *docSlots[S], f func(pos int, head S)) {
 	var none S
 	for i, e := range slots {
@@ -581,7 +564,7 @@ func (d *docSlots[S]) each(f func(pos int, head S)) {
 // each calls f with each position of the chunk that has entries, counted from its start, and its slot.
 func (c *docSlotChunk[S]) each(f func(i int, s S)) {
 	var none S
-	if c.marks == nil {
+	if !c.packed {
 		for i, s := range c.s {
 			if s != none {
 				f(i, s)

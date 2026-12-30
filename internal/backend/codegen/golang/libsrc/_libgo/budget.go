@@ -627,7 +627,10 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	t := &p.memo
 	// Taking slots charges no unit: the table takes them for positions of counted calls, up to those of
 	// the whole input, and once.
-	head := t.need(pos, p.memoPositions())
+	head := t.held(pos)
+	if head == nil {
+		head = t.need(pos, p.memoPositions())
+	}
 	link := head
 	var replaced *memoEntry
 	same := func(x *memoEntry) bool {
