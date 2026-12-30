@@ -1683,9 +1683,9 @@ Take a Document with recovery enabled and its recovery pass (D8).
    this pass or by a later strict pass, finds after the recovery pass what it
    would have found without it. So take a Document with recovery off that
    receives the same edits and parses, where the start rule has no `#stream`
-   repetition, no recovery pass stops at the limit of missing tokens, and no
-   memory limit, `Compute` limit or other fatal stop ends a parse of either
-   Document. Then every strict pass counts the units
+   repetition, every recovery pass completes or stops at the limit of missing
+   tokens, and no memory limit, `Compute` limit or other fatal stop ends a
+   parse of either Document. Then every strict pass counts the units
    of the parse of that Document.
 2. **Evaluations.** Let the pass not insert. The body of a rule that an
    ordinary parse memoizes is evaluated in it, outside growth steps and
@@ -1721,9 +1721,9 @@ their order and what they answer are unchanged. For the second claim, by
 induction over the parses, the two Documents hold the same strict memo and the
 same records of runs, up to lagging entries: they apply the same edits to them,
 and the strict pass is the parse with recovery off (Lemma 1 and the proof of
-Theorem 1) on that memo. A parse whose recovery pass stops at the limit of missing
-tokens or at a fatal stop drops the strict memo (D8), which the hypothesis
-excludes. With a `#stream` start rule (D8) the
+Theorem 1) on that memo. A pass that stops at the limit of missing tokens keeps
+the strict memo (D8), and a parse whose recovery pass a fatal stop ends would
+drop it, which the hypothesis excludes. With a `#stream` start rule (D8) the
 strict pass evaluates a start call that a failure entry would answer, which
 counts more and finds entries that the other Document does not look up.
 

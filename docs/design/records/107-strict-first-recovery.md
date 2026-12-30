@@ -487,7 +487,9 @@ A Document keeps two memos with their run records: the **strict memo** and the *
   it reports a memory stop. Before a parse whose retained bytes alone exceed `Memory`, it drops the recovery memo
   first and the strict memo only if that alone still exceeds it. The recovery pass releases none of its entries:
   passing `Memory` there is a memory stop of the recovery pass. Those entries are a cache that no strict pass reads,
-  so a Document stops on valid text only where a Document with recovery off stops. Recovery stays on after the
+  so a Document stops on valid text only where a Document with recovery off stops. The exception is a parse after an
+  interruption of a recovery pass, or after the stop of a parse that had released its checkpoint: both memos were
+  cleared, and a Document with recovery off, which had no such stop, still has its memo. Recovery stays on after the
   release: the recovery pass runs correctly without the released entries, evaluating their calls again or answering
   them from the strict memo where it finds an entry.
 - **Options.** The strict-only option is fixed at construction, as the missing-token limit is. Each option is
