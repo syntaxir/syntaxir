@@ -28,8 +28,8 @@ A cell and the slots name records by number, so neither holds a pointer. The rec
 number is the chunk and the place there, so that a walk of a chain finds a record by two loads.
 
 A call gathers its result in a draft on the stack, and the store packs the draft into the cell with one write of each
-word. Writing the cell in steps, as the call learned each part, cost generated Minilang 8.7% more instructions for a
-first parse than the entries before, instead of 2.3%.
+word. Writing the cell in steps, as the call learned each part, cost a first parse of generated Minilang 8.7% more
+instructions than the entries before, where the draft cost 2.3% (both on an earlier form of the slots).
 
 A distance does not change when an edit moves the entry, so an edit costs an entry only its count of edits, and a shift
 for a value until the value is reused. A lookup applies the pending edits from the last back to the first, because it
@@ -68,19 +68,24 @@ the same slots with the entries of record 196:
 
 Minilang has 3,910,987 entries, whose cells take 93.9 MB; 923,162 of them have a value.
 
-Instructions of one operation, with the collector off and one processor, the least of three counts. An edit replaces one
-character by itself and parses. The rows with CJK have Japanese text in comments, fields or strings.
+Instructions of one operation against the same slots with the entries of record 196, with the collector off and one
+processor, the least of three counts. The texts have 80,000 to 155,000 characters. An edit replaces, inserts or deletes
+one digit and parses; the last three columns are its change.
 
-| Document | First parse, before | After | Change | Edit, before | After | Change |
-|:--|--:|--:|--:|--:|--:|--:|
-| Minilang, generated Go | 474.8 M | 485.9 M | +2.3% | 1.696 M | 1.728 M | +1.9% |
-| Minilang with CJK, generated Go | 485.0 M | 496.6 M | +2.4% | 1.622 M | 1.645 M | +1.4% |
-| CSV, generated Go | 129.4 M | 131.5 M | +1.6% | 1.414 M | 1.413 M | −0.1% |
-| CSV with CJK, generated Go | 141.9 M | 144.0 M | +1.5% | 1.483 M | 1.482 M | −0.1% |
-| JSON, closures | 308.3 M | 301.0 M | −2.4% | 1.176 M | 0.968 M | −17.7% |
-| JSON with CJK, closures | 119.5 M | 116.7 M | −2.4% | 0.797 M | 0.598 M | −25.0% |
-| JSON, bytecode | 386.6 M | 378.9 M | −2.0% | 1.426 M | 1.219 M | −14.5% |
-| JSON with CJK, bytecode | 149.8 M | 147.2 M | −1.7% | 0.940 M | 0.745 M | −20.8% |
+| Document | Parser | First parse, before | After | Change | Digit replaced | Inserted | Deleted |
+|:--|:--|--:|--:|--:|--:|--:|--:|
+| Settings | generated Go | 26.2 M | 27.3 M | +4.2% | +0.1% | −0.2% | +0.1% |
+| Settings | closures | 49.5 M | 48.6 M | −2.0% | −9.4% | −6.0% | −6.3% |
+| Settings | bytecode | 60.7 M | 59.7 M | −1.7% | −6.4% | −4.7% | −4.7% |
+| CSV | generated Go | 117.5 M | 120.4 M | +2.5% | 0.0% | 0.0% | 0.0% |
+| CSV | closures | 192.5 M | 189.4 M | −1.6% | −10.3% | −6.8% | −6.2% |
+| CSV | bytecode | 266.8 M | 263.4 M | −1.3% | −7.0% | −5.2% | −4.6% |
+| Minilang | generated Go | 445.2 M | 457.7 M | +2.8% | +2.9% | +2.4% | +2.1% |
+| Minilang | closures | 686.0 M | 660.5 M | −3.7% | −14.2% | −15.0% | −15.0% |
+| Minilang | bytecode | 946.2 M | 919.4 M | −2.8% | −12.5% | −12.8% | −13.2% |
+| JSON | generated Go | 184.2 M | 191.0 M | +3.7% | +1.4% | +0.4% | +0.7% |
+| JSON | closures | 287.8 M | 281.1 M | −2.3% | −18.6% | −16.8% | −16.8% |
+| JSON | bytecode | 364.7 M | 358.0 M | −1.8% | −15.1% | −13.9% | −13.6% |
 
 The engine's edits also gain from a change of its text: the short pieces beside an edit are joined with it, by copying
 their characters and offsets. Times were not measured.
@@ -95,8 +100,8 @@ test compares them at 128 and 129 edits.
 The memory count falls with the storage: it holds the chunks in use by the size of their records, on every backend, so a
 parse that failed at a memory limit before can now succeed.
 
-In generated Go an entry costs more instructions to store and to compare, since its fields are packed. Minilang pays the
-most, whose positions have the longest chains.
+In generated Go an entry costs more instructions to store and to compare, since its fields are packed: a first parse
+takes 2.5% to 4.2% more, and an edit of Minilang, whose positions have the longest chains, 2.1% to 2.9% more.
 
 ## Decision and Limits
 
