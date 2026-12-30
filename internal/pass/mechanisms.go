@@ -118,6 +118,8 @@ var mechanisms = []Mechanism{
 		Scope: "Pooled frames of the Flow bodies of the iterative VM", Full: On(BackendIterativeVM)},
 	{ID: "G550", Title: "Operators Rules Printed per Rule", Page: "G550-operators-rules-printed-per-rule.md",
 		Scope: "Operators Rules of generated Go parsers", Full: GeneratedGo},
+	{ID: "G700", Title: "Returned Operator Outcomes", Page: "G700-returned-operator-outcomes.md",
+		Scope: "Operators Rules of generated Go parsers whose operands and operators always consume input", Partial: GeneratedGo},
 	{ID: "G560", Title: "In-Place Literal Misses", Page: "G560-in-place-literal-misses.md",
 		Scope: "Literals compared in place by generated Go parsers, without U+FFFD", Partial: GeneratedGo},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",

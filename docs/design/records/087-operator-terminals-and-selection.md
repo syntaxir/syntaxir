@@ -324,6 +324,57 @@ the environment of the variables.
 
 The carry holds no value but the attempt's. With mechanism A, a carried span-valued attempt holds none at all.
 
+### Returned Outcomes
+
+- **Status**: Proposed (2026-12-29)
+
+The carry answers one question at each iteration: was the outcome at this position settled already, in the same
+state? It pays for the question with a key, which every iteration compares, and with copies: a level saves the carry
+before each right operand, and an activation saves the carry of its caller. In a rule in which every operand line and
+every infix part consumes input whenever it matches, with token insertion or without, the place in the loop answers
+the question, and the form below makes the same matches with no key and no saved carry.
+
+**Condition.** The rule has an infix or postfix part, and no operand line and no infix part is nullable, in a parse
+that inserts tokens or in one that does not. An empty match of a prefix or postfix part is no match, so it does not
+matter.
+
+**Form.** The outcome that ends a level is left in one register of the parser, the *settled outcome*:
+
+- An iteration that follows an operand line or a postfix part evaluates the `skip` and the parts, and records the
+  outcome.
+- An iteration that follows a right operand, or the first iteration after a prefix application, takes the recorded
+  outcome without a test.
+- A level whose right operand fails records that no operator applies, and ends before the operator; if the part passed
+  a cut, the expression fails instead.
+- An activation leaves no outcome when it ends.
+
+**Why it is the same loop.** Under the condition an application moves the position, so the iterations of one activation
+begin at positions that never repeat without a backtrack.
+
+1. *Each iteration that the form takes, the carry gives.* A right operand or the operand of a prefix part ends after
+   its last iteration settled an outcome at q, or took one there, and refused it or found none. Nothing runs between
+   that iteration and the next one of the level around it: the application builds a value and evaluates no part. So the
+   position, the environment and the insertion path are those of the carry, the nesting is no deeper, and the carry is
+   valid.
+2. *Each iteration that the form evaluates, the carry does not give.* An operand line or a postfix part ended at q
+   after consuming input, and no iteration of the activation has begun at q since the last backtrack before q, which
+   cleared the carry.
+3. *A recorded failure.* After a right operand of a part fails without a cut, the carry holds the attempt with its
+   failure. Each level around refuses the attempt by its level, or takes the failure, since the minimum binding level
+   depends only on the part. Both end the level before the operator, as no operator does. No level around reads the
+   attempt otherwise.
+
+The matches, their order, the units, the expectations, the recovered errors and the insertions are therefore those of
+the loop with the carry, and the contract of this mechanism does not change.
+
+**Scope.** The form is an equal form of generated Go parsers, for the Operators Rules that run through functions of
+their own, under the setting `returned-operators` (kind `backend`), off until its counts are recorded. Every other
+rule and backend keeps the loop with the carry.
+
+**Rejected:** results in registers for the operator, its start and its end. That covers only parts without captures,
+cuts, bindings and recovered errors, which among the grammars of the repository is the calculator alone; one register
+of the parser holds the whole attempt.
+
 ### Mechanism C: Operator Selection by the Next Character
 
 For each list of operator parts (the prefix parts, and the infix and postfix parts), the compiler computes the first
@@ -434,6 +485,10 @@ The kinds follow record 080 and the settings that exist:
 
 B is the contract and no setting. The loop with the carry is the only form of the Operators Rule on every
 backend.
+
+(Amendment proposed 2026-12-29, not yet accepted: B stays the contract without a setting. A generated Go parser may
+run a rule through a second form of the same loop, in which each level leaves its settled outcome to the level that
+called it; see [Returned Outcomes](#returned-outcomes).)
 
 Each setting selects a form when the parser is built or generated. The library function or composition that the
 generated code calls differs by setting; no test is added at run time on the path without the mechanism, as record

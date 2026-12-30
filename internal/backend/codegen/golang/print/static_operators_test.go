@@ -71,6 +71,21 @@ rule e = #operators {
     level { prefix "-" }
     level { prefix [-!] }
 }`, Inputs: []string{"1+2*3", "1*2+3", "1+2+3", "-1+2", "!1*-2", "-1"}},
+		// The two cases named for a cut above write ^, the beginning of a
+		// line, which no text after a character on the line passes; these write the cut.
+		{Name: "#cut in operators without prefix operators", Src: `rule main = e $$ / [0-9+!\-()]* $$
+rule e = #operators {
+    operand [0-9]+
+    operand "(" e ")"
+    level { infix left "+" #cut "+" / "-" }
+    level { postfix "!" #cut "?" / "!" }
+}`, Inputs: []string{"1", "1++2", "1+2", "1-2", "1!?", "1!", "(1++2)-3", "1++", "(1+2)", "1!!?"}},
+		{Name: "#cut in an operand", Src: `rule main = e $$ / [0-9,\[\]]* $$
+rule e = #operators {
+    operand "[" #cut e "]"
+    operand [0-9]+
+    level { infix left "," }
+}`, Inputs: []string{"[1]", "[1", "1,[2,3]", "[", "1,", "[[1],2]"}},
 	}
 	alphabet := strings.Split("0123456789+-*!?:=,()[]{} ab;^", "")
 	rng := rand.New(rand.NewSource(550))
@@ -174,8 +189,8 @@ func staticInsertionCases(t *testing.T) []codegentest.Case {
 	return cases
 }
 
-// staticAgreeMain is the program of TestStaticOperatorsAgree: for each input of each case, in each
-// unit, it prints a line of the parse of each form (static, table) of the case's parser. The lines
+// staticAgreeMain is the program of operatorFormsAgree: for each input of each case, in each
+// unit, it prints a line of the parse of each form (first, second) of the case's parser. The lines
 // hold the Node result and its units; the typed result's error and units; the result of ParseReader
 // over a reader of one byte at a time; the smallest Compute, Memory and Depth limits under which the
 // parse ends as it does without limits, and the error at the limit below; the trace of the rule calls
@@ -279,7 +294,7 @@ func main() {
 	for i, in := range inputs {
 		for _, s := range in {
 			for _, bytes := range []bool{false, true} {
-				fmt.Printf("%d %q %v\n static %s\n table  %s\n", i, s, bytes, line(forms[i][0], s, bytes), line(forms[i][1], s, bytes))
+				fmt.Printf("%d %q %v\n first  %s\n second %s\n", i, s, bytes, line(forms[i][0], s, bytes), line(forms[i][1], s, bytes))
 			}
 		}
 	}
@@ -329,6 +344,17 @@ const staticAgreeForm = `{
 // missing-token mode, and a Document's parses and edits.
 func TestStaticOperatorsAgree(t *testing.T) {
 	t.Parallel()
+	operatorFormsAgree(t, common.GenOptions{}, tableOperators, func(name, first, second string) {
+		if !strings.Contains(first, "func operatorsParseOf") || strings.Contains(second, "func operatorsParseOf") {
+			t.Fatalf("%s: the first parser must print the Operators Rules per rule, and the second not", name)
+		}
+	})
+}
+
+// operatorFormsAgree compares the parsers of staticCases generated with the options first and second on
+// what staticAgreeMain prints. forms checks the sources of the two parsers of each case.
+func operatorFormsAgree(t *testing.T, first, second common.GenOptions, forms func(name, first, second string)) {
+	t.Helper()
 	codegentest.NeedsBudgetControls(t)
 	goBin := "go"
 	cases := staticCases()
@@ -353,7 +379,7 @@ func TestStaticOperatorsAgree(t *testing.T) {
 		}
 	}
 	write("go.mod", codegentest.GoMod("codegentest"))
-	var imports, forms strings.Builder
+	var imports, table strings.Builder
 	var inputs []string
 	for i, c := range cases {
 		g, err := compiletest.Parse(c.Src)
@@ -361,25 +387,24 @@ func TestStaticOperatorsAgree(t *testing.T) {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		missing := fmt.Sprint(strings.Contains(c.Src, "#missing"))
-		forms.WriteString("\t{")
-		for k, o := range []common.GenOptions{{}, tableOperators} {
+		table.WriteString("\t{")
+		var sources [2]string
+		for k, o := range []common.GenOptions{first, second} {
 			pkg := fmt.Sprintf("p%d%c", i, "st"[k])
 			o.Start, o.Types, o.Document, o.Observability = "main", true, true, true
-			parser := codegentest.GeneratePackageIn(t, dir, "codegentest", pkg, g, o)
-			if static := strings.Contains(parser, "func operatorsParseOf"); static != (k == 0) {
-				t.Fatalf("%s: the parser of form %d prints the Operators Rules per rule: %v", c.Name, k, static)
-			}
+			sources[k] = codegentest.GeneratePackageIn(t, dir, "codegentest", pkg, g, o)
 			fmt.Fprintf(&imports, "\t%s \"codegentest/%s\"\n", pkg, pkg)
-			forms.WriteString(strings.NewReplacer("PKG", pkg, "MISSING", missing).Replace(staticAgreeForm) + ", ")
+			table.WriteString(strings.NewReplacer("PKG", pkg, "MISSING", missing).Replace(staticAgreeForm) + ", ")
 		}
-		forms.WriteString("},\n")
+		table.WriteString("},\n")
+		forms(c.Name, sources[0], sources[1])
 		data := make([]string, len(c.Inputs))
 		for k, in := range c.Inputs {
 			data[k] = fmt.Sprintf("%q", in)
 		}
 		inputs = append(inputs, "["+strings.Join(data, ",")+"]")
 	}
-	write("main/main.go", strings.NewReplacer("IMPORTS", imports.String(), "FORMS", forms.String(),
+	write("main/main.go", strings.NewReplacer("IMPORTS", imports.String(), "FORMS", table.String(),
 		"CODEPOINTS", "p0s.CodePoints", "BYTES", "p0s.Bytes").Replace(staticAgreeMain))
 	write("inputs.json", "["+strings.Join(inputs, ",")+"]")
 	cmd := childexec.Command(goBin, "run", "./main", "inputs.json")
@@ -394,9 +419,9 @@ func TestStaticOperatorsAgree(t *testing.T) {
 		t.Fatalf("unexpected output:\n%s", codegentest.Clip(string(out), 4000))
 	}
 	for k := 0; k < len(lines); k += 3 {
-		head, static, table := lines[k], strings.TrimPrefix(lines[k+1], " static "), strings.TrimPrefix(lines[k+2], " table  ")
-		if static != table {
-			t.Errorf("%s: the forms differ\n static %s\n table  %s", head, codegentest.Clip(static, 2000), codegentest.Clip(table, 2000))
+		head, a, b := lines[k], strings.TrimPrefix(lines[k+1], " first  "), strings.TrimPrefix(lines[k+2], " second ")
+		if a != b {
+			t.Errorf("%s: the forms differ\n first  %s\n second %s", head, codegentest.Clip(a, 2000), codegentest.Clip(b, 2000))
 		}
 	}
 }

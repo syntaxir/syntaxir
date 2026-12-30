@@ -16,6 +16,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/internal/middleend/corepass"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
@@ -40,6 +41,17 @@ import (
 // off, every Operators Rule runs the library's table interpreter.
 const StaticOperators = "go-static-operators"
 
+// ReturnedOperators is the setting of the functions whose levels leave the outcome that ended them to
+// the level that called them (compose.StaticOperators.Returned, mechanism G700): off, the levels of
+// every Operators Rule share a carry.
+const ReturnedOperators = "returned-operators"
+
+// OperatorsSite is a site of ReturnedOperators: the name of an Operators Rule in the table of a label.
+type OperatorsSite struct{ Table, Rule string }
+
+// SiteLabel names the site by its table and rule.
+func (s OperatorsSite) SiteLabel() string { return s.Table + " " + s.Rule }
+
 // LibraryLens is the lens go-library: the library of the Go tables (execdata.Tables.Library).
 var LibraryLens = pipe.RegisterLens(execdata.TablesIR, execdata.TablesIR, library.IR, library.IR,
 	&pipe.Lens[*execdata.Tables, *execdata.Tables, *library.Library, *library.Library]{
@@ -61,7 +73,8 @@ var LibraryLens = pipe.RegisterLens(execdata.TablesIR, execdata.TablesIR, librar
 var Operators = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 	Decl: pipe.Decl{Name: "go-operators", Required: true,
 		Obligation: "The library of the tables holds the functions of the Operators Rules of the Go parser that print-go prints.",
-		Features:   []pipe.FeatureID{codegen.TargetFeature.ID()}},
+		Features:   []pipe.FeatureID{codegen.TargetFeature.ID()},
+		Params:     []string{ReturnedOperators}, Patterns: []string{ReturnedOperators}},
 	In: execdata.TablesIR, Out: execdata.TablesIR,
 	Run: func(c *pipe.Ctx[*execdata.Tables], t *execdata.Tables) (*execdata.Tables, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
@@ -76,7 +89,10 @@ var Operators = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 		var files []string
 		if d.StaticOperators {
 			for i, label := range t.Names {
-				for _, s := range staticOperators(label, typedTable(d.tableOf(label)), t.Tables[i]) {
+				returned := func(rule string) bool {
+					return c.Value(ReturnedOperators) != 0 && c.Allow(ReturnedOperators, OperatorsSite{Table: label, Rule: rule})
+				}
+				for _, s := range staticOperators(label, typedTable(d.tableOf(label)), t.Tables[i], returned) {
 					rules = append(rules, s)
 					files = append(files, label)
 				}
@@ -131,10 +147,13 @@ func StaticSuffix(label string, rule int) string {
 // typed if typed: each rule of its Core IR that is an Operators Rule whose every line the plan holds.
 // A line's slots are the distinct names of its planned scope, as the printer counts them, and an
 // operand line that the plan lowers as a flat function returns its value (compose.StaticLine.Value).
-func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []compose.StaticOperators {
+// The levels of a rule that can return their outcomes (returnsOutcomes) do so if returned allows the
+// rule.
+func staticOperators(label string, typed bool, t *plandata.Table[code.Exec], returned func(rule string) bool) []compose.StaticOperators {
 	if t == nil || t.Plan == nil || t.IR == nil {
 		return nil
 	}
+	var facts *corepass.Facts
 	var out []compose.StaticOperators
 	for _, r := range t.IR.M.Rules {
 		o, ok := r.Body.(*core.OperatorsRule)
@@ -191,10 +210,29 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []c
 			}
 		}
 		if complete {
+			if facts == nil {
+				facts = corepass.Compute(t.IR.M, nil)
+			}
+			s.Returned = returnsOutcomes(facts, o) && returned(r.Name)
 			out = append(out, s)
 		}
 	}
 	return out
+}
+
+// returnsOutcomes reports whether the functions of the Operators Rule o may take the form whose levels
+// return their outcomes (compose.StaticOperators.Returned): o has an infix or postfix operator, and no
+// operand line or operator part can match without consuming input, with token insertion or without. An
+// empty prefix or postfix part is no match, so it does not matter here.
+func returnsOutcomes(facts *corepass.Facts, o *core.OperatorsRule) bool {
+	led := false
+	for _, op := range o.Ops {
+		led = led || op.Kind != ast.Prefix
+		if op.Kind == ast.Infix && facts.NullableIns(op.Line.Body) {
+			return false
+		}
+	}
+	return led && !slices.ContainsFunc(o.Operands, func(l *core.OpLine) bool { return facts.NullableIns(l.Body) })
 }
 
 // lineFunc returns the function of the operand line n of the Operators Rule rule in the table t, or nil if

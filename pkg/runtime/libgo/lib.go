@@ -1099,7 +1099,11 @@ type Parser struct {
 	NudBound int
 	// Carry is the carry of the running activation of an Operators Rule (OperatorsRuleCarry).
 	Carry OperatorsRuleCarry
-	memo  memoTable
+	// Settled is the outcome that the last level of an Operators Rule left to the level that called it,
+	// in the functions printed for a rule whose levels return their outcomes (returned-operators): the
+	// match that the caller applies or refuses next, or the null attempt.
+	Settled OperatorsRuleAttempt
+	memo    memoTable
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
 	Silent   int

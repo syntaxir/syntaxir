@@ -53,6 +53,15 @@ type StaticOperators struct {
 	// reads the row of the next character, runs the operators that the row holds and passes over the
 	// others (StaticOperator.Passed).
 	PrefixTable, LedTable bool
+	// Returned selects the form in which each level leaves the outcome that ended it, the settled
+	// match of the operators at its end, to the level that called it, in place of a carry: that level
+	// goes on where the level ended, so its next iteration takes the outcome without a test of where
+	// it was kept, and nothing is saved and restored around a right operand. It requires a rule in
+	// which every operand line and every operator part consumes input when it matches, in every mode
+	// of the parser. There a level reaches a position once, so an iteration takes the carry exactly
+	// where it follows a right operand or the operand of a prefix operator. A rule without infix and
+	// postfix operators settles nothing, and must not set it.
+	Returned bool
 }
 
 // StaticLine is a line of a StaticOperators: Line numbers it as the line number of opr.runLine
@@ -92,6 +101,12 @@ const (
 	OpValueStart = "opr.valueStart"
 	// OpPosition converts an offset of the input to the position that the range of a value holds.
 	OpPosition = "opr.position"
+	// OpSettled reads the outcome that the last level left (StaticOperators.Returned).
+	OpSettled = "opr.settled"
+	// OpSettle records it.
+	OpSettle = "opr.settle"
+	// OpSettleNone records that no operator applies.
+	OpSettleNone = "opr.settleNone"
 )
 
 // declareStatic adds the operations of static lines and values to the module m of the functions of
@@ -141,6 +156,15 @@ the register is not read.`,
 	m.AddOp(&Op{Name: OpPosition, Component: exec.Host, Params: []Param{P("offset", TInt)}, Results: []Type{TInt},
 		Reads:    []string{exec.Host},
 		Contract: `Returns the position of the offset of the input, as the range of a value holds it.`})
+	m.AddOp(&Op{Name: OpSettled, Component: exec.Opr, Results: []Type{attempt}, Reads: []string{exec.Opr},
+		Contract: `Returns the match that the last opr.settle recorded, or the null attempt when the last
+opr.settleNone followed it.`,
+		Requires: `No line ran since the match was recorded.`})
+	m.AddOp(&Op{Name: OpSettle, Component: exec.Opr, Params: []Param{P("a", attempt)}, Writes: []string{exec.Opr},
+		Contract: `Records the longest match a, or the null attempt, as the settled outcome of the iteration.`})
+	m.AddOp(&Op{Name: OpSettleNone, Component: exec.Opr, Writes: []string{exec.Opr},
+		Contract: `Records the null attempt as the settled outcome, and that no candidate failed after a cut, as
+opr.setCutFailed does.`})
 }
 
 // StaticRegister returns the type of the registers that hold the values of the static type named static
@@ -526,6 +550,11 @@ character: the match makes what the match of every operator makes, in the same o
 	type loopState struct {
 		a, m0, start, min, lastNone, bound, guard Expr
 		setLastNone, setBound                     func(*Builder, Expr)
+		// hold, if not nil, binds the match that the step applies, which a stays only until a line runs.
+		hold func(*Builder) Expr
+		// consumes reports that every line consumes input when it matches: an application always moves
+		// the position, so the step reads neither start nor guard.
+		consumes bool
 	}
 	// ledStep settles the match a of the loop: it ends the loop, or applies the operator, and ends the
 	// step for a postfix operator or else binds the level of the right operand to the local rmin.
@@ -575,20 +604,29 @@ character: the match makes what the match of every operator makes, in the same o
 		// The right operand of an infix operator applied without consuming input does not apply an
 		// empty operator again before it consumes input: it would begin the same expression at the
 		// same position without end.
-		b.If(And(Eq(s.start, s.guard), Eq(C("opr.end", a), s.start)), func(b *Builder) {
-			b.Do("reset", s.m0)
-			x.brk(b)
-		})
+		if !s.consumes {
+			b.If(And(Eq(s.start, s.guard), Eq(C("opr.end", a), s.start)), func(b *Builder) {
+				b.Do("reset", s.m0)
+				x.brk(b)
+			})
+		}
+		if s.hold != nil {
+			a = s.hold(b)
+		}
 		apply(b, a)
 		b.If(C("opr.postfix", op), func(b *Builder) {
 			build(b, lhs, nil)
 			s.setLastNone(b, Int(-1))
 			s.setBound(b, Int(unbounded))
-			b.If(Eq(R(exec.Pos), s.start), x.brk)
+			if !s.consumes {
+				b.If(Eq(R(exec.Pos), s.start), x.brk)
+			}
 			x.next(b)
 		})
 		rminOf(b, op, level)
-		b.Do("opr.setAfterEmpty", Eq(R(exec.Pos), s.start))
+		if !s.consumes {
+			b.Do("opr.setAfterEmpty", Eq(R(exec.Pos), s.start))
+		}
 	}
 	// guardAt binds where the expression that begins here is guarded (see loopState) to the place
 	// set, and clears the record that opr.setAfterEmpty made for it.
@@ -597,9 +635,8 @@ character: the match makes what the match of every operator makes, in the same o
 		b.If(C("opr.afterEmpty"), func(b *Builder) { set(b, R(exec.Pos)) })
 		b.Do("opr.setAfterEmpty", BoolC(false))
 	}
-	// rhsStep ends the step of an infix operator with its right operand in the locals rhs and rok.
-	rhsStep := func(b *Builder, s loopState, op, level Expr, x exits, build func(b *Builder, lhs, rhs Expr), lhs Expr) {
-		b.If(Not(L("rok")), func(b *Builder) { rhsFailed(b, s, x) })
+	// rhsApplied applies the infix operator op to its right operand in the local rhs.
+	rhsApplied := func(b *Builder, s loopState, op, level Expr, x exits, build func(b *Builder, lhs, rhs Expr), lhs Expr) {
 		build(b, lhs, L("rhs"))
 		s.setLastNone(b, Int(-1))
 		b.If(C("opr.nonAssoc", op), func(b *Builder) { s.setLastNone(b, level) })
@@ -611,10 +648,18 @@ character: the match makes what the match of every operator makes, in the same o
 		b.Let("rbound", level)
 		b.If(C("opr.right", op), func(b *Builder) { b.Set("rbound", Bin("-", L("rbound"), Int(1))) })
 		s.setBound(b, L("rbound"))
+		if s.consumes {
+			return
+		}
 		// An application that consumed no input ends the loop, as an empty iteration ends a
 		// repetition: otherwise an operator that can match empty after an operand that can
 		// loops forever.
 		b.If(Eq(R(exec.Pos), s.start), x.brk)
+	}
+	// rhsStep ends the step of an infix operator with its right operand in the locals rhs and rok.
+	rhsStep := func(b *Builder, s loopState, op, level Expr, x exits, build func(b *Builder, lhs, rhs Expr), lhs Expr) {
+		b.If(Not(L("rok")), func(b *Builder) { rhsFailed(b, s, x) })
+		rhsApplied(b, s, op, level, x, build, lhs)
 	}
 	// prefixRhs ends the application of the prefix operator of a with its operand in the locals rhs
 	// and rok: done returns the application, failed fails the start, and otherwise the parse is back
@@ -623,6 +668,10 @@ character: the match makes what the match of every operator makes, in the same o
 		b.If(L("rok"), done)
 		b.If(C("opr.cut", a), failed)
 		b.Do("reset", m0)
+		if s != nil && s.Returned {
+			// No level takes the outcomes of the operand: the operand line that follows settles its own.
+			return
+		}
 		// The iterations of the operand ran after m0, where no iteration of the activation goes on.
 		b.Do("opr.backtrack", C("frame.markPos", m0))
 	}
@@ -685,20 +734,30 @@ character: the match makes what the match of every operator makes, in the same o
 			b.Set("lhs", C("opr.build", r, L("a"), lhs, rhs))
 		}
 
+		returned := s != nil && s.Returned
 		parse := m.AddFunc(parseName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
-			b.Let("outer", C("opr.carry"))
-			b.Do("opr.clearCarry")
+			// The carry of the caller, which the activation gives back when it ends. An activation that
+			// returns its outcomes leaves none, so that nothing keeps the match after it.
+			begin := func(b *Builder) {
+				b.Let("outer", C("opr.carry"))
+				b.Do("opr.clearCarry")
+			}
+			end := func(b *Builder) { b.Do("opr.setCarry", L("outer")) }
+			if returned {
+				begin, end = func(*Builder) {}, func(b *Builder) { b.Do(OpSettleNone) }
+			}
+			begin(b)
 			b.IfElse(F(exec.Missing), func(b *Builder) {
 				// The #missing sites of the lines insert for the activation, which begins here.
 				act := b.Let("act", C("missing.activation"))
 				b.Do("missing.setActivation", R(exec.Pos))
 				b.LetN([]string{"v", "ok"}, C(levelName, r, L("min")))
 				b.Do("missing.setActivation", act)
-				b.Do("opr.setCarry", L("outer"))
+				end(b)
 				b.Return(L("v"), L("ok"))
 			}, func(b *Builder) {
 				b.LetN([]string{"v", "ok"}, C(levelName, r, L("min")))
-				b.Do("opr.setCarry", L("outer"))
+				end(b)
 				b.Return(L("v"), L("ok"))
 			})
 		})
@@ -707,6 +766,13 @@ min, as the body of r: an activation of its own, which begins with an empty carr
 its caller back when it returns, so that no carry passes into or out of it. In the missing-token mode
 the activation also begins at the position for the #missing sites of the lines, and gives the
 activation of its caller back when it returns.`
+		if returned {
+			parse.Doc = parseName + ` parses an expression of the Operators Rule r with operators that bind tighter than
+min, as the body of r: an activation of its own, whose levels leave the outcomes that end them to each
+other, and which leaves none to its caller. In the missing-token mode the activation also begins at the
+position for the #missing sites of the lines, and gives the activation of its caller back when it
+returns.`
+		}
 		level := m.AddFunc(levelName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
 			b.Do("depth.enter")
 			b.LetN([]string{"v", "ok"}, C(exprName, r, L("min")))
@@ -720,7 +786,9 @@ recursive rule.`
 
 		expr := m.AddFunc(exprName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
 			declare(b)
-			guardAt(b, func(b *Builder, x Expr) { b.Let("guard", x) }, func(b *Builder, x Expr) { b.Set("guard", x) })
+			if !returned {
+				guardAt(b, func(b *Builder, x Expr) { b.Let("guard", x) }, func(b *Builder, x Expr) { b.Set("guard", x) })
+			}
 			if typed {
 				b.LetN([]string{"lhs", "lstart", "ok"}, C(nudName, r))
 			} else {
@@ -737,6 +805,44 @@ recursive rule.`
 			}
 			b.Let("lastNone", Int(-1))
 			b.Let("bound", C("opr.nudBound"))
+			if returned {
+				// A start that is a prefix application ends where the level of its operand did, whose
+				// outcome is that of the first iteration; an operand line bounds nothing and settles none.
+				b.Let("took", Bin("!=", L("bound"), Int(unbounded)))
+				b.Loop("loop", func(b *Builder) {
+					check(b)
+					b.Let("m0", C("frame.mark"))
+					b.If(Not(L("took")), func(b *Builder) {
+						skipTrivia(b)
+						b.Do(OpSettle, longestOf(nil, true))
+					})
+					s := loopState{a: C(OpSettled), m0: L("m0"), min: L("min"), lastNone: L("lastNone"), bound: L("bound"),
+						setLastNone: func(b *Builder, x Expr) { b.Set("lastNone", x) },
+						setBound:    func(b *Builder, x Expr) { b.Set("bound", x) },
+						hold:        func(b *Builder) Expr { return b.Let("a", C(OpSettled)) },
+						consumes:    true}
+					x := exits{fail: func(b *Builder) { b.Return(none, BoolC(false)) },
+						brk: func(b *Builder) { b.Break("loop") },
+						next: func(b *Builder) {
+							b.Set("took", BoolC(false))
+							b.Continue("loop")
+						}}
+					ledStep(b, s, x, build, L("lhs"))
+					b.LetN([]string{"rhs", "rok"}, C(levelName, r, L("rmin")))
+					s.a = L("a")
+					b.If(Not(L("rok")), func(b *Builder) {
+						// The levels around go on before the operator, where one that admits it would parse the
+						// same right operand and fail with it: no operator applies there (Operator Carries
+						// proof, Theorem: Carries Keep the Outcome).
+						b.Do(OpSettleNone)
+						rhsFailed(b, s, x)
+					})
+					rhsApplied(b, s, L("op"), L("level"), x, build, L("lhs"))
+					b.Set("took", BoolC(true))
+				})
+				b.Return(L("lhs"), BoolC(true))
+				return
+			}
 			b.Loop("loop", func(b *Builder) {
 				check(b)
 				b.Let("m0", C("frame.mark"))

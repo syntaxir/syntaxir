@@ -30,7 +30,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol112 is declared because the library implements protocol version 112. Version 112 marks as fresh
+// Protocol117 is declared because the library implements protocol version 117. Version 117 adds the
+// fields Parser.Settled and TParser.TSettled, in which a level of an Operators Rule leaves the outcome
+// that ended it to the level that called it. Generated code of version 117 uses them, so it does not
+// build against the library of an earlier version.
+// Version 112 marks as fresh
 // only the nodes that are the value of their rule or operand line, which the generated code decides: it
 // passes the mark to NewNode, NewTerminal, NewBranch, NewErrorNode, NewMissingNode, NewTError and
 // NewTMissing, and Shaper has the field Own. The library clears no other node's mark, so it would leave
@@ -194,7 +198,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol112 = 112
+const Protocol117 = 117
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

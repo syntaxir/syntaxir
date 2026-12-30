@@ -1368,6 +1368,8 @@ type TParser struct {
 	NudBound int
 	// TCarry is the carry of the running activation of an Operators Rule (TOperatorsRuleCarry).
 	TCarry TOperatorsRuleCarry
+	// TSettled is Settled of Parser for the typed functions.
+	TSettled TOperatorsRuleAttempt
 }
 
 // TCaptureFrame is for generated parsers; not a stable API.

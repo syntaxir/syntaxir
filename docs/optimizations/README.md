@@ -81,6 +81,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G470](mechanisms/G470-carry-fields.md) | Carry Fields of TypeScript Parsers | The carries of the Operators Rules of a TypeScript parser: fields of the parser, and locals where the library saves a carry | — | — | — | — | — | — | Partial | `ts-carry-fields` |
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [G550](mechanisms/G550-operators-rules-printed-per-rule.md) | Operators Rules Printed per Rule | Operators Rules of generated Go parsers | — | — | — | ✓ | ✓ | ✓ | — | `go-static-operators` |
+| [G700](mechanisms/G700-returned-operator-outcomes.md) | Returned Operator Outcomes | Operators Rules of generated Go parsers whose operands and operators always consume input | — | — | — | Partial | Partial | Partial | — | `returned-operators` |
 | [G560](mechanisms/G560-in-place-literal-misses.md) | In-Place Literal Misses | Literals compared in place by generated Go parsers, without U+FFFD | — | — | — | Partial | Partial | Partial | — | `literal-misses` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
@@ -148,6 +149,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `fused-fields` | A320 | backend | adopted (speed, memory, size) | closure, recursive VM, iterative VM | [179](logs/179-the-fused-fields-setting.md) |
 | `go-static-operators` | G550 | backend | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [219](logs/219-operators-rules-printed-per-rule.md) |
 | `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
+| `returned-operators` | G700 | backend | experiment | Go Node, Go recognizer, typed Go | [253](logs/253-returned-operator-outcomes.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `typed-lowering` | A360 | backend | experiment | typed Go | [227](logs/227-typed-value-registers.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |

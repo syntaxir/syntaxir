@@ -29,9 +29,9 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 		own[l.Requests[i].Name] = true
 	}
 	t := goTarget(goSpec{typed: typed})
-	recv := "p *Parser"
+	recv, settled, attempt := "p *Parser", "p.Settled", "OperatorsRuleAttempt"
 	if typed {
-		recv = "p *TParser"
+		recv, settled, attempt = "p *TParser", "p.TSettled", "TOperatorsRuleAttempt"
 	}
 	t.Recv, t.Params = "", recv
 	// The parser's package names a stored node by its alias in the library.
@@ -69,6 +69,12 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 			return values.Apply + "(" + strings.Join(append([]string{"p", "&" + a[0]}, a[1:]...), ", ") + ")"
 		case compose.OpValueStart:
 			return values.Start + "(p, " + a[0] + ")"
+		case compose.OpSettled:
+			return settled
+		case compose.OpSettle:
+			return settled + " = " + a[0]
+		case compose.OpSettleNone:
+			return settled + ", p.CutFailed = " + attempt + "{}, false"
 		case compose.OpPosition:
 			return "int(p.At(" + a[0] + "))"
 		}
