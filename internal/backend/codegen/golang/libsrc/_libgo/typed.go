@@ -1190,16 +1190,14 @@ func (p *TParser) recycle() {
 	q := p.Parser
 	q.Observation.release()
 	b := newKeepBudget()
-	memoSlots := keepStack(&b, p.memoSlots, ptrBytes)
-	p.memoSlab.reset(&b)
-	p.memoSides = memoSides{} // the cleared entries refer to none of its records
+	tmemo := p.tmemo.keep(&b)
 	p.nodes.reset(&b)
 	p.vals.reset(&b)
 	p.cframes.reset(&b)
 	p.fields.reset(&b)
 	p.matches.reset(&b)
 	p.matchesV.reset(&b)
-	memo := memoTable{firstCalls: q.memo.firstCalls}
+	memo := nodeMemo{firstCalls: q.memo.firstCalls}
 	memo.firstCalls.reset(&b)
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(tundo{})))
 	kids := keepStack(&b, p.KidStack, anyBytes)
@@ -1214,8 +1212,8 @@ func (p *TParser) recycle() {
 	cold := keepRunCold(&b, q.runCold)
 	*q = Parser{idx: idx, exp: exp, arena: arena, runCold: cold}
 	q.memo = memo
-	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
-		nodes: p.nodes, vals: p.vals, cframes: p.cframes, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, stacks: stacks}
+	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, tmemo: tmemo,
+		nodes: p.nodes, vals: p.vals, cframes: p.cframes, fields: p.fields, matches: p.matches, matchesV: p.matchesV, stacks: stacks}
 }
 
 // arena allocates values of type T in chunks that are kept from one parse to the next (tpool):
@@ -1322,24 +1320,15 @@ type TParser struct {
 	holder   THolder
 	heldPeak uint64
 	// Scratch memory, kept for the next parse (recycle).
-	stacks   any // the scratch stacks of the generated parser (StackSet)
-	nodes    tarena[TSeq]
-	vals     tarena[any]
-	fields   tarena[tfield]
-	memoSlab tarena[tmemoEntry]
-	// memoSides holds the records of the entries of memoSlab (memoSide.x).
-	memoSides memoSides
-	matches   cellArena[TMatch]  // the match cells: scratch, the result holds their published nodes
-	matchesV  cellArena[TMatchV] // the match cells of a parser whose values have no ranges
-	memoSlots []*tmemoEntry      // memo entries by position (chains)
-	// memoIndexes are the hash indexes of the positions whose chain is longer than a lookup walks
-	// (memoScan). They belong to one parse: a typed Document keeps its chains, not its indexes.
-	memoIndexes map[int]memoIndex[tmemoEntry]
-	// memoIndexBytes counts the bytes of memoIndexes, for the memory limit.
-	memoIndexBytes uint64
-	// memoGap is the gap of memoSlots, which a typed Document parse takes from the Document with the
-	// slots (typedDocumentState); a parse from scratch has none.
-	memoGap memoGap
+	stacks any // the scratch stacks of the generated parser (StackSet)
+	nodes  tarena[TSeq]
+	vals   tarena[any]
+	fields tarena[tfield]
+	// tmemo is the memo of typed results: that of the Document in a typed Document parse
+	// (typedDocumentState). The record of first calls is that of Parser.memo.
+	tmemo    memoTable[any]
+	matches  cellArena[TMatch]  // the match cells: scratch, the result holds their published nodes
+	matchesV cellArena[TMatchV] // the match cells of a parser whose values have no ranges
 	// stopped reports that the last run ended with a fatal stop (a limit, the context or the memory
 	// count) rather than a result or a syntax error, whatever type the stop's error has.
 	stopped bool
@@ -1538,328 +1527,44 @@ func (p *TParser) slotFrame(n int) *TCaptureFrame { return p.cframes.open(n) }
 
 // --- Memo ---
 
-// The memo of typed results (TParser.memoSlots, chains of entries by position) is keyed like
-// memoTable, whose FirstCall bookkeeping the typed library shares.
-type tmemoEntry struct {
-	val  any
-	next *tmemoEntry
-	memoSide
-}
-
-// withExt returns e after giving it a record of edits from s if it has none, for advanceTEntry, which
-// writes the edits it applies there.
-func (e *tmemoEntry) withExt(s *memoSides) *tmemoEntry {
-	e.ext(s)
-	return e
-}
-
-func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEntry {
+// memoGet is Parser.memoGet for the memo of typed results.
+func (p *TParser) memoGet(rule, pos, min int, key []any, ident bool) memoHit[any] {
 	p.use(featureMemo)
-	if p.memoControlled() {
-		return p.memoGetControlled(rule, pos, min, env, docOnly)
-	}
-	pos = p.memoGap.slot(pos)
-	if pos >= len(p.memoSlots) {
-		return nil
-	}
-	e, n := p.memoSlots[pos], 0
-	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
-		if e.rule == int32(rule) && e.min == int32(min) && sameValues(e.key(), env) {
-			return e
-		}
-	}
-	if e == nil {
-		return nil
-	}
-	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
-	_, x := p.memoIndexAt(pos).probe(h, func(x *tmemoEntry) bool {
-		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
-	})
-	return x
+	return p.tmemo.get(pos, memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
 }
 
-// memoIndexAt returns the hash index of the chain at the slot i, building it on first use.
-func (p *TParser) memoIndexAt(i int) memoIndex[tmemoEntry] {
-	return indexAt(&p.memoIndexes, &p.memoIndexBytes, i, p.memoSlots[i], func(e *tmemoEntry) *tmemoEntry { return e.next }, tentryHash)
-}
-
-// tentryHash is keyHash for the key of e.
-func tentryHash(e *tmemoEntry) uint64 { return keyHash(e.rule, e.min, e.key()) }
-
-// memoGetControlled is memoGet under a memory limit. As in Parser.memoGetControlled, the lookup
-// charges nothing: the call paid for the lookup of its key (keySize).
-func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *tmemoEntry {
-	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
-	// the strings of keys (identEqual).
-	// The walk unlinks the stale entries (unlinkStale), as Parser.memoGetControlled does.
-	i := p.memoGap.slot(pos)
-	if i >= len(p.memoSlots) {
-		return nil
-	}
-	link := p.unlinkStale(&p.memoSlots[i], memoScan)
-	for e := p.memoSlots[i]; e != nil && e != *link; e = e.next {
-		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
-			return e
-		}
-	}
-	ix := p.memoChainIndex(i, link)
-	if ix == nil {
-		return nil
-	}
-	_, x := ix.probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
-		return x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
-	})
-	return x
-}
-
-// memoChainIndex is Parser.memoChainIndex for the typed memo, whose indexes are fields of the parser.
-func (p *TParser) memoChainIndex(i int, link **tmemoEntry) memoIndex[tmemoEntry] {
-	if *link == nil {
-		return nil
-	}
-	if ix := p.memoIndexes[i]; ix != nil {
-		return ix
-	}
-	if p.unlinkStale(link, -1); *link == nil {
-		return nil
-	}
-	return p.memoIndexAt(i)
-}
-
-// lagged is Parser.lagged for a typed entry.
-func (p *TParser) lagged(e *tmemoEntry) bool {
-	return p.gen-e.vgen() > pendingEditLimit
-}
-
-// unlinkStale is Parser.unlinkStale for the typed memo. An entry it removes is not reused: the slab
-// that holds it belongs to the parse that stored it; it is released (releaseTEntry).
-func (p *TParser) unlinkStale(link **tmemoEntry, limit int) **tmemoEntry {
-	for kept := 0; *link != nil && kept != limit; {
-		e := *link
-		if !p.lagged(e) && !p.outOfReach(e.key()) {
-			link, kept = &e.next, kept+1
-			continue
-		}
-		*link = e.next
-		releaseTEntry(e)
-	}
-	return link
-}
-
-// releaseTEntry clears a typed entry that left the memo, as memoTable.retire does for an entry of
-// Nodes. The entry is not reused, but the slab that holds it stays alive while any other entry in it
-// does, and an entry that kept its value would keep the values of the parse that stored it alive.
-func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with it
-
-// memoPut stores e under the key, unless the join with the entry stored there keeps that entry
-// (joinStored), and returns the entry it keeps.
-func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
-	if p.memoControlled() {
-		return p.memoPutControlled(rule, pos, min, env, docOnly, e)
-	}
-	i := p.memoGap.slot(pos)
-	if i >= len(p.memoSlots) {
-		p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
-	}
-	same := func(x *tmemoEntry) bool {
-		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
-	}
-	link := &p.memoSlots[i]
-	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
-		if x := *link; same(x) {
-			if p.joinStored(x, e) == x {
-				return x
-			}
-			e.rule, e.min = int32(rule), int32(min)
-			e.setKey(env)
-			if ix := p.memoIndexes[i]; ix != nil {
-				h, _ := memoKeyHash(x.rule, x.min, false, x.key())
-				slot, _ := ix.probe(h, func(y *tmemoEntry) bool { return y == x })
-				ix[slot] = e
-			}
-			e.next = x.next
-			*link = e
-			if x != e {
-				releaseTEntry(x)
-			}
-			return e
-		}
-	}
-	if *link != nil {
-		// A long chain: the index finds the entry to replace, and a walk finds its link.
-		ix := p.memoIndexAt(i)
-		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
-		slot, x := ix.probe(h, same)
-		if x != nil && p.joinStored(x, e) == x {
-			return x
-		}
-		e.rule, e.min = int32(rule), int32(min)
-		e.setKey(env)
-		ix[slot] = e
-		if x == nil {
-			p.memoIndexBytes += memoIndexEntryBytes
-		}
-		if x != nil {
-			link = &p.memoSlots[i]
-			for *link != x {
-				link = &(*link).next
-			}
-			e.next = x.next
-			*link = e
-			if x != e {
-				releaseTEntry(x)
-			}
-			return e
-		}
-	}
-	e.rule, e.min = int32(rule), int32(min)
-	e.setKey(env)
-	e.next = p.memoSlots[i]
-	p.memoSlots[i] = e
-	return e
+// memoPut is Parser.memoPut for the memo of typed results.
+func (p *TParser) memoPut(rule, pos, min int, key []any, ident bool, e memoHit[any]) memoHit[any] {
+	return p.tmemo.put(e, memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.joinStored)
 }
 
 // joinStored is Parser.joinStored for a typed parse. The kept entry x takes the moved copy of its
 // value if edits moved it (typedMove).
-func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
-	if x == e || x.vgen() != p.gen && !advanceTEntry(x.withExt(&p.memoSides), p.edits) || !p.typedMove(x) {
-		return e
+func (p *TParser) joinStored(x, e memoHit[any]) bool {
+	if x.vgen() != p.gen && !advanceTEntry(x, x.pos, p.edits) || !p.typedMove(x) {
+		return false
 	}
-	if !x.silent && e.silent {
-		return x
-	}
-	e.setPresentSet(&p.memoSides, x.presentSet())
-	return e
-}
-
-// memoPutControlled is memoPut under a memory limit. As in Parser.memoPutControlled, the store
-// charges nothing, and its walk unlinks the stale entries (unlinkStale).
-func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
-	i := p.memoGap.slot(pos)
-	slots := p.memoSlots
-	if i >= len(slots) {
-		// Growing the slot array charges no unit (it grows to positions of counted calls, by
-		// doubling up to the whole input).
-		var added int
-		slots, added = growSlots(slots, i, p.memoPositions())
-		p.memUsed += uint64(added) * ptrBytes
-	}
-	link := &slots[i]
-	var replaced *tmemoEntry
-	same := func(x *tmemoEntry) bool {
-		return x == e || x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
-	}
-	end := p.unlinkStale(link, memoScan)
-	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
-		if same(x) {
-			replaced = x
-			break
-		}
-	}
-	var ix memoIndex[tmemoEntry]
-	var ixSlot uint64
-	if replaced == nil {
-		// Past the first entries of a long chain, the index finds the entry to replace.
-		ix = p.memoChainIndex(i, link)
-	}
-	if ix != nil {
-		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)
-		if replaced != nil {
-			link = &slots[i]
-			for *link != replaced {
-				link = &(*link).next
-			}
-		}
-	} else if replaced != nil {
-		// The entry replaced among the first of a long chain is indexed too.
-		if ix = p.memoIndexes[i]; ix != nil {
-			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *tmemoEntry) bool { return y == replaced })
-		}
-	}
-	if replaced != nil && p.joinStored(replaced, e) == replaced {
-		return replaced
-	}
-	p.memoSlots = slots
-	e.rule, e.min = int32(rule), int32(min)
-	e.setKey(key)
-	if ix != nil {
-		n := len(ix)
-		ix[ixSlot] = e
-		p.memoIndexBytes += uint64(len(ix)-n) * memoIndexEntryBytes
-	}
-	if replaced != nil {
-		e.next = replaced.next
-		*link = e
-		if replaced != e {
-			releaseTEntry(replaced)
-		}
-		return e
-	}
-	e.next = slots[i]
-	slots[i] = e
-	return e
+	return x.stays(e)
 }
 
 // --- Typed Document memo ---
 
-// typedDocumentState owns private typed memo values of a typed Document (TypedDocumentParse). The
-// fresh invocation arenas that contain those values must never be reset or returned to the batch
-// pool. Its table has the form of memoTable: the slots with their gap, whose entries a lookup applies
-// the edits of the Document's log to (advanceTEntry).
+// typedDocumentState owns the private typed memo values of a typed Document (TypedDocumentParse). The
+// invocation arenas that contain those values must never be reset or returned to the batch pool.
 type typedDocumentState struct {
-	slots []*tmemoEntry
-	memoGap
+	// memo is the memo table, which a parse takes and gives back when it completes.
+	memo memoTable[any]
 	// runs are the repetition runs that the last parse recorded, after runGen edits, which the next
 	// parse resumes, as the runs of a Document's Node parses (documentState.runs).
 	runs   map[runKey]*trunRecord
 	runGen uint32
 }
 
-// splice applies the last edit of log to the memo (memo.splice), as memoTable.splice does. No parse
-// runs during an edit (Document.parsing rejects it), and results hold values, not memo entries or
-// chains, so no TParser or result refers to the chains while they change. The value of an entry that
-// an edit moves moves when it is reused (typedMove).
-func (d *typedDocumentState) splice(log []documentEdit) {
-	ed := log[len(log)-1]
-	type kept struct {
-		e   *tmemoEntry
-		pos int
-	}
-	var stay []kept
-	for pos := int(ed.start); pos <= int(ed.end); pos++ {
-		i := d.slot(pos)
-		if i >= len(d.slots) {
-			break
-		}
-		for e := d.slots[i]; e != nil; {
-			next, stays := e.next, false
-			// The entry accounts for the edits before this one first, at its slot; this one then keeps
-			// it at its position or moves it by the delta. No parse runs, so an entry without a record
-			// of edits takes one from the heap; the next parse counts it with the entry
-			// (retainedBytes). The lag counts this edit too, as in memoTable.splice.
-			if len(log)-int(e.vgen()) <= pendingEditLimit && advanceTEntry(e, log[:len(log)-1]) {
-				to := pos
-				if int(e.examined) > int(ed.start) {
-					to += int(ed.delta)
-				}
-				if advanceTEntry(e, log) {
-					stay, stays = append(stay, kept{e, to}), true
-				}
-			}
-			if !stays {
-				releaseTEntry(e)
-			}
-			e = next
-		}
-		d.slots[i] = nil
-	}
-	d.slots, _ = moveGap(&d.memoGap, d.slots, int(ed.start), int(ed.end), int(ed.delta))
-	for _, k := range stay {
-		i := d.slot(k.pos)
-		k.e.next = d.slots[i]
-		d.slots[i] = k.e
-	}
-}
+// splice applies the last edit of log to the memo (memo.splice). No parse runs during an edit
+// (Document.parsing rejects it), and results hold values, not memo entries or chains, so no TParser or
+// result refers to the chains while they change. The value of an entry that an edit moves moves when it
+// is reused (typedMove).
+func (d *typedDocumentState) splice(log []documentEdit) { spliceMemo(&d.memo, log, advanceTEntry) }
 
 // basicValue reports whether v holds no positions: nil, a boolean, a number or a string.
 func basicValue(v any) bool {

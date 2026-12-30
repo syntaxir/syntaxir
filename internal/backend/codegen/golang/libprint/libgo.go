@@ -265,7 +265,7 @@ func goTarget(s goSpec) *print.Target {
 	typed := s.typed
 	t := &print.Target{Recv: "p *Parser", Source: "internal/ir/code/exec/compose"}
 	handles := map[string]string{
-		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "*memoEntry", exec.Values: "[]any", exec.Errs: "recEntry",
+		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "memoHit[*valueimpl.Node]", exec.Values: "[]any", exec.Errs: "recEntry",
 		exec.ExpID: "ExpID", exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.EditLog: "[]documentEdit",
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
 		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
@@ -283,7 +283,7 @@ func goTarget(s goSpec) *print.Target {
 		names[s.fn] = s.name
 	}
 	libGoActionNames(names)
-	valueField, alloc, sides := "node", "p.memo.alloc()", "&p.memo.sides"
+	valueField, table := "node", "p.memo"
 	attemptType := "OperatorsRuleAttempt"
 	// carry and carryType are the field of the carry of an Operators Rule activation and its type.
 	carry, carryType := "Carry", "OperatorsRuleCarry"
@@ -294,7 +294,7 @@ func goTarget(s goSpec) *print.Target {
 	step := func(v string) string { return v + ", nil" }
 	if typed {
 		t.Recv = "p *TParser"
-		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "*tmemoEntry", "*TRunState"
+		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "memoHit[any]", "*TRunState"
 		handles[exec.Body] = "func(*TParser) (any, bool)"
 		handles[exec.CallState] = "*TCallState"
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
@@ -309,7 +309,7 @@ func goTarget(s goSpec) *print.Target {
 			names[s.fn] = s.name
 		}
 		libGoActionNames(names)
-		valueField, alloc, sides = "val", "p.memoSlab.one()", "&p.memoSides"
+		valueField, table = "val", "p.tmemo"
 		attemptType, created = "TOperatorsRuleAttempt", "Created"
 		carry, carryType = "TCarry", "TOperatorsRuleCarry"
 		rule = func(r string) string { return r + ".Rule" }
@@ -331,6 +331,9 @@ func goTarget(s goSpec) *print.Target {
 			return s
 		}
 		if s, ok := goRunOp(c.Callee, a, typed); ok {
+			return s
+		}
+		if s, ok := goEntryOp(c.Callee, a); ok {
 			return s
 		}
 		switch c.Callee {
@@ -617,20 +620,6 @@ func goTarget(s goSpec) *print.Target {
 			return "len(" + a[0] + ")"
 		case "exp.keptAt":
 			return a[0] + "[" + a[1] + "]"
-		case "memo.ok", "memo.silent":
-			return a[0] + "." + strings.TrimPrefix(c.Callee, "memo.")
-		case "memo.far", "memo.end":
-			// An entry keeps its positions as int32: no input is longer than the largest int32.
-			return "int(" + a[0] + "." + strings.TrimPrefix(c.Callee, "memo.") + ")"
-		case "memo.expected":
-			// An entry keeps its slices as pointers and lengths (memoSide).
-			return a[0] + ".exps()"
-		case "memo.errs":
-			return a[0] + ".recs()"
-		case "memo.value":
-			return a[0] + "." + valueField
-		case "memo.setExpected":
-			return fmt.Sprintf("%s.far = int32(%s)\n%s.setExps(%s, %s)", a[0], a[1], a[0], sides, a[2])
 		case "obs.memoHit":
 			return "p.Observation.memoHit()"
 		case "obs.enter":
@@ -654,25 +643,6 @@ func goTarget(s goSpec) *print.Target {
 				return "p.typedMove(" + a[0] + ")"
 			}
 			return "p.documentMove(" + a[0] + ")"
-		case "memo.before":
-			// The entry's position is the call's (reuse): a lookup applied the edits to the entry.
-			return "int(" + a[0] + ".from) < start"
-		case "memo.pin":
-			return a[0] + ".pinned = true"
-		// The edits that a lookup applies to an entry (memoAdvance), the same in both libraries.
-		case "memo.seed":
-			// The library keeps no seed of a growth in the memo.
-			return "false"
-		case "memo.from":
-			return "int(" + a[0] + ".from)"
-		case "memo.pinned":
-			return a[0] + ".pinned"
-		case "memo.applied":
-			return "int(" + a[0] + ".vgen())"
-		case "memo.advance":
-			// The edits go to the entry's record of edits, which a lookup gives it (memo.lookup).
-			return fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.ext(nil).shift += int32(%[6]s)\n%[1]s.x.vgen = uint32(%[5]s)",
-				a[0], a[1], a[2], a[3], a[4], a[5])
 		case "edit.count":
 			return "len(" + a[0] + ")"
 		case "edit.start", "edit.end", "edit.delta", "edit.shift":
@@ -688,17 +658,10 @@ func goTarget(s goSpec) *print.Target {
 			return "p.documentTouch(" + a[0] + ")"
 		case "doc.examined":
 			return "p.docExamined"
-		case "memo.examined":
-			return "int(" + a[0] + ".examined)"
 		case "doc.evaluated":
 			return "p.Document.stats.Evaluated++"
 		case "doc.reused":
 			return "p.Document.stats.Reused++"
-		case "memo.examine":
-			// The library records the start of the examined input, the low end that before compares with
-			// the position: a call examines at most the unit before its position, so the start is the
-			// position or the unit before it, as in the engine.
-			return fmt.Sprintf("%s.examined, %[1]s.from, %[1]s.pinned = uint32(%s), int32(p.docLow), false", a[0], a[2])
 		case "ctx.found":
 			return a[0] + " != nil"
 		case "ctx.ok":
@@ -710,7 +673,7 @@ func goTarget(s goSpec) *print.Target {
 		case "ctx.before":
 			return a[0] + ".from < " + a[1]
 		case "ctx.allows":
-			return fmt.Sprintf("%s.memoAllows(%s.presentSet())", a[0], a[1])
+			return fmt.Sprintf("%s.memoAllows(%s.present())", a[0], a[1])
 		case "ctx.active":
 			return a[0] + ".ctx"
 		case "ctx.lookup":
@@ -726,13 +689,13 @@ func goTarget(s goSpec) *print.Target {
 		case "ctx.readsEnd":
 			return "p.readSeed = p.readSeed || " + a[0] + ".outerReads"
 		case "ctx.replayRead":
-			return "p.replayRead(&" + a[0] + ".memoSide)"
+			return "p.replayRead(" + a[0] + ".readSeed())"
 		case "ctx.storeMemo":
 			return "storeMemo"
 		case "ctx.storeCtx":
 			return "storeCtx"
 		case "memo.setPresent":
-			return fmt.Sprintf("%[1]s.setPresentSet(%[3]s, %[1]s.presentSet()|%[2]s.present)", a[0], a[1], sides)
+			return fmt.Sprintf("%[1]s.setPresent(%[1]s.present()|%[2]s.present)", a[0], a[1])
 		case "ctx.keep":
 			return fmt.Sprintf("p.ctxKeep(&%s, %s.Id, %s, %s, %s, &ctxResult{%s: %s, ok: %s, end: %s, examined: p.examinedNow(), from: p.fromNow(), silent: %s, errs: %s, far: %s, expected: %s})",
 				a[0], a[1], a[2], a[3], a[4], valueField, a[8], a[5], a[6], a[7], a[9], a[10], a[11])
@@ -757,7 +720,7 @@ func goTarget(s goSpec) *print.Target {
 		case "stream.release":
 			return "p.streamRelease()"
 		case "memo.floor":
-			return "p.Stream.memoBase"
+			return "p.memo.base"
 		case "memo.prune":
 			return "p.pruneStreamMemo(" + a[0] + ")"
 		case "stream.dropRecords":
@@ -800,7 +763,7 @@ func goTarget(s goSpec) *print.Target {
 		case "rec.none":
 			return "!" + a[0] + ".None()", true
 		case "memo.pinned":
-			return "!" + a[0] + ".pinned", true
+			return "!" + a[0] + ".pinned()", true
 		}
 		return "", false
 	}
@@ -816,9 +779,9 @@ func goTarget(s goSpec) *print.Target {
 		case "memo.lookup":
 			s := dst[0] + op + "p.memoGet(" + key() + ", " + a[4] + ")"
 			if dst[1] != "_" {
-				s += "\n" + dst[1] + op + dst[0] + " != nil"
+				s += "\n" + dst[1] + op + dst[0] + ".found()"
 				// A Document applies its edits to an entry when the entry is found (advanceEntry).
-				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s.withExt(%[3]s), p.edits) {\n%[2]s = false\n}", dst[0], dst[1], sides)
+				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s, %[3]s, p.edits) {\n%[2]s = false\n}", dst[0], dst[1], a[1])
 			}
 			return s, true
 		case "ctx.enter":
@@ -844,14 +807,42 @@ p.lastKept = p.arena[off:len(p.arena):len(p.arena)]
 			return fmt.Sprintf("%s, %s%sp.docExamined, p.docLow\np.docExamined, p.docLow = %s, %s", dst[0], dst[1], op, a[0], a[0]), true
 		case "memo.store":
 			e := dst[0]
-			// The entry keeps its records for the new result (memoSide.reset). The positions of the
-			// entry, and of the nodes of its value, are those of the current text (documentMove).
-			return fmt.Sprintf("%[1]s%[2]s%[3]s\n%[1]s.%[4]s, %[1]s.next = %[5]s, nil\n%[1]s.reset(memoSide{ok: %[6]s, end: int32(%[7]s), silent: %[8]s})\n%[1]s.setVgen(%[9]s, p.gen)\n%[1]s.setRecs(%[9]s, %[10]s)\n%[1]s = p.memoPut(%[11]s, %[12]s, %[1]s)",
-				e, op, alloc, valueField, a[7], a[4], a[5], a[6], sides, a[8], key(), a[9]), true
+			// The positions of the entry, and of the nodes of its value, are those of the current text
+			// (documentMove).
+			return fmt.Sprintf("%[1]s%[2]s%[3]s.newEntry(%[4]s, %[5]s, %[6]s, %[7]s, %[8]s, p.gen)\n%[1]s.setRecs(%[9]s)\n%[1]s = p.memoPut(%[10]s, %[11]s, %[1]s)",
+				e, op, table, a[1], a[7], a[4], a[5], a[6], a[8], key(), a[9]), true
 		}
 		return "", false
 	}
 	return t
+}
+
+// goEntryOp returns the Go form of an operation on a memo entry, given its printed arguments, or reports
+// false for another operation. The entry is a memoHit, the form of the table that the engine and both
+// libraries share.
+func goEntryOp(callee string, a []string) (string, bool) {
+	switch callee {
+	case "memo.ok", "memo.silent", "memo.far", "memo.end", "memo.value", "memo.examined", "memo.reach", "memo.before",
+		"memo.pinned", "memo.pin":
+		return a[0] + "." + strings.TrimPrefix(callee, "memo.") + "()", true
+	case "memo.expected":
+		return a[0] + ".exps()", true
+	case "memo.errs":
+		return a[0] + ".recs()", true
+	case "memo.setExpected":
+		return fmt.Sprintf("%s.setExpected(%s, %s)", a[0], a[1], a[2]), true
+	case "memo.examine":
+		return fmt.Sprintf("%s.examine(%s, %s)", a[0], a[1], a[2]), true
+	case "memo.seed":
+		// The memo holds no seed of a growth.
+		return "false", true
+	case "memo.applied":
+		return "int(" + a[0] + ".vgen())", true
+	case "memo.advance":
+		// The entry keeps its positions as distances from its own, which its slot gives.
+		return fmt.Sprintf("%s.advance(%s, int32(%s))", a[0], a[2], a[3]), true
+	}
+	return "", false
 }
 
 // goRunOp returns the Go form of an operation of the repetition runs of a Document in the node library,

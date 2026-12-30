@@ -120,14 +120,14 @@ func TestStreamCommitPrunesAndSettlesUnderAnyLimit(t *testing.T) {
 	t.Parallel()
 	first := &value.SyntaxError{Pos: 1}
 	memo := state.NewMemoTable()
-	memo.Slots = make([]*state.MemoEntry, 2)
+	memo.Store(state.MemoStored{Key: state.MemoKey{Rule: 1, Pos: 1}})
 	p := &state.Parser{Input: state.Input{Base: 1023, Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}, Memo: memo, Recovered: []state.RecEntry{state.ErrEntry(first)}}
 	p.DiagnosticTail.Limit = 1
 	p.SetDiagnosed(1)
 	p.Control.Used = 1
 	got := statetest.CatchPanic(func() { p.Commit(1024) })
-	if got != nil || len(p.Recovered) != 0 || p.Diagnosed() != 0 || memo.Base == 0 || p.Control.Used != 1 {
-		t.Fatalf("interruption=%v recovered=%v diagnosed=%d floor=%d used=%d", got, p.Recovered, p.Diagnosed(), memo.Base, p.Control.Used)
+	if got != nil || len(p.Recovered) != 0 || p.Diagnosed() != 0 || memo.Floor() == 0 || p.Control.Used != 1 {
+		t.Fatalf("interruption=%v recovered=%v diagnosed=%d floor=%d used=%d", got, p.Recovered, p.Diagnosed(), memo.Floor(), p.Control.Used)
 	}
 }
 

@@ -381,24 +381,21 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	}
 	start := p.Pos
 	env := p.memoEnv(r)
-	if e := p.memoGet(r.Id, start, 0, env, false); e != nil && (!e.silent || p.Silent > 0) {
-		p.MergeExpected(int(e.far), e.exps())
+	if e := p.memoGet(r.Id, start, 0, env, false); e.found() && (!e.silent() || p.Silent > 0) {
+		p.MergeExpected(e.far(), e.exps())
 		return
 	}
 	m := p.Isolate(start)
 	p.skipCalls(rules[1:], exp)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
-	entry := p.memo.alloc()
-	entry.node, entry.next = nil, nil
-	entry.reset(memoSide{end: int32(start), silent: p.Silent > 0})
-	entry.setRecs(&p.memo.sides, p.RecSince(len(p.Recovered)))
+	entry := p.memo.newEntry(start, nil, false, start, p.Silent > 0, p.gen)
+	entry.setRecs(p.RecSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
-	if !(p.Silent > 0) || entry.silent {
-		entry.far = int32(far)
-		entry.setExps(&p.memo.sides, kept)
+	if !(p.Silent > 0) || entry.silent() {
+		entry.setExpected(far, kept)
 		if usedFeatures&featureObserve != 0 && p.track {
-			entry.examined = uint32(p.docExamined)
+			entry.examine(false, p.docExamined)
 		}
 	}
 	p.MergeExpected(far, inner)
@@ -445,24 +442,21 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	}
 	start := p.Pos
 	env := p.memoEnv(r)
-	if e := p.memoGet(r.Id, start, 0, env, false); e != nil && (!e.silent || p.Silent > 0) {
-		p.MergeExpected(int(e.far), e.exps())
+	if e := p.memoGet(r.Id, start, 0, env, false); e.found() && (!e.silent() || p.Silent > 0) {
+		p.MergeExpected(e.far(), e.exps())
 		return
 	}
 	m := p.Isolate(start)
 	p.skipCalls(rules[1:], exp)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
-	entry := p.memoSlab.one()
-	entry.val, entry.next = nil, nil
-	entry.reset(memoSide{end: int32(start), silent: p.Silent > 0})
-	entry.setRecs(&p.memoSides, p.RecSince(len(p.Recovered)))
+	entry := p.tmemo.newEntry(start, nil, false, start, p.Silent > 0, p.gen)
+	entry.setRecs(p.RecSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
-	if !(p.Silent > 0) || entry.silent {
-		entry.far = int32(far)
-		entry.setExps(&p.memoSides, kept)
+	if !(p.Silent > 0) || entry.silent() {
+		entry.setExpected(far, kept)
 		if usedFeatures&featureObserve != 0 && p.track {
-			entry.examined = uint32(p.docExamined)
+			entry.examine(false, p.docExamined)
 		}
 	}
 	p.MergeExpected(far, inner)
@@ -826,7 +820,7 @@ func (p *Parser) reportMemo(entries []string) {
 }
 
 // isSeen reports whether the rule with the seen index s was called at pos (markSeen).
-func (t *memoTable) isSeen(pos, s int) bool {
+func (t *firstCalls) isSeen(pos, s int) bool {
 	if t.sparse {
 		if s >= len(t.pages) || pos>>10 >= len(t.pages[s].pages) {
 			return false
@@ -839,32 +833,8 @@ func (t *memoTable) isSeen(pos, s int) bool {
 }
 
 // memoLines returns the lines of the report of SetMemoReport for the entries of the memo of a
-// Node parse: per position, its chain in order, with the number of Document edits each entry
-// accounts for.
-func (p *Parser) memoLines() []string {
-	var out []string
-	t := &p.memo
-	eachSlot(t.slots, t.doc, func(pos int, e *memoEntry) {
-		for ; e != nil; e = e.next {
-			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
-				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
-		}
-	})
-	return out
-}
+// Node parse.
+func (p *Parser) memoLines() []string { return p.memo.lines() }
 
 // memoLines is Parser.memoLines for the memo of a typed parse.
-func (p *TParser) memoLines() []string {
-	var out []string
-	for i, e := range p.memoSlots {
-		pos := i
-		if i >= p.memoGap.gap {
-			pos -= p.memoGap.gapLen
-		}
-		for ; e != nil; e = e.next {
-			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
-				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
-		}
-	}
-	return out
-}
+func (p *TParser) memoLines() []string { return p.tmemo.lines() }

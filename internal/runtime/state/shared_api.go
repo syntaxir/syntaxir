@@ -13,6 +13,10 @@ import (
 // generated parsers (sharedsrc). The shared files use the library's names, most of which are not
 // exported.
 
+// PendingEditLimit is the number of edits that a memo entry may lag behind when a lookup finds it
+// (pendingEditLimit).
+const PendingEditLimit = pendingEditLimit
+
 // RecEntry is an entry of the record of recovered errors, or the errors that a result holds
 // (recEntry).
 type RecEntry = recEntry

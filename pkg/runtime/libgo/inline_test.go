@@ -41,11 +41,6 @@ var hotInline = []string{
 	"(*Parser).SetCapture",
 	// The read of an ASCII character in place, which the library's hot reads call before PeekOrdinary.
 	"(*Parser).asciiAt",
-	// The stores of a memoized result, whose common cases change no side record.
-	"(*memoSide).setExps",
-	"(*memoSide).setPresentSet",
-	"(*memoSide).setRecs",
-	"(*memoSide).setVgen",
 	// The library builds the sequence nodes of repetitions through it, as generated code does through
 	// its twin NewNodeElems.
 	"(*Parser).buildNodeElems",

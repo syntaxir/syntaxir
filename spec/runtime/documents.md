@@ -360,9 +360,8 @@ constant. An edit applies itself at once only to the entries at the positions it
 positions when it is new, of at most 4,096 after edits and, but for the first and the last, of at
 least 512. So an edit takes time in proportion to its text, to the positions that it replaces, as far as
 an earlier parse reached them, and to their entries; it moves the slots of a constant number of
-chunks besides, and takes one step for each chunk behind it, to move the start of the chunk. The memo
-of the typed parses of generated Go keeps its slots in one array instead, in which an edit moves the
-slots between the previous edit and it. The number 128 is where reuse stops paying when the edits are
+chunks besides, and takes one step for each chunk behind it, to move the start of the chunk.
+The number 128 is where reuse stops paying when the edits are
 spread over the whole text; it is one constant shared by every backend, and every backend counts
 the lag of each entry from the parse that stored it or last found it.
 
@@ -832,12 +831,12 @@ comparison of change notifications follow the outcome and are proportional to
 the text and to the graph that they capture, which includes the values that the
 parse reused ([Snapshots](#snapshots)). An edit does its own work outside every
 parse: in proportion to its text, to the positions that it replaces and the
-entries there, to the chunks of the memo's slots behind it and, in the memo of the typed parses of
-generated Go, to its distance from the previous edit ([Reuse](#reuse)), a walk over
-the pieces that hold the text, each of at least a fixed number of positions
+entries there ([Reuse](#reuse)), a walk over the descriptors of the chunks
+that hold the text and the memo, each of at least a fixed number of positions
 but for the ends of the text, and a copy of the rest of the initial text or of an
-inserted one when edits have removed more than three quarters of it. A drop of the
-history can copy the text once, to let go of the storage of a longer one. A backend meets the
+inserted one when edits have removed more than three quarters of it. It does not
+depend on where the previous edit was. A drop of the history can copy the text
+once, to let go of the storage of a longer one. A backend meets the
 bounds without moving work of a parse into the edits beyond that.
 
 Until the bounds are implemented, these bounds of
@@ -848,9 +847,7 @@ grow with what the Document retains:
   and their probes, and the walk of a store to the entry it replaces, which grow with the entries
   that earlier texts left at a position;
 - the search in a recorded run of the previous parse, which passes the
-  recorded iterations of that parse;
-- the growth of the slots of the memo table of the typed parses of generated Go, which grows with the
-  slots that deletions leave.
+  recorded iterations of that parse.
 
 This exceeds item 2 for some grammars without linear cost:
 

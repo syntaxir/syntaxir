@@ -43,17 +43,16 @@ func eagerSplice(recs []typedRecord, pinned, errs map[int]bool, ed documentEdit)
 // log (advanceTEntry), with their positions.
 func lazyRecords(d *typedDocumentState, log []documentEdit) []typedRecord {
 	var out []typedRecord
-	for i, head := range d.slots {
-		pos := i
-		if i >= d.gap {
-			pos -= d.gapLen
+	d.memo.each(func(e memoHit[any]) {
+		if !advanceTEntry(e, e.pos, log) {
+			return
 		}
-		for e := head; e != nil; e = e.next {
-			if advanceTEntry(e, log) {
-				out = append(out, typedRecord{int(e.rule), pos, int(e.from), int(e.examined), int(e.end), int(e.shift())})
-			}
+		from := e.pos
+		if e.before() {
+			from--
 		}
-	}
+		out = append(out, typedRecord{int(e.key().rule), e.pos, from, e.examined(), e.end(), int(e.shift())})
+	})
 	return out
 }
 
@@ -69,7 +68,7 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 	rng := rand.New(rand.NewSource(7))
 	for round := 0; round < 500; round++ {
 		n := 1 + rng.Intn(12)
-		d := &typedDocumentState{slots: make([]*tmemoEntry, n)}
+		d := &typedDocumentState{memo: memoTable[any]{doc: &docSlots[uint64]{}}}
 		var want []typedRecord
 		pinned, errs := map[int]bool{}, map[int]bool{}
 		id := 0
@@ -80,12 +79,16 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 				if pos > 0 && rng.Intn(3) == 0 {
 					r.from--
 				}
-				e := &tmemoEntry{rule: int32(id), from: int32(r.from), examined: uint32(r.examined), end: int32(r.end), pinned: rng.Intn(6) == 0}
-				if rng.Intn(8) == 0 {
-					e.setRecs(nil, recEntry{err: &sxirvalue.SyntaxError{}})
+				e := d.memo.newEntry(pos, "v", true, r.end, false, 0)
+				e.examine(r.from < pos, r.examined)
+				if rng.Intn(6) == 0 {
+					e.pin()
 				}
-				pinned[id], errs[id] = e.pinned, !e.recs().None()
-				e.next, d.slots[pos] = d.slots[pos], e
+				if rng.Intn(8) == 0 {
+					e.setRecs(recEntry{err: &sxirvalue.SyntaxError{}})
+				}
+				pinned[id], errs[id] = e.pinned(), !e.recs().None()
+				d.memo.put(e, memoKey{rule: int32(id)}, 0, n, nil)
 				want = append(want, r)
 				id++
 			}
@@ -110,21 +113,25 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 }
 
 // TestTypedSpliceCountsTheRecordsItCreates pins what a typed Document retains, as the next parse
-// counts it (retainedBytes), after an edit gives records of edits to entries that a batch parse stored
-// without one. The splice takes each such record from the heap, outside every parse, and the count
-// of the next parse includes it as one record per entry (memoSide.sideBytes), exactly as allocated.
+// counts it (retainedBytes), after an edit gives records to entries that a batch parse stored without
+// one: the splice takes each such record from the table, outside every parse, and the count of the next
+// parse includes the chunk that holds them, exactly as allocated.
 func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) != 8 {
 		t.Skip("the sizes are those of a 64-bit platform")
 	}
-	// One entry at each of the positions 0 to 3 that examined one position of input; none has a record.
-	d := &typedDocumentState{slots: make([]*tmemoEntry, 4)}
+	// One entry with a value at each of the positions 0 to 3 that examined one position of input; none
+	// has a record.
+	d := &typedDocumentState{memo: memoTable[any]{doc: &docSlots[uint64]{}}}
 	for pos := range 4 {
-		d.slots[pos] = &tmemoEntry{rule: int32(pos), from: int32(pos), examined: uint32(pos + 1), end: int32(pos + 1)}
+		e := d.memo.newEntry(pos, "v", true, pos+1, false, 0)
+		e.examine(false, pos+1)
+		d.memo.put(e, memoKey{rule: int32(pos)}, 0, 4, nil)
 	}
-	// 4 slots and 4 entries of 80 bytes.
-	if got := d.retainedBytes(); got != 4*8+4*80 {
-		t.Fatalf("before the edit: %d bytes retained, want %d", got, 4*8+4*80)
+	// The slots, whose bytes the tests of docSlots hold, and the first chunks of 8 cells and values.
+	const records8 = 8*24 + 8*16
+	if got, want := d.retainedBytes(), d.memo.doc.bytes()+records8; got != want {
+		t.Fatalf("before the edit: %d bytes retained, want %d", got, want)
 	}
 	// Deleting position 1 drops the entry there, whose examined input spans the edit, and moves the
 	// one at 2, which examined only input after it, by the delta, which takes it a record; the entries
@@ -132,41 +139,41 @@ func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
 	log := []documentEdit{newDocumentEdit(1, 2, -1, -1)}
 	d.splice(log)
 	var records, entries int
-	for _, head := range d.slots {
-		for e := head; e != nil; e = e.next {
-			entries++
-			if e.x != nil {
-				records++
-			}
+	d.memo.each(func(e memoHit[any]) {
+		entries++
+		if e.ext() != nil {
+			records++
 		}
-	}
+	})
 	if entries != 3 || records != 1 {
 		t.Fatalf("after the edit: %d entries with %d records, want 3 with 1", entries, records)
 	}
-	// The slots the gap leaves, 3 entries of 80 bytes and 1 record of edits of 16 bytes.
-	want := uint64(len(d.slots))*8 + 3*80 + 16
-	if got := d.retainedBytes(); got != want {
+	// The record of 48 bytes takes the first chunk of its kind.
+	if got, want := d.retainedBytes(), d.memo.doc.bytes()+records8+8*48; got != want {
 		t.Fatalf("after the edit: %d bytes retained, want %d", got, want)
 	}
 }
 
-// TestTypedSpliceReleasesTheEntriesItDrops keeps the entries that an edit drops, as an entry of their slab
-// that stays does, and checks that they no longer hold their values.
+// TestTypedSpliceReleasesTheEntriesItDrops checks that the slots of the values of the entries that an
+// edit drops, which stay in the table for later entries, no longer hold the values, and that the others do.
 func TestTypedSpliceReleasesTheEntriesItDrops(t *testing.T) {
-	d := &typedDocumentState{slots: make([]*tmemoEntry, 4)}
-	all := make([]*tmemoEntry, 4)
-	for pos := range all {
-		all[pos] = &tmemoEntry{rule: int32(pos), from: int32(pos), examined: uint32(pos + 1), end: int32(pos + 1), val: "value"}
-		d.slots[pos] = all[pos]
+	d := &typedDocumentState{memo: memoTable[any]{doc: &docSlots[uint64]{}}}
+	var slots []memoRef
+	store := func(pos, rule int) {
+		e := d.memo.newEntry(pos, "value", true, pos+1, false, 0)
+		e.examine(false, pos+1)
+		slots = append(slots, d.memo.put(e, memoKey{rule: int32(rule)}, 0, 4, nil).valRef())
+	}
+	for pos := range 4 {
+		store(pos, pos)
 	}
 	// Two entries at the first edited position, so that the splice passes a dropped one in its chain.
-	second := &tmemoEntry{rule: 9, from: 1, examined: 2, end: 2, val: "value"}
-	all[1].next = second
+	store(1, 9)
 	d.splice([]documentEdit{newDocumentEdit(1, 2, 0, 0)})
-	for i, e := range append(all, second) {
+	for i, r := range slots {
 		dropped := i == 1 || i == 4
-		if (e.val == nil) != dropped {
-			t.Errorf("entry %d: value %v, dropped %t", i, e.val, dropped)
+		if v := *d.memo.vals.at(r); (v == nil) != dropped {
+			t.Errorf("entry %d: value %v, dropped %t", i, v, dropped)
 		}
 	}
 }

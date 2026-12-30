@@ -376,42 +376,33 @@ func TestBudgetStreamCommitReservations(t *testing.T) {
 	for _, all := range []bool{false, true} {
 		t.Run(fmt.Sprintf("all=%t", all), func(t *testing.T) {
 			memo := state.NewMemoTable()
-			memo.Slots = make([]*state.MemoEntry, 260)
-			a, b, growing := memo.Alloc(), memo.Alloc(), memo.Alloc()
-			a.Node, b.Node, growing.Node = node, node, node
-			growing.Growing = true
-			a.Next = b
-			memo.Slots[0] = a
-			memo.Slots[1] = growing
+			store := func(rule, pos int) {
+				memo.Store(state.MemoStored{Key: state.MemoKey{Rule: rule, Pos: pos}, CtxResult: state.CtxResult{Ok: true, End: int32(pos), Node: node}})
+			}
+			store(1, 0)
+			store(2, 0)
+			store(1, 200)
+			store(1, 259)
+			holders := memo.Holders(node)
 			p := &state.Parser{Input: state.Input{Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 2})}, Memo: memo}
-			pos := 129
+			pos, kept := 129, 2
 			if all {
-				pos = 260
+				pos, kept = 260, 0
 			}
 			// Pruning is no event: it counts nothing, so it completes under a limit of two units.
 			if got := statetest.CatchPanic(func() { p.PruneStreamMemo(pos) }); got != nil {
 				t.Fatalf("memo prune=%v", got)
 			}
-			if a.Node != nil || b.Node != nil || memo.Base != pos || growing.Node != node || p.Control.Used != 0 {
-				t.Fatalf("memo prune retired a=%v b=%v, base %d, used %d", a.Node, b.Node, memo.Base, p.Control.Used)
+			if live, _ := memo.Counts(); live != kept || holders() != kept || memo.Floor() != pos || p.Control.Used != 0 {
+				t.Fatalf("the prune left %d entries and %d values, want %d; floor %d, used %d", live, holders(), kept, memo.Floor(), p.Control.Used)
 			}
-			fresh := state.NewMemoTable()
-			fresh.Slots = make([]*state.MemoEntry, 260)
-			seed := fresh.Alloc()
-			seed.Growing = true
-			seed.Node = node
-			fresh.Slots[1] = seed
-			keep := fresh.Alloc()
-			keep.Node = node
-			fresh.Slots[200] = keep
-			p.Memo = fresh
-			p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 2000})
-			p.PruneStreamMemo(pos)
-			if fresh.Base != pos || seed.Node != node || nodes.D(node).Text() != "delivered" || len(fresh.Slots) != max(260-pos, 0) {
-				t.Fatal("prune ownership/base differs")
+			for _, at := range []int{200, 259} {
+				if x, ok := memo.Load(state.MemoKey{Rule: 1, Pos: at}); ok == all || ok && x.Node != node {
+					t.Fatalf("position %d holds %+v, %v after the prune", at, x, ok)
+				}
 			}
-			if !all && fresh.Slots[200-pos] != keep {
-				t.Fatal("overlap compaction lost live entry")
+			if nodes.D(node).Text() != "delivered" {
+				t.Fatal("the prune changed a value")
 			}
 		})
 	}
@@ -423,6 +414,8 @@ func TestBudgetStreamCommitReservations(t *testing.T) {
 func TestBudgetStreamCommitAfterDelivery(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, codegentest.Records)
+	// The first record is longer than the window after which a commit prunes the memo.
+	text := "#records\na=" + strings.Repeat("1", 1100) + "\nbc=22\n"
 	budgetStreamVariants(t, func(t *testing.T, o ParseOptions) {
 		o.Limits.Compute = 1 << 20
 		var saved TraceEvent
@@ -439,8 +432,8 @@ func TestBudgetStreamCommitAfterDelivery(t *testing.T) {
 				// The call of the next record counted the one unit of room, after the commit.
 				checked = true
 				p := state.TraceParser(e)
-				if p.Memo.Base != end || p.Base != end-1 || cap(p.Trail) != 129 || len(p.Trail) != 0 {
-					t.Errorf("after the commit: memo floor=%d base=%d trail=%d/%d, want floor %d and base %d", p.Memo.Base, p.Base, len(p.Trail), cap(p.Trail), end, end-1)
+				if p.Memo.Floor() != end || p.Base != end-1 || cap(p.Trail) != 129 || len(p.Trail) != 0 {
+					t.Errorf("after the commit: memo floor=%d base=%d trail=%d/%d, want floor %d and base %d", p.Memo.Floor(), p.Base, len(p.Trail), cap(p.Trail), end, end-1)
 				}
 				if state.StreamFrameScratch && p.FramesTaken() != firstFrames {
 					t.Errorf("the call of the next record began with %d capture frames taken, the first with %d", p.FramesTaken(), firstFrames)
@@ -454,15 +447,14 @@ func TestBudgetStreamCommitAfterDelivery(t *testing.T) {
 		var before string
 		count := 0
 		var controller *state.BudgetControl
-		err := prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(n value.Node) error {
+		err := prog.ParseStreamWith("main", strings.NewReader(text), func(n value.Node) error {
 			count++
 			node = n
 			before = codegentest.ResultJSON(n, nil)
 			p := state.TraceParser(saved)
 			controller = p.Control
-			// Give the next commit a trail to release and a window to prune.
+			// Give the next commit a trail to release; the first element is a window to prune.
 			p.Trail = make([]state.Undo, 0, 129)
-			p.Memo.Base = p.Pos - 1024
 			end = p.Pos
 			controller.Limits.Compute = controller.Used + 1
 			armed = true
@@ -479,7 +471,7 @@ func TestBudgetStreamCommitAfterDelivery(t *testing.T) {
 		o.Limits = runtime.Limits{}
 		o.Trace = nil
 		replay := 0
-		if err := prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(value.Node) error { replay++; return nil }, o); err != nil || replay != 2 || codegentest.ResultJSON(node, nil) != before {
+		if err := prog.ParseStreamWith("main", strings.NewReader(text), func(value.Node) error { replay++; return nil }, o); err != nil || replay != 2 || codegentest.ResultJSON(node, nil) != before {
 			t.Fatalf("fresh replay error=%v emits=%d", err, replay)
 		}
 	})

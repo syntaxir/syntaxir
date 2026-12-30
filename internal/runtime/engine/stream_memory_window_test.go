@@ -43,7 +43,7 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 	p.StreamID = rule.ID
 	p.DiagnosticTail.Limit = o.DiagnosticLimit
 	observe := func() {
-		states = append(states, streamCommitState{p.TextFloor, p.Memo.Base, control.MemoryUsed()})
+		states = append(states, streamCommitState{p.TextFloor, p.Memo.Floor(), control.MemoryUsed()})
 	}
 	p.Emit = func(*valueimpl.Node) error {
 		observe()

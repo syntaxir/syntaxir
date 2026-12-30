@@ -7,19 +7,22 @@ import (
 	"math/rand"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"unsafe"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // slotForm is a form of the slots of a Document's memo: docSlots, and plainSlots, which holds a slot for
 // every position of its chunks.
 type slotForm interface {
-	at(pos int) **memoEntry
-	need(pos, positions int) **memoEntry
+	at(pos int) *uint64
+	need(pos, positions int) *uint64
 	edit(start, end, delta int)
 	drop(pos int)
 	close()
-	each(f func(pos int, head *memoEntry))
+	each(f func(pos int, head uint64))
 	bytes() uint64
 	// check checks the invariants for a text of n positions with its end, and the memory that bytes
 	// counts against the storage held.
@@ -35,27 +38,33 @@ type slotForm interface {
 
 // slotForms makes the empty slots of each form.
 var slotForms = map[string]func() slotForm{
-	"packed": func() slotForm { return tableSlots{&docSlots[*memoEntry]{}, &memoTable{}} },
-	"plain":  func() slotForm { return &plainSlots[*memoEntry]{} },
+	"packed": func() slotForm { return tableSlots{&docSlots[uint64]{}, &memoTable[*valueimpl.Node]{}} },
+	"plain":  func() slotForm { return &plainSlots[uint64]{} },
 }
+
+// heads numbers the heads that the tests store (newHead).
+var heads atomic.Uint64
+
+// newHead returns the head of a chain that no other slot of the tests has.
+func newHead() uint64 { return heads.Add(1) }
 
 // tableSlots is docSlots as the table of a memo looks up and stores in it.
 type tableSlots struct {
-	*docSlots[*memoEntry]
-	table *memoTable
+	*docSlots[uint64]
+	table *memoTable[*valueimpl.Node]
 }
 
-func (d tableSlots) at(pos int) **memoEntry {
+func (d tableSlots) at(pos int) *uint64 {
 	d.table.doc = d.docSlots
-	return d.table.at(pos)
+	return d.table.slot(pos)
 }
 
-func (d tableSlots) need(pos, positions int) **memoEntry {
+func (d tableSlots) need(pos, positions int) *uint64 {
 	d.table.doc = d.docSlots
-	if head := d.table.held(pos); head != nil {
+	if head := d.table.heldSlot(pos); head != nil {
 		return head
 	}
-	return d.table.need(pos, positions)
+	return d.table.needSlot(pos, positions)
 }
 
 // slotRange is the positions [start, start+n) of a chunk.
@@ -162,12 +171,12 @@ func (d *docSlots[S]) occupied() (n int) {
 // emptySlots empties the slots of [start, end], as splice does before edit.
 func emptySlots(d slotForm, start, end int) {
 	if d, ok := d.(tableSlots); ok {
-		d.take(start, end, func(int, *memoEntry) {})
+		d.take(start, end, func(int, uint64) {})
 		return
 	}
 	for pos := start; pos <= end; pos++ {
 		if head := d.at(pos); head != nil {
-			*head = nil
+			*head = 0
 		}
 	}
 }
@@ -193,19 +202,19 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 	rng := rand.New(rand.NewSource(seed))
 	n := 1 + rng.Intn([]int{10, 3000, 60_000}[seed%3])
 	run := []int{30, 300, 3000}[seed/3%3] // of positions with entries, so that some chunks fill up
-	model := map[int]*memoEntry{}
-	head := func(pos int) *memoEntry {
+	model := map[int]uint64{}
+	head := func(pos int) uint64 {
 		if s := d.at(pos); s != nil {
 			return *s
 		}
-		return nil
+		return 0
 	}
 	store := func(pos int) {
 		s := d.need(pos, n)
 		if *s != model[pos] {
 			t.Fatalf("seed %d: position %d holds another entry", seed, pos)
 		}
-		x := new(memoEntry)
+		x := newHead()
 		*s, model[pos] = x, x
 	}
 	check := func(cut int) {
@@ -236,16 +245,16 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 			if rng.Intn(8) == 0 {
 				break
 			}
-			*d.at(pos) = nil
+			*d.at(pos) = 0
 			d.drop(pos)
 			delete(model, pos)
 		}
 		check(0)
-		if pos := rng.Intn(reach); model[pos] == nil {
+		if pos := rng.Intn(reach); model[pos] == 0 {
 			// The parse stops within a store.
 			d.need(pos, n)
 			check(1)
-			if head(pos) != nil {
+			if head(pos) != 0 {
 				t.Fatalf("seed %d step %d: an entry at %d, where none was written", seed, step, pos)
 			}
 			d.drop(pos)
@@ -257,7 +266,7 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 		}
 		for range 20 {
 			if pos := rng.Intn(n + 100); head(pos) != model[pos] {
-				t.Fatalf("seed %d step %d: position %d holds %p, want %p", seed, step, pos, head(pos), model[pos])
+				t.Fatalf("seed %d step %d: position %d holds %d, want %d", seed, step, pos, head(pos), model[pos])
 			}
 		}
 		// The last position is the end of the text, which no edit replaces.
@@ -270,7 +279,7 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 		delta := ins - (end - start)
 		emptySlots(d, start, end)
 		d.edit(start, end, delta)
-		next := make(map[int]*memoEntry, len(model))
+		next := make(map[int]uint64, len(model))
 		for pos, x := range model {
 			switch {
 			case pos < start:
@@ -282,9 +291,9 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 		n, model = n+delta, next
 		check(0)
 		last, met := -1, 0
-		d.each(func(pos int, x *memoEntry) {
+		d.each(func(pos int, x uint64) {
 			if pos <= last || model[pos] != x {
-				t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions: the walk gives %p at %d after %d, want %p", seed, step, start, end, ins, x, pos, last, model[pos])
+				t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions: the walk gives %d at %d after %d, want %d", seed, step, start, end, ins, x, pos, last, model[pos])
 			}
 			last = pos
 			met++
@@ -294,7 +303,7 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 		}
 		for pos, x := range model {
 			if head(pos) != x {
-				t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions: position %d holds %p, want %p", seed, step, start, end, ins, pos, head(pos), x)
+				t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions: position %d holds %d, want %d", seed, step, start, end, ins, pos, head(pos), x)
 			}
 		}
 	}
@@ -311,7 +320,7 @@ func TestDocSlotsCover(t *testing.T) {
 			t.Parallel()
 			first := func(pos int) slotForm {
 				d := form()
-				*d.need(pos, text) = new(memoEntry)
+				*d.need(pos, text) = newHead()
 				d.check(t, text)
 				return d
 			}
@@ -325,7 +334,7 @@ func TestDocSlotsCover(t *testing.T) {
 					emptySlots(d, 0, 1)
 					d.edit(0, 1, -1)
 					covered, _ := d.cover()
-					*d.need(min(covered, n-2), n-1) = new(memoEntry)
+					*d.need(min(covered, n-2), n-1) = newHead()
 					return n - 1
 				},
 				// The deletion leaves one position of the last chunk, and an insertion at the end of the
@@ -336,7 +345,7 @@ func TestDocSlotsCover(t *testing.T) {
 					emptySlots(d, start, end)
 					d.edit(start, end, start-end)
 					covered, _ := d.cover()
-					*d.need(covered, n) = new(memoEntry)
+					*d.need(covered, n) = newHead()
 					if covered, chunks := d.cover(); chunks > 3 {
 						t.Fatalf("%d chunks for %d positions, want at most 3", chunks, covered)
 					}
@@ -372,7 +381,7 @@ func TestDocSlotsMemory(t *testing.T) {
 	for _, every := range []int{1, 2, 3, 4, 6, 10, 64, 1000} {
 		packed, plain := slotForms["packed"](), slotForms["plain"]()
 		for pos := 0; pos < n; pos += every {
-			*packed.need(pos, n), *plain.need(pos, n) = new(memoEntry), new(memoEntry)
+			*packed.need(pos, n), *plain.need(pos, n) = newHead(), newHead()
 		}
 		packed.check(t, n)
 		packed.close()
@@ -384,7 +393,7 @@ func TestDocSlotsMemory(t *testing.T) {
 		}
 		p, q := packed.bytes(), plain.bytes()
 		t.Logf("one position of %d occupied: %.2f bytes for each position, %.2f plain", every, float64(p)/n, float64(q)/n)
-		if p > q+n/docChunkSlots*uint64(unsafe.Sizeof(docSlotChunk[*memoEntry]{})) {
+		if p > q+n/docChunkSlots*uint64(unsafe.Sizeof(docSlotChunk[uint64]{})) {
 			t.Errorf("one position of %d occupied: %d bytes, %d plain", every, p, q)
 		}
 		if every >= 6 && p > q/4 {
@@ -398,14 +407,14 @@ func TestDocSlotsMemory(t *testing.T) {
 func TestDocSlotsCountWhatStoresAsk(t *testing.T) {
 	t.Parallel()
 	for used := 1; used < docChunkSlots/4; used++ {
-		var d docSlots[*memoEntry]
+		var d docSlots[uint64]
 		for pos := range used {
-			*d.need(pos, docChunkSlots) = new(memoEntry)
+			*d.need(pos, docChunkSlots) = newHead()
 		}
 		d.close()
 		had := d.bytes()
-		*d.need(used, docChunkSlots) = new(memoEntry)
-		if got, want := (d.bytes()-had)/uint64(unsafe.Sizeof((*memoEntry)(nil))), uint64(1+used/8); got != want || !d.list[0].packed {
+		*d.need(used, docChunkSlots) = newHead()
+		if got, want := (d.bytes()-had)/uint64(unsafe.Sizeof(uint64(0))), uint64(1+used/8); got != want || !d.list[0].packed {
 			t.Fatalf("a store after %d in a packed chunk (%v) takes %d slots more, want %d", used, d.list[0].packed, got, want)
 		}
 	}
@@ -419,14 +428,14 @@ func TestDocSlotsMatchMapAtBorders(t *testing.T) {
 	for seed := range int64(60) {
 		rng := rand.New(rand.NewSource(seed))
 		n := 1 + rng.Intn(20_000)
-		d := tableSlots{&docSlots[*memoEntry]{}, &memoTable{}}
-		model := map[int]*memoEntry{}
+		d := tableSlots{&docSlots[uint64]{}, &memoTable[*valueimpl.Node]{}}
+		model := map[int]uint64{}
 		store := func(pos int) {
 			s := d.need(pos, n)
 			if *s != model[pos] {
 				t.Fatalf("seed %d: position %d holds another entry", seed, pos)
 			}
-			x := new(memoEntry)
+			x := newHead()
 			*s, model[pos] = x, x
 		}
 		// near returns a position up to two from a border of a chunk, or that far from the first or last mark
@@ -453,7 +462,7 @@ func TestDocSlotsMatchMapAtBorders(t *testing.T) {
 				if rng.Intn(20) == 0 {
 					break
 				}
-				*d.at(pos) = nil
+				*d.at(pos) = 0
 				d.drop(pos)
 				delete(model, pos)
 			}
@@ -481,7 +490,7 @@ func TestDocSlotsMatchMapAtBorders(t *testing.T) {
 				if moved := d.moved - had; closed && moved > 10*docChunkSlots { // else the edit ends the parse too
 					t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions moved %d slots", seed, step, start, end, ins, moved)
 				}
-				next := make(map[int]*memoEntry, len(model))
+				next := make(map[int]uint64, len(model))
 				for pos, x := range model {
 					switch {
 					case pos < start:
@@ -491,10 +500,10 @@ func TestDocSlotsMatchMapAtBorders(t *testing.T) {
 					}
 				}
 				n, model = n+delta, next
-				if atStart != nil && start < covered && rng.Intn(2) == 0 {
+				if atStart != 0 && start < covered && rng.Intn(2) == 0 {
 					*d.need(start, 0), model[start] = atStart, atStart
 				}
-				if atEnd != nil && end+delta != start && rng.Intn(2) == 0 {
+				if atEnd != 0 && end+delta != start && rng.Intn(2) == 0 {
 					*d.need(end+delta, 0), model[end+delta] = atEnd, atEnd
 				}
 				d.check(t, n)
@@ -502,7 +511,7 @@ func TestDocSlotsMatchMapAtBorders(t *testing.T) {
 					t.Fatalf("seed %d step %d: %d chunks for %d positions", seed, step, len(d.list), d.n)
 				}
 				met := 0
-				d.each(func(pos int, x *memoEntry) {
+				d.each(func(pos int, x uint64) {
 					if model[pos] != x {
 						t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions: the walk gives another entry at %d", seed, step, start, end, ins, pos)
 					}
@@ -531,7 +540,7 @@ func TestDeletionAfterAnEarlyErrorLooksAtCoveredPositions(t *testing.T) {
 	if err := d.State.edit(0, 0, strings.Repeat("a", text)); err != nil {
 		t.Fatal(err)
 	}
-	_ = d.run(t, "Node", func(m reachMemo) { m.memoPut(1, 5, 0, nil, false, m.memo.alloc()) })
+	_ = d.run(t, "Node", func(m reachMemo) { m.put("key") })
 	doc := d.State.memo.doc
 	if doc.n != docChunkSlots {
 		t.Fatalf("the slots cover %d positions, want %d", doc.n, docChunkSlots)
@@ -543,7 +552,7 @@ func TestDeletionAfterAnEarlyErrorLooksAtCoveredPositions(t *testing.T) {
 	if passed := doc.passed - had; passed != docChunkSlots-10 {
 		t.Errorf("the deletion of %d positions looked at %d of them, want %d", text-10, passed, docChunkSlots-10)
 	}
-	if firstEntry(&d.State.memo, 5) == nil {
+	if live, _ := d.State.memo.counts(); live != 1 {
 		t.Error("the entry before the deletion is gone")
 	}
 }
@@ -569,18 +578,18 @@ func TestDocSlotsWorkOfStoresInTurn(t *testing.T) {
 	for _, chunks := range []int{3, 5, 20} {
 		for name, place := range places {
 			n := chunks * docChunkSlots
-			var d docSlots[*memoEntry]
+			var d docSlots[uint64]
 			parse := func(turns int) {
 				t.Helper()
 				had := d.moved
 				for turn := range turns {
 					for c := range chunks {
 						pos := c*docChunkSlots + place(turn)
-						if s := d.at(pos); s != nil && *s != nil {
-							*s = nil
+						if s := d.at(pos); s != nil && *s != 0 {
+							*s = 0
 							d.drop(pos)
 						}
-						*d.need(pos, n) = new(memoEntry)
+						*d.need(pos, n) = newHead()
 					}
 				}
 				d.check(t, n)
@@ -590,7 +599,7 @@ func TestDocSlotsWorkOfStoresInTurn(t *testing.T) {
 			}
 			// A few entries in each chunk, so that the stores at one place have slots to move.
 			for pos := 0; pos < n; pos += 10 {
-				*d.need(pos, n) = new(memoEntry)
+				*d.need(pos, n) = newHead()
 			}
 			d.close()
 			packed := 0
@@ -614,7 +623,7 @@ func TestDocSlotsWorkOfStoresInTurn(t *testing.T) {
 // gapSlots is the slots of a memo with one gap that moves to each edit, the form that docSlots
 // replaced: the negative control of TestDocSlotsWorkOfAnEdit.
 type gapSlots struct {
-	slots       []*memoEntry
+	slots       []uint64
 	gap, gapLen int
 	moved       int
 }
@@ -643,11 +652,11 @@ func TestDocSlotsWorkOfAnEdit(t *testing.T) {
 				rng := rand.New(rand.NewSource(1))
 				d := form()
 				for pos := 0; pos < n; pos += every {
-					*d.need(pos, n) = new(memoEntry)
+					*d.need(pos, n) = newHead()
 				}
 				d.close()
 				first := d.work()
-				g := gapSlots{slots: make([]*memoEntry, n+edits), gap: n, gapLen: edits}
+				g := gapSlots{slots: make([]uint64, n+edits), gap: n, gapLen: edits}
 				const bound = 3 * docChunkSlots
 				for range edits {
 					start := rng.Intn(n - 1)
@@ -676,12 +685,10 @@ func TestDocSlotsWorkOfAnEdit(t *testing.T) {
 	}
 }
 
-// firstEntry returns the first entry of the chain at pos, or nil if the position has none.
-func firstEntry(t *memoTable, pos int) *memoEntry {
-	if head := t.at(pos); head != nil {
-		return *head
-	}
-	return nil
+// occupiedAt reports whether the chain at pos has an entry.
+func occupiedAt[V comparable](t *memoTable[V], pos int) bool {
+	head := t.slot(pos)
+	return head != nil && *head != 0
 }
 
 // TestDocumentMemoHoldsSlotsForEntriesOnly checks that the packed chunks of the memo of a Document hold a slot
@@ -704,7 +711,7 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 				continue
 			}
 			entries := 0
-			c.each(func(int, *memoEntry) { entries++ })
+			c.each(func(int, uint64) { entries++ })
 			if len(c.s) != entries {
 				t.Fatalf("%s: chunk %d has %d slots for %d positions with entries", when, k, len(c.s), entries)
 			}
@@ -719,12 +726,12 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 		_ = d.run(t, "Node", func(m reachMemo) {
 			for range 200 {
 				pos := rng.Intn(reach)
-				had := firstEntry(&m.memo, pos) != nil
-				if m.memoGet(1, pos, 0, nil, false) == nil && had && m.memo.at(pos) == nil {
+				had := occupiedAt(&m.memo.memoTable, pos)
+				if !m.memoGet(1, pos, 0, nil, false).found() && had && m.memo.slot(pos) == nil {
 					emptied++
 				}
 				if rng.Intn(2) == 0 {
-					m.memoPut(1, pos, 0, nil, false, m.memo.alloc())
+					m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
 				}
 			}
 		})
@@ -769,7 +776,8 @@ func TestDocumentParseStopsBetweenStores(t *testing.T) {
 				return d.run(t, "Node", func(m reachMemo) {
 					for turn := range turns {
 						for c := range 9 {
-							m.memoPut(1, (c+1)*docChunkSlots-3*turn-1, 0, nil, false, m.memo.alloc())
+							pos := (c+1)*docChunkSlots - 3*turn - 1
+							m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
 						}
 					}
 					open = len(m.memo.doc.opened)
@@ -793,20 +801,21 @@ func TestDocumentParseStopsBetweenStores(t *testing.T) {
 				if err := d.State.edit(docChunkSlots-2, docChunkSlots-1, "aa"); err != nil {
 					t.Fatal(err)
 				}
-				var stored *memoEntry
+				var stored *memoCell
 				_ = d.run(t, "Node", func(m reachMemo) {
 					for pos := range text + 2 {
-						if m.memoGet(1, pos, 0, nil, false) != nil {
+						if m.memoGet(1, pos, 0, nil, false).found() {
 							t.Fatalf("%s: an entry of the stopped parse is left at %d", name, pos)
 						}
 					}
-					stored = m.memoPut(1, 3*docChunkSlots, 0, nil, false, m.memo.alloc())
+					m.memoPut(1, 3*docChunkSlots, 0, nil, false, m.memo.newEntry(3*docChunkSlots, nil, false, 0, false, m.gen))
+					stored = m.memoGet(1, 3*docChunkSlots, 0, nil, false).c
 				})
 				d.State.memo.doc.check(t, text+2)
 				if err := d.State.edit(docChunkSlots-2, docChunkSlots, "a"); err != nil {
 					t.Fatal(err)
 				}
-				if e := firstEntry(&d.State.memo, 3*docChunkSlots-1); e == nil || e != stored {
+				if head := d.State.memo.slot(3*docChunkSlots - 1); head == nil || stored == nil || d.State.memo.cellOf(*head) != stored {
 					t.Fatalf("%s: the entry did not move with the edit", name)
 				}
 				d.State.memo.doc.check(t, text+1)

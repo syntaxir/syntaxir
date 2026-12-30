@@ -1,62 +1,63 @@
 package state
 
 import (
+	"slices"
 	"testing"
 	"unsafe"
 
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// memoTableOf returns a memo with n full chunks of entries that hold a node, used of them in use, and
-// slots that refer to entries.
-func memoTableOf(n, used int) (*MemoTable, *valueimpl.Node) {
+// memoTableOf returns a memo with n entries at one position each that hold a node.
+func memoTableOf(n int) (*MemoTable, *valueimpl.Node) {
 	node := &valueimpl.Node{}
-	t := &MemoTable{used: used}
+	t := NewMemoTable()
 	for i := range n {
-		c := make([]MemoEntry, memoChunkEntriesAt(i))
-		for i := range c {
-			c[i].Node = node
-		}
-		t.Chunks = append(t.Chunks, c)
+		t.Store(MemoStored{Key: MemoKey{Rule: 1, Pos: i}, CtxResult: CtxResult{Node: node}})
 	}
-	t.Slots = []*MemoEntry{&t.Chunks[0][0], &t.Chunks[1][1]}
 	return t, node
 }
 
-// TestMemoTableResetBudget checks that the memo keeps the slots and the leading chunks that fit the
-// budget, clears the kept chunks that the parse used, and drops the others uncleared.
+// TestMemoTableResetBudget checks that the memo keeps the slots and the leading chunks of each kind of
+// record that fit the budget, clears the kept chunks that the parse used, and drops the others
+// uncleared.
 func TestMemoTableResetBudget(t *testing.T) {
-	m, node := memoTableOf(3, 3)
-	chunks := m.Chunks
-	dir := uint64(cap(m.Chunks)) * uint64(unsafe.Sizeof(m.Chunks))
-	b := keepBudget{left: uint64(cap(m.Slots))*ptrBytes + dir + memoChunkBytesAt(0) + memoChunkBytesAt(1)}
-	m.Reset(&b)
-	if len(m.Chunks) != 2 || m.Slots == nil || len(m.Slots) != 0 {
-		t.Fatalf("kept %d chunks, slots %v", len(m.Chunks), m.Slots)
+	const entries = 200 // six chunks, of 8, 8, 16, 32, 64 and 128 records
+	m, node := memoTableOf(entries)
+	chunks := slices.Clone(m.vals.chunks)
+	if len(chunks) != 6 || len(m.cells.chunks) != 6 {
+		t.Fatalf("%d chunks of values and %d of cells, want 6 of each", len(chunks), len(m.cells.chunks))
 	}
-	for k, c := range chunks[:2] {
+	dir := uint64(cap(m.cells.chunks)) * uint64(unsafe.Sizeof(m.cells.chunks))
+	cells := uint64(entries+1+55) * uint64(unsafe.Sizeof(memoCell{}))
+	valueDir := uint64(cap(m.vals.chunks)) * uint64(unsafe.Sizeof(m.vals.chunks))
+	b := keepBudget{left: uint64(cap(m.slots))*memoSlotBytes + dir + cells + valueDir + 128*ptrBytes}
+	m.Reset(&b)
+	if len(m.cells.chunks) != 6 || len(m.vals.chunks) != 5 || m.slots == nil || len(m.slots) != 0 {
+		t.Fatalf("kept %d chunks of cells and %d of values, slots %v", len(m.cells.chunks), len(m.vals.chunks), m.slots)
+	}
+	for k, c := range chunks[:5] {
 		for i := range c {
-			if c[i].Node != nil {
-				t.Fatalf("kept chunk %d holds entry %d", k, i)
+			if c[i] != nil {
+				t.Fatalf("kept chunk %d holds value %d", k, i)
 			}
 		}
 	}
-	for i := range chunks[2] {
-		if chunks[2][i].Node != node {
-			t.Fatalf("the dropped chunk was cleared at entry %d", i)
-		}
+	if chunks[5][0] != node {
+		t.Fatal("the dropped chunk was cleared")
 	}
-	// Without room for the directory the memo keeps no chunk and clears none.
-	m, node = memoTableOf(2, 2)
-	chunks = m.Chunks
-	b = keepBudget{left: uint64(cap(m.Slots)) * ptrBytes}
-	if m.Reset(&b); m.Chunks != nil {
+	if live, retired := m.Counts(); live != 0 || retired != 0 {
+		t.Fatalf("the reset memo holds %d entries and %d retired ones", live, retired)
+	}
+	// Without room for the directories the memo keeps no chunk and clears none.
+	m, node = memoTableOf(entries)
+	chunks = slices.Clone(m.vals.chunks)
+	b = keepBudget{left: uint64(cap(m.slots)) * memoSlotBytes}
+	if m.Reset(&b); m.cells.chunks != nil || m.vals.chunks != nil {
 		t.Fatal("chunks kept without their directory")
 	}
-	for _, c := range chunks {
-		if c[0].Node != node {
-			t.Fatal("a dropped chunk was cleared")
-		}
+	if chunks[0][1] != node || chunks[1][0] != node {
+		t.Fatal("a dropped chunk was cleared")
 	}
 }
 

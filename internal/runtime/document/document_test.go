@@ -10,6 +10,7 @@ import (
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestDocumentEditKeepsMemo checks that an edit keeps exactly the memo entries the rules in
@@ -37,40 +38,48 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 				ins += pieces[rng.Intn(len(pieces))]
 			}
 			delta := len([]rune(ins)) - (end - start)
-			want := map[*state.MemoEntry]int{}
-			doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
-				if !state.AdvanceEntry(e, doc.Edits()) {
-					return // invalidated by an earlier edit, and not looked up since
-				}
+			// An entry keeps its key, its value and its length, and stands at one position. Two entries can
+			// agree in all of them: the edit can move one to the position of another.
+			type kept struct {
+				rule, min, pos, length int
+				silent                 bool
+				value                  *valueimpl.Node
+			}
+			keptAt := func(e state.MemoStored, pos int) kept {
+				return kept{e.Key.Rule, e.Key.Min, pos, int(e.End) - e.Key.Pos, e.Key.MissingSilent, e.Node}
+			}
+			want, wantN := map[kept]int{}, 0
+			doc.Memo().EachCurrent(doc.Edits(), func(e state.MemoStored) {
+				pos := e.Key.Pos
 				switch {
-				case e.Growing:
 				case int(e.Examined) <= start:
-					want[e] = pos
-				case int(e.From) >= end && !e.Positional && e.Recs().None():
-					want[e] = pos + delta
+				case int(e.From) >= end && !e.Positional && e.Errs.None():
+					pos += delta
+				default:
+					return
 				}
+				want[keptAt(e, pos)]++
+				wantN++
 			})
 			if err := doc.Edit(start, end, ins); err != nil {
 				t.Fatal(err)
 			}
 			// Entries are brought up to date when they are looked up: do it for every entry.
-			got := map[*state.MemoEntry]int{}
-			m := doc.Memo()
-			m.EachAt(func(at int, e *state.MemoEntry) {
-				if !state.AdvanceEntry(e, doc.Edits()) {
-					return
-				}
+			got, gotN := map[kept]int{}, 0
+			doc.Memo().EachCurrent(doc.Edits(), func(e state.MemoStored) {
+				at := e.Key.Pos
 				if int(e.From) != at && int(e.From) != at-1 {
 					t.Fatalf("edit %d: entry examined from %d is listed at %d", i, e.From, at)
 				}
-				got[e] = at
+				got[keptAt(e, at)]++
+				gotN++
 			})
-			if len(got) != len(want) {
-				t.Fatalf("edit %d: [%d,%d) -> %q: %d entries, want %d", i, start, end, ins, len(got), len(want))
+			if gotN != wantN {
+				t.Fatalf("edit %d: [%d,%d) -> %q: %d entries, want %d", i, start, end, ins, gotN, wantN)
 			}
-			for e, at := range want {
-				if p, ok := got[e]; !ok || p != at {
-					t.Fatalf("edit %d: [%d,%d) -> %q: entry at %d (kept %v), want %d", i, start, end, ins, p, ok, at)
+			for e, n := range want {
+				if got[e] != n {
+					t.Fatalf("edit %d: [%d,%d) -> %q: %d entries %+v, want %d", i, start, end, ins, got[e], e, n)
 				}
 			}
 			doc.Parse()

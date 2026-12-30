@@ -549,7 +549,7 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		// A target that keeps records beside the entries drops those of the entry the store replaced,
 		// which the model no longer allows to be read.
 		for e, end := range m.examined {
-			if !m.Model.Allows(&code.Op{Name: "memo.examined"}, []any{e}) {
+			if !m.Model.Allows(&code.Op{Name: "memo.before"}, []any{e}) {
 				m.forgot = append(m.forgot, end)
 				delete(m.examined, e)
 			}
