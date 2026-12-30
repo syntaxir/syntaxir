@@ -364,6 +364,13 @@ var flowOtherTargets = map[string]string{
 	flow.OpScanHot:    "no Go table is lowered with commit points yet",
 	flow.OpAnchor:     "no Go table is lowered with commit points yet",
 	flow.OpUnanchor:   "no Go table is lowered with commit points yet",
+	// The checkpoints of a stream resume a recovery pass after a strict one, which no generated Go
+	// parser runs yet.
+	flow.OpCheckpointOn:   "no generated Go parser resumes a recovery pass yet",
+	flow.OpResumeTop:      "no generated Go parser resumes a recovery pass yet",
+	flow.OpCheckpointItem: "no generated Go parser resumes a recovery pass yet",
+	flow.OpCheckpointSlot: "no generated Go parser resumes a recovery pass yet",
+	flow.OpRestoreItem:    "no generated Go parser resumes a recovery pass yet",
 }
 
 // flowProbe wraps the calls of primitive operations in probes and records what each one calls.
@@ -919,8 +926,8 @@ var flowFactHookList = []flowFactHook{
 		"\t\tw.key = p.runKeyOf(site)\n\t\tconfFact(\"walkStart\", confBool(len(w.key.bind) > 0), p.envSlotValues(w.key.vars))\n", 1},
 	{"the key of a walk's lookup", "skip_walks.go", "\tk := p.walkKey()\n",
 		"\tk := p.walkKey()\n\tif w.key != nil {\n\t\tconfFact(\"walkLookup\", confBool(len(w.key.bind) > 0), p.envSlotValues(w.key.vars))\n\t}\n", 1},
-	{"a copy of the insertions of a result", "missing.go", "\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n",
-		"\tfor _, t := range s.path[n:] {\n\t\tif t.err != nil {\n\t\t\tconfFact(\"insertion\", 1, nil)\n\t\t}\n\t}\n\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n", 1},
+	{"a copy of the insertions of a result", "missing.go", "\treturn missingSeed(append([]missingToken(nil), s.path[i:]...))\n",
+		"\tfor _, t := range s.path[i:] {\n\t\tif t.err != nil {\n\t\t\tconfFact(\"insertion\", 1, nil)\n\t\t}\n\t}\n\treturn missingSeed(append([]missingToken(nil), s.path[i:]...))\n", 1},
 	{"the insertions that a reused result records again", "missing.go", "\tfor _, t := range seed {\n\t\tif t.err == nil {\n",
 		"\tfor _, t := range seed {\n\t\tif t.err != nil {\n\t\t\tconfFact(\"insertion\", 1, nil)\n\t\t}\n\t}\n\tfor _, t := range seed {\n\t\tif t.err == nil {\n", 1},
 	{"the errors that a reused result records one by one", "missing.go", "\tall := appendRecErrors(nil, []recEntry{errs})\n",

@@ -105,7 +105,7 @@ var tsSpecs = []struct {
 	{fn: "elemsConform", name: "elemsConform"},
 	{fn: "tupleConform", name: "tupleConform"},
 	{fn: "streamEmit", on: []string{exec.Stream, exec.Units}, name: "streamEmit", target: tsStreamClass},
-	{fn: "streamCommit", on: []string{exec.Stream}, name: "streamCommit", target: tsStreamClass},
+	{fn: "streamCommit", on: []string{exec.Stream, exec.Missing}, name: "streamCommit", target: tsStreamClass},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "streamsIn", target: tsStreamClass},
 }
 
@@ -1136,7 +1136,7 @@ var tsTarget = &Target{
 		case "ctx.readsBegin":
 			return "const " + a[0] + "Reads = this.readSeed;\nthis.readSeed = false"
 		case "memo.keepRead":
-			return a[0] + ".readSeed = this.readSeed"
+			return "if (this.readSeed) " + a[0] + ".readSeed = true"
 		case "ctx.readsEnd":
 			return "this.readSeed = this.readSeed || " + a[0] + "Reads"
 		case "ctx.replayRead":
@@ -1450,6 +1450,8 @@ var tsStreamTarget = func() *Target {
 			return "this.streamRelease()"
 		case "stream.dropRecords":
 			return "this.streamDropRecords(" + a[0] + ")"
+		case "missing.commit":
+			return "this.commitMissing(" + a[0] + ")"
 		case "stream.tail":
 			return "this.streamTail()"
 		case "stream.settleErrors":

@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol108 is declared because the library implements protocol version 108. In version 108 the memory count
+// Protocol117 is declared because the library implements protocol version 117. Version 117 adds the
+// field Parser.Strict, flow.strict: whether the parse is the strict pass of a parse with recovery
+// enabled, in which every #recover is inert. Generated code of version 117 reads it at each #recover
+// whose recovery the analysis does not prove sure, so it does not build against the library of an
+// earlier version.
+// In version 108 the memory count
 // holds the working stacks of the typed values of a generated parser and TParser.KidStack at the most bytes that they
 // have held together: the storage of the typed values reports what its stacks hold now (THolder), generated code that has
 // budget controls cuts a scratch stack with Stack.CutHeld, and Stack.MemoryBytes returns what
@@ -180,7 +185,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol108 = 108
+const Protocol117 = 117
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
