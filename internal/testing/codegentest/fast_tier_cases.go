@@ -72,6 +72,8 @@ const (
 //   - calls that fail after they consumed input, as the last of a memoized rule's body, whose entry then
 //     holds the position of the failed call, and in rules on a cycle of calls, which leave the nesting
 //     count that they entered;
+//   - calls of rules that only scan a class, before a character that is no member, in ASCII and past
+//     it, before a member, in walks around the hot span and at the end of the input;
 //   - alternatives that a guard skips and that would call memoized rules in a chain, with a plain rule
 //     between two of them, so that the first, second and third skip at one position record, look up
 //     and store their calls;
@@ -97,6 +99,12 @@ rule b = "-" "-" c
 rule c = "x" "y"
 rule n = "(" n ")" / "z"
 `, Inputs: []string{"", "-x", "-xz", "-xy;", "-xy.", "--x:", "--xy:-x--x", "((z", "((z))", "((z));", "(((z))((z;", "((((((x"}}},
+		{Case: Case{Name: "empty scans", Src: `@start
+rule main = (w "x" / w "y" / "(" t ";" / "[" t t ";" / "é")* w $$
+rule w = [ ]*
+rule t = [^;]*
+`, Inputs: []string{"", " ", "x", " x", "  y x", "xyxy ", "(;", "(a;", "(é;", "(\xff;", "[;", "[é;", "[a;x(;", "(", "[a",
+			strings.Repeat(" ", 15) + "yx", strings.Repeat(" ", 16) + "yx", strings.Repeat(" ", 40) + "y", "(" + strings.Repeat("b", 40) + ";"}}},
 		{Case: Case{Name: "skipped calls of memoized rules", Src: `@start
 rule main = (p "!" / d / p "?" / s / p "." / q "," / s / q ";" / s)* $$
 rule p = o "a"
