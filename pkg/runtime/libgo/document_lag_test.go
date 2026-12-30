@@ -29,7 +29,7 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 		}
 	}
 	n := 0
-	for e := *p.memo.at(3); e != nil; e = e.next {
+	for e := firstEntry(&p.memo, 3); e != nil; e = e.next {
 		n++
 	}
 	if n != 2 {

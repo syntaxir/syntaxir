@@ -199,6 +199,9 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	}
 	ix := p.memoChainIndex(k.Pos, *head, link)
 	if ix == nil {
+		if *head == nil {
+			t.dropSlot(k.Pos - t.Base)
+		}
 		return nil, false
 	}
 	h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
