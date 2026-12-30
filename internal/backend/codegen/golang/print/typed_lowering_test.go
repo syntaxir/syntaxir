@@ -151,24 +151,28 @@ rule kid K = tree / leaf
 rule leaf L = t:word => L{Text: $t}
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"<a/>", "<a></a>", "<a b c>x<d e/>y<f>z</f></a>", "<a><b><c>x</c></b><d/></a>", "<a>x<b>y<c/>z</b>w<d>v</d></a>", "<a><b>x</c></a>", "<a>x<b", "<a b", ""}},
 	// Lists of single elements, which wait in registers for the action, in the order of the body and against it, after a
-	// repetition and before one, which goes on the stack at once, beside the range of a list rule, and in rules that fail
-	// after them.
+	// repetition and before one, which goes on the stack at once, beside the range of a list rule, beside other lists of
+	// the type with repetitions, and in rules that fail after them.
 	{Name: "static single elements", Src: `type W = node[string]
 type P = { N W }
-type L = { Ws []W; Ps []P; In *L }
+type L = { Ws []W; Vs []W; Ps []P; In *L }
 type Out = { Ls []L }
 @start
 rule main Out = xs:(l:line)* $$ => Out{Ls: map($xs, (x) => x.$l)}
-rule line L = swapped / after / before / beside / nested
+rule line L = swapped / after / before / beside / nested / whole / tail / both
 rule swapped L = a:word p:pair b:word ";" => L{Ws: list($b, $a), Ps: list($p)}
 rule after L = a:word "=" bs:(w:word ",")* "!" p:pair "." => L{Ws: concat(map($bs, (x) => x.$w), list($a)), Ps: list($p)}
 rule before L = a:word ":" bs:(w:word ",")* "!" p:pair => L{Ws: concat(list($a), map($bs, (x) => x.$w)), Ps: list($p)}
 rule beside L = a:word "?" l:pairs b:word "." => L{Ws: list($a, $b), Ps: $l}
 rule nested L = "[" p:pair l:line? "]" => L{Ps: list($p), In: $l}
+rule whole L = "<" a:word ":" bs:(w:word ",")* ">" => L{Ws: list($a), Vs: map($bs, (x) => x.$w)}
+rule tail L = "{" a:word ":" bs:(w:word ",")* "|" b:word "}" => L{Ws: list($a), Vs: concat(map($bs, (x) => x.$w), list($b))}
+rule both L = "/" as:(w:word ",")* "|" a:word ":" bs:(w:word ",")* "|" b:word "/" => L{Ws: concat(map($as, (x) => x.$w), list($a)), Vs: concat(map($bs, (x) => x.$w), list($b))}
 rule pairs []P = p:pair q:pair => list($q, $p)
 rule pair P = "(" w:word ")" => P{N: $w}
 rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"", "a(b)c;", "é(😁)é;a(b)c;", "a=!(b).", "a=b,c,!(d).", "a:!(b)", "a:b,é,!(d)a(b)c;", "a?(b)(c)d.",
-		"[(a)]", "[(a)[(b)[(c)x(d)y;]]]", "a(b)c", "a=b,c,!(d)", "a:b,c,!(d", "a?(b)(c)d", "a?(b)c.", "[(a)[(b)[(c)]]", "a"}},
+		"[(a)]", "[(a)[(b)[(c)x(d)y;]]]", "a(b)c", "a=b,c,!(d)", "a:b,c,!(d", "a?(b)(c)d", "a?(b)c.", "[(a)[(b)[(c)]]", "a",
+		"<a:>", "<a:b,c,>", "<a:b,c,", "{a:|b}", "{a:b,é,|c}", "{a:b,c,|d", "/|a:|b/", "/a,b,|c:|d/", "/|a:b,c,|d/", "/a,b,|c:d,é,|f/<a:b,>", "/a,b,|c:d,e,|f"}},
 	{Name: omittedLists, Src: `type W = node[string]
 type P = { N W; Tags []P; Subs []P }
 type Out = { A []P; B []P; C W; D []P }

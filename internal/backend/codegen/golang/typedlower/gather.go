@@ -13,9 +13,9 @@ import (
 // the action has a function that takes them from there (listVariant) and the body of the rule gives each
 // part in the form that this needs: at the top level of the body, in the order in which the lists hold
 // them, a capture that is one element, or a captured repetition. The elements go on the stack where the
-// rule matches them, except one element that no repetition or captured list follows in its list (atEnd):
-// that stays in the register of its capture until the action, since the rule can still fail and nested
-// rules would each have theirs on the stack. Every way that leaves the rule after the first push cuts
+// rule matches them, except the single elements that can go there just before the action (pushes): those
+// stay in the registers of their captures until then, since the rule can still fail and nested rules
+// would each have theirs on the stack. Every way that leaves the rule after the first push cuts
 // the stack to its height before it, and the values that nothing reads then (the lists of the runtime)
 // go. It returns nil if it cannot; then r keeps the typed function that takes values. A list rule
 // (listRule) leaves the elements of its list there, and the elements of a captured list may be those
@@ -37,15 +37,15 @@ func (l *lowering) gather(r *typedRule) *gatherer {
 	at := w.end.at
 	tail := slices.Clone(w.f.Body.Stmts[at:])
 	if r.lists != nil {
-		parts := tval.Parts(r.lists)
-		for i, p := range parts {
+		atMatch, atEnd := pushes(tval.Lists(r.lists))
+		for i, p := range slices.Concat(atMatch, atEnd) {
 			act := w.end.eval.Imm.(prim.Action)
 			k := slices.Index(act.Names, p.Name)
 			if k < 0 || k+1 >= len(w.end.eval.Args) {
 				return nil
 			}
 			c, ok := w.end.eval.Args[k+1].(*code.Local)
-			if !ok || !w.part(p, c.Name, atEnd(parts, i)) {
+			if !ok || !w.part(p, c.Name, i >= len(atMatch)) {
 				return nil
 			}
 			w.end.eval.Args[k+1] = code.Null(code.THandle(prim.TValue)) // the part takes the place of the capture
@@ -72,10 +72,31 @@ func (l *lowering) gather(r *typedRule) *gatherer {
 	return w
 }
 
-// atEnd reports whether the part i is one element and every later part of its list is one as well, so that the
-// action can take them all in this order if the rule pushes them just before it.
-func atEnd(parts []tval.Part, i int) bool {
-	return !slices.ContainsFunc(parts[i:], func(p tval.Part) bool { return p.List == parts[i].List && !p.One })
+// pushes returns the parts of the lists that go on the stacks at their match and those that go there just before the
+// action, both in the order of the pushes, so that the elements of each list are contiguous and in their order.
+//
+// A list of single elements goes there whole at the end, above every other list of its type. In a list with a
+// repetition or a captured list, only the single elements after the last of these can wait, and only if no later list
+// of the type has one too, whose elements would come between.
+func pushes(lists [][]tval.Part) (atMatch, atEnd []tval.Part) {
+	var single []tval.Part
+	for i, parts := range lists {
+		k := len(parts)
+		for k > 0 && parts[k-1].One {
+			k--
+		}
+		if k == 0 {
+			single = append(single, parts...)
+			continue
+		}
+		between := func(p tval.Part) bool { return p.List == parts[0].List && !p.One }
+		if slices.ContainsFunc(slices.Concat(lists[i+1:]...), between) {
+			k = len(parts)
+		}
+		atMatch = append(atMatch, parts[:k]...)
+		atEnd = append(atEnd, parts[k:]...)
+	}
+	return atMatch, append(atEnd, single...)
 }
 
 // commit makes r the rule that w rewrote.

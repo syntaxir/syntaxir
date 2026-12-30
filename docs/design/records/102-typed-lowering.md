@@ -765,12 +765,14 @@ in `list($f)` or `concat(list($f), ...)`, in a local that is not counted:
   As far as the lowered form takes no more of any other counted storage, the rise is below one chunk if the elements
   take at most 16 bytes on their stack, and a wider element adds what it takes above 16 bytes. The test document of XML
   counts 16 bytes more; XML elements nested up to 300 levels with one attribute each never count more.
-- In the second case a single element that no repetition or captured list follows in its list waits in a local here too,
-  and goes on the stack just before the action, so the rules nested in its rule never add theirs to it. A single element
-  that one follows goes on the stack at its match, since the elements of a list lie there in their order. Nothing offsets
-  such an element: it adds its whole size on the stack. One rule can keep several of them, so there is no bound for a
-  level of nesting, and the sum grows with the nesting. Of nested list targets of Python up to 199 levels, 63 depths
-  count more, at most 2,160 bytes in 1,546,897 at 138 levels, and the others less, down to 54,384 bytes less at 188.
+- In the second case a single element waits in a local here too where it can, and goes on the stack just before the
+  action, so the rules nested in its rule never add theirs to it. The elements of a list lie on the stack in their order
+  and without others between them, so two kinds of single element go there at their match: one that a repetition or a
+  captured list follows in its list, and one that follows such a part in its list while a later list of the same type
+  has such a part too. Nothing offsets these elements: each adds its whole size on the stack. One rule can keep several
+  of them, so there is no bound for a level of nesting, and the sum grows with the nesting. Of nested list targets of
+  Python up to 199 levels, 63 depths count more, at most 2,160 bytes in 1,546,897 at 138 levels, and the others less,
+  down to 54,384 bytes less at 188.
 
 An element takes the size of its Go type: 8 bytes for a pointer to a struct, 16 for a union, 24 for a list, 16 for each
 string of a tuple. A string node takes 16, for its two offsets and its match cell. The lists of the ten measured
@@ -965,8 +967,8 @@ value (shared job, no window) and in the window that follows its train.
    As built:
    - A flat rule whose action makes a struct gathers the lists of its fields on the scratch stack of each list type: the
      elements of a repetition, a capture that `list` or `concat` adds, the elements of a captured list, and a `map` whose
-     function only projects its element. A single element goes on the stack just before the action, or at its match if a
-     repetition or a captured list follows it in its list.
+     function only projects its element. A single element goes on the stack just before the action, or at its match where
+     the order of the elements on the stack needs that ([Memory](#memory)).
    - A **list rule** returns the range of its elements: a flat rule whose value is a list that a struct field has, or an
      unnamed node around such a list without captures, if every call of it gives a part to a rule that gathers. The set
      of list rules is the greatest one that satisfies this. The caller holds `null` as the empty range, and cuts the
@@ -1057,8 +1059,8 @@ value (shared job, no window) and in the window that follows its train.
      50 bytes. Made at the push, the nodes of rules that failed later were 2% to 4% more heap on DuckDB SQL.
    - It costs `Memory` while a string node waits: 8 bytes more on the stack for each. That is at most 8 bytes for each
      field of the widest row of CSV: 24 bytes on the test file, and 400,000 on one row of 50,000 fields, whose least
-     `Memory` is 2,421,029 bytes against 6,080,845 with the setting off. Of 42 inputs of the ten grammars no other
-     counts more.
+     `Memory` is 2,421,029 bytes against 6,080,845 with the setting off. Of the 42 inputs of the ten grammars that
+     parse no other counts more.
    - It costs instructions on CSV against nodes made at the push: at most 0.14% on rows of string input, 0.3% to 0.4% on
      rows of reader input, and 0.4% to 0.6% on one row of 50,000 fields on either. The other nine grammars differ by at
      most 0.13% on inputs of 2 KiB or more, in no direction. The take of a list looks at the kind of the input once and
@@ -1121,8 +1123,8 @@ value (shared job, no window) and in the window that follows its train.
    The test of the input at each match adds two conditions, and until both hold stage 3 is not accepted and the setting
    stays off in every profile:
    - not met: the least `Memory` and the retained heap of the witnesses on reader input do not rise. The least `Memory`
-     rises by 16 bytes (0.0145%) on 1 of 42 inputs of the ten grammars, on string and on reader input alike: the test
-     document of XML. The elements of a list wait on their stack there until the action takes them
+     rises by 16 bytes (at most 0.0145%) on 1 of the 42 inputs of the ten grammars that parse, on string and on reader
+     input alike: the test document of XML. The elements of a list wait on their stack there until the action takes them
      ([Memory](#memory)). The retained heap does not rise: a string node
      pushed on a stack is made with the list, so a rule that fails after the push leaves none behind. The stack of a
      held join is the exception: it leaves the nodes of its pushes behind ([Memory](#memory)), which raises the heap of
