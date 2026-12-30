@@ -326,7 +326,7 @@ The carry holds no value but the attempt's. With mechanism A, a carried span-val
 
 ### Returned Outcomes
 
-*(Amendment proposed 2026-12-29, not yet accepted.)*
+*(Amended 2026-12-29: this section is new.)*
 
 The carry answers one question at each iteration: was the outcome at this position settled already, in the same
 state? It pays for the question with a key, which every iteration compares, and with copies: a level saves the carry
@@ -368,8 +368,9 @@ The matches, their order, the units, the expectations, the recovered errors and 
 the loop with the carry, and the contract of this mechanism does not change.
 
 **Scope.** The form is an equal form of generated Go parsers, for the Operators Rules that run through functions of
-their own, under the setting `returned-operators` (kind `backend`), off until its counts are recorded. Every other
-rule and backend keeps the loop with the carry.
+their own, under the setting `returned-operators` (kind `backend`). It is off, and its counts, which decide the
+default, are in [optimization record 253](../../optimizations/logs/253-returned-operator-outcomes.md). Every other rule
+and backend keeps the loop with the carry.
 
 **Rejected:** results in registers for the operator, its start and its end. That covers only parts without captures,
 cuts, bindings and recovered errors, which among the grammars of the repository is the calculator alone; one register
@@ -486,7 +487,7 @@ The kinds follow record 080 and the settings that exist:
 B is the contract and no setting. The loop with the carry is the only form of the Operators Rule on every
 backend.
 
-(Amendment proposed 2026-12-29, not yet accepted: B stays the contract without a setting. A generated Go parser may
+(Amended 2026-12-29: B stays the contract without a setting. A generated Go parser may
 run a rule through a second form of the same loop, in which each level leaves its settled outcome to the level that
 called it; see [Returned Outcomes](#returned-outcomes).)
 

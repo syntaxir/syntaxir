@@ -115,16 +115,21 @@ start offset, and goes through these steps, each a test of the rule's entry in t
 
 1. At the top call of the start rule of a stream, no value.
 2. A rule without a value: none.
-3. A rule with an action: the evaluation context is filled in, the action's closure runs, and its result is checked.
-   A value that is not a node is boxed with the rule's range. A node that the action made itself, found by a search of
-   the values that the action recorded as made, takes the rule's range. The node is then no longer fresh. For an
-   Operators Rule, the folded value is passed in.
-4. A splice rule: the body's value, no longer fresh.
+3. A rule with an action: the evaluation context is filled in, the action's closure runs, and its result is checked. A
+   value that is not a node is boxed with the rule's range. A node that the action made itself, found by a search of
+   the values that the action recorded as made, takes the rule's range. For an Operators Rule, the folded value is
+   passed in.
+4. A splice rule: the body's value.
 5. Otherwise the value of the scope: the tuple of the body's elements or its one element, by the expression's static
-   shape. The non-nil captures are attached as fields, after wrapping the value in a tuple when it is not fresh or is
-   itself a capture. Under source information a fresh value takes the kind named by the rule, and the value is no
-   longer fresh.
-6. A rule with a named node type converts the value to that type, in place when the value is fresh and its own.
+   shape. The non-nil captures are attached as fields: to a tuple that the body made for the scope in place, and to
+   a new tuple around any other value. Under source information a marked value takes the kind named by the rule, and
+   the end clears the mark.
+6. A rule with a named node type converts the value to that type, in place when the value was marked.
+
+A node is marked, or *fresh*, only if it can become the value of its rule or operand line, which the compiler decides
+([Own Values](../../../spec/core-ir/attributes.md#own-values)). No node of a rule with an action or of a splice rule is
+marked, so their ends have no mark to clear. (Amended 2026-12-31: the constructors first marked every node, and each end
+and each place that took a node cleared the mark. That wrote to nodes that an earlier tree of a Document holds.)
 
 Every branch except the tests of the value itself is fixed by the grammar. In the struct-building actions of JSON,
 for example, the action records the struct it makes and widens the struct's range over each field value, and the end
@@ -167,8 +172,8 @@ is the action's result, both the widening and the search are dead.
 
 | Constructor | Arguments | Builds |
 |:--|:--|:--|
-| String | kind, start and end offsets, text | A terminal of the kind, fresh |
-| Elements | tuple or list kind, or a node type over one, start and end offsets, elements | A tuple or list node with the elements, fresh |
+| String | kind, start and end offsets, text | A terminal of the kind, marked if it can be the value of its rule |
+| Elements | tuple or list kind, or a node type over one, start and end offsets, elements | A tuple or list node with the elements, marked if it can be the value of its rule |
 | Struct | kind with its layout, number of fields | An empty struct of the kind with room for its fields |
 | Field by slot | struct, slot, value | The value at the slot of the layout, where the literal writes the layout in order; elsewhere the write by name of today |
 | Box | value, start and end offsets | A box node, as today |
@@ -183,18 +188,18 @@ source information a rule's named kind is a second constant, chosen by one test 
 |:--|:--|
 | No value | Nothing; already printed so today for plain rules |
 | Start rule of a stream artifact | The test of the top call, then the end below |
-| Action whose result is a struct literal it makes | The action's function, called directly with the frame and the range as arguments. The struct takes the rule's range and is no longer fresh. No record of made values, no search, and no widening of the struct's own range, which the rule's range replaces. Widening stays for literals nested in fields |
-| Action whose result is a list or tuple it makes | The action's function, called directly. The list keeps the range that covers its elements, as the general end leaves it, since the record of made values holds only structs; it is no longer fresh |
-| Action whose result is a capture, a variable or a field read | The value, no longer fresh; a value that is not a node is boxed with the rule's range, as the general end does. The analog of [A310](../../optimizations/mechanisms/A310-direct-capture-actions.md) in the engines |
+| Action whose result is a struct literal it makes | The action's function, called directly with the frame and the range as arguments. The struct takes the rule's range. No record of made values, no search, and no widening of the struct's own range, which the rule's range replaces. Widening stays for literals nested in fields |
+| Action whose result is a list or tuple it makes | The action's function, called directly. The list keeps the range that covers its elements, as the general end leaves it, since the record of made values holds only structs |
+| Action whose result is a capture, a variable or a field read | The value as it is; a value that is not a node is boxed with the rule's range, as the general end does. The analog of [A310](../../optimizations/mechanisms/A310-direct-capture-actions.md) in the engines |
 | Action whose result is a scalar | The value boxed with the rule's range |
 | Action whose result only the run time can classify | The general handling of the result |
-| Splice | The value, no longer fresh |
+| Splice | The value as it is |
 | Scope, tuple | The Elements constructor over the body's elements, by the static shape |
 | Scope, one element | The element, read through the general end's test of a flat value, and its slow read for chunked lists and shifted values |
-| With captures | The non-nil captures attached by the scope's static names; the tests of the value (nil, fresh, itself a capture) stay |
+| With captures | The non-nil captures attached by the scope's static names; the tests of the value (nil, a tuple, marked, itself a capture) stay |
 | Named node type, body a terminal that the rule builds | The String constructor with the node type's kind, instead of a terminal converted in place |
 | Named node type, other bodies | The conversion of today |
-| Operators Rule | The general end, until record 092's Operators Rule stage lowers it. (Amendment proposed 2026-12-29, not yet accepted: see [Operator Lines](#operator-lines)) |
+| Operators Rule | The general end, until record 092's Operators Rule stage lowers it. (Amended 2026-12-29: `rule-ends` covers its lines, see [Operator Lines](#operator-lines)) |
 
 The units of an action are its function's own: its sized events, the elements that `hull` and `map` count, the items
 of a concatenation. A rule end adds none and drops none, since building a value counts nothing
@@ -229,8 +234,8 @@ call protocol call it where they call the general end today, so the order of the
 flag, the trail and the frames stays the same. A local function keeps its end in place. The finish uses finer
 operations where the facts allow, and the general ones elsewhere:
 
-- `flow.finishMade` for an action whose result is a struct literal it makes: the struct takes the rule's range and is
-  no longer fresh, with no search;
+- `flow.finishMade` for an action whose result is a struct literal it makes: the struct takes the rule's range, with
+  no search;
 - `flow.finishRead` for a result that is a capture, a variable or a field read, and `flow.box` for a scalar result;
 - the Elements constructor for a scope tuple, and the scope's static names for the attachment;
 - the String constructor for a named node type whose body is a terminal that the rule builds.
@@ -246,11 +251,11 @@ end of a rule; an Exec-stage alternative is under [Alternatives Considered](#alt
 
 ### Operator Lines
 
-*(Amendment proposed 2026-12-29, not yet accepted.)*
+*(Amended 2026-12-29: this section is new.)*
 
 An Operators Rule makes a value at each application of an operator and at each operand line with an action. The library
 makes each through a closure of the line, a context and a deferred release of the values made, so on arithmetic this
-path runs more often than the end of any other rule. The proposal extends `rule-ends` to it:
+path runs more often than the end of any other rule. `rule-ends` covers it too:
 
 - one function for each Operators Rule applies its operators. It has a case for each line, which evaluates the line's
   action in place over the operands, the captures and the range of the application;
