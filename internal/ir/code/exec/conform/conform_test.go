@@ -15,7 +15,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 )
 
-var allOps = []string{"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent", "memo.prune", "memo.floor", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice", "seen.first",
+var allOps = []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent", "memo.prune", "memo.floor", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice", "seen.first",
 	"budget.charge", "budget.used", "depth.enter", "depth.exit", "depth.current",
 	"env.lookup", "env.bind", "env.scope", "env.restore", "env.key",
 	"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "stream.settleErrors"}
@@ -80,7 +80,7 @@ func TestModelPassesItsCases(t *testing.T) {
 // docEditOps are the operations of randomized cases that edit the memo of a Document: with only
 // these, the entries that a case examines survive its edits and are found again, so that the
 // randomized cases themselves check which entries an edit keeps, moves and removes.
-var docEditOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
+var docEditOps = []string{"memo.lookup", "memo.draft", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
 
 // modelMutants are the broken models of the negative control of the harness.
 func modelMutants() map[string]mutant {
@@ -90,7 +90,7 @@ func modelMutants() map[string]mutant {
 		}},
 		"store keeps the old entry": {op: "memo.store", edit: func(m *ref.Model, a []any) []any {
 			if r := m.Call(Module().Op("memo.lookup"), a[:4]); r[1].(bool) {
-				return []any{r[0]}
+				return nil
 			}
 			return m.Call(Module().Op("memo.store"), a)
 		}},
@@ -98,10 +98,10 @@ func modelMutants() map[string]mutant {
 			fresh := m.Call(Module().Op("seen.first"), a)
 			return []any{fresh[0].(bool) || a[1].(int64) == 100}
 		}},
-		"store keeps the entry not silent": {op: "memo.store", edit: func(m *ref.Model, a []any) []any {
+		"store keeps the entry not silent": {op: "memo.draft", edit: func(m *ref.Model, a []any) []any {
 			a = append([]any(nil), a...)
-			a[6] = false
-			return m.Call(Module().Op("memo.store"), a)
+			a[3] = false
+			return m.Call(Module().Op("memo.draft"), a)
 		}},
 		"prune removes the entries at its position": {op: "memo.prune", edit: func(m *ref.Model, a []any) []any {
 			return m.Call(Module().Op("memo.prune"), []any{a[0].(int64) + 1})
@@ -129,10 +129,10 @@ func modelMutants() map[string]mutant {
 			}
 			return m.Call(Module().Op("memo.splice"), []any{start, end, delta})
 		}},
-		"store drops the recovered errors, so that splice moves the entry": {op: "memo.store", edit: func(m *ref.Model, a []any) []any {
+		"store drops the recovered errors, so that splice moves the entry": {op: "memo.draft", edit: func(m *ref.Model, a []any) []any {
 			a = slices.Clone(a)
-			a[8] = nil
-			return m.Call(Module().Op("memo.store"), a)
+			a[5] = nil
+			return m.Call(Module().Op("memo.draft"), a)
 		}},
 		"push drops the error":      {op: "rec.push", edit: func(m *ref.Model, a []any) []any { return nil }},
 		"truncate keeps everything": {op: "rec.truncate", edit: func(m *ref.Model, a []any) []any { return nil }},
@@ -290,7 +290,7 @@ func (m *memoKept) Call(o *code.Op, a []any) []any {
 		below := a[1].(int64) < m.Model.Call(Module().Op("memo.floor"), nil)[0].(int64)
 		r := m.Model.Call(o, a)
 		if m.all || m.below && below {
-			m.kept[key()] = r[0]
+			m.kept[key()] = a[4].(*ref.Draft).Entry()
 		}
 		return r
 	case "memo.lookup":

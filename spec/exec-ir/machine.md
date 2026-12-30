@@ -72,6 +72,7 @@ handle type may be callable: its values are code that [an application](../code-i
 | Handle type | Component | Stands for |
 |:--|:--|:--|
 | `Entry` | `memo` | A memo entry: the result of a rule call with its outcome and end. |
+| `Draft` | `memo` | The result of a rule call on its way into the memo, which its call fills before it is stored. |
 | `Values` | `env` | The values of a rule's variables, as a memo key. |
 | `Value` | `host` | The value of a rule's result: a node or a typed value. |
 | `Errs` | `recovered` | The errors recovered in a rule call, kept with its memo entry. |

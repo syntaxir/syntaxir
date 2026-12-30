@@ -31,8 +31,21 @@ func Cases() []Case {
 	key := func(rule, pos, level, id int64) []code.Expr {
 		return []code.Expr{code.Int(rule), code.Int(pos), code.Int(level), vals(id)}
 	}
-	store := func(b *code.Builder, name string, k []code.Expr, ok bool, end int64) code.Expr {
-		return b.Let(name, code.C("memo.store", append(slices.Clone(k), code.BoolC(ok), code.Int(end), code.BoolC(!ok), noValue, noErrs, noDocOnly)...))
+	// store stores under k the draft of a result that fill, if any, filled, a failure in a silent context, and
+	// returns the entry that a lookup finds then.
+	storeErrs := func(b *code.Builder, name string, k []code.Expr, ok bool, end int64, errs code.Expr, fill ...func(d code.Expr)) code.Expr {
+		d := b.Let(name+"Draft", code.C("memo.draft", k[1], code.BoolC(ok), code.Int(end), code.BoolC(!ok), noValue, errs))
+		for _, f := range fill {
+			f(d)
+		}
+		b.Do("memo.store", append(slices.Clone(k), d, noDocOnly)...)
+		return b.LetN([]string{name, name + "Found"}, code.C("memo.lookup", append(slices.Clone(k), noDocOnly)...))[0]
+	}
+	store := func(b *code.Builder, name string, k []code.Expr, ok bool, end int64, fill ...func(d code.Expr)) code.Expr {
+		return storeErrs(b, name, k, ok, end, noErrs, fill...)
+	}
+	examine := func(b *code.Builder, before bool, end int64) func(d code.Expr) {
+		return func(d code.Expr) { b.Do("memo.examine", d, code.BoolC(before), code.Int(end)) }
 	}
 	lookup := func(b *code.Builder, e, found string, k []code.Expr) (code.Expr, code.Expr) {
 		r := b.LetN([]string{e, found}, code.C("memo.lookup", append(slices.Clone(k), noDocOnly)...))
@@ -53,10 +66,10 @@ func Cases() []Case {
 			b.Assert(code.Not(f), "keys differing in values, rule, level or position are distinct")
 		}
 		// The store helper computes a failure in a silent context: it would narrow the entry, which
-		// stays, and the store returns it.
+		// stays.
 		e2 := store(b, "e2", k, false, 5)
 		got2, _ := lookup(b, "got2", "f2", k)
-		b.Assert(code.And(code.And(code.Eq(got2, e), code.Eq(e2, e)), code.C("memo.ok", got2)),
+		b.Assert(code.And(code.And(code.Eq(got2, e), code.Eq(e2, e)), code.And(code.C("memo.ok", got2), code.Eq(code.C("memo.end", got2), code.Int(9)))),
 			"a store in a silent context keeps the current entry computed outside one")
 		e3 := store(b, "e3", k, true, 7)
 		got3, _ := lookup(b, "got3", "f3", k)
@@ -77,8 +90,8 @@ func Cases() []Case {
 		b.Loop("fill", func(b *code.Builder) {
 			b.If(code.Bin(">=", code.L("pos"), code.Int(300)), func(b *code.Builder) { b.Break("fill") })
 			for rule := int64(0); rule < 3; rule++ {
-				b.Do("memo.store", code.Int(rule), code.L("pos"), code.Int(0), vals(0), code.BoolC(true), code.Add(code.L("pos"), code.Int(rule)),
-					code.BoolC(false), noValue, noErrs, noDocOnly)
+				b.Do("memo.store", code.Int(rule), code.L("pos"), code.Int(0), vals(0), code.C("memo.draft", code.L("pos"), code.BoolC(true),
+					code.Add(code.L("pos"), code.Int(rule)), code.BoolC(false), noValue, noErrs), noDocOnly)
 			}
 			b.Set("pos", code.Add(code.L("pos"), code.Int(7)))
 		})
@@ -128,26 +141,20 @@ func Cases() []Case {
 		// Entries of rule 1 at 0, 2, 3, 4, 5 and 6, which examined the input up to 3, 4, 5, 7, 8 and 9,
 		// the one at 6 from the unit before it.
 		for _, x := range [][3]int64{{0, 3, 0}, {2, 4, 0}, {3, 5, 0}, {4, 7, 0}, {5, 8, 0}, {6, 9, 1}} {
-			e := store(b, fmt.Sprint("s", x[0]), key(1, x[0], 0, 7), true, x[0]+1)
-			b.Do("memo.examine", e, code.BoolC(x[2] == 1), code.Int(x[1]))
+			store(b, fmt.Sprint("s", x[0]), key(1, x[0], 0, 7), true, x[0]+1, examine(b, x[2] == 1, x[1]))
 		}
 		b.Assert(code.Eq(code.C("memo.examined", code.L("s4")), code.Int(7)), "an entry keeps its examined end")
 		b.Assert(code.And(code.C("memo.before", code.L("s6")), code.Not(code.C("memo.before", code.L("s5")))),
 			"an entry keeps whether its examined input starts before it")
 		// Of rule 4, entries with recovered errors, at 0 before the edit and at 6 after it.
 		for _, x := range [][2]int64{{0, 3}, {6, 9}} {
-			e := b.Let(fmt.Sprint("er", x[0]), code.C("memo.store", append(key(4, x[0], 0, 7), code.BoolC(true), code.Int(x[0]+1),
-				code.BoolC(false), noValue, code.C(ErrsOp), noDocOnly)...))
-			b.Do("memo.examine", e, code.BoolC(false), code.Int(x[1]))
+			storeErrs(b, fmt.Sprint("er", x[0]), key(4, x[0], 0, 7), true, x[0]+1, code.C(ErrsOp), examine(b, false, x[1]))
 		}
 		unexamined := store(b, "u", key(2, 1, 0, 7), true, 2)
 		b.Assert(code.Not(code.C("memo.before", unexamined)), "an entry without a record does not start before it")
 		// Of rule 2, an entry at 5 that examined the unit before it; of rule 3, a pinned entry at 6.
-		e := store(b, "b5", key(2, 5, 0, 7), true, 6)
-		b.Do("memo.examine", e, code.BoolC(true), code.Int(8))
-		e = store(b, "p6", key(3, 6, 0, 7), true, 7)
-		b.Do("memo.examine", e, code.BoolC(false), code.Int(9))
-		b.Do("memo.pin", e)
+		store(b, "b5", key(2, 5, 0, 7), true, 6, examine(b, true, 8))
+		store(b, "p6", key(3, 6, 0, 7), true, 7, examine(b, false, 9), func(d code.Expr) { b.Do("memo.pin", d) })
 
 		// Replace [4, 5) with three units.
 		b.Do("memo.splice", code.Int(4), code.Int(5), code.Int(2))
@@ -187,7 +194,7 @@ func Cases() []Case {
 		b.Do("memo.splice", code.Int(0), code.Int(2), code.Int(-2))
 		_, f = lookup(b, "z", "zf", key(1, 2, 0, 7))
 		b.Assert(code.Not(f), "an entry does not stay at its position when it moves")
-		e, f = lookup(b, "z0", "z0f", key(1, 0, 0, 7))
+		e, f := lookup(b, "z0", "z0f", key(1, 0, 0, 7))
 		b.Assert(code.And(f, code.Eq(code.C("memo.end", e), code.Int(1))), "an entry at the end of a deletion moves to its start")
 		e, f = lookup(b, "z6", "z6f", key(1, 6, 0, 7))
 		b.Assert(code.And(f, code.Eq(code.C("memo.examined", e), code.Int(9))), "a moved entry moves again")
@@ -208,9 +215,10 @@ func Cases() []Case {
 		// not: rule 0 neither, 1 the first, 2 the second, 3 both. The first is a match and the second a
 		// failure, which tells them apart; no parse stores such a pair.
 		put := func(rule, pos int64, ok, silent bool) {
-			e := b.Let(fmt.Sprint("j", rule, "_", pos), code.C("memo.store", append(key(rule, pos, 0, 7), code.BoolC(ok), code.Int(pos),
-				code.BoolC(silent), noValue, noErrs, noDocOnly)...))
-			b.Do("memo.examine", e, code.BoolC(false), code.Int(pos))
+			d := b.Let(fmt.Sprint("j", rule, "_", pos), code.C("memo.draft", code.Int(pos), code.BoolC(ok), code.Int(pos),
+				code.BoolC(silent), noValue, noErrs))
+			b.Do("memo.examine", d, code.BoolC(false), code.Int(pos))
+			b.Do("memo.store", append(key(rule, pos, 0, 7), d, noDocOnly)...)
 		}
 		for rule := range int64(4) {
 			put(rule, 2, true, rule&1 != 0)
@@ -224,8 +232,11 @@ func Cases() []Case {
 		for rule := range int64(4) {
 			e, f := lookup(b, fmt.Sprint("j", rule), fmt.Sprint("jf", rule), key(rule, 2, 0, 7))
 			first, silent := rule == 2, rule == 3
-			b.Assert(code.And(f, code.Eq(code.C("memo.end", e), code.Int(2))), "a deletion keeps an entry of a key that two had")
+			b.Assert(f, "a deletion keeps an entry of a key that two had")
 			b.Assert(code.Eq(code.C("memo.ok", e), code.BoolC(first)), "it keeps the entry that moved, unless only that one was computed in a silent context")
+			if first {
+				b.Assert(code.Eq(code.C("memo.end", e), code.Int(2)), "the entry that it keeps has its end")
+			}
 			b.Assert(code.Eq(code.C("memo.silent", e), code.BoolC(silent)), "the entry it keeps was computed outside a silent context if one of the two was")
 		}
 		for _, x := range []struct {
@@ -523,7 +534,7 @@ func addEnvironmentCases(add func(string, ref.Config, func(*code.Builder))) {
 			return []code.Expr{code.Int(r), code.Int(5), code.Int(0), key}
 		}
 		k1 := b.Let("k1", code.C("env.key", rule(2)))
-		b.Do("memo.store", append(memo(2, k1), code.BoolC(true), code.Int(9), code.BoolC(false), noValue, noErrs, noDocOnly)...)
+		b.Do("memo.store", append(memo(2, k1), code.C("memo.draft", code.Int(5), code.BoolC(true), code.Int(9), code.BoolC(false), noValue, noErrs), noDocOnly)...)
 		r := b.LetN([]string{"e1", "f1"}, code.C("memo.lookup", append(memo(2, code.C("env.key", rule(2))), noDocOnly)...))
 		b.Assert(r[1], "keys of equal values are equal")
 		b.Do("env.bind", code.Int(0), datum(40))
@@ -538,12 +549,12 @@ func addEnvironmentCases(add func(string, ref.Config, func(*code.Builder))) {
 		b.Do("env.bind", code.Int(2), datum(1003))
 		// The variables the rule does not read leave its key as it is.
 		k2 := b.Let("k2", code.C("env.key", rule(1)))
-		b.Do("memo.store", append(memo(1, k2), code.BoolC(true), code.Int(9), code.BoolC(false), noValue, noErrs, noDocOnly)...)
+		b.Do("memo.store", append(memo(1, k2), code.C("memo.draft", code.Int(5), code.BoolC(true), code.Int(9), code.BoolC(false), noValue, noErrs), noDocOnly)...)
 		b.Do("env.bind", code.Int(2), datum(1004))
 		r = b.LetN([]string{"e5", "f5"}, code.C("memo.lookup", append(memo(1, code.C("env.key", rule(1))), noDocOnly)...))
 		b.Assert(r[1], "a binding of another variable keeps the key of a rule")
 		k0 := b.Let("k0", code.C("env.key", rule(0)))
-		b.Do("memo.store", append(memo(0, k0), code.BoolC(true), code.Int(9), code.BoolC(false), noValue, noErrs, noDocOnly)...)
+		b.Do("memo.store", append(memo(0, k0), code.C("memo.draft", code.Int(5), code.BoolC(true), code.Int(9), code.BoolC(false), noValue, noErrs), noDocOnly)...)
 		b.Do("env.bind", code.Int(1), datum(41))
 		r = b.LetN([]string{"e6", "f6"}, code.C("memo.lookup", append(memo(0, code.C("env.key", rule(0))), noDocOnly)...))
 		b.Assert(r[1], "a rule that reads no variable has one key")
@@ -640,18 +651,39 @@ func Random(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Config
 				args, exprs = append(args, false), append(exprs, noDocOnly)
 			case "memo.store":
 				keyArgs(true)
-				ok := rng.IntN(2) == 0
-				args, exprs = append(args, ok), append(exprs, code.BoolC(ok))
-				intArg(args[1].(int64) + rng.Int64N(4))
-				silent := rng.IntN(2) == 0
-				args, exprs = append(args, silent, nil), append(exprs, code.BoolC(silent), noValue)
-				// An entry with recovered errors is not moved by an edit (memo.splice). One in five has them,
-				// chosen without drawing from rng, so that the cases of the other operations stay as they were.
-				if (int64(len(entries))+args[1].(int64))%5 == 0 {
-					args, exprs = append(args, RecoveredErrors), append(exprs, code.C(ErrsOp))
-				} else {
-					args, exprs = append(args, nil), append(exprs, noErrs)
+				at := slices.Clone(exprs)
+				run := func(name string, args []any, exprs ...code.Expr) []any {
+					calls++
+					res, _ := mirrorCall(mirror, m.Op(name), args)
+					if len(res) == 0 {
+						b.Do(name, exprs...)
+					}
+					return res
 				}
+				// The draft of the entry, a failure or a match, in or outside a silent context. An entry with recovered
+				// errors is not moved by an edit (memo.splice): one in five has them, chosen without drawing from rng.
+				ok, silent := rng.IntN(2) == 0, rng.IntN(2) == 0
+				start := args[1].(int64)
+				end := start + rng.Int64N(4)
+				errs, errsExpr := any(nil), noErrs
+				if (int64(len(entries))+start)%5 == 0 {
+					errs, errsExpr = RecoveredErrors, code.C(ErrsOp)
+				}
+				d := run("memo.draft", []any{start, ok, end, silent, nil, errs})[0]
+				name := fmt.Sprintf("d%d", calls)
+				dx := b.Let(name, code.C("memo.draft", code.Int(start), code.BoolC(ok), code.Int(end), code.BoolC(silent), noValue, errsExpr))
+				// Most entries record what they examined, perhaps the empty range at the position, and some are pinned.
+				if slices.Contains(opNames, "memo.examine") && rng.IntN(5) > 0 {
+					before, end := rng.IntN(3) == 0, start+rng.Int64N(7)
+					run("memo.examine", []any{d, before, end}, dx, code.BoolC(before), code.Int(end))
+				}
+				if slices.Contains(opNames, "memo.pin") && rng.IntN(8) == 0 {
+					run("memo.pin", []any{d}, dx)
+				}
+				run("memo.store", append(slices.Clone(args), d, false), append(slices.Clone(at), dx, noDocOnly)...)
+				keys = append(keys, [4]int64{args[0].(int64), args[1].(int64), args[2].(int64), args[3].(int64)})
+				// The lookup of the entry that the store left under the key gives its handle.
+				o = m.Op("memo.lookup")
 				args, exprs = append(args, false), append(exprs, noDocOnly)
 			case "memo.ok", "memo.end", "memo.silent":
 				if len(entries) == 0 {
@@ -671,18 +703,14 @@ func Random(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Config
 				intArg(start)
 				intArg(end)
 				intArg(start - end + rng.Int64N(4))
-			case "memo.examine", "memo.examined", "memo.before", "memo.pin":
+			case "memo.draft", "memo.examine", "memo.pin":
+				continue // memo.store draws the draft that it stores
+			case "memo.examined", "memo.before":
 				if len(entries) == 0 {
 					continue
 				}
 				e := entries[rng.IntN(len(entries))]
 				args, exprs = append(args, e.ref), append(exprs, code.L(e.name))
-				if o.Name == "memo.examine" {
-					before := rng.IntN(3) == 0
-					args, exprs = append(args, before), append(exprs, code.BoolC(before))
-					// An entry that examined no input records the empty range at its position.
-					intArg(e.ref.Pos() + rng.Int64N(7))
-				}
 			case "budget.charge":
 				v := rng.Uint64N(8)
 				args, exprs = append(args, v), append(exprs, code.U64(v))
@@ -726,8 +754,6 @@ func Random(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Config
 			res, stop := mirrorCall(mirror, o, args)
 			calls++
 			switch o.Name {
-			case "memo.store":
-				keys = append(keys, [4]int64{args[0].(int64), args[1].(int64), args[2].(int64), args[3].(int64)})
 			case "memo.splice":
 				end, delta := args[1].(int64), args[2].(int64)
 				for _, k := range slices.Clone(keys) {

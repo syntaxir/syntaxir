@@ -47,7 +47,7 @@ func memoTableOf(n int) (*memoTable[*valueimpl.Node], *valueimpl.Node) {
 	node := &valueimpl.Node{}
 	t := &memoTable[*valueimpl.Node]{}
 	for i := range n {
-		t.put(t.newEntry(i, node, true, i, false, 0), memoKey{rule: 1}, 0, 0, nil)
+		storeDraft(t, draftAt(i, node, true, i, false), memoKey{rule: 1}, 0, 0)
 	}
 	return t, node
 }

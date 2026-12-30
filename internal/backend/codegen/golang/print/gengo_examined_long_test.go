@@ -52,7 +52,7 @@ var examinedMutants = []examinedMutant{
 		new:     "(!e.silent() || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(0)\n",
 		entries: []string{"value"}},
 	// The entry that a guard stores for a skipped call; the hit that it answers records its end.
-	{name: "a skipped call stores no examined end", file: "units.go", copies: 2, old: "entry.examined = uint32(p.docExamined)", new: "_ = p.docExamined",
+	{name: "a skipped call stores no examined end", file: "units.go", copies: 2, old: "draft.examine(false, p.docExamined)", new: "_ = p.docExamined",
 		entries: []string{"value", "parse", "recognize", "stream"}},
 	{name: "a skipped call stores what the enclosing call examined", file: "units.go", copies: 2, old: "p.docExamined = p.failEnd(want)", new: "p.failEnd(want)",
 		entries: []string{"value", "parse", "recognize", "stream"}},
@@ -68,7 +68,7 @@ var examinedMutants = []examinedMutant{
 	{name: "a context replay of the split door records nothing", file: "call_exec.go", fn: splitDoorBegin, copies: 1,
 		old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)", entries: []string{"value"}},
 	{name: "the split door stores a memo entry without its examined end", file: "call_exec.go", fn: splitDoorEnd, copies: 1,
-		old: "entry.examine(false, p.docExamined)", new: "entry.examine(false, start)", entries: []string{"value"}},
+		old: "draft.examine(false, p.docExamined)", new: "draft.examine(false, start)", entries: []string{"value"}},
 	{name: "the split door keeps a result in the context without its examined end", file: "call_exec.go", fn: splitDoorEnd, copies: 1,
 		old: "examined: p.examinedNow()", new: "examined: 0", entries: []string{"value"}},
 	// examinedExtras reaches the last step of a growth taken from the context; the known case that

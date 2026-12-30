@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestMemoIndexMatchesChain drives random lookups and stores of the three memo
@@ -65,11 +66,11 @@ func TestMemoIndexMatchesChain(t *testing.T) {
 					continue
 				}
 				if k.typed {
-					e := tp.tmemo.newEntry(pos, nil, true, pos, false, 0)
-					want[wk] = tp.memoPut(rule, pos, min, env, false, e).c
+					tp.memoStore(rule, min, env, false, draftAt[any](pos, nil, true, pos, false))
+					want[wk] = tp.memoGet(rule, pos, min, env, false).c
 				} else {
-					e := p.memo.newEntry(pos, nil, true, pos, false, 0)
-					want[wk] = p.memoPut(rule, pos, min, env, false, e).c
+					p.memoStore(rule, min, env, false, draftAt[*valueimpl.Node](pos, nil, true, pos, false))
+					want[wk] = p.memoGet(rule, pos, min, env, false).c
 				}
 			}
 			n, _ := p.memo.counts()
@@ -94,9 +95,9 @@ func TestMemoIndexStreamPrune(t *testing.T) {
 	p := &Parser{Stream: &streamInput{}}
 	for pos := 0; pos < 6; pos++ {
 		for i := 0; i < 40; i++ {
-			p.memo.put(p.memo.newEntry(pos, nil, true, pos, false, 0), memoKey{rule: 1, env: []any{i}}, 0, 0, nil)
+			storeDraft(&p.memo.memoTable, draftAt[*valueimpl.Node](pos, nil, true, pos, false), memoKey{rule: 1, env: []any{i}}, 0, 0)
 		}
-		p.memo.get(pos, memoKey{rule: 1, env: []any{-1}}, 0) // builds the index
+		p.memo.get(pos, &memoKey{rule: 1, env: []any{-1}}, 0) // builds the index
 	}
 	p.pruneStreamMemo(3)
 	if len(p.memo.index) != 3 {
@@ -104,7 +105,7 @@ func TestMemoIndexStreamPrune(t *testing.T) {
 	}
 	for pos := 3; pos < 6; pos++ {
 		for i := 0; i < 40; i++ {
-			if !p.memo.get(pos, memoKey{rule: 1, env: []any{i}}, 0).found() {
+			if !p.memo.get(pos, &memoKey{rule: 1, env: []any{i}}, 0).found() {
 				t.Fatalf("entry %d at position %d lost by the prune", i, pos)
 			}
 		}
@@ -120,9 +121,13 @@ func TestDocOnlyLookupComparesAssignments(t *testing.T) {
 	clone := strings.Clone(big)
 	p := &Parser{}
 	p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
-	e := p.memo.newEntry(0, nil, true, 0, false, 0)
-	p.memoPut(1, 0, 0, []any{assigned{s: big, stamp: 1}}, true, e)
-	if got := p.memoGet(1, 0, 0, []any{assigned{s: clone, stamp: 1}}, true); got != e {
+	// put stores a result of the rule under the key at 0 and returns the entry that a lookup finds.
+	put := func(p *Parser, rule int, key []any, ident bool) memoHit[*valueimpl.Node] {
+		p.memoStore(rule, 0, key, ident, draftAt[*valueimpl.Node](0, nil, true, 0, false))
+		return p.memoGet(rule, 0, 0, key, ident)
+	}
+	e := put(p, 1, []any{assigned{s: big, stamp: 1}}, true)
+	if got := p.memoGet(1, 0, 0, []any{assigned{s: clone, stamp: 1}}, true); !e.found() || got != e {
 		t.Errorf("the same assignment: entry %v, want the entry", got == e)
 	}
 	if got := p.memoGet(1, 0, 0, []any{assigned{s: big, stamp: 2}}, true); got.found() {
@@ -131,9 +136,8 @@ func TestDocOnlyLookupComparesAssignments(t *testing.T) {
 	if got := p.memoGet(1, 0, 0, []any{big}, true); got.found() {
 		t.Errorf("the initial value against an assignment: found %v, want a miss", got.found())
 	}
-	initial := p.memo.newEntry(0, nil, true, 0, false, 0)
-	p.memoPut(2, 0, 0, []any{big}, true, initial)
-	if got := p.memoGet(2, 0, 0, []any{clone}, true); got != initial {
+	initial := put(p, 2, []any{big}, true)
+	if got := p.memoGet(2, 0, 0, []any{clone}, true); !initial.found() || got != initial {
 		t.Errorf("equal initial values: entry %v, want the entry", got == initial)
 	}
 	// The lookup of any other rule finds the key, for a string of any length as for a value that is
@@ -141,15 +145,13 @@ func TestDocOnlyLookupComparesAssignments(t *testing.T) {
 	for _, key := range []any{int64(7), "x", big} {
 		q := &Parser{}
 		q.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
-		x := q.memo.newEntry(0, nil, true, 0, false, 0)
-		q.memoPut(1, 0, 0, []any{key}, false, x)
-		if got := q.memoGet(1, 0, 0, []any{key}, false); got != x {
+		x := put(q, 1, []any{key}, false)
+		if got := q.memoGet(1, 0, 0, []any{key}, false); !x.found() || got != x {
 			t.Errorf("key %T: entry %v, want the entry", key, got == x)
 		}
 	}
-	other := p.memo.newEntry(0, nil, true, 0, false, 0)
-	p.memoPut(3, 0, 0, []any{big}, false, other)
-	if got := p.memoGet(3, 0, 0, []any{clone}, false); got != other {
+	other := put(p, 3, []any{big}, false)
+	if got := p.memoGet(3, 0, 0, []any{clone}, false); !other.found() || got != other {
 		t.Errorf("a rule a fresh parse memoizes: found %v, want the entry", got == other)
 	}
 }

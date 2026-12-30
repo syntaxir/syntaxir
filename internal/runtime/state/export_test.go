@@ -41,9 +41,12 @@ func (p *Parser) MemoGet(k MemoKey) (MemoStored, bool) {
 	return stored(e), true
 }
 
-// MemoPut stores x for k as a call does (memoPut), and returns the entry that the store kept.
-func (p *Parser) MemoPut(k MemoKey, x MemoStored) MemoStored {
-	return stored(p.memoPut(k, p.Memo.newStored(k.Pos, &x.CtxResult, x.Present, x.Applied)))
+// MemoPut stores x for k as a call does (memoStore), in a parse after x.Applied edits.
+func (p *Parser) MemoPut(k MemoKey, x MemoStored) {
+	if x.Applied != p.Gen {
+		panic("a call stores a result of the current text")
+	}
+	p.memoStore(k, draftOf(k.Pos, &x.CtxResult, x.Present))
 }
 
 // Entry is an entry of the memo in its table.
