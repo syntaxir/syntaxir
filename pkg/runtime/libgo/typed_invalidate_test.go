@@ -128,9 +128,9 @@ func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
 		e.examine(false, pos+1)
 		storeDraft(&d.memo, e, memoKey{rule: int32(pos)}, 0, 4)
 	}
-	// The slots, whose bytes the tests of docSlots hold, and the first chunks of 8 cells and values.
-	const records8 = 8*24 + 8*16
-	if got, want := d.retainedBytes(), d.memo.doc.bytes()+records8; got != want {
+	// The slots, whose bytes the tests of docSlots hold, and the first chunks of cells and values.
+	const first = memoBlockLen * (24 + 16)
+	if got, want := d.retainedBytes(), d.memo.doc.bytes()+first; got != want {
 		t.Fatalf("before the edit: %d bytes retained, want %d", got, want)
 	}
 	// Deleting position 1 drops the entry there, whose examined input spans the edit, and moves the
@@ -149,7 +149,7 @@ func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
 		t.Fatalf("after the edit: %d entries with %d records, want 3 with 1", entries, records)
 	}
 	// The record of 48 bytes takes the first chunk of its kind.
-	if got, want := d.retainedBytes(), d.memo.doc.bytes()+records8+8*48; got != want {
+	if got, want := d.retainedBytes(), d.memo.doc.bytes()+first+memoBlockLen*48; got != want {
 		t.Fatalf("after the edit: %d bytes retained, want %d", got, want)
 	}
 }
