@@ -30,24 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol117 is declared because the library implements protocol version 117. Version 117 adds the
-// fields Parser.Settled and TParser.TSettled, in which a level of an Operators Rule leaves the outcome
-// that ended it to the level that called it, and UndoCaptures of Parser and TParser, which generated
-// code calls where a line of an Operators Rule changed nothing but the position and captures. It also
-// adds the field End of Rule, the function that makes the value of its rule after the body matched,
-// which Finish runs in place of the general end; and the operations that such a function calls: RuleCtx,
-// FinishMade, FinishRead, FinishBox, FinishScope and FinishConvert of Parser, and Finish, DropCreated and
-// RuleFailed of ActCtx; and FinishText of Parser, which makes the value of a rule whose
-// value is the text of its match; and those that the functions of the lines of an Operators Rule call:
-// LineCtx, OperatorNode, OperatorStart, FinishOperator and FinishLine of Parser. Generated code of
-// version 117 uses them, so it does not build against the library of an earlier version.
-// Version 117 also adds the passes of a parse with recovery enabled
+// Protocol140 is declared because the library implements protocol version 140. Version 140 adds the
+// passes of a parse with recovery enabled
 // (spec/runtime/parsing.md#strict-first-recovery): the field Parser.Strict, which generated code reads
 // at each #recover whose recovery the analysis does not prove sure, as a strict pass runs it inert; the rule flag
 // RuleRecovers, which sets Rule.Recovers, at the end of the flags of a RuleSpec; SetStrict and
 // SetTStrict, which link the rules to those of the tables of the strict program; and the method
 // ReleasePass of the storage of the typed values, which drops the values of a strict pass that
-// failed. A rule table of version 117 sets RuleRecovers where a parse runs a strict pass first, so the
+// failed. A rule table of version 140 sets RuleRecovers where a parse runs a strict pass first, so the
 // library of an earlier version would run its #recover sites recovering in every parse.
 // It also adds the checkpoints of a start rule with a #stream repetition
 // (spec/runtime/streaming.md#recovery-in-a-stream): SetStreamBody, which links a start rule of each rule
@@ -61,6 +51,17 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // RuleAdoptable, in a pass that inserts no missing token, and RuleAdoptableIns, in one that does, and
 // adds AnswersDeferred and DeferredAnswer, through which the entry of a rule that generated code
 // prints answers a deferred call without storing its result.
+// Version 117 adds the
+// fields Parser.Settled and TParser.TSettled, in which a level of an Operators Rule leaves the outcome
+// that ended it to the level that called it, and UndoCaptures of Parser and TParser, which generated
+// code calls where a line of an Operators Rule changed nothing but the position and captures. It also
+// adds the field End of Rule, the function that makes the value of its rule after the body matched,
+// which Finish runs in place of the general end; and the operations that such a function calls: RuleCtx,
+// FinishMade, FinishRead, FinishBox, FinishScope and FinishConvert of Parser, and Finish, DropCreated and
+// RuleFailed of ActCtx; and FinishText of Parser, which makes the value of a rule whose
+// value is the text of its match; and those that the functions of the lines of an Operators Rule call:
+// LineCtx, OperatorNode, OperatorStart, FinishOperator and FinishLine of Parser. Generated code of
+// version 117 uses them, so it does not build against the library of an earlier version.
 // Version 112 marks as fresh
 // only the nodes that are the value of their rule or operand line, which the generated code decides: it
 // passes the mark to NewNode, NewTerminal, NewBranch, NewErrorNode, NewMissingNode, NewTError and
@@ -225,7 +226,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol117 = 117
+const Protocol140 = 140
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
