@@ -7762,6 +7762,10 @@ export class StreamParser extends Parser {
   // starts found after it. The starts that nlStarts still holds before it depend on the chunks, as base
   // does.
   lineFloor = 0;
+  // floorLines is how many of the first starts of nlStarts windowBytes has found at or before
+  // lineFloor. The floor only moves forward and the starts are in order, so each check goes on from
+  // there.
+  floorLines = 0;
   // maxInput is the resolved input limit (resolveInput); adaptive says that the compute limit is the default of a
   // stream, which rises with the furthest position that the parse demands (demanded).
   maxInput = 0;
@@ -7852,8 +7856,9 @@ export class StreamParser extends Parser {
   // windowBytes returns the bytes of the window, by the size of the elements of the buffer, and of the
   // line starts found after lineFloor, by their number.
   windowBytes(): number {
-    let lines = this.nlStarts.length;
-    while (lines > 0 && this.nlStarts[this.nlStarts.length - lines]! <= this.lineFloor) lines--;
+    const starts = this.nlStarts;
+    while (this.floorLines < starts.length && starts[this.floorLines]! <= this.lineFloor) this.floorLines++;
+    const lines = starts.length - this.floorLines;
     return (this.windowEnd() - this.windowBase) * (this.unit === Bytes ? 1 : 4) + 8 * lines;
   }
 
@@ -8342,6 +8347,7 @@ export class StreamParser extends Parser {
     let drop = 0;
     while (drop < this.nlStarts.length && this.nlStarts[drop]! <= keep) drop++;
     this.nlStarts.splice(0, drop);
+    this.floorLines = Math.max(0, this.floorLines - drop);
     if (this.unit === Bytes) this.bs.copyWithin(0, k, have);
     else this.cps.copyWithin(0, k, have);
     this.base = keep;
