@@ -98,6 +98,13 @@ func TestTypedMoveSharing(t *testing.T) {
 	if !pair.equalSpan(0, 4) || list.Start != 1 || m.start != 1 || pair.Name != m.pub || m.pub.Start != 1 || list.Kids[0] != m {
 		t.Error("a move changed the original values")
 	}
+	// The memory count holds the tables of the copies: one node, its published form and one list.
+	held, tables := p.heldBytes(), p.move
+	p.move = TMove{}
+	if got, want := held-p.heldBytes(), 3*2*ptrBytes; got != want {
+		t.Errorf("the tables of the copies count %d bytes, want %d", got, want)
+	}
+	p.move = tables
 	// Another shift of the parse has copies of its own, shared as those of the first, and the first
 	// shift finds its copies again.
 	const other = 9
@@ -116,6 +123,17 @@ func TestTypedMoveSharing(t *testing.T) {
 	}
 	if !cp.equalSpan(5, 9) || cl.Start != 6 || cm.start != 6 || cp.Name.Start != 6 {
 		t.Error("the second shift changed the copies of the first")
+	}
+	// The memory count holds the tables of the copies at both shifts: at each, one node, its published
+	// form and one list, whichever shift the parse moved a value by last.
+	for _, last := range []int{shift, other, shift} {
+		p.tmove(pair, last)
+		held, tables := p.heldBytes(), p.move
+		p.move = TMove{}
+		if got, want := held-p.heldBytes(), 2*3*2*ptrBytes; got != want {
+			t.Errorf("the tables of the copies count %d bytes after the shift %d, want %d", got, last, want)
+		}
+		p.move = tables
 	}
 	if mover.forgets != 0 {
 		t.Error("the moves forgot their copies before the parse ended")
