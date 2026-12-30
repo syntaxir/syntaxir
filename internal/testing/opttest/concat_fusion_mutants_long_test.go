@@ -19,11 +19,8 @@ import (
 // generated Go and TypeScript parsers, must fail on it. The other counts the list that list would build
 // before its values are pushed, where a check does not see their storage.
 func TestConcatFusionMutantsFail(t *testing.T) {
-	const (
-		file = "internal/middleend/actionlower/action.go"
-		gen  = "syntaxir.dev/sxir/internal/backend/codegen/common"
-	)
-	perElement := mutanttest.Edit{File: file,
+	const gen = "syntaxir.dev/sxir/internal/backend/codegen/common"
+	perElement := mutanttest.Edit{File: "internal/middleend/actionlower/action.go",
 		Old: "l.unbuilt(b, func() { l.mapPush(b, list, call.Args[1].(*ir.Lambda)) })",
 		New: `items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "map"), list))
 			l.loop(b, items, func(b *code.Builder, i code.Expr) {
@@ -35,11 +32,11 @@ func TestConcatFusionMutantsFail(t *testing.T) {
 					l.check(b, code.C("push", code.L(CtxParam), imm(action.OpActionName, "map"), v))
 				})
 			})`}
-	before := mutanttest.Edit{File: file,
+	before := mutanttest.Edit{File: "internal/middleend/actionlower/action.go",
 		Old: "\t\t\tl.pushes(b, \"list\", vals)\n\t\t\tif l.visits {\n",
 		New: "\t\t\tif l.visits {\n\t\t\t\tb.Do(\"units.add\", code.Int(int64(len(vals))))\n\t\t\t}\n\t\t\tl.pushes(b, \"list\", vals)\n\t\t\tif false {\n"}
-	mutanttest.SkipUnlessChanged(t, file)
-	path := filepath.Join(codegentest.ModuleRoot(), filepath.FromSlash(file))
+	mutanttest.SkipUnlessChanged(t, perElement.File)
+	path := filepath.Join(codegentest.ModuleRoot(), filepath.FromSlash(perElement.File))
 	src, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

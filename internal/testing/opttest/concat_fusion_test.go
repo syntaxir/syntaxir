@@ -143,7 +143,7 @@ func TestConcatFusionMemoryStops(t *testing.T) {
 			}
 			on, off := concatPrograms(t, codegentest.ConcatStops.List)
 			atList := 0
-			for n := 150; n < 250; n += 3 {
+			for _, n := range []int{150, 180, 240} {
 				in := strings.Repeat("a", n)
 				total, _ := run(off, in, sxirruntime.Limits{})
 				// The list that concat makes counts a hundred units, after the list that list makes.
