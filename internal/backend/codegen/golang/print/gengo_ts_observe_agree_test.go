@@ -147,7 +147,8 @@ func runTSAgreeProbes(t *testing.T, node string, cases []codegentest.Case) []agr
 }
 
 // runTSAgreeProbesWith is runTSAgreeProbes with the typed library and its entry value if types is set,
-// where the values of the grammar have static types, and without the optimizations noOpt.
+// where the values of the grammar have static types and the grammar has a typed TypeScript parser
+// (codegentest.HasTypedTS), and without the optimizations noOpt.
 func runTSAgreeProbesWith(t *testing.T, node string, cases []codegentest.Case, types bool, noOpt ...string) []agreeReport {
 	t.Helper()
 	dir := t.TempDir()
@@ -163,7 +164,7 @@ func runTSAgreeProbesWith(t *testing.T, node string, cases []codegentest.Case, t
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		o := common.GenOptions{Start: "main", Recognize: true, Observability: true, Document: true, Stream: true, Types: types, NoOpt: noOpt}
+		o := common.GenOptions{Start: "main", Recognize: true, Observability: true, Document: true, Stream: true, Types: types && codegentest.HasTypedTS(g), NoOpt: noOpt}
 		code, err := codegentest.GenerateTSBundle(g, codegentest.MutantOptions(o))
 		if err != nil && strings.Contains(err.Error(), "needs a #stream repetition") {
 			o.Stream = false

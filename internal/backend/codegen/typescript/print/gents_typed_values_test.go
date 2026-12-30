@@ -1,15 +1,12 @@
 package print_test
 
 import (
-	"slices"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
-	"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
-	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
 // TestTypedValuesMatchEngine checks parseValue of TypeScript parsers generated with types against the
@@ -52,8 +49,8 @@ func typedValuesMismatches(t *testing.T, node string, cases []codegentest.Case, 
 	return got
 }
 
-// typedTSCases returns the grammars of the typed Go corpora that have a typed TypeScript parser: the
-// grammars that declare a type TypeScript reserves (print.TsReservedTypes) have none.
+// typedTSCases returns the grammars of the typed Go corpora that have a typed TypeScript parser
+// (codegentest.HasTypedTS).
 func typedTSCases(t *testing.T) []codegentest.Case {
 	t.Helper()
 	var out []codegentest.Case
@@ -62,7 +59,7 @@ func typedTSCases(t *testing.T) []codegentest.Case {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		if !slices.ContainsFunc(g.Types(), func(d ast.TypeDecl) bool { return slices.Contains(print.TsReservedTypes, d.DeclName()) }) {
+		if codegentest.HasTypedTS(g) {
 			out = append(out, c)
 		}
 	}

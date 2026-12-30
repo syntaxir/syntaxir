@@ -46,6 +46,12 @@ var (
 	TSBundleHeader = regexp.MustCompile(`(?s)\A(?://[^\n]*\n|\n|/\* eslint-disable \*/\n)*`)
 )
 
+// HasTypedTS reports whether the grammar has a typed TypeScript parser: a grammar that declares a type
+// TypeScript reserves (print.TsReservedTypes) has none.
+func HasTypedTS(g *ast.Grammar) bool {
+	return !slices.ContainsFunc(g.Types(), func(d ast.TypeDecl) bool { return slices.Contains(print.TsReservedTypes, d.DeclName()) })
+}
+
 // GenerateTSBundle generates a TypeScript parser as one module, the way these tests have always run
 // it: the three files in one scope (runtime, types, parser), without the imports between them. Test
 // hooks append code that reaches the library's internals and parsers' own names this way. The tests
@@ -471,7 +477,7 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 		}
 		opts.Start, opts.Recognize = "main", true
 		name := fmt.Sprintf("g%d.ts", i)
-		typed := opts.Types && !slices.ContainsFunc(g.Types(), func(d ast.TypeDecl) bool { return slices.Contains(print.TsReservedTypes, d.DeclName()) })
+		typed := opts.Types && HasTypedTS(g)
 		if typed {
 			// The types of a grammar share no scope with the library in the generated files,
 			// but would in a bundle (a grammar type R and the library's R): the files are
