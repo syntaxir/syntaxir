@@ -7,15 +7,16 @@
 - **Controls**: none yet; a release needs a control on every backend the mechanism acts on
 <!-- /generated:facts -->
 
-An edit should not walk and reposition every memo entry. A gap-buffer position
-index moves the nearby slot region, and lazy entry advancement defers
+An edit should not walk and reposition every memo entry. A position index in chunks
+moves the slots of the chunk that holds the edit, and lazy entry advancement defers
 unaffected-entry checks until lookup.
 
 ## Mechanism and Invariants
 
-The memo table splice updates the edited positions and gap. Entries record the edit
-generation they account for; the Exec IR composition `memoAdvance` replays later edits in order when
-looked up, invalidating examined-overlap results or shifting eligible positions.
+The memo table splice decides the entries at the edited positions at once. Every entry records the number of edits
+it accounts for; the Exec IR composition `memoAdvance` applies the later ones when a lookup finds the entry, from the last
+back to the first, since the lookup knows the entry's position after all of them. An edit whose text the entry examined
+invalidates it. An entry holds distances from its position, so an edit that moves it changes only the count.
 Positional results, recovered errors and unfinished seed dependencies retain
 conservative invalidation. Unused entries need no immediate result-tree walk.
 
