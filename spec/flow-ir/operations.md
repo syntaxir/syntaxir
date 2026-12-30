@@ -100,7 +100,7 @@ or a suffix copy, and nothing else.
 | `flow.newMatch` | start int, text value | value | `own` | Returns a match value from start to the position with the text. |
 | `flow.newNode` | start int, kids vals | value | `branch` | Returns a tuple node, or with List a list node, from start to the position with the children kids. |
 | `flow.newTerminalNode` | start int, text value | value | `own` | Returns a terminal of the Node runtime from start to the position, with the text. |
-| `flow.textValue` | start int | value | `ruleof` | Returns the value of the rule in the Node runtime that the rule's end makes from a fresh terminal of the input from start to the position: the value of a text capture, whose call evaluated the rule's value-free twin ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). It charges what `flow.text` charges. |
+| `flow.textValue` | start int | value | `ruleof` | Returns the value of the rule in the Node runtime that the rule's end makes from a fresh terminal of the input from start to the position: the value of a text capture, whose call evaluated the rule's value-free twin ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and of a text rule whose body builds no value, in its end ([Routes](lowering.md#routes)). It charges what `flow.text` charges. |
 | `flow.newBranchNode` | start int, kids vals | value | `branch` | Returns a branch of the Node runtime from start to the position: a sequence, or with List a list, of the children kids. |
 | `flow.newVals` |  | vals | `room` | Returns an empty list of values with room for the immediate. |
 | `flow.kids` | base int | vals |  | Returns the list of the values gathered above base, which it removes from the stack. |

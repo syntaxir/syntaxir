@@ -34,6 +34,7 @@ function of the table counts, records and builds:
 | Traced | Lower the traced copy of a rule that an observed parse runs: every read records how far the parse examined |
 | Outlined | The nodes that run as functions of their own ([Outlined Nodes](#outlined-nodes)) |
 | RuleEnds | Plan the end of each rule that makes a value as a function of its own (`RuleEnd`). The other functions are the same with and without it |
+| TextRules | Lower the body of each text rule of a Node table without its value, which the end of the rule makes ([Routes](#routes)). A table has it with RuleEnds, and so has its traced copy, whose rows take the ends of the table |
 | Guarded | The alternatives that keep their guard, and what the skip of each makes ([Guards](#guards)) |
 | TextRanges | Hold the text slots (`Slot.Text`) as the ranges of their matches in the typed functions of an ordinary parse (not Node, Document, Traced or Observe): a text capture that sets such a slot sets the range instead of building the value of the rule it captures. Without it, or in the other functions, the capture builds that value from the match. The calls, the results and the compute units are the same either way |
 | Commits | The commit sites, committed calls and anchors of the module, whose operations the functions emit ([Commit Points](#commit-points)) |
@@ -86,7 +87,15 @@ carries the rule's framed function as its fallback when the rule has one. A rule
 has no inlined call and no Operators Rule and its action reads only the captures of its frame. A flat function is
 refused when a reachable statement reads its entry position or its context, which a flat rule has no parameters for, or
 a variable holds a value, which a value-free flat rule does not keep; reachability is that of the dead-store analysis of
-Code IR. In a typed table, every rule whose captures can be variables, which excludes left-recursion leaders, Operators
+Code IR.
+
+A **text rule** is a rule whose value is the text of its match: the scope value of an `#atomic` body, which may stand
+below the labels of its failure, without captures, of a rule that is no left-recursion leader. Its value depends on the
+range of the match alone. With TextRules its body builds no value, in the framed function too, and it is planned as a
+value-free rule is: flat, with the framed function as its fallback, when it is plain and its body allows it. The runtime
+MUST then make the value of the rule with its end, which reads only the start and the position.
+
+In a typed table, every rule whose captures can be variables, which excludes left-recursion leaders, Operators
 Rules and rules with a recovery or an inlined call, runs flat and returns its typed value; a left-recursion leader or a
 rule that recovers is a framed function, which builds its value when the rule's value is wanted, when its frame has
 the slots of the frame that the typed runtime shares with the Node table. The lines of an Operators Rule are planned as framed functions when they have no
@@ -104,21 +113,24 @@ fails. Every function that the lowering makes MUST satisfy the [invariants](inva
 the module before any pass sees it, and a function that it rejects is an internal error of the lowering.
 
 - A **local** function lowers a flat rule. Its entry variables are the start, the result and the context. Its body is
-  the rule's body, building its value if the rule uses it, followed by the **finish**, which makes the rule's value from
-  the body's value and the captures: nil for a value-free rule; the value of the rule's action, evaluated with
-  `flow.eval` in the context of the rule (`flow.useCtx`, `flow.setWhere`), finished with `flow.ctxFinish`, or, for a
-  struct that the action makes, dropping the other values made, if the action may record one (`flow.dropCreated`); the
-  body's value for a splice; or the scope value of the body with the captures attached. A rule whose value is converted
-  to a node type converts it last (`flow.convertResult`). The captures of a local function are variables of it.
+  the rule's body, building its value if the rule uses it and is no text rule under TextRules, followed by the
+  **finish**, which makes the rule's value from the body's value and the captures: nil for a value-free rule and for
+  such a text rule; the value of the rule's action, evaluated with `flow.eval` in the context of the rule
+  (`flow.useCtx`, `flow.setWhere`), finished with `flow.ctxFinish`, or, for a struct that the action makes, dropping the
+  other values made, if the action may record one (`flow.dropCreated`); the body's value for a splice; or the scope
+  value of the body with the captures attached. A rule whose value is converted to a node type converts it last
+  (`flow.convertResult`). The captures of a local function are variables of it.
 - A **rule end** lowers the finish of a rule whose body is a framed function, for a target whose tables ask for it. Its
   entry variables are the start, the result, the context, the value of the body and the frame of the captures. It
   matches nothing and does not fail. It reads each capture that the action takes by its slot (`flow.frameVal`), and it
   makes the value that the runtime's general finish makes for the rule: a struct literal that is the action takes the
   range of the rule (`flow.finishMade`); a scalar is boxed (`flow.box`); a list or a tuple that the action makes, and
   the result of an action that records no value made, is final as it is or boxed (`flow.finishRead`); any other result
-  is finished with `flow.ctxFinish`; and the scope value is named and converted by `flow.finishScope`. The structs that
-  the action records besides its result are dropped (`flow.dropCreated`). Every rule that makes a value has a rule end
-  but an Operators Rule, whose runtime folds the value that its action takes.
+  is finished with `flow.ctxFinish`; and the scope value is named and converted by `flow.finishScope`. With TextRules
+  the end of a text rule reads no value of the body and makes the rule's value from the start (`flow.textValue`), whose
+  charge is that of the `flow.text` that the body of the rule makes without the option. The structs that the action
+  records besides its result are dropped (`flow.dropCreated`). Every rule that makes a value has a rule end but an
+  Operators Rule, whose runtime folds the value that its action takes.
 - A **framed** function lowers a node in a frame of the runtime: its captures are the slots of the current frame. It
   has no entry variables, and returns its value and true on success, and nil and false on failure. If its node cuts,
   its outermost scope reads the cut flag from the register `cut` on entry and publishes it to that register on both

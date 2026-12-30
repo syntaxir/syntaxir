@@ -155,6 +155,87 @@ func TestPlanRoutes(t *testing.T) {
 	}
 }
 
+// TestPlanTextRules checks the plan of the text rules (core.TextRule) of a Node table with the option
+// TextRules: a plain one runs flat with a framed fallback, a memoized one framed, and neither builds a
+// value; its end makes the value from the start alone. Every other rule, and without the option every
+// rule, is planned as before.
+func TestPlanTextRules(t *testing.T) {
+	const src = `rule main = (plain / label / memo "?" / memo "!" / scope / action / one)* !.
+rule plain = ("a" [a-z]*) #atomic
+rule label = (("b" [a-z]*) #atomic) @error("a b")
+rule memo = ("c" tail) #atomic
+rule tail = [a-z]*
+rule scope = "d" [a-z]*
+rule action = x:([0-9]+ #atomic) => $x
+rule one = -"e" plain
+`
+	texts := map[string]bool{"plain": true, "label": true, "memo": true}
+	ir, rules := tableIR(t, src, check.BuildValues)
+	planned := func(on bool) map[string]*plandata.FuncSpec {
+		t.Helper()
+		table := *ir
+		table.Opts.RuleEnds, table.Opts.TextRules = on, on
+		p := flowplan.Plan(&table, planRules(rules), nil)
+		lowered, err := lowerTable(flowplan.Unit(p, &table, nil), flowpass.Pipeline())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]*plandata.FuncSpec{}
+		for _, s := range lowered.Plan.Funcs {
+			r := rules[s.Key.Rule]
+			if r.Novalue {
+				continue
+			}
+			switch s.Key.Use {
+			case plandata.RuleBody:
+				out[r.Name] = s
+			case plandata.RuleEnd:
+				k, ok := lowered.Index(s.Key)
+				if !ok {
+					t.Fatalf("the end of %s is not lowered", r.Name)
+				}
+				made := 0
+				code.Walk(lowered.Module.Module().Funcs[k].Body, nil, func(e code.Expr) {
+					if c, ok := e.(*code.Call); ok && c.Callee == flow.OpTextValue {
+						made++
+					}
+				})
+				if want := texts[r.Name]; (made == 1) != want {
+					t.Errorf("the end of %s makes %d texts of its match, want one: %v", r.Name, made, want)
+				}
+			}
+		}
+		return out
+	}
+	on, off := planned(true), planned(false)
+	for name := range texts {
+		if s := off[name]; s == nil || s.Form != lowerdata.Frame || !s.Build {
+			t.Errorf("%s without the option: %+v, want a framed body that builds", name, s)
+		}
+		s := on[name]
+		want := lowerdata.Flat
+		if name == "memo" {
+			want = lowerdata.Frame
+		}
+		if s == nil || s.Form != want || s.Build {
+			t.Errorf("%s: %+v, want the form %d without a value", name, s, want)
+			continue
+		}
+		if want == lowerdata.Flat && (s.Fallback == nil || s.Fallback.Form != lowerdata.Frame || s.Fallback.Build) {
+			t.Errorf("%s: the fallback %+v, want a framed body without a value", name, s.Fallback)
+		}
+	}
+	for _, name := range []string{"main", "scope", "action", "one"} {
+		if a, b := on[name], off[name]; a == nil || b == nil || a.Form != lowerdata.Frame || a.Form != b.Form || a.Build != b.Build {
+			t.Errorf("%s: %+v with the option and %+v without, want one framed body", name, a, b)
+		}
+		// The action of the rule action reads its capture only, so its body builds no value in either plan.
+		if a := on[name]; a != nil && a.Build != (name != "action") {
+			t.Errorf("%s builds its value: %v", name, a.Build)
+		}
+	}
+}
+
 // TestPlanLive checks that a rule that is not live has no functions and keeps its layout.
 func TestPlanLive(t *testing.T) {
 	_, rules, all := plan(t, grammar, check.BuildValues, nil)

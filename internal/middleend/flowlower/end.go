@@ -39,7 +39,13 @@ func lowerEnd(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule,
 	l := newLowerer(m, sites, tb, opts, name, &flow.Attrs{Rule: r.ID, End: true, Node: true,
 		Start: "start", Result: "v", Ctx: "c", Body: "b", Captures: "f",
 		Document: opts.Document, Traced: opts.Traced})
-	l.finishRule(r)
+	if opts.TextRules && core.TextRule(r) {
+		// The body made no value. The end makes the one that the general end makes of a terminal of the
+		// match, as a text capture of the rule does (captured).
+		l.set(l.at.Result, call(flow.OpTextValue, prim.RuleOf(r.ID), use(l.at.Start)))
+	} else {
+		l.finishRule(r)
+	}
 	return l.module(nil)
 }
 

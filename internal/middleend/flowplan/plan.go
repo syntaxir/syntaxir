@@ -33,7 +33,7 @@ import (
 // table is lowered (Unit), so that every backend that lowers the table from the plan runs the same
 // functions.
 func Plan(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) bool) *plandata.Plan {
-	p := route(t.M, rules, live)
+	p := route(t.M, rules, live, t.Opts.TextRules)
 	if t.Opts.RuleEnds {
 		RuleEnds(p, t.M, rules, live)
 	}
@@ -140,8 +140,10 @@ func Unit(p *plandata.Plan, t *plandata.TableIR, refuse func(plandata.Key) bool)
 
 // route plans the routes of the table whose Core IR, after the Core passes of the table, is m, from
 // the facts of its rules: a flat function where the rule may run flat, with its framed body as the
-// fallback, and the framed body otherwise.
-func route(m *core.Module, rules []*plandata.Rule, live func(rule int) bool) *plandata.Plan {
+// fallback, and the framed body otherwise. With texts the bodies of the text rules (core.TextRule)
+// run without their value, which the ends of the rules make, so those run flat as the value-free rules
+// do (lowerdata.Options.TextRules).
+func route(m *core.Module, rules []*plandata.Rule, live func(rule int) bool, texts bool) *plandata.Plan {
 	t := &plandata.Plan{Layouts: make([][]string, len(rules))}
 	add := t.Add
 	names := funcNames(rules)
@@ -155,11 +157,12 @@ func route(m *core.Module, rules []*plandata.Rule, live func(rule int) bool) *pl
 		if _, ok := r.Body.(*ast.OperatorsRule); ok {
 			continue
 		}
+		text := texts && core.TextRule(cr)
 		var frame *plandata.FuncSpec
 		if NodeFrameOK(r, cr) {
-			frame = &plandata.FuncSpec{Key: plandata.Key{Use: plandata.RuleBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: name, Body: cr.Body, Slots: cr.Scope, Build: cr.Want}}
+			frame = &plandata.FuncSpec{Key: plandata.Key{Use: plandata.RuleBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: name, Body: cr.Body, Slots: cr.Scope, Build: cr.Want && !text}}
 		}
-		if RecEligible(r, cr) && flowlower.LocalRule(cr) {
+		if (RecEligible(r, cr) || text && flatBody(r, cr)) && flowlower.LocalRule(cr) {
 			add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.RuleBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Flat, Rule: cr, Name: name}, Fallback: frame})
 		} else if frame != nil {
 			add(frame)

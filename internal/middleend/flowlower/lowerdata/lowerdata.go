@@ -142,6 +142,10 @@ type Options struct {
 	// (plandata.RuleEnd), which the pass rule-ends chooses (flowplan.EndingRules). The lowering of
 	// every other function is the same with and without it.
 	RuleEnds bool
+	// TextRules lowers the bodies of the text rules of a Node table (core.TextRule) without their
+	// value, which the ends of the rules make from their range (flow.textValue): the pass rule-ends sets
+	// it with RuleEnds, and also for the traced copy of a table, whose rows have the ends of the table.
+	TextRules bool
 	// Guarded holds the alternatives of the choices of the module that keep their guard (core.Alt.Guard),
 	// which the pass dispatch chooses (flowplan.Dispatching): the lowering skips such an alternative when
 	// the next character cannot begin it, making what its Guard says. Every other alternative is tried.

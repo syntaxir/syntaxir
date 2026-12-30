@@ -250,8 +250,13 @@ func lowerLocal(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rul
 			s.texts[i] = true
 		}
 	}
-	body := l.node(r.Body, s, r.Want, l.at.Fail)
-	if !l.dead {
+	text := opts.TextRules && core.TextRule(r)
+	body := l.node(r.Body, s, r.Want && !text, l.at.Fail)
+	switch {
+	case l.dead:
+	case text:
+		l.set(l.at.Result, null()) // the end of the rule makes the value (lowerEnd)
+	default:
 		l.finish(r, s, body)
 	}
 	return l.module(nil)
