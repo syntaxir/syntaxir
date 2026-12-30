@@ -24,9 +24,11 @@ const returnedForm = "p.Settled = longestLedOf"
 // returnedEdgeCases are the grammars of the edges of the returned outcomes that staticCases lack: an
 // inner level that ends before an operator which each of the levels around refuses, applies or fails to
 // apply; a prefix application as the start of the loop at each level; operators with captures, calls of
-// the rule and variables in the operator that an outer level applies; a cut in that operator; and a
-// failed right operand below several levels that admit its operator.
+// the rule and variables in the operator that an outer level applies; a cut in that operator; a failed
+// right operand below several levels that admit its operator; and an operator whose application alone
+// reaches the threshold of a threshold rule.
 func returnedEdgeCases() []codegentest.Case {
+	as := func(n int) string { return strings.Repeat("a", n) }
 	return []codegentest.Case{
 		{Name: "outcomes passed through levels", Src: `rule main = e $$
 rule ws = [ ]*
@@ -86,6 +88,16 @@ rule expr Expr = #operators {
 rule num Num = [0-9]
 rule name = ([a-z]+) #atomic
 `, Inputs: []string{"1", "1+2", "1+a2", "1*a2", "1*a2+b3", "1+a2*b3^c4", "1^a2^b3*c4", "1^a2*b3*c4*d5*e6", "1*a2[3+4]*b5", "1^a", "1^a+2", "1*a2^b", "1*a", "1+a2*b", "(1*a2)^b3[4]", "1^2", ""}},
+		// A threshold rule (Threshold Entries in spec/runtime/parsing.md) whose operand ends one unit before the
+		// threshold and whose operator ends at it with no operand after: only the application of the operator,
+		// which the outcome of the inner level brings back, makes the evaluation long.
+		{Name: "threshold reached by a returned operator", Src: `rule main = (w "x" / w "y" / w "+z" / w "*z" / w "z") $$
+rule w = #operators {
+    operand [ab]+
+    level { infix left "+" }
+    level { infix left "*" }
+}`, Inputs: []string{as(14) + "+z", as(15) + "+z", as(15) + "*z", as(15) + "z", as(16) + "z", as(13) + "*a+z", as(7) + "+" + as(7) + "+z",
+			as(7) + "*" + as(7) + "+z", as(15) + "+az", as(15) + "+?"}},
 	}
 }
 
