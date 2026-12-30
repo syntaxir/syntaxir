@@ -120,9 +120,9 @@ mark with `action.elemsAbove` and make the tuple or list value of them with `hul
 elements of each argument with `pushItems`; when every argument is a call of `list`
 or such a call of `concat`, the elements of the arguments are pushed as `list` pushes them, without making the lists
 of the arguments; a call of `map` among them pushes its elements as `map` pushes them, below. A target that counts
-compute units counts the elements of such a list too: `units.since`, on a mark taken before the first element of the
-`map` or the inner `concat`, counts them after the last, so an evaluation that fails among them counts none, as
-where the list is made. A struct literal evaluates its field values in the order written. The lowering makes
+compute units counts the elements of such a list too, after it has pushed them all: `units.add` counts those of a
+`list`, and `units.since` those of a `map` or an inner `concat` from a mark taken before the first. An evaluation
+that fails among them counts none, as where the list is made. A struct literal evaluates its field values in the order written. The lowering makes
 an empty struct with `action.struct` and, for each field in that order, sets the field with
 `action.setField` and widens the range of the struct with `cover`; `made` then records
 the struct. The typed table of a Go parser has a constructor for each struct type: its step `go-struct-call` makes
