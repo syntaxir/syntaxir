@@ -89,6 +89,8 @@ func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 0)
 	rules[0].Body = e1
+	rules[0].End = e9
+	rules[1].End = e9
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 }
@@ -266,6 +268,13 @@ fail:
 	return nil, false
 }
 
+func e9(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.FinishScope(r, v)
+	return v
+}
+
 func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
@@ -275,7 +284,7 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[1], rt.EmptyFrame, v, start)
+		v = e9(p, rules[1], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}

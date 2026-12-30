@@ -438,6 +438,8 @@ var rulesStrs = [...][]string{
 
 var rulesExtras = [...]ruleExtra{}
 
+var scope21 = []string{"n"}
+
 var sxirGrammarRunKeys = []struct {
 	site       int
 	vars, bind []int
@@ -445,14 +447,21 @@ var sxirGrammarRunKeys = []struct {
 	{1, []int{0}, nil},
 }
 
-var scope20 = []string{"n"}
+var scope23 = []string{"n"}
 
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 1)
 	rules[0].Body = e1
+	rules[0].End = e20
 	rules[1].Body = e5
+	rules[1].End = e22
+	rules[2].End = e20
+	rules[3].End = e20
 	rules[4].Body = e14
+	rules[4].End = e20
+	rules[5].End = e20
+	rules[6].End = e20
 	sxirGrammar.Starts = []string{"doc"}
 	sxirGrammar.DefaultStart = "doc"
 	sxirGrammar.SetVars([]string{"k"}, []any{""})
@@ -864,6 +873,21 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	return v9, true
 }
 
+func e20(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.FinishScope(r, v)
+	return v
+}
+
+func e22(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.AttachCaptures(v, scope21, f, start, p.Pos, true)
+	v = p.FinishScope(r, v)
+	return v
+}
+
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
@@ -873,7 +897,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
+		v = e20(p, rules[2], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -890,7 +914,7 @@ func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[3], rt.EmptyFrame, v, start)
+		v = e20(p, rules[3], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -907,7 +931,7 @@ func r5(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[5], rt.EmptyFrame, v, start)
+		v = e20(p, rules[5], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -924,7 +948,7 @@ func r6(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[6], rt.EmptyFrame, v, start)
+		v = e20(p, rules[6], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -1108,7 +1132,7 @@ func i1(p *rt.TParser) (any, bool) {
 	x2 = append(x2, v26)
 	v27 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, true)
 	v = v27
-	v = p.AttachCaptures(v, scope20, []any{k5}, start, p.Pos, true)
+	v = p.AttachCaptures(v, scope23, []any{k5}, start, p.Pos, true)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}

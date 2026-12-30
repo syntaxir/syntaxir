@@ -31,7 +31,7 @@ const PassRuleEnds = "rule-ends"
 const CounterRuleEnds = "rule-ends"
 
 func init() {
-	pass.Register(pass.Flag{Name: PassRuleEnds, Kind: pass.KindFlowPass, Default: 0,
+	pass.Register(pass.Flag{Name: PassRuleEnds, Kind: pass.KindFlowPass, Default: 1,
 		Doc:       "each rule of a generated Go parser or recognizer that makes a node makes it in a function of its own",
 		Tradeoff:  "Faster parses that build trees, against one more function for each rule that makes a value",
 		Mechanism: "G670", Record: 247, Backends: pass.GeneratedGo,

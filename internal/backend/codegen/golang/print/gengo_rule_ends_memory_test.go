@@ -274,6 +274,8 @@ func testRuleEndsMemory(t *testing.T, src string, examples []string, items, drop
 		opts := common.GenOptions{Package: pkg, Start: "main", Document: true}
 		if k != off {
 			opts = ruleEndOptions(opts)
+		} else {
+			opts = withoutRuleEnds(opts)
 		}
 		code, err := codegentest.GenerateCode(t, g, opts)
 		if err != nil {

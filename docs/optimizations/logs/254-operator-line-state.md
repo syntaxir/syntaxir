@@ -1,10 +1,10 @@
 # 254. Operator Line State
 
-- **Status**: Experiment
+- **Status**: Adopted
 - **Date**: 2026-12-29
 - **Mechanisms**: [G710](../mechanisms/G710-operator-line-state.md)
 - **Flags**: `operator-line-state`
-- **Decides**: `operator-line-state` experiment
+- **Decides**: `operator-line-state` adopted
 
 ## Problem and Mechanism
 
@@ -25,8 +25,8 @@ judged for each line alone.
 
 ## Reproduction
 
-Baseline: the default, and `-opt returned-operators`. Candidates: `-opt operator-line-state`, and
-`-opt returned-operators,operator-line-state`, at the same revision. The workload is the calculator on
+Baseline: `-no-opt rule-ends,returned-operators,operator-line-state`. Candidates: the same without
+`operator-line-state` in the list, and without both settings of the operators, at the same revision. The workload is the calculator on
 `ArithInput(20000)`: generated `Parse`, typed `ParseValue` and `Recognize`.
 
 ## Results
@@ -56,6 +56,38 @@ The lines of the Operators Rules of the bundled grammars that lack each kind of 
 | python | 23 | 23 | 23 | 23 | 6 |
 | duckdb | 78 | 78 | 78 | 78 | 27 |
 | typescript | 62 | 30 | 62 | 62 | 27 |
+
+The decision counts every benchmark grammar. Instructions retired per parse as above, the median of three readings, with `-lib import`. "Added" is the change where
+the other two of `rule-ends`, `returned-operators` and `operator-line-state` are already on. `Program` is the size of a
+linked program with the parser, its recognizer, its typed table and the limits, for the setting alone. The median spread
+of the three readings is 0.1% and that of nine in ten rows at most 0.4%.
+
+| Grammar | `Parse` | added | `ParseValue` | added | `Recognize` | added | Program |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| Calculator | -10.8% | -17.3% | -12.9% | -16.7% | -21.3% | -29.0% | -0.5% |
+| Calculator, left recursion | -0.5% | +0.1% | +0.2% | -1.0% | -0.1% | +1.0% | 0.0% |
+| Minilang | -5.3% | -5.4% | -6.5% | -6.0% | -8.5% | -9.4% | 0.0% |
+| JSON | 0.0% | -0.1% | +0.3% | 0.0% | +0.4% | 0.0% | 0.0% |
+| JSON, Japanese text | -0.1% | 0.0% | +0.1% | 0.0% | -0.1% | 0.0% | 0.0% |
+| CSV | +0.1% | +0.2% | -0.1% | -0.1% | -0.2% | +0.3% | 0.0% |
+| XML | -0.2% | -0.1% | -0.1% | -0.2% | -0.1% | 0.0% | 0.0% |
+| YAML | +0.2% | -0.1% | +0.1% | -0.1% | +0.1% | 0.0% | 0.0% |
+| CEL | -3.1% | -3.7% | -4.1% | -4.5% | -7.0% | -9.3% | -0.4% |
+| CUE | -0.7% | -0.7% | -1.1% | -1.0% | -1.2% | -1.2% | 0.0% |
+| Go | -0.5% | -0.5% | -0.7% | -0.8% | -0.6% | -0.5% | -0.2% |
+| Python | -1.2% | -1.2% | -1.7% | -1.7% | -1.2% | -1.5% | -0.2% |
+| TypeScript | -2.5% | -2.8% | -3.4% | -3.4% | -2.6% | -2.7% | -0.2% |
+| DuckDB | -2.8% | -2.8% | -3.5% | -3.4% | -5.3% | -5.6% | -0.3% |
+
+The calculator with left recursion has no Operators Rule and spreads up to 3.9%: its parser is the same
+text with and without this setting. JSON, CSV, XML and YAML have no Operators Rule either.
+
+## Decision and Limits
+
+On in every profile. It removes 0.5% to 29% of the instructions of each operation on every grammar whose expressions are
+an Operators Rule, and is within the spread on the others. Every program is the same size or smaller. Record 247 has the
+three settings together in the `memory` and `size` profiles, where the picture is the same. No time separates this
+setting from the other two.
 
 ## Limitations
 

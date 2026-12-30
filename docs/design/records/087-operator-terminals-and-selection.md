@@ -368,8 +368,8 @@ The matches, their order, the units, the expectations, the recovered errors and 
 the loop with the carry, and the contract of this mechanism does not change.
 
 **Scope.** The form is an equal form of generated Go parsers, for the Operators Rules that run through functions of
-their own, under the setting `returned-operators` (kind `backend`). It is off, and its counts, which decide the
-default, are in [optimization record 253](../../optimizations/logs/253-returned-operator-outcomes.md). Every other rule
+their own, under the setting `returned-operators` (kind `backend`). It is on in every profile, by the
+counts in [optimization record 253](../../optimizations/logs/253-returned-operator-outcomes.md). Every other rule
 and backend keeps the loop with the carry.
 
 **Rejected:** results in registers for the operator, its start and its end. That covers only parts without captures,

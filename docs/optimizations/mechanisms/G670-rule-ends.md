@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `rule-ends` | setting (flow pass) | off | speed off, memory off, size off | opt-in | Go Node, Go recognizer, typed Go | [247](../logs/247-rule-ends.md) |
+| `rule-ends` | setting (flow pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [247](../logs/247-rule-ends.md) |
 <!-- /generated:facts -->
 
 A rule whose body matched makes its value: from an action, a splice, a tuple or its one element, with its captures and
@@ -58,7 +58,8 @@ which no node rule makes a value is unchanged, library included.
 
 ## Controls and Measurements
 
-The setting `rule-ends` is off in every profile. Record 247 counts instructions; no time is measured.
+The setting `rule-ends` is on in every profile. Record 247 counts instructions on every benchmark grammar, and has times
+of this setting with `returned-operators` and `operator-line-state`, not of it alone.
 
 ## Evidence and Implementation
 

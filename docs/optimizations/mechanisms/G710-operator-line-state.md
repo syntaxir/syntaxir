@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `operator-line-state` | setting (backend) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer, typed Go | [254](../logs/254-operator-line-state.md) |
+| `operator-line-state` | setting (backend) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [254](../logs/254-operator-line-state.md) |
 <!-- /generated:facts -->
 
 A line of an Operators Rule can change more than the position: it can set the cut flag, bind variables, recover errors
@@ -39,8 +39,9 @@ trivia lacks a kind of state.
 
 ## Controls and Measurements
 
-With `operator-line-state` off, the functions treat every line as one that can change all state. Record 254
-counts instructions; no time is measured.
+The setting `operator-line-state` is on in every profile. With it off, the functions treat every line as one that can
+change all state. Record 254 counts instructions on every benchmark grammar; no time separates it from `rule-ends` and
+`returned-operators`.
 
 ## Evidence and Implementation
 

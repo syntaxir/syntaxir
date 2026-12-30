@@ -125,7 +125,7 @@ func TestStaticOperatorsUnits(t *testing.T) {
 	for _, v := range []struct {
 		name string
 		opts common.GenOptions
-	}{{"static", common.GenOptions{}}, {"table", tableOperators}} {
+	}{{"static", common.GenOptions{}}, {"static, a shared carry", withoutNodeSettings}, {"table", tableOperators}} {
 		t.Run(v.name, func(t *testing.T) {
 			t.Parallel()
 			for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, v.opts, nil) {
@@ -147,7 +147,7 @@ func TestStaticOperatorsInsertion(t *testing.T) {
 	goBin := "go"
 	cases := staticInsertionCases(t)
 	codegentest.EachMode(t, func(t *testing.T) {
-		for _, o := range []common.GenOptions{{}, tableOperators} {
+		for _, o := range []common.GenOptions{{}, withoutNodeSettings, tableOperators} {
 			for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, cases, o, 8, nil) {
 				t.Error(m)
 			}
@@ -167,9 +167,9 @@ func TestStaticOperatorsRecognizeOnly(t *testing.T) {
 	goBin := "go"
 	cases := staticInsertionCases(t)
 	codegentest.EachMode(t, func(t *testing.T) {
-		for _, o := range []common.GenOptions{{}, tableOperators} {
+		for _, o := range []common.GenOptions{{}, withoutNodeSettings, tableOperators} {
 			for _, m := range codegentest.GeneratedRecognizersMismatches(t, goBin, cases, o, 8, nil) {
-				t.Errorf("%v: %s", o.NoOpt, m)
+				t.Errorf("%v %v: %s", o.Opt, o.NoOpt, m)
 			}
 		}
 	})
@@ -351,7 +351,9 @@ const formSource = `{
 // printed per rule and through the table interpreter (operatorFormsAgree).
 func TestStaticOperatorsAgree(t *testing.T) {
 	t.Parallel()
-	operatorFormsAgree(t, common.GenOptions{}, tableOperators, func(name, first, second string) {
+	// Without the settings of nodeSettings, so that the smallest Memory limits are equal too.
+	table := common.GenOptions{Opt: withoutNodeSettings.Opt, NoOpt: tableOperators.NoOpt}
+	operatorFormsAgree(t, withoutNodeSettings, table, func(name, first, second string) {
 		if !strings.Contains(first, "func operatorsParseOf") || strings.Contains(second, "func operatorsParseOf") {
 			t.Fatalf("%s: the first parser must print the Operators Rules per rule, and the second not", name)
 		}

@@ -1,10 +1,10 @@
 # 247. Rule Ends
 
-- **Status**: Implemented, off by default
+- **Status**: Adopted
 - **Date**: 2026-12-28
 - **Mechanisms**: [G670](../mechanisms/G670-rule-ends.md)
 - **Flags**: `rule-ends`
-- **Decides**: `rule-ends` opt-in
+- **Decides**: `rule-ends` adopted
 - **Design**: [Per-Rule Printed Node Constructors](../../design/records/101-per-rule-printed-node-constructors.md)
 
 ## Problem and Mechanism
@@ -75,6 +75,59 @@ In Python, 161 of the 425 ends were copies of another but for the table that the
 instructions of `Parse`, `ParseValue` and `Recognize` on the calculator, JSON and Python do not differ between the two
 forms beyond the spread of the readings.
 
+The decision counts every benchmark grammar. Instructions retired per parse as above, the median of three readings, with `-lib import`. "Added" is the change where
+the other two of `rule-ends`, `returned-operators` and `operator-line-state` are already on. `Program` is the size of a
+linked program with the parser, its recognizer, its typed table and the limits, for the setting alone. The median spread
+of the three readings is 0.1% and that of nine in ten rows at most 0.4%.
+
+| Grammar | `Parse` | added | `ParseValue` | added | `Recognize` | added | Program |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| Calculator | -18.2% | -22.2% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| Calculator, left recursion | -8.1% | -6.2% | 0.0% | -0.6% | +0.5% | +1.0% | 0.0% |
+| Minilang | -8.1% | -8.6% | +0.1% | +0.2% | 0.0% | 0.0% | +0.8% |
+| JSON | -17.1% | -17.3% | +0.4% | +0.1% | +0.2% | -0.1% | -0.4% |
+| JSON, Japanese text | -7.1% | -7.0% | 0.0% | +0.1% | +0.1% | 0.0% | 0.0% |
+| CSV | -16.9% | -17.1% | 0.0% | -0.2% | -0.2% | 0.0% | 0.0% |
+| XML | -17.0% | -16.9% | -0.3% | -0.2% | -5.8% | -5.8% | -0.8% |
+| YAML | -3.8% | -3.6% | +0.1% | 0.0% | 0.0% | 0.0% | -0.3% |
+| CEL | -9.0% | -9.7% | +0.2% | -0.2% | 0.0% | 0.0% | +0.4% |
+| CUE | -4.8% | -4.8% | 0.0% | 0.0% | +0.1% | -0.1% | -0.5% |
+| Go | -3.2% | -3.2% | 0.0% | 0.0% | -2.7% | -2.8% | -2.3% |
+| Python | -2.9% | -2.9% | 0.0% | 0.0% | -2.5% | -2.6% | -2.7% |
+| TypeScript | -4.5% | -4.5% | -0.1% | 0.0% | -3.5% | -3.5% | -3.8% |
+| DuckDB | -2.5% | -2.5% | 0.0% | 0.0% | 0.0% | 0.0% | -0.1% |
+
+The calculator with left recursion has no Operators Rule and spreads up to 3.9%: its `Recognize` with all three settings
+on is 160.5 million instructions against 161.5 with them off in eleven further readings. `ParseValue` of these parsers
+runs no end, and `Recognize` runs one only where the parse reads a value.
+
+All three settings together, against none of them, in each profile:
+
+| Grammar | speed `Parse` | `ParseValue` | `Recognize` | memory `Parse` | `ParseValue` | `Recognize` | size `Parse` | `ParseValue` | `Recognize` |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| Calculator | -36.3% | -21.1% | -35.5% | -36.3% | -18.8% | -35.5% | -35.4% | -20.6% | -33.9% |
+| Calculator, left recursion | -8.1% | -0.7% | +1.2% | -8.3% | -0.9% | +0.8% | -7.6% | +1.3% | -0.3% |
+| Minilang | -14.3% | -7.4% | -11.4% | -14.3% | -7.4% | -11.4% | -14.1% | -7.4% | -11.2% |
+| JSON | -17.2% | +0.1% | +0.1% | -17.2% | +0.1% | 0.0% | -16.6% | +0.2% | -0.1% |
+| JSON, Japanese text | -7.1% | +0.1% | 0.0% | -7.1% | +0.1% | 0.0% | -6.9% | -0.1% | +0.1% |
+| CSV | -17.0% | -0.1% | 0.0% | -17.2% | 0.0% | 0.0% | -15.9% | +0.1% | +0.1% |
+| XML | -17.1% | -0.3% | -5.8% | -16.7% | 0.0% | -5.8% | -16.2% | 0.0% | -5.4% |
+| YAML | -3.7% | 0.0% | +0.1% | -3.7% | +0.1% | +0.1% | -3.9% | -0.1% | -0.1% |
+| CEL | -14.1% | -6.5% | -13.0% | -13.9% | -6.5% | -13.0% | -13.2% | -6.1% | -11.9% |
+| CUE | -5.7% | -1.4% | -1.7% | -5.9% | -1.3% | -2.0% | -5.8% | -1.4% | -2.0% |
+| Go | -3.5% | -0.9% | -3.3% | -3.6% | -1.0% | -3.3% | -3.7% | -0.8% | -3.2% |
+| Python | -4.3% | -2.0% | -4.0% | -4.1% | -1.9% | -4.0% | -4.3% | -1.9% | -4.0% |
+| TypeScript | -7.3% | -4.0% | -6.4% | -7.4% | -3.9% | -6.4% | -7.2% | -3.5% | -6.4% |
+| DuckDB | -5.7% | -3.8% | -6.1% | -5.6% | -3.8% | -6.2% | -5.6% | -3.7% | -6.1% |
+
+In the speed profile `Parse` executes 12.0% fewer instructions, `ParseValue` 3.6% and `Recognize` 6.7%, as geometric
+means. The generated source with its limits shrinks by 0.2% to 8.9% but for CSV, which grows by 0.6%. `Memory` counts
+the same or less on every grammar, 10.3% less on DuckDB.
+
+With the setting off, a parser still pays the test in `Parser.Finish` that finds no end: 2.0 to 2.5 instructions at each
+call where a parse makes enough calls to measure it, 0.02% of `Parse` over the corpus. Avoiding it would take a second `Finish`
+or an indirect call for every rule.
+
 ## Correctness and Tradeoffs
 
 The end evaluates the function of the action that the closure of the rule table evaluated, with the same units. It
@@ -84,4 +137,10 @@ that has one.
 
 ## Decision and Limits
 
-The setting stays off until counts and timed runs decide its value in each profile.
+On in every profile. The setting removes 2.5% to 18.2% of the instructions of `Parse` on every grammar, no operation of any
+grammar executes more beyond the spread, and the programs of the larger grammars are smaller, so the `memory` and `size`
+profiles have no reason to leave it off. With it off, a parser has the general end of the library, which the parity tests
+and the isolation of a miscompilation use.
+
+The times are of the three settings together. In the accepted run of 2026-12-30 the calculator's `Parse` takes 1.53 times
+the time of `go/parser` and minilang's 0.82 times. No time separates the settings.

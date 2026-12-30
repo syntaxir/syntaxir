@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
-	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
@@ -17,8 +16,8 @@ var lineStateOpts = []struct {
 	name string
 	opts common.GenOptions
 }{
-	{"carry", common.GenOptions{Opt: map[string]int{gobackend.OperatorLineState: 1}}},
-	{"returned", common.GenOptions{Opt: map[string]int{gobackend.OperatorLineState: 1, gobackend.ReturnedOperators: 1}}},
+	{"carry", common.GenOptions{Opt: nodeSettingValues(0, 1, 0)}},
+	{"returned", common.GenOptions{Opt: nodeSettingValues(1, 1, 0)}},
 }
 
 // lineStateCases are returnedCases and the edges of lines that change each kind of state, in operators
@@ -84,7 +83,7 @@ func TestOperatorLineStateAgree(t *testing.T) {
 		t.Run(v.name, func(t *testing.T) {
 			t.Parallel()
 			differ := 0
-			operatorFormsAgree(t, v.opts, common.GenOptions{}, func(name, first, second string) {
+			operatorFormsAgree(t, v.opts, withoutNodeSettings, func(name, first, second string) {
 				if first != second {
 					differ++
 				}

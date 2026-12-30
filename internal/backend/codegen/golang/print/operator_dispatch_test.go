@@ -22,6 +22,7 @@ var operatorDispatchVariants = []struct {
 }{
 	{"on", common.GenOptions{}},
 	{"off", common.GenOptions{NoOpt: []string{corepass.PassOperatorDispatch}}},
+	{"shared carry on", withoutNodeSettings},
 	{"library loop on", common.GenOptions{NoOpt: []string{gobackend.StaticOperators}}},
 	{"library loop off", common.GenOptions{NoOpt: []string{gobackend.StaticOperators, corepass.PassOperatorDispatch}}},
 }

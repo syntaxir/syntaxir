@@ -97,68 +97,11 @@ func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 0)
 	rules[0].Body = e4
-	rules[0].Action = func(c *rt.ActCtx) (any, any) {
-		ts1, tf1 := c.P.ActionText(c.Cap(0))
-		if tf1 != nil {
-			return nil, tf1
-		}
-		ts2, tf2 := c.P.ActionText(c.Cap(1))
-		if tf2 != nil {
-			return nil, tf2
-		}
-		tv3, tf3 := c.P.ActionBinary(rt.OpAdd, any(ts1), any(ts2))
-		if tf3 != nil {
-			return nil, tf3
-		}
-		return tv3, nil
-	}
+	rules[0].End = e15
+	rules[1].End = e16
 	rules[2].Body = e10
-	rules[2].Action = func(c *rt.ActCtx) (any, any) {
-		tm1 := len(c.P.KidStack)
-		tf2 := c.P.ActionPush(c, "list", c.Cap(0))
-		if tf2 != nil {
-			return nil, tf2
-		}
-		c.P.UnitsSized(1)
-		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
-		if tf3 != nil {
-			return nil, tf3
-		}
-		tk4 := c.P.Kids(tm1)
-		tn5 := c.P.ActionHullLogical(c, false, tk4)
-		tm6 := len(c.P.KidStack)
-		ti7, tf7 := c.P.ActionItems("filter", any(tn5))
-		if tf7 != nil {
-			return nil, tf7
-		}
-		tj8 := 0
-		for ; tj8 < len(ti7); tj8++ {
-			c.P.Units++
-			tbs10, tbe10 := c.P.ActionEnter(c, ti7, tj8)
-			tp11 := c.P.ActionItemAt(ti7, tj8, false)
-			ts12, tf12 := c.P.ActionText(rt.UnboxValue(tp11))
-			if tf12 != nil {
-				return nil, tf12
-			}
-			tv13, tf13 := c.P.ActionBinary(rt.OpNe, any(ts12), any("0"))
-			if tf13 != nil {
-				return nil, tf13
-			}
-			tv14 := tv13
-			tb15, tf15 := c.P.ActionFilterKeep(tv14)
-			if tf15 != nil {
-				return nil, tf15
-			}
-			if tb15 {
-				c.P.KidStack = append(c.P.KidStack, ti7[tj8])
-			}
-			c.ActionSetSpan(tbs10, tbe10)
-		}
-		tk16 := c.P.Kids(tm6)
-		tn17 := c.P.ActionHullLogical(c, false, tk16)
-		return any(tn17), nil
-	}
+	rules[2].End = e17
+	rules[3].End = e16
 	sxirGrammar.Starts = []string{"tag", "nums"}
 	sxirGrammar.DefaultStart = "tag"
 }
@@ -393,6 +336,42 @@ fail:
 	return nil, false
 }
 
+func e15(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v, x1, x2 *rt.StoredNode
+	var c *rt.ActCtx
+	x1 = f.Vals[0]
+	x2 = f.Vals[1]
+	c = p.RuleCtx(start, p.Pos)
+	{
+		var tr any
+		{
+			ts1, tf1 := c.P.ActionText(rt.UnboxNode(x1))
+			if tf1 != nil {
+				c.RuleFailed(r, tf1)
+			}
+			ts2, tf2 := c.P.ActionText(rt.UnboxNode(x2))
+			if tf2 != nil {
+				c.RuleFailed(r, tf2)
+			}
+			tv3, tf3 := c.P.ActionBinary(rt.OpAdd, any(ts1), any(ts2))
+			if tf3 != nil {
+				c.RuleFailed(r, tf3)
+			}
+			tr = tv3
+		}
+		v = p.FinishRead(tr, p.At(start), p.At(p.Pos))
+	}
+	_ = c
+	return v
+}
+
+func e16(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.FinishScope(r, v)
+	return v
+}
+
 func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
@@ -402,12 +381,72 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[1], rt.EmptyFrame, v, start)
+		v = e16(p, rules[1], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
 	p.Env = prevEnv
 	return v, ok
+}
+
+func e17(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v, x1, x2 *rt.StoredNode
+	var c *rt.ActCtx
+	x1 = f.Vals[0]
+	x2 = f.Vals[1]
+	c = p.RuleCtx(start, p.Pos)
+	{
+		var tr any
+		{
+			tm1 := len(c.P.KidStack)
+			tf2 := c.P.ActionPush(c, "list", rt.UnboxNode(x1))
+			if tf2 != nil {
+				c.RuleFailed(r, tf2)
+			}
+			c.P.UnitsSized(1)
+			c.P.UnitsOfItems(rt.UnboxNode(x2), 2)
+			tf3 := c.P.ActionPushItems(c, "concat", rt.UnboxNode(x2))
+			if tf3 != nil {
+				c.RuleFailed(r, tf3)
+			}
+			tk4 := c.P.Kids(tm1)
+			tn5 := c.P.ActionHullLogical(c, false, tk4)
+			tm6 := len(c.P.KidStack)
+			ti7, tf7 := c.P.ActionItems("filter", any(tn5))
+			if tf7 != nil {
+				c.RuleFailed(r, tf7)
+			}
+			tj8 := 0
+			for ; tj8 < len(ti7); tj8++ {
+				c.P.Units++
+				tbs10, tbe10 := c.P.ActionEnter(c, ti7, tj8)
+				tp11 := c.P.ActionItemAt(ti7, tj8, false)
+				ts12, tf12 := c.P.ActionText(rt.UnboxValue(tp11))
+				if tf12 != nil {
+					c.RuleFailed(r, tf12)
+				}
+				tv13, tf13 := c.P.ActionBinary(rt.OpNe, any(ts12), any("0"))
+				if tf13 != nil {
+					c.RuleFailed(r, tf13)
+				}
+				tv14 := tv13
+				tb15, tf15 := c.P.ActionFilterKeep(tv14)
+				if tf15 != nil {
+					c.RuleFailed(r, tf15)
+				}
+				if tb15 {
+					c.P.KidStack = append(c.P.KidStack, ti7[tj8])
+				}
+				c.ActionSetSpan(tbs10, tbe10)
+			}
+			tk16 := c.P.Kids(tm6)
+			tn17 := c.P.ActionHullLogical(c, false, tk16)
+			tr = any(tn17)
+		}
+		v = p.FinishRead(tr, p.At(start), p.At(p.Pos))
+	}
+	_ = c
+	return v
 }
 
 func r3(p *rt.Parser) (*rt.StoredNode, bool) {
@@ -419,7 +458,7 @@ func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[3], rt.EmptyFrame, v, start)
+		v = e16(p, rules[3], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}

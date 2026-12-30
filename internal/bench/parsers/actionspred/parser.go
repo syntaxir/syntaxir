@@ -258,19 +258,19 @@ var rulesStrs = [...][]string{
 var rulesExtras = [...]ruleExtra{}
 
 var structKind10 = rt.StructKind("Doc", "Lines")
-var structKind11 = rt.StructKind("Line", "N")
+var structKind12 = rt.StructKind("Line", "N")
 
 var sxirStructs = [][]string{
 	{"Doc", "Lines", "l"},
 	{"Line", "N", "i"},
 }
 
-var sh14 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: true}
-var sh15 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh17 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh18 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
 
 var recRulesSpec = [...]ruleSpec{
-	{"main", &sh14, rt.RuleNovalue, 0, 0, 0},
-	{"line", &sh15, rt.RuleNovalue, 0, 1, 0},
+	{"main", &sh17, rt.RuleNovalue, 0, 0, 0},
+	{"line", &sh18, rt.RuleNovalue, 0, 1, 0},
 	{"word", &sh9, 0, 0, 0, 0},
 }
 
@@ -285,39 +285,19 @@ func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 0)
 	rules[0].Body = e1
-	rules[0].Action = func(c *rt.ActCtx) (any, any) {
-		tv1, tf1 := c.P.ActionMember(c, rt.MemberValue, c.Cap(0), "Value", "Value")
-		if tf1 != nil {
-			return nil, tf1
-		}
-		tn2 := c.ActionStruct(structKind10, 1)
-		tfirst3 := true
-		c.ActionSetField(tn2, "Lines", tv1)
-		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
-		c.P.ActionMade(c, tn2, tfirst3)
-		return any(tn2), nil
-	}
+	rules[0].End = e11
 	rules[1].Body = e4
-	rules[1].Action = func(c *rt.ActCtx) (any, any) {
-		tv1, tf1 := c.P.ActionLength(c.Cap(0))
-		if tf1 != nil {
-			return nil, tf1
-		}
-		tn2 := c.ActionStruct(structKind11, 1)
-		tfirst3 := true
-		c.ActionSetField(tn2, "N", tv1)
-		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
-		c.P.ActionMade(c, tn2, tfirst3)
-		return any(tn2), nil
-	}
+	rules[1].End = e13
+	rules[2].End = e14
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 0)
-	recRules[0].Body = e12
-	recRules[1].Body = e13
+	recRules[0].Body = e15
+	recRules[1].Body = e16
+	recRules[2].End = e14
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -566,6 +546,58 @@ fail:
 	return nil, false
 }
 
+func e11(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v, x1 *rt.StoredNode
+	var c *rt.ActCtx
+	x1 = f.Vals[0]
+	c = p.RuleCtx(start, p.Pos)
+	{
+		var tr *rt.StoredNode
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberValue, rt.UnboxNode(x1), "Value", "Value")
+			if tf1 != nil {
+				c.RuleFailed(r, tf1)
+			}
+			tn2 := c.ActionStruct(structKind10, 1)
+			c.ActionSetField(tn2, "Lines", tv1)
+			tr = tn2
+		}
+		v = p.FinishMade(tr, p.At(start), p.At(p.Pos))
+	}
+	c.DropCreated()
+	_ = c
+	return v
+}
+
+func e13(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v, x1 *rt.StoredNode
+	var c *rt.ActCtx
+	x1 = f.Vals[0]
+	c = p.RuleCtx(start, p.Pos)
+	{
+		var tr *rt.StoredNode
+		{
+			tv1, tf1 := c.P.ActionLength(rt.UnboxNode(x1))
+			if tf1 != nil {
+				c.RuleFailed(r, tf1)
+			}
+			tn2 := c.ActionStruct(structKind12, 1)
+			c.ActionSetField(tn2, "N", tv1)
+			tr = tn2
+		}
+		v = p.FinishMade(tr, p.At(start), p.At(p.Pos))
+	}
+	_ = c
+	return v
+}
+
+func e14(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.FinishScope(r, v)
+	return v
+}
+
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
@@ -575,7 +607,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
+		v = e14(p, rules[2], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -583,7 +615,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x2 int
 	var ok bool
@@ -613,7 +645,7 @@ fail:
 	return nil, false
 }
 
-func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x2, x3, x5 int
 	var x4, ok bool
 	var x6 rt.Mark
@@ -764,7 +796,7 @@ func q2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(recRules[2], rt.EmptyFrame, v, start)
+		v = e14(p, recRules[2], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}

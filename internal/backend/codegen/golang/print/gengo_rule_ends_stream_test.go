@@ -60,7 +60,7 @@ func TestRuleEndsStreamMemory(t *testing.T) {
 	windows := append(slices.Clone(codegentest.StreamWindowCases),
 		codegentest.StreamWindowCase{Name: "rule ends", Src: ruleEndsStream(t), Line: "mab nab qhab zhab uhab bhab ", Lines: 512, Per: 6})
 	on := streamWindowCounts(t, windows, ruleEndOptions(common.GenOptions{}), nil)
-	off := streamWindowCounts(t, windows, common.GenOptions{}, nil)
+	off := streamWindowCounts(t, windows, withoutNodeSettings, nil)
 	for _, bad := range streamWindowProblems(on) {
 		t.Errorf("with rule ends: %s", bad)
 	}

@@ -250,10 +250,10 @@ var lit14 = []rune("^")
 var lit17 = []rune("(")
 var lit18 = []rune(")")
 var lit20 = []rune(".")
-var sh22 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh23 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
-var sh24 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh25 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh21 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh22 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
+var sh23 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh24 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
 
 type ruleSpec struct {
 	Name  string
@@ -273,20 +273,20 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh22, 0, 0, 1, 0},
-	{"expr", &sh23, rt.RuleLeader | rt.RuleRec, 0, 0, 0},
-	{"add", &sh24, rt.RuleRec, 0, 2, 0},
-	{"term", &sh23, rt.RuleLeader | rt.RuleRec, 0, 0, 0},
-	{"mul", &sh24, rt.RuleRec, 0, 2, 0},
-	{"unary", &sh23, rt.RuleMemo | rt.RuleRec, 1, 0, 0},
-	{"neg", &sh25, rt.RuleRec, 0, 3, 0},
-	{"power", &sh23, rt.RuleRec, 0, 0, 0},
-	{"pow", &sh24, rt.RuleRec, 0, 2, 0},
-	{"primary", &sh22, rt.RuleMemo | rt.RuleRec, 2, 4, 0},
-	{"group", &sh24, rt.RuleRec, 0, 1, 0},
-	{"number", &sh23, 0, 0, 0, 0},
-	{"ws", &sh23, 0, 0, 0, 0},
-	{"ws", &sh23, rt.RuleNovalue, 0, 0, 0},
+	{"main", &sh21, 0, 0, 1, 0},
+	{"expr", &sh22, rt.RuleLeader | rt.RuleRec, 0, 0, 0},
+	{"add", &sh23, rt.RuleRec, 0, 2, 0},
+	{"term", &sh22, rt.RuleLeader | rt.RuleRec, 0, 0, 0},
+	{"mul", &sh23, rt.RuleRec, 0, 2, 0},
+	{"unary", &sh22, rt.RuleMemo | rt.RuleRec, 1, 0, 0},
+	{"neg", &sh24, rt.RuleRec, 0, 3, 0},
+	{"power", &sh22, rt.RuleRec, 0, 0, 0},
+	{"pow", &sh23, rt.RuleRec, 0, 2, 0},
+	{"primary", &sh21, rt.RuleMemo | rt.RuleRec, 2, 4, 0},
+	{"group", &sh23, rt.RuleRec, 0, 1, 0},
+	{"number", &sh22, 0, 0, 0, 0},
+	{"ws", &sh22, 0, 0, 0, 0},
+	{"ws", &sh22, rt.RuleNovalue, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -305,8 +305,8 @@ var rulesExtras = [...]ruleExtra{
 	{11, "", "Number", "", 0},
 }
 
-var structKind26 = rt.StructKind("Binary", "Left", "Op", "Right")
-var structKind27 = rt.StructKind("Unary", "Op", "X")
+var structKind27 = rt.StructKind("Binary", "Left", "Op", "Right")
+var structKind29 = rt.StructKind("Unary", "Op", "X")
 
 var sxirStructs = [][]string{
 	{"Binary", "Left", "-", "Op", "-", "Right", "-"},
@@ -317,24 +317,24 @@ var sxirNodeTypeNames = [][2]string{
 	{"Number", "Number"},
 }
 
-var sh33 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: true}
-var sh34 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false, Own: true}
-var sh35 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh37 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh38 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh39 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
 
 var recRulesSpec = [...]ruleSpec{
-	{"main", &sh33, rt.RuleNovalue, 0, 0, 0},
-	{"expr", &sh23, rt.RuleLeader | rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"add", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"term", &sh23, rt.RuleLeader | rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"mul", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"unary", &sh23, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 1, 0, 0},
-	{"neg", &sh35, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"power", &sh23, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"pow", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"primary", &sh33, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 2, 0, 0},
-	{"group", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"number", &sh23, rt.RuleNovalue, 0, 0, 0},
-	{"ws", &sh23, rt.RuleNovalue, 0, 0, 0},
+	{"main", &sh37, rt.RuleNovalue, 0, 0, 0},
+	{"expr", &sh22, rt.RuleLeader | rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"add", &sh38, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"term", &sh22, rt.RuleLeader | rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"mul", &sh38, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"unary", &sh22, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 1, 0, 0},
+	{"neg", &sh39, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"power", &sh22, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"pow", &sh38, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"primary", &sh37, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 2, 0, 0},
+	{"group", &sh38, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"number", &sh22, rt.RuleNovalue, 0, 0, 0},
+	{"ws", &sh22, rt.RuleNovalue, 0, 0, 0},
 }
 
 var recRulesStrs = [...][]string{
@@ -352,81 +352,27 @@ func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 2)
 	rules[0].Body = e1
-	rules[0].Action = func(c *rt.ActCtx) (any, any) {
-		return c.Cap(0), nil
-	}
+	rules[0].End = e25
 	rules[1].Body = e2
+	rules[1].End = e26
 	rules[2].Body = e5
-	rules[2].Action = func(c *rt.ActCtx) (any, any) {
-		tf1 := c.Cap(0)
-		tf2 := c.Cap(1)
-		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct(structKind26, 3)
-		tfirst5 := true
-		c.ActionSetField(tn4, "Left", tf1)
-		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
-		c.ActionSetField(tn4, "Op", tf2)
-		tfirst5 = c.P.ActionCover(tn4, tf2, tfirst5)
-		c.ActionSetField(tn4, "Right", tf3)
-		tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
-		c.P.ActionMade(c, tn4, tfirst5)
-		return any(tn4), nil
-	}
+	rules[2].End = e28
 	rules[3].Body = e6
+	rules[3].End = e26
 	rules[4].Body = e10
-	rules[4].Action = func(c *rt.ActCtx) (any, any) {
-		tf1 := c.Cap(0)
-		tf2 := c.Cap(1)
-		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct(structKind26, 3)
-		tfirst5 := true
-		c.ActionSetField(tn4, "Left", tf1)
-		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
-		c.ActionSetField(tn4, "Op", tf2)
-		tfirst5 = c.P.ActionCover(tn4, tf2, tfirst5)
-		c.ActionSetField(tn4, "Right", tf3)
-		tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
-		c.P.ActionMade(c, tn4, tfirst5)
-		return any(tn4), nil
-	}
+	rules[4].End = e28
 	rules[5].Body = e11
+	rules[5].End = e26
 	rules[6].Body = e12
-	rules[6].Action = func(c *rt.ActCtx) (any, any) {
-		tf1 := c.Cap(0)
-		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct(structKind27, 2)
-		tfirst4 := true
-		c.ActionSetField(tn3, "Op", tf1)
-		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
-		c.ActionSetField(tn3, "X", tf2)
-		tfirst4 = c.P.ActionCover(tn3, tf2, tfirst4)
-		c.P.ActionMade(c, tn3, tfirst4)
-		return any(tn3), nil
-	}
+	rules[6].End = e30
+	rules[7].End = e26
 	rules[8].Body = e15
-	rules[8].Action = func(c *rt.ActCtx) (any, any) {
-		tf1 := c.Cap(0)
-		tf2 := c.Cap(1)
-		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct(structKind26, 3)
-		tfirst5 := true
-		c.ActionSetField(tn4, "Left", tf1)
-		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
-		c.ActionSetField(tn4, "Op", tf2)
-		tfirst5 = c.P.ActionCover(tn4, tf2, tfirst5)
-		c.ActionSetField(tn4, "Right", tf3)
-		tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
-		c.P.ActionMade(c, tn4, tfirst5)
-		return any(tn4), nil
-	}
+	rules[8].End = e28
 	rules[9].Body = e16
-	rules[9].Action = func(c *rt.ActCtx) (any, any) {
-		return c.Cap(0), nil
-	}
+	rules[9].End = e25
 	rules[10].Body = e19
-	rules[10].Action = func(c *rt.ActCtx) (any, any) {
-		return c.Cap(0), nil
-	}
+	rules[10].End = e25
+	rules[11].End = e31
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
@@ -436,19 +382,19 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 2)
-	recRules[0].Body = e28
-	recRules[1].Body = e29
-	recRules[3].Body = e30
-	recRules[5].Body = e31
-	recRules[9].Body = e32
+	recRules[0].Body = e32
+	recRules[1].Body = e33
+	recRules[3].Body = e34
+	recRules[5].Body = e35
+	recRules[9].Body = e36
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = u0
-	trules[1].Body = e36
-	trules[3].Body = e37
+	trules[1].Body = e40
+	trules[3].Body = e41
 }
 
 func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -933,87 +879,74 @@ fail:
 	return nil, false
 }
 
-func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, size, x2, x3, x7, x8 int
-	var ch rune
-	var ok bool
-	var x4 rt.Mark
-	var v9 *rt.StoredNode
-	x1 = p.Pos
-	x2 = p.Pos
-	x3 = 0
-	for {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+func e25(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v, x1 *rt.StoredNode
+	var c *rt.ActCtx
+	x1 = f.Vals[0]
+	c = p.RuleCtx(start, p.Pos)
+	{
+		var tr any
+		{
+			tr = rt.UnboxNode(x1)
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			ch, size, ok = rune(p.Src[p.Pos]), 1, true
-		} else {
-			ch, size, ok = p.PeekOrdinary()
-		}
-		if !ok || !(ch >= 48 && ch <= 57) {
-			p.Expect(p.Pos, 14)
-			break
-		}
-		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x3++
-		if x3 == 16 {
-			x3 = p.ScanReach(1, x2, x3)
-		}
+		v = p.FinishRead(tr, p.At(start), p.At(p.Pos))
 	}
-	if 15 < x3 {
-		p.ScanEnd(1, x2, x3)
-	}
-	if x3 < 1 {
-		goto fail
-	}
-	x4 = p.Mark()
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
-		p.Pos++
-		p.Units += 1
-	} else if p.UntrackedInPlace {
-		p.Expect(p.Pos, 15)
-		goto L5
-	} else if _, ok = p.MatchLiteralLogical(lit20, ".", 15, false); !ok {
-		goto L5
-	}
-	x7 = p.Pos
-	x8 = 0
-	for {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	_ = c
+	return v
+}
+
+func e26(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.FinishScope(r, v)
+	return v
+}
+
+func e28(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v, x1, x2, x3 *rt.StoredNode
+	var c *rt.ActCtx
+	x1 = f.Vals[0]
+	x2 = f.Vals[1]
+	x3 = f.Vals[2]
+	c = p.RuleCtx(start, p.Pos)
+	{
+		var tr *rt.StoredNode
+		{
+			tf1 := rt.UnboxNode(x1)
+			tf2 := rt.UnboxNode(x2)
+			tf3 := rt.UnboxNode(x3)
+			tn4 := c.ActionStruct(structKind27, 3)
+			c.ActionSetField(tn4, "Left", tf1)
+			c.ActionSetField(tn4, "Op", tf2)
+			c.ActionSetField(tn4, "Right", tf3)
+			tr = tn4
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			ch, size, ok = rune(p.Src[p.Pos]), 1, true
-		} else {
-			ch, size, ok = p.PeekOrdinary()
-		}
-		if !ok || !(ch >= 48 && ch <= 57) {
-			p.Expect(p.Pos, 14)
-			break
-		}
-		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x8++
-		if x8 == 16 {
-			x8 = p.ScanReach(3, x7, x8)
-		}
+		v = p.FinishMade(tr, p.At(start), p.At(p.Pos))
 	}
-	if 15 < x8 {
-		p.ScanEnd(3, x7, x8)
+	_ = c
+	return v
+}
+
+func e30(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v, x1, x2 *rt.StoredNode
+	var c *rt.ActCtx
+	x1 = f.Vals[0]
+	x2 = f.Vals[1]
+	c = p.RuleCtx(start, p.Pos)
+	{
+		var tr *rt.StoredNode
+		{
+			tf1 := rt.UnboxNode(x1)
+			tf2 := rt.UnboxNode(x2)
+			tn3 := c.ActionStruct(structKind29, 2)
+			c.ActionSetField(tn3, "Op", tf1)
+			c.ActionSetField(tn3, "X", tf2)
+			tr = tn3
+		}
+		v = p.FinishMade(tr, p.At(start), p.At(p.Pos))
 	}
-	if x8 < 1 {
-		goto L5
-	}
-	goto L6
-L5:
-	p.Reset(x4)
-L6:
-	v9 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
-	return v9, true
-fail:
-	return nil, false
+	_ = c
+	return v
 }
 
 func r7(p *rt.Parser) (*rt.StoredNode, bool) {
@@ -1030,7 +963,7 @@ func r7(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[7], rt.EmptyFrame, v, start)
+		v = e26(p, rules[7], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -1038,21 +971,95 @@ func r7(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
+func e31(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = p.FinishText(r, p.At(start), p.At(p.Pos), p.Text(start, p.Pos))
+	return v
+}
+
 func r11(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
-	p.Cut = false
-	v, ok := e21(p, 0)
-	p.Cut = prevCut
-	p.DropTrail(trail)
-	if ok {
-		v = p.Finish(rules[11], rt.EmptyFrame, v, start)
-	} else {
-		p.Pos = start
+	var start, size, x1, x2, x3, x6, x7 int
+	var v *rt.StoredNode
+	var ch rune
+	var ok bool
+	start = p.Pos
+	x1 = p.Pos
+	x2 = 0
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
+		if !ok || !(ch >= 48 && ch <= 57) {
+			p.Expect(p.Pos, 14)
+			break
+		}
+		p.Pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		x2++
+		if x2 == 16 {
+			x2 = p.ScanReach(1, x1, x2)
+		}
 	}
-	p.Env = prevEnv
-	return v, ok
+	if 15 < x2 {
+		p.ScanEnd(1, x1, x2)
+	}
+	if x2 < 1 {
+		goto fail
+	}
+	x3 = p.Pos
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
+		p.Pos++
+		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 15)
+		goto L4
+	} else if _, ok = p.MatchLiteralLogical(lit20, ".", 15, false); !ok {
+		goto L4
+	}
+	x6 = p.Pos
+	x7 = 0
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
+		if !ok || !(ch >= 48 && ch <= 57) {
+			p.Expect(p.Pos, 14)
+			break
+		}
+		p.Pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		x7++
+		if x7 == 16 {
+			x7 = p.ScanReach(3, x6, x7)
+		}
+	}
+	if 15 < x7 {
+		p.ScanEnd(3, x6, x7)
+	}
+	if x7 < 1 {
+		goto L4
+	}
+	goto L5
+L4:
+	p.Pos = x3
+L5:
+	v = nil
+	v = e31(p, rules[11], rt.EmptyFrame, nil, start)
+	return v, true
+fail:
+	p.Pos = start
+	return nil, false
 }
 
 func r13(p *rt.Parser) (*rt.StoredNode, bool) {
@@ -1090,7 +1097,7 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, true
 }
 
-func e28(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e32(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	if _, ok = p.Call(recRules[1], 0); !ok {
@@ -1109,7 +1116,7 @@ fail:
 	return nil, false
 }
 
-func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -1132,7 +1139,7 @@ fail:
 	return nil, false
 }
 
-func e30(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e34(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -1155,7 +1162,7 @@ fail:
 	return nil, false
 }
 
-func e31(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e35(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok, x11 bool
 	var x7, x8, x10 int
@@ -1240,7 +1247,7 @@ fail:
 	return nil, false
 }
 
-func e32(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var x1 rt.Mark
 	if _, ok = q12(p); !ok {
@@ -1714,7 +1721,7 @@ func q12(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, true
 }
 
-func e36(p *rt.TParser, _ int) (any, bool) {
+func e40(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var v2, v5, v7 any
 	var ok bool
@@ -1740,7 +1747,7 @@ fail:
 	return nil, false
 }
 
-func e37(p *rt.TParser, _ int) (any, bool) {
+func e41(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var v2, v5, v7 any
 	var ok bool

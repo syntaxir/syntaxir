@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/golang"
 	"syntaxir.dev/sxir/internal/ir/code/exec/compose"
 	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
@@ -20,7 +21,7 @@ func init() { enginetest.UseEngine() }
 
 func TestMain(m *testing.M) { enginetest.Main(m) }
 
-var lineState = common.GenOptions{Opt: map[string]int{golang.OperatorLineState: 1, golang.ReturnedOperators: 1}}
+var lineState = common.GenOptions{Opt: map[string]int{golang.OperatorLineState: 1, golang.ReturnedOperators: 1, flowplan.PassRuleEnds: 0}}
 
 var lineStates = []struct {
 	name  string

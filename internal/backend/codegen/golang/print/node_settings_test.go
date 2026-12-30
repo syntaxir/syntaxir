@@ -18,9 +18,19 @@ import (
 // change, and rules and lines make their values in functions of their own, which read the match that the
 // others hold.
 func nodeSettings(opts common.GenOptions) common.GenOptions {
-	opts.Opt = map[string]int{gobackend.ReturnedOperators: 1, gobackend.OperatorLineState: 1, flowplan.PassRuleEnds: 1}
+	opts.Opt = nodeSettingValues(1, 1, 1)
 	return opts
 }
+
+// nodeSettingValues are the values of the settings of nodeSettings, each stated, so that a test of one of
+// them does not change with the defaults of the others.
+func nodeSettingValues(returned, lineState, ruleEnds int) map[string]int {
+	return map[string]int{gobackend.ReturnedOperators: returned, gobackend.OperatorLineState: lineState, flowplan.PassRuleEnds: ruleEnds}
+}
+
+// withoutNodeSettings generates the parser with every setting of nodeSettings off: the levels of an
+// Operators Rule share a carry, its lines keep all state, and the library ends the rules.
+var withoutNodeSettings = common.GenOptions{Opt: nodeSettingValues(0, 0, 0)}
 
 // exampleCases are the grammars of examples whose expressions are Operators Rules, calculator and Minilang,
 // on inputs of the benchmarks of a small size and on inputs with errors.
@@ -88,7 +98,7 @@ func TestNodeSettingsAgree(t *testing.T) {
 	cases = append(cases, insertions[len(insertions)-3:]...)
 	cases = append(cases, codegentest.Case{Name: "line ends", Src: codegentest.LineEnds, Inputs: codegentest.LineEndsInputs},
 		codegentest.Case{Name: "rule ends", Src: codegentest.RuleEnds, Inputs: codegentest.RuleEndsInputs}, exampleCases(t)[0])
-	eachForm(t, cases, [2]common.GenOptions{nodeSettings(common.GenOptions{}), {}}, func(c codegentest.Case, k int, parser string) {
+	eachForm(t, cases, [2]common.GenOptions{nodeSettings(common.GenOptions{}), withoutNodeSettings}, func(c codegentest.Case, k int, parser string) {
 		if ends := strings.Contains(parser, "].End = "); ends != (k == 0) {
 			t.Fatalf("%s: the parser of form %d has rule ends: %v", c.Name, k, ends)
 		}

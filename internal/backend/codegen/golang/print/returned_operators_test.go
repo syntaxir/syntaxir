@@ -1,21 +1,21 @@
 package print_test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
-	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 )
 
 // returnedOperators generates the parser with the levels of its Operators Rules returning the outcomes
-// that end them, where the rule allows it: the setting returned-operators on.
-var returnedOperators = common.GenOptions{Opt: map[string]int{gobackend.ReturnedOperators: 1}}
+// that end them, where the rule allows it: of nodeSettings, the setting returned-operators alone.
+var returnedOperators = common.GenOptions{Opt: nodeSettingValues(1, 0, 0)}
 
 // returnedForm is what a parser prints for an Operators Rule whose levels return their outcomes: the
 // match that an iteration settles goes to the level around it.
@@ -98,7 +98,8 @@ func returnedCases() []codegentest.Case { return append(staticCases(), returnedE
 func TestReturnedOperatorsUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	lowered := common.GenOptions{Opt: map[string]int{gobackend.ReturnedOperators: 1, typedlower.TypedLowering: 1}}
+	lowered := common.GenOptions{Opt: maps.Clone(returnedOperators.Opt)}
+	lowered.Opt[typedlower.TypedLowering] = 1
 	for _, v := range []struct {
 		name string
 		opts common.GenOptions
@@ -140,7 +141,7 @@ func TestReturnedOperatorsInsertion(t *testing.T) {
 func TestReturnedOperatorsAgree(t *testing.T) {
 	t.Parallel()
 	returned := 0
-	operatorFormsAgree(t, returnedOperators, common.GenOptions{}, func(name, first, second string) {
+	operatorFormsAgree(t, returnedOperators, withoutNodeSettings, func(name, first, second string) {
 		if strings.Contains(second, "p.Settled") {
 			t.Fatalf("%s: a parser without the setting returns outcomes", name)
 		}

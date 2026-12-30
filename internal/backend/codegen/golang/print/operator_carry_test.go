@@ -11,17 +11,17 @@ import (
 
 // TestOperatorCarryUnits compares the generated Go parsers, Node and typed, with the engine on the
 // carry cases (codegentest.CarryCases), whose units the engine's tests pin: results, expectations and
-// compute units, with the Operators Rules printed per rule (go-static-operators) and through the
-// library's table interpreter. Without the carry (a copy of the library that never takes it, and the
-// parser's own functions mutated alike), they count the repeated units of each case more and are
-// otherwise equal. In the long tier, each mutant of the wiring of the carry must differ from the
+// compute units, with the Operators Rules printed per rule (go-static-operators), whose levels share the
+// carry with returned-operators off, and through the library's table interpreter. Without the carry (a
+// copy of the library that never takes it, and the parser's own functions mutated alike), they count the
+// repeated units of each case more and are otherwise equal. In the long tier, each mutant of the wiring of the carry must differ from the
 // engine: in the library, which the table interpreter runs, and in the functions printed per rule.
 func TestOperatorCarryUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	goBin := "go"
 	cases := codegentest.CarryCorpus()
-	static, table := common.GenOptions{}, common.GenOptions{NoOpt: []string{gobackend.StaticOperators}}
+	static, table := withoutNodeSettings, common.GenOptions{NoOpt: []string{gobackend.StaticOperators}}
 	for _, o := range []common.GenOptions{static, table} {
 		for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, o, nil) {
 			t.Error(m)

@@ -5,6 +5,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang"
+	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -19,7 +20,7 @@ import (
 // not run beside another test.
 func TestReturnedOperatorsCondition(t *testing.T) {
 	codegentest.NeedsBudgetControls(t)
-	opts := common.GenOptions{Opt: map[string]int{golang.ReturnedOperators: 1}}
+	opts := common.GenOptions{Opt: map[string]int{golang.ReturnedOperators: 1, golang.OperatorLineState: 0, flowplan.PassRuleEnds: 0}}
 	cases := []codegentest.Case{
 		{Name: "an operand and an infix operator that can be empty", Src: `rule main = e [ab!+\-]* $$
 rule e = #operators {

@@ -43,7 +43,7 @@ func testLineEnds(t *testing.T) {
 		}
 		return code
 	}
-	if off := generate(common.GenOptions{}); applyFunc.Match(off) || operandFunc.Match(off) {
+	if off := generate(withoutNodeSettings); applyFunc.Match(off) || operandFunc.Match(off) {
 		t.Error("a parser without rule-ends makes the values of lines in functions of their own")
 	}
 	on := generate(ruleEndOptions(common.GenOptions{}))

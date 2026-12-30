@@ -276,13 +276,18 @@ func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 1)
 	rules[0].Body = e3
+	rules[0].End = e15
 	rules[1].Body = e6
+	rules[1].End = e15
+	rules[2].End = e15
+	rules[3].End = e15
+	rules[4].End = e15
 	sxirGrammar.Starts = []string{"doc"}
 	sxirGrammar.DefaultStart = "doc"
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = s0
-	trules[1].Body = e15
+	trules[1].Body = e16
 }
 
 func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -604,6 +609,13 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	return v10, true
 }
 
+func e15(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.FinishScope(r, v)
+	return v
+}
+
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
@@ -613,7 +625,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
+		v = e15(p, rules[2], rt.EmptyFrame, v, start)
 	} else {
 		p.Restore(start, rec)
 	}
@@ -630,7 +642,7 @@ func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[3], rt.EmptyFrame, v, start)
+		v = e15(p, rules[3], rt.EmptyFrame, v, start)
 	} else {
 		p.Restore(start, rec)
 	}
@@ -647,7 +659,7 @@ func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[4], rt.EmptyFrame, v, start)
+		v = e15(p, rules[4], rt.EmptyFrame, v, start)
 	} else {
 		p.Restore(start, rec)
 	}
@@ -655,7 +667,7 @@ func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-func e15(p *rt.TParser, _ int) (any, bool) {
+func e16(p *rt.TParser, _ int) (any, bool) {
 	var x1, x17 rt.Mark
 	var x2 rt.ExpMark
 	var x3, x8, x11, size int
@@ -842,7 +854,7 @@ func inv1(p *rt.TParser) (any, bool) {
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
 	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
-	v, ok := e15(p, 0)
+	v, ok := e16(p, 0)
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
@@ -864,7 +876,7 @@ func i1(p *rt.TParser) (any, bool) {
 	p.Frame, p.Cut = f, false
 	start := p.Pos
 	_ = start
-	v, ok := e15(p, 0)
+	v, ok := e16(p, 0)
 	p.Frame, p.Cut = prevFrame, prevCut
 	p.DropTrail(trail)
 	if ok {

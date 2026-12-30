@@ -144,16 +144,16 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `guarded-classes` | M010 | flow pass | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `inline-literals` | M130 | flow pass | adopted (speed, memory) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `literal-misses` | G560 | flow pass | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [220](logs/220-in-place-literal-misses.md) |
-| `rule-ends` | G670 | flow pass | opt-in | Go Node, Go recognizer, typed Go | [247](logs/247-rule-ends.md) |
+| `rule-ends` | G670 | flow pass | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [247](logs/247-rule-ends.md) |
 | `terminals` | M140 | flow pass | adopted (speed, memory, size) | typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `ts-merged-records` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `ts-tested-inits` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
 | `fused-fields` | A320 | backend | adopted (speed, memory, size) | closure, recursive VM, iterative VM | [179](logs/179-the-fused-fields-setting.md) |
 | `go-static-operators` | G550 | backend | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [219](logs/219-operators-rules-printed-per-rule.md) |
-| `operator-line-state` | G710 | backend | experiment | Go Node, Go recognizer, typed Go | [254](logs/254-operator-line-state.md) |
+| `operator-line-state` | G710 | backend | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [254](logs/254-operator-line-state.md) |
 | `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
-| `returned-operators` | G700 | backend | experiment | Go Node, Go recognizer, typed Go | [253](logs/253-returned-operator-outcomes.md) |
+| `returned-operators` | G700 | backend | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [253](logs/253-returned-operator-outcomes.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `typed-lowering` | A360 | backend | experiment | typed Go | [227](logs/227-typed-value-registers.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |

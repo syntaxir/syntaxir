@@ -280,7 +280,12 @@ func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 1)
 	rules[0].Body = e1
+	rules[0].End = e14
+	rules[1].End = e14
+	rules[2].End = e14
 	rules[3].Body = e10
+	rules[3].End = e14
+	rules[4].End = e14
 	sxirGrammar.Starts = []string{"doc"}
 	sxirGrammar.DefaultStart = "doc"
 	trules = rt.NewTRules(rules)
@@ -526,6 +531,13 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	return v9, true
 }
 
+func e14(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.FinishScope(r, v)
+	return v
+}
+
 func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
@@ -535,7 +547,7 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[1], rt.EmptyFrame, v, start)
+		v = e14(p, rules[1], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -552,7 +564,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
+		v = e14(p, rules[2], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -569,7 +581,7 @@ func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
-		v = p.Finish(rules[4], rt.EmptyFrame, v, start)
+		v = e14(p, rules[4], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}

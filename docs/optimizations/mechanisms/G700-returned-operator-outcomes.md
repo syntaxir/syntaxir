@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `returned-operators` | setting (backend) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer, typed Go | [253](../logs/253-returned-operator-outcomes.md) |
+| `returned-operators` | setting (backend) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [253](../logs/253-returned-operator-outcomes.md) |
 <!-- /generated:facts -->
 
 Each level of an Operators Rule ends at an operator that it does not apply, and the level around it goes on with that
@@ -36,8 +36,8 @@ Captures, cuts, variables and recovery in the lines do not matter.
 
 ## Controls and Measurements
 
-With `returned-operators` off, the levels share the carry. Record 253 counts instructions; no time is
-measured.
+The setting `returned-operators` is on in every profile. With it off, the levels share the carry. Record 253 counts
+instructions on every benchmark grammar; no time separates it from `rule-ends` and `operator-line-state`.
 
 ## Evidence and Implementation
 

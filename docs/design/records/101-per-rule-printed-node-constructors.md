@@ -599,7 +599,8 @@ Inferred from the profiles above, not measured:
    direct list building is one analysis that every backend obeys. The values, the units and the errors are those of
    today, and `Memory` follows the storage. The alternatives either keep a second definition or bind one backend
    only. Acceptance covers the design. Each setting stays off until its counts and timed runs decide its value in each
-   profile, and the prototype count of direct list building comes before its stage.
+   profile, and the prototype count of direct list building comes before its stage. (Amended 2026-12-31: `rule-ends` is
+   on in every profile, by the counts in [optimization record 247](../../optimizations/logs/247-rule-ends.md).)
 
 ## Limitations and Open Questions
 
@@ -607,5 +608,6 @@ Inferred from the profiles above, not measured:
   structs or strings are not profiled here.
 - **The mechanism IDs and the protocol numbers** are allocated when the stages land.
 - **TypeScript's share** of the end of a rule is not profiled here.
-- **Unverified so far:** any timing; the instructions of the rule ends as opposed to the general end; code size; the
-  estimates of direct list building, which a prototype counts before stage 5 is adopted.
+- **Unverified so far:** any timing of `rule-ends` alone; the estimates of direct list building, which a prototype counts
+  before stage 5 is adopted. (Amended 2026-12-31: the instructions of the rule ends against the general end and the code
+  size are in optimization record 247.)

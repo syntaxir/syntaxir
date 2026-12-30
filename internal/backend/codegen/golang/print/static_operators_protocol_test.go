@@ -124,7 +124,8 @@ func TestStaticOperatorsProtocol(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		for k, o := range []common.GenOptions{{Start: "main"}, {Start: "main", Types: true, Document: true, Observability: true},
+		for k, o := range []common.GenOptions{{Start: "main", Opt: withoutNodeSettings.Opt},
+			{Start: "main", Types: true, Document: true, Observability: true, Opt: withoutNodeSettings.Opt},
 			{Start: "main", Types: true, Opt: returnedOperators.Opt},
 			{Start: "main", Types: true, Opt: lineStateOpts[1].opts.Opt}} {
 			pkg := "p" + string(rune('a'+i)) + string(rune('0'+k))

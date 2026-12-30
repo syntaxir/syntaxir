@@ -387,7 +387,9 @@ func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 9)
 	rules[0].Body = e4
+	rules[0].End = e23
 	rules[4].Body = e6
+	rules[4].End = e23
 	rules[9].Body = e12
 	rules[10].Body = e15
 	rules[11].Body = e17
@@ -715,6 +717,13 @@ func e19(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	return nil, true
 fail:
 	return nil, false
+}
+
+func e23(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start int) *rt.StoredNode {
+	var v *rt.StoredNode
+	v = b
+	v = p.FinishScope(r, v)
+	return v
 }
 
 func r8(p *rt.Parser) (*rt.StoredNode, bool) {

@@ -24,7 +24,13 @@ func ruleEndCases() []codegentest.Case {
 }
 
 func ruleEndOptions(opts common.GenOptions) common.GenOptions {
-	opts.Opt = map[string]int{flowplan.PassRuleEnds: 1}
+	opts.Opt = nodeSettingValues(0, 0, 1)
+	return opts
+}
+
+// withoutRuleEnds returns opts with the parser of ruleEndOptions without rule-ends.
+func withoutRuleEnds(opts common.GenOptions) common.GenOptions {
+	opts.Opt = withoutNodeSettings.Opt
 	return opts
 }
 
@@ -222,7 +228,7 @@ func TestRuleEndsOnlyWhereMade(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out [2]string
-		for i, opts := range []common.GenOptions{c.opts, ruleEndOptions(c.opts)} {
+		for i, opts := range []common.GenOptions{withoutRuleEnds(c.opts), ruleEndOptions(c.opts)} {
 			opts.Package, opts.Module, opts.Start = "p", "example.com/p", "main"
 			files, err := codegentest.GenerateRaw(t, g, opts)
 			if err != nil {
@@ -335,7 +341,7 @@ rule field = ("\"" ([^"] / "\"\"")* "\"" / [^,\n]*) #atomic
 	inlined := regexp.MustCompile(`(?s)\n// field, called as by invokePlain \(body inlined\)\nfunc r(\d.*?)\n\}\n`)
 	for _, observed := range []bool{false, true} {
 		opts := common.GenOptions{Package: "g", Start: "main", Observability: observed}
-		off, err := codegentest.GenerateCode(t, g, opts)
+		off, err := codegentest.GenerateCode(t, g, withoutRuleEnds(opts))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -394,7 +400,7 @@ func TestRuleEndsAgree(t *testing.T) {
 		sizes = append(sizes, item[0]+item[1], item[0]+strings.Repeat(item[1], 1000))
 	}
 	cases = append(cases, codegentest.Case{Name: "line ends by size", Src: codegentest.LineEnds, Inputs: sizes})
-	eachForm(t, cases, [2]common.GenOptions{ruleEndOptions(common.GenOptions{}), {}}, func(c codegentest.Case, k int, parser string) {
+	eachForm(t, cases, [2]common.GenOptions{ruleEndOptions(common.GenOptions{}), withoutNodeSettings}, func(c codegentest.Case, k int, parser string) {
 		if ends := strings.Contains(parser, "].End = "); ends != (k == 0) {
 			t.Fatalf("%s: the parser of form %d has rule ends: %v", c.Name, k, ends)
 		}
