@@ -19,7 +19,14 @@ const (
 	markTuple
 	// markMade is any other node that the body made without the mark.
 	markMade
+	// markAny is every mark: a node of which nothing is known, which nothing takes.
+	markAny = markHeld | markOwn | markTuple | markMade
 )
+
+// maxMarkChanges is how often the state at the entry of an instruction may change before the check gives
+// up on what it says of its registers (markCheck.widen). It bounds the visits of any body; the bodies of
+// compiled modules stay below it.
+const maxMarkChanges = 8
 
 // markEnd is what takes the value that a Flow body returns.
 type markEnd struct {
@@ -50,14 +57,18 @@ func (f *Flow) checkMarks(end markEnd) error {
 	return c.run()
 }
 
-// markCheck is the analysis of checkMarks. It follows nodes, not registers: at the entry of an
-// instruction, the registers that can hold one node are a group with one set of marks, so an
-// instruction that stores the node through one of its registers changes it for all of them.
+// markCheck is the analysis of checkMarks. It follows nodes, not registers, with two relations between
+// the registers at the entry of an instruction. Registers of one group hold the same node on every path,
+// so an instruction that clears the mark of the node through one of them clears it for the group.
+// Registers of one class, which has one or more groups, hold the same node on some path, so an
+// instruction that stores the node through one of them stores it for the class. Each group has a set of
+// marks.
 //
-// Its state holds only the registers that matter, and at an instruction only those that a later
-// instruction reads. It visits the instructions in reverse postorder, so an instruction outside a loop
-// is visited once, after every instruction that leads to it. The work is then about the sum of the
-// lengths of the live ranges of the registers that matter.
+// The state holds only the registers that matter, and at an instruction only those that a later
+// instruction reads. The check visits the instructions in reverse postorder, so an instruction outside a
+// loop is visited once, after every instruction that leads to it, and one in a loop a bounded number of
+// times (maxMarkChanges). The work is then about the sum of the lengths of the live ranges of the
+// registers that matter.
 type markCheck struct {
 	f   *Flow
 	end markEnd
@@ -69,29 +80,35 @@ type markCheck struct {
 	// or is nil while no path has reached the instruction.
 	live [][]int
 	in   [][]liveNode
+	// changes counts how often each state in in has changed since a path first reached it.
+	changes []int
 	// matters reports the registers that matter.
 	matters []bool
 	// The state while an instruction is visited: the group of each register that matters, and the marks
-	// of each group.
+	// and the class of each group. A class is named by one of its groups.
 	group []int
 	marks []nodeMark
-	// first and out are the scratch of enter.
-	first []int
-	out   []liveNode
+	class []int
+	// first, firstOf, pairs and out are the scratch of enter.
+	first, firstOf []int
+	pairs          map[[2]int]int
+	out            []liveNode
 	// visits counts the visits of instructions, and nodes the registers in the states that they passed
-	// on: the work of the analysis.
-	visits, nodes int
+	// on: the work of the analysis. widened counts the states that widen gave up on.
+	visits, nodes, widened int
 }
 
 // liveNode is the node of one register at the entry of an instruction.
 type liveNode struct {
-	first int      // the position in the live registers of the first one that can hold the same node
-	marks nodeMark // the marks of the node
+	group int      // the position in the live registers of the first one of the same group
+	class int      // the position of the first one of the same class
+	marks nodeMark // the marks of the group
 }
 
 func newMarkCheck(f *Flow, end markEnd) *markCheck {
 	n := len(f.Code)
-	c := &markCheck{f: f, end: end, live: make([][]int, n), in: make([][]liveNode, n)}
+	c := &markCheck{f: f, end: end, live: make([][]int, n), in: make([][]liveNode, n),
+		changes: make([]int, n), pairs: map[[2]int]int{}}
 	c.sort()
 	c.findMattering()
 	c.findLive()
@@ -270,13 +287,18 @@ func (c *markCheck) run() error {
 		c.visits++
 		pc := c.order[i]
 		ins := &c.f.Code[pc]
-		c.marks = c.marks[:0]
+		c.marks, c.class = c.marks[:0], c.class[:0]
 		for j, r := range c.live[pc] {
-			if v := c.in[pc][j]; v.first == j {
-				c.group[r] = c.add(v.marks)
-			} else {
-				c.group[r] = c.group[c.live[pc][v.first]]
+			v := c.in[pc][j]
+			if v.group != j {
+				c.group[r] = c.group[c.live[pc][v.group]]
+				continue
 			}
+			g := c.add(v.marks)
+			if v.class != j {
+				c.class[g] = c.class[c.group[c.live[pc][v.class]]]
+			}
+			c.group[r] = g
 		}
 		made, err := c.visit(ins)
 		if err != nil {
@@ -303,10 +325,11 @@ func (c *markCheck) run() error {
 	return nil
 }
 
-// add adds a group with the marks v.
+// add adds a group with the marks v in a class of its own.
 func (c *markCheck) add(v nodeMark) int {
-	c.marks = append(c.marks, v)
-	return len(c.marks) - 1
+	g := len(c.marks)
+	c.marks, c.class = append(c.marks, v), append(c.class, g)
+	return g
 }
 
 // write sets the groups of the destinations [from, to) of the instruction in: the node of an instruction
@@ -326,13 +349,14 @@ func (c *markCheck) write(in *FlowInstr, from, to, made int) {
 }
 
 // enter joins the current state into the one at the entry of the instruction to, and reports whether that
-// changed. Registers that can hold one node in either state can hold one node in both.
+// changed. Two registers stay in one group only if they are in one group in both states, and are in one
+// class if they are in one class in either.
 func (c *markCheck) enter(to int) bool {
 	live := c.live[to]
 	c.nodes += len(live)
-	c.first = c.first[:0]
+	c.first, c.firstOf = c.first[:0], c.firstOf[:0]
 	for range c.marks {
-		c.first = append(c.first, -1)
+		c.first, c.firstOf = append(c.first, -1), append(c.firstOf, -1)
 	}
 	c.out = c.out[:0]
 	for i, r := range live {
@@ -340,7 +364,11 @@ func (c *markCheck) enter(to int) bool {
 		if c.first[g] < 0 {
 			c.first[g] = i
 		}
-		c.out = append(c.out, liveNode{first: c.first[g], marks: c.marks[g]})
+		k := c.class[g]
+		if c.firstOf[k] < 0 {
+			c.firstOf[k] = i
+		}
+		c.out = append(c.out, liveNode{group: c.first[g], class: c.firstOf[k], marks: c.marks[g]})
 	}
 	in, out := c.in[to], c.out
 	if in == nil {
@@ -350,30 +378,46 @@ func (c *markCheck) enter(to int) bool {
 	if slices.Equal(in, out) {
 		return false
 	}
-	// The positions form a forest, in which each leads to an earlier one of its group or to itself.
+	// The classes form a forest, in which each position leads to an earlier one of its class or to itself.
 	find := func(i int) int {
-		for out[i].first != i {
-			i = out[i].first
+		for out[i].class != i {
+			i = out[i].class
 		}
 		return i
 	}
 	for i := range in {
-		a, b := find(i), find(in[i].first)
-		out[max(a, b)].first = min(a, b)
+		a, b := find(i), find(in[i].class)
+		out[max(a, b)].class = min(a, b)
 	}
-	for i := range out {
-		first := find(i)
-		out[i].first = first
-		out[first].marks |= out[i].marks | in[i].marks
-	}
+	clear(c.pairs)
 	changed := false
 	for i := range out {
-		out[i].marks = out[out[i].first].marks
-		if out[i] != in[i] {
-			in[i], changed = out[i], true
+		groups := [2]int{in[i].group, out[i].group}
+		group, ok := c.pairs[groups]
+		if !ok {
+			group = i
+			c.pairs[groups] = i
 		}
+		out[i] = liveNode{group: group, class: find(i), marks: in[i].marks | out[i].marks}
+		changed = changed || out[i] != in[i]
 	}
-	return changed
+	if !changed {
+		return false
+	}
+	copy(in, out)
+	if c.changes[to]++; c.changes[to] == maxMarkChanges {
+		c.widen(in)
+	}
+	return true
+}
+
+// widen gives up on the state in: any two of its registers can hold the same node or different ones, and
+// each node can be anything. Nothing takes such a node, and no join changes the state again.
+func (c *markCheck) widen(in []liveNode) {
+	c.widened++
+	for i := range in {
+		in[i] = liveNode{group: i, class: 0, marks: markAny}
+	}
 }
 
 // marksOf returns what the node in the register r can be.
@@ -384,17 +428,20 @@ func (c *markCheck) marksOf(r int) nodeMark {
 	return c.marks[c.group[r]]
 }
 
-// store checks that the node in the register r can be stored. It takes no captures from then on.
+// store checks that the node in the register r can be stored. From then on no register that can hold it
+// has a tuple that takes captures.
 func (c *markCheck) store(r int) error {
 	if !c.matters[r] {
 		return nil
 	}
-	v := &c.marks[c.group[r]]
-	if *v&markOwn != 0 {
+	g := c.group[r]
+	if c.marks[g]&markOwn != 0 {
 		return errMarkStored
 	}
-	if *v&markTuple != 0 {
-		*v = *v&^markTuple | markMade
+	for i, v := range c.marks {
+		if c.class[i] == c.class[g] && v&markTuple != 0 {
+			c.marks[i] = v&^markTuple | markMade
+		}
 	}
 	return nil
 }
@@ -453,6 +500,7 @@ func (c *markCheck) visit(in *FlowInstr) (int, error) {
 		return c.group[in.Args[0]], nil
 	case FlowUnfresh:
 		if r := in.Args[0]; c.marksOf(r)&markOwn != 0 {
+			// Only the registers of the group hold this node on every path.
 			v := &c.marks[c.group[r]]
 			*v = *v&^markOwn | markHeld
 		}

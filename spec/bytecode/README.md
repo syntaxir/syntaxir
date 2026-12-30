@@ -185,10 +185,12 @@ of the lines among them:
   the body made and did not store.
 - `INSERTMISSING`, which makes no node, is not marked own.
 
-These rules are about nodes, not registers: a node that `MOVE` copied is one node, so storing it, or clearing its mark
-with `UNFRESH`, through one register counts for every register that holds it. Registers that hold one node on some path
-count as holding one node wherever the paths have joined. A value that a call returns, and one read back from a frame or
-a record, is a node that the body did not make.
+These rules are about nodes, not registers: a node that `MOVE` copied is one node, whichever register an instruction
+reads it from. Where paths join, two registers can hold one node on one path and two on another. Storing the node of
+one then counts as storing that of the other, but `UNFRESH` counts as clearing the mark only for the registers that hold
+the same node on every path. A value that a call returns, and one read back from a frame or a record, is a node that the
+body did not make. A runtime may bound the work of the check: it may refuse a body in which what the registers can hold at
+an instruction changes with 8 or more passes of a loop, which no compiled module has.
 
 The mark of a shape has no effect where the shape makes no tuple, and neither has the mark of a node that no instruction
 after it reads.

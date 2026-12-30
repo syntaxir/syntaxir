@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -174,6 +175,10 @@ func TestModuleMarkFlows(t *testing.T) {
 	attachCopy := ins(bytecode.FlowAttachFrame, 0, []int{5}, []int{4, 1, 3})
 	retCopy := ins(bytecode.FlowReturnOk, nil, nil, []int{4})
 	unfresh := ins(bytecode.FlowUnfresh, nil, nil, []int{4})
+	unfreshFirst := ins(bytecode.FlowUnfresh, nil, nil, []int{0})
+	other := func(own bool) bytecode.FlowInstr {
+		return ins(bytecode.FlowNewSeq, own, []int{4}, []int{1, 2})
+	}
 	emit := ins(bytecode.FlowEmitStream, nil, nil, []int{0})
 	yes := ins(bytecode.FlowConst, true, []int{6}, nil)
 	jump := func(op bytecode.FlowOp, to int, args ...int) bytecode.FlowInstr {
@@ -201,6 +206,18 @@ func TestModuleMarkFlows(t *testing.T) {
 			ins(bytecode.FlowStep, nil, []int{1}, []int{1}), jump(bytecode.FlowJump, 5), null, ret}},
 		{"a marked tuple stored through a copy", "nothing clears its mark", []bytecode.FlowInstr{pos, kids, seq(true), copied, pushCopy, null, ret}},
 		{"a marked tuple cleared through a copy and stored", "", []bytecode.FlowInstr{pos, kids, seq(true), copied, unfresh, push, null, ret}},
+		{"a mark cleared through a register that holds the node on one path only", "nothing clears its mark", []bytecode.FlowInstr{
+			pos, kids, yes, seq(true), jump(bytecode.FlowJumpFalse, 7, 6), copied, jump(bytecode.FlowJump, 8), other(true),
+			unfreshFirst, pushCopy, null, ret}},
+		{"a mark cleared through a register that holds the node on every path", "", []bytecode.FlowInstr{
+			pos, kids, yes, seq(true), jump(bytecode.FlowJumpFalse, 7, 6), copied, jump(bytecode.FlowJump, 8), copied,
+			unfreshFirst, pushCopy, null, ret}},
+		{"marks cleared through both registers", "", []bytecode.FlowInstr{
+			pos, kids, yes, seq(true), jump(bytecode.FlowJumpFalse, 7, 6), copied, jump(bytecode.FlowJump, 8), other(true),
+			unfreshFirst, unfresh, pushCopy, push, null, ret}},
+		{"captures of a tuple that another register stored on one path", "not a tuple made for them", []bytecode.FlowInstr{
+			pos, kids, yes, seq(false), frame, jump(bytecode.FlowJumpFalse, 8, 6), copied, jump(bytecode.FlowJump, 9), other(false),
+			push, attachCopy, null, ret}},
 		{"the copy of the tuple of the rule", "", []bytecode.FlowInstr{pos, kids, seq(true), copied, retCopy}},
 		{"an unmarked tuple of the rule", "is not marked own", []bytecode.FlowInstr{pos, kids, seq(false), ret}},
 		{"a stored and returned tuple", "is not marked own", []bytecode.FlowInstr{pos, kids, seq(false), copied, pushCopy, ret}},
@@ -220,40 +237,57 @@ func TestModuleMarkFlows(t *testing.T) {
 }
 
 // TestModuleMarkWork checks that the work of the check of the marks grows with the size of a module: it
-// visits each instruction once, and again only in a loop, with only the registers that hold a node of
-// interest there. It counts visits and registers, not time.
+// visits each instruction once, and again only in a loop and a bounded number of times, with only the
+// registers that hold a node of interest there. No body of a compiled grammar reaches the bound, where
+// the check gives up. It counts visits and registers, not time.
 func TestModuleMarkWork(t *testing.T) {
 	t.Parallel()
-	check := func(name string, f *bytecode.Flow, r *bytecode.FlowShapeOf, visits, nodes int) {
-		v, n, err := bytecode.MarkWork(f, r)
+	check := func(name string, f *bytecode.Flow, r *bytecode.FlowShapeOf, visits, nodes int) bytecode.MarkWork {
+		w, err := bytecode.CheckMarks(f, r)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if v > visits*len(f.Code) || n > nodes*len(f.Code) {
-			t.Errorf("%s: %d visits and %d registers for %d instructions, want at most %d and %d for each", name, v, n, len(f.Code), visits, nodes)
+		if w.Visits > visits*len(f.Code) || w.Nodes > nodes*len(f.Code) {
+			t.Errorf("%s: %+v for %d instructions, want at most %d visits and %d registers for each", name, w, len(f.Code), visits, nodes)
 		}
+		return w
 	}
-	src, err := os.ReadFile("../../testdata/grammars/duckdb/duckdb.sxir")
+	files, err := filepath.Glob("../../testdata/grammars/*/*.sxir")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := enginetest.CompileBare(t, string(src)).Module()
-	largest := 0
-	for i, f := range m.Flows {
-		check(m.Strings[m.Rules[i].Name], f, m.Rules[i].Value, 3, 8)
-		largest = max(largest, len(f.Code))
+	largest, changes := 0, 0
+	for _, file := range files {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := enginetest.CompileBare(t, string(src)).Module()
+		for i, f := range m.Flows {
+			name := filepath.Base(file) + ": " + m.Strings[m.Rules[i].Name]
+			w := check(name, f, m.Rules[i].Value, 3, 8)
+			if w.Widened > 0 {
+				t.Errorf("%s: the check gave up on %d states", name, w.Widened)
+			}
+			largest, changes = max(largest, len(f.Code)), max(changes, w.Changes)
+		}
 	}
 	if largest < 1000 {
 		t.Errorf("the largest body has %d instructions, too few to show how the work grows", largest)
+	}
+	t.Logf("%d grammars: the largest body has %d instructions, and a state changes at most %d times of %d", len(files), largest, changes, bytecode.MaxMarkChanges)
+
+	body := func(regs int) (*bytecode.Flow, func(op bytecode.FlowOp, imm any, target int, dst []int, args ...int)) {
+		f := &bytecode.Flow{Regs: regs}
+		return f, func(op bytecode.FlowOp, imm any, target int, dst []int, args ...int) {
+			f.Code = append(f.Code, bytecode.FlowInstr{Op: op, Imm: imm, Target: target, Dst: dst, Args: args})
+		}
 	}
 
 	// A chain of forward branches that join: each doubles the paths, and a check that visits an
 	// instruction before all that lead to it visits the rest of the chain again.
 	const diamonds, width = 800, 4
-	f := &bytecode.Flow{Regs: 3 + diamonds}
-	add := func(op bytecode.FlowOp, imm any, target int, dst []int, args ...int) {
-		f.Code = append(f.Code, bytecode.FlowInstr{Op: op, Imm: imm, Target: target, Dst: dst, Args: args})
-	}
+	f, add := body(3 + diamonds)
 	add(bytecode.FlowPos, nil, 0, []int{0})
 	add(bytecode.FlowNewVals, 0, 0, []int{1})
 	add(bytecode.FlowConst, true, 0, []int{2})
@@ -269,4 +303,39 @@ func TestModuleMarkWork(t *testing.T) {
 	add(bytecode.FlowConst, nil, 0, []int{3})
 	add(bytecode.FlowReturnOk, nil, 0, nil, 3)
 	check("a chain of branches", f, nil, 1, 2*width)
+
+	// A loop that moves each register to the one before it: what the last one holds reaches one more
+	// register in each iteration, so without a bound the check visits the loop once for each register.
+	shift := func(regs int, end bytecode.FlowOp) *bytecode.Flow {
+		f, add := body(3 + regs)
+		add(bytecode.FlowPos, nil, 0, []int{0})
+		add(bytecode.FlowNewVals, 0, 0, []int{1})
+		add(bytecode.FlowConst, true, 0, []int{2})
+		for i := range regs {
+			add(bytecode.FlowNewSeq, false, 0, []int{3 + i}, 0, 1)
+		}
+		loop := len(f.Code)
+		for i := range regs - 1 {
+			add(bytecode.FlowMove, nil, 0, []int{3 + i}, 4+i)
+		}
+		add(bytecode.FlowNewList, false, 0, []int{2 + regs}, 0, 1)
+		add(bytecode.FlowJumpTrue, nil, loop, nil, 2)
+		if end == bytecode.FlowPushKid {
+			add(end, nil, 0, nil, 3)
+		}
+		add(bytecode.FlowConst, nil, 0, []int{3})
+		add(bytecode.FlowReturnOk, nil, 0, nil, 3)
+		return f
+	}
+	const regs = 300
+	f = shift(regs, bytecode.FlowReturnOk)
+	if w := check("a loop that moves registers", f, nil, bytecode.MaxMarkChanges+2, 2*(bytecode.MaxMarkChanges+2)*regs); w.Widened == 0 {
+		t.Errorf("a loop that moves registers: the check gave up on no state: %+v", w)
+	}
+	if w, err := bytecode.CheckMarks(shift(regs, bytecode.FlowPushKid), nil); err == nil || w.Widened == 0 {
+		t.Errorf("a node of a state that the check gave up on is stored: %+v, %v", w, err)
+	}
+	if w, err := bytecode.CheckMarks(shift(4, bytecode.FlowPushKid), nil); err != nil || w.Widened != 0 {
+		t.Errorf("a short loop that moves registers: %+v, %v", w, err)
+	}
 }
