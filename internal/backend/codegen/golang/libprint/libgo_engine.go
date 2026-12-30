@@ -239,14 +239,14 @@ func printEngineSpecs(u file, specs []goSpec) (string, error) {
 
 // engineTarget returns the Go implementation of the operations in the engine. The printed call
 // protocol names its rule r and its context state c, which the implementations of memo.store,
-// ctx.keep and grow.end read: a leader's result is the entry that its growth made (Parser.grown),
-// and an entry made in a context comes from the heap (Parser.entry).
+// ctx.keep and grow.end read: a leader's result is the one that its growth made (Parser.grown), which a
+// store in the memo gives back (Parser.releaseGrown).
 func engineTarget() *print.Target {
 	t := &print.Target{Recv: "p *Parser", Source: "internal/ir/code/exec/compose"}
 	handles := map[string]string{
-		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "*MemoEntry", exec.Values: "KeyVals", exec.Errs: "RecEntry",
+		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "memoHit[*valueimpl.Node]", exec.Values: "KeyVals", exec.Errs: "RecEntry",
 		exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.ExpID: "ExpID",
-		exec.Ctx: "CtxState", exec.Res: "*MemoEntry", exec.Grow: "GrowState", exec.CallState: "*CallState",
+		exec.Ctx: "CtxState", exec.Res: "*CtxResult", exec.Grow: "GrowState", exec.CallState: "*CallState",
 		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
 		exec.Dispatch: "*OperatorsRuleTable", exec.Row: "uint64",
@@ -290,6 +290,9 @@ func engineTarget() *print.Target {
 		if s, ok := engineRunOp(c.Callee, a); ok {
 			return s
 		}
+		if s, ok := goEntryOp(c.Callee, a); ok {
+			return s
+		}
 		switch c.Callee {
 		case "stream.emits":
 			return "p.Emit != nil"
@@ -318,7 +321,7 @@ func engineTarget() *print.Target {
 		case "stream.settleErrors":
 			return "p.streamSettleErrors()"
 		case "memo.floor":
-			return "p.Memo.Base"
+			return "p.Memo.base"
 		case "memo.prune":
 			return "p.PruneStreamMemo(" + a[0] + ")"
 		case "depth.current":
@@ -549,9 +552,9 @@ func engineTarget() *print.Target {
 			return "p.SetMissingActivation(" + a[0] + ")"
 		case "missing.reset":
 			return fmt.Sprintf("if p.Missing != nil {\np.ResetMissing(%s)\n}", a[0])
-		case "missing.replay", "missing.replayResult":
-			// A memo entry and a context result are both entries in the engine.
-			return fmt.Sprintf("p.ReplayMissing(p.MissingSeedEvents(%s), %[1]s.Recs())", a[0])
+		case "missing.replayResult":
+			// Only a context result has insertions to replay: those recorded for it while it was a seed.
+			return fmt.Sprintf("p.ReplayMissing(p.MissingSeedEvents(%s), %[1]s.Errs)", a[0])
 		case "exp.isolate":
 			return "p.Isolate(" + a[0] + ")"
 		case "exp.unisolate":
@@ -586,45 +589,8 @@ func engineTarget() *print.Target {
 			return "nil"
 		case "exp.last":
 			return "p.LastKept"
-		case "memo.far":
-			return "int(" + a[0] + ".Far)"
-		case "memo.expected":
-			return a[0] + ".Exps()"
-		case "memo.ok":
-			return a[0] + ".Ok"
-		case "memo.end":
-			return "int(" + a[0] + ".End)"
-		case "memo.silent":
-			return a[0] + ".silent"
-		case "memo.errs":
-			return a[0] + ".Recs()"
-		case "memo.value":
-			return a[0] + ".Node"
-		case "memo.examined":
-			return "int(" + a[0] + ".Examined)"
-		case "memo.before":
-			// The entry's position is the call's (reuse): a lookup applied the edits to the entry.
-			return "int(" + a[0] + ".From) < start"
 		case "memo.setPresent":
-			return fmt.Sprintf("%[1]s.setPresent(p.Memo, %[1]s.Present()|uint32(%[2]s.present))", a[0], a[1])
-		case "memo.setExpected":
-			return fmt.Sprintf("%[1]s.Far = int32(%[2]s)\n%[1]s.SetExps(p.Memo, %[3]s)", a[0], a[1], a[2])
-		case "memo.pin":
-			return a[0] + ".Positional = true"
-		case "memo.seed":
-			return a[0] + ".Growing"
-		case "memo.from":
-			return "int(" + a[0] + ".From)"
-		case "memo.pinned":
-			return a[0] + ".Positional"
-		case "memo.applied":
-			return "int(" + a[0] + ".Vgen())"
-		case "memo.advance":
-			// The lookups and the splice of the table give the entry its record of edits from the
-			// table before they apply edits (MemoEntry.withExt), so that the table counts it; an entry
-			// that no table holds takes one from the heap.
-			return fmt.Sprintf("%[1]s.End += int32(%[4]s)\n%[1]s.From, %[1]s.Examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.Far += int32(%[4]s)\nx := %[1]s.ext(nil)\nx.shift += int32(%[6]s)\nx.vgen = uint32(%[5]s)",
-				a[0], a[1], a[2], a[3], a[4], a[5])
+			return fmt.Sprintf("%[1]s.setPresent(%[1]s.present()|uint32(%[2]s.present))", a[0], a[1])
 		case "edit.count":
 			return "len(" + a[0] + ")"
 		case "edit.start":
@@ -658,11 +624,11 @@ func engineTarget() *print.Target {
 		case "ctx.end":
 			return "int(" + a[0] + ".End)"
 		case "ctx.errs":
-			return a[0] + ".Recs()"
+			return a[0] + ".Errs"
 		case "ctx.far":
 			return "int(" + a[0] + ".Far)"
 		case "ctx.expected":
-			return a[0] + ".Exps()"
+			return a[0] + ".Exps"
 		case "ctx.examined":
 			return "int(" + a[0] + ".Examined)"
 		case "ctx.before":
@@ -723,7 +689,7 @@ func engineTarget() *print.Target {
 		case "rec.none":
 			return "!" + a[0] + ".None()", true
 		case "memo.pinned":
-			return "!" + a[0] + ".Positional", true
+			return "!" + a[0] + ".pinned()", true
 		}
 		return "", false
 	}
@@ -742,14 +708,14 @@ func engineTarget() *print.Target {
 				panic("core: the engine's memo.lookup needs its found result")
 			}
 			// A Document applies its edits to an entry when the entry is found (AdvanceEntry).
-			return fmt.Sprintf("%s, %s%sp.MemoGet(%s)\nif %[2]s && %[1]s.Vgen() != p.Gen && !p.AdvanceEntry(%[1]s.withExt(p.Memo), p.Edits[:p.Gen]) {\n%[2]s = false\n}",
-				e, found, op, key(a, a[4])), true
+			return fmt.Sprintf("%[1]s%[3]sp.memoGet(%[4]s)\n%[2]s%[3]s%[1]s.found()\nif %[2]s && %[1]s.vgen() != p.Gen && !p.AdvanceEntry(%[1]s, %[5]s, p.Edits[:p.Gen]) {\n%[2]s = false\n}",
+				e, found, op, key(a, a[4]), a[1]), true
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
 			cs, seed := dst[0], dst[1]
 			s := ""
 			if define {
-				s = fmt.Sprintf("var %s CtxState\nvar %s *MemoEntry\n", cs, seed)
+				s = fmt.Sprintf("var %s CtxState\nvar %s *CtxResult\n", cs, seed)
 			}
 			return s + fmt.Sprintf("if %[1]s.Cycle != 0 && len(p.gamma) != 0 {\n%[2]s = p.ctxEnter(&%[3]s, %[1]s, %[4]s)\n}", a[0], seed, cs, a[1]), true
 		case "env.key":
@@ -765,20 +731,12 @@ func engineTarget() *print.Target {
 		case "ctx.pop":
 			return fmt.Sprintf("%s%sstoreMemo\nif %s.ctx {\n%[1]s = p.ctxPop(&%[3]s)\n}", dst[0], op, a[0]), true
 		case "memo.store":
-			e := dst[0]
-			decl := ""
-			if define {
-				decl = "var " + e + " *MemoEntry\n"
-			}
-			return fmt.Sprintf(`%[1]sif r.Leader {
-%[2]s, p.grown = p.grown, nil
-} else {
-%[2]s = p.entry(c.ctx)
-%[2]s.reset(MemoEntry{Node: %[3]s, Ok: %[4]s, End: int32(%[5]s), silent: %[6]s})
-%[2]s.setVgen(p.Memo, p.Gen)
-%[2]s.SetRecs(p.Memo, %[7]s)
+			return fmt.Sprintf(`%[1]s%[2]sp.Memo.newEntry(%[3]s, %[4]s, %[5]s, %[6]s, %[7]s, p.Gen)
+%[1]s.setRecs(%[8]s)
+if r.Leader {
+p.releaseGrown(c.ctx)
 }
-%[2]s = p.MemoPut(%[8]s, %[2]s)`, decl, e, a[7], a[4], a[5], a[6], a[8], key(a, a[9])), true
+%[1]s = p.memoPut(%[9]s, %[1]s)`, dst[0], op, a[1], a[7], a[4], a[5], a[6], a[8], key(a, a[9])), true
 		case "exp.copy":
 			// The kept sets fill append-only chunks of the arena.
 			return fmt.Sprintf(`if cap(p.Arena)-len(p.Arena) < len(%[1]s) {
@@ -790,24 +748,15 @@ off := len(p.Arena)
 p.Arena = appendSpend(p, p.Arena, %[1]s)
 p.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]
 %[2]s%[3]sp.LastKept`, a[0], dst[0], op), true
-		case "memo.examine":
-			// The engine records the start of the examined input, the low end that before compares
-			// with the position: a call examines at most the unit before its position, so the start
-			// is the position or the unit before it (TestDocumentEntriesExamineFromTheirPosition).
-			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false", a[0], a[2]), true
 		case "ctx.keep":
 			// c, r, pos, min, key, ok, end, silent, value, errs, far, kept
-			return fmt.Sprintf(`var e *MemoEntry
+			return fmt.Sprintf(`var e *CtxResult
 if r.Leader {
-e = p.leaderEntry()
+e = p.leaderResult()
 } else {
-e = new(MemoEntry)
-*e = MemoEntry{Node: %s, Ok: %s, End: int32(%s), Examined: uint32(p.Hw), From: int32(p.lw), silent: %s, Positional: r.Positional}
-e.setVgen(p.Memo, p.Gen)
-e.SetRecs(p.Memo, %s)
+e = &CtxResult{Node: %s, Ok: %s, End: int32(%s), Examined: uint32(p.Hw), From: int32(p.lw), silent: %s, Positional: r.Positional, Errs: %s}
 }
-e.Far = int32(%s)
-e.SetExps(p.Memo, %s)
+e.Far, e.Exps = int32(%s), %s
 p.ctxKeep(&%s, %s, %s, %s, %s, e)`, a[8], a[5], a[6], a[7], a[9], a[10], a[11], a[0], a[1], a[2], a[3], a[4]), true
 		}
 		return "", false

@@ -64,7 +64,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a typed
 		ok = false
 	}
 	if !ok {
-		cache = &typedDocumentState{}
+		cache = &typedDocumentState{memo: memoTable[any]{doc: &docSlots[uint64]{}}}
 		d.State.typedMemo = cache
 	}
 	// Admission leaves reusable state untouched. Once execution can begin,
@@ -75,7 +75,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a typed
 			d.State.dropTypedMemo()
 		}
 	}()
-	p := &TParser{Parser: &Parser{Document: d.State}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
+	p := &TParser{Parser: &Parser{Document: d.State}, TypedDocument: cache, tmemo: cache.memo, mover: mover}
 	if mover != nil {
 		// The copies of the moves of the parse are its own (TMove).
 		defer mover.TMoveForget()
@@ -83,23 +83,23 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a typed
 	// The runs of the last parse: the records of the same text, which this parse takes over, or those
 	// of the text before the edits since, which it may resume once (Document.Parse).
 	p.edits, p.gen = d.State.edits, uint32(len(d.State.edits))
-	p.reach = d.State.assignments
+	p.tmemo.reach = d.State.assignments
 	p.truns, p.tlastRuns = cache.runs, cache.runs
 	if p.truns != nil && cache.runGen == p.gen {
 		p.tlastRuns = nil
 	} else {
 		p.truns = map[runKey]*trunRecord{}
 	}
-	if len(cache.slots) != 0 || len(cache.runs) != 0 {
+	if !cache.memo.empty() || len(cache.runs) != 0 {
 		p.startOwnValues()
 		a.OwnValues()
 	}
 	p.setControl(o.control)
 	if o.control != nil && o.control.limits.Memory != 0 {
 		o.control.attachTypedMemory(p, a)
-		// The parse reads none of what the Document retains as it counts: the Node memo table is not
-		// its own, and the typed memo is counted by its estimate.
-		o.control.retained = d.State.retainedBytes()
+		// The parse reads the typed memo as it counts (heldBytes), and nothing else of what the
+		// Document retains: the Node memo is not its own.
+		o.control.retained = d.State.retainedBytes() - cache.memo.tableBytes()
 	}
 	p.Observation = newObservation(&o.observe, p.Parser, &d.State.stats.Resumed)
 	defer p.releaseObservation()
@@ -129,20 +129,19 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a typed
 		res = publish(v)
 	}
 	err = typedDocumentError(parseErr)
-	cache.slots, cache.memoGap = p.memoSlots, p.memoGap
-	cache.runs, cache.runGen = p.truns, p.gen
+	p.tmemo.dropIndexes()
+	cache.memo, cache.runs, cache.runGen = p.tmemo, p.truns, p.gen
 	completed = true
 	return res, err
 }
 
-// startOwnValues is Parser.startOwnValues for the values of the typed library and for the memo entries,
-// which hold them and stay in the memo of the Document. The capture frames stay in chunks: no value and
-// no entry refers to one.
+// startOwnValues is Parser.startOwnValues for the values of the typed library. The memo entries, which
+// hold them, are records of the Document's table, which clears and reuses those it retires. The capture
+// frames stay in chunks: no value and no entry refers to one.
 func (p *TParser) startOwnValues() {
 	p.Parser.startOwnValues()
 	p.nodes.own, p.vals.own, p.fields.own = true, true, true
 	p.matches.own, p.matchesV.own = true, true
-	p.memoSlab.own, p.memoSides.own = true, true
 }
 
 // typedDocumentError copies the diagnostics of err. Diagnostics are private memo data

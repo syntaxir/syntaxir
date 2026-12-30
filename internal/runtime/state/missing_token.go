@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"unsafe"
 
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -30,7 +31,14 @@ type MissingTokenState struct {
 	Limit, Attempts int
 	Path            []MissingTokenEvent
 	installed       map[MissingTokenSite]bool
-	label           ExpID // outermost enclosing @error, or zero
+	// Seeds holds the insertions of the seeds of left recursion, by result (RecordMissingSeed), apart from
+	// the results, so that no ordinary result carries a slice for them. A result that a growth gives back
+	// loses its record (releaseGrown), and the records end with the invocation.
+	Seeds map[*CtxResult][]MissingTokenEvent
+	// seedBytes counts the bytes of the insertions that Seeds holds, for the memory limit: a record
+	// that is dropped or replaced no longer counts.
+	seedBytes uint64
+	label     ExpID // outermost enclosing @error, or zero
 	// Reached counts the arrivals at an insertion site, a #missing literal that did not match, and
 	// the insertions replayed. An arrival in a lookahead or the skip of an Operators Rule counts too,
 	// although nothing is inserted there: the same call may read a growth that inserted at that site
@@ -195,28 +203,43 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 }
 
 // MissingSeedEvents returns the insertions recorded for the seed e of left recursion
-// (RecordMissingSeed), which the memo table keeps apart from its entries (MemoTable.seeds).
-func (p *Parser) MissingSeedEvents(e *MemoEntry) []MissingTokenEvent {
+// (RecordMissingSeed), which the state of the mode keeps apart from the results
+// (MissingTokenState.Seeds).
+func (p *Parser) MissingSeedEvents(e *CtxResult) []MissingTokenEvent {
 	if p.Missing == nil {
 		return nil
 	}
-	return p.Memo.seeds[e]
+	return p.Missing.Seeds[e]
 }
 
-func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
+func (p *Parser) RecordMissingSeed(e *CtxResult, mark int) {
 	if p.Missing == nil {
 		return
 	}
 	events := p.MissingEvents(mark)
-	p.Memo.dropSeed(e)
+	p.Missing.dropSeed(e)
 	if len(events) == 0 {
 		return
 	}
-	if p.Memo.seeds == nil {
-		p.Memo.seeds = make(map[*MemoEntry][]MissingTokenEvent)
+	if p.Missing.Seeds == nil {
+		p.Missing.Seeds = make(map[*CtxResult][]MissingTokenEvent)
 	}
-	p.Memo.seeds[e] = events
-	p.Memo.seedBytes += seedEventsBytes(events)
+	p.Missing.Seeds[e] = events
+	p.Missing.seedBytes += seedEventsBytes(events)
+}
+
+// dropSeed drops the insertions recorded for the seed e, if it has any: e is recorded anew, or is given
+// back for another growth, which must not replay the insertions of the seed that it was.
+func (s *MissingTokenState) dropSeed(e *CtxResult) {
+	if events, ok := s.Seeds[e]; ok {
+		s.seedBytes -= seedEventsBytes(events)
+		delete(s.Seeds, e)
+	}
+}
+
+// seedEventsBytes is the bytes that the insertions events of a seed count.
+func seedEventsBytes(events []MissingTokenEvent) uint64 {
+	return uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 }
 
 // ReplayMissing restores a chosen seed/candidate. Repeated events already on

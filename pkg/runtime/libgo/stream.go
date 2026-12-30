@@ -67,9 +67,6 @@ type streamInput struct {
 	// repetition with the parse's budget control. Nil collects the repetition
 	// as a batch parse does.
 	Emit func(*valueimpl.Node, *BudgetControl) error
-	// memoBase is the position of memo.slots[0], the floor of the memo: the
-	// entries before it were discarded.
-	memoBase int
 	// scratch is the top of the capture-frame stack when the #stream
 	// repetition started. Frames taken after it belong to committed elements
 	// and are given back at each commit.
@@ -560,43 +557,11 @@ func (p *Parser) streamDiscard(keep int) {
 // pruneStreamMemo discards the memo entries before pos and makes pos the floor of the memo, below
 // which lookups find nothing and stores keep nothing (memo.prune).
 func (p *Parser) pruneStreamMemo(pos int) {
-	s, t := p.Stream, &p.memo
-	k := pos - s.memoBase
+	k := pos - p.memo.base
 	if k <= 0 {
 		return
 	}
-	for _, head := range t.slots[:min(k, len(t.slots))] {
-		for e := head; e != nil; {
-			next := e.next
-			e.node = nil
-			e.clear()
-			e.next, t.free = t.free, e
-			e = next
-		}
-	}
-	// The slots of the pruned positions are returned; the entries go to the free list, whose
-	// reuse is not charged again.
-	t.memBytes -= min(t.memBytes, uint64(min(k, len(t.slots)))*ptrBytes)
-	if k >= len(t.slots) {
-		clear(t.slots)
-		t.slots = t.slots[:0]
-	} else {
-		n := copy(t.slots, t.slots[k:])
-		clear(t.slots[n:])
-		t.slots = t.slots[:n]
-	}
-	if t.index != nil {
-		moved := make(map[int]memoIndex[memoEntry], len(t.index))
-		t.indexBytes = 0
-		for at, ix := range t.index {
-			if at >= k {
-				moved[at-k] = ix
-				t.indexBytes += indexBytes(ix)
-			}
-		}
-		t.index = moved
-	}
-	s.memoBase = pos
+	p.memo.prune(k)
 	p.releaseAtPrune(pos)
 }
 

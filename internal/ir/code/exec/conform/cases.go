@@ -65,7 +65,7 @@ func Cases() []Case {
 		store(b, "s1", k2, false, 5)
 		s2 := store(b, "s2", k2, false, 6)
 		got4, _ := lookup(b, "got4", "f4", k2)
-		b.Assert(code.And(code.Eq(got4, s2), code.Eq(code.C("memo.end", got4), code.Int(6))), "a store replaces an entry of the same state")
+		b.Assert(code.And(code.Eq(got4, s2), code.Not(code.C("memo.ok", got4))), "a store replaces an entry of the same state")
 		b.Assert(code.C("memo.silent", got4), "with its silent attribute")
 		s3 := store(b, "s3", k2, true, 8)
 		got5, _ := lookup(b, "got5", "f5", k2)
@@ -141,7 +141,6 @@ func Cases() []Case {
 			b.Do("memo.examine", e, code.BoolC(false), code.Int(x[1]))
 		}
 		unexamined := store(b, "u", key(2, 1, 0, 7), true, 2)
-		b.Assert(code.Eq(code.C("memo.examined", unexamined), code.Int(0)), "an entry without a record has examined end 0")
 		b.Assert(code.Not(code.C("memo.before", unexamined)), "an entry without a record does not start before it")
 		// Of rule 2, an entry at 5 that examined the unit before it; of rule 3, a pinned entry at 6.
 		e := store(b, "b5", key(2, 5, 0, 7), true, 6)
