@@ -869,13 +869,12 @@ positions with entries that it keeps, a hash of the key of each of these
 entries that keeps none yet, and a comparison of those of the one position
 with those of the other, which finds them by their hashes, in expectation at a
 constant times the [search factor](parsing.md#searches-by-hash) for each
-entry, and, once the text is held in pieces, a walk over the pieces, a copy of
-the rest of the initial text or of an inserted one when edits have removed
-more than three quarters of it and, when the number of the pieces passes a
-bound, a copy of the whole text into one piece. Generated Go copies the pieces
-that an edit touches. A drop of the history can copy the text once, to let go
-of the storage of a longer one. A backend meets the bounds without moving work
-of a parse into the edits beyond that.
+entry, a walk over the pieces that hold the text, each of at least a fixed
+number of positions but for the ends of the text, and a copy of the rest of
+the initial text or of an inserted one when edits have removed more than three
+quarters of it. A drop of the history can copy the text once, to let go of the
+storage of a longer one. A backend meets the bounds without moving work of a
+parse into the edits beyond that.
 
 In generated TypeScript a Document can hold hashes made while the host refused
 random numbers ([Searches by Hash](parsing.md#searches-by-hash)). The next
