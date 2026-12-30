@@ -100,23 +100,30 @@ type missingSeed []missingToken
 // Inserting reports whether the parse runs in the missing-token mode.
 func (p *Parser) Inserting() bool { return usedFeatures&featureMissing != 0 && p.missing != nil }
 
-// SetInsertion makes each rule of rules run as the rule of the same position of ins, the table of the
-// insertion program of their grammar, in the parses with missing-token insertion enabled (forMissing).
-// The insertion program is the grammar compiled again with the rule flags of insertion, so its tables
-// begin with the same rules of the grammar, in the same order. Those are the rules that a parse can
-// start at, and the ones to pass: the value-free twins that follow them can differ, since insertion can
-// put a rule on a left-recursive cycle, where a rule has no twin.
+// SetInsertion makes each rule of rules run as the rule of the same name and value form of ins, the
+// table of the insertion program of their grammar, in the parses with missing-token insertion enabled
+// (forMissing). The insertion program is the grammar compiled again with the rule flags of insertion,
+// so its tables have the rules of the grammar, in the order of rules, and the value-free twins that its
+// rules call, which may be fewer than those of rules: a rule that is in a left-recursion cycle only with
+// insertion has no twin in the insertion program, and the twins that follow take other IDs. A twin
+// without a counterpart runs the rule of its name. A rule of ins reads the entries that the strict pass
+// keeps for its counterpart (strictId), which SetStrict changes for a grammar with a strict table.
 //
 // SetInsertion is for generated parsers; not a stable API.
 func SetInsertion(rules, ins []*Rule) {
-	if len(rules) != len(ins) {
-		panic(fmt.Sprintf("internal error: the insertion table has %d rules for %d", len(ins), len(rules)))
+	find := variantRules(ins)
+	for _, v := range ins {
+		v.strictId = -1
 	}
-	for i, r := range rules {
-		if r.Name != ins[i].Name {
-			panic(fmt.Sprintf("internal error: the insertion table has the rule %s for %s", ins[i].Name, r.Name))
+	for _, r := range rules {
+		v, same := find(r)
+		if v == nil {
+			panic(fmt.Sprintf("internal error: the insertion table has no rule %s", r.Name))
 		}
-		r.ins = ins[i]
+		if same {
+			v.strictId = r.Id
+		}
+		r.ins = v
 	}
 }
 
