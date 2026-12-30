@@ -5,7 +5,7 @@ Arata Furukawa · Last revised 2026-12-31
 This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
 after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
 [Corollary of Documents](documents.md#corollary-work-of-a-document-parse), which bounds the work of
-a Document parse by a constant times the units of the parse from scratch, under four assumptions.
+a Document parse by a constant times the units of the parse from scratch and the length of the text, under four assumptions.
 The second is the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), which bounds the cost
 of a parse from scratch. The theorem is conditional. Item 1 of the
 [bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is one
@@ -64,13 +64,13 @@ Each assumption names the place where it is stated or argued, and what the repos
     ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
-- **A3, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
-  $X_{\text{slots}}$ are each at most a constant times $U + R$. The
-  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the three terms
+- **A3, two terms of Lemma 6 (not shown).** The terms $X_{\text{chain}}$ and $X_{\text{search}}$
+  are each at most a constant times $U + R$. The
+  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes these two terms
   of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
-  its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. The first
-  two are bounded by what the Document retains and the third by the units and the length of the
-  text, and none is shown bounded by the units of the parse:
+  its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of the
+  two is bounded by what the Document retains, and neither is shown bounded by the units of the
+  parse:
   - $X_{\text{chain}}$: by the part *Long chains* of
     [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals
     of the entries that lag or are out of reach are at most the retained size $W_r$ of that lemma, since each entry is removed once,
@@ -84,13 +84,16 @@ Each assumption names the place where it is stated or argued, and what the repos
     the check after it pass each recorded iteration of the previous parse at most twice in a parse,
     so $X_{\text{search}}$ is at most twice the number of those iterations, which the previous parse
     recorded and $P$ need not reuse.
-  - $X_{\text{slots}}$: by [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo)
-    it is at most $c \cdot (U + \hat{n} / 512 + 1)$, whatever earlier texts left. The part in
-    $\hat{n}$ is the chunks of slots that the parse adds, which are not bounded by $U$.
+
+  The third term of Lemma 6, $X_{\text{slots}}$, needs no assumption: by
+  [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo) it is at most
+  $c \cdot (U + \hat{n} / 512 + 1)$, whatever earlier texts left, and the corollary carries the part in
+  $\hat{n}$ as a term of its own. A constant times $U + R$ does not bound it, by the example in
+  [Open Parts of Documents](documents.md#open-parts).
 
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
   proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
-  bound of these three terms in one parse is known.
+  bound of the two terms of A3 in one parse is known.
 - **A4, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. It is an
   assumption on the grammar and the texts, not a property of every parse. The bound fails without
   A2: the [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
@@ -180,7 +183,7 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
 
 1. **Work of $P$ in units of the parse from scratch.** By A1, A3, A4 and A5, the
    [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
-   bound: $W \le c_1 \cdot (U_0 + J)$.
+   bound with a term for the slots of the memo: $W \le c_1 \cdot (U_0 + J + \hat{n} / 512)$.
 
 2. **Units of the parse from scratch.** By Lemma 1, which applies under every
    premise of A2 and not under conditions 1 to 5 and (R1) alone,
@@ -188,11 +191,11 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
 
 3. **Copies.** By the definition of the bound, $J \le c_3 \cdot n \le c_3 \cdot \hat{n}$.
 
-Substituting steps 2 and 3 into step 1 gives $W \le c_1 (c_2 K_s (L_s + 1) \hat{n} + c_3 \hat{n})$,
+Substituting steps 2 and 3 into step 1 gives $W \le c_1 (c_2 K_s (L_s + 1) \hat{n} + c_3 \hat{n} + \hat{n} / 512)$,
 which is at most $c \cdot K_s (L_s + 1) \cdot \hat{n}$ for a constant $c$, since $K_s \ge 1$ and
 $L_s \ge 0$. $\square$
 
-The contribution of this chapter is the composition: item 2 of the bound, which the Corollary of
+The contribution of this chapter is the composition: item 2 of the bound with the term $\hat{n} / 512$, which the Corollary of
 Documents proves from A1, A3, A4 and A5, is combined with the Linear Cost bound of the base
 $U_0$, which Lemma 1 derives from A2. The chapter proves none of the assumptions; its
 counterexample shows that A4 does not hold without A2.

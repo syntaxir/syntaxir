@@ -22847,13 +22847,16 @@ has a list of the slots of the positions with entries, in their order, and one m
 *Sizes.* A store past the cover adds chunks of 2,048 positions up to its own, the last of
 which is shorter where the text ends. An edit within one chunk changes its size, and leaves it
 if it has at most 4,096 positions and, unless it is the only one, at least 512.
-Every other edit makes the chunks that it touches anew, together with one beside them if they
+An edit across chunks that keeps the length of the text only empties slots, and one that reaches the end of
+the cover without shortening the text changes no chunk either.
+An edit that shortens the text and reaches the end of the cover ends the cover behind its start, and joins
+the last chunk with the one before it if it has fewer than 512 positions. Every
+other edit makes the chunks that it touches anew, together with one beside them if they
 have fewer than 512 positions left: one chunk if these are fewer than 4,096 positions, and else
-chunks of 2,048 to 3,072. An edit
-that shortens the text and reaches the end of the cover ends the cover behind its start, and joins the
-last chunk with the one before it if it has fewer than 512 positions. A
+chunks of 2,048 to 3,072. A
 chunk that a store adds has fewer than 2,048 positions only if the cover then reaches the end of the text; from
-then on no edit ends the cover elsewhere, so no store adds a chunk behind it. So a chunk
+then on no edit ends the cover elsewhere, so no store adds a chunk behind it. An edit also stores the
+entries that it keeps, but only at positions that are still covered, so it adds no chunk that way. So a chunk
 has at most 4,096 positions, all but the first and the last have at least 512, and the
 number $m$ of the chunks is at most $\hat{n} / 512 + 2$.
 

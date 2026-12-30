@@ -850,6 +850,14 @@ grow with what the Document retains:
 - the search in a recorded run of the previous parse, which passes the
   recorded iterations of that parse.
 
+This exceeds item 3 on every backend, whatever the Document retains. Whether it stays within item 2 is
+not proved:
+
+- the chunks that a parse adds for the slots of its memo table where it stores past the positions that earlier
+  parses reached ([Reuse](#reuse)), one for each 2,048 positions of the text between, and a copy of the list of
+  the chunks when it grows. A reused entry can take the parse over
+  all of that text at one call, which U counts as one event and R, D and J not at all.
+
 This exceeds item 2 for some grammars without linear cost:
 
 - the iterations that a parse reuses from recorded runs that overlap, one run

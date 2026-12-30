@@ -692,11 +692,12 @@ specification and the implementation of the engine support today:
   separate terms, which are zero where it does not apply (Lemma 6);
 - the bound $D \le c \cdot U_0$ for every outcome but a success with
   missing-token insertion (Lemma 7);
-- item 2 given item 1 and the bound on $R$ that item 3 sets as
-  targets (Corollary).
+- item 2, with one more term for the chunks of slots that $P$ adds to its memo, given item 1,
+  the bound on $R$ that item 3 sets as
+  targets, and a bound on the other terms of Lemma 6 (Corollary).
 
 [Open Parts](#open-parts) lists what remains: item 1, the bound on $R$,
-and the terms of Lemma 6 that grow with what the Document retains.
+and the terms of Lemma 6 that grow with what the Document retains or that the units do not bound.
 
 ## Setting of the Cost
 
@@ -1081,17 +1082,20 @@ $U_0$; item 2 keeps $D$ as a term there.
 
 ## Corollary (Work of a Document Parse)
 
-Let $P$ satisfy Lemma 6. Then its work is at most
-$c \cdot (U + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{search}}$ and
-$X_{\text{slots}}$ are each at most a constant times $U + R$, which is item 3. If
+Let $P$ satisfy Lemma 6, and let $\hat{n}$ be one plus the length of its text. Then its work is at most
+$c \cdot (U + R + D + J + \hat{n} / 512)$ wherever $X_{\text{chain}}$ and $X_{\text{search}}$
+are each at most a constant times $U + R$, which is item 3 but for the term in $\hat{n}$. If
 in addition $U \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work
 is at most
-$c \cdot (U_0 + J)$, which is item 2, for every outcome but a success with
-missing-token insertion, and at most $c \cdot (U_0 + D + J)$ for that one.
+$c \cdot (U_0 + J + \hat{n} / 512)$, which is item 2 but for that term, for every outcome but a success with
+missing-token insertion, and at most $c \cdot (U_0 + D + J + \hat{n} / 512)$ for that one.
 
-*Proof.* Lemma 6 under the hypothesis on its three terms gives item 3.
+*Proof.* By [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo),
+$X_{\text{slots}}$ is at most a constant times $A + \hat{n} / 512 + 1$, with the $A$ of the
+proof of Lemma 6, so $A \le U$, and $U \ge 1$ for the start call. With the hypothesis on the other two terms, Lemma 6
+gives the first bound.
 Substituting the hypotheses, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
-start call, gives item 2. $\square$
+start call, gives the second. $\square$
 
 ## Open Parts
 
@@ -1126,15 +1130,27 @@ that needs it.
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
-- **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
-  earlier texts left at a position, $X_{\text{search}}$ with the recorded
-  iterations of the previous parse. $X_{\text{slots}}$ does not grow with what earlier
+- **The terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
+  earlier texts left at a position, and $X_{\text{search}}$ with the recorded
+  iterations of the previous parse. Neither is shown to be at most a constant times $U + R$. $X_{\text{slots}}$ does not grow with what earlier
   texts left: by [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo)
   it is at most $c \cdot (U + \hat{n} / 512 + 1)$, since the calls and the steps of growths
   number at most $U$. The part in $\hat{n}$ is the chunks of slots that the parse adds
-  where its stores pass those of earlier parses. It is not bounded by $U$, since a
-  reused entry can take the parse over any length of text at one call, so item 3
-  needs a bound on that part that the list of the specification does not name.
+  where its stores pass those of earlier parses. No constant times $U + R + D + J$ bounds it, so
+  item 3 fails for the engine by that part, which the corollary carries as a term of its own. An example is
+
+  ```text
+  @start
+  rule main = r "c" s $$
+  rule r = "a"* "b"
+  rule s = "d" / "e"
+  ```
+
+  with the text of $N$ times `a` and then `bx`. Its parse fails at the `x` and stores entries at position 0 only.
+  After the edit that replaces `x` by `cd`, the entry of `r` answers its call, since `r` examined nothing behind
+  the `b`. The parse then stores the result of `s` at $N + 2$, for which it adds the chunks of about $N$
+  positions, one for each 2,048. Its units are a constant, and it reuses no iteration, publishes no
+  error and copies no text. The parse from scratch counts a unit for each `a`, so this is no example against item 2.
 - **Other backends.** The generated Go and TypeScript Documents are outside
   Lemma 6, which is about the engine. Generated Go places a reused value under a
   shift as the engine does, and its `ParseValue` adds the view of the result, a
