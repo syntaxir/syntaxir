@@ -207,91 +207,90 @@ func unpackExp(n uint64) ExpID {
 	return x
 }
 
-// memoSlab allocates the records of a table in chunks that double from 8 records to 4,096. A record
-// keeps its address and its reference as long as the table lives. A reference is the number of the chunk
-// and the place there, in memoChunkMaxLog bits, so that a walk of a chain finds a record by two loads. No
-// record has reference 0, whose place stays unused.
+// memoSlab allocates the records of a table in chunks that double from 64 records to 4,096. A record keeps
+// its address and its reference as long as the table lives. A reference is the number of a block of 64
+// records and the place there, which always lies in the block, so that a walk of a chain finds a record by
+// two loads, of which only the first needs a check. No record has reference 0, whose place stays unused.
 type memoSlab[T any] struct {
-	chunks [][]T
+	// blocks holds the chunks in use, block by block.
+	blocks []*[memoBlockLen]T
 	n      uint64 // the highest reference given
-	cur    *T     // the first record of the chunk in use
-	rest   int    // the number of records after n in the chunk in use
+	cur    []T    // the chunk in use
+	place  int    // the place in cur of the next record
+	// chunks holds the chunks, of which the first inUse are in use and the others are left from an earlier
+	// parse (keep).
+	chunks [][]T
+	inUse  int
 }
 
 const (
-	memoChunkMinLog = 3
+	memoBlockLog    = 6
+	memoBlockLen    = 1 << memoBlockLog
 	memoChunkMaxLog = 12
 )
 
 // memoChunkLen returns the number of records of the chunk i.
-func memoChunkLen(i int) int {
-	return 1 << min(max(i-1, 0)+memoChunkMinLog, memoChunkMaxLog)
-}
+func memoChunkLen(i int) int { return 1 << min(max(i-1, 0)+memoBlockLog, memoChunkMaxLog) }
 
-// at returns the record that r, which is not 0, names. A walk of a chain calls it for each entry, so it
-// checks the chunk only: take gives out no reference to a place that its chunk does not have.
-func (s *memoSlab[T]) at(r memoRef) *T {
-	c := unsafe.Pointer(unsafe.SliceData(s.chunks[r>>memoChunkMaxLog]))
-	return (*T)(unsafe.Add(c, uintptr(r&(1<<memoChunkMaxLog-1))*unsafe.Sizeof(*new(T))))
-}
+// at returns the record that r, which is not 0, names.
+func (s *memoSlab[T]) at(r memoRef) *T { return &s.blocks[r>>memoBlockLog][r&(memoBlockLen-1)] }
 
 // take returns a new record and its reference. The record holds what an earlier parse left there if the
 // table keeps its chunks uncleared (keep).
 func (s *memoSlab[T]) take() (memoRef, *T) {
-	if s.rest == 0 {
-		s.grow()
+	x := s.next()
+	if x == nil {
+		x = s.grow()
+	}
+	return memoRef(s.n), x
+}
+
+// next returns a new record, whose reference is n then, or nil if the chunk in use is full.
+func (s *memoSlab[T]) next() *T {
+	i, c := s.place, s.cur
+	if uint(i) >= uint(len(c)) {
+		return nil
+	}
+	x := &c[i]
+	s.place = i + 1
+	s.n++
+	return x
+}
+
+// grow takes the next chunk into use and returns its first record, as next does.
+//
+//go:noinline
+func (s *memoSlab[T]) grow() *T {
+	if len(s.blocks) > memoRefMask>>memoBlockLog {
+		panic("internal error: the memo has more entries than a reference names")
+	}
+	if s.inUse == len(s.chunks) {
+		s.chunks = append(s.chunks, make([]T, memoChunkLen(s.inUse)))
+	}
+	s.cur, s.place = s.chunks[s.inUse], 0
+	if s.inUse == 0 {
+		s.place = 1 // no record has reference 0
+	}
+	s.inUse++
+	for c := s.cur; len(c) != 0; c = c[memoBlockLen:] {
+		s.blocks = append(s.blocks, (*[memoBlockLen]T)(c))
 	}
 	return s.next()
 }
 
-// next is take where the chunk in use has room (rest).
-func (s *memoSlab[T]) next() (memoRef, *T) {
-	s.rest--
-	s.n++
-	return memoRef(s.n), (*T)(unsafe.Add(unsafe.Pointer(s.cur), uintptr(s.n&(1<<memoChunkMaxLog-1))*unsafe.Sizeof(*new(T))))
-}
-
-// grow takes the next chunk into use.
-//
-//go:noinline
-func (s *memoSlab[T]) grow() {
-	c := s.used()
-	if c > memoRefMask>>memoChunkMaxLog {
-		panic("internal error: the memo has more entries than a reference names")
-	}
-	if c == len(s.chunks) {
-		s.chunks = append(s.chunks, make([]T, memoChunkLen(c)))
-	}
-	if c == 0 {
-		s.cur, s.rest = &s.chunks[0][0], len(s.chunks[0])-1
-		return
-	}
-	s.cur, s.rest, s.n = &s.chunks[c][0], len(s.chunks[c]), uint64(c)<<memoChunkMaxLog-1
-}
-
-// used returns the number of chunks in use.
-func (s *memoSlab[T]) used() int {
-	if s.n == 0 {
-		return 0
-	}
-	return int(s.n>>memoChunkMaxLog) + 1
-}
-
 // bytes returns the bytes of the chunks in use, whether kept from an earlier parse or new.
 func (s *memoSlab[T]) bytes() uint64 {
-	c := s.used()
-	if c == 0 {
-		return 0
-	}
-	const doubling = memoChunkMaxLog - memoChunkMinLog // the last chunk before those of 4,096 records
-	records := uint64(1) << (min(c-1, doubling) + memoChunkMinLog)
-	records += uint64(max(c-1-doubling, 0)) << memoChunkMaxLog
-	return records * uint64(unsafe.Sizeof(*new(T)))
+	return uint64(len(s.blocks)) * uint64(unsafe.Sizeof([memoBlockLen]T{}))
 }
 
-// reserved returns the bytes of the chunks, in use or not, and of their directory.
+// directory returns the bytes of the lists of the blocks and the chunks.
+func (s *memoSlab[T]) directory() uint64 {
+	return uint64(cap(s.blocks))*uint64(unsafe.Sizeof(s.blocks[0])) + uint64(cap(s.chunks))*uint64(unsafe.Sizeof(s.cur))
+}
+
+// reserved returns the bytes of the chunks, in use or not, and of their lists.
 func (s *memoSlab[T]) reserved() uint64 {
-	n := uint64(cap(s.chunks)) * uint64(unsafe.Sizeof(s.chunks))
+	n := s.directory()
 	for _, c := range s.chunks {
 		n += uint64(len(c)) * uint64(unsafe.Sizeof(*new(T)))
 	}
@@ -299,20 +298,21 @@ func (s *memoSlab[T]) reserved() uint64 {
 }
 
 // keep returns the empty slab that the next parse starts with: the leading chunks that fit the budget
-// b after their directory, cleared, if clears says so, where this parse used them.
+// b after their lists, cleared, if clears says so, where this parse used them.
 func (s *memoSlab[T]) keep(b *keepBudget, clears bool) memoSlab[T] {
-	if !b.keep(uint64(cap(s.chunks)) * uint64(unsafe.Sizeof(s.chunks))) {
+	if !b.keep(s.directory()) {
 		return memoSlab[T]{}
 	}
 	size := uint64(unsafe.Sizeof(*new(T)))
 	k := 0
-	for used := s.used(); k < len(s.chunks) && b.keep(uint64(len(s.chunks[k]))*size); k++ {
-		if clears && k < used {
+	for ; k < len(s.chunks) && b.keep(uint64(len(s.chunks[k]))*size); k++ {
+		if clears && k < s.inUse {
 			clear(s.chunks[k])
 		}
 	}
 	clear(s.chunks[k:])
-	return memoSlab[T]{chunks: s.chunks[:k]}
+	clear(s.blocks)
+	return memoSlab[T]{chunks: s.chunks[:k], blocks: s.blocks[:0]}
 }
 
 // keep returns the empty table that the next parse starts with: the slots and the chunks that fit the
@@ -1159,17 +1159,17 @@ func (t *memoTable[V]) write(c *memoCell, next uint64, d *memoDraft[V], k *memoK
 				ref |= val | memoValued
 			}
 		} else {
-			if t.cells.rest == 0 {
-				t.cells.grow()
+			if c = t.cells.next(); c == nil {
+				c = t.cells.grow()
 			}
-			r, c = t.cells.next()
+			r = memoRef(t.cells.n)
 			if list == 1 {
-				if t.vals.rest == 0 {
-					t.vals.grow()
+				x := t.vals.next()
+				if x == nil {
+					x = t.vals.grow()
 				}
-				val, x := t.vals.next()
 				*x = d.v
-				ref |= uint64(val) | memoValued
+				ref |= t.vals.n | memoValued
 			}
 		}
 	}
