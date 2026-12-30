@@ -625,7 +625,9 @@ $(L + 1) N_G$, where $N_G$ is the
 number of the calls of leaf rules that the parse of $G$ makes. This rests
 on no hypothesis of the [Open Steps](linear-cost.md#open-steps) of that proof. For
 the scan-only rules it needs (R4) and not (R4′). For the covered rules it needs
-(R4′), which the records of their sites give. For the threshold rules that are
+(R4′), which the records of their sites give, but for a
+[keyed covered rule](linear-cost.md#setting) in a Document, which is read as a threshold
+rule there. For the threshold rules that are
 not scan-only it needs (R4′), which that proof derives from the threshold entries
 of [Threshold Entries](../runtime/parsing.md#threshold-entries), which it
 assumes in a Document, where no implementation keeps them. It asks this of a recognition as of a parse that builds values.
@@ -653,7 +655,9 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    most a constant number more for each walk or call that a record or an entry
    answers, for each iteration that a record answers and for each that it
    evaluates, so the same comparison holds of
-   the steps outside those values. So
+   the steps outside those values. (R4′) leaves out the work on the keys of the walks, at
+   most a constant times $L + 1$ for each step by (R3′). In the evaluations that cost more
+   it is counted in 4. So, apart from it,
    $$S^R_G \le c (L + 1) \cdot N_G + c \sum_{(\rho, s) \in T} F_G(\rho, s).$$
 2. *The starts are those of the view.* By Lemma 4, each $(\rho, s) \in T$ is the
    key of a call of $\rho$ that the reference parse of $V$ evaluates. At one
@@ -692,7 +696,10 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    parse of $V$ that keeps no records and no threshold entries: that lemma needs
    neither, that parse evaluates the call of $\rho$ from each start in $T$, and
    evaluations from distinct starts are distinct. So the sum is at most
-   a constant times $K (L + 1) \hat{n}$.
+   a constant times $K (L + 1) \hat{n}$. The activations and the starts are counted here
+   without the factor $L + 1$, so the steps of these evaluations number at most a constant
+   times $K \hat{n}$, and the work on the keys of their walks costs at most a constant times
+   $K (L + 1) \hat{n}$ too.
 
 The constants depend only on $G$, which proves the claim. $\square$
 
@@ -879,7 +886,8 @@ the scan-only rules and the covered rules make, apart from the
 iterations that $P$ reuses from records: its proof reads (R4) and (R4′), which
 hold of all these evaluations of $P$, those that resume a repetition included, by
 1 of *Resumed repetitions in a rule that calls no rule* in the
-[Setting](linear-cost.md#setting) of Linear Cost. For the threshold rules that are not
+[Setting](linear-cost.md#setting) of Linear Cost, for the covered rules that read no
+variable. For the keyed covered rules and the threshold rules that are not
 scan-only it bounds the evaluations of a parse with the threshold entries that this
 Setting assumes, and no bound of those that $P$ makes without them is claimed
 (*Documents without the entries* after the
