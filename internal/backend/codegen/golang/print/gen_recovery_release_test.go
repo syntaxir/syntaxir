@@ -269,14 +269,34 @@ func recoveryMemo(typed bool) {
 // strictCount checks that a strict pass which releases the recovery memo counts its own caches as a
 // Document with recovery off does, also after it took the record of the run of lines that it resumes:
 // from the size of the strict caches to the least limit at which the valid text parses, the two
-// Documents stop at the same check with the same count, or both parse the text.
-func strictCount(typed bool) {
+// Documents stop at the same check with the same count, or both parse the text. The text before has the
+// given number of lines, of 300. With all of them the recovery memo is as large as the strict one, and a
+// parse under these limits releases it at its start; with a few of them the parse takes more memory than
+// the recovery memo, and a check in the strict pass releases it.
+func strictCount(typed bool, lines int) {
 	valid := strings.Repeat("ab\n", 300)
-	broken := valid[:897] + "1" + valid[898:]
+	first, at := valid[:3*lines], 3*lines-3
 	// run parses the valid text under the limit after a parse of the broken one, and returns the error,
-	// the counts of the strict pass and the units, and the bytes retained before the parse.
+	// the counts of the strict pass and the units, and the bytes retained before the parse. A parse of the
+	// first text without the error comes before both, as the public forms of the values that a parse
+	// returns stay with the values: the broken text returns them with recovery on alone.
 	run := func(limit uint64, opts ...option) (err error, strict sxirruntime.PassStats, units, retained uint64) {
-		d, parse := document(broken, typed, func(d *l.Document) { check(d.Edit(897, 898, "a")) }, opts...)
+		d, err := l.NewDocument(first, opts...)
+		check(err)
+		parse := func(opts ...option) error {
+			if typed {
+				_, err := d.ParseValue(opts...)
+				return err
+			}
+			_, err := d.Parse(opts...)
+			return err
+		}
+		check(parse())
+		check(d.Edit(at, at+1, "1"))
+		if parse() == nil {
+			panic("the invalid text parsed")
+		}
+		check(d.Edit(at, len(first), valid[at:]))
 		retained = d.CacheStats().EstimatedBytes
 		err = parse(memory(limit), sxirruntime.WithComputeReport(&units))
 		return err, d.Stats().Strict, units, retained
@@ -284,7 +304,7 @@ func strictCount(typed bool) {
 	enough := least(func(limit uint64) bool { err, _, _, _ := run(limit, l.WithoutRecovery()); return err == nil })
 	_, _, _, low := run(enough, l.WithoutRecovery())
 	if low >= enough {
-		fail("strict count, typed %v: the strict caches of %d bytes leave no limit below %d to test", typed, low, enough)
+		fail("strict count, typed %v, %d lines: the strict caches of %d bytes leave no limit below %d to test", typed, lines, low, enough)
 		return
 	}
 	running := 0 // the stops after the pass counted units
@@ -293,14 +313,14 @@ func strictCount(typed bool) {
 		want, counts, wantUnits, _ := run(limit, l.WithoutRecovery())
 		got, strict, units, _ := run(limit)
 		if fmt.Sprint(got) != fmt.Sprint(want) || strict != counts || units != wantUnits {
-			fail("strict count, typed %v, limit %d: got %v, strict pass %+v, %d units; with recovery off %v, %+v, %d", typed, limit, got, strict, units, want, counts, wantUnits)
+			fail("strict count, typed %v, %d lines, limit %d: got %v, strict pass %+v, %d units; with recovery off %v, %+v, %d", typed, lines, limit, got, strict, units, want, counts, wantUnits)
 		}
 		if want != nil && wantUnits > 0 {
 			running++
 		}
 	}
 	if running == 0 {
-		fail("strict count, typed %v: no parse stopped while it ran", typed)
+		fail("strict count, typed %v, %d lines: no parse stopped while it ran", typed, lines)
 	}
 }
 
@@ -330,8 +350,10 @@ func main() {
 	checkpoints()
 	recoveryMemo(false)
 	recoveryMemo(true)
-	strictCount(false)
-	strictCount(true)
+	for _, lines := range []int{300, 20} {
+		strictCount(false, lines)
+		strictCount(true, lines)
+	}
 	valueStack()
 	out, err := json.Marshal(findings)
 	check(err)
