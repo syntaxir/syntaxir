@@ -229,5 +229,6 @@ median of seven runs; with one exit for both inputs in every rule it took 142.3 
 
 An experiment, off in every profile. The third stage of the design record is not accepted until the figures of its
 witnesses on reader input show no rise of `Memory` or of the retained heap. The heap does not rise; `Memory` rises by 16
-bytes on 1 of 42 inputs. The setting is decided for a profile after that, when a window has timed it. The large grammars
-of the corpus keep many values in the dynamic form, for the reasons under Applicability and in record 228.
+bytes on 1 of the 42 inputs that parse. The setting is decided for a profile after that, when a window has timed it. The
+large grammars of the corpus keep many values in the dynamic form, for the reasons under Applicability and in record
+228.
