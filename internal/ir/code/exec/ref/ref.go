@@ -25,9 +25,9 @@ type Config struct {
 	Limit uint64
 	// MaxDepth is the nesting limit.
 	MaxDepth int64
-	// LazyEdits models a memo that is a gap buffer and applies edits to an entry when it finds it, as
-	// the engine's is: it keeps the entries memo.splice removes until a lookup or a store replaces
-	// them, and its slots hold the gap as well. The charges of memo.lookup and memo.store count both.
+	// LazyEdits models a memo that applies edits to an entry when it finds it, as the engine's does: it
+	// keeps the entries memo.splice removes until a lookup or a store replaces them, and the charge of
+	// memo.lookup counts them.
 	LazyEdits bool
 	// Vars are the initial values of the variables, in slot order, as identifiers (Value).
 	Vars []int64
@@ -125,9 +125,6 @@ type Model struct {
 	// (exec.QPending); no lookup finds them.
 	held  map[memoKey]int64
 	edits int64 // the number of memo.splice calls
-	// slots, gap and gapLen are the layout of a memo with Config.LazyEdits: the length of its slots,
-	// and the position and the length of the gap in them.
-	slots, gap, gapLen int64
 
 	// seen
 	seen  map[[2]int64]bool
@@ -726,31 +723,7 @@ func (m *Model) put(e *Entry) *Entry {
 	delete(m.held, e.key)
 	m.entries[e.key] = e
 	m.covered = max(m.covered, e.key.pos+1)
-	m.slots = max(m.slots, m.slot(e.key.pos)+1)
 	return e
-}
-
-// slot returns the index in the slots of a memo with Config.LazyEdits of position pos.
-func (m *Model) slot(pos int64) int64 {
-	if pos >= m.gap {
-		return pos + m.gapLen
-	}
-	return pos
-}
-
-// moveGap applies an edit to the layout of a memo with Config.LazyEdits: the gap takes the positions
-// the edit replaces, and gives the positions of the new text, widened with room for later insertions
-// when it holds too few.
-func (m *Model) moveGap(start, end, delta int64) {
-	m.slots = max(m.slots, end+m.gapLen+1)
-	m.gapLen += end - start
-	n := end - start + delta
-	if n > m.gapLen {
-		more := n - m.gapLen + max(1024, m.slots/16)
-		m.slots += more
-		m.gapLen += more
-	}
-	m.gap, m.gapLen = start+n, m.gapLen-n
 }
 
 // prune removes the entries before pos and makes pos the floor.
@@ -770,7 +743,6 @@ func (m *Model) prune(pos int64) {
 // by delta, as copies, and removes the others; every entry from before it is dead.
 func (m *Model) splice(start, end, delta int64) {
 	m.edits++
-	m.moveGap(start, end, delta)
 	// hold keeps a removed entry as a memo with Config.LazyEdits does: the positions from start to end
 	// are decided at once, and the others move with the input.
 	hold := func(k memoKey, applied int64, held map[memoKey]int64) {

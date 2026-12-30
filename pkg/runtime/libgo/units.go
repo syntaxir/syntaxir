@@ -844,16 +844,12 @@ func (t *memoTable) isSeen(pos, s int) bool {
 func (p *Parser) memoLines() []string {
 	var out []string
 	t := &p.memo
-	for i, e := range t.slots {
-		pos := i
-		if i >= t.gap {
-			pos -= t.gapLen
-		}
+	eachSlot(t.slots, t.doc, func(pos int, e *memoEntry) {
 		for ; e != nil; e = e.next {
 			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
 				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
 		}
-	}
+	})
 	return out
 }
 

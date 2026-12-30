@@ -126,9 +126,9 @@ func (p *Parser) takenBytes() uint64 {
 
 // chargedBytes returns the memory count of the memo table: the entry chunks in use, whether kept
 // from an earlier parse or new, counted from used, which alloc already keeps, the slots it has taken
-// (memBytes), the record of first calls, and the hash indexes of long chains (indexBytes).
+// (memBytes, doc), the record of first calls, and the hash indexes of long chains (indexBytes).
 func (t *memoTable) chargedBytes() uint64 {
-	return t.memBytes + t.firstCalls.chargedBytes() + t.indexBytes + uint64(t.used)*256*memoEntryBytes + t.sides.bytes
+	return t.memBytes + t.doc.bytes() + t.firstCalls.chargedBytes() + t.indexBytes + uint64(t.used)*256*memoEntryBytes + t.sides.bytes
 }
 
 // bytes returns the bytes of the capture-frame stack, a working stack: the most frames and slots that
@@ -250,9 +250,9 @@ func (p *Parser) diagnosticLimited() bool { return p.Stream != nil && p.Stream.t
 
 // eachMemoHolder calls f with the recovered errors and the key values of each memo entry.
 func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any)) {
-	for _, head := range p.memo.slots {
-		for e := head; e != nil; e = e.next {
+	eachSlot(p.memo.slots, p.memo.doc, func(_ int, e *memoEntry) {
+		for ; e != nil; e = e.next {
 			f(e.recs(), e.key())
 		}
-	}
+	})
 }

@@ -8,7 +8,7 @@ import (
 )
 
 func TestCacheControlsRetiredAndRunAccounting(t *testing.T) {
-	d := &Document{memo: state.NewMemoTable()}
+	d := &Document{memo: state.NewDocumentMemo()}
 	live := d.memo.Alloc()
 	d.memo.Put(state.MemoKey{Rule: 1, Pos: 0}, live)
 	retired := d.memo.Alloc()
@@ -18,7 +18,7 @@ func TestCacheControlsRetiredAndRunAccounting(t *testing.T) {
 	if got.LiveMemoEntries != 1 || got.RetiredMemoEntries != 1 || got.RepetitionElements != 7 || got.EstimatedBytes == 0 {
 		t.Fatalf("stats: %+v", got)
 	}
-	if d.memo.Free != retired || d.memo.Slots[0] != live {
+	if e, _ := d.memo.Get(state.MemoKey{Rule: 1, Pos: 0}); d.memo.Free != retired || e != live {
 		t.Fatal("inspection mutated cache")
 	}
 	d.ResetHistory()

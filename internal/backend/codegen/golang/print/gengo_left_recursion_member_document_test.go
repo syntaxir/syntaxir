@@ -183,7 +183,7 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 	flush := "for _, f := range keptSeedResults {\n\t\tf()\n\t}\n\tkeptSeedResults = nil\n"
 	reps := map[string][2]string{
 		"document.go":       {"\t\td.memo, d.runs, d.runGen = p.memo, p.runs, p.gen\n", "\t" + flush + "\t\td.memo, d.runs, d.runGen = p.memo, p.runs, p.gen\n"},
-		"typed_document.go": {"\tcache.slots, cache.memoGap = p.memoSlots, p.memoGap\n", flush + "\tcache.slots, cache.memoGap = p.memoSlots, p.memoGap\n"},
+		"typed_document.go": {"\tcache.runs, cache.runGen = p.truns, p.gen\n", flush + "\tcache.runs, cache.runGen = p.truns, p.gen\n"},
 	}
 	// The results that a call keeps in its context are also put in the memo when the parse ends:
 	// before each ctxKeep of a call, in the compositions of the Exec IR (call_exec.go).
