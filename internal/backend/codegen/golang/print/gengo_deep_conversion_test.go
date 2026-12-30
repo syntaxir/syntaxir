@@ -218,7 +218,7 @@ func runDeepConversion(dir string, args ...string) (string, error) {
 }
 
 // TestGeneratedDeepConversion converts nodes to typed values of 100,000 and 1,000,000 levels on a goroutine stack of
-// 4 MiB through every entry point that converts: ParseValue and its reader forms, ParseRuleValue, the elements of a
+// at most 4 MiB through every entry point that converts: ParseValue and its reader forms, ParseRuleValue, the elements of a
 // stream and MaterializeValue. Around the depth at which the converter leaves the stack, it compares the value and
 // its aliases with those of the converter that recurses.
 func TestGeneratedDeepConversion(t *testing.T) {
@@ -249,13 +249,17 @@ func TestMutantDeepConversionRecurses(t *testing.T) {
 }
 
 // overflows checks that each test, given as the regular expression after ^ by the package it is in, overflows the
-// stack.
+// stack that the test allows (Stack in deepConversionSame).
 func overflows(t *testing.T, dir string, run map[string][]string) {
 	t.Helper()
 	for pkg, tests := range run {
 		for _, test := range tests {
+			limit := "goroutine stack exceeds 4194304-byte limit"
+			if strings.HasSuffix(test, "/^many$") {
+				limit = "goroutine stack exceeds 1048576-byte limit"
+			}
 			out, err := runDeepConversion(dir, "-run", "^"+test, "./"+pkg)
-			if err == nil || !strings.Contains(out, "goroutine stack exceeds 4194304-byte limit") {
+			if err == nil || !strings.Contains(out, limit) {
 				t.Errorf("%s of %s: a conversion that recurses over the value passes: %v\n%.2000s", test, pkg, err, out)
 			}
 		}
@@ -326,7 +330,7 @@ func deepDirectModule(t *testing.T, depth string, patch ...[2]string) string {
 
 // TestGeneratedDeepDirect is TestGeneratedDeepConversion for parsers that build the typed values in their actions:
 // the public form of what a field holds, and the value that an action reads back from a field, are made on a stack of
-// 4 MiB for 100,000 and 1,000,000 levels, with the values and aliases of the conversions that recurse.
+// at most 4 MiB for 100,000 and 1,000,000 levels, with the values and aliases of the conversions that recurse.
 func TestGeneratedDeepDirect(t *testing.T) {
 	t.Parallel()
 	dir := deepDirectModule(t, "256")
@@ -409,8 +413,17 @@ import (
  "strings"
 )
 // Small runs f on a goroutine whose stack may grow to 4 MiB.
-func Small(f func()) {
- defer debug.SetMaxStack(debug.SetMaxStack(4 << 20))
+func Small(f func()) { SmallTo(4 << 20, f) }
+// Stack returns the size to which the stack may grow for the shape of a rule: 4 MiB, but 1 MiB for many. Its levels are
+// shared among many values, of which the deepest has only about 22,000 levels of a text of 1,000,000: a conversion that recurses
+// needs about 4 MiB for them, more or less with the architecture, and the bounded one at most 256 KiB.
+func Stack(rule string) int {
+ if rule == "many" { return 1 << 20 }
+ return 4 << 20
+}
+// SmallTo runs f on a goroutine whose stack may grow to the given size.
+func SmallTo(size int, f func()) {
+ defer debug.SetMaxStack(debug.SetMaxStack(size))
  done := make(chan struct{})
  go func() { defer close(done); f() }()
  <-done
@@ -610,7 +623,7 @@ func TestDeep(t *testing.T) {
   t.Run(s.rule, func(t *testing.T) {
    for _, n := range []int{100_000, 1_000_000} {
     text := s.text(n)
-    same.Small(func() {
+    same.SmallTo(same.Stack(s.rule), func() {
      v, err := ParseRuleValue(s.rule, text, limits)
      if err != nil { t.Errorf("%d levels: %v", n, err); return }
      if got := s.levels(v); got != n { t.Errorf("%d levels, want %d", got, n) }
