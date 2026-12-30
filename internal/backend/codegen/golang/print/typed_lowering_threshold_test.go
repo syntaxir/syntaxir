@@ -15,8 +15,8 @@ const longWord = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"
 // thresholdHits is the case of lowered threshold rules that two alternatives call at one position, so the second
 // call takes the entry of a long evaluation: a rule of a string node type, whose value is held as offsets, a rule
 // of a struct type, a rule of a join held in the offsets form, an Operators Rule over a join of struct types, and
-// a rule of a list, whose elements no entry could keep on a scratch stack. The elements are captures of the rule
-// itself, the only ones that a rule that calls none could leave there: a scratch stack takes no struct that the
+// a rule of a list, whose elements no entry could keep on a scratch stack. The string rule binds a variable, since
+// records would cover it otherwise. The elements are captures of the rule itself, the only ones that a rule that calls none could leave there: a scratch stack takes no struct that the
 // action makes, and an action inside the repetition would be a rule of its own.
 var thresholdHits = codegentest.Case{Name: "threshold entries of lowered rules", Src: `type W = node[string]
 type P = { Name node[string] }
@@ -29,7 +29,7 @@ var n int = 0
 rule main Out = dot / semi
 rule dot Out = "#" s:str "|" t:pair "|" v:val "|" x:chain "|" q:items "." $$ => Out{S: $s, T: $t, V: $v, X: $x, Q: concat($q)}
 rule semi Out = "#" s:str "|" t:pair "|" v:val "|" x:chain "|" q:items ";" $$ => Out{S: $s, T: $t, V: $v, X: $x, Q: concat($q)}
-rule str W = ([a-zé]+ ?{n == 0}) #atomic
+rule str W = ({n := 0} [a-zé]+ ?{n == 0}) #atomic
 rule pair P = w:(([a-z]+) #atomic) => P{Name: $w}
 rule val J = angle / str
 rule angle J = "<" w:(([a-z]+) #atomic) ">" => P{Name: $w}
