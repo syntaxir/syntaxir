@@ -1241,12 +1241,9 @@ type documentState struct {
 	// whose bindings the memo's keys hold share a stamp.
 	assignments uint64
 	stats       documentStats
-	// typedMemo is the memo of typed parses (typedDocumentState), if the Document has one; the
-	// interface keeps the typed library out of parsers without it.
-	typedMemo interface{ splice(log []documentEdit) }
-	// edits is the log of the edits since both memos were last empty: an edit applies itself at once
+	// edits is the log of the edits since the memo was last empty: an edit applies itself at once
 	// only to the entries at its positions, and a lookup applies it to an entry it finds
-	// (advanceEntry, advanceTEntry).
+	// (advanceEntry).
 	edits []documentEdit
 	// runs are the repetition runs that the last parse recorded, after runGen edits: the next parse
 	// resumes them (document_runs.go). They are dropped with the memo (dropMemo).
@@ -1509,21 +1506,10 @@ const sideErrList = 1 << 31
 // record up to 256, and counts their bytes, their capacities times their sizes, for the memory limit.
 // A nil memoSides takes them from the heap.
 type memoSides struct {
-	// own gives each record storage of its own, for entries that no table keeps in chunks
-	// (typedDocumentState).
-	own         bool
 	exts        []memoExt
 	rares       []memoRare
 	nExt, nRare int
 	bytes       uint64
-}
-
-// chunkLen returns the length of the chunk of records after n others.
-func (s *memoSides) chunkLen(n int) int {
-	if s.own {
-		return 1
-	}
-	return 1 << min(n, 8)
 }
 
 // ext returns a new record of edits.
@@ -1532,7 +1518,7 @@ func (s *memoSides) ext() *memoExt {
 		return new(memoExt)
 	}
 	if len(s.exts) == 0 {
-		s.exts = make([]memoExt, s.chunkLen(s.nExt))
+		s.exts = make([]memoExt, 1<<min(s.nExt, 8))
 		s.nExt++
 		s.bytes += uint64(len(s.exts)) * uint64(unsafe.Sizeof(memoExt{}))
 	}
@@ -1547,7 +1533,7 @@ func (s *memoSides) rare() *memoRare {
 		return new(memoRare)
 	}
 	if len(s.rares) == 0 {
-		s.rares = make([]memoRare, s.chunkLen(s.nRare))
+		s.rares = make([]memoRare, 1<<min(s.nRare, 8))
 		s.nRare++
 		s.bytes += uint64(len(s.rares)) * uint64(unsafe.Sizeof(memoRare{}))
 	}

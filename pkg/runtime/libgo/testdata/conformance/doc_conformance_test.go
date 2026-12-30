@@ -72,9 +72,6 @@ func (m *docMachine) Call(o *code.Op, args []any) (res []any) {
 	case "doc.reused":
 		p.confDocReused()
 		return nil
-	case "doc.evaluated":
-		p.confDocEvaluated()
-		return nil
 	}
 	return m.rtMachine.Call(o, args)
 }

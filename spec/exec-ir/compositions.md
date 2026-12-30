@@ -21,7 +21,7 @@ Document's own work count nothing. The loops of an Operators Rule check the coun
 | Declaration | Meaning |
 |:--|:--|
 | `func firstCall(r Rule) bool` | Records a call of the memoized rule r at the position and reports whether its memoization is deferred, so that the call is not memoized: in a parse that defers memoization (seen.defers), for a rule with a seen index (rule.seen), as seen.first decides. A result is reused only when a rule is called again at a position, which is rare, so deferring memoization to the second call saves a memo entry for each position where the rule is called once, and evaluates the body of a rule at most twice per position, binding level and combination of variable values. |
-| `func call(r Rule, min int) (Value, bool) [document, observe, missing, typed, budget, units]` | Calls rule r at binding level min: unmemoized while its memoization is deferred, and otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of a left-recursion leader. A call that is also the entry of Document parses first hands a Document parse to its tracked path (typedDocument for typed values), and for nodes an observed parse too (tracked). |
+| `func call(r Rule, min int) (Value, bool) [document, observe, missing, typed, budget, units]` | Calls rule r at binding level min: unmemoized while its memoization is deferred, and otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of a left-recursion leader. A node call that is also the entry of Document parses first hands a Document parse and an observed parse to its tracked path (tracked). |
 | `func callMemo(r Rule, inv Body) (Value, bool) [document, observe, missing, typed, units]` | The memoized part of a rule call, for the rule r at binding level 0 invoked by inv: the rule is called at the position again, or its memoization is no longer deferred. |
 | `func memoBegin(r Rule, st CallState) (Value, bool, bool) [document, observe, missing, typed, units]` | Begins the memoized part of a call of rule r at binding level 0, which is not a leader, in a parse that reads no Document: it returns hit set with a result that the call reuses, and otherwise saves in st what memoEnd needs. Together with memoEnd it is callMemo split around the body, which a generated call of a lowered rule runs between them. |
 | `func memoEnd(r Rule, st CallState, v Value, ok bool) (Value, bool) [document, observe, missing, typed, units]` | Ends the memoized part of the call of rule r whose state memoBegin saved in st, with the value v and success ok of its body: it records the result where its dependencies send it, and restores the state from before the call, as callMemo does after it runs the body. |
@@ -33,7 +33,6 @@ Document's own work count nothing. The loops of an Operators Rule check the coun
 | `func unmemoized(r Rule, min int) (Value, bool) [missing]` | Calls rule r at binding level min without memo bookkeeping, as call does while the rule's memoization is deferred: its expectations need no isolation, and a failure restores the position and the recovered errors. |
 | `func memoized(r Rule, min int) (Value, bool) [document, observe, missing, budget, units]` | Calls rule r at binding level min through the memo, as call does once the rule's memoization is no longer deferred, with the observation of a reuse and, in a Document parse, the bookkeeping of how far each call examined the input. |
 | `func document(r Rule, min int) (Value, bool) [document, budget, units]` | A rule call in a Document parse, which memoizes the rules that the Document reuses and records the input each call examined. The enclosing call's examined input is restored however the call ends, an interruption included, so that a parse after it starts from the state it would start from otherwise. |
-| `func typedDocument(r Rule, min int, inv Body) (Value, bool) [document, observe, missing, typed, budget, units]` | A typed rule call in a Document parse, for the rule r at binding level min, invoked by inv when a generated call passes it: unmemoized for a rule that the Document does not memoize, which in the missing-token mode drops the tokens it inserted when it fails, and otherwise through the memo, with the Document record of each entry kept beside it. As in document, the enclosing call's examined input is restored however the call ends. |
 | `func callBegin(r Rule, min int, st CallState) (Value, bool, bool) [document, observe, missing, budget, units]` | Begins a memoized call of rule r at binding level min, with the engine's bookkeeping of the input each call examines: it returns hit set with a result that the call reuses, and otherwise saves in st what the end of the call needs. |
 | `func callEnd(r Rule, st CallState, v Value, ok bool) (Value, bool) [document, observe, missing, budget, units]` | Ends the memoized call of rule r whose state its begin saved in st with the value v and success ok of its body, or of the growth of a leader: it records the result where its dependencies send it, and restores the state from before the call. |
 | `func engineCall(r Rule, min int) (Value, bool) [document, observe, missing, budget, units]` | Calls rule r at binding level min in the engine: unmemoized while its memoization is deferred, and otherwise between the begin and the end of the split call protocol, growing the seed of a left-recursion leader. A parse that reads a Document makes the call of `engineCallDoc` instead, which is decided by one test of a field that the parse sets once. |
@@ -170,19 +169,18 @@ row includes what its backends print into packages of their own.
 | Composition | Generated Go, nodes | Generated Go, typed values | The engine | TypeScript |
 |:--|:--|:--|:--|:--|
 | firstCall | `[]` | `[]` | `[]` | `[]` |
-| call | `[document, observe, missing, units]` | `[document, observe, missing, typed, units]` |  | `[missing, units]` |
-| callMemo |  | `[document, observe, missing, typed, units]` |  |  |
-| memoBegin |  | `[document, observe, missing, typed, units]` |  |  |
-| memoEnd |  | `[document, observe, missing, typed, units]` |  |  |
+| call | `[document, observe, missing, units]` | `[observe, missing, typed, units]` |  | `[missing, units]` |
+| callMemo |  | `[observe, missing, typed, units]` |  |  |
+| memoBegin |  | `[observe, missing, typed, units]` |  |  |
+| memoEnd |  | `[observe, missing, typed, units]` |  |  |
 | grow | `[missing, units]` | `[missing, typed, units]` | `[missing, units]` | `[missing, units]` |
 | invoke |  |  |  | `[]` |
 | invokePlain |  |  |  | `[missing]` |
-| observed | `[document, observe]` | `[document, observe, typed]` |  |  |
-| observedPlain | `[document, observe]` | `[document, observe]` |  |  |
+| observed | `[document, observe]` | `[observe, typed]` |  |  |
+| observedPlain | `[document, observe]` | `[observe]` |  |  |
 | unmemoized | `[missing]` |  |  | `[missing]` |
 | memoized | `[document, observe, missing, units]` |  |  | `[document, observe, missing, units]` |
 | document | `[document, units]` |  |  | `[document]` |
-| typedDocument |  | `[document, observe, missing, typed, units]` |  |  |
 | callBegin |  |  | `[document, missing, units]` |  |
 | callEnd |  |  | `[document, missing, units]` |  |
 | engineCallDoc |  |  | `[document, missing, units]` |  |
@@ -224,17 +222,17 @@ row includes what its backends print into packages of their own.
 | exprRhs |  |  | `[missing, units]` |  |
 | activationBegin |  |  | `[missing, units]` |  |
 | activationEnd |  |  | `[missing, units]` |  |
-| memoAdvance | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document]` |
-| runStart | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runMore | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runReuse | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runPrefix | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runResync | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runTail | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runNext | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runBegin | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runEnd | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runFinish | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| memoAdvance | `[document, units]` `[document]` |  | `[document, units]` `[document]` | `[document]` |
+| runStart | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runMore | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runReuse | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runPrefix | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runResync | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runTail | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runNext | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runBegin | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runEnd | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runFinish | `[document, units]` |  | `[budget, document]` | `[document, units]` |
 | equal | `[]` | `[]` | `[]` | `[]` |
 | index | `[]` | `[]` | `[]` | `[]` |
 | binary | `[]` | `[]` | `[]` | `[]` |

@@ -50,7 +50,7 @@ func typedRoutes(t *testing.T, code []byte) map[string]string {
 // a parser, the parser whose every typed entry point converts its Node result: with the converter of
 // Node results and without the typed table, so that a typed-only parser keeps the Node rules it
 // converts the results of; and that on it builds the values of each start rule directly, with the
-// typed table and without the converter.
+// typed table and, but for the views of a parser with Documents, without the converter.
 func TestTypedDirectRulesOffConverts(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -75,12 +75,13 @@ func TestTypedDirectRulesOffConverts(t *testing.T) {
 		off := base
 		off.NoOpt = codegentest.ConvertIf(true)
 		on, offCode := gen(base), gen(off)
-		// trules is the typed table and astConv the converter of Node results.
+		// trules is the typed table and astConv the converter of Node results, which a parser with
+		// Documents also declares for the Materialize methods of its views.
 		for _, c := range []struct {
 			name           string
 			code           []byte
 			table, convert bool
-		}{{"on", on, true, false}, {"off", offCode, false, true}} {
+		}{{"on", on, true, base.Document}, {"off", offCode, false, true}} {
 			if got := strings.Contains(string(c.code), "trules"); got != c.table {
 				t.Errorf("%+v, setting %s: the typed table is present: %v, want %v", base, c.name, got, c.table)
 			}

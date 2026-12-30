@@ -169,7 +169,7 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 			case "node":
 				routes += fmt.Sprintf("\nfunc(s string) walk.Document { return walk.Engine(t, compiler.Compile, %[1]q, s) },\nfunc(s string) walk.Document { return walk.Engine(t, compiler.NewReferenceParser, %[1]q, s) },", src)
 			default:
-				routes += "\nfunc(s string) walk.Document { d, err := NewDocument(s); return walk.Generated(t, d, err, d.ParseValue) },"
+				routes += "\nfunc(s string) walk.Document { d, err := NewDocument(s); return walk.Typed(t, d, err, d.ParseValue, MaterializeValue) },"
 			}
 			consumer := strings.NewReplacer("PACKAGE", name, "ROUTES", routes, "TEXT", fmt.Sprintf("%q", c.text), "EDITS", c.edits).Replace(markConsumer)
 			if route != "node" {
@@ -239,10 +239,12 @@ type Edit struct {
 	Text       string
 }
 
-// Document is a Document, whose state holds the entries and the records, with its parse.
+// Document is a Document, whose state holds the entries and the records, with its parse. Plain gives the value of a
+// result to write out: a view of typed values reads them from the nodes of the result, and they are the plain ones.
 type Document struct {
 	State interface{ Edit(int, int, string) error }
 	Parse func() (any, error)
+	Plain func(any) any
 }
 
 func Generated[R any](t *testing.T, d interface{ Edit(int, int, string) error }, err error, parse func(...runtime.ParseOption) (R, error)) Document {
@@ -250,7 +252,15 @@ func Generated[R any](t *testing.T, d interface{ Edit(int, int, string) error },
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Document{d, func() (any, error) { return parse() }}
+	return Document{d, func() (any, error) { return parse() }, func(v any) any { return v }}
+}
+
+// Typed is Generated for a parse that returns a view, whose plain value materialize makes.
+func Typed[V, P any](t *testing.T, d interface{ Edit(int, int, string) error }, err error, parse func(...runtime.ParseOption) (V, error), materialize func(V) P) Document {
+	t.Helper()
+	doc := Generated(t, d, err, parse)
+	doc.Plain = func(v any) any { return materialize(v.(V)) }
+	return doc
 }
 
 func Engine(t *testing.T, compile func(grammar.Source, ...compiler.Option) (runtime.Parser, error), src, text string) Document {
@@ -273,7 +283,7 @@ func Session(t *testing.T, route int, open func(string) Document, text string, e
 	}
 	d := open(text)
 	first, _ := parse(d)
-	want, err := json.Marshal(first)
+	want, err := json.Marshal(d.Plain(first))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +291,7 @@ func Session(t *testing.T, route int, open func(string) Document, text string, e
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for range 20 {
-			if got, err := json.Marshal(first); err != nil || string(got) != string(want) {
+			if got, err := json.Marshal(d.Plain(first)); err != nil || string(got) != string(want) {
 				t.Errorf("route %d: the first tree changed: %v\n%s\n%s", route, err, got, want)
 				return
 			}
@@ -298,18 +308,20 @@ func Session(t *testing.T, route int, open func(string) Document, text string, e
 		text = string(b[:e.Start]) + e.Text + string(b[e.End:])
 		v, errs := parse(d)
 		s, wantErrs := parse(open(text))
-		got, _ := json.Marshal(v)
-		want, _ := json.Marshal(s)
+		got, _ := json.Marshal(d.Plain(v))
+		want, _ := json.Marshal(d.Plain(s))
 		if string(got) != string(want) || errs != wantErrs {
 			t.Errorf("route %d, edit %d: tree\n%s\n%s\nfrom scratch\n%s\n%s", route, i, got, errs, want, wantErrs)
 		}
 		if len(got) < 10 {
 			t.Fatalf("route %d, edit %d: no tree: %s, %s", route, i, got, errs)
 		}
-		// The values that ParseValue returns have no marks of their own; the Document holds the nodes they
-		// were made from.
+		// The view that ParseValue returns holds the node of the result.
 		walker := walker{t: t, seen: map[seen]bool{}}
 		walker.walk(reflect.ValueOf(v), "result")
+		if walker.nodes == 0 {
+			t.Fatalf("route %d, edit %d: found no node in the result", route, i)
+		}
 		walker.seen, walker.nodes = map[seen]bool{}, 0
 		walker.walk(reflect.ValueOf(d.State), "document")
 		if walker.nodes == 0 {

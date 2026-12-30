@@ -202,7 +202,7 @@ func ruleMutants() map[string]*ruleMutant {
 		"invoke counts two evaluations": {op: "rule.invoke", edit: func(m *ruleMutant, a []any) []any {
 			r := m.call("rule.invoke", a...)
 			if m.call("doc.active")[0].(bool) {
-				m.call("doc.evaluated")
+				m.CountEvaluation()
 			}
 			return r
 		}},
@@ -267,7 +267,7 @@ func ruleMutants() map[string]*ruleMutant {
 		"run counts the evaluation": {op: RuleRunOp, edit: func(m *ruleMutant, a []any) []any {
 			r := m.call(RuleRunOp, a...)
 			if m.call("doc.active")[0].(bool) {
-				m.call("doc.evaluated")
+				m.CountEvaluation()
 			}
 			return r
 		}},

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -522,9 +523,10 @@ var returnedCell = regexp.MustCompile(`\tif p\.Stream != nil \{\n\t+return tread
 
 // TestTypedLoweringShape checks the code of typed-lowering: on, each case has constructors of static types and a rule
 // that returns one, a rule whose action reads no context takes none, the rules of typedLoweringLists return
-// ranges, the rule of string nodes returns offsets, which the pushes keep, or the match cell from the test for reader
-// input, captures keep the offsets of their matches, and the end of a struct is converted after its fields; off,
-// nothing of it is printed, and a parser with typed Documents is the same byte for byte.
+// ranges, the rule of string nodes returns offsets, which the pushes keep, or the match cell from the test for
+// reader input, captures keep the offsets of their matches, and the end of a struct is converted after its fields;
+// off, nothing of it is printed. A parser with typed Documents, whose Documents parse with the Node table, lowers its
+// typed table as the parser without them does: the same constructors, and none off.
 func TestTypedLoweringShape(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -608,8 +610,12 @@ func TestTypedLoweringShape(t *testing.T) {
 		if typedLoweringArtifacts.MatchString(off) {
 			t.Errorf("%s: off, the parser has constructors or adapters of static types", c.Name)
 		}
-		if a, b := gen(c.Src, common.GenOptions{Document: true, Opt: typedLoweringOn}), gen(c.Src, common.GenOptions{Document: true}); a != b {
-			t.Errorf("%s: typed-lowering changes a parser with typed Documents", c.Name)
+		docOn, docOff := gen(c.Src, common.GenOptions{Document: true, Opt: typedLoweringOn}), gen(c.Src, common.GenOptions{Document: true})
+		if a, b := typedLoweringArtifacts.FindAllString(docOn, -1), typedLoweringArtifacts.FindAllString(on, -1); !slices.Equal(a, b) {
+			t.Errorf("%s: with typed Documents, typed-lowering prints %v, want %v as without them", c.Name, a, b)
+		}
+		if typedLoweringArtifacts.MatchString(docOff) {
+			t.Errorf("%s: off, the parser with typed Documents has constructors or adapters of static types", c.Name)
 		}
 	}
 }

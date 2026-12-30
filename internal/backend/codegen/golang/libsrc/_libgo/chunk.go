@@ -8,8 +8,7 @@ package libgo
 // Chunk is for generated parsers; not a stable API.
 type Chunk[T any] struct {
 	free []T
-	// next is the size of the next chunk, 0 before the first chunk and the first small list. A negative one gives
-	// every value and list storage of its own (OwnValues): there is no next chunk, and free stays empty.
+	// next is the size of the next chunk, 0 before the first chunk and the first small list.
 	next int
 	// allocated counts the values allocated (MemoryBytes).
 	allocated int
@@ -43,12 +42,6 @@ func (s *Chunk[T]) grow(n, initial, limit int) {
 	s.next = min(size*2, chunkLimit(limit, s.allocated))
 }
 
-// OwnValues makes s, from which nothing was taken yet, allocate every value and every list by itself, for
-// a typed Document parse that reuses values of earlier parses (own_values.go).
-//
-// OwnValues is for generated parsers; not a stable API.
-func (s *Chunk[T]) OwnValues() { s.next = -1 }
-
 // Alloc returns a new zero value from the chunk, which grows from 8 values to at least 256 (chunkRatio). It allocates the
 // first three values independently, so a later published value cannot retain discarded early
 // siblings through a chunk.
@@ -56,7 +49,7 @@ func (s *Chunk[T]) OwnValues() { s.next = -1 }
 // Alloc is for generated parsers; not a stable API.
 func Alloc[T any](s *Chunk[T]) *T {
 	if len(s.free) == 0 {
-		if s.allocated < 3 || s.next < 0 { // no chunk yet: the first one counts 8 values
+		if s.allocated < 3 { // no chunk yet: the first one counts 8 values
 			s.allocated++
 			return new(T)
 		}
@@ -82,10 +75,8 @@ func AllocSlice[T any](s *Chunk[T], n int) []T {
 		return make([]T, n)
 	}
 	if len(s.free) < n {
-		if s.next <= 0 {
-			if s.next == 0 {
-				s.next = 64
-			}
+		if s.next == 0 {
+			s.next = 64
 			s.allocated += n
 			return make([]T, n)
 		}

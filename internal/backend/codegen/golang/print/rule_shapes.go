@@ -121,7 +121,7 @@ func flatExit(r *common.Rule, binds bool) string {
 // the call protocol. A text rule of the Node library, whose body makes no value, ends with its end
 // (finishCall).
 func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
-	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument)
+	observeBody := g.Observability && g.typed() && !g.Plain(r)
 	if g.Observability && !observeBody {
 		name = g.tracePlainWrapper(r, name, g.resultType(d))
 	}

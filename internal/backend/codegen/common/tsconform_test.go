@@ -289,7 +289,7 @@ func TestTypeScriptConformancePrintedOps(t *testing.T) {
 	}{
 		{"PrintedParser", "no TypeScript implementation", append([]string{"budget.charge", "budget.chargeKey", "budget.used", "env.lookup", "obs.active", "obs.enter", "obs.exit", "rec.push", "rule.docMemo", "rule.positional", "action.elemsAbove", "action.keep"}, tsconformtest.DocOps...)},
 		{"PrintedDocumentParser", "", nil},
-		{"PrintedObservedParser", "the Document operation", []string{"doc.evaluated", "doc.low", "doc.reused", "doc.touchFrom"}},
+		{"PrintedObservedParser", "the Document operation", []string{"doc.low", "doc.reused", "doc.touchFrom"}},
 	}
 	// The operations print for the library of each form alike.
 	for _, lib := range tsConformLibs(t) {

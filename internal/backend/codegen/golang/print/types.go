@@ -73,9 +73,8 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 }
 
 // typedEntries decides the typed entry points of a parser starting at rule start (see typedGo) and
-// records them in g: the typed rules they enter (typedRoots, typedEntry), whether the Document parses
-// typed values directly (directTypedDocument) and whether an entry point converts Nodes
-// (convertsNodes). The entry points of a rule run the typed library if every value of the rule has a
+// records them in g: the typed rules they enter (typedRoots, typedEntry) and whether an entry point
+// converts Nodes (convertsNodes), as Materialize on the views of a Document does. The entry points of a rule run the typed library if every value of the rule has a
 // Go type of its own (TypedGen.libOK) and direct allows it, which is asked once per such rule.
 func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) bool) (typedEntries, error) {
 	t, err := g.newTypedGen()
@@ -108,8 +107,8 @@ func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) b
 	} else {
 		e.needNodes = true
 	}
-	if g.Document && !e.direct {
-		// A Document reuses Node results and converts the finalized one.
+	if g.Document {
+		// A Document returns typed views over its Node results, which Materialize converts.
 		e.needNodes = true
 	}
 	if g.streamStart != nil {
@@ -125,10 +124,6 @@ func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) b
 			e.needNodes = true
 		}
 	}
-	if g.Document && e.direct {
-		enter(start)
-	}
-	g.directTypedDocument = g.Document && e.direct
 	g.convertsNodes = e.needNodes
 	for _, r := range e.roots {
 		g.typedRoots = append(g.typedRoots, ruleKey{Table: "trules", ID: r.ID, Wrapper: true})
@@ -163,6 +158,7 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 	// declares here.
 	g.typedGen = t
 	t.rfuncs = map[string]string{}
+	t.arfuncs = map[string]string{}
 	t.inTypes = true
 	t.decls(&tb)
 	t.rangeHelpers(&tb)
@@ -222,26 +218,6 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 
 `, f.name, f.params, t.goType(st), t.goType(st), newConv, returnResult, start.ID, f.source)
 		}
-	}
-	if g.Document && !g.directTypedDocument {
-		// A Document reuses Node results. Convert only the finalized result, with
-		// the same invocation controller and cleanup boundary as its Node parse.
-		result := t.conv(st, "n")
-		newConv := ""
-		if strings.Contains(result, "a.") {
-			newConv = "\t\ta := &astConv{control: c}\n"
-		}
-		returnResult := "\t\treturn " + result + "\n"
-		fmt.Fprintf(&entries, `// ParseValue converts the current Document result to typed values. Typed values
-// belong to this call; CST Node members may still share the Document's Node graph.
-func (d *Document) ParseValue(opts ...ParseOption) (%s, error) {
-%s o, err := d.doc.ResolveParseOptions(opts)
- if err != nil { var zero %s; return zero, err }
- return DocumentParseConverted(d.doc.State, o, func(n *StoredNode, c *BudgetControl, parseErr error) %s {
-%s%s })
-}
-
-`, t.goType(st), generatedDocumentParseGuard(t.goType(st)), t.goType(st), t.goType(st), newConv, returnResult)
 	}
 	if r := g.streamStart; r != nil {
 		// Elements are converted from the committed nodes that ParseStream
@@ -381,9 +357,6 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 			units = append(units, shakeUnit{"astSlice", astListSlabHelper})
 		}
 	}
-	if g.directTypedDocument {
-		_ = t.dconv(st, "v", "a")
-	}
 	if e.needTyped {
 		// Emit the typed table if any public entry point can use it.
 		g.Table = "trules"
@@ -412,36 +385,45 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 		g.Table, g.typedTable = "rules", true
 		t.typedLib(&b)
 	}
-	if e.needNodes {
-		t.converters(&b)
-	}
-	if g.directTypedDocument {
-		publication := t.documentClone(&b, st)
-		t.documentMove(&b)
-		result := t.dconv(st, "v", "a")
-		fmt.Fprintf(&entries, `// ParseValue directly parses the Document and returns typed values. The values are shared with the
-// Document and with earlier results, so a caller that modifies one may change later results, as with
-// Node values. CloneValue returns an independent copy.
-func (d *Document) ParseValue(opts ...ParseOption) (%s, error) {
-%s o, err := d.doc.ResolveParseOptions(opts)
- if err != nil { var zero %s; return zero, err }
- a := &tslabs{}
- return TypedDocumentParse(d.doc, trules[%d], o, a, &a.move, func(v any) %s {
-  a.result = true
-  return %s
- })
+	if g.Document {
+		// Document.ParseValue returns the view of the root over the result of Document.Parse
+		// (typed_views.go).
+		rootType, rootView := t.views(&b, st)
+		if err := t.checkViewNames(); err != nil {
+			return typedOutput{}, err
+		}
+		fmt.Fprintf(&entries, `// ParseValue parses the Document like Parse and returns the typed view of the result: a read-only
+// view over the Node that Parse returns, which reads the values and the positions of that result. It
+// counts the units and the statistics of Parse. MaterializeValue returns the plain typed value.
+func (d *Document) ParseValue(opts ...ParseOption) (%[1]s, error) {
+	n, err := d.Parse(opts...)
+	return %[2]s, err
 }
 
-// CloneValue returns a copy of a value that ParseValue returned. The copy shares nothing with the
-// Document or with other results, so the caller may modify it; aliases within value are preserved.
-func CloneValue(value %s) %s {
- c := &typedDocumentClone{}
- out := %s
- c.Finish()
- c.Release()
- return out
-}
-`, t.goType(st), generatedDocumentParseGuard(t.goType(st)), t.goType(st), start.ID, t.goType(st), result, t.goType(st), t.goType(st), publication)
+`, rootType, rootView)
+		// MaterializeValue converts the Node of the root view, which every root view but a scalar, a
+		// Unit and a Node has; those are their own plain values or hold the Node itself.
+		g := t.goType(st)
+		var body string
+		switch rootType {
+		case "int", "string", "bool", "Unit":
+			body = "\treturn v\n"
+		default:
+			node := "v.Node()"
+			if rootType == viewNode {
+				node = "v"
+			}
+			body = fmt.Sprintf("\tn := %s\n\tif !n.IsValid() {\n\t\tvar zero %s\n\t\treturn zero\n\t}\n%s", node, g, returnConv(t.conv(st, "ViewSlot(n)")))
+		}
+		fmt.Fprintf(&entries, `// MaterializeValue returns the plain typed value of the view v of a Document's result, converted
+// from the Node of the view. The value shares nothing with the Document.
+func MaterializeValue(v %s) %s {
+%s}
+
+`, rootType, g, body)
+	}
+	if e.needNodes {
+		t.converters(&b)
 	}
 	if len(t.NodeTypes) > 0 {
 		// Registered by tinit when the typed library is used; the value helpers compare with it.
@@ -522,10 +504,9 @@ type TypedGen struct {
 	common.ValueResolver
 	tupleSizes map[int]bool // the sizes of the tuple types used
 	unitUsed   bool
-	// nhelpers, dhelpers and chelpers are the helpers converting value-model values from nodes,
-	// from values of the typed library, and cloning them for Documents; bhelpers convert them back
-	// into values of the typed library (back).
-	nhelpers, dhelpers, chelpers, mhelpers, bhelpers vhelpers
+	// nhelpers and dhelpers are the helpers converting value-model values from nodes and from
+	// values of the typed library; bhelpers convert them back into values of the typed library (back).
+	nhelpers, dhelpers, bhelpers vhelpers
 	// direct is set when the typed library builds the values (ParseValue does not convert nodes); reads holds the
 	// names of the fields that an action or a predicate reads. A struct of a direct parser keeps the ranges of
 	// the lists and tuples that it holds in a field that is read (rangeKind), and rfuncs names the functions
@@ -534,6 +515,10 @@ type TypedGen struct {
 	reads     map[string]bool
 	rfuncs    map[string]string
 	rfuncList []listConv
+	// arfuncs names the functions that collect the same ranges from the nodes that the converter
+	// converts (astRangeFunc), so that a converted struct keeps what the typed library's would.
+	arfuncs    map[string]string
+	arfuncList []listConv
 }
 
 type listConv struct {
@@ -783,6 +768,18 @@ func (t *TypedGen) goType(x types.Ty) string {
 		return "*TNode[any]"
 	}
 	return "any"
+}
+
+// readsConverter matches a conversion that calls a method of the converter a.
+var readsConverter = regexp.MustCompile(`\ba\.`)
+
+// returnConv returns the function body that returns the conversion conv. It declares the converter a
+// only where conv reads it: a scalar, an optional scalar and the unit convert without it.
+func returnConv(conv string) string {
+	if readsConverter.MatchString(conv) {
+		return "\ta := &astConv{}\n\treturn " + conv + "\n"
+	}
+	return "\treturn " + conv + "\n"
 }
 
 // conv returns a Go expression of type goType(x) converting the value v (an expression of
@@ -1111,6 +1108,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 				fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), t.conv(f.T, fmt.Sprintf("a.field(n, %q)", f.Name)))
 			}
 		}
+		b.WriteString(t.astRangeStatements(name, span))
 		b.WriteString("\treturn v\n}\n\n")
 	}
 	for _, name := range t.aliases {
@@ -1155,6 +1153,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 			break
 		}
 	}
+	t.astRangeFuncs(b, span)
 	// The converter, written last because the list converters are known only now: a chunk of
 	// values per type and of elements per list type.
 	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
@@ -1863,17 +1862,11 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	if len(t.stacks) > 0 {
 		b.WriteString("\ttstacks\n\t// kept is the holder in which the pooled parser keeps the scratch stacks.\n\tkept *tstacks\n")
 	}
-	if t.G.directTypedDocument {
-		b.WriteString("\t// move copies the struct values that edits moved in a typed Document parse.\n\tmove typedDocumentMove\n")
-	}
 	b.WriteString("}\n\n")
 	t.stacksDecl(b)
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
 	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself.\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
 	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
-	if t.G.directTypedDocument {
-		t.ownValues(b, remembered)
-	}
 	// HeldBytes sums the working stacks for the memory limit: the scratch stacks, which are the library's
 	// with every form of the chunks.
 	if held := t.heldStacks(); t.G.countsMemory && len(held) > 0 {
@@ -1894,28 +1887,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	for _, l := range t.tlistOrder {
 		chunks = append(chunks, "a."+l.name+"Chunk.MemoryBytes()")
 	}
-	if t.G.directTypedDocument {
-		chunks = append(chunks, "a.move.MemoryBytes()")
-	}
 	b.WriteString("// MemoryBytes returns the bytes of the typed values allocated from the chunks.\nfunc (a *tslabs) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n\n")
-}
-
-// ownValues writes tslabs.OwnValues, which a typed Document parse that reuses values of earlier parses
-// calls before it builds a value (TypedDocumentParse). remembered names the node types with public forms.
-// The local chunk helpers of the measurement references keep their chunks.
-func (t *TypedGen) ownValues(b *strings.Builder, remembered []string) {
-	b.WriteString("// OwnValues makes the values that follow each have storage of their own.\nfunc (a *tslabs) OwnValues() {\n")
-	if t.G.chunksInLib {
-		b.WriteString("\ta.pubMatch.OwnValues()\n\ta.pubMatchV.OwnValues()\n")
-		for _, name := range slices.Concat(t.structs, remembered) {
-			fmt.Fprintf(b, "\ta.t%s.OwnValues()\n", name)
-		}
-		for _, l := range t.tlistOrder {
-			fmt.Fprintf(b, "\ta.%sChunk.OwnValues()\n", l.name)
-		}
-		b.WriteString("\ta.move.OwnValues()\n")
-	}
-	b.WriteString("}\n\n")
 }
 
 // heldStacks returns the expressions of the bytes that each working stack of the storage a holds.

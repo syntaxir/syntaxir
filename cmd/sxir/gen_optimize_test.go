@@ -68,8 +68,8 @@ func TestGenOptimize(t *testing.T) {
 func TestGenPrintAfter(t *testing.T) {
 	g := writeFile(t, "opt.sxir", optimizeGrammar)
 	// The passes that the lean form lets run are printed with -no-limits. A parser with limit
-	// controls, the default, is the same form with a counter of compute units; a
-	// Document records the input it examines, which the lean passes do not preserve.
+	// controls, the default, is the same form with a counter of compute units; the Node rules of a
+	// Document record the input they examine, which the lean passes do not preserve.
 	gen := func(list string, args ...string) string {
 		t.Helper()
 		var out strings.Builder
@@ -103,14 +103,16 @@ func TestGenPrintAfter(t *testing.T) {
 	if got, want := sections(run("all")), sections(all); !slices.Equal(got, want) {
 		t.Errorf("-print-after all by default prints the sections %q, the lean form %q", got, want)
 	}
-	// A Document reads the input in ways the lean passes do not preserve, so they do not run.
+	// A Document parses with the Node rules, which record the input they examine in ways the lean
+	// passes do not preserve, so those passes run on the typed rules of ParseValue only.
 	document := gen("all", "-document")
-	if !strings.Contains(document, "-- after scans [") || strings.Contains(document, "-- after terminals [") || strings.Contains(document, "-- after class-runs [") {
-		t.Errorf("-print-after all for a Document prints the passes that apply to a lean parser")
+	if !strings.Contains(document, "-- after scans [rules]") || !strings.Contains(document, "-- after terminals [typed/") || !strings.Contains(document, "-- after class-runs [typed/") ||
+		strings.Contains(document, "-- after terminals [rules") || strings.Contains(document, "-- after class-runs [rules") {
+		t.Errorf("-print-after all for a Document prints the lean passes for the wrong rules: %q", sections(document))
 	}
-	// A pass that does not apply prints nothing, however it is asked for.
-	if got := gen("terminals", "-document"); got != "" {
-		t.Errorf("-print-after terminals for a Document printed:\n%.300s", got)
+	// A pass prints nothing for the modules it does not apply to, however it is asked for.
+	if got := sections(gen("terminals", "-document")); len(got) == 0 || slices.ContainsFunc(got, func(s string) bool { return !strings.HasPrefix(s, "-- after terminals [typed/") }) {
+		t.Errorf("-print-after terminals for a Document printed the sections %q", got)
 	}
 	guards := run("guards", "-no-limits")
 	if strings.Count(guards, "-- after ") != strings.Count(all, "-- after guards [") || !strings.Contains(guards, "-- after guards [") {
@@ -229,30 +231,38 @@ func TestGenOptTypeScript(t *testing.T) {
 	}
 }
 
-// TestGenTypedLoweringNotesDocuments checks that gen says why typed-lowering does nothing where it is asked for on a
-// parser with typed Documents, and says nothing otherwise.
-func TestGenTypedLoweringNotesDocuments(t *testing.T) {
-	g := writeFile(t, "kv.sxir", kv)
-	for _, c := range []struct {
-		args []string
-		note bool
-	}{
-		{[]string{"-types", "-document", "-opt", "typed-lowering"}, true},
-		{[]string{"-types", "-document", "-opt", "typed-lowering", "-no-opt", "typed-lowering"}, false},
-		{[]string{"-types", "-document"}, false},
-		{[]string{"-types", "-opt", "typed-lowering"}, false},
-		{[]string{"-document", "-opt", "typed-lowering"}, false},
-	} {
+// TestGenTypedLoweringOnDocuments checks that gen says nothing about typed-lowering wherever it is asked for,
+// and that the setting lowers a parser with typed Documents as it lowers one without: their Documents parse
+// the Node result and read it through views, so the typed table is the table of the ordinary parse.
+func TestGenTypedLoweringOnDocuments(t *testing.T) {
+	g := writeFile(t, "pair.sxir", "type W = node[string]\ntype P = { Name W; Value W }\n@start\nrule main P = n:word \"=\" v:word => P{Name: $n, Value: $v}\nrule word W = ([a-z]+) #atomic")
+	gen := func(args ...string) string {
+		t.Helper()
 		var out strings.Builder
 		old := genDiagnostics
 		genDiagnostics = &out
-		_, err := runGenGo(t, append([]string{"-g", g}, c.args...)...)
+		code, err := runGenGo(t, append([]string{"-g", g}, args...)...)
 		genDiagnostics = old
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := strings.Contains(out.String(), "typed-lowering has no effect on a parser with typed Documents"); got != c.note {
-			t.Errorf("%v: a note: %v, want %v (%q)", c.args, got, c.note, out.String())
+		if strings.Contains(out.String(), "typed-lowering") {
+			t.Errorf("%v: a note about typed-lowering (%q)", args, out.String())
+		}
+		return code
+	}
+	for _, c := range []struct {
+		args    []string
+		lowered bool
+	}{
+		{[]string{"-types", "-document", "-opt", "typed-lowering"}, true},
+		{[]string{"-types", "-document", "-opt", "typed-lowering", "-no-opt", "typed-lowering"}, false},
+		{[]string{"-types", "-document"}, false},
+		{[]string{"-types", "-opt", "typed-lowering"}, true},
+		{[]string{"-document", "-opt", "typed-lowering"}, false},
+	} {
+		if got := strings.Contains(gen(c.args...), "tnew_"); got != c.lowered {
+			t.Errorf("%v: constructors of static types: %v, want %v", c.args, got, c.lowered)
 		}
 	}
 }

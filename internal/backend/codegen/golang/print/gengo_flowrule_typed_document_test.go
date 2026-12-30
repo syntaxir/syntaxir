@@ -7,7 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
-func TestGenerateDirectTypedDocument(t *testing.T) {
+func TestGenerateTypedDocumentViews(t *testing.T) {
 	t.Parallel()
-	codegentest.DirectTypedDocument(t, common.GenOptions{})
+	codegentest.TypedDocumentViews(t, common.GenOptions{})
 }

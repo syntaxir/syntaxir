@@ -30,7 +30,21 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol117 is declared because the library implements protocol version 117. Version 117 adds the
+// Protocol122 is declared because the library implements protocol version 122. Version 122 adds the
+// reads of the typed views that a parser generated with -types and -document declares (record 082):
+// ViewIs, ViewIsString, ViewScalar, ViewOptScalar, ViewKid, ViewText and ViewSlot, through which a
+// view reads the typed value of its type from a Node of the result, one field or element at a time.
+// Generated code of version 122 uses them, so it does not build against the library of an earlier
+// version.
+// A typed Document parses the Node result and reads it through the views, so version 122 also
+// removes the typed parse of a Document: TypedDocumentParse, DocumentParseConverted, DocumentSliceKey,
+// TypedDocumentCloneBase and TypedDocumentCloneTask, the moves of reused values (TMove, TMover and
+// TMoveMatch, TMoveMatchV, TMoveError and TMoveMissing), the typed repetition runs (TRunState and the
+// Resume methods of TParser), TParser.DocumentCall and the field TParser.TypedDocument.
+// OwnValues, which the storage of the typed values and Chunk had for that parse since version 85, goes with it, and
+// RunStateOf becomes RunState, the run of the one library that resumes repetitions. The node representation gains
+// Each of Data and Chunked, which reads the elements of a list without a function that escapes.
+// Version 117 adds the
 // fields Parser.Settled and TParser.TSettled, in which a level of an Operators Rule leaves the outcome
 // that ended it to the level that called it, and UndoCaptures of Parser and TParser, which generated
 // code calls where a line of an Operators Rule changed nothing but the position and captures. It also
@@ -76,11 +90,6 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // the position, which the printed functions of an Operators Rule test for each operator. The
 // functions that begin a longest match take the table of their list. Generated code of version 87
 // uses them, so it does not build against the library of an earlier version.
-// Version 85 adds
-// OwnValues to the storage of the typed values that a generated parser passes to TypedDocumentParse,
-// and to Chunk: a Document parse that reuses results of earlier parses calls it, so that each value
-// that the parse builds has storage of its own and a Document does not keep what its edits replaced.
-// Generated code of an earlier version has no such method, so it does not build against this library.
 // Version 84 makes
 // MissingLen a mark of the path of insertions, which RestoreMissing, ResetMissing and MissingSince take,
 // and no longer the number of insertions on it: the path also holds entries that insert nothing, each of
@@ -98,7 +107,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // examines, so a parser of an earlier version, whose units leave them out, does not count what
 // its engine does.
 // Version 79 adds to ResumeStart whether the repetition is seeded, that is, whether its element may
-// read the current result of a growth that is open where the element starts, and to RunStateOf the
+// read the current result of a growth that is open where the element starts, and to RunState the
 // field Seeded that holds it: only the runs of such a repetition stay unrecorded when an element read
 // a growing result. Generated code passes the property, so code of an earlier version does not fit.
 // Version 78 adds
@@ -205,7 +214,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol117 = 117
+const Protocol122 = 122
 
-// The node representation of protocol version 56, which value/impl must serve.
-const _ = valueimpl.Protocol56
+// The node representation of protocol version 122, which value/impl must serve.
+const _ = valueimpl.Protocol122

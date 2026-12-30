@@ -94,7 +94,6 @@ func TestTypeScriptConformanceDocPrintedDetectsMutants(t *testing.T) {
 		{name: "a Document parse does not track", class: doc, method: "op_doc_tracking", old: "true", new: "false"},
 		{name: "the start is the examined end", class: doc, method: "op_doc_low", old: "this.docLow", new: "this.docExamined"},
 		{name: "a reuse counts as an evaluation", class: doc, method: "op_doc_reused", old: "this.reused++", new: "this.evaluated++"},
-		{name: "an evaluation is not counted", class: doc, method: "op_doc_evaluated", old: "this.evaluated++", new: "this.evaluated"},
 		{name: "an observed call of a Document parse ends without merging", class: doc, method: "op_doc_examinedEnd", old: "this.docExaminedEnd(p0)", new: "this.docExamined"},
 		{name: "an observed parse reads a Document", class: obs, method: "op_doc_active", old: "false", new: "true"},
 		{name: "an observed parse does not track", class: obs, method: "op_doc_tracking", old: "true", new: "false"},

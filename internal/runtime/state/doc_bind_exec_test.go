@@ -58,9 +58,3 @@ func (p *Parser) confDocExamined() int {
 func (p *Parser) confDocReused() {
 	p.Stats.Reused++
 }
-
-// confDocEvaluated runs doc.evaluated for the conformance suite.
-// Printed from Exec IR function confDocEvaluated of internal/ir/code/exec/compose, specialized for document.
-func (p *Parser) confDocEvaluated() {
-	p.Stats.Evaluated++
-}

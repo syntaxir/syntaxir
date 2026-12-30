@@ -83,7 +83,8 @@ func TestCompletedPrefix(t *testing.T) {
    if _, err := d.ParseValue(); err != nil { t.Fatal(err) }
    for _, e := range c.edits {
     if err := d.Edit(e.start, e.end, e.text); err != nil { t.Fatal(err) }
-    got, err := d.ParseValue()
+    view, err := d.ParseValue()
+    got := MaterializeValue(view)
     want, wantErr := ParseValue(d.Text(), WithUnit(unit))
     if !reflect.DeepEqual(got, want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
      t.Fatalf("unit %d, text %q: document %+v / %v; batch %+v / %v", unit, d.Text(), got, err, want, wantErr)

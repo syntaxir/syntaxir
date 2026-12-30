@@ -835,7 +835,7 @@ op rule.run(inv Body) (Value, bool)
   contract:
     // Runs the invocation inv of a rule at binding level 0 and returns its result; on failure the
     // position is unspecified. The evaluation does not count in the statistics of a Document parse, which
-    // the caller counts with doc.evaluated.
+    // runs its rules with rule.invoke and rule.invokePlain.
 
 op exp.isolate(pos int) ExpMark
   component expected
@@ -1513,16 +1513,6 @@ op doc.reused()
   cost <= 0
   contract:
     // Counts a reused memo entry in the statistics of the Document.
-  requires:
-    // The parse reads a Document.
-
-op doc.evaluated()
-  component call
-  writes call
-  features document
-  cost <= 0
-  contract:
-    // Counts an evaluated rule body in the statistics of the Document.
   requires:
     // The parse reads a Document.
 

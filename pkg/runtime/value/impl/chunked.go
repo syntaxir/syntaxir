@@ -182,12 +182,17 @@ func (c *Chunked[N]) Elem(i int) (*N, int32) {
 // All returns the elements of c in order, each with the distance of its path, in constant time per
 // element.
 func (c *Chunked[N]) All() iter.Seq2[int, Ref[N]] {
-	return func(yield func(int, Ref[N]) bool) {
-		if c.Len() > 0 {
-			i := 0
-			c.root.each(&i, c.dist, yield)
-		}
+	return func(yield func(int, Ref[N]) bool) { c.Each(yield) }
+}
+
+// Each calls yield with the elements of c in order, as All gives them, until yield returns false,
+// and reports whether it reached the end.
+func (c *Chunked[N]) Each(yield func(int, Ref[N]) bool) bool {
+	if c.Len() == 0 {
+		return true
 	}
+	i := 0
+	return c.root.each(&i, c.dist, yield)
 }
 
 func (n *chunkNode[N]) each(i *int, d int32, yield func(int, Ref[N]) bool) bool {

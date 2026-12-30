@@ -118,8 +118,10 @@ func docMutants() map[string]mutant {
 		"examined returns one more": {op: "doc.examined", edit: func(m *ref.Model, a []any) []any {
 			return []any{docCall(m, "doc.examined")[0].(int64) + 1}
 		}},
-		"reused counts evaluated":  {op: "doc.reused", edit: func(m *ref.Model, a []any) []any { return docCall(m, "doc.evaluated") }},
-		"evaluated counts nothing": {op: "doc.evaluated", edit: func(m *ref.Model, a []any) []any { return nil }},
+		"reused counts evaluated": {op: "doc.reused", edit: func(m *ref.Model, a []any) []any {
+			m.CountEvaluation()
+			return nil
+		}},
 		"examinedBegin leaves the examined end": {op: "doc.examinedBegin", edit: func(m *ref.Model, a []any) []any {
 			_, examined := m.DocRange()
 			r := docCall(m, "doc.examinedBegin")
