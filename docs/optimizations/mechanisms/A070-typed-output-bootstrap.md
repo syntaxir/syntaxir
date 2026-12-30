@@ -34,8 +34,8 @@ are unchanged.
 
 With the setting off, the parser emits the legacy first-slab strategy. Object/list slab controls can further
 isolate ownership.
-The legacy same-source comparator retains bootstrap state fields, so it is not
-layout-identical to historical main.
+The legacy same-source comparator has the chunk of the default form, which also
+counts the values allocated, so it is not layout-identical to historical main.
 
 ## Evidence and Implementation
 

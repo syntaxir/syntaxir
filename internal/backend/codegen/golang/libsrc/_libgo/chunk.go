@@ -1,8 +1,9 @@
 package libgo
 
 // Chunk owns unused values and the next allocation size for one type. Generated parsers keep one
-// per type of a typed value and take the values from it (Alloc, AllocSlice). Handed-out values
-// are never reused, even when a parse discards them.
+// per type of a typed value and take the values from it, by Alloc or by AllocSlice but not both: each reads from
+// next and allocated whether the chunk has had its first array. Handed-out values are never reused, even when a
+// parse discards them.
 //
 // Chunk is for generated parsers; not a stable API.
 type Chunk[T any] struct {
