@@ -34,13 +34,15 @@ func TestMemoIndexMatchesChain(t *testing.T) {
 				if budgeted {
 					return p.memoGet(k)
 				}
-				return table.get(k.Pos, k.key(), 0)
+				key := k.key()
+				return table.get(k.Pos, &key, 0)
 			}
-			put := func(k MemoKey, e memoHit[*valueimpl.Node]) {
+			put := func(k MemoKey) {
+				d := draftAt[*valueimpl.Node](k.Pos, nil, true, k.Pos, false)
 				if budgeted {
-					p.memoPut(k, e)
+					p.memoStore(k, d)
 				} else {
-					table.put(e, k.key(), 0, 0, nil)
+					storeDraft(&table.memoTable, d, k.key(), 0, 0)
 				}
 			}
 			type key struct {
@@ -66,9 +68,8 @@ func TestMemoIndexMatchesChain(t *testing.T) {
 				if rng.Intn(3) == 0 {
 					continue
 				}
-				e := table.newEntry(k.Pos, nil, true, k.Pos, false, 0)
-				put(k, e)
-				want[wk], keys[wk] = e.c, k
+				put(k)
+				want[wk], keys[wk] = get(k).c, k
 			}
 			n := 0
 			table.Each(func(MemoStored) { n++ })

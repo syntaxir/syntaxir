@@ -89,7 +89,7 @@ func TestPrivateDocumentExaminedSuffixAndEOF(t *testing.T) {
 	if _, err := d.parse(o); err == nil { // suffix remains after the rule
 		t.Fatal("expected whole-input failure")
 	}
-	if e := d.memo.get(0, memoKey{rule: int32(item.Id)}, d.gen()); !e.found() || e.examined() <= 1 {
+	if e := d.memo.get(0, &memoKey{rule: int32(item.Id)}, d.gen()); !e.found() || e.examined() <= 1 {
 		t.Fatalf("lookahead dependency was not recorded: %+v", e)
 	}
 	if err := d.edit(1, 2, ""); err != nil {
@@ -106,7 +106,7 @@ func TestPrivateDocumentExaminedSuffixAndEOF(t *testing.T) {
 // liveEntry returns the node entry of rule at pos that a lookup of the next parse would find: an
 // edit leaves an entry in its slot, and the lookup applies the edits it does not account for yet.
 func liveEntry(d *documentState, rule, pos int) memoHit[*valueimpl.Node] {
-	e := d.memo.get(pos, memoKey{rule: int32(rule)}, d.gen())
+	e := d.memo.get(pos, &memoKey{rule: int32(rule)}, d.gen())
 	if !e.found() || !advanceEntry(e, pos, d.edits) {
 		return memoHit[*valueimpl.Node]{}
 	}
@@ -119,9 +119,9 @@ func (d *documentState) gen() uint32 { return uint32(len(d.edits)) }
 // movedEntry returns an entry of a table of its own at position 0 that holds v, which edits moved by
 // shift since it was placed.
 func movedEntry(v *valueimpl.Node, shift int32) memoHit[*valueimpl.Node] {
-	e := new(memoTable[*valueimpl.Node]).newEntry(0, v, true, 1, false, 0)
-	e.examine(false, 1)
-	e.setExpected(0, nil)
+	d := draftAt(0, v, true, 1, false)
+	d.examine(false, 1)
+	e := storeDraft(new(memoTable[*valueimpl.Node]), d, memoKey{}, 0, 0)
 	e.advance(0, shift)
 	return e
 }

@@ -1,14 +1,20 @@
 package state
 
-import "testing"
+import (
+	"testing"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // docOnlyKey is the key at position 0 of a rule that only a Document memoizes, which reads one variable
 // with the binding v.
 func docOnlyKey(v any) MemoKey { return MemoKey{Rule: 1, Env: []any{v}, DocOnly: true} }
 
-// storeDocOnly stores a new entry under docOnlyKey(v) and returns its cell, by which the tests know it.
+// storeDocOnly stores a result under docOnlyKey(v) and returns the cell of its entry, by which the tests
+// know it.
 func storeDocOnly(p *Parser, v any) *memoCell {
-	return p.memoPut(docOnlyKey(v), p.Memo.newEntry(0, nil, true, 0, false, 0)).c
+	p.memoStore(docOnlyKey(v), draftAt[*valueimpl.Node](0, nil, true, 0, false))
+	return getDocOnly(p, v)
 }
 
 // getDocOnly returns the cell of the entry that a lookup of docOnlyKey(v) finds, or nil.
@@ -45,8 +51,8 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 	if getDocOnly(p, p.binding("x")) != nil {
 		t.Error("another assignment of the string: found an entry")
 	}
-	e := storeDocOnly(p, keys[0])
-	if getDocOnly(p, keys[0]) != e {
+	p.memoStore(docOnlyKey(keys[0]), draftAt[*valueimpl.Node](0, nil, true, 1, false))
+	if got := p.memoGet(docOnlyKey(keys[0])); !got.found() || got.end() != 1 {
 		t.Error("the store under the oldest key did not replace its entry")
 	}
 	if got, indexed := chainLen(p), len(p.Memo.index[0]); got != n || indexed != n {

@@ -14,8 +14,10 @@ import (
 // are those of rule 1, which only a Document memoizes, under a key of one variable.
 type reachMemo struct {
 	*Parser
-	put     func(key any) any
-	get     func(key any) any
+	put func(key any) any
+	get func(key any) any
+	// replace stores another result under key and reports whether a lookup finds that one then.
+	replace func(key any) bool
 	entries func() int
 	// indexed returns the number of entries in the index of the position, 0 when it has none.
 	indexed func() int
@@ -29,13 +31,19 @@ func nodeReachMemo(p *Parser) reachMemo {
 		Parser: p,
 		// An entry is known by its cell.
 		put: func(key any) any {
-			return p.memoPut(1, 0, 0, []any{key}, true, t.newEntry(0, nil, true, 0, false, 0)).c
+			p.memoStore(1, 0, []any{key}, true, draftAt[*valueimpl.Node](0, nil, true, 0, false))
+			return p.memoGet(1, 0, 0, []any{key}, true).c
 		},
 		get: func(key any) any {
 			if e := p.memoGet(1, 0, 0, []any{key}, true); e.found() {
 				return e.c
 			}
 			return nil
+		},
+		replace: func(key any) bool {
+			p.memoStore(1, 0, []any{key}, true, draftAt[*valueimpl.Node](0, nil, true, 1, false))
+			e := p.memoGet(1, 0, 0, []any{key}, true)
+			return e.found() && e.end() == 1
 		},
 		entries: func() int { live, _ := t.counts(); return live },
 		indexed: func() int { return len(t.index[0]) },
@@ -88,8 +96,7 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 		if m.get(m.binding("x")) != nil {
 			t.Error("another assignment of the string: found an entry")
 		}
-		e := m.put(keys[0])
-		if e == stored[0] || m.get(keys[0]) != e {
+		if !m.replace(keys[0]) {
 			t.Error("the store under the oldest key did not replace its entry")
 		}
 		if got, indexed := m.entries(), m.indexed(); got != n || indexed != n {

@@ -304,7 +304,7 @@ func TestMemoChainChargesAtItsBounds(t *testing.T) {
 func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 	t.Parallel()
 	parseState := exec.Parser()
-	store, splice := parseState.Op("memo.store"), parseState.Op("memo.splice")
+	draft, store, splice := parseState.Op("memo.draft"), parseState.Op("memo.store"), parseState.Op("memo.splice")
 	grown := 0
 	for seed := range uint64(200) {
 		rng := rand.New(rand.NewPCG(seed, 65))
@@ -321,7 +321,6 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 				continue
 			}
 			pos := rng.IntN(20000)
-			args := []any{int64(0), int64(pos), int64(0), int64(0), true, int64(pos), false, nil, nil}
 			slots := p.Memo.slotBytes + p.Memo.doc.bytes()
 			got := spent(p, func() {
 				p.MemoPut(MemoKey{Pos: pos}, MemoStored{CtxResult: CtxResult{Ok: true, End: int32(pos), Far: int32(pos)}, Applied: p.Gen})
@@ -332,7 +331,8 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 			if p.Memo.slotBytes+p.Memo.doc.bytes() > slots {
 				grown++
 			}
-			model.Call(store, args)
+			d := model.Call(draft, []any{int64(pos), true, int64(pos), false, nil, nil})[0]
+			model.Call(store, []any{int64(0), int64(pos), int64(0), int64(0), d, false})
 		}
 	}
 	if grown == 0 {
@@ -358,7 +358,7 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 func TestMemoChargesMatchTheModel(t *testing.T) {
 	t.Parallel()
 	parseState := exec.Parser()
-	lookupOp, storeOp, spliceOp, examineOp := parseState.Op("memo.lookup"), parseState.Op("memo.store"), parseState.Op("memo.splice"), parseState.Op("memo.examine")
+	lookupOp, draftOp, examineOp, storeOp, spliceOp := parseState.Op("memo.lookup"), parseState.Op("memo.draft"), parseState.Op("memo.examine"), parseState.Op("memo.store"), parseState.Op("memo.splice")
 	const positions, rule = 14, 1
 	var absent, valid, held, overstated, stores int
 	for seed := range uint64(300) {
@@ -408,14 +408,16 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				want := costBound(model, storeOp, args)
 				got := spent(p, func() {
 					x := CtxResult{Ok: true, End: int32(pos + 1), From: int32(from), Examined: uint32(examined), Far: int32(pos)}
-					delete(decided, p.memoPut(keyOf(pos, v), p.Memo.newStored(pos, &x, 0, p.Gen)).c)
+					p.memoStore(keyOf(pos, v), draftOf(pos, &x, 0))
 				})
+				delete(decided, p.memoGet(keyOf(pos, v)).c)
 				if got > want || !present && got != want {
 					t.Fatalf("seed %d: a store at %d of a key that is %v charged %d, the model counts %d", seed, pos, map[bool]string{false: "absent", true: "present"}[present], got, want)
 				}
 				stores++
-				entry := model.Call(storeOp, append(slices.Clone(args), true, int64(pos+1), false, nil, nil))[0]
-				model.Call(examineOp, []any{entry, before, int64(examined)})
+				d := model.Call(draftOp, []any{int64(pos), true, int64(pos + 1), false, nil, nil})[0]
+				model.Call(examineOp, []any{d, before, int64(examined)})
+				model.Call(storeOp, append(slices.Clone(args), d, false))
 			default:
 				es := chain(pos)
 				at := slices.IndexFunc(es, holds(v))

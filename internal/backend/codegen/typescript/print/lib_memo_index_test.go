@@ -44,6 +44,12 @@ function parser(budget: number): Parser {
 function entry(): MemoEntry {
   return { node: null, errs: [], expected: [], next: null, env: null, end: 0, far: 0, rule: 0, min: 0, ok: true, hash: 0 } as any;
 }
+// put stores an entry of rule 1 whose key is the value v, and returns it.
+function put(p: Parser, v: Binding): MemoEntry {
+  const e = entry();
+  p.memoStore(1, 0, 0, [v], e);
+  return e;
+}
 function keyName(rule: number, pos: number, min: number, env: Value[] | null): string {
   return [rule, pos, min, (env ?? []).map((v) => typeof v + ":" + String(v) + (Object.is(v, -0) ? "" : "")).join("|")].join("/");
 }
@@ -68,7 +74,7 @@ for (const budget of [0, 2 ** 40]) {
     if (got !== w) throw new Error("step " + step + ": get " + wk + " differs");
     if (rnd(2) === 0) {
       const e = entry();
-      p.memoPut(rule, pos, min, env, e);
+      p.memoStore(rule, pos, min, env, e);
       want.set(wk, e);
     }
   }
@@ -84,7 +90,7 @@ for (const budget of [0, 2 ** 40]) {
 // The cost of a lookup does not grow with the chain.
 function cost(entries: number): number {
   const p = parser(2 ** 40);
-  for (let i = 0; i < entries; i++) p.memoPut(1, 0, 0, [i], entry());
+  for (let i = 0; i < entries; i++) put(p, i);
   p.memoGet(1, 0, 0, [-1]); // builds the index
   const control = p.control as any;
   const before = control.used;
@@ -97,7 +103,7 @@ if (small !== large) throw new Error("lookup cost depends on the chain: " + smal
 // Storing n entries under n keys costs linear units in n, not quadratic.
 function fill(entries: number): number {
   const p = parser(2 ** 40);
-  for (let i = 0; i < entries; i++) p.memoPut(1, 0, 0, [i], entry());
+  for (let i = 0; i < entries; i++) put(p, i);
   return (p.control as any).used;
 }
 const f1 = fill(2000), f2 = fill(4000);
@@ -159,7 +165,7 @@ function fixedSecret(p: number, q: number): HashSecret {
   const known = new HashSecret(() => 2 * 12345, true);
   (memo as any).hashSecret = known;
   const p = documentParser(memo);
-  const stored = Array.from({ length: 100 }, (_, i) => p.memoPut(1, 0, 0, [i], entry()));
+  const stored = Array.from({ length: 100 }, (_, i) => put(p, i));
   memo.entries = p.memoEntries;
   if (memo.secret() !== known) throw new Error("the secret changed during a parse");
   memo.renewSecret();
@@ -175,7 +181,7 @@ function fixedSecret(p: number, q: number): HashSecret {
 function displaced(what: string, vals: Binding[]): void {
   const p = parser(0);
   (p as any).hashSecret = fixedSecret(1234567890, 987654321);
-  const stored = vals.map((v) => p.memoPut(1, 0, 0, [v], entry()));
+  const stored = vals.map((v) => put(p, v));
   if (vals.some((v, i) => p.memoGet(1, 0, 0, [v]) !== stored[i])) throw new Error(what + ": an entry is not found");
   const ix = p.memoIndex!.get(0)!;
   let slots = 0;
@@ -231,10 +237,10 @@ for (const first of [0, 2 ** 32 - 50]) {
   memo.assignments = first;
   const p = documentParser(memo);
   const keys = Array.from({ length: 100 }, () => p.binding("x"));
-  const stored = keys.map((k) => p.memoPut(1, 0, 0, [k], entry()));
+  const stored = keys.map((k) => put(p, k));
   check(keys.every((k, i) => p.memoGet(1, 0, 0, [k]) === stored[i]), "an entry past the first ones is not found");
   check(p.memoGet(1, 0, 0, [p.binding("x")]) === null, "another assignment of the string finds an entry");
-  const e = p.memoPut(1, 0, 0, [keys[0]!], entry());
+  const e = put(p, keys[0]!);
   check(e !== stored[0] && p.memoGet(1, 0, 0, [keys[0]!]) === e, "the store did not replace the oldest entry");
   check(chain(p) === 100 && p.memoIndex!.get(0)!.size === 100, "the chain has " + chain(p) + " entries, the index " + p.memoIndex!.get(0)!.size);
   check(new Set(keys.map((k) => p.secret().key(1, 0, [k]))).size === 100, "the hashes of assignments collide");
@@ -248,10 +254,10 @@ for (const kept of [40, 10]) {
   const before = documentParser(memo);
   const stay = new Map<Value, MemoEntry>();
   for (let i = 0; i < 64; i++) {
-    before.memoPut(1, 0, 0, [before.binding("x")], entry());
-    if (i < kept - 1) stay.set(i, before.memoPut(1, 0, 0, [i], entry()));
+    put(before, before.binding("x"));
+    if (i < kept - 1) stay.set(i, put(before, i));
   }
-  stay.set("x", before.memoPut(1, 0, 0, ["x"], entry()));
+  stay.set("x", put(before, "x"));
   memo.entries = before.memoEntries;
 
   const p = documentParser(memo);
@@ -266,7 +272,7 @@ for (const kept of [40, 10]) {
   const mem = p.control!.mem - start;
   check(mem === index - 64 * entryBytes, "the lookup changed the count of the memory by " + mem);
   for (const [k, e] of stay) check(p.memoGet(1, 0, 0, [k]) === e, "the entry under " + String(k) + " is lost");
-  const e = p.memoPut(1, 0, 0, [own], entry());
+  const e = put(p, own);
   check(p.memoGet(1, 0, 0, [own]) === e, "the entry of this parse is not found");
 }
 `

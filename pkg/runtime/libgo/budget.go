@@ -378,7 +378,7 @@ func (p *Parser) memoKeyEqual(l, r []any) bool {
 // The lookup charges nothing: the call paid for the lookup of its key (keySize).
 func (p *Parser) memoGet(rule, pos, min int, key []any, ident bool) memoHit[*valueimpl.Node] {
 	p.use(featureMemo)
-	return p.memo.get(pos, memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
+	return p.memo.get(pos, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
 }
 
 // keySize returns the units of the memo key of a call of r (keySize).
@@ -403,30 +403,20 @@ func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
 	return uint64(keyHash(rule, min, false, env))
 }
 
-// memoPut stores the new entry e under the key, unless the join with the entry stored there keeps that
-// entry (joinStored), and returns the entry it keeps. The store charges nothing: it follows the
-// evaluation of a body that counted.
-func (p *Parser) memoPut(rule, pos, min int, key []any, ident bool, e memoHit[*valueimpl.Node]) memoHit[*valueimpl.Node] {
+// memoStore stores the draft d under the key, joined with the entry stored there (memoTable.store). The
+// store charges nothing: it follows the evaluation of a body that counted.
+func (p *Parser) memoStore(rule, min int, key []any, ident bool, d *memoDraft[*valueimpl.Node]) {
 	if p.Stream != nil && p.countsMemory() {
-		p.Control.noteStored(pos)
+		p.Control.noteStored(d.pos)
 	}
-	return p.memo.put(e, memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.joinStored)
+	p.memo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.memoCurrent)
 }
 
-// joinStored reports whether a store of e under the key of x, the entry stored there, keeps x: the join
-// of the two, which answers every call that either answers. A store never narrows the calls that a
-// current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x stays if it was
-// computed outside a lookahead and e inside one; otherwise e replaces it and takes its present set, to
-// which the caller adds that of e's context. Both read no growing result, so each is the result of the
-// call outside every context: neither makes a call at the position that a growth of either present set
-// would answer, and the result holds in every context whose growths are in their union. An entry that
-// a lookup would not return, one that lags behind an edit it cannot be advanced past (advanceEntry),
-// is not current: e replaces it.
-func (p *Parser) joinStored(x, e memoHit[*valueimpl.Node]) bool {
-	if x.vgen() != p.gen && !advanceEntry(x, x.pos, p.edits) {
-		return false
-	}
-	return x.stays(e)
+// memoCurrent reports whether a lookup would return the entry x of the memo, and brings it up to date
+// with the edits of the Document. One that lags behind an edit it cannot be advanced past (advanceEntry)
+// is not current.
+func (p *Parser) memoCurrent(x memoHit[*valueimpl.Node]) bool {
+	return x.vgen() == p.gen || advanceEntry(x, x.pos, p.edits)
 }
 
 // Graph helpers account for normal construction and capture restoration.

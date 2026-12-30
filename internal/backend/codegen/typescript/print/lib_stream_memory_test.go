@@ -104,7 +104,7 @@ function entry(errs: Errs, env: Value[] | null): MemoEntry {
 function put(p: StreamParser, pos: number, errs: Errs, n: number): void {
   const env = n === 0 ? null : new Array<Value>(n).fill(pos);
   if (n > 0) p.chargeHeld(arrayBytes(n));
-  p.memoPut(0, pos, 0, env, entry(errs, env));
+  p.memoStore(0, pos, 0, env, entry(errs, env));
 }
 // slotsFreed returns the bytes of the memo slots that a prune at pos releases.
 function slotsFreed(p: StreamParser, pos: number): number {

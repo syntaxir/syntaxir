@@ -21,17 +21,17 @@ import (
 // copy in place of the file.
 func TestCallProtocolMutantsFail(t *testing.T) {
 	const reuse = "if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent() || p.Silent > 0) && "
-	const examine = "entry.examine(p.lw < start, p.Hw)"
+	const examine = "draft.examine(p.lw < start, p.Hw)"
 	const route = "\tif store == storeMemo {\n"
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 		{"a failed call keeps its recovered errors",
 			[]printedEdit{{"if !r.Leader && !ok {\n\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)\n", "if !r.Leader && !ok {\n"}},
 			"^TestDocumentFailedEntriesHoldNoErrors$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
 		{"an entry examines no input beyond its position",
-			[]printedEdit{{examine, "entry.examine(p.lw < start, start)"}},
+			[]printedEdit{{examine, "draft.examine(p.lw < start, start)"}},
 			"^TestDocumentMatchesFreshParse$", []string{"."}},
 		{"an entry examines nothing before its position",
-			[]printedEdit{{examine, "entry.examine(false, p.Hw)"}},
+			[]printedEdit{{examine, "draft.examine(false, p.Hw)"}},
 			"^TestDocumentEntriesExamineFromTheirPosition$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
 		{"a call reuses a result evaluated in a lookahead",
 			[]printedEdit{{reuse, "if found && (!c.ctx || p.ctxAllows(&c, e)) && true && "}},
@@ -52,7 +52,7 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 			[]printedEdit{
 				{"\tfar, inner := p.Unisolate(m)\n\tkept := p.Keep(inner)\n\tstore := storeMemo\n",
 					"\terrs := p.RecSince(rec)\n\tfar, inner := p.Unisolate(m)\n\tkept := p.Keep(inner)\n\tstore := storeMemo\n"},
-				{"entry.setRecs(p.RecSince(rec))", "entry.setRecs(errs)"},
+				{"recs: p.RecSince(rec)}", "recs: errs}"},
 				{"Errs: p.RecSince(rec)}", "Errs: errs}"},
 			},
 			"^TestBudgetCallEndChargesErrorsAfterExpectations$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -645,9 +645,9 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 	runPrintedMutants(t, "internal/runtime/state/document_exec.go", []printedMutant{
 		{"budget: position wrong", form(budgeted, "at := pos", "at := pos + 1"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: reach wrong", form(budgeted, "reach := e.reach()", "reach := e.end() - pos"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"budget: reads every edit", form(budgeted, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1; i >= 0; i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"budget: one edit short", form(budgeted, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1; i > int(e.vgen()); i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"budget: last edit skipped", form(budgeted, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1 - 1; i >= int(e.vgen()); i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"budget: reads every edit", form(budgeted, "for i = len(log) + -1; i >= applied; i = i + -1 {", "for i = len(log) + -1; i >= 0; i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"budget: one edit short", form(budgeted, "for i = len(log) + -1; i >= applied; i = i + -1 {", "for i = len(log) + -1; i > applied; i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"budget: last edit skipped", form(budgeted, "for i = len(log) + -1; i >= applied; i = i + -1 {", "for i = len(log) + -1 - 1; i >= applied; i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: before lt", form(budgeted, "if at+reach > log[i].Start {", "if at+reach >= log[i].Start {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: before never", form(budgeted, "if at+reach > log[i].Start {", "if at+reach > log[i].Start || true {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: before always", form(budgeted, "if at+reach > log[i].Start {", "if at+reach > log[i].Start && false {"), "^TestAdvanceEntryMatchesItsContract$", state},
@@ -664,9 +664,9 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"budget: limit one edit late", form(budgeted, "> 128 {", "> 129 {"), "^TestAdvanceEntryStopsAtTheEditLimit$", state},
 		{"plain: position wrong", form(plain, "at := pos", "at := pos + 1"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: reach wrong", form(plain, "reach := e.reach()", "reach := e.end() - pos"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"plain: reads every edit", form(plain, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1; i >= 0; i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"plain: one edit short", form(plain, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1; i > int(e.vgen()); i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"plain: last edit skipped", form(plain, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1 - 1; i >= int(e.vgen()); i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"plain: reads every edit", form(plain, "for i = len(log) + -1; i >= applied; i = i + -1 {", "for i = len(log) + -1; i >= 0; i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"plain: one edit short", form(plain, "for i = len(log) + -1; i >= applied; i = i + -1 {", "for i = len(log) + -1; i > applied; i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"plain: last edit skipped", form(plain, "for i = len(log) + -1; i >= applied; i = i + -1 {", "for i = len(log) + -1 - 1; i >= applied; i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: before lt", form(plain, "if at+reach > log[i].Start {", "if at+reach >= log[i].Start {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: before never", form(plain, "if at+reach > log[i].Start {", "if at+reach > log[i].Start || true {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: before always", form(plain, "if at+reach > log[i].Start {", "if at+reach > log[i].Start && false {"), "^TestAdvanceEntryMatchesItsContract$", state},
@@ -890,12 +890,12 @@ func TestCaptureFrameMutantsFail(t *testing.T) {
 func TestMemoRecordMutantsFail(t *testing.T) {
 	state := []string{"syntaxir.dev/sxir/internal/runtime/state"}
 	runPrintedMutants(t, "internal/runtime/state/memo_table.go", []printedMutant{
-		{"an entry with a value loses its edits", []printedEdit{{"list, ref = 1, ref|memoValued", "list, ref = 1, memoValued|memoPinned"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+		{"an entry with a value loses its edits", []printedEdit{{"\tref |= memoValued", "\tref = ref&^memoGenMask | memoValued"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"the errors of an entry are lost", []printedEdit{{"r.errp = unsafe.Pointer(rs.err)", "_ = rs.err"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a set of several expectations is lost", []printedEdit{{"form = memoExpRare", "_ = r"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a present set of a leader of 16 or more is lost", []printedEdit{{"e.extend().present = s", "e.extend()"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a retired entry drops its extension", []printedEdit{{"t.freeExt = memoRef(r)", "_ = r"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a retired entry leaves its rare part to the next", []printedEdit{{"*t.rareOf(x) = memoRare{}", "_ = x.rare"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
-		{"a parse of a Document loses the edits of new entries", []printedEdit{{"list, ref = 1, ref|memoValued", "list, ref = 1, memoValued|memoPinned"}}, "^TestDocumentMovesReusedTrees$", []string{"."}},
+		{"a parse of a Document loses the edits of new entries", []printedEdit{{"\tref |= memoValued", "\tref = ref&^memoGenMask | memoValued"}}, "^TestDocumentMovesReusedTrees$", []string{"."}},
 	})
 }

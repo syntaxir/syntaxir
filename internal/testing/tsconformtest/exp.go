@@ -13,7 +13,7 @@ var ExpOps = []string{
 	"exp.placeholder", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
 	"exp.keptCount", "exp.keptAt", "exp.empty", "exp.last", "exp.copy",
 	"memo.far", "memo.expected", "memo.setExpected",
-	"memo.lookup", "memo.store",
+	"memo.lookup", "memo.draft", "memo.store",
 }
 
 // Exp is the family of the expectation record.

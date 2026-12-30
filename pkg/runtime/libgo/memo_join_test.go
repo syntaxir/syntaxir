@@ -30,11 +30,11 @@ func storeJoinCopy(m *memoTable[*valueimpl.Node], pos int, k joinKey, c joinCopy
 	if k.stamp != 0 {
 		v = assigned{k.s, k.stamp}
 	}
-	e := m.newEntry(pos, nil, true, pos, c.silent, 0)
-	e.examine(false, pos)
-	e.setExpected(int(c.far), nil)
-	e.setPresent(c.present)
-	return m.put(e, memoKey{rule: k.rule, env: []any{v}}, 0, 0, nil)
+	d := draftAt[*valueimpl.Node](pos, nil, true, pos, c.silent)
+	d.examine(false, pos)
+	d.setExpected(int(c.far), nil)
+	d.present = c.present
+	return storeDraft(m, d, memoKey{rule: k.rule, env: []any{v}}, 0, 0)
 }
 
 // TestSpliceKeepsOneEntryOfEachKey checks the chain that a deletion makes of the entries at its start and
