@@ -81,13 +81,12 @@ value $v$ by a type $T$ that they define. It cites these rules besides.
   the values it returns; one whose actions never do builds string nodes without
   a range. The value is the same either way
   ([Values Without Spans](../runtime/generated-parsers.md#values-without-spans)).
-- **(S6) Typed Documents.** `Document.ParseValue` returns what `ParseValue`
-  returns for the whole current text. It keeps a typed memo and repetition
-  records of its own, which it reuses and resumes by the rules of the
-  [Reuse Model](../runtime/documents.md#reuse-model): after an edit, an entry
-  or a recorded iteration is kept unchanged, shifted by the change δ of the
-  length together with its position and its range, or dropped. Its values are
-  read-only and share storage with the Document and with earlier results
+- **(S6) Typed Documents.** `Document.ParseValue` parses as `Document.Parse`
+  does and returns the typed view of its result: the zero view for a parse
+  without a value, and otherwise a view that holds the node of the value and
+  reads each part of the typed value from that node, as the conversion
+  $\mathrm{conv}_T$ reads it. A view builds and keeps no typed value, and
+  `MaterializeValue` returns the conversion of the value that the view holds
   ([Incremental Documents](../runtime/generated-parsers.md#incremental-documents)).
 
 ## The Direct Route
@@ -215,12 +214,11 @@ holds values.
   it, and every end of a rule, cuts the stack to a height taken before it,
   except that a rule whose value is a range leaves the elements of that range
   and no others above the height at its entry.
-- **(D9) Documents and positions.** A typed Document keeps working values in
-  its typed memo and repetition records, and never writes to a value that a
-  result holds: a reused value whose positions an edit moved is a copy with
-  every range moved by the shift, and a value that values moved by one shift
-  share is copied once; a value that two shifts reach has a copy for each, as a
-  parse from scratch makes two values. Without positions (R7), a typed struct holds no range and
+- **(D9) Documents and positions.** The `ParseValue` of a Document evaluates
+  the rules of the node parse, not those of the direct route, and keeps no
+  working value: what a Document reuses are nodes, whose positions the
+  [Documents](documents.md) theorem covers. Without positions (R7), a typed
+  struct holds no range and
   publication gives nodes none; cells hold no range when no action or
   predicate can read the range of a node (S5), and hold it during the parse
   otherwise.
@@ -594,33 +592,26 @@ reference from the result (D8). An interruption returns the zero result
 
 ## Lemma 6 (Documents)
 
-A `ParseValue` of a typed Document after any edits returns the same typed
-value as `ParseValue` of its current text, and no value that an earlier result
-holds changes.
+The view that a `ParseValue` of a typed Document returns after any edits reads
+the typed value that `ParseValue` returns for its current text, and
+`MaterializeValue` returns that value. No later edit or parse changes what the
+view reads.
 
-**Proof.** By (S6) the parse reuses and resumes by the rules of the Reuse
-Model, and by the [Documents](documents.md) theorem the outcome of such a
-parse is that of a parse of the current text from scratch: an entry or a
-recorded iteration that is kept unchanged holds the outcome that evaluating
-again gives, and one that is shifted by δ holds that outcome with its position
-and every range moved by δ. By (D9) the typed memo and the records hold
-working values. A kept value represents the value of the kept outcome, by
-Lemma 4 for the parse that stored it. A shifted value is, by (D9), a copy with
-every range moved by the shift, so it represents the shifted value: the
-relation asks for the same kinds, names, texts, elements and fields, which a
-copy keeps, and the same ranges, which both move by δ; the fields of a typed
-struct are conversions, whose ranges move as those of the values they convert,
-and its recorded ranges move too. So Lemma 4 holds of the Document parse, with
-reuse from earlier parses as one more case of (M9), and the entry point
-publishes a working value that represents the value of a parse from scratch;
-Lemma 1 gives the conversion. Without positions the relation leaves out the
-ranges that a shift changes in structs, lists and tuples, and those of nodes
-are not in the result (R7).
+**Proof.** By (S6) the parse is that of `Document.Parse`. By the
+[Documents](documents.md) theorem its value $v$ and its errors are those of a
+parse of the current text from scratch. A view of type $T$ on $v$ reads each
+part as $\mathrm{conv}_T$ reads it (S6): a field `F` of a struct is the view of
+type $T_F$ on $v.F$, an element of a list is the view of the element type on
+that element, and a scalar, a text or a range is that of the node. By induction
+on $v$, the view reads the parts of $\mathrm{conv}_T(v)$, and `MaterializeValue`,
+which is $\mathrm{conv}_T$ applied to $v$, returns it. By the theorem below for
+the current text, $\mathrm{conv}_T(v)$ is what `ParseValue` returns; the theorem
+takes only its part 2 from this lemma, so the argument is not circular.
 
-By (D9) a parse never writes to a value that a result holds: a moved value is
-a copy, and (D7) lets a rule write only to a value that its own evaluation
-made in the current parse and that nothing else holds, which no memo entry,
-record or result does. So earlier results keep their values. ∎
+A view holds the node of the result and no other state of the Document (S6), and
+no later edit or parse changes a node of an earlier result
+([Reuse Model](../runtime/documents.md#reuse-model)). So the view reads the same
+value after them. ∎
 
 ## Theorem (Typed Direct Route)
 
@@ -632,8 +623,8 @@ input and every start rule $s$ whose entry point builds directly:
    conversion $\mathrm{conv}_{T_s}(v)$ of the value $v$ of the parse, with the
    errors of `Parse`; a parse without a value returns the zero value of the Go
    type of $T_s$;
-2. the `ParseValue` of a Document returns, after any edits, what `ParseValue`
-   returns for the current text;
+2. the `ParseValue` of a Document returns, after any edits, the view of what
+   `ParseValue` returns for the current text;
 3. a part of the parse that failed contributes nothing to the value.
 
 **Proof.** By (D1) the parse fails, is interrupted or has a value as the
@@ -643,7 +634,7 @@ value $w \approx v$ for the value $v$ of $s$. By the Type Soundness corollary
 $v$ is well formed and $v : T_s$, so Lemma 1 gives
 $\mathrm{pub}_{T_s}(w) = \mathrm{conv}_{T_s}(v)$, which (D6) returns. A parser
 without the entry points of trees evaluates the same typed rules, so the
-argument does not use them. Part 2 is Lemma 6 and part 3 is Lemma 5. ∎
+argument does not use them. Part 2 is Lemma 6, which uses part 1, and part 3 is Lemma 5. ∎
 
 With the [Typed APIs](typed-apis.md) theorem, the value that a direct parser
 returns is of the declared Go type and represents the value of the parse as
@@ -660,7 +651,7 @@ Lemma 4 of that proof says.
 | Elements gathered on a scratch stack make the list that the evaluation stores in the field | Lemma 4, the case of ranges |
 | A string node held as the offsets of its match publishes the node that the evaluation holds | Lemma 1 and Lemma 4, the case of text |
 | A failure resets the partial builds | Lemma 5 |
-| A typed Document returns the value of a parse of its text and leaves earlier results as they were | Lemma 6 |
+| A typed Document returns the view of the value of a parse of its text, and earlier views read what they read before | Lemma 6 |
 | A direct parser returns the conversion of the value of the parse | Theorem |
 
 ## What the Proof Does Not Show

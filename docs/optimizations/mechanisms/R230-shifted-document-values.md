@@ -37,8 +37,8 @@ that the resumed iterations already cost.
 ## Scope
 
 Engine Documents in the closure engine and both VMs, and generated Go Node
-Documents. Generated typed Go Documents and generated TypeScript Documents
-copy a reused value that an edit moved.
+Documents, whose typed results are views over the nodes. Generated TypeScript
+Documents copy a reused value that an edit moved.
 
 ## Controls and Measurements
 
@@ -52,9 +52,8 @@ The reference transcripts of the Document sessions that move, run, insert,
 share captures and grow agree between the two builds. On every backend in
 scope, a reused result costs one shift object and one step of the Document's
 work, which the polls count and no unit does, whatever its size, where a move
-visited every node of the result. The copies of generated typed Go Documents
-and generated TypeScript Documents take no poll; their steps follow with the
-typed views and the TypeScript views, stages 3 and 4 of
+visited every node of the result. The copies of generated TypeScript Documents
+take no poll; their steps follow with the TypeScript views, stage 4 of
 [design record 082](../../design/records/082-relative-positions-of-reused-values.md#implementation-sequence).
 
 Evidence records: [188](../logs/188-shifted-document-values.md).

@@ -107,8 +107,7 @@ nodes, and Operators Rules whose value is a struct or such a join. These keep th
   function does more than read a part of its element; lists whose range an action reads; lists whose parts do not
   follow each other on the stack; repetitions that a later evaluation may resume; the values of memoized list rules; and
   the other lists of a struct with such a field, or with the empty `list()`;
-- parsers with typed Documents, whose memo keeps the values of rules between edits: `sxir gen` says so when the
-  setting is asked for;
+- the parses of Documents, which build nodes;
 - parses that insert missing tokens, and the elements that a `-stream` parser gives out, which are converted from nodes.
 
 ## Controls and Measurements

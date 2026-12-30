@@ -39,11 +39,8 @@ interface that the generated chunk owner implements and that the generated conve
 publication without that owner, such as the conversion of a value that the library makes by itself, allocates the node
 on its own. The library has no chunks of match cells of its own.
 
-**Typed Documents.** A Document parse does not take a pooled parser, so the cells that its memo entries hold live as
-long as those entries. When an edit moves a reused value, the move copies the cells and the published nodes it reaches,
-each once per parse through a map of its own. A moved cell links to the moved copy of its published node, and a
-published node reached from a moved struct is the same moved node, so a node shared by a struct and a memo entry stays
-one node after the move.
+**Typed Documents.** A Document parses nodes, and its typed results are views over them, so no cell outlives a parse:
+the cells serve the parses from scratch only.
 
 **Memory.** The `Memory` count counts the cells by the arena chunks in use and the published nodes by the chunks of the
 generated code, as typed values. It is the same on every run of a parse and does not depend on what a pooled parser did
@@ -68,7 +65,7 @@ by 11 to 52% on the measured inputs, with the same result content and compute un
 parse allocates and its `Memory` count grew by the copies of the published nodes. The measurement of this
 implementation is [log 183](../../optimizations/logs/183-scratch-match-cells.md).
 
-Packages: `pkg/runtime/libgo` (the cells, the arena, publication and the moves of typed Documents) and
+Packages: `pkg/runtime/libgo` (the cells, the arena and publication) and
 `internal/backend/codegen/golang/print` (the chunk owner of published nodes and the conversions that pass it).
 
 Related: [Typed Go Printing](typed-go-printing.md), [Node Layout](node-layout.md).

@@ -70,9 +70,7 @@ Besides its own records, the last snapshot therefore keeps at most the array of 
 drop of the history shares nothing with one from before it, whose text it would keep.
 
 In the engine and in the library of generated Go, one function drops the whole history, and storage that a Document gains
-belongs there. Generated Go has a memo for Node trees and one for typed values. Neither takes values from the other, and
-each decides by its own entries and runs, so a Document that has parsed both keeps the values of one parse from scratch
-for each.
+belongs there. A Document of generated Go has one memo, of nodes, which `Parse` and `ParseValue` share.
 
 Outside these two cases the storage still rises while edits reach new places, ever more slowly, until the edit that finds a
 full log drops the history. In a CSV text of 10,000 lines it went from 17 MB to 22 MB in the first 16,384 edits and to
@@ -81,7 +79,7 @@ reused, so there is at most one for each entry, and the values that parses build
 of the first parse, which stay while any value in them is in use.
 
 The price is one allocation for each value that a parse after an edit builds. Such a parse builds the values at the place
-of the edit and those that contain them; a typed Document also copies the values that an edit moved.
+of the edit and those that contain them.
 
 The memory limit counts the table, the runs, the edits and the stacks that a Document keeps, not the values and texts that
 the entries refer to, so it reports less than is kept.
