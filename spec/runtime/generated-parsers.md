@@ -298,6 +298,8 @@ of a parser that reads only values (configuration, data extraction):
   actions may read the range of a node (`.Start` or `.End` of one, or `text` of a tuple or list node) keeps it while
   the parse runs, also for a node that an action reads back from a field of a value, and leaves it out of the values
   it returns; one whose actions never do builds string nodes without a range. The value is the same either way.
+  Where an action takes the `len` of a string node, the node keeps the width of its range while the parse runs, so that
+  `len` takes constant time as it does with positions.
 - A parser generated with the option and one without it share one library, so a program may hold both.
 - The `TNode` of the types package has the layout of `struct { Value T; Span }` with positions and of
   `struct { Value T }` without them. The `Value` comes first, so the field order of `TNode` is `Value`, `Span`.

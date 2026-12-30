@@ -97,6 +97,9 @@ one whose nodes no action reads, and a test compares the cells that the printer 
 spanless cases with the analysis (a rule with cells without a range must be one the analysis says keeps none), with a
 mutation that forces a rule whose range is read to such cells and must be caught.
 
+A cell without a range has no width either, which `len` of a string node needs in constant time. The cells that a `len`
+reads keep it, in the padding of the cell; [A300](../mechanisms/A300-spanless-typed-values.md) has the rule.
+
 ## Decision and Limits
 
 An opt-in. It is not adopted by a profile because it changes the generated API.
