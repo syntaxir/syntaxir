@@ -3,6 +3,7 @@ package print
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -198,7 +199,11 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			// (joinDirectCases). Any other value converts to the unnamed node member of its kind
 			// (joinKindCases), or to its public form, which is its member's value if the join has it.
 			t.joinDirectCases(b, x)
-			if kinds, open := common.JoinNodeMembers(x); len(kinds) == 0 || open {
+			kinds, open := common.JoinNodeMembers(x)
+			if open {
+				t.joinOpenCases(b, x, g)
+			}
+			if len(kinds) == 0 || open {
 				fmt.Fprintf(b, "\treturn TAs[%s](%s)\n", g, t.tpub("v", "a"))
 				break
 			}
@@ -364,6 +369,22 @@ func (t *TypedGen) joinDirectCases(b *strings.Builder, u types.JoinTy) {
 		}
 	}
 	b.WriteString("\t}\n")
+}
+
+// joinOpenCases writes the statements that convert a node to the member node[_] of the join u, whose Go type
+// is g: every node but one of a named node type that is a member, whose public form the caller converts to,
+// as it does a value that is no node. joinDirectCases has converted the string nodes of such members.
+func (t *TypedGen) joinOpenCases(b *strings.Builder, u types.JoinTy, g string) {
+	var named []string
+	for _, m := range u.Alts {
+		if n, ok := m.(types.NodeTy); ok && n.Name != "" && n.Value != types.TyString {
+			named = append(named, strconv.Quote(n.Name))
+		}
+	}
+	if len(named) > 0 {
+		fmt.Fprintf(b, "\tif x, ok := v.(*TSeq); ok {\n\t\tswitch x.TName() {\n\t\tcase %s:\n\t\t\treturn TAs[%s](%s)\n\t\t}\n\t}\n", strings.Join(named, ", "), g, t.tpub("v", "a"))
+	}
+	fmt.Fprintf(b, "\tif n := %s; n != nil {\n\t\treturn n\n\t}\n", t.tpubNode("v", "a"))
 }
 
 // joinDirect reports whether the join u has members that joinDirectCases converts.
