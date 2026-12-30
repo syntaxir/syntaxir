@@ -115,10 +115,15 @@ func tnodeHasText(n TVal) bool {
 
 // tnodeWidth is the operation node.width in the typed library.
 //
-// A string node of a parser without ranges (TMatchV) has none: its width is that of its text, which is
-// the input it covers, in the position unit, and counts nothing, as the width of a range does not.
+// A string node of a parser without ranges (TMatchV) has none. One whose len an action reads keeps the width of the
+// range instead (NewMatchSizedV), as the generator decides for each capture (common.RangeDemand). The width of any
+// other is that of its text, which is the input it covers, in the position unit. Neither counts anything, as the
+// width of a range does not.
 func (p *TParser) tnodeWidth(n TVal) any {
 	if m, ok := n.(*TMatchV); ok {
+		if m.sized {
+			return int(m.width)
+		}
 		if p.unit == sxirinput.Bytes {
 			return len(m.Value)
 		}

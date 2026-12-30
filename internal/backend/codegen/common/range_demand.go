@@ -16,8 +16,8 @@ import (
 // The analysis is by rule: the string nodes that a rule builds are made inside its body, and each use of
 // a value that may hold one, in the actions of the rule, is one of
 //
-//   - local: the argument of text or len, which return the node's text or the length of it, and need no
-//     range;
+//   - local: the argument of text, which returns the node's text and needs no range;
+//   - a width: the argument of len, which needs the width of the node's range (see below);
 //   - a read: the operand of .Start or .End, which needs the node's range;
 //   - an escape: any other use of a value that may hold a node (stored in a field or a list, passed to a
 //     call or a lambda, returned), and the value of a rule that has no action, which is the node it matched.
@@ -28,15 +28,31 @@ import (
 // action of the grammar reads a range. Flows that cannot be bounded statically (a field of an open type,
 // a lambda over a list of nodes, a node of an unknown type) are escapes, so they keep the range of the rules
 // that make the node and are never guessed.
+//
+// The len of a string node is the width of its range. Counting the characters of the text instead would take time
+// for the length of the match at each evaluation, which the time of an evaluation does not allow (the match of a
+// text is a slice of the input, whatever its length). So the node keeps the width, and only where a len reads it:
+// the analysis follows the argument of each len to the matches that make it, through the captures of the rule and the
+// values of the rules they call (Widths). An argument that it cannot follow (a field, a variable, an element of a
+// list) counts as a read of the range.
 type RangeDemand struct {
 	reads  bool
+	widths map[*ast.RuleDef]*Widths
+	defs   map[string]*ast.RuleDef
 	local  map[*ast.RuleDef]bool // the rule reads the range of one of its own nodes
 	escape map[*ast.RuleDef]bool // a value of the rule that may hold a node escapes
 }
 
+// Widths says which string nodes made in the body of a rule keep the width of their range.
+type Widths struct {
+	Captures map[string]bool // those that the captures of these names hold
+	Result   bool            // the one that is the rule's value, in a rule without an action
+}
+
 // NewRangeDemand analyses the actions of the checked program p.
 func NewRangeDemand(p *Program) *RangeDemand {
-	d := &RangeDemand{local: map[*ast.RuleDef]bool{}, escape: map[*ast.RuleDef]bool{}}
+	d := &RangeDemand{local: map[*ast.RuleDef]bool{}, escape: map[*ast.RuleDef]bool{},
+		widths: map[*ast.RuleDef]*Widths{}, defs: map[string]*ast.RuleDef{}}
 	if p.Typed == nil {
 		d.reads = true
 		for _, r := range p.RuleList {
@@ -45,6 +61,9 @@ func NewRangeDemand(p *Program) *RangeDemand {
 		return d
 	}
 	rec := p.Check.ValueRecord()
+	for _, r := range p.RuleList {
+		d.defs[r.Name] = r.Def
+	}
 	for _, r := range p.RuleList {
 		def := r.Def
 		a := rangeAnalysis{d: d, def: def, rec: rec}
@@ -64,6 +83,105 @@ func (d *RangeDemand) Reads() bool { return d.reads }
 // KeepsRanges reports whether the string nodes that the rule r builds keep their range while the parse runs.
 func (d *RangeDemand) KeepsRanges(r *Rule) bool {
 	return d.local[r.Def] || (d.reads && d.escape[r.Def])
+}
+
+// Widths returns the string nodes made in the body of the rule r that keep the width of their range, or nil if none
+// does.
+func (d *RangeDemand) Widths(r *Rule) *Widths { return d.widths[r.Def] }
+
+// widthsOf returns the entry of the rule def, made on first use.
+func (d *RangeDemand) widthsOf(def *ast.RuleDef) *Widths {
+	w := d.widths[def]
+	if w == nil {
+		w = &Widths{Captures: map[string]bool{}}
+		d.widths[def] = w
+	}
+	return w
+}
+
+// measure marks the string nodes that the action expression x of the rule def may give as ones whose width a len
+// reads. It reports false if x may give a node that it cannot follow to the match that makes it.
+func (d *RangeDemand) measure(def *ast.RuleDef, x ast.ActionExpr) bool {
+	switch x := x.(type) {
+	case *ast.ActionGroup:
+		return d.measure(def, x.Action)
+	case *ast.Block:
+		return len(x.Statements) > 0 && d.measure(def, x.Statements[len(x.Statements)-1])
+	case *ast.Cast:
+		return d.measure(def, x.X)
+	case *ast.IntLit, *ast.StringLit, *ast.BoolLit, *ast.NilLit, *ast.TupleLit, *ast.ListConstructor:
+		return true // no string node
+	case *ast.CaptureRef:
+		return !x.Param && d.measureCapture(def, x.Name)
+	}
+	return false
+}
+
+// measureCapture is measure for the captures name of the rule def.
+func (d *RangeDemand) measureCapture(def *ast.RuleDef, name string) bool {
+	w := d.widthsOf(def)
+	if w.Captures[name] {
+		return true // followed already, or a rule on the way calls itself
+	}
+	w.Captures[name] = true
+	found, ok := false, true
+	astinspect.WalkExpr(def.Expr, func(e ast.Expr) {
+		if c, is := e.(*ast.Capture); is && c.Name == name {
+			found = true
+			ok = d.measureExpr(def, c.Expr) && ok
+		}
+	})
+	return found && ok // the operands of an Operators Rule are no captures
+}
+
+// measureExpr is measure for the value of the expression e of the rule def. A match that e makes itself needs no
+// mark: the caller marked the capture, or the result, that holds it.
+func (d *RangeDemand) measureExpr(def *ast.RuleDef, e ast.Expr) bool {
+	all := func(es []ast.Expr) bool {
+		ok := true
+		for _, e := range es {
+			ok = d.measureExpr(def, e) && ok
+		}
+		return ok
+	}
+	switch e := e.(type) {
+	case *ast.Literal, *ast.CharClass, *ast.Any, *ast.Atomic:
+		return true
+	case *ast.Repeat, *ast.And, *ast.Not, *ast.Discard, *ast.Cut, *ast.Top, *ast.Bottom, *ast.BeginInput, *ast.EndInput,
+		*ast.BeginLine, *ast.EndLine, *ast.Predicate:
+		return true // a list node, or no value
+	case *ast.Group:
+		return d.measureExpr(def, e.Expr)
+	case *ast.Attributed:
+		return d.measureExpr(def, e.Expr)
+	case *ast.Capture:
+		return d.measureExpr(def, e.Expr)
+	case *ast.Optional:
+		return d.measureExpr(def, e.Expr)
+	case *ast.Seq:
+		return all(e.Items)
+	case *ast.Choice:
+		return all(e.Alts)
+	case *ast.InlineAction:
+		if e.Action == nil {
+			return d.measureExpr(def, e.Expr)
+		}
+		return d.measure(def, e.Action)
+	case *ast.Ref:
+		callee := d.defs[e.Name]
+		if callee == nil {
+			return false
+		}
+		if callee.Action != nil {
+			return d.measure(callee, callee.Action)
+		}
+		if w := d.widthsOf(callee); !w.Result {
+			w.Result = true
+			return d.measureExpr(callee, callee.Expr)
+		}
+		return true
+	}
+	return false
 }
 
 type rangeAnalysis struct {
@@ -101,6 +219,12 @@ func (a *rangeAnalysis) walk(x ast.ActionExpr, consumed bool) {
 			return
 		}
 		if x.Func == "len" && len(x.Args) == 1 {
+			if a.rec.MayMeasureStringNode(x) && !a.d.measure(a.def, x.Args[0]) {
+				a.d.reads = true
+				if _, ok := x.Args[0].(*ast.CaptureRef); ok {
+					a.d.local[a.def] = true
+				}
+			}
 			a.walk(x.Args[0], true)
 			return
 		}

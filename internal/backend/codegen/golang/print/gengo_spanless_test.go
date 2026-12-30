@@ -14,7 +14,7 @@ import (
 
 // spanlessCases are grammars that the contract of spanless-values is tested with: no range is read (the
 // parser's string cells hold none), one is (the cells keep it), a tuple node's range is read, and a
-// string node's width is.
+// string node's width is (the cells hold no range, and those that a len reads the width of it).
 var spanlessCases = []struct {
 	name, grammar string
 	inputs        []string
@@ -202,7 +202,7 @@ func TestSpanlessValues(t *testing.T) {
 					t.Errorf("%s/%s: the spanless parser declares ranged nodes", c.name, k.pkg)
 				}
 				if k.pkg == "span" {
-					v := strings.Contains(s, "NewMatchV(") || strings.Contains(s, "NewMatchOrdinaryV(")
+					v := strings.Contains(s, "NewMatchV(") || strings.Contains(s, "NewMatchOrdinaryV(") || strings.Contains(s, "NewMatchSizedV(")
 					full := strings.Contains(s, ".NewMatch(") || strings.Contains(s, ".NewMatchOrdinary(")
 					got := map[[2]bool]string{{true, false}: "V", {false, true}: "full", {true, true}: "mixed", {false, false}: "none"}[[2]bool{v, full}]
 					if ranged := strings.Contains(s, "Ranged: true"); ranged != (c.cells != "V") {

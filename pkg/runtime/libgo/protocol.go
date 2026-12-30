@@ -39,6 +39,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // without an upper bound and the skip of a #recover end. Generated code of version 124 uses them, so
 // it does not build against the library of an earlier version, and a parser of an earlier version
 // would keep no threshold entries.
+// It also adds TParser.NewMatchSizedV, which makes the match cell of a parser with spanless-values whose len an
+// action reads: the cell keeps the width of its range.
 // Version 117 adds the
 // fields Parser.Settled and TParser.TSettled, in which a level of an Operators Rule leaves the outcome
 // that ended it to the level that called it, and UndoCaptures of Parser and TParser, which generated

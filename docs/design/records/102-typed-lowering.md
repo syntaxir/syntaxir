@@ -530,7 +530,8 @@ of each form are the events of the language, added where the action performs the
 | A run-time error | `p.Where` set to the constant rule name on the error path only, and the error raised with the rule body's start | As today |
 
 Under `spanless-values` the `tval.span` operations do not exist and `tval.new` sets no range. A range is kept as two offsets only where an action
-reads `.Start`, `.End` or `text`. This follows the decision on spanless values: output without ranges, and ranges kept
+reads `.Start`, `.End` or `text`. A match cell whose `len` an action reads keeps the width of its range and not the
+range, as one number that a move of the cell does not change. This follows the decision on spanless values: output without ranges, and ranges kept
 internally only where they are read.
 
 ### Boundaries
