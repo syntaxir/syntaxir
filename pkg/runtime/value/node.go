@@ -294,11 +294,17 @@ func (n Node) Clone() Node {
 		c := newCloner()
 		box := new(valueimpl.Node)
 		*box.D() = valueimpl.NewData(valueimpl.BoxKind, int32(n.Start()), int32(n.End()), 0).WithBox(c.value(Node{p: n.p, dist: n.dist}, n.scalar()))
+		c.finish()
 		return NodeOf(box)
 	}
 	c := newCloner()
-	return NodeOf(c.node(n))
+	out := NodeOf(c.node(n))
+	c.finish()
+	return out
 }
+
+// cloneDepth is the number of nodes inside each other that a clone copies on the stack.
+const cloneDepth = 256
 
 // cloner copies a tree once per node, once per chunked list and once per slice view, each at the
 // distance it is reached at.
@@ -306,6 +312,27 @@ type cloner struct {
 	nodes  map[Node]*valueimpl.Node
 	chunks map[chunkRef]*valueimpl.Chunked[valueimpl.Node]
 	slices map[sliceRef]any
+	// depth is the number of nodes being copied around the one that node copies, and later holds the nodes that are
+	// deeper than cloneDepth with their copies, which finish fills: a tree is as deep as its text is long where a rule
+	// is left-recursive, and no limit bounds that.
+	depth int
+	later []laterClone
+}
+
+type laterClone struct {
+	n   Node
+	out *valueimpl.Node
+}
+
+// finish fills the copies that node left empty.
+func (c *cloner) finish() {
+	for len(c.later) > 0 {
+		last := len(c.later) - 1
+		l := c.later[last]
+		c.later[last] = laterClone{}
+		c.later = c.later[:last]
+		c.fill(l.n, l.out)
+	}
 }
 
 func newCloner() cloner {
@@ -334,10 +361,22 @@ func (c *cloner) node(n Node) *valueimpl.Node {
 		return out
 	}
 	out := new(valueimpl.Node)
+	c.nodes[n] = out
+	if c.depth == cloneDepth {
+		c.later = append(c.later, laterClone{n, out})
+		return out
+	}
+	c.depth++
+	c.fill(n, out)
+	c.depth--
+	return out
+}
+
+// fill makes out the copy of the node n.
+func (c *cloner) fill(n Node, out *valueimpl.Node) {
 	d, od := n.d(), out.D()
 	*od = *d
 	od.Start, od.End = d.Start+n.dist, d.End+n.dist
-	c.nodes[n] = out
 	if ch := d.Chunked(); ch != nil {
 		od.SetChunked(c.chunked(n, ch))
 	} else if elems, _ := d.Flat(); elems != nil {
@@ -350,7 +389,6 @@ func (c *cloner) node(n Node) *valueimpl.Node {
 		}
 		od.SetFields(fs)
 	}
-	return out
 }
 
 // chunked copies the chunked list ch of n into a chunked list of the copies of its elements. A

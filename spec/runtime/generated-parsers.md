@@ -212,6 +212,13 @@ func ParseRuleValue(name, input string, opts ...ParseOption) (any, error)
 (in a type declaration or a rule's declared type): its values have that type, so its types are those of a grammar
 with `#missing`, though it inserts nothing and its parser has no insertion option.
 
+No limit bounds how deep a typed value nests: the value of a left-recursive rule nests with the length of the text,
+while the calls of its parse do not. The parser therefore makes a typed value, whichever entry point returns it, on
+a goroutine stack that does not grow with the nesting of the value: `ParseValue` and `ParseRuleValue` with their
+reader forms, `ParseStreamValue` and `IterateValue`, and `MaterializeValue` and `Materialize` of a
+[typed view](#typed-views). An action that reads a field keeps the same bound. `Limits.Depth` bounds the nesting
+of the calls of the parse only.
+
 The mapping of types is:
 
 | Grammar type | Go type |
@@ -427,9 +434,7 @@ mapping that converts a `Node` result to typed values outside a Document:
   value, node, error or missing value that the result reaches by several edges, such as one memo result that two
   fields hold, is one Go value in what a call returns wherever the mapping gives it one Go type. Lists, tuples and
   optional scalars and tuples have no such identity: each place that holds one gets its own. Each call returns a new
-  value that shares nothing with the Document, the views or other calls. Its use of the goroutine stack does not grow
-  with the nesting of the value, which no limit bounds: the value of a left-recursive rule nests with the length of
-  the text.
+  value that shares nothing with the Document, the views or other calls.
 - A grammar type named `List` or `TNodeOf` would give its view the name of a library view of the package;
   generation with `-types` and `-document` rejects it with a message. A view's constructor cannot take the name of a
   view, since every view type ends in `View` and every constructor in `ViewOf`.

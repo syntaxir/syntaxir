@@ -518,8 +518,11 @@ type TypedGen struct {
 	// converts (astRangeFunc), so that a converted struct keeps what the typed library's would.
 	arfuncs    map[string]string
 	arfuncList []listConv
-	// nesting is the result of nestingTypes once it was asked.
-	nesting map[string]bool
+	// nesting and nodesNesting are the results of nestingTypes and nestingNodes once they were asked.
+	nesting, nodesNesting map[string]bool
+	// nest is the variable that holds the place of the value (TNest) where back is written, or "" where a conversion
+	// starts.
+	nest string
 }
 
 type listConv struct {
@@ -1641,6 +1644,8 @@ func (t *TypedGen) zeroKind(ty types.Ty) string {
 // TNode[string] and TNode[any] only, and a TNode of another value is the value of one member.
 // The conversions read SXIRHooks, so they cannot be part of its initializer.
 func (t *TypedGen) backNodeTypes(b *strings.Builder) {
+	t.nest = "n"
+	defer func() { t.nest = "" }()
 	var cases strings.Builder
 	for _, name := range t.NodeTypes {
 		if n, ok := t.G.Prog.Check.NodeTypeOf(name); ok {
@@ -1659,13 +1664,35 @@ func (t *TypedGen) backNodeTypes(b *strings.Builder) {
 	if cases.Len() == 0 {
 		return
 	}
+	if len(t.nestingNodes()) > 0 {
+		fmt.Fprintf(b, "func init() {\n\t%[1]s.BackNested = func(v any, n rt.TNest) any {\n\t\tswitch x := v.(type) {\n%[2]s\t\t}\n\t\treturn %[1]s.Back(v)\n\t}\n}\n\n", hooksName, cases.String())
+		return
+	}
 	fmt.Fprintf(b, "func init() {\n\tback := %[1]s.Back\n\t%[1]s.Back = func(v any) any {\n\t\tswitch x := v.(type) {\n%[2]s\t\t}\n\t\treturn back(v)\n\t}\n}\n\n", hooksName, cases.String())
+}
+
+// nestArg returns the argument that gives the place of a value (TNest) to a conversion of back, after a comma, or ""
+// in a parser without nodes that nest (nestingNodes), whose conversions take none.
+func (t *TypedGen) nestArg() string {
+	switch {
+	case len(t.nestingNodes()) == 0:
+		return ""
+	case t.nest == "":
+		return ", " + libAlias + ".TNest{Hooks: " + hooksName + "}"
+	}
+	return ", " + t.nest
 }
 
 // back returns a Go expression converting x, an expression of the Go type of type ty, into a
 // value of the typed library. It is written in the types package.
 func (t *TypedGen) back(x types.Ty, v string) string {
-	back := func(v string) string { return libAlias + ".TBack(" + hooksName + ", " + v + ")" }
+	nest := t.nestArg()
+	back := func(v string) string {
+		if nest == "" {
+			return libAlias + ".TBack(" + hooksName + ", " + v + ")"
+		}
+		return libAlias + ".TBackIn(" + v + nest + ")"
+	}
 	switch x := x.(type) {
 	case types.BasicTy:
 		if x == types.TyInt || x == types.TyString || x == types.TyBool {
@@ -1681,19 +1708,19 @@ func (t *TypedGen) back(x types.Ty, v string) string {
 		return back(v)
 	case types.NodeTy:
 		if x.Name != "" {
-			return t.backHelper(x) + "(" + v + ")"
+			return t.backHelper(x) + "(" + v + nest + ")"
 		}
 		if x.Value == types.TyString || x.Value == types.TyTop || x.Value == types.TyAny {
 			return back(v)
 		}
-		return t.backHelper(x) + "(" + v + ")"
+		return t.backHelper(x) + "(" + v + nest + ")"
 	case types.TupleTy, common.Vrule:
-		return t.backHelper(x) + "(" + v + ")"
+		return t.backHelper(x) + "(" + v + nest + ")"
 	case types.OptTy:
 		switch optKind(t.goType(x.Elem)) {
 		case "":
 		case "tuple":
-			return t.backHelper(x) + "(" + v + ")"
+			return t.backHelper(x) + "(" + v + nest + ")"
 		default:
 			return libAlias + ".TDeref(" + v + ")"
 		}
@@ -1899,6 +1926,10 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 			remembered = append(remembered, name)
 		}
 	}
+	nests := len(t.nestingNodes()) > 0
+	if nests {
+		b.WriteString("\t// walk bounds the stack of the conversion of nodes of named types inside each other.\n\twalk TWalk\n")
+	}
 	if len(remembered) > 0 {
 		b.WriteString("\t// named holds the public forms of the tuple and list nodes of named node types by their values.\n\tnamed map[any]any\n")
 		for _, name := range remembered {
@@ -1913,6 +1944,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	b.WriteString("}\n\n")
 	t.stacksDecl(b)
+	if nests {
+		fmt.Fprintf(b, "// The library shares the walk of the converters.\nfunc init() {\n\t%s.Walk = func(a any) *TWalk { return &a.(*tslabs).walk }\n}\n\n", hooksName)
+	}
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
 	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself.\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
 	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")

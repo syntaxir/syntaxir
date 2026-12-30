@@ -3822,4 +3822,4 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	}
 }
 
-const _ = rt.Protocol122
+const _ = rt.Protocol123

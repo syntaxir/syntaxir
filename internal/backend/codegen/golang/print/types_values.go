@@ -231,21 +231,22 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 				break
 			}
 			if x.Name != "" {
-				// A tuple or list node of a named node type, as the node it was converted from,
+				// A tuple or list node of a named node type embeds the node it was converted from, and is
 				// remembered so that the node converts to one value everywhere (as astConv does).
-				g := t.ref(x.Name)
-				fmt.Fprintf(b, "\tx := AsTval(v)\n\tif x == nil || x.TName() != %q {\n\t\treturn nil\n\t}\n\tif out, ok := a.named[x]; ok {\n\t\treturn out.(*%s)\n\t}\n", x.Name, g)
-				fmt.Fprintf(b, "\tu := %s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tout := astNew(&a.t%s)\n\tout.TNode = *u\n\tif a.named == nil {\n\t\ta.named = map[any]any{}\n\t}\n\ta.named[x] = out\n\treturn out\n", t.dconv(x.Underlying(), "v", "a"), x.Name)
+				g, node := t.ref(x.Name), t.goType(x.Underlying())[1:]
+				fmt.Fprintf(b, "\tx, _ := v.(*TSeq)\n\tif x == nil || x.TName() != %q {\n\t\treturn nil\n\t}\n\tif out, ok := a.named[x]; ok {\n\t\treturn out.(*%s)\n\t}\n", x.Name, g)
+				fmt.Fprintf(b, "\tout := astNew(&a.t%s)\n\tout.TNode = %s{%s}\n\tif a.named == nil {\n\t\ta.named = map[any]any{}\n\t}\n\ta.named[x] = out\n", x.Name, node, t.rangeLit("x.Span"))
+				value := t.seqValue(x)
+				if t.nestingNodes()[x.Name] {
+					fmt.Fprintf(b, "\tif !a.walk.Enter() {\n\t\ta.walk.Later(func() { out.TNode.Value = %[1]s })\n\t\treturn out\n\t}\n\tout.TNode.Value = %[1]s\n\ta.walk.Leave()\n\treturn out\n", value)
+					break
+				}
+				fmt.Fprintf(b, "\tout.TNode.Value = %s\n\treturn out\n", value)
 				break
 			}
 			fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TSeq:\n\t\tif x.Typ == TypeTupleValue || x.Typ == TypeListValue {\n\t\t\treturn nil\n\t\t}\n\t\tout := &%s{%s}\n", g[1:], t.rangeLit("x.Span"))
-			switch value := x.Value.(type) {
-			case types.TupleTy, types.ListTy:
-				fmt.Fprintf(b, "\t\tout.Value = %s\n", t.dconv(value, "x", "a"))
-			default:
-				if value != types.TyString {
-					fmt.Fprintf(b, "\t\tout.Value = %s\n", t.dconv(value, "tnodeValue(x)", "a"))
-				}
+			if x.Value != types.TyString {
+				fmt.Fprintf(b, "\t\tout.Value = %s\n", t.seqValue(x))
 			}
 			recovered := "*TError"
 			if t.missing() {
@@ -257,6 +258,16 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 		b.WriteString("}\n\n")
 	}
 	return wrote
+}
+
+// seqValue returns the Go expression that converts the value of the tuple or list node x of the typed library, a
+// *TSeq, by the node type n.
+func (t *TypedGen) seqValue(n types.NodeTy) string {
+	switch value := n.Value.(type) {
+	case types.TupleTy, types.ListTy:
+		return t.dconv(value, "x", "a")
+	}
+	return t.dconv(n.Value, "tnodeValue(x)", "a")
 }
 
 // backHelper returns the name of the function converting a value of the value-model type x (a
@@ -288,10 +299,16 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 		wrote = true
 		h := t.bhelpers.order[*done]
 		if h.ranged {
+			t.nest = ""
 			t.rangedHelper(b, h)
 			continue
 		}
-		fmt.Fprintf(b, "func %s(v %s) any {\n", h.name, t.goType(h.x))
+		param := ""
+		if len(t.nestingNodes()) > 0 {
+			param = ", n " + libAlias + ".TNest"
+		}
+		t.nest = "n"
+		fmt.Fprintf(b, "func %s(v %s%s) any {\n", h.name, t.goType(h.x), param)
 		elems := func(x types.TupleTy, v string) string {
 			kids := make([]string, len(x.Elems))
 			for i, e := range x.Elems {
@@ -312,6 +329,10 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 			}
 		case types.NodeTy:
 			b.WriteString("\tif v == nil {\n\t\treturn nil\n\t}\n")
+			if x.Name != "" && t.nestingNodes()[x.Name] {
+				t.nestedBack(b, x)
+				continue
+			}
 			if x.Name != "" {
 				fmt.Fprintf(b, "\treturn rt.TSetNodeType(%s, %s)\n}\n\n", t.back(x.Underlying(), "&v.TNode"), t.G.nodeTypeID(x.Name))
 				continue
@@ -338,7 +359,29 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 		}
 		b.WriteString("}\n\n")
 	}
+	t.nest = ""
 	return wrote
+}
+
+// nestedBack writes the rest of the helper of back for the node type x, whose nodes nest: it leaves the elements of a
+// node that is nested too deep for later (TNest.Fill).
+func (t *TypedGen) nestedBack(b *strings.Builder, x types.NodeTy) {
+	span, typ := t.rangeLit("v.Span"), "tuple"
+	if span != "" {
+		span += ", "
+	}
+	var size, fill string
+	switch value := x.Value.(type) {
+	case types.ListTy:
+		size, typ = "len(v.Value)", "list"
+		fill = fmt.Sprintf("\t\tfor i, x := range v.Value {\n\t\t\tkids[i] = %s\n\t\t}\n", t.back(value.Elem, "x"))
+	case types.TupleTy:
+		size = strconv.Itoa(len(value.Elems))
+		for i, e := range value.Elems {
+			fill += fmt.Sprintf("\t\tkids[%d] = %s\n", i, t.back(e, fmt.Sprintf("v.Value.E%d", i)))
+		}
+	}
+	fmt.Fprintf(b, "\tkids := make([]any, %s)\n\tn.Fill(func(n rt.TNest) {\n%s\t})\n\treturn rt.TSetNodeType(&rt.TSeq{%sTyp: %q, Kids: kids}, %s)\n}\n\n", size, fill, span, typ, t.G.nodeTypeID(x.Name))
 }
 
 // joinDirectCases writes the conversions of the values of the join u that need no lookup: a struct value of a

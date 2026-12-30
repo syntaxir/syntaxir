@@ -1,6 +1,7 @@
 package value
 
 import (
+	"runtime/debug"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/valuetest"
@@ -126,5 +127,58 @@ func TestCloneResolvesDistances(t *testing.T) {
 	}
 	if cv[0] != cx[0] || cv[1] != 8 {
 		t.Fatalf("[]any copy %v, want the copy of the leaf shared and the scalar kept", cv)
+	}
+}
+
+// Clone copies a tree deeper than a goroutine stack of 4 MiB would hold in a recursion. The nodes nest through
+// elements and fields in turn, each holds one leaf that all share, and the deepest leads back to the root: the copy
+// has the same sharing at every depth, also around those at which Clone leaves the stack.
+func TestCloneDeep(t *testing.T) {
+	for _, n := range []int{1, 255, 256, 257, 258, 511, 512, 513, 1_000_000} {
+		leaf, root := new(valueimpl.Node), new(valueimpl.Node)
+		last := new(valueimpl.Node)
+		last.D().SetElems([]*valueimpl.Node{root, leaf})
+		inner := last
+		for i := range n {
+			outer := root
+			if i < n-1 {
+				outer = new(valueimpl.Node)
+			}
+			if i%2 == 0 {
+				outer.D().SetElems([]*valueimpl.Node{inner, leaf})
+			} else {
+				outer.D().SetFields(valueimpl.Fields{{Name: "in", Value: inner}, {Name: "leaf", Value: []any{leaf}}})
+			}
+			inner = outer
+		}
+		var c Node
+		done := make(chan struct{})
+		limit := debug.SetMaxStack(4 << 20)
+		go func() { defer close(done); c = NodeOf(root).Clone() }()
+		<-done
+		debug.SetMaxStack(limit)
+
+		var shared *valueimpl.Node
+		at := c.p
+		for i := n - 1; i >= -1; i-- {
+			var in, l *valueimpl.Node
+			if i%2 == 0 || i < 0 {
+				in, l = valuetest.At(at.D().Elem(0)), valuetest.At(at.D().Elem(1))
+			} else {
+				v, _ := at.D().FieldValue("in")
+				vs, _ := at.D().FieldValue("leaf")
+				in, l = v.(*valueimpl.Node), vs.([]any)[0].(*valueimpl.Node)
+			}
+			if shared == nil {
+				shared = l
+			}
+			if l != shared || l == leaf || at == root {
+				t.Fatalf("%d levels: the copy of the node at %d does not share the copied leaf", n, i)
+			}
+			at = in
+		}
+		if at != c.p {
+			t.Errorf("%d levels: the deepest node does not lead back to the root of the copy", n)
+		}
 	}
 }

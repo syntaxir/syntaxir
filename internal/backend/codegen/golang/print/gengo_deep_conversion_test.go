@@ -11,6 +11,25 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
+// deepConversionRecursive turns the bound of the converter off for a call.
+const deepConversionRecursive = `// recursive runs f with the converter that recurses over the whole value.
+func recursive(f func()) {
+ defer func(d int) { astConvDepth = d }(astConvDepth)
+ astConvDepth = 1 << 30
+ f()
+}
+`
+
+// deepDirectRecursive turns the bound of the typed library off for a call, in a copy of the library that has
+// DeepWalk (deepDirectModule).
+const deepDirectRecursive = `
+// recursive runs f with the conversions of the typed library that recurse over the whole value.
+func recursive(f func()) {
+ defer rt.DeepWalk(rt.DeepWalk(1 << 30))
+ f()
+}
+`
+
 // deepConversionGrammar has one start rule for each way in which the values of a parse nest as deep as the text is
 // long, although the calls of the parse do not: left recursion with structs, nodes of a named type and values
 // without a static type, operators, folds, and right recursion whose calls the memo answers.
@@ -22,6 +41,10 @@ type Tree = node[(Branch, node[string])]
 type Branch ~ Tree | node[string]
 type Pair = { L _; N node[_] }
 type Link = { Next *Link }
+type Wrap = node[(_, node[string])]
+type Box = { V _ }
+type Many = { Items []Many }
+type Maybe = { Next *(Maybe, int) }
 @start(default)
 rule sum Expr = e:sums $$ => $e
 rule sums Expr = add / num
@@ -49,7 +72,28 @@ rule memo Link = b:blocks $$ => $b
 rule blocks Link = later / link
 rule later Link = "x"* "|" b:blocks { $b == nil } => $b
 rule link Link = ("x" / "|") n:link? => Link{Next: $n}
+@start
+rule mixed Box = w:wraps $$ => Box{V: $w}
+rule wraps = wrapped / "."
+rule wrapped Wrap = wraps "+"
+@start
+rule list Many = m:manys $$ => $m
+rule manys Many = more / one
+rule more Many = m:manys "+" => Many{Items: []Many{$m}}
+rule one Many = "." => Many{Items: []Many{}}
+@start
+rule optional Maybe = m:maybes $$ => $m
+rule maybes Maybe = some / none
+rule some Maybe = m:maybes "+" => Maybe{Next: ($m, 1)}
+rule none Maybe = "." => Maybe{Next: nil}
+@start
+rule moved Pair = p:again $$ => Pair{L: $p.L, N: $p.N}
+rule again Pair = v:any => Pair{L: $v, N: $v}
 `
+
+// deepDirectGrammar is deepConversionGrammar for a parser that builds the values in its actions, which a call of text
+// on what a field holds would prevent.
+var deepDirectGrammar = strings.Replace(deepConversionGrammar, "text($r.V)", `"2"`, 1)
 
 // deepStreamGrammar hands the caller elements that nest in the same way.
 const deepStreamGrammar = `type Num = { V node[string] }
@@ -85,8 +129,8 @@ func deepConversionModule(t *testing.T, depth string) string {
 		name, grammar, test string
 		document            bool
 	}{
-		{"values", deepConversionGrammar, deepConversionValues, false},
-		{"document", deepConversionGrammar, deepConversionValues + deepConversionDocument, true},
+		{"values", deepConversionGrammar, deepConversionValues + deepConversionRecursive, false},
+		{"document", deepConversionGrammar, deepConversionValues + deepConversionRecursive + deepConversionDocument, true},
 		{"stream", deepStreamGrammar, deepConversionStream, false},
 	} {
 		g, err := parseTest(c.grammar)
@@ -137,13 +181,148 @@ func TestGeneratedDeepConversion(t *testing.T) {
 func TestMutantDeepConversionRecurses(t *testing.T) {
 	t.Parallel()
 	dir := deepConversionModule(t, "var astConvDepth = 1 << 30")
-	for _, c := range [][2]string{
-		{"values", "sum"}, {"values", "named"}, {"values", "untyped"}, {"values", "operators"}, {"values", "left"}, {"values", "right"}, {"values", "memo"},
-		{"document", "sum"}, {"stream", "elements"},
+	run := map[string][]string{
+		"values":   {"TestDeepEntries$/^ParseValue$", "TestDeepEntries$/^ParseValueReader$", "TestDeepEntries$/^ParseValueReaderAt$"},
+		"document": {"TestDeep$/^sum$", "TestDeepMaterialize$"},
+		"stream":   {"TestDeep$/^elements$", "TestDeepIterator$"},
+	}
+	for _, rule := range []string{"sum", "named", "untyped", "operators", "left", "right", "memo", "mixed", "list", "optional", "moved"} {
+		run["values"] = append(run["values"], "TestDeep$/^"+rule+"$")
+	}
+	overflows(t, dir, run)
+}
+
+// overflows checks that each test, given as the regular expression after ^ by the package it is in, overflows the
+// stack.
+func overflows(t *testing.T, dir string, run map[string][]string) {
+	t.Helper()
+	for pkg, tests := range run {
+		for _, test := range tests {
+			out, err := runDeepConversion(dir, "-run", "^"+test, "./"+pkg)
+			if err == nil || !strings.Contains(out, "goroutine stack exceeds 4194304-byte limit") {
+				t.Errorf("%s of %s: a conversion that recurses over the value passes: %v\n%.2000s", test, pkg, err, out)
+			}
+		}
+	}
+}
+
+// deepDirectModule writes parsers that build the typed values directly into a module with a copy of the library in
+// which twalkDepth is a variable with the given value.
+func deepDirectModule(t *testing.T, depth string) string {
+	t.Helper()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds standalone generated parsers")
+	}
+	const decl = "const twalkDepth = 256\n"
+	lib := codegentest.LibCopyWith(t, func(name, src string) string {
+		if name != "typed.go" {
+			return src
+		}
+		if n := strings.Count(src, decl); n != 1 {
+			t.Fatalf("%d declarations of the depth on the stack, want 1", n)
+		}
+		return strings.Replace(src, decl, "var twalkDepth = "+depth+"\n", 1)
+	}, map[string]string{"zz_deep.go": "package libgo\n\n// DeepWalk sets the depth on the stack and returns the one before.\nfunc DeepWalk(d int) int {\n\tbefore := twalkDepth\n\ttwalkDepth = d\n\treturn before\n}\n"})
+	dir := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", codegentest.GoModAt("codegentest", lib))
+	write("same/same.go", deepConversionSame)
+	for name, opts := range map[string]common.GenOptions{
+		"values":   {},
+		"spanless": {Opt: map[string]int{"spanless-values": 1}},
 	} {
-		out, err := runDeepConversion(dir, "-run", "^TestDeep$/^"+c[1]+"$", "./"+c[0])
-		if err == nil || !strings.Contains(out, "goroutine stack exceeds 4194304-byte limit") {
-			t.Errorf("%s of %s: a converter that recurses over the value passes: %v\n%.2000s", c[1], c[0], err, out)
+		g, err := parseTest(deepDirectGrammar)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts.Package, opts.Start, opts.Types = name, "sum", true
+		code, err := codegentest.GenerateCode(t, g, opts)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if strings.Contains(string(code), "astConv") {
+			t.Fatalf("%s: the parser converts from nodes", name)
+		}
+		write(name+"/parser.go", string(code))
+		// The library makes the public form of a match for each field that holds it.
+		test := strings.Replace(deepConversionValues+deepDirectRecursive, " || x.Op != x.Again", "", 1)
+		test = strings.Replace(test, "PACKAGE", name, 1)
+		write(name+"/parser_test.go", strings.Replace(test, "import (\n", "import (\n rt \"syntaxir.dev/sxir/pkg/runtime/libgo\"\n", 1))
+	}
+	return dir
+}
+
+// TestGeneratedDeepDirect is TestGeneratedDeepConversion for parsers that build the typed values in their actions:
+// the public form of what a field holds, and the value that an action reads back from a field, are made on a stack of
+// 4 MiB for 100,000 and 1,000,000 levels, with the values and aliases of the conversions that recurse.
+func TestGeneratedDeepDirect(t *testing.T) {
+	t.Parallel()
+	dir := deepDirectModule(t, "256")
+	if out, err := runDeepConversion(dir, "./..."); err != nil {
+		t.Fatalf("deep values: %v\n%s", err, out)
+	}
+}
+
+// TestMutantDeepDirectRecurses checks that the tests see conversions of the typed library that recurse over the
+// whole value. The other shapes nest through structs only, which the actions build one by one.
+func TestMutantDeepDirectRecurses(t *testing.T) {
+	t.Parallel()
+	tests := []string{"TestDeep$/^named$", "TestDeep$/^untyped$", "TestDeep$/^mixed$", "TestDeep$/^moved$"}
+	overflows(t, deepDirectModule(t, "1 << 30"), map[string][]string{"values": tests, "spanless": tests})
+}
+
+// TestConverterWithoutNesting checks that a parser whose types do not nest carries nothing of the bound: its
+// converter calls itself no deeper than the types are.
+func TestConverterWithoutNesting(t *testing.T) {
+	codegentest.PinOrdinary(t)
+	const flat = `type Num = { V node[string] }
+type Row = { Head Num; Rest node[[]Num]; Last *(Num, int) }
+type Cell = node[(Num, node[string])]
+type Item ~ Row | Cell
+@start(default)
+rule main node[[]Item] = xs:item* $$ => $xs
+rule item Item = row / cell
+rule row Row = h:num "," r:num* ";" => Row{Head: $h, Rest: $r, Last: ($h, 1)}
+rule cell Cell = num "!"
+rule num Num = t:[0-9] => Num{V: $t}
+`
+	for _, c := range []struct {
+		name, grammar string
+		convert, want bool
+	}{
+		{"flat, from nodes", flat, true, false},
+		{"flat, direct", flat, false, false},
+		{"nesting, from nodes", deepConversionGrammar, true, true},
+		{"nesting, direct", deepDirectGrammar, false, true},
+	} {
+		g, err := parseTest(c.grammar)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Types: true, NoOpt: codegentest.ConvertIf(c.convert)})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if converts := strings.Contains(string(code), "type astConv"); converts != c.convert {
+			t.Errorf("%s: converts from nodes: %v", c.name, converts)
+		}
+		names := []string{"TWalk", "TNest"}
+		if c.convert {
+			names = []string{"astConvDepth"}
+		}
+		for _, name := range names {
+			if got := strings.Contains(string(code), name); got != c.want {
+				t.Errorf("%s: the parser has %s: %v, want %v", c.name, name, got, c.want)
+			}
 		}
 	}
 }
@@ -229,13 +408,26 @@ var shapes = []struct { rule string; text func(n int) string; levels func(v any)
    n++
   }
  }},
- {"untyped", func(n int) string { return same.Repeat("1", "+", n) }, func(v any) (n int) {
-  for x := v.(*Pair).L; ; n++ {
-   node, ok := x.(*TNode[any])
+ {"untyped", func(n int) string { return same.Repeat("1", "+", n) }, pairLevels},
+ {"mixed", func(n int) string { return same.Repeat(".", "+", n) }, func(v any) (n int) {
+  v = v.(*Box).V
+  for {
+   if node, ok := v.(*TNode[any]); ok { v = node.Value.([]any)[0] }
+   w, ok := v.(*Wrap)
    if !ok { return n }
-   x = node.Value.([]any)[0]
+   v = w.Value.E0
+   n++
   }
  }},
+ {"list", func(n int) string { return same.Repeat(".", "+", n) }, func(v any) (n int) {
+  for m := v.(*Many); len(m.Items) > 0; m = m.Items[0] { n++ }
+  return n
+ }},
+ {"optional", func(n int) string { return same.Repeat(".", "+", n) }, func(v any) (n int) {
+  for m := v.(*Maybe); m.Next != nil; m = m.Next.E0 { n++ }
+  return n
+ }},
+ {"moved", func(n int) string { return same.Repeat("1", "+", n) }, pairLevels},
  {"left", func(n int) string { return strings.Repeat("x", n) }, linkLevels},
  {"right", func(n int) string { return strings.Repeat("x", n) }, linkLevels},
  {"memo", func(n int) string {
@@ -256,6 +448,13 @@ func exprLevels(v any) (n int) {
    return n
   }
   n++
+ }
+}
+func pairLevels(v any) (n int) {
+ for x := v.(*Pair).L; ; n++ {
+  node, ok := x.(*TNode[any])
+  if !ok { return n }
+  x = node.Value.([]any)[0]
  }
 }
 func linkLevels(v any) (n int) {
@@ -284,19 +483,15 @@ func TestDeepEntries(t *testing.T) {
    "ParseValueReader": func() (Expr, error) { return ParseValueReader(strings.NewReader(text), limits) },
    "ParseValueReaderAt": func() (Expr, error) { return ParseValueReaderAt(strings.NewReader(text), int64(len(text)), limits) },
   } {
-   same.Small(func() {
-    v, err := parse()
-    if err != nil { t.Errorf("%s of %d levels: %v", name, n, err); return }
-    if got := exprLevels(v); got != n { t.Errorf("%s: %d levels, want %d", name, got, n) }
+   t.Run(name, func(t *testing.T) {
+    same.Small(func() {
+     v, err := parse()
+     if err != nil { t.Errorf("%d levels: %v", n, err); return }
+     if got := exprLevels(v); got != n { t.Errorf("%d levels, want %d", got, n) }
+    })
    })
   }
  }
-}
-// recursive runs f with the converter that recurses over the whole value.
-func recursive(f func()) {
- defer func(d int) { astConvDepth = d }(astConvDepth)
- astConvDepth = 1 << 30
- f()
 }
 func TestEqualsRecursion(t *testing.T) {
  for _, s := range shapes {

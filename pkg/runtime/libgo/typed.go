@@ -285,7 +285,10 @@ func TPub(h *TPubHooks, v any) any { return TPubIn(h, nil, v) }
 // values of named node types (tnodeType.pub) are made from and remembered in.
 //
 // TPubIn is for generated parsers; not a stable API.
-func TPubIn(h *TPubHooks, a any, v any) any {
+func TPubIn(h *TPubHooks, a any, v any) any { return tpubIn(h, a, v, h.depth(a)) }
+
+// tpubIn is TPubIn for a value with depth values around it on the stack.
+func tpubIn(h *TPubHooks, a any, v any, depth int) any {
 	switch x := v.(type) {
 	case *TMatch:
 		if x.Nt != 0 {
@@ -303,10 +306,30 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 		return h.Missing(&x.TMissingValue)
 	case *TSeq:
 		if x.nt != 0 {
+			if h.Walk != nil {
+				return tpubNamed(h.Walk(a), a, x, depth)
+			}
 			return tnodeTypeOf(x.nt).pub(a, x)
 		}
-		return tpubElems(h, a, x)
+		// A tuple or list node, or a tuple or list value, becomes a plain node or value.
+		elems := tpubKids(h, a, x, depth)
+		if x.Typ == TypeTupleValue || x.Typ == TypeListValue {
+			return elems
+		}
+		if h.NodeV != nil {
+			return tpubNodeV(h, x, elems)
+		}
+		return h.Node(&TNode[any]{elems, x.Span})
 	}
+	return v
+}
+
+// tpubNamed returns the public form of the node x of a named node type, whose converter goes on with the walk w.
+func tpubNamed(w *TWalk, a any, x *TSeq, depth int) any {
+	before := w.depth
+	w.depth = depth
+	v := tnodeTypeOf(x.nt).pub(a, x)
+	w.depth = before
 	return v
 }
 
@@ -330,31 +353,132 @@ type TPubHooks struct {
 	Missing func(*TMissingValue) any
 	Node    func(*TNode[any]) any
 	Back    func(any) any
+	// Walk returns the walk of the storage, and BackNested is Back at a place (TNest), for a parser whose nodes of named
+	// types can contain others of their type. They are nil in every other parser.
+	Walk       func(a any) *TWalk
+	BackNested func(any, TNest) any
+	// deep holds the values that the running conversion left, in the copy of the hooks that it goes on with once a
+	// value is nested too deep.
+	deep *TWalk
 }
 
-// tpubElems returns the public form of a tuple or list node, or a tuple or list value, x as a
-// plain node or value (also for a node of a named node type).
-func tpubElems(h *TPubHooks, a any, x *TSeq) any {
-	elems := tpubKids(h, a, x)
-	if x.Typ == TypeTupleValue || x.Typ == TypeListValue {
+// depth returns the number of values around the one that a conversion with the storage a starts with.
+func (h *TPubHooks) depth(a any) int {
+	if h.Walk == nil {
+		return 0
+	}
+	return h.Walk(a).depth
+}
+
+// tpubNodeV returns the node with the elements elems for x in a parser whose nodes have no range.
+func tpubNodeV(h *TPubHooks, x *TSeq, elems []any) any {
+	if h.Ranged {
+		return h.NodeV(TView(&TNode[any]{elems, x.Span}))
+	}
+	return h.NodeV(&TValue[any]{elems})
+}
+
+// tpubKids returns the public forms of the elements of x, which has depth values around it on the stack.
+func tpubKids(h *TPubHooks, a any, x *TSeq, depth int) []any {
+	elems := make([]any, len(x.Kids))
+	if depth >= twalkDepth {
+		tpubDeep(h, a, x.Kids, elems)
 		return elems
 	}
-	if h.NodeV != nil {
-		if h.Ranged {
-			return h.NodeV(TView(&TNode[any]{elems, x.Span}))
-		}
-		return h.NodeV(&TValue[any]{elems})
-	}
-	return h.Node(&TNode[any]{elems, x.Span})
-}
-
-// tpubKids returns the public forms of the elements of x.
-func tpubKids(h *TPubHooks, a any, x *TSeq) []any {
-	elems := make([]any, len(x.Kids))
 	for i, k := range x.Kids {
-		elems[i] = TPubIn(h, a, k)
+		elems[i] = tpubIn(h, a, k, depth+1)
 	}
 	return elems
+}
+
+// tpubDeep stores the public forms of kids, the elements of a value nested too deep for the stack, in elems.
+func tpubDeep(h *TPubHooks, a any, kids, elems []any) {
+	w := h.deep
+	if h.Walk != nil {
+		w = h.Walk(a)
+	} else if w == nil {
+		h = h.deepen()
+		w = h.deep
+	}
+	w.fill(func() {
+		for i, k := range kids {
+			elems[i] = tpubIn(h, a, k, 1)
+		}
+	})
+}
+
+// twalkDepth is the number of values inside each other that a conversion of typed values nests on the stack.
+const twalkDepth = 256
+
+// TWalk bounds the stack of a conversion between the values of the typed library and their public forms. How deep a
+// value without a static type nests, and a node of a named type that can contain another, is up to the input, and no
+// limit bounds it: a left-recursive rule nests its value with the length of the text. The conversion calls itself for
+// twalkDepth values inside each other. The first value that is deeper starts from the start of the count, and those
+// deeper than it by as much again are left in a list, which it goes through before it returns: at most two times
+// twalkDepth values are on the stack. A value that is not that deep costs a count passed from call to call.
+//
+// The converters of nodes of named types, which the parser declares, share the TWalk in the storage of the parser with
+// the library.
+//
+// TWalk is for generated parsers; not a stable API.
+type TWalk struct {
+	depth   int
+	running bool // whether a value goes through later
+	later   []func()
+}
+
+// Enter starts the conversion of what a node contains. It returns false where the node is nested too deep for the
+// stack: the caller then leaves it to Later.
+//
+// Enter is for generated parsers; not a stable API.
+func (w *TWalk) Enter() bool {
+	if w.depth >= twalkDepth {
+		return false
+	}
+	w.depth++
+	return true
+}
+
+// Leave ends what Enter started.
+//
+// Leave is for generated parsers; not a stable API.
+func (w *TWalk) Leave() { w.depth-- }
+
+// Later leaves the rest of the conversion of a node to fill.
+//
+// Later is for generated parsers; not a stable API.
+func (w *TWalk) Later(fill func()) {
+	before := w.depth
+	w.fill(func() {
+		w.depth = 1
+		fill()
+	})
+	w.depth = before
+}
+
+// fill leaves f to the value that goes through the list, or calls it and goes through the list.
+func (w *TWalk) fill(f func()) {
+	if w.running {
+		w.later = append(w.later, f)
+		return
+	}
+	w.running = true
+	f()
+	for len(w.later) > 0 {
+		last := len(w.later) - 1
+		f = w.later[last]
+		w.later[last] = nil
+		w.later = w.later[:last]
+		f()
+	}
+	w.running = false
+}
+
+// deepen returns the hooks for the values deeper than twalkDepth in a conversion.
+func (h *TPubHooks) deepen() *TPubHooks {
+	deep := *h
+	deep.deep = &TWalk{}
+	return &deep
 }
 
 // TPubNode returns the public form of a node of a statically unknown value: a TNode[any], also for
@@ -374,7 +498,7 @@ func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 		return &TNode[any]{Value: x.Value}
 	case *TSeq:
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
-			return &TNode[any]{tpubKids(h, a, x), x.Span}
+			return &TNode[any]{tpubKids(h, a, x, h.depth(a)), x.Span}
 		}
 	}
 	return nil
@@ -404,7 +528,7 @@ func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
 		return node(x.Value, sxirinput.Span{})
 	case *TSeq:
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
-			return node(tpubKids(h, a, x), x.Span)
+			return node(tpubKids(h, a, x, h.depth(a)), x.Span)
 		}
 	}
 	return nil
@@ -919,8 +1043,45 @@ func TPtr[T any](p *T) any {
 // TPub, except that a tuple or list node becomes a tuple node and a []any a tuple value.
 //
 // TBack is for generated parsers; not a stable API.
-func TBack(h *TPubHooks, v any) any {
-	v = h.Back(v)
+func TBack(h *TPubHooks, v any) any { return tbackIn(h, v, 0) }
+
+// TNest is the place of a value in a conversion TBack: the hooks, and how many values around it the conversion has on
+// the stack (TWalk).
+//
+// TNest is for generated parsers; not a stable API.
+type TNest struct {
+	Hooks *TPubHooks
+	depth int
+}
+
+// TBackIn is TBack for a value at n.
+//
+// TBackIn is for generated parsers; not a stable API.
+func TBackIn(v any, n TNest) any { return tbackIn(n.Hooks, v, n.depth) }
+
+// Fill calls fill, which converts what the value at n contains, with the place of those values: at once, or, where
+// the value is nested too deep for the stack, as TWalk describes.
+//
+// Fill is for generated parsers; not a stable API.
+func (n TNest) Fill(fill func(TNest)) {
+	if n.depth < twalkDepth {
+		fill(TNest{n.Hooks, n.depth + 1})
+		return
+	}
+	h := n.Hooks
+	if h.deep == nil {
+		h = h.deepen()
+	}
+	h.deep.fill(func() { fill(TNest{h, 1}) })
+}
+
+// tbackIn is TBack for a value with depth values around it on the stack.
+func tbackIn(h *TPubHooks, v any, depth int) any {
+	if h.BackNested != nil {
+		v = h.BackNested(v, TNest{h, depth})
+	} else {
+		v = h.Back(v)
+	}
 	switch x := v.(type) {
 	case *TNode[string]:
 		if x == nil {
@@ -952,13 +1113,13 @@ func TBack(h *TPubHooks, v any) any {
 			return nil
 		}
 		if h.Ranged {
-			return TBack(h, (*TNode[any])(unsafe.Pointer(x)))
+			return tbackIn(h, (*TNode[any])(unsafe.Pointer(x)), depth)
 		}
 		switch y := x.Value.(type) {
 		case string:
 			return &TMatchV{TValue: TValue[string]{y}}
 		case []any:
-			return &TSeq{Typ: "tuple", Kids: tbackAll(h, y)}
+			return &TSeq{Typ: "tuple", Kids: tbackAll(h, y, depth)}
 		}
 		return nil
 	case *TNode[any]:
@@ -969,11 +1130,11 @@ func TBack(h *TPubHooks, v any) any {
 		case string:
 			return &TMatch{Value: y, start: int32(x.Start), end: int32(x.End)}
 		case []any:
-			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y)}
+			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y, depth)}
 		}
 		return nil
 	case []any:
-		return &TSeq{Typ: TypeTupleValue, Kids: tbackAll(h, x)}
+		return &TSeq{Typ: TypeTupleValue, Kids: tbackAll(h, x, depth)}
 	}
 	return v
 }
@@ -997,12 +1158,26 @@ func tnodeValue(n *TSeq) any {
 	return &TSeq{Span: n.Span, Typ: typ, Kids: n.Kids}
 }
 
-func tbackAll(h *TPubHooks, vs []any) []any {
+func tbackAll(h *TPubHooks, vs []any, depth int) []any {
 	out := make([]any, len(vs))
+	if depth >= twalkDepth {
+		tbackDeep(h, vs, out)
+		return out
+	}
 	for i, v := range vs {
-		out[i] = TBack(h, v)
+		out[i] = tbackIn(h, v, depth+1)
 	}
 	return out
+}
+
+// tbackDeep stores the values of the typed library for vs, the elements of a value nested too deep for the stack, in
+// out.
+func tbackDeep(h *TPubHooks, vs, out []any) {
+	TNest{h, twalkDepth}.Fill(func(n TNest) {
+		for i, v := range vs {
+			out[i] = tbackIn(n.Hooks, v, n.depth)
+		}
+	})
 }
 
 // TDeref is for generated parsers; not a stable API.
