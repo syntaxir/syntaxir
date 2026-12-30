@@ -596,16 +596,8 @@ func (d *Document) invalidateParseState() {
 // the edit log, whose edits the strict entries still have to be moved by: for a recovery pass that stops
 // at the missing-token limit, and where the memory limit needs the room, before a parse or during its
 // strict pass. The strict memo never goes without the recovery memo (dropHistory).
-//
-// The next snapshot shares no record with one from before the drop, as after dropHistory: the recovery
-// pass that starts from an empty memo takes its texts from the text of its revision, so records shared
-// from snapshot to snapshot over many such drops would keep a whole text for each. previousRoot stays, so
-// no unit of the next capture depends on the drop.
 func (d *Document) dropRecovery() {
 	d.recovery.release()
-	if d.defaults.Tune.DocPassMut != state.DocPassRecoveryKeepsSnapshot {
-		d.previousSnapshot = weak.Pointer[snapshotGraph]{}
-	}
 	if d.defaults.Tune.DocPassMut == state.DocPassRecoveryDropsLog {
 		d.edits = nil
 	}
