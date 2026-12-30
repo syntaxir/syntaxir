@@ -209,7 +209,8 @@ func copies(s *code.Set) bool {
 
 // scanCalls makes each call of a scan rule in the function f a statement of its own, which the printer
 // answers at the first byte (scanCall), and leaves out what f does where the call fails, since it never
-// does.
+// does. That can leave statements that no path reaches, such as the alternatives after a call that is one by
+// itself; dropUnreachable leaves them out too.
 func scanCalls(f *code.Func, scan func(*code.Call) bool) {
 	code.EachList(f.Body, func(list []code.Stmt) []code.Stmt {
 		var out []code.Stmt
@@ -235,14 +236,57 @@ func scanCalls(f *code.Func, scan func(*code.Call) bool) {
 	})
 }
 
-// scanOf returns the rule that c calls and the class of its characters, if it is a scan rule that the
-// callers answer at the first byte.
-func (fp *fastPrinter) scanOf(c *code.Call) (*common.Rule, prim.ClassID, bool) {
+// dropUnreachable leaves out the statements of the function f that no path reaches, by the reachability of
+// the printers (exec_print.go): those after a jump up to the end of its block, and after a block whose end
+// is not reached and that no jump which is reached leaves. The printer prints none of them, but a function
+// that holds one also has the locals that only it reads, which Go refuses, and calls that no path makes.
+func dropUnreachable(f *code.Func) {
+	left := map[string]bool{} // the blocks that a jump which is reached leaves
+	var block func(b *code.Block) bool
+	// stmt reports whether the point after the statement st, which is reached, is reached.
+	stmt := func(st code.Stmt) bool {
+		switch s := st.(type) {
+		case *code.Block:
+			return block(s)
+		case *code.Loop:
+			block(s.Body)
+		case *code.If:
+			block(s.Then)
+			if s.Else != nil {
+				block(s.Else)
+			}
+		case *code.Protect:
+			end := block(s.Body)
+			block(s.Finally)
+			return end
+		case *code.Exit:
+			left[s.Label] = true
+			return false
+		case *code.Break, *code.Continue, *code.Return:
+			return false
+		}
+		return true
+	}
+	block = func(b *code.Block) bool {
+		for i, st := range b.Stmts {
+			if !stmt(st) {
+				b.Stmts = b.Stmts[:i+1]
+				return b.Label != "" && left[b.Label]
+			}
+		}
+		return true
+	}
+	block(f.Body)
+}
+
+// scanOf returns the rule that c calls and the class of its characters, if it is one of the scan rules
+// scans, whose calls are answered at the first byte.
+func (g *Generator) scanOf(c *code.Call, scans map[int]prim.ClassID) (*common.Rule, prim.ClassID, bool) {
 	if c.Callee != prim.OpCallRule {
 		return nil, 0, false
 	}
-	r := fp.g.RuleOf(c.Imm.(prim.RuleCall).Rule)
-	class, ok := fp.scans[r.ID]
+	r := g.RuleOf(c.Imm.(prim.RuleCall).Rule)
+	class, ok := scans[r.ID]
 	return r, class, ok
 }
 

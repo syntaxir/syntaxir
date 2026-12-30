@@ -137,22 +137,23 @@ func (p *Parser) FastFirst(pos, seen int) bool {
 	return p.memo.firstNew(pos, seen) || p.memo.first(pos, seen)
 }
 
-// FastSkip makes the effects of the calls of rules that a skipped alternative would have made at the
-// position, as SkipCalls does, where the first of them is memoized, has counted its call and does not
-// defer its memoization: an entry that answers it ends the calls; otherwise the calls that it would
-// make are made and its failure is stored. The entry holds no expectations, which only the exact tier
-// reads.
+// FastSkip makes the effects of the memo of a call of rule r that a skipped alternative would have made at
+// the offset pos, where r is memoized and the call is counted and does not defer its memoization, as
+// SkipCalls does: an entry that answers the call ends it; otherwise inner, unless it is nil, makes the
+// effects of the calls that r would make before the terminal that fails, and the failure of r is stored. The
+// entry holds no expectations, which only the exact tier reads.
 //
 // FastSkip is for generated parsers; not a stable API.
-func (p *Parser) FastSkip(exp ExpID, rules ...*Rule) {
-	r, start := rules[0], p.Pos
-	if e := p.memoGet(r.Id, start, 0, p.memoEnv(r), false); e != nil && (!e.silent || p.Silent > 0) {
+func (p *Parser) FastSkip(r *Rule, pos int, inner func(p *Parser, pos int)) {
+	p.Pos = pos
+	if p.FastLookup(r) != FastStore {
 		return
 	}
-	if len(rules) > 1 {
-		p.skipCalls(rules[1:], exp)
+	if inner != nil {
+		inner(p, pos)
 	}
-	p.FastStore(r, start, false)
+	p.Pos = pos
+	p.FastStore(r, pos, false)
 }
 
 // FastPeek is PeekOrdinary at the offset pos of the fast tier, for a character that the generated

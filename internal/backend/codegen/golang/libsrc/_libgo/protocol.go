@@ -34,7 +34,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // door of the fast tier, so that generated code makes the events that it knows a call to have: FastDoor
 // and FastEvaluate are gone, the generated code counts the call, FastFirst records a first call, and
 // FastLookup looks up a call whose memoization is not deferred. FastSkip takes the place of SkipCall and
-// SkipCalls there for such a call of a skipped alternative.
+// SkipCalls there for such a call of a skipped alternative, around the function that makes the calls inside it.
 // Version 125 adds the
 // interface of the fast tier of a generated parser (design record 092): StartFast, which takes and
 // starts the host parser of a batch parse for the fast tier or reports that the exact tier must run
