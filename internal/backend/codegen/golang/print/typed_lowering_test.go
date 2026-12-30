@@ -149,6 +149,25 @@ rule kids = ks:(k:kid)* => map($ks, (x) => x.$k)
 rule kid K = tree / leaf
 rule leaf L = t:word => L{Text: $t}
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"<a/>", "<a></a>", "<a b c>x<d e/>y<f>z</f></a>", "<a><b><c>x</c></b><d/></a>", "<a>x<b>y<c/>z</b>w<d>v</d></a>", "<a><b>x</c></a>", "<a>x<b", "<a b", ""}},
+	// Lists of single elements, which wait in registers for the action, in the order of the body and against it, after a
+	// repetition and before one, which goes on the stack at once, beside the range of a list rule, and in rules that fail
+	// after them.
+	{Name: "static single elements", Src: `type W = node[string]
+type P = { N W }
+type L = { Ws []W; Ps []P; In *L }
+type Out = { Ls []L }
+@start
+rule main Out = xs:(l:line)* $$ => Out{Ls: map($xs, (x) => x.$l)}
+rule line L = swapped / after / before / beside / nested
+rule swapped L = a:word p:pair b:word ";" => L{Ws: list($b, $a), Ps: list($p)}
+rule after L = a:word "=" bs:(w:word ",")* "!" p:pair "." => L{Ws: concat(map($bs, (x) => x.$w), list($a)), Ps: list($p)}
+rule before L = a:word ":" bs:(w:word ",")* "!" p:pair => L{Ws: concat(list($a), map($bs, (x) => x.$w)), Ps: list($p)}
+rule beside L = a:word "?" l:pairs b:word "." => L{Ws: list($a, $b), Ps: $l}
+rule nested L = "[" p:pair l:line? "]" => L{Ps: list($p), In: $l}
+rule pairs []P = p:pair q:pair => list($q, $p)
+rule pair P = "(" w:word ")" => P{N: $w}
+rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"", "a(b)c;", "é(😁)é;a(b)c;", "a=!(b).", "a=b,c,!(d).", "a:!(b)", "a:b,é,!(d)a(b)c;", "a?(b)(c)d.",
+		"[(a)]", "[(a)[(b)[(c)x(d)y;]]]", "a(b)c", "a=b,c,!(d)", "a:b,c,!(d", "a?(b)(c)d", "a?(b)c.", "[(a)[(b)[(c)]]", "a"}},
 	{Name: omittedLists, Src: `type W = node[string]
 type P = { N W; Tags []P; Subs []P }
 type Out = { A []P; B []P; C W; D []P }
@@ -320,7 +339,7 @@ var omittedTake = regexp.MustCompile(`tnew_\w+\(.*(any\(nil\).*\.Take\(|\.Take\(
 
 // typedLoweringLists are the numbers of the rules of typedLoweringCases that return a range of elements on a scratch
 // stack, of the cases that have one.
-var typedLoweringLists = map[string]int{"static list rules on a stack": 8, "static nested list rules on a stack": 1}
+var typedLoweringLists = map[string]int{"static list rules on a stack": 8, "static nested list rules on a stack": 1, "static single elements": 1}
 
 // TestTypedLowering compares the typed Go parsers generated with typed-lowering on with the engine: errors and the
 // compute units of the typed parse, on typedLoweringCases and the corpus of the typed parsers.

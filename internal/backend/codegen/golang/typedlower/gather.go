@@ -13,11 +13,13 @@ import (
 // the action has a function that takes them from there (listVariant) and the body of the rule gives each
 // part in the form that this needs: at the top level of the body, in the order in which the lists hold
 // them, a capture that is one element, or a captured repetition. The elements go on the stack where the
-// rule matches them, every way that leaves the rule after the first of them cuts the stack to its height
-// before it, and the values that nothing reads then (the lists of the runtime) go. It returns nil if it
-// cannot; then r keeps the typed function that takes values. A list rule (listRule) leaves the elements of
-// its list there, and the elements of a captured list may be those that a call of a list rule left. It
-// changes nothing: commit does.
+// rule matches them, except one element that no repetition or captured list follows in its list (atEnd):
+// that stays in the register of its capture until the action, since the rule can still fail and nested
+// rules would each have theirs on the stack. Every way that leaves the rule after the first push cuts
+// the stack to its height before it, and the values that nothing reads then (the lists of the runtime)
+// go. It returns nil if it cannot; then r keeps the typed function that takes values. A list rule
+// (listRule) leaves the elements of its list there, and the elements of a captured list may be those
+// that a call of a list rule left. It changes nothing: commit does.
 func (l *lowering) gather(r *typedRule) *gatherer {
 	if r.lists == nil && !r.list {
 		return nil
@@ -35,20 +37,21 @@ func (l *lowering) gather(r *typedRule) *gatherer {
 	at := w.end.at
 	tail := slices.Clone(w.f.Body.Stmts[at:])
 	if r.lists != nil {
-		for _, p := range tval.Parts(r.lists) {
+		parts := tval.Parts(r.lists)
+		for i, p := range parts {
 			act := w.end.eval.Imm.(prim.Action)
 			k := slices.Index(act.Names, p.Name)
 			if k < 0 || k+1 >= len(w.end.eval.Args) {
 				return nil
 			}
 			c, ok := w.end.eval.Args[k+1].(*code.Local)
-			if !ok || !w.part(p, c.Name) {
+			if !ok || !w.part(p, c.Name, atEnd(parts, i)) {
 				return nil
 			}
 			w.end.eval.Args[k+1] = code.Null(code.THandle(prim.TValue)) // the part takes the place of the capture
 		}
 	} else {
-		if !w.part(tval.Part{List: r.static.Name, Whole: true}, w.end.pass) {
+		if !w.part(tval.Part{List: r.static.Name, Whole: true}, w.end.pass, false) {
 			return nil
 		}
 		tail = []code.Stmt{code.Assign(a.Result, code.L(w.parts[""]))}
@@ -56,7 +59,7 @@ func (l *lowering) gather(r *typedRule) *gatherer {
 	if !r.list {
 		w.after = w.cuts(at + len(tail))
 	}
-	w.f.Body.Stmts = append(w.body(), tail...)
+	w.f.Body.Stmts = append(append(w.body(), w.ends...), tail...)
 	w.dead()
 	for _, name := range w.gone {
 		if w.reads(name) > 0 {
@@ -67,6 +70,12 @@ func (l *lowering) gather(r *typedRule) *gatherer {
 	w.end.at = len(w.f.Body.Stmts) - len(tail)
 	w.end.action = r.lists
 	return w
+}
+
+// atEnd reports whether the part i is one element and every later part of its list is one as well, so that the
+// action can take them all in this order if the rule pushes them just before it.
+func atEnd(parts []tval.Part, i int) bool {
+	return !slices.ContainsFunc(parts[i:], func(p tval.Part) bool { return p.List == parts[i].List && !p.One })
 }
 
 // commit makes r the rule that w rewrote.
@@ -96,6 +105,8 @@ type gatherer struct {
 	next int
 	// before and instead are the statements put before and in place of those of the body, by index.
 	before, instead map[int][]code.Stmt
+	// ends are the statements put between the body and the action: the pushes of the elements that wait in registers.
+	ends []code.Stmt
 	// entry holds the entry heights, types the list types in the order of their first parts, and last the
 	// statement at which the last part so far of a list type ends.
 	entry map[string]entry
@@ -166,8 +177,8 @@ func (w *gatherer) assigned(name string) (int, code.Expr) {
 }
 
 // part makes the body put the elements of the part p, which the local c gives the end of the body, on
-// their scratch stack, and reports whether it can.
-func (w *gatherer) part(p tval.Part, c string) bool {
+// their scratch stack, and reports whether it can. With end, p is one element and goes there after the body.
+func (w *gatherer) part(p tval.Part, c string, end bool) bool {
 	if !slices.Contains(w.a.Vars, c) || w.reads(c) != 1 && p.One {
 		return false
 	}
@@ -193,19 +204,24 @@ func (w *gatherer) part(p tval.Part, c string) bool {
 	} else if _, ok := x.(*code.Local); !ok {
 		return false
 	}
-	if last, seen := w.last[p.List]; seen && last >= from {
+	if last, seen := w.last[p.List]; seen && last >= from && !end {
 		return false
 	}
 	w.last[p.List] = at
 	w.storage()
 	mark, rng := w.local("lm", code.TMark(p.List)), w.local("lr", code.TRange(p.List))
-	w.enter(p.List, entry{mark, from, false})
 	w.parts[p.Name] = rng
-	w.gone = append(w.gone, c)
 	start := code.Assign(mark, code.CI(tval.OpMark, tval.Type(p.List), code.L(w.scratch)))
-	end := code.Assign(rng, code.C(tval.OpRange, code.L(w.scratch), code.L(mark)))
+	stop := code.Assign(rng, code.C(tval.OpRange, code.L(w.scratch), code.L(mark)))
+	if end {
+		w.enter(p.List, entry{mark, w.end.at, false})
+		w.ends = append(w.ends, start, w.push(p.List, code.L(c)), stop)
+		return true
+	}
+	w.enter(p.List, entry{mark, from, false})
+	w.gone = append(w.gone, c)
 	if p.One {
-		w.instead[at] = []code.Stmt{start, w.push(p.List, x), end}
+		w.instead[at] = []code.Stmt{start, w.push(p.List, x), stop}
 		return true
 	}
 	w.gone = append(w.gone, base)
@@ -213,7 +229,7 @@ func (w *gatherer) part(p tval.Part, c string) bool {
 	for i := from + 1; i < at; i++ {
 		w.elements(w.f.Body.Stmts[i], p.List, mark)
 	}
-	w.instead[at] = []code.Stmt{end}
+	w.instead[at] = []code.Stmt{stop}
 	return true
 }
 
@@ -416,6 +432,9 @@ func (w *gatherer) body() []code.Stmt {
 			})
 		}
 		out = append(out, b.Stmts...)
+	}
+	if first == w.end.at {
+		out = append(out, code.Assign(w.scratch, code.C(tval.OpScratch)))
 	}
 	return out
 }
