@@ -140,8 +140,9 @@ func matchesBatch(t *testing.T, d *Document, unit PositionUnit) {
 }
 
 // interrupt parses an edited Document with opts, which must interrupt the
-// parse, and checks later parses and edits against batch parses.
-func interrupt(t *testing.T, unit PositionUnit, opts func(context.CancelFunc) []ParseOption) (completed bool, err error) {
+// parse, and checks later parses and edits against batch parses. With edits set, the first edit follows the
+// interrupted parse at once; otherwise two parses of the same text come before it.
+func interrupt(t *testing.T, unit PositionUnit, edits bool, opts func(context.CancelFunc) []ParseOption) (completed bool, err error) {
 	d, err := NewDocument(INPUT, WithUnit(unit))
 	if err != nil {
 		t.Fatal(err)
@@ -166,8 +167,10 @@ func interrupt(t *testing.T, unit PositionUnit, opts func(context.CancelFunc) []
 		return true, nil
 	}
 	interrupted := err
-	matchesBatch(t, d, unit)
-	matchesBatch(t, d, unit)
+	if !edits {
+		matchesBatch(t, d, unit)
+		matchesBatch(t, d, unit)
+	}
 	text := d.Text()
 	mid := strings.Index(text, "+")
 	for _, e := range []struct {
@@ -184,44 +187,46 @@ func interrupt(t *testing.T, unit PositionUnit, opts func(context.CancelFunc) []
 
 func TestInterruptedGrowth(t *testing.T) {
 	for _, unit := range []PositionUnit{CodePoints, Bytes} {
-		for _, cause := range []string{"cancel", "panic"} {
-			grown := 0
-			_, err := interrupt(t, unit, func(cancel context.CancelFunc) []ParseOption {
-				return []ParseOption{sxirruntime.WithTrace(func(e sxirinstrument.TraceEvent) {
-					if e.Kind != sxirinstrument.TraceExit || !e.Memo || !e.Matched || e.Rule == "main" {
-						return
-					}
-					if grown++; grown == 2 {
-						if cause == "panic" {
-							panic("interrupt growth")
+		for _, edits := range []bool{false, true} {
+			for _, cause := range []string{"cancel", "panic"} {
+				grown := 0
+				_, err := interrupt(t, unit, edits, func(cancel context.CancelFunc) []ParseOption {
+					return []ParseOption{sxirruntime.WithTrace(func(e sxirinstrument.TraceEvent) {
+						if e.Kind != sxirinstrument.TraceExit || !e.Memo || !e.Matched || e.Rule == "main" {
+							return
 						}
-						cancel()
-					}
-				})}
-			})
-			if grown < 2 || (cause == "cancel") != errors.Is(err, context.Canceled) {
-				t.Fatalf("%s: growth reached %d provisional results, %v", cause, grown, err)
+						if grown++; grown == 2 {
+							if cause == "panic" {
+								panic("interrupt growth")
+							}
+							cancel()
+						}
+					})}
+				})
+				if grown < 2 || (cause == "cancel") != errors.Is(err, context.Canceled) {
+					t.Fatalf("%s: growth reached %d provisional results, %v", cause, grown, err)
+				}
 			}
-		}
-		limited := 0
-		for steps := uint64(1); ; steps++ {
-			completed, err := interrupt(t, unit, func(context.CancelFunc) []ParseOption {
-				return []ParseOption{WithLimits(Limits{Compute: steps})}
-			})
-			if completed {
-				break
+			limited := 0
+			for steps := uint64(1); ; steps++ {
+				completed, err := interrupt(t, unit, edits, func(context.CancelFunc) []ParseOption {
+					return []ParseOption{WithLimits(Limits{Compute: steps})}
+				})
+				if completed {
+					break
+				}
+				var limit *LimitError
+				if !errors.As(err, &limit) {
+					t.Fatalf("%d steps: %v", steps, err)
+				}
+				limited++
+				if steps > 100000 {
+					t.Fatal("step limit never sufficed")
+				}
 			}
-			var limit *LimitError
-			if !errors.As(err, &limit) {
-				t.Fatalf("%d steps: %v", steps, err)
+			if limited < 10 {
+				t.Fatalf("only %d step limits interrupted the parse", limited)
 			}
-			limited++
-			if steps > 100000 {
-				t.Fatal("step limit never sufficed")
-			}
-		}
-		if limited < 10 {
-			t.Fatalf("only %d step limits interrupted the parse", limited)
 		}
 	}
 }
