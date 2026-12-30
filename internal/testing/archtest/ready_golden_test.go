@@ -51,6 +51,10 @@ func newGoldenRepo(t *testing.T) *goldenRepo {
 		write(t, filepath.Join(r.work, f), string(b), 0o755)
 	}
 	write(t, filepath.Join(r.work, "hack", "gate.sh"), goldenStub, 0o755)
+	// The affected packages, which ready.sh asks about generated text: AFFECTED_OUT, or one package.
+	affected := filepath.Join(tmp, "affected.sh")
+	write(t, affected, "#!/bin/sh\necho \"${AFFECTED_OUT:-./x}\"\n", 0o755)
+	r.env = append(r.env, "GATE_AFFECTED_CMD="+affected)
 	copyMemguardLib(t, r.work)
 	write(t, filepath.Join(r.work, "testdata", "grammars", "golang", "hello.txt"), "hello\n", 0o644)
 	r.git("add", "-A")
@@ -146,6 +150,94 @@ func (r *goldenRepo) mustNotExist(path string) {
 	r.t.Helper()
 	if _, err := os.Stat(path); err == nil {
 		r.t.Fatalf("the record %s was written, want none", path)
+	}
+}
+
+// gatePass writes the record of a passing gate at levels on the checked-out commit, from origin/main.
+func (r *goldenRepo) gatePass(levels string) {
+	r.t.Helper()
+	r.writeRecord("HEAD", "tip="+r.rev("HEAD")+" base="+r.rev("origin/main")+" levels="+levels+" \n")
+}
+
+// TestReadyOnAReviewVerdict checks that ready.sh takes a tip without a gate only on a verdict file whose last Verdict:
+// line says LAND of that tip, with checks that passed, and for golden paths or generated text with the run that pins
+// them; and that the READY line names what it stands on.
+func TestReadyOnAReviewVerdict(t *testing.T) {
+	r := newGoldenRepo(t)
+	r.branch("fix/reviewed")
+	r.writeFile("src/x.go", "package x\n")
+	r.commit("Add a source")
+	r.push("fix/reviewed")
+	tip := r.rev("HEAD")
+	short := tip[:9]
+	verdict := filepath.Join(t.TempDir(), "verdict.md")
+	const checks = "go test ./src: exit 0"
+	refused := func(want, content string, args ...string) {
+		t.Helper()
+		write(t, verdict, content, 0o644)
+		if args == nil {
+			args = []string{"Refs #1", checks, verdict}
+		}
+		if out := r.readyRefused(args...); !strings.Contains(out, want) {
+			t.Errorf("the refusal does not say %q:\n%s", want, out)
+		}
+	}
+	land := "# Review\n\nVerdict: LAND " + short + "\n"
+	refused("no review verdict file is given", land, "Refs #1", checks)
+	refused("there is no review verdict file", land, "Refs #1", checks, verdict+".none")
+	refused("is not 'Verdict: LAND <sha>'", "# APPROVE "+short+"\n")
+	refused("is not 'Verdict: LAND <sha>'", "Verdict: FIX "+short+"\n")
+	refused("is not 'Verdict: LAND <sha>'", "Verdict: LAND\n")
+	refused("is not 'Verdict: LAND <sha>'", "Verdict: LAND "+short+" once the label is held\n")
+	refused("is not 'Verdict: LAND <sha>'", land+"Recheck\n\nVerdict: FIX "+short+"\n")
+	refused("not the tip", "Verdict: LAND "+r.rev("origin/main")+"\n")
+	refused("the checks give no result", land, "Refs #1", "", verdict)
+	refused("the checks give no result", land, "Refs #1", "tests pass", verdict)
+	refused("the checks name a failed check", land, "Refs #1", checks+"; go vet: exit 1", verdict)
+	if _, err := os.Stat(filepath.Join(r.state, "landing-train.md")); err == nil {
+		t.Fatal("a refused submission wrote the queue file")
+	}
+	write(t, verdict, "Verdict: FIX "+short+"\nVerdict: LAND "+tip+"\n", 0o644)
+	real, err := filepath.EvalSymlinks(verdict)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := r.readyOK("Refs #1", checks, verdict); !strings.Contains(out, " | "+checks+" | "+real+" | basis: review\n") {
+		t.Errorf("the READY line:\n%s", out)
+	}
+	// A gate and a review are both named.
+	r.gatePass("code")
+	if out := r.readyOK("Refs #1", checks, verdict); !strings.Contains(out, "| basis: gate code, review\n") {
+		t.Errorf("the READY line of a gated and reviewed tip:\n%s", out)
+	}
+
+	// The tip moved after the review.
+	r.writeFile("src/y.go", "package x\n")
+	r.commit("Add another source")
+	r.push("fix/reviewed")
+	refused("not the tip", land)
+
+	// Generated text, and what cannot be told, need the run that pins it.
+	moved := "Verdict: LAND " + r.rev("HEAD") + "\n"
+	write(t, verdict, moved, 0o644)
+	env := r.env
+	r.env = append(append([]string{}, env...), "AFFECTED_OUT=# generate")
+	refused("TestGeneratedOutputManifest", moved)
+	r.readyOK("Refs #1", checks+"; TestGeneratedOutputManifest: exit 0", verdict)
+	r.env = env
+
+	// So do golden paths. A docs gate is not that run, and neither is a named one without its result.
+	r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+	r.commit("Change a golden input")
+	r.push("fix/reviewed")
+	golden := "Verdict: LAND " + r.rev("HEAD") + "\n"
+	for _, c := range []string{checks, checks + "; docs gate: exit 0", "TestGeneratedOutputManifest not run; " + checks} {
+		refused("TestGeneratedOutputManifest", golden, "Refs #1", c, verdict)
+	}
+	for _, c := range []string{"go test -run TestGeneratedOutputManifest ./internal/backend/codegen/common: exit 0", "run-gate.sh code (x.log): exit 0", "gate docs code at the tip: exit 0", "code gate exit 0"} {
+		if out := r.readyOK("Refs #1", c, verdict); !strings.Contains(out, " golden: testdata/grammars/golang/hello.txt | ") || !strings.Contains(out, "| basis: review\n") {
+			t.Errorf("the READY line of a reviewed golden change:\n%s", out)
+		}
 	}
 }
 
@@ -327,12 +419,25 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 		}
 	})
 
-	t.Run("a change outside the golden paths passes without a record", func(t *testing.T) {
+	t.Run("a change outside the golden paths needs a record too", func(t *testing.T) {
 		r := newGoldenRepo(t)
 		r.branch("fix/docs")
 		r.writeFile("docs/development.md", "text\n")
 		r.commit("Add a document")
 		r.push("fix/docs")
+		r.readyRefused("Refs #1", "checks")
+		// A change of documentation paths only is covered by a docs gate.
+		r.gatePass("docs")
+		if out := r.readyOK("Refs #1", "checks"); !strings.Contains(out, " | none | basis: gate docs\n") {
+			t.Errorf("the READY line does not record its basis:\n%s", out)
+		}
+		// Code beside the documentation needs code.
+		r.writeFile("src/x.go", "package x\n")
+		r.commit("Add a source")
+		r.push("fix/docs")
+		r.gatePass("docs")
+		r.readyRefused("Refs #1", "checks")
+		r.gatePass("code")
 		r.readyOK("Refs #1", "checks")
 	})
 
@@ -406,6 +511,7 @@ func TestReadyWithdraw(t *testing.T) {
 	r.writeFile("docs/development.md", "text\n")
 	r.commit("Add a document")
 	r.push("fix/docs")
+	r.gatePass("docs")
 	train := filepath.Join(r.state, "landing-train.md")
 	r.readyOK("Refs #1", "checks")
 	short := r.git("rev-parse", "--short=9", "HEAD")

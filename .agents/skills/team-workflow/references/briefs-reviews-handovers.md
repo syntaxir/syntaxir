@@ -57,7 +57,8 @@ Audit its result with a cheap diff or grep.
 - High-impact changes get a critical review from a reviewer whose context is independent of
   the worker. Share the requirements, the pinned range, the diff and the validation
   evidence. Reuse existing reviewers. The report goes to `review/<lane>/review-<step>.md`
-  with a verdict: LAND, or FIX with numbered findings. Rechecks append to the same lane
+  with a verdict on a line of its own, `Verdict: LAND <sha reviewed>` or `Verdict: FIX <sha reviewed>`
+  with numbered findings (`ready.sh` reads the last such line). Rechecks append to the same lane
   directory.
 - For a change whose correctness rests on an invariant, give the reviewer the invariant and
   ask for counterexamples in a throwaway copy. Random tests must cover the hard shapes per

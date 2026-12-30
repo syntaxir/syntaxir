@@ -8,13 +8,20 @@ together take hours. They run only on train tips, never once per lane.
 `$SXIR_AGENT_STATE/landing-train.md` is append-only for lanes. It starts with this line:
 
 ```text
-Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each with its exit status> | <review verdict file>; the leader's go is a separate LEADER go line
+Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each with its exit status> | <review verdict file> | basis: <gate levels and/or review>; the leader's go is a separate LEADER go line
 ```
 
 - **READY**: a lane runs `.agents/scripts/ready.sh "<scope, Refs #N>" "<checks, each with its
   exit status>" ["<review verdict file>"]` after pushing (it appends the line with the SHA and
   base), then messages the integrator. A
   new READY line for the same work says which line it supersedes.
+  `ready.sh` takes a tip on either of two grounds and records which in `basis:`; without one it refuses.
+  A **gate**: a pass that `run-gate.sh` recorded for this exact tip, at `code`, or `docs` for a change of
+  documentation paths only. A **review**: the verdict file of an independent review, whose last line that starts with
+  `Verdict:` reads `Verdict: LAND <sha of the tip>`, with checks, separated by `;`, that give each result (`exit 0`,
+  and no other exit status). For a change of golden paths or generated text, one of them is
+  `TestGeneratedOutputManifest` or a `code` or `engine` gate. A moved tip needs a new verdict or a gate. The script
+  cannot tell whether the reviewer was independent; that is the submitter's and the leader's duty.
 - **Withdraw**: `.agents/scripts/ready.sh --withdraw <branch> <sha> "<reason>"` appends the `WITHDRAWN` line that
   takes a READY line back. Don't edit a line by hand. The READY copies of one branch at one tip are numbered
   `copy 1`, `copy 2`, … in file order. One call withdraws every outstanding copy; `--copy <k>` withdraws only copy
@@ -46,25 +53,25 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 - Two or more branches that land in one train skip the `code` gate and the long-tier tests of their own. The train's
   gate checks the combined tip once, and the long tier runs on it once, on GitHub Actions (`train.sh actions`); it must
   pass there before the landing. Each branch must meet these conditions first:
-  - It is reviewed, with a verdict to land.
+  - It is reviewed, with a verdict to land (`Verdict: LAND <sha>`).
   - The default tests of the packages it changed pass on its own tip.
   - Its instruction counts at default settings are level with main, or lower. If it is known to cost more under another
     setting, the READY line says so. A change that cannot reach the code of a parser or a VM (docs, scripts, tests)
     needs no count.
 
   The order of the steps:
-  1. The leader gives a go for each branch by its SHA, on the evidence above.
+  1. Each branch submits itself with `ready.sh`, naming its verdict file and checks, and the leader gives a go by
+     its SHA.
   2. The integrator stacks the branches as separate revisions (`train.sh stack <name> <rev>...`) and gates the train.
-  3. When the gate has passed, push a named branch at the train's tip and run `ready.sh` on it. The READY line names
-     each branch with its verdict. It rests on the local gate only; the Actions run must pass
-     before the landing as well. For a stack at `code`, `train.sh gate` starts no Actions run and `train.sh land` does not
-     check for one: the integrator runs `train.sh actions <name> full` and lands only when its ACTIONS line names this tip
-     with `success`.
-  4. Land that same train. Don't stack the combined branch again: the clean-up after a landing would miss the lanes.
+     For two or more candidates that need more than `docs`, `train.sh gate` also starts the Actions run of the tip (the
+     `full` suite when the stack does not need `engine`), and `train.sh land` refuses the train until that run passed
+     on that exact tip.
+  3. Land that same train. Don't stack a combined branch again: the clean-up after a landing would miss the lanes, and
+     the train would count as one candidate.
 - A change under the golden paths (`hack/gate-paths.sh`: `testdata/grammars/`, the engine, state and document
-  code, the generators, `internal/analysis/lint/`) needs a `code` gate to pass on the exact tip first (`engine`
-  counts too). `ready.sh` refuses the READY otherwise and names that command; `run-gate.sh` writes the record it
-  reads. The record is of the commit, so it holds for the same tip pushed under another branch name; the latest
+  code, the generators, `internal/analysis/lint/`) is ready like any other, on a `code` gate of the exact tip
+  (`engine` counts too) or on a review of it whose checks name the run that pins the goldens (above). `run-gate.sh`
+  writes the gate record that `ready.sh` reads. The record is of the commit, so it holds for the same tip pushed under another branch name; the latest
   gate run on a commit decides it. Run it without `-b` (the base must be `origin/main`, or a commit at or before its merge base with the
   branch); a nearer base is refused. The READY line then names the golden paths (`golden: <paths>` after the
   checks), and `train.sh land` requires the train's `engine` level, whose Actions run pins the goldens.

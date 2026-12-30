@@ -135,6 +135,11 @@ func newLandRepo(t *testing.T) *landRepo {
 	copyHackFile(t, w, "gate-paths.sh")
 	write(t, filepath.Join(tmp, "affected.sh"), affectedByPath, 0o755)
 	env = append(env, "GATE_AFFECTED_CMD="+filepath.Join(tmp, "affected.sh"))
+	// The gate of a train of several candidates starts an Actions run: this gh reports one that succeeds, so that no
+	// test reaches GitHub.
+	gh := filepath.Join(tmp, "gh")
+	write(t, gh, "#!/bin/sh\ncase \"$1 $2\" in \"run list\") echo '7 https://example.invalid/runs/7' ;; \"run view\") echo 'completed success' ;; esac\n", 0o755)
+	env = append(env, "SXIR_GH="+gh, "TRAIN_ACTIONS_POLL=0", "SXIR_ALPHA_REMOTE="+remote)
 	copyMemguardLib(t, w)
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")

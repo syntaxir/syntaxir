@@ -2,7 +2,20 @@
 # Usage: ready.sh [--base REV] "<scope, Refs #N>" "<checks run, each with its exit status>" ["<review verdict file>"]
 #        ready.sh --withdraw <branch> <sha> "<reason>" [--copy N]
 # Run in your worktree after pushing. Appends the READY line to $SXIR_AGENT_STATE/landing-train.md:
-#   READY <branch> <sha> base <sha> | <scope> | <checks>[ golden: <paths>] | <review>
+#   READY <branch> <sha> base <sha> | <scope> | <checks>[ golden: <paths>] | <review> | basis: <basis>
+# A tip is ready on a gate, on a review, or on both, and <basis> says which: `gate <levels>`, `review`, or
+# `gate <levels>, review`.
+#   gate    run-gate.sh recorded a passing run on this exact tip, from a base that covers the branch's range since
+#           main, at a level that covers the change: docs when it touches only the documentation paths
+#           (GATE_DOCS_PATHS of hack/gate-paths.sh), else code (engine covers code).
+#   review  <review verdict file> is the record of an independent review. Its last line that starts with `Verdict:`
+#           decides, and must read `Verdict: LAND <sha>`, <sha> being at least 9 digits of this tip; so a later
+#           recheck appended to the file replaces an earlier verdict. <checks>, separated by `;`, must then give the
+#           result of the branch's own checks at this tip: at least one `exit 0` and no other exit status. A change of
+#           the golden paths (hack/gate-paths.sh), or one that can change generated text (hack/affected-tests.sh
+#           reports `# generate`, or cannot tell), also needs one of them to be TestGeneratedOutputManifest or a code
+#           or engine gate, with `exit 0`.
+# Without a passing gate or such a review the branch is refused.
 # The base is the merge base with origin/main. For a branch stacked on another, --base REV (the
 # parent branch or commit, an ancestor of HEAD) makes the base the parent tip and records it as
 #   base <sha> (parent <REV>)
@@ -77,39 +90,80 @@ else
   range=origin/main
 fi
 "$here/../../hack/check-commits.sh" "$range" HEAD
-# A change to the golden paths (hack/gate-paths.sh) needs a passing gate that covers code (hack/gate-levels.sh
-# --covers) on this exact tip, whose base covers the branch's range since main: run-gate.sh writes that record
-# (sxir_gate_record), keyed by the tip, with the base and the levels. A lane gates at code plus the long-tier tests of the
-# packages it changed; the long tier that pins the goldens runs once per train, on GitHub Actions (train.sh actions),
-# and train.sh land requires it for a stack that touches golden paths. The READY line names the golden paths it
-# touches (`golden: <paths>` after the checks, the first three and "…" for more), so that the train knows. The range is origin/main's merge base with
-# the tip, whatever --base says, so a stacked branch cannot hide its parent's golden changes. --no-renames lists a
-# file moved out of a golden path as changed too.
+# What the line stands on (see the header). A gate is the record that run-gate.sh writes (sxir_gate_record), keyed by
+# the tip, with the base and the levels. The range is origin/main's merge base with the tip, whatever --base says, so a
+# stacked branch cannot hide its parent's changes. --no-renames lists a file moved out of a path as changed too. The
+# READY line names the golden paths that the range touches (`golden: <paths>` after the checks, the first three and "…"
+# for more), so that the train knows: it runs their long tier, on GitHub Actions.
 # shellcheck source=../../hack/gate-paths.sh
 . "$here/../../hack/gate-paths.sh"
 mb=$(git merge-base origin/main "$sha")
+changed=$(git diff --no-renames --name-only "$mb" "$sha")
 # The golden paths, one a line: the first three, and "…" when there are more.
-touched=$(git diff --no-renames --name-only "$mb" "$sha" | grep -E "$GATE_GOLDEN_PATHS" | awk 'NR <= 3 { print } END { if (NR > 3) print "…" }' || true)
+touched=$(printf '%s\n' "$changed" | grep -E "$GATE_GOLDEN_PATHS" | awk 'NR <= 3 { print } END { if (NR > 3) print "…" }' || true)
 golden=
-if [ -n "$touched" ]; then
-  rec=$(sxir_gate_record "$sha")
-  rtip= rbase= rlev=
-  if [ -f "$rec" ]; then
-    rtip=$(sed -n 's/^tip=\([0-9a-f]*\) .*/\1/p' "$rec")
-    rbase=$(sed -n 's/^tip=[0-9a-f]* base=\([0-9a-f]*\) .*/\1/p' "$rec")
-    rlev=$(sed -n 's/.* levels=//p' "$rec")
-  fi
-  covered=
-  # shellcheck disable=SC2086  # the levels are words
-  [ -n "$rlev" ] && bash "$here/../../hack/gate-levels.sh" --covers code $rlev && covered=1
-  if [ "$rtip" = "$sha" ] && [ -n "$rbase" ] && [ -n "$covered" ] &&
-    git merge-base --is-ancestor "$rbase" "$mb" 2>/dev/null; then
-    golden=" golden: $(echo "$touched" | tr "\n" " " | sed 's/ $//')"
+[ -z "$touched" ] || golden=" golden: $(echo "$touched" | tr "\n" " " | sed 's/ $//')"
+need=docs
+# A here-string, not a pipe: under pipefail grep -q would break the pipe of a long list and read as "no match".
+if [ -n "$changed" ] && grep -qvE "$GATE_DOCS_PATHS" <<< "$changed"; then need=code; fi
+
+basis=
+rec=$(sxir_gate_record "$sha")
+rtip= rbase= rlev=
+if [ -f "$rec" ]; then
+  rtip=$(sed -n 's/^tip=\([0-9a-f]*\) .*/\1/p' "$rec")
+  rbase=$(sed -n 's/^tip=[0-9a-f]* base=\([0-9a-f]*\) .*/\1/p' "$rec")
+  rlev=$(sed -n 's/.* levels=//p' "$rec" | sed 's/ *$//')
+fi
+# shellcheck disable=SC2086  # the levels are words
+if [ "$rtip" = "$sha" ] && [ -n "$rbase" ] && [ -n "$rlev" ] && bash "$here/../../hack/gate-levels.sh" --covers "$need" $rlev &&
+  git merge-base --is-ancestor "$rbase" "$mb" 2>/dev/null; then
+  basis="gate $rlev"
+fi
+
+# pinned: the change touches golden paths or can change generated text, so that a review needs the run that pins them.
+pinned() {
+  [ -z "$touched" ] || return 0
+  [ "$need" = code ] || return 1
+  (
+    cd "$(git rev-parse --show-toplevel)" || exit 0
+    # shellcheck source=../../hack/gate-levels.sh
+    . "$here/../../hack/gate-levels.sh"
+    gate_levels_load "$mb"
+    [ "$aff_state" != ok ] || has_line "$aff_raw" -x -e '# generate'
+  )
+}
+exit0='exit[ =]+0([^0-9]|$)'
+# pin_run: one of the checks is the output manifest test or a code or engine gate, and passed.
+pin_run() {
+  printf '%s\n' "$checks" | tr ';' '\n' | grep -E "$exit0" |
+    grep -E 'OutputManifest|(code|engine) gate|gate (docs )?(code|engine)|run-gate(\.sh)? ([^ ]+ )*(code|engine)' >/dev/null
+}
+# why_no_review: why the verdict file and the checks do not stand for the tip, when they do not.
+why_no_review=
+if [ "$review" = none ]; then
+  why_no_review="no review verdict file is given"
+elif [ ! -f "$review" ]; then
+  why_no_review="there is no review verdict file $review"
+else
+  verdict=$(grep '^Verdict:' "$review" | tail -n 1 || true)
+  if [[ ! $verdict =~ ^Verdict:\ LAND\ ([0-9a-f]{9,40})[[:space:]]*$ ]]; then
+    why_no_review="the last Verdict: line of $review is not 'Verdict: LAND <sha>': '$verdict'"
+  elif [[ $sha != "${BASH_REMATCH[1]}"* ]]; then
+    why_no_review="$review approves ${BASH_REMATCH[1]}, not the tip $(git rev-parse --short=9 "$sha")"
+  elif ! printf '%s\n' "$checks" | grep -E "$exit0" >/dev/null; then
+    why_no_review="the checks give no result (name each with its exit status, for example 'go test ./x: exit 0')"
+  elif printf '%s\n' "$checks" | grep -E 'exit[ =]+[1-9]' >/dev/null; then
+    why_no_review="the checks name a failed check"
+  elif pinned && ! pin_run; then
+    why_no_review="the change touches golden paths or generated text, and no check names TestGeneratedOutputManifest or a code or engine gate with exit 0"
   else
-    die "the change touches golden paths ($(echo "$touched" | tr "\n" " ")) and no passing code gate on $(git rev-parse --short=9 "$sha") from a base at or before $(git rev-parse --short=9 "$mb") is recorded in $rec. Run: .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) code, plus the long-tier tests of the packages you changed (then ready.sh again)"
+    basis=${basis:+$basis, }review
+    review=$(cd "$(dirname "$review")" && pwd -P)/${review##*/}
   fi
 fi
+[ -n "$basis" ] || die "nothing shows that $(git rev-parse --short=9 "$sha") is ready. No passing $need gate on it from a base at or before $(git rev-parse --short=9 "$mb") is recorded in $rec, and $why_no_review. Either run .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) $need, or give the verdict file of an independent review of this tip and the checks of the branch (then ready.sh again)"
 mkdir -p "$sxir_state"
-line="READY $branch $(git rev-parse --short=9 "$sha") base $baseinfo | $scope | $checks$golden | $review"
+line="READY $branch $(git rev-parse --short=9 "$sha") base $baseinfo | $scope | $checks$golden | $review | basis: $basis"
 printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
 echo "$line"
