@@ -26,6 +26,10 @@ whose records also hold the elements of the rest of the walk and may be keyed by
 [scan sites](../../../spec/runtime/parsing.md#scan-sites), repetitions of one character class or any character in a
 rule that calls no rule.
 
+A run site keeps no records before its walks overlap, which is decided in positions. A generated Go parser holds byte
+offsets, so it keeps the walks whose length in characters is open, one word each, and counts their characters only once
+a later walk goes back. The [memory limit](../../../spec/runtime/parsing.md#memory-limit) counts these words.
+
 ## Scope
 
 All backends, Documents and streams. Slots last for one parse; streams drop those before a commit. A parse with

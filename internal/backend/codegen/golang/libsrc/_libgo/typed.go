@@ -1184,8 +1184,8 @@ var tpool sync.Pool
 
 // recycle ends the parse's observation and clears the parser for the next parse, keeping of its
 // scratch memory what fits the scratch budget (keepBudget): the memo, the arenas, the record of
-// first calls, the working stacks, the expectation buffers and the storage of the position index, in
-// that order.
+// first calls, the working stacks, the expectation buffers, the storage of the position index and the
+// states of the run sites, in that order.
 func (p *TParser) recycle() {
 	q := p.Parser
 	q.Observation.release()
@@ -1211,7 +1211,8 @@ func (p *TParser) recycle() {
 	exp := keepFlat(&b, q.exp, expIDBytes)
 	arena := keepFlat(&b, q.arena, expIDBytes)
 	idx := q.idx.keep(&b)
-	*q = Parser{idx: idx, exp: exp, arena: arena}
+	cold := keepRunCold(&b, q.runCold)
+	*q = Parser{idx: idx, exp: exp, arena: arena, runCold: cold}
 	q.memo = memo
 	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
 		nodes: p.nodes, vals: p.vals, cframes: p.cframes, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, stacks: stacks}

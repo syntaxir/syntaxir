@@ -140,7 +140,8 @@ func (a *frameScratch) bytes() uint64 {
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
 // text, a stream's window, its conversion marks and the tables of line starts by their length, the
 // position index, the working stacks and the walks in progress at the most that each has held at once
-// (stackPeaks), and the context tables and skip-run records by the counts they keep.
+// (stackPeaks), the context tables and skip-run records by the counts they keep, and the open walks of the run
+// sites by their number.
 func (p *Parser) heldBytes() uint64 {
 	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(len(p.lines))*intBytes
 	if d := p.Document; d != nil {
@@ -162,7 +163,7 @@ func (p *Parser) heldBytes() uint64 {
 	}
 	// The stack of walks never shrinks: its length is the most walks in progress at once.
 	n += uint64(len(p.skipTables))*ptrBytes + uint64(len(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
-	n += p.skipBytes + p.noteWalks()
+	n += p.skipBytes + p.noteWalks() + p.openWalkBytes()
 	n += p.scanBytes()
 	for _, s := range p.skipTables {
 		if s != nil {

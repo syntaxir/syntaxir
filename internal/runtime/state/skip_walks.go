@@ -28,19 +28,6 @@ import "unsafe"
 // a hot site are the walks above. The records of a parse last for that parse; a stream drops those
 // before what it committed. A parse with missing-token insertion records nothing.
 
-// runCold is the state of a run site (and lookahead state) before it keeps records: the furthest
-// position that its walks passed, among the walks that RunWalked was told of. A site turns hot when a
-// walk begins below that position and walks the hot span or more of the input below it. A walk of a
-// site that is not hot costs its length, and the part of it below the furthest position is under the
-// hot span or the site turns hot, so the walks of a cold site cost in total at most the input length
-// plus the hot span for each walk: linear in the input and the number of walks, however the walks
-// alternate. A site that turns hot pays for records instead, and a run site whose walks never go back,
-// as in a list parsed once, allocates nothing.
-type runCold struct {
-	end int
-	hot bool
-}
-
 // runIndex is the index of the state of the site in the table of the parser's runCold: a lookahead
 // state has its own.
 func (p *Parser) runIndex(site int) int {
@@ -56,31 +43,6 @@ func (p *Parser) runIndex(site int) int {
 func (p *Parser) RunHot(site int) bool {
 	i := p.runIndex(site)
 	return i < len(p.runCold) && p.runCold[i].hot
-}
-
-// RunWalked ends the walk of a run site that was not hot, which began at start and ended at the
-// current position. A walk that began below the furthest position that the walks of the site passed
-// walks input again, and the site turns hot when it walks the hot span of it below that position.
-func (p *Parser) RunWalked(site, start int) { p.walked(site, start, p.runHotSpan()) }
-
-// walked is RunWalked for a site whose walks turn it hot at span characters below the furthest position.
-func (p *Parser) walked(site, start, span int) {
-	if !p.skipOn() {
-		return
-	}
-	i := p.runIndex(site)
-	if i >= len(p.runCold) {
-		// One table for all the sites: grown to twice the index, it is made once for most programs.
-		grown := make([]runCold, max(16, 2*(i+1)))
-		copy(grown, p.runCold)
-		p.runCold = grown
-	}
-	c := &p.runCold[i]
-	if start < c.end && p.position(min(p.Pos, c.end))-p.position(start) >= span {
-		c.hot = true
-		p.noteHot()
-	}
-	c.end = max(c.end, p.Pos)
 }
 
 // skipVisit is a recording visit of the walk in progress.

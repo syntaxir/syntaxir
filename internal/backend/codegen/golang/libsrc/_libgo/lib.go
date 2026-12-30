@@ -894,8 +894,8 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 var ppool sync.Pool
 
 // release ends the parse's observation, clears the parser and returns it to ppool, keeping of its
-// memo storage, capture scratch, construction stacks, expectation buffers and the storage of its
-// position index what fits the scratch budget (keepBudget), in that order.
+// memo storage, capture scratch, construction stacks, expectation buffers, the storage of its
+// position index and the states of its run sites what fits the scratch budget (keepBudget), in that order.
 func (p *Parser) release() {
 	if out := storageReport.Load(); out != nil {
 		*out = valueimpl.StorageCounts{SideRecords: p.sideRecords, BoxCells: p.boxCells, FieldGrowth: p.fieldGrowth, ValuesConverted: p.valuesConverted, FieldMemory: p.fieldMemory}
@@ -917,8 +917,9 @@ func (p *Parser) release() {
 	arena := keepFlat(&b, p.arena, expIDBytes)
 	idx := p.idx.keep(&b)
 	decInv := keepFlat(&b, p.decInv, 4)
+	cold := keepRunCold(&b, p.runCold)
 	*p = Parser{idx: idx, decInv: decInv, exp: exp, arena: arena, KidStack: kids,
-		Trail: trail, Saved: saved, memo: memo, captureScratch: frames}
+		Trail: trail, Saved: saved, memo: memo, captureScratch: frames, runCold: cold}
 	ppool.Put(p)
 }
 

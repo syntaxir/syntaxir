@@ -104,6 +104,45 @@ func (p *Parser) noteStored(pos int) {
 // an offset is its position.
 func (p *Parser) position(off int) int { return off }
 
+// runCold is the state of a run site (and lookahead state) before it keeps records: the furthest
+// position that its walks passed, among the walks that RunWalked was told of. A site turns hot when a
+// walk begins below that position and walks the hot span or more of the input below it. A walk of a
+// site that is not hot costs its length, and the part of it below the furthest position is under the
+// hot span or the site turns hot, so the walks of a cold site cost in total at most the input length
+// plus the hot span for each walk: linear in the input and the number of walks, however the walks
+// alternate. A site that turns hot pays for records instead, and a run site whose walks never go back,
+// as in a list parsed once, allocates nothing.
+type runCold struct {
+	end int
+	hot bool
+}
+
+// RunWalked ends the walk of a run site that was not hot, which began at start and ended at the current
+// position (walked). A walk shorter than the hot span changes nothing, and the caller does not pass it.
+func (p *Parser) RunWalked(site, start int) { p.walked(site, start, p.runHotSpan()) }
+
+// walked ends the walk of a run or scan site that was not hot, which began at start and ended at the
+// current position. A walk that began below the furthest position that the walks of the site passed walks
+// input again, and the site turns hot when it walks span characters or more of it below that position.
+func (p *Parser) walked(site, start, span int) {
+	if !p.skipOn() {
+		return
+	}
+	i := p.runIndex(site)
+	if i >= len(p.runCold) {
+		// One table for all the sites: grown to twice the index, it is made once for most programs.
+		grown := make([]runCold, max(16, 2*(i+1)))
+		copy(grown, p.runCold)
+		p.runCold = grown
+	}
+	c := &p.runCold[i]
+	if start < c.end && min(p.Pos, c.end)-start >= span {
+		c.hot = true
+		p.noteHot()
+	}
+	c.end = max(c.end, p.Pos)
+}
+
 // runHotSpan is the hot span of the run sites of the parse (Tuning.RunHotSpan).
 func (p *Parser) runHotSpan() int { return p.tune.RunHotSpan() }
 

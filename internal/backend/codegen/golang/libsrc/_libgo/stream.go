@@ -533,6 +533,7 @@ func (p *Parser) streamDiscard(keep int) {
 		return
 	}
 	floor := keep + 1
+	p.settleWalksBefore(floor)
 	s.baseLine, s.baseCol = p.streamLineCol(floor)
 	s.lineRef = floor
 	// Drop the line starts up to the floor; streamLineCol has scanned up to it.
