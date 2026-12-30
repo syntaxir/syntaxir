@@ -30,7 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol117 is declared because the library implements protocol version 117. Version 117 adds the
+// Protocol124 is declared because the library implements protocol version 124. Version 124 adds
+// the threshold policy of the rules that call no rule: the flags RuleThreshold and RuleStoreAll of a
+// RuleSpec, Parser.ThresholdRule and TParser.CallThreshold, by which the typed table calls a
+// threshold rule, and Parser.ThrReach, which the bodies of threshold rules call where a repetition
+// without an upper bound and the skip of a #recover end. Generated code of version 124 uses them, so
+// it does not build against the library of an earlier version, and a parser of an earlier version
+// would keep no threshold entries.
+// Version 117 adds the
 // fields Parser.Settled and TParser.TSettled, in which a level of an Operators Rule leaves the outcome
 // that ended it to the level that called it, and UndoCaptures of Parser and TParser, which generated
 // code calls where a line of an Operators Rule changed nothing but the position and captures. It also
@@ -205,7 +212,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol117 = 117
+const Protocol124 = 124
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
