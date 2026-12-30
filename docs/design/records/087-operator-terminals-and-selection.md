@@ -326,7 +326,7 @@ The carry holds no value but the attempt's. With mechanism A, a carried span-val
 
 ### Returned Outcomes
 
-- **Status**: Proposed (2026-12-29)
+*(Amendment proposed 2026-12-29, not yet accepted.)*
 
 The carry answers one question at each iteration: was the outcome at this position settled already, in the same
 state? It pays for the question with a key, which every iteration compares, and with copies: a level saves the carry

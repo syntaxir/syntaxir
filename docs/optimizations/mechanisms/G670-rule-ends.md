@@ -16,8 +16,8 @@ With `rule-ends`, a generated Go Node parser ends each rule in a function of its
 
 ## Mechanism and Invariants
 
-The Flow lowering writes the end of a rule from its Core IR (`flowlower`, the form `lowerdata.End`), as it writes the
-finish of a flat rule. The form of the action expression decides what finishing its result takes:
+The Flow lowering (the `flowlower` package) writes the end of a rule from its Core IR, as it writes the finish of a
+flat rule. The form of the action expression decides what finishing its result takes:
 
 | Result | Its finish |
 |:--|:--|
@@ -30,10 +30,10 @@ An end takes the value of the body, the frame of the captures and the start. It 
 the range to the library as arguments, and the failure of its action is a branch of its own.
 
 The value of a text rule, whose body is an `#atomic` expression without captures, depends on the range of its match
-alone. Its body therefore builds no value (`lowerdata.Options.TextRules`), and its end makes the node from the start and
-the position, with the kind of the rule at once (`Parser.FinishText`). Where the rule is plain and a flat function may
-hold its body, the body runs in the rule's method as a value-free rule's does: it saves positions in place of marks of
-the parse, and nothing calls the body. A memoized one keeps its framed body, without the value.
+alone. Its body therefore builds no value, and its end makes the node from the start and the position, with the kind of
+the rule at once. Where the rule is plain and a flat function may hold its body, the body runs in the rule's method as a
+value-free rule's does: it saves positions in place of marks of the parse, and nothing calls the body. A memoized one
+keeps its framed body, without the value.
 
 The value, the errors and the compute units are those of the general end. Building a value counts nothing, and the units
 of an action are those of its function, which is the same in both. The end of a text rule charges its text, which its

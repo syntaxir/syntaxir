@@ -245,7 +245,7 @@ end of a rule; an Exec-stage alternative is under [Alternatives Considered](#alt
 
 ### Operator Lines
 
-- **Status**: Proposed (2026-12-29)
+*(Amendment proposed 2026-12-29, not yet accepted.)*
 
 An Operators Rule makes a value at each application of an operator and at each operand line with an action. The library
 makes each through a closure of the line, a context and a deferred release of the values made, so on arithmetic this
