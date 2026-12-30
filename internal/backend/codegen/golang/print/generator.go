@@ -893,7 +893,8 @@ func (g *Generator) rules() {
 			}
 			value := "nil"
 			if _, ok := r.Def.Expr.(*ast.OperatorsRule); !ok { // the lines build the value of an Operators Rule
-				value = "&" + g.shaper(r.BodyExpr(), r.Action == nil && !r.Splice)
+				own := r.Action == nil && !r.Splice
+				value = "&" + g.shaperOf(ruleShaperLit(check.RuleShapeOf(g.Prog.Checker(), r.BodyExpr(), own && !r.Novalue), own))
 			}
 			var flags []string
 			if r.Memo && !r.Transient {
@@ -1606,7 +1607,12 @@ func (g *Generator) shaperOf(lit string) string {
 
 // shaperLit returns the literal of the library shaper of the expression e.
 func shaperLit(prog *common.Program, e ast.Expr, own bool) string {
-	return fmt.Sprintf("Shaper{Elems: %v, K: %d, Mode: %d, Tuple: %v, Shared: %v, Own: %v}", check.IsElems(prog.Checker(), e), check.ValuedCount(prog.Checker(), e), check.SingleModeOf(prog.Checker(), e), check.ScopeTuple(prog.Checker(), e), check.IsElems(prog.Checker(), e) && check.SharesTuple(prog.Checker(), e), own)
+	return ruleShaperLit(check.RuleShapeOf(prog.Checker(), e, false), own)
+}
+
+// ruleShaperLit returns the literal of the library shaper of the shape s; own is Shaper.Own.
+func ruleShaperLit(s check.RuleShape, own bool) string {
+	return fmt.Sprintf("Shaper{Elems: %v, K: %d, Mode: %d, Tuple: %v, Shared: %v, Own: %v}", s.Elems, s.K, s.Mode, s.Tuple, s.Shared, own)
 }
 
 // plainCall writes the method r<id>, which does what invokePlain does for the rule r (a rule never

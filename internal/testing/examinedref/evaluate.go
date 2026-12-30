@@ -94,13 +94,22 @@ func Evaluate(g *ast.Grammar, start, in string) (Result, []Exit, error) {
 // EvaluateWith matches input against the rule start and returns the outcome of that call and every
 // exit of every call made, in the order they complete.
 func EvaluateWith(g *ast.Grammar, start, in string, o Options) (Result, []Exit, error) {
-	rs, err := newRuleSet(g)
+	ev, r, err := evaluate(g, start, in, o)
 	if err != nil {
 		return Result{}, nil, err
 	}
+	return Result{Matched: r.matched, End: r.end, Examined: r.h, ActionErrors: ev.actionErrors}, ev.exits, nil
+}
+
+// evaluate is EvaluateWith that returns the evaluator and the outcome of the start call.
+func evaluate(g *ast.Grammar, start, in string, o Options) (*evaluator, outcome, error) {
+	rs, err := newRuleSet(g)
+	if err != nil {
+		return nil, outcome{}, err
+	}
 	facts, err := analyzeRules(rs, o.MissingTokens)
 	if err != nil {
-		return Result{}, nil, err
+		return nil, outcome{}, err
 	}
 	ev := &evaluator{
 		rules:        rs.byName,
@@ -137,22 +146,22 @@ func EvaluateWith(g *ast.Grammar, start, in string, o Options) (Result, []Exit, 
 	for _, v := range g.Vars() {
 		val, err := ev.initialValue(v)
 		if err != nil {
-			return Result{}, nil, fmt.Errorf("examinedref: initial value of %s: %w", v.Name, err)
+			return nil, outcome{}, fmt.Errorf("examinedref: initial value of %s: %w", v.Name, err)
 		}
 		ev.initial[v.Name] = val
 	}
 	if _, ok := ev.rules[start]; !ok {
-		return Result{}, nil, fmt.Errorf("examinedref: no rule %q", start)
+		return nil, outcome{}, fmt.Errorf("examinedref: no rule %q", start)
 	}
 	if o.NoStartValue && ev.leaders[start] {
-		return Result{}, nil, fmt.Errorf("examinedref: rule %s builds no value at its top call but is a leader of left recursion", start)
+		return nil, outcome{}, fmt.Errorf("examinedref: rule %s builds no value at its top call but is a leader of left recursion", start)
 	}
 	ev.top = true
 	r := ev.call(start, 0, state{})
 	if ev.err != nil {
-		return Result{}, nil, ev.err
+		return nil, outcome{}, ev.err
 	}
-	return Result{Matched: r.matched, End: r.end, Examined: r.h, ActionErrors: ev.actionErrors}, ev.exits, nil
+	return ev, r, nil
 }
 
 // initialValue is the value a variable starts with (spec/language/predicates.md, Variables): its
@@ -206,7 +215,9 @@ func (p *inserted) has(site *ast.Attributed, pos int) bool {
 // choice, option, repetition or lookahead has committed yet: a failure with cut set fails the
 // innermost such scope without trying its other alternatives. On a match, vars, caps and path are
 // the state after it, and vals are the values that the expression contributes to the sequence around
-// it, which are the elements of a sequence when seq is set.
+// it, which are the elements of a sequence when seq is set. own reports that the one value is a tuple
+// node that the expression made itself: that of a sequence which a choice or an optional in it took as
+// one element. The value of a call or of a capture is not.
 type outcome struct {
 	matched bool
 	end, h  int
@@ -216,6 +227,7 @@ type outcome struct {
 	path    *inserted
 	vals    []value
 	seq     bool
+	own     bool
 }
 
 // growthKey identifies a growth: the rule, the position and the binding level it is evaluated at.
@@ -396,8 +408,9 @@ func valueless(st state, body outcome) outcome {
 }
 
 // ruleValue is the value of a rule without a user action: a sequence is a tuple node, even of one
-// element; a body without a value is the unit; a value that is not a tuple the body creates is
-// wrapped in a tuple of one element when the body has a capture outside the elements of repetitions.
+// element; a body without a value is the unit; when the body has a capture outside the elements of
+// repetitions, whether or not it was made, a value that is not a tuple the body creates is wrapped in a
+// tuple of one element.
 func (ev *evaluator) ruleValue(r *rule, st state, body outcome) value {
 	if r.ops != nil {
 		// The folded value, whose operators are converted to the named node type as they are built.
@@ -410,7 +423,11 @@ func (ev *evaluator) ruleValue(r *rule, st state, body outcome) value {
 		v = &node{kind: tupleNode, start: st.pos, end: body.end, elems: body.vals, caps: caps}
 	case len(body.vals) == 0:
 		v = &node{kind: tupleNode, start: st.pos, end: body.end, caps: caps}
-	case caps != nil:
+	case body.own:
+		n := *body.vals[0].(*node)
+		n.caps = caps
+		v = &n
+	case scopeCaptures(r.body):
 		v = &node{kind: tupleNode, start: st.pos, end: body.end, elems: body.vals, caps: caps}
 	default:
 		v = body.vals[0]
@@ -562,7 +579,7 @@ func (ev *evaluator) eval(e ast.Expr, st state) outcome {
 			h = maxInt(h, o.h)
 			if o.matched {
 				o.h, o.cut = h, false
-				o.vals, o.seq = ev.element(alt, e, o, st), false
+				o.vals, o.own, o.seq = ev.element(alt, e, o, st), ev.valued(alt) && (o.seq || o.own), false
 				return o
 			}
 			if o.cut {
@@ -577,12 +594,12 @@ func (ev *evaluator) eval(e ast.Expr, st state) outcome {
 	case *ast.Atomic:
 		o := ev.eval(e.Expr, st)
 		if o.matched {
-			o.vals, o.seq = []value{ev.stringNode(pos, o.end)}, false
+			o.vals, o.seq, o.own = []value{ev.stringNode(pos, o.end)}, false, false
 		}
 		return o
 	case *ast.Discard:
 		o := ev.eval(e.Expr, st)
-		o.vals, o.seq = nil, false
+		o.vals, o.seq, o.own = nil, false, false
 		return o
 	case *ast.Capture:
 		o := ev.eval(e.Expr, st)
@@ -592,7 +609,7 @@ func (ev *evaluator) eval(e ast.Expr, st state) outcome {
 				v = ev.single(o, st)
 			}
 			o.caps = &capture{name: e.Name, val: v, next: o.caps}
-			o.vals, o.seq = []value{v}, false
+			o.vals, o.seq, o.own = []value{v}, false, false
 		}
 		return o
 	case *ast.Optional:
@@ -606,7 +623,7 @@ func (ev *evaluator) eval(e ast.Expr, st state) outcome {
 			} else {
 				o.vals = nil
 			}
-			o.seq = false
+			o.own, o.seq = valued && (o.seq || o.own), false
 			return o
 		}
 		if o.cut {

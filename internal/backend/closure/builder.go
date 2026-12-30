@@ -457,7 +457,9 @@ func (t *triviaGuard) skips(p *state.Parser) bool {
 	return true
 }
 
-func (b *Builder) optional(body ir.Node, m state.Matcher, build, own bool) state.Matcher {
+// optional matches m or nothing. With wrap, the nil of no match is wrapped in the tuple of the rule
+// (ir.ScopeOwn).
+func (b *Builder) optional(body ir.Node, m state.Matcher, build, own, wrap bool) state.Matcher {
 	if build {
 		m = singleMatcher(body.Attrs().Shape, m, own)
 	}
@@ -474,6 +476,9 @@ func (b *Builder) optional(body ir.Node, m state.Matcher, build, own bool) state
 		p.Reset(m0)
 		if cut {
 			return nil, false
+		}
+		if wrap {
+			return scopeTuple(p, nil, p.Pos, own), true
 		}
 		return nil, true
 	}
@@ -1016,11 +1021,13 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 	}
 }
 
-func (b *Builder) recover(body ir.Node, m, skip state.Matcher, build, own bool) state.Matcher {
+// recover matches m, or recovers with skip. With wrap, the error is wrapped in the tuple of the rule
+// (ir.ScopeOwn).
+func (b *Builder) recover(body ir.Node, m, skip state.Matcher, build, own, wrap bool) state.Matcher {
 	if build {
 		m = captureMatcher(body.Attrs().Shape, m, own)
 	}
-	return recoverAttr(m, skip, build, own)
+	return recoverAttr(m, skip, build, own, wrap)
 }
 
 func errorAttr(m state.Matcher, msg state.ExpID) state.Matcher {
@@ -1050,8 +1057,9 @@ func diagnosticAttr(m state.Matcher, name state.ExpID) state.Matcher {
 }
 
 // recoverAttr records an error when the expression fails, skips the input matched by skip, and
-// returns an Error node. If skip fails or skips no characters, it fails without recovering.
-func recoverAttr(m, skip state.Matcher, build, own bool) state.Matcher {
+// returns an Error node, in the tuple of the rule with wrap. If skip fails or skips no characters, it
+// fails without recovering.
+func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
 		v, ok, far, expected := state.Tracked(p, m)
@@ -1071,7 +1079,11 @@ func recoverAttr(m, skip state.Matcher, build, own bool) state.Matcher {
 		if !build {
 			return nil, true
 		}
-		return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, int32(m0.Pos), int32(p.Pos), valueimpl.FlagIf(own, valueimpl.FlagFresh)|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(e)}})), true
+		v = p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, int32(m0.Pos), int32(p.Pos), valueimpl.FlagIf(own && !wrap, valueimpl.FlagFresh)|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(e)}}))
+		if wrap {
+			v = scopeTuple(p, v, m0.Pos, own)
+		}
+		return v, true
 	}
 }
 
@@ -1084,6 +1096,18 @@ func shaper(s ir.Shape, own bool) check.Shaper {
 }
 
 func singleMatcher(s ir.Shape, m state.Matcher, own bool) state.Matcher {
+	if s.Scope == ir.ScopeWrap {
+		s.Scope = ir.ScopeNone
+		one := singleMatcher(s, m, false)
+		return func(p *state.Parser) (*valueimpl.Node, bool) {
+			start := p.Pos
+			v, ok := one(p)
+			if !ok {
+				return nil, false
+			}
+			return scopeTuple(p, v, start, own), true
+		}
+	}
 	mode, sh := check.SingleMode(s.Mode), shaper(s, own)
 	if mode == check.SinglePass && !sh.Elems {
 		return m
@@ -1097,6 +1121,12 @@ func singleMatcher(s ir.Shape, m state.Matcher, own bool) state.Matcher {
 		v, _ = state.ShapeSingle(p, sh, mode, v, start)
 		return v, true
 	}
+}
+
+// scopeTuple returns the tuple of the one value v, matched from start, that stands for the value of a
+// rule (ir.ScopeWrap, ir.ScopeOwn); own is as for shaper.
+func scopeTuple(p *state.Parser, v *valueimpl.Node, start int, own bool) *valueimpl.Node {
+	return state.ShapeTuple(p, program.Shaper{K: 1, Own: own}, v, start)
 }
 
 func captureMatcher(s ir.Shape, m state.Matcher, own bool) state.Matcher {

@@ -108,5 +108,17 @@ one element.
 | Mode | How the value is made where the node takes one element: none, the value of the element itself, or the tuple node of the elements |
 | Tuple | The value of a scope with this body is the tuple node |
 | Shared | The tuple node is shared through a splice rule's memo entry |
+| Scope | How a part of the body of a rule gives the tuple that holds the rule's captures: not at all, own or wrap |
+
+A rule without an action whose body has captures and is not a sequence, but gives in some match
+[a tuple that the body creates itself](../language/parser-expressions.md#capture), makes the tuple of its captures in
+the parts of the body. Its finish then has the shape of a sequence (Elems and Tuple), whose value is the tuple node as
+it is, and Scope marks the parts:
+
+- **Own**: a choice, an option, a label or a recovery that gives such a tuple in some match. It gives what its own parts
+  give; the nil of an option that did not match and the error of a recovery are each put in a tuple of one element.
+- **Wrap**: a part whose value is never such a tuple. Where the part takes one element, its value, nil if it has none,
+  is put in a tuple of one element.
+- A sequence with a value has no mark: its value is the tuple.
 
 A node that builds no value has the shape of its expression too: its value is nil, converted like any other.

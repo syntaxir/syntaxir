@@ -230,14 +230,35 @@ type Shape struct {
 	Tuple bool
 	// Shared reports that the tuple node is shared through a splice rule's memo entry.
 	Shared bool
+	// Scope is what the expression gives where the body of a rule makes the tuple of the rule's value
+	// in its parts (check.ShapeCache.RuleTuple).
+	Scope ScopePart
 }
+
+// ScopePart is how a part of the body of a rule gives the tuple of the rule's value.
+type ScopePart uint8
+
+const (
+	// ScopeNone: the part is not one that gives the tuple, or is a sequence, whose value is the tuple.
+	ScopeNone ScopePart = iota
+	// ScopeOwn: the choice, option, label or recovery gives the tuple that its own parts give. What it
+	// gives without a match of its body, the nil of an option or the error of a recovery, is wrapped in
+	// a tuple of one element.
+	ScopeOwn
+	// ScopeWrap: the value of the part, nil if it has none, is wrapped in a tuple of one element where
+	// it takes one element.
+	ScopeWrap
+)
 
 // scopePasses reports that the value of a scope whose body has the shape s is the node that the body
 // made, not a tuple made around it or a copy of it.
 func (s Shape) scopePasses() bool { return s.passes(s.Tuple) }
 
 // singlePasses is scopePasses for the value of an expression of the shape s where it takes one element.
-func (s Shape) singlePasses() bool { return s.Mode != SingleNone && s.passes(s.Mode == SingleTuple) }
+// A value that is wrapped in the tuple of the rule (ScopeWrap) is an element of that tuple.
+func (s Shape) singlePasses() bool {
+	return s.Scope != ScopeWrap && s.Mode != SingleNone && s.passes(s.Mode == SingleTuple)
+}
 
 func (s Shape) passes(tuple bool) bool {
 	if tuple {

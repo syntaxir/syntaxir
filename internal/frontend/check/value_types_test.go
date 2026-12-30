@@ -41,6 +41,14 @@ func TestValueTypes(t *testing.T) {
 		{"rule a = x:b \"=\" y:c\nrule b = \"b\"\nrule c = \"c\"", "a", `node[(b, node[string], c), {"x": 0, "y": 2}]`},
 		{"rule a = (x:b / y:c) d\nrule b = \"b\"\nrule c = \"c\"\nrule d = \"d\"", "a", `node[(b | c, d), {"x": 0, "y": 0}]`},
 		{`rule a = x:"x"`, "a", `node[(node[string],), {"x": 0}]`},
+		// The parts of a body that is not a sequence give the tuple of the captures: a sequence its own, and
+		// any other value, nil or an error a tuple of one element. Each tuple has every capture of the rule.
+		{"rule a = l:b \"-\" r:c / b\nrule b = \"b\"\nrule c = \"c\"", "a", `node[(b, node[string], c), {"l": 0, "r": 2}] | node[(b,), {"l": -, "r": -}]`},
+		{"rule a = b / l:b \"-\" / x:c\nrule b = \"b\"\nrule c = \"c\"", "a", `node[(b | c,), {"l": -, "x": 0}] | node[(b, node[string]), {"l": 0, "x": -}]`},
+		{"rule a = (l:b \"-\")?\nrule b = \"b\"", "a", `node[(b, node[string]), {"l": 0}] | node[(nil,), {"l": -}]`},
+		{"rule a = (l:b \"-\") #recover(skip=\"!\")\nrule b = \"b\"", "a", `node[(b, node[string]), {"l": 0}] | node[(error,), {"l": -}]`},
+		{"rule a = l:b \"-\" / x:b _|_ / &\"z\" / b\nrule b = \"b\"", "a", `node[(b, node[string]), {"l": 0, "x": -}] | node[(*b,), {"l": -, "x": -}]`},
+		{"rule a = x:(b \"-\") / b\nrule b = \"b\"", "a", `node[(node[(b, node[string])] | b,), {"x": 0}]`},
 		// A repetition element with captures is a node of its tuple.
 		{`rule a = x:(y:.)*`, "a", `node[(node[[]node[(node[string],), {"y": 0}]],), {"x": 0}]`},
 		// A captured sequence is one element; captures inside it have longer paths.

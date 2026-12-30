@@ -447,6 +447,16 @@ survives holds a well-formed value of the type of its operand.
 - **Optional.** The value of the operand, or `nil`, of type `*A`.
 - **Capture.** The value of the operand, of its type; the capture holds it
   (M4).
+- **Body with captures.** The value of a rule without an action is a tuple node
+  when its body has a capture outside the elements of repetitions
+  ([Capture](../language/parser-expressions.md#capture)). For a sequence it is
+  the tuple above. For any other body, by induction on the choices, optionals,
+  recoveries, groups and labels that the body begins with, it is the tuple of
+  the sequence that matched there, whose type is one member of the join, or the
+  tuple `(v,)` of the value `v` of the part that matched, or of `nil` or an
+  error value: another member is `node[(T,)]` with `T` the join of the types of
+  those values, `*T` when one may be `nil`. Each member records every capture of
+  the body, optional where the parts that give it may not make it.
 - **Recovery.** The value of the expression, of its type, or an error value,
   of type `error`; the join has both (M3, T5). An expression without a value
   has none either way. An expression of type `_|_` never succeeds (below), so

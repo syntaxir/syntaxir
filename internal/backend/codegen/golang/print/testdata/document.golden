@@ -62,7 +62,7 @@ corpus/0/cuts in every scope	72b458915ef61690ad9cdb0e
 corpus/0/declared variable initial values	7e17616234f0b92546661534
 corpus/0/declared variables are part of the memo key	40274707a6401aabf3381d0e
 corpus/0/diagnostic attr	76c636cadd4464ec9eeef68b
-corpus/0/direct value-free decoding and anchors	603f02e96f3a287cb52f9594
+corpus/0/direct value-free decoding and anchors	4f9229603bdcd5cee2eeb888
 corpus/0/direct value-free fallback calls	8951e09c986d0f1a1f2d6ad4
 corpus/0/direct value-free rollback	06b4b3cc1f2c43dface8cc26
 corpus/0/empty operand and infix	f43897ab3c6fd980c50647b7
@@ -125,7 +125,7 @@ corpus/0/leader choice with several operators	bee6b16d2b2549d5f948d7b1
 corpus/0/leader in a repetition	9d23f65a3d8080a3ad5e034f
 corpus/0/leader in lookaheads	772f5837994cad564ed81870
 corpus/0/leader with a cut	96219f1572390648ac40f327
-corpus/0/leader with captures	7391fbeac07e9f7aa1b9235c
+corpus/0/leader with captures	7e153a70704cbabede40f3ab
 corpus/0/leader with memoized callers	5ce1064fd1c5b76db7009cd4
 corpus/0/leader wrapped in a recovery	f8064fca1ab07d3d188807bc
 corpus/0/left recursion	77a1bd9ed7a3656d65a5457a
@@ -431,7 +431,7 @@ corpus/1/cuts in every scope	72b458915ef61690ad9cdb0e
 corpus/1/declared variable initial values	7e17616234f0b92546661534
 corpus/1/declared variables are part of the memo key	40274707a6401aabf3381d0e
 corpus/1/diagnostic attr	76c636cadd4464ec9eeef68b
-corpus/1/direct value-free decoding and anchors	603f02e96f3a287cb52f9594
+corpus/1/direct value-free decoding and anchors	4f9229603bdcd5cee2eeb888
 corpus/1/direct value-free fallback calls	8951e09c986d0f1a1f2d6ad4
 corpus/1/direct value-free rollback	06b4b3cc1f2c43dface8cc26
 corpus/1/empty operand and infix	f43897ab3c6fd980c50647b7
@@ -494,7 +494,7 @@ corpus/1/leader choice with several operators	bee6b16d2b2549d5f948d7b1
 corpus/1/leader in a repetition	9d23f65a3d8080a3ad5e034f
 corpus/1/leader in lookaheads	772f5837994cad564ed81870
 corpus/1/leader with a cut	96219f1572390648ac40f327
-corpus/1/leader with captures	7391fbeac07e9f7aa1b9235c
+corpus/1/leader with captures	7e153a70704cbabede40f3ab
 corpus/1/leader with memoized callers	5ce1064fd1c5b76db7009cd4
 corpus/1/leader wrapped in a recovery	f8064fca1ab07d3d188807bc
 corpus/1/left recursion	77a1bd9ed7a3656d65a5457a

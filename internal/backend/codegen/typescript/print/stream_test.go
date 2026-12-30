@@ -186,12 +186,12 @@ console.log(streamLines(["a", "a,b", "a=b", "a=b;,c,d=e", "a=b,c=é", "ab=cé!;,
 "a,b" 1: ((((["a"] nil)) "," ((["b"] nil)))) @3 units 29/23, suspended 2
 "a=b" 0: ((((["a"] nil) "=" (["b"] nil)))) @3 units 21/14, suspended 2
 "a=b" 1: ((((["a"] nil) "=" (["b"] nil)))) @3 units 21/14, suspended 2
-"a=b;,c,d=e" 0: (((((((["a"] nil) "=" (["b"] nil)) ";")) "," ((["c"] nil))) "," (((["d"] nil) "=" (["e"] nil))))) @10 units 44/35, suspended 9
-"a=b;,c,d=e" 1: (((((((["a"] nil) "=" (["b"] nil)) ";")) "," ((["c"] nil))) "," (((["d"] nil) "=" (["e"] nil))))) @10 units 44/35, suspended 9
+"a=b;,c,d=e" 0: ((((((["a"] nil) "=" (["b"] nil)) ";") "," ((["c"] nil))) "," (((["d"] nil) "=" (["e"] nil))))) @10 units 44/35, suspended 9
+"a=b;,c,d=e" 1: ((((((["a"] nil) "=" (["b"] nil)) ";") "," ((["c"] nil))) "," (((["d"] nil) "=" (["e"] nil))))) @10 units 44/35, suspended 9
 "a=b,c=é" 0: fail @5 units 34/27, suspended 6
 "a=b,c=é" 1: fail @5 units 34/27, suspended 7
-"ab=cé!;,€=x" 0: ((((((["a" "b"] nil) "=" (["c"] "é!")) ";")) "," (((["€"] nil) "=" (["x"] nil))))) @11 units 43/28, suspended 10
-"ab=cé!;,€=x" 1: ((((((["a" "b"] nil) "=" (["c"] "é!")) ";")) "," (((["€"] nil) "=" (["x"] nil))))) @14 units 49/31, suspended 13
+"ab=cé!;,€=x" 0: (((((["a" "b"] nil) "=" (["c"] "é!")) ";") "," (((["€"] nil) "=" (["x"] nil))))) @11 units 43/28, suspended 10
+"ab=cé!;,€=x" 1: (((((["a" "b"] nil) "=" (["c"] "é!")) ";") "," (((["€"] nil) "=" (["x"] nil))))) @14 units 49/31, suspended 13
 "a," 0: fail @1 units 26/20, suspended 1
 "a," 1: fail @1 units 26/20, suspended 1
 "a=" 0: fail @1 units 24/16, suspended 1

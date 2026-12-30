@@ -60,6 +60,8 @@ type ValueInference struct {
 	// rules being expanded, which depend on nothing else (ShapeCache). Its slices are shared:
 	// nothing may change them.
 	memo map[ast.Expr][]ValueElem
+	// gives, not nil where memo is not, holds the answers of givesTuple.
+	gives map[ast.Expr]bool
 }
 
 // ValueRecord holds the types the value inference gives the parts of a program, for the backends
@@ -402,7 +404,7 @@ func (v *ValueInference) ruleDef(rd *ast.RuleDef) Ty {
 		if rd.Type == nil && v.bottomRule(rd.Name) {
 			return TyBottom // a body that never matches gives no value
 		}
-		return v.declared(rd, v.ScopeValue(rd.Expr))
+		return v.declared(rd, v.ruleScopeValue(rd.Expr))
 	}
 	return v.declared(rd, v.actionExpr(rd.Action, env))
 }
@@ -534,6 +536,142 @@ func (v *ValueInference) ScopeValue(e ast.Expr) Ty {
 		return elems[0].t
 	}
 	return tupleNode(elems)
+}
+
+// ruleTuple is ShapeCache.RuleTuple.
+func (v *ValueInference) ruleTuple(e ast.Expr) bool {
+	elems := v.elems(e)
+	return !v.isSeq(e) && len(elems) == 1 && elems[0].t != nil && len(elems[0].caps) != 0 && v.givesTuple(e)
+}
+
+// givesTuple is ShapeCache.GivesTuple.
+func (v *ValueInference) givesTuple(e ast.Expr) bool {
+	e = UngroupExpr(e)
+	b, ok := v.gives[e]
+	if ok {
+		return b
+	}
+	v.control.Poll()
+	if v.isSeq(e) {
+		b = valuedCount(v.elems(e)) > 0
+	} else {
+		switch e := e.(type) {
+		case *ast.Choice:
+			b = slices.ContainsFunc(e.Alts, v.givesTuple)
+		case *ast.Optional:
+			b = v.givesTuple(e.Expr)
+		case *ast.Attributed:
+			b = v.givesTuple(e.Expr)
+		}
+	}
+	if v.gives != nil {
+		v.gives[e] = b
+	}
+	return b
+}
+
+// ruleScopeValue is the value of e as the body of a rule without an action: ScopeValue, except that a
+// body that makes the tuple of the rule in its parts (ruleTuple) is the join of the tuples that they
+// give. Each is a node of its own type, which has every capture of the rule: one that another part makes
+// is never made there.
+func (v *ValueInference) ruleScopeValue(e ast.Expr) Ty {
+	if v.memo == nil {
+		w := *v
+		w.memo, w.gives = map[ast.Expr][]ValueElem{}, map[ast.Expr]bool{}
+		v = &w
+	}
+	if !v.ruleTuple(e) {
+		return v.ScopeValue(e)
+	}
+	var tuples []NodeTy   // of the parts that give a tuple of their own
+	var wrapped []Ty      // the types of the values that a tuple of one element holds, without nil
+	var caps []ValueElem  // their captures
+	var never []CapIndex  // the captures of the parts that never match
+	at, null := -1, false // the place of the tuple of one element among tuples; whether it may hold nil
+	wrap := func(el ValueElem, ok bool) {
+		if at < 0 {
+			at = len(tuples)
+		}
+		if ok {
+			wrapped = append(wrapped, el.t)
+		} else {
+			null = true
+		}
+		caps = append(caps, el)
+	}
+	var part func(e ast.Expr)
+	part = func(e ast.Expr) {
+		e = UngroupExpr(e)
+		switch {
+		case v.bottom(e):
+			el, _ := v.single(e)
+			never = append(never, el.caps...)
+			return
+		case !v.givesTuple(e):
+			wrap(v.single(e))
+			return
+		case v.isSeq(e):
+			tuples = append(tuples, tupleNode(v.elems(e)))
+			return
+		}
+		switch e := e.(type) {
+		case *ast.Choice:
+			for _, alt := range e.Alts {
+				part(alt)
+			}
+		case *ast.Optional:
+			part(e.Expr)
+			wrap(ValueElem{}, false)
+		case *ast.Attributed:
+			part(e.Expr)
+			if Recovers(e) {
+				wrap(ValueElem{t: TyErr}, true)
+			}
+		}
+	}
+	part(e)
+	if at >= 0 {
+		el := ValueElem{t: TyBottom}
+		if len(wrapped) > 0 {
+			el.t = Vjoin(wrapped...)
+		}
+		if null {
+			el.t = types.Vopt(el.t)
+		}
+		// A name captured in only some of the values is nil in the tuple of another.
+		count := map[string]int{}
+		for _, x := range caps {
+			for _, c := range x.caps {
+				count[c.Name]++
+			}
+		}
+		for _, x := range caps {
+			for _, c := range x.caps {
+				if count[c.Name] < len(caps) {
+					c = maybeCap(c)
+				}
+				el.caps = MergeCap(el.caps, c)
+			}
+		}
+		tuples = slices.Insert(tuples, at, tupleNode([]ValueElem{el}))
+	}
+	// Each tuple has the captures of the others, never made in it.
+	all := slices.Clone(never)
+	for _, n := range tuples {
+		all = append(all, n.Caps...)
+	}
+	all = neverMade(all)
+	ts := make([]Ty, len(tuples))
+	for i, n := range tuples {
+		for _, c := range all {
+			if !slices.ContainsFunc(n.Caps, func(o CapIndex) bool { return o.Name == c.Name }) {
+				n.Caps = append(n.Caps, c)
+			}
+		}
+		sort.SliceStable(n.Caps, func(i, j int) bool { return n.Caps[i].Name < n.Caps[j].Name })
+		ts[i] = n
+	}
+	return Vjoin(ts...)
 }
 
 // tupleNode is the node of the tuple of elems, with their captures. An element without a type

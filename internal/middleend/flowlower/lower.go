@@ -867,6 +867,9 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 			l.cutFail(cut, fail)
 			if build {
 				l.set(v, null())
+				if n.Attrs().Shape.Scope == core.ScopeOwn {
+					l.set(v, scopeTuple(use(v), m.at(), n.Attrs().Own))
+				}
 			}
 			l.close(bd)
 		} else {
@@ -1277,6 +1280,16 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 // element; with capture, where it is captured.
 func (l *lowerer) shapeOne(n core.Node, x code.Expr, start code.Expr, capture, own bool) code.Expr {
 	sh := n.Attrs().Shape
+	if sh.Scope == core.ScopeWrap {
+		if sh.Mode != core.SinglePass || sh.Elems {
+			one := l.decl("v", prim.TypeValue)
+			l.emit(&code.Set{Dst: []code.Place{{Name: one}, {}}, Values: []code.Expr{call(flow.OpShapeSingle, shape(sh, false), x, start)}})
+			x = use(one)
+		}
+		v := l.decl("v", prim.TypeValue)
+		l.set(v, scopeTuple(x, start, own))
+		return use(v)
+	}
 	if sh.Mode == core.SinglePass && !sh.Elems {
 		return x
 	}
@@ -1287,6 +1300,13 @@ func (l *lowerer) shapeOne(n core.Node, x code.Expr, start code.Expr, capture, o
 		l.emit(&code.Set{Dst: []code.Place{{Name: v}, {}}, Values: []code.Expr{call(flow.OpShapeSingle, shape(sh, own), x, start)}})
 	}
 	return use(v)
+}
+
+// scopeTuple returns the tuple of the one value x, matched from start, that stands for the value of a
+// rule whose body makes the rule's tuple in its parts (core.ScopeWrap, core.ScopeOwn). own
+// reports that it is the value of the rule or operand line (core.Attrs.Own).
+func scopeTuple(x, start code.Expr, own bool) code.Expr {
+	return call(flow.OpScopeValue, prim.Shape{K: 1, Mode: prim.SinglePass, Tuple: true, Own: own}, x, start)
 }
 
 // not lowers a negative lookahead.
@@ -2290,7 +2310,11 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 		l.set(err, call(flow.OpMakeError, nil, use(far), use(exps)))
 		l.emit(do(flow.OpAppendError, nil, use(err)))
 		if build {
-			l.set(v, l.errorValue(m.at(), use(err), n.Attrs().Own))
+			wrap := n.Attrs().Shape.Scope == core.ScopeOwn
+			l.set(v, l.errorValue(m.at(), use(err), n.Attrs().Own && !wrap))
+			if wrap {
+				l.set(v, scopeTuple(use(v), m.at(), n.Attrs().Own))
+			}
 		}
 		l.exit(done)
 		l.close(bs)

@@ -19832,10 +19832,13 @@ hold their operands, and a concatenation is no larger than the sum of its
 operands; an element taken by an index, which is an int, is at most the
 largest element, where the elements of the node that a match builds are its
 members, each a whole value of a capture, call or repetition in it, the
-elements of the tuple of one element in which a scope with captures whose body
-is no sequence wraps its value, a rule body without an action such as `x:R` or
-a repetition element such as the element of `(x:R)*`
-([Capture](../language/parser-expressions.md#capture)), are that whole value,
+element of the tuple of one element in which a scope with captures wraps a
+value that is no tuple of its body, a rule body without an action such as
+`x:R` or a repetition element such as the element of `(x:R)*`
+([Capture](../language/parser-expressions.md#capture)), is that whole value,
+an element of a scope whose body is no sequence but can give the tuple of a
+sequence in it, such as `x:R ";" / y:R`, is a member of that tuple or the
+whole value that is wrapped, at most the larger of the two,
 and an element of a value that the view can reshape is at most the whole value (*Elements of
 reshaped captures* in Lemma 18); a member is at most its value, or, for a field that was never set,
 a zero value, which is a term with $q = 1$ (see below); a `filter` holds at most its
@@ -21597,11 +21600,17 @@ factoring. So the classifier gives an element taken by index from a value that
 the view can reshape the shape of the whole value: its size bounds the size of
 the element, its number of elements and its largest element. The same holds,
 in $G$ and in $V$ alike, of a value that the language wraps in a tuple of one
-element, the value of a scope with captures whose body is no sequence, such as
-the value of `S = x:R` or an iteration of `(x:R)*`
+element, the value of a scope with captures that is no tuple of its body, such
+as the value of `S = x:R` or an iteration of `(x:R)*`
 ([Capture](../language/parser-expressions.md#capture)): `$y[0]` of `y:S` is
 the whole value of `R`, not an element of it, and the classifier gives such a
-scope the shape of a node whose element is the whole value. A rewrite that
+scope the shape of a node whose element is the whole value. The body of a
+scope that is no sequence can also give the tuple of a sequence in it, which
+is not wrapped: with `S = x:R ";" / y:R`, `$y[0]` of `y:S` is a member of the
+value where the first alternative matched and the whole value of `R` where the
+second did. The classifier gives such a scope the shape of a node whose element
+is the join of the whole value and of an element of it, which bounds both, and
+so does each further index. A rewrite that
 makes the body of such a scope a sequence, or no sequence, reshapes its value,
 which the classifier counts as above.
 

@@ -578,7 +578,7 @@ func (g *Generator) rules() {
 		if !g.tableRow(r) {
 			continue
 		}
-		value := tsShaper(g.Prog, r.BodyExpr())
+		value := packShape(check.RuleShapeOf(g.Prog.Checker(), r.BodyExpr(), r.Action == nil && !r.Splice && !r.Novalue))
 		if _, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 			value = 0 // the lines build the rule's value
 		}
@@ -724,14 +724,19 @@ func (g *Generator) printErr(err error) {
 // tsShaper returns the library shaper of the expression e, its static shape (internal/frontend/check/value_shape.go), packed
 // as the library's Shaper.
 func tsShaper(prog *common.Program, e ast.Expr) int {
-	s := int(check.SingleModeOf(prog.Checker(), e))<<2 | check.ValuedCount(prog.Checker(), e)<<5
-	if check.IsElems(prog.Checker(), e) {
+	return packShape(check.RuleShapeOf(prog.Checker(), e, false))
+}
+
+// packShape packs the shape sh as the library's Shaper.
+func packShape(sh check.RuleShape) int {
+	s := int(sh.Mode)<<2 | sh.K<<5
+	if sh.Elems {
 		s |= 1
 	}
-	if check.ScopeTuple(prog.Checker(), e) {
+	if sh.Tuple {
 		s |= 2
 	}
-	if check.IsElems(prog.Checker(), e) && check.SharesTuple(prog.Checker(), e) {
+	if sh.Shared {
 		s |= 16
 	}
 	return s

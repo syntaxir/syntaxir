@@ -417,10 +417,33 @@ an iteration. The captures of a node are part of a parse result only with
 [source information](../runtime/nodes.md#source-information).
 
 In a rule without an action, the captures of the rule body belong to the value of
-the rule, a tuple node. If the body has a capture outside the elements of repetitions and its
-value is not a tuple that the body creates itself (for example, it is the
-value of a called rule, or the value of a capture), the value is first wrapped in a
-tuple of one element, the value. A capture that did not match is `nil`.
+the rule, a tuple node. If the body has a capture outside the elements of repetitions, whether
+or not it matched, and its value is not a tuple that the body creates itself, the value is first
+wrapped in a tuple of one element, the value. A capture that did not match is `nil`.
+
+The body creates a tuple itself where a sequence with a value makes the value of the body.
+What the body matched decides, so the alternatives of one choice can differ:
+
+| Body, or part of it | Value of the rule |
+|:--|:--|
+| A sequence with a value, also one of a single element with a value, and a call of a [hidden rule](actions.md#hidden-rules) without an action whose body is such a sequence | The tuple of the sequence |
+| A choice | That of the alternative that matched |
+| `a?` | That of `a` if `a` matched; otherwise a tuple of one element, `nil` |
+| `a #recover(...)`, where `a` has a value | That of `a` if `a` matched; otherwise a tuple of one element, the error |
+| A group, or an expression with `#error` or `#diagnostic` | That of its expression |
+| Any other expression with a value: a call of any other rule, a capture, a terminal, a repetition, `#atomic`, an inline action | A tuple of one element, the value, also if that value is a tuple |
+| An alternative without a value, also a recovered one, where another alternative has one | A tuple of one element, `nil` |
+
+A call of a hidden rule whose body is not a sequence is thus a call of any other rule here, also
+where a sequence in it matched, although such a call otherwise contributes what its body does: with
+`rule _s = "a" "b" / "c"`, the value of `rule r = _s / x:w "-"` on the input `ab` is `(("a" "b"))`.
+
+```sxir
+// 1-2 gives (("1") "-" ("2")), the tuple of the first alternative. 1 gives (("1")): the value
+// of the called rule digit is a tuple that digit created, so it is wrapped.
+rule range = l:digit "-" r:digit / digit
+rule digit = d:[0-9]
+```
 
 A capture of an expression without a value, such as `x:&a`, `x:-a`, `x:#cut`
 or `x:_`, holds the unit `()`, a node of the empty tuple of type `node[()]`,

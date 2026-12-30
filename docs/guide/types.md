@@ -134,6 +134,7 @@ or the action, iterating until recursive rules stop changing:
 | `rule key = [a-z]+` | `node[[]node[string]]`: a node whose value is a list with one string node per letter |
 | `rule pair = k:num "=" v:num` | `node[(num, node[string], num)]`: a node whose value is a tuple, flat, with one element per valued part; `num` stands for the type of the rule `num` |
 | `rule v = a / b` | `A \| B`, the join of the types of `a` and `b` |
+| `rule r = l:num "-" r:num / num` | `node[(num, node[string], num)] \| node[(num,)]`: with captures, every alternative gives a tuple node, that of a sequence or one around its value |
 | `rule o = a?` | `*A`, where `A` is the type of `a` |
 | `rule w = a` | The type of `a`: a rule whose body is a single rule call has that rule's type |
 | `rule u = -a "x"` | `node[(node[string],)]`, a tuple node with one element: discards, lookaheads and anchors have no value |

@@ -180,7 +180,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		}
 		return b.choice(n.Alts, ms, want, own)
 	case *ir.Opt:
-		return b.optional(n.Body, b.node(n.Body), want, own)
+		return b.optional(n.Body, b.node(n.Body), want, own, n.Attrs().Shape.Scope == ir.ScopeOwn)
 	case *ir.Repeat:
 		return b.repeatNode(n, false)
 	case *ir.Stream:
@@ -251,7 +251,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		}
 		return m
 	case *ir.Recover:
-		return b.recover(n.Body, b.node(n.Body), b.node(n.Skip), want && n.Attrs().Shape.K > 0, own)
+		return b.recover(n.Body, b.node(n.Body), b.node(n.Skip), want && n.Attrs().Shape.K > 0, own, n.Attrs().Shape.Scope == ir.ScopeOwn)
 	case *ir.Missing:
 		return state.MissingLiteral(b.node(n.Body), n.Site, n.Lit.Text, want, own)
 	}

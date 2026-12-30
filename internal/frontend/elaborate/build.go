@@ -458,6 +458,11 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		cr.Finish.Kind = core.FinishSplice
 	default:
 		cr.Finish.Kind = core.FinishScope
+		if b.chk != nil && b.shapes.RuleTuple(body) {
+			sh := check.RuleShapeOf(b.chk, body, true)
+			cr.Finish.Shape = core.Shape{Elems: sh.Elems, K: sh.K, Mode: core.SingleMode(sh.Mode), Tuple: sh.Tuple, Shared: sh.Shared}
+			b.ruleTuple(n, body)
+		}
 	}
 	cr.Scope = s.slots()
 	b.textSlots(cr.Scope)
@@ -549,6 +554,46 @@ func (b *coreBuilder) shape(e ast.Expr) core.Shape {
 	elems := check.IsElems(chk, e)
 	k, mode, tuple := b.shapes.Facts(e)
 	return core.Shape{Elems: elems, K: k, Mode: core.SingleMode(mode), Tuple: tuple, Shared: elems && check.SharesTuple(chk, e)}
+}
+
+// ruleTuple marks the parts of n, built from e, that give the tuple of the value of a rule whose body
+// makes it in its parts (check.ShapeCache.RuleTuple): a sequence gives the tuple of its elements as it is, and a
+// value that is not a tuple of the body is wrapped in one.
+func (b *coreBuilder) ruleTuple(n core.Node, e ast.Expr) {
+	sh := &n.Attrs().Shape
+	switch {
+	case sh.Mode == core.SingleTuple:
+		return
+	case !b.shapes.GivesTuple(e):
+		sh.Scope = core.ScopeWrap
+		return
+	}
+	sh.Scope = core.ScopeOwn
+	switch n := n.(type) {
+	case *core.Label:
+		b.ruleTuple(n.Body, e)
+	case *core.Recover:
+		b.ruleTuple(n.Body, e)
+	case *core.Opt:
+		b.ruleTuple(n.Body, unattributed(e).(*ast.Optional).Expr)
+	case *core.Choice:
+		for i, alt := range unattributed(e).(*ast.Choice).Alts {
+			b.ruleTuple(n.Alts[i].Body, alt)
+		}
+	default:
+		panic(fmt.Sprintf("elaborate: %T gives a tuple of its own", n))
+	}
+}
+
+// unattributed returns e without its enclosing parentheses and attributes.
+func unattributed(e ast.Expr) ast.Expr {
+	for {
+		a, ok := check.UngroupExpr(e).(*ast.Attributed)
+		if !ok {
+			return check.UngroupExpr(e)
+		}
+		e = a.Expr
+	}
 }
 
 // coreLayout returns the frame layout of a scope with the body e: the captures written in it in

@@ -334,6 +334,12 @@ func shapeString(s Shape) string {
 	if s.Shared {
 		xs = append(xs, "shared")
 	}
+	switch s.Scope {
+	case ScopeOwn:
+		xs = append(xs, "scope-own")
+	case ScopeWrap:
+		xs = append(xs, "scope-wrap")
+	}
 	return "(" + strings.Join(xs, ",") + ")"
 }
 

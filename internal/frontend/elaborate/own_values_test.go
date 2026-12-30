@@ -11,9 +11,10 @@ import (
 
 // TestCoreOwnValues checks which expressions make the value of their rule or operand line
 // (core.Attrs.Own): the body and what gives it its value unchanged, unless the end of the rule makes a
-// tuple around it or runs an action. A capture's value, an element of a sequence or of a repetition, an
-// operator and the value of a splice rule, which memo entries, frames and records may hold, are not among
-// them, so the runtimes neither mark nor write their nodes.
+// tuple around it or runs an action. Where the parts of a body with captures give the tuple of the rule,
+// a part whose value is wrapped in that tuple makes an element of it. A capture's value, an element of a
+// sequence or of a repetition, an operator and the value of a splice rule, which memo entries, frames and
+// records may hold, are not among them, so the runtimes neither mark nor write their nodes.
 func TestCoreOwnValues(t *testing.T) {
 	m, err := elaborate.CoreFrom(coreProgram(t, `@start
 rule literal = "a"
@@ -22,6 +23,9 @@ rule alternatives = "a" / "b" "c" / literal
 rule captured = x:("a" "b") "c"
 rule capture = x:"a"
 rule repetition = ("a" "b")*
+rule parts = x:"a" "b" / "c" / ("d" x:"e" / [0-9])
+rule part = (x:"a" "b")?
+rule rescued = (x:"a" "b" / "c") #recover(skip="x")
 rule action = x:("a" "b") => $x
 rule option = ("a" "b")?
 rule call = _splice
@@ -53,6 +57,9 @@ rule operators = #operators {
 		"captured":     "Seq",
 		"capture":      "",
 		"repetition":   "Repeat",
+		"parts":        "Choice Seq Choice Seq",
+		"part":         "Opt Seq",
+		"rescued":      "Recover Choice Seq",
 		"action":       "",
 		"option":       "Opt Seq",
 		"call":         "",

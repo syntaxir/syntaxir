@@ -143,7 +143,7 @@ func (k *classifier) exprShape(n core.Node, rule string) growthShape {
 	case *core.Repeat:
 		el := k.exprShape(x.Body, rule)
 		if x.Scope != nil {
-			el = scopeShape(x.Body, x.Scope, el)
+			el = k.scopeShape(x.Body, x.Scope, el)
 		}
 		if x.Max >= 0 {
 			return growthShape{S: constLin(x.Max + 1).plus(el.S.times(constLin(x.Max))), N: constLin(x.Max), El: &el}
@@ -182,20 +182,49 @@ func (k *classifier) exprShape(n core.Node, rule string) growthShape {
 
 // scopeShape bounds the value of a scope (a rule body without an action, a repetition element with
 // a scope of its own or an Operators Rule line without an action) with the capture slots slots,
-// whose body has the value s. A scope that has captures is the node of its tuple: when its body is
-// no sequence, which makes that tuple itself, as x:R is not, the language wraps the one value in a
-// tuple of one element ([Capture] in spec/language/parser-expressions.md), so that an index takes
-// the whole value and not an element of it. A slot that holds no element, as a capture in a
-// positive lookahead does, wraps nothing; counting it as one wraps a value whose shape bounds the
-// value that the scope has.
-func scopeShape(body core.Node, slots []core.Slot, s growthShape) growthShape {
+// whose body has the value s. A scope that has captures is the node of a tuple. The tuple is that of
+// the body when it is a sequence; otherwise the language wraps the one value, as that of x:R, in a
+// tuple of one element ([Capture] in spec/language/parser-expressions.md), so that an index takes the
+// whole value and not an element of it. A body that can give a tuple of its own (ownTuple), such as a
+// choice with a sequence in it, gives that tuple without the wrap where the sequence matched, so an
+// index takes either the whole value or an element of it, and the bound of an element joins the two.
+// A slot that holds no element, as a capture in a positive lookahead does, wraps nothing; counting it
+// as one wraps a value whose shape bounds the value that the scope has.
+func (k *classifier) scopeShape(body core.Node, slots []core.Slot, s growthShape) growthShape {
 	if _, seq := body.(*core.Seq); !wrappedTupleOn || seq || len(slots) == 0 {
 		return s
 	}
 	out := ownShape.join(s)
-	whole := out
-	out.El = &whole
+	el := out
+	if k.ownTuple(body) {
+		el = out.join(s.elem())
+	}
+	out.El = &el
 	return out
+}
+
+// ownTuple reports whether the scope with the body n, or with n as a part of its body, can give a
+// tuple that n makes itself, which the language does not wrap. The value of a terminal, a repetition,
+// a capture or a call of a rule that makes a node is not one.
+func (k *classifier) ownTuple(n core.Node) bool {
+	switch n := n.(type) {
+	case *core.Capture, *core.Repeat, *core.Stream, *core.Text, *core.Lit, *core.ClassNode, *core.Any:
+		return false
+	case *core.Choice:
+		return slices.ContainsFunc(n.Alts, func(a *core.Alt) bool { return k.ownTuple(a.Body) })
+	case *core.Opt:
+		return k.ownTuple(n.Body)
+	case *core.Label:
+		return k.ownTuple(n.Body)
+	case *core.Recover:
+		return k.ownTuple(n.Body)
+	}
+	if name, ok := k.calledRule(n); ok {
+		// A hidden rule without an action contributes what its body does.
+		r := k.byName[name]
+		return r == nil || r.Policy.Splice
+	}
+	return true
 }
 
 // wrappedTupleOn makes the value of a scope that the language wraps in a tuple of one element
@@ -293,7 +322,7 @@ func (k *classifier) levelShape(r *core.Rule) growthShape {
 			if l.Action != nil {
 				out = out.join(k.valueShape(l.Action, actionCtx{rule: r.Name}))
 			} else {
-				out = out.join(scopeShape(l.Body, l.Scope, k.exprShape(l.Body, r.Name)))
+				out = out.join(k.scopeShape(l.Body, l.Scope, k.exprShape(l.Body, r.Name)))
 			}
 		}
 		return out
@@ -304,7 +333,7 @@ func (k *classifier) levelShape(r *core.Rule) growthShape {
 	body := k.ruleBody(r.Name)
 	s := k.exprShape(body, r.Name)
 	if r.Finish.Kind == core.FinishScope {
-		return scopeShape(body, r.Scope, s)
+		return k.scopeShape(body, r.Scope, s)
 	}
 	return s
 }

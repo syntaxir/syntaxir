@@ -41,9 +41,11 @@ writes to one.
 A node is Own if it wants a value and one of these holds:
 
 - It is the body of a rule with the finish Scope, or of an operand line without an action, whose value is the node that
-  the body made: a value that is not a tuple, or the tuple of a sequence that no splice rule shares.
+  the body made: a value that is not a tuple, the tuple of a sequence that no splice rule shares, or the tuple that a
+  part of the body gives (`scope-own`, [modules](modules.md)).
 - It is an alternative of a `Choice`, the body of an `Opt` or the body of a `Recover` that is Own, and its value where
-  the enclosing node takes one element is, in the same way, the node that it made.
+  the enclosing node takes one element is, in the same way, the node that it made. A value that is wrapped in the tuple
+  of the rule (`scope-wrap`) is not: it is an element of that tuple.
 - It is the body of a `Label` or a `Missing`, or the repetition of a `Stream`, that is Own.
 
 No other node is Own: neither an item of a sequence, an element of a repetition, the body of a capture or a lookahead,

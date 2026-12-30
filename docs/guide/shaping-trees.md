@@ -251,6 +251,32 @@ iteration**: each element of the list is a tuple that carries the capture `n`. I
 the engine wraps it in one, so that the capture has somewhere to live. This is what makes `$rest` in
 `foldl($first, $rest, (acc, i) => ... i.$n ...)` work (see the [recipes](actions.md#recipes)).
 
+In a rule without an action whose body is a choice, the alternative that matched decides. An alternative that is a sequence
+gives its own tuple; an alternative that is anything else, such as a call of another rule, is wrapped in a tuple of one
+element, so that every result of the rule is a tuple that can hold the captures. An iteration differs here: when its
+expression is a choice, its value is always wrapped, so `(l:digit "-" r:digit / digit)*` gives `((("1") "-" ("2")))` for an
+element that matches `1-2`:
+
+```sxir
+// capture-choice.sxir
+@start(default)
+rule range = l:digit "-" r:digit / digit
+rule digit = d:[0-9]
+```
+
+```bash
+sxir parse -g capture-choice.sxir -f sexpr -i '1-2'
+sxir parse -g capture-choice.sxir -f sexpr -i '1'
+```
+
+```text
+(("1") "-" ("2"))
+(("1"))
+```
+
+Without a capture in `range`, the second result is the value of `digit` itself, `("1")`. The complete rule is in
+[Capture](../../spec/language/parser-expressions.md#capture).
+
 Two details matter in practice:
 
 - A capture that did not match (inside `?` or in only some alternatives of a choice) is `nil`, and its type is
@@ -264,7 +290,8 @@ Two details matter in practice:
 A rule whose name begins with `_` is hidden: it lets you share part of a grammar without adding a level to the tree. A
 visible rule makes a node, so a call of it nests its elements one level deeper. A hidden rule without an action makes
 no node of its own: its elements are spliced into the sequence that calls it, as if its expression were written there as
-a group.
+a group. Only the captures of a rule tell the two apart: an alternative that is a call of a hidden rule whose body is a
+choice is wrapped in a tuple of one element, as a call of a visible rule is, also where a sequence matched in it.
 
 ```sxir
 // hidden.sxir

@@ -146,6 +146,28 @@ func scopeTuple(elems []ValueElem, seq bool) bool {
 	return seq || len(elems) != 1 || elems[0].t == nil || len(elems[0].caps) != 0
 }
 
+// RuleShape is the static shape from which the value of a rule is made.
+type RuleShape struct {
+	Elems  bool       // IsElems
+	K      int        // ValuedCount
+	Mode   SingleMode // SingleModeOf
+	Tuple  bool       // ScopeTuple
+	Shared bool       // SharesTuple of a body with Elems
+}
+
+// RuleShapeOf returns the shape of the body e of a rule; value reports that the value of the body is the
+// value of the rule, which has no action, is no splice rule and builds its value. A body that makes the
+// tuple of the rule in its parts (ShapeCache.RuleTuple) has the shape of a sequence, whose value is the
+// tuple node itself.
+func RuleShapeOf(p *Checker, e ast.Expr, value bool) RuleShape {
+	if value && NewShapeCache(p).RuleTuple(e) {
+		return RuleShape{Elems: true, K: 1, Mode: SingleTuple, Tuple: true}
+	}
+	k, mode, tuple := ShapeFacts(p, e)
+	elems := IsElems(p, e)
+	return RuleShape{Elems: elems, K: k, Mode: mode, Tuple: tuple, Shared: elems && SharesTuple(p, e)}
+}
+
 // ShapeFacts returns what ValuedCount, SingleModeOf and ScopeTuple return for e, from one
 // computation of its elements.
 func ShapeFacts(p *Checker, e ast.Expr) (k int, mode SingleMode, tuple bool) {
@@ -164,18 +186,42 @@ func shapeFacts(p *Checker, elems []ValueElem, e ast.Expr) (k int, mode SingleMo
 type ShapeCache struct {
 	p     *Checker
 	elems map[ast.Expr][]ValueElem
+	gives map[ast.Expr]bool
 }
 
 // NewShapeCache returns a ShapeCache of the program p.
 func NewShapeCache(p *Checker) *ShapeCache {
-	return &ShapeCache{p: p, elems: map[ast.Expr][]ValueElem{}}
+	return &ShapeCache{p: p, elems: map[ast.Expr][]ValueElem{}, gives: map[ast.Expr]bool{}}
+}
+
+// inference returns the value inference that computes with the memory of c.
+func (c *ShapeCache) inference() *ValueInference {
+	var control *cancel.Control
+	if c.p != nil {
+		control = c.p.shapeControl
+	}
+	return &ValueInference{Checker: c.p, control: control, memo: c.elems, gives: c.gives}
 }
 
 // Facts returns ShapeFacts(p, e) for the program p of c.
 func (c *ShapeCache) Facts(e ast.Expr) (k int, mode SingleMode, tuple bool) {
-	v := &ValueInference{Checker: c.p, control: c.p.shapeControl, memo: c.elems}
-	return shapeFacts(c.p, v.elems(e), e)
+	return shapeFacts(c.p, c.inference().elems(e), e)
 }
+
+// RuleTuple reports whether the body e of a rule without an action makes the tuple of the rule's value
+// in its parts (spec/language/parser-expressions.md, Capture): the body is not a sequence, has captures,
+// which need a tuple to belong to, and gives a tuple of its own in some match (GivesTuple). Each part
+// then gives the rule's tuple: its own or, for a value that is not one, a tuple of that one value. Every
+// backend builds the value of a rule from this one decision, through the Core IR (core.Shape.Scope) and
+// RuleShapeOf, and the type of the rule follows it (ValueInference.ruleTuple).
+func (c *ShapeCache) RuleTuple(e ast.Expr) bool { return c.inference().ruleTuple(e) }
+
+// GivesTuple reports whether e, where it takes one element, gives in some match a tuple node that e
+// makes itself: the tuple of a sequence with a value, as the whole of e or as what a choice, an optional
+// or a recovered expression in e gives. The value of a call, of a capture, of a repetition or of a
+// terminal is not such a tuple. A call of a splice rule whose body is a sequence is that sequence, as
+// isSeq has it; any other call gives the value of the called rule, which its memo entry shares.
+func (c *ShapeCache) GivesTuple(e ast.Expr) bool { return c.inference().givesTuple(e) }
 
 // Shaper converts the result of an expression's matcher to the value where it takes one element
 // or is a scope.

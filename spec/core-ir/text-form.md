@@ -33,7 +33,8 @@ value is converted to a node type. The rule's body follows, indented one level.
 | `ClassRun` | `classrun` and its classes |
 
 A first terminal is a class, or a quoted code point, with `i` after it if case-insensitive, and `+n` for a depth n.
-The shape is written `(elems,k=n,mode=n,tuple,shared)`, with the parts that do not apply left out.
+The shape is written `(elems,k=n,mode=n,tuple,shared,scope-own)`, or with `scope-wrap` in place of `scope-own`, with the
+parts that do not apply left out.
 
 ## Attributes
 

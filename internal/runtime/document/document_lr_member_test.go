@@ -57,14 +57,16 @@ func memberDocumentDiffers(t *testing.T, c codegentest.Case, tune state.Tuning) 
 
 // TestDocumentLeftRecursionMemberReparse checks that a Document parse of grammars whose left
 // recursions store results that depend on the order of evaluation (leaders that read the seeds of
-// other leaders, members that read leader results with recovered errors) gives the outcome of a
-// parse from scratch, when parsed again without an edit and after edits.
+// other leaders, members that read leader results with recovered errors), and of rules whose captures
+// the tuple of an alternative holds, gives the outcome of a parse from scratch, when parsed again
+// without an edit and after edits.
 func TestDocumentLeftRecursionMemberReparse(t *testing.T) {
 	t.Parallel()
 	cases := append(codegentest.LeftRecursionMemberCases(), codegentest.LeftRecursionMemberSeedCases()...)
 	cases = append(cases, codegentest.LeftRecursionMemberDocumentCases()...)
 	cases = append(cases, codegentest.LeftRecursionRunCases()...)
 	cases = append(cases, codegentest.LeftRecursionResumedRunCases()...)
+	cases = append(cases, codegentest.CaptureTupleGenCases()...)
 	for _, c := range cases {
 		for _, d := range memberDocumentDiffers(t, c, state.Tuning{}) {
 			t.Error(d)

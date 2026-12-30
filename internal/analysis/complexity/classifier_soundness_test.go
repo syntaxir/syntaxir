@@ -927,6 +927,16 @@ rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
 rule main = xs:(x:R)* => len(map($xs[0][0], (e) => len(map(e, (f) => 1))))
 rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
 `, ClassPoly, 2, -1},
+	// A choice with captures gives the tuple of a sequence as it is, so an index takes an element of
+	// that tuple, here the value of R, and a second index the list of B, which has about n^2
+	// elements, taken n^2 times. Taking the tuple for one that wraps the value loses a level, and
+	// with it a degree: the value of R has one element, and building the list of B costs n^3.
+	{"indexes", "fold over a member of the tuple of an alternative", `@start
+rule main = y:S "/" k:"c"* "/" j:"d"* => foldl(0, $k, (s, p) => s + foldl(0, $j, (u, q) => u + foldl(0, $y[1][0], (a, e) => a + 1)))
+rule S = "(" x:R / "[" x:R
+rule R = b:B => list($b)
+rule B = l:"b"* ";" m:"a"* => foldl(list(), map($l, (q) => $m), (a, e) => concat(a, e))
+`, ClassPoly, 4, -1},
 	// An index into a value that the view does not reshape takes an element of it, whose parts
 	// are own and add up to at most the input.
 	{"indexes", "map over an element of the value of a rule, control", `@start

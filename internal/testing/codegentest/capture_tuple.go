@@ -1,0 +1,92 @@
+package codegentest
+
+// CaptureTupleCase is a grammar whose rules have captures and no action and a body that is not a
+// sequence, with the value of the start rule on each input (spec/language/parser-expressions.md,
+// Capture) as its String method writes it, with source information: a tuple in parentheses, a list in
+// brackets, "label:" before a capture and "@rule" after a node of a rule; "" where the input does not
+// match.
+type CaptureTupleCase struct {
+	Case
+	Want []string
+}
+
+// The rules that the grammars of CaptureTupleCases call: t is a tuple of one element, w a string.
+const captureTupleRules = "\nrule t = d:[0-9]\nrule w = [0-9]\n"
+
+// CaptureTupleCases cover each way in which a part of the body of a rule gives the tuple that holds the
+// rule's captures: a tuple that the body makes itself is that tuple, and any other value is wrapped in a
+// tuple of one element.
+func CaptureTupleCases() []CaptureTupleCase {
+	c := func(name, src string, results ...string) CaptureTupleCase {
+		out := CaptureTupleCase{Case: Case{Name: "capture tuple: " + name, Src: src + captureTupleRules}}
+		for i := 0; i < len(results); i += 2 {
+			out.Inputs = append(out.Inputs, results[i])
+			out.Want = append(out.Want, results[i+1])
+		}
+		return out
+	}
+	return []CaptureTupleCase{
+		c("a sequence or a called rule", `rule main = l:t "-" r:t / t`, "1-2", `(l:(d:"1")@t "-" r:(d:"2")@t)@main`, "1", `((d:"1")@t)@main`, "x", ""),
+		c("a sequence or a captured rule", `rule main = l:w "-" r:w / x:w`, "1-2", `(l:"1"@w "-" r:"2"@w)@main`, "1", `(x:"1"@w)@main`),
+		c("a sequence or a terminal", `rule main = l:w "-" r:w / "z"`, "1-2", `(l:"1"@w "-" r:"2"@w)@main`, "z", `("z")@main`),
+		c("a sequence or a list", `rule main = l:w "-" / [a-z]*`, "1-", `(l:"1"@w "-")@main`, "ab", `(["a" "b"])@main`, "", `([])@main`),
+		c("a captured sequence", `rule main = x:(w "-" w) / y:w "+"`, "1-2", `(x:("1"@w "-" "2"@w))@main`, "1+", `(y:"1"@w "+")@main`),
+		c("no sequence", `rule main = x:(w "-" w) / w`, "1-2", `(x:("1"@w "-" "2"@w))@main`, "1", `("1"@w)@main`),
+		c("an atomic sequence", `rule main = x:w "-" / ([a-z] [a-z]) #atomic`, "1-", `(x:"1"@w "-")@main`, "ab", `("ab")@main`),
+		c("an inline action", `rule main = x:w "-" / ("z" => 1)`, "1-", `(x:"1"@w "-")@main`, "z", `(1)@main`),
+		c("a sequence with one value", `rule main = -"+" x:w / "z" y:w / w #cut`, "+1", `(x:"1"@w)@main`, "z1", `("z" y:"1"@w)@main`, "1", `("1"@w)@main`),
+		c("a sequence with a tuple as its one value", `rule main = -"+" x:t / t`, "+1", `(x:(d:"1")@t)@main`, "1", `((d:"1")@t)@main`),
+		c("nested choices", `rule main = (l:w "-" r:w / w "+") / "z" / (x:"a" / ("b" "c"))`,
+			"1-2", `(l:"1"@w "-" r:"2"@w)@main`, "1+", `("1"@w "+")@main`, "z", `("z")@main`, "a", `(x:"a")@main`, "bc", `("b" "c")@main`),
+		c("parentheses", `rule main = (((l:w "-" r:w)) / (w))`, "1-2", `(l:"1"@w "-" r:"2"@w)@main`, "1", `("1"@w)@main`),
+		c("labels", `rule main = ((l:w "-" r:w) @error("pair") / w @diagnostic(name="w")) @error("value")`, "1-2", `(l:"1"@w "-" r:"2"@w)@main`, "1", `("1"@w)@main`, "x", ""),
+		c("an alternative without a value", "rule main = p \"z\"?\nrule p = l:w \"-\" / &\"z\"", "1-", `((l:"1"@w "-")@p nil)@main`, "z", `((nil)@p "z")@main`),
+		c("a sequence without a value", "rule main = p \"y\"?\nrule p = l:w \"-\" / -\"z\" &\"y\"", "1-", `((l:"1"@w "-")@p nil)@main`, "zy", `((nil)@p "y")@main`),
+		c("an optional sequence", `rule main = (l:w "-" r:w)?`, "1-2", `(l:"1"@w "-" r:"2"@w)@main`, "", `(nil)@main`),
+		c("an optional choice", `rule main = (l:w "-" r:w / w)?`, "1-2", `(l:"1"@w "-" r:"2"@w)@main`, "1", `("1"@w)@main`, "", `(nil)@main`),
+		c("an optional alternative", `rule main = l:w "-" / ("z" x:w)?`, "1-", `(l:"1"@w "-")@main`, "z1", `("z" x:"1"@w)@main`, "", `(nil)@main`),
+		c("a hidden sequence", "rule main = _m / x:w\nrule _m = \"a\" \"b\"", "ab", `("a" "b")@main`, "1", `(x:"1"@w)@main`),
+		c("a hidden choice", "rule main = _s / x:w \"-\"\nrule _s = \"a\" \"b\" / \"c\"", "ab", `(("a" "b"))@main`, "c", `("c")@main`, "1-", `(x:"1"@w "-")@main`),
+		c("cuts", `rule main = l:w "-" #cut r:w / w`, "1-2", `(l:"1"@w "-" r:"2"@w)@main`, "1", `("1"@w)@main`, "1-", ""),
+		c("a capture in a lookahead", `rule main = &(k:w) "1" "-" / w`, "1-", `("1" "-" &k:"1"@w)@main`, "2", `("2"@w)@main`),
+		c("left recursion", `rule main = l:main "-" r:t / t`, "1", `((d:"1")@t)@main`, "1-2", `(l:((d:"1")@t)@main "-" r:(d:"2")@t)@main`, "1-2-3", `(l:(l:((d:"1")@t)@main "-" r:(d:"2")@t)@main "-" r:(d:"3")@t)@main`),
+		c("indirect left recursion", "rule main = e $$\nrule e = s / w\nrule s = l:e \"-\" r:w / \"z\"", "1-2", `((l:"1"@w "-" r:"2"@w)@s)@main`, "z-1", `((l:("z")@s "-" r:"1"@w)@s)@main`),
+		c("a result used twice", "rule main = p \"x\" / p \"y\"\nrule p = l:w \"-\" r:w / w", "1-2y", `((l:"1"@w "-" r:"2"@w)@p "y")@main`, "1y", `(("1"@w)@p "y")@main`, "1x", `(("1"@w)@p "x")@main`),
+		c("iterations", "rule main = p* $$\nrule p = l:w \"-\" r:w / w", "1-23", `([(l:"1"@w "-" r:"2"@w)@p ("3"@w)@p])@main`, "", `([])@main`),
+		c("a declared type", "rule main node[_] = l:w \"-\" r:w / w", "1-2", `(l:"1"@w "-" r:"2"@w)@main`, "1", `("1"@w)@main`),
+		c("a named node type", "type N = node[_]\nrule main N = l:w \"-\" r:w / w", "1-2", `N(l:"1"@w "-" r:"2"@w)`, "1", `N("1"@w)`),
+		c("read by predicates", "rule main = x:p {len($x) == 3} $$ / x:p {len($x) == 1 && text($x[0]) == \"1\"} \"!\"\nrule p = l:w \"-\" r:w / w",
+			"1-2", `(x:(l:"1"@w "-" r:"2"@w)@p)@main`, "1!", `(x:("1"@w)@p "!")@main`, "1", ""),
+		c("captures read by an action", "rule main = x:p => list($x.$l, $x.$r, $x[0])\nrule p = l:w \"-\" r:w / w", "1-2", `["1"@w "2"@w "1"@w]`, "1", `[nil nil "1"@w]`),
+	}
+}
+
+// captureTupleRecovery are the cases whose results have recovered errors or inserted tokens, which
+// CaptureTupleCases does not write down.
+var captureTupleRecovery = []Case{
+	{Name: "capture tuple: a recovered sequence", Src: `rule main = (l:w "-" r:w) #recover(skip=[^;]+)` + captureTupleRules, Inputs: []string{"1-2", "1+2", ""}},
+	{Name: "capture tuple: a recovered alternative", Src: `rule main = (l:w "-" r:w) #recover(skip="!") / w` + captureTupleRules, Inputs: []string{"1-2", "!", "1"}},
+	{Name: "capture tuple: a recovered choice", Src: `rule main = (l:w "-" r:w / w) #recover(skip="!") @error("value")` + captureTupleRules, Inputs: []string{"1-2", "1", "!"}},
+	{Name: "capture tuple: recovery in left recursion", Src: `rule main = (l:main "-" r:w) #recover(skip="!") / w` + captureTupleRules, Inputs: []string{"1-2", "!", "1", "1-2-3"}},
+	{Name: "capture tuple: an inserted token", Src: `rule main = l:w "-" #missing r:w ";" / w` + captureTupleRules, Inputs: []string{"1-2;", "12;", "1"}},
+}
+
+// CaptureTupleRecoveryCases returns the cases with recovered errors: the error of a recovered sequence
+// is wrapped, as any value that is not a tuple of the body.
+func CaptureTupleRecoveryCases() []Case { return append([]Case(nil), captureTupleRecovery...) }
+
+// CaptureTupleGenCases returns the grammars and inputs of CaptureTupleCases and
+// CaptureTupleRecoveryCases, for the tests that compare the backends and the generated parsers.
+func CaptureTupleGenCases() []Case {
+	cases := CaptureTupleRecoveryCases()
+	for _, c := range CaptureTupleCases() {
+		cases = append(cases, c.Case)
+	}
+	return cases
+}
+
+// CaptureTupleStreamCases are #stream grammars whose elements are the values of such rules.
+func CaptureTupleStreamCases() []Case {
+	return []Case{{Name: "capture tuple: stream", Src: `rule main = p* #stream $$
+rule p = l:w "-" r:w ";" / w` + captureTupleRules, Inputs: []string{"", "1-2;3", "12-3;", "1-2;4-5;6", "1-"}}}
+}
