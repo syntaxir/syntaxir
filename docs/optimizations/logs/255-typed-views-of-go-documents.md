@@ -86,7 +86,8 @@ The generated code of these parsers is the same but for the protocol constant, s
 left-recursive grammar come from the shared library, whose typed calls no longer serve a Document. One cell has no
 result: two counts of that parse differ by 0.92%, over the 0.5% that the tool accepts.
 
-Times of `ParseValue` from scratch, as the ratio of the medians with its confidence interval:
+Times of `ParseValue` from scratch, as medians, and the median of the ratios of paired processes with its 95%
+bootstrap interval:
 
 | Workload | Before | After | After ÷ before | Control ÷ after |
 |:--|--:|--:|--:|--:|

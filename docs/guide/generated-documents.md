@@ -66,15 +66,20 @@ for _, stmt := range prog.Body().All() { // StmtView, the view of a union
 		fmt.Println(let.Name().Value(), let.Start()) // each value read as it is called
 	}
 }
-plain := p.MaterializeValue(prog) // a *types.Program, the plain typed value
+plain := p.MaterializeValue(prog) // a *types.Program: all of it, at the cost of its size
 ```
 
 A struct `T` has the view `TView` with a method per field; a list is a `ListView[V]` (`Len`, `At`, `All`), a union a
 view with a method per member that returns the member's view and whether the value is that member, and a value of Go
 type `any` the `Node` itself. A view reads the values and the positions of the result it came from, whatever edits
 and parses come after it, and reading it allocates nothing. `MaterializeValue`, and `Materialize` on the view of a
-struct, a named node or a union, return the plain typed values, a new copy on each call that you can modify freely;
-use them where code needs the plain types. The full rules are in [Typed Views](../../spec/runtime/generated-parsers.md#typed-views).
+struct, a named node or a union, return the plain typed values, a new copy on each call that you can modify freely.
+
+Making plain values costs time and memory in proportion to the whole value that you ask for, wherever the edit was and
+however small. After an edit, read through the view, and call `Materialize` on the part that needs the plain types,
+such as one function that you pass to other code; keep `MaterializeValue` for when you need all of the result.
+
+The full rules are in [Typed Views](../../spec/runtime/generated-parsers.md#typed-views).
 
 ## Diagnostics, Limits and Combinations
 
