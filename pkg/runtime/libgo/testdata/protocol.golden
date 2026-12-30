@@ -108,15 +108,12 @@ func TParseResolved[T any](*TRule, string, parseOptions, any, func(any) T) (T, e
 func TParseSource[T any](*TRule, ReaderSource, []syntaxir.dev/sxir/pkg/runtime.ParseOption, any, func(any) T) (T, error)
 func TParse[T any](*TRule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption, any, func(any) T) (T, error)
 func TPtr[T any](*T) any
-func TPub(*TPubHooks, any) any
 func TPubError(any) *TErrorValue
 func TPubIn(*TPubHooks, any, any) any
 func TPubMatch(any, any) *TNode[string]
 func TPubMatchV(*TPubHooks, any, any) *TValue[string]
 func TPubMissing(any) *TMissingValue
-func TPubNode(*TPubHooks, any) *TNode[any]
 func TPubNodeIn(*TPubHooks, any, any) *TNode[any]
-func TPubNodeV(*TPubHooks, any) *TValue[any]
 func TPubNodeVIn(*TPubHooks, any, any) *TValue[any]
 func TRegisterNodeType(string, func(any, TVal) any) uint16
 func TSetNodeType(any, uint16) any
@@ -591,7 +588,8 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Type() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Value() any
 method (StackRange) Len() int
-method (TNest) Fill(func(TNest))
+method (TNest) Enter() (TNest, bool)
+method (TNest) Later(func(TNest))
 method (recEntry) None() bool
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithBox(any) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithElems([]*N) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]

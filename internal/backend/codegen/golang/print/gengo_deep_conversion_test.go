@@ -43,6 +43,11 @@ type Pair = { L _; N node[_] }
 type Link = { Next *Link }
 type Wrap = node[(_, node[string])]
 type Box = { V _ }
+type Open = node[_]
+type Opened = { A Open; V _ }
+type W = node[(*W, _)]
+type Row = { V W }
+type Rows = { Items node[[]Row] }
 type Many = { Items []Many }
 type Maybe = { Next *(Maybe, int) }
 @start(default)
@@ -89,6 +94,23 @@ rule none Maybe = "." => Maybe{Next: nil}
 @start
 rule moved Pair = p:again $$ => Pair{L: $p.L, N: $p.N}
 rule again Pair = v:any => Pair{L: $v, N: $v}
+@start
+rule open Opened = v:opens $$ => Opened{A: $v, V: $v}
+rule opens Open = opened / closed
+rule opened Open = opens "+"
+rule closed Open = "."
+@start
+rule many Rows = xs:row* $$ => Rows{Items: $xs}
+rule row Row = v:chain ";" => Row{V: $v}
+rule chain W = chain? tail
+rule tail = "(" plain ")" / "+"
+rule plain = plain "-" / chain
+@start
+rule back Box = b:held $$ => Box{V: $b.V}
+rule held Box = v:chain => Box{V: $v}
+@start
+rule reopen Box = b:keep $$ => Box{V: $b.V}
+rule keep Box = v:opens => Box{V: $v}
 `
 
 // deepDirectGrammar is deepConversionGrammar for a parser that builds the values in its actions, which a call of text
@@ -186,7 +208,7 @@ func TestMutantDeepConversionRecurses(t *testing.T) {
 		"document": {"TestDeep$/^sum$", "TestDeepMaterialize$"},
 		"stream":   {"TestDeep$/^elements$", "TestDeepIterator$"},
 	}
-	for _, rule := range []string{"sum", "named", "untyped", "operators", "left", "right", "memo", "mixed", "list", "optional", "moved"} {
+	for _, rule := range []string{"sum", "named", "untyped", "operators", "left", "right", "memo", "mixed", "list", "optional", "moved", "open", "many", "back", "reopen"} {
 		run["values"] = append(run["values"], "TestDeep$/^"+rule+"$")
 	}
 	overflows(t, dir, run)
@@ -207,8 +229,9 @@ func overflows(t *testing.T, dir string, run map[string][]string) {
 }
 
 // deepDirectModule writes parsers that build the typed values directly into a module with a copy of the library in
-// which twalkDepth is a variable with the given value.
-func deepDirectModule(t *testing.T, depth string) string {
+// which twalkDepth is a variable with the given value. Each of patch
+// replaces its first text in the library with the second.
+func deepDirectModule(t *testing.T, depth string, patch ...[2]string) string {
 	t.Helper()
 	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
@@ -221,6 +244,12 @@ func deepDirectModule(t *testing.T, depth string) string {
 		}
 		if n := strings.Count(src, decl); n != 1 {
 			t.Fatalf("%d declarations of the depth on the stack, want 1", n)
+		}
+		for _, change := range patch {
+			if n := strings.Count(src, change[0]); n != 1 {
+				t.Fatalf("%d times %q, want 1", n, change[0])
+			}
+			src = strings.Replace(src, change[0], change[1], 1)
 		}
 		return strings.Replace(src, decl, "var twalkDepth = "+depth+"\n", 1)
 	}, map[string]string{"zz_deep.go": "package libgo\n\n// DeepWalk sets the depth on the stack and returns the one before.\nfunc DeepWalk(d int) int {\n\tbefore := twalkDepth\n\ttwalkDepth = d\n\treturn before\n}\n"})
@@ -276,8 +305,17 @@ func TestGeneratedDeepDirect(t *testing.T) {
 // whole value. The other shapes nest through structs only, which the actions build one by one.
 func TestMutantDeepDirectRecurses(t *testing.T) {
 	t.Parallel()
-	tests := []string{"TestDeep$/^named$", "TestDeep$/^untyped$", "TestDeep$/^mixed$", "TestDeep$/^moved$"}
+	tests := []string{"TestDeep$/^named$", "TestDeep$/^untyped$", "TestDeep$/^mixed$", "TestDeep$/^moved$", "TestDeep$/^open$", "TestDeep$/^many$", "TestDeep$/^back$", "TestDeep$/^reopen$"}
 	overflows(t, deepDirectModule(t, "1 << 30"), map[string][]string{"values": tests, "spanless": tests})
+}
+
+// TestMutantDeepDirectKeepsDepth checks that the tests see a conversion that starts at the depth at which the one before
+// it in the parse ended its list.
+func TestMutantDeepDirectKeepsDepth(t *testing.T) {
+	t.Parallel()
+	dir := deepDirectModule(t, "256", [2]string{"\tw.running = false\n\tw.depth = before\n", "\tw.running = false\n\t_ = before\n"})
+	tests := []string{"TestDeep$/^many$"}
+	overflows(t, dir, map[string][]string{"values": tests, "spanless": tests})
 }
 
 // TestConverterWithoutNesting checks that a parser whose types do not nest carries nothing of the bound: its
@@ -428,6 +466,28 @@ var shapes = []struct { rule string; text func(n int) string; levels func(v any)
   return n
  }},
  {"moved", func(n int) string { return same.Repeat("1", "+", n) }, pairLevels},
+ {"open", func(n int) string { return same.Repeat(".", "+", n) }, func(v any) int {
+  o := v.(*Opened)
+  if a, b := levelsIn(o.A), levelsIn(o.V); a != b { return -1 }
+  return levelsIn(o.A)
+ }},
+ {"many", func(n int) string {
+  // Each value has 250 more nodes of the type W inside each other than the one before it, then 301 nodes without a type,
+  // then 300 more of the type W: a conversion that starts at the depth that the one before it left, and not at 0, nests
+  // these 250 on the stack as well.
+  var b strings.Builder
+  for w := 0; n >= w+602; w += 250 {
+   b.WriteString("(" + strings.Repeat("+", 300) + strings.Repeat("-", 300) + ")" + strings.Repeat("+", w) + ";")
+   n -= w + 602
+  }
+  if n > 0 { b.WriteString(strings.Repeat("+", n) + ";") }
+  return b.String()
+ }, func(v any) (n int) {
+  for _, r := range v.(*Rows).Items.Value { n += levelsIn(r.V) }
+  return n
+ }},
+ {"back", chain, func(v any) int { return levelsIn(v.(*Box).V) }},
+ {"reopen", func(n int) string { return same.Repeat(".", "+", n) }, func(v any) int { return levelsIn(v.(*Box).V) }},
  {"left", func(n int) string { return strings.Repeat("x", n) }, linkLevels},
  {"right", func(n int) string { return strings.Repeat("x", n) }, linkLevels},
  {"memo", func(n int) string {
@@ -435,6 +495,34 @@ var shapes = []struct { rule string; text func(n int) string; levels func(v any)
   // with the characters of one block.
   return strings.Repeat(strings.Repeat("x", 999)+"|", n/1000) + strings.Repeat("x", n%1000)
  }, func(v any) int { return linkLevels(v) + 1 }},
+}
+// chain returns a text of n levels: 201 nodes of the type W inside each other, 301 or more nodes without a type inside
+// the last of them, and so on inside these, at most 50 times, as the parentheses nest the calls of the parse.
+func chain(n int) string {
+ blocks := min((n-1)/502, 50)
+ if blocks == 0 { return strings.Repeat("+", n) }
+ block := strings.Repeat("-", (n-1)/blocks-202) + ")" + strings.Repeat("+", 200)
+ return strings.Repeat("(", blocks) + "+" + strings.Repeat(block, blocks) + strings.Repeat("+", (n-1)%blocks)
+}
+func levelsIn(v any) (n int) {
+ for ; ; n++ {
+  switch x := v.(type) {
+  case *W:
+   if x == nil { return n }
+   v = x.Value.E1
+   if _, ok := v.(*TNode[string]); ok { v = x.Value.E0 }
+  case *Open:
+   if x.Value == "." { return n }
+   v = x.Value.([]any)[0]
+  case *TNode[any]:
+   kids := x.Value.([]any)
+   v = kids[len(kids)-2]
+  case *TNode[string]:
+   return n
+  default:
+   return -1
+  }
+ }
 }
 func exprLevels(v any) (n int) {
  for {
@@ -496,7 +584,7 @@ func TestDeepEntries(t *testing.T) {
 func TestEqualsRecursion(t *testing.T) {
  for _, s := range shapes {
   for _, n := range []int{0, 1, 2, 127, 128, 254, 255, 256, 257, 258, 511, 512, 513, 3000} {
-   if s.rule == "memo" && n == 0 { continue }
+   if (s.rule == "memo" || s.rule == "back") && n == 0 { continue }
    var want any
    var wantErr error
    recursive(func() { want, wantErr = ParseRuleValue(s.rule, s.text(n)) })

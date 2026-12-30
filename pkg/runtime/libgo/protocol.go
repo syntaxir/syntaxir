@@ -35,6 +35,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // converters of a parser whose nodes of a named type nest share with the library through TPubHooks.Walk, and TNest,
 // TBackIn and TPubHooks.BackNested, through which such a parser converts these nodes back. Generated code of version
 // 123 uses them, so it does not build against the library of an earlier version.
+// TPub, TPubNode and TPubNodeV, the conversions without the storage of a parser, go: no parser calls them.
 // Version 122 adds the
 // reads of the typed views that a parser generated with -types and -document declares (record 082):
 // ViewIs, ViewIsString, ViewScalar, ViewOptScalar, ViewKid, ViewText and ViewSlot, through which a

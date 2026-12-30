@@ -60,7 +60,7 @@ func TView[T any](n *TNode[T]) *TValue[T] { return (*TValue[T])(unsafe.Pointer(n
 
 // TErrorValue is the data of the input that error recovery (#recover) skipped: its range and the
 // message. The types package of a parser declares the type of the same fields that users see
-// (Error), so TPub hands out a TErrorValue as that type.
+// (Error), so TPubIn hands out a TErrorValue as that type.
 //
 // TErrorValue is for generated parsers; not a stable API.
 type TErrorValue struct {
@@ -73,7 +73,7 @@ func (e *TErrorValue) TSetSpan(start, end int) { e.Span = tspan(start, end) }
 
 // TMissingValue is the data of a literal that #missing inserted: its empty range, the text it inserts
 // (expected) and the message of the syntax error of the insertion. The types package of a parser of a
-// grammar with #missing declares the type of the same fields that users see (Missing), so TPub hands
+// grammar with #missing declares the type of the same fields that users see (Missing), so TPubIn hands
 // out a TMissingValue as that type.
 //
 // TMissingValue is for generated parsers; not a stable API.
@@ -273,16 +273,10 @@ func (p *TParser) NewTError(start, end int, message string, own bool) *TError {
 	return NewTError(p.position(start), p.position(end), message, own)
 }
 
-// TPub returns the public form of a value: *TNode[string] and the types package's *Error and *Missing for TMatch,
-// TError and TMissing, a
-// *TNode[any] for a tuple or list node and a []any for a tuple or list value, with the public
-// forms of their elements.
-//
-// TPub is for generated parsers; not a stable API.
-func TPub(h *TPubHooks, v any) any { return TPubIn(h, nil, v) }
-
-// TPubIn is TPub with the generated code's chunks a (a *tslabs, or nil), which the public forms of
-// values of named node types (tnodeType.pub) are made from and remembered in.
+// TPubIn returns the public form of a value: *TNode[string] and the types package's *Error and *Missing for TMatch,
+// TError and TMissing, a *TNode[any] for a tuple or list node and a []any for a tuple or list value, with the public
+// forms of their elements. The public forms of values of named node types (tnodeType.pub) are made from the
+// storage a of the parser (a *tslabs) and remembered in it.
 //
 // TPubIn is for generated parsers; not a stable API.
 func TPubIn(h *TPubHooks, a any, v any) any { return tpubIn(h, a, v, h.depth(a)) }
@@ -400,7 +394,7 @@ func tpubDeep(h *TPubHooks, a any, kids, elems []any) {
 		h = h.deepen()
 		w = h.deep
 	}
-	w.fill(func() {
+	w.Later(func() {
 		for i, k := range kids {
 			elems[i] = tpubIn(h, a, k, 1)
 		}
@@ -444,34 +438,28 @@ func (w *TWalk) Enter() bool {
 // Leave is for generated parsers; not a stable API.
 func (w *TWalk) Leave() { w.depth-- }
 
-// Later leaves the rest of the conversion of a node to fill.
+// Later leaves the rest of the conversion of a value to fill: to the value that goes through the list, if one does,
+// and otherwise this one calls fill and goes through the list. Each fill starts at the depth 1, and the depth of the
+// value that goes through the list is as before when it returns.
 //
 // Later is for generated parsers; not a stable API.
 func (w *TWalk) Later(fill func()) {
-	before := w.depth
-	w.fill(func() {
-		w.depth = 1
-		fill()
-	})
-	w.depth = before
-}
-
-// fill leaves f to the value that goes through the list, or calls it and goes through the list.
-func (w *TWalk) fill(f func()) {
+	w.later = append(w.later, fill)
 	if w.running {
-		w.later = append(w.later, f)
 		return
 	}
+	before := w.depth
 	w.running = true
-	f()
 	for len(w.later) > 0 {
 		last := len(w.later) - 1
-		f = w.later[last]
+		fill = w.later[last]
 		w.later[last] = nil
 		w.later = w.later[:last]
-		f()
+		w.depth = 1
+		fill()
 	}
 	w.running = false
+	w.depth = before
 }
 
 // deepen returns the hooks for the values deeper than twalkDepth in a conversion.
@@ -481,13 +469,8 @@ func (h *TPubHooks) deepen() *TPubHooks {
 	return &deep
 }
 
-// TPubNode returns the public form of a node of a statically unknown value: a TNode[any], also for
-// a node of a named node type, as the node it was converted from.
-//
-// TPubNode is for generated parsers; not a stable API.
-func TPubNode(h *TPubHooks, v any) *TNode[any] { return TPubNodeIn(h, nil, v) }
-
-// TPubNodeIn is TPubNode with the chunks a (see TPubIn).
+// TPubNodeIn returns the public form of a node of a statically unknown value, with the storage a (TPubIn): a TNode[any],
+// also for a node of a named node type, as the node it was converted from.
 //
 // TPubNodeIn is for generated parsers; not a stable API.
 func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
@@ -504,12 +487,7 @@ func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 	return nil
 }
 
-// TPubNodeV is TPubNode for a parser without ranges: the node has none.
-//
-// TPubNodeV is for generated parsers; not a stable API.
-func TPubNodeV(h *TPubHooks, v any) *TValue[any] { return TPubNodeVIn(h, nil, v) }
-
-// TPubNodeVIn is TPubNodeV with the chunks a (see TPubIn).
+// TPubNodeVIn is TPubNodeIn for a parser without ranges: the node has none.
 //
 // TPubNodeVIn is for generated parsers; not a stable API.
 func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
@@ -1040,7 +1018,7 @@ func TPtr[T any](p *T) any {
 
 // TBack returns the value of a field of an open type (a string node, a tuple or list node, an
 // error or missing value, a union, node or any) as a value of the typed library: the inverse of
-// TPub, except that a tuple or list node becomes a tuple node and a []any a tuple value.
+// TPubIn, except that a tuple or list node becomes a tuple node and a []any a tuple value.
 //
 // TBack is for generated parsers; not a stable API.
 func TBack(h *TPubHooks, v any) any { return tbackIn(h, v, 0) }
@@ -1059,20 +1037,27 @@ type TNest struct {
 // TBackIn is for generated parsers; not a stable API.
 func TBackIn(v any, n TNest) any { return tbackIn(n.Hooks, v, n.depth) }
 
-// Fill calls fill, which converts what the value at n contains, with the place of those values: at once, or, where
-// the value is nested too deep for the stack, as TWalk describes.
+// Enter returns the place of what the value at n contains, or n and false where the value is nested too deep for the
+// stack: the caller then leaves what it contains to Later.
 //
-// Fill is for generated parsers; not a stable API.
-func (n TNest) Fill(fill func(TNest)) {
-	if n.depth < twalkDepth {
-		fill(TNest{n.Hooks, n.depth + 1})
-		return
+// Enter is for generated parsers; not a stable API.
+func (n TNest) Enter() (TNest, bool) {
+	if n.depth >= twalkDepth {
+		return n, false
 	}
+	n.depth++
+	return n, true
+}
+
+// Later leaves what the value at n contains to fill, which gets its place (TWalk.Later).
+//
+// Later is for generated parsers; not a stable API.
+func (n TNest) Later(fill func(TNest)) {
 	h := n.Hooks
 	if h.deep == nil {
 		h = h.deepen()
 	}
-	h.deep.fill(func() { fill(TNest{h, 1}) })
+	h.deep.Later(func() { fill(TNest{h, 1}) })
 }
 
 // tbackIn is TBack for a value with depth values around it on the stack.
@@ -1173,7 +1158,7 @@ func tbackAll(h *TPubHooks, vs []any, depth int) []any {
 // tbackDeep stores the values of the typed library for vs, the elements of a value nested too deep for the stack, in
 // out.
 func tbackDeep(h *TPubHooks, vs, out []any) {
-	TNest{h, twalkDepth}.Fill(func(n TNest) {
+	TNest{Hooks: h}.Later(func(n TNest) {
 		for i, v := range vs {
 			out[i] = tbackIn(n.Hooks, v, n.depth)
 		}
