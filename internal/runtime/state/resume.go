@@ -47,6 +47,11 @@ type RunSite struct {
 	Projected bool
 	Frame     int
 	Field     int
+	// Stream marks the #stream repetition of the rule of ID Rule, recursive if RuleRec, whose top
+	// call as the start rule records and resumes from the checkpoint (stream_checkpoint.go).
+	Stream  bool
+	Rule    int
+	RuleRec bool
 }
 
 type RunKey struct{ Site, start int }
@@ -213,11 +218,27 @@ func (p *Parser) readSeedIn(r *RunState) bool {
 // from the previous parse when it can (the compositions of run_exec.go). An iteration is no event
 // (spec/runtime/parsing.md#compute-units): what an evaluated element matches and builds counts, and
 // the elements that the run reuses count nothing.
+//
+// In the top call of a start rule with a #stream repetition, the strict pass records the checkpoint
+// at the end of each element, a reused one too, and the recovery pass resumes after the elements
+// before the last commit point. Its run begins at the commit point: the record holds the elements of
+// the recovery pass alone, and a later recovery pass that resumes there takes it over.
 func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	start := p.Pos
-	var r RunState
-	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable, rs.Seeded)
 	base := len(p.KidStack)
+	record := rs.Stream && p.CheckpointsIn(rs.Rule, rs.RuleRec)
+	var r RunState
+	early := p.tune.PassMut == PassRunFromStart
+	if early {
+		p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable, rs.Seeded)
+	}
+	before, ended := 0, false // the elements before the commit point, and whether the repetition ended there
+	if rs.Stream && p.ResumesIn(rs.Rule, rs.RuleRec) {
+		before, ended = p.ResumeStream(rs.Max)
+	}
+	if !early {
+		p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable, rs.Seeded)
+	}
 	if rs.Build {
 		p.KidStack = slices.Grow(p.KidStack, len(r.Old))
 	}
@@ -225,10 +246,14 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	if rs.Projected {
 		shared = p.NewFrame(rs.Frame)
 	}
-	for p.RunMore(&r) {
+	for !ended && (rs.Max < 0 || before+r.Count < rs.Max) && p.RunMore(&r) {
+		at := p.Pos
 		if v, ok := p.RunNext(&r); ok {
 			if rs.Build {
 				p.KidStack = append(p.KidStack, v)
+			}
+			if record && p.tune.PassMut != PassReusedNoCheckpoint {
+				p.Checkpoint(r.Count, p.Pos == at, v, rs.Build)
 			}
 			continue
 		}
@@ -272,11 +297,14 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 		if rs.Build {
 			p.KidStack = append(p.KidStack, v)
 		}
+		if record {
+			p.Checkpoint(r.Count, p.Pos == m0.Pos, v, rs.Build)
+		}
 		if p.Pos == m0.Pos {
 			break
 		}
 	}
-	if r.Count < rs.Min {
+	if before+r.Count < rs.Min {
 		p.TruncateKids(base)
 		return nil, false
 	}
