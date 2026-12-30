@@ -8,6 +8,7 @@ import (
 	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	gopass "syntaxir.dev/sxir/internal/backend/codegen/golang/pass"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
+	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/codepass"
 	"syntaxir.dev/sxir/internal/middleend/corepass"
@@ -73,7 +74,7 @@ var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.Core
 			return nil, err
 		}
 		// Only the functions of an Operators Rule of its own call a line that returns its value.
-		return d.Cores(mods, x.Value(typedlower.TypedLowering) != 0 && d.StaticOperators), nil
+		return d.Cores(mods, x.Value(typedlower.TypedLowering) != 0 && d.StaticOperators, cancel.New(x.Context())), nil
 	},
 })
 

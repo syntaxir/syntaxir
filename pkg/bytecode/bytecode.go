@@ -156,6 +156,25 @@ type RuleInfo struct {
 	// are inserted, its results depend on the insertions made before it, so they are not memoized
 	// and its memo keys carry the insertion state.
 	Missing bool
+	// Recovers reports that the rule or a rule it calls, through the calls of skips too, has a
+	// #recover whose expression can fail (a fallible #recover), lookaheads included: a parse from the
+	// rule may recover, so its strict pass, in which every #recover is inert, can differ from its
+	// recovery pass, and a parse from it as a start rule has recovery enabled. It is the fact of the
+	// parses that the module is for: an insertion module marks the rules by the analysis with
+	// insertion, which may prove less, as insertion can close left-recursion cycles of its own.
+	Recovers bool
+	// Adoptable reports that a recovery pass of a batch parse or a stream may take the strict pass's
+	// result of the rule in place of an evaluation: the rule is pass-independent and memoized, and
+	// its evaluation makes no call of a memoized rule and, in a module without insertion, holds no
+	// repetition, so that it leaves nothing behind but its own entry. In a grammar with left
+	// recursion the same holds in the strict program too. Like Recovers, it is the fact of the
+	// parses that the module is for.
+	Adoptable bool
+	// AnswersDeferred reports that the recovery pass of a batch parse may take the strict pass's
+	// result for a call of the rule that it evaluates without storing the result too: the rule is
+	// Adoptable, and it is a value-free twin or the grammar has no left-recursion cycle in the parses
+	// that the module is for.
+	AnswersDeferred bool
 	// Plain reports that the calls of the rule take the plain route: they leave out the call
 	// protocol and run the body unmemoized, as the call protocol runs a rule that is never memoized
 	// outside Documents and has no captures. Only such a rule may be plain: not a leader, not
@@ -183,6 +202,14 @@ type RuleInfo struct {
 	// The rule's memo entries are keyed by their values at the call.
 	Vars []int
 }
+
+// PassIndependent reports whether the rule is pass-independent in a parse that inserts missing
+// tokens or not, as inserts says: no fallible #recover is reachable from it through calls, the calls
+// of skips included (it is not marked Recovers), and, when the parse inserts, no #missing either (it
+// is not marked Missing). A call of such a rule has the same outcome in the strict pass and in the
+// recovery pass of the parse, so the recovery pass may answer it from an entry of the strict pass's
+// memo. Read it in the module of the recovery pass: the insertion module when the parse inserts.
+func (r *RuleInfo) PassIndependent(inserts bool) bool { return !r.Recovers && !(inserts && r.Missing) }
 
 // OperatorsRuleInfo is an entry of the Operators Rule table.
 type OperatorsRuleInfo struct {
@@ -261,4 +288,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 54
+const ISAVersion = 64

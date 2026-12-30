@@ -21,7 +21,7 @@ const MissingSeedOp = ref.MissingSeedOp
 
 // MissingOps are the operations of the missing-token mode, with those its cases need to make the tokens
 // and the entries of calls and the errors they recovered.
-var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay",
+var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.commit", "missing.replay",
 	"missing.activation", "missing.setActivation",
 	MissingInsertOp, MissingSeedOp, "rec.mark", "rec.push", "rec.truncate", "rec.since", "memo.store"}
 
@@ -194,6 +194,29 @@ func MissingCases() []Case {
 		b.Assert(code.Eq(mark, code.Int(2)), "a replay inserts the tokens that are missing")
 	})
 
+	add("missing_commit", true, func(b *code.Builder) {
+		newest := code.C("missing.newest")
+		b.Assert(insert(b, 1, 1, 61), "a token before the commit")
+		b.Assert(insert(b, 2, 3, 62), "and one at it")
+		b.Let("n2", newest)
+		b.Do("missing.commit", code.Int(3))
+		b.Assert(code.Eq(mark, code.Int(2)), "a commit keeps the marks, which count the token it dropped")
+		b.Assert(code.Eq(newest, code.L("n2")), "and the token at the commit remains the newest")
+		b.Assert(code.Not(insert(b, 2, 3, 63)), "it stays installed")
+		b.Assert(insert(b, 1, 3, 64), "a token after the commit")
+		b.Assert(code.Eq(mark, code.Int(3)), "counts after the one dropped")
+		b.Do("missing.reset", code.Int(1))
+		b.Assert(code.Eq(mark, code.Int(1)), "a reset to a mark before the commit removes the tokens after it")
+		b.Assert(code.Eq(newest, code.Int(0)), "and brings back none that the commit dropped")
+		b.Assert(insert(b, 2, 3, 65), "a removed token may be inserted again")
+		b.Assert(code.Eq(mark, code.Int(2)), "after the dropped one")
+	})
+
+	add("missing_commit_off", false, func(b *code.Builder) {
+		b.Do("missing.commit", code.Int(3))
+		b.Assert(code.Eq(mark, code.Int(0)), "a commit of an ordinary parse does nothing")
+	})
+
 	add("missing_replay_no_tokens", true, func(b *code.Builder) {
 		// An entry whose call inserted no token, with errors that another recovery made, and one with
 		// neither.
@@ -226,7 +249,7 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 	}
 	var entries []entry
 	f := m.AddFunc(name, nil, nil, missingFeatures, func(b *code.Builder) {
-		pos := int64(0)
+		pos, floor := int64(0), int64(0)
 		marks := func() int64 { return mirror.Call(m.Op("missing.mark"), nil)[0].(int64) }
 		for calls, tries := 0, 0; calls < n && tries < 50*n; tries++ {
 			var o *code.Op
@@ -234,7 +257,7 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 			var exprs []code.Expr
 			intArg := func(v int64) { args = append(args, v); exprs = append(exprs, code.Int(v)) }
 			v := fmt.Sprintf("x%d", calls)
-			switch rng.IntN(11) {
+			switch rng.IntN(12) {
 			case 0:
 				o = m.Op("missing.active")
 			case 1:
@@ -253,7 +276,7 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 				o = m.Op(MissingInsertOp)
 				intArg(rng.Int64N(3))
 				intArg(rng.Int64N(2))
-				intArg(rng.Int64N(3))
+				intArg(floor + rng.Int64N(3))
 				e := rng.Int64N(50)
 				args, exprs = append(args, &ref.Err{ID: e}), append(exprs, code.C(ErrOp, code.Int(e)))
 			case 6:
@@ -295,6 +318,13 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 					o = m.Op("missing.setActivation")
 					intArg(rng.Int64N(3))
 				}
+			case 11:
+				// A commit, after which the tokens go at or after it.
+				o = m.Op("missing.commit")
+				if rng.IntN(2) == 0 {
+					floor++
+				}
+				intArg(floor)
 			}
 			if !mirror.Allows(o, args) {
 				continue

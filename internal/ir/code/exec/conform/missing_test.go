@@ -36,6 +36,10 @@ func missingMutants() map[string]mutant {
 		"reset removes one token more": {op: "missing.reset", edit: func(m *ref.Model, a []any) []any {
 			return missingCall(m, "missing.reset", max(a[0].(int64)-1, 0))
 		}},
+		"commit keeps the tokens": {op: "missing.commit", edit: func(m *ref.Model, a []any) []any { return nil }},
+		"commit drops the tokens at its position": {op: "missing.commit", edit: func(m *ref.Model, a []any) []any {
+			return missingCall(m, "missing.commit", a[0].(int64)+1)
+		}},
 		"insert answers that a repeated token is new": {op: MissingInsertOp, edit: func(m *ref.Model, a []any) []any {
 			missingCall(m, MissingInsertOp, a...)
 			return []any{true}

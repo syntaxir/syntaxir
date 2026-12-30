@@ -1,6 +1,7 @@
 package pipe
 
 import (
+	"context"
 	"fmt"
 	"slices"
 
@@ -186,6 +187,9 @@ type splitState struct {
 	// asked holds the sites that Allow was asked about, per pattern, only in an observed run.
 	asked map[askedSite]bool
 }
+
+// Context returns the context of the run, for cancellation polling.
+func (c SplitCtx) Context() context.Context { return c.s.rs.ctx }
 
 // Value returns the setting of a parameter that the split declares (Split.Params). A split has no
 // instance parameters of the pipeline text: it reads the setting.

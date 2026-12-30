@@ -42,7 +42,7 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 	}
 	for _, cr := range m.Rules {
 		sr := b.static[cr.ID]
-		b.cur = sr
+		b.cur, b.path = sr, ir.StreamPath(cr.Body)
 		if o, ok := cr.Body.(*ir.OperatorsRule); ok {
 			err = b.operatorsRule(sr, cr, o)
 		} else {
@@ -172,7 +172,12 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 			flat[i] = sh.Elems
 			valued[i] = !flat[i] && sh.K == 1
 		}
-		return b.seq(ms, flat, valued, n.Attrs().Shape.K, want, own)
+		path := ir.PathItem(n, b.path)
+		var slots [][]int
+		for _, it := range n.Items[:max(path, 0)] {
+			slots = append(slots, it.Attrs().Eff.Slots)
+		}
+		return b.seq(ms, flat, valued, n.Attrs().Shape.K, want, own, path, slots)
 	case *ir.Choice:
 		ms := make([]state.Matcher, len(n.Alts))
 		for i, a := range n.Alts {

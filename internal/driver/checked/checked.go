@@ -350,11 +350,14 @@ func (s *Source) Family(core any, f state.Family) ([]*state.Rule, error) {
 }
 
 // Recognizer compiles the grammar again as a program that builds no tree, with the rule flags of
-// this one: the recognizer of the parser, or of the insertion program for an insertion program.
+// this one: the recognizer of the parser, or of the insertion or strict program for such a program.
 func (s *Source) Recognizer() (state.Source, error) {
 	role := driver.Recognizer
-	if s.role == driver.Insertion {
+	switch s.role {
+	case driver.Insertion:
 		role = driver.InsertionRecognizer
+	case driver.Strict:
+		role = driver.StrictRecognizer
 	}
 	return s.again(role, func(o *check.Options) { o.Recognition = check.Recognize }, s.prog.Flags())
 }
@@ -368,6 +371,17 @@ func (s *Source) Insertion() (state.Source, error) {
 		flags = s.prog.Flags()
 	}
 	return s.again(driver.Insertion, func(*check.Options) {}, flags)
+}
+
+// Strict compiles the grammar again as the program of the strict passes of the parses with
+// recovery enabled, with the rule flags of the strict pass: those of the program itself when the
+// skips of the recoveries form no left-recursion cycle (check.Model.StrictFlags is nil), in which
+// case it returns s.
+func (s *Source) Strict() (state.Source, error) {
+	if s.prog.StrictFlags == nil {
+		return s, nil
+	}
+	return s.again(driver.Strict, func(o *check.Options) { o.StrictPass = true }, s.prog.StrictFlags)
 }
 
 // again checks the program of the role from the canonical grammar of this one (frontend.Derive),

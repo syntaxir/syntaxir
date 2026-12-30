@@ -65,6 +65,8 @@ var Committing = pipe.New(pipe.Def[*plandata.Cores, *plandata.Cores]{
 // unchanged. It polls control, which may be nil.
 func commitTable(ir *plandata.TableIR, control *cancel.Control) *plandata.TableIR {
 	out := *ir
-	out.Opts.Commits = corepass.ComputeCommits(ir.M, corepass.Compute(ir.M, control), control)
+	corepass.Query(ir.M, control, func(f *corepass.Facts) {
+		out.Opts.Commits = corepass.ComputeCommits(ir.M, f, control)
+	})
 	return &out
 }

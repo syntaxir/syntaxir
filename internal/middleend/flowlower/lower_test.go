@@ -309,6 +309,10 @@ func r() (value, bool) {
         exit L6
       }
       x3, x4 = flow.unisolate(x2)
+      if flow.strict() {
+        flow.mergeExpected(x3, x4)
+        exit fail
+      }
       x4 = flow.keep(x4)
       flow.reset(x1)
       block L16 {
