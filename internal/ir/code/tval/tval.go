@@ -197,7 +197,7 @@ func Declare(m *code.Module, dyn, ctx string) {
 	}
 	op(&code.Op{Name: OpUnbox, Params: []code.Param{code.P("x", value)}, Results: []code.Type{checked}, Typing: typeUnbox,
 		Writes: rw, NoReturn: true, Imm: "the type (Type)", ImmType: reflect.TypeFor[Type](),
-		Contract: "Returns the value x of the runtime, whose type the checker proved to be the type in Imm, as a value of that type, in the offsets form for a join that has it (code.Module.Offsets), which holds the published value. A value of another type, or null, is an error of the compiler, which the target reports by stopping the program."})
+		Contract: "Returns the value x of the runtime, whose type the checker proved to be the type in Imm, as a value of that type, in the offsets form for a join that has it (code.Module.Offsets), which holds the value of the target's type. A string node is published. A struct that the target holds in a working form, to complete it in the result, stays in that form: the caller may still fail. A value of another type, or null, is an error of the compiler, which the target reports by stopping the program."})
 	scratch := m.AddHandle(TScratch, Stacks, "The storage of the scratch stacks of a parse.")
 	stack(&code.Op{Name: OpScratch, Results: []code.Type{scratch}, Contract: "Returns the storage of the scratch stacks of the parse."})
 	stack(&code.Op{Name: OpMark, Params: []code.Param{code.P("s", scratch)}, Results: []code.Type{checked}, Typing: typeMark, Reads: []string{Stacks},

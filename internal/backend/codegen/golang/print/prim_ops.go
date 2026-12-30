@@ -391,8 +391,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		m := g.table.Module.Module()
 		if s := m.Static(string(c.Imm.(tval.Type))); tval.HoldsNode(m, s) {
 			// The runtime holds a string node as a match cell, which publication copies into the node, also as a
-			// member of a join, which a register holds in the offsets form as a published value.
-			v := g.typedGen.dconv(s.Source.(types.Ty), args[0], "p.Ext.(*tslabs)")
+			// member of a join, which a register holds in the offsets form as a value of the join's Go type.
+			// A struct with a box stays the box (crossing).
+			v := g.typedGen.crossing(s.Source.(types.Ty), args[0], "p.Ext.(*tslabs)")
 			if t := p.exprType(c); t.Kind == code.KStr {
 				return p.varType(m, t) + "{v: " + v + "}"
 			}

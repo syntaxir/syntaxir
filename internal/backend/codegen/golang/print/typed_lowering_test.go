@@ -58,6 +58,8 @@ var typedLoweringCases = []codegentest.Case{
 	operatorsHits,
 	operatorsStringHits,
 	operatorsCells,
+	failedBoxes,
+	memoizedBox,
 	{Name: "static structs", Src: `type W = node[string]
 type P = { Name W; Value W }
 type L = { Items []P }
@@ -918,8 +920,9 @@ func TestTypedLoweringLimitBoundary(t *testing.T) {
 	limitBoundary(t, typedlower.TypedLowering, typedLoweringCases, common.GenOptions{Opt: typedLoweringOn}, common.GenOptions{})
 }
 
-// tracedStatic matches a function of a traced table that returns a value of a static type.
-var tracedStatic = regexp.MustCompile(`func \w+Traced(ObservedBody)?\(p \*\w+\.TParser\) \((\*?types\.\w+), bool\)`)
+// tracedStatic matches a function of a traced table that returns a value of a static type, or the box of a struct
+// whose list a run site shares.
+var tracedStatic = regexp.MustCompile(`func \w+Traced(ObservedBody)?\(p \*\w+\.TParser\) \((\*?types\.\w+|\*tbox_\w+), bool\)`)
 
 // TestTypedLoweringObserved compares the observed parses of parsers with typed-lowering on and off, which run the
 // traced tables: the values, the errors, the trace and the profile are equal, and so are the value and the error

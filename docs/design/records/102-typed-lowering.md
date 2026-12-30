@@ -547,7 +547,7 @@ reads it as today, and the conversion has a stated cost.
 | A carried attempt of an Operators Rule | The attempt record; its value only to pass on | The dynamic form | None |
 | `p.Created`, for the range of a struct that an action returns directly | The list of values that the action made | Not reached on lowered paths: the action half sets the range itself (constructor literal or `made` flag). Library actions keep it | None |
 | A memo entry | Nothing: the library returns the value on a hit | A pointer or interface as it is; the offsets of a string node, alone or in a held join, as the match cell that stands for them, which the runtime's entry holds too | None: the entry holds what the runtime's entry holds |
-| A value from the library into a lowered register (`tval.unbox`) | — | — | Today's conversion (`TPubIn`, the `tv*` of the types package), at that site only |
+| A value from the library into a lowered register (`tval.unbox`) | — | — | Today's conversion (`TPubIn`, the `tv*` of the types package), at that site only. The box of a struct stays the box, since the rule that takes it may fail |
 
 **The memo door split.** `CallMemo(r, inv)` runs the body through a function value and returns `any`, so every call
 pays the assertion. The library gains a split of it with the same policy and the same units: a lookup that returns a
@@ -690,7 +690,11 @@ rule's value, from nine properties of the parser. The amendment restates these:
   cell instead, which `tval.str` publishes. A sequence under construction may be a range of a scratch stack, whose
   elements are the publications of its elements.
 - **(D3) Publication** is the identity on every register with a Go row. The conversions at `tval.unbox` and at the
-  entry point are the (D3) of the boundary.
+  entry point are the (D3) of the boundary. A struct whose fields can reach a list that a run site shares has a box,
+  and a register of its type, or of a join with it, holds the box, whichever side of the boundary made it. Only the
+  conversion of the result publishes a box, and it copies the lists of the boxes that the result reaches, each once.
+  `tval.unbox` must not publish one: the rule that takes the value may fail, and a copy of the shared list for each
+  failure is work and storage that grow with the square of the input.
 - **(D4) Constructors.** A lowered constructor sets each field to the field's Go value and gives the struct the range of
   (S2): the hull of its node fields, whose ranges the field registers hold, or the build range. A constructor whose
   hull needs the range of a list or tuple field is today's constructor (rule 1).

@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,6 +30,8 @@ type vhelper struct {
 	// ranged is set for a helper of back that takes the ranges of the lists and tuples that a field holds
 	// from a cursor (see sxirRangeCursor).
 	ranged bool
+	// boxes is set for a helper of crossing, which returns a box as it is.
+	boxes bool
 }
 
 // vhelpers registers helpers by the Go type they produce.
@@ -38,16 +41,21 @@ type vhelpers struct {
 }
 
 func (h *vhelpers) get(prefix, key string, x types.Ty) string {
+	return h.add(prefix, key, vhelper{x: x})
+}
+
+// add returns the name of the helper registered under key, which is v with a new name if there is none.
+func (h *vhelpers) add(prefix, key string, v vhelper) string {
 	if h.names == nil {
 		h.names = map[string]string{}
 	}
 	if name, ok := h.names[key]; ok {
 		return name
 	}
-	name := fmt.Sprintf("%s%d", prefix, len(h.order))
-	h.names[key] = name
-	h.order = append(h.order, vhelper{name: name, x: x})
-	return name
+	v.name = fmt.Sprintf("%s%d", prefix, len(h.order))
+	h.names[key] = v.name
+	h.order = append(h.order, v)
+	return v.name
 }
 
 // ruleType returns the type that selects the Go type of the values of rule r: its declared type, or
@@ -129,6 +137,25 @@ func (t *TypedGen) vdconvHelper(x types.Ty) string {
 	return t.dhelpers.get("tv", key, x)
 }
 
+// crossing returns a Go expression of the static type of x converting v, a value of the runtime that a register
+// of that type takes during the parse (tval.OpUnbox). It converts as dconv does, except that the box of a struct
+// stays the box: a rule that takes a value may still fail, and publishing the struct is a step of the result, which
+// makes the lists of the boxes that it reaches and of no others. The register holds the box as it holds one that
+// typed code made.
+func (t *TypedGen) crossing(x types.Ty, v, a string) string {
+	u, ok := x.(types.JoinTy)
+	if _, declared := t.Joins[x.String()]; !ok || !declared || !slices.ContainsFunc(u.Alts, t.heldStruct) {
+		return t.dconv(x, v, a)
+	}
+	return t.dhelpers.add("tv", "boxes "+t.goType(x), vhelper{x: x, boxes: true}) + "(" + a + ", " + v + ")"
+}
+
+// heldStruct reports whether x is a struct type that has a box.
+func (t *TypedGen) heldStruct(x types.Ty) bool {
+	s, ok := x.(types.NamedTy)
+	return ok && s.Kind == 's' && t.held(s)
+}
+
 // nodeHelpers writes the pending astConv helpers, and reports whether it wrote any.
 func (t *TypedGen) nodeHelpers(b *strings.Builder, done *int) bool {
 	wrote := false
@@ -197,7 +224,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			// A value of a struct member or a string node of a named member is converted directly
 			// (joinDirectCases). Any other value converts to the unnamed node member of its kind
 			// (joinKindCases), or to its public form, which is its member's value if the join has it.
-			t.joinDirectCases(b, x)
+			t.joinDirectCases(b, x, h.boxes)
 			if kinds, open := common.JoinNodeMembers(x); len(kinds) == 0 || open {
 				fmt.Fprintf(b, "\treturn TAs[%s](%s)\n", g, t.tpub("v", "a"))
 				break
@@ -339,15 +366,18 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 }
 
 // joinDirectCases writes the conversions of the values of the join u that need no lookup: a struct value of a
-// member is its own public form, or the box of it, and a string node of a named member is converted by the member's helper, as the
-// registered public form of its node type (TPubIn) converts it. Any other value falls through.
-func (t *TypedGen) joinDirectCases(b *strings.Builder, u types.JoinTy) {
+// member is its own public form, the box of one gives its struct, or itself if boxes is set (crossing), and a string
+// node of a named member is converted by the member's helper, as the registered public form of its node type
+// (TPubIn) converts it. Any other value falls through.
+func (t *TypedGen) joinDirectCases(b *strings.Builder, u types.JoinTy, boxes bool) {
 	var structs, nodes []string
 	for _, m := range u.Alts {
 		switch m := m.(type) {
 		case types.NamedTy:
 			if m.Kind == 's' {
-				if t.held(m) {
+				if boxes && t.held(m) {
+					structs = append(structs, fmt.Sprintf("\tcase *%s:\n\t\treturn x\n", boxName(m.Name)))
+				} else if t.held(m) {
 					structs = append(structs, fmt.Sprintf("\tcase *%s:\n\t\treturn %s(a, x)\n", boxName(m.Name), boxConv(m.Name)))
 				} else {
 					structs = append(structs, fmt.Sprintf("\tcase %s:\n\t\treturn x\n", t.goType(m)))

@@ -74,7 +74,9 @@ door, and its caller asserts the type of what a hit returns. The entry of a rule
 join in the form of offsets, holds the match cell of the offsets, as the runtime's entry does, and a hit hands out the
 cell, so a memoized match has one node however often the parse stores it. `tval.unbox` is the same assertion for a capture or a body value that the
 rule holds dynamically. An assertion that fails stops the program: the checker proved the type, so only an error of the
-generator gives another value.
+generator gives another value. Where the static type may hold a string node, `tval.unbox` converts instead: a match cell
+becomes its node, and the box of a struct, which holds a list that a run site shares, stays the box, since the rule
+may still fail and only the result makes the list.
 
 The traced copy of the typed table, which an observed parse runs, is lowered as the table is.
 
