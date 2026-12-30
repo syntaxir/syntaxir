@@ -62,3 +62,28 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 		t.Fatalf("%d lookups removed the last entry of a position in a packed chunk; a packed chunk with entries: %v", emptied, packed)
 	}
 }
+
+// TestDeletionAfterAnEarlyErrorLooksAtCoveredPositions checks that an edit looks for entries only at the
+// positions that a parse reached: when the only store of a parse is near the start of a long text, the deletion
+// of all that follows passes the rest of the first chunk.
+func TestDeletionAfterAnEarlyErrorLooksAtCoveredPositions(t *testing.T) {
+	t.Parallel()
+	const text = 1 << 20
+	p := docParser()
+	p.In = make([]rune, text)
+	e := p.Memo.Alloc()
+	*e = docEntry(MemoEntry{Ok: true, End: 5}, p.Gen, 0)
+	p.MemoPut(MemoKey{Pos: 5}, e)
+	p.Memo.CloseSlots()
+	if n := p.Memo.Doc.n; n != docChunkSlots {
+		t.Fatalf("the slots cover %d positions, want %d", n, docChunkSlots)
+	}
+	had := p.Memo.Doc.passed
+	p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: 10, End: text, Delta: 10 - text})
+	if passed := p.Memo.Doc.passed - had; passed != docChunkSlots-10 {
+		t.Errorf("the deletion of %d positions looked at %d of them, want %d", text-10, passed, docChunkSlots-10)
+	}
+	if head := p.Memo.at(5); head == nil || *head != e {
+		t.Error("the entry before the deletion is gone")
+	}
+}

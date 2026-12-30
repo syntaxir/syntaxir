@@ -12,10 +12,10 @@ import (
 // its element type, for the storage the parser takes into use for a parse. It is counted in four
 // ways, all of which cost nothing until a finite Memory limit asks for a check:
 //
-//   - Chunk refills and memo slot growth add to plain counters, Parser.MemUsed and
-//     MemoTable.MemBytes, in the branch that takes a chunk or new slots. They are additions to
-//     fields, so the inlined allocators stay inlined, and they run on every parse, controlled or
-//     not.
+//   - Chunk refills and memo slot growth add to plain counters, Parser.MemUsed, MemoTable.MemBytes
+//     and those of the slots of a Document's table (docSlots.bytes), in the branch that takes a chunk
+//     or new slots. They are additions to fields, so the inlined allocators stay inlined, and they run
+//     on every parse, controlled or not.
 //   - Tables that grow an element at a time keep a byte counter beside their data: the context
 //     tables, the hash indexes of memo chains, and the expectations of skip-run records.
 //   - Storage that only the controlled path allocates is added where it is allocated: values

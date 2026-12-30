@@ -2171,7 +2171,11 @@ export class DocSlots {
       const from = Math.max(0, end - c.start);
       if (from < c.n) put(c.start + from + delta, c.s, from, c.n);
     }
-    list.splice(i, j - i + 1, ...made);
+    // The new chunks can be too many for the arguments of one call, so they are appended one by one.
+    const rest = list.slice(j + 1);
+    truncate(list, i);
+    for (const c of made) list.push(c);
+    for (const c of rest) list.push(c);
     return i + pieces;
   }
 
@@ -2278,7 +2282,8 @@ export class DocumentMemo {
     const { start, end, delta } = ed;
     // Detach the entries at [start, end] and keep the valid ones.
     let stay: MemoEntry | null = null;
-    for (let pos = start; pos <= end; pos++) {
+    // No entry is behind the covered positions, however long the text is that the edit deletes there.
+    for (let pos = start, last = Math.min(end, slots.n - 1); pos <= last; pos++) {
       const head = slots.at(pos);
       if (head === null) continue;
       for (let e: MemoEntry | null = head; e !== null;) {
