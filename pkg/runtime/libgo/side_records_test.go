@@ -49,7 +49,7 @@ func TestNodeStorageCounted(t *testing.T) {
 	names := []string{"c", "d"}
 	capture := p.NewNode(valueimpl.NewData(valueimpl.MatchKind, 0, 0, 0))
 	frame := &CaptureFrame{Vals: []*valueimpl.Node{capture, capture}}
-	tight := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh).WithFields(valueimpl.Fields{{Name: "a", Value: 1}}))
+	tight := p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "a", Value: 1}}))
 	p.AttachCaptures(tight, names, frame, 0, 0)
 	// Go's append grows a list of one to two, and then two to four: two reallocations, each new
 	// list counted in Memory by its capacity.
@@ -59,7 +59,7 @@ func TestNodeStorageCounted(t *testing.T) {
 	if p.fieldGrowth != 3 || D(tight).NumFields() != 3 {
 		t.Fatalf("attaching two captures to a full list of one: %d field growths, %d fields; want 3 and 3", p.fieldGrowth, D(tight).NumFields())
 	}
-	bare := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh))
+	bare := p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 	p.AttachCaptures(bare, names, frame, 0, 0)
 	if want := grownPairs(1) + grownPairs(1) + grownPairs(2); p.fieldGrowth != 3 || D(bare).NumFields() != 2 || p.fieldMemory != want {
 		t.Fatalf("attaching captures to a node without fields: %d field growths, %d fields; want 3 and 2", p.fieldGrowth, D(bare).NumFields())
@@ -101,16 +101,14 @@ func TestValuesConversionCounted(t *testing.T) {
 	frame := &CaptureFrame{Vals: []*valueimpl.Node{p.NewNode(valueimpl.NewData(valueimpl.MatchKind, 0, 0, 0))}}
 	captured := newStruct()
 	p.setValueField(captured, "A", 1)
-	D(captured).SetFresh(true) // the rule's own node, which takes its captures in place
 	mem = p.memUsed
-	if v := p.AttachCaptures(captured, names, frame, 0, 0); v != captured {
-		t.Fatal("the captures went to a wrapper")
-	}
+	// AttachCaptures gives fields to tuples alone, so the struct takes them as the representation does.
+	p.countFieldWrites(D(captured).AttachFields(names, frame.Vals, nil, p))
 	if p.valuesConverted != 2 || p.memUsed-mem != 2*pair || D(captured).NumFields() != 2 {
 		t.Fatalf("captures attached to a struct of one value: %d conversions, %d bytes, %d fields; want 2, %d and 2", p.valuesConverted, p.memUsed-mem, D(captured).NumFields(), 2*pair)
 	}
 	mem = p.memUsed
-	p.AttachCaptures(captured, names, frame, 0, 0)
+	p.countFieldWrites(D(captured).AttachFields(names, frame.Vals, nil, p))
 	if p.valuesConverted != 2 || p.memUsed != mem {
 		t.Fatalf("captures attached again: %d conversions, %d bytes; want 2 and 0", p.valuesConverted, p.memUsed-mem)
 	}

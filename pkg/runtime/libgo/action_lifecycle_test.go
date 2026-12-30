@@ -11,7 +11,7 @@ func TestActionTrackingReleasesReferences(t *testing.T) {
 	for _, name := range []string{"nil", "node", "value", "failure"} {
 		t.Run(name, func(t *testing.T) {
 			prefix := nodeOfData(new(valueimpl.NewString(nil, 0, 0, "keep", 0)))
-			made := nodeOfData(new(valueimpl.NewData(nil, 0, 0, valueimpl.FlagFresh)))
+			made := nodeOfData(new(valueimpl.NewData(nil, 0, 0, 0)))
 			p := &Parser{created: []*valueimpl.Node{prefix}}
 			c := &ActCtx{P: p, cbase: 1, start: 3, end: 4}
 			var got *valueimpl.Node
@@ -51,7 +51,7 @@ func TestTypedActionTrackingReleasesReferences(t *testing.T) {
 	for _, name := range []string{"nil", "node", "value"} {
 		t.Run(name, func(t *testing.T) {
 			prefix := &TSeq{Typ: "keep"}
-			made := &TSeq{fresh: true}
+			made := &TSeq{}
 			p := &TParser{Parser: &Parser{}, Where: "test", Created: []TVal{prefix, made}}
 			c := &TActCtx{P: p, Cbase: 1, Start: 3, End: 4}
 			var got any

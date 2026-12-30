@@ -82,6 +82,16 @@ var (
 	ListKind  = valueimpl.ListKind
 )
 
+// FlagTerminal and FlagOwn are the flags that generated parsers pass to NewTerminal and NewBranch: FlagOwn
+// marks the value of a rule or operand line, which its end names or converts in place
+// (valueimpl.Data.Fresh).
+//
+// FlagTerminal and FlagOwn are for generated parsers; not a stable API.
+const (
+	FlagTerminal = valueimpl.FlagTerminal
+	FlagOwn      = valueimpl.FlagFresh
+)
+
 // TypeTupleValue and TypeListValue are the type names of tuple and list values.
 //
 // TypeTupleValue and TypeListValue are for generated parsers; not a stable API.

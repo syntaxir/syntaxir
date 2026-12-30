@@ -257,8 +257,8 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 	if c, ok := m.seqs[x]; ok {
 		return c
 	}
-	c := m.p.newNodeAt(x.Typ, int(x.Start)+m.Shift, int(x.End)+m.Shift, nil)
-	c.fresh, c.nt = x.fresh, x.nt
+	c := m.p.newNodeAt(x.Typ, int(x.Start)+m.Shift, int(x.End)+m.Shift, nil, x.fresh)
+	c.nt = x.nt
 	if m.seqs == nil {
 		m.seqs = map[*TSeq]*TSeq{}
 	}

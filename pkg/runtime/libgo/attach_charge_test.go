@@ -16,26 +16,26 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// attachCase is a value and a capture frame to attach to it: the value is nil, a fresh node of the
-// body, or a node of another rule; slots says which slots hold a capture, and self captures the
+// attachCase is a value and a capture frame to attach to it: the value is nil, the tuple of the
+// scope ("tuple"), or a node of another rule; slots says which slots hold a capture, and self captures the
 // value itself in the first slot.
 type attachCase struct {
 	name  string
-	value string // "nil", "fresh" or "other"
+	value string // "nil", "tuple" or "other"
 	slots []bool
 	self  bool
 	want  uint64
 }
 
 // attachCases charge nothing: captures, the fields they set and the tuple node that wraps a value
-// that is not the body's own are not an item of the cost (spec/runtime/parsing.md#cost).
+// that is not the tuple of the scope are not an item of the cost (spec/runtime/parsing.md#cost).
 var attachCases = []attachCase{
 	{"empty frame", "other", nil, false, 0},
 	{"no capture", "other", []bool{false, false, false}, false, 0},
-	{"fresh body", "fresh", []bool{true, false}, false, 0},
+	{"tuple of the scope", "tuple", []bool{true, false}, false, 0},
 	{"other rule's node", "other", []bool{true}, false, 0},
 	{"no value", "nil", []bool{false, true}, false, 0},
-	{"self capture", "fresh", []bool{true}, true, 0},
+	{"self capture", "tuple", []bool{true}, true, 0},
 }
 
 // TestAttachCapturesChargesAsGoLibrary checks that the engine's attachment of captures
@@ -57,8 +57,8 @@ func engineAttachCharge(c attachCase) uint64 {
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1 << 30})
 	var v *valueimpl.Node
 	switch c.value {
-	case "fresh":
-		v = value.Ptr(valueimpl.NewString(nil, 0, 0, "body", valueimpl.FlagFresh))
+	case "tuple":
+		v = value.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 	case "other":
 		v = value.Ptr(valueimpl.NewString(nil, 0, 0, "other", 0))
 	}
@@ -91,9 +91,8 @@ func libgoLeastLimit(t *testing.T, c *attachCase) uint64 {
 		}
 		var v *valueimpl.Node
 		switch c.value {
-		case "fresh":
+		case "tuple":
 			v = libgo.NewNode(sxirvalue.KindTuple, 0, 0, "", nil, "", nil, nil)
-			libgo.D(v).SetFresh(true)
 		case "other":
 			v = libgo.NewNode(sxirvalue.KindString, 0, 0, "other", nil, "", nil, nil)
 		}

@@ -69,7 +69,7 @@ func TestTypedMoveSharing(t *testing.T) {
 	mover := &pairMover{}
 	p := &TParser{Parser: &Parser{g: &grammar{}}, mover: mover}
 	m := p.NewMatch(1, 2, "a", true)
-	list := p.NewNode("List", 1, 4, []any{m, m})
+	list := p.NewNode("List", 1, 4, []any{m, m}, true)
 	pair := &movePair{sxirinput.Span{Start: 0, End: 4}, m.publish(nil), list}
 	const shift = 5
 	entries := []*tmemoEntry{{val: pair, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: list, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: m, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: list, memoSide: memoSide{x: &memoExt{shift: shift}}}}

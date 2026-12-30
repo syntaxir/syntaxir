@@ -56,6 +56,9 @@ Where no clearing write is left because no node with the mark can arrive, a chec
 Core verifier recomputes the attribute, and the validation of a bytecode module rejects a value shape or a line whose
 tuple has the wrong mark.
 
+Typed Go results are not stored nodes, but the same rule serves them: each match, tuple and list of the typed library has
+a mark of its own, which the generated code sets and the end of the rule clears in the same places.
+
 ## Scope
 
 The Nodes of the closure engine, both VMs and generated Go Node parsers. Typed Go results are structs of their own,

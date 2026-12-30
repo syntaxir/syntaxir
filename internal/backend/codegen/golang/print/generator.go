@@ -891,7 +891,7 @@ func (g *Generator) rules() {
 			}
 			value := "nil"
 			if _, ok := r.Def.Expr.(*ast.OperatorsRule); !ok { // the lines build the value of an Operators Rule
-				value = "&" + g.shaper(r.BodyExpr())
+				value = "&" + g.shaper(r.BodyExpr(), r.Action == nil && !r.Splice)
 			}
 			var flags []string
 			if r.Memo && !r.Transient {
@@ -1589,9 +1589,11 @@ func (g *Generator) bodyMethod(comment, body string) string {
 }
 
 // shaper returns the name of the package variable that holds the library shaper of the expression
-// e, its static shape (internal/frontend/check/value_shape.go). Few distinct shapes occur, so the variables are shared.
-func (g *Generator) shaper(e ast.Expr) string {
-	return g.shaperOf(shaperLit(g.Prog, e))
+// e, its static shape (internal/frontend/check/value_shape.go); own is whether the scope of e ends by
+// naming or converting its value, as that of a rule or operand line without an action does
+// (core.Attrs.Own). Few distinct shapes occur, so the variables are shared.
+func (g *Generator) shaper(e ast.Expr, own bool) string {
+	return g.shaperOf(shaperLit(g.Prog, e, own))
 }
 
 // shaperOf returns the name of the package variable that holds the shaper of the literal lit,
@@ -1611,8 +1613,8 @@ func (g *Generator) shaperOf(lit string) string {
 }
 
 // shaperLit returns the literal of the library shaper of the expression e.
-func shaperLit(prog *common.Program, e ast.Expr) string {
-	return fmt.Sprintf("Shaper{Elems: %v, K: %d, Mode: %d, Tuple: %v, Shared: %v}", check.IsElems(prog.Checker(), e), check.ValuedCount(prog.Checker(), e), check.SingleModeOf(prog.Checker(), e), check.ScopeTuple(prog.Checker(), e), check.IsElems(prog.Checker(), e) && check.SharesTuple(prog.Checker(), e))
+func shaperLit(prog *common.Program, e ast.Expr, own bool) string {
+	return fmt.Sprintf("Shaper{Elems: %v, K: %d, Mode: %d, Tuple: %v, Shared: %v, Own: %v}", check.IsElems(prog.Checker(), e), check.ValuedCount(prog.Checker(), e), check.SingleModeOf(prog.Checker(), e), check.ScopeTuple(prog.Checker(), e), check.IsElems(prog.Checker(), e) && check.SharesTuple(prog.Checker(), e), own)
 }
 
 // plainCall writes the method r<id>, which does what invokePlain does for the rule r (a rule never
@@ -1846,7 +1848,7 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 		// The line is a function that returns its value, which only the functions of the rule's own call:
 		// the table has its place, without a matcher or an action.
 		lines[k.Line], slots[k.Line] = g.valueLine(k), 0
-		return fmt.Sprintf("&%s{Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), g.shaper(e))
+		return fmt.Sprintf("&%s{Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), g.shaper(e, action == nil && !operator))
 	}
 	s := check.NewScope()
 	m := g.operatorsRuleBody(k, s)
@@ -1872,7 +1874,7 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 	if l.OpUnused {
 		fresh += ", OpUnused: true"
 	}
-	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e))
+	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e, action == nil && !operator))
 }
 
 // documentTable reports whether the table being generated is a Node table that a Document parses

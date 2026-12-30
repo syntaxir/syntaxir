@@ -127,13 +127,6 @@ func (ks *nodeTypeKinds) retype(n *valueimpl.Node) *valueimpl.Node {
 	}
 	c := *D(n)
 	c.SetKind(k)
-	c.SetFresh(false)
-	if D(n).Fresh() {
-		// The rule that made n may still change it; the copy keeps what it holds now.
-		if elems, ok := D(n).Flat(); ok {
-			c.SetElems(append([]*valueimpl.Node(nil), elems...))
-		}
-	}
 	c.SetFields(D(n).AppendFields(nil))
 	return nodeOfData(&c)
 }
@@ -2120,58 +2113,61 @@ func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 }
 
 // NewTerminal returns the node of text matched over the positions [start, end), which At gives for the
-// offsets of the match, allocated like buildNode(valueimpl.NewString(valueimpl.MatchKind, ...)). It
+// offsets of the match, allocated like buildNode(valueimpl.NewString(valueimpl.MatchKind, ...)). flags is
+// FlagTerminal, with FlagOwn for the value of a rule or operand line; the caller passes the constant, as a
+// test of a bool would take the method over the inlining budget. It
 // charges nothing, as buildNode. It repeats the body of NewTerminalOrdinary rather than calling it, as
 // the call would take it over the inlining budget. The generated parser converts the offsets where it
 // calls it, so that the conversion, which calls out of line past the ASCII prefix, leaves the method
 // small enough to inline.
-func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
+func (p *Parser) NewTerminal(start, end int32, text string, flags valueimpl.Flags) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = valueimpl.NewString(valueimpl.MatchKind, start, end, text, valueimpl.FlagFresh|valueimpl.FlagTerminal)
+	*D(n) = valueimpl.NewString(valueimpl.MatchKind, start, end, text, flags)
 	return n
 }
 
 // NewTerminalOrdinary is NewTerminal in an ordinary parse.
-func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.Node {
+func (p *Parser) NewTerminalOrdinary(start, end int32, text string, flags valueimpl.Flags) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = valueimpl.NewString(valueimpl.MatchKind, start, end, text, valueimpl.FlagFresh|valueimpl.FlagTerminal)
+	*D(n) = valueimpl.NewString(valueimpl.MatchKind, start, end, text, flags)
 	return n
 }
 
 // NewBranch returns the node of kind (valueimpl.SeqKind or valueimpl.ListKind) with children over the
-// positions [start, end), as NewTerminal, allocated like buildNode(valueimpl.NewData(kind, ...)). It
+// positions [start, end), as NewTerminal, allocated like buildNode(valueimpl.NewData(kind, ...)). flags is
+// FlagOwn for the value of a rule or operand line, and 0 otherwise. It
 // charges nothing, as buildNode. It repeats the body of NewBranchOrdinary rather than calling it, as
 // the call would take it over the inlining budget.
-func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
+func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node, flags valueimpl.Flags) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = valueimpl.NewElems(kind, start, end, children, valueimpl.FlagFresh)
+	*D(n) = valueimpl.NewElems(kind, start, end, children, flags)
 	return n
 }
 
 // NewBranchOrdinary is NewBranch in an ordinary parse.
-func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
+func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node, flags valueimpl.Flags) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.ownShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = valueimpl.NewElems(kind, start, end, children, valueimpl.FlagFresh)
+	*D(n) = valueimpl.NewElems(kind, start, end, children, flags)
 	return n
 }
 
@@ -3342,9 +3338,6 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 		return c.result(r.Action, r.where()), false
 	}
 	if r.Splice {
-		if v != nil {
-			D(v).SetFresh(false)
-		}
 		return v, false
 	}
 	v = p.ScopeValue(r.Value, v, start)
@@ -3354,6 +3347,8 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 	if v == nil {
 		return nil, false
 	}
+	// Only a node that the body of this call made as its value is marked. No other node is written: a
+	// memo entry or an earlier tree, which another goroutine may read, can hold it.
 	owned := D(v).Fresh()
 	if owned {
 		if p.sourceInfo && D(v).Kind().Rule == "" {
@@ -3364,14 +3359,16 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 	return v, owned
 }
 
-// AttachCaptures attaches the non-nil captures as fields of the node. A node of another rule, or
-// one that is itself captured, is first wrapped in a tuple node. It charges nothing: captures and the
+// AttachCaptures attaches the non-nil captures as fields of the node v. v is the tuple of the scope that
+// holds the captures, which the caller made and nothing else holds, so the write reaches no node of a memo
+// entry or of an earlier tree. Any other value is first wrapped in a tuple node: nil, a node that is
+// itself captured, and one that is not a plain tuple. It charges nothing: captures and the
 // nodes that the parse builds are not an item of the cost (spec/runtime/parsing.md#cost), and the
 // slots and names of a scope, and so the fields that it looks at, are a constant of the grammar.
 func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFrame, start, end int) *valueimpl.Node {
 	p.liveFrame(f)
 	found := false
-	wrap := v == nil || !D(v).Fresh()
+	wrap := v == nil || D(v).Kind() != valueimpl.SeqKind
 	for _, c := range f.Vals {
 		if c != nil {
 			found = true
@@ -3384,7 +3381,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFra
 		return v
 	}
 	if wrap {
-		v = p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(end), valueimpl.FlagFresh), append(p.Nodes(1)[:0], v))
+		v = p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(end), 0), append(p.Nodes(1)[:0], v))
 	}
 	d := D(v)
 	var room valueimpl.Fields
@@ -3436,17 +3433,29 @@ type Shaper struct {
 	// Shared means the tuple node the method returns (Elems) is the result of a splice rule, shared
 	// through its memo entry: a node that takes it as its own takes a copy.
 	Shared bool
+	// Own means that a tuple node made for the value is the value of the rule or operand line, which its
+	// end names or converts in place: the node is marked (valueimpl.Data.Fresh), and no other is.
+	Own bool
 }
 
-// shapeTuple returns the tuple node of the result v of a match of [start, p.Pos).
+// flags returns the flags of a tuple node made for the value.
+func (s Shaper) flags() valueimpl.Flags { return valueimpl.FlagIf(s.Own, valueimpl.FlagFresh) }
+
+// shapeTuple returns the tuple node of the result v of a match of [start, p.Pos). A node that it makes
+// is the caller's own, at distance 0.
 func (p *Parser) shapeTuple(s Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
-			// The copy of a shifted result is made of its target and stands at its distance.
 			t, dist := valueimpl.Follow(v, 0)
-			d := valueimpl.NewData(valueimpl.SeqKind, D(t).Start, D(t).End, valueimpl.FlagFresh)
-			d.InitElemsOf(D(t), p.shift)
-			return p.shift(p.buildNode(d), dist)
+			d := valueimpl.NewData(valueimpl.SeqKind, D(t).Start+dist, D(t).End+dist, s.flags())
+			if dist == 0 {
+				d.InitElemsOf(D(t), p.shift)
+			} else {
+				// The rule names the copy and gives it its captures, which a shift object cannot take,
+				// so the distance of a shifted result goes to the elements.
+				d.InitElems(D(t).AppendElemsAt(p.Nodes(D(t).Len())[:0], dist, p.shift))
+			}
+			return p.buildNode(d)
 		}
 		return v
 	}
@@ -3455,7 +3464,7 @@ func (p *Parser) shapeTuple(s Shaper, v *valueimpl.Node, start int) *valueimpl.N
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	return p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(p.Pos), valueimpl.FlagFresh), kids)
+	return p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(p.Pos), s.flags()), kids)
 }
 
 // one returns the one element of the result v. It is not inlined, as a chunked list takes a call
@@ -3503,7 +3512,7 @@ func (p *Parser) ShapeSingle(s Shaper, v *valueimpl.Node, start int) (*valueimpl
 func (p *Parser) ShapeCapture(s Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	v, ok := p.ShapeSingle(s, v, start)
 	if !ok {
-		v = p.buildNode(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(p.Pos), valueimpl.FlagFresh))
+		v = p.buildNode(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(p.Pos), s.flags()))
 	}
 	return v
 }
@@ -3559,7 +3568,7 @@ func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralReplacement is MatchLiteral for a literal that has U+FFFD. In bytes an invalid byte
@@ -3584,7 +3593,7 @@ func (p *Parser) MatchLiteralReplacement(rs []rune, text string, desc ExpID, bui
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralFold is MatchLiteral for a case-insensitive literal. rs is the literal with each ASCII
@@ -3605,7 +3614,7 @@ func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*valueimpl
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralFoldOrdinary is MatchLiteralFold in an ordinary parse.
@@ -3622,7 +3631,7 @@ func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*v
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagTerminal)), true
 }
 
 // foldASCIIRune maps A-Z to a-z and leaves every other rune as it is.
@@ -3650,7 +3659,7 @@ func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, bui
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralOrdinary is MatchLiteral in an ordinary parse.
@@ -3667,7 +3676,7 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralReplacementOrdinary is MatchLiteralReplacement in an ordinary parse.
@@ -3685,7 +3694,7 @@ func (p *Parser) MatchLiteralReplacementOrdinary(rs []rune, text string, desc Ex
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagTerminal)), true
 }
 
 // MatchAnyOrdinary is MatchAny in an ordinary parse.
@@ -3714,7 +3723,7 @@ func (p *Parser) Single(size int, build bool) (*valueimpl.Node, bool) {
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagTerminal)), true
 }
 
 func (p *Parser) Anchor(ok bool, desc ExpID) (*valueimpl.Node, bool) {
@@ -3874,16 +3883,16 @@ func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*valueimpl.Node, bool
 	if !build {
 		return nil, true
 	}
-	return p.NewErrorNode(m0.Pos, e), true
+	return p.NewErrorNode(m0.Pos, e, false), true
 }
 
 // NewErrorNode returns the node that stands for the input from start to the current position, which a
 // recovery (#recover) skipped after the syntax error e: an error node with the message of e, allocated like
-// NewNode.
+// NewNode. own is whether it is the value of its rule or operand line (Shaper.Own).
 //
 // NewErrorNode is for generated parsers; not a stable API.
-func (p *Parser) NewErrorNode(start int, e *sxirvalue.SyntaxError) *valueimpl.Node {
-	return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, p.At(start), p.At(p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: e.Error()}}))
+func (p *Parser) NewErrorNode(start int, e *sxirvalue.SyntaxError, own bool) *valueimpl.Node {
+	return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, p.At(start), p.At(p.Pos), valueimpl.FlagIf(own, valueimpl.FlagFresh)|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: e.Error()}}))
 }
 
 // --- Actions and predicates ---
@@ -3958,9 +3967,6 @@ func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *value
 			D(n).Start, D(n).End = int32(s), int32(e)
 			break
 		}
-	}
-	if n != nil {
-		D(n).SetFresh(false) // the value of an action is final (see the engine's actionResult)
 	}
 	return n
 }
@@ -4358,7 +4364,7 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 		// Where the action does not read the operator's value, nothing reads the node, and it is
 		// not built.
 		if !l.OpUnused {
-			opv = p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(a.Start), p.At(a.End), p.Text(a.Start, a.End), valueimpl.FlagFresh|valueimpl.FlagTerminal))
+			opv = p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(a.Start), p.At(a.End), p.Text(a.Start, a.End), valueimpl.FlagTerminal))
 		}
 	} else {
 		opv, ok = p.ShapeSingle(l.Value, a.V, a.Start)
@@ -4368,9 +4374,6 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
 		opv = p.AttachCaptures(opv, l.Scope, a.Frame, a.Start, a.End)
-	}
-	if opv != nil {
-		D(opv).SetFresh(false)
 	}
 	if l.Action != nil {
 		c := p.useCtxAt(ActCtx{P: p, f: a.Frame, start: start, end: end, cbase: len(p.created),

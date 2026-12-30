@@ -87,7 +87,7 @@ func (m *TMissingValue) TSpan() (int, int)       { return m.Range() }
 func (m *TMissingValue) TSetSpan(start, end int) { m.Span = tspan(start, end) }
 
 // TMatch is a match cell: a string node while the parse works on it, its text, its range, whether
-// it is fresh (see Data.Fresh), the index of its named node type (TRegisterNodeType; 0 for a plain
+// it is marked (see Data.Fresh), the index of its named node type (TRegisterNodeType; 0 for a plain
 // string node) and its published node. Match cells are scratch of the parse: an ordinary parse takes
 // them from an arena of the pooled parser, which the next parse reuses. The result never holds a
 // cell. Publication (TPubIn, TMatchAs, TPubMatch) hands the result a copy of the cell's node, made
@@ -242,34 +242,35 @@ type TMissing struct {
 	fresh bool
 }
 
-// NewTMissing returns a fresh missing value of the insertion of the literal expected at the position
-// start, whose syntax error has the message.
+// NewTMissing returns a missing value of the insertion of the literal expected at the position
+// start, whose syntax error has the message. own is whether it is the value of its rule or operand line
+// (Shaper.Own).
 //
 // NewTMissing is for generated parsers; not a stable API.
-func NewTMissing(start int, expected, message string) *TMissing {
-	return &TMissing{TMissingValue{Span: tspan(start, start), Expected: expected, Message: message}, true}
+func NewTMissing(start int, expected, message string, own bool) *TMissing {
+	return &TMissing{TMissingValue{Span: tspan(start, start), Expected: expected, Message: message}, own}
 }
 
 // NewTMissing is the function NewTMissing at the offset start of the parse.
 //
 // NewTMissing is for generated parsers; not a stable API.
-func (p *TParser) NewTMissing(start int, expected, message string) *TMissing {
-	return NewTMissing(p.position(start), expected, message)
+func (p *TParser) NewTMissing(start int, expected, message string, own bool) *TMissing {
+	return NewTMissing(p.position(start), expected, message, own)
 }
 
-// NewTError returns a fresh error value for the input range [start, end) of positions that recovery
-// skipped.
+// NewTError returns an error value for the input range [start, end) of positions that recovery
+// skipped. own is whether it is the value of its rule or operand line (Shaper.Own).
 //
 // NewTError is for generated parsers; not a stable API.
-func NewTError(start, end int, message string) *TError {
-	return &TError{TErrorValue{Span: tspan(start, end), Message: message}, true}
+func NewTError(start, end int, message string, own bool) *TError {
+	return &TError{TErrorValue{Span: tspan(start, end), Message: message}, own}
 }
 
 // NewTError is the function NewTError over the offsets [start, end) of the parse.
 //
 // NewTError is for generated parsers; not a stable API.
-func (p *TParser) NewTError(start, end int, message string) *TError {
-	return NewTError(p.position(start), p.position(end), message)
+func (p *TParser) NewTError(start, end int, message string, own bool) *TError {
+	return NewTError(p.position(start), p.position(end), message, own)
 }
 
 // TPub returns the public form of a value: *TNode[string] and the types package's *Error and *Missing for TMatch,
@@ -526,7 +527,9 @@ type TVal interface {
 	TKids() []any                   // children of a CST node
 	TField(name string) (any, bool) // field value, and whether the type has the field (structs)
 	TStruct() bool                  // a struct type
-	TFresh() bool
+	TFresh() bool                   // the mark of a node that its rule or operand line owns (valueimpl.Data.Fresh)
+	// TSetFresh sets the mark. It writes only a node whose mark changes: a memo entry or an earlier
+	// tree, which another goroutine may read, can hold any node without the mark.
 	TSetFresh(bool)
 }
 
@@ -541,7 +544,11 @@ func (m *TMatch) TKids() []any              { return nil }
 func (m *TMatch) TField(string) (any, bool) { return nil, true }
 func (m *TMatch) TStruct() bool             { return false }
 func (m *TMatch) TFresh() bool              { return m.fresh }
-func (m *TMatch) TSetFresh(f bool)          { m.fresh = f }
+func (m *TMatch) TSetFresh(f bool) {
+	if m.fresh != f {
+		m.fresh = f
+	}
+}
 func (m *TMatchV) TName() string {
 	if m.Nt != 0 {
 		return tnodeTypeOf(m.Nt).name
@@ -553,15 +560,23 @@ func (m *TMatchV) TKids() []any              { return nil }
 func (m *TMatchV) TField(string) (any, bool) { return nil, true }
 func (m *TMatchV) TStruct() bool             { return false }
 func (m *TMatchV) TFresh() bool              { return m.fresh }
-func (m *TMatchV) TSetFresh(f bool)          { m.fresh = f }
-func (m *TMatchV) TSpan() (int, int)         { return 0, 0 }
-func (m *TMatchV) TSetSpan(int, int)         {}
-func (e *TError) TName() string              { return "error" }
-func (e *TError) TText() (string, bool)      { return e.Message, true }
-func (e *TError) TKids() []any               { return nil }
-func (e *TError) TStruct() bool              { return false }
-func (e *TError) TFresh() bool               { return e.fresh }
-func (e *TError) TSetFresh(f bool)           { e.fresh = f }
+func (m *TMatchV) TSetFresh(f bool) {
+	if m.fresh != f {
+		m.fresh = f
+	}
+}
+func (m *TMatchV) TSpan() (int, int)    { return 0, 0 }
+func (m *TMatchV) TSetSpan(int, int)    {}
+func (e *TError) TName() string         { return "error" }
+func (e *TError) TText() (string, bool) { return e.Message, true }
+func (e *TError) TKids() []any          { return nil }
+func (e *TError) TStruct() bool         { return false }
+func (e *TError) TFresh() bool          { return e.fresh }
+func (e *TError) TSetFresh(f bool) {
+	if e.fresh != f {
+		e.fresh = f
+	}
+}
 func (e *TError) TField(name string) (any, bool) {
 	if name == "message" {
 		return e.Message, true
@@ -583,7 +598,11 @@ func (m *TMissing) TText() (string, bool) { return "", true }
 func (m *TMissing) TKids() []any          { return nil }
 func (m *TMissing) TStruct() bool         { return false }
 func (m *TMissing) TFresh() bool          { return m.fresh }
-func (m *TMissing) TSetFresh(f bool)      { m.fresh = f }
+func (m *TMissing) TSetFresh(f bool) {
+	if m.fresh != f {
+		m.fresh = f
+	}
+}
 func (m *TMissing) TField(name string) (any, bool) {
 	switch name {
 	case "expected":
@@ -625,7 +644,11 @@ func (n *TSeq) TText() (string, bool)   { return "", false }
 func (n *TSeq) TKids() []any            { return n.Kids }
 func (n *TSeq) TStruct() bool           { return false }
 func (n *TSeq) TFresh() bool            { return n.fresh }
-func (n *TSeq) TSetFresh(f bool)        { n.fresh = f }
+func (n *TSeq) TSetFresh(f bool) {
+	if n.fresh != f {
+		n.fresh = f
+	}
+}
 func (n *TSeq) TField(name string) (any, bool) {
 	for _, f := range n.fields {
 		if f.name == name {
@@ -696,9 +719,7 @@ func (p *TParser) nodeValue(n TVal) any {
 	if t, ok := n.(*TSeq); ok && t.Typ == "list" {
 		typ = TypeListValue
 	}
-	v := p.newNodeAt(typ, s, e, n.TKids())
-	v.fresh = false
-	return v
+	return p.newNodeAt(typ, s, e, n.TKids(), false)
 }
 
 // --- Rules ---
@@ -1387,57 +1408,58 @@ func (p *TParser) SetCapture(slot int, v any) {
 // --- Allocation ---
 
 // NewNode returns a node that the parse builds over the offsets [start, end). It charges nothing: the
-// values that the parse builds are not an item of the cost (spec/runtime/parsing.md#cost).
-func (p *TParser) NewNode(typ string, start, end int, kids []any) *TSeq {
-	return p.newNodeAt(typ, p.position(start), p.position(end), kids)
+// values that the parse builds are not an item of the cost (spec/runtime/parsing.md#cost). own marks the
+// value of a rule or operand line (Shaper.Own), here and in NewMatch.
+func (p *TParser) NewNode(typ string, start, end int, kids []any, own bool) *TSeq {
+	return p.newNodeAt(typ, p.position(start), p.position(end), kids, own)
 }
 
 // newNodeAt is NewNode over the positions [start, end).
-func (p *TParser) newNodeAt(typ string, start, end int, kids []any) *TSeq {
+func (p *TParser) newNodeAt(typ string, start, end int, kids []any, own bool) *TSeq {
 	n := p.nodes.one()
-	*n = TSeq{Span: tspan(start, end), Typ: typ, Kids: kids, fresh: true}
+	*n = TSeq{Span: tspan(start, end), Typ: typ, Kids: kids, fresh: own}
 	return n
 }
 
 // NewMatch returns a match cell that the parse builds over the offsets [start, end), from the parser's
 // arena of cells. It charges nothing, as NewNode.
-func (p *TParser) NewMatch(start, end int, text string, fresh bool) *TMatch {
-	return p.newMatchAt(p.position(start), p.position(end), text, fresh)
+func (p *TParser) NewMatch(start, end int, text string, own bool) *TMatch {
+	return p.newMatchAt(p.position(start), p.position(end), text, own)
 }
 
 // newMatchAt is NewMatch over the positions [start, end).
-func (p *TParser) newMatchAt(start, end int, text string, fresh bool) *TMatch {
+func (p *TParser) newMatchAt(start, end int, text string, own bool) *TMatch {
 	m := p.matches.one()
-	*m = TMatch{Value: text, start: int32(start), end: int32(end), fresh: fresh}
+	*m = TMatch{Value: text, start: int32(start), end: int32(end), fresh: own}
 	return m
 }
 
 // NewMatchV is NewMatch for a parser whose values have no ranges.
-func (p *TParser) NewMatchV(start, end int, text string, fresh bool) *TMatchV {
+func (p *TParser) NewMatchV(start, end int, text string, own bool) *TMatchV {
 	m := p.matchesV.one()
-	*m = TMatchV{TValue: TValue[string]{text}, fresh: fresh}
+	*m = TMatchV{TValue: TValue[string]{text}, fresh: own}
 	return m
 }
 
 // NewNodeOrdinary is NewNode in an ordinary parse.
-func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq {
+func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any, own bool) *TSeq {
 	n := p.nodes.one()
 	start, end = p.position(start), p.position(end)
-	*n = TSeq{Span: tspan(start, end), Typ: typ, Kids: kids, fresh: true}
+	*n = TSeq{Span: tspan(start, end), Typ: typ, Kids: kids, fresh: own}
 	return n
 }
 
 // NewMatchOrdinary is NewMatch in an ordinary parse.
-func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMatch {
+func (p *TParser) NewMatchOrdinary(start, end int, text string, own bool) *TMatch {
 	start, end = p.position(start), p.position(end)
 	m := p.matches.one()
-	*m = TMatch{Value: text, start: int32(start), end: int32(end), fresh: fresh}
+	*m = TMatch{Value: text, start: int32(start), end: int32(end), fresh: own}
 	return m
 }
 
 // NewMatchOrdinaryV is NewMatchOrdinary for a parser whose values have no ranges.
-func (p *TParser) NewMatchOrdinaryV(start, end int, text string, fresh bool) *TMatchV {
-	return p.NewMatchV(start, end, text, fresh)
+func (p *TParser) NewMatchOrdinaryV(start, end int, text string, own bool) *TMatchV {
+	return p.NewMatchV(start, end, text, own)
 }
 
 // NewVals returns a value list of length and capacity n.
@@ -1930,7 +1952,7 @@ func (p *TParser) Finish(r *TRule, f *TCaptureFrame, v any, start int) any {
 	return v
 }
 
-// TFreshNode returns v if it is a fresh string, tuple or list node, and otherwise nil. Taken from
+// TFreshNode returns v if it is a marked string, tuple or list node, and otherwise nil. Taken from
 // the value of a rule's body before the rule finishes it, it is the node the body made and nothing
 // else holds yet (see TConvertResultOwned).
 //
@@ -1954,7 +1976,7 @@ func TFreshNode(v any) any {
 }
 
 // TConvertResultOwned converts v, the value of rule r, to the rule's named node type, like
-// TConvertResult. If v is body, the fresh node of the rule's body (TFreshNode), the rule returns
+// TConvertResult. If v is body, the marked node of the rule's body (TFreshNode), the rule returns
 // the node it made itself, which nothing else holds, so it gets the type in place instead of
 // being copied: the copy tconvert makes keeps a node that others hold as it is.
 func (p *TParser) TConvertResultOwned(r *TRule, v, body any) any {
@@ -2033,10 +2055,6 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 	c := p.nodes.one()
 	*c = *x
 	c.nt, c.fresh = nt, false
-	if x.fresh {
-		// The rule that made x may still change it; the copy keeps what it holds now.
-		c.Kids = append([]any(nil), x.Kids...)
-	}
 	c.fields = append([]tfield(nil), x.fields...)
 	return c
 }
@@ -2077,9 +2095,6 @@ func (p *TParser) finishValue(r *TRule, f *TCaptureFrame, v any, start int) any 
 		return c.Result(r.Action, r.where())
 	}
 	if r.Splice {
-		if n := AsTval(v); n != nil {
-			n.TSetFresh(false)
-		}
 		return v
 	}
 	v = p.ScopeValue(r.Value, v, start)
@@ -2097,12 +2112,14 @@ func (p *TParser) finishValue(r *TRule, f *TCaptureFrame, v any, start int) any 
 	return n
 }
 
-// AttachCaptures attaches the non-nil captures vals (named names) as fields of the value (a CST
-// node), first wrapping it in a tuple node unless it is a fresh one that is not itself captured.
+// AttachCaptures attaches the non-nil captures vals (named names) as fields of the value v, the tuple of
+// the scope that holds the captures, which the caller made and nothing else holds. Any other value is
+// first wrapped in a tuple node, as Parser.AttachCaptures does.
 func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end int) any {
 	n := AsTval(v)
 	found := false
-	wrap := n == nil || !n.TFresh()
+	t, isTuple := n.(*TSeq)
+	wrap := !isTuple || t.Typ != "tuple" || t.nt != 0
 	for _, c := range vals {
 		if c != nil {
 			found = true
@@ -2114,11 +2131,10 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 	if !found {
 		return v
 	}
-	t, isNode := n.(*TSeq)
-	if wrap || !isNode {
+	if wrap {
 		kids := p.NewVals(1)
 		kids[0] = v
-		t = p.NewNode("tuple", start, end, kids)
+		t = p.NewNode("tuple", start, end, kids, false)
 	}
 	if t.fields == nil {
 		t.fields = p.tfields(len(names))
@@ -2137,7 +2153,7 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	if s.Elems {
 		if n, _ := v.(*TSeq); s.Shared && n != nil {
-			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids)
+			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids, s.Own)
 		}
 		return v
 	}
@@ -2146,7 +2162,7 @@ func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 		kids = p.NewVals(1)
 		kids[0] = v
 	}
-	return p.NewNode("tuple", start, p.Pos, kids)
+	return p.NewNode("tuple", start, p.Pos, kids, s.Own)
 }
 
 // tone returns the one element of the result v.
@@ -2178,7 +2194,7 @@ func (p *TParser) ShapeSingle(s Shaper, v any, start int) (any, bool) {
 func (p *TParser) ShapeCapture(s Shaper, v any, start int) any {
 	v, ok := p.ShapeSingle(s, v, start)
 	if !ok {
-		v = p.NewNode("tuple", start, p.Pos, nil)
+		v = p.NewNode("tuple", start, p.Pos, nil, s.Own)
 	}
 	return v
 }
@@ -2201,7 +2217,7 @@ func (p *TParser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (
 	if !build {
 		return nil, true
 	}
-	return p.NewMatch(start, p.Pos, p.LiteralText(start, text), true), true
+	return p.NewMatch(start, p.Pos, p.LiteralText(start, text), false), true
 }
 
 // MatchLiteralReplacement is MatchLiteral for a literal that has U+FFFD (see
@@ -2214,7 +2230,7 @@ func (p *TParser) MatchLiteralReplacement(rs []rune, text string, desc ExpID, bu
 	if !build {
 		return nil, true
 	}
-	return p.NewMatch(start, p.Pos, p.LiteralText(start, text), true), true
+	return p.NewMatch(start, p.Pos, p.LiteralText(start, text), false), true
 }
 
 // MatchLiteralFold is MatchLiteral for a case-insensitive literal (see Parser.MatchLiteralFold).
@@ -2226,7 +2242,7 @@ func (p *TParser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (any, bool
 	if !build {
 		return nil, true
 	}
-	return p.NewMatch(start, p.Pos, p.Text(start, p.Pos), true), true
+	return p.NewMatch(start, p.Pos, p.Text(start, p.Pos), false), true
 }
 
 // MatchLiteralOrdinary is MatchLiteral in an ordinary parse.
@@ -2238,7 +2254,7 @@ func (p *TParser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build
 	if !build {
 		return nil, true
 	}
-	return p.NewMatchOrdinary(start, p.Pos, p.LiteralText(start, text), true), true
+	return p.NewMatchOrdinary(start, p.Pos, p.LiteralText(start, text), false), true
 }
 
 // MatchLiteralReplacementOrdinary is MatchLiteralReplacement in an ordinary parse.
@@ -2250,7 +2266,7 @@ func (p *TParser) MatchLiteralReplacementOrdinary(rs []rune, text string, desc E
 	if !build {
 		return nil, true
 	}
-	return p.NewMatchOrdinary(start, p.Pos, p.LiteralText(start, text), true), true
+	return p.NewMatchOrdinary(start, p.Pos, p.LiteralText(start, text), false), true
 }
 
 // MatchAnyOrdinary is MatchAny in an ordinary parse.
@@ -2278,7 +2294,7 @@ func (p *TParser) Single(size int, build bool) (any, bool) {
 	if !build {
 		return nil, true
 	}
-	return p.NewMatch(start, p.Pos, p.Text(start, p.Pos), true), true
+	return p.NewMatch(start, p.Pos, p.Text(start, p.Pos), false), true
 }
 
 func (p *TParser) Anchor(ok bool, desc ExpID) (any, bool) {
@@ -2408,8 +2424,8 @@ func (c *TActCtx) Result(action func(*TActCtx) (any, any), where string) (n any)
 
 // Finish checks and finishes the value v of an action (see result; v is never a function value, see
 // SetCapture): a struct the action made
-// takes the rule's range, and the value is no longer fresh. A value other than a node needs no
-// carrier here.
+// takes the rule's range. A node of the body that the action returns is final and not marked
+// (Shaper.Own). A value other than a node needs no carrier here.
 func (c *TActCtx) Finish(v any) any {
 	t := AsTval(v)
 	if t != nil {
@@ -2427,7 +2443,6 @@ func (c *TActCtx) Finish(v any) any {
 	if t == nil {
 		return v
 	}
-	t.TSetFresh(false)
 	return t
 }
 
@@ -2506,9 +2521,7 @@ func (c *TActCtx) newSeq(tuple bool, kids []any) TVal {
 	if tuple {
 		typ = TypeTupleValue
 	}
-	n := c.P.NewNode(typ, 0, 0, kids)
-	n.fresh = false
-	return n
+	return c.P.NewNode(typ, 0, 0, kids, false)
 }
 
 // tstrFields is implemented by the generated struct types: TStrField returns the value of a
@@ -2720,19 +2733,16 @@ func (p *TParser) OperatorsRuleBuild(r *TRule, a *TOperatorsRuleAttempt, lhs any
 		// Where the action does not read the operator's value, nothing reads the match, and it is
 		// not built.
 		if !l.OpUnused {
-			opv = p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), true)
+			opv = p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), false)
 		}
 	} else {
 		opv, ok = p.ShapeSingle(l.Value, a.V, a.Start)
 	}
 	if !ok {
-		opv = p.NewNode("tuple", a.Start, a.End, nil)
+		opv = p.NewNode("tuple", a.Start, a.End, nil, false)
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
 		opv = p.AttachCaptures(opv, l.Scope, a.Frame.Vals, a.Start, a.End)
-	}
-	if n := AsTval(opv); n != nil {
-		n.TSetFresh(false)
 	}
 	if l.Action != nil {
 		c := p.useCtxAt(TActCtx{P: p, F: a.Frame, Start: start, End: end, Cbase: len(p.Created),
@@ -2761,8 +2771,7 @@ func (p *TParser) OperatorsRuleBuild(r *TRule, a *TOperatorsRuleAttempt, lhs any
 		kids[0], kids[1], kids[2] = lhs, opv, rhs
 		fields = []tfield{{"lhs", lhs}, {"op", opv}, {"rhs", rhs}}
 	}
-	n := p.newNodeAt("tuple", start, end, kids)
-	n.fresh = false
+	n := p.newNodeAt("tuple", start, end, kids, false)
 	n.fields = fields
 	n.nt = r.OpNt // made with the named node type of the operators, if any
 	return n, p.offsetOf(start)

@@ -30,8 +30,8 @@ func TestTypedElemSpanConcreteNodes(t *testing.T) {
 	elems := []any{
 		p.NewMatch(3, 5, "ab", true),
 		p.NewMatchV(4, 9, "cd", true),
-		p.NewNode(TypeListValue, 7, 11, nil),
-		p.NewNode(TypeTupleValue, 1, 2, []any{p.NewMatch(1, 2, "x", true)}),
+		p.NewNode(TypeListValue, 7, 11, nil, false),
+		p.NewNode(TypeTupleValue, 1, 2, []any{p.NewMatch(1, 2, "x", true)}, false),
 		&TError{TErrorValue: TErrorValue{Span: sxirinput.Span{Start: 12, End: 13}, Message: "e"}},
 		&TMissing{TMissingValue: TMissingValue{Start: 14, End: 14}},
 		42, "s", true,
@@ -53,18 +53,18 @@ func TestTypedElemSpanConcreteNodes(t *testing.T) {
 
 	// The hull of the elements, as ActionHull builds it, covers their ranges and the build range the scalars add.
 	c := &TActCtx{P: p, Start: 20, End: 30}
-	kids := []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 2, 4, nil), 7}
+	kids := []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 2, 4, nil, false), 7}
 	n := p.ActionHull(c, false, kids)
 	if s, e := n.TSpan(); s != 2 || e != 30 {
 		t.Errorf("hull (%d, %d), want (2, 30)", s, e)
 	}
 	c = &TActCtx{P: p, Start: 20, End: 30}
-	n = p.ActionHull(c, true, []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 5, 6, nil)})
+	n = p.ActionHull(c, true, []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 5, 6, nil, false)})
 	if s, e := n.TSpan(); s != 5 || e != 9 {
 		t.Errorf("hull of nodes (%d, %d), want (5, 9)", s, e)
 	}
 	c = &TActCtx{P: p, Start: 20, End: 30}
-	items := []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 5, 6, nil)}
+	items := []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 5, 6, nil, false)}
 	for i, want := range [][2]int{{8, 9}, {5, 6}} {
 		rs, re := p.ActionEnter(c, items, i)
 		if s, e := c.span(); s != want[0] || e != want[1] || rs != 20 || re != 30 {

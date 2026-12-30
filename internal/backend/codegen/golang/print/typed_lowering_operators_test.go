@@ -198,7 +198,7 @@ func TestTypedLoweringOperators(t *testing.T) {
 			t.Errorf("%s: no call takes the match cell of the string rule from its memo entry", c.Name)
 		}
 		if c.Name == operatorsCells.Name {
-			if got := strings.Count(typed, "m := p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), true)"); got != 1 {
+			if got := strings.Count(typed, "op := any(p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), false))"); got != 1 {
 				t.Errorf("%s: %d applications make the match cell of their operator, want 1", c.Name, got)
 			}
 		}

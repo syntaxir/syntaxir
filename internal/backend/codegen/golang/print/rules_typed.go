@@ -391,7 +391,7 @@ func (p *primPrinter) reject(c prim.Class, ch string) string {
 
 // shaper returns the package variable that holds the shaper of the shape.
 func (p *primPrinter) shaper(sh prim.Shape) string {
-	return p.g.shaperOf(fmt.Sprintf("Shaper{Elems: %v, K: %d, Mode: %d, Tuple: %v, Shared: %v}", sh.Elems, sh.K, sh.Mode, sh.Tuple, sh.Shared))
+	return p.g.shaperOf(fmt.Sprintf("Shaper{Elems: %v, K: %d, Mode: %d, Tuple: %v, Shared: %v, Own: %v}", sh.Elems, sh.K, sh.Mode, sh.Tuple, sh.Shared, sh.Own))
 }
 
 // staticValues returns how the functions of the Operators Rule r, whose Core IR is co, hold the values of the rule
@@ -494,7 +494,7 @@ func (g *Generator) operatorsApply(r *common.Rule, co *core.OperatorsRule, v *St
 			// match, without a match cell.
 			fmt.Fprintf(&b, "\t\top := %s(p, %s{start: a.Start, end: a.End})\n", g.typedGen.strNode(core.PlainString), strType)
 		default:
-			b.WriteString("\t\tm := p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), true)\n\t\tm.TSetFresh(false)\n\t\top := any(m)\n")
+			b.WriteString("\t\top := any(p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), false))\n")
 		}
 		g.staticAt = [2]string{"int32(lstart)", "p.At(p.Pos)"}
 		if op.Kind == ast.Postfix {

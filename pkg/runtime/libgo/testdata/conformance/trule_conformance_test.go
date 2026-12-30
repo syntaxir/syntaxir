@@ -129,7 +129,7 @@ func (m *typedRuleMachine) evaluate(index int64, p *TParser, level int) (any, bo
 		p.confDocTouch(start + int(e.Touch))
 	}
 	for _, k := range e.Captures {
-		c := p.NewNodeOrdinary("capture", start, start, nil)
+		c := p.NewNodeOrdinary("capture", start, start, nil, true)
 		c.TSetFresh(false)
 		p.Frame.Vals[k] = c
 	}
@@ -137,7 +137,7 @@ func (m *typedRuleMachine) evaluate(index int64, p *TParser, level int) (any, bo
 	if !e.OK {
 		return nil, false
 	}
-	return p.NewNodeOrdinary("body", start, p.Pos, nil), true
+	return p.NewNodeOrdinary("body", start, p.Pos, nil, true), true
 }
 
 func (m *typedRuleMachine) Observe(component string) []string {

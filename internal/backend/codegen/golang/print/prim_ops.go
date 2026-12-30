@@ -233,25 +233,30 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpStr:
 		return strconv.Quote(string(c.Imm.(prim.Chars)))
 	case prim.OpNewMatch:
-		return fmt.Sprintf("p.%s(%s, p.Pos, %s, true)", g.helper("NewMatch"), args[0], args[1])
+		return fmt.Sprintf("p.%s(%s, p.Pos, %s, %v)", g.helper("NewMatch"), args[0], args[1], bool(c.Imm.(prim.Own)))
 	case prim.OpNewTerminalNode:
 		// The node holds positions: At converts the offsets here, where it inlines (Parser.NewTerminal).
-		return fmt.Sprintf("p.%s(p.At(%s), p.At(p.Pos), %s)", g.helper("NewTerminal"), args[0], args[1])
+		return fmt.Sprintf("p.%s(p.At(%s), p.At(p.Pos), %s, %s)", g.helper("NewTerminal"), args[0], args[1], terminalFlags(bool(c.Imm.(prim.Own))))
 	case prim.OpTextValue:
-		// The rule's end (Finish) of a fresh terminal of the match, as the rule's own call makes it.
-		return fmt.Sprintf("p.Finish(%s[%d], %s, p.%s(p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos)), %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), g.frameVar(), g.helper("NewTerminal"), args[0], args[0], args[0])
+		// The rule's end (Finish) of a marked terminal of the match, as the rule's own call makes it.
+		return fmt.Sprintf("p.Finish(%s[%d], %s, p.%s(p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos), %s), %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), g.frameVar(), g.helper("NewTerminal"), args[0], args[0], terminalFlags(true), args[0])
 	case prim.OpNewBranchNode:
-		kind := "SeqKind"
-		if c.Imm.(prim.Branch).List {
+		imm := c.Imm.(prim.Branch)
+		kind, flags := "SeqKind", "0"
+		if imm.List {
 			kind = "ListKind"
 		}
-		return fmt.Sprintf("p.%s(%s, p.At(%s), p.At(p.Pos), %s)", g.helper("NewBranch"), kind, args[0], args[1])
+		if imm.Own {
+			flags = "FlagOwn"
+		}
+		return fmt.Sprintf("p.%s(%s, p.At(%s), p.At(p.Pos), %s, %s)", g.helper("NewBranch"), kind, args[0], args[1], flags)
 	case prim.OpNewNode:
+		imm := c.Imm.(prim.Branch)
 		typ := "tuple"
-		if c.Imm.(prim.Branch).List {
+		if imm.List {
 			typ = valueimpl.TypeList
 		}
-		return fmt.Sprintf("p.%s(%q, %s, p.Pos, %s)", g.helper("NewNode"), typ, args[0], args[1])
+		return fmt.Sprintf("p.%s(%q, %s, p.Pos, %s, %v)", g.helper("NewNode"), typ, args[0], args[1], imm.Own)
 	case prim.OpNewVals:
 		if p.untyped() {
 			return fmt.Sprintf("p.Nodes(%d)[:0]", c.Imm.(prim.Room))
@@ -297,9 +302,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		// the operation that builds it counts (flow.insertMissing).
 		return fmt.Sprintf("p.%s(%d, %s, %s)", g.pickLogical("InsertMissing"), c.Imm.(prim.Insertion).Site, args[0], args[1])
 	case prim.OpNewMissingNode:
-		return fmt.Sprintf("p.NewMissingNode(%s, %q, %s)", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
+		return fmt.Sprintf("p.NewMissingNode(%s, %q, %s, %v)", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1], c.Imm.(prim.Insertion).Own)
 	case prim.OpMissingValue:
-		return fmt.Sprintf("p.NewTMissing(%s, %q, %s.Error())", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
+		return fmt.Sprintf("p.NewTMissing(%s, %q, %s.Error(), %v)", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1], c.Imm.(prim.Insertion).Own)
 	case prim.OpMissingScope:
 		return fmt.Sprintf("p.MissingScope(MsgBit|%d)", p.desc(c.Imm.(prim.ExpID)))
 	case prim.OpMissingScopeEnd:
@@ -311,9 +316,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpResetMissing:
 		return fmt.Sprintf("p.ResetMissing(%s)", args[0])
 	case prim.OpErrorValue:
-		return fmt.Sprintf("p.NewTError(%s, p.Pos, %s.Error())", args[0], args[1])
+		return fmt.Sprintf("p.NewTError(%s, p.Pos, %s.Error(), %v)", args[0], args[1], bool(c.Imm.(prim.Own)))
 	case prim.OpNewErrorNode:
-		return fmt.Sprintf("p.NewErrorNode(%s, %s)", args[0], args[1])
+		return fmt.Sprintf("p.NewErrorNode(%s, %s, %v)", args[0], args[1], bool(c.Imm.(prim.Own)))
 	case prim.OpFreshNode:
 		return fmt.Sprintf("TFreshNode(%s)", args[0])
 	case prim.OpConvertResult:
@@ -537,4 +542,13 @@ func (p *primPrinter) caps(names, args []string) func() {
 	prev := p.g.caps
 	p.g.caps = caps
 	return func() { p.g.caps = prev }
+}
+
+// terminalFlags returns the flags with which a generated parser makes a string node (NewTerminal); own is
+// core.Attrs.Own of the node that matched it.
+func terminalFlags(own bool) string {
+	if own {
+		return "FlagTerminal|FlagOwn"
+	}
+	return "FlagTerminal"
 }

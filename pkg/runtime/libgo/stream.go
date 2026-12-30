@@ -256,12 +256,9 @@ func (p *Parser) streamCheck() {
 	p.Control.Check()
 }
 
-// streamDeliver passes the element v to the callback of the stream parse; v is final from then on,
+// streamDeliver passes the element v to the callback of the stream parse; v is final, as no element is marked (Shaper.Own),
 // and a callback error ends the parse unchanged.
 func (p *Parser) streamDeliver(v *valueimpl.Node) {
-	if v != nil {
-		D(v).SetFresh(false)
-	}
 	c, done := conversionControl(p.units.ctx, p.Control)
 	defer done()
 	p.streamFail(p.Stream.Emit(v, c))
@@ -892,7 +889,7 @@ func (p *Parser) streamMatchLiteralTraced(rs []rune, text string, desc ExpID, bu
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagTerminal)), true
 }
 
 // matchReplacementLiteralTraced is matchReplacementLiteral on a stream in a traced rule body.
@@ -910,7 +907,7 @@ func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpI
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralFoldTraced is MatchLiteralFold in a traced rule body.
@@ -932,7 +929,7 @@ func (p *Parser) MatchLiteralFoldTraced(rs []rune, desc ExpID, build bool) (*val
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagTerminal)), true
 }
 
 // AtLineEndTraced is AtLineEnd in a traced rule body.
@@ -1006,7 +1003,7 @@ func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build, r
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagTerminal)), true
 }
 
 // streamAtLineStart reports whether a line starts at the position. The unit before it was read

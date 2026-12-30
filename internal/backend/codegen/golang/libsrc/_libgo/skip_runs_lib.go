@@ -176,21 +176,15 @@ func (p *TParser) RunBegin(site int, build, keyEnv bool) {
 }
 
 // SkipValue adds the value of the iteration that matched. Nodes in records are shared by the lists
-// that reuse them, so a node that the rule that made it may still change is final from here.
+// that reuse them; they are final when made, as no element of a repetition is marked (Shaper.Own).
 func (p *Parser) SkipValue(v *valueimpl.Node) {
 	w := p.walk()
-	if v != nil {
-		D(v).SetFresh(false)
-	}
 	w.vals.nodes.vals = append(w.vals.nodes.vals, v)
 }
 
 // SkipValue is the Parser's SkipValue for a typed value.
 func (p *TParser) SkipValue(v any) {
 	w := p.walk()
-	if n := AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	w.vals.tvals.vals = append(w.vals.tvals.vals, v)
 }
 

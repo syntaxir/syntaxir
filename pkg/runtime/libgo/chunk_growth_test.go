@@ -180,8 +180,8 @@ func TestNodeChunksCharged(t *testing.T) {
 	for name, alloc := range map[string]func(p *Parser){
 		"buildNode":           func(p *Parser) { p.buildNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)) },
 		"NewNodeOrdinary":     func(p *Parser) { p.NewNodeOrdinary(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)) },
-		"NewTerminalOrdinary": func(p *Parser) { p.NewTerminalOrdinary(0, 0, "") },
-		"NewBranchOrdinary":   func(p *Parser) { p.NewBranchOrdinary(valueimpl.SeqKind, 0, 0, nil) },
+		"NewTerminalOrdinary": func(p *Parser) { p.NewTerminalOrdinary(0, 0, "", FlagTerminal) },
+		"NewBranchOrdinary":   func(p *Parser) { p.NewBranchOrdinary(valueimpl.SeqKind, 0, 0, nil, 0) },
 	} {
 		p := &Parser{}
 		const n = 3*nodeChunk + 1

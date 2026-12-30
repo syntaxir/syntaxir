@@ -252,11 +252,11 @@ func (p *Parser) insertMissing(site, act int, exps []ExpID, logical bool) (*sxir
 }
 
 // NewMissingNode returns the missing node of the insertion of the literal expected whose error is e, at
-// start: an empty terminal of type missing with the fields expected and message.
+// start: an empty terminal of type missing with the fields expected and message. own is whether it is the value of its rule or operand line (Shaper.Own).
 //
 // NewMissingNode is for generated parsers; not a stable API.
-func (p *Parser) NewMissingNode(start int, expected string, e *sxirvalue.SyntaxError) *valueimpl.Node {
-	return p.NewNode(valueimpl.NewData(valueimpl.MissingKind, p.At(start), p.At(start), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: e.Error()}}))
+func (p *Parser) NewMissingNode(start int, expected string, e *sxirvalue.SyntaxError, own bool) *valueimpl.Node {
+	return p.NewNode(valueimpl.NewData(valueimpl.MissingKind, p.At(start), p.At(start), valueimpl.FlagIf(own, valueimpl.FlagFresh)|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: e.Error()}}))
 }
 
 // MissingScope enters an @error label around #missing sites with the message msg: in the missing-token

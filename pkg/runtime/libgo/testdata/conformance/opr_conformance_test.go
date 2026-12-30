@@ -175,7 +175,9 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 			}
 			or := &TOperatorsRule{Prefix: ops(r.Prefix), Led: ops(r.Led), PrefixTable: table(r.PrefixTable), LedTable: table(r.LedTable)}
 			for _, s := range r.Operands {
-				or.Operands = append(or.Operands, line(s))
+				l := line(s)
+				l.Value.Own = !s.Action // the end of the line names its value (core.Attrs.Own)
+				or.Operands = append(or.Operands, l)
 			}
 			if r.Skip {
 				or.Skip = m.tscripted(trivia(r.Trivia))
@@ -206,7 +208,9 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 		}
 		or := &OperatorsRule{Prefix: ops(r.Prefix), Led: ops(r.Led), PrefixTable: table(r.PrefixTable), LedTable: table(r.LedTable)}
 		for _, s := range r.Operands {
-			or.Operands = append(or.Operands, line(s))
+			l := line(s)
+			l.Value.Own = !s.Action // the end of the line names its value (core.Attrs.Own)
+			or.Operands = append(or.Operands, l)
 		}
 		if r.Skip {
 			or.Skip = m.scripted(trivia(r.Trivia))
@@ -297,7 +301,7 @@ func (m *oprMachine) tscripted(script []ref.OprExpr) tmatcher {
 		start := p.Pos
 		m.perform(e)
 		for _, k := range e.Captures {
-			m.binder.Call(oprOps.Op("frame.set"), []any{k, p.NewNode("tuple", start, start, nil)})
+			m.binder.Call(oprOps.Op("frame.set"), []any{k, p.NewNode("tuple", start, start, nil, false)})
 		}
 		if e.Cut {
 			p.Cut = true
@@ -306,7 +310,7 @@ func (m *oprMachine) tscripted(script []ref.OprExpr) tmatcher {
 		if !e.OK {
 			return nil, false
 		}
-		return p.NewNode("tuple", start, p.Pos, nil), true
+		return p.NewNode("tuple", start, p.Pos, nil, true), true
 	}
 }
 
@@ -328,7 +332,7 @@ func oprProbe(c *ActCtx) (any, any) {
 
 // oprTProbe is oprProbe for the typed library.
 func oprTProbe(c *TActCtx) (any, any) {
-	n := c.P.NewNode("tuple", c.Start, c.End, []any{c.Op, c.Lhs, c.Rhs})
+	n := c.P.NewNode("tuple", c.Start, c.End, []any{c.Op, c.Lhs, c.Rhs}, false)
 	for k, v := range c.F.Vals {
 		if v != nil {
 			n.fields = append(n.fields, tfield{fmt.Sprint("c", k), v})
@@ -367,9 +371,7 @@ func (m *oprMachine) Handle(name string) any {
 	case conform.OprNodeOp:
 		// A value that a rule has taken: an empty node at the start of the input.
 		if m.tp != nil {
-			n := m.tp.NewNode("tuple", 0, 0, nil)
-			n.fresh = false
-			return n
+			return m.tp.NewNode("tuple", 0, 0, nil, false)
 		}
 		return m.p.buildNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 	case conform.OprAtomOp:

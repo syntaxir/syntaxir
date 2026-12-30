@@ -106,7 +106,8 @@ positions without changing them, so a tree from an earlier parse keeps the posit
 and the text of its revision, and it can be read, also from another goroutine, while
 the document edits and parses.
 Typed values returned by a generated parser's
-`Document.ParseValue` are read-only and shared with the document and earlier results;
+`Document.ParseValue` are read-only and shared with the document and earlier results,
+and a later parse does not change them either;
 its generated `CloneValue` returns an independent copy (see
 [Generated Parsers](generated-parsers.md)). Parsing and diagnostic publication use
 the same invocation controls. If publication is interrupted, no result is returned and reusable

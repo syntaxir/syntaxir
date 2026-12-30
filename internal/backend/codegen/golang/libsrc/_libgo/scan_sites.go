@@ -143,11 +143,8 @@ func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	}
 	kids := p.Kids(base)
 	if w.hot {
-		for _, k := range kids {
-			if k != nil {
-				D(k).SetFresh(false)
-			}
-		}
+		// The lists that take the record share the elements, which are final when made: no element of a
+		// repetition is marked (Shaper.Own).
 		p.scanStore(site, start, scanRecord{end: p.Pos, count: count, examined: p.scanExamined(), kids: kids})
 	} else {
 		p.scanWalked(site, start)
@@ -167,11 +164,6 @@ func (p *TParser) ScanKids(site, start, base, count int) []any {
 	}
 	kids := p.Kids(base)
 	if w.hot {
-		for _, k := range kids {
-			if t := AsTval(k); t != nil {
-				t.TSetFresh(false)
-			}
-		}
 		p.scanStore(site, start, scanRecord{end: p.Pos, count: count, examined: p.scanExamined(), tkids: kids})
 	} else {
 		p.scanWalked(site, start)

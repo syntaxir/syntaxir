@@ -1,6 +1,8 @@
-protocol 111
+protocol 112
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
+const FlagOwn syntaxir.dev/sxir/pkg/runtime/value/impl.Flags = 1
+const FlagTerminal syntaxir.dev/sxir/pkg/runtime/value/impl.Flags = 2
 const IdAny ExpID = 0
 const IdBeginInput ExpID = 1
 const IdBeginLine ExpID = 3
@@ -66,8 +68,8 @@ func NewNode(syntaxir.dev/sxir/pkg/runtime/value.NodeKind, int, int, string, []*
 func NewNodeTypeKinds(string) *nodeTypeKinds
 func NewOperatorsRuleTable(*[130]uint64) *OperatorsRuleTable
 func NewRules[S interface{~struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}}, E interface{~struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}}]([]S, [][]string, []E) []*Rule
-func NewTError(int, int, string) *TError
-func NewTMissing(int, string, string) *TMissing
+func NewTError(int, int, string, bool) *TError
+func NewTMissing(int, string, string, bool) *TMissing
 func NewTRules([]*Rule) []*TRule
 func NodeElems(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) iter.Seq2[int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 func RawField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string) any
@@ -243,17 +245,17 @@ method (*Parser) MissingScope(ExpID) int
 method (*Parser) MissingScopeEnd(int)
 method (*Parser) MissingSince(int) missingSeed
 method (*Parser) NewBox(any, int32, int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) NewBranch(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) NewBranchOrdinary(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) NewErrorNode(int, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewBranch(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, syntaxir.dev/sxir/pkg/runtime/value/impl.Flags) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewBranchOrdinary(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, syntaxir.dev/sxir/pkg/runtime/value/impl.Flags) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewErrorNode(int, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewFrame(int) *CaptureFrame
-method (*Parser) NewMissingNode(int, string, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewMissingNode(int, string, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewNode(Data) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewNodeElems(Data, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewNodeOrdinary(Data) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewSide() *syntaxir.dev/sxir/pkg/runtime/value/impl.Side
-method (*Parser) NewTerminal(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) NewTerminalOrdinary(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewTerminal(int32, int32, string, syntaxir.dev/sxir/pkg/runtime/value/impl.Flags) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewTerminalOrdinary(int32, int32, string, syntaxir.dev/sxir/pkg/runtime/value/impl.Flags) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewestMissing() int
 method (*Parser) Nodes(int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) OpenFrame(int, bool) *CaptureFrame
@@ -442,10 +444,10 @@ method (*TParser) NewMatch(int, int, string, bool) *TMatch
 method (*TParser) NewMatchOrdinary(int, int, string, bool) *TMatch
 method (*TParser) NewMatchOrdinaryV(int, int, string, bool) *TMatchV
 method (*TParser) NewMatchV(int, int, string, bool) *TMatchV
-method (*TParser) NewNode(string, int, int, []any) *TSeq
-method (*TParser) NewNodeOrdinary(string, int, int, []any) *TSeq
-method (*TParser) NewTError(int, int, string) *TError
-method (*TParser) NewTMissing(int, string, string) *TMissing
+method (*TParser) NewNode(string, int, int, []any, bool) *TSeq
+method (*TParser) NewNodeOrdinary(string, int, int, []any, bool) *TSeq
+method (*TParser) NewTError(int, int, string, bool) *TError
+method (*TParser) NewTMissing(int, string, string, bool) *TMissing
 method (*TParser) NewVals(int) []any
 method (*TParser) OpenFrame(int, bool) *TCaptureFrame
 method (*TParser) OperatorsRuleBuild(*TRule, *TOperatorsRuleAttempt, any, int, any) (any, int)
@@ -618,7 +620,7 @@ type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; 
 type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}
 type RunState = RunStateOf[*syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 type RunStateOf[V any] struct{Min int; Max int; Shiftable bool; Seeded bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; EditShift int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}
-type Shaper struct{Elems bool; K int; Mode singleMode; Tuple bool; Shared bool}
+type Shaper struct{Elems bool; K int; Mode singleMode; Tuple bool; Shared bool; Own bool}
 type StackBudget = keepBudget
 type StackRange struct{Start int; End int}
 type StackSet interface{KeepStacks(*StackBudget) any; LendStacks(any)}
@@ -676,6 +678,7 @@ type syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N any] struct{Start int32; En
 type syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N any] struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.FieldWrites struct{Grew int; GrewPairs int; GrewValues int; Pairs int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Fields []syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField
+type syntaxir.dev/sxir/pkg/runtime/value/impl.Flags uint8
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Kind struct{Type string; Rule string; Reserved int; Base int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Node struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField struct{Name string; Value any}
