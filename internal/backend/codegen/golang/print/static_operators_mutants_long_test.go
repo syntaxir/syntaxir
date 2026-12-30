@@ -82,15 +82,18 @@ var countedLibChecks = mutanttest.Edit{File: "pkg/runtime/libgo/operators_exec.g
 
 // TestStaticOperatorsMutants is the negative control of the comparisons of the Operators Rules printed
 // per rule (go-static-operators) with the engine and with the table interpreter: each mutant of the
-// printed functions must make the parsers of staticCases differ, and the unchanged ones must not.
-// The order of the unrolled operators shows in the values of operators of two levels that match the
-// same text, of which the one declared first wins; a start that leaves out its prefix operators, when
-// there are none, in the stale cut failure of an earlier operator; and a right-associative operator
-// folded to the left in values. A copy of an operator in place of the table's pointer has no mutant:
-// a recorded failure is compared only with the operator of the carried attempt that recorded it, which
-// is the same pointer, copy or not. A check of the compute units left out of an unrolled line polls later, which
-// no result shows: with every check of the operators counted as a unit, in the library and in the
-// printed functions alike, the units of the two forms must agree, and differ with the mutant.
+// printed functions must make the parsers of staticCases differ, and the unchanged ones must not. The
+// order of the unrolled operators shows in the values of operators of two levels that match the same
+// text, of which the one declared first wins; a start that leaves out its prefix operators, when there
+// are none, in the stale cut failure of an earlier operator; and a right-associative operator folded
+// to the left in values. The lines of a list without operators restore the cut failure only without
+// operator-line-state, so the mutant of that start runs on the parsers without the settings of the
+// node parser, and every other one on the parsers of the default settings. A copy of an operator in
+// place of the table's pointer has no mutant: a recorded failure is compared only with the operator of
+// the carried attempt that recorded it, which is the same pointer, copy or not. A check of the compute
+// units left out of an unrolled line polls later, which no result shows: with every check of the
+// operators counted as a unit, in the library and in the printed functions alike, the units of the two
+// forms must agree, and differ with the mutant.
 func TestStaticOperatorsMutants(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -118,9 +121,10 @@ func TestStaticOperatorsMutants(t *testing.T) {
 	mutants := []struct {
 		name   string
 		edit   string
+		opts   common.GenOptions
 		mutate func(src string) string
 	}{
-		{"the operators are unrolled in reverse", "reverse", func(src string) string {
+		{"the operators are unrolled in reverse", "reverse", static, func(src string) string {
 			s, n := staticFuncEdit(src, staticLongest, func(fn []string) []string {
 				blocks := lineBlocks(fn)
 				if len(blocks) < 2 {
@@ -154,7 +158,7 @@ func TestStaticOperatorsMutants(t *testing.T) {
 			})
 			return must("reverse", s, n)
 		}},
-		{"a start without prefix operators leaves them out", "prefix", func(src string) string {
+		{"a start without prefix operators leaves them out", "prefix", withoutNodeSettings, func(src string) string {
 			s, n := staticFuncEdit(src, []string{"longestPrefixOf"}, func(fn []string) []string {
 				if len(lineBlocks(fn)) > 0 {
 					return fn
@@ -168,7 +172,7 @@ func TestStaticOperatorsMutants(t *testing.T) {
 			})
 			return must("prefix", s, n)
 		}},
-		{"a right-associative operator binds its right operand at its own level", "right", func(src string) string {
+		{"a right-associative operator binds its right operand at its own level", "right", static, func(src string) string {
 			s, n := staticFuncEdit(src, []string{"operatorsExpr"}, func(fn []string) []string {
 				for i := range fn[:len(fn)-1] {
 					if strings.HasSuffix(fn[i], `if op.Assoc == "right" {`) && strings.HasSuffix(fn[i+1], "rmin--") {
@@ -182,7 +186,7 @@ func TestStaticOperatorsMutants(t *testing.T) {
 	}
 	for _, m := range mutants {
 		mutate := func(src []byte) []byte { return []byte(m.mutate(string(src))) }
-		mismatches := codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, static, mutate)
+		mismatches := codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, m.opts, mutate)
 		changed(m.edit)
 		if len(mismatches) == 0 {
 			t.Errorf("parsers in whose Operators Rule functions %s agree with the engine", m.name)
