@@ -13,7 +13,8 @@ import (
 
 // readerThresholdForms are grammars whose first alternative stores a threshold entry at the start of
 // the choice, passes commit points and fails. The second alternative then calls, below the commit
-// point, the threshold rule tail, which counts its key at a marked start because it reads a variable.
+// point, the threshold rule tail, which counts its key at a marked start because it reads a variable. Its
+// repetition has a minimum of 1 and builds a list, so tail is not covered by records.
 var readerThresholdForms = []struct {
 	name, src string
 	inputs    []string
@@ -24,7 +25,7 @@ var k string
 rule main = head items:item* "!" / tail
 rule head = d:("x" [a-z]*) => text($d)
 rule item = "," [a-z]
-rule tail = "y" { k != "z" } [a-z]*
+rule tail = "y" { k != "z" } ([a-m] / [n-z])+
 `, []string{
 		"x" + strings.Repeat("a", 20) + strings.Repeat(",b", 80) + "?",
 		"x" + strings.Repeat("a", 20) + strings.Repeat(",b", 700) + "?",
@@ -38,7 +39,7 @@ rule tail = "y" { k != "z" } [a-z]*
 var k string
 rule main = head "!" / tail
 rule head string = "x" ("a" @error("an a"))* => "w"
-rule tail = "y" { k != "z" } [a-z]*
+rule tail = "y" { k != "z" } ([a-m] / [n-z])+
 `, []string{
 		"x" + strings.Repeat("a", 40) + "?",
 		"x" + strings.Repeat("a", 200) + "?",

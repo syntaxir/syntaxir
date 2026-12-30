@@ -102,7 +102,8 @@ func TestBudgetMemoWitness(t *testing.T) {
 }
 
 // TestBudgetThresholdKeyWitness checks the key of a threshold rule against a parse. word reads many
-// variables in few predicates and calls no rule; each evaluation of it goes past the threshold, so its
+// variables in few predicates and calls no rule, and its repetition builds a list with a minimum of 1,
+// which no record covers; each evaluation of it goes past the threshold, so its
 // store counts one unit for each variable. The budget bounds it, and the mutant that counts the keys of
 // the memoized rules only does not.
 func TestBudgetThresholdKeyWitness(t *testing.T) {
@@ -116,7 +117,7 @@ func TestBudgetThresholdKeyWitness(t *testing.T) {
 		}
 		fmt.Fprintf(&tests, "{!(%s)} ", strings.Join(names, " || "))
 	}
-	src := vars.String() + "@start\nrule main = item* $$\nrule item = word \";\"\nrule word = " + tests.String() + "[a-z]+\n"
+	src := vars.String() + "@start\nrule main = item* $$\nrule item = word \";\"\nrule word = " + tests.String() + "([a-m] / [n-z])+\n"
 	in := strings.Repeat(strings.Repeat("a", 16)+";", items)
 	b, units := budgetWitness(t, src, in)
 	if units < items*preds*perPred {
