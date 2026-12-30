@@ -1,6 +1,7 @@
 package state
 
 import (
+	"math/bits"
 	"testing"
 	"unsafe"
 )
@@ -94,6 +95,35 @@ func TestRecordElems(t *testing.T) {
 			if got[i] != c.want[i] {
 				t.Fatalf("%+v: %v, want %v", c, got, c.want)
 			}
+		}
+	}
+}
+
+// A run that takes one element more at each parse is not copied whole at each one: the new lists
+// hold spare room, so their number grows with the logarithm of the elements, and each is charged by
+// its capacity.
+func TestRunListGrowsAmortized(t *testing.T) {
+	for _, n := range []int{1000, 2000, 4000} {
+		p := &Parser{Runs: map[RunKey]*RunRecord{}}
+		key := RunKey{1, 0}
+		var old []RunElem
+		lists, want := 0, uint64(0)
+		for i := range n {
+			p.runRecord(&RunState{Key: key, J: -1, K: len(old), Old: old, Mid: []RunElem{{Start: i}}})
+			next := p.Runs[key].Elems
+			want += uint64(unsafe.Sizeof(RunRecord{}))
+			if unsafe.SliceData(next) != unsafe.SliceData(old) {
+				lists++
+				want += uint64(cap(next)) * runElemBytes
+			}
+			old = next
+		}
+		// A list that grows by a quarter passes n elements from 4 within 30 lists for n of 4000.
+		if lists > 4+4*bits.Len(uint(n)) {
+			t.Errorf("%d elements added one by one took %d lists", n, lists)
+		}
+		if want += runEntryBytes; p.runBytes != want {
+			t.Errorf("%d elements: %d bytes charged, want %d", n, p.runBytes, want)
 		}
 	}
 }
