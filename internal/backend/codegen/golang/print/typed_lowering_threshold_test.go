@@ -15,14 +15,15 @@ const longWord = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"
 // thresholdHits is the case of lowered threshold rules that two alternatives call at one position, so the second
 // call takes the entry of a long evaluation: a rule of a string node type, whose value is held as offsets, a rule
 // of a struct type, a rule of a join held in the offsets form, an Operators Rule over a join of struct types, and
-// a rule of a list, whose elements no entry could keep on a scratch stack. The elements are made in the action of
-// the rule: an action inside a repetition would be a rule of its own, and a rule that calls one is no threshold rule.
+// a rule of a list, whose elements no entry could keep on a scratch stack. The elements are captures of the rule
+// itself, the only ones that a rule that calls none could leave there: a scratch stack takes no struct that the
+// action makes, and an action inside the repetition would be a rule of its own.
 var thresholdHits = codegentest.Case{Name: "threshold entries of lowered rules", Src: `type W = node[string]
 type P = { Name node[string] }
 type J ~ W | P
 type Bin = { L E; R E }
 type E ~ P | Bin
-type Out = { S W; T P; V J; X E; Q []P }
+type Out = { S W; T P; V J; X E; Q []node[string] }
 var n int = 0
 @start
 rule main Out = dot / semi
@@ -36,7 +37,7 @@ rule chain E = #operators {
     operand w:(([a-z]+) #atomic) => P{Name: $w}
     level { infix left "+" => Bin{L: $lhs, R: $rhs} }
 }
-rule items = xs:(w:(([a-z]+) #atomic) ","?)+ => map($xs, (x) => P{Name: x.$w})`, Inputs: []string{
+rule items = xs:(w:(([a-z]+) #atomic) ","?)+ => map($xs, (x) => x.$w)`, Inputs: []string{
 	"#a|b|c|d|e.", "#a|b|<c>|d+e|f,g;",
 	"#" + longWord + "|" + longWord + "|" + longWord + "|" + longWord + "|" + longWord + ".",
 	"#" + longWord + "|" + longWord + "|" + longWord + "|" + longWord + "+" + longWord + "|" + longWord + ";",
