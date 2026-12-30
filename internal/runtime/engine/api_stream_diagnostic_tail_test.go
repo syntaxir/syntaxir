@@ -27,6 +27,14 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`, "main")
 				if !errors.As(allErr, &all) || len(all) != 4 {
 					t.Fatalf("legacy recoveries: %v", allErr)
 				}
+				// The errors that a limit retains: the strict pass's error, which is the first, and the
+				// latest others.
+				latest := func(limit int) value.SyntaxErrors {
+					if limit >= len(all) {
+						return all
+					}
+					return append(all[:1:1], all[len(all)-limit+1:]...)
+				}
 				zeroErr := p.ParseStream(strings.NewReader(input), nil, append(base, engine.WithDiagnosticLimit(0))...)
 				if _, truncated := zeroErr.(*value.TruncatedSyntaxErrors); truncated {
 					t.Fatalf("zero limit truncated: %v", zeroErr)
@@ -53,7 +61,7 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`, "main")
 					t.Fatalf("truncated error does not unwrap: %T %v", err, err)
 				}
 				if truncated.Total != 4 || truncated.Dropped != 2 || truncated.CountsSaturated ||
-					!reflect.DeepEqual(retained, all[2:]) || !reflect.DeepEqual(truncated.Errors, retained) ||
+					!reflect.DeepEqual(retained, latest(2)) || !reflect.DeepEqual(truncated.Errors, retained) ||
 					!strings.Contains(err.Error(), "truncated") {
 					t.Fatalf("bounded tail: %+v, retained=%v", truncated, retained)
 				}
@@ -69,7 +77,7 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`, "main")
 				for _, limit := range []int{1, 4, 8} {
 					err := p.ParseStream(strings.NewReader(input), nil, append(base, engine.WithDiagnosticLimit(limit))...)
 					var got value.SyntaxErrors
-					if !errors.As(err, &got) || !reflect.DeepEqual(got, all[max(0, len(all)-limit):]) {
+					if !errors.As(err, &got) || !reflect.DeepEqual(got, latest(limit)) {
 						t.Fatalf("limit %d: %v", limit, err)
 					}
 					_, isTruncated := err.(*value.TruncatedSyntaxErrors)
