@@ -572,6 +572,15 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 		t.Errorf("land after the default gate of an engine stack: %s", out)
 	}
 	step(true, nil, "gate", "c1", "engine")
+	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs a passed Actions run") {
+		t.Errorf("land of an engine stack without an Actions run: %s", out)
+	}
+	ran := func(name, suite string) {
+		t.Helper()
+		tip := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-"+name), "rev-parse", "HEAD"))
+		write(t, filepath.Join(state, "gates", "train-"+name+".actions"), "tip="+tip+" suite="+suite+" run=x\n", 0o644)
+	}
+	ran("c1", "full")
 	step(true, nil, "land", "c1")
 	if got := mustRun(t, w, env, "git", "--git-dir", remote, "log", "--format=%s", "main"); !strings.Contains(got, "Add internal/runtime/engine/x.go") {
 		t.Errorf("main does not hold the landed commit:\n%s", got)
@@ -596,10 +605,14 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 
 	// Other code needs code, and an engine gate covers it.
 	step(true, nil, "stack", "l1", "feat/lsp")
-	if out := step(true, nil, "gate", "l1"); !strings.Contains(out, "with code\n") {
+	if out := step(true, nil, "gate", "l1", "--no-actions"); !strings.Contains(out, "with code\n") || !strings.Contains(out, "train.sh actions l1 full") {
 		t.Errorf("default levels of a code stack: %s", out)
 	}
 	step(true, nil, "gate", "l1", "engine")
+	if out := step(false, nil, "land", "l1"); !strings.Contains(out, "needs a passed Actions run") {
+		t.Errorf("land of a code stack without an Actions run: %s", out)
+	}
+	ran("l1", "full")
 	step(true, nil, "land", "l1")
 
 	// An engine stack lands with a local code gate and a succeeded Actions run of the engine suite on its tip

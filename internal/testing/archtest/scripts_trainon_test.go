@@ -103,7 +103,9 @@ func TestTrainStackedOnATrain(t *testing.T) {
 		refuse("so train-t4b cannot land", cmd, "t4b")
 	}
 	refuse("train-t3 moved to ", "stack", "t4c", "--on", "t4b", "feat/f")
-	step(true, "", "gate", "t3")
+	// The branch of t3's Actions run stays at the old tip, so the gate of the new one leaves the run to a marker here.
+	step(true, "", "gate", "t3", "--no-actions")
+	write(t, gates("t3")+".actions", "tip="+rev(wt("t3"), "HEAD")+" suite=full run=x\n", 0o644)
 	step(true, "LANDED train-t3", "land", "t3")
 	for _, cmd := range []string{"gate", "actions", "land"} {
 		refuse("so train-t4 cannot land", cmd, "t4")

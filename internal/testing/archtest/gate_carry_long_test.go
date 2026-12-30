@@ -161,6 +161,10 @@ func TestTrainCarriesAPass(t *testing.T) {
 	land("the run " + filepath.Base(own) + " of this tip is damaged")
 	write(t, filepath.Join(own, "run.json"), string(b), 0o600)
 
+	// The run of the tip on GitHub Actions, which a stack of code needs.
+	land("needs a passed Actions run")
+	tip := strings.TrimSpace(mustRun(t, wt, r.env, "git", "rev-parse", "HEAD"))
+	write(t, filepath.Join(r.state, "gates", "train-x.actions"), "tip="+tip+" suite=full run=x\n", 0o644)
 	out, err := r.train("", "land", "x")
 	if err != nil {
 		t.Fatalf("land: %v\n%s", err, out)

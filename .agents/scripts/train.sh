@@ -23,8 +23,7 @@
 #   packages; docs and engine when it cannot tell), except that it runs code in place of engine, and the rest of engine
 #   runs on GitHub Actions: the gate starts that run first (as train.sh actions does, with --alpha-ref passed on), runs
 #   the local gate beside it, and after the local gate passed waits for the run and records it as train.sh actions does.
-#   A stack of two or more candidates that needs more than docs gets such a run too: of the full suite when it does not
-#   need engine.
+#   Every other stack that needs more than docs gets such a run too, of the full suite.
 #   A gate that failed leaves the run going; a later gate or train.sh actions on the same tip, suite and alpha-parsers
 #   (the commit of --alpha-ref, else the head of alpha-parsers' default branch at that time) takes that run while it is
 #   going or after it succeeded, instead of starting another. --no-actions leaves the run to train.sh actions; name
@@ -51,9 +50,8 @@
 #   every step of the gate's plan ran and passed on this tip or has a pass that holds for it (the plan
 #   and the rule are computed again from git and the recorded runs, hack/gate-carry.py check; a tip whose
 #   gate.sh does not record its steps has only the marker),
-#   a stack of two or more candidates that needs more than docs has a succeeded Actions run (the long tier) of this
-#   exact tip, because its branches need not have run the long tier of their own; the candidates are the <rev>s given to
-#   stack, or the branches of origin whose tips are among their commits when those are more,
+#   a stack that needs more than docs has a succeeded Actions run (engine or full suite, so the long tier) of this exact
+#   tip, whatever ran on the machine,
 #   origin/main has not moved since the stack, and the history is linear. When a landing needs alpha-parsers to move to
 #   the commit of its --alpha-ref, an engine stack on it must have an Actions run that tested that commit or a
 #   descendant of it. It pushes without force, then appends
@@ -197,21 +195,6 @@ actions_wait() {
   [ "$concl" = success ] || die "the CI run did not succeed: $url"
   echo "tip=$tip suite=$suite parsers=$akey ${alpha:+alpha=$alpha }run=$url" > "$g/train-$name.actions"
 }
-# candidates REV...: the number of candidates that the revs of a stack hold: the revs, or the commits among them that
-# are the tip of a branch of origin (main and the train/ branches aside) when those are more, as with a range that
-# covers branches stacked on each other.
-candidates() {
-  local r c revs tips=0
-  for r in "$@"; do
-    case $r in *..*) revs=$(git rev-list "$r") ;; *) revs=$(git rev-parse "$r^{commit}") ;; esac || die "unknown rev $r"
-    for c in $revs; do
-      [ -z "$(git for-each-ref --points-at "$c" --format='%(refname:lstrip=3)' refs/remotes/origin | grep -vE '^(HEAD|main|train/.*)$')" ] || tips=$((tips + 1))
-    done
-  done
-  echo $((tips > $# ? tips : $#))
-}
-# several NAME: the train holds two or more candidates, or the stack did not record how many.
-several() { [ "$(cat "$sxir_state/gates/train-$1.candidates" 2>/dev/null)" != 1 ]; }
 # can_land NAME: stops unless the train can still land, now or after the trains below it: main is its base, or it is
 # stacked on the tip of a train (stack --on) that can still land.
 can_land() {
@@ -272,10 +255,6 @@ case $cmd in
     rm -f "$sxir_state/gates/train-$name.on"
     [ -z "$on" ] || echo "$on" > "$sxir_state/gates/train-$name.on"
     : > "$sxir_state/gates/train-$name.revs"
-    # Counted before the picks, so that a stack that a conflict stops keeps the count.
-    rm -f "$sxir_state/gates/train-$name.candidates"
-    n=$(candidates "$@") || exit 1
-    echo "$n" > "$sxir_state/gates/train-$name.candidates"
     for r in "$@"; do
       case $r in *..*) revs=$(git rev-list --reverse "$r") ;; *) revs=$(git rev-parse "$r^{commit}") ;; esac
       for c in $revs; do
@@ -319,12 +298,12 @@ case $cmd in
           echo "train-$name: the stack needs engine: this gate runs code, and the Actions run covers the rest (train.sh actions $name)"
         fi
       done
-      if [ "$need" != docs ] && [[ " $need " != *" engine "* ]] && several "$name"; then
+      if [ "$need" != docs ] && [[ " $need " != *" engine "* ]]; then
         if [ -n "$act" ]; then
           dispatch=1 dsuite=full
-          echo "train-$name: a stack of two or more candidates needs the long tier: the Actions run of the full suite starts first"
+          echo "train-$name: the stack needs the long tier: the Actions run of the full suite starts first"
         else
-          echo "train-$name: a stack of two or more candidates needs the long tier: train.sh actions $name full"
+          echo "train-$name: the stack needs the long tier: train.sh actions $name full"
         fi
       fi
       set -- "${lv[@]}"
@@ -382,15 +361,6 @@ case $cmd in
       # shellcheck disable=SC2086 # the levels are words
       bash "$wt/hack/gate-levels.sh" --covers "$l" $have || die "this stack needs the gate level $l; the gate ran: ${have% }"
     done
-    # The branches of a train of several need not have run the long tier: its run on the tip does, unless the stack is
-    # documentation only.
-    if [ "$need" != docs ] && several "$name"; then
-      case $act in
-        "tip=$tip suite="*) ;;
-        *) suite=full; [[ " $need " != *" engine "* ]] || suite=engine
-          die "train-$name has two or more candidates (or does not record how many) and needs a passed Actions run of its tip $tip (run: train.sh actions $name $suite)" ;;
-      esac
-    fi
     [ -z "$(git -C "$wt" status --porcelain)" ] || die "the train worktree is dirty"
     carried=
     if grep -q -- '--passes)' "$wt/hack/gate.sh"; then
@@ -435,6 +405,14 @@ case $cmd in
           *" engine "*) die "the landing of $base needs alpha-parsers at $below, and no Actions run of train-$name says which it tested: $again" ;;
         esac
       fi
+    fi
+    # The long tests run once per train, on GitHub Actions: every train that needs more than docs has a run of its tip.
+    if [ "$need" != docs ]; then
+      case $act in
+        "tip=$tip suite="*) ;;
+        *) suite=full; [[ " $need " != *" engine "* ]] || suite=engine
+          die "train-$name needs a passed Actions run of its tip $tip (run: train.sh actions $name $suite)" ;;
+      esac
     fi
     [ -z "$(git -C "$wt" rev-list --merges "$base..$tip")" ] || die "merge commit in the train"
     "$here/../../hack/check-commits.sh" "$base" "$tip"

@@ -160,30 +160,32 @@ every contributor validates the same way; its header describes its options. It c
 
 `engine`, `full` and `all` run only in a landing train or on CI: `hack/gate.sh` and `run-gate.sh` refuse them unless
 `SXIR_TRAIN` names the train (`train.sh` sets it; set it by hand for a release run of `all`), and `hack/gate.sh` also
-accepts `CI`, which GitHub Actions sets. A lane that lands alone runs `code` plus the long-tier tests of the packages
-it changed.
+accepts `CI`, which GitHub Actions sets.
 
-**One gate for several branches.** Two or more branches that land in one train need neither a `code` gate nor long-tier
-tests of their own: the train's gate runs once on the combined tip, and the long tier runs once on it on GitHub Actions
-(`train.sh actions`), where it must pass before the train lands. Each branch must be reviewed, pass the default tests of
-the packages it changed, and cost no more instructions than main. If a combined run fails, the branch at fault is taken
-out of the train.
+**Ready branches and the long tier.** A branch is submitted to the landing train (`ready.sh`) on a recorded gate of its
+exact tip (`code`, or `docs` for a change of documentation paths only) or on the verdict of an independent review of
+that tip with the results of its own checks. The long tier runs once per train, on GitHub Actions (`train.sh actions`):
+`train.sh land` refuses a train that needs more than `docs` without a passed run of its exact tip. If a combined run
+fails, the branch at fault is taken out of the train.
 
 **Golden paths.** A change under `testdata/grammars/`, `internal/runtime/{engine,state,document}/`,
 `internal/backend/codegen/` or `internal/analysis/lint/` (the paths in `hack/gate-paths.sh`) changes golden files or
 what generates them, and its long-tier tests are the ones that pin them. Such a change needs the `engine` level, whose
-long tier pins the goldens, in the landing train: `train.sh land` refuses the train without it. The lane itself runs a
-`code` gate and the long-tier tests of the packages it changed, or shares both with its train as above: `ready.sh`
-refuses the branch until `run-gate.sh code` has passed on its exact tip (`engine` counts too; `docs` and `full` do not,
-because they leave out steps of `code`), and names the golden paths in the READY line. `run-gate.sh` writes the record
-of the commit (`sxir_gate_record` in `lib.sh`, keyed by the tip, so that it holds under any branch name) with the tip,
-the base the gate ran from, the branch and the levels, after a passing run on a clean worktree; the latest run on a
-commit decides its record. `ready.sh` accepts it only when its base is at or before the merge base with `origin/main`,
-so the run must use the default base, that merge base (a `-b` nearer the tip covers less and is refused). The default
-stays an ancestor of the tip when `origin/main` moves past the branch, so a gate that tested the exact tip is accepted
-without a rebase. The record names the levels as run-gate.sh was given them, so a run with `docs code` covers a golden
-change (it is not `auto`, which run-gate.sh does not take). Renames count as the removal of the old path, so a file
-moved out of a golden path is still a golden change.
+long tier pins the goldens, in the landing train: `train.sh land` refuses the train without it. `ready.sh` takes the
+branch as it takes any other, and names the golden paths in the READY line. On a review without a gate, one of its checks
+must be the command that pins the generated text: `go test -run TestGeneratedOutputManifest
+./internal/backend/codegen/common`, or a `code` or `engine` gate. The same holds for a change that can change generated
+text (`hack/affected-tests.sh` reports `# generate`).
+
+A gate counts for `ready.sh` through the record that `run-gate.sh` writes (`sxir_gate_record` in `lib.sh`, keyed by the
+tip, so that it holds under any branch name) with the tip, the base the gate ran from, the branch and the levels, after a
+passing run on a clean worktree; the latest run on a commit decides its record. A change of more than documentation paths
+needs `code` (`engine` counts too; `docs` and `full` do not, because they leave out steps of `code`). The base of the run
+must be at or before the merge base with `origin/main`, so the run must use the default base, that merge base (a `-b`
+nearer the tip covers less and is refused). The default stays an ancestor of the tip when `origin/main` moves past the
+branch, so a gate that tested the exact tip is accepted without a rebase. The record names the levels as run-gate.sh was
+given them, so a run with `docs code` covers a `code` change (it is not `auto`, which run-gate.sh does not take). Renames
+count as the removal of the old path, so a file moved out of a golden path is still a golden change.
 
 The gate keeps the machine's tests within a memory budget, `SXIR_MEM_BUDGET_GB` (GiB, default 44). `hack/memguard.sh`
 sets `GOFLAGS` so that every test binary starts through `internal/testing/memguard`, and the gate runs as a job under a

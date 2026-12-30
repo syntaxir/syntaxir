@@ -172,6 +172,7 @@ func TestReadyOnAReviewVerdict(t *testing.T) {
 	short := tip[:9]
 	verdict := filepath.Join(t.TempDir(), "verdict.md")
 	const checks = "go test ./src: exit 0"
+	const manifest = "go test -run TestGeneratedOutputManifest ./internal/backend/codegen/common: exit 0"
 	refused := func(want, content string, args ...string) {
 		t.Helper()
 		write(t, verdict, content, 0o644)
@@ -183,17 +184,41 @@ func TestReadyOnAReviewVerdict(t *testing.T) {
 		}
 	}
 	land := "# Review\n\nVerdict: LAND " + short + "\n"
+	fix := "Verdict: FIX " + short + "\n"
+	const unread = "is not 'Verdict: LAND <sha>'"
 	refused("no review verdict file is given", land, "Refs #1", checks)
 	refused("there is no review verdict file", land, "Refs #1", checks, verdict+".none")
-	refused("is not 'Verdict: LAND <sha>'", "# APPROVE "+short+"\n")
-	refused("is not 'Verdict: LAND <sha>'", "Verdict: FIX "+short+"\n")
-	refused("is not 'Verdict: LAND <sha>'", "Verdict: LAND\n")
-	refused("is not 'Verdict: LAND <sha>'", "Verdict: LAND "+short+" once the label is held\n")
-	refused("is not 'Verdict: LAND <sha>'", land+"Recheck\n\nVerdict: FIX "+short+"\n")
+	for _, content := range []string{
+		"# APPROVE " + short + "\n", fix, "Verdict: LAND\n", "Verdict: LAND " + short + " once the label is held\n",
+		land + "Recheck\n\n" + fix,
+		// The last verdict line decides in any written form.
+		land + "**Verdict: FIX " + short + "**\n", land + "## Verdict: FIX " + short + "\n", land + "**Verdict**: FIX\n",
+		land + "## Verdict\n\nFIX\n", land + "Final verdict: FIX\n", land + "- verdict: fix\n", land + "| Verdict | FIX |\n",
+		// A line inside a code block does not count, and an open block would hide what follows.
+		"```\nVerdict: LAND " + short + "\n```\n", "~~~~\nVerdict: LAND " + short + "\n~~~\n~~~~\n",
+		"Text.\n\n    Verdict: LAND " + short + "\n", land + "```\n" + fix,
+	} {
+		refused(unread, content)
+	}
 	refused("not the tip", "Verdict: LAND "+r.rev("origin/main")+"\n")
-	refused("the checks give no result", land, "Refs #1", "", verdict)
-	refused("the checks give no result", land, "Refs #1", "tests pass", verdict)
-	refused("the checks name a failed check", land, "Refs #1", checks+"; go vet: exit 1", verdict)
+	for _, bad := range []string{
+		"", "tests pass", checks + "; go vet", checks + "; go vet: exit 1", checks + "; go vet: exit status 1",
+		checks + "; go vet: exit code 2", checks + "; go vet: exit: 1", "go vet: exit 1, then exit 0",
+		"go vet: exit 0 on the second try", "go vet: exit 00",
+	} {
+		refused("each check ends in 'exit 0'", land, "Refs #1", bad, verdict)
+	}
+	for _, content := range []string{
+		"## Verdict: LAND " + short + "\n", "**Verdict: LAND " + short + "**\n", "**Verdict**: LAND `" + short + "`\n",
+		land + "```\n" + fix + "```\n", land + "The verdict above holds.\n",
+	} {
+		write(t, verdict, content, 0o644)
+		r.readyOK("Refs #1", checks+"; TestGateExitStatus: exit 0", verdict)
+	}
+	if err := os.Remove(filepath.Join(r.state, "landing-train.md")); err != nil {
+		t.Fatal(err)
+	}
+	refused(unread, fix)
 	if _, err := os.Stat(filepath.Join(r.state, "landing-train.md")); err == nil {
 		t.Fatal("a refused submission wrote the queue file")
 	}
@@ -223,18 +248,28 @@ func TestReadyOnAReviewVerdict(t *testing.T) {
 	env := r.env
 	r.env = append(append([]string{}, env...), "AFFECTED_OUT=# generate")
 	refused("TestGeneratedOutputManifest", moved)
-	r.readyOK("Refs #1", checks+"; TestGeneratedOutputManifest: exit 0", verdict)
+	r.readyOK("Refs #1", checks+"; "+manifest, verdict)
 	r.env = env
 
-	// So do golden paths. A docs gate is not that run, and neither is a named one without its result.
+	// So do golden paths. Only the command that pins them counts, from the start of its check.
 	r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
 	r.commit("Change a golden input")
 	r.push("fix/reviewed")
 	golden := "Verdict: LAND " + r.rev("HEAD") + "\n"
-	for _, c := range []string{checks, checks + "; docs gate: exit 0", "TestGeneratedOutputManifest not run; " + checks} {
-		refused("TestGeneratedOutputManifest", golden, "Refs #1", c, verdict)
+	for _, c := range []string{
+		checks, "TestGeneratedOutputManifest: exit 0", "skipped " + manifest, "no run-gate.sh code: exit 0",
+		"run-gate.sh code not run: exit 0", "run-gate.sh docs: exit 0", "code gate: exit 0",
+		"go test -skip TestGeneratedOutputManifest ./internal/backend/codegen/common: exit 0",
+		"go test -run TestGeneratedOutputManifest ./src: exit 0", "go test ./internal/backend/codegen/common: exit 0",
+		"go test -run TestGeneratedOutputManifest ./internal/backend/codegen/common was not run: exit 0",
+	} {
+		refused("the command that pins them", golden, "Refs #1", c, verdict)
 	}
-	for _, c := range []string{"go test -run TestGeneratedOutputManifest ./internal/backend/codegen/common: exit 0", "run-gate.sh code (x.log): exit 0", "gate docs code at the tip: exit 0", "code gate exit 0"} {
+	for _, c := range []string{
+		manifest, checks + "; $Q/testslot.sh go test -count=1 -run '^TestGeneratedOutputManifest$' ./...: exit 0",
+		"run-gate.sh code (x.log): exit 0", ".agents/scripts/run-gate.sh -t x docs code: exit 0",
+		"hack/gate.sh --base origin/main engine exit 0",
+	} {
 		if out := r.readyOK("Refs #1", c, verdict); !strings.Contains(out, " golden: testdata/grammars/golang/hello.txt | ") || !strings.Contains(out, "| basis: review\n") {
 			t.Errorf("the READY line of a reviewed golden change:\n%s", out)
 		}

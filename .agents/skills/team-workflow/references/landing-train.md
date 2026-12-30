@@ -17,11 +17,12 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   new READY line for the same work says which line it supersedes.
   `ready.sh` takes a tip on either of two grounds and records which in `basis:`; without one it refuses.
   A **gate**: a pass that `run-gate.sh` recorded for this exact tip, at `code`, or `docs` for a change of
-  documentation paths only. A **review**: the verdict file of an independent review, whose last line that starts with
-  `Verdict:` reads `Verdict: LAND <sha of the tip>`, with checks, separated by `;`, that give each result (`exit 0`,
-  and no other exit status). For a change of golden paths or generated text, one of them is
-  `TestGeneratedOutputManifest` or a `code` or `engine` gate. A moved tip needs a new verdict or a gate. The script
-  cannot tell whether the reviewer was independent; that is the submitter's and the leader's duty.
+  documentation paths only. A **review**: the verdict file of an independent review. Its last verdict line outside code
+  blocks (plain, bold or a heading) must read `Verdict: LAND <sha of the tip>`; a verdict line in another form is
+  refused. The checks are separated by `;`, and each ends in `exit 0`. For a change of golden paths or generated text,
+  one of them is the command itself, `go test -run TestGeneratedOutputManifest ./internal/backend/codegen/common:
+  exit 0` or `run-gate.sh code: exit 0` (or `engine`). A moved tip needs a new verdict or a gate. The script cannot
+  tell whether the reviewer was independent; that is the submitter's and the leader's duty.
 - **Withdraw**: `.agents/scripts/ready.sh --withdraw <branch> <sha> "<reason>"` appends the `WITHDRAWN` line that
   takes a READY line back. Don't edit a line by hand. The READY copies of one branch at one tip are numbered
   `copy 1`, `copy 2`, … in file order. One call withdraws every outstanding copy; `--copy <k>` withdraws only copy
@@ -42,17 +43,14 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 
 ## Lane checks before READY
 
-- `.agents/scripts/run-gate.sh docs` or `code` (the levels of `hack/gate.sh`; see
-  [machine load](machine-load.md) for the run classes).
-- The lane rule: gate your lane at `code` (`$Q/run-gate.sh code`), plus the long-tier tests of the packages you
-  changed (`$Q/testslot.sh go test -tags sxir_long ./<changed pkg>/...`). Don't run `engine`, `full` or `all`, or
-  any whole long tier, on the machine: the integrator runs the full long tier once per train on GitHub Actions.
-  `run-gate.sh` refuses those levels unless `train.sh` runs it (it sets `SXIR_TRAIN`). When the generator
-  changed, diff the `sxir gen` output of the affected grammars against main. The next item is an exception to the
-  `code` gate and the long-tier tests.
-- Two or more branches that land in one train skip the `code` gate and the long-tier tests of their own. The train's
-  gate checks the combined tip once, and the long tier runs on it once, on GitHub Actions (`train.sh actions`); it must
-  pass there before the landing. Each branch must meet these conditions first:
+- A branch is ready on a gate of its own tip or on a review of it (above). `train.sh land` asks for a passed Actions
+  run of the train's exact tip for every train that needs more than `docs`, so the long tier runs there, once per
+  train, and no lane has to run it.
+- A gate of your own: `$Q/run-gate.sh docs` or `code` (the levels of `hack/gate.sh`; see
+  [machine load](machine-load.md) for the run classes). Don't run `engine`, `full` or `all`, or any whole long tier,
+  on the machine: `run-gate.sh` refuses those levels unless `train.sh` runs it (it sets `SXIR_TRAIN`).
+- When the generator changed, diff the `sxir gen` output of the affected grammars against main.
+- A branch on a review, as branches that land together usually are, meets these conditions first:
   - It is reviewed, with a verdict to land (`Verdict: LAND <sha>`).
   - The default tests of the packages it changed pass on its own tip.
   - Its instruction counts at default settings are level with main, or lower. If it is known to cost more under another
@@ -63,11 +61,10 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   1. Each branch submits itself with `ready.sh`, naming its verdict file and checks, and the leader gives a go by
      its SHA.
   2. The integrator stacks the branches as separate revisions (`train.sh stack <name> <rev>...`) and gates the train.
-     For two or more candidates that need more than `docs`, `train.sh gate` also starts the Actions run of the tip (the
-     `full` suite when the stack does not need `engine`), and `train.sh land` refuses the train until that run passed
-     on that exact tip.
-  3. Land that same train. Don't stack a combined branch again: the clean-up after a landing would miss the lanes, and
-     the train would count as one candidate.
+     For a stack that needs more than `docs`, `train.sh gate` also starts the Actions run of the tip (the `full` suite
+     when the stack does not need `engine`), and `train.sh land` refuses the train until that run passed on that exact
+     tip.
+  3. Land that same train. Don't stack a combined branch again: the clean-up after a landing would miss the lanes.
 - A change under the golden paths (`hack/gate-paths.sh`: `testdata/grammars/`, the engine, state and document
   code, the generators, `internal/analysis/lint/`) is ready like any other, on a `code` gate of the exact tip
   (`engine` counts too) or on a review of it whose checks name the run that pins the goldens (above). `run-gate.sh`
@@ -78,7 +75,7 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 - A change to evaluation charges, emitted code or generated output runs the golden and
   mutant tests that pin them, even if they sit in the long tier. Run them targeted:
   `-tags sxir_long -run 'ActionCharges|OutputManifest|Mutant|DetectsMutation|Charges'` in the
-  affected packages; a branch that shares the long tier of its train (above) may leave them to it.
+  affected packages; a branch on a review may leave them to the train's run.
   Updated goldens land in the commit that changed them, with the reason in its body.
 - A new or changed test that asserts charges, budgets or limits runs under
   `hack/test-reference-tags.sh`. Budget controls compile out in the reference build, so skip
@@ -111,7 +108,8 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   Actions run that tested that commit or a descendant: give the gate of a train stacked with `--on` the same
   `--alpha-ref`, or a branch that contains it. Each landing passes the commit on in
   `$SXIR_AGENT_STATE/gates/parsers/<tip of main>`; remove that file only when alpha-parsers drops the commit on purpose.
-- After a fix that changes only tests or test data, gate the new tip again: steps whose inputs are the same carry their
+- After a fix that changes only tests or test data, stack the new tip under a new name (the branch `train/<name>` of a
+  train's Actions run is never moved) and gate it again: steps whose inputs are the same carry their
   pass from the earlier run, and the summary names that run. `train.sh land` checks each of them itself and records them in
   the LANDED line. Never edit the records in `gates/passes`. The rule is in
   [docs/development.md](../../../../docs/development.md) under "Carried passes".
@@ -122,7 +120,7 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   (`hack/test-shards.sh`). After a failed or interrupted gate, `train.sh actions <name>` (or the
   gate again) takes the run still going on that tip instead of starting another.
   `train.sh land` takes the two together as `engine`, and deletes `train/<name>` once it lands.
-  A stack that needs only `full` runs `train.sh actions <name> full`. When the stack changes the
+  A stack at `code` gets the `full` suite in the same way, and `train.sh actions <name> full` waits for it. When the stack changes the
   protocol, the parsers of alpha-parsers' main do not build against it: push the regenerated parsers
   to a branch of alpha-parsers and run `train.sh gate <name> --alpha-ref <branch>`, which tests
   and records that commit. Its main moves there only after the landing. The long tier of a train
@@ -147,7 +145,8 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 
 A candidate that changes only docs, spec, site or skills, or only moves or edits test files
 (no non-test Go code), takes the `docs` level of `hack/gate.sh` (`code` when test files changed), through
-`.agents/scripts/run-gate.sh`. It skips sxir_long, generation and alpha. The
+`.agents/scripts/run-gate.sh`. The lane skips sxir_long, generation and alpha; a candidate that changes more than docs
+still lands with an Actions run of its tip, like any train. The
 integrator may land it between trains. A train then rebases onto it
 without rerunning its gate when the intervening commits are fast-lane only. Before queuing a
 full gate, check its scope against what the batch actually touches.

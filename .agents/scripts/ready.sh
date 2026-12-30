@@ -8,13 +8,15 @@
 #   gate    run-gate.sh recorded a passing run on this exact tip, from a base that covers the branch's range since
 #           main, at a level that covers the change: docs when it touches only the documentation paths
 #           (GATE_DOCS_PATHS of hack/gate-paths.sh), else code (engine covers code).
-#   review  <review verdict file> is the record of an independent review. Its last line that starts with `Verdict:`
-#           decides, and must read `Verdict: LAND <sha>`, <sha> being at least 9 digits of this tip; so a later
-#           recheck appended to the file replaces an earlier verdict. <checks>, separated by `;`, must then give the
-#           result of the branch's own checks at this tip: at least one `exit 0` and no other exit status. A change of
-#           the golden paths (hack/gate-paths.sh), or one that can change generated text (hack/affected-tests.sh
-#           reports `# generate`, or cannot tell), also needs one of them to be TestGeneratedOutputManifest or a code
-#           or engine gate, with `exit 0`.
+#   review  <review verdict file> is the record of an independent review. Its last verdict line outside code blocks
+#           decides: a line that starts with `Verdict` (plain, bold, a heading), which must read `Verdict: LAND <sha>`,
+#           <sha> being at least 9 digits of this tip; so a later recheck appended to the file replaces an earlier
+#           verdict. A file with no verdict line, one that cannot be read, or an unclosed code block is refused.
+#           <checks>, separated by `;`, then give the result of the branch's own checks at this tip: each ends in
+#           `exit 0` and names no other exit. A change of the golden paths (hack/gate-paths.sh), or one that can change
+#           generated text (hack/affected-tests.sh reports `# generate`, or cannot tell), also needs one check to be the
+#           command that pins them: `go test -run TestGeneratedOutputManifest <its package>: exit 0`, or
+#           `run-gate.sh code: exit 0` (or engine).
 # Without a passing gate or such a review the branch is refused.
 # The base is the merge base with origin/main. For a branch stacked on another, --base REV (the
 # parent branch or commit, an ancestor of HEAD) makes the base the parent tip and records it as
@@ -133,11 +135,46 @@ pinned() {
     [ "$aff_state" != ok ] || has_line "$aff_raw" -x -e '# generate'
   )
 }
-exit0='exit[ =]+0([^0-9]|$)'
-# pin_run: one of the checks is the output manifest test or a code or engine gate, and passed.
+# pin_run: one check is, from its start to its result, the output manifest test of a package that holds it, or a code
+# or engine gate. Nothing but the command, an optional parenthesis (a log) and `exit 0` may stand in it, so that
+# prose that mentions a run, or says it did not happen, is not one.
 pin_run() {
-  printf '%s\n' "$checks" | tr ';' '\n' | grep -E "$exit0" |
-    grep -E 'OutputManifest|(code|engine) gate|gate (docs )?(code|engine)|run-gate(\.sh)? ([^ ]+ )*(code|engine)' >/dev/null
+  local seg flag result gate test pkg
+  flag='-v|-count[ =][0-9]+|-timeout[ =][^ ]+|-tags[ =][^ ]+|-run[ =][^ ]+'
+  result='( \([^()]*\))?:? exit 0[[:space:]]*$'
+  gate='^[[:space:]]*([^ ]*/)?(run-gate|gate)\.sh( (-[wtb]|--base) [^ ]+)*( docs)?( (code|engine))+( docs)?'$result
+  test="^[[:space:]]*([^ ]*testslot\\.sh )?go test( ($flag|\\./[^ :]*))+$result"
+  pkg=' \./((internal/(backend/(codegen/)?)?)?\.\.\.|internal/backend/codegen/common/?)( |:|$)'
+  while IFS= read -r seg; do
+    [[ $seg =~ $gate ]] && return 0
+    [[ $seg =~ $test && $seg =~ -run[\ =][^\ ]*TestGeneratedOutputManifest && $seg =~ $pkg ]] && return 0
+  done <<< "$(tr ';' '\n' <<< "$checks")"
+  return 1
+}
+# verdict_of FILE prints the last verdict line of the Markdown FILE without its emphasis and leading markers, empty when
+# it has none, and UNCLOSED when a code fence stays open, which would hide what follows.
+verdict_of() {
+  awk '
+    BEGIN { blank = 1 }
+    { t = $0; sub(/\r$/, "", t); line = t; sub(/^ ? ? ?/, "", t) }
+    fence != "" { if (index(t, fence) == 1) { rest = t; gsub(substr(fence, 1, 1), "", rest); if (rest ~ /^[ \t]*$/) fence = "" } next }
+    t ~ /^(```|~~~)/ { match(t, t ~ /^`/ ? "^`+" : "^~+"); fence = substr(t, 1, RLENGTH); blank = 0; next }
+    line ~ /^[ \t]*$/ { blank = 1; next }
+    line ~ /^(    |\t)/ && (blank || code) { code = 1; blank = 0; next }
+    {
+      code = 0; blank = 0
+      gsub(/[*_`]/, "", t); sub(/^[ \t#>|+-]*/, "", t); sub(/^[0-9]+\.[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
+      if (tolower(t) ~ /^([a-z-]+ )?([a-z-]+ )?verdict[ \t]*(:|\||=|\(| -|—|$)/) last = t
+    }
+    END { print (fence != "") ? "UNCLOSED" : last }
+  ' "$1"
+}
+# unpassed: the first check that does not end in exit 0 or names another exit, after "x", so that an empty one shows.
+unpassed() {
+  local seg end='(^|[^[:alnum:]_])exit 0[[:space:]]*$'
+  while IFS= read -r seg; do
+    if ! [[ $seg =~ $end ]] || [ "$(grep -oiw exit <<< "$seg" | wc -l)" -ne 1 ]; then echo "x$seg"; return 0; fi
+  done <<< "$(tr ';' '\n' <<< "$checks")"
 }
 # why_no_review: why the verdict file and the checks do not stand for the tip, when they do not.
 why_no_review=
@@ -146,17 +183,16 @@ if [ "$review" = none ]; then
 elif [ ! -f "$review" ]; then
   why_no_review="there is no review verdict file $review"
 else
-  verdict=$(grep '^Verdict:' "$review" | tail -n 1 || true)
-  if [[ ! $verdict =~ ^Verdict:\ LAND\ ([0-9a-f]{9,40})[[:space:]]*$ ]]; then
-    why_no_review="the last Verdict: line of $review is not 'Verdict: LAND <sha>': '$verdict'"
+  verdict=$(verdict_of "$review") || die "cannot read $review"
+  bad=$(unpassed)
+  if [[ ! $verdict =~ ^Verdict:[[:space:]]+LAND[[:space:]]+([0-9a-f]{9,40})$ ]]; then
+    why_no_review="the last verdict line of $review is not 'Verdict: LAND <sha>': '$verdict'"
   elif [[ $sha != "${BASH_REMATCH[1]}"* ]]; then
     why_no_review="$review approves ${BASH_REMATCH[1]}, not the tip $(git rev-parse --short=9 "$sha")"
-  elif ! printf '%s\n' "$checks" | grep -E "$exit0" >/dev/null; then
-    why_no_review="the checks give no result (name each with its exit status, for example 'go test ./x: exit 0')"
-  elif printf '%s\n' "$checks" | grep -E 'exit[ =]+[1-9]' >/dev/null; then
-    why_no_review="the checks name a failed check"
+  elif [ -n "$bad" ]; then
+    why_no_review="each check ends in 'exit 0' and names no other exit, not: '${bad#x}'"
   elif pinned && ! pin_run; then
-    why_no_review="the change touches golden paths or generated text, and no check names TestGeneratedOutputManifest or a code or engine gate with exit 0"
+    why_no_review="the change touches golden paths or generated text, and no check is the command that pins them (go test -run TestGeneratedOutputManifest ./internal/backend/codegen/common: exit 0, or run-gate.sh code: exit 0)"
   else
     basis=${basis:+$basis, }review
     review=$(cd "$(dirname "$review")" && pwd -P)/${review##*/}
