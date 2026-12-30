@@ -141,8 +141,8 @@ func (r *smallPassReads) Read(b []byte) (int, error) {
 
 // generatedPassMismatches generates the typed Go parser of each case, against the library in lib,
 // runs every entry point on its inputs in its modes and returns a description of each line that
-// differs from the engine's (enginePassLines).
-func generatedPassMismatches(t *testing.T, goBin, lib string, cases []passCase) []string {
+// differs from the engine's (enginePassLines). The settings change the options of the parsers.
+func generatedPassMismatches(t *testing.T, goBin, lib string, cases []passCase, settings ...func(common.GenOptions) common.GenOptions) []string {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name, content string) {
@@ -162,8 +162,12 @@ func generatedPassMismatches(t *testing.T, goBin, lib string, cases []passCase) 
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		pkg := fmt.Sprintf("g%d", i)
-		files, err := codegentest.Generate(t, g, common.GenOptions{Package: pkg, Module: "passes/" + pkg, Start: c.start, Recognize: true,
-			Types: true, Observability: true, Lib: common.LibImport, KeepComments: true})
+		opts := common.GenOptions{Package: pkg, Module: "passes/" + pkg, Start: c.start, Recognize: true,
+			Types: true, Observability: true, Lib: common.LibImport, KeepComments: true}
+		for _, set := range settings {
+			opts = set(opts)
+		}
+		files, err := codegentest.Generate(t, g, opts)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
