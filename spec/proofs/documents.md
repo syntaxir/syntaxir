@@ -929,7 +929,7 @@ bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 names for the engine, apart from the reads of shifted values and the runtimes that copy reused
 values, which the lemma excludes; each is zero where its work does not arise. The third
-is bounded in [Slots of a Document's memo](linear-cost.md#slots-of-a-documents-memo).
+is bounded in [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo).
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
 and $I$ the number of iterations of repetitions that $P$ evaluates, as opposed to
@@ -1129,7 +1129,7 @@ that needs it.
 - **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
   earlier texts left at a position, $X_{\text{search}}$ with the recorded
   iterations of the previous parse. $X_{\text{slots}}$ does not grow with what earlier
-  texts left: by [Slots of a Document's memo](linear-cost.md#slots-of-a-documents-memo)
+  texts left: by [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo)
   it is at most $c \cdot (U + \hat{n} / 512 + 1)$, since the calls and the steps of growths
   number at most $U$. The part in $\hat{n}$ is the chunks of slots that the parse adds
   where its stores pass those of earlier parses. It is not bounded by $U$, since a

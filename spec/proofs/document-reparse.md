@@ -84,7 +84,7 @@ Each assumption names the place where it is stated or argued, and what the repos
     the check after it pass each recorded iteration of the previous parse at most twice in a parse,
     so $X_{\text{search}}$ is at most twice the number of those iterations, which the previous parse
     recorded and $P$ need not reuse.
-  - $X_{\text{slots}}$: by [Slots of a Document's memo](linear-cost.md#slots-of-a-documents-memo)
+  - $X_{\text{slots}}$: by [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo)
     it is at most $c \cdot (U + \hat{n} / 512 + 1)$, whatever earlier texts left. The part in
     $\hat{n}$ is the chunks of slots that the parse adds, which are not bounded by $U$.
 

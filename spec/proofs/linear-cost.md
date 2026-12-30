@@ -22685,7 +22685,7 @@ holds a value for each iteration of the repetitions in progress, and the room
 asked for is the iterations of one record, so that length is at most a constant
 times $W + A$, and so are the charges.
 
-*Slots.* By [Slots of a Document's memo](#slots-of-a-documents-memo) below, the
+*Slots.* By [Slots of a Document's Memo](#slots-of-a-documents-memo) below, the
 work on the slots, which charges no unit, comes to at most a constant times
 $A + \hat{n}$, whatever earlier parses and edits left in the memo.
 
@@ -22831,9 +22831,9 @@ So over the sequence the walks, the indexes, the records and the shifts cost a
 constant times the work of the parses, for given chain lengths and key sizes,
 and the total size that the Document retains enters no term. The work of the edits between the
 parses is not in the sum. On the slots it is that of *One edit* in
-[Slots of a Document's memo](#slots-of-a-documents-memo).
+[Slots of a Document's Memo](#slots-of-a-documents-memo).
 
-### Slots of a Document's memo
+### Slots of a Document's Memo
 
 The memo has a **slot** for a position that has entries, the head of their chain. The
 engine keeps the slots of a Document in **chunks** ([Reuse](../runtime/documents.md#reuse)),
