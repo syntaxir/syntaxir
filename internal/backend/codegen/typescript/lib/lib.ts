@@ -2099,10 +2099,10 @@ export class DocSlots {
   // cut ends the cover at the position n, 0 < n <= this.n. The slots from n on hold no entry.
   cut(n: number): void {
     const i = this.chunkOf(n - 1);
-    this.list.length = i + 1;
+    truncate(this.list, i + 1);
     const c = this.list[i]!;
     c.n = n - c.start;
-    if (c.s !== null) c.s.length = c.n;
+    if (c.s !== null) truncate(c.s, c.n);
     this.cur = [];
     this.lo = 0;
     this.n = n;
@@ -2120,7 +2120,7 @@ export class DocSlots {
       for (let k = c.n; k < n; k++) s.push(null);
       moveSlots(s, to + delta, s, to, c.n - to);
       if (delta > 0) s.fill(null, from, to + delta);
-      else s.length = n;
+      else truncate(s, n);
     }
     c.n = n;
     return true;
