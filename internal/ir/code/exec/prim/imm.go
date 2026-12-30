@@ -49,11 +49,22 @@ type Expectation struct {
 }
 
 // SkippedCalls is the immediate of skippedCalls: the rules that the alternative a guard skips
-// calls before it fails at its first terminal, outermost first (core.GuardCalls), and the
-// expectation of that terminal, the guard's.
+// calls before it fails at its first terminal, outermost first (core.GuardCalls), and that terminal,
+// the guard's: its expectation, whether it is a literal, and the first character of a literal, which
+// with the input tells how far the terminal examines it to fail.
 type SkippedCalls struct {
 	Rules []int
 	Exp   ExpID
+	Lit   bool
+	Rune  rune
+}
+
+// Want returns the first character of the terminal if it is a literal, and -1 if it is a class.
+func (x SkippedCalls) Want() rune {
+	if x.Lit {
+		return x.Rune
+	}
+	return -1
 }
 
 // Spread is the immediate of append: whether the children of a tuple node are appended
@@ -206,7 +217,11 @@ func ImmString(imm any) string {
 		}
 		return fmt.Sprintf("exp %d", x.Exp)
 	case SkippedCalls:
-		return fmt.Sprintf("rules %v exp %d", x.Rules, x.Exp)
+		s := fmt.Sprintf("rules %v exp %d", x.Rules, x.Exp)
+		if x.Lit {
+			s += fmt.Sprintf(" lit %q", x.Rune)
+		}
+		return s
 	case Spread:
 		if x {
 			return "spread"

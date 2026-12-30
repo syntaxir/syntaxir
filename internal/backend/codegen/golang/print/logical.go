@@ -33,7 +33,8 @@ const logicalPoll = "if p.Units > p.UnitsCheck {\np.PollUnits()\n}"
 // only a parser with logical units counts; the calls of memoized rules have the effects of the memo
 // too, which the library makes in every parser. In a Document no skip passes over a call of a rule
 // that the Document memoizes (lowerdata.GuardsExact), so the transient rules, which only Documents
-// memoize, only count their units.
+// memoize, only count their units. A traced body also gives the first character of the terminal, from
+// which the library tells how far the calls examine the input, which the entries they store hold.
 func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 	g := p.g
 	memo := false
@@ -56,6 +57,9 @@ func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 	rules := make([]string, len(x.Rules))
 	for i, k := range x.Rules {
 		rules[i] = fmt.Sprintf("%s[%d]", table, g.RuleOf(k).ID)
+	}
+	if g.Traced {
+		return fmt.Sprintf("p.SkipCallsTraced(%s, %d, %s)", p.exp(x.Exp), x.Want(), strings.Join(rules, ", "))
 	}
 	if len(rules) == 1 {
 		return fmt.Sprintf("p.SkipCall(%s, %s)", rules[0], p.exp(x.Exp))

@@ -113,7 +113,9 @@ call, or a call within it, examined. Looking at a character to reject it counts,
 and so does input examined inside a lookahead. It is at least the call's start
 and its end, is one past the length of the input when the call tested the end of
 the input, and never includes input examined by the caller before the call. A
-memo hit reports the end stored with the result it reuses. A call that reuses a
+memo hit reports the end stored with the result it reuses; where that result is
+the failure of a call that first-character dispatch skipped, it is the end that
+the skipped call would have examined. A call that reuses a
 growing left-recursive seed extends its end to the end stored with that seed, so
 the `Examined` of a call depends on the seed it reuses as well as on its other
 fields. The initial seed of a growth is a failure whose stored examined end is the

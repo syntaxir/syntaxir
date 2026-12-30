@@ -86,6 +86,10 @@ pays for the profile's counts, not for the event delivery.
 
 - `TestTSObservationsAgreeWithEngine` compares TypeScript events and profiles with the engine's over parse, recognize,
   document and edit routes.
+- `TestGuardsKeepObservedCalls` and `TestTSGuardsKeepObservedCalls` compare the events and profiles of generated Go
+  and TypeScript parsers with those of the same parsers without first-character guards, and
+  `TestSkippedCallExaminedEnds`, `TestTSSkippedCallExaminedEnds` and `TestEngineSkippedCallExaminedEnds` check the
+  examined end of a call that the failure of a skipped call answers.
 - `TestGeneratedTSObservationOptions` checks the meaning of the options in TypeScript, including the Document defaults.
 - `TestEngineObservationMutants` checks that the agreement tests fail on deliberately broken observation code in the
   engine, generated Go and TypeScript.

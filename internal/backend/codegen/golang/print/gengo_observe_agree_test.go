@@ -414,6 +414,13 @@ const agreeMaxDepth = 3
 // has a #stream repetition and Document where it can, and returns the reports of the consumer.
 func runAgreeProbes(t *testing.T, cases []codegentest.Case) []agreeReport {
 	t.Helper()
+	return runAgreeProbesWith(t, cases, false)
+}
+
+// runAgreeProbesWith is runAgreeProbes with the typed library and its entry value if types is set, and
+// without the optimizations noOpt.
+func runAgreeProbesWith(t *testing.T, cases []codegentest.Case, types bool, noOpt ...string) []agreeReport {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name string, content []byte) {
 		path := filepath.Join(dir, name)
@@ -432,7 +439,7 @@ func runAgreeProbes(t *testing.T, cases []codegentest.Case) []agreeReport {
 		}
 		pkg := fmt.Sprintf("f%d", i)
 		// A Document of a grammar with actions keeps its types in a package of their own.
-		o := common.GenOptions{Start: "main", Recognize: true, Observability: true, Stream: true, Document: true, Module: "agreeprobe/" + pkg}
+		o := common.GenOptions{Start: "main", Recognize: true, Observability: true, Stream: true, Document: true, Types: types, NoOpt: noOpt, Module: "agreeprobe/" + pkg}
 		if _, err := codegentest.GenerateCode(t, g, o); err != nil {
 			if !strings.Contains(err.Error(), "needs a #stream repetition") {
 				t.Fatalf("%s: %v", c.Name, err)
@@ -471,6 +478,13 @@ func runAgreeProbes(t *testing.T, cases []codegentest.Case) []agreeReport {
 			return err
 		}},
 `, i)
+		if types {
+			fmt.Fprintf(&entries, `		{"value", func(in string, u sxirinput.PositionUnit, o ...sxirruntime.ParseOption) error {
+			_, err := f%d.ParseValue(in, append(o, sxirruntime.WithUnit(u))...)
+			return err
+		}},
+`, i)
+		}
 		if o.Stream {
 			fmt.Fprintf(&entries, `		{"stream", func(in string, u sxirinput.PositionUnit, o ...sxirruntime.ParseOption) error {
 			return f%d.ParseStream(&oneByte{in}, func(sxirvalue.Node) error { return nil }, append(o, sxirruntime.WithUnit(u))...)

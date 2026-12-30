@@ -1,4 +1,4 @@
-protocol 108
+protocol 110
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -298,6 +298,7 @@ method (*Parser) Single(int, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.No
 method (*Parser) SkipBegin(int)
 method (*Parser) SkipCall(*Rule, ExpID)
 method (*Parser) SkipCalls(ExpID, ...*Rule)
+method (*Parser) SkipCallsTraced(ExpID, rune, ...*Rule)
 method (*Parser) SkipEnd()
 method (*Parser) SkipHit() bool
 method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
@@ -470,6 +471,7 @@ method (*TParser) ShapeSingle(Shaper, any, int) (any, bool)
 method (*TParser) Single(int, bool) (any, bool)
 method (*TParser) SkipCall(*Rule, ExpID)
 method (*TParser) SkipCalls(ExpID, ...*Rule)
+method (*TParser) SkipCallsTraced(ExpID, rune, ...*Rule)
 method (*TParser) SkipKids() []any
 method (*TParser) SkipTerminal(*TerminalProgram) bool
 method (*TParser) SkipTerminalLogical(*TerminalProgram) bool
