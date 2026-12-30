@@ -110,3 +110,23 @@ var LineEndsInputs = []string{"", "m1", "m1+2", "m 1 + 2 - 3", "ma+b7", "m(a+b)-
 	"f1", "fa.", "f1+2", "f1*a;2", "f1*;2", "f-1", "f-a.", "f1+", "f1*a.;",
 	"n1", "n1+2", "n-1", "n-1+2+3",
 	"e", "e1", "e+", "e1+", "e+1", "e1+2", "e!", "e1!", "e1!!", "e+1!"}
+
+// UnreadOperators is a grammar of an Operators Rule whose actions do not read the operator, where the
+// library makes a value for it and the line's end does not: two without a value, for which the library makes
+// an empty tuple ("+" and "-"), one whose value is the tuple of a rule with a hidden name, which the library
+// copies, and one with two captures. The action of the line with "." makes a struct in a struct.
+const UnreadOperators = `type In = { X _ }
+type Out = { In In }
+rule main = #operators {
+    operand [0-9]
+    level { infix left -"+" => $rhs }
+    level { infix left -"*" x:[a-z] y:[a-z]? => $x }
+    level { prefix -"-" => $rhs }
+    level { postfix _mark => $lhs }
+    level { postfix "." => Out{In: In{X: $lhs}} }
+}
+rule _mark = "#" "?"
+`
+
+// UnreadOperatorsInputs are inputs of UnreadOperators, some of which do not match.
+var UnreadOperatorsInputs = []string{"1", "-1", "--1+2", "1*ab2", "1#?*a2.", "1#", "1*2", ""}

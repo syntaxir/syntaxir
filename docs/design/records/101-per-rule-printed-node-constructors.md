@@ -142,9 +142,9 @@ is the action's result, both the widening and the search are dead.
 - **The same values** on every input and option set: equal by `value.Equal`, with the same kinds under source
   information, the same ranges, captures and labels.
 - **The same compute units** and limit decisions, the same memo reports, the same action errors.
-- **`Memory` by storage**: at most today's under the rule ends, by exactly the capacity not taken; lower by the dropped
-  storage under direct list building,
-  by the same rule on every backend.
+- **`Memory` by storage**: at most today's under the rule ends, by exactly the slots and chunks not taken, which for an
+  Operators Rule includes the storage of the [operator values that no action reads](#operator-lines); lower by the
+  dropped storage under direct list building, by the same rule on every backend.
 - **No new observable behavior** beyond `Memory`: no entry point, option or default changes.
 
 ## Non-Goals
@@ -258,10 +258,19 @@ path runs more often than the end of any other rule. The proposal extends `rule-
   operations. A node type of the rule converts each application after that.
 
 The range, the values, the units, the errors and the order of the releases are those of the library's application.
-`Memory` is at most that of the library's application, and lower where the action does not read an operator that has
-captures: the library attaches the captures to the tuple of the operator, which takes a side record, and the line's
-function, which reads them from the frame, takes none. The library keeps a line without an action, an action that
-reads an operator whose value is not its text, and a result that only the run time can classify.
+`Memory` is at most that of the library's application. One rule gives the difference in the storage of values: the
+line's function makes no value for an operator that its action does not read. The library makes one unless the
+operator's value is its text, and takes for it
+
+- a node, where the operator has no value: its value is then an empty tuple;
+- a list of fields and a side record, where the operator has captures, which the library attaches to its tuple. The
+  line's function reads them from the frame;
+- a node, where the operator is the call of a rule with a hidden name: its value is a copy of that rule's tuple.
+
+The line's function takes none of these, nor any other storage that the library would need to make the value of an
+unread operator. It takes the same storage as the library for everything else: the values that the operator's expression
+makes when it matches, the operands and the result. The library keeps a line without an action, an action that reads an
+operator whose value is not its text, and a result that only the run time can classify.
 
 It needs no setting of its own: the choice is the same one, made from the same facts, and no use is known for one half
 without the other. Rejected: waiting for the Operators Rule stage of record 092, which covers the fast tier only, while
@@ -363,10 +372,12 @@ element lists that are not made, which are the same values on every backend.
 and field values or pairs from the slab of the struct's form, with the same sizes as today: a struct literal requests
 its number of fields, a tuple its number of elements. The slabs are counted by capacity when a chunk is taken. The rule
 ends therefore request no new storage, and the counters of the node, pointer and field slabs, which record 091 pins
-equal between the engine and generated Go, stay equal. One count does change: a struct that an action's result makes
-is no longer recorded among the values that the action made, so the record of made values, and in Go the working
-stack that the general end uses, can have a lower peak. With `rule-ends` on, `Memory` is at most what it is off,
-and the difference is exactly the slots of the record of made values and of the working stack that are not taken.
+equal between the engine and generated Go, stay equal for the ends of rules. The lines of Operators Rules request less,
+by the storage of the operator values that no action reads ([Operator Lines](#operator-lines)). Another count changes
+for both: a struct that an action's result makes is no longer recorded among the values that the action made, so the
+record of made values, and in Go the working stack that the general end uses, can have a lower peak. With `rule-ends`
+on, `Memory` is at most what it is off, and the difference is exactly the slots of the record of made values and of the
+working stack that are not taken, and the chunks that the unread operator values would have taken.
 
 **Nothing is rewound on backtracking.** A value built in an alternative that later fails is abandoned, not returned,
 and the specification counts abandoned storage. The memo and the seeds of left recursion keep values built inside
@@ -511,15 +522,17 @@ The obligations, each with the test that proves it:
 - **Units.** `WithComputeReport` totals equal on and off, and the decision of a `Compute` limit set to the total and to
   one less, on the witnesses above and on a rule whose action's result is a struct literal that makes other values
   first, so that the search that `flow.finishMade` leaves out would compare more than one value.
-- **Memory.** Exactness is on the counters of each runtime, at the granularity at which storage is taken: the peak
-  of a working stack or a chunk not taken. `Memory` itself may stay the same when no chunk is saved and no peak falls.
-  With `rule-ends`, the
-  counters of node, pointer and field chunks are equal on and off, and `Memory` on is at most `Memory` off, the
-  difference being exactly the slots of the record of made values and of the working stack that the counters of
-  each report as not taken. With `direct-lists`, on each backend, the difference on and off
-  equals that backend's storage of the list nodes and element lists not made, less the growth of its working stack's
-  peak, as the counters of its runtime report; the number of list nodes and element lists not made is the same on
-  every backend.
+- **Memory.** Exactness is on the counters of each runtime, at the granularity at which storage is taken: the peak of a
+  working stack or a chunk not taken. `Memory` itself may stay the same when no chunk is saved and no peak falls. With
+  `rule-ends`, the counters of node, pointer, field and side record chunks are equal on and off for the ends of rules,
+  and `Memory` on is at most `Memory` off, the difference being exactly the slots of the record of made values and of
+  the working stack that the counters of each report as not taken. For the lines of Operators Rules the difference has
+  also the chunks of nodes, pointers, fields and side records, and the numbers taken from them are lower by exactly the
+  storage of the [operator values that no action reads](#operator-lines): witnesses are an operator with captures, one
+  without a value and one that is the call of a rule with a hidden name, applied once and many times. With
+  `direct-lists`, on each backend, the difference on and off equals that backend's storage of the list nodes and element
+  lists not made, less the growth of its working stack's peak, as the counters of its runtime report; the number of list
+  nodes and element lists not made is the same on every backend.
 - **Memo.** Memo reports equal on and off.
 - **Action errors.** An action that fails at run time reports the same message and rule.
 - **Documents.** Edit sequences on the Document witnesses: dumps after each reparse, reuse statistics and `Memory`
@@ -560,11 +573,11 @@ Inferred from the profiles above, not measured:
    carries the bytes and the rule ends the dispatch, and they share witnesses and tests. Rejected: a record of its own
    for direct list building.
 2. **The setting names** are `rule-ends` and `direct-lists`.
-3. **The `Memory` obligations** are those of [Testing](#testing): with `rule-ends`, `Memory` on at most `Memory` off,
-   by exactly the capacity not taken; with `direct-lists`, on each backend a change of exactly that backend's dropped
-   storage less the growth of its working stack, the dropped list nodes and element lists being the same on every
-   backend. Rejected: counts equal to the engine's, which the specification does not require, since counts depend on
-   the backend.
+3. **The `Memory` obligations** are those of [Testing](#testing): with `rule-ends`, `Memory` on at most `Memory` off, by
+   exactly the slots and chunks not taken, which include the storage of the operator values that no action reads; with
+   `direct-lists`, on each backend a change of exactly that backend's dropped storage less the growth of its working
+   stack, the dropped list nodes and element lists being the same on every backend. Rejected: counts equal to the
+   engine's, which the specification does not require, since counts depend on the backend.
 4. **TypeScript** takes its finer finish at step 6 of the [Implementation Sequence](#implementation-sequence), after
    Go.
 5. **Direct list building is a Core analysis**, a setting of kind `pass`: it marks the repetition and the concatenation,
