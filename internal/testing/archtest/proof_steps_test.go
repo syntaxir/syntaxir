@@ -85,9 +85,9 @@ func TestProofLoweringStepsCatchesMissing(t *testing.T) {
 		want []string
 	}{
 		{"complete", table("`first`", "`second`, `clean`", "`third`", "`clean`", "`last`"), nil},
-		{"missing", table("`first`", "`clean`", "`third`", "`clean`", "`last`"), []string{"the table lacks the step second, which x runs after first"}},
-		{"moved", table("`first`", "`clean`", "`second`", "`third`", "`clean`", "`last`"), []string{"the table lists the step third before clean, which x runs before it"}},
-		{"second instance", table("`first`", "`second`", "`clean`", "`third`", "`last`"), []string{"the table lists the step clean before third, which x runs before it"}},
+		{"missing", table("`first`", "`clean`", "`third`", "`clean`", "`last`"), []string{"the table lacks the step second, which follows first in the pipeline of x"}},
+		{"moved", table("`first`", "`clean`", "`second`", "`third`", "`clean`", "`last`"), []string{"the table lists the step third before clean, which comes first in the pipeline of x"}},
+		{"second instance", table("`first`", "`second`", "`clean`", "`third`", "`last`"), []string{"the table lists the step clean before third, which comes first in the pipeline of x"}},
 		{"unknown", table("`first`", "`second`", "`clean`", "`third`", "`clean`", "`gone`", "`last`"), []string{"the table lists the step gone, which no build runs there"}},
 		{"unnamed setting", strings.ReplaceAll(table("`first`", "`second`", "`clean`", "`third`", "`clean`", "`last`"), "`size`", "size"), []string{"the page does not name size, which the pipeline of x reads"}},
 		{"no table", "text\n", []string{"the page has no table of steps"}},
@@ -228,9 +228,9 @@ func loweringProblems(page string, builds []backendSteps) []string {
 			known[s] = true
 			if !slices.Contains(table, s) {
 				if prev == "" {
-					report("the table lacks the step %s, with which %s begins", s, b.name)
+					report("the table lacks the step %s, with which the pipeline of %s begins", s, b.name)
 				} else {
-					report("the table lacks the step %s, which %s runs after %s", s, b.name, prev)
+					report("the table lacks the step %s, which follows %s in the pipeline of %s", s, prev, b.name)
 				}
 				prev = s
 				continue
@@ -242,7 +242,7 @@ func loweringProblems(page string, builds []backendSteps) []string {
 				} else {
 					// What follows a step out of order cannot be placed.
 					inOrder, ordered = false, false
-					report("the table lists the step %s before %s, which %s runs before it", s, table[next-1], b.name)
+					report("the table lists the step %s before %s, which comes first in the pipeline of %s", s, table[next-1], b.name)
 				}
 			}
 			prev = s
