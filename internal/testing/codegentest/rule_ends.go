@@ -12,7 +12,8 @@ type Words = node[(node[string], node[[]node[string]])]
 rule main = (i:item -" "*)* $$
 rule item = (made / nested / fields / listed / joined / read / absent / size / test / constant / text
     / picked / failing / one / none / many / single / named / self / leaf / leaves / inline / twice / grown
-    / holder / unset / unsetTest / unsetField / unsetElement)
+    / holder / unset / unsetTest / unsetField / unsetElement
+    / letters / quoted / nested2 / retried / labelled / shown)
 
 // The action makes the struct that is its value, alone or after another.
 rule made Pair = "m" k:word => Pair{Key: $k, N: 1}
@@ -59,9 +60,20 @@ rule memo Pair = "2" k:word => Pair{Key: $k}
 rule grown = "g" sum
 rule sum = (l:sum "+" r:word => list($l, $r)) / word
 rule word = ([a-z] [a-z]?) #atomic
+// The text rules, whose value is the text of their match: with a node type, over backtracking points, a
+// call of another rule and a recursion, memoized, below the label of a failure, and captured as a text.
+rule letters Word = ("A" ([a-z] "," / [a-z])* !",") #atomic
+rule quoted = ("(" (word / [^()])* ")") #atomic
+rule nested2 = ("[" nested2* "]") #atomic
+rule retried = "B" wide "?" / "B" wide "!"
+rule wide Word = [a-z]* #atomic
+rule labelled = (("C" [0-9]+ "."?) #atomic) @error("a number")
+rule shown = "D" x:wide => text($x)
 `
 
 // RuleEndsInputs are the inputs of RuleEnds.
 var RuleEndsInputs = []string{"", "mab", "nab", "fab", "lab", "l", "jab", "jab,c,de", "rab", "aab", "a", "sab", "sa",
 	"tab", "tac", "k", "xab", "pa", "pab", "eabc", "eab", "oab", "0", "yab", "yabc", "cab", "dab", "dabc", "Sab", "w", "W",
-	"v", "vVV", "iab!", "iab", "2ab?", "2ab!", "2ab", "gab", "gab+c+de", "mab nab k 0 w", "hab", "uhab", "zhab", "qhab", "bhab", "uhab qhab uhab", "?", "ma\xff"}
+	"v", "vVV", "iab!", "iab", "2ab?", "2ab!", "2ab", "gab", "gab+c+de", "mab nab k 0 w", "hab", "uhab", "zhab", "qhab", "bhab", "uhab qhab uhab", "?", "ma\xff",
+	"A", "Aab,c", "Aab,", "Aa,b,cde Aa", "(", "()", "(ab c)", "(é日本)", "(a\xffb)", "[]", "[[][[]]]", "[[]", "Bab!", "B?", "Bab",
+	"C1", "C12. C3", "C", "Dab", "D", "é", "Aab ( )é"}

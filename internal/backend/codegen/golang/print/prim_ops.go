@@ -242,6 +242,10 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		// The node holds positions: At converts the offsets here, where it inlines (Parser.NewTerminal).
 		return fmt.Sprintf("p.%s(p.At(%s), p.At(p.Pos), %s, %s)", g.helper("NewTerminal"), args[0], args[1], terminalFlags(bool(c.Imm.(prim.Own))))
 	case prim.OpTextValue:
+		if r := int(c.Imm.(prim.RuleOf)); g.textRule(r) {
+			// The end of a text rule, which makes the terminal with the kind of the rule.
+			return fmt.Sprintf("p.FinishText(%s[%d], p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos))", g.tableVar(), r, args[0], args[0])
+		}
 		// The rule's end (Finish) of a marked terminal of the match, as the rule's own call makes it.
 		return fmt.Sprintf("p.Finish(%s[%d], %s, p.%s(p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos), %s), %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), g.frameVar(), g.helper("NewTerminal"), args[0], args[0], terminalFlags(true), args[0])
 	case prim.OpNewBranchNode:

@@ -1638,13 +1638,26 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	g.Methods.WriteString(leaveRec(r) + "\tp.Cut = prevCut\n" + "\tp.DropTrail(trail)\n" + "\tif ok {\n")
 	if r.Novalue {
 		g.Methods.WriteString("\t\tv = nil\n")
-	} else if end := g.ends[r.ID]; end != "" && !g.streamed(r) {
-		fmt.Fprintf(&g.Methods, "\t\tv = %s(p, %s, v, start)\n", end, g.frameVar())
 	} else {
-		fmt.Fprintf(&g.Methods, "\t\tv = p.Finish(%s[%d], %s, v, start)\n", g.tableVar(), r.ID, g.frameVar())
+		g.Methods.WriteString("\t\tv = " + g.finishCall(r, "v") + "\n")
 	}
 	g.Methods.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n")
 	g.Methods.WriteString("\tp.Env = prevEnv\n" + rewind + "\treturn v, ok\n}\n\n")
+}
+
+// finishCall returns the call that makes the value of the plain rule r of the Node library, whose body
+// matched from start with the value body: the call of the end of its own of r, or of the library.
+func (g *Generator) finishCall(r *common.Rule, body string) string {
+	if end := g.ends[r.ID]; end != "" && !g.streamed(r) {
+		return fmt.Sprintf("%s(p, %s, %s, start)", end, g.frameVar(), body)
+	}
+	return fmt.Sprintf("p.Finish(%s[%d], %s, %s, start)", g.tableVar(), r.ID, g.frameVar(), body)
+}
+
+// textRule reports whether the rule id of the table being printed is a text rule whose body leaves its
+// value to its end (lowerdata.Options.TextRules).
+func (g *Generator) textRule(id int) bool {
+	return g.table != nil && g.table.IR.Opts.TextRules && core.TextRule(g.Core().Rules[id])
 }
 
 // ruleEnd prints the end of its own of the rule r and returns the name of its function, or "" if the

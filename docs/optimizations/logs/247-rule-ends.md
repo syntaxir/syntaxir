@@ -17,6 +17,10 @@ the rule then replaces. All of it but the test of the value itself is fixed by t
 `rule-ends` gives each rule a function that does what is left, lowered from the Core IR of the rule. The general end calls
 it where a rule has one, and the printed call of a plain rule calls it directly.
 
+A rule whose value is the text of its match, one with an `#atomic` body, needs no value from its body. The body of such
+a rule runs without one, flat where a value-free rule would, and the end makes the node from the range with its final
+kind. The fields of CSV, the strings and numbers of JSON and the names and character data of XML are such rules.
+
 ## Applicability
 
 | Execution profile | Status | Reason |

@@ -29,8 +29,15 @@ finish of a flat rule. The form of the action expression decides what finishing 
 An end takes the value of the body, the frame of the captures and the start. It reads each capture by its slot and passes
 the range to the library as arguments, and the failure of its action is a branch of its own.
 
+The value of a text rule, whose body is an `#atomic` expression without captures, depends on the range of its match
+alone. Its body therefore builds no value (`lowerdata.Options.TextRules`), and its end makes the node from the start and
+the position, with the kind of the rule at once (`Parser.FinishText`). Where the rule is plain and a flat function may
+hold its body, the body runs in the rule's method as a value-free rule's does: it saves positions in place of marks of
+the parse, and nothing calls the body. A memoized one keeps its framed body, without the value.
+
 The value, the errors and the compute units are those of the general end. Building a value counts nothing, and the units
-of an action are those of its function, which is the same in both.
+of an action are those of its function, which is the same in both. The end of a text rule charges its text, which its
+body charged last, and makes one node, which the body and the general end made and changed.
 
 ## Scope
 
@@ -46,7 +53,8 @@ The setting `rule-ends` is off in every profile.
 
 `TestRuleEnds` compares the parsers with the engine on a rule for each form of an end, with and without source
 information, for a Document and with observability, and compares the compute units. Parsers whose ends lose the range of a
-struct or the node type of a scope must differ.
+struct or of a text, or the node type of a scope or of a text, must differ. `TestTextRulesRunFlat` checks the printed
+method of a text rule, and `TestPlanTextRules` its plan.
 `TestRuleEndsCorpus` compares the parsers of the corpus with the engine.
 
 `TestRuleEndsAgree` compares the parsers with and without the setting on the smallest limits, the trace and the edits of

@@ -16,6 +16,10 @@ import (
 // captures, the node type. All of it is a constant of the rule, so the pass rule-ends has the tables of
 // the Node runtime end each rule with a function of its own, which the lowering writes from the rule's
 // Core IR (flowlower, lowerdata.End).
+//
+// The value of a text rule, one of an #atomic body, depends on the range of its match alone. Its end
+// makes it from the start and the position, so its body runs without a value, and flat where a value-free
+// rule may (lowerdata.Options.TextRules).
 
 // PassRuleEnds is the name of the pass rule-ends (EndingRules), and of the flag that turns it on.
 const PassRuleEnds = "rule-ends"
@@ -33,7 +37,8 @@ func init() {
 
 // EndingRules is the pass rule-ends: it asks the planning of each Node and recognizer table of the
 // program for the ends of its rules (lowerdata.Options.RuleEnds), but for a traced table, whose rows
-// are copies of those of the table that it traces and have its ends. The units that share a table keep
+// are copies of those of the table that it traces and have its ends. The bodies of the text rules leave
+// their value to those ends in both (lowerdata.Options.TextRules). The units that share a table keep
 // sharing it. The tables it is given are unchanged.
 var EndingRules = pipe.New(pipe.Def[*plandata.Cores, *plandata.Cores]{
 	Decl: pipe.Decl{Name: PassRuleEnds, Counters: []string{CounterRuleEnds},
@@ -44,22 +49,25 @@ var EndingRules = pipe.New(pipe.Def[*plandata.Cores, *plandata.Cores]{
 		out.Units = slices.Clone(c.Units)
 		tables := map[*plandata.TableIR]*plandata.TableIR{}
 		for i, u := range out.Units {
-			if !u.IR.Opts.Node || u.IR.Opts.Traced {
+			if !u.IR.Opts.Node {
 				continue
 			}
 			ir, ok := tables[u.IR]
 			if !ok {
-				n := 0
-				for _, r := range u.IR.M.Rules {
-					if r != nil && flowlower.HasEnd(r) {
-						n++
-					}
-				}
 				ending := *u.IR
-				ending.Opts.RuleEnds = true
+				ending.Opts.TextRules = true
+				if !ending.Opts.Traced {
+					ending.Opts.RuleEnds = true
+					n := 0
+					for _, r := range ending.M.Rules {
+						if r != nil && flowlower.HasEnd(r) {
+							n++
+						}
+					}
+					x.Count(CounterRuleEnds, n)
+				}
 				ir = &ending
 				tables[u.IR] = ir
-				x.Count(CounterRuleEnds, n)
 			}
 			out.Units[i].IR = ir
 		}

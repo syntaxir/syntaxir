@@ -29,8 +29,8 @@ func ruleEndOptions(opts common.GenOptions) common.GenOptions {
 // TestRuleEnds checks the ends of their own that rule-ends gives the rules of generated Node parsers
 // (libgo.Rule.End): the parsers return the values and the errors of the engine and count its units, in
 // both position units, with and without source information, for a new Document and with observability.
-// Its negative controls are parsers whose ends lose the range of a struct and the conversion to a node
-// type, which must not agree.
+// Its negative controls are parsers whose ends lose the range of a struct or of a text and the
+// conversion of a scope or of a text to a node type, which must not agree.
 func TestRuleEnds(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testRuleEnds)
@@ -52,7 +52,7 @@ func testRuleEnds(t *testing.T) {
 	}
 	// Each operation of a rule end that the grammar has a rule for.
 	for _, want := range []string{"p.FinishMade(", "p.FinishRead(", "p.FinishBox(", "c.Finish(", "c.DropCreated()",
-		"c.RuleFailed(", "p.FinishScope(", "p.AttachCaptures("} {
+		"c.RuleFailed(", "p.FinishScope(", "p.FinishText(", "p.AttachCaptures("} {
 		if !bytes.Contains(code, []byte(want)) {
 			t.Errorf("no rule end has %s", want)
 		}
@@ -83,6 +83,8 @@ func testRuleEnds(t *testing.T) {
 	for _, m := range []struct{ name, from, to string }{
 		{"the range of a struct", "p.FinishMade(", "endAsIs(p, "},
 		{"the node type of a scope", "p.FinishScope(", "endOfScope(p, "},
+		{"the node type of a text", "p.FinishText(", "endOfText(p, "},
+		{"the start of a text", "], p.At(start), p.At(p.Pos), p.Text(", "], p.At(p.Pos), p.At(p.Pos), p.Text("},
 	} {
 		mutate := func(src []byte) []byte {
 			out := bytes.ReplaceAll(src, []byte(m.from), []byte(m.to))
@@ -97,10 +99,56 @@ func endOfScope(_ *rt.Parser, _ *rt.Rule, n *rt.StoredNode) *rt.StoredNode {
 	}
 	return n
 }
+func endOfText(p *rt.Parser, _ *rt.Rule, start, end int32, text string) *rt.StoredNode {
+	return p.NewTerminal(start, end, text, rt.FlagTerminal)
+}
 `)...)
 		}
 		if len(codegentest.GeneratedParsersMismatches(t, goBin, ends, ruleEndOptions(common.GenOptions{}), mutate)) == 0 {
 			t.Errorf("a parser whose rule ends lose %s agrees with the engine", m.name)
+		}
+	}
+}
+
+// TestTextRulesRunFlat checks the printed text rules (core.TextRule): with rule-ends the method of a plain
+// one holds its body and calls its end without a value of the body, in the table and in its traced copy,
+// and no function of its own body saves a mark; without it the method calls a body that does.
+func TestTextRulesRunFlat(t *testing.T) {
+	codegentest.PinOrdinary(t)
+	g, err := parseTest(`rule main = field ("," field)* $$
+rule field = ("\"" ([^"] / "\"\"")* "\"" / [^,\n]*) #atomic
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The methods of the recognizer have another prefix.
+	inlined := regexp.MustCompile(`(?s)\n// field, called as by invokePlain \(body inlined\)\nfunc r(\d.*?)\n\}\n`)
+	for _, observed := range []bool{false, true} {
+		opts := common.GenOptions{Package: "g", Start: "main", Observability: observed}
+		off, err := codegentest.GenerateCode(t, g, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(inlined.FindAll(off, -1)) > 0 {
+			t.Errorf("observed %v: field runs flat without rule-ends", observed)
+		}
+		on, err := codegentest.GenerateCode(t, g, ruleEndOptions(opts))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := inlined.FindAllSubmatch(on, -1)
+		if want := map[bool]int{false: 1, true: 2}[observed]; len(found) != want {
+			t.Errorf("observed %v: field runs flat in %d tables, want %d", observed, len(found), want)
+		}
+		for _, m := range found {
+			if body := string(m[1]); !strings.Contains(body, "EmptyFrame, nil, start)") {
+				t.Errorf("observed %v: the method of field does not end with its end\n%s", observed, body)
+			} else if strings.Contains(body, "p.Mark()") {
+				t.Errorf("observed %v: the method of field saves a mark\n%s", observed, body)
+			}
+		}
+		if a, b := bytes.Count(on, []byte("p.Mark()")), bytes.Count(off, []byte("p.Mark()")); a >= b {
+			t.Errorf("observed %v: %d marks with rule-ends and %d without", observed, a, b)
 		}
 	}
 }
@@ -126,7 +174,7 @@ func TestRuleEndsAgree(t *testing.T) {
 	}
 	// One rule and a thousand: what an action records besides its result must not stay.
 	var sizes []string
-	for _, item := range []string{"nab ", "qhab ", "zhab ", "bhab "} {
+	for _, item := range []string{"nab ", "qhab ", "zhab ", "bhab ", "Aa,b ", "(ab c) ", "[[]] ", "Bab! "} {
 		sizes = append(sizes, item, strings.Repeat(item, 1000))
 	}
 	cases = append(cases, codegentest.Case{Name: "rule ends by size", Src: codegentest.RuleEnds, Inputs: sizes})

@@ -393,7 +393,7 @@ var firstParser = regexp.MustCompile(`(^|[^.\w])p\b`)
 // others are not wrapped: flow.append assigns to its first.
 var flowArgOps = []string{flow.OpRestore, flow.OpDropKids, flow.OpKids, flow.OpInClass, flow.OpGuardFails, flow.OpText,
 	flow.OpLiteralText, flow.OpReset, flow.OpMarkPos, flow.OpMergeExpected, flow.OpMergeRenamed, flow.OpKeep, flow.OpMakeError,
-	flow.OpErrorValue, flow.OpNewErrorNode, flow.OpNewMatch, flow.OpNewTerminalNode, flow.OpNewBranchNode, flow.OpNewNode,
+	flow.OpErrorValue, flow.OpNewErrorNode, flow.OpNewMatch, flow.OpNewTerminalNode, flow.OpTextValue, flow.OpNewBranchNode, flow.OpNewNode,
 	flow.OpExpect, flow.OpSetFrame, flow.OpSetEnv, flow.OpSetCapture, flow.OpFrameVal,
 	flow.OpScanReach, flow.OpScanKids, flow.OpCtxFinish, flow.OpFreshNode,
 	flow.OpDropCreated, flow.OpUnfresh, flow.OpShapeSingle, flow.OpShapeCapture, flow.OpScopeValue, flow.OpAttachCaptures,
@@ -1584,6 +1584,11 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 			if s, isStr := e.Args[1].(string); isStr && strings.HasPrefix(s, "s:") && v.Text != s[2:] {
 				fail("built a terminal with the text %q, not %q", v.Text, s[2:])
 			}
+		}
+	},
+	flow.OpTextValue: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		if v, ok := checkNodeBuilt(in, e, fail); ok && v.Kids != 0 {
+			fail("built a text of %d children", v.Kids)
 		}
 	},
 	flow.OpNewBranchNode: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {

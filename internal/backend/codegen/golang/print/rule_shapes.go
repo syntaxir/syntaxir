@@ -118,7 +118,8 @@ func flatExit(r *common.Rule, binds bool) string {
 // flatMethod writes the method name that calls the flat rule r: as invokePlain does if plain
 // (restoring the position and the recovered errors when it fails), otherwise as invoke does. With
 // call the method also counts the unit of the call (callUnit): a call site calls it directly, without
-// the call protocol.
+// the call protocol. A text rule of the Node library, whose body makes no value, ends with its end
+// (finishCall).
 func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
 	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument)
 	if g.Observability && !observeBody {
@@ -133,7 +134,8 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		m.WriteString("p.Observation.Evaluated()\n")
 	}
 	restore := plain && d.fail
-	start, rec := d.start || restore, restore && g.recovers()
+	text := !g.typed() && !r.Novalue
+	start, rec := d.start || restore || text && d.succeed, restore && g.recovers()
 	var vs []dvar
 	if start {
 		vs = append(vs, dvar{"start", "int"})
@@ -147,11 +149,18 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	if rec {
 		vs = append(vs, dvar{"rec", "int"})
 	}
+	// A text rule restores what the call of a rule that builds its value restores (plainCall).
+	missing := text && rec && g.inserts()
+	if missing {
+		vs = append(vs, dvar{"mm", "int"})
+	}
 	if d.binds {
 		vs = append(vs, dvar{"prevEnv", "*Env"})
 	}
 	m.WriteString(varLinesExcept(append(vs, d.vars...), d.dead, d.quiet))
 	switch {
+	case missing:
+		m.WriteString("\tstart, rec, mm = " + g.saveRecValues("") + "\n")
 	case rec:
 		m.WriteString("\tstart, rec = p.Pos, len(p.Recovered)\n")
 	case start:
@@ -167,11 +176,16 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	m.WriteString(enterRec(r))
 	m.WriteString(d.body)
 	if d.succeed {
+		if text {
+			m.WriteString("\tv = " + g.finishCall(r, "nil") + "\n")
+		}
 		m.WriteString(flatExit(r, d.binds) + rewind + "\treturn v, true\n")
 	}
 	if d.fail {
 		m.WriteString("fail" + ":\n" + leaveRec(r))
-		if rec {
+		if missing {
+			m.WriteString("\t" + g.restoreRec("start", "rec") + "\n")
+		} else if rec {
 			m.WriteString("\tp.Restore(start, rec)\n")
 		} else if restore {
 			m.WriteString("\tp.Pos = start\n")
@@ -189,7 +203,8 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 }
 
 // leanRuleBody provides the rule-table body for external entry and generic
-// fallback calls. Its caller owns depth and failure rollback, so it adds neither.
+// fallback calls. Its caller owns depth, failure rollback and the value of a text rule (Parser.Finish),
+// so it adds none of them.
 func (g *Generator) leanRuleBody(r *common.Rule, d *flatRule) string {
 	return g.bodyMethod(r.Name+" (value-free body inlined)", g.leanRuleText(d))
 }

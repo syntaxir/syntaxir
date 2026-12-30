@@ -99,6 +99,21 @@ func (p *Parser) FinishScope(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	return p.convertResult(r, v)
 }
 
+// FinishText returns the value of the text rule r (a rule whose value is the text of its match), which
+// matched the positions [start, end) with the text: the node that FinishScope makes of a fresh terminal
+// of them, made with its final kind. It charges nothing, as NewTerminal.
+//
+// FinishText is for generated parsers; not a stable API.
+func (p *Parser) FinishText(r *Rule, start, end int32, text string) *valueimpl.Node {
+	k := valueimpl.MatchKind
+	if r.nodeKinds != nil {
+		k = r.nodeKinds[valueimpl.BaseString]
+	} else if p.sourceInfo {
+		k = r.kinds.Named(k, r.Name)
+	}
+	return p.buildNode(valueimpl.NewString(k, start, end, text, valueimpl.FlagTerminal))
+}
+
 // FinishConvert converts v, the value of the rule r, to the node type of r.
 //
 // FinishConvert is for generated parsers; not a stable API.

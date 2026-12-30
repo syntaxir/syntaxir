@@ -182,7 +182,7 @@ func TestRuleEndsMemory(t *testing.T) {
 	// A struct in a struct, a zero struct as a field and one beside a scalar: their ends drop. The
 	// others make their value alone, return a zero struct, find one in a list, or are memoized.
 	dropping := []string{"nab ", "qhab ", "zhab "}
-	items := append(append([]string(nil), dropping...), "mab ", "uhab ", "bhab ", "2ab! ")
+	items := append(append([]string(nil), dropping...), "mab ", "uhab ", "bhab ", "2ab! ", "Aa,b ", "(ab c) ", "[[]] ", "Bab! ", "C12. ")
 	inputs := append([]string(nil), codegentest.RuleEndsInputs...)
 	for _, item := range items {
 		inputs = append(inputs, item, strings.Repeat(item, many))
