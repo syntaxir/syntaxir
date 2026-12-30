@@ -130,6 +130,14 @@ const (
 	OpSkipValue         = "flow.skipValue"
 	OpScanEnd           = "flow.scanEnd"
 	OpEmitStream        = "flow.emitStream"
+	OpCheckpointOn      = "flow.checkpointOn"
+	OpResumeTop         = "flow.resumeTop"
+	OpCheckpointItem    = "flow.checkpointItem"
+	OpCheckpointSlot    = "flow.checkpointSlot"
+	OpRestoreItem       = "flow.restoreItem"
+	OpRestoreSlot       = "flow.restoreSlot"
+	OpCheckpoint        = "flow.checkpoint"
+	OpResumeStream      = "flow.resumeStream"
 	OpAppend            = "flow.append"
 	OpSetWhere          = "flow.setWhere"
 	OpDropCreated       = "flow.dropCreated"
@@ -203,6 +211,7 @@ const (
 	OpKeep              = "flow.keep"
 	OpMakeError         = "flow.makeError"
 	OpInserting         = "flow.inserting"
+	OpStrict            = "flow.strict"
 	OpInsertMissing     = "flow.insertMissing"
 	OpNewMissingNode    = "flow.newMissingNode"
 	OpMissingScope      = "flow.missingScope"
@@ -379,6 +388,30 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 (spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
 	op(&code.Op{Name: OpEmitStream, Params: []code.Param{P("x", value)}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: per(QStream),
 		Contract: "Delivers the committed element x (nil for a value-free repetition) to the callback of a stream parse, which has consumed the input up to the position."})
+	// The checkpoints of a start rule with a #stream repetition
+	// (spec/runtime/streaming.md#recovery-in-a-stream). Recording and replaying charge nothing.
+	op(&code.Op{Name: OpCheckpointOn, Results: []code.Type{b}, Laws: []string{pure},
+		Contract: "Reports that the invocation records the checkpoint of each commit point of its #stream repetition: the strict pass of a parse with recovery enabled, at the top call of its start rule."})
+	op(&code.Op{Name: OpResumeTop, Results: []code.Type{b}, Reads: []string{State},
+		Contract: "Reports that the invocation resumes from the checkpoint of the strict pass: the recovery pass that follows it, at the top call of its start rule, before its #stream repetition has taken the state of the commit point."})
+	op(&code.Op{Name: OpCheckpointItem, Params: []code.Param{P("x", value)}, Reads: pos, Writes: []string{State},
+		Contract: "Records in the checkpoint x, the value of an item that a sequence on the path to the #stream repetition matched before the item on the path, and its end, the position.",
+		Requires: "flow.checkpointOn holds."})
+	op(&code.Op{Name: OpCheckpointSlot, Params: []code.Param{P("x", value)}, Writes: []string{State},
+		Contract: "Records in the checkpoint x, the value of a capture that the item recorded last made.",
+		Requires: "flow.checkpointOn holds."})
+	op(&code.Op{Name: OpRestoreItem, Results: []code.Type{value}, Writes: []string{State, prim.Pos},
+		Contract: "Returns the value of the next item that the resume replays, and moves the position to its end.",
+		Requires: "flow.resumeTop holds."})
+	op(&code.Op{Name: OpRestoreSlot, Results: []code.Type{value}, Writes: []string{State},
+		Contract: "Returns the value of the next capture that the resume replays.",
+		Requires: "flow.resumeTop holds."})
+	op(&code.Op{Name: OpCheckpoint, Params: []code.Param{P("count", i), P("empty", b), P("x", value), P("keep", b)}, Reads: pos, Writes: []string{State},
+		Contract: "Records the checkpoint of the commit point at the position, the end of the count-th element of the #stream repetition, x, which matched the empty string if empty. A parse that does not deliver the elements keeps x when keep holds, for the list of the repetition.",
+		Requires: "flow.checkpointOn holds."})
+	op(&code.Op{Name: OpResumeStream, Params: []code.Param{P("max", i)}, Results: []code.Type{i, b}, Writes: []string{State, prim.Pos},
+		Contract: "Makes the #stream repetition take the state of the commit point of the checkpoint: the position and the variable environment, and pushes on the stack of gathered values the elements before it that the strict pass kept. Returns the number of those elements, and whether the repetition ended at the commit point: at max elements (negative for no bound) or after an empty element.",
+		Requires: "flow.resumeTop holds."})
 	withImm(op(&code.Op{Name: OpAppend, Params: []code.Param{P("vals", vals), P("x", value)}, Results: []code.Type{vals},
 		Contract: "Returns the list vals with x appended; with Spread, the children of the tuple node x."}),
 		"whether the children are appended (Spread)", immOf[prim.Spread]())
@@ -455,8 +488,13 @@ for the elements: the values that the parse gathers are not an item of the cost
 	// pays a branch for each.
 	op(&code.Op{Name: OpCommit, Params: []code.Param{P("guard", b)}, Variadic: true, Reads: pos, Writes: []string{State},
 		Contract: `Marks a commit point at the position, the end of an iteration of a commit site or of a chunk of a
-scan: in a committed frame, without a guard or with one that holds, it lets the parse drop the input below the
-position except what the anchors keep; elsewhere it does nothing. It changes no result and charges nothing.`,
+scan: in a committed frame, without a guard or with one that holds, it lets the parse drop, below the position
+and except what the anchors keep (flow.anchor), the input before the unit before the position, and the memo
+entries, the first-call sets, the scan records and the skip slots; in a parse with #missing insertion it keeps
+the count of attempted insertions and the insertion records on the path at or after the position, and drops
+those before it, the records by which a site inserts at most once for an activation at a position, not the
+inserted values or the recovered errors (spec/runtime/parsing.md#reader-input,
+spec/runtime/streaming.md#missing-tokens); elsewhere it does nothing. It changes no result and charges nothing.`,
 		Requires: "a guard is the result of flow.minReached."})
 	op(&code.Op{Name: OpMinReached, Params: []code.Param{P("x", i)}, Variadic: true, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: `Reports whether each count of the arguments, which come in pairs of a count and its least value, is
@@ -471,8 +509,12 @@ the site after it, whose records its walks keep, as flow.scanReach names it. Tes
 	withImm(op(&code.Op{Name: OpAnchor, Params: []code.Param{P("start", i)}, Results: []code.Type{i}, Reads: []string{State}, Writes: []string{State},
 		Contract: `Records start, the start of an expression on a committed path, as an anchor in a committed frame, with
 the input that the later alternatives of a choice read from it (Keep), and returns the number of anchors before
-it; in a frame that is not committed it records nothing and returns that number. A commit point keeps what the
-anchors keep: their positions and the memo entries at them, and the kept input of a choice.`}), "the input a choice keeps (Keep)", immOf[prim.Keep]())
+it; in a frame that is not committed it records nothing and returns that number. A committed frame has an
+anchor at its start too. An anchor is held until its expression matches, until an expression around it that
+goes on after a failure releases it (flow.unanchor), or until the call of its frame returns. While it is held,
+a commit point keeps its position with its line and column, and the memo entries and first-call sets at that
+position, those stored there after the window passed it included; the anchor of a choice also keeps the input
+that its later alternatives read (spec/runtime/parsing.md#reader-input).`}), "the input a choice keeps (Keep)", immOf[prim.Keep]())
 	op(&code.Op{Name: OpUnanchor, Params: []code.Param{P("n", i)}, Writes: []string{State},
 		Contract: "Releases, in a committed frame, the anchors recorded after the first n, where n is the result of the flow.anchor that the expression began with; in a frame that is not committed it does nothing."})
 
@@ -637,6 +679,8 @@ it returns. Any other call runs the callee in a frame that is not committed.`,
 		Contract: "Returns the expectations exps, kept beyond the scope that recorded them, as the composition keep does (spec/exec-ir/compositions.md#expectations)."})
 	op(&code.Op{Name: OpMakeError, NoReturn: true, Params: []code.Param{P("far", i), P("exps", expids)}, Results: []code.Type{errT}, Writes: []string{State}, Cost: per(QError),
 		Contract: "Returns the syntax error at far with the expectations exps, which a recovery builds: one compute unit, a syntax error built (spec/runtime/parsing.md#compute-units). The cost bound is the work of building it (spec/runtime/parsing.md#cost)."})
+	op(&code.Op{Name: OpStrict, Results: []code.Type{b}, Laws: []string{pure},
+		Contract: "Reports that the parse is a strict pass (spec/runtime/parsing.md#strict-first-recovery), in which every #recover is inert: a #recover whose expression fails fails with it, without running its skip, keeping the expectations, recording an error or building an error value. It counts no event and charges nothing."})
 	// Missing-token insertion (spec/language/pragmas.md#missing).
 	op(&code.Op{Name: OpInserting, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse inserts missing tokens: a parse with a positive limit of missing tokens of a grammar with #missing. A guard of a choice skips an alternative only where it does not, since a literal that may insert its text matches where the next character cannot begin it. It counts no event and charges nothing."})
@@ -646,7 +690,7 @@ the activation of the site's rule that began at act. In a parse that inserts mis
 and the skip of an Operators Rule, where the site has not inserted for the activation at the position on the current path, it builds the syntax error of the insertion at the position, with the expectations exps or, inside an @error
 label that flow.missingScope entered in a parse that records expectations, with that label's message alone: one
 compute unit, a syntax error built (spec/runtime/parsing.md#compute-units), which it counts and checks first. It then
-takes an attempt of the limit of missing tokens, which ends the parse with a MissingTokenLimitError where none remains,
+takes an attempt of the limit of missing tokens, which ends the parse with a stop at the limit where none remains,
 puts the insertion on the current path, records the error as a recovered error, and returns it and true. Otherwise it
 returns false and inserts nothing. In a parse that inserts missing tokens of a Document, each call, whatever
 it returns and also where backtracking undoes it, counts as a #missing literal that failed to match, which

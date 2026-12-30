@@ -53,6 +53,9 @@ type Program struct {
 	// Bytecode is the module of a program loaded from a compiled grammar, nil for a program that
 	// the compiler built.
 	Bytecode *bytecode.Module
+	// InsertionBytecode is the insertion module of a program loaded from a compiled grammar with
+	// one, whose marks give the facts of recovery of the parses that insert (RecoveryFacts).
+	InsertionBytecode *bytecode.Module
 	// StructZero returns the zero descriptors of the fields of the struct type name, or nil.
 	StructZero func(name string) *StructZero
 }
@@ -88,7 +91,21 @@ type Rule struct {
 	Memo       bool
 	// Missing reports that this rule or a callee contains #missing.
 	Missing bool
-	Leader  bool
+	// Recovers reports that this rule or a callee has a #recover whose expression can fail by the
+	// analysis of the recovery program without insertion, so that a parse from it without insertion
+	// has recovery enabled; RecoversIns is the same fact by the analysis of the recovery program with
+	// insertion (state.RecoveryEnabled).
+	Recovers, RecoversIns bool
+	// Adoptable reports that a recovery pass without insertion of a batch parse or a stream may take
+	// the strict pass's result of the rule in place of an evaluation, with every later step of the
+	// pass unchanged; AdoptableIns is the same fact for a pass with insertion (AdoptableIn).
+	Adoptable, AdoptableIns bool
+	// AnswersDeferred reports that such a pass may take the strict pass's result for a call that it
+	// evaluates without storing the result too: the rule is Adoptable, and it is Novalue or the
+	// grammar has no left-recursion cycle in the pass; AnswersDeferredIns is the same fact for a pass
+	// with insertion (AnswersDeferredIn).
+	AnswersDeferred, AnswersDeferredIns bool
+	Leader                              bool
 	// Member reports that the rule belongs to a left-recursion cycle and is not its leader.
 	Member bool
 	// Cycle numbers the left-recursion cycle of a leader or member from 1, and is 0 for any other
@@ -250,6 +267,65 @@ func (p *Program) StartRule(name string) (*Rule, error) {
 	return p.ByName[p.ResolveStart(name)], nil
 }
 
+// RecoveryFacts returns the facts of recovery of the start rule that name selects, which must be
+// one (CheckStart): whether it or a rule it calls contains #missing (Rule.Missing), and whether it or
+// a rule it calls has a #recover that can recover without insertion (Rule.Recovers) and with it
+// (Rule.RecoversIns). A program loaded from a compiled grammar lists no rules, and reads them from
+// the marks of the rule in its module, and the last from those in its insertion module
+// (InsertionBytecode), which are of the parses that insert.
+func (p *Program) RecoveryFacts(name string) (missing, recovers, recoversIns bool) {
+	name = p.ResolveStart(name)
+	if r := p.ByName[name]; r != nil {
+		return r.Missing, r.Recovers, r.RecoversIns
+	}
+	mark := func(m *bytecode.Module) (missing, recovers bool) {
+		for _, i := range m.Starts {
+			if r := &m.Rules[i]; m.Strings[r.Name] == name {
+				return r.Missing, r.Recovers
+			}
+		}
+		return false, false
+	}
+	if p.Bytecode == nil {
+		return false, false, false
+	}
+	missing, recovers = mark(p.Bytecode)
+	recoversIns = recovers
+	if p.InsertionBytecode != nil {
+		_, recoversIns = mark(p.InsertionBytecode)
+	}
+	return missing, recovers, recoversIns
+}
+
+// AdoptableRules returns the names of the rules that are adoptable in a recovery pass that inserts
+// missing tokens or not, as inserts says (Rule.AdoptableIn); a value-free twin has the fact of its
+// rule. A program loaded from a compiled grammar lists no rules, and reads them from the marks of
+// its module or, for a pass that inserts, of its insertion module (InsertionBytecode).
+func (p *Program) AdoptableRules(inserts bool) map[string]bool {
+	names := map[string]bool{}
+	if len(p.RuleList) > 0 {
+		for _, r := range p.RuleList {
+			if r.AdoptableIn(inserts) {
+				names[r.Name] = true
+			}
+		}
+		return names
+	}
+	m := p.Bytecode
+	if inserts && p.InsertionBytecode != nil {
+		m = p.InsertionBytecode
+	}
+	if m == nil {
+		return names
+	}
+	for i := range m.Rules {
+		if m.Rules[i].Adoptable {
+			names[m.Strings[m.Rules[i].Name]] = true
+		}
+	}
+	return names
+}
+
 // definesRule reports whether the grammar defines the rule name, without preparing a backend.
 func (p *Program) definesRule(name string) bool {
 	if p.Bytecode == nil {
@@ -262,4 +338,38 @@ func (p *Program) definesRule(name string) bool {
 		}
 	}
 	return false
+}
+
+// PassIndependent reports whether the rule is pass-independent in a recovery pass that inserts
+// missing tokens or not, as inserts says: neither the rule nor a rule it calls, through the calls of
+// skips too, has a #recover whose expression can fail in that pass (Recovers, or RecoversIns when
+// it inserts), nor, when the pass inserts, a #missing literal (Missing). The strict pass and such a
+// recovery pass give its calls the same outcomes (spec/proofs/strict-first.md, Lemma 2), so the
+// recovery pass may reuse the strict pass's entries of the rule (state.Rule.StrictID).
+func (r *Rule) PassIndependent(inserts bool) bool {
+	if inserts {
+		return !r.RecoversIns && !r.Missing
+	}
+	return !r.Recovers
+}
+
+// AdoptableIn reports whether the rule is adoptable in a recovery pass of a batch parse or a stream
+// that inserts missing tokens or not, as inserts says: it is pass-independent there, the pass
+// memoizes it, and its evaluation leaves nothing behind but its own entry. A Document does not read
+// it: its recovery passes answer the calls of every pass-independent rule from the strict memo.
+func (r *Rule) AdoptableIn(inserts bool) bool {
+	if inserts {
+		return r.AdoptableIns
+	}
+	return r.Adoptable
+}
+
+// AnswersDeferredIn reports whether a recovery pass of a batch parse that inserts missing tokens or
+// not, as inserts says, may answer a deferred call of the rule from the strict memo, storing nothing.
+// Only an adoptable rule may (AdoptableIn).
+func (r *Rule) AnswersDeferredIn(inserts bool) bool {
+	if inserts {
+		return r.AnswersDeferredIns
+	}
+	return r.AnswersDeferred
 }

@@ -101,6 +101,11 @@ type Options struct {
 	// guards of choices skip only in a parse that does not insert missing tokens. Without it a #missing
 	// site lowers as its literal, for a module that only parses without insertion run.
 	Inserts bool
+	// Sure holds the recoveries of the module whose expression its facts prove always succeeds in the
+	// parses that the lowering is for, with insertion as Inserts says (corepass.Facts.RecoverySure):
+	// such a recovery never runs, so it lowers as an inert one without the test for a strict pass,
+	// and the code of a rule tests for one exactly where its Recovers fact counts a recovery.
+	Sure map[*core.Recover]bool
 	// Suspend lowers the reads of a literal in a stream parse whose input arrives in chunks with flow.inputDemand before
 	// the match, so that a backend can suspend until the input holds the literal (the TypeScript -stream parser). The
 	// lowering emits nothing else for it: the charges and the results of the parse are those of the lowering without it.
@@ -127,6 +132,10 @@ type Options struct {
 	// a lowering for Documents: the generators set it for a parser with Documents. A lowering that records the examined
 	// input only for observed parses (Traced) sets Document without it, since those parses keep no runs.
 	Resume bool
+	// Checkpoints lowers the checkpoints of a #stream start rule in its stream body
+	// (flow.checkpointOn and the rest): set for the bytecode VMs only, until the generated libraries
+	// run them.
+	Checkpoints bool
 	// Traced lowers the traced copy of a rule that an observed parse runs (flow.Attrs.Traced): every read of the
 	// input records how far the parse examined, and the Flow verifier rejects a read in place in the function.
 	Traced bool

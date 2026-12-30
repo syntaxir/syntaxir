@@ -85,6 +85,16 @@ records it again, so two equal identities mark the same tokens on the path.`})
 		Writes: []string{Rec}, Features: miss, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}}},
 		Contract: `Removes the tokens inserted after mark, in the missing-token mode; does nothing outside it.`,
 		Requires: `mark is a result of missing.mark at or before every later mark that is still in use.`})
+	m.AddOp(&code.Op{Name: "missing.commit", NoReturn: true, Component: Rec, Params: []code.Param{code.P("pos", code.TInt)},
+		Writes: []string{Rec}, Features: miss, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}}},
+		Contract: `Drops, at a commit at pos, the tokens inserted on the path before pos with the records by which
+their sites insert at most once for an activation at a position, in the missing-token mode; does nothing
+outside it. The attempts stay counted, and the marks of missing.mark stay valid: a later missing.reset
+to a mark made before the commit drops the tokens inserted after it that remain, and brings back none.
+An entry of the path that holds no token (missing.replay) goes too, wherever it was recorded.
+missing.newest then identifies the newest token that remains.`,
+		Requires: `No later operation inserts or records a token before pos, and no call that is active at the
+commit compares missing.newest across it.`})
 	m.AddOp(&code.Op{Name: "missing.replay", Component: Rec, Params: []code.Param{code.P("e", entry)},
 		Writes: []string{Rec}, Features: miss, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},

@@ -604,7 +604,7 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 	case "opr.attemptMissing":
 		return []any{&OprAttempt{op: args[0].(*OprOperator), frame: args[1], v: args[2], start: args[3].(int64),
 			end: m.regs["pos"].(int64), env: m.env, cut: args[4].(bool), errs: args[5],
-			missing: slices.Clone(m.missing.path[args[6].(int64):])}}, true
+			missing: kept(m.missing.path[args[6].(int64):])}}, true
 	case "opr.replay":
 		a := args[0].(*OprAttempt)
 		m.replayMissing(a.missing, a.errs)

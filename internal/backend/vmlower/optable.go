@@ -390,6 +390,9 @@ func init() {
 		{Op: flowpkg.OpInserting, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowInserting, c, dst, nil)
 		}},
+		{Op: flowpkg.OpStrict, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowStrict, c, dst, nil)
+		}},
 		{Op: flowpkg.OpInsertMissing, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowInsertMissing, c, dst, s.insertionOf(c.Imm.(prim.Insertion)))
 		}},
@@ -438,6 +441,30 @@ func init() {
 		}},
 		{Op: flowpkg.OpEmitStream, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowEmitStream, c, dst, nil)
+		}},
+		{Op: flowpkg.OpCheckpointOn, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowCheckpointOn, c, dst, s.rule)
+		}},
+		{Op: flowpkg.OpResumeTop, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowResumeTop, c, dst, s.rule)
+		}},
+		{Op: flowpkg.OpCheckpointItem, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowCheckpointItem, c, dst, nil)
+		}},
+		{Op: flowpkg.OpCheckpointSlot, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowCheckpointSlot, c, dst, nil)
+		}},
+		{Op: flowpkg.OpRestoreItem, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowRestoreItem, c, dst, nil)
+		}},
+		{Op: flowpkg.OpRestoreSlot, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowRestoreSlot, c, dst, nil)
+		}},
+		{Op: flowpkg.OpCheckpoint, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowCheckpoint, c, dst, nil)
+		}},
+		{Op: flowpkg.OpResumeStream, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowResumeStream, c, dst, nil)
 		}},
 		{Op: flowpkg.OpDeclareNames, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			// It does nothing to the state: the names are those of the frame's scope.

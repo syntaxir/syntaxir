@@ -88,6 +88,9 @@ func (w *Encoder) WriteModule(m *Module) {
 		w.Int(r.Where)
 		w.Bool(r.Splice)
 		w.Bool(r.Missing)
+		w.Bool(r.Recovers)
+		w.Bool(r.Adoptable)
+		w.Bool(r.AnswersDeferred)
 		w.Bool(r.Plain)
 		w.Bool(r.FreshFrame)
 		w.Bool(r.Step)
@@ -568,7 +571,7 @@ func (r *Decoder) ReadModule() *Module {
 		ri := RuleInfo{
 			Name: int(r.int32()), Scope: r.ints(), Action: int(r.int32()),
 			NodeType: int(r.int32()),
-			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(), Step: r.Bool(),
+			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Recovers: r.Bool(), Adoptable: r.Bool(), AnswersDeferred: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(), Step: r.Bool(),
 		}
 		if r.Bool() && r.Err == nil {
 			if x, ok := r.flowImm(FlowImmShape).(FlowShapeOf); ok {
@@ -890,7 +893,8 @@ func (r *Decoder) actionInstr() ActionInstr {
 
 // ValidateModule checks that every table reference of the module and every reference of its Flow
 // bodies is in range, that every rule and Operators Rule line has a body, that the Flow bodies are
-// well formed (validateFlows) and that every rule on a cycle of calls is marked Rec. fieldType
+// well formed (validateFlows), that every rule on a cycle of calls is marked Rec and that the marks
+// of recovery cover the calls and the bodies (validateRecovery). fieldType
 // checks the text of a field type, which the type system above the module defines.
 func ValidateModule(m *Module, fieldType func(text string) error) error {
 	var err error

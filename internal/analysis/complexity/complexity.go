@@ -219,7 +219,11 @@ func (in *classifierInput) classify(start string, control *cancel.Control) (*Com
 	if err != nil {
 		return nil, err
 	}
-	return k.classify().written(in.names), nil
+	c := k.classify()
+	if k.needsStrict() {
+		c = c.withStrict(in.strictClassifier(k, k.start, control).classify())
+	}
+	return c.written(in.names), nil
 }
 
 func (in *classifierInput) growingBindings(start string, control *cancel.Control) ([]GrowingBinding, error) {
@@ -619,20 +623,30 @@ func (k *classifier) collect() {
 
 func (k *classifier) result() *Complexity {
 	c := &Complexity{Memoized: k.memo, Combinations: max(k.combinations, 1)}
-	sortCauses := func(cs []ComplexityCause) []ComplexityCause {
-		slices.SortStableFunc(cs, func(a, b ComplexityCause) int {
-			if a.Pos.Line != b.Pos.Line {
-				return a.Pos.Line - b.Pos.Line
-			}
-			if a.Pos.Col != b.Pos.Col {
-				return a.Pos.Col - b.Pos.Col
-			}
-			return strings.Compare(a.Message, b.Message)
-		})
-		return slices.CompactFunc(cs, func(a, b ComplexityCause) bool { return a == b })
-	}
 	c.Causes, c.Reasons, c.Env = sortCauses(k.causes), sortCauses(k.reasons), sortCauses(k.env)
 	c.Growing = k.growingBindings()
+	c.setClass()
+	c.Budget = k.deriveBudget(c)
+	return c
+}
+
+// sortCauses sorts cs by position and drops the causes that are listed twice.
+func sortCauses(cs []ComplexityCause) []ComplexityCause {
+	slices.SortStableFunc(cs, func(a, b ComplexityCause) int {
+		if a.Pos.Line != b.Pos.Line {
+			return a.Pos.Line - b.Pos.Line
+		}
+		if a.Pos.Col != b.Pos.Col {
+			return a.Pos.Col - b.Pos.Col
+		}
+		return strings.Compare(a.Message, b.Message)
+	})
+	return slices.CompactFunc(cs, func(a, b ComplexityCause) bool { return a == b })
+}
+
+// setClass sets the class of c, and its degrees, from its causes, reasons and environment causes.
+func (c *Complexity) setClass() {
+	c.Class, c.Degree, c.WitnessedDegree = ClassLinear, 0, 0
 	// A reason leaves the cost open, so a degree of the causes bounds it only without reasons; an
 	// exponential cause is evidence of growth that no polynomial bounds, so it outranks them.
 	switch {
@@ -653,8 +667,6 @@ func (k *classifier) result() *Complexity {
 			c.WitnessedDegree = max(c.WitnessedDegree, x.Degree)
 		}
 	}
-	c.Budget = k.deriveBudget(c)
-	return c
 }
 
 // --- Positions and descriptions ---

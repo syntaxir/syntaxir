@@ -1,6 +1,8 @@
 package pipe
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -131,6 +133,65 @@ func TestSplitAllowAsksEachSiteOnce(t *testing.T) {
 	}
 	if panicked, _ := ask(reaskingTables); !strings.Contains(fmt.Sprint(panicked), "split t-reasking-tables asks about the site b of the pattern t-split-param twice") {
 		t.Errorf("a site asked twice: %v", panicked)
+	}
+}
+
+// stopKey is the key of the function that ends a context, in the context itself.
+type stopKey struct{}
+
+// cancelledSplit is a split whose Parts or Join, as in says, ends the context of the run
+// (SplitCtx.Context) and unwinds with its error, as work that polls the context does.
+func cancelledSplit(name, in string) *Split[*prog, table, *mod, *mods] {
+	unwind := func(c SplitCtx) {
+		c.Context().Value(stopKey{}).(context.CancelFunc)()
+		panic(c.Context().Err())
+	}
+	return RegisterSplit(progIR, tableIR, modIR, modsIR, &Split[*prog, table, *mod, *mods]{Name: name,
+		Labels: []string{"a"},
+		Parts: func(c SplitCtx, p *prog) ([]table, []string, error) {
+			if in == "Parts" {
+				unwind(c)
+			}
+			return []table{{"a"}}, []string{"a"}, nil
+		},
+		Join: func(c SplitCtx, p *prog, ms []*mod) (*mods, error) {
+			if in == "Join" {
+				unwind(c)
+			}
+			return &mods{names: []string{"a"}, list: ms}, nil
+		}})
+}
+
+var cancelledSplits = map[string]*Split[*prog, table, *mod, *mods]{
+	"Parts": cancelledSplit("t-cancelled-parts", "Parts"),
+	"Join":  cancelledSplit("t-cancelled-join", "Join"),
+}
+
+// TestSplitCancellation checks that a panic of a split's Parts or Join is the failure that
+// Run.Recover makes of it, naming the split, as a panic of a pass is, and that it goes on without
+// Run.Recover.
+func TestSplitCancellation(t *testing.T) {
+	cancellable := func() context.Context {
+		ctx, stop := context.WithCancel(context.Background())
+		t.Cleanup(stop)
+		return context.WithValue(ctx, stopKey{}, stop)
+	}
+	in := &prog{tables: []string{"a"}}
+	for where, s := range cancelledSplits {
+		p := Each(s, Then(Of(build), Seq(modIR)))
+		_, err := Execute(cancellable(), &Run{Recover: func(x any) error { return x.(error) }}, p, in)
+		var se *StepError
+		if !errors.As(err, &se) || se.Step != "each "+s.Name || !errors.Is(err, context.Canceled) {
+			t.Errorf("%s: %v, want the cancellation of the split", where, err)
+		}
+		func() {
+			defer func() {
+				if x := recover(); x != context.Canceled {
+					t.Errorf("%s: without Recover, recover() = %v", where, x)
+				}
+			}()
+			Execute(cancellable(), &Run{}, p, in)
+		}()
 	}
 }
 
