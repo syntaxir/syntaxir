@@ -196,7 +196,7 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 		if strings.Contains(result, "a.") {
 			newConv = "\t\ta := &astConv{control: c}\n"
 		}
-		returnResult := "\t\treturn " + result + "\n"
+		returnResult := t.returnConverted("\t\t", "return %s", result)
 		fmt.Fprintf(&entries, `%sfunc ParseValue(input string, opts ...ParseOption) (%s, error) {
  convert := func(n *StoredNode, c *BudgetControl, err error) %s {
 %s%s }
@@ -249,8 +249,7 @@ func ParseStreamValue(r io.Reader, emit func(StreamValue) error, opts ...ParseOp
 				var zero StreamValue
 				return emit(zero)
 			}
-%[3]s			return emit(%[4]s)
-		}
+%[3]s%[4]s		}
 	}
 	return RunParseStreamWithBudget(streamRule, r, e, opts)
 }
@@ -276,7 +275,7 @@ func (it *StreamValueIterator) Next() (StreamValue, bool, error) { return it.pul
 // Close abandons unfinished parsing, like StreamIterator.Close.
 func (it *StreamValueIterator) Close() { it.pull.Close() }
 
-`, r.Name, t.goType(et), newConv, result)
+`, r.Name, t.goType(et), newConv, t.returnConverted("\t\t\t", "return emit(%s)", result))
 	}
 	// Only start rules are entries, so only they need a case and its converters.
 	starts := make([]*common.Rule, len(g.Prog.StartRules))
@@ -313,7 +312,7 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 			if strings.Contains(result, "a.") {
 				named.WriteString("\t\t\ta := &astConv{control: c}\n")
 			}
-			fmt.Fprintf(&named, "\t\t\treturn %s\n\t\t})\n", result)
+			fmt.Fprintf(&named, "%s\t\t})\n", t.returnConverted("\t\t\t", "return %s", result))
 		}
 	}
 	named.WriteString("\tdefault:\n\t\treturn nil, sxirGrammar.StartError(name)\n\t}\n}\n")
@@ -413,7 +412,7 @@ func (d *Document) ParseValue(opts ...ParseOption) (%[1]s, error) {
 			if rootType == viewNode {
 				node = "v"
 			}
-			body = fmt.Sprintf("\tn := %s\n\tif !n.IsValid() {\n\t\tvar zero %s\n\t\treturn zero\n\t}\n%s", node, g, returnConv(t.conv(st, "ViewSlot(n)")))
+			body = fmt.Sprintf("\tn := %s\n\tif !n.IsValid() {\n\t\tvar zero %s\n\t\treturn zero\n\t}\n%s", node, g, t.returnConv(t.conv(st, "ViewSlot(n)")))
 		}
 		fmt.Fprintf(&entries, `// MaterializeValue returns the plain typed value of the view v of a Document's result, converted
 // from the Node of the view. The value shares nothing with the Document.
@@ -775,11 +774,45 @@ var readsConverter = regexp.MustCompile(`\ba\.`)
 
 // returnConv returns the function body that returns the conversion conv. It declares the converter a
 // only where conv reads it: a scalar, an optional scalar and the unit convert without it.
-func returnConv(conv string) string {
+func (t *TypedGen) returnConv(conv string) string {
+	newConv := ""
 	if readsConverter.MatchString(conv) {
-		return "\ta := &astConv{}\n\treturn " + conv + "\n"
+		newConv = "\ta := &astConv{}\n"
 	}
-	return "\treturn " + conv + "\n"
+	return newConv + t.returnConverted("\t", "return %s", conv)
+}
+
+// returnConverted returns the statements, indented by indent, that end with ret, a format of a return
+// statement, on the conversion conv. A converter with a bounded stack (boundedConv) has fills to run before
+// the value is complete.
+func (t *TypedGen) returnConverted(indent, ret, conv string) string {
+	if t.boundedConv() && readsConverter.MatchString(conv) {
+		return indent + "out := " + conv + "\n" + indent + "a.finish()\n" + indent + fmt.Sprintf(ret, "out") + "\n"
+	}
+	return indent + fmt.Sprintf(ret, conv) + "\n"
+}
+
+// boundedConv reports whether the converter of the grammar runs on a bounded stack. A value nests with the
+// length of the text where a rule is left-recursive or folds a list, and no limit on the nesting of rule
+// calls bounds that, so a converter that recursed over the value would overflow the goroutine stack, which
+// ends the process. The values that contain others without a bound are the structs, the nodes of named types
+// and the lists of values without a static type. Past astConvDepth of them, the converter returns such a value
+// allocated and empty, and finish fills it from the start of the stack.
+//
+// Materialize on a view of a Document needs this. The converter of a parser without Documents, which converts
+// the results of a grammar that has no typed lowering, recurses.
+func (t *TypedGen) boundedConv() bool { return t.G.Document }
+
+// fill returns the end of a converter method, which completes the value v of the type typ from the node n by
+// the statements fields and returns it, and the method name that it needs for that. Where the converter has a
+// bounded stack, name holds the statements, and past astConvDepth finish runs it.
+func (t *TypedGen) fill(name, v, typ, fields string) (end, method string) {
+	if !t.boundedConv() || !readsConverter.MatchString(fields) {
+		return fields + "\treturn " + v + "\n", ""
+	}
+	end = fmt.Sprintf("\tif a.depth == astConvDepth {\n\t\ta.later = append(a.later, func() { a.%[1]s(n, %[2]s) })\n\t\treturn %[2]s\n\t}\n\ta.%[1]s(n, %[2]s)\n\treturn %[2]s\n", name, v)
+	method = fmt.Sprintf("func (a *astConv) %s(n *StoredNode, %s %s) {\n\ta.depth++\n%s\ta.depth--\n}\n\n", name, v, typ, fields)
+	return end, method
 }
 
 // conv returns a Go expression of type goType(x) converting the value v (an expression of
@@ -988,6 +1021,7 @@ func (t *TypedGen) converters(b *strings.Builder) {
 	if t.missing() {
 		notNode = ` || n.Type() == "missing"`
 	}
+	elems, fillElems := t.fill("fillElems", "out", "[]any", "\tfor i, c := range NodeElems(n) {\n\t\ta.step()\n\t\tout[i] = a.anyValue(c)\n\t}\n")
 	fmt.Fprintf(b, `// toMatch converts a string node, also one of a named node type, which converts as the node it
 // was converted from. The typed value of a named node type's node is remembered by its own
 // converter, so the typed value as a plain node is not remembered.
@@ -1033,14 +1067,9 @@ func (a *astConv) toNode(n *StoredNode) *TNode[any] {
 // elems converts the elements of a tuple or list.
 func (a *astConv) elems(n *StoredNode) []any {
 	out := make([]any, n.Len())
-	for i, c := range NodeElems(n) {
-		a.step()
-		out[i] = a.anyValue(c)
-	}
-	return out
-}
+%[4]s}
 
-func (a *astConv) toError(n *StoredNode) *Error {
+%[5]sfunc (a *astConv) toError(n *StoredNode) *Error {
 	a.step()
 	if n == nil || n.Type() != "error" {
 		return nil
@@ -1053,7 +1082,7 @@ func (a *astConv) toError(n *StoredNode) *Error {
 	return v
 }
 
-`, span, notNode, nodeRange)
+`, span, notNode, nodeRange, elems, fillElems)
 	if t.missing() {
 		fmt.Fprintf(b, `func (a *astConv) toMissing(n *StoredNode) *Missing {
 	a.step()
@@ -1094,7 +1123,16 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	for _, name := range t.NodeTypes {
 		// A node of a named node type converts as the node it was converted from (baseNode).
 		n, _ := t.G.Prog.Check.NodeTypeOf(name)
-		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tu := %[3]s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tv := &%[1]s{%[5]s: *u}\n\ta.remember(n, v)\n\treturn v\n}\n\n", t.ref(name), name, t.conv(n.Underlying(), "BaseNode(n)"), convName(name), embeddedName(t.goType(n.Underlying())))
+		base, embedded := t.conv(n.Underlying(), "BaseNode(n)"), embeddedName(t.goType(n.Underlying()))
+		fmt.Fprintf(b, "func (a *astConv) %[3]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n", t.ref(name), name, convName(name))
+		if t.boundedConv() {
+			// The node it was converted from is copied, so it is converted where v is filled. It always
+			// converts: the type of n says that it has the underlying type.
+			end, method := t.fill("fillType"+name, "v", "*"+t.ref(name), fmt.Sprintf("\tif u := %s; u != nil {\n\t\tv.%s = *u\n\t}\n", base, embedded))
+			fmt.Fprintf(b, "\tv := &%s{}\n\ta.remember(n, v)\n%s}\n\n%s", t.ref(name), end, method)
+			continue
+		}
+		fmt.Fprintf(b, "\tu := %s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tv := &%s{%s: *u}\n\ta.remember(n, v)\n\treturn v\n}\n\n", base, t.ref(name), embedded)
 	}
 	for _, name := range t.structs {
 		structSpan := fmt.Sprintf("\tv.%[1]s = %[1]s{Start: int32(n.Start()), End: int32(n.End())}\n", span)
@@ -1102,14 +1140,14 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 			structSpan = ""
 		}
 		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tv := astNew(&a.t%[5]s)\n\ta.remember(n, v)\n%[6]s", t.ref(name), name, span, convName(name), name, structSpan)
-		if len(t.Info.Fields[name]) > 0 {
-			// Fields are set in the order the action set them; look each one up.
-			for _, f := range t.Info.Fields[name] {
-				fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), t.conv(f.T, fmt.Sprintf("a.field(n, %q)", f.Name)))
-			}
+		// Fields are set in the order the action set them; look each one up.
+		var fields strings.Builder
+		for _, f := range t.Info.Fields[name] {
+			fmt.Fprintf(&fields, "\tv.%s = %s\n", t.fieldGo(f.Name), t.conv(f.T, fmt.Sprintf("a.field(n, %q)", f.Name)))
 		}
-		b.WriteString(t.astRangeStatements(name, span))
-		b.WriteString("\treturn v\n}\n\n")
+		fields.WriteString(t.astRangeStatements(name, span))
+		end, method := t.fill("fillType"+name, "v", "*"+t.ref(name), fields.String())
+		b.WriteString(end + "}\n\n" + method)
 	}
 	for _, name := range t.aliases {
 		// A value converts to the member its node type names, or to the unnamed node member of its
@@ -1166,7 +1204,27 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	for _, l := range t.listOrder {
 		fmt.Fprintf(b, "\t%sChunk astChunk[%s]\n", l.name, t.goType(l.elem))
 	}
+	if t.boundedConv() {
+		b.WriteString("\tdepth int // the values being filled around the one being converted\n\tlater []func() // the fills of the values nested deeper than astConvDepth, which finish runs\n")
+	}
 	b.WriteString("}\n\n")
+	if t.boundedConv() {
+		b.WriteString(`// astConvDepth is the number of values that the converter nests on the stack.
+const astConvDepth = 256
+
+// finish fills the values that the conversion left empty because they are nested too deep. Each fill starts
+// at the depth 0, so the stack stays bounded however deep the value is.
+func (a *astConv) finish() {
+ for len(a.later) > 0 {
+  last := len(a.later) - 1
+  fill := a.later[last]
+  a.later[last] = nil
+  a.later = a.later[:last]
+  fill()
+ }
+}
+`)
+	}
 	b.WriteString(`func (a *astConv) remember(n *StoredNode, v any) {
  if a.values == nil { a.values = make(map[NodeRef]any) }
  a.values[RefOf(n)] = v

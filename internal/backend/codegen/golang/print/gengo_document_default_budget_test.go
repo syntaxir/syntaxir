@@ -46,6 +46,19 @@ func TestGeneratedDocumentMemoLagBoundary(t *testing.T) {
 	runDocumentBudgetFixture(t, "rule main = "+item+" $$\nrule item = [a-z]+ \" \" #atomic", fixtureLag)
 }
 
+// The typed parse of a Document reuses the same entries: the boundary of the lag is the one of its Node
+// parse, and the limit on the input, which each parse checks again on the edited text, ends it with the
+// zero view and leaves the Document able to parse.
+func TestGeneratedTypedDocumentLagAndInputLimit(t *testing.T) {
+	t.Parallel()
+	item := strings.TrimSpace(strings.Repeat("item ", 40))
+	typed := strings.ReplaceAll(fixtureLag, "d.Parse()", "d.ParseValue()") + fixtureTypedInputLimit
+	typed = strings.Replace(typed, `import (`, `import (
+  "errors"`, 1)
+	runDocumentBudgetFixtureWith(t, common.GenOptions{Package: "fixture", Start: "main", Types: true, Document: true},
+		"rule main = "+item+" $$\nrule item = [a-z]+ \" \" #atomic", typed)
+}
+
 // A call of a rule that a parse from scratch memoizes pays for the bytes of the strings in its key, and
 // comparing keys charges nothing. On a text whose key is long, a generated Document parse counts a
 // constant factor of the units of a parse from scratch, however long the text, and under the default
@@ -442,6 +455,24 @@ func TestMemoLagBoundary(t *testing.T) {
   t.Logf("memo hits by pending edits: %v", hits)
   if hits[127] < 30 || hits[128] < 30 { t.Errorf("entries that lag behind 127 and 128 edits are not reused: %v", hits) }
   if hits[129] > 5 || hits[130] > 5 { t.Errorf("entries that lag behind 129 and 130 edits are reused: %v", hits) }
+}
+`
+
+const fixtureTypedInputLimit = `
+func TestTypedDocumentInputLimit(t *testing.T) {
+  text := strings.Repeat("ab ", 40)
+  limit := WithLimits(Limits{Input: uint64(len(text))})
+  d, err := NewDocument(text)
+  if err != nil { t.Fatal(err) }
+  if v, err := d.ParseValue(limit); err != nil || !v.IsValid() { t.Fatalf("a text as long as the limit: %v %v", v.IsValid(), err) }
+  if err := d.Edit(0, 0, "a"); err != nil { t.Fatal(err) }
+  v, err := d.ParseValue(limit)
+  var le *LimitError
+  if !errors.As(err, &le) || le.Kind != LimitInput || le.Limit != uint64(len(text)) || v.IsValid() {
+    t.Fatalf("a text one unit longer than the limit: %v %v", v.IsValid(), err)
+  }
+  if err := d.Edit(0, 1, ""); err != nil { t.Fatal(err) }
+  if v, err := d.ParseValue(limit); err != nil || !v.IsValid() { t.Fatalf("after the edit back: %v %v", v.IsValid(), err) }
 }
 `
 
