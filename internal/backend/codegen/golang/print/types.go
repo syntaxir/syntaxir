@@ -518,6 +518,8 @@ type TypedGen struct {
 	// converts (astRangeFunc), so that a converted struct keeps what the typed library's would.
 	arfuncs    map[string]string
 	arfuncList []listConv
+	// nesting is the result of nestingTypes once it was asked.
+	nesting map[string]bool
 }
 
 type listConv struct {
@@ -792,22 +794,18 @@ func (t *TypedGen) returnConverted(indent, ret, conv string) string {
 	return indent + fmt.Sprintf(ret, conv) + "\n"
 }
 
-// boundedConv reports whether the converter of the grammar runs on a bounded stack. A value nests with the
-// length of the text where a rule is left-recursive or folds a list, and no limit on the nesting of rule
-// calls bounds that, so a converter that recursed over the value would overflow the goroutine stack, which
-// ends the process. The values that contain others without a bound are the structs, the nodes of named types
-// and the lists of values without a static type. Past astConvDepth of them, the converter returns such a value
-// allocated and empty, and finish fills it from the start of the stack.
-//
-// Materialize on a view of a Document needs this. The converter of a parser without Documents, which converts
-// the results of a grammar that has no typed lowering, recurses.
-func (t *TypedGen) boundedConv() bool { return t.G.Document }
+// boundedConv reports whether the converter needs a bounded stack: whether the grammar has types whose values nest
+// without a bound (nestingTypes). A converter that recursed over such a value would overflow the goroutine stack,
+// which ends the process. Past astConvDepth of these values, the converter returns one allocated and empty, and
+// finish fills it from the start of the stack.
+func (t *TypedGen) boundedConv() bool { return len(t.nestingTypes()) > 0 }
 
-// fill returns the end of a converter method, which completes the value v of the type typ from the node n by
-// the statements fields and returns it, and the method name that it needs for that. Where the converter has a
-// bounded stack, name holds the statements, and past astConvDepth finish runs it.
-func (t *TypedGen) fill(name, v, typ, fields string) (end, method string) {
-	if !t.boundedConv() || !readsConverter.MatchString(fields) {
+// fill returns the end of a converter method, which completes the value v of the Go type typ from the node n by
+// the statements fields and returns it, and the method name that it needs for that. Where the values of the type
+// kind nest (nestingTypes), name holds the statements, and past astConvDepth finish runs it. The conversion of a
+// type that does not nest adds a depth that the grammar bounds.
+func (t *TypedGen) fill(kind, name, v, typ, fields string) (end, method string) {
+	if !t.nestingTypes()[kind] || !readsConverter.MatchString(fields) {
 		return fields + "\treturn " + v + "\n", ""
 	}
 	end = fmt.Sprintf("\tif a.depth == astConvDepth {\n\t\ta.later = append(a.later, func() { a.%[1]s(n, %[2]s) })\n\t\treturn %[2]s\n\t}\n\ta.%[1]s(n, %[2]s)\n\treturn %[2]s\n", name, v)
@@ -1021,7 +1019,7 @@ func (t *TypedGen) converters(b *strings.Builder) {
 	if t.missing() {
 		notNode = ` || n.Type() == "missing"`
 	}
-	elems, fillElems := t.fill("fillElems", "out", "[]any", "\tfor i, c := range NodeElems(n) {\n\t\ta.step()\n\t\tout[i] = a.anyValue(c)\n\t}\n")
+	elems, fillElems := t.fill(untyped, "fillElems", "out", "[]any", "\tfor i, c := range NodeElems(n) {\n\t\ta.step()\n\t\tout[i] = a.anyValue(c)\n\t}\n")
 	fmt.Fprintf(b, `// toMatch converts a string node, also one of a named node type, which converts as the node it
 // was converted from.
 func (a *astConv) toMatch(n *StoredNode) *TNode[string] {
@@ -1119,7 +1117,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 		goType := t.goType(n.Underlying())
 		embedded := embeddedName(goType)
 		fields := fmt.Sprintf("\tv.%[1]s = %[2]s{%[3]s}\n\tv.%[1]s.Value = %[4]s\n", embedded, goType[1:], t.rangeLit("Span{Start: int32(n.Start()), End: int32(n.End())}"), t.nodeValueConv(n))
-		end, method := t.fill("fillType"+name, "v", "*"+t.ref(name), fields)
+		end, method := t.fill(name, "fillType"+name, "v", "*"+t.ref(name), fields)
 		fmt.Fprintf(b, "func (a *astConv) %[3]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tv := &%[1]s{}\n\ta.remember(n, v)\n%[4]s}\n\n%[5]s", t.ref(name), name, convName(name), end, method)
 	}
 	for _, name := range t.structs {
@@ -1134,7 +1132,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 			fmt.Fprintf(&fields, "\tv.%s = %s\n", t.fieldGo(f.Name), t.conv(f.T, fmt.Sprintf("a.field(n, %q)", f.Name)))
 		}
 		fields.WriteString(t.astRangeStatements(name, span))
-		end, method := t.fill("fillType"+name, "v", "*"+t.ref(name), fields.String())
+		end, method := t.fill(name, "fillType"+name, "v", "*"+t.ref(name), fields.String())
 		b.WriteString(end + "}\n\n" + method)
 	}
 	for _, name := range t.aliases {

@@ -2154,21 +2154,11 @@ func (a *astConv) toNode(n *rt.StoredNode) *types.TNode[any] {
 
 func (a *astConv) elems(n *rt.StoredNode) []any {
 	out := make([]any, n.Len())
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillElems(n, out) })
-		return out
-	}
-	a.fillElems(n, out)
-	return out
-}
-
-func (a *astConv) fillElems(n *rt.StoredNode, out []any) {
-	a.depth++
 	for i, c := range rt.NodeElems(n) {
 		a.step()
 		out[i] = a.anyValue(c)
 	}
-	a.depth--
+	return out
 }
 
 func (a *astConv) toError(n *rt.StoredNode) *types.Error {
@@ -2346,19 +2336,9 @@ func (a *astConv) toTypeAssign(n *rt.StoredNode) *types.Assign {
 	v := rt.Alloc(&a.tAssign)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeAssign(n, v) })
-		return v
-	}
-	a.fillTypeAssign(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeAssign(n *rt.StoredNode, v *types.Assign) {
-	a.depth++
 	v.Target = a.toTypeExpr(astNode(a.field(n, "Target")))
 	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
-	a.depth--
+	return v
 }
 
 func (a *astConv) toTypeBinary(n *rt.StoredNode) *types.Binary {
@@ -2477,18 +2457,8 @@ func (a *astConv) toTypeExprStmt(n *rt.StoredNode) *types.ExprStmt {
 	v := rt.Alloc(&a.tExprStmt)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeExprStmt(n, v) })
-		return v
-	}
-	a.fillTypeExprStmt(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeExprStmt(n *rt.StoredNode, v *types.ExprStmt) {
-	a.depth++
 	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
-	a.depth--
+	return v
 }
 
 func (a *astConv) toTypeFunc(n *rt.StoredNode) *types.Func {
@@ -2582,19 +2552,9 @@ func (a *astConv) toTypeLet(n *rt.StoredNode) *types.Let {
 	v := rt.Alloc(&a.tLet)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeLet(n, v) })
-		return v
-	}
-	a.fillTypeLet(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeLet(n *rt.StoredNode, v *types.Let) {
-	a.depth++
 	v.Name = a.toTypeIdent(astNode(a.field(n, "Name")))
 	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
-	a.depth--
+	return v
 }
 
 func (a *astConv) toTypeMember(n *rt.StoredNode) *types.Member {
@@ -2634,18 +2594,8 @@ func (a *astConv) toTypeProgram(n *rt.StoredNode) *types.Program {
 	v := rt.Alloc(&a.tProgram)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeProgram(n, v) })
-		return v
-	}
-	a.fillTypeProgram(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeProgram(n *rt.StoredNode, v *types.Program) {
-	a.depth++
 	v.Body = a.list1(astNode(a.field(n, "Body")))
-	a.depth--
+	return v
 }
 
 func (a *astConv) toTypeReturn(n *rt.StoredNode) *types.Return {
@@ -2659,18 +2609,8 @@ func (a *astConv) toTypeReturn(n *rt.StoredNode) *types.Return {
 	v := rt.Alloc(&a.tReturn)
 	a.remember(n, v)
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeReturn(n, v) })
-		return v
-	}
-	a.fillTypeReturn(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeReturn(n *rt.StoredNode, v *types.Return) {
-	a.depth++
 	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
-	a.depth--
+	return v
 }
 
 func (a *astConv) toTypeUnary(n *rt.StoredNode) *types.Unary {
