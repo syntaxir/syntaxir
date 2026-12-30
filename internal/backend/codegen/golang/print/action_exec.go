@@ -135,6 +135,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				if len(a) > 1 {
 					n = a[len(a)-1] + ".End-" + a[0] + ".Start"
 				}
+				if elem := g.stringElem(g.Exec.IR.Actions.Module(), list); elem != "" {
+					return fmt.Sprintf("%s(p, astSlice(&%s.%sChunk, %s), %s.Start)", g.typedGen.strTake(g.listName(list), elem), g.scratch, g.listName(list), n, a[0])
+				}
 				return fmt.Sprintf("%s.%s.Take(astSlice(&%[1]s.%[3]sChunk, %[4]s), %[5]s.Start)", g.scratch, g.stackOf(list), g.listName(list), n, a[0])
 			case tval.OpNew:
 				return g.typedGen.staticNew(c, a, g.staticStart, g.staticAt)

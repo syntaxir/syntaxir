@@ -285,10 +285,10 @@ component `host`: "a node or a typed value".
 | `tval.str` | The node of a `str<T>` in result storage: its text, its range through the position conversion, and the node type. Of a held join, the value of the join: that node, or the value of another member |
 | `tval.hold` | A value of a held join (Selection rule 3), in the register of the join in the offsets form |
 | `tval.scratch` | The storage of the scratch stacks of the parse |
-| `tval.push`, `tval.mark`, `tval.cut` | Push on the stack of an element type; its length as a `mark<E>`; truncation to a mark |
+| `tval.push`, `tval.mark`, `tval.cut` | Push on the stack of an element type, a string node in the offsets form; its length as a `mark<E>`; truncation to a mark |
 | `tval.range`, `tval.end` | A `range<E>` from a mark to the top; the mark at which a range ends |
 | `tval.part`, `tval.join` | The range that a capture gives a list, in the function of the action; the range of ranges that follow each other |
-| `tval.take`, `tval.made` | An exact-size list, in result storage, of ranges that follow each other; the units of a list that a function leaves as a range |
+| `tval.take`, `tval.made` | An exact-size list, in result storage, of ranges that follow each other, with the nodes of string node elements; the units of a list that a function leaves as a range |
 | `tval.gather` | A copy of ranges to the top of the stack, in the order given. No stage has it yet ([Implementation Sequence](#implementation-sequence)) |
 | `tval.len`, `tval.at` | Length and element of a list, with the index error of [Actions](../../../spec/language/actions.md) |
 | `tval.up` | A member of a join to the join (static); from offsets, the join in the offsets form |
@@ -354,11 +354,12 @@ and its fallback is `value`, the form of today. The rules are applied in order; 
    sites are the static ones of record 088. Without commit sites in the grammar, the rule does not apply.
 3. **String nodes.** A capture of a terminal, a class or an `#atomic` rule of string node type, and the value of a
    rule of string node type, that no missing token can replace, is **two offsets and a node type**. The node is built
-   by `tval.str` only when the value is stored into a struct field, a list or the result, once per register. A memo
-   entry of such a rule holds the match cell of the offsets, as the runtime's entry does, and a hit hands out that
-   cell, so a memoized match has one node however often a parse stores it. Building at the store rather than at the
-   rule end leaves no node behind when a caller backtracks before it stores the value. A push on a scratch stack is a
-   store too: a rule that fails after the push leaves the node behind.
+   by `tval.str` only when the value is stored into a struct field or the result, or by `tval.take` when the list that
+   holds it is made, once per register. A memo entry of such a rule holds the match cell of the offsets, as the
+   runtime's entry does, and a hit hands out that cell, so a memoized match has one node however often a parse stores
+   it. Building at the store rather than at the rule end leaves no node behind when a caller backtracks. A push on a
+   scratch stack is not the store: the rule that pushes may still fail, so the stack holds the offsets until the list
+   is made.
 
    A join that holds a string node type is **held** when a function may drop a value of it on a way that the parse
    goes on from: a way from an assignment of a register of the join reaches another assignment of the register, the
@@ -688,7 +689,7 @@ rule's value, from nine properties of the parser. The amendment restates these:
   register that a reader of either part reaches, through returns and callers, as the working value itself, so no
   read needs a part that the register lost. A register of string node type may hold the offsets and node type of the
   cell instead, which `tval.str` publishes. A sequence under construction may be a range of a scratch stack, whose
-  elements are the publications of its elements.
+  elements are the publications of its elements, or the offsets of string nodes, which `tval.take` publishes.
 - **(D3) Publication** is the identity on every register with a Go row. The conversions at `tval.unbox` and at the
   entry point are the (D3) of the boundary.
 - **(D4) Constructors.** A lowered constructor sets each field to the field's Go value and gives the struct the range of
@@ -768,9 +769,10 @@ dynamic form has them already in a list in an arena chunk that is counted whole,
   Python up to 199 levels, 63 depths count more, at most 2,160 bytes in 1,546,897 at 138 levels, and the others less,
   down to 54,384 bytes less at 188.
 
-An element takes the size of its Go type: 8 bytes for a pointer to a string node or a struct, 16 for a union, 24 for a
-list, 16 for each string of a tuple. The lists of the ten measured grammars have only pointers and unions. Rules nested
-5,000 levels deep that keep such elements, and fail before their actions, count:
+An element takes the size of its Go type: 8 bytes for a pointer to a struct, 16 for a union, 24 for a list, 16 for each
+string of a tuple. A string node takes 16, for its two offsets and its match cell. The lists of the ten measured
+grammars have only structs, unions and string nodes. Rules nested 5,000 levels deep that keep such elements, and fail
+before their actions, count:
 
 | Elements of each level | Element | Setting off | Setting on |
 |:--|:--|--:|--:|
@@ -1040,6 +1042,31 @@ value (shared job, no window) and in the window that follows its train.
      the join's Go type, and the parser is the same, byte for byte, as one whose lowering holds no join wherever no
      function names a held join. The lowering decides the held joins by starting again from the module as it was,
      as it does for Selection rule 1, until no function drops a value of a join that is not held.
+   - A scratch stack of string nodes holds two `int32` offsets and the match cell for each element, 16 bytes in place of
+     the 8 of a pointer. The cell is the element's own: on reader input each match makes one, and on string input each
+     memoized match has one, so a stack has no cell in common. `tval.take` makes the nodes. A parse of DuckDB's inputs
+     of 256 KiB makes the 28,006 and 22,814 string nodes that its result reaches and no other, with the retained heap
+     of the dynamic form; made at the push they were 33,903 and 27,999, and 3.3% and 2.8% more heap.
+   - The reason is memory: with the setting on, no input of the ten grammars keeps more heap than with it off, to within
+     50 bytes. Made at the push, the nodes of rules that failed later were 2% to 4% more heap on DuckDB SQL.
+   - It costs `Memory` while a string node waits: 8 bytes more on the stack for each. That is at most 8 bytes for each
+     field of the widest row of CSV: 24 bytes on the test file, and 400,000 on one row of 50,000 fields, whose least
+     `Memory` is 2,421,029 bytes against 6,080,845 with the setting off. Of 42 inputs of the ten grammars no other
+     counts more.
+   - It costs instructions on CSV against nodes made at the push: at most 0.14% on rows of string input, 0.3% to 0.4% on
+     rows of reader input, and 0.4% to 0.6% on one row of 50,000 fields on either. The other nine grammars differ by at
+     most 0.13% on inputs of 2 KiB or more, in no direction. The take of a list looks at the kind of the input once and
+     has a loop for each: one loop that converts every element in the general way cost readers 1.8% to 3.0%.
+   - It saves instructions only in code points on string input whose text is not ASCII, where the end of the struct is
+     converted after its elements: 3.3% on the CSV of the measurements of this record, where 5% of the characters are
+     such, and 8.9% on short rows with one in each. ASCII text and offsets in bytes gain nothing.
+   - A push could make the node at once where no failure that the parse goes on from follows it, which would keep the
+     stack at 8 bytes an element for some lists. The generator does not tell these lists apart: a row of CSV would be
+     one of them only by an argument on the end of the input that no other of the ten grammars needs, and making its
+     nodes at the push is expected, not measured, to lose the instructions saved in code points.
+   - The stack of a list of a **held** join holds the join's values, so a string node of such a join is still made at
+     the push, and a rule that fails after it leaves the node behind. An element would hold the join's register, 32
+     bytes, on every list of the join.
    - `tval.str` builds the node in the storage of the parse's published string nodes, the storage that record 090's
      publication copies into, so a node built at the store and a node published from a cell are alike.
    - A memoized rule of a static type calls its body between the two halves of the split door, `memoBegin` and
@@ -1087,19 +1114,21 @@ value (shared job, no window) and in the window that follows its train.
 
    The test of the input at each match adds two conditions, and until both hold stage 3 is not accepted and the setting
    stays off in every profile:
-   - not met: the least `Memory` and the retained heap of the witnesses on reader input do not rise. The figures above
-     are of string input. On reader input the least `Memory` rises on 12 of 35 inputs, all of at most 602 bytes, by 16
-     to 152 bytes (at most 0.11%), and the retained heap of DuckDB rises by 3.3% and 2.8% on its two inputs of 256 KiB.
-     Neither cause is particular to readers
-     ([record 229](../../optimizations/logs/229-string-nodes-built-at-the-store.md#correctness-and-tradeoffs)): each
-     list type has a scratch stack of its own, counted by its capacity, and a string node pushed on a stack is built at
-     the push, so a rule that fails after the push leaves it behind. The figures of stage 2, which show no rise, are
-     of string input too, and only of CSV, JSON and XML made for the measurement, from 50 records or 4 KiB to 256 KiB;
-     they say nothing of the small files of the corpus and of DuckDB, on which the rises above show;
+   - not met: the least `Memory` and the retained heap of the witnesses on reader input do not rise. The least `Memory`
+     rises by 16 bytes (at most 0.014%) on 3 of 42 inputs of the ten grammars, on string and on reader input alike: the
+     test document of XML, the string literals of Python and a Python file of 5 KiB. The elements of a list wait on
+     their stack there until the action takes them ([Memory](#memory)). The retained heap does not rise: a string node
+     pushed on a stack is made with the list, so a rule that fails after the push leaves none behind. The stack of a
+     held join is the exception: it leaves the nodes of its pushes behind ([Memory](#memory)), which raises the heap of
+     no input measured. The figures of stage 2, which show no rise, are of string input too, and only of CSV, JSON and
+     XML made for the measurement, from 50 records or 4 KiB to 256 KiB; they say nothing of the small files of the
+     corpus;
    - met: CSV on string input stays at or below 139.4 instructions per input byte in code points and 100.2 in bytes,
-     with the margin of 2%, so at or below 142.2 and 102.2. Counted with the test, it takes 141.0 and 101.8. That holds
-     because a rule that does nothing between its value and its return returns the cell from the test itself; with one
-     exit for both inputs, CSV took 142.3 and 103.0, above it.
+     with the margin of 2%, so at or below 142.2 and 102.2. It takes 136.5 and 102.11, the medians of seven counts. In
+     bytes that is 0.09 below the limit, less than the counts differ among themselves (101.95 to 102.24), and before
+     the elements of a list waited on their stack it was the same, 102.13. It holds because a rule that does nothing
+     between its value and its return returns the cell from the test itself; with one exit for both inputs, CSV took
+     142.3 and 103.0, above it.
 4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
    it.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage

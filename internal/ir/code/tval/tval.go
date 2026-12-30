@@ -174,7 +174,7 @@ func Declare(m *code.Module, dyn, ctx string) {
 			Contract: "Counts the units that making a list counts, n, in a function that gives the range of its elements in place of the list. A target that bounds no work does nothing."})
 		stack(&code.Op{Name: OpTake, Params: []code.Param{code.P("r", checked)}, Variadic: true, Results: []code.Type{checked}, Typing: typeTake,
 			Reads: []string{Stacks}, Writes: rw, Imm: "the list type (Type)", ImmType: reflect.TypeFor[Type](),
-			Contract: "Returns a new list of exactly the elements of the ranges r, in their order. Each range starts where the one before it ends, and no element was pushed or dropped below the end of the last since it was made. It evaluates nothing and counts no unit."})
+			Contract: "Returns a new list of exactly the elements of the ranges r, in their order, and makes the nodes of the elements of a string node type, each as str makes it. Each range starts where the one before it ends, and no element was pushed or dropped below the end of the last since it was made. It evaluates nothing and counts no unit."})
 		return
 	}
 	op(&code.Op{Name: OpUnbox, Params: []code.Param{code.P("x", value)}, Results: []code.Type{checked}, Typing: typeUnbox,
@@ -187,7 +187,7 @@ func Declare(m *code.Module, dyn, ctx string) {
 		Contract: "Returns the height of the scratch stack of the list type in Imm."})
 	stack(&code.Op{Name: OpPush, Params: []code.Param{code.P("s", scratch), code.P("x", checked)}, Typing: typePush(value), Reads: []string{Stacks}, Writes: []string{Stacks, Component}, NoReturn: true,
 		Imm: "the list type (Type)", ImmType: reflect.TypeFor[Type](),
-		Contract: "Pushes x on the scratch stack of the list type in Imm. A value of the runtime is converted to the form of the elements, as the list converts its elements. It evaluates nothing and counts no unit."})
+		Contract: "Pushes x on the scratch stack of the list type in Imm. A value of the runtime is converted to the form of the elements, as the list converts its elements. An element of a string node type is held in the offsets form or as the value of the runtime, of which take makes the node: a push makes none, since the rule can still fail. It evaluates nothing and counts no unit."})
 	stack(&code.Op{Name: OpRange, Params: []code.Param{code.P("s", scratch), code.P("m", checked)}, Results: []code.Type{checked}, Typing: typeRange, Reads: []string{Stacks},
 		Contract: "Returns the elements of the scratch stack of m above the height m."})
 	stack(&code.Op{Name: OpCut, Params: []code.Param{code.P("s", scratch), code.P("m", checked)}, Typing: typeCut, Reads: []string{Stacks}, Writes: []string{Stacks},
@@ -653,8 +653,12 @@ func typePush(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 		if err != nil {
 			return nil, err
 		}
-		if args[1] != value && args[1] != s.Elem {
-			return nil, fmt.Errorf("an element of type %s, want %s", args[1], s.Elem)
+		elem := s.Elem
+		if e := m.Static(elem.Handle); elem.Kind == code.KStatic && e != nil && e.String {
+			elem = code.TStr(e.Name)
+		}
+		if args[1] != value && args[1] != elem {
+			return nil, fmt.Errorf("an element of type %s, want %s", args[1], elem)
 		}
 		return nil, nil
 	}

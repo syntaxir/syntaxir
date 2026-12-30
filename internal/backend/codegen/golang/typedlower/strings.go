@@ -16,12 +16,12 @@ import (
 // (capturedMatch). On reader input, whose texts are copies that Memory counts, a register holds the match cell in
 // place of the offsets, made where they would be, so the texts are copied in the order in which the runtime copies
 // them (tval.offsets). A local keeps the offsets only where its one read makes one value: the push of an element of
-// a list and the evaluation of an action that stores the value into a struct, which make the node (tval.str),
-// the end of a rule that gives the offsets on, or a copy. Any other local takes the match cell of today where it
-// is assigned (tval.box). The memo entry of such a rule holds the match cell of its offsets, which a hit hands
-// out, so that every store of a memoized match publishes one node. The functions that may reach a commit point
-// of a parse that commits input (record 088), whose text the node needs, keep the value of the runtime, as does a
-// parser whose values have no ranges.
+// a list, whose take makes the node (tval.take), the evaluation of an action that stores the value into a struct,
+// which makes it (tval.str), the end of a rule that gives the offsets on, or a copy. Any other local takes the match
+// cell of today where it is assigned (tval.box). The memo entry of such a rule holds the match cell of its offsets,
+// which a hit hands out, so that every store of a memoized match publishes one node. The functions that may reach a
+// commit point of a parse that commits input (record 088), whose text the node needs, keep the value of the runtime, as
+// does a parser whose values have no ranges.
 
 // holdsOffsets reports whether the function f may hold the values of string node types as offsets: the parser's
 // values have ranges, and no commit point of a parse that commits input (record 088) can drop the text of
@@ -267,11 +267,10 @@ func (w *rewriter) strEnd(r *typedRule) {
 
 // storedOnce reports whether the function f, whose typed rule is r or nil, reads the local name of the string
 // node type typ once, in a statement that makes one value of it each time it runs: the push of an element of a
-// list of typ, which makes the node (tval.str); the evaluation of the action at the end of r, which makes the
-// node that the action stores into a struct or gives the offsets on; the end of r that gives them on; or a
-// copy to another local. The read must also run no more often than the local is assigned: no loop holds it
-// that does not hold every assignment of the local. Any other local holds the value of the runtime, made where
-// it is assigned.
+// list of typ, which keeps the offsets until the list is taken; the evaluation of the action at the end of r, which
+// makes the node that the action stores into a struct or gives the offsets on; the end of r that gives them on; or a
+// copy to another local. The read must also run no more often than the local is assigned: no loop holds it that does
+// not hold every assignment of the local. Any other local holds the value of the runtime, made where it is assigned.
 func (l *lowering) storedOnce(f *code.Func, r *typedRule, name, typ string) bool {
 	reads, stored := 0, false
 	code.Walk(f.Body, func(s code.Stmt) {

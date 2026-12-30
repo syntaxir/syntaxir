@@ -41,6 +41,10 @@ func (s *Stack[T]) Take(out []T, start int) []T {
 	return out
 }
 
+// From returns the n elements from the height start on, until the next push. The parser reads them where it makes
+// the elements of a list from them, so that the stack holds no node that a failure would leave behind.
+func (s *Stack[T]) From(start, n int) []T { return s.vals[start : start+n] }
+
 // Keep makes s the empty stack that the next parse starts with, as the pooled parser keeps its own
 // stacks: cleared over its capacity if it fits the budget b, and without storage otherwise.
 func (s *Stack[T]) Keep(b *StackBudget) {

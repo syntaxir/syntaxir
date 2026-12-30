@@ -64,7 +64,7 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 	if info == nil {
 		return nil, fmt.Errorf("typed values need the grammar's types (type checking did not run)")
 	}
-	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, stacks: map[string]bool{}, strs: map[string]bool{}, strLits: map[string]bool{}, joins: map[string]*heldJoin{}, joinUps: map[[2]string]bool{}, tupleSizes: map[int]bool{}}
+	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, stacks: map[string]bool{}, strs: map[string]bool{}, strLits: map[string]bool{}, strLists: map[string]string{}, joins: map[string]*heldJoin{}, joinUps: map[[2]string]bool{}, tupleSizes: map[int]bool{}}
 	t.ValueResolver = common.NewValueResolver(g.Prog, func(x types.Ty) bool { _, ok := t.Joins[x.String()]; return ok })
 	if err := t.Name(); err != nil {
 		return nil, err
@@ -501,6 +501,9 @@ type TypedGen struct {
 	// held joins whose values they hold in the offsets form, by the names of their registers (joinReg).
 	strs  map[string]bool
 	joins map[string]*heldJoin
+	// strLists holds the converters of tlists whose elements are of a string node type, with the name of the type:
+	// their scratch stacks hold the elements without their nodes, which a take makes (strTake).
+	strLists map[string]string
 	// strLits holds the types of strs of which the tables printed hold matches of literals as offsets (strOffsets).
 	strLits map[string]bool
 	// joinUps holds the pairs of held joins, the join and the join that it holds, whose values the tables printed
@@ -1802,6 +1805,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	t.elemCtorsDecls(&cons)
 	t.staticCtorsDecls(&cons)
 	t.strDecls(&cons)
+	t.strListDecls(&cons)
 	// List converters and the helpers of value-model types (more may be added while writing them,
 	// for lists of lists).
 	var convs strings.Builder

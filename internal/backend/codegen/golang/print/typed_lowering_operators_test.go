@@ -210,8 +210,8 @@ func TestTypedLoweringOperators(t *testing.T) {
 	on := common.GenOptions{Opt: typedLoweringOn}
 	for _, c := range []struct{ name, old, new string }{
 		{"an application that starts at the line of a passed-on operand", `return v, operatorsStartTyped\d+\(p, v\), true`, "return v, int(p.At(start)), true"},
-		{"an application that starts at its operator", `\(p, int32\(lstart\), p\.At\(`, "(p, p.At(a.Start), p.At("},
-		{"an application that ends at its start", `\(p, int32\(lstart\), p\.At\([\w.]+\), `, "(p, int32(lstart), int32(lstart), "},
+		{"an application that starts at its operator", `(= any\(tnew_\w+\(p, )int32\(lstart\), `, "${1}p.At(a.Start), "},
+		{"an application that ends at its start", `(= any\(tnew_\w+\(p, int32\(lstart\), .*, )p\.At\([\w.]+\)\)`, "${1}int32(lstart))"},
 		{"an operand that an operator passes on and that starts where the application does", `return res, operatorsStartTyped\d+\(p, res\)`, "return res, lstart"},
 		{"an operand of a memo entry that starts at its offsets, which are not set", `(?m)^\t+if v\.c != nil \{\n\t+start, _ := v\.c\.TSpan\(\)\n\t+return start\n\t+\}\n`, ""},
 		{"an application of the operator of another line", `switch a\.Op\.Id \{`, "switch a.Op.Id * 0 {"},
