@@ -570,7 +570,8 @@ func declaredNames(src string) ([]string, error) {
 var qualifyRuntime = regexp.MustCompile(`\b(?:input|value|instrument)\.`)
 
 // apiNames returns the library names that the generated package re-exports for its users, in
-// declaration order by group; WithMissingTokens if the parser inserts missing tokens.
+// declaration order by group; WithMissingTokens if the parser inserts missing tokens. Every parser
+// exports WithoutRecovery, which pins a strict answer on a grammar that has no recovery yet.
 func apiNames(opts common.GenOptions, inserts bool) []string {
 	names := []string{
 		"Node", "NodeKind", "KindString", "KindTuple", "KindList", "KindError", "KindStruct",
@@ -583,6 +584,7 @@ func apiNames(opts common.GenOptions, inserts bool) []string {
 	if inserts {
 		names = append(names, "WithMissingTokens")
 	}
+	names = append(names, "WithoutRecovery")
 	if opts.Expectations {
 		names = append(names, "WithExpectations")
 	}
