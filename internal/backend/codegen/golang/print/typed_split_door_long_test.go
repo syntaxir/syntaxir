@@ -19,6 +19,8 @@ const (
 		"\te := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))\n" +
 		"\tfound := e != nil\n" +
 		"\tif found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {\n\t\tfound = false\n\t}\n" +
+		"\tif !found && p.strictTyped != nil {\n" +
+		"\t\te, found = p.strictLookup(r.Rule, e, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))\n\t}\n" +
 		"\tif found && "
 	// splitDoorStore is where CallMemoEnd decides how to store the result.
 	splitDoorStore = "\t\tp.ResetMissing(st.missing)\n\t}\n" +

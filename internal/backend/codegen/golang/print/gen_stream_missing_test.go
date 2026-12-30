@@ -30,7 +30,8 @@ var streamInsertionLimits = []int{0, 1, 2, 64}
 // time, so that it waits for input inside the activations of its rules, between the insertions they make.
 // The stream rule repeats the start rule of each case, so that an element that inserts follows one
 // that does not and the limit spans elements. With a library that gives each element a limit of its
-// own, some parse must differ.
+// own, and with one that ends a stream that the limit stops with the stop rather than the strict
+// pass's error, some parse must differ.
 func TestGeneratedStreamsInsertMissingTokens(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -57,6 +58,22 @@ func TestGeneratedStreamsInsertMissingTokens(t *testing.T) {
 	}, nil)
 	if len(generatedStreamInsertionMismatches(t, goBin, perElement, cases)) == 0 {
 		t.Error("a limit per element: every generated stream parse matched the engine's")
+	}
+	// The mutant ends a stream whose recovery pass the limit stops with the stop rather than the strict
+	// pass's error. A batch parse maps either to the strict error (passOutcome); a stream returns the
+	// error of its recovery pass as it is.
+	const stop = "\t\t\t\t\terr = strictErr\n"
+	limitErr := codegentest.LibCopyWith(t, func(name, src string) string {
+		if name != "recovery_passes.go" {
+			return src
+		}
+		if !strings.Contains(src, stop) {
+			t.Fatalf("recovery_passes.go does not contain %q", stop)
+		}
+		return strings.Replace(src, stop, "\t\t\t\t\terr = f.err\n", 1)
+	}, nil)
+	if len(generatedStreamInsertionMismatches(t, goBin, limitErr, cases)) == 0 {
+		t.Error("the limit's stop as the error: every generated stream parse matched the engine's")
 	}
 }
 

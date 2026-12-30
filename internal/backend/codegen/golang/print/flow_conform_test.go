@@ -180,6 +180,21 @@ rule main = (item ";")* #stream $$
 rule item = [a-z]+
 `, opts: common.GenOptions{Stream: true}, inputs: []string{"ab;c;", "a;b", ""},
 		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)"}},
+	// A #stream repetition whose parse recovers: the strict pass records the checkpoint of each commit
+	// point, with the items before the repetition, and the recovery pass resumes from the last one, in
+	// the batch Parse, ParseStream and ParseValue.
+	{name: "streamrecovers", src: `@start
+rule main = "h" ";" (item ";")* #stream $$
+rule item = [a-z]+ #recover(skip=[^;]*)
+`, opts: common.GenOptions{Stream: true, Types: true}, inputs: []string{"h;ab;c;", "h;ab;1;c;", "h;1", "h;"},
+		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)", "_, err = ParseValue(in, opts...)"}},
+	// The same with a capture in an item before the repetition: the checkpoint records its slot, and the
+	// resume restores it.
+	{name: "streamcaptures", src: `@start
+rule main = h:("h" / "g") ";" xs:(item ";")* #stream $$
+rule item = [a-z]+ #recover(skip=[^;]*)
+`, opts: common.GenOptions{Stream: true, Types: true}, inputs: []string{"h;ab;c;", "g;ab;1;c;", "h;1"},
+		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)", "_, err = ParseValue(in, opts...)"}},
 	// Insertions of missing tokens, which the parses with a limit run on the tables of the insertion
 	// program: under an @error label, backtracked past by an alternative, in a repetition, a lookahead and
 	// left recursion, where w grows only through its insertion and reuses a result whose insertion its
@@ -364,13 +379,6 @@ var flowOtherTargets = map[string]string{
 	flow.OpScanHot:    "no Go table is lowered with commit points yet",
 	flow.OpAnchor:     "no Go table is lowered with commit points yet",
 	flow.OpUnanchor:   "no Go table is lowered with commit points yet",
-	// The checkpoints of a stream resume a recovery pass after a strict one, which no generated Go
-	// parser runs yet.
-	flow.OpCheckpointOn:   "no generated Go parser resumes a recovery pass yet",
-	flow.OpResumeTop:      "no generated Go parser resumes a recovery pass yet",
-	flow.OpCheckpointItem: "no generated Go parser resumes a recovery pass yet",
-	flow.OpCheckpointSlot: "no generated Go parser resumes a recovery pass yet",
-	flow.OpRestoreItem:    "no generated Go parser resumes a recovery pass yet",
 }
 
 // flowProbe wraps the calls of primitive operations in probes and records what each one calls.

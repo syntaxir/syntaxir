@@ -43,3 +43,24 @@ rule t = "a" / "b" / "("`, Inputs: []string{"a", "(ax", "ax", "(a", "(axb", "b"}
 		}
 	}
 }
+
+// TestGeneratedInsertionTwinPasses checks the entry points of the passes on the grammars of
+// TestGeneratedInsertionTwins: the second grammar has a strict table too. Their parses equal the
+// engine's in every entry point.
+func TestGeneratedInsertionTwinPasses(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	goBin := "go"
+	const rules = "\nrule s = \"(\" #missing s \"x\" / \"a\"\nrule t = \"a\" / \"b\" / \"(\""
+	inputs := []string{"a", "(ax", "ax", "(a", "(axb", "b"}
+	cases := []passCase{
+		{"insertion", "rule main = &s &t s $$" + rules, "main", inputs, passModes},
+		{"insertion and strict", "rule main = &s &t (s \";\") #recover(skip=[^;]* \";\") $$" + rules, "main", append([]string{"a;", "(ax;", "axx;"}, inputs...), passModes},
+	}
+	for _, m := range generatedPassMismatches(t, goBin, codegentest.LibCopy(), cases) {
+		t.Error(m)
+	}
+}
