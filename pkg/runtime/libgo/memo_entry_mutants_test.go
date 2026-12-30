@@ -76,6 +76,7 @@ var memoTableMutants = []struct {
 	{goMutant{"a store does not mark its position", "memo_table.go", "heldSlot", "d.marks[w].mask |= 1 << (j & 63)", ""}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"a lookup leaves the slot of a chain that it empties", "memo_table.go", "get", "t.dropSlot(i)", ""}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"an entry that an edit moves takes the slot of a lookup", "memo_table.go", "splice", "head := t.doc.need(e.pos, t.doc.n)", "head := t.doc.at(e.pos)"}, "TestMemoTableMarksEveryStore"},
+	{goMutant{"an entry that an edit moves marks its position only in a new slot", "memo_table.go", "splice", "head := t.doc.need(e.pos, t.doc.n)", "head := t.doc.at(e.pos)\n\t\tif head == nil {\n\t\t\thead = t.doc.need(e.pos, t.doc.n)\n\t\t}"}, "TestSpliceMarksWhatItStores"},
 }
 
 // TestMemoTableMutants is the proof that the tests of the table hold the size of an entry and the edits of a

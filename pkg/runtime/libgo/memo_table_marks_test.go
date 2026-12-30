@@ -202,3 +202,36 @@ func TestMemoTableMarksEveryStore(t *testing.T) {
 		}
 	}
 }
+
+// TestSpliceMarksWhatItStores checks that the table keeps the entries that an edit places in a chunk which the edit
+// itself makes plain. The slot of such an entry is there already, but not marked, so a store that marks only where it
+// has to make the slot loses the entry at the end of the parse. The first parse leaves a packed chunk with three
+// entries and the second too many for it to stay packed; the edit leaves entries on both of its sides.
+func TestSpliceMarksWhatItStores(t *testing.T) {
+	t.Parallel()
+	const units = 1000
+	m := &memoTable[any]{doc: &docSlots[uint64]{}}
+	put := func(pos int) {
+		d := draftAt(pos, any(nil), true, pos, false)
+		d.examine(false, pos)
+		m.store(d, &memoKey{rule: 1}, 0, units+1, func(memoHit[any]) bool { return false })
+	}
+	for _, pos := range []int{1, 10, 12} {
+		put(pos)
+	}
+	m.endParse()
+	for pos := 100; pos < 164; pos++ {
+		put(pos)
+	}
+	m.endParse()
+	m.splice(memoEdit{start: 10, end: 12, delta: 1}, 1, func(memoHit[any]) bool { return true })
+	m.endParse()
+	got := tableEntries(m)
+	want := []int{1, 10, 13}
+	for pos := 101; pos < 165; pos++ {
+		want = append(want, pos)
+	}
+	if at := slices.Sorted(maps.Keys(got)); !slices.Equal(at, want) {
+		t.Fatalf("the entries after the edit are at %v, want %v", at, want)
+	}
+}

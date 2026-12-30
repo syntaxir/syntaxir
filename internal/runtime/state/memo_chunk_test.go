@@ -14,8 +14,8 @@ import (
 func TestMemoChunkIsCountedByItsRecords(t *testing.T) {
 	var s memoSlab[memoCell]
 	size := uint64(unsafe.Sizeof(memoCell{}))
-	if s.bytes() != 0 || s.used() != 0 {
-		t.Fatalf("an empty slab counts %d bytes in %d chunks", s.bytes(), s.used())
+	if s.bytes() != 0 || s.inUse != 0 {
+		t.Fatalf("an empty slab counts %d bytes in %d chunks", s.bytes(), s.inUse)
 	}
 	seen, last := map[*memoCell]bool{}, memoRef(0)
 	for i := range 3 << memoChunkMaxLog {
@@ -31,8 +31,8 @@ func TestMemoChunkIsCountedByItsRecords(t *testing.T) {
 		for _, c := range s.chunks {
 			want += uint64(len(c)) * size
 		}
-		if s.bytes() != want || s.used() != len(s.chunks) {
-			t.Fatalf("%d records count %d bytes in %d chunks, the %d chunks hold %d", i+1, s.bytes(), s.used(), len(s.chunks), want)
+		if s.bytes() != want || s.inUse != len(s.chunks) {
+			t.Fatalf("%d records count %d bytes in %d chunks, the %d chunks hold %d", i+1, s.bytes(), s.inUse, len(s.chunks), want)
 		}
 	}
 	for i, c := range s.chunks {
