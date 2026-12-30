@@ -56,9 +56,9 @@ var examinedMutants = []examinedMutant{
 		entries: []string{"value", "parse", "recognize", "stream"}},
 	{name: "a skipped call stores what the enclosing call examined", file: "units.go", copies: 2, old: "p.docExamined = p.failEnd(want)", new: "p.failEnd(want)",
 		entries: []string{"value", "parse", "recognize", "stream"}},
-	{name: "a context replay records nothing", file: "call_exec.go", copies: 5, old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)",
+	{name: "a context replay records nothing", file: "call_exec.go", copies: 4, old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)",
 		entries: []string{"parse"}},
-	{name: "a seed replay records nothing", file: "call_exec.go", copies: 5, old: "p.documentTouch(seed.examined)", new: "p.documentTouch(0)",
+	{name: "a seed replay records nothing", file: "call_exec.go", copies: 4, old: "p.documentTouch(seed.examined)", new: "p.documentTouch(0)",
 		entries: []string{"parse"}},
 	// The records of the split memo door alone, which the mutants above change beside those of the other
 	// calls. It has no mutant of the replay of a seed, which it cannot reach
