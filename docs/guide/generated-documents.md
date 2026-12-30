@@ -46,8 +46,9 @@ whose actions or predicates read positions (`.Start`, `.End`), or that recovered
 Document places the value of a moved result under one shift when a parse reuses it, as the engine's Document does, and
 changes no node, so a tree returned earlier keeps the positions of its revision. `Edit`
 applies itself at once only to the results at the text it replaced; a later parse moves any other result when it
-looks the result up, so an edit costs time in proportion to those results and to its distance from the previous
-edit, not to the size of the memo. The generated batch functions remain available.
+looks the result up, so an edit costs time in proportion to those results and to the number of chunks that hold the
+text and the memo, not to the number of results, wherever the previous edit was. The generated batch functions remain
+available.
 
 ## Typed Views
 
