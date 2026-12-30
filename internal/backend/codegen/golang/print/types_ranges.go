@@ -81,15 +81,13 @@ func (t *TypedGen) rangeDecls(b *strings.Builder, name string) {
 // rangeMethods writes the methods that let the parser package, which cannot name the unexported fields, set
 // and copy the ranges of the struct name.
 func (t *TypedGen) rangeMethods(b *strings.Builder, name string) {
-	var set, cp, mv strings.Builder
+	var set, cp strings.Builder
 	for i, f := range t.Info.Fields[name] {
 		switch t.rangeKind(f.Name, f.T) {
 		case rangeOne:
 			fmt.Fprintf(&set, "\tcase %d:\n\t\tv.%s = one\n", i, t.rangeField(f.Name))
-			fmt.Fprintf(&mv, "\tv.%[1]s = m.Span(from.%[1]s)\n", t.rangeField(f.Name))
 		case rangeAll:
 			fmt.Fprintf(&set, "\tcase %d:\n\t\tv.%s = all\n", i, t.rangeField(f.Name))
-			fmt.Fprintf(&mv, "\tv.%[1]s = m.Spans(from.%[1]s)\n", t.rangeField(f.Name))
 		default:
 			continue
 		}

@@ -241,7 +241,9 @@ func TestControlsAndInvalidOptions(t *testing.T){
   }
   // Reusing the warm root may fit in one unit, so an edit makes the parse evaluate the root again.
   if err:=d.Edit(0,0,"a");err!=nil{t.Fatal(err)}
+  if d.CacheStats().LiveMemoEntries==0{t.Fatal("a complete parse kept no memo entry")}
   if v,err:=d.ParseValue(WithLimits(Limits{Compute:1}));!errors.Is(err,ErrLimit)||!reflect.ValueOf(v).IsZero(){t.Fatalf("compute limit: %v, view %#v",err,v)}
+  if c:=d.CacheStats();c.LiveMemoEntries!=0{t.Fatalf("an interrupted ParseValue kept %d memo entries",c.LiveMemoEntries)}
   assertView(t,d,unit)
  }
 }

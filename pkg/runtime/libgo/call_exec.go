@@ -6,8 +6,7 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // pendingEditLimit is the number of edits that a memo entry of a Document may lag behind
 // (exec.PendingEditLimit): a lookup treats an entry that lags behind by more edits as absent, as the
-// engine does, and the typed memo drops an entry once more edits have passed since a parse stored it or
-// found it.
+// engine does.
 const pendingEditLimit = 128
 
 // minRecordedRun is the number of elements below which a Document records no run of a repetition

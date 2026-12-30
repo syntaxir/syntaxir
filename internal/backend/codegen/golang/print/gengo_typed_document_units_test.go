@@ -2,6 +2,7 @@ package print_test
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -29,10 +30,12 @@ rule sep = ";" / ","`,
 	}
 }
 
+// plainTypedFunc matches the plain typed function of a rule, which a caller calls without the call protocol.
+var plainTypedFunc = regexp.MustCompile(`(?m)^func s\d+\(p `)
+
 // TestGeneratedTypedDocumentUnits checks that ParseValue of a parser generated with a typed Document
 // counts the compute units that Parse of the same parser counts. The typed functions of such a parser
-// serve the Document, whose DocumentCall counts the unit of a call, and a parse without one, in which they
-// count it themselves.
+// serve only a parse without the Document, whose parses run the functions of Parse.
 func TestGeneratedTypedDocumentUnits(t *testing.T) {
 	t.Parallel()
 	cases := typedDocumentUnitsCases()
@@ -49,7 +52,7 @@ func TestGeneratedTypedDocumentUnits(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		if strings.Contains(string(code), "\nfunc ds") {
+		if plainTypedFunc.MatchString(string(code)) {
 			direct++
 		}
 		fmt.Fprintf(&imports, "\tg%d \"codegentest/g%d\"\n", i, i)
@@ -61,7 +64,7 @@ func TestGeneratedTypedDocumentUnits(t *testing.T) {
 `, c.Name, c.Inputs, i)
 	}
 	if direct == 0 {
-		t.Fatal("no parser has a plain typed function that serves its Document")
+		t.Fatal("no parser has a plain typed function")
 	}
 	runTypedUnits(t, dir, goBin, `package main
 

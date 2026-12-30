@@ -532,7 +532,7 @@ type listConv struct {
 var LibMethodNames = map[string]bool{
 	"TName": true, "TText": true, "TKids": true, "TStruct": true, "TFresh": true, "TSetFresh": true,
 	"TField": true, "TStrField": true, "TZeroField": true, "TSpan": true, "TSetSpan": true, "Range": true,
-	"Span": true, "Start": true, "End": true, "TSetRanges": true, "TCopyRanges": true, "TMoveRanges": true,
+	"Span": true, "Start": true, "End": true, "TSetRanges": true, "TCopyRanges": true,
 }
 
 // hooksName is the name of the variable of the types package that makes the values of the types
