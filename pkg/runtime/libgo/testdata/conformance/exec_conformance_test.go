@@ -342,18 +342,34 @@ func isUnrecorded(e *memoEntry) bool { return e.examined == math.MaxUint32 }
 
 // posOf returns the position of the entry e in the memo: the position of the slot that holds it.
 func (m *rtMachine) posOf(e *memoEntry) int {
-	t := &m.p.memo
-	for i, head := range t.slots {
-		for x := head; x != nil; x = x.next {
+	at := -1
+	eachSlot(m.p.memo.slots, m.p.memo.doc, func(pos int, x *memoEntry) {
+		for ; x != nil; x = x.next {
 			if x == e {
-				if i >= t.gap {
-					i -= t.gapLen
-				}
-				return i
+				at = pos
 			}
 		}
+	})
+	if at >= 0 {
+		return at
 	}
 	panic("library binding: entry not in the memo")
+}
+
+// documentSlots moves the slots of a memo to the table of a Document (docSlots), as a parse of a Document
+// has them from its start: a case that edits the text becomes a Document at its first edit, and the others
+// run on the slots of a parse from scratch.
+func documentSlots(t *memoTable) {
+	if t.doc != nil {
+		return
+	}
+	d := &docSlots[*memoEntry]{}
+	for pos, e := range t.slots {
+		if e != nil {
+			*d.need(pos, len(t.slots)) = e
+		}
+	}
+	t.slots, t.doc, t.memBytes = nil, d, 0
 }
 
 // confEdit applies a Document edit to the memo of p as an edit of a Document does (documentState.editReuse):
@@ -366,6 +382,7 @@ func byteEdit(start, end, delta int) documentEdit {
 
 func confEdit(p *Parser, ed documentEdit) {
 	p.edits = append(p.edits, ed)
+	documentSlots(&p.memo)
 	p.memo.splice(p.edits)
 	p.gen = uint32(len(p.edits))
 }
@@ -771,10 +788,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			e := t.alloc()
 			*e = memoEntry{ok: args[4].(bool), end: int32(args[5].(int64)), rule: int32(args[0].(int64)), min: int32(args[2].(int64))}
 			e.setKey(m.vals[args[3].(int64)])
-			for pos >= len(t.slots) {
-				t.slots = append(t.slots, nil)
-			}
-			link := &t.slots[pos]
+			link := t.need(pos, 0)
 			for *link != nil {
 				link = &(*link).next
 			}
@@ -825,13 +839,13 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		// A splice that reads an empty examined input as no record: it drops an entry that examined no
 		// input.
 		"splice drops an entry that examined nothing": {op: "memo.splice", document: true, call: func(m *rtMachine, args []any) []any {
-			for _, head := range m.p.memo.slots {
-				for e := head; e != nil; e = e.next {
+			eachSlot(m.p.memo.slots, m.p.memo.doc, func(_ int, e *memoEntry) {
+				for ; e != nil; e = e.next {
 					if pos := m.posOf(e); e.vgen() == m.p.gen && int(e.from) == pos && int(e.examined) == pos {
 						e.from, e.examined = unrecorded()
 					}
 				}
-			}
+			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
@@ -843,33 +857,33 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		}},
 		// A splice that moves the entries that examined the unit before them at the edit's end.
 		"splice moves an entry that examined the unit before the edit's end": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
-			for _, head := range m.p.memo.slots {
-				for e := head; e != nil; e = e.next {
+			eachSlot(m.p.memo.slots, m.p.memo.doc, func(_ int, e *memoEntry) {
+				for ; e != nil; e = e.next {
 					if e.vgen() == m.p.gen && !isUnrecorded(e) {
 						e.from = max(e.from, int32(m.posOf(e)))
 					}
 				}
-			}
+			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
 		// A splice that moves the entries with recovered errors.
 		"splice moves an entry with recovered errors": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
-			for _, head := range m.p.memo.slots {
-				for e := head; e != nil; e = e.next {
+			eachSlot(m.p.memo.slots, m.p.memo.doc, func(_ int, e *memoEntry) {
+				for ; e != nil; e = e.next {
 					e.setRecs(nil, recEntry{})
 				}
-			}
+			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
 		// A splice that moves pinned entries.
 		"splice moves a pinned entry": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
-			for _, head := range m.p.memo.slots {
-				for e := head; e != nil; e = e.next {
+			eachSlot(m.p.memo.slots, m.p.memo.doc, func(_ int, e *memoEntry) {
+				for ; e != nil; e = e.next {
 					e.pinned = false
 				}
-			}
+			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
@@ -881,13 +895,14 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		}},
 		// An edit that forgets its log moves the slots, and no entry learns how far.
 		"splice keeps no log": {op: "memo.splice", document: true, call: func(m *rtMachine, args []any) []any {
+			documentSlots(&m.p.memo)
 			m.p.memo.splice([]documentEdit{byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)))})
 			return nil
 		}},
 		// A lookup that counts two units for each entry it passes: within the results, beyond the bound.
 		"lookup charges twice": {op: "memo.lookup", controlled: true, want: "more than the bound", call: func(m *rtMachine, args []any) []any {
-			if i := m.p.memo.slot(int(args[1].(int64))); i < len(m.p.memo.slots) {
-				for e := m.p.memo.slots[i]; e != nil; e = e.next {
+			if head := m.p.memo.at(int(args[1].(int64))); head != nil {
+				for e := *head; e != nil; e = e.next {
 					m.p.unitsSized(1)
 					m.p.unitsSized(1)
 				}

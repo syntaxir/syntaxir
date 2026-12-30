@@ -225,6 +225,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		args[0].(*MemoEntry).Positional = true
 		return nil
 	case "memo.splice":
+		documentMemo(p.Memo)
 		p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))})
 		p.Gen = uint32(len(p.Edits))
 		return nil
@@ -489,10 +490,7 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 			*e = MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), Rule: int32(k.Rule), Min: int32(k.Min)}
 			e.SetEnvKey(k.Env)
 			t := m.p.Memo
-			for k.Pos >= len(t.Slots) {
-				t.Slots = append(t.Slots, nil)
-			}
-			link := &t.Slots[k.Pos]
+			link := t.need(k.Pos, 0)
 			for *link != nil {
 				link = &(*link).Next
 			}
@@ -506,8 +504,8 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		// A lookup that charges each entry it passes twice: within the results, beyond the bound.
 		"lookup charges twice": {op: "memo.lookup", controlled: true, want: "more than the bound", call: func(m *engineMachine, args []any) []any {
 			k := m.key(args)
-			if i := k.Pos - m.p.Memo.Base; i >= 0 && i < len(m.p.Memo.Slots) {
-				for e := m.p.Memo.Slots[i]; e != nil; e = e.Next {
+			if head := m.p.Memo.at(k.Pos - m.p.Memo.Base); head != nil {
+				for e := *head; e != nil; e = e.Next {
 					m.p.Spend()
 					m.p.Spend()
 				}
@@ -524,6 +522,7 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		// An edit that forgets its log moves the slots, and no entry learns how far.
 		"splice keeps no log": {op: "memo.splice", document: true, call: func(m *engineMachine, args []any) []any {
 			log := []DocEdit{{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))}}
+			documentMemo(m.p.Memo)
 			m.p.Memo.Splice(log)
 			return nil
 		}},

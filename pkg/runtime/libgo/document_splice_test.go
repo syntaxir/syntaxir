@@ -10,14 +10,14 @@ import (
 // spliceTable returns a memo with one entry at each of the positions 0 to 3 that examined one position
 // of input, holds a value and has no record of edits, and its entries.
 func spliceTable() (*memoTable, []*memoEntry) {
-	t := &memoTable{slots: make([]*memoEntry, 4), memBytes: 4 * ptrBytes}
+	t := &memoTable{doc: &docSlots[*memoEntry]{}}
 	all := make([]*memoEntry, 4)
 	for pos := range all {
 		all[pos] = &memoEntry{
 			memoSide: memoSide{rule: int32(pos), from: int32(pos), examined: uint32(pos + 1), end: int32(pos + 1)},
 			node:     new(valueimpl.Node),
 		}
-		t.slots[pos] = all[pos]
+		*t.need(pos, len(all)) = all[pos]
 	}
 	return t, all
 }

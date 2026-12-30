@@ -21,9 +21,9 @@ const documentGapScript = `
 {
   let moved = 0, arrayCopies = 0;
   const move = moveSlots;
-  moveSlots = (slots, to, from, n) => {
+  moveSlots = (dst, to, src, from, n) => {
     moved += n;
-    move(slots, to, from, n);
+    move(dst, to, src, from, n);
   };
   const copyWithin = Array.prototype.copyWithin;
   Array.prototype.copyWithin = function (...args) {
@@ -59,10 +59,9 @@ const documentGapScript = `
 `
 
 // TestTSDocumentMemoGapMoves checks how the memo of a TypeScript Document moves its slots on an edit: an
-// edit that keeps the length of the text moves none, as the gap of its slots is then empty and at every
-// position already, and an edit that changes the length moves them with an indexed loop rather than
+// edit that keeps the length of the text moves none, and an edit that changes the length moves them with an indexed loop rather than
 // Array.prototype.copyWithin, whose generic path for arrays of objects costs about twenty times as much
-// per slot. As negative controls, a library that moves an empty gap and one that moves the slots with
+// per slot. As negative controls, a library that moves the slots of such an edit and one that moves the slots with
 // copyWithin must fail.
 func TestTSDocumentMemoGapMoves(t *testing.T) {
 	g, err := parseTest(`rule main = stmt*
@@ -109,11 +108,11 @@ rule stmt = [a-z]+ " "* "=" " "* [0-9]+ ";" "\n"*`)
 		}
 		return strings.ReplaceAll(src, old, new)
 	}
-	if c := run(mutate("this.gapLen !== 0 && ", "", 2)); ok(c) {
-		t.Errorf("a library that moves an empty gap passes: %v", c)
+	if c := run(mutate("    if (delta === 0) return;\n", "", 1)); ok(c) {
+		t.Errorf("a library that moves the slots of an edit of the same length passes: %v", c)
 	}
-	const head = "function moveSlots(slots: (MemoEntry | null | undefined)[], to: number, from: number, n: number): void {\n"
-	if c := run(mutate(head, head+"  slots.copyWithin(to, from, from + n);\n  return;\n", 1)); ok(c) {
+	const head = "function moveSlots(dst: MemoSlots, to: number, src: MemoSlots, from: number, n: number): void {\n"
+	if c := run(mutate(head, head+"  if (dst === src) {\n    dst.copyWithin(to, from, from + n);\n    return;\n  }\n", 1)); ok(c) {
 		t.Errorf("a library that moves the slots with copyWithin passes: %v", c)
 	}
 }
