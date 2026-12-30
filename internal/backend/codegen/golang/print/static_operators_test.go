@@ -285,7 +285,8 @@ func line(f form, s string, bytes bool) string {
 		fmt.Fprintf(&b, " | missing %s units %d", result(mn, merr), munits)
 	}
 	fmt.Fprintf(&b, " | document %s", strings.Join(f.document(s, u), "; "))
-	return b.String()
+	// A form takes one line of the output, and the message of joined errors has several.
+	return strings.ReplaceAll(b.String(), "\n", "\\n")
 }
 
 func main() {
