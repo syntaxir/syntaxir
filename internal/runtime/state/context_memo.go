@@ -1,6 +1,9 @@
 package state
 
-import "syntaxir.dev/sxir/internal/runtime/program"
+import (
+	"syntaxir.dev/sxir/internal/runtime/program"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // The dependency memo of left recursion (see "Evaluations of Rules" in spec/runtime/parsing.md
 // and spec/proofs/memoization.md).
@@ -28,7 +31,7 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 //     level is not growing at another: a call at the other level starts a growth of its own.
 //
 // A result that read no seed and made no observation is stored in the memo table with its present
-// set (MemoEntry.Present) and is reused in any context whose growths it includes. Any other result
+// set (memoHit.present) and is reused in any context whose growths it includes. Any other result
 // is stored in the table of the context (ctxTable), which exists while its first growth lasts,
 // and is reused in a context with the same present set where the seeds it read have the same
 // identities and the lookaheads it observed have the same outcomes there. An observation is
@@ -56,7 +59,7 @@ const (
 // growRec is a growth in progress: the leader's key, its current seed and the seed's identity.
 type growRec struct {
 	key   MemoKey
-	seed  *MemoEntry
+	seed  *CtxResult
 	id    uint64
 	num   int32 // the number of the growth in its cycle (growthNumber)
 	cycle int32 // Rule.Cycle
@@ -71,7 +74,7 @@ func growthNumber(r *Rule, min int) int32 {
 // keptSeedResult is a result that read a seed, kept for CtxKeepSeedResults.
 type keptSeedResult struct {
 	key MemoKey
-	e   *MemoEntry
+	e   *CtxResult
 }
 
 // KeepSeedResults stores in t, under CtxKeepSeedResults, the results of the parse p that read a
@@ -82,8 +85,7 @@ func KeepSeedResults(t *MemoTable, p *Parser) {
 		return
 	}
 	for _, k := range p.keptSeedResults {
-		k.e.setPresent(t, ^uint32(0))
-		t.Put(k.key, k.e)
+		t.storeResult(k.key, k.e, ^uint32(0), p.Gen)
 	}
 }
 
@@ -109,22 +111,44 @@ func (p *Parser) ctxMut(m int) bool { return p.tune.MemoMut == m }
 // useMem charges n bytes to the memory used (MemUsed).
 func (p *Parser) useMem(n uint64) { p.MemUsed += n }
 
-// ctxRes is a result that a context keeps: a seed, the result of a growth step, or the result of a
-// call that read a seed. The engine keeps memo entries.
-type ctxRes = MemoEntry
+// CtxResult is a result that is no memo entry: the seed of a growth in progress, the result of a growth
+// or of one of its steps, or the result of a call that read a seed, which its context keeps. Its
+// positions are those of the text of the parse, since it does not outlive the parse.
+type CtxResult struct {
+	Node *valueimpl.Node
+	// Errs are the errors recovered in the call.
+	Errs RecEntry
+	// Exps are the expectations at Far, the farthest failure position of the call.
+	Exps []ExpID
+	End  int32
+	// Examined and From are the end and start of the examined input (detecting a line start may
+	// examine the preceding character, so From is the position of the call or the unit before it).
+	Examined uint32
+	From     int32
+	Far      int32
+	Ok       bool
+	// silent reports that the result was evaluated inside a lookahead. No expectations were
+	// recorded, so it is re-evaluated when referenced outside a lookahead.
+	silent bool
+	// Positional reports that the result depends on position values (.Start, .End).
+	Positional bool
+}
+
+// ctxRes is the name of CtxResult in the files that the engine shares with the Go library.
+type ctxRes = CtxResult
 
 // succeeded reports whether the result matched.
-func (e *MemoEntry) succeeded() bool { return e.Ok }
+func (e *CtxResult) succeeded() bool { return e.Ok }
 
 // resultEnd returns the end of the result.
-func (e *MemoEntry) resultEnd() int { return int(e.End) }
+func (e *CtxResult) resultEnd() int { return int(e.End) }
 
 // errFree reports whether the result recovered no errors.
-func (e *MemoEntry) errFree() bool { return e.Recs().None() }
+func (e *CtxResult) errFree() bool { return e.Errs.None() }
 
 // examinedEnd and examinedFrom return the range of input that the result examined.
-func (e *MemoEntry) examinedEnd() int  { return int(e.Examined) }
-func (e *MemoEntry) examinedFrom() int { return int(e.From) }
+func (e *CtxResult) examinedEnd() int  { return int(e.Examined) }
+func (e *CtxResult) examinedFrom() int { return int(e.From) }
 
 // rangeKept reports whether two results that examined different ranges differ: in a Document parse
 // (MemoAll), whose reuse after an edit depends on the ranges, and in a parse with
@@ -135,7 +159,7 @@ func (p *Parser) rangeKept() bool { return p.MemoAll || p.ContextMemoExamined }
 
 // sameResult reports whether two results are equal, comparing at most *budget pairs of nodes
 // (nodesEqual).
-func (p *Parser) sameResult(a, b *MemoEntry, budget *int) bool {
+func (p *Parser) sameResult(a, b *CtxResult, budget *int) bool {
 	return p.nodesEqual(a.Node, b.Node, budget)
 }
 
@@ -153,7 +177,7 @@ const maxGrowthBits = program.MaxGrowthBits
 
 // presentSet is a present set: the bits of the growths of a context (growRec.growthBit), or
 // presentWide and an identity. The engine computes with a word of 64 bits, but a stored set is
-// MemoEntry.Present, a uint32 as in the Go library: its growth bits are below 32 (MaxGrowthBits)
+// memoHit.present, a uint32 as in the Go library: its growth bits are below 32 (MaxGrowthBits)
 // and presentWide is 1<<31, so the stored value holds every set.
 type presentSet = uint64
 
@@ -179,7 +203,7 @@ func (p *Parser) seedRead(i int) {
 
 // replayRead counts the reuse of the memo entry e as a read of a seed if its evaluation read one. The
 // growth of that seed ended within the evaluation, so the reuse reads the seed of none in progress.
-func (p *Parser) replayRead(e *MemoEntry) {
+func (p *Parser) replayRead(e memoHit[*valueimpl.Node]) {
 	if e.readSeed() && p.tune.RunMut != RunForgetsEntryReads {
 		p.seedRead(len(p.gamma))
 	}

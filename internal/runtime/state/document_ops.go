@@ -25,13 +25,10 @@ func EditMemo(t *MemoTable, edits []DocEdit, ed DocEdit) []DocEdit {
 // result, so reusing a result after an edit costs one shift object whatever the size of the result.
 // Placing the shift is one step of the Document's work, which a parse from scratch does not do; an
 // entry without a value has nothing to place.
-func (p *Parser) shiftResult(e *MemoEntry) {
-	// Only a shifted entry is placed (doc.move), and the edit that shifted it left it a record of edits.
-	x := e.x
-	if e.Node != nil {
-		e.Node = p.shiftStep(e.Node, x.shift)
+func (p *Parser) shiftResult(e memoHit[*valueimpl.Node]) {
+	if d := e.shift(); d != 0 {
+		e.place(p.shiftStep(e.value(), d))
 	}
-	x.shift = 0
 }
 
 // shiftValue places the value v of a run element under shift, as shiftResult places the result of

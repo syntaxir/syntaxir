@@ -159,7 +159,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		env.Env = p.memoEnv(r)
 	}
 	var c CtxState
-	var seed *MemoEntry
+	var seed *CtxResult
 	if r.Cycle != 0 && len(p.gamma) != 0 {
 		seed = p.ctxEnter(&c, r, min)
 	}
@@ -174,37 +174,34 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		}
 		p.Pos = int(seed.End)
 		if p.Missing != nil {
-			p.ReplayMissing(p.MissingSeedEvents(seed), seed.Recs())
+			p.ReplayMissing(p.MissingSeedEvents(seed), seed.Errs)
 		} else {
-			p.RecAdd(seed.Recs())
+			p.RecAdd(seed.Errs)
 		}
 		return seed.Node, true, true
 	}
-	e, found := p.MemoGet(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)})
-	if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
+	e := p.memoGet(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)})
+	found := e.found()
+	if found && e.vgen() != p.Gen && !p.AdvanceEntry(e, start, p.Edits[:p.Gen]) {
 		found = false
 	}
-	if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent || p.Silent > 0) && !(p.Missing != nil && r.Missing) {
-		p.touch(int(e.Examined))
-		if int(e.From) < start {
+	if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent() || p.Silent > 0) && !(p.Missing != nil && r.Missing) {
+		p.touch(e.examined())
+		if e.before() {
 			p.lw = Min2(p.lw, start+-1)
 		}
 		p.Stats.Reused++
 		p.replayRead(e)
-		p.MergeExpected(int(e.Far), e.Exps())
+		p.MergeExpected(e.far(), e.exps())
 		if e.shift() != 0 {
 			p.shiftResult(e)
 		}
-		if !e.Ok {
+		if !e.ok() {
 			return nil, false, true
 		}
-		p.Pos = int(e.End)
-		if p.Missing != nil {
-			p.ReplayMissing(p.MissingSeedEvents(e), e.Recs())
-		} else {
-			p.RecAdd(e.Recs())
-		}
-		return e.Node, true, true
+		p.Pos = e.end()
+		p.RecAdd(e.recs())
+		return e.value(), true, true
 	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r, min, env)
@@ -214,15 +211,15 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 				p.lw = Min2(p.lw, start+-1)
 			}
 			p.Stats.Reused++
-			p.MergeExpected(int(held.Far), held.Exps())
+			p.MergeExpected(int(held.Far), held.Exps)
 			if !held.Ok {
 				return nil, false, true
 			}
 			p.Pos = int(held.End)
 			if p.Missing != nil {
-				p.ReplayMissing(p.MissingSeedEvents(held), held.Recs())
+				p.ReplayMissing(p.MissingSeedEvents(held), held.Errs)
 			} else {
-				p.RecAdd(held.Recs())
+				p.RecAdd(held.Errs)
 			}
 			return held.Node, true, true
 		}
@@ -272,24 +269,19 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			p.SpendN(uint64(len(p.Recovered) - rec))
 			p.CheckUnits()
 		}
-		var entry *MemoEntry
+		entry := p.Memo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.Gen)
+		entry.setRecs(p.RecSince(rec))
 		if r.Leader {
-			entry, p.grown = p.grown, nil
-		} else {
-			entry = p.entry(c.ctx)
-			entry.reset(MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), silent: p.Silent > 0})
-			entry.setVgen(p.Memo, p.Gen)
-			entry.SetRecs(p.Memo, p.RecSince(rec))
+			p.releaseGrown(c.ctx)
 		}
-		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
-		entry.setPresent(p.Memo, entry.Present()|uint32(c.present))
-		if !(p.Silent > 0) || entry.silent {
-			entry.Far = int32(far)
-			entry.SetExps(p.Memo, kept)
-			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
+		entry = p.memoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
+		entry.setPresent(entry.present() | uint32(c.present))
+		if !(p.Silent > 0) || entry.silent() {
+			entry.setExpected(far, kept)
+			entry.examine(p.lw < start, p.Hw)
 			entry.setReadSeed(p.readSeed)
 			if r.Positional {
-				entry.Positional = true
+				entry.pin()
 			}
 		}
 	} else if store == storeCtx {
@@ -297,17 +289,13 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			p.SpendN(uint64(len(p.Recovered) - rec))
 			p.CheckUnits()
 		}
-		var e *MemoEntry
+		var e *CtxResult
 		if r.Leader {
-			e = p.leaderEntry()
+			e = p.leaderResult()
 		} else {
-			e = new(MemoEntry)
-			*e = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Positional: r.Positional}
-			e.setVgen(p.Memo, p.Gen)
-			e.SetRecs(p.Memo, p.RecSince(rec))
+			e = &CtxResult{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Positional: r.Positional, Errs: p.RecSince(rec)}
 		}
-		e.Far = int32(far)
-		e.SetExps(p.Memo, kept)
+		e.Far, e.Exps = int32(far), kept
 		p.ctxKeep(&c, r, start, min, env, e)
 	}
 	if c.framed {
@@ -386,9 +374,9 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 			p.ResetMissing(mm)
 		}
 		if p.Missing != nil {
-			p.ReplayMissing(p.MissingSeedEvents(best), best.Recs())
+			p.ReplayMissing(p.MissingSeedEvents(best), best.Errs)
 		} else {
-			p.RecAdd(best.Recs())
+			p.RecAdd(best.Errs)
 		}
 		bv = best.Node
 		bok = best.Ok

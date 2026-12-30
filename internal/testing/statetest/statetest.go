@@ -265,28 +265,20 @@ func MemoParser(n int) *state.Parser {
 	return p
 }
 
-// MemoPrefix puts 320 entries that hold retained in front of the table's first slot, the entries that
-// a growth in progress must release when it stops.
+// MemoPrefix stores 320 entries that hold retained at the table's first position, the entries that a
+// growth in progress must release when it stops.
 func MemoPrefix(table *state.MemoTable, retained *valueimpl.Node) {
-	if len(table.Slots) == 0 { // a growth in progress has no entry in the table
-		table.Slots = append(table.Slots, nil)
-	}
-	for i := 0; i < 320; i++ {
-		e := table.Alloc()
-		*e = state.MemoEntry{Rule: int32(10000 + i), Node: retained, Next: table.Slots[0]}
-		table.Slots[0] = e
+	for i := range 320 {
+		table.Store(state.MemoStored{Key: state.MemoKey{Rule: 10000 + i, Pos: table.Floor()}, CtxResult: state.CtxResult{Node: retained}})
 	}
 }
 
-// RequireMemoCleared fails the test if a memo cell of the chunks still holds state.
-func RequireMemoCleared(t *testing.T, chunks [][]state.MemoEntry) {
+// RequireMemoCleared fails the test if the storage of a memo still holds a value that the holders count
+// (state.MemoTable.Holders).
+func RequireMemoCleared(t *testing.T, holders func() int) {
 	t.Helper()
-	for _, chunk := range chunks {
-		for i := range chunk {
-			if !reflect.DeepEqual(chunk[i], state.MemoEntry{}) {
-				t.Fatalf("used memo cell %d retained state", i)
-			}
-		}
+	if n := holders(); n != 0 {
+		t.Fatalf("the memo's storage still holds the value %d times", n)
 	}
 }
 

@@ -132,10 +132,6 @@ type Parser struct {
 	Created []*valueimpl.Node
 	// MemoAll requests memoizing transient rules (rule.transient) too (used by Document).
 	MemoAll bool
-	// Reach is the number of assignments that the Document's memo table had stamped when the parse
-	// started (MemoTable.Assignments), 0 outside a Document and in its first parse: an entry whose key
-	// holds one of them is out of reach (outOfReach).
-	Reach uint64
 	// NoPlain keeps call sites from calling InvokePlain directly for plain rules, which the Core IR's
 	// Policy.Plain (bytecode RuleInfo.Plain) decides, so that every rule call goes through Call. It is set when MemoAll is (plain rules are then
 	// memoized) and when tracing (Call reports the calls), before the parse runs. Every backend
@@ -185,7 +181,7 @@ type Parser struct {
 	// none (readSeedIn).
 	SeedReads int
 	// readSeed notes that the memoized call being evaluated read a seed, for its memo entry
-	// (MemoEntry.readSeed).
+	// (memoHit.readSeed).
 	readSeed bool
 	// seedReadLog lists, under RunOpenGrowthsOnly, the index in gamma of the outermost growth that
 	// each read may concern (seedRead).
@@ -205,7 +201,12 @@ type Parser struct {
 	// interned and internSeq give identities to keys too large for a word (intern).
 	interned  map[string]uint64
 	internSeq uint64
-	grown     *MemoEntry
+	// grown is the result of the growth that ended last (GrowEnd), until its call stores it.
+	grown *CtxResult
+	// results are the results of growths outside contexts, cleared, for the next ones (result), and
+	// resultsMade counts those that the parse allocated.
+	results     []*CtxResult
+	resultsMade int
 	// ContextMemoOff evaluates again every call of a rule of a left-recursion cycle in a context
 	// and every step of a growth there, instead of reusing a result (ParseOptions.ContextMemoOff).
 	ContextMemoOff bool
@@ -521,17 +522,37 @@ func (p *Parser) Memoizes(r *Rule) bool {
 	return r.Leader || p.memoized(r)
 }
 
-// entry returns a new entry: from the memo table's slabs, or, for an entry made in a context, which
-// may be held only by a context table and is dropped with it, from the heap.
-func (p *Parser) entry(ctx bool) *MemoEntry {
-	if ctx {
-		return new(MemoEntry)
+// result returns a cleared result for the seeds of a growth: one that an earlier growth gave back
+// (releaseGrown), or, for a growth in a context, whose table may hold it, a new one.
+func (p *Parser) result(inCtx bool) *CtxResult {
+	if inCtx {
+		return new(CtxResult)
 	}
-	return p.Memo.Alloc()
+	if n := len(p.results); n > 0 {
+		r := p.results[n-1]
+		p.results = p.results[:n-1]
+		return r
+	}
+	p.resultsMade++
+	return new(CtxResult)
+}
+
+// releaseGrown gives back the result of the growth that ended last (Parser.grown), once its call has
+// stored it in the memo; inCtx reports a call in a context, whose table may hold the result.
+func (p *Parser) releaseGrown(inCtx bool) {
+	r := p.grown
+	p.grown = nil
+	if r != nil && !inCtx {
+		if p.Missing != nil {
+			p.Missing.dropSeed(r)
+		}
+		*r = CtxResult{}
+		p.results = append(p.results, r)
+	}
 }
 
 // GrowingSeed returns the seed of the growth of the leader of key at its position, if it grows.
-func (p *Parser) GrowingSeed(key MemoKey) (*MemoEntry, bool) {
+func (p *Parser) GrowingSeed(key MemoKey) (*CtxResult, bool) {
 	for i := len(p.gamma) - 1; i >= 0 && p.gamma[i].key.Pos == key.Pos; i-- {
 		if k := &p.gamma[i].key; k.Rule == key.Rule && k.Min == key.Min && k.MissingSilent == key.MissingSilent {
 			return p.gamma[i].seed, true
@@ -541,7 +562,7 @@ func (p *Parser) GrowingSeed(key MemoKey) (*MemoEntry, bool) {
 }
 
 // InnermostSeed returns the seed of the innermost growth in progress, or nil.
-func (p *Parser) InnermostSeed() *MemoEntry {
+func (p *Parser) InnermostSeed() *CtxResult {
 	if len(p.gamma) == 0 {
 		return nil
 	}
@@ -554,7 +575,7 @@ type GrowState struct {
 	start   int
 	Rec     int
 	missing int
-	Best    *MemoEntry
+	Best    *CtxResult
 	gi      int // the index of the growth in gamma
 	gp      int // the index in gamma of the first growth of the leader's cycle at the position
 	// ctx reports a growth in a context, whose steps are memoized with the present set present.
@@ -588,9 +609,8 @@ func (p *Parser) GrowBegin(key MemoKey, r *Rule) GrowState {
 	gp := p.gammaAt(key.Pos, int32(cycle))
 	g.gp = gp
 	g.inCtx = gp < g.gi
-	g.Best = p.entry(g.inCtx)
-	g.Best.reset(MemoEntry{Ok: false, End: int32(g.start), Examined: uint32(g.start), From: int32(g.start), Growing: true})
-	g.Best.setVgen(p.Memo, p.Gen)
+	g.Best = p.result(g.inCtx)
+	*g.Best = CtxResult{End: int32(g.start), Examined: uint32(g.start), From: int32(g.start)}
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -616,15 +636,11 @@ func (p *Parser) growLonger(g *GrowState, ok bool) bool {
 // errors errs that it recovered, as its seed, and returns to the start of the growth. The caller drops
 // the errors and the missing tokens after the growth's marks.
 func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
-	old := g.Best
-	g.Best = p.entry(g.inCtx)
-	if !g.inCtx {
-		// Only this growth holds its replaced seed.
-		p.Memo.Retire(old)
+	if g.inCtx {
+		g.Best = new(CtxResult)
 	}
-	g.Best.reset(MemoEntry{Node: v, Ok: true, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), Growing: true})
-	g.Best.setVgen(p.Memo, p.Gen)
-	g.Best.SetRecs(p.Memo, errs)
+	// Outside a context only this growth holds the seed it replaces, so the new one takes its place.
+	*g.Best = CtxResult{Node: v, Ok: true, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), Errs: errs}
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -636,13 +652,11 @@ func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
 // the body's result and the errors errs that it recovered if it succeeded, keeps the result in the
 // table of the context and returns it. It does not change the recovered errors: the printed growth
 // lists the errors of the step with recSince and drops them after the step.
-func (p *Parser) growKeepStep(g *GrowState, v *valueimpl.Node, ok bool, errs RecEntry) *MemoEntry {
+func (p *Parser) growKeepStep(g *GrowState, v *valueimpl.Node, ok bool, errs RecEntry) *CtxResult {
 	ds, st := p.growStepEnd(g)
-	res := new(MemoEntry)
-	*res = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(st.examined), From: int32(st.from), Growing: true, silent: st.silent}
-	res.setVgen(p.Memo, p.Gen)
+	res := &CtxResult{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(st.examined), From: int32(st.from), silent: st.silent}
 	if ok {
-		res.SetRecs(p.Memo, errs)
+		res.Errs = errs
 	} else {
 		res.End = int32(g.start)
 	}
@@ -659,7 +673,7 @@ func (p *Parser) touchRange(examined, from int) {
 }
 
 // setSeed makes e, with identity id, the seed of the growth.
-func (p *Parser) setSeed(g *GrowState, e *MemoEntry, id uint64) {
+func (p *Parser) setSeed(g *GrowState, e *CtxResult, id uint64) {
 	g.Best = e
 	p.gamma[g.gi].seed, p.gamma[g.gi].id = e, id
 }
@@ -683,13 +697,8 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	best := g.Best
 	if g.ctx {
 		// The seed may be shared by equal results of other growths (canonicalSeed).
-		cp := new(MemoEntry)
-		*cp = MemoEntry{Node: best.Node, Ok: best.Ok, End: best.End}
-		cp.setVgen(p.Memo, p.Gen)
-		cp.SetRecs(p.Memo, best.Recs())
-		best = cp
+		best = &CtxResult{Node: best.Node, Ok: best.Ok, End: best.End, Errs: best.Errs}
 	}
-	best.Growing = false
 	best.silent = p.Silent > 0
 	best.Examined = uint32(p.Hw)
 	best.From = int32(p.lw)
@@ -762,9 +771,9 @@ func (p *Parser) GrowEndVM(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 		p.ResetMissing(g.missing)
 	}
 	if p.Missing == nil {
-		p.RecAdd(best.Recs())
+		p.RecAdd(best.Errs)
 	} else {
-		p.ReplayMissing(p.MissingSeedEvents(best), best.Recs())
+		p.ReplayMissing(p.MissingSeedEvents(best), best.Errs)
 	}
 	return v, ok
 }

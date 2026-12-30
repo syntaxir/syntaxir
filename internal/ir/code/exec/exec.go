@@ -205,8 +205,8 @@ memo.examine and memo.pin made before.`,
 		Requires: `end is at or after the position of e.`})
 	m.AddOp(&code.Op{Name: "memo.examined", Component: Memo, Params: []code.Param{code.P("e", entry)},
 		Results: []code.Type{code.TInt}, Reads: []string{Memo}, Features: doc,
-		Contract: `Returns the end of the input that memo.examine recorded with entry e, or 0 if none was
-recorded.`})
+		Contract: `Returns the end of the input that memo.examine recorded with entry e.`,
+		Requires: `memo.examine recorded the input that entry e examined.`})
 	m.AddOp(&code.Op{Name: "memo.before", Component: Memo, Params: []code.Param{code.P("e", entry)},
 		Results: []code.Type{code.TBool}, Reads: []string{Memo}, Features: doc,
 		Contract: `Reports whether the input that memo.examine recorded with entry e starts before its position;
@@ -230,18 +230,20 @@ that memo.lookup does that work, one step for each edit applied. Lookups then se
 seen had the edit applied at once.`,
 		Requires: `0 <= start <= end, and start <= end + delta.`})
 	for _, a := range []struct {
-		name string
-		t    code.Type
-		doc  string
+		name     string
+		t        code.Type
+		doc      string
+		requires string
 	}{
-		{"memo.ok", code.TBool, "Returns whether the call of entry e succeeded."},
-		{"memo.end", code.TInt, "Returns the end of the match of entry e; for a failure, the position of the call."},
-		{"memo.silent", code.TBool, "Returns whether entry e was computed in a silent context."},
-		{"memo.value", value, "Returns the value of entry e."},
-		{"memo.errs", errs, "Returns the recovered errors of entry e."},
+		{"memo.ok", code.TBool, "Returns whether the call of entry e succeeded.", ""},
+		{"memo.end", code.TInt, "Returns the end of the match of entry e.", `memo.ok(e): a failure has no end, and an
+entry need not keep the one that memo.store took.`},
+		{"memo.silent", code.TBool, "Returns whether entry e was computed in a silent context.", ""},
+		{"memo.value", value, "Returns the value of entry e.", ""},
+		{"memo.errs", errs, "Returns the recovered errors of entry e.", ""},
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Memo, Params: []code.Param{code.P("e", entry)},
-			Results: []code.Type{a.t}, Reads: []string{Memo}, Contract: a.doc})
+			Results: []code.Type{a.t}, Reads: []string{Memo}, Contract: a.doc, Requires: a.requires})
 	}
 
 	m.AddOp(&code.Op{Name: "seen.first", Component: Seen,

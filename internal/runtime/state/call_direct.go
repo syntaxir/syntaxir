@@ -71,6 +71,6 @@ func (p *Parser) LeftAnswerDirect(r *Rule) (*valueimpl.Node, bool, bool) {
 		return nil, false, true
 	}
 	p.Pos = int(seed.End)
-	p.RecAdd(seed.Recs())
+	p.RecAdd(seed.Errs)
 	return seed.Node, true, true
 }
