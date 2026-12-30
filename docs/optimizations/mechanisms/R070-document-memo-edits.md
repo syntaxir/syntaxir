@@ -15,13 +15,14 @@ defers unaffected-entry checks until lookup.
 ## Mechanism and Invariants
 
 The memo table splice decides on the entries at the edited positions, as far as an
-earlier parse reached them, and updates the chunks. A new chunk holds 2,048
-positions, and edits keep each at 4,096 or fewer and all but the first and the last
-at 512 or more. An edit costs its positions and their entries, the slots of a
+earlier parse reached them, and updates the chunks. A chunk that a store adds holds 2,048
+positions, or fewer at the end of the text, and edits keep each at 4,096 or fewer and
+all but the first and the last at 512 or more. An edit costs its positions and their entries, the slots of a
 constant number of chunks, and one step for each chunk behind it. That last part
-still grows with the text, by one step for 512 positions or more. Between parses
-a chunk in which at most a quarter of the positions have entries is packed: it
-holds only their slots, with a mark for each position. Entries record the edit
+still grows with the text, by one step for 512 positions or more. The end of a parse
+packs each chunk that took its slots in that parse if at most a quarter of its positions
+have entries: it then holds only their slots, with a mark for each position. A chunk
+that stayed plain and loses its entries later stays plain until an edit makes it anew. Entries record the edit
 generation they account for; the Exec IR composition `memoAdvance` replays later edits in order when
 looked up, invalidating examined-overlap results or shifting eligible positions.
 Positional results, recovered errors and unfinished seed dependencies retain

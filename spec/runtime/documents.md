@@ -354,9 +354,10 @@ for each edit it applies, which no `Compute` limit counts
 edits is treated as absent and the call evaluates again, so a lookup applies at most 128 edits and the
 [linear cost proof](../proofs/linear-cost.md#setting) bounds their work by that
 constant. An edit applies itself at once only to the entries at the positions it replaced
-([Reuse Model](#reuse-model)). The memo keeps the slots of its positions in chunks, each of 2,048
-positions when it is new, of at most 4,096 after edits and, but for the first and the last, of at
-least 512. So an edit takes time in proportion to its text, to the positions that it replaces, as far as
+([Reuse Model](#reuse-model)). The memo keeps the slots of its positions in chunks. A
+store past the last chunk adds chunks of 2,048 positions, the last of which is shorter where the text
+ends, and an edit that makes chunks anew gives them up to 4,095. After edits a chunk has at most 4,096
+positions and, but for the first and the last, at least 512. So an edit takes time in proportion to its text, to the positions that it replaces, as far as
 an earlier parse reached them, and to their entries; it moves the slots of a constant number of
 chunks besides, and takes one step for each chunk behind it, to move the start of the chunk. The
 number 128 is where reuse stops paying when the edits are
@@ -829,8 +830,9 @@ Two kinds of work lie outside the bounds. The capture of a `Snapshot` and the
 comparison of change notifications follow the outcome and are proportional to
 the text and to the graph that they capture, which includes the values that the
 parse reused ([Snapshots](#snapshots)). An edit does its own work outside every
-parse: in proportion to its text, to the entries at the positions that it
-replaces and to the chunks of the memo's slots behind it ([Reuse](#reuse)), and,
+parse: in proportion to its text, to the positions that it replaces, as far as an
+earlier parse reached them, and to their entries and to the chunks of the memo's
+slots behind it ([Reuse](#reuse)), and,
 once the text is held in pieces, a walk over the pieces, a copy of the rest of the
 initial text or of an inserted one when edits have removed more than three quarters
 of it and, when the number of the pieces passes a bound, a copy of the whole text
