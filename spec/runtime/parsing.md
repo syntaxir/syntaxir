@@ -3482,7 +3482,10 @@ and `k` that the classification derives from the structure of the grammar, in th
 units of [Cost](#cost). `n` is the length of the input in the position unit of
 the parse, as for the [default](#default-limits) of `Compute`; the bound holds
 for both position units. It holds where the promise of the class holds, which is stated
-below. The bound is on the units of Cost as that section
+below, with one exception: the constants do not count the short walks that a repetition of a
+leaf rule makes again. Where several calls of a leaf rule start at one position, each may walk up to 64 position units
+of its repetition before the repetition takes the record of an earlier walk ([Cost](#cost)), and a parse with many such
+calls can cost more than its budget. Such a parse is still linear in `n`. The bound is on the units of Cost as that section
 defines them; a backend that charges other units for the same parse can report
 `Used` above it. The budget is reported with the classification and is
 not applied: it never changes the default of `Compute` or any limit. No other class has a

@@ -162,7 +162,9 @@ measures it at each later position, and it can be worse when K grows with the in
 
 The class `linear` also shows a **budget**, a bound on the
 [compute units](../../spec/runtime/parsing.md#compute-units) with constants that the linter derives from the grammar, as
-in `at most 30 * n + 32 compute units`. The proof covers the form of the bound; the constants are checked by tests. The
+in `at most 30 * n + 32 compute units`. The proof covers the form of the bound; the constants are checked by tests. They
+leave out one cost, so a parse can pass the budget: when nested calls run the same leaf rule again at one position, as
+`r` in `e = "(" e? (r ")")?`, each call may walk the first 64 position units of a repetition in it again. The
 budget is usually far above what a parse spends, and it changes no limit.
 
 **Steps, time and memory.** The promises count steps that the specification defines, and hold for compute units, which
