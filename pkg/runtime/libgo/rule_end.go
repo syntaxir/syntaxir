@@ -1,0 +1,107 @@
+package libgo
+
+import "syntaxir.dev/sxir/pkg/runtime/value/impl"
+
+// The operations of the ends of rules (Rule.End), which generated code prints from the rule's grammar.
+// Each takes the range of the rule as offsets, and none reads the position or a frame of the parse.
+
+// RuleCtx returns the context of the evaluation of a rule's action over the range from start to end.
+// It holds no frame: a rule end passes the captures that its action reads as values.
+//
+// RuleCtx is for generated parsers; not a stable API.
+func (p *Parser) RuleCtx(start, end int) *ActCtx {
+	p.ac = ActCtx{P: p, start: start, end: end, cbase: len(p.created)}
+	return &p.ac
+}
+
+// FinishMade returns the struct n, which the action of a rule made as its value without recording it
+// among the values made, as the value of the rule from start to end.
+//
+// FinishMade is for generated parsers; not a stable API.
+func (p *Parser) FinishMade(n *valueimpl.Node, start, end int) *valueimpl.Node {
+	D(n).Start, D(n).End = p.At(start), p.At(end)
+	return n
+}
+
+// FinishRead returns the result v of an action, which is no struct that the action recorded as made, as
+// the value of the rule from start to end: a node is final as it is, and another value but nil travels
+// boxed.
+//
+// FinishRead is for generated parsers; not a stable API.
+func (p *Parser) FinishRead(v any, start, end int) *valueimpl.Node {
+	if n, ok := v.(*valueimpl.Node); ok {
+		return n
+	}
+	if v == nil {
+		return nil
+	}
+	return p.NewBox(v, p.At(start), p.At(end))
+}
+
+// FinishBox returns the scalar v, the result of an action, as the value of the rule from start to end.
+//
+// FinishBox is for generated parsers; not a stable API.
+func (p *Parser) FinishBox(v any, start, end int) *valueimpl.Node {
+	return p.NewBox(v, p.At(start), p.At(end))
+}
+
+// Finish returns the result v of the action evaluated in c as the value of its rule: a struct that the
+// action made takes the range of the rule. It forgets the values that the action made.
+//
+// Finish is for generated parsers; not a stable API.
+func (c *ActCtx) Finish(v any) *valueimpl.Node {
+	n, ok := v.(*valueimpl.Node)
+	if ok && n != nil {
+		for _, x := range c.P.created[c.cbase:] {
+			if x == n {
+				s, e := c.rng()
+				D(n).Start, D(n).End = int32(s), int32(e)
+				break
+			}
+		}
+	} else if !ok && v != nil {
+		s, e := c.rng()
+		n = c.P.NewBox(v, int32(s), int32(e))
+	}
+	c.P.dropCreated(c.cbase)
+	return n
+}
+
+// DropCreated forgets the values that the action evaluated in c made.
+//
+// DropCreated is for generated parsers; not a stable API.
+func (c *ActCtx) DropCreated() { c.P.dropCreated(c.cbase) }
+
+// RuleFailed ends the parse with the failure f of the action of the rule r, evaluated in c.
+//
+// RuleFailed is for generated parsers; not a stable API.
+func (c *ActCtx) RuleFailed(r *Rule, f any) {
+	c.P.dropCreated(c.cbase)
+	c.P.actionFailed(r.where(), f)
+}
+
+// FinishScope returns the value v of the scope of the rule r as the value of r: a node that the rule
+// made is named by the rule in a parse with source information and is final, and the value converts to
+// the node type of the rule, in place where the rule made it.
+//
+// FinishScope is for generated parsers; not a stable API.
+func (p *Parser) FinishScope(r *Rule, v *valueimpl.Node) *valueimpl.Node {
+	owned := v != nil && D(v).Fresh()
+	if owned {
+		if p.sourceInfo && D(v).Kind().Rule == "" {
+			D(v).SetKind(r.kinds.Named(D(v).Kind(), r.Name))
+		}
+		D(v).SetFresh(false)
+	}
+	if r.nodeKinds == nil || owned && r.nodeKinds.convertOwned(v) {
+		return v
+	}
+	return p.convertResult(r, v)
+}
+
+// FinishConvert converts v, the value of the rule r, to the node type of r.
+//
+// FinishConvert is for generated parsers; not a stable API.
+func (p *Parser) FinishConvert(r *Rule, v *valueimpl.Node) *valueimpl.Node {
+	return p.convertResult(r, v)
+}

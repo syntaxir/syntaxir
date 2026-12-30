@@ -33,7 +33,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol117 is declared because the library implements protocol version 117. Version 117 adds the
 // fields Parser.Settled and TParser.TSettled, in which a level of an Operators Rule leaves the outcome
 // that ended it to the level that called it, and UndoCaptures of Parser and TParser, which generated
-// code calls where a line of an Operators Rule changed nothing but the position and captures. Generated
+// code calls where a line of an Operators Rule changed nothing but the position and captures. It also adds
+// the field End of Rule, the function that makes the value of its rule after the body
+// matched, which Finish runs in place of the general end; and the operations that such a function calls:
+// RuleCtx, FinishMade, FinishRead, FinishBox, FinishScope and FinishConvert of Parser, and Finish, DropCreated
+// and RuleFailed of ActCtx. Generated
 // code of version 117 uses them, so it does not build against the library of an earlier version.
 // Version 112 marks as fresh
 // only the nodes that are the value of their rule or operand line, which the generated code decides: it

@@ -20,6 +20,8 @@ attributes of the function.
 | Cut | The cut flag of the outermost scope of a framed function, a variable, which it reads from the register of the cut flag on entry |
 | Node | The function builds the values of the node runtime, and none of the typed runtime |
 | Document | The function is lowered for a build with Documents, and reads input in place only as [Invariants](invariants.md#documents) allows |
+| End | The function is a rule end: it makes the value of its rule after the body matched |
+| Body, Captures | The entry variables of a rule end that hold the value of the body and the frame of the captures, absent in every other function |
 
 ## Tables
 
@@ -38,6 +40,11 @@ that recovers, or a line of an Operators Rule. It succeeds with its value, and t
 value and its finish. On both returns, success and failure, a framed function with a cut flag publishes it to the
 register of the cut flag again; the body holds no statement for that, and the code that holds the function writes it
 where the function returns.
+
+A rule end is the finish of a rule as a function of its own: a local function that starts after the body of its rule
+matched, takes the value of the body and the frame of the captures, and runs to its end with the rule's value in the
+result variable. A runtime calls it where it would finish the rule itself, so the order of the finish against the
+restoring of the caller's state does not depend on it.
 
 ## Types
 

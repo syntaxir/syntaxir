@@ -124,6 +124,8 @@ var mechanisms = []Mechanism{
 		Scope: "Operators Rules of generated Go parsers with a line that sets no cut, binds no variable, recovers nothing or captures nothing", Partial: GeneratedGo},
 	{ID: "G560", Title: "In-Place Literal Misses", Page: "G560-in-place-literal-misses.md",
 		Scope: "Literals compared in place by generated Go parsers, without U+FFFD", Partial: GeneratedGo},
+	{ID: "G670", Title: "Rule Ends", Page: "G670-rule-ends.md",
+		Scope: "Rules of generated Go Node parsers that make a value, except Operators Rules", Partial: On(BackendGoNode)},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",

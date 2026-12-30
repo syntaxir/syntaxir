@@ -641,6 +641,8 @@ type Generator struct {
 	// decisions of its lowering taken, and table the table that its lowering made, at the Exec stage.
 	plan  *plandata.Plan
 	table *plandata.Table[code.Exec]
+	// ends names the ends of the rules of the table being printed (ruleEnd), by rule ID.
+	ends map[int]string
 }
 
 func (g *Generator) literal(value string) string {
@@ -971,6 +973,7 @@ func (g *Generator) rules() {
 		g.Methods.WriteString(methodsBefore)
 		g.discarded = append(g.discarded, g.ForgetMethods(methodMark)...)
 	}
+	g.ends = map[int]string{}
 	for _, r := range all {
 		if nodeCode {
 			break
@@ -997,7 +1000,10 @@ func (g *Generator) rules() {
 			g.printedBody(r)
 		}
 		if g.Traced {
-			// A traced copy has the action of its row.
+			// A traced copy has the action or the end of its row.
+		} else if end := g.ruleEnd(r); end != "" {
+			// The end evaluates the action, which nothing else runs.
+			fmt.Fprintf(init, "\t%s[%d].End = %s\n", g.Table, r.ID, end)
 		} else if r.Action != nil && g.typed() {
 			// A function of its own, which typedCall calls directly.
 			fmt.Fprintf(&g.Methods, "// The action of %s.\nfunc %s(c *TActCtx) (any, any) { %s }\n\n", r.Name, g.typedAction(r), g.actionBody(g.RuleSite(r), scopes[r], nil))
@@ -1632,11 +1638,32 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	g.Methods.WriteString(leaveRec(r) + "\tp.Cut = prevCut\n" + "\tp.DropTrail(trail)\n" + "\tif ok {\n")
 	if r.Novalue {
 		g.Methods.WriteString("\t\tv = nil\n")
+	} else if end := g.ends[r.ID]; end != "" && !g.streamed(r) {
+		fmt.Fprintf(&g.Methods, "\t\tv = %s(p, %s, v, start)\n", end, g.frameVar())
 	} else {
 		fmt.Fprintf(&g.Methods, "\t\tv = p.Finish(%s[%d], %s, v, start)\n", g.tableVar(), r.ID, g.frameVar())
 	}
 	g.Methods.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n")
 	g.Methods.WriteString("\tp.Env = prevEnv\n" + rewind + "\treturn v, ok\n}\n\n")
+}
+
+// ruleEnd prints the end of its own of the rule r and returns the name of its function, or "" if the
+// plan of the table has none (flowplan.RuleEnds).
+func (g *Generator) ruleEnd(r *common.Rule) string {
+	l, ok := execdata.Func(g.table, plandata.Key{Use: plandata.RuleEnd, Rule: r.ID})
+	if !ok {
+		return ""
+	}
+	g.Cur = r
+	name := g.execEnd(r, l)
+	g.ends[r.ID] = name
+	return name
+}
+
+// streamed reports whether the calls of r may be the top call of a stream parse, which makes no value
+// (Parser.Finish): r is the start rule of ParseStream.
+func (g *Generator) streamed(r *common.Rule) bool {
+	return g.streamStart != nil && g.streamStart.Name == r.Name
 }
 
 // enterRec returns the statement that counts the entry of the rule r against the nesting limit: only

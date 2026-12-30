@@ -129,6 +129,10 @@ const (
 	OpBind              = "runtime.bind"
 	OpEval              = "runtime.eval"
 	OpCtxFinish         = "runtime.ctxFinish"
+	OpFinishMade        = "runtime.finishMade"
+	OpFinishRead        = "runtime.finishRead"
+	OpFinishScope       = "runtime.finishScope"
+	OpBox               = "runtime.box"
 )
 
 // imms holds the type of the immediate of each primitive, nil for a primitive without one.
@@ -249,6 +253,10 @@ var imms = map[string]reflect.Type{
 	OpBind:              reflect.TypeFor[Binding](),
 	OpEval:              reflect.TypeFor[Action](),
 	OpCtxFinish:         nil,
+	OpFinishMade:        nil,
+	OpFinishRead:        nil,
+	OpFinishScope:       reflect.TypeFor[RuleOf](),
+	OpBox:               nil,
 }
 
 // ImmType returns the Go type of the immediate of the primitive name, nil if it has none, and whether

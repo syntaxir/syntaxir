@@ -30,6 +30,10 @@ violation it finds in a function, naming the function. Every function that lower
 - StreamStart and EmitStream appear only in a framed Node function.
 - DropTrail and FreeFrame appear only in a typed function.
 - The site of a SkipBegin is positive.
+- A rule end is a Node function that is not framed, with a Body and a Captures variable, which no other function has. It
+  calls no rule and commits nothing. FinishMade, FinishRead, Box and FinishScope appear only in a rule end, and a rule
+  end evaluates its action and converts its value (UseCtx, Eval, CtxFinish, ConvertResult) although it is a Node
+  function.
 
 ## Tables
 

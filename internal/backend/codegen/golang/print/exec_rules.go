@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"strings"
 
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
@@ -180,6 +181,15 @@ func (p *primPrinter) target() *Target {
 					return "{ " + pre + assign + "\n}", true
 				}
 				return assign, true
+			case prim.OpFinishMade, prim.OpFinishRead, prim.OpBox, prim.OpCtxFinish:
+				// In a rule end, the operation takes the evaluation of the action, whose statements
+				// come before it.
+				if p.pre == "" {
+					return "", false
+				}
+				pre := p.pre
+				p.pre = ""
+				return "{ " + pre + strings.Join(dst, ", ") + " = " + p.op(c, args) + "\n}", true
 			}
 			return "", false
 		},
@@ -340,4 +350,49 @@ func (g *Generator) execFramed(p *primPrinter, l *execdata.Lowered, slots []irc.
 		return g.bodyMethod(comment, b.String())
 	}
 	return g.Method(comment, b.String())
+}
+
+// execEnd prints the lowered rule end l of the rule r as a function of the type of Rule.End and returns
+// its name.
+func (g *Generator) execEnd(r *common.Rule, l *execdata.Lowered) string {
+	fn := l.Func
+	a := prim.AttrsOf(fn)
+	p := newPrimPrinter(g, true, l)
+	res := p.execBody(l)
+	st := res.Stores
+	vars := []dvar{{a.Result, g.valType()}}
+	dead, quiet := map[string]bool{}, map[string]bool{}
+	if st.Read[a.Ctx] {
+		vars = append(vars, dvar{a.Ctx, "*" + g.ctxType()})
+	}
+	var unread []string
+	for _, v := range prim.VarsOf(fn) {
+		vars = append(vars, dvar{v.Name, p.varType(l.Module, v.Type)})
+		switch {
+		case st.Dead[v.Name]:
+			dead[v.Name] = true
+		case !st.Named[v.Name]:
+			unread = append(unread, v.Name)
+		case !st.Read[v.Name]:
+			quiet[v.Name] = true
+		}
+	}
+	var b strings.Builder
+	b.WriteString(varLinesExcept(vars, dead, quiet))
+	if len(unread) > 0 {
+		fmt.Fprintf(&b, "%s_ = %s\n", strings.Repeat("_, ", len(unread)-1), strings.Join(unread, ", "))
+	}
+	b.WriteString(res.Text)
+	if st.Read[a.Ctx] {
+		// The evaluation of an action reads its context, but the expression printed for a constant names
+		// none, so this use stands for that read.
+		fmt.Fprintf(&b, "_ = %s\n", a.Ctx)
+	}
+	fmt.Fprintf(&b, "return %s\n", a.Result)
+	name, shared := g.MethodName(g.recv()+"/"+g.valType()+"/end", b.String())
+	if !shared {
+		fmt.Fprintf(&g.Methods, "// The end of %s.\nfunc %s(p *%s, %s *CaptureFrame, %s %s, %s int) %s {\n%s}\n\n",
+			r.Name, name, g.recv(), a.Captures, a.Body, g.valType(), a.Start, g.valType(), b.String())
+	}
+	return name
 }

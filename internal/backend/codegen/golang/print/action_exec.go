@@ -38,14 +38,23 @@ func (g *Generator) actionBody(i int, s *check.Scope, locals map[string]string) 
 
 // actionStmts returns the statements that compute the value of the action of the rule at the action site i into a
 // local that they declare, and the name of the local, printed from the function in place of the action
-// (action.Site.Result), whose failure ends the parse. The locals of the computation are scoped to a block.
-func (g *Generator) actionStmts(i int, s *check.Scope, locals map[string]string) (string, string) {
+// (action.Site.Result), whose failure ends the parse. The locals of the computation are scoped to a block. If
+// sole, the action is the only one that the printed function holds: the local keeps the name of the site, so that
+// the functions of rules with equal actions have equal texts and are printed once (Generator.MethodName).
+func (g *Generator) actionStmts(i int, s *check.Scope, locals map[string]string, sole bool) (string, string) {
 	m, f := g.SiteFunc(i, true)
-	res := fmt.Sprintf("tr%d", g.LoweredActions)
-	// One function prints the actions of several flat rules in place: each assigns a local of its own.
-	f = code.CloneFunc(f)
-	action.Rename(f, map[string]string{action.SiteOf(f).Result: res})
-	return fmt.Sprintf("var %s any\n{\n%s}\n", res, g.siteBody(m, f, s, locals)), res
+	res := action.SiteOf(f).Result
+	if !sole {
+		// One function prints the actions of several flat rules in place: each assigns a local of its own.
+		f = code.CloneFunc(f)
+		res = fmt.Sprintf("tr%d", g.LoweredActions)
+		action.Rename(f, map[string]string{action.SiteOf(f).Result: res})
+	}
+	typ := "any"
+	if action.MakesResult(f) {
+		typ = "*StoredNode"
+	}
+	return fmt.Sprintf("var %s %s\n{\n%s}\n", res, typ, g.siteBody(m, f, s, locals)), res
 }
 
 // typedActionStmts is actionStmts for the typed function of the action at the site i (action.Site.Typed), in a
@@ -168,6 +177,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 			case action.OpActionCastType:
 				return g.castTypeVar(c.Imm.(action.Cast))
 			case action.OpActionRaise:
+				if !g.typed() {
+					return fmt.Sprintf("c.RuleFailed(%s[%d], %s)", g.tableVar(), g.Cur.ID, a[0])
+				}
 				return "c.ActionRaise(" + a[0] + ")"
 			case "act.setSpan":
 				return "c.ActionSetSpan(" + a[1] + ", " + a[2] + ")"

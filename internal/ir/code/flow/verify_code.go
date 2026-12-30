@@ -27,7 +27,10 @@ import (
 //     call has one; flow.minReached compares pairs of a count and its least value;
 //   - a stream start and a stream element are in framed Node functions only, and a frame trail and
 //     a frame release are not in a Node function;
-//   - a Node function calls no typed value operation (opsTyped), and a typed one no Node one (opsNode);
+//   - a Node function calls no typed value operation (opsTyped), but for those with which a rule end
+//     evaluates its action and converts its value (opsEnd), and a typed one no Node one (opsNode);
+//   - a rule end is a Node function with the entry variables of its body's value and its captures, calls
+//     no rule, and alone finishes a value (finishMade, finishRead, finishScope, box);
 //   - a traced function (Attrs.Traced) reads no input in place (opsInPlace);
 //   - in a Document function (Attrs.Document), an in-place literal read is the whole condition of a
 //     branch whose alternative records the read (matchLit);
@@ -66,6 +69,9 @@ var (
 		// The Node runtime attaches the captures of a frame (attachFrame); the values of local
 		// variables are the typed runtime's form.
 		OpAttachCaptures: "capture values of local variables"}
+	// opsEnd are the operations of opsTyped that a rule end has too: the evaluation of the rule's
+	// action in place, and the conversion of the rule's value.
+	opsEnd = map[string]bool{OpConvertResult: true, OpUseCtx: true, OpCtxFinish: true, OpEval: true}
 	// opsNode are the operations of the Node runtime: a typed function has none.
 	opsNode = map[string]string{OpNewTerminalNode: "terminal", OpTextValue: "text value", OpNewBranchNode: "branch", OpNewErrorNode: "error node", OpNewMissingNode: "missing node"}
 	// opsInPlace read the input in place: a traced function has none.
@@ -83,6 +89,15 @@ func verifyFunc(fn *code.Func) error {
 		if a.Frame != (x == "") {
 			return fmt.Errorf("entry variable missing or in a framed function")
 		}
+	}
+	if a.End && (a.Frame || !a.Node) {
+		return fmt.Errorf("a rule end that is a framed function or a typed one")
+	}
+	if a.End != (a.Body != "") || a.End != (a.Captures != "") {
+		return fmt.Errorf("a rule end without its body value or captures, or another function with them")
+	}
+	if a.End {
+		entry = append(entry, a.Body, a.Captures)
 	}
 	if !a.Frame && a.Cut != "" {
 		return fmt.Errorf("cut flag of a local function")
@@ -237,11 +252,21 @@ func (v *flowVerifier) call(c *code.Call) {
 			v.fail("%s in a Node function", c.Callee)
 		}
 	}
-	if what, ok := opsTyped[c.Callee]; ok && a.Node {
+	if what, ok := opsTyped[c.Callee]; ok && a.Node && !(a.End && opsEnd[c.Callee]) {
 		v.fail("typed %s in a Node function", what)
 	}
 	if what, ok := opsNode[c.Callee]; ok && !a.Node {
 		v.fail("Node %s in a typed function", what)
+	}
+	switch c.Callee {
+	case OpFinishMade, OpFinishRead, OpBox, OpFinishScope:
+		if !a.End {
+			v.fail("%s outside a rule end", c.Callee)
+		}
+	case OpCallRule, OpCommit:
+		if a.End {
+			v.fail("%s in a rule end", c.Callee)
+		}
 	}
 	if what, ok := opsInPlace[c.Callee]; ok && a.Traced {
 		v.fail("%s in a traced function", what)

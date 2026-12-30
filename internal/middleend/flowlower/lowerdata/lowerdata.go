@@ -20,6 +20,9 @@ const (
 	Frame
 	// Outline is a function that a CallOutline of a framed function runs, lowered by the unit lowering.
 	Outline
+	// End is the end of a rule (flowlower.lowerEnd): the function that makes the value of Rule from the
+	// value of its body and its captures. Body, Slots and Build are unused.
+	End
 )
 
 // Func is one function to lower, as the planner of a table (plandata.FuncSpec) lists it: the rule
@@ -135,6 +138,10 @@ type Options struct {
 	// lowers them as Outline functions. A node it holds must be flowlower.Outlinable; the lowering
 	// keeps every node in a function lowered with Observe. Empty, no node is outlined.
 	Outlined map[core.Node]bool
+	// RuleEnds asks the planning of a Node or recognizer table for the ends of its rules
+	// (plandata.RuleEnd), which the pass rule-ends chooses (flowplan.EndingRules). The lowering of
+	// every other function is the same with and without it.
+	RuleEnds bool
 	// Guarded holds the alternatives of the choices of the module that keep their guard (core.Alt.Guard),
 	// which the pass dispatch chooses (flowplan.Dispatching): the lowering skips such an alternative when
 	// the next character cannot begin it, making what its Guard says. Every other alternative is tried.

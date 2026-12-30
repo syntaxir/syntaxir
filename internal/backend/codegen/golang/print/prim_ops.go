@@ -120,6 +120,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpSetWhere:
 		return fmt.Sprintf("p.Where = %q", string(c.Imm.(prim.Chars)))
 	case prim.OpDropCreated:
+		if p.untyped() {
+			return args[0] + ".DropCreated()"
+		}
 		return fmt.Sprintf("p.DropCreated(%s.Cbase)", args[0])
 	case prim.OpUnfresh:
 		return fmt.Sprintf("if n := AsTval(%s); n != nil {\nn.TSetFresh(false)\n}", args[0])
@@ -326,16 +329,30 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("TFreshNode(%s)", args[0])
 	case prim.OpConvertResult:
 		x := c.Imm.(prim.Conversion)
+		if p.untyped() {
+			return fmt.Sprintf("p.FinishConvert(%s[%d], %s)", g.tableVar(), x.Rule, args[0])
+		}
 		if x.Owned {
 			return fmt.Sprintf("p.TConvertResultOwned(%s[%d], %s, %s)", p.g.Table, x.Rule, args[0], args[1])
 		}
 		return fmt.Sprintf("p.TConvertResult(%s[%d], %s)", p.g.Table, x.Rule, args[0])
+	case prim.OpFinishScope:
+		return fmt.Sprintf("p.FinishScope(%s[%d], %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), args[0])
+	case prim.OpFinishMade:
+		return fmt.Sprintf("p.FinishMade(%s, %s, p.Pos)", args[0], args[1])
+	case prim.OpFinishRead:
+		return fmt.Sprintf("p.FinishRead(%s, %s, p.Pos)", args[0], args[1])
+	case prim.OpBox:
+		return fmt.Sprintf("p.FinishBox(%s, %s, p.Pos)", args[0], args[1])
 	case prim.OpUseCtx:
+		if p.untyped() {
+			return fmt.Sprintf("p.RuleCtx(%s, p.Pos)", args[0])
+		}
 		return fmt.Sprintf("p.UseCtx(TActCtx{P: p, Start: %s, End: p.Pos, Cbase: len(p.Created)})", args[0])
 	case prim.OpEval:
 		x := c.Imm.(prim.Action)
 		defer p.caps(x.Names, args[1:])()
-		stmts, res := g.actionStmts(x.Action, check.NewScope(), nil)
+		stmts, res := g.actionStmts(x.Action, check.NewScope(), nil, prim.AttrsOf(p.fn).End)
 		p.pre += stmts
 		return res
 	case tval.OpEval:
@@ -539,6 +556,9 @@ func (p *primPrinter) caps(names, args []string) func() {
 	caps := map[string]string{}
 	for i, a := range args {
 		if a != "nil" {
+			if p.untyped() {
+				a = "UnboxNode(" + a + ")" // as ActCtx.Cap reads a slot
+			}
 			caps[names[i]] = a
 		}
 	}

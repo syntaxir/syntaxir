@@ -186,7 +186,9 @@ does.`})
 		NoReturn: true, Cost: body,
 		Contract: `Returns the rule's value made from the value v of its body, which matched from start to the
 position with the captures of f: the value of its action, or v shaped as the rule's value, converted to
-the rule's node type if it has one. Making the value charges what its action charges.`,
+the rule's node type if it has one. Making the value charges what its action charges. The
+runtime may run the rule's own end, where the rule has one (the Flow function of a rule end), which
+returns the same value and charges the same.`,
 		Requires: `v is the value of a successful evaluation of the body of r, whose captures f holds.`})
 	m.AddOp(&code.Op{Name: "rule.run", Component: Rules, Params: []code.Param{code.P("inv", bodyH)}, Results: result,
 		Writes: append([]string{Rules}, regs...), NoReturn: true, Cost: body,

@@ -416,7 +416,7 @@ func newLowerer(m *core.Module, sites *core.ActionSites, tb *tables, opts lowerd
 // cut flag (Attrs.Cut) and returning value (the null value where it is nil, because the function cannot
 // succeed) and true; after the block, it publishes the cut flag again and returns the null value and
 // false. A local function declares its entry variables (Start, Result, Ctx) as locals after its
-// variables (Attrs.Vars).
+// variables (Attrs.Vars), and so does a rule end, with its body value and its captures.
 func (l *lowerer) module(value code.Expr) (*code.Module, error) {
 	fn, at := l.fn, l.at
 	at.Forms.N = l.n
@@ -424,7 +424,7 @@ func (l *lowerer) module(value code.Expr) (*code.Module, error) {
 	for _, e := range []struct {
 		name string
 		t    prim.Type
-	}{{at.Start, prim.TypeInt}, {at.Result, prim.TypeValue}, {at.Ctx, prim.TypeCtx}} {
+	}{{at.Start, prim.TypeInt}, {at.Result, prim.TypeValue}, {at.Ctx, prim.TypeCtx}, {at.Body, prim.TypeValue}, {at.Captures, prim.TypeFrame}} {
 		if e.name != "" {
 			fn.Locals = append(fn.Locals, code.P(e.name, prim.CodeType(e.t)))
 		}

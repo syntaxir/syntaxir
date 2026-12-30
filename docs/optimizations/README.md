@@ -84,6 +84,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G700](mechanisms/G700-returned-operator-outcomes.md) | Returned Operator Outcomes | Operators Rules of generated Go parsers whose operands and operators always consume input | — | — | — | Partial | Partial | Partial | — | `returned-operators` |
 | [G710](mechanisms/G710-operator-line-state.md) | Operator Line State | Operators Rules of generated Go parsers with a line that sets no cut, binds no variable, recovers nothing or captures nothing | — | — | — | Partial | Partial | Partial | — | `operator-line-state` |
 | [G560](mechanisms/G560-in-place-literal-misses.md) | In-Place Literal Misses | Literals compared in place by generated Go parsers, without U+FFFD | — | — | — | Partial | Partial | Partial | — | `literal-misses` |
+| [G670](mechanisms/G670-rule-ends.md) | Rule Ends | Rules of generated Go Node parsers that make a value, except Operators Rules | — | — | — | Partial | — | — | — | `rule-ends` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
@@ -143,6 +144,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `guarded-classes` | M010 | flow pass | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `inline-literals` | M130 | flow pass | adopted (speed, memory) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `literal-misses` | G560 | flow pass | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [220](logs/220-in-place-literal-misses.md) |
+| `rule-ends` | G670 | flow pass | opt-in | Go Node | [247](logs/247-rule-ends.md) |
 | `terminals` | M140 | flow pass | adopted (speed, memory, size) | typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `ts-merged-records` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `ts-tested-inits` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |

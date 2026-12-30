@@ -19,6 +19,10 @@ type Attrs struct {
 	// context of the rule's action. Start is set before the body runs. A framed function has none.
 	Vars               []string
 	Start, Result, Ctx string
+	// Body and Captures are the other entry variables of a rule end (End), empty in every other
+	// function: the value of the rule's body and the frame that holds the rule's captures, which
+	// the function reads by slot.
+	Body, Captures string
 	// Fail is the label of the block that the body leaves on failure. Running to the end of the block
 	// is success.
 	Fail string
@@ -30,6 +34,10 @@ type Attrs struct {
 	// Frame reports a framed function, which returns its value and true on success and the null value
 	// and false on failure.
 	Frame bool
+	// End reports a rule end: the function that makes the value of its rule from the value of the
+	// body and the captures, after the body matched. It matches nothing and does not fail: it runs
+	// to the end of its block and leaves the value in Result.
+	End bool
 	// Node reports a function that builds the values of the Node runtime (newTerminalNode,
 	// newBranchNode) and none of the typed runtime.
 	Node bool

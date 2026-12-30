@@ -134,6 +134,10 @@ or a suffix copy, and nothing else.
 | `flow.bind` | caps value (variadic) | bool | `binding` | Binds the variable of the binding to the value of its expression, evaluated with the captures caps (or the current frame), and reports whether the evaluation succeeded. |
 | `flow.eval` | c ctx, caps value (variadic) | value | `action` | Returns the value of the action of the function's rule, evaluated in the context c with the captures caps (or the current frame). |
 | `flow.ctxFinish` | c ctx, x value | value |  | Returns the value x of an action finished in the context c: a struct that c made takes the range of the rule, and the values that c made are forgotten. It searches the values that c made for x; building values charges nothing, and its cost is bounded by the number of the values that c made. |
+| `flow.finishMade` | x value, start int | value |  | Returns the struct x, which the action of the rule entered at start made as its result, as the value of the rule: it takes the range from start to the position. The action does not record x among the values that it makes, so nothing searches them. |
+| `flow.finishRead` | x value, start int | value |  | Returns the result x of an action, which is no struct that the action recorded as made, as the value of the rule entered at start: a node stays as it is, nil stays nil, and a value that is not a node is boxed with the range from start to the position. |
+| `flow.finishScope` | x value | value | `ruleof` | Returns the scope value x as the value of the rule in the Node runtime: a node with the mark `own` takes the kind that names the rule in a parse with source information and loses the mark, and the value converts to the node type of the rule, if it has one, in place where x had the mark. |
+| `flow.box` | x value, start int | value |  | Returns the scalar x, the result of the action of the rule entered at start, boxed with the range from start to the position. |
 
 ## Immediate Operands
 

@@ -33,7 +33,25 @@ import (
 // table is lowered (Unit), so that every backend that lowers the table from the plan runs the same
 // functions.
 func Plan(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) bool) *plandata.Plan {
-	return route(t.M, rules, live)
+	p := route(t.M, rules, live)
+	if t.Opts.RuleEnds {
+		RuleEnds(p, t.M, rules, live)
+	}
+	return p
+}
+
+// RuleEnds adds to the plan p of the Node or recognizer table of the module m the end of each live rule
+// of rules that has one (flowlower.HasEnd), whatever the form of the rule's body is and whether the rule
+// is memoized: every rule that makes a value but an Operators Rule. A table runs them where its options
+// ask for them (lowerdata.Options.RuleEnds); a backend that runs a rule in another form, which has no
+// general end of a rule to call, plans them itself. The functions come after the others of the plan.
+func RuleEnds(p *plandata.Plan, m *core.Module, rules []*plandata.Rule, live func(rule int) bool) {
+	names := funcNames(rules)
+	for i, r := range rules {
+		if cr := m.Rules[r.ID]; (live == nil || live(r.ID)) && flowlower.HasEnd(cr) {
+			p.Add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.RuleEnd, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.End, Rule: cr, Name: names[i] + "/end"}})
+		}
+	}
 }
 
 // PlanTyped plans the typed table t, whose rules, value-free twins included, are rules by ID. live

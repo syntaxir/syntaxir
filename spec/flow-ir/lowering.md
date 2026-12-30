@@ -33,6 +33,7 @@ function of the table counts, records and builds:
 | Resume | Lower the repetitions that a Document parse resumes with the operations of their runs (`flow.resumeOn` and the rest), in Node functions lowered with Document |
 | Traced | Lower the traced copy of a rule that an observed parse runs: every read records how far the parse examined |
 | Outlined | The nodes that run as functions of their own ([Outlined Nodes](#outlined-nodes)) |
+| RuleEnds | Plan the end of each rule that makes a value as a function of its own (`RuleEnd`). The other functions are the same with and without it |
 | Guarded | The alternatives that keep their guard, and what the skip of each makes ([Guards](#guards)) |
 | TextRanges | Hold the text slots (`Slot.Text`) as the ranges of their matches in the typed functions of an ordinary parse (not Node, Document, Traced or Observe): a text capture that sets such a slot sets the range instead of building the value of the rule it captures. Without it, or in the other functions, the capture builds that value from the match. The calls, the results and the compute units are the same either way |
 | Commits | The commit sites, committed calls and anchors of the module, whose operations the functions emit ([Commit Points](#commit-points)) |
@@ -74,6 +75,7 @@ lines, cannot run from Flow IR; a generated parser reports it as a rule that it 
 | `OperatorsSkip` | Framed | The skip line of an Operators Rule, without a value and without slots of its own, in the frame it is run in |
 | `OperatorsLine` | Framed, Flat | A line of an Operators Rule, its operands in order and then its operators in the order of their levels, in the frame of the line's scope, building the line's value unless the rule has none or the line's action does not read it. An operand line of a unit that asks for the values of operand lines is a flat function instead: it keeps the line's captures in locals, evaluates the line's action and returns the value of the line |
 | `StreamBody` | Framed | The body of the start rule that a stream parse runs, in the rule's frame, whose `#stream` repetition delivers each committed element to the callback instead of gathering it when the invocation streams |
+| `RuleEnd` | Rule end | The value of a rule whose body matched, from the value of the body and the frame of the captures. The runtime runs it in place of its general finish, which makes the same value |
 | `Outlined` | Framed | A node of a function of the table, run under the caller's current frame ([Outlined Nodes](#outlined-nodes)) |
 
 ### Routes
@@ -108,6 +110,15 @@ the module before any pass sees it, and a function that it rejects is an interna
   struct that the action makes, dropping the other values made, if the action may record one (`flow.dropCreated`); the
   body's value for a splice; or the scope value of the body with the captures attached. A rule whose value is converted
   to a node type converts it last (`flow.convertResult`). The captures of a local function are variables of it.
+- A **rule end** lowers the finish of a rule whose body is a framed function, for a target whose tables ask for it. Its
+  entry variables are the start, the result, the context, the value of the body and the frame of the captures. It
+  matches nothing and does not fail. It reads each capture that the action takes by its slot (`flow.frameVal`), and it
+  makes the value that the runtime's general finish makes for the rule: a struct literal that is the action takes the
+  range of the rule (`flow.finishMade`); a scalar is boxed (`flow.box`); a list or a tuple that the action makes, and
+  the result of an action that records no value made, is final as it is or boxed (`flow.finishRead`); any other result
+  is finished with `flow.ctxFinish`; and the scope value is named and converted by `flow.finishScope`. The structs that
+  the action records besides its result are dropped (`flow.dropCreated`). Every rule that makes a value has a rule end
+  but an Operators Rule, whose runtime folds the value that its action takes.
 - A **framed** function lowers a node in a frame of the runtime: its captures are the slots of the current frame. It
   has no entry variables, and returns its value and true on success, and nil and false on failure. If its node cuts,
   its outermost scope reads the cut flag from the register `cut` on entry and publishes it to that register on both

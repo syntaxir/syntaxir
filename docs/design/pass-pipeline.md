@@ -321,8 +321,9 @@ preserves, and the analyses it needs and keeps. The table is in the order the pi
 | 8 | charge | None runs: a parse counts the logical events of [Compute Units](../../spec/runtime/parsing.md#compute-units), which fix where units are counted on every backend, and checks them where [Checks and Interruptions](../../spec/runtime/parsing.md#checks-and-interruptions) says | None |
 | 9 | slots | Locals share a slot only when their types are equal and their live ranges do not overlap | Liveness |
 | 10 | outline (program) | The same behavior | Structure and size of the Core nodes |
+| 11 | rule-ends (program) | The end of a rule makes the value, the units and the errors that the general end makes for it | The finish, the action, the scope and the node type of the Core rule |
 
-Dispatch and outline run before the Flow stage, on the tables of the program right before `plan`, so each table's
+Dispatch, outline and rule-ends run before the Flow stage, on the tables of the program right before `plan`, so each table's
 choice is made once, and the lowering of every part of a table reads it from the table's lowering options.
 
 Dispatch chooses, from the Core IR of each table and its lowering options, the alternatives that keep the guard that
@@ -339,6 +340,11 @@ table after the Core passes, the nodes that run as functions of their own: a lar
 in a table that builds values, a structure that occurs more than once where it would not already be shared. The TypeScript pipeline runs it, on by default, since its runtime
 wants small functions and its printer shares outlined functions whose text is equal; `-no-opt outline` lowers every
 node in place. The Go pipeline does not run it.
+
+Rule-ends gives each rule of a Node table that makes a value, except an Operators Rule, an end of its own: the function
+that makes the value of the rule from the value of its body and its captures. The plan lists it and the lowering writes
+it from the facts of the Core rule that the general end of the library reads at every call. The Go pipeline has it, off
+by default; `-opt rule-ends=1` turns it on.
 
 Save-elide narrows each mark to the parts that a failure path reads. A mark that no failure path reads at all is a dead
 store, and save-elide removes it through dead-store removal, so dead state has one mechanism.

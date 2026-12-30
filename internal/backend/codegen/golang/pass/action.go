@@ -364,6 +364,13 @@ func inPlace(f *code.Func, s *action.Site) (*code.Func, error) {
 		return nil, fmt.Errorf("%s: the function does not end by returning its value", f.Name)
 	}
 	stmts[len(stmts)-1] = code.Assign(InPlaceResult, last.Values[0])
+	if node := action.FinalStruct(g.Body, last.Values[0]); node != "" {
+		// The rule gives its result the range of the rule and finishes it, so the struct takes no
+		// range from its fields and is not recorded among the values made.
+		stmts[len(stmts)-1] = code.Assign(InPlaceResult, code.L(node))
+		g.Locals[0].Type = code.THandle(action.Obj)
+		uncover(g, node)
+	}
 	failed := false
 	code.EachList(g.Body, func(stmts []code.Stmt) []code.Stmt {
 		for i, st := range stmts {
@@ -384,4 +391,47 @@ func inPlace(f *code.Func, s *action.Site) (*code.Func, error) {
 		return nil, fmt.Errorf("%s: a return without a value and a failure", f.Name)
 	}
 	return g, nil
+}
+
+// uncover removes from f what gives the struct node its range and records it: the covers of its fields
+// with the flag that they carry, and made.
+func uncover(f *code.Func, node string) {
+	of := func(e code.Expr, callee string, arg int) (string, bool) {
+		c, ok := e.(*code.Call)
+		if !ok || c.Callee != callee || len(c.Args) != 3 {
+			return "", false
+		}
+		n, ok := c.Args[arg].(*code.Local)
+		if !ok || n.Name != node {
+			return "", false
+		}
+		first, ok := c.Args[2].(*code.Local)
+		if !ok {
+			return "", false
+		}
+		return first.Name, true
+	}
+	flag := ""
+	code.EachList(f.Body, func(stmts []code.Stmt) []code.Stmt {
+		return slices.DeleteFunc(stmts, func(st code.Stmt) bool {
+			switch st := st.(type) {
+			case *code.Set:
+				_, ok := of(st.Values[0], "cover", 0)
+				return ok
+			case *code.Do:
+				first, ok := of(st.Call, action.Made, 1)
+				if ok {
+					flag = first
+				}
+				return ok
+			}
+			return false
+		})
+	})
+	code.EachList(f.Body, func(stmts []code.Stmt) []code.Stmt {
+		return slices.DeleteFunc(stmts, func(st code.Stmt) bool {
+			l, ok := st.(*code.Let)
+			return ok && len(l.Names) == 1 && l.Names[0] == flag
+		})
+	})
 }

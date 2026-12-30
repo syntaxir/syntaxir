@@ -137,8 +137,11 @@ method (*ActCtx) ActionSetField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, 
 method (*ActCtx) ActionSetSpan(int, int)
 method (*ActCtx) ActionStruct(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) Cap(int) any
+method (*ActCtx) DropCreated()
+method (*ActCtx) Finish(any) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) NewList([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) NewListLogical([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) RuleFailed(*Rule, any)
 method (*ActCtx) Var(int) any
 method (*BudgetControl) Check()
 method (*Chunk) MemoryBytes() uint64
@@ -198,6 +201,11 @@ method (*Parser) ExaminedBegin() int
 method (*Parser) ExaminedEnd(int) int
 method (*Parser) Expect(int, ExpID)
 method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishBox(any, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishConvert(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishMade(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishRead(any, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishScope(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FirstCall(*Rule) bool
 method (*Parser) FrameTop() FrameMark
 method (*Parser) FreshFrame() *CaptureFrame
@@ -284,6 +292,7 @@ method (*Parser) ResumeNext(*RunState) (*syntaxir.dev/sxir/pkg/runtime/value/imp
 method (*Parser) ResumeOn() bool
 method (*Parser) ResumeStart(int, int, int, bool, bool) *RunState
 method (*Parser) RewindFrames(FrameMark)
+method (*Parser) RuleCtx(int, int) *ActCtx
 method (*Parser) RunBegin(int, bool, bool)
 method (*Parser) RunHot(int) bool
 method (*Parser) RunWalked(int, int)
@@ -617,7 +626,7 @@ type OperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *
 type OperatorsRuleTable struct{}
 type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; UntrackedInPlace bool; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; CutFailed bool; AfterEmpty bool; NudBound int; Carry OperatorsRuleCarry; Settled OperatorsRuleAttempt; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Saved []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Stream *streamInput}
 type ReaderSource struct{}
-type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
+type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); End func(*Parser, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
 type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}
 type RunState = RunStateOf[*syntaxir.dev/sxir/pkg/runtime/value/impl.Node]

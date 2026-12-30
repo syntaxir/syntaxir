@@ -32,6 +32,9 @@ const (
 	// (flow.CallOutline), which the lowering of the table adds after the planned functions; Line
 	// numbers the outlined nodes of a rule in the order the lowering reaches them.
 	Outlined
+	// RuleEnd is the end of a rule (lowerdata.End): the function that makes the rule's value from the
+	// value of its body and its captures.
+	RuleEnd
 )
 
 // Key names a planned function by its use, its rule's ID and, for an Operators Rule line, the line's

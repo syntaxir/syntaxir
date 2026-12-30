@@ -48,11 +48,14 @@ type Site struct {
 	Rule int
 	// Result, if not empty, names the local of the function that its body assigns the value to last,
 	// in place of a rule's action or of the action of a line of an Operators Rule: the function has
-	// no results and a failure ends the parse by action.raise. Otherwise the function returns the
-	// value and the failure. A table evaluates the action of an operand line in place where it lowers
-	// the line as a flat function, and the typed function of a line (Typed), which a typed Operators
-	// Rule calls for the line or for the application of its operator, is made of the function in
-	// place.
+	// no results and a failure ends the parse by action.raise. The local holds a value, or, if the
+	// action expression is a struct literal that the function makes of its fields, the struct itself
+	// (FinalStruct): the rule gives that struct its range and keeps it, so the function neither covers
+	// it with the ranges of its fields nor records it among the values made. Otherwise the function
+	// returns the value and the failure. A table evaluates the action of an operand line in place
+	// where it lowers the line as a flat function, and the typed function of a line (Typed), which a
+	// typed Operators Rule calls for the line or for the application of its operator, is made of the
+	// function in place.
 	Result string
 	// Membership, if not nil, says that the action expression compares the text of one capture or
 	// local with string literals, text($x) == "a" || ..., as the lowering wrote it.
@@ -173,6 +176,13 @@ func verifySites(m *code.Module) error {
 					result = code.TRange(s.Static)
 				}
 			}
+			made, err := madeResult(f, s)
+			if err != nil {
+				return fmt.Errorf("function %s: %w", f.Name, err)
+			}
+			if made {
+				result = code.THandle(Obj)
+			}
 			if len(f.Results) != 0 || !slices.Contains(f.Locals, code.P(s.Result, result)) {
 				return fmt.Errorf("function %s: a function in place has no results and declares its local %s", f.Name, s.Result)
 			}
@@ -190,4 +200,104 @@ func verifySites(m *code.Module) error {
 		seen[k] = f.Name
 	}
 	return nil
+}
+
+// madeResult reports whether the function f in place of a rule's action, with the attributes s, assigns
+// the struct of a final literal to its result as an object. It returns an error if f treats that struct
+// in part as the result of the rule and in part as a value made: the object of a struct that is not
+// final, or that f covers or records, or the value of a final struct that f does not record.
+func madeResult(f *code.Func, s *Site) (bool, error) {
+	if s.Typed || f.Body == nil || len(f.Body.Stmts) == 0 {
+		return false, nil
+	}
+	set, ok := f.Body.Stmts[len(f.Body.Stmts)-1].(*code.Set)
+	if !ok || len(set.Dst) != 1 || set.Dst[0].Name != s.Result || len(set.Values) != 1 {
+		return false, nil // Verify and the type of the local decide
+	}
+	v := set.Values[0]
+	x, object := v.(*code.Local)
+	if object {
+		object = false
+		code.Walk(f.Body, func(st code.Stmt) {
+			if l, ok := st.(*code.Let); ok && len(l.Names) == 1 && l.Names[0] == x.Name {
+				c, ok := l.Value.(*code.Call)
+				object = object || ok && c.Callee == OpActionStruct
+			}
+		}, nil)
+	}
+	node := ""
+	if object {
+		if node = FinalStruct(f.Body, code.C(OpActionFromObj, x)); node == "" {
+			return false, fmt.Errorf("the result %s is the object of the struct %s, which is not the value of the action", s.Result, x.Name)
+		}
+	} else if node = FinalStruct(f.Body, v); node == "" {
+		return false, nil
+	}
+	covered, recorded := false, false
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		c, ok := e.(*code.Call)
+		if !ok {
+			return
+		}
+		arg := -1
+		switch c.Callee {
+		case "cover":
+			arg = 0
+		case Made:
+			arg = 1
+		}
+		if arg < 0 || arg >= len(c.Args) {
+			return
+		}
+		if n, ok := c.Args[arg].(*code.Local); ok && n.Name == node {
+			covered = covered || arg == 0
+			recorded = recorded || arg == 1
+		}
+	})
+	if object && (covered || recorded) {
+		return false, fmt.Errorf("the struct %s is the result of the rule, and the function covers or records it as a value made", node)
+	}
+	if !object && !recorded {
+		return false, fmt.Errorf("the result %s is a value of the struct %s, which the function does not record", s.Result, node)
+	}
+	return object, nil
+}
+
+// FinalStruct returns the local of the struct that the value v of an action whose function has the body b
+// is, if the action expression is a struct literal that a target makes of its fields (action.struct of a
+// literal that is the value of its action, New.Final), and "" otherwise.
+func FinalStruct(b *code.Block, v code.Expr) string {
+	c, ok := v.(*code.Call)
+	if !ok || c.Callee != OpActionFromObj || len(c.Args) != 1 {
+		return ""
+	}
+	n, ok := c.Args[0].(*code.Local)
+	if !ok {
+		return ""
+	}
+	final := false
+	code.Walk(b, func(st code.Stmt) {
+		if l, ok := st.(*code.Let); ok && len(l.Names) == 1 && l.Names[0] == n.Name {
+			if c, ok := l.Value.(*code.Call); ok && c.Callee == OpActionStruct {
+				t, ok := c.Imm.(New)
+				final = ok && t.Final
+			}
+		}
+	}, nil)
+	if !final {
+		return ""
+	}
+	return n.Name
+}
+
+// MakesResult reports whether f, a function in place of a rule's action (Site.Result), assigns the struct
+// that it made as the action's value (FinalStruct) as an object rather than as a value.
+func MakesResult(f *code.Func) bool {
+	s := SiteOf(f)
+	for _, l := range f.Locals {
+		if s.Result != "" && l.Name == s.Result {
+			return l.Type == code.THandle(Obj)
+		}
+	}
+	return false
 }

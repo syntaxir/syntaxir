@@ -21,6 +21,7 @@ const (
 	featureSkipRuns
 	featureScanSites
 	featureMissing
+	featureRuleEnds
 
 	// allFeatures is every feature.
 	allFeatures = 1<<iota - 1

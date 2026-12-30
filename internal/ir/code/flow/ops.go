@@ -221,6 +221,10 @@ const (
 	OpBind              = "flow.bind"
 	OpEval              = "flow.eval"
 	OpCtxFinish         = "flow.ctxFinish"
+	OpFinishMade        = "flow.finishMade"
+	OpFinishRead        = "flow.finishRead"
+	OpFinishScope       = "flow.finishScope"
+	OpBox               = "flow.box"
 )
 
 // NewModule returns an empty module of the Flow and Action dialects with the declarations of the
@@ -705,6 +709,15 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 		"the action site of the rule and its captures (Action)", immOf[prim.Action]())
 	op(&code.Op{Name: OpCtxFinish, NoReturn: true, Params: []code.Param{P("c", ctx), P("x", value)}, Results: []code.Type{value}, Writes: []string{State}, Cost: per(QMade),
 		Contract: "Returns the value x of an action finished in the context c: a struct that c made takes the range of the rule, and the values that c made are forgotten. It searches the values that c made for x; building values charges nothing, and its cost is bounded by the number of the values that c made."})
+	op(&code.Op{Name: OpFinishMade, NoReturn: true, Params: []code.Param{P("x", value), P("start", i)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
+		Contract: "Returns the struct x, which the action of the rule entered at start made as its result, as the value of the rule: it takes the range from start to the position. The action does not record x among the values that it makes, so nothing searches them."})
+	op(&code.Op{Name: OpFinishRead, NoReturn: true, Params: []code.Param{P("x", value), P("start", i)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
+		Contract: "Returns the result x of an action, which is no struct that the action recorded as made, as the value of the rule entered at start: a node stays as it is, nil stays nil, and a value that is not a node is boxed with the range from start to the position."})
+	op(&code.Op{Name: OpBox, NoReturn: true, Params: []code.Param{P("x", value), P("start", i)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
+		Contract: "Returns the scalar x, the result of the action of the rule entered at start, boxed with the range from start to the position."})
+	withImm(op(&code.Op{Name: OpFinishScope, NoReturn: true, Params: []code.Param{P("x", value)}, Results: []code.Type{value}, Writes: []string{State},
+		Contract: "Returns the scope value x as the value of the rule in the Node runtime: a node with the immediate Own takes the kind that names the rule in a parse with source information and loses the mark, and the value converts to the node type of the rule, if it has one, in place where x had the mark."}),
+		"the rule (RuleOf)", immOf[prim.RuleOf]())
 	// The operations that read characters of the input at or after the position carry ReadsInput, the fact
 	// that UncoveredReads checks against the demands of a suspended stream.
 	for _, o := range ops {
@@ -736,6 +749,10 @@ type Attrs struct {
 	// context of the rule's action. Start is set before the body runs. A framed function has none.
 	Vars               []string
 	Start, Result, Ctx string
+	// Body and Captures are the other entry variables of a rule end (End), empty in every other
+	// function: the value of the rule's body and the frame that holds the rule's captures, which
+	// the function reads by slot.
+	Body, Captures string
 	// Fail is the label of the block that the body leaves on failure. Running to the end of the block
 	// is success.
 	Fail string
@@ -747,6 +764,10 @@ type Attrs struct {
 	// Frame reports a framed function, which returns its value and true on success and the null value
 	// and false on failure.
 	Frame bool
+	// End reports a rule end: the function that makes the value of its rule from the value of the
+	// body and the captures, after the body matched. It matches nothing and does not fail: it runs
+	// to the end of its block and leaves the value in Result.
+	End bool
 	// Node reports a function that builds the values of the Node runtime (newTerminalNode,
 	// newBranchNode). A function builds the values of one runtime: a Node function has no typed value
 	// operation, and a typed function has no Node one (VerifyModule).

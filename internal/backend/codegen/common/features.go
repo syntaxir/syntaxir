@@ -48,13 +48,16 @@ const (
 	// FeatureMissing is the missing-token mode: a reached rule of a table of the insertion program
 	// contains #missing.
 	FeatureMissing
+	// FeatureRuleEnds is the ends of rules of their own (the optimization rule-ends): a table of the
+	// plan has them.
+	FeatureRuleEnds
 
 	// AllFeatures is every feature: the set of a parser that the analysis does not narrow.
 	AllFeatures = 1<<iota - 1
 )
 
 // featureNames are the names of the features, by bit, as FeatureSet.String writes them.
-var featureNames = []string{"document", "stream", "observe", "budget", "memo", "leftRecursion", "recovery", "operators", "vars", "skipRuns", "scanSites", "missing"}
+var featureNames = []string{"document", "stream", "observe", "budget", "memo", "leftRecursion", "recovery", "operators", "vars", "skipRuns", "scanSites", "missing", "ruleEnds"}
 
 // FeatureNames returns the names of the features, by bit.
 func FeatureNames() []string { return append([]string(nil), featureNames...) }
@@ -112,6 +115,11 @@ func Analyze(tables []RuleTable, opts GenOptions, plan *plandata.Program) (Featu
 	}
 	if !opts.NoLimitControls {
 		f |= FeatureBudget
+	}
+	for _, u := range plan.Units {
+		if u.IR != nil && u.IR.Opts.RuleEnds {
+			f |= FeatureRuleEnds
+		}
 	}
 	for _, t := range tables {
 		reached, err := reachedRules(t.Prog, t.Name, plan)
