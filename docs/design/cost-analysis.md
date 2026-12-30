@@ -86,8 +86,8 @@ grammar. The proof gives the form of the bound; the constants themselves are che
   searching the results that earlier parses left and moving values. The proof bounds that work only for the engine and
   for parses whose actions do not read the elements of a list, or the children of a node, that an edit moved, and only
   in terms of what the Document retains and, where the start rule reaches a threshold rule other than the scan-only
-  rules, of the steps that the parse makes. Such a read, an index into the list for example, places every element again
-  each time, and no bound covers it. That a parse after edits costs at most a constant factor more than a fresh parse
+  rules or a covered rule that reads a variable, of the steps that the parse makes. Such a read, an index into the list
+  for example, places every element again each time, and no bound covers it. That a parse after edits costs at most a constant factor more than a fresh parse
   is a [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result:
   [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it from assumptions that are still open, and
   shows by a counterexample that one of them fails where another does not hold.

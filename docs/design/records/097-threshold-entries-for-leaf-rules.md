@@ -520,7 +520,10 @@ The owner decided the cases that the proof of linear cost raised afterwards:
    outside the top call of a stream the repetition is an ordinary one.
 6. **Documents.** A Document looks a threshold rule up as every other transient rule: by the assignments of the string
    variables that the rule reads. No bound is promised for a threshold rule in a Document that is not scan-only, as
-   before this record. The policy gives ordinary parses and streams their bound without it.
+   before this record. The policy gives ordinary parses and streams their bound without it. (Amended 2026-12-30: the
+   same holds of a rule covered by records that reads a variable, which the [amendment](#amendment-rules-covered-by-records)
+   takes out of the threshold rules. A covered rule that reads no variable has the bound in a Document too, also one
+   with a predicate on the length of a capture, which was a threshold rule without one.)
 
    The rule for Documents is open and follows as a change of its own. It has to settle first what a comparison of
    two strings of a key counts. A lookup already finds the entry of its key however many other entries the position
@@ -660,9 +663,11 @@ predicates keep them from being covered. Every other scan-only rule of these gra
 upper bound is covered. The third change adds none, since no rule that calls no rule has a `#stream`.
 
 **(R4′).** The property holds of the threshold rules by their entries, as above, and of the covered rules by the
-records of their sites. All but at most `N` of the evaluations of a covered rule from one start cost at most a
-constant `D`, and each of the `N` costs at most a constant times the first evaluation there without records. `N` and
-`D` depend only on the rule. The proof reads the starts of both kinds of rule alike.
+records of their sites. All but at most `N` of the evaluations of a covered rule from one start with one combination
+of values cost at most `D * (L + 1)`, and each of the `N` costs at most a constant times the first evaluation there
+without records, the keys of its walks left out. `N` and `D` depend only on the rule, and `L` is that of
+[Classification](../../../spec/runtime/parsing.md#classification), 0 where no variable holds a string. The proof reads
+the starts of both kinds of rule alike.
 
 **Compute units.** A covered rule counts the units that it counts without the policy, on every backend alike, since
 the records and their units are part of the language. Compared with entries for the same rule the units can be

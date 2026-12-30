@@ -11,8 +11,10 @@ its length, and those lengths add up to the input plus a constant per walk
 (Lemma 3). The walks again from one start of a run site free of the
 environment with no minimum, whose element costs a constant, take its record
 after a constant number of them (Lemma 7). A rule whose repetitions are all
-sites, one inside another or not, costs a constant from a start after a constant
-number of evaluations there (Lemma 9). It extends the [Skip Runs](skip-runs.md) proof, whose definitions
+sites, one inside another or not, costs at most a constant times $L + 1$ from a
+start with one combination of values of the variables that it reads, after a
+constant number of evaluations there with these values (Lemma 9); $L$ is $0$
+where no variable holds a string. It extends the [Skip Runs](skip-runs.md) proof, whose definitions
 of outcomes, ranges, slots and walks it uses. It differs from that proof where a
 run site differs from a skip-run site: the element calls rules, captures,
 builds values, recovers errors, reads and binds variables, and the walks of a
@@ -648,10 +650,11 @@ resume a repetition. Walks from different starts each pay their own length, whic
 
 Let a parse insert no missing tokens and resume no repetition of a document, and let $\rho$ be a rule that
 is [covered by records](../runtime/parsing.md#rules-covered-by-records) and $p$ a position. Let $\nu$ be a
-combination of values of the variables that $\rho$ reads, and $L$ the greatest length of a string value of a
-variable in the parse, as in [Classification](../runtime/parsing.md#classification), $0$ when no variable
-holds one. All the evaluations of calls of $\rho$ at $p$ with the values $\nu$ but at most $N$ take at most
-$D$ steps and cost at most $D (L + 1)$ each. Each evaluation there takes at most $A$ times one more than the
+combination of values of the variables that $\rho$ reads, and $L$ the number of
+[Classification](../runtime/parsing.md#classification): the largest size of a value of a variable that a
+copying operation copies or that a memo lookup or the lookup of a run-site record compares, $0$ when no
+variable holds a string. All the evaluations of calls of $\rho$ at $p$ with the values $\nu$ but at most $N$
+take at most $D$ steps and cost at most $D (L + 1)$ each. Each evaluation there takes at most $A$ times one more than the
 steps that the first evaluation at $p$ with $\nu$ would take without records, and costs at most $A$ times
 one more than what that one would cost, the hashes and comparisons of the values of the keys of its walks
 left out, which cost at most $A (L + 1)$ for each step that it takes. $N$, $D$ and $A$ depend only on $\rho$
@@ -686,8 +689,11 @@ literals, values of variables and lengths of captures. A capture of $\rho$ is a 
 `nil`, and not a string: $\rho$ has no action and calls no rule, so nothing in it gives a string value. The
 length of such a capture costs a constant and counts no unit ([Compute
 Units](../runtime/parsing.md#compute-units)), however far it spans. So an evaluation of $\pi$ takes a
-constant number of steps and costs at most a constant times $L + 1$: each operation compares, measures or
-joins values of size at most a constant times $L + 1$. This holds at each evaluation of $\pi$, in every
+constant number of steps and costs at most a constant times $L + 1$. An operation on the value of a variable
+is a copying operation, whose operands have a size of at most a constant times $L + 1$ by the definition of
+$L$, or a comparison with a literal, which costs a constant ([Cost](../runtime/parsing.md#cost)), or one
+that costs a constant whatever the value. So a long value that no operation copies and no lookup compares
+adds nothing, in $L$ or in the cost. This holds at each evaluation of $\pi$, in every
 iteration again: a scope evaluates each of its predicates at most a constant number of times, and what that
 adds up to is counted below with the evaluations of the scope. The records do not lower the cost of $\pi$,
 and need not. Any other read of a capture would break this: the text of a capture costs its length in a
