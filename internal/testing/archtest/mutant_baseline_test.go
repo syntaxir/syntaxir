@@ -30,9 +30,13 @@ func overlayScope(name string) bool {
 // baselineFacts are what TestMutantsRunAfterABaseline reads in a file.
 type baselineFacts struct {
 	overlays []string        // the functions with a string that holds the flag -overlay, "" outside of one
-	checked  []string        // the values of the fields CheckedBy, "" for one that is no string literal
-	checks   map[string]bool // the functions that call a method Check
+	checked  []checkedBy     // the fields CheckedBy
+	checks   map[string]bool // "F X" for each function F that calls X.Check or X().Check
 }
+
+// checkedBy is a field CheckedBy: the package-level function or variable whose declaration holds it, and its value, ""
+// for one that is no string literal.
+type checkedBy struct{ holder, test string }
 
 func readBaselineFacts(name string, src []byte) (baselineFacts, error) {
 	facts := baselineFacts{checks: map[string]bool{}}
@@ -48,23 +52,33 @@ func readBaselineFacts(name string, src []byte) (baselineFacts, error) {
 		return ""
 	}
 	for _, d := range f.Decls {
-		in := ""
+		in, holder := "", ""
 		if fn, ok := d.(*ast.FuncDecl); ok {
-			in = fn.Name.Name
+			in, holder = fn.Name.Name, fn.Name.Name
 		}
 		ast.Inspect(d, func(n ast.Node) bool {
 			switch n := n.(type) {
+			case *ast.ValueSpec:
+				if in == "" {
+					holder = n.Names[0].Name
+				}
 			case *ast.BasicLit:
 				if strings.Contains(text(n), "-overlay") && !slices.Contains(facts.overlays, in) {
 					facts.overlays = append(facts.overlays, in)
 				}
 			case *ast.KeyValueExpr:
 				if k, ok := n.Key.(*ast.Ident); ok && k.Name == "CheckedBy" {
-					facts.checked = append(facts.checked, text(n.Value))
+					facts.checked = append(facts.checked, checkedBy{holder, text(n.Value)})
 				}
 			case *ast.CallExpr:
 				if s, ok := n.Fun.(*ast.SelectorExpr); ok && s.Sel.Name == "Check" {
-					facts.checks[in] = true
+					x := s.X
+					if call, ok := x.(*ast.CallExpr); ok {
+						x = call.Fun
+					}
+					if id, ok := x.(*ast.Ident); ok {
+						facts.checks[in+" "+id.Name] = true
+					}
 				}
 			}
 			return true
@@ -76,11 +90,11 @@ func readBaselineFacts(name string, src []byte) (baselineFacts, error) {
 // TestMutantsRunAfterABaseline checks that the runs of go test on mutated sources go through mutanttest.Batch or
 // mutanttest.Tests, which run the same tests without the mutant first: no other test code gives the go command the
 // flag -overlay, but for overlayRunners. A mutanttest.Tests whose check is in another test (CheckedBy) names a test of
-// its package that calls Check.
+// its package that calls Check on the function or variable that holds the Tests.
 //
-// It does not see the negative controls that start no go test on changed sources: those that change a table in the
-// process, or generate parsers against a changed copy of a library. The test that such a control belongs to runs the
-// same comparison on the code as it is.
+// It does not cover the controls that change sources another way, such as a changed copy of a library or changed
+// generated code, or that change a table in the process: the test that such a control belongs to runs the same
+// comparison on the unchanged code. Nor does it see a flag that is put together from parts.
 func TestMutantsRunAfterABaseline(t *testing.T) {
 	checks, named := map[string]bool{}, map[string]string{}
 	found := map[string]bool{}
@@ -116,11 +130,11 @@ func TestMutantsRunAfterABaseline(t *testing.T) {
 				t.Errorf("%s: %s gives the go command an overlay: run mutants through mutanttest.Batch or mutanttest.Tests", rel, fn)
 			}
 		}
-		for fn := range facts.checks {
-			checks[path.Dir(rel)+" "+fn] = true
+		for c := range facts.checks {
+			checks[path.Dir(rel)+" "+c] = true
 		}
-		for _, test := range facts.checked {
-			named[path.Dir(rel)+" "+test] = rel
+		for _, c := range facts.checked {
+			named[path.Dir(rel)+" "+c.test+" "+c.holder] = rel
 		}
 		return nil
 	})
@@ -136,8 +150,8 @@ func TestMutantsRunAfterABaseline(t *testing.T) {
 		t.Error("found no mutanttest.Tests with CheckedBy")
 	}
 	for key, file := range named {
-		if _, test, _ := strings.Cut(key, " "); !strings.HasPrefix(test, "Test") || !checks[key] {
-			t.Errorf("%s: CheckedBy names %q, which is no test of the package that calls Check", file, test)
+		if f := strings.Split(key, " "); !strings.HasPrefix(f[1], "Test") || !checks[key] {
+			t.Errorf("%s: CheckedBy in %s names %q, which is no test of the package that calls Check on %s", file, f[2], f[1], f[2])
 		}
 	}
 }
@@ -150,6 +164,10 @@ var flag = "-overlay"
 
 var tests = Tests{CheckedBy: "TestOther"}
 
+func made() *Tests { return &Tests{CheckedBy: "TestMade"} }
+
+func TestMade(t *testing.T) { made().Check(t); a.b.Check(t) }
+
 // TestComment names -overlay only here.
 func TestComment(t *testing.T) { tests.Check(t) }
 
@@ -160,7 +178,8 @@ func TestName(t *testing.T) { _ = Tests{CheckedBy: name} }
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := fmt.Sprintf("%q %q %v", facts.overlays, facts.checked, facts.checks), `["" "TestRun"] ["TestOther" ""] map[TestComment:true]`; got != want {
+	if got, want := fmt.Sprintf("%q %q %v", facts.overlays, facts.checked, facts.checks),
+		`["" "TestRun"] [{"tests" "TestOther"} {"made" "TestMade"} {"TestName" ""}] map[TestComment tests:true TestMade made:true]`; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
