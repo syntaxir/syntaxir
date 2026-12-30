@@ -21007,8 +21007,19 @@ $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + 
 
 units of Compute, for a constant $c$ and the $X$ of Lemma 12, whether or not it
 recovers errors. The growth of the slots and the probes charge no unit, so this
-holds for the table of the engine as built. Here a parse is the run of the
-grammar over the text, up to its outcome. Of these units, the calls and their
+bound of the units holds for the table of the engine as built. The work of the
+parse, which counts these steps too, is at most the same with two terms added:
+
+$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G + X + X_{\text{slots}} + X_{\text{build}} \big),$$
+
+where $X_{\text{slots}}$ is the number of slots that the growths of the table copy and make
+([Slots](document-reparse.md#slots)) and $X_{\text{build}}$ the number of
+entries that the probes pass while the parse builds indexes ([Joined
+Copies](document-reparse.md#joined-copies)). Neither is at most a constant times
+the other terms. Under the premises before Lemma 12, that the slots at least
+double at each growth and that such a probe passes a constant number of entries,
+the other terms cover both. Here a parse is the run of the
+grammar over the text, up to its outcome. Of the units, the calls and their
 lookups, with the edits that the lookups apply, take at most $c \cdot K (L + T +
 1) \hat{n}$ when no chain exceeds 32 entries. That part is linear in $n$
 whatever the log; the other terms depend on what the Document retains, so the
@@ -21023,7 +21034,7 @@ whole of the constant factor that the proof gives. The other Document units are 
 $K \hat{n}$: the removals of lagging entries, the builds of the indexes and the scans of the records
 cost up to the size $W$ that the Document retains, and the walks, the growth of the slots and $G$ depend on what earlier texts left
 in the memo (step 6 of [Open Steps](#open-steps)). The units of a Document parse are therefore bounded by
-the displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
+the first displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
 the part of the lookups and their edits only. The tests of the repository measure the
 whole for a grammar of 20,000 lines with 0 to 65,536 pending edits spread over the text: at most 4.3
 times the units of a parse from scratch on each backend, and 2.2 at 6,000 edits and above, where most

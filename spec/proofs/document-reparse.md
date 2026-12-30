@@ -148,18 +148,20 @@ Part (b) needs the conditions to count the visits of a fold, though it can build
 size. In
 
 ```text
+type T = { L []node[string] }
 @start
 rule main = e $$
 rule e T = p / l
 rule p T = "(" x:e {foldl(0, $x.L, (s, c) => s + 1) != 3} ")" => T{L: $x.L}
-rule l T = y:"c"* => T{L: $y}
+rule l T = y:"c"* => T{L: $y.Value}
 ```
 
 the fold builds one integer at each of its steps. On $k$ parentheses around $k$ characters `c`, each
 of the $k$ evaluations of `p` visits the $k$ elements of the same list for $k \ne 3$, so $V_0 \ge k^2$
 with $\hat{n} = 3k + 1$, one combination of variables and no string. The list is a part of the value of
-a call on the recursion, so condition 4 refuses the grammar for the fold, and, by reading the
-conditions and not by a run of the classifier, for nothing else.
+a call on the recursion, so condition 4 refuses the grammar for the fold, and by a run of the
+classifier for nothing else: it gives the degree 2 with the fold as its only witness, and without
+the predicate it accepts the grammar as linear.
 
 ## Lemma 3 (Characters Taken From Records)
 
@@ -290,8 +292,7 @@ The examples show that $X_{\text{chain}}$, $X_{\text{search}}$ and $X_{\text{slo
 most a constant times $U + R + U_0$ for one parse, and that apart from the removals and the indexes
 a sum over the parses doesn't help either. They are argued from the rules of the engine as built.
 Those of the chains and the slots are also counted on its three backends, which agree, with counters
-added to the code, but for *Unchanged Text* and *Joined Copies*; these two and the searches are not
-counted.
+added to the code of commit e02136006e. The searches are not counted.
 
 ### Chains
 
@@ -330,13 +331,14 @@ does work for $q$ entries.
 
 #### Unchanged Text
 
-Add 33 alternatives to `main`, each a rule that starts with `"."` and fails after it. From $x^q$`.a`,
+Add 40 alternatives to `main`, each a rule that starts with `"."` and fails after it. From $x^q$`.a`,
 delete all the `x`, which moves the $q$ entries of `f` to the position 0, and parse. This stores an
 entry of `main` in front of them. Append a `c` and parse again: `y* f` now stops before the end, so
-`main` tries the 33 rules at 0 for the first time, and links their entries in front. Its own store
+`main` tries the 40 rules at 0 for the first time, and links their entries in front. Its own store
 then replaces its old entry in place, behind them. Now parse again and again without an edit. Each
 parse makes one lookup, of `main` at 0, which passes 32 entries and builds the index. So it hashes more
-than $q$ keys for a constant number of units, and $M_j$ is 0.
+than $q$ keys for a constant number of units, and $M_j$ is 0. For $q = 1000$, $2000$ and $4000$ the
+parse hashes 1,042, 2,042 and 4,042 keys and counts 2 units.
 
 #### Joined Copies
 
@@ -348,13 +350,20 @@ rule r = {v >= 0} ""
 rule s = {v >= 0} "."
 ```
 
-Parse $x^k$`.` and delete the last `x`, over and over, with a parse after each edit. The entry of
+Parse $x^{k+8}$`.` and delete the last `x` $k$ times, with a parse after each edit. The entry of
 `r` at each position examined nothing, so each edit keeps the one at the deleted `x` and moves those
 at the `.`, and the two positions become one. After $k$ edits the chain holds $k + 1$ entries of `r`
 under one key, and, since each edit links the entries again in the reverse order, that of `s`
 between them. The lookup of `s` passes 32 entries for $k > 64$ or so and builds the index, whose
-probes pass about $k^2/2$ entries, against a constant number of units in this parse. The walks of
-the edits pass $k$ entries.
+probes pass about $k^2/2$ entries, against a constant number of units in this parse. For $k = 200$,
+$400$ and $800$ the last parse hashes 202, 402 and 802 keys, its probes pass 20,303, 80,603 and
+321,203 entries, and it counts 20 units. The walks of the edits pass $k$ entries.
+
+The example needs a variable that `r` reads. Because of it the engine records no run for the
+repetition, so each parse calls `r` at every position and finds the entries there again, and none of
+them begins to lag. If `r` read no variable, a parse would resume the run without these lookups. The
+entries at the positions on the left would then lag, and an edit that reaches entries that lag drops
+them, so the copies would stop at about 129.
 
 #### Walks of Stores
 
@@ -405,7 +414,9 @@ can be bounded for each parse alone.
 - **(C1) Indexes that stay.** An entry keeps the hash of its key from its store. The index of a chain
   moves with the slot of its position and is kept when an edit brings the entries there up to date.
   The store that makes a chain longer than 32 entries builds the index from these hashes, and each
-  later store adds its entry. An edit that joins two positions keeps one entry of each key.
+  later store adds its entry. An edit that joins two positions keeps one entry of each key: one
+  computed outside a lookahead if there is one, since an entry computed inside a lookahead does not
+  answer a call outside.
 - **(C2) Replacement in place.** A store that finds an entry under its key puts the new result in the
   place of the old one without walking the chain, as a chain linked in both directions allows.
 - **(C3) Removal in small steps.** The entries of a chain are also ordered by their last event. A
