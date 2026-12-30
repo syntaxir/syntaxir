@@ -189,8 +189,13 @@ These rules are about nodes, not registers: a node that `MOVE` copied is one nod
 reads it from. Where paths join, two registers can hold one node on one path and two on another. Storing the node of
 one then counts as storing that of the other, but `UNFRESH` counts as clearing the mark only for the registers that hold
 the same node on every path. A value that a call returns, and one read back from a frame or a record, is a node that the
-body did not make. A runtime may bound the work of the check: it may refuse a body in which what the registers can hold at
-an instruction changes with 8 or more passes of a loop, which no compiled module has.
+body did not make.
+
+A runtime may bound the work of the check: it may refuse a body in which what the registers can hold at an instruction
+changes 8 or more times over back edges, the jumps that close a loop. A compiled body has no such change. Its loops
+are repetitions. An element that captures has a scope of its own, so it sets no capture register of the scope around
+it, and an element leaves its iteration through the list of the repetition, not in a register. The nodes that are in
+registers at the head of a loop are therefore the same on each pass.
 
 The mark of a shape has no effect where the shape makes no tuple, and neither has the mark of a node that no instruction
 after it reads.

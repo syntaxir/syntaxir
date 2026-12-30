@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/pkg/bytecode"
@@ -236,14 +237,100 @@ func TestModuleMarkFlows(t *testing.T) {
 	}
 }
 
-// TestModuleMarkWork checks that the work of the check of the marks grows with the size of a module: it
-// visits each instruction once, and again only in a loop and a bounded number of times, with only the
-// registers that hold a node of interest there. No body of a compiled grammar reaches the bound, where
-// the check gives up. It counts visits and registers, not time.
+// checkMarkWork checks that the work of the check of the marks of the module m grows with the size of
+// its bodies: each instruction is visited once, with only the registers that hold a node of interest
+// there. No path that jumps back changes a state, so no body of a compiled module comes near the bound
+// where the check gives up. It returns the number of instructions of the largest body.
+func checkMarkWork(t *testing.T, name string, m *bytecode.Module, nodes int) int {
+	t.Helper()
+	largest := 0
+	bytecode.CheckModuleMarks(m, func(body string, f *bytecode.Flow, w bytecode.MarkWork, err error) {
+		if err != nil {
+			t.Errorf("%s: %s: %v", name, body, err)
+		}
+		if w.Changes != 0 || w.Widened != 0 {
+			t.Errorf("%s: %s: %+v, want no change by a path that jumps back", name, body, w)
+		}
+		if w.Visits > len(f.Code) || w.Nodes > nodes*len(f.Code) {
+			t.Errorf("%s: %s: %+v for %d instructions, want at most one visit and %d registers for each", name, body, w, len(f.Code), nodes)
+		}
+		largest = max(largest, len(f.Code))
+	})
+	return largest
+}
+
+// TestModuleMarksOfGrammars checks that the compiled file of a grammar whose bodies join many states loads,
+// in every mode: choices with many alternatives that capture, nested repetitions, operators, left
+// recursion with captures, and streams with recovery.
+func TestModuleMarksOfGrammars(t *testing.T) {
+	t.Parallel()
+	// The alternatives of a captured sequence: each sets another register of the sequence's captures.
+	alternatives := func(n int) string {
+		alts := make([]string, n)
+		for i := range alts {
+			alts[i] = fmt.Sprintf("c%d:\"%d;\"", i, i)
+		}
+		return "(" + strings.Join(alts, " / ") + ")"
+	}
+	nested := `"a"`
+	for i := range 12 {
+		nested = fmt.Sprintf("(x%d:(%s / n:m) y%d:\"%c\" / \"%c\")*", i, nested, i, 'b'+i, 'b'+i)
+	}
+	srcs := map[string]string{
+		"nested repetitions": "rule main = " + nested + " $$\nrule m = \"m\" [0-9]\n",
+		"repeated choice":    "rule main = (x:(" + alternatives(20) + " \"z\"))* $$\n",
+		"operators": "rule main = e $$\nrule e = #operators {\n    operand a:(" + alternatives(12) + " \"z\")\n    operand [0-9]\n" +
+			"    level { infix left o:(p:\"+\" q:\"!\"? / r:\"-\") }\n    level { prefix m:\"~\" }\n}\n",
+		"left recursion":      "rule main = e $$\nrule e = l:e o:(p:\"+\" / q:\"-\") r:t / t\nrule t = l:t o:\"*\" r:f / f\nrule f = \"(\" x:e \")\" / [0-9]\n",
+		"stream":              "rule main = (x:(" + alternatives(12) + " \"z\"))* #stream $$\n",
+		"stream and recovery": "rule main = ((n:[a-z] \"=\" v:(a:[0-9] / b:[A-Z]) \";\") #recover(skip=[^;]* \";\"))* #stream $$\n",
+	}
+	for _, n := range []int{9, 20, 200} {
+		srcs[fmt.Sprint(n, " alternatives")] = "rule main = x:(" + alternatives(n) + " \"z\") $$\n"
+	}
+	for name, src := range srcs {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			prog := enginetest.CompileBare(t, src)
+			for _, mode := range []engine.CompiledMode{engine.CompiledParse, engine.CompiledRecognize, engine.CompiledDocument} {
+				data, err := prog.Marshal("main", mode)
+				if err != nil {
+					t.Fatalf("%v: %v", mode, err)
+				}
+				loaded, _, err := engine.LoadProgram(data)
+				if err != nil {
+					t.Fatalf("%v: the compiled file does not load: %v", mode, err)
+				}
+				// The registers of the captures of all alternatives are live in each of them.
+				checkMarkWork(t, fmt.Sprint(mode), loaded.Module(), 400)
+			}
+		})
+	}
+}
+
+// TestModuleMarkWork checks the work of the check of the marks on the test grammars and on bodies that no
+// lowering writes. It counts visits and registers, not time.
 func TestModuleMarkWork(t *testing.T) {
 	t.Parallel()
-	check := func(name string, f *bytecode.Flow, r *bytecode.FlowShapeOf, visits, nodes int) bytecode.MarkWork {
-		w, err := bytecode.CheckMarks(f, r)
+	files, err := filepath.Glob("../../testdata/grammars/*/*.sxir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	largest := 0
+	for _, file := range files {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		largest = max(largest, checkMarkWork(t, filepath.Base(file), enginetest.CompileBare(t, string(src)).Module(), 8))
+	}
+	if largest < 1000 {
+		t.Errorf("the largest body has %d instructions, too few to show how the work grows", largest)
+	}
+	t.Logf("%d grammars: the largest body has %d instructions", len(files), largest)
+
+	check := func(name string, f *bytecode.Flow, visits, nodes int) bytecode.MarkWork {
+		w, err := bytecode.CheckMarks(f)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -252,31 +339,6 @@ func TestModuleMarkWork(t *testing.T) {
 		}
 		return w
 	}
-	files, err := filepath.Glob("../../testdata/grammars/*/*.sxir")
-	if err != nil {
-		t.Fatal(err)
-	}
-	largest, changes := 0, 0
-	for _, file := range files {
-		src, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		m := enginetest.CompileBare(t, string(src)).Module()
-		for i, f := range m.Flows {
-			name := filepath.Base(file) + ": " + m.Strings[m.Rules[i].Name]
-			w := check(name, f, m.Rules[i].Value, 3, 8)
-			if w.Widened > 0 {
-				t.Errorf("%s: the check gave up on %d states", name, w.Widened)
-			}
-			largest, changes = max(largest, len(f.Code)), max(changes, w.Changes)
-		}
-	}
-	if largest < 1000 {
-		t.Errorf("the largest body has %d instructions, too few to show how the work grows", largest)
-	}
-	t.Logf("%d grammars: the largest body has %d instructions, and a state changes at most %d times of %d", len(files), largest, changes, bytecode.MaxMarkChanges)
-
 	body := func(regs int) (*bytecode.Flow, func(op bytecode.FlowOp, imm any, target int, dst []int, args ...int)) {
 		f := &bytecode.Flow{Regs: regs}
 		return f, func(op bytecode.FlowOp, imm any, target int, dst []int, args ...int) {
@@ -302,7 +364,7 @@ func TestModuleMarkWork(t *testing.T) {
 	}
 	add(bytecode.FlowConst, nil, 0, []int{3})
 	add(bytecode.FlowReturnOk, nil, 0, nil, 3)
-	check("a chain of branches", f, nil, 1, 2*width)
+	check("a chain of branches", f, 1, 2*width)
 
 	// A loop that moves each register to the one before it: what the last one holds reaches one more
 	// register in each iteration, so without a bound the check visits the loop once for each register.
@@ -329,13 +391,13 @@ func TestModuleMarkWork(t *testing.T) {
 	}
 	const regs = 300
 	f = shift(regs, bytecode.FlowReturnOk)
-	if w := check("a loop that moves registers", f, nil, bytecode.MaxMarkChanges+2, 2*(bytecode.MaxMarkChanges+2)*regs); w.Widened == 0 {
+	if w := check("a loop that moves registers", f, bytecode.MaxMarkChanges+2, 2*(bytecode.MaxMarkChanges+2)*regs); w.Widened == 0 {
 		t.Errorf("a loop that moves registers: the check gave up on no state: %+v", w)
 	}
-	if w, err := bytecode.CheckMarks(shift(regs, bytecode.FlowPushKid), nil); err == nil || w.Widened == 0 {
+	if w, err := bytecode.CheckMarks(shift(regs, bytecode.FlowPushKid)); err == nil || w.Widened == 0 {
 		t.Errorf("a node of a state that the check gave up on is stored: %+v, %v", w, err)
 	}
-	if w, err := bytecode.CheckMarks(shift(4, bytecode.FlowPushKid), nil); err != nil || w.Widened != 0 {
+	if w, err := bytecode.CheckMarks(shift(4, bytecode.FlowPushKid)); err != nil || w.Widened != 0 {
 		t.Errorf("a short loop that moves registers: %+v, %v", w, err)
 	}
 }

@@ -3,6 +3,7 @@ package bytecode
 import (
 	"errors"
 	"fmt"
+	"math/bits"
 	"slices"
 )
 
@@ -23,9 +24,11 @@ const (
 	markAny = markHeld | markOwn | markTuple | markMade
 )
 
-// maxMarkChanges is how often the state at the entry of an instruction may change before the check gives
-// up on what it says of its registers (markCheck.widen). It bounds the visits of any body; the bodies of
-// compiled modules stay below it.
+// maxMarkChanges is how often paths that jump back may change the state at the entry of an instruction
+// before the check gives up on what it says of its registers (markCheck.widen). It bounds the work on a
+// body whose loops move nodes between registers. No path that jumps back changes a state in a compiled
+// body: the element of a repetition sets only registers that nothing reads before the next element sets
+// them again, and reaches the later instructions through the list of the repetition.
 const maxMarkChanges = 8
 
 // markEnd is what takes the value that a Flow body returns.
@@ -36,6 +39,21 @@ type markEnd struct {
 	own bool
 	// attach reports that the shaped value takes captures: an operator line.
 	attach bool
+}
+
+// ruleEnd returns the end of the bodies of the rule r.
+func ruleEnd(r *RuleInfo) markEnd { return markEnd{shape: r.Value, own: r.Value != nil} }
+
+// lineEnd returns the end of the body of the line l of an Operators Rule. An operator takes the captures
+// of its line if it is the tuple of the line's elements.
+func lineEnd(l *LineInfo, operand bool) markEnd {
+	switch {
+	case operand && l.Action < 0:
+		return markEnd{shape: &l.Shape, own: true}
+	case !operand && l.Shape.Mode == 2 && len(l.Scope) > 0:
+		return markEnd{shape: &l.Shape, attach: true}
+	}
+	return markEnd{}
 }
 
 var (
@@ -66,8 +84,8 @@ func (f *Flow) checkMarks(end markEnd) error {
 //
 // The state holds only the registers that matter, and at an instruction only those that a later
 // instruction reads. The check visits the instructions in reverse postorder, so an instruction outside a
-// loop is visited once, after every instruction that leads to it, and one in a loop a bounded number of
-// times (maxMarkChanges). The work is then about the sum of the lengths of the live ranges of the
+// loop is visited once, after every instruction that leads to it, and one in a loop again only when a
+// path that jumps back changes a state, which is bounded (maxMarkChanges). The work is then about the sum of the lengths of the live ranges of the
 // registers that matter.
 type markCheck struct {
 	f   *Flow
@@ -75,12 +93,17 @@ type markCheck struct {
 	// order lists the reachable instructions in reverse postorder, and rank is the position of each
 	// instruction in it, or -1.
 	order, rank []int
-	// live lists, for each reachable instruction, the registers that matter and that it or a later
-	// instruction reads before they are written, in increasing order. in holds a node for each of them,
-	// or is nil while no path has reached the instruction.
-	live [][]int
-	in   [][]liveNode
-	// changes counts how often each state in in has changed since a path first reached it.
+	// live is a set for each instruction, of words words: the registers that matter and that it or a later
+	// instruction reads before they are written. in holds, for each instruction that a path has reached, a
+	// node for each of its live registers in increasing order. It is nil before that, and again after the
+	// visit of an instruction that is in no loop, which no path reaches any more.
+	live  []uint64
+	words int
+	in    [][]liveNode
+	// loop reports the positions of the order that are in a loop: between the target of a path that jumps
+	// back and the instruction that it comes from.
+	loop []bool
+	// changes counts how often a path that jumps back has changed each state in in.
 	changes []int
 	// matters reports the registers that matter.
 	matters []bool
@@ -89,9 +112,12 @@ type markCheck struct {
 	group []int
 	marks []nodeMark
 	class []int
-	// first, firstOf, pairs and out are the scratch of enter.
-	first, firstOf []int
-	pairs          map[[2]int]int
+	// regs is the scratch of liveAt, free holds states to use again, and first, firstOf, pairs and out are
+	// the scratch of enter.
+	regs           []int
+	free           [][]liveNode
+	first, firstOf []int32
+	pairs          map[[2]int32]int32
 	out            []liveNode
 	// visits counts the visits of instructions, and nodes the registers in the states that they passed
 	// on: the work of the analysis. widened counts the states that widen gave up on.
@@ -100,15 +126,16 @@ type markCheck struct {
 
 // liveNode is the node of one register at the entry of an instruction.
 type liveNode struct {
-	group int      // the position in the live registers of the first one of the same group
-	class int      // the position of the first one of the same class
+	group int32    // the position in the live registers of the first one of the same group
+	class int32    // the position of the first one of the same class
 	marks nodeMark // the marks of the group
 }
 
 func newMarkCheck(f *Flow, end markEnd) *markCheck {
 	n := len(f.Code)
-	c := &markCheck{f: f, end: end, live: make([][]int, n), in: make([][]liveNode, n),
-		changes: make([]int, n), pairs: map[[2]int]int{}}
+	c := &markCheck{f: f, end: end, words: (f.Regs + 63) / 64, in: make([][]liveNode, n),
+		changes: make([]int, n), pairs: map[[2]int32]int32{}}
+	c.live = make([]uint64, n*c.words)
 	c.sort()
 	c.findMattering()
 	c.findLive()
@@ -161,6 +188,17 @@ func (c *markCheck) sort() {
 	slices.Reverse(c.order)
 	for i, pc := range c.order {
 		c.rank[pc] = i
+	}
+	c.loop = make([]bool, len(c.order))
+	first := len(c.order) // the first target of the paths that jump back from i or after it
+	for i := len(c.order) - 1; i >= 0; i-- {
+		next, target := c.succ(c.order[i])
+		for _, to := range [2]int{next, target} {
+			if to >= 0 && c.rank[to] <= i {
+				first = min(first, c.rank[to])
+			}
+		}
+		c.loop[i] = first <= i
 	}
 }
 
@@ -247,8 +285,8 @@ func (c *markCheck) findLive() {
 			continue
 		}
 		enter := func(pc int) {
-			if l := c.live[pc]; len(l) == 0 || l[len(l)-1] != r {
-				c.live[pc] = append(l, r)
+			if w := &c.live[pc*c.words+r/64]; *w&(1<<(r%64)) == 0 {
+				*w |= 1 << (r % 64)
 				work = append(work, pc)
 			}
 		}
@@ -272,6 +310,17 @@ func (c *markCheck) findLive() {
 	}
 }
 
+// liveAt returns the live registers of the instruction pc in increasing order, until the next call.
+func (c *markCheck) liveAt(pc int) []int {
+	c.regs = c.regs[:0]
+	for i, w := range c.live[pc*c.words : (pc+1)*c.words] {
+		for ; w != 0; w &= w - 1 {
+			c.regs = append(c.regs, i*64+bits.TrailingZeros64(w))
+		}
+	}
+	return c.regs
+}
+
 // run visits the instructions until no state changes.
 func (c *markCheck) run() error {
 	c.in[0] = []liveNode{} // no register is read before it is written, so none is live there
@@ -288,17 +337,22 @@ func (c *markCheck) run() error {
 		pc := c.order[i]
 		ins := &c.f.Code[pc]
 		c.marks, c.class = c.marks[:0], c.class[:0]
-		for j, r := range c.live[pc] {
+		live := c.liveAt(pc)
+		for j, r := range live {
 			v := c.in[pc][j]
-			if v.group != j {
-				c.group[r] = c.group[c.live[pc][v.group]]
+			if int(v.group) != j {
+				c.group[r] = c.group[live[v.group]]
 				continue
 			}
 			g := c.add(v.marks)
-			if v.class != j {
-				c.class[g] = c.class[c.group[c.live[pc][v.class]]]
+			if int(v.class) != j {
+				c.class[g] = c.class[c.group[live[v.class]]]
 			}
 			c.group[r] = g
+		}
+		if !c.loop[i] {
+			c.free = append(c.free, c.in[pc][:0])
+			c.in[pc] = nil
 		}
 		made, err := c.visit(ins)
 		if err != nil {
@@ -309,14 +363,14 @@ func (c *markCheck) run() error {
 		if target >= 0 {
 			writes = min(ins.Op.TargetWrites(), len(ins.Dst))
 			c.write(ins, 0, writes, made)
-			if c.enter(target) {
+			if c.enter(target, c.rank[target] <= i) {
 				queued[c.rank[target]] = true
 				i = min(i, c.rank[target])
 			}
 		}
 		if next >= 0 {
 			c.write(ins, writes, len(ins.Dst), made)
-			if c.enter(next) {
+			if c.enter(next, c.rank[next] <= i) {
 				queued[c.rank[next]] = true
 				i = min(i, c.rank[next])
 			}
@@ -350,9 +404,11 @@ func (c *markCheck) write(in *FlowInstr, from, to, made int) {
 
 // enter joins the current state into the one at the entry of the instruction to, and reports whether that
 // changed. Two registers stay in one group only if they are in one group in both states, and are in one
-// class if they are in one class in either.
-func (c *markCheck) enter(to int) bool {
-	live := c.live[to]
+// class if they are in one class in either. back reports that the path comes from an instruction that is
+// not before to in the order. Only such a path can change a state again and again: every other one brings
+// what its instructions have made of the states before it, as often as those change.
+func (c *markCheck) enter(to int, back bool) bool {
+	live := c.liveAt(to)
 	c.nodes += len(live)
 	c.first, c.firstOf = c.first[:0], c.firstOf[:0]
 	for range c.marks {
@@ -362,51 +418,57 @@ func (c *markCheck) enter(to int) bool {
 	for i, r := range live {
 		g := c.group[r]
 		if c.first[g] < 0 {
-			c.first[g] = i
+			c.first[g] = int32(i)
 		}
 		k := c.class[g]
 		if c.firstOf[k] < 0 {
-			c.firstOf[k] = i
+			c.firstOf[k] = int32(i)
 		}
 		c.out = append(c.out, liveNode{group: c.first[g], class: c.firstOf[k], marks: c.marks[g]})
 	}
 	in, out := c.in[to], c.out
 	if in == nil {
-		c.in[to] = append([]liveNode{}, out...)
+		state := []liveNode{}
+		if n := len(c.free); n > 0 {
+			state, c.free = c.free[n-1], c.free[:n-1]
+		}
+		c.in[to] = append(state, out...)
 		return true
 	}
 	if slices.Equal(in, out) {
 		return false
 	}
 	// The classes form a forest, in which each position leads to an earlier one of its class or to itself.
-	find := func(i int) int {
+	find := func(i int32) int32 {
 		for out[i].class != i {
 			i = out[i].class
 		}
 		return i
 	}
 	for i := range in {
-		a, b := find(i), find(in[i].class)
+		a, b := find(int32(i)), find(in[i].class)
 		out[max(a, b)].class = min(a, b)
 	}
 	clear(c.pairs)
 	changed := false
 	for i := range out {
-		groups := [2]int{in[i].group, out[i].group}
+		groups := [2]int32{in[i].group, out[i].group}
 		group, ok := c.pairs[groups]
 		if !ok {
-			group = i
-			c.pairs[groups] = i
+			group = int32(i)
+			c.pairs[groups] = group
 		}
-		out[i] = liveNode{group: group, class: find(i), marks: in[i].marks | out[i].marks}
+		out[i] = liveNode{group: group, class: find(int32(i)), marks: in[i].marks | out[i].marks}
 		changed = changed || out[i] != in[i]
 	}
 	if !changed {
 		return false
 	}
 	copy(in, out)
-	if c.changes[to]++; c.changes[to] == maxMarkChanges {
-		c.widen(in)
+	if back {
+		if c.changes[to]++; c.changes[to] == maxMarkChanges {
+			c.widen(in)
+		}
 	}
 	return true
 }
@@ -416,7 +478,7 @@ func (c *markCheck) enter(to int) bool {
 func (c *markCheck) widen(in []liveNode) {
 	c.widened++
 	for i := range in {
-		in[i] = liveNode{group: i, class: 0, marks: markAny}
+		in[i] = liveNode{group: int32(i), class: 0, marks: markAny}
 	}
 }
 

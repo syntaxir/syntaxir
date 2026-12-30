@@ -1248,7 +1248,7 @@ func validateFlows(m *Module) error {
 				return fmt.Errorf("%s of rule %d out of range", fs.what, rule)
 			}
 			r := &m.Rules[rule]
-			if err := validateFlow(m, len(r.Scope), fs.m[rule], markEnd{shape: r.Value, own: r.Value != nil}); err != nil {
+			if err := validateFlow(m, len(r.Scope), fs.m[rule], ruleEnd(r)); err != nil {
 				return fmt.Errorf("%s of rule %s: %w", fs.what, m.Strings[r.Name], err)
 			}
 		}
@@ -1271,15 +1271,9 @@ func validateFlows(m *Module) error {
 			if err := validateFlowImm(m, 0, FlowImmShape, l.Shape); err != nil {
 				return fmt.Errorf("line %d of Operators Rule %d: %w", j, i, err)
 			}
-			// The end of an operand line without an action does what the end of a rule does. An operator
-			// takes the captures of its line if it is the tuple of the line's elements.
-			named := j < len(p.Operands) && l.Action < 0
-			end := markEnd{own: named}
-			if named {
-				end.shape = &l.Shape
-			} else if j >= len(p.Operands) && l.Shape.Mode == 2 && len(l.Scope) > 0 {
-				end.shape, end.attach = &l.Shape, true
-			}
+			// The end of an operand line without an action does what the end of a rule does.
+			end := lineEnd(&l, j < len(p.Operands))
+			named := end.own
 			if l.Shape.Own != named {
 				return fmt.Errorf("line %d of Operators Rule %d: own=%t of its tuple", j, i, l.Shape.Own)
 			}
