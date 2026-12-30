@@ -213,10 +213,11 @@ func TestStrictMemoFirstCalls(t *testing.T) {
 	}
 	alone := pass(prog, false, nil).Stats.Reused
 	shared := pass(prog, false, first.Memo).Stats.Reused
-	// The strict pass reaches the items before the error: two of them, each with two calls of w. The
-	// pass takes the four results. Without the strict memo it finds one of them, the second call of the
-	// second item, in its own memo, as the first item made it memoize w on the first call.
-	if shared != alone+3 {
-		t.Errorf("the recovery pass reused %d results with the strict memo and %d without; want 3 more, both calls of w in the first valid item and the first call in the second", shared, alone)
+	// The strict pass calls w twice in each of the two items before the error and twice at the error,
+	// where the dispatch skips both calls and stores their failure. The recovery pass takes the six
+	// results. Without the strict memo it finds two of them, the second calls of the second item and at
+	// the error, in its own memo, as the first item made it memoize w on the first call.
+	if shared != alone+4 {
+		t.Errorf("the recovery pass reused %d results with the strict memo and %d without; want 4 more, both calls of w in the first valid item and the first calls in the second and at the error", shared, alone)
 	}
 }
