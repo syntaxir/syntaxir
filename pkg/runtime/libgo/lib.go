@@ -2671,7 +2671,7 @@ func (p *Parser) Mark() Mark {
 // UndoCaptures is for generated parsers; not a stable API.
 func (p *Parser) UndoCaptures(trail int) {
 	p.undoCaptures(trail)
-	p.Trail = p.Trail[:trail]
+	p.DropTrail(trail)
 }
 
 func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {

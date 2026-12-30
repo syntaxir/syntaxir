@@ -61,8 +61,9 @@ minilang. The values and the compute units are equal.
 ## Correctness and Tradeoffs
 
 The end evaluates the function of the action that the closure of the rule table evaluated, with the same units. It
-leaves out the record of a struct that is the result, so `Memory` may count less capacity of that record and never more.
-A parser has one more function for each rule that makes a value, and no closure for its action.
+leaves out the record of a struct that is the result, so `Memory` may count a lower peak of that
+record and never a higher one. A parser has one more function for each rule that makes a value, and no closure for its
+action.
 
 ## Decision and Limits
 

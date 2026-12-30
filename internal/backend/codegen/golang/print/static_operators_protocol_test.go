@@ -18,7 +18,7 @@ import (
 // staticProtocol are the names of the library that protocol 70 exported for the Operators Rules printed
 // per rule (go-static-operators), by the type that declares them ("" for the package): the library's
 // own until then, which only the printed functions reference outside the library; and the settled outcomes
-// and UndoCaptures of protocol 93, which the settings returned-operators and operator-line-state use.
+// and UndoCaptures of protocol 117, which the settings returned-operators and operator-line-state use.
 var staticProtocol = map[string][]string{
 	"":                      {"OperatorsRuleAttempt", "OperatorsRuleCarry", "TOperatorsRuleAttempt", "TOperatorsRuleCarry"},
 	"OperatorsRuleAttempt":  {"Op", "Frame", "V", "Start", "End", "Env", "Cut", "Errs", "Ins"},
@@ -94,7 +94,7 @@ func libDeclared(t *testing.T) map[string]map[string]bool {
 	return out
 }
 
-// TestStaticOperatorsProtocol checks the library names of protocols 70 and 93 (staticProtocol): the library
+// TestStaticOperatorsProtocol checks the library names of protocols 70 and 117 (staticProtocol): the library
 // declares each, exported, and the printed parsers reference each, so that the protocol exports none
 // that printed code does not use; and the printed parsers build against the library, so that they
 // reference no unexported name of it. The parsers together use every name: Node and typed tables,

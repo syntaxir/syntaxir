@@ -16,10 +16,10 @@ import (
 )
 
 // ruleEndsReport is what a parse of the memory test of the rule ends leaves when it ends: the memory
-// count, with the parts of it that the record of the values made, the working stack and the chunks of nodes,
-// pointers, fields and side records count, the number of values still in that record, the numbers of nodes,
-// pointers, fields and side records taken from the chunks, the other storage that nodes took, the memo and
-// the error. A parse that a failed action stops reports what it took, the storage and the error alone.
+// count, with the parts of it that the record of the values made and the working stack, each at the most that
+// it held at once, and the chunks of nodes, pointers, fields and side records count, the number of values
+// still in that record, the numbers of nodes, pointers, fields and side records taken from the chunks, the
+// other storage that nodes took, the memo and the error. A parse that a failed action stops reports what it took, the storage and the error alone.
 type ruleEndsReport struct {
 	Used, Made, Kids uint64
 	Chunks           [4]uint64
@@ -165,29 +165,29 @@ func ruleEndsMemoryLib(t *testing.T) string {
 		case "lib.go":
 			files++
 			for _, c := range []struct {
-				kind        int
-				bytes, take string
-				chunks      int  // places that take a chunk
-				large       bool // a request too large for a chunk is counted by its size
-				takes       int
-				n           string
+				kind         int
+				count, bytes string // the statement that counts a chunk, and its bytes
+				take         string
+				places       int    // places that take a chunk, and that take from one
+				n            string // the number that a place takes
+				large        string // the size of an element, if a request too large for a chunk is counted by its size
 			}{
-				{0, "nodeChunk * nodeBytes", "p.nodeSlab = p.nodeSlab[1:]", 6, false, 6, "1"},
-				{1, "ptrChunk * ptrBytes", "p.ptrSlab = p.ptrSlab[n:]", 1, true, 1, "n"},
-				{2, "nodeChunk * fieldBytes", "p.fieldSlab = p.fieldSlab[n:]", 1, true, 1, "n"},
-				{3, "nodeChunk * sideBytes", "p.sideRecords++", 1, false, 1, "1"},
+				// The memory count takes the bytes of the node chunks from their number (Parser.takenBytes).
+				{0, "p.nodeChunks++", "uint64(nodeChunk>>p.ownShift) * nodeBytes", "p.nodeSlab = p.nodeSlab[1:]", 6, "1", ""},
+				{1, "p.memUsed += ptrChunk * ptrBytes", "ptrChunk * ptrBytes", "p.ptrSlab = p.ptrSlab[n:]", 1, "n", "ptrBytes"},
+				{2, "p.memUsed += nodeChunk * fieldBytes", "nodeChunk * fieldBytes", "p.fieldSlab = p.fieldSlab[n:]", 1, "n", "fieldBytes"},
+				{3, "p.memUsed += uint64(len(p.sideSlab)) * sideBytes", "uint64(len(p.sideSlab)) * sideBytes", "p.sideRecords++", 1, "1", ""},
 			} {
-				src = patch(src, "\t\tp.memUsed += "+c.bytes+"\n", fmt.Sprintf("\t\tChunkBytes[%d] += %s\n", c.kind, c.bytes), c.chunks)
-				src = patch(src, "\t"+c.take+"\n", fmt.Sprintf("\tTaken[%d] += %s\n", c.kind, c.n), c.takes)
-				if c.large {
-					_, size, _ := strings.Cut(c.bytes, " * ")
-					src = patch(src, "\t\tp.memUsed += uint64(n) * "+size+"\n", fmt.Sprintf("\t\tChunkBytes[%d] += uint64(n) * %s\n\t\tTaken[%d] += n\n", c.kind, size, c.kind), 1)
+				src = patch(src, "\t\t"+c.count+"\n", fmt.Sprintf("\t\tChunkBytes[%d] += %s\n", c.kind, c.bytes), c.places)
+				src = patch(src, "\t"+c.take+"\n", fmt.Sprintf("\tTaken[%d] += %s\n", c.kind, c.n), c.places)
+				if c.large != "" {
+					src = patch(src, "\t\t\tp.memUsed += uint64(n) * "+c.large+"\n", fmt.Sprintf("\t\t\tChunkBytes[%d] += uint64(n) * %s\n\t\t\tTaken[%d] += n\n", c.kind, c.large, c.kind), 1)
 				}
 			}
 		case "units.go":
 			files++
 			src = patch(src, "func (p *Parser) reportMemo(entries []string) {\n", `	if EndHook != nil && p.Control != nil {
-		EndHook(p.Control.memoryUsed(), uint64(cap(p.created))*ptrBytes, uint64(cap(p.KidStack))*ptrBytes, len(p.created))
+		EndHook(p.Control.memoryUsed(), notePeak(&p.peaks.created, p.created)*ptrBytes, notePeak(&p.peaks.kids, p.KidStack)*ptrBytes, len(p.created))
 	}
 `, 1)
 		}

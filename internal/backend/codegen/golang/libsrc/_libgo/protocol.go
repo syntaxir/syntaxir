@@ -35,13 +35,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // that ended it to the level that called it, and UndoCaptures of Parser and TParser, which generated
 // code calls where a line of an Operators Rule changed nothing but the position and captures. It also
 // adds the field End of Rule, the function that makes the value of its rule after the body matched,
-// which Finish runs in place of the general end; and the operations that such a function calls:
-// RuleCtx, FinishMade, FinishRead, FinishBox, FinishScope and FinishConvert of Parser, and Finish,
-// DropCreated and RuleFailed of ActCtx; and FinishText of Parser, which makes the value
-// of a rule whose value is the text of its match; and those that the functions of the lines of an
-// Operators Rule call: LineCtx, OperatorNode, OperatorStart, FinishOperator and FinishLine of Parser.
-// Generated code of version 117 uses them, so it does not build against the library of an earlier
-// version.
+// which Finish runs in place of the general end; and the operations that such a function calls: RuleCtx,
+// FinishMade, FinishRead, FinishBox, FinishScope and FinishConvert of Parser, and Finish, DropCreated and
+// RuleFailed of ActCtx; and FinishText of Parser, which makes the value of a rule whose
+// value is the text of its match; and those that the functions of the lines of an Operators Rule call:
+// LineCtx, OperatorNode, OperatorStart, FinishOperator and FinishLine of Parser. Generated code of
+// version 117 uses them, so it does not build against the library of an earlier version.
 // Version 112 marks as fresh
 // only the nodes that are the value of their rule or operand line, which the generated code decides: it
 // passes the mark to NewNode, NewTerminal, NewBranch, NewErrorNode, NewMissingNode, NewTError and
