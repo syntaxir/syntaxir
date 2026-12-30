@@ -142,7 +142,7 @@ func TestPrivateDocumentInterruptionDiscardsMemo(t *testing.T) {
 	if _, err := d.parse(parseOptions{maxDepth: defaultMaxDepth, context: ctx}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("pre-execution interruption = %v", err)
 	}
-	if len(d.memo.slots) == 0 {
+	if d.memo.empty() {
 		t.Fatal("pre-execution interruption discarded complete memo")
 	}
 	if err := d.edit(2, 2, "a"); err != nil {
@@ -152,8 +152,8 @@ func TestPrivateDocumentInterruptionDiscardsMemo(t *testing.T) {
 	if _, err := d.parse(o); !errors.Is(err, sxirruntime.ErrLimit) {
 		t.Fatalf("interruption = %v", err)
 	}
-	if len(d.memo.slots) != 0 {
-		t.Fatalf("execution interruption retained %d memo slots", len(d.memo.slots))
+	if !d.memo.empty() {
+		t.Fatalf("execution interruption retained the memo")
 	}
 }
 
@@ -215,7 +215,7 @@ func TestDocumentDiagnosticPublicationBudget(t *testing.T) {
 	if calls != 1 {
 		t.Fatal("warm parse should reuse memo before publication")
 	}
-	if len(d.memo.slots) == 0 {
+	if d.memo.empty() {
 		t.Fatal("the published parse dropped its memo")
 	}
 }
@@ -264,7 +264,7 @@ func TestDocumentDiagnosticPublicationCancellation(t *testing.T) {
 	if converted {
 		t.Fatal("diagnostic copying did not poll cancellation before conversion")
 	}
-	if len(d.memo.slots) != 0 {
+	if !d.memo.empty() {
 		t.Fatal("cancelled publication retained memo")
 	}
 }

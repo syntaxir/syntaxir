@@ -334,7 +334,7 @@ var documentMutants = []struct {
 	// The parses read the whole buffer, with the room after the text.
 	{"units with the room", "return this.buf.subarray(0, this.size);", "return this.buf;", 1},
 	// No result is kept between parses.
-	{"memo not kept", "d.slots = document.slots;", "", 1},
+	{"memo not kept", "d.docSlots = document.slots;", "", 1},
 	// A result whose examined input reaches into an edit is kept as it is.
 	{"edit ignores examined input", "if (examined <= log[i]!.start) {", "if (true) {", 2},
 	// A result after an edit keeps its old end.

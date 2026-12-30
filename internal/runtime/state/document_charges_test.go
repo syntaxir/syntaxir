@@ -25,7 +25,7 @@ import (
 // REPEAT instruction) charges its own steps between them.
 
 func docParser() *Parser {
-	return &Parser{Input: Input{Control: NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})}, Memo: NewMemoTable(),
+	return &Parser{Input: Input{Control: NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})}, Memo: NewDocumentMemo(),
 		Runs: map[RunKey]*RunRecord{}}
 }
 
@@ -270,7 +270,7 @@ func TestMemoChainChargesAtItsBounds(t *testing.T) {
 }
 
 // TestMemoStoreChargesNoSlotGrowth checks that a store charges nothing, also for the slots it adds,
-// after edits that move and widen the gap: growing the table is storage, not cost.
+// after edits that move them: growing the table is storage, not cost.
 func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 	t.Parallel()
 	parseState := exec.Parser()
@@ -292,7 +292,7 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 			}
 			pos := rng.IntN(20000)
 			args := []any{int64(0), int64(pos), int64(0), int64(0), true, int64(pos), false, nil, nil}
-			slots := len(p.Memo.Slots)
+			slots := p.Memo.SlotStorage()
 			got := spent(p, func() {
 				e := p.Memo.Alloc()
 				*e = docEntry(MemoEntry{Ok: true, End: int32(pos)}, p.Gen, 0)
@@ -301,7 +301,7 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 			if got != 0 {
 				t.Fatalf("seed %d: a store at %d charged %d, want 0", seed, pos, got)
 			}
-			if len(p.Memo.Slots) > slots {
+			if p.Memo.SlotStorage() > slots {
 				grown++
 			}
 			model.Call(store, args)
@@ -344,11 +344,11 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 		// chain returns the entries of a position in the order a lookup passes them.
 		chain := func(pos int) (es []*MemoEntry) {
 			table := p.Memo
-			i := table.slot(pos - table.Base)
-			if i < 0 || i >= len(table.Slots) {
+			head := table.at(pos - table.Base)
+			if head == nil {
 				return nil
 			}
-			for e := table.Slots[i]; e != nil; e = e.Next {
+			for e := *head; e != nil; e = e.Next {
 				es = append(es, e)
 			}
 			return es

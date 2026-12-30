@@ -11,7 +11,7 @@ func storeDocOnly(p *Parser, v any) *MemoEntry { return p.MemoPut(docOnlyKey(v),
 
 // chainLen returns the number of entries at position 0.
 func chainLen(p *Parser) (n int) {
-	for e := p.Memo.Slots[p.Memo.slot(0)]; e != nil; e = e.Next {
+	for e := *p.Memo.at(0); e != nil; e = e.Next {
 		n++
 	}
 	return n

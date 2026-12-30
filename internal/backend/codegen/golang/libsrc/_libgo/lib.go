@@ -1362,7 +1362,9 @@ func (p *Parser) documentTouchLine() {
 // entries are allocated in slabs.
 type memoTable struct {
 	slots []*memoEntry
-	slab  []memoEntry
+	// doc holds the slots instead of slots in the table of a Document, whose edits move them (splice).
+	doc  *docSlots[*memoEntry]
+	slab []memoEntry
 	// chunks are the areas slab came from, kept for later parses (release); used counts those in use.
 	chunks [][]memoEntry
 	used   int
@@ -1372,14 +1374,12 @@ type memoTable struct {
 	free *memoEntry
 	// sides holds the records of the entries (memoSide.x), which a retired entry keeps for its reuse.
 	sides memoSides
-	// memoGap is the gap of the slots of a Document's memo (splice); a parse from scratch has none.
-	memoGap
 	// index holds the hash index of each position whose chain is longer than a lookup walks
 	// (memoScan), by position.
 	index map[int]memoIndex[memoEntry]
 	// indexBytes counts the bytes of index, for the memory limit (chargedBytes).
 	indexBytes uint64
-	// memBytes counts the bytes of the slots the table has taken into use (chargedBytes).
+	// memBytes counts the bytes of slots that the table has taken into use (chargedBytes).
 	memBytes uint64
 }
 
@@ -1402,6 +1402,27 @@ func growSlots[E any](slots []*E, i, positions int) ([]*E, int) {
 	copy(grown, slots)
 	return grown, added
 }
+
+// at returns the slot of the position pos, or nil if the table has none there.
+func (t *memoTable) at(pos int) **memoEntry { return slotAt(t.slots, t.doc, pos) }
+
+// need returns the slot of the position pos for a store, growing the table to hold it, up to
+// positions (growSlots).
+func (t *memoTable) need(pos, positions int) **memoEntry {
+	if s := t.at(pos); s != nil {
+		return s
+	}
+	if t.doc != nil {
+		return t.doc.need(pos, positions)
+	}
+	var added int
+	t.slots, added = growSlots(t.slots, pos, positions)
+	t.memBytes += uint64(added) * ptrBytes
+	return &t.slots[pos]
+}
+
+// empty reports whether no store has reached the table since it was made: it has no slots.
+func (t *memoTable) empty() bool { return len(t.slots) == 0 && (t.doc == nil || t.doc.n == 0) }
 
 // memoPositions returns the slots of a memo table of p for the whole input, one for each offset of
 // the input and one for its end; 0 in a stream, whose memo takes slots as it reaches positions of its
@@ -1813,11 +1834,11 @@ func (e *memoEntry) withExt(s *memoSides) *memoEntry {
 
 // get returns the entry for the rule, position, level and variable values.
 func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
-	pos = t.slot(pos)
-	if pos >= len(t.slots) {
+	head := t.at(pos)
+	if head == nil {
 		return nil
 	}
-	e, n := t.slots[pos], 0
+	e, n := *head, 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
 		if e.rule == int32(rule) && e.min == int32(min) && sameValues(e.key(), env) {
 			return e
@@ -1827,16 +1848,16 @@ func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
 		return nil
 	}
 	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
-	_, x := t.indexAt(pos).probe(h, func(x *memoEntry) bool {
+	_, x := t.indexAt(pos, *head).probe(h, func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	})
 	return x
 }
 
-// indexAt returns the hash index of the chain at the slot pos, building it on first use. The indexes
-// are by slot, which no edit changes without dropping them all (splice).
-func (t *memoTable) indexAt(pos int) memoIndex[memoEntry] {
-	return indexAt(&t.index, &t.indexBytes, pos, t.slots[pos], func(e *memoEntry) *memoEntry { return e.next },
+// indexAt returns the hash index of the chain at pos, which starts at head, building it on first use.
+// An edit, which moves positions, drops all of them (splice).
+func (t *memoTable) indexAt(pos int, head *memoEntry) memoIndex[memoEntry] {
+	return indexAt(&t.index, &t.indexBytes, pos, head, func(e *memoEntry) *memoEntry { return e.next },
 		func(e *memoEntry) uint64 { h, _ := memoKeyHash(e.rule, e.min, false, e.key()); return h })
 }
 
@@ -1859,17 +1880,12 @@ func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 // that entry (Parser.joinStored), and returns the entry it keeps. A replaced entry is retired, so
 // that it no longer holds the values of its result. The slots grow up to positions (growSlots).
 func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry) *memoEntry, positions int) *memoEntry {
-	pos = t.slot(pos)
-	if pos >= len(t.slots) {
-		var added int
-		t.slots, added = growSlots(t.slots, pos, positions)
-		t.memBytes += uint64(added) * ptrBytes
-	}
+	head := t.need(pos, positions)
 	same := func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	}
 	kept := func(x *memoEntry) bool { return join != nil && join(x, e) == x }
-	link := &t.slots[pos]
+	link := head
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {
 			if kept(x) {
@@ -1888,7 +1904,7 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 	}
 	if *link != nil {
 		// A long chain: the index finds the entry to replace, and a walk finds its link.
-		ix := t.indexAt(pos)
+		ix := t.indexAt(pos, *head)
 		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && kept(x) {
@@ -1901,7 +1917,7 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 			t.indexBytes += memoIndexEntryBytes
 		}
 		if x != nil {
-			link = &t.slots[pos]
+			link = head
 			for *link != x {
 				link = &(*link).next
 			}
@@ -1915,8 +1931,8 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 	}
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(env)
-	e.next = t.slots[pos]
-	t.slots[pos] = e
+	e.next = *head
+	*head = e
 	return e
 }
 

@@ -86,6 +86,7 @@ func TestMemoIndexMatchesChain(t *testing.T) {
 					t.Fatalf("index of pruned position %d kept", p)
 				}
 			}
+			documentMemo(table)
 			table.Splice([]DocEdit{{Start: 3, End: 4, Delta: 2}})
 			if table.Index != nil {
 				t.Fatal("indexes kept across a splice")
@@ -171,4 +172,20 @@ func TestMemoIndexStreamCommit(t *testing.T) {
 	if n := len(p.Memo.Index); n > 1100 {
 		t.Fatalf("a committed stream retains %d indexes of 5000 positions", n)
 	}
+}
+
+// documentMemo moves the slots of t to those of the table of a Document (NewDocumentMemo): a case that
+// edits the text becomes a Document at its first edit, and the others run on the slots of a parse from
+// scratch.
+func documentMemo(t *MemoTable) {
+	if t.Doc != nil {
+		return
+	}
+	d := &docSlots[*MemoEntry]{}
+	for pos, e := range t.Slots {
+		if e != nil {
+			*d.need(pos, len(t.Slots)) = e
+		}
+	}
+	t.Slots, t.Doc, t.MemBytes = nil, d, 0
 }
