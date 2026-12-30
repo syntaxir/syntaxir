@@ -451,6 +451,14 @@ func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, 
 		// Only a pass whose own memo and runs hold no results of an earlier parse builds its values in
 		// chunks, whatever it reads from the strict memo (spec/runtime/documents.md#retained-storage).
 		p.OwnValues()
+	} else if o.Tune.DocPassMut != state.DocPassScratchShares {
+		// The texts of a pass from scratch are parts of the text of its revision, and a later snapshot
+		// can take them from the memo. Records shared from snapshot to snapshot over many such passes
+		// would keep a whole text for each, so the next snapshot shares none with those before. A
+		// recovery pass can be from scratch in every parse: after each drop of the recovery memo alone,
+		// and where the memo keeps no result, as when every rule reaches an insertion.
+		// previousRoot stays: it decides the units of the next capture (shareWithPrevious).
+		d.previousSnapshot = weak.Pointer[snapshotGraph]{}
 	}
 	p.Strict = strict && o.Tune.PassMut != state.PassStrictRecovers
 	// The recovery pass of a parse with recovery enabled: its failure returns the strict pass's
