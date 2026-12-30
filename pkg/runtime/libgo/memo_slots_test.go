@@ -1,6 +1,8 @@
 package libgo
 
 import (
+	"context"
+	"errors"
 	"math/bits"
 	"math/rand"
 	"slices"
@@ -16,12 +18,14 @@ type slotForm interface {
 	need(pos, positions int) **int
 	edit(start, end, delta int)
 	drop(pos int)
+	close()
 	each(f func(pos int, head *int))
 	bytes() uint64
 	// check checks the invariants for a text of n positions with its end, and the memory that bytes
 	// counts against the storage held.
 	check(t *testing.T, n int)
-	// occupied returns the number of positions that have a slot, or -1 if the form does not tell.
+	// occupied returns the number of positions that a store reached and no edit or drop has emptied since, or
+	// -1 if the form does not tell.
 	occupied() int
 	// cover returns the number of covered positions and of the chunks that cover them.
 	cover() (positions, chunks int)
@@ -60,57 +64,52 @@ func checkSlotRanges(t *testing.T, chunks []slotRange, covered, n int) {
 func (d *docSlots[S]) check(t *testing.T, n int) {
 	t.Helper()
 	var none S
-	taken, groups, occupied, free := 0, 0, 0, 0
+	empty := func(s []S) bool { return !slices.ContainsFunc(s[:cap(s)], func(x S) bool { return x != none }) }
+	taken, words := 0, 0
 	var chunks []slotRange
-	for i, c := range d.list {
-		if c.g != nil && (len(c.g) != (c.n+63)/64 || cap(c.g) != len(c.g)) {
-			t.Fatalf("chunk %d has %d groups, room for %d, for %d positions", i, len(c.g), cap(c.g), c.n)
-		}
-		for k, g := range c.g {
-			if left := c.n - 64*k; left < 64 && g.mask>>left != 0 {
-				t.Fatalf("chunk %d: a position past its %d is occupied", i, c.n)
-			}
-			room := 0
-			if g.mask != 0 {
-				// The least room for the slots: the memory follows from the occupied positions.
-				room = docSlotRooms[slices.IndexFunc(docSlotRooms[:], func(r int) bool { return r >= len(g.s) })]
-			}
-			if len(g.s) != bits.OnesCount64(g.mask) || cap(g.s) != room {
-				t.Fatalf("chunk %d, group %d: %d slots in room for %d, mask %x", i, k, len(g.s), cap(g.s), g.mask)
-			}
-			for _, x := range g.s[len(g.s):cap(g.s)] {
-				if x != none {
-					t.Fatalf("chunk %d, group %d holds an entry past its slots", i, k)
-				}
-			}
-			occupied += len(g.s)
-			taken += cap(g.s)
-		}
-		groups += len(c.g)
+	for k, c := range d.list {
 		chunks = append(chunks, slotRange{c.start, c.n})
-	}
-	for class, lists := range d.free {
-		if len(lists) > docSlotFree {
-			t.Fatalf("%d free lists of room %d, want at most %d", len(lists), docSlotRooms[class], docSlotFree)
+		taken += cap(c.s)
+		words += cap(c.marks)
+		if !empty(c.s[len(c.s):]) {
+			t.Fatalf("chunk %d holds an entry past its slots", k)
 		}
-		for _, s := range lists {
-			if len(s) != 0 || cap(s) != docSlotRooms[class] {
-				t.Fatalf("a free list of %d slots in room for %d among those of room %d", len(s), cap(s), docSlotRooms[class])
+		if c.marks == nil {
+			if c.s != nil && len(c.s) != c.n {
+				t.Fatalf("chunk %d holds %d slots for %d positions", k, len(c.s), c.n)
 			}
-			for _, x := range s[:cap(s)] {
-				if x != none {
-					t.Fatalf("a free list of room %d holds an entry", cap(s))
-				}
+			continue
+		}
+		if slices.Contains(d.opened, k) {
+			t.Fatalf("chunk %d is packed and in the list %v of those opened", k, d.opened)
+		}
+		if len(c.marks) != (c.n+63)/64 {
+			t.Fatalf("chunk %d has %d words of marks for %d positions", k, len(c.marks), c.n)
+		}
+		used := 0
+		for w, m := range c.marks {
+			if left := c.n - 64*w; left < 64 && m.mask>>left != 0 {
+				t.Fatalf("chunk %d: a position past its %d is marked", k, c.n)
 			}
-			free += cap(s)
+			if m.rank != used {
+				t.Fatalf("chunk %d, word %d: %d slots before it, counted %d", k, w, used, m.rank)
+			}
+			used += bits.OnesCount64(m.mask)
+		}
+		if len(c.s) != used {
+			t.Fatalf("chunk %d holds %d slots for %d marked positions", k, len(c.s), used)
+		}
+		// The room of a list follows its slots: twice as many, or what the allocator gives for a few.
+		if cap(c.s) > max(2*used, 16) {
+			t.Fatalf("chunk %d has room for %d slots, with %d marked positions", k, cap(c.s), used)
 		}
 	}
-	// A group that left a list holds more slots than it, and its lists fall short of 4 times its slots:
-	// 4+6+8+12+16+24+32+48 = 150 for the 49 slots that need the room for 64.
-	if free > 4*occupied {
-		t.Fatalf("the free lists have room for %d slots, with %d occupied", free, occupied)
+	for i, k := range d.opened {
+		if slices.Contains(d.opened[:i], k) {
+			t.Fatalf("chunk %d was opened twice: %v", k, d.opened)
+		}
 	}
-	if want := uint64(taken+free)*uint64(unsafe.Sizeof(none)) + uint64(groups)*uint64(unsafe.Sizeof(docSlotGroup[S]{})) + uint64(len(d.list))*uint64(unsafe.Sizeof(docSlotChunk[S]{})); d.bytes() != want {
+	if want := uint64(taken)*uint64(unsafe.Sizeof(none)) + uint64(words)*uint64(unsafe.Sizeof(docSlotWord{})) + uint64(len(d.list))*uint64(unsafe.Sizeof(docSlotChunk[S]{})); d.bytes() != want {
 		t.Fatalf("the slots hold %d bytes, counted %d", want, d.bytes())
 	}
 	checkSlotRanges(t, chunks, d.n, n)
@@ -120,10 +119,14 @@ func (d *docSlots[S]) cover() (positions, chunks int) { return d.n, len(d.list) 
 
 func (d *docSlots[S]) work() int { return d.moved }
 
+// occupied counts in a packed chunk the slots, and in a plain one, which has a slot for each position, the
+// entries.
 func (d *docSlots[S]) occupied() (n int) {
 	for _, c := range d.list {
-		for _, g := range c.g {
-			n += bits.OnesCount64(g.mask)
+		if c.marks != nil {
+			n += len(c.s)
+		} else {
+			c.each(func(int, S) { n++ })
 		}
 	}
 	return n
@@ -158,6 +161,7 @@ func TestDocSlotsMatchMap(t *testing.T) {
 func matchMap(t *testing.T, seed int64, d slotForm) {
 	rng := rand.New(rand.NewSource(seed))
 	n := 1 + rng.Intn([]int{10, 3000, 60_000}[seed%3])
+	run := []int{30, 300, 3000}[seed/3%3] // of positions with entries, so that some chunks fill up
 	model := map[int]*int{}
 	head := func(pos int) *int {
 		if s := d.at(pos); s != nil {
@@ -166,7 +170,11 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 		return nil
 	}
 	store := func(pos int) {
-		s := d.need(pos, n)
+		// A store writes to the slot that a lookup finds, if there is one, as the table of a memo does.
+		s := d.at(pos)
+		if s == nil {
+			s = d.need(pos, n)
+		}
 		if *s != model[pos] {
 			t.Fatalf("seed %d: position %d holds another entry", seed, pos)
 		}
@@ -176,8 +184,8 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 	check := func(cut int) {
 		t.Helper()
 		d.check(t, n)
-		if got := d.occupied(); got >= 0 && got != len(model)+cut {
-			t.Fatalf("seed %d: %d occupied positions, want %d with entries and %d without", seed, got, len(model), cut)
+		if got := d.occupied(); got >= 0 && (got < len(model) || got > len(model)+cut) {
+			t.Fatalf("seed %d: %d occupied positions, want %d with entries and at most %d without", seed, got, len(model), cut)
 		}
 	}
 	store(rng.Intn(1 + n/8))
@@ -191,7 +199,7 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 		}
 		if rng.Intn(4) == 0 {
 			from := rng.Intn(reach)
-			for pos := from; pos < min(from+300, n); pos++ {
+			for pos := from; pos < min(from+run, n); pos++ {
 				store(pos)
 			}
 		}
@@ -216,6 +224,10 @@ func matchMap(t *testing.T, seed int64, d slotForm) {
 			d.drop(pos)
 		}
 		check(0)
+		if rng.Intn(4) != 0 {
+			d.close() // the parse ends
+			check(0)
+		}
 		for range 20 {
 			if pos := rng.Intn(n + 100); head(pos) != model[pos] {
 				t.Fatalf("seed %d step %d: position %d holds %p, want %p", seed, step, pos, head(pos), model[pos])
@@ -325,49 +337,88 @@ func TestDocSlotsCover(t *testing.T) {
 	}
 }
 
-// TestDocSlotsMemory checks the memory of the packed slots against the plain ones: at most the groups and
-// the free lists more at any share of occupied positions, and far less for a text with few.
+// TestDocSlotsMemory checks the memory of the slots after a parse against a slot for every position: no
+// more but the descriptors at any share of occupied positions, and far less for a text with few.
 func TestDocSlotsMemory(t *testing.T) {
 	t.Parallel()
 	const n = 1 << 16
-	free := uint64(0)
-	for _, room := range docSlotRooms {
-		free += docSlotFree * uint64(room) * ptrBytes
-	}
-	for _, every := range []int{1, 2, 6, 64, 1000} {
+	for _, every := range []int{1, 2, 3, 4, 6, 10, 64, 1000} {
 		packed, plain := slotForms["packed"](), slotForms["plain"]()
 		for pos := 0; pos < n; pos += every {
 			*packed.need(pos, n), *plain.need(pos, n) = new(int), new(int)
 		}
 		packed.check(t, n)
+		packed.close()
+		packed.check(t, n)
 		p, q := packed.bytes(), plain.bytes()
-		t.Logf("one position of %d occupied: %d bytes packed, %d plain", every, p, q)
-		if most := q + n/64*uint64(unsafe.Sizeof(docSlotGroup[*int]{})) + free; p > most {
-			t.Errorf("one position of %d occupied: %d bytes packed, want at most %d", every, p, most)
+		t.Logf("one position of %d occupied: %.2f bytes for each position, %.2f plain", every, float64(p)/n, float64(q)/n)
+		if p > q+n/docChunkSlots*uint64(unsafe.Sizeof(docSlotChunk[*int]{})) {
+			t.Errorf("one position of %d occupied: %d bytes, %d plain", every, p, q)
 		}
-		if every >= 6 && p > q/3 {
-			t.Errorf("one position of %d occupied: %d bytes packed, want at most a third of %d", every, p, q)
+		if every >= 6 && p > q/4 {
+			t.Errorf("one position of %d occupied: %d bytes, want at most a quarter of %d", every, p, q)
 		}
 	}
 }
 
-// TestDocSlotsWorkOfAStore bounds the slots that a store moves by the others of its group, in any order of
-// the stores.
-func TestDocSlotsWorkOfAStore(t *testing.T) {
+// TestDocSlotsWorkOfStoresInTurn bounds the slots that a parse moves by a constant number of times the slots of
+// the chunks that it stores into, whatever the order in which its stores and drops go from chunk to chunk and
+// however many turns they take. The parses follow each other on the same table, some of them without the
+// close that ends one, as when an error stops it.
+func TestDocSlotsWorkOfStoresInTurn(t *testing.T) {
 	t.Parallel()
-	const n = 3 * docChunkSlots
-	up := make([]int, n)
-	for i := range up {
-		up[i] = i
+	const every, inChunk = 5, docChunkSlots / 5 // of the positions of a chunk, few enough to pack it
+	// The orders of the places in a chunk: at the front of the list each store moves all of it.
+	random := rand.New(rand.NewSource(1)).Perm(inChunk)
+	places := map[string]func(turn int) int{
+		"ascending":  func(turn int) int { return turn % inChunk * every },
+		"descending": func(turn int) int { return (inChunk - 1 - turn%inChunk) * every },
+		"random":     func(turn int) int { return random[turn%inChunk] * every },
+		"one place":  func(int) int { return 0 },
 	}
-	down := slices.Clone(up)
-	slices.Reverse(down)
-	for name, order := range map[string][]int{"ascending": up, "descending": down, "random": rand.New(rand.NewSource(1)).Perm(n)} {
-		var d docSlots[*int]
-		for _, pos := range order {
-			had := d.moved
-			if *d.need(pos, n) = new(int); d.moved-had > 63 {
-				t.Fatalf("%s: a store moved %d slots, want at most 63", name, d.moved-had)
+	// The changes of a list, each at most twice its slots, making the chunk plain and packing it.
+	const list = docChunkSlots/4 + docSlotInserts
+	const bound = (2*docSlotInserts + 2) * list
+	for _, chunks := range []int{3, 5, 20} {
+		for name, place := range places {
+			n := chunks * docChunkSlots
+			var d docSlots[*int]
+			parse := func(turns int) {
+				t.Helper()
+				had := d.moved
+				for turn := range turns {
+					for c := range chunks {
+						pos := c*docChunkSlots + place(turn)
+						if s := d.at(pos); s != nil && *s != nil {
+							*s = nil
+							d.drop(pos)
+						}
+						*d.need(pos, n) = new(int)
+					}
+				}
+				d.check(t, n)
+				if moved := d.moved - had; moved > bound*chunks {
+					t.Errorf("%s: %d turns through %d chunks moved %d slots, want at most %d", name, turns, chunks, moved, bound*chunks)
+				}
+			}
+			// A few entries in each chunk, so that the stores at one place have slots to move.
+			for pos := 0; pos < n; pos += 10 {
+				*d.need(pos, n) = new(int)
+			}
+			d.close()
+			packed := 0
+			for i, turns := range []int{1, inChunk, 100 * inChunk, 1, 3 * inChunk} {
+				parse(turns)
+				if i != 1 {
+					d.close()
+					d.check(t, n)
+				}
+				if d.list[0].marks != nil {
+					packed++
+				}
+			}
+			if packed == 0 {
+				t.Errorf("%s: no parse left the first chunk packed", name)
 			}
 		}
 	}
@@ -391,9 +442,9 @@ func (g *gapSlots) edit(start, end, delta int) {
 	g.gap, g.gapLen = start+(end-start)+delta, g.gapLen-delta
 }
 
-// TestDocSlotsWorkOfAnEdit bounds the slots that an edit at a random position of a text moves: those of
-// the groups at its edges when it keeps the length of the text, and at most those of the chunks it touches
-// otherwise, at any length of the text. The gap that the chunks replaced moves the distance between two
+// TestDocSlotsWorkOfAnEdit bounds the slots that an edit at a random position of a text moves by those of the
+// chunks that it touches, at any length of the text, for a text with entries at every position and one with
+// few. The gap that the chunks replaced moves the distance between two
 // edits, a share of the text, which the same count shows.
 func TestDocSlotsWorkOfAnEdit(t *testing.T) {
 	t.Parallel()
@@ -401,18 +452,16 @@ func TestDocSlotsWorkOfAnEdit(t *testing.T) {
 	for name, form := range slotForms {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			work := func(n, delta int) (chunks, gap int) {
+			work := func(n, every, delta int) (chunks, gap int) {
 				rng := rand.New(rand.NewSource(1))
 				d := form()
-				for pos := range n {
+				for pos := 0; pos < n; pos += every {
 					*d.need(pos, n) = new(int)
 				}
+				d.close()
 				first := d.work()
 				g := gapSlots{slots: make([]*int, n+edits), gap: n, gapLen: edits}
-				bound := 2 * 64
-				if delta != 0 {
-					bound += 3 * docChunkSlots
-				}
+				const bound = 3 * docChunkSlots
 				for range edits {
 					start := rng.Intn(n - 1)
 					emptySlots(d, start, start+1)
@@ -425,9 +474,10 @@ func TestDocSlotsWorkOfAnEdit(t *testing.T) {
 				}
 				return d.work() - first, g.moved
 			}
-			for _, delta := range []int{0, 1} {
-				small, smallGap := work(1<<16, delta)
-				large, largeGap := work(1<<19, delta)
+			for _, c := range []struct{ every, delta int }{{1, 0}, {1, 1}, {8, 0}, {8, 1}} {
+				delta := c.delta
+				small, smallGap := work(1<<16, c.every, delta)
+				large, largeGap := work(1<<19, c.every, delta)
 				if large > 2*small {
 					t.Errorf("delta %d: the edits moved %d slots at %d positions and %d at %d", delta, small, 1<<16, large, 1<<19)
 				}
@@ -447,23 +497,34 @@ func firstEntry(t *memoTable, pos int) *memoEntry {
 	return nil
 }
 
-// TestDocumentMemoHoldsSlotsForEntriesOnly checks that the memo of a Document holds a slot for exactly the
-// positions with entries after each parse and each edit of a long run, in which entries go by edits at
-// their positions and by lookups that find them too many edits behind.
+// TestDocumentMemoHoldsSlotsForEntriesOnly checks that the packed chunks of the memo of a Document hold a slot
+// for exactly the positions with entries after each parse and each edit of a long run, in which entries go by
+// edits at their positions and by lookups that find them too many edits behind.
 func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 	t.Parallel()
-	const text, reach = 6000, 5000
+	const text, reach = 35_000, 30_000
 	rng := rand.New(rand.NewSource(1))
 	d := newReachDocument()
 	if err := d.State.edit(0, 0, strings.Repeat("a", text)); err != nil {
 		t.Fatal(err)
 	}
+	packed := false
 	check := func(when string) {
 		t.Helper()
-		entries := 0
-		d.State.memo.doc.each(func(int, *memoEntry) { entries++ })
-		if got := d.State.memo.doc.occupied(); got != entries {
-			t.Fatalf("%s: slots for %d positions, %d of them with entries", when, got, entries)
+		for k := range d.State.memo.doc.list {
+			c := &d.State.memo.doc.list[k]
+			if c.marks == nil {
+				continue
+			}
+			entries := 0
+			c.each(func(int, *memoEntry) { entries++ })
+			if len(c.s) != entries {
+				t.Fatalf("%s: chunk %d has %d slots for %d positions with entries", when, k, len(c.s), entries)
+			}
+			packed = packed || entries > 0
+		}
+		if len(d.State.memo.doc.opened) != 0 {
+			t.Fatalf("%s: chunks are open", when)
 		}
 	}
 	emptied := 0
@@ -489,7 +550,63 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 			check("after an edit")
 		}
 	}
-	if emptied == 0 {
-		t.Fatal("no lookup removed the last entry of a position")
+	if emptied == 0 || !packed {
+		t.Fatalf("%d lookups removed the last entry of a position in a packed chunk; a packed chunk with entries: %v", emptied, packed)
+	}
+}
+
+// TestDocumentParseStopsBetweenStores checks that a parse that stops while its stores go through the chunks of
+// the slots, by a limit, a canceled context or another panic, leaves an empty memo that counts no bytes,
+// and that one that ends with an error of the text leaves its entries in a valid table without open chunks.
+func TestDocumentParseStopsBetweenStores(t *testing.T) {
+	t.Parallel()
+	const text = 10 * docChunkSlots
+	for name, stop := range map[string]any{
+		"limit": fatal{errors.New("limit")}, "canceled": fatal{context.Canceled}, "panic": "stop", "syntax error": nil,
+	} {
+		d := newReachDocument()
+		if err := d.State.edit(0, 0, strings.Repeat("a", text)); err != nil {
+			t.Fatal(err)
+		}
+		for _, turns := range []int{1, 100, 600} {
+			open := 0
+			parse := func() (x any) {
+				defer func() {
+					// The parse returns a limit and a canceled context as an error, and passes on any other panic.
+					if p := recover(); p != nil {
+						x = p
+					}
+				}()
+				return d.run(t, func(m reachMemo) {
+					for turn := range turns {
+						for c := range 9 {
+							m.memoPut(1, (c+1)*docChunkSlots-3*turn-1, 0, nil, false, m.memo.alloc())
+						}
+					}
+					open = len(m.memo.doc.opened)
+					if stop != nil {
+						panic(stop)
+					}
+				})
+			}
+			x := parse()
+			if open == 0 {
+				t.Fatalf("%s: no chunk was open when the parse stopped", name)
+			}
+			if stop != nil {
+				if x == nil {
+					t.Fatalf("%s: the parse did not stop", name)
+				}
+				if doc := d.State.memo.doc; !d.State.memo.empty() || doc.bytes() != 0 {
+					t.Fatalf("%s: the memo keeps %d bytes of slots", name, doc.bytes())
+				}
+				continue
+			}
+			doc := d.State.memo.doc
+			doc.check(t, text+1)
+			if len(doc.opened) != 0 || doc.occupied() < 9*turns {
+				t.Fatalf("%s: %d chunks open, %d positions with entries, want none open and at least %d", name, len(doc.opened), doc.occupied(), 9*turns)
+			}
+		}
 	}
 }

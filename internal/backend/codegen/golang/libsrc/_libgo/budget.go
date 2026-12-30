@@ -467,7 +467,7 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	// the strings of keys (identEqual).
 	t := &p.memo
 	head := t.at(pos)
-	if head == nil {
+	if head == nil || *head == nil {
 		return nil
 	}
 	link := p.unlinkStale(head, memoScan)

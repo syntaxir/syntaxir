@@ -19,6 +19,7 @@ func spliceTable() (*memoTable, []*memoEntry) {
 		}
 		*t.need(pos, len(all)) = all[pos]
 	}
+	t.doc.close() // as every parse ends
 	return t, all
 }
 

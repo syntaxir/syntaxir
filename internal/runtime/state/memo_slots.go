@@ -4,6 +4,7 @@ package state
 
 import (
 	"math/bits"
+	"slices"
 	"sort"
 	"unsafe"
 )
@@ -14,49 +15,59 @@ import (
 // edit before it was. The parses of a text from scratch, which no edit moves, keep their slots in one
 // array.
 //
-// A chunk holds slots only for its occupied positions, as most positions of a text have no entry: for each
-// group of 64 positions, a mask of the occupied ones and the list of their slots. A range without entries
-// costs its descriptor. A store makes its position occupied (need), and the position stays so until an edit
-// replaces it or a lookup that removes the last entry of its chain drops it (drop). So after a parse every
-// occupied position has entries: a parse that stops within a store leaves one without, but its table is
-// dropped.
+// Most positions of a text have no entry in some languages, and most have one in others. A chunk that takes
+// stores is plain: it has a slot for every position. When the parse ends, close packs each chunk that it
+// opened in which few positions have entries, to one list of their slots and the marks of these positions. An
+// edit of a packed chunk moves its marks and none of the slots after it.
 //
-// A pointer to a slot (at, need) is valid until the next call of need, drop or edit, each of which may move
-// the slots of its group.
+// The next parse stores into the list, which moves the slots behind the new one. So it does this a constant
+// number of times only (docSlotInserts): then the chunk is plain again until the parse ends. A parse
+// thus opens and closes each chunk at most once, whatever the order in which its stores go from chunk to
+// chunk.
+//
+// The slots of a packed chunk have entries, but between a call of need and the store that it is for: an
+// edit removes those of the positions that it replaces, and a lookup that removes the last entry of a chain
+// removes its slot (drop).
+//
+// A pointer to a slot (at, need) is valid until the next call of need, drop, close or edit, each of which
+// may move the slots.
 //
 // S is what a slot holds, the head of the chain of its position. Its zero value is a slot without entries.
 type docSlots[S comparable] struct {
-	// cur is the groups of the chunk found last, which holds the curN positions from lo on (at).
-	cur      []docSlotGroup[S]
-	lo, curN int
+	// cur is the slots of the plain chunk found last, whose first position is lo (at, need).
+	cur []S
+	lo  int
+	// last is the index of the chunk found last, of any form (chunk).
+	last int
 	// list holds the chunks in the order of their positions, which cover [0, n) without gaps: the
 	// positions up to the last one that a store reached, and no more than the text and its end. Every
 	// chunk but the first and the last holds at least docSlotMin positions.
 	list []docSlotChunk[S]
 	n    int
-	// free holds lists that growing groups left, by the class of their room (docSlotRooms), for the next
-	// groups that grow: empty lists, at most docSlotFree of each class. An edit and drop let go of them, so a
-	// table that shrinks keeps none, and the room of the lists stays below 4 times the occupied positions.
-	free [len(docSlotRooms)][][]S
-	// taken is the number of slots that the lists hold, those of free included, by their room, and groups
-	// the number of groups of the chunks (bytes).
-	taken, groups int
+	// opened holds the indexes of the chunks that became plain since the last close.
+	opened []int
+	// taken and words are the numbers of slots and of words of marks held, by capacity (bytes).
+	taken, words int
 	// moved counts the slots that stores and edits copied, for the tests of their work.
 	moved int
 }
 
-// docSlotChunk is the slots of the positions [start, start+n): those of the positions from start+64*i on
-// in g[i], or g is nil while no entry was stored at any of them.
+// docSlotChunk is the slots of the positions [start, start+n). It is empty (neither s nor marks), plain (s holds
+// the slot of each position) or packed (marks holds the marks of the positions that have a slot, and s these
+// slots in the order of the positions).
 type docSlotChunk[S comparable] struct {
 	start, n int
-	g        []docSlotGroup[S]
+	s        []S
+	marks    []docSlotWord
+	// changes is the number of slots that stores and drops made or removed since the chunk was packed.
+	changes int
 }
 
-// docSlotGroup is the slots of 64 positions: bit i of mask is set if the i-th one is occupied, and s holds
-// the slots of the occupied ones in their order, in a list of the least room that holds them.
-type docSlotGroup[S comparable] struct {
+// docSlotWord is the marks of 64 positions of a packed chunk: bit i of mask is set if the i-th one has a slot.
+// rank is the number of slots of the chunk before them.
+type docSlotWord struct {
 	mask uint64
-	s    []S
+	rank int
 }
 
 // docChunkSlots is the number of positions of a new chunk. An edit moves up to twice as many slots and
@@ -68,55 +79,54 @@ const docChunkSlots = 2048
 // number of chunks stays in proportion to the positions.
 const docSlotMin = docChunkSlots / 4
 
-// docSlotRooms are the rooms of the lists of a group. For slots of a word they are sizes that the
-// allocator of Go has, so a list has no room that is not counted.
-var docSlotRooms = [...]int{4, 6, 8, 12, 16, 24, 32, 48, 64}
+// docSlotSlack is the room for insertions that a chunk gets when an edit makes it take new slots.
+const docSlotSlack = docChunkSlots / 8
 
-// docSlotFree is the number of lists of each room that docSlots keeps for later groups. A parse stores
-// mostly around one position, where the list that one group leaves serves the next.
-const docSlotFree = 4
+// docSlotInserts is the number of slots that stores and drops make or remove in a packed chunk before it becomes
+// plain. Each moves up to the whole list, and becoming plain costs about as much as a few of them.
+const docSlotInserts = 64
 
-// docSlotClass returns the index in docSlotRooms of the least room for n slots, 0 < n <= 64.
-func docSlotClass(n int) int {
-	i := 0
-	for docSlotRooms[i] < n {
-		i++
-	}
-	return i
-}
+// docSlotPacks reports whether a chunk of n positions, used of them with entries, is packed.
+func docSlotPacks(used, n int) bool { return 4*used <= n }
 
-// at returns the slot of the position pos, or nil if it is not occupied: no entry is there.
+// at returns the slot of the position pos, or nil if it has none: no entry is there.
 func (d *docSlots[S]) at(pos int) *S {
-	i := pos - d.lo
-	if uint(i) >= uint(d.curN) {
-		if !d.find(pos) {
-			return nil
-		}
-		i = pos - d.lo
+	if i := pos - d.lo; uint(i) < uint(len(d.cur)) {
+		return &d.cur[i]
 	}
-	return d.cur[i>>6].at(i & 63)
+	return d.find(pos)
 }
 
-// at returns the slot of the i-th position of the group, or nil if it is not occupied.
-func (g *docSlotGroup[S]) at(i int) *S {
-	bit := uint64(1) << i
-	if g.mask&bit == 0 {
+// find is at for a position outside the plain chunk found last.
+func (d *docSlots[S]) find(pos int) *S {
+	if pos < 0 || pos >= d.n {
 		return nil
 	}
-	return &g.s[bits.OnesCount64(g.mask&(bit-1))]
+	c := d.chunk(pos)
+	i := pos - c.start
+	if c.marks == nil {
+		if c.s == nil {
+			return nil
+		}
+		d.cur, d.lo = c.s, c.start
+		return &c.s[i]
+	}
+	w, bit := &c.marks[i>>6], uint64(1)<<(i&63)
+	if w.mask&bit == 0 {
+		return nil
+	}
+	return &c.s[w.rank+bits.OnesCount64(w.mask&(bit-1))]
 }
 
-// find makes the chunk of the position pos the one found last and reports whether it has slots.
-func (d *docSlots[S]) find(pos int) bool {
-	if pos < 0 || pos >= d.n {
-		return false
+// chunk returns the chunk of the position pos, 0 <= pos < d.n.
+func (d *docSlots[S]) chunk(pos int) *docSlotChunk[S] {
+	if d.last < len(d.list) {
+		if c := &d.list[d.last]; uint(pos-c.start) < uint(c.n) {
+			return c
+		}
 	}
-	c := &d.list[d.chunkOf(pos)]
-	if c.g == nil {
-		return false
-	}
-	d.cur, d.lo, d.curN = c.g, c.start, c.n
-	return true
+	d.last = d.chunkOf(pos)
+	return &d.list[d.last]
 }
 
 // chunkOf returns the index of the chunk of the position pos, 0 <= pos < d.n.
@@ -124,19 +134,10 @@ func (d *docSlots[S]) chunkOf(pos int) int {
 	return sort.Search(len(d.list), func(i int) bool { return d.list[i].start > pos }) - 1
 }
 
-// drop makes the position pos, whose chain has become empty, unoccupied.
-func (d *docSlots[S]) drop(pos int) {
-	if d.at(pos) != nil {
-		d.vacate(pos, pos+1)
-		d.dropFree()
-	}
-}
-
-// need returns the slot of the position pos for a store, making it if the position is not occupied, which
-// moves at most the 63 other slots of its group. The slot is without entries until the caller stores one,
-// which is a valid table too. positions is the number of positions of the text and its
-// end, which no chunk passes. The chunks come to cover the positions up to the one of the store only, so
-// that a parse pays for the part of the text that it reaches.
+// need returns the slot of the position pos for a store, making it if the position has none. The slot is
+// without entries until the caller stores one, which is a valid table too. positions is the number of
+// positions of the text and its end, which no chunk passes. The chunks come to cover the positions up to
+// the one of the store only, so that a parse pays for the part of the text that it reaches.
 func (d *docSlots[S]) need(pos, positions int) *S {
 	if s := d.at(pos); s != nil {
 		return s
@@ -146,243 +147,325 @@ func (d *docSlots[S]) need(pos, positions int) *S {
 		d.list = append(d.list, docSlotChunk[S]{start: d.n, n: n})
 		d.n += n
 	}
-	if !d.find(pos) {
-		d.makeGroups(&d.list[d.chunkOf(pos)])
-		d.find(pos)
+	c := d.chunk(pos)
+	if c.marks != nil && c.changes < docSlotInserts {
+		return d.insert(c, pos-c.start)
 	}
-	i := pos - d.lo
-	return d.insert(&d.cur[i>>6], i&63)
+	d.open(d.last)
+	return &c.s[pos-c.start]
 }
 
-// makeGroups gives the chunk c, which has none, its groups, without slots.
-func (d *docSlots[S]) makeGroups(c *docSlotChunk[S]) {
-	c.g = make([]docSlotGroup[S], (c.n+63)>>6)
-	d.groups += len(c.g)
+// open makes the empty or packed chunk of the index k plain until the parse ends.
+func (d *docSlots[S]) open(k int) {
+	d.opened = append(d.opened, k)
+	c := &d.list[k]
+	s := make([]S, c.n)
+	c.each(func(i int, x S) { s[i] = x })
+	if c.marks != nil {
+		d.moved += len(c.s)
+	}
+	d.release(c)
+	d.taken += cap(s)
+	c.s, c.marks = s, nil
+	d.cur, d.lo = s, c.start
 }
 
-// insert makes the i-th position of the group g, which is not occupied, occupied and returns its slot.
-func (d *docSlots[S]) insert(g *docSlotGroup[S], i int) *S {
-	bit := uint64(1) << i
-	at, n := bits.OnesCount64(g.mask&(bit-1)), len(g.s)
-	old := g.s
-	if n == cap(old) {
-		g.s = d.take(n + 1)
-		copy(g.s, old[:at])
-		d.moved += at
-	} else {
-		g.s = old[:n+1]
+// close packs the chunks that became plain since the last close and in which few positions have entries. A
+// Document calls it at the end of each parse; the table is valid without.
+func (d *docSlots[S]) close() {
+	if d == nil || len(d.opened) == 0 {
+		return
 	}
-	d.moved += copy(g.s[at+1:], old[at:])
-	if n == cap(old) {
-		d.release(old)
+	d.cur, d.lo = nil, 0
+	for _, k := range d.opened {
+		c := &d.list[k]
+		var masks [2 * docChunkSlots / 64]uint64
+		used := 0
+		for w := range (c.n + 63) >> 6 {
+			masks[w] = slotMask(c.s[w<<6 : min(w<<6+64, c.n)])
+			used += bits.OnesCount64(masks[w])
+		}
+		if docSlotPacks(used, c.n) {
+			d.pack(c, masks[:(c.n+63)>>6], used)
+		}
 	}
+	d.opened = nil
+}
+
+// slotMask returns the mask of the slots of s, at most 64, that have entries. Most chunks that it reads have
+// few, so it passes over four empty ones at a time.
+func slotMask[S comparable](s []S) (mask uint64) {
 	var none S
-	g.s[at] = none
-	g.mask |= bit
-	return &g.s[at]
-}
-
-// take returns a list of n slots, 0 < n <= 64, with the least room for them, which the caller fills.
-func (d *docSlots[S]) take(n int) []S {
-	class := docSlotClass(n)
-	if free := d.free[class]; len(free) > 0 {
-		s := free[len(free)-1]
-		free[len(free)-1] = nil
-		d.free[class] = free[:len(free)-1]
-		return s[:n]
+	i := 0
+	for ; i+4 <= len(s); i += 4 {
+		q := (*[4]S)(s[i:])
+		if q[0] == none && q[1] == none && q[2] == none && q[3] == none {
+			continue
+		}
+		for j := range q {
+			if q[j] != none {
+				mask |= 1 << (i + j)
+			}
+		}
 	}
-	d.taken += docSlotRooms[class]
-	return make([]S, n, docSlotRooms[class])
+	for ; i < len(s); i++ {
+		if s[i] != none {
+			mask |= 1 << i
+		}
+	}
+	return mask
 }
 
-// release takes back the list s, which no group holds any longer.
-func (d *docSlots[S]) release(s []S) {
-	if cap(s) == 0 {
+// pack makes the plain chunk c packed. masks are those of its slots, used of which have entries.
+func (d *docSlots[S]) pack(c *docSlotChunk[S], masks []uint64, used int) {
+	s, marks := d.room(used), make([]docSlotWord, len(masks))
+	n := 0
+	for w, m := range masks {
+		marks[w] = docSlotWord{mask: m, rank: n}
+		for ; m != 0; m &= m - 1 {
+			s[n] = c.s[w<<6+bits.TrailingZeros64(m)]
+			n++
+		}
+	}
+	d.taken -= cap(c.s)
+	d.words += cap(marks)
+	d.moved += used
+	c.s, c.marks, c.changes = s, marks, 0
+}
+
+// room returns a list of n slots for a packed chunk, with what the allocator has beyond them as room.
+func (d *docSlots[S]) room(n int) []S {
+	s := slices.Grow([]S(nil), n)[:n]
+	d.taken += cap(s)
+	return s
+}
+
+// insert makes the slot of the i-th position of the packed chunk c, which has none, and returns it.
+func (d *docSlots[S]) insert(c *docSlotChunk[S], i int) *S {
+	old, n := c.s, len(c.s)
+	at := c.rank(i)
+	if n == cap(old) {
+		c.s = d.room(n + 1 + n/8)[:n+1]
+		d.taken -= cap(old)
+		d.moved += copy(c.s, old[:at])
+	} else {
+		c.s = old[:n+1]
+	}
+	d.moved += copy(c.s[at+1:], old[at:])
+	var none S
+	c.s[at] = none
+	c.marks[i>>6].mask |= 1 << (i & 63)
+	c.count(i >> 6)
+	c.changes++
+	return &c.s[at]
+}
+
+// rank returns the number of slots before the i-th position of the packed chunk, 0 <= i <= n.
+func (c *docSlotChunk[S]) rank(i int) int {
+	if i>>6 == len(c.marks) {
+		return len(c.s)
+	}
+	w := &c.marks[i>>6]
+	return w.rank + bits.OnesCount64(w.mask&(1<<(i&63)-1))
+}
+
+// count sets the ranks of the words of marks after the k-th one, whose own is right.
+func (c *docSlotChunk[S]) count(k int) {
+	marks := c.marks[k:]
+	n := marks[0].rank
+	for i := range marks {
+		marks[i].rank = n
+		n += bits.OnesCount64(marks[i].mask)
+	}
+}
+
+// drop removes the slot of the position pos, whose chain has become empty, from a packed chunk.
+func (d *docSlots[S]) drop(pos int) {
+	if pos >= d.n {
 		return
 	}
-	class := docSlotClass(cap(s))
-	if len(d.free[class]) == docSlotFree {
-		d.taken -= cap(s)
+	c := d.chunk(pos)
+	if c.marks == nil {
 		return
 	}
-	clear(s)
-	d.free[class] = append(d.free[class], s[:0])
+	if c.changes == docSlotInserts {
+		d.open(d.last)
+		return
+	}
+	d.vacate(c, pos-c.start, pos-c.start+1)
+	c.changes++
 }
 
-// dropFree drops the lists kept for later groups.
-func (d *docSlots[S]) dropFree() {
-	for class, free := range d.free {
-		d.taken -= len(free) * docSlotRooms[class]
-		d.free[class] = nil
+// vacate removes the slots of the positions [from, to) of the chunk c, 0 <= from < to <= c.n, whose chains are
+// empty, if it is packed.
+func (d *docSlots[S]) vacate(c *docSlotChunk[S], from, to int) {
+	if c.marks == nil {
+		return
+	}
+	first, last := c.rank(from), c.rank(to)
+	if first == last {
+		return
+	}
+	for i := from; i < to; {
+		next := min(to, (i|63)+1)
+		c.marks[i>>6].mask &^= (1<<(next-i) - 1) << (i & 63)
+		i = next
+	}
+	n := len(c.s) - (last - first)
+	d.moved += copy(c.s[first:], c.s[last:])
+	clear(c.s[n:])
+	c.s = c.s[:n]
+	c.count(from >> 6)
+	if room := cap(c.s); room > 16 && 2*n < room {
+		// The list follows its slots down, so a chunk that empties keeps no room.
+		old := c.s
+		c.s = d.room(n)
+		d.taken -= room
+		d.moved += copy(c.s, old)
 	}
 }
 
 // edit applies an edit to the positions: end-start+delta positions without entries replace the
 // positions [start, end), and the positions from end on, with their slots, follow them. The caller has
-// emptied the slots of [start, end], which are not occupied after it. An edit that reaches the end of the
+// emptied the slots of [start, end]. An edit that reaches the end of the
 // covered positions leaves no slot to move: one that shortens the text only ends the cover at its start,
 // where the caller may store again.
 func (d *docSlots[S]) edit(start, end, delta int) {
+	d.close()
 	if start >= d.n {
 		return
 	}
-	d.vacate(start, min(end+1, d.n))
-	switch {
-	case end >= d.n:
+	c := d.chunk(start)
+	i := d.last
+	d.vacate(c, start-c.start, min(c.n, end+1-c.start))
+	j := i
+	for j+1 < len(d.list) && d.list[j+1].start <= end {
+		j++
+		d.vacate(&d.list[j], 0, min(d.list[j].n, end+1-d.list[j].start))
+	}
+	if end >= d.n {
 		if delta < 0 {
 			d.cut(start + 1)
 		}
-	case delta != 0:
-		i := d.chunkOf(start)
-		j := i
-		if end >= d.list[i].start+d.list[i].n {
-			j = d.chunkOf(end)
-		}
-		d.cur, d.lo, d.curN = nil, 0, 0
-		next := j + 1
-		if c := &d.list[i]; i != j || !d.resize(c, start-c.start, end-c.start, delta) {
-			next = d.rebuild(i, j, start, end, delta)
-		}
-		for k := next; k < len(d.list); k++ {
-			d.list[k].start += delta
-		}
-		d.n += delta
+		return
 	}
-	d.dropFree()
+	if delta == 0 {
+		return
+	}
+	d.cur, d.lo = nil, 0
+	next := j + 1
+	if i != j || !d.resize(c, start-c.start, end-c.start, delta) {
+		next = d.rebuild(i, j, start, end, delta)
+	}
+	for k := next; k < len(d.list); k++ {
+		d.list[k].start += delta
+	}
+	d.n += delta
 }
 
-// vacate makes the positions [from, to), 0 <= from < to <= d.n, unoccupied. Beside their slots, it moves
-// those of the groups at the edges.
-func (d *docSlots[S]) vacate(from, to int) {
-	for k := d.chunkOf(from); k < len(d.list) && d.list[k].start < to; k++ {
-		c := &d.list[k]
-		if c.g == nil {
-			continue
-		}
-		for i, last := max(0, from-c.start), min(c.n, to-c.start); i < last; {
-			next := min(last, (i|63)+1)
-			g := &c.g[i>>6]
-			gone := g.mask >> (i & 63) & (1<<(next-i) - 1)
-			if gone != 0 {
-				at, n := bits.OnesCount64(g.mask&(1<<(i&63)-1)), bits.OnesCount64(gone)
-				old, left := g.s, len(g.s)-n
-				g.mask &^= gone << (i & 63)
-				switch {
-				case left == 0:
-					g.s = nil
-				case docSlotRooms[docSlotClass(left)] == cap(old):
-					d.moved += copy(old[at:], old[at+n:])
-					clear(old[left:])
-					g.s, old = old[:left], nil
-				default:
-					g.s = d.take(left)
-					copy(g.s, old[:at])
-					copy(g.s[at:], old[at+n:])
-					d.moved += left
-				}
-				d.release(old)
-			}
-			i = next
-		}
-	}
-}
-
-// cut ends the cover at the position n, 0 < n <= d.n. No position from n on is occupied.
+// cut ends the cover at the position n, 0 < n <= d.n. No position from n on has an entry.
 func (d *docSlots[S]) cut(n int) {
 	i := d.chunkOf(n - 1)
-	for _, c := range d.list[i+1:] {
-		d.groups -= len(c.g)
+	for k := i + 1; k < len(d.list); k++ {
+		d.release(&d.list[k])
 	}
 	clear(d.list[i+1:])
 	d.list = d.list[:i+1]
 	c := &d.list[i]
 	c.n = n - c.start
-	if c.g != nil {
-		old := c.g
-		d.groups -= len(old)
-		d.makeGroups(c)
-		copy(c.g, old)
+	if c.marks != nil {
+		c.marks = c.marks[:(c.n+63)>>6]
+	} else if c.s != nil {
+		c.s = c.s[:c.n]
 	}
-	d.cur, d.lo, d.curN, d.n = nil, 0, 0, n
+	d.cur, d.lo, d.n = nil, 0, n
 	if i > 0 && c.n < docSlotMin {
 		// Without this each cut could leave a chunk of one position behind.
 		d.rebuild(i-1, i, n, n, 0)
 	}
 }
 
-// resize applies an edit of the positions [from, to) within the chunk c, none of them occupied. It makes
-// the groups from the one of from on anew and keeps the lists of those before it. It reports false,
-// having done nothing, when the chunk would leave the sizes of a chunk.
+// release takes the storage of the chunk c, which goes, from the numbers of what the chunks hold.
+func (d *docSlots[S]) release(c *docSlotChunk[S]) {
+	d.taken -= cap(c.s)
+	d.words -= cap(c.marks)
+}
+
+// resize applies an edit of the positions [from, to) within the chunk c, none of which nor the position to
+// has an entry. It moves the slots of a plain chunk in place, or into a new array when the chunk has no
+// room, and only the marks of a packed one. It reports false, having done nothing, when the chunk would
+// leave the sizes of a chunk.
 func (d *docSlots[S]) resize(c *docSlotChunk[S], from, to, delta int) bool {
 	n := c.n + delta
 	if n > 2*docChunkSlots || n < docSlotMin && len(d.list) > 1 {
 		return false
 	}
-	if c.g == nil {
-		c.n = n
-		return true
+	if c.marks != nil {
+		d.shiftMarks(c, from, to, delta)
+	} else if c.s != nil {
+		old := c.s
+		if n > cap(old) {
+			c.s = make([]S, n, min(n+docSlotSlack, 2*docChunkSlots))
+			d.taken += cap(c.s) - cap(old)
+			d.moved += copy(c.s, old[:from])
+		} else {
+			c.s = old[:n]
+		}
+		d.moved += copy(c.s[to+delta:], old[to:])
+		if n > cap(old) {
+			// The new array is empty between the parts.
+		} else if delta > 0 {
+			clear(c.s[from : to+delta])
+		} else {
+			clear(old[n:])
+		}
 	}
-	old := *c
 	c.n = n
-	d.makeGroups(c)
-	whole := from >> 6
-	copy(c.g, old.g[:whole])
-	d.put(c, whole<<6, &old, whole<<6, from)
-	d.put(c, to+delta, &old, to, old.n)
-	d.dropGroups(&old, whole)
 	return true
 }
 
-// dropGroups takes back the groups of c, which is no longer in use, and the lists of those from the i-th
-// on, which no other chunk took over.
-func (d *docSlots[S]) dropGroups(c *docSlotChunk[S], i int) {
-	d.groups -= len(c.g)
-	if i < len(c.g) {
-		for _, g := range c.g[i:] {
-			d.release(g.s)
-		}
+// shiftMarks applies the edit of resize to the marks of the packed chunk c. The slots keep their order, so
+// none of them moves.
+func (d *docSlots[S]) shiftMarks(c *docSlotChunk[S], from, to, delta int) {
+	first := from >> 6
+	var old [2*docChunkSlots/64 + 1]uint64
+	for k := first; k < len(c.marks); k++ {
+		old[k] = c.marks[k].mask
 	}
-}
-
-// put copies the slots of the occupied positions among [from, to) of the chunk src to those of the chunk c
-// from at on. No position of c from at on is occupied.
-func (d *docSlots[S]) put(c *docSlotChunk[S], at int, src *docSlotChunk[S], from, to int) {
-	if src.g == nil {
-		return
-	}
-	for from < to {
-		n := min(to-from, 64-from&63, 64-at&63)
-		g := &src.g[from>>6]
-		if more := g.mask >> (from & 63) & (1<<n - 1); more != 0 {
-			if c.g == nil {
-				d.makeGroups(c)
-			}
-			first := bits.OnesCount64(g.mask & (1<<(from&63) - 1))
-			d.join(&c.g[at>>6], more<<(at&63), g.s[first:first+bits.OnesCount64(more)])
-		}
-		from, at = from+n, at+n
-	}
-}
-
-// join adds the occupied positions of mask, which come after those of the group g, with their slots s.
-func (d *docSlots[S]) join(g *docSlotGroup[S], mask uint64, s []S) {
-	had, n := len(g.s), len(g.s)+len(s)
-	if old := g.s; n > cap(old) {
-		g.s = d.take(n)
-		copy(g.s, old)
-		d.moved += had
-		d.release(old)
+	if words := (c.n + delta + 63) >> 6; words > cap(c.marks) {
+		marks := make([]docSlotWord, words, words+docSlotSlack/64)
+		copy(marks, c.marks[:first+1])
+		d.words += cap(marks) - cap(c.marks)
+		c.marks = marks
 	} else {
-		g.s = old[:n]
+		c.marks = c.marks[:words]
 	}
-	d.moved += copy(g.s[had:], s)
-	g.mask |= mask
+	for k := first; k < len(c.marks); k++ {
+		// The word takes the marks of the 64 positions from p on, as far as they follow the edit.
+		var m uint64
+		if p := k<<6 - delta; p+64 > to {
+			if p < 0 {
+				m = old[0] << -p
+			} else if q := p >> 6; q < len(old)-1 {
+				m = old[q]>>(p&63) | old[q+1]<<(64-p&63)
+			}
+			if p < to {
+				m &^= 1<<(to-p) - 1
+			}
+		}
+		if k == first {
+			m |= old[k] & (1<<(from&63) - 1)
+		}
+		c.marks[k].mask = m
+	}
+	c.count(first)
 }
 
 // rebuild makes the chunks from i to j, which hold the start and the end of an edit, anew, together
 // with a neighbor if they come out short, and returns the index of the first chunk after them, whose
 // start the caller moves. The new chunks are whole but for the edges, so a run of edits at one place
-// rebuilds a chunk once for the slots that it inserts or removes.
+// rebuilds a chunk once for the positions that it inserts or removes. Each takes the form that its
+// entries ask for.
 func (d *docSlots[S]) rebuild(i, j, start, end, delta int) int {
 	lo, hi := d.list[i].start, d.list[j].start+d.list[j].n
 	if hi-lo+delta < docSlotMin {
@@ -406,25 +489,53 @@ func (d *docSlots[S]) rebuild(i, j, start, end, delta int) int {
 		}
 		at += made[k].n
 	}
-	// put copies the slots of the positions [from, to) of c to those from pos on in the new chunks.
-	put := func(pos int, c *docSlotChunk[S], from, to int) {
-		for k := sort.Search(len(made), func(k int) bool { return made[k].start > pos }) - 1; from < to; k++ {
-			m := &made[k]
-			n := min(to-from, m.start+m.n-pos)
-			d.put(m, pos-m.start, c, from, from+n)
-			pos, from = pos+n, from+n
+	// walk calls f with the slot of each position that has entries, the index of the new chunk that it comes to and
+	// its place there.
+	walk := func(f func(k, i int, s S)) {
+		k := 0
+		for q := i; q <= j; q++ {
+			c := &d.list[q]
+			c.each(func(i int, s S) {
+				pos := c.start + i
+				if pos >= end {
+					pos += delta
+				}
+				for pos >= made[k].start+made[k].n {
+					k++
+				}
+				f(k, pos-made[k].start, s)
+			})
+		}
+	}
+	used := make([]int, pieces)
+	walk(func(k, _ int, _ S) { used[k]++ })
+	for k, n := range used {
+		switch c := &made[k]; {
+		case n == 0:
+		case docSlotPacks(n, c.n):
+			c.s, c.marks = d.room(n)[:0], make([]docSlotWord, (c.n+63)>>6)
+			d.words += cap(c.marks)
+		default:
+			c.s = make([]S, c.n)
+			d.taken += cap(c.s)
+		}
+	}
+	walk(func(k, i int, s S) {
+		if c := &made[k]; c.marks == nil {
+			c.s[i] = s
+		} else {
+			c.marks[i>>6].mask |= 1 << (i & 63)
+			c.s = append(c.s, s)
+		}
+		d.moved++
+	})
+	for k := range made {
+		if made[k].marks != nil {
+			made[k].count(0)
 		}
 	}
 	for k := i; k <= j; k++ {
-		c := &d.list[k]
-		if c.g == nil {
-			continue
-		}
-		put(c.start, c, 0, min(c.n, start-c.start))
-		if from := max(0, end-c.start); from < c.n {
-			put(c.start+from+delta, c, from, c.n)
-		}
-		d.dropGroups(c, 0)
+		d.release(&d.list[k])
 	}
 	old := len(d.list)
 	d.list = append(d.list[:i], append(made, d.list[j+1:]...)...)
@@ -463,27 +574,40 @@ func eachSlot[S comparable](slots []S, doc *docSlots[S], f func(pos int, head S)
 // each calls f with every position that has entries and the head of its chain, in the order of the
 // positions.
 func (d *docSlots[S]) each(f func(pos int, head S)) {
+	for k := range d.list {
+		c := &d.list[k]
+		c.each(func(i int, head S) { f(c.start+i, head) })
+	}
+}
+
+// each calls f with each position of the chunk that has entries, counted from its start, and its slot.
+func (c *docSlotChunk[S]) each(f func(i int, s S)) {
 	var none S
-	for _, c := range d.list {
-		for i, g := range c.g {
-			k := 0
-			for m := g.mask; m != 0; m &= m - 1 {
-				if e := g.s[k]; e != none {
-					f(c.start+i<<6+bits.TrailingZeros64(m), e)
-				}
-				k++
+	if c.marks == nil {
+		for i, s := range c.s {
+			if s != none {
+				f(i, s)
 			}
+		}
+		return
+	}
+	k := 0
+	for w := range c.marks {
+		for m := c.marks[w].mask; m != 0; m &= m - 1 {
+			if s := c.s[k]; s != none {
+				f(w<<6+bits.TrailingZeros64(m), s)
+			}
+			k++
 		}
 	}
 }
 
-// bytes returns the bytes of the lists of slots, of the groups and of the descriptors of the chunks; 0 for
-// no table.
+// bytes returns the bytes of the slots, of the marks and of the descriptors of the chunks; 0 for no table.
 func (d *docSlots[S]) bytes() uint64 {
 	if d == nil {
 		return 0
 	}
 	var none S
-	return uint64(d.taken)*uint64(unsafe.Sizeof(none)) + uint64(d.groups)*uint64(unsafe.Sizeof(docSlotGroup[S]{})) +
+	return uint64(d.taken)*uint64(unsafe.Sizeof(none)) + uint64(d.words)*uint64(unsafe.Sizeof(docSlotWord{})) +
 		uint64(len(d.list))*uint64(unsafe.Sizeof(docSlotChunk[S]{}))
 }
