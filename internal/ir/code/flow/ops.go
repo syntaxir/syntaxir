@@ -387,7 +387,7 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 	op(&code.Op{Name: OpDropCreated, Params: []code.Param{P("c", ctx)}, Writes: []string{State},
 		Contract: "Drops the values made since the context c began."})
 	op(&code.Op{Name: OpUnfresh, Params: []code.Param{P("x", value)}, Writes: []string{State},
-		Contract: "Marks the node x, if x is one, as no longer owned by its maker."})
+		Contract: "Clears the mark of x if x is a node with the immediate Own. A node without the mark is not written: it can be one that a memo entry or an earlier tree holds."})
 	op(&code.Op{Name: OpReset, Params: []code.Param{P("m", mark)}, Writes: []string{State, prim.Pos},
 		Contract: "Returns to the parser state of the mark m: the position and the parts that flow.markState named. Undoing the captures written after m charges nothing, as the composition reset does (spec/exec-ir/compositions.md)."})
 	withImm(op(&code.Op{Name: OpSetCapture, Params: []code.Param{P("x", value)}, Writes: []string{State},
@@ -590,19 +590,21 @@ it returns. Any other call runs the callee in a frame that is not committed.`,
 		"the literal's text (Chars)", immOf[prim.Chars]())
 	withImm(op(&code.Op{Name: OpStr, Results: []code.Type{value}, Contract: "Returns the string constant.", Laws: []string{pure}}),
 		"the string (Chars)", immOf[prim.Chars]())
-	op(&code.Op{Name: OpNewMatch, Params: []code.Param{P("start", i), P("text", value)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
-		Contract: "Returns a match value from start to the position with the text."})
+	withImm(op(&code.Op{Name: OpNewMatch, Params: []code.Param{P("start", i), P("text", value)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
+		Contract: "Returns a match value from start to the position with the text."}),
+		"whether the node is the value of its rule or operand line (Own)", immOf[prim.Own]())
 	withImm(op(&code.Op{Name: OpNewNode, Params: []code.Param{P("start", i), P("kids", vals)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
 		Contract: "Returns a tuple node, or with List a list node, from start to the position with the children kids."}),
-		"whether the node is a list (List)", immOf[prim.List]())
-	op(&code.Op{Name: OpNewTerminalNode, Params: []code.Param{P("start", i), P("text", value)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
-		Contract: "Returns a terminal of the Node runtime from start to the position, with the text."})
+		"whether the node is a list, and whether it is the value of its rule or operand line (Branch)", immOf[prim.Branch]())
+	withImm(op(&code.Op{Name: OpNewTerminalNode, Params: []code.Param{P("start", i), P("text", value)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
+		Contract: "Returns a terminal of the Node runtime from start to the position, with the text."}),
+		"whether the node is the value of its rule or operand line (Own)", immOf[prim.Own]())
 	withImm(op(&code.Op{Name: OpTextValue, NoReturn: true, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State}, Cost: plus(value1, QText),
 		Contract: "Returns the value of the rule in the Node runtime that the rule's end makes from a fresh terminal of the input from start to the position: the value of a text capture, whose call evaluated the rule's value-free twin (spec/runtime/parsing.md#evaluations-of-rules). It charges what flow.text charges."}),
 		"the rule (RuleOf)", immOf[prim.RuleOf]())
 	withImm(op(&code.Op{Name: OpNewBranchNode, Params: []code.Param{P("start", i), P("kids", vals)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
 		Contract: "Returns a branch of the Node runtime from start to the position: a sequence, or with List a list, of the children kids."}),
-		"whether the node is a list (List)", immOf[prim.List]())
+		"whether the node is a list, and whether it is the value of its rule or operand line (Branch)", immOf[prim.Branch]())
 	withImm(op(&code.Op{Name: OpNewVals, Results: []code.Type{vals}, Writes: []string{State},
 		Contract: "Returns an empty list of values with room for the immediate."}), "the room (Room)", immOf[prim.Room]())
 	op(&code.Op{Name: OpKids, Params: []code.Param{P("base", i)}, Results: []code.Type{vals}, Writes: []string{State},
@@ -679,10 +681,12 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 076). Only lowerings with lowerdata.Options.Suspend emit it.`,
 		Requires: "the literal is matched at the position right after it."}),
 		"the demand (prim.Demand)", immOf[prim.Demand]())
-	op(&code.Op{Name: OpErrorValue, NoReturn: true, Params: []code.Param{P("start", i), P("x", errT)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State}, Cost: plus(value1, QErrorText),
-		Contract: "Returns the value of the recovered error x over the input from start to the position. Its message is a value that the parse builds, which counts nothing (spec/runtime/parsing.md#compute-units); the cost bound is the work of building it."})
-	op(&code.Op{Name: OpNewErrorNode, NoReturn: true, Params: []code.Param{P("start", i), P("x", errT)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State}, Cost: plus(value1, QErrorText),
-		Contract: "Returns the error node of the recovered error x in the Node runtime, over the input from start to the position. Its message is a value that the parse builds, which counts nothing (spec/runtime/parsing.md#compute-units); the cost bound is the work of building it."})
+	withImm(op(&code.Op{Name: OpErrorValue, NoReturn: true, Params: []code.Param{P("start", i), P("x", errT)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State}, Cost: plus(value1, QErrorText),
+		Contract: "Returns the value of the recovered error x over the input from start to the position. Its message is a value that the parse builds, which counts nothing (spec/runtime/parsing.md#compute-units); the cost bound is the work of building it."}),
+		"whether the node is the value of its rule or operand line (Own)", immOf[prim.Own]())
+	withImm(op(&code.Op{Name: OpNewErrorNode, NoReturn: true, Params: []code.Param{P("start", i), P("x", errT)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State}, Cost: plus(value1, QErrorText),
+		Contract: "Returns the error node of the recovered error x in the Node runtime, over the input from start to the position. Its message is a value that the parse builds, which counts nothing (spec/runtime/parsing.md#compute-units); the cost bound is the work of building it."}),
+		"whether the node is the value of its rule or operand line (Own)", immOf[prim.Own]())
 	op(&code.Op{Name: OpFreshNode, Params: []code.Param{P("x", value)}, Results: []code.Type{value},
 		Contract: "Returns x if it is a node its maker still owns, or nil.", Laws: []string{pure}})
 	withImm(op(&code.Op{Name: OpConvertResult, Params: []code.Param{P("x", value), P("owned", value)}, Variadic: true, Results: []code.Type{value}, Writes: []string{State}, NoReturn: true,

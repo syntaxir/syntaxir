@@ -464,6 +464,36 @@ func TestVerifyRejects(t *testing.T) {
 		{"terminal", func() *Module {
 			return module(rule(0, "a", &Terminal{Body: seq(lit("a"), &Any{})}))
 		}, "terminal: Any"},
+		{"splice of a node type", func() *Module {
+			r := rule(0, "a", lit("a"))
+			r.Finish = Finish{Kind: FinishSplice, NodeType: "T"}
+			return module(r)
+		}, "rule a: a splice is converted to T"},
+		{"captures of a rule on a node", func() *Module {
+			// The end of the rule would write the captures to the node of the call, which a memo entry holds.
+			r := rule(0, "a", seq(&Capture{Slot: 0, Name: "x", Body: lit("a")}), "x")
+			r.Type = "T"
+			r.Scope[0].Type = "T"
+			r.Body.Attrs().Want = true
+			r.Finish = Finish{Kind: FinishScope, Shape: Shape{K: 1, Mode: SinglePass}}
+			m := module(r)
+			m.Typed = true
+			return m
+		}, "rule a: the value of a scope with captures is not a tuple"},
+		{"elements taken as one", func() *Module {
+			body := seq(lit("a"), lit("b"))
+			body.Attrs().Shape = Shape{Elems: true, K: 2, Mode: SinglePass, Tuple: true}
+			return module(rule(0, "a", body))
+		}, "is taken as one element"},
+		{"text capture of a rule that makes a tuple", func() *Module {
+			r := rule(0, "a", lit("a"))
+			r.Twin = rule(1, "a", lit("a"))
+			r.Twin.Want, r.Twin.Policy.NoValue = false, true
+			r.Finish = Finish{Kind: FinishScope, Shape: Shape{Tuple: true}}
+			b := rule(2, "b", &Capture{Slot: 0, Name: "x", Text: true, Of: 0, Body: &Call{Rule: 1}}, "x")
+			b.Scope[0].Text = true
+			return module(r, r.Twin, b)
+		}, "the value of rule 0 is not the node that its body makes"},
 		{"unknown expectation", func() *Module {
 			m := module(rule(0, "a", lit("a")))
 			m.Rules[0].Body.(*Lit).Exp = 5
@@ -805,7 +835,7 @@ func checkAttributes(t *testing.T, number func(m *Module)) {
 	}
 	same := func(x, y []Attrs) bool {
 		return slices.EqualFunc(x, y, func(a, b Attrs) bool {
-			return a.Nullable == b.Nullable && a.NullableIns == b.NullableIns && sameEffects(a.Eff, b.Eff) && sameFirst(a.First, b.First)
+			return a.Nullable == b.Nullable && a.NullableIns == b.NullableIns && sameEffects(a.Eff, b.Eff) && sameFirst(a.First, b.First) && a.Own == b.Own
 		})
 	}
 
@@ -836,6 +866,7 @@ func checkAttributes(t *testing.T, number func(m *Module)) {
 		{"effects", m.Rules[2].Body, func(a *Attrs) { a.Eff.Set ^= EffRaise }, "rule c: "},
 		{"slots", capture, func(a *Attrs) { a.Eff.Slots = append([]int{1}, a.Eff.Slots...) }, "rule a: "},
 		{"first", m.Rules[2].Body, func(a *Attrs) { a.First = nil }, "rule c: node"},
+		{"own", m.Rules[2].Body, func(a *Attrs) { a.Own = !a.Own }, "rule c: node"},
 		{"first depth", m.Rules[0].Body, func(a *Attrs) { f := *a.First; f.Depth++; a.First = &f }, "rule a: node"},
 	} {
 		at := c.node.Attrs()

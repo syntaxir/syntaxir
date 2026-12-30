@@ -284,8 +284,8 @@ func r() (value, bool) {
             if _, ok = flow.matchLit(["a"]); !ok {
               exit L11
             }
-            v14 = flow.newMatch(x13, flow.str(["a"]))
-            v15 = flow.shapeCapture([{Elems:false K:0 Mode:0 Tuple:false Shared:false}], v14, x12)
+            v14 = flow.newMatch([], x13, flow.str(["a"]))
+            v15 = flow.shapeCapture([{Elems:false K:0 Mode:0 Tuple:false Shared:false Own:false}], v14, x12)
             flow.setCapture([slot 0], v15)
             flow.setFrame(x8)
             flow.declareNames([[x] declared])
@@ -350,8 +350,8 @@ func r() (value, bool) {
     if _, ok = flow.matchLit(["a"]); !ok {
       exit fail
     }
-    v4 = flow.newMatch(x3, flow.str(["a"]))
-    v5 = flow.shapeCapture([{Elems:false K:0 Mode:0 Tuple:false Shared:false}], v4, x2)
+    v4 = flow.newMatch([], x3, flow.str(["a"]))
+    v5 = flow.shapeCapture([{Elems:false K:0 Mode:0 Tuple:false Shared:false Own:false}], v4, x2)
     flow.setCapture([slot 0], v5)
     cut1 = true
     $cut = cut1
@@ -410,7 +410,7 @@ func TestLowerVerifies(t *testing.T) {
 	}
 	l := newLowerer()
 	l.at.Node = true
-	l.set(l.decl("v", prim.TypeValue), call(flow.OpNewMatch, nil, num(0), call(flow.OpStr, prim.Chars(""))))
+	l.set(l.decl("v", prim.TypeValue), call(flow.OpNewMatch, prim.Own(false), num(0), call(flow.OpStr, prim.Chars(""))))
 	if g, err := verified(l.module(nil)); err == nil || g != nil || !strings.Contains(err.Error(), "typed match in a Node function") {
 		t.Errorf("module: got %v, %v", g, err)
 	}

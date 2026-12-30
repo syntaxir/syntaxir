@@ -21,8 +21,8 @@ import (
 var recoveredMutants = []struct{ name, file, fn, old, new string }{
 	{"expected holds the message", "internal/runtime/state/missing_token.go", "MissingNode", `{Name: "expected", Value: expected}`, `{Name: "expected", Value: p.RecoveryErrorText(e)}`},
 	{"expected is quoted", "internal/runtime/state/missing_token.go", "MissingNode", `{Name: "expected", Value: expected}`, `{Name: "expected", Value: "\"" + expected + "\""}`},
-	{"expected is the spelling in the grammar", "internal/backend/closure/build.go", "node", "n.Lit.Text, want)",
-		`fmt.Sprintf("%+q", n.Lit.Text)[1:len(fmt.Sprintf("%+q", n.Lit.Text))-1], want)`},
+	{"expected is the spelling in the grammar", "internal/backend/closure/build.go", "node", "n.Lit.Text, want, own)",
+		`fmt.Sprintf("%+q", n.Lit.Text)[1:len(fmt.Sprintf("%+q", n.Lit.Text))-1], want, own)`},
 	{"message holds the literal", "internal/runtime/state/missing_token.go", "MissingNode", `{Name: "message", Value: p.RecoveryErrorText(e)}`, `{Name: "message", Value: expected}`},
 	{"message has no position", "internal/runtime/state/missing_token.go", "MissingNode", `{Name: "message", Value: p.RecoveryErrorText(e)}`, `{Name: "message", Value: e.Message()}`},
 	{"message ignores @error", "internal/runtime/state/missing_token.go", "EnterMissingScope", "if p.Expectations && prev == 0 {", "if false {"},

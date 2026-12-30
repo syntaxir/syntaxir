@@ -269,7 +269,7 @@ func (c *compiler) compile() {
 		if cr.Finish.Kind == ir.FinishScope && !ok && !ri.Splice && !ri.ValueFreeTwin {
 			// The Flow bodies of the rule are its framed bodies, which leave the rule's value to the
 			// call, as the generated parsers' rule tables do.
-			sh := coreShapeOf(cr.Finish.Shape)
+			sh := coreShapeOf(cr.Finish.Shape, true)
 			ri.Value = &sh
 		}
 		if cr.Finish.Kind == ir.FinishAction {

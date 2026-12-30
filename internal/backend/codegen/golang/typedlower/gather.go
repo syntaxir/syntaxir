@@ -273,7 +273,7 @@ func (w *gatherer) repetition(x code.Expr, at int) (int, int, string) {
 		at, x = k, y
 	}
 	c, ok := x.(*code.Call)
-	if !ok || c.Callee != prim.OpNewNode || !bool(c.Imm.(prim.List)) {
+	if !ok || c.Callee != prim.OpNewNode || !c.Imm.(prim.Branch).List {
 		return -1, 0, ""
 	}
 	kids, ok := c.Args[1].(*code.Call)

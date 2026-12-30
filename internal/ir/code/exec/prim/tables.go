@@ -58,10 +58,11 @@ type Lit struct {
 }
 
 // Insertion is the immediate of insertMissing, newMissingNode and missingValue: a #missing site, numbered from 1
-// among those of the module, and the literal that it inserts.
+// among those of the module, and the literal that it inserts. For the node, Own is the immediate Own.
 type Insertion struct {
 	Site int
 	Lit  Lit
+	Own  bool
 }
 
 // Guard is the immediate of guardFails and guardLitFails: what the next character must be for an
@@ -112,6 +113,8 @@ type Shape struct {
 	Tuple bool
 	// Shared reports that the tuple node is shared through a splice rule's memo entry.
 	Shared bool
+	// Own reports that a tuple made here is the value of its rule or operand line (Own).
+	Own bool
 }
 
 // SingleMode is how the value of an expression is made where it takes one element.

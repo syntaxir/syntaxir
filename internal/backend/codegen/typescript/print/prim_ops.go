@@ -384,7 +384,7 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return p.counted(fmt.Sprintf("new Node(\"string\", \"\", %s, p.pos, %s, noNodes, noFields, true, true)", a[0], a[1]), "nodeBytes")
 	case prim.OpNewBranchNode:
 		kind := "tuple"
-		if c.Imm.(prim.List) {
+		if c.Imm.(prim.Branch).List {
 			kind = "list"
 		}
 		a := args()

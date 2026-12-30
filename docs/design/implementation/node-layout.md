@@ -32,6 +32,30 @@ A stored node does not know the distance at which it is read, so it has no JSON 
 `encoding/json` fails, and only the handle writes JSON. This keeps a stored node that reaches an encoder by mistake
 from being written as an empty object.
 
+## The Mark of an Own Node
+
+The end of a rule gives the node that its body made the rule's kind or, for a named node type, its type, in place. The
+value of a body can also be a node that something else holds: the value of a call, which a memo entry of a Document may
+hold and an earlier tree shows, or a capture, a list element or an operator. Such a node must not be written, since
+another goroutine may read the earlier tree while the Document parses.
+
+A stored node therefore has a mark, `FlagFresh`, that says that the rule which made the node still owns it. The
+compiler decides where a node gets it: the Core attribute [Own](../../../spec/core-ir/attributes.md#own-values) holds of
+the expressions whose value can become the value of their rule or operand line, and the lowering passes it as an immediate
+to the operations that make nodes. The end of the rule clears the mark before the value reaches a memo entry, a result, a
+capture or a list, and writes to a node only if it has the mark. The invariant is that **no node that a result, a memo
+entry or a record holds is marked**. The end of a rule can then write every node that it finds marked, and a parse
+never writes a node of an earlier tree, not even to clear the mark.
+
+The alternative, to mark every node and to clear the mark wherever a value is stored, writes the nodes that captures,
+lists and hidden rules pass on, some of which earlier trees hold. The mark cannot be replaced by knowledge of the
+compiler alone, since a choice between a sequence and a call gives a body value that is own in one parse and not in the
+next.
+
+Where no clearing write is left because no node with the mark can arrive, a check holds that fact: the
+Core verifier recomputes the attribute, and the validation of a bytecode module rejects a value shape or a line whose
+tuple has the wrong mark.
+
 ## Scope
 
 The Nodes of the closure engine, both VMs and generated Go Node parsers. Typed Go results are structs of their own,

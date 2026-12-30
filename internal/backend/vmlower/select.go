@@ -688,22 +688,23 @@ func posOf(s *flowSel, st code.Stmt) (string, int, bool) {
 }
 
 // terminalOf returns the register of the place that st sets to a terminal node from the local start,
-// v = flow.newTerminalNode(start, text), and the call text, or false if st is no such statement.
-func terminalOf(s *flowSel, st code.Stmt, start string) (int, *code.Call, bool) {
+// v = flow.newTerminalNode(start, text), the call text and
+// the immediate of the node, or false if st is no such statement.
+func terminalOf(s *flowSel, st code.Stmt, start string) (int, *code.Call, bool, bool) {
 	set, ok := st.(*code.Set)
 	if !ok || len(set.Dst) != 1 || len(set.Values) != 1 {
-		return 0, nil, false
+		return 0, nil, false, false
 	}
 	c := callOf(set.Values[0], flowpkg.OpNewTerminalNode)
 	if c == nil || len(c.Args) != 2 || !isLocal(c.Args[0], start) {
-		return 0, nil, false
+		return 0, nil, false, false
 	}
 	text, ok := c.Args[1].(*code.Call)
 	if !ok {
-		return 0, nil, false
+		return 0, nil, false, false
 	}
 	v, ok := s.place(set.Dst[0])
-	return v, text, ok
+	return v, text, bool(c.Imm.(prim.Own)), ok
 }
 
 // matchClassNode matches one character of a class (classTestOf) that a terminal node takes:
@@ -725,13 +726,13 @@ func matchClassNode(s *flowSel, list []code.Stmt) (int, func() error) {
 	if adv, isDo := list[3].(*code.Do); !isDo || adv.Call.Callee != flowpkg.OpAdvance || len(adv.Call.Args) != 1 || !isLocal(adv.Call.Args[0], t.size) {
 		return 0, nil
 	}
-	v, text, ok := terminalOf(s, list[4], name)
+	v, text, own, ok := terminalOf(s, list[4], name)
 	if !ok || text.Callee != flowpkg.OpText || len(text.Args) != 1 || !isLocal(text.Args[0], name) {
 		return 0, nil
 	}
 	return 5, func() error {
 		dst := append(slices.Clone(t.dst), x, v)
-		s.jumpTo(s.emit(bytecode.FlowInstr{Op: bytecode.FlowMatchClassNode, Dst: dst, Imm: t.imm(s)}), t.label, t.cont)
+		s.jumpTo(s.emit(bytecode.FlowInstr{Op: bytecode.FlowMatchClassNode, Dst: dst, Imm: bytecode.FlowClassNodeOf{Test: t.imm(s), Own: own}}), t.label, t.cont)
 		return nil
 	}
 }
@@ -753,12 +754,12 @@ func matchLitNode(s *flowSel, list []code.Stmt) (int, func() error) {
 	if !ok || slices.Contains(t.dst, x) {
 		return 0, nil
 	}
-	n, str, ok := terminalOf(s, list[2], name)
+	n, str, own, ok := terminalOf(s, list[2], name)
 	if !ok || str.Callee != flowpkg.OpStr || len(str.Args) != 0 {
 		return 0, nil
 	}
 	return 3, func() error {
-		imm := bytecode.FlowLitNodeOf{Lit: s.litOf(t.call.Imm.(prim.Lit)), Text: int(s.c.str(string(str.Imm.(prim.Chars))))}
+		imm := bytecode.FlowLitNodeOf{Lit: s.litOf(t.call.Imm.(prim.Lit)), Text: int(s.c.str(string(str.Imm.(prim.Chars)))), Own: own}
 		dst := append([]int{x}, append(slices.Clone(t.dst), n)...)
 		s.jumpTo(s.emit(bytecode.FlowInstr{Op: bytecode.FlowMatchLitNode, Dst: dst, Imm: imm}), t.label, t.cont)
 		return nil

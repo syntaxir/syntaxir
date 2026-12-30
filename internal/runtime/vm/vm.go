@@ -516,9 +516,9 @@ func keptBytes[T any](b *bank[T], n int) uint64 {
 func (mc *Machine) Parser() *state.Parser { return mc.p }
 
 // errorNode returns the error node of the recovered error se from start to the position, as the Go
-// library's NewErrorNode builds it.
-func errorNode(p *state.Parser, start int, se *value.SyntaxError) *valueimpl.Node {
-	return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, int32(start), int32(p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(se)}}))
+// library's NewErrorNode builds it, with the flags of the immediate Own (ownFlag).
+func errorNode(p *state.Parser, start int, se *value.SyntaxError, own int) *valueimpl.Node {
+	return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, int32(start), int32(p.Pos), valueimpl.Flags(own)|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(se)}}))
 }
 
 // asciiSet is the membership of the characters below 128 in a class.

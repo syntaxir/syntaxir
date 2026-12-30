@@ -301,7 +301,7 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	if l.Span {
 		// Where the action does not read $op, nothing reads the node, and it is not built.
 		if !l.OpUnused {
-			opv = p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(a.Start), int32(a.End), p.Text(a.Start, a.End), valueimpl.FlagFresh|valueimpl.FlagTerminal))
+			opv = p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(a.Start), int32(a.End), p.Text(a.Start, a.End), valueimpl.FlagTerminal))
 		}
 	} else {
 		opv, ok = ShapeSingle(p, l.Shape, l.Single, a.V, a.Start)
@@ -311,9 +311,6 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	}
 	if l.Single == program.SingleTuple && len(l.Scope.Names) > 0 {
 		opv = p.AttachCaptures(opv, l.Scope, a.Frame, a.Start, a.End)
-	}
-	if opv != nil {
-		nodes.D(opv).SetFresh(false)
 	}
 	if l.Act != nil {
 		// The locals live in the parser, like the evaluation context (see UseCtx).

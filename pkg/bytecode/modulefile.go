@@ -279,6 +279,20 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		}
 		w.flowImm(FlowImmLit, x.Lit)
 		w.flowImm(FlowImmStr, x.Text)
+		w.Bool(x.Own)
+	case FlowImmClassNode:
+		x, ok := v.(FlowClassNodeOf)
+		if !ok {
+			bad()
+		}
+		w.flowImm(FlowImmClassTest, x.Test)
+		w.Bool(x.Own)
+	case FlowImmOwn:
+		x, ok := v.(bool)
+		if !ok {
+			bad()
+		}
+		w.Bool(x)
 	case FlowImmInsertion:
 		x, ok := v.(FlowInsertionOf)
 		if !ok {
@@ -286,6 +300,7 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		}
 		w.Int(x.Site)
 		w.flowImm(FlowImmStr, x.Text)
+		w.Bool(x.Own)
 	case FlowImmKeep:
 		x, ok := v.(FlowKeepOf)
 		if !ok {
@@ -383,6 +398,7 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		w.Bool(x.Tuple)
 		w.Int(x.K)
 		w.Int(x.Mode)
+		w.Bool(x.Own)
 	default:
 		bad()
 	}
@@ -727,10 +743,18 @@ func (r *Decoder) flowImm(k FlowImm) any {
 	case FlowImmLitNode:
 		x := FlowLitNodeOf{Lit: r.flowImm(FlowImmLit).(FlowLitOf)}
 		x.Text = r.flowImm(FlowImmStr).(int)
+		x.Own = r.Bool()
 		return x
+	case FlowImmClassNode:
+		x := FlowClassNodeOf{Test: r.flowImm(FlowImmClassTest).(FlowClassTestOf)}
+		x.Own = r.Bool()
+		return x
+	case FlowImmOwn:
+		return r.Bool()
 	case FlowImmInsertion:
 		x := FlowInsertionOf{Site: int(r.int32())}
 		x.Text = r.flowImm(FlowImmStr).(int)
+		x.Own = r.Bool()
 		return x
 	case FlowImmKeep:
 		return FlowKeepOf{UTF8: int(r.int32()), UTF16: int(r.int32())}
@@ -775,6 +799,7 @@ func (r *Decoder) flowImm(k FlowImm) any {
 		x := FlowShapeOf{Elems: r.Bool(), Shared: r.Bool(), Tuple: r.Bool()}
 		x.K = int(r.int32())
 		x.Mode = int(r.int32())
+		x.Own = r.Bool()
 		return x
 	}
 	return nil
@@ -1062,6 +1087,12 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 				fail("rule %s shapes the value of its body, which is its value", m.Strings[r.Name])
 			} else if e := validateFlowImm(m, 0, FlowImmShape, *r.Value); e != nil {
 				fail("rule %s: %v", m.Strings[r.Name], e)
+			} else if !r.Value.Own {
+				// The end of the call names the tuple that it makes here.
+				fail("rule %s: a tuple of its value is not marked", m.Strings[r.Name])
+			} else if len(r.Scope) > 0 && !r.Value.Tuple {
+				// The captures become the fields of the tuple. Another node may be one that a memo entry holds.
+				fail("rule %s: the value of a scope with captures is not a tuple", m.Strings[r.Name])
 			}
 		}
 		for _, v := range r.Vars {
@@ -1240,6 +1271,14 @@ func validateFlows(m *Module) error {
 			}
 			if err := validateFlowImm(m, 0, FlowImmShape, l.Shape); err != nil {
 				return fmt.Errorf("line %d of Operators Rule %d: %w", j, i, err)
+			}
+			// The end of an operand line without an action does what the end of a rule does.
+			named := j < len(p.Operands) && l.Action < 0
+			if l.Shape.Own != named {
+				return fmt.Errorf("line %d of Operators Rule %d: own=%t of its tuple", j, i, l.Shape.Own)
+			}
+			if named && len(l.Scope) > 0 && !l.Shape.Tuple {
+				return fmt.Errorf("line %d of Operators Rule %d: the value of a scope with captures is not a tuple", j, i)
 			}
 		}
 	}
@@ -1479,6 +1518,14 @@ func validateFlowImm(m *Module, slots int, k FlowImm, v any) error {
 			return err
 		}
 		return validateFlowImm(m, slots, FlowImmStr, x.Text)
+	case FlowImmClassNode:
+		var x FlowClassNodeOf
+		if x, ok = v.(FlowClassNodeOf); !ok {
+			break
+		}
+		return validateFlowImm(m, slots, FlowImmClassTest, x.Test)
+	case FlowImmOwn:
+		_, ok = v.(bool)
 	case FlowImmInsertion:
 		var x FlowInsertionOf
 		if x, ok = v.(FlowInsertionOf); !ok {

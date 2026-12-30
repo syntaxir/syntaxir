@@ -115,7 +115,9 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 				panic("engine binding: an operand line has a value")
 			}
 			if tuple {
-				return ShapeTuple(p, l.Shape, v, start)
+				own := l.Shape
+				own.Own = true // the end of the line names its value (core.Attrs.Own)
+				return ShapeTuple(p, own, v, start)
 			}
 			return l.Shape.One(v, p.shift)
 		}

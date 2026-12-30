@@ -343,15 +343,15 @@ func (p *Parser) InsertMissingAt(site, act int, exp []ExpID) (*value.SyntaxError
 }
 
 // MissingNode returns the missing node of the insertion whose error is e at start, for a literal
-// whose text is expected (flow.newMissingNode).
-func (p *Parser) MissingNode(start int, expected string, e *value.SyntaxError) *valueimpl.Node {
-	return p.NewNode(valueimpl.NewData(valueimpl.MissingKind, int32(start), int32(start), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: p.RecoveryErrorText(e)}}))
+// whose text is expected (flow.newMissingNode). own is core.Attrs.Own of the literal.
+func (p *Parser) MissingNode(start int, expected string, e *value.SyntaxError, own bool) *valueimpl.Node {
+	return p.NewNode(valueimpl.NewData(valueimpl.MissingKind, int32(start), int32(start), valueimpl.FlagIf(own, valueimpl.FlagFresh)|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: p.RecoveryErrorText(e)}}))
 }
 
 // MissingLiteral preserves the entire ordinary literal match before trying an
 // insertion. Its stable compile-time site is independent of invocation state; the activation it
 // inserts for is the one that MissingActivationScope began around the body of its rule.
-func MissingLiteral(literal Matcher, site int, expected string, build bool) Matcher {
+func MissingLiteral(literal Matcher, site int, expected string, build, own bool) Matcher {
 	return func(p *Parser) (*valueimpl.Node, bool) {
 		if p.Missing == nil {
 			return literal(p)
@@ -378,6 +378,6 @@ func MissingLiteral(literal Matcher, site int, expected string, build bool) Matc
 		if !build {
 			return nil, true
 		}
-		return p.MissingNode(m0.Pos, expected, e), true
+		return p.MissingNode(m0.Pos, expected, e, own), true
 	}
 }

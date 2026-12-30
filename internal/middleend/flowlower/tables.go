@@ -104,11 +104,14 @@ func (tb *tables) trivia(g *core.TriviaGuard) prim.TriviaGuard {
 func lit(n *core.Lit) prim.Lit { return prim.Lit{Text: n.Text, Fold: n.Fold, Exp: prim.ExpID(n.Exp)} }
 
 // insertion returns the immediate of the #missing site n.
-func insertion(n *core.Missing) prim.Insertion { return prim.Insertion{Site: n.Site, Lit: lit(n.Lit)} }
+func insertion(n *core.Missing) prim.Insertion {
+	return prim.Insertion{Site: n.Site, Lit: lit(n.Lit), Own: n.Attrs().Own}
+}
 
-// shape returns the immediate of the shape s.
-func shape(s core.Shape) prim.Shape {
-	return prim.Shape{Elems: s.Elems, K: s.K, Mode: prim.SingleMode(s.Mode), Tuple: s.Tuple, Shared: s.Shared}
+// shape returns the immediate of the shape s; own reports that a tuple made of it is the value of the
+// rule or operand line (core.Attrs.Own).
+func shape(s core.Shape, own bool) prim.Shape {
+	return prim.Shape{Elems: s.Elems, K: s.K, Mode: prim.SingleMode(s.Mode), Tuple: s.Tuple, Shared: s.Shared, Own: own}
 }
 
 // anchors are the immediates of the anchors and their expectations, the fixed ones of the runtime

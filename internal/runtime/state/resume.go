@@ -35,6 +35,7 @@ type RunSite struct {
 	M               Matcher
 	Scope           *program.Scope
 	OwnScope, Build bool
+	Own             bool // the list is the value of its rule or operand line (core.Attrs.Own)
 	Min, Max        int
 	Shiftable       bool // the elements' values contain no position values
 	Seeded          bool // an element may read the seed of a growth that is open where it starts
@@ -281,7 +282,7 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	if !rs.Build {
 		return nil, true
 	}
-	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagIf(rs.Own, valueimpl.FlagFresh))
 	nd.InitElems(p.Kids(base))
 	return p.NewNode(nd), true
 }

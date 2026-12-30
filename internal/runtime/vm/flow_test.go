@@ -134,7 +134,7 @@ func TestFlowNullEqualsNilValue(t *testing.T) {
 	}
 	banks := []bankCase{
 		{"node", []bytecode.FlowInstr{
-			{Op: bytecode.FlowMatchClassNode, Dst: []int{0, 1, 2, 3, 4}, Target: -1, Imm: bytecode.FlowClassTestOf{}},
+			{Op: bytecode.FlowMatchClassNode, Dst: []int{0, 1, 2, 3, 4}, Target: -1, Imm: bytecode.FlowClassNodeOf{}},
 		}, bankNode, func(fr *flowRun, s int32, v bool) {
 			fr.n[s] = nil
 			if v {

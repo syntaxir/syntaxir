@@ -4,7 +4,6 @@
 package nodes
 
 import (
-	"slices"
 	"strings"
 	"unsafe"
 
@@ -83,7 +82,8 @@ func HasBase(n *valueimpl.Node) bool {
 }
 
 // Retype returns n, a string, tuple or list node (HasBase), as a node of the named node type of ks: a
-// copy of n with the same range and content, or n itself if it already has the type.
+// copy of n with the same range and content, which shares its elements, or n itself if it already has
+// the type. n is final: the rule that made it converts it in place (ConvertOwned) if it converts it.
 func (ks *NodeTypeKinds) Retype(n *valueimpl.Node) *valueimpl.Node {
 	if t, dist := valueimpl.Follow(n, 0); dist != 0 {
 		// The copy of the target stands at the distance of n.
@@ -97,13 +97,6 @@ func (ks *NodeTypeKinds) Retype(n *valueimpl.Node) *valueimpl.Node {
 	c := Ptr(*d)
 	cd := D(c)
 	cd.SetKind(k)
-	cd.SetFresh(false)
-	if d.Fresh() {
-		// The rule that made n may still change it; the copy keeps what it holds now.
-		if elems, ok := d.Flat(); ok {
-			cd.SetElems(slices.Clone(elems))
-		}
-	}
 	cd.SetFields(d.AppendFields(nil))
 	return c
 }

@@ -68,12 +68,12 @@ func (g *snapshotGraph) at(i int) *snapshotRecord {
 }
 
 type snapshotRecord struct {
-	kind                          *valueimpl.Kind
-	start, end                    int32
-	text                          string
-	children                      []int
-	fields                        valueimpl.Fields
-	fresh, terminal, childChunked bool
+	kind                   *valueimpl.Kind
+	start, end             int32
+	text                   string
+	children               []int
+	fields                 valueimpl.Fields
+	terminal, childChunked bool
 }
 
 const snapshotChildChunkSize = 256
@@ -280,7 +280,7 @@ func (s *Snapshot) Materialize() sxirvalue.Node {
 	for i := range nodes {
 		r := s.graph.at(i)
 		pos := s.graph.position(i, r)
-		nodes[i] = value.Ptr(valueimpl.NewData(r.kind, pos.start, pos.end, valueimpl.FlagIf(r.fresh, valueimpl.FlagFresh)|valueimpl.FlagIf(r.terminal, valueimpl.FlagTerminal)).WithText(r.text))
+		nodes[i] = value.Ptr(valueimpl.NewData(r.kind, pos.start, pos.end, valueimpl.FlagIf(r.terminal, valueimpl.FlagTerminal)).WithText(r.text))
 	}
 	node := func(id int) *valueimpl.Node {
 		if id == 0 {
@@ -530,7 +530,7 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 		}
 		p.Spend()
 		// A snapshot keeps fields as pairs, so it records the kind without a layout.
-		r := snapshotRecord{kind: value.D(n).Kind().Plain(), start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text(), fresh: value.D(n).Fresh(), terminal: value.D(n).Terminal()}
+		r := snapshotRecord{kind: value.D(n).Kind().Plain(), start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text(), terminal: value.D(n).Terminal()}
 		// A restored list is flat, with the same elements in the same order as a chunked one.
 		if elems, flat := value.D(n).Flat(); !flat || elems != nil {
 			r.children = make([]int, value.D(n).Len())
@@ -783,7 +783,7 @@ func shareSnapshotGraph(p *state.Parser, previous *snapshotGraph, next snapshotG
 }
 
 func sameSnapshotPayload(p *state.Parser, ag *snapshotGraph, a *snapshotRecord, bg *snapshotGraph, b *snapshotRecord) bool {
-	if a.kind != b.kind || a.fresh != b.fresh || a.terminal != b.terminal ||
+	if a.kind != b.kind || a.terminal != b.terminal ||
 		ag.hasChildren(a) != bg.hasChildren(b) || (a.fields == nil) != (b.fields == nil) ||
 		ag.childCount(a) != bg.childCount(b) || len(a.fields) != len(b.fields) || len(a.text) != len(b.text) {
 		return false
@@ -848,7 +848,7 @@ func sameSnapshotRecord(p *state.Parser, ag *snapshotGraph, a *snapshotRecord, b
 		return sameFlatSnapshotRecord(p, a, b)
 	}
 	if a.kind != b.kind || a.start != b.start || a.end != b.end ||
-		a.fresh != b.fresh || a.terminal != b.terminal ||
+		a.terminal != b.terminal ||
 		ag.hasChildren(a) != bg.hasChildren(b) ||
 		(a.fields == nil) != (b.fields == nil) || ag.childCount(a) != bg.childCount(b) ||
 		len(a.fields) != len(b.fields) || len(a.text) != len(b.text) {
@@ -874,7 +874,7 @@ func sameSnapshotRecord(p *state.Parser, ag *snapshotGraph, a *snapshotRecord, b
 
 func sameFlatSnapshotRecord(p *state.Parser, a, b *snapshotRecord) bool {
 	if a.kind != b.kind || a.start != b.start || a.end != b.end ||
-		a.fresh != b.fresh || a.terminal != b.terminal ||
+		a.terminal != b.terminal ||
 		(a.children == nil) != (b.children == nil) ||
 		(a.fields == nil) != (b.fields == nil) || len(a.children) != len(b.children) ||
 		len(a.fields) != len(b.fields) || len(a.text) != len(b.text) {

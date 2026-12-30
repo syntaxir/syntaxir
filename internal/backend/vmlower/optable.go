@@ -225,14 +225,15 @@ func init() {
 			return nil
 		}},
 		{Op: flowpkg.OpNewTerminalNode, Sel: func(s *flowSel, c *code.Call, dst []int) error {
-			return s.op(bytecode.FlowNewTerminal, c, dst, nil)
+			return s.op(bytecode.FlowNewTerminal, c, dst, bool(c.Imm.(prim.Own)))
 		}},
 		{Op: flowpkg.OpNewBranchNode, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			op := bytecode.FlowNewSeq
-			if c.Imm.(prim.List) {
+			x := c.Imm.(prim.Branch)
+			if x.List {
 				op = bytecode.FlowNewList
 			}
-			return s.op(op, c, dst, nil)
+			return s.op(op, c, dst, x.Own)
 		}},
 		{Op: flowpkg.OpNewVals, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowNewVals, c, dst, int(c.Imm.(prim.Room)))
@@ -425,7 +426,7 @@ func init() {
 			return s.op(bytecode.FlowAppendError, c, dst, nil)
 		}},
 		{Op: flowpkg.OpNewErrorNode, Sel: func(s *flowSel, c *code.Call, dst []int) error {
-			return s.op(bytecode.FlowNewErrorNode, c, dst, nil)
+			return s.op(bytecode.FlowNewErrorNode, c, dst, bool(c.Imm.(prim.Own)))
 		}},
 		{Op: flowpkg.OpTextValue, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowTextValue, c, dst, int(c.Imm.(prim.RuleOf)))
@@ -518,5 +519,5 @@ func (s *flowSel) litOf(lit prim.Lit) bytecode.FlowLitOf {
 // insertionOf returns the immediate of the insertion x: its site and the text that its literal
 // inserts, as written in the grammar.
 func (s *flowSel) insertionOf(x prim.Insertion) bytecode.FlowInsertionOf {
-	return bytecode.FlowInsertionOf{Site: x.Site, Text: int(s.c.str(x.Lit.Text))}
+	return bytecode.FlowInsertionOf{Site: x.Site, Text: int(s.c.str(x.Lit.Text)), Own: x.Own}
 }

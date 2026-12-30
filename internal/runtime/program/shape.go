@@ -20,6 +20,7 @@ const (
 type Shaper struct {
 	Elems  bool // the matcher returns the tuple node of its elements
 	Shared bool // the tuple node is the result of a splice rule: a memo entry shares it
+	Own    bool // a tuple node made for the value is the value of the rule or operand line (core.Attrs.Own)
 	K      int  // the number of valued elements
 }
 

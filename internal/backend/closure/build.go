@@ -152,14 +152,14 @@ func (b *Builder) failf(format string, args ...any) state.Matcher {
 
 // node builds the matcher of the Core IR node n in the current scope.
 func (b *Builder) node(n ir.Node) state.Matcher {
-	want := n.Attrs().Want
+	want, own := n.Attrs().Want, n.Attrs().Own
 	switch n := n.(type) {
 	case *ir.Lit:
-		return b.literal(n.Text, n.Fold, b.desc(n.Exp), want)
+		return b.literal(n.Text, n.Fold, b.desc(n.Exp), want, own)
 	case *ir.ClassNode:
-		return single(want, b.desc(n.Class.Exp), b.accept(n.Class))
+		return single(want, own, b.desc(n.Class.Exp), b.accept(n.Class))
 	case *ir.Any:
-		return single(want, program.IDAny, func(*state.Parser, rune) bool { return true })
+		return single(want, own, program.IDAny, func(*state.Parser, rune) bool { return true })
 	case *ir.Call:
 		return b.call(n.Rule, n.Level, n.Left)
 	case *ir.Seq:
@@ -172,15 +172,15 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 			flat[i] = sh.Elems
 			valued[i] = !flat[i] && sh.K == 1
 		}
-		return b.seq(ms, flat, valued, n.Attrs().Shape.K, want)
+		return b.seq(ms, flat, valued, n.Attrs().Shape.K, want, own)
 	case *ir.Choice:
 		ms := make([]state.Matcher, len(n.Alts))
 		for i, a := range n.Alts {
 			ms[i] = b.node(a.Body)
 		}
-		return b.choice(n.Alts, ms, want)
+		return b.choice(n.Alts, ms, want, own)
 	case *ir.Opt:
-		return b.optional(n.Body, b.node(n.Body), want)
+		return b.optional(n.Body, b.node(n.Body), want, own)
 	case *ir.Repeat:
 		return b.repeatNode(n, false)
 	case *ir.Stream:
@@ -194,7 +194,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		}
 		return b.and(m, n.Site)
 	case *ir.Text:
-		return b.atomic(b.node(n.Body), want)
+		return b.atomic(b.node(n.Body), want, own)
 	case *ir.Drop:
 		return b.discard(b.node(n.Body))
 	case *ir.Capture:
@@ -251,9 +251,9 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		}
 		return m
 	case *ir.Recover:
-		return b.recover(n.Body, b.node(n.Body), b.node(n.Skip), want && n.Attrs().Shape.K > 0)
+		return b.recover(n.Body, b.node(n.Body), b.node(n.Skip), want && n.Attrs().Shape.K > 0, own)
 	case *ir.Missing:
-		return state.MissingLiteral(b.node(n.Body), n.Site, n.Lit.Text, want)
+		return state.MissingLiteral(b.node(n.Body), n.Site, n.Lit.Text, want, own)
 	}
 	return b.failf("Core IR node %T in a closure program", n)
 }
@@ -282,5 +282,5 @@ func (b *Builder) repeatNode(n *ir.Repeat, stream bool) state.Matcher {
 	b.scope = elem
 	m := b.node(n.Body)
 	b.scope = outer
-	return b.repeat(n, m, elem, n.Scope != nil, n.Attrs().Want, stream)
+	return b.repeat(n, m, elem, n.Scope != nil, n.Attrs().Want, n.Attrs().Own, stream)
 }

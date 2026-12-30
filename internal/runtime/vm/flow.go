@@ -410,7 +410,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			start := p.Pos
 			*at(w, r[3]) = start
 			p.Advance(size)
-			*at(n, r[4]) = newTerminal(p, start, p.Text(start, p.Pos))
+			*at(n, r[4]) = newTerminal(p, start, p.Text(start, p.Pos), in.k)
 		case bytecode.FlowMatchLitNode:
 			start := p.Pos
 			*at(w, r[0]) = start
@@ -420,7 +420,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				pc = int(in.target)
 				break
 			}
-			*at(n, r[3]) = newTerminal(p, start, vm.m.Strings[in.x[2]])
+			*at(n, r[3]) = newTerminal(p, start, vm.m.Strings[in.x[2]], in.k)
 		case bytecode.FlowMark:
 			*at(m, r[0]) = p.Mark()
 		case bytecode.FlowReset:
@@ -467,7 +467,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				p.Unanchor(*at(w, r[0]))
 			}
 		case bytecode.FlowUnfresh:
-			if v := *at(n, r[0]); v != nil {
+			if v := *at(n, r[0]); v != nil && nodes.D(v).Fresh() {
 				nodes.D(v).SetFresh(false)
 			}
 		case bytecode.FlowAdd:
@@ -511,13 +511,13 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowTextValue:
 			*at(n, r[0]) = p.TextValue(vm.rules[in.k], *at(w, r[1]))
 		case bytecode.FlowNewTerminal:
-			*at(n, r[0]) = newTerminal(p, *at(w, r[1]), *at(t, r[2]))
+			*at(n, r[0]) = newTerminal(p, *at(w, r[1]), *at(t, r[2]), in.k)
 		case bytecode.FlowNewSeq, bytecode.FlowNewList:
 			kind := valueimpl.SeqKind
 			if in.op == bytecode.FlowNewList {
 				kind = valueimpl.ListKind
 			}
-			nd := valueimpl.NewData(kind, int32(*at(w, r[1])), int32(p.Pos), valueimpl.FlagFresh)
+			nd := valueimpl.NewData(kind, int32(*at(w, r[1])), int32(p.Pos), valueimpl.Flags(in.k))
 			nd.InitElems(*at(vs, r[2]))
 			*at(n, r[0]) = p.NewNode(nd)
 		case bytecode.FlowNewVals:
@@ -608,7 +608,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			case int(program.SingleTuple):
 				v = flowShapeTuple(p, x, v, start)
 			default:
-				v = p.NewNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagFresh))
+				v = p.NewNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagIf(x.Own, valueimpl.FlagFresh)))
 			}
 			*at(n, r[0]) = v
 		case bytecode.FlowRunHot:
@@ -661,7 +661,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowAppendError:
 			p.PushRecovered(*at(fr.y, r[0]))
 		case bytecode.FlowNewErrorNode:
-			*at(n, r[0]) = errorNode(p, *at(w, r[1]), *at(fr.y, r[2]))
+			*at(n, r[0]) = errorNode(p, *at(w, r[1]), *at(fr.y, r[2]), in.k)
 		case bytecode.FlowRecLen:
 			*at(w, r[0]) = len(p.Recovered)
 		case bytecode.FlowInserting:
@@ -672,7 +672,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowMissingActivation:
 			*at(w, r[0]) = p.MissingActivation()
 		case bytecode.FlowNewMissingNode:
-			*at(n, r[0]) = p.MissingNode(*at(w, r[1]), vm.m.Strings[in.x[1]], *at(fr.y, r[2]))
+			*at(n, r[0]) = p.MissingNode(*at(w, r[1]), vm.m.Strings[in.x[1]], *at(fr.y, r[2]), in.flag)
 		case bytecode.FlowMissingScope:
 			*at(w, r[0]) = int(p.EnterMissingScope(state.ExpID(in.x[0])))
 		case bytecode.FlowMissingScopeEnd:
@@ -749,9 +749,10 @@ func expID(x bytecode.FlowExpectOf) state.ExpID {
 	return id
 }
 
-// newTerminal returns the terminal node of the text from start to the position (flow.newTerminalNode).
-func newTerminal(p *state.Parser, start int, text string) *valueimpl.Node {
-	return p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), text, valueimpl.FlagFresh|valueimpl.FlagTerminal))
+// newTerminal returns the terminal node of the text from start to the position, with the flags of the
+// immediate Own (ownFlag) (flow.newTerminalNode).
+func newTerminal(p *state.Parser, start int, text string, own int) *valueimpl.Node {
+	return p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), text, valueimpl.Flags(own)|valueimpl.FlagTerminal))
 }
 
 // expect records the expectation x at the position (flow.expect).
@@ -943,7 +944,7 @@ func flowSlot(p *state.Parser, f *state.Frame, slot int) int {
 }
 
 func flowShaper(x *bytecode.FlowShapeOf) program.Shaper {
-	return program.Shaper{Elems: x.Elems, Shared: x.Shared, K: x.K}
+	return program.Shaper{Elems: x.Elems, Shared: x.Shared, Own: x.Own, K: x.K}
 }
 
 // flowShapeTuple returns the tuple node of the result v of a match from start, as the Go library's

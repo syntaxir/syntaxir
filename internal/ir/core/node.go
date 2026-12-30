@@ -31,6 +31,11 @@ type Attrs struct {
 	First *First
 	// Eff summarizes the node's effects.
 	Eff Effects
+	// Own reports that a node that the expression makes as its value is the value of the rule or of the
+	// operand line whose body the expression is in, unless the rule or the line makes a tuple around it:
+	// the maker marks it (valueimpl.FlagFresh), and the end of the rule or line, which alone may name
+	// or convert it in place, clears the mark. No other node of a parse is ever marked.
+	Own bool
 }
 
 // NodeID identifies a node of a module (Attrs.ID); 0 identifies none.

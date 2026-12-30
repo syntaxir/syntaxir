@@ -1,7 +1,6 @@
 package state
 
 import (
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -166,22 +165,19 @@ func (p *Parser) SkipBegin(site int, keyEnv bool) { p.skipBegin(site, false, key
 func (p *Parser) SkipBeginList(site int, keyEnv bool) { p.skipBegin(site, true, keyEnv) }
 
 // SkipValue adds the value of the iteration that matched. Nodes in records are shared by the lists
-// that reuse them, so a node that the rule that made it may still change is final from here.
+// that reuse them, and are final when made: no element of a repetition is marked (core.Attrs.Own).
 func (p *Parser) SkipValue(v *valueimpl.Node) {
 	w := p.walk()
-	if v != nil {
-		nodes.D(v).SetFresh(false)
-	}
 	w.vals.vals = append(w.vals.vals, v)
 }
 
 // SkipEndList ends a walk begun with SkipBeginList as SkipEnd does, and returns the list node of the
 // values of its iterations for the range from start to the current position (SkipKids), or nil if
-// build is false, dropping the gathered values uncharged.
-func (p *Parser) SkipEndList(start int, build bool) *valueimpl.Node {
+// build is false, dropping the gathered values uncharged. own is core.Attrs.Own of the repetition.
+func (p *Parser) SkipEndList(start int, build, own bool) *valueimpl.Node {
 	if build {
 		kids := p.SkipKids()
-		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagIf(own, valueimpl.FlagFresh))
 		nd.InitElems(kids)
 		return p.NewNode(nd)
 	}
@@ -191,7 +187,7 @@ func (p *Parser) SkipEndList(start int, build bool) *valueimpl.Node {
 
 // SkipEndDrop is flow.skipEnd: it ends the walk as SkipEnd does and drops the values that a walk begun
 // with SkipBeginList gathered, uncharged.
-func (p *Parser) SkipEndDrop() { p.SkipEndList(0, false) }
+func (p *Parser) SkipEndDrop() { p.SkipEndList(0, false, false) }
 
 // SkipKids is flow.skipKids: it ends a walk begun with SkipBeginList as SkipEnd does, and returns the
 // values of its iterations, then those of the record it took, as a child list. The list may share its

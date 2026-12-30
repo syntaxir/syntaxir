@@ -242,13 +242,13 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.Finish(%s[%d], %s, p.%s(p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos)), %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), g.frameVar(), g.helper("NewTerminal"), args[0], args[0], args[0])
 	case prim.OpNewBranchNode:
 		kind := "SeqKind"
-		if c.Imm.(prim.List) {
+		if c.Imm.(prim.Branch).List {
 			kind = "ListKind"
 		}
 		return fmt.Sprintf("p.%s(%s, p.At(%s), p.At(p.Pos), %s)", g.helper("NewBranch"), kind, args[0], args[1])
 	case prim.OpNewNode:
 		typ := "tuple"
-		if c.Imm.(prim.List) {
+		if c.Imm.(prim.Branch).List {
 			typ = valueimpl.TypeList
 		}
 		return fmt.Sprintf("p.%s(%q, %s, p.Pos, %s)", g.helper("NewNode"), typ, args[0], args[1])

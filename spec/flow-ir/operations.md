@@ -46,7 +46,7 @@ or a suffix copy, and nothing else.
 | `flow.append` | vals vals, x value | vals | `spread` | Returns the list vals with x appended; with Spread, the children of the tuple node x. |
 | `flow.setWhere` |  |  | `chars` | Names the rule whose action runs, for the messages of its errors. |
 | `flow.dropCreated` | c ctx |  |  | Drops the values made since the context c began. |
-| `flow.unfresh` | x value |  |  | Marks the node x, if x is one, as no longer owned by its maker. |
+| `flow.unfresh` | x value |  |  | Clears the mark of x if x is a node with the mark `own`. A node without the mark is not written: it can be one that a memo entry or an earlier tree holds. |
 | `flow.reset` | m mark |  |  | Returns to the parser state of the mark m: the position and the parts that flow.markState named. Undoing the captures written after m charges nothing, as the composition reset does ([Compositions](../exec-ir/compositions.md)). |
 | `flow.setCapture` | x value |  | `slot` | Sets the capture slot of the current frame to x. |
 | `flow.clearVals` | f frame |  |  | Sets the values of the frame f to nil. |
@@ -97,11 +97,11 @@ or a suffix copy, and nothing else.
 | `flow.textOf` | start int, end int | value |  | Returns the input from start to end, the range of a match of the parse. |
 | `flow.literalText` | start int | value | `chars` | Returns the text of the literal matched from start, which differs from the literal where it holds the replacement character. Where it differs it takes the input from start to the position, charged as flow.text charges it. |
 | `flow.str` |  | value | `chars` | Returns the string constant. |
-| `flow.newMatch` | start int, text value | value |  | Returns a match value from start to the position with the text. |
-| `flow.newNode` | start int, kids vals | value | `list` | Returns a tuple node, or with List a list node, from start to the position with the children kids. |
-| `flow.newTerminalNode` | start int, text value | value |  | Returns a terminal of the Node runtime from start to the position, with the text. |
+| `flow.newMatch` | start int, text value | value | `own` | Returns a match value from start to the position with the text. |
+| `flow.newNode` | start int, kids vals | value | `branch` | Returns a tuple node, or with List a list node, from start to the position with the children kids. |
+| `flow.newTerminalNode` | start int, text value | value | `own` | Returns a terminal of the Node runtime from start to the position, with the text. |
 | `flow.textValue` | start int | value | `ruleof` | Returns the value of the rule in the Node runtime that the rule's end makes from a fresh terminal of the input from start to the position: the value of a text capture, whose call evaluated the rule's value-free twin ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). It charges what `flow.text` charges. |
-| `flow.newBranchNode` | start int, kids vals | value | `list` | Returns a branch of the Node runtime from start to the position: a sequence, or with List a list, of the children kids. |
+| `flow.newBranchNode` | start int, kids vals | value | `branch` | Returns a branch of the Node runtime from start to the position: a sequence, or with List a list, of the children kids. |
 | `flow.newVals` |  | vals | `room` | Returns an empty list of values with room for the immediate. |
 | `flow.kids` | base int | vals |  | Returns the list of the values gathered above base, which it removes from the stack. |
 | `flow.shapeSingle` | x value, start int | value, bool | `shape` | Returns the value of x, matched from start by an expression of the shape, where it takes one element, and whether it is a single element (not used). |
@@ -125,9 +125,9 @@ or a suffix copy, and nothing else.
 | `flow.missingLen` |  | int |  | Returns the mark of the current path of insertions for flow.resetMissing, 0 for an empty path and in a parse that does not insert missing tokens. It grows with each insertion, and where a result that holds one is taken and none is recorded anew. |
 | `flow.resetMissing` | n int |  |  | Drops the insertions on the current path after the mark n, so that their sites may insert at their positions again; the attempts they took stay taken. It counts no event: the insertions it drops were counted where they were made or restored. |
 | `flow.inputDemand` |  |  | `demand` | Demands the input of a read past the position, as the literal's bytes or one complete character at the position: a suspended stream waits for it, a complete input does nothing. It charges nothing. Only lowerings with `Suspend` emit it. |
-| `flow.errorValue` | start int, x error | value |  | Returns the value of the recovered error x over the input from start to the position. |
-| `flow.newErrorNode` | start int, x error | value |  | Returns the error node of the recovered error x in the Node runtime, over the input from start to the position. |
-| `flow.freshNode` | x value | value |  | Returns x if it is a node its maker still owns, or nil. |
+| `flow.errorValue` | start int, x error | value | `own` | Returns the value of the recovered error x over the input from start to the position. |
+| `flow.newErrorNode` | start int, x error | value | `own` | Returns the error node of the recovered error x in the Node runtime, over the input from start to the position. |
+| `flow.freshNode` | x value | value |  | Returns x if it is a node with the mark `own`, or nil. |
 | `flow.convertResult` | x value, owned value (variadic) | value | `conversion` | Returns the value x of the rule converted to the rule's node type; with Owned, the only owned argument is the fresh node of the body, which converts in place. |
 | `flow.useCtx` | start int | ctx |  | Returns a new context for the action of the rule entered at start. |
 | `flow.pred` | caps value (variadic) | bool | `predicate` | Evaluates the predicate with the captures caps (or the current frame) and reports whether it holds. |
@@ -165,7 +165,12 @@ name without the package. The immediates are the following; a listing prints eac
   the rule and the level of the skipped call, its minimum binding level as `rulecall` and a trace event count it (0
   for a call that names no level).
 - `chars`: a string: the text of a literal, a string or the name of a rule.
-- `list`: whether a node is a list, rather than a tuple.
+- `own`: whether the node that the operation makes can become the value of its rule or operand line
+  ([Own Values](../core-ir/attributes.md#own-values)). The node is then marked, and the end of the rule or the line, which
+  writes the rule's name or type to a marked node only, clears the mark. A Go parser marks nodes so; a TypeScript parser
+  needs no mark, and its printer does not read the immediate.
+- `branch`: whether a node is a list, rather than a tuple, and `own` for it.
+- `insertion`: a `#missing` site and the literal that it inserts, and `own` for its node.
 - `room`: the room of a new list of values.
 - `attach`: the slot names of a scope, and whether the captures are the values of a frame instead of variables.
 - `statemark`: which parts of the state besides the position the code between a mark and its reset may change: the
@@ -182,7 +187,7 @@ name without the package. The immediates are the following; a listing prints eac
   case-insensitive, or a class; its expectation; and the depth of calls that the guard adds.
 - `anchor`: the kind of an anchor: the beginning or the end of the input or of a line.
 - `classrun`: a run of single characters of classes, as the classes in turn.
-- `shape`: the static shape of a value.
+- `shape`: the static shape of a value, and `own` for the tuple that is made for it.
 - `terminalprogram`: the program of the value-free terminal expression of a terminal region that the operation
   matches, made of case-sensitive literals and classes in sequences, choices, options and negative lookaheads. The pass
   that writes the operation assembles the expression into the operations of the runtime's terminal program, with a

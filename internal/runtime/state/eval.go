@@ -61,7 +61,8 @@ func (p *Parser) ActionResult(ctx *EvalCtx, act Evaluator, where string) *valuei
 
 // ActionValue returns the value v that an action over the input from start to end returned, as the
 // rule's value: nil, a node or a value other than a node, which travels boxed with that range. It
-// makes nothing else: the nodes that the action made were finished before.
+// makes nothing else: the nodes that the action made were finished before, and a node of the body that it
+// returns (=> $1) is not marked, so no rule that receives the value names it (core.Attrs.Own).
 func (p *Parser) ActionValue(v any, start, end int) *valueimpl.Node {
 	if v == nil {
 		return nil
@@ -70,11 +71,6 @@ func (p *Parser) ActionValue(v any, start, end int) *valueimpl.Node {
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
 		return p.NewBox(v, int32(start), int32(end))
-	}
-	if n != nil {
-		// The value of an action is final: a node it returns from the rule body (=> $1) is not
-		// labeled by the rules that receive it, which might share it through the memo.
-		nodes.D(n).SetFresh(false)
 	}
 	return n
 }

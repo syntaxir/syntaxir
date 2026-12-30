@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"syntaxir.dev/sxir/pkg/bytecode"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // xflow is a Flow body decoded for the interpreter (runFlow) when the program is built: each
@@ -254,7 +255,12 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		x.op = opLtW
 	case bytecode.FlowLe:
 		x.op = opLeW
-	case bytecode.FlowMatchClass, bytecode.FlowMatchClassNode, bytecode.FlowScanClass, bytecode.FlowScanClassCount:
+	case bytecode.FlowNewTerminal, bytecode.FlowNewSeq, bytecode.FlowNewList, bytecode.FlowNewErrorNode:
+		x.k = ownFlag(in.Imm.(bool))
+	case bytecode.FlowMatchClassNode:
+		t := in.Imm.(bytecode.FlowClassNodeOf)
+		x.x[0], x.x[1], x.k = imm32(t.Test.Class), imm32(expID(t.Test.Expect)), ownFlag(t.Own)
+	case bytecode.FlowMatchClass, bytecode.FlowScanClass, bytecode.FlowScanClassCount:
 		t := in.Imm.(bytecode.FlowClassTestOf)
 		x.x[0], x.x[1] = imm32(t.Class), imm32(expID(t.Expect))
 	case bytecode.FlowScanClassAt:
@@ -286,6 +292,7 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 	case bytecode.FlowMatchLitNode:
 		l := in.Imm.(bytecode.FlowLitNodeOf)
 		x.x[0], x.x[1], x.flag, x.x[2] = imm32(l.Lit.Str), imm32(l.Lit.Exp), l.Lit.Fold, imm32(l.Text)
+		x.k = ownFlag(l.Own)
 	case bytecode.FlowCall, bytecode.FlowCallJump, bytecode.FlowCallIf, bytecode.FlowCallJumpIf:
 		c := in.Imm.(bytecode.FlowCallOf)
 		x.x[0], x.x[1], x.flag, x.x[2] = imm32(c.Rule), imm32(c.Level), c.Left, int32(b2i(c.Commit))
@@ -314,13 +321,17 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		x.x[0], x.x[1] = imm32(b.Var), imm32(b.Action)
 	case bytecode.FlowInsertMissing, bytecode.FlowNewMissingNode:
 		s := in.Imm.(bytecode.FlowInsertionOf)
-		x.x[0], x.x[1] = imm32(s.Site), imm32(s.Text)
+		x.x[0], x.x[1], x.flag = imm32(s.Site), imm32(s.Text), s.Own
 	case bytecode.FlowResumeStart:
 		s := in.Imm.(bytecode.FlowResumeOf)
 		x.k = len(vm.resumes)
 		vm.resumes = append(vm.resumes, s)
 	}
 }
+
+// ownFlag returns the flag of a node whose immediate own (bytecode.FlowImmOwn) is as given, so that an
+// instruction that makes the node tests nothing.
+func ownFlag(own bool) int { return int(valueimpl.FlagIf(own, valueimpl.FlagFresh)) }
 
 // imm32 returns the immediate v of a decoded instruction as the int32 that the instruction holds.
 // A loaded module reads such an immediate as an int32 and bounds it by a table of the module or by

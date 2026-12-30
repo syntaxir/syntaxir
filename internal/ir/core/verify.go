@@ -94,6 +94,15 @@ func Verify(m *Module) error {
 		if err := v.node(r.Body, r.Scope); err != nil {
 			return fmt.Errorf("rule %s: %w", r.Name, err)
 		}
+		if r.Finish.Kind == FinishSplice && r.Finish.NodeType != "" {
+			// The value is the caller's to take apart, and no node of the body is the rule's to convert.
+			return fmt.Errorf("rule %s: a splice is converted to %s", r.Name, r.Finish.NodeType)
+		}
+		if r.Finish.Kind == FinishScope {
+			if err := v.scopeTuple(r.Body, r.Finish.Shape); err != nil {
+				return fmt.Errorf("rule %s: %w", r.Name, err)
+			}
+		}
 		if err := verifyElementWise(r); err != nil {
 			return fmt.Errorf("rule %s: %w", r.Name, err)
 		}
@@ -235,6 +244,16 @@ func (v *verifier) innerScope(scope []Slot, fresh bool) error {
 	return v.scope(scope, fresh)
 }
 
+// scopeTuple checks that the value of a scope with the body n of the shape s, which nothing but the
+// scope holds, is a tuple if n captures in the scope: the captures become its fields, which no node
+// that something else holds may gain.
+func (v *verifier) scopeTuple(n Node, s Shape) error {
+	if v.m.Typed && n.Attrs().Want && n.Attrs().Eff.Set&EffCapture != 0 && !s.Tuple {
+		return fmt.Errorf("the value of a scope with captures is not a tuple")
+	}
+	return nil
+}
+
 // textSlots checks that a rule with a text slot can hold its captures in variables of its function:
 // it is not a leader and has no Operators Rule or Recover.
 func textSlots(r *Rule) error {
@@ -287,6 +306,9 @@ func (v *verifier) node(n Node, scope []Slot) error {
 	if n == nil {
 		return fmt.Errorf("nil node")
 	}
+	if s := n.Attrs().Shape; s.Elems && (!s.Tuple || s.Mode == SinglePass) {
+		return fmt.Errorf("a value of elements of the shape %s is taken as one element", shapeString(s))
+	}
 	switch n := n.(type) {
 	case *Lit:
 		if n.Text != "" {
@@ -323,6 +345,9 @@ func (v *verifier) node(n Node, scope []Slot) error {
 		}
 		if n.Scope != nil {
 			if err := v.innerScope(n.Scope, n.FreshFrame); err != nil {
+				return err
+			}
+			if err := v.scopeTuple(n.Body, n.Body.Attrs().Shape); err != nil {
 				return err
 			}
 			return v.node(n.Body, n.Scope)
@@ -386,6 +411,13 @@ func (v *verifier) node(n Node, scope []Slot) error {
 			}
 			if err := v.actionExpr(l.Action, l.Scope); err != nil {
 				return err
+			}
+		}
+		for _, l := range n.Operands {
+			if l.Action == nil {
+				if err := v.scopeTuple(l.Body, l.Shape); err != nil {
+					return err
+				}
 			}
 		}
 		for _, o := range n.Ops {
@@ -543,6 +575,9 @@ func (v *verifier) textCapture(n *Capture) error {
 	}
 	if n.Of < 0 || n.Of >= len(v.m.Rules) || v.m.Rules[n.Of] == nil || v.m.Rules[n.Of].Twin == nil || v.m.Rules[n.Of].Twin.ID != c.Rule {
 		return fmt.Errorf("text capture %s: rule %d is not the twin of rule %d", n.Name, c.Rule, n.Of)
+	}
+	if f := v.m.Rules[n.Of].Finish; f.Kind != FinishScope || f.Shape.Elems || f.Shape.Tuple {
+		return fmt.Errorf("text capture %s: the value of rule %d is not the node that its body makes", n.Name, n.Of)
 	}
 	return nil
 }

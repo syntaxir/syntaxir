@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// Analyze computes Nullable, NullableIns, First and Eff of every node of the module from the
+// Analyze computes Nullable, NullableIns, First, Eff and Own of every node of the module from the
 // rules' bodies. Want and Shape are left as built. The rule references of the module must be valid.
 //
 // Nullable, NullableIns and the effects of calls are the least fixed point over the rules. First follows the
@@ -19,7 +19,7 @@ func Analyze(m *Module) {
 }
 
 // CheckAttributes reports whether the attributes that Analyze computes, Nullable, NullableIns,
-// First and Eff, are those of every node of m. It computes them into a structure of its own and
+// First, Eff and Own, are those of every node of m. It computes them into a structure of its own and
 // compares, so it never writes m: a verifier of a Core module checks the attributes that the
 // builder and the passes left, as the rest of the module.
 func CheckAttributes(m *Module) error {
@@ -33,6 +33,9 @@ func CheckAttributes(m *Module) error {
 		}
 		if e.first && !sameFirst(at.First, e.f) {
 			return fmt.Errorf("rule %s: node %d: first %s, computed %s", ruleName(m, e.rule), at.ID, firstOrNone(m, at.First), firstOrNone(m, e.f))
+		}
+		if e.owns && at.Own != e.own {
+			return fmt.Errorf("rule %s: node %d: own=%v, computed %v", ruleName(m, e.rule), at.ID, at.Own, e.own)
 		}
 	}
 	return nil
@@ -52,14 +55,14 @@ type side struct {
 func newSide(m *Module) *side { return &side{byID: make([]int32, m.LastID+1)} }
 
 // sideAttrs holds the computed attributes of one node: eff reports that null, ins and e are
-// computed, first that f is.
+// computed, first that f is, and owns that own is.
 type sideAttrs struct {
-	n          Node
-	rule       int
-	eff, first bool
-	null, ins  bool
-	e          Effects
-	f          *First
+	n                Node
+	rule             int
+	eff, first, owns bool
+	null, ins, own   bool
+	e                Effects
+	f                *First
 }
 
 func (s *side) of(n Node, rule int) *sideAttrs {
@@ -143,6 +146,7 @@ func (a *analyzer) run() {
 		if r != nil {
 			a.cur = r.ID
 			a.firsts(r.Body)
+			a.own(r.Body, r.Finish.Kind == FinishScope && r.Finish.Shape.scopePasses())
 		}
 	}
 }
@@ -440,6 +444,56 @@ func (a *analyzer) firsts(n Node) {
 		at.first, at.f = true, a.head(n)
 	} else {
 		n.Attrs().First = a.head(n)
+	}
+}
+
+// own sets the Own attribute of n and its subexpressions: own reports that the value of n is the value
+// of the rule or of the operand line that n is in.
+func (a *analyzer) own(n Node, own bool) {
+	if n == nil {
+		return
+	}
+	own = own && n.Attrs().Want
+	if a.side != nil {
+		at := a.side.of(n, a.cur)
+		at.owns, at.own = true, own
+	} else {
+		n.Attrs().Own = own
+	}
+	switch n := n.(type) {
+	case *Choice:
+		for _, alt := range n.Alts {
+			a.own(alt.Body, own && alt.Body.Attrs().Shape.singlePasses())
+		}
+	case *Opt:
+		a.own(n.Body, own && n.Body.Attrs().Shape.singlePasses())
+	case *Recover:
+		a.own(n.Body, own && n.Body.Attrs().Shape.singlePasses())
+		a.own(n.Skip, false)
+	case *Label:
+		a.own(n.Body, own)
+	case *Missing:
+		a.own(n.Body, own)
+	case *Stream:
+		a.own(n.Repeat, own)
+	case *OperatorsRule:
+		// An operand line without an action makes its value as a rule does. The other lines and the
+		// applications of the operators mark nothing.
+		for _, l := range n.Operands {
+			a.own(l.Body, l.Want && l.Action == nil && l.Shape.scopePasses())
+		}
+		for _, o := range n.Ops {
+			a.own(o.Line.Body, false)
+		}
+		if n.Skip != nil {
+			a.own(n.Skip.Body, false)
+		}
+	default:
+		// The value of n is a node of its own around those of its subexpressions, the value of a
+		// call, which its rule finished, a capture's, which the frame holds too, or none.
+		for _, c := range Children(n) {
+			a.own(c, false)
+		}
 	}
 }
 

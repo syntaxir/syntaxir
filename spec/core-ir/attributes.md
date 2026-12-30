@@ -12,6 +12,7 @@ recomputes them after a rewrite. The analysis also computes the [facts of the ru
 | NullableIns | Analysis | The node can succeed without consuming input when token insertion is enabled |
 | First | Analysis | The terminal the node must begin with, if it has one |
 | Effects | Analysis | A summary of what the node can do |
+| Own | Analysis | The value that the node makes is the value of its rule or operand line ([below](#own-values)) |
 
 ## Nullability
 
@@ -28,6 +29,27 @@ NullableIns, for a parse with token insertion enabled. They differ only through 
   succeeds without consuming input only through its body.
 - `Missing` is nullable as its body is, and NullableIns: an insertion consumes no input.
 - `FailNode` and `ClassRun` are not.
+
+## Own Values
+
+The end of a rule gives the node that its body made the name of the rule, and converts it in place to the rule's named
+node type. It must tell that node from one that a memo entry or an earlier tree holds, such as the value of a call. A
+node is therefore marked when it is made, and only where it can become the value of its rule: the node is Own. The end
+of the rule clears the mark, so no node that a result, a memo entry or a record holds is marked, and a parse never
+writes to one.
+
+A node is Own if it wants a value and one of these holds:
+
+- It is the body of a rule with the finish Scope, or of an operand line without an action, whose value is the node that
+  the body made: a value that is not a tuple, or the tuple of a sequence that no splice rule shares.
+- It is an alternative of a `Choice`, the body of an `Opt` or the body of a `Recover` that is Own, and its value where
+  the enclosing node takes one element is, in the same way, the node that it made.
+- It is the body of a `Label` or a `Missing`, or the repetition of a `Stream`, that is Own.
+
+No other node is Own: neither an item of a sequence, an element of a repetition, the body of a capture or a lookahead,
+nor a node in a rule with an action, in a splice rule or in a value-free rule. A tuple that a rule or an operand line
+makes around the value of its body is the value of the rule or line, and is marked too; one that a `Choice`, an `Opt` or
+a `Recover` makes is marked if that node is Own.
 
 ## First Terminals
 

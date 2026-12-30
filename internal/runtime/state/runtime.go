@@ -874,14 +874,13 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *valueimpl.Node, start int) *valuei
 	v = r.Value(p, v, start)
 	if r.Splice {
 		// No node of its own, and its captures end here: the caller takes the elements.
-		if v != nil {
-			nodes.D(v).SetFresh(false)
-		}
 		return v
 	}
 	if len(r.Scope.Names) > 0 {
 		v = p.AttachCaptures(v, r.Scope, f, start, p.Pos)
 	}
+	// Only a node that the body of this call made as its value is marked. No other node is written: a
+	// memo entry or an earlier tree, which another goroutine may read, can hold it.
 	owned := v != nil && nodes.D(v).Fresh()
 	if owned {
 		if p.Prog.RecordsSourceInfo && nodes.D(v).Kind().Rule == "" {
@@ -898,7 +897,7 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *valueimpl.Node, start int) *valuei
 	return v
 }
 
-// TextValue returns the value of rule r that the rule's end (Finish) makes from a fresh terminal of
+// TextValue returns the value of rule r that the rule's end (Finish) makes from a marked terminal of
 // the input from start to the position: the value of a text capture, whose call evaluated the rule's
 // value-free twin (spec/runtime/parsing.md, Evaluations of Rules; flow.textValue).
 func (p *Parser) TextValue(r *Rule, start int) *valueimpl.Node {
@@ -924,14 +923,17 @@ func (p *Parser) convertResult(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 }
 
 // AttachCaptures attaches captures to the node as fields. Captures that did not match (nil) are
-// not attached. If the node belongs to another rule, or is itself captured, it is wrapped in a tuple
-// node first. It charges nothing: captures and the nodes that the parse builds are not an item of
-// the cost (spec/runtime/parsing.md#cost), and the slots and names of a scope, and so the fields
+// not attached. In a compiled program v is the tuple of the scope or of the captured sequence that
+// holds the captures, which the caller made and nothing else holds (core.Verify), so the write reaches
+// no node of a memo entry or of an earlier tree. Any other value is wrapped in a tuple node first:
+// nil, a node that is itself captured, and one that is not a plain tuple. It charges
+// nothing: captures and the nodes that the parse builds are not an item of the cost
+// (spec/runtime/parsing.md#cost), and the slots and names of a scope, and so the fields
 // that it looks at, are a constant of the grammar.
 func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, start, end int) *valueimpl.Node {
 	LiveFrame(f)
 	found := false
-	wrap := v == nil || !nodes.D(v).Fresh()
+	wrap := v == nil || nodes.D(v).Kind() != valueimpl.SeqKind
 	for _, c := range f.Vals {
 		if c != nil {
 			found = true
@@ -945,7 +947,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, s
 		return v
 	}
 	if wrap {
-		nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(end), valueimpl.FlagFresh)
+		nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(end), 0)
 		nd.InitElems(append(p.Nodes(1)[:0], v))
 		v = p.NewNode(nd)
 	}

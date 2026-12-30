@@ -815,7 +815,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		l.emit(peek(ch, size, ok))
 		l.failIf(nil, code.Bin("||", code.Not(use(ok)), code.Not(call(flow.OpInClass, form.Class, use(ch)))), fail,
 			do(flow.OpExpect, prim.Expectation{Exp: prim.ExpID(n.Class.Exp)}, pos()))
-		v := l.single(size, build)
+		v := l.single(size, build, n.Attrs().Own)
 		l.closeForm(form)
 		return v
 	case *core.Any:
@@ -823,7 +823,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		l.demandChar()
 		l.emit(peek("", size, ok))
 		l.failIf(nil, code.Not(use(ok)), fail, do(flow.OpExpect, prim.Expectation{Exp: 0}, pos()))
-		return l.single(size, build)
+		return l.single(size, build, n.Attrs().Own)
 	case *core.Call:
 		return l.callRule(l.ruleCall(n), build, fail)
 	case *core.Seq:
@@ -853,7 +853,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		bf := l.open(f)
 		x, cut := l.cutNode(n.Body, s, build, f)
 		if build {
-			l.set(v, l.shapeOne(n.Body, x, m.at(), false))
+			l.set(v, l.shapeOne(n.Body, x, m.at(), false, n.Attrs().Own))
 		}
 		if l.used[f] {
 			l.exit(done)
@@ -928,7 +928,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 			return null()
 		}
 		v := l.decl("v", prim.TypeValue)
-		l.set(v, l.match(use(start), call(flow.OpText, nil, use(start))))
+		l.set(v, l.match(use(start), call(flow.OpText, nil, use(start)), n.Attrs().Own))
 		return use(v)
 	case *core.Drop:
 		l.node(n.Body, s, false, fail)
@@ -1046,7 +1046,7 @@ func (l *lowerer) lit(n *core.Lit, build bool, fail string) code.Expr {
 	case strings.ContainsRune(n.Text, '�'):
 		text = call(flow.OpLiteralText, prim.Chars(n.Text), use(start))
 	}
-	l.set(v, l.match(use(start), text))
+	l.set(v, l.match(use(start), text, n.Attrs().Own))
 	return use(v)
 }
 
@@ -1093,7 +1093,7 @@ func (l *lowerer) missing(n *core.Missing, s *scope, build bool, fail string) co
 }
 
 // single consumes the character of the given size, after a successful peek.
-func (l *lowerer) single(size string, build bool) code.Expr {
+func (l *lowerer) single(size string, build, own bool) code.Expr {
 	if !build {
 		l.emit(do(flow.OpAdvance, nil, use(size)))
 		return null()
@@ -1101,7 +1101,7 @@ func (l *lowerer) single(size string, build bool) code.Expr {
 	start, v := l.decl("x", prim.TypeInt), l.decl("v", prim.TypeValue)
 	l.set(start, pos())
 	l.emit(do(flow.OpAdvance, nil, use(size)))
-	l.set(v, l.match(use(start), call(flow.OpText, nil, use(start))))
+	l.set(v, l.match(use(start), call(flow.OpText, nil, use(start)), own))
 	return use(v)
 }
 
@@ -1142,7 +1142,7 @@ func (l *lowerer) seq(n *core.Seq, s *scope, build bool, fail string) code.Expr 
 		return null()
 	}
 	v := l.decl("v", prim.TypeValue)
-	l.set(v, l.branch(false, use(start), use(kids)))
+	l.set(v, l.branch(false, n.Attrs().Own, use(start), use(kids)))
 	return use(v)
 }
 
@@ -1250,7 +1250,7 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 		l.guarded, l.guardedAlt, l.guardedChoice = guarded, a.Body, form
 		x, cut := l.cutNode(a.Body, s, build, f)
 		if build {
-			l.set(v, l.shapeOne(a.Body, x, m.at(), false))
+			l.set(v, l.shapeOne(a.Body, x, m.at(), false, n.Attrs().Own))
 		}
 		l.exit(done)
 		l.close(bf)
@@ -1270,16 +1270,16 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 
 // shapeOne converts the value x of n, matched from start, to its value where it takes one
 // element; with capture, where it is captured.
-func (l *lowerer) shapeOne(n core.Node, x code.Expr, start code.Expr, capture bool) code.Expr {
+func (l *lowerer) shapeOne(n core.Node, x code.Expr, start code.Expr, capture, own bool) code.Expr {
 	sh := n.Attrs().Shape
 	if sh.Mode == core.SinglePass && !sh.Elems {
 		return x
 	}
 	v := l.decl("v", prim.TypeValue)
 	if capture {
-		l.set(v, call(flow.OpShapeCapture, shape(sh), x, start))
+		l.set(v, call(flow.OpShapeCapture, shape(sh, own), x, start))
 	} else {
-		l.emit(&code.Set{Dst: []code.Place{{Name: v}, {}}, Values: []code.Expr{call(flow.OpShapeSingle, shape(sh), x, start)}})
+		l.emit(&code.Set{Dst: []code.Place{{Name: v}, {}}, Values: []code.Expr{call(flow.OpShapeSingle, shape(sh, own), x, start)}})
 	}
 	return use(v)
 }
@@ -1343,7 +1343,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	v, cut := l.cutNode(n.Body, es, build, f)
 	if build {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape), v, use(m.pos)))
+		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, use(m.pos)))
 		v = use(sv)
 	}
 	if own && build {
@@ -1392,7 +1392,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 		if hot {
 			kids = call(flow.OpSkipKids, nil)
 		}
-		l.set(list, l.branch(true, use(start), kids))
+		l.set(list, l.branch(true, n.Attrs().Own, use(start), kids))
 	})
 	return use(list)
 }
@@ -1609,7 +1609,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	v, cut := l.cutNode(n.Body, s, build, f)
 	if build {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape), v, m.at()))
+		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, m.at()))
 		rr.end(l, true, use(sv))
 		l.emit(do(flow.OpPushKid, nil, use(sv)))
 	} else {
@@ -1655,12 +1655,12 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 		return null()
 	}
 	list := l.decl("v", prim.TypeValue)
-	scanned := code.Assign(list, l.branch(true, use(start), call(flow.OpScanKids, prim.Site(site), use(start), use(base), use(count))))
+	scanned := code.Assign(list, l.branch(true, n.Attrs().Own, use(start), call(flow.OpScanKids, prim.Site(site), use(start), use(base), use(count))))
 	if rr == nil {
 		l.emit(scanned)
 	} else {
 		// A resuming walk gathers its elements on the stack, as any repetition does.
-		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(list, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))}},
+		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(list, l.branch(true, n.Attrs().Own, use(start), call(flow.OpKids, nil, use(base))))}},
 			Else: &code.Block{Stmts: []code.Stmt{scanned}}})
 	}
 	return use(list)
@@ -1884,7 +1884,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	}
 	rr.finish(l)
 	v := l.decl("v", prim.TypeValue)
-	l.set(v, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
+	l.set(v, l.branch(true, false, use(start), call(flow.OpKids, nil, use(base))))
 	return use(v)
 }
 
@@ -1982,7 +1982,7 @@ func (l *lowerer) label_(n *core.Label, s *scope, build bool, fail string) code.
 func (l *lowerer) finish(r *core.Rule, s *scope, body code.Expr) {
 	f := l.at
 	var owned code.Expr
-	if r.Finish.NodeType != "" && (r.Finish.Kind == core.FinishSplice || r.Finish.Kind == core.FinishScope) {
+	if r.Finish.NodeType != "" && r.Finish.Kind == core.FinishScope {
 		bv := l.shared("bv", prim.TypeValue)
 		l.set(bv, call(flow.OpFreshNode, nil, body))
 		owned = use(bv)
@@ -2013,9 +2013,8 @@ func (l *lowerer) finish(r *core.Rule, s *scope, body code.Expr) {
 		}
 	case core.FinishSplice:
 		l.set(f.Result, body)
-		l.emit(do(flow.OpUnfresh, nil, use(f.Result)))
 	case core.FinishScope:
-		l.set(f.Result, call(flow.OpScopeValue, shape(r.Finish.Shape), body, use(f.Start)))
+		l.set(f.Result, call(flow.OpScopeValue, shape(r.Finish.Shape, true), body, use(f.Start)))
 		if len(s.slots) > 0 {
 			l.set(f.Result, attach(use(f.Result), use(f.Start), &prim.Names{List: core.SlotNames(s.slots)}, l.scopeVals(s)))
 		}
@@ -2064,19 +2063,19 @@ func (l *lowerer) textCapture(n *core.Capture, s *scope, fail string) {
 // typed runtime as the match converted in place to the rule's node type.
 func (l *lowerer) captured(n *core.Capture, s *scope, start code.Expr, fail string) code.Expr {
 	if !n.Text {
-		return l.shapeOne(n.Body, l.node(n.Body, s, true, fail), start, true)
+		return l.shapeOne(n.Body, l.node(n.Body, s, true, fail), start, true, false)
 	}
 	l.node(n.Body, s, false, fail)
 	v := l.decl("v", prim.TypeValue)
 	if l.opts.Node {
 		l.set(v, call(flow.OpTextValue, prim.RuleOf(n.Of), start))
-		return l.shapeOne(n.Body, use(v), start, true)
+		return l.shapeOne(n.Body, use(v), start, true, false)
 	}
-	l.set(v, call(flow.OpNewMatch, nil, start, call(flow.OpText, nil, start)))
+	l.set(v, call(flow.OpNewMatch, prim.Own(false), start, call(flow.OpText, nil, start)))
 	if l.m.Rules[n.Of].Finish.NodeType != "" {
 		l.set(v, call(flow.OpConvertResult, prim.Conversion{Rule: n.Of, Owned: true}, use(v), use(v)))
 	}
-	return l.shapeOne(n.Body, use(v), start, true)
+	return l.shapeOne(n.Body, use(v), start, true, false)
 }
 
 // frameCapture lowers a capture in a framed function: it sets the slot of the current frame.
@@ -2159,7 +2158,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	v, cut := l.cutNode(n.Body, es, build && field == "", f)
 	if build && field == "" {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape), v, m.at()))
+		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, m.at()))
 		v = use(sv)
 	}
 	if own {
@@ -2236,7 +2235,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		if hot {
 			kids = call(flow.OpSkipKids, nil)
 		}
-		l.set(list, l.branch(true, use(start), kids))
+		l.set(list, l.branch(true, n.Attrs().Own, use(start), kids))
 	})
 	return use(list)
 }
@@ -2268,7 +2267,7 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 	bf := l.open(f)
 	inner := l.node(n.Body, s, build, f)
 	if build {
-		l.set(v, l.shapeOne(n.Body, inner, m.at(), true))
+		l.set(v, l.shapeOne(n.Body, inner, m.at(), true, n.Attrs().Own))
 	}
 	l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
 	l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
@@ -2286,7 +2285,7 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 		l.set(err, call(flow.OpMakeError, nil, use(far), use(exps)))
 		l.emit(do(flow.OpAppendError, nil, use(err)))
 		if build {
-			l.set(v, l.errorValue(m.at(), use(err)))
+			l.set(v, l.errorValue(m.at(), use(err), n.Attrs().Own))
 		}
 		l.exit(done)
 		l.close(bs)
@@ -2315,27 +2314,27 @@ func (l *lowerer) missingValue(ins prim.Insertion, start, err code.Expr) code.Ex
 
 // errorValue returns the value of the recovered error err over the input from start, built for the runtime of
 // the function.
-func (l *lowerer) errorValue(start, err code.Expr) code.Expr {
+func (l *lowerer) errorValue(start, err code.Expr, own bool) code.Expr {
 	if l.opts.Node {
-		return call(flow.OpNewErrorNode, nil, start, err)
+		return call(flow.OpNewErrorNode, prim.Own(own), start, err)
 	}
-	return call(flow.OpErrorValue, nil, start, err)
+	return call(flow.OpErrorValue, prim.Own(own), start, err)
 }
 
 // match returns the value of a match from start with the text, built for the runtime of the function.
-func (l *lowerer) match(start, text code.Expr) code.Expr {
+func (l *lowerer) match(start, text code.Expr, own bool) code.Expr {
 	if l.opts.Node {
-		return call(flow.OpNewTerminalNode, nil, start, text)
+		return call(flow.OpNewTerminalNode, prim.Own(own), start, text)
 	}
-	return call(flow.OpNewMatch, nil, start, text)
+	return call(flow.OpNewMatch, prim.Own(own), start, text)
 }
 
 // branch returns the node of the children kids from start, built for the runtime of the function.
-func (l *lowerer) branch(list bool, start, kids code.Expr) code.Expr {
+func (l *lowerer) branch(list, own bool, start, kids code.Expr) code.Expr {
 	if l.opts.Node {
-		return call(flow.OpNewBranchNode, prim.List(list), start, kids)
+		return call(flow.OpNewBranchNode, prim.Branch{List: list, Own: own}, start, kids)
 	}
-	return call(flow.OpNewNode, prim.List(list), start, kids)
+	return call(flow.OpNewNode, prim.Branch{List: list, Own: own}, start, kids)
 }
 
 // callLevel returns the minimum binding level of the call that the reference e writes, as

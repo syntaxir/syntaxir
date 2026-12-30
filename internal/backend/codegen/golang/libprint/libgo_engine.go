@@ -303,8 +303,9 @@ func engineTarget() *print.Target {
 			return "if p.Diagnostic != nil || p.DiagnosticTail.Limit > 0 {\np.streamReport()\n}"
 		case "stream.deliver":
 			// EmitCall marks only the callback's execution, so that a later fault of the VM keeps its
-			// attribution.
-			return fmt.Sprintf("if %[1]s != nil {\nnodes.D(%[1]s).SetFresh(false)\n}\np.EmitCall = true\nerr := p.Emit(%[1]s)\np.EmitCall = false\nif err != nil {\npanic(Fatal{Err: err})\n}", a[0])
+			// attribution. The element is final when made: no element of a repetition is marked
+			// (core.Attrs.Own).
+			return fmt.Sprintf("p.EmitCall = true\nerr := p.Emit(%[1]s)\np.EmitCall = false\nif err != nil {\npanic(Fatal{Err: err})\n}", a[0])
 		case "stream.discard":
 			return "p.Discard(" + a[0] + ")"
 		case "stream.cutText":

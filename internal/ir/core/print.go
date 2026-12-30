@@ -302,6 +302,9 @@ func attrString(m *Module, a *Attrs) string {
 	if a.Want {
 		xs = append(xs, "want"+shapeString(a.Shape))
 	}
+	if a.Own {
+		xs = append(xs, "own")
+	}
 	if a.Nullable {
 		xs = append(xs, "nullable")
 	} else if a.NullableIns {

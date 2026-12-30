@@ -111,12 +111,13 @@ func (c *compiler) operatorsLine(k plandata.Key, name string, plan *plandata.Pla
 		return func(f *bytecode.Flow) { pr.SkipFlow = f }, nil
 	}
 	var line *bytecode.LineInfo
+	own := false // an operand line without an action, whose end names its value
 	var shape ir.Shape
 	if k.Line < len(pr.Operands) {
 		if k.Line >= len(co.Operands) {
 			return nil, fmt.Errorf("%s: no operand line %d in the Core IR", name, k.Line)
 		}
-		line, shape = &pr.Operands[k.Line], co.Operands[k.Line].Shape
+		line, shape, own = &pr.Operands[k.Line], co.Operands[k.Line].Shape, co.Operands[k.Line].Action == nil
 	} else {
 		id := k.Line - len(pr.Operands)
 		for _, ops := range [][]bytecode.OperatorInfo{pr.Prefix, pr.InfixPostfix} {
@@ -134,7 +135,7 @@ func (c *compiler) operatorsLine(k plandata.Key, name string, plan *plandata.Pla
 	if got := c.strNames(line.Scope); !slices.Equal(got, slots) && (len(got) != 0 || len(slots) != 0) {
 		return nil, fmt.Errorf("internal error: the frame of %s has slots %v, not the planned %v", name, got, slots)
 	}
-	return func(f *bytecode.Flow) { line.Flow, line.Shape = f, coreShapeOf(shape) }, nil
+	return func(f *bytecode.Flow) { line.Flow, line.Shape = f, coreShapeOf(shape, own) }, nil
 }
 
 // flow returns the Flow body of the function fn, the flow form of rule index rule.
@@ -840,13 +841,14 @@ func (s *flowSel) actionSite(i int, names []string) (int, error) {
 
 // shapeOf returns the immediate of the shape sh.
 func shapeOf(sh prim.Shape) bytecode.FlowShapeOf {
-	return bytecode.FlowShapeOf{Elems: sh.Elems, Shared: sh.Shared, Tuple: sh.Tuple, K: sh.K, Mode: int(sh.Mode)}
+	return bytecode.FlowShapeOf{Elems: sh.Elems, Shared: sh.Shared, Tuple: sh.Tuple, K: sh.K, Mode: int(sh.Mode), Own: sh.Own}
 }
 
 // coreShapeOf returns the immediate of the shape sh of Core IR, that of a rule or a line of an
-// Operators Rule, which the tables of the module take from the Core module.
-func coreShapeOf(sh ir.Shape) bytecode.FlowShapeOf {
-	return shapeOf(prim.Shape{Elems: sh.Elems, K: sh.K, Mode: prim.SingleMode(sh.Mode), Tuple: sh.Tuple, Shared: sh.Shared})
+// Operators Rule, which the tables of the module take from the Core module. own reports that the end of
+// the rule or line names a tuple made of it.
+func coreShapeOf(sh ir.Shape, own bool) bytecode.FlowShapeOf {
+	return shapeOf(prim.Shape{Elems: sh.Elems, K: sh.K, Mode: prim.SingleMode(sh.Mode), Tuple: sh.Tuple, Shared: sh.Shared, Own: own})
 }
 
 // expID returns the parser's ID of the expectation id of the Flow module: the fixed expectations

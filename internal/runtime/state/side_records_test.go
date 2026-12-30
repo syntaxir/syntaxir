@@ -55,7 +55,7 @@ func TestNodeStorageCounted(t *testing.T) {
 	scope := &program.Scope{Names: []string{"c", "d"}}
 	capture := p.NewNode(valueimpl.NewData(valueimpl.MatchKind, 0, 0, 0))
 	frame := &state.Frame{Vals: []*valueimpl.Node{capture, capture}}
-	tight := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh).WithFields(valueimpl.Fields{{Name: "a", Value: 1}}))
+	tight := p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "a", Value: 1}}))
 	p.AttachCaptures(tight, scope, frame, 0, 0)
 	// Go's append grows a list of one to two, and then two to four: two reallocations, each new
 	// list counted in Memory by its capacity.
@@ -65,7 +65,7 @@ func TestNodeStorageCounted(t *testing.T) {
 	if p.FieldGrowth != 3 || nodes.D(tight).NumFields() != 3 {
 		t.Fatalf("attaching two captures to a full list of one: %d field growths, %d fields; want 3 and 3", p.FieldGrowth, nodes.D(tight).NumFields())
 	}
-	bare := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh))
+	bare := p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 	p.AttachCaptures(bare, scope, frame, 0, 0)
 	if want := grownPairs(1) + grownPairs(1) + grownPairs(2); p.FieldGrowth != 3 || nodes.D(bare).NumFields() != 2 || p.FieldMemory != want {
 		t.Fatalf("attaching captures to a node without fields: %d field growths, %d fields; want 3 and 2", p.FieldGrowth, nodes.D(bare).NumFields())
@@ -102,22 +102,16 @@ func TestValuesConversionCounted(t *testing.T) {
 		t.Fatalf("a write to the pairs of a converted struct: %d conversions, %d bytes, %d growths; want 1, %d and 1", p.ValuesConverted, p.MemUsed-mem, p.FieldGrowth, grownPairs(3))
 	}
 
-	scope := &program.Scope{Names: []string{"c"}}
+	names := []string{"c"}
 	frame := &state.Frame{Vals: []*valueimpl.Node{p.NewNode(valueimpl.NewData(valueimpl.MatchKind, 0, 0, 0))}}
 	captured := p.NewStruct(k, 2)
 	p.SetValueField(captured, "A", 1)
-	nodes.D(captured).SetFresh(true) // the rule's own node, which takes its captures in place
-	mem = p.MemUsed
-	if v := p.AttachCaptures(captured, scope, frame, 0, 0); v != captured {
-		t.Fatal("the captures went to a wrapper")
+	// AttachCaptures gives fields to tuples alone, so the struct takes them as the representation does.
+	if w := nodes.D(captured).AttachFields(names, frame.Vals, nil, p); w != (valueimpl.FieldWrites{Pairs: 2}) || nodes.D(captured).NumFields() != 2 {
+		t.Fatalf("captures attached to a struct of one value: %+v, %d fields; want 2 pairs and 2", w, nodes.D(captured).NumFields())
 	}
-	if p.ValuesConverted != 2 || p.MemUsed-mem != 2*pair || nodes.D(captured).NumFields() != 2 {
-		t.Fatalf("captures attached to a struct of one value: %d conversions, %d bytes, %d fields; want 2, %d and 2", p.ValuesConverted, p.MemUsed-mem, nodes.D(captured).NumFields(), 2*pair)
-	}
-	mem = p.MemUsed
-	p.AttachCaptures(captured, scope, frame, 0, 0)
-	if p.ValuesConverted != 2 || p.MemUsed != mem {
-		t.Fatalf("captures attached again: %d conversions, %d bytes; want 2 and 0", p.ValuesConverted, p.MemUsed-mem)
+	if w := nodes.D(captured).AttachFields(names, frame.Vals, nil, p); w != (valueimpl.FieldWrites{}) {
+		t.Fatalf("captures attached again: %+v, want no storage", w)
 	}
 
 	// A struct built with room for one value grows its values to take the second name of its

@@ -115,8 +115,14 @@ type ObservedSkip struct {
 // Chars is the immediate of literalText, str and setWhere: a string.
 type Chars string
 
-// List is the immediate of newNode and newBranchNode: whether the node is a list.
-type List bool
+// Own is the immediate of newMatch, newTerminalNode, newErrorNode and errorValue: whether the node is the
+// value of its rule or operand line (core.Attrs.Own), which the end of the rule or line names or converts
+// in place. The Go runtimes mark such a node and no other.
+type Own bool
+
+// Branch is the immediate of newNode and newBranchNode: whether the node is a list, and whether it is the
+// value of its rule or operand line (Own).
+type Branch struct{ List, Own bool }
 
 // Room is the immediate of newVals: the room of the new list.
 type Room int
@@ -251,11 +257,13 @@ func ImmString(imm any) string {
 		return x.Rule
 	case Chars:
 		return strconv.Quote(string(x))
-	case List:
-		if x {
-			return "list"
+	case Own:
+		return strings.TrimSpace(own(bool(x)))
+	case Branch:
+		if x.List {
+			return "list" + own(x.Own)
 		}
-		return "tuple"
+		return "tuple" + own(x.Own)
 	case Room:
 		return fmt.Sprintf("room %d", int(x))
 	case Attach:
@@ -298,7 +306,7 @@ func ImmString(imm any) string {
 	case ExpID:
 		return fmt.Sprintf("exp %d", x)
 	case Insertion:
-		return fmt.Sprintf("site %d %s", x.Site, ImmString(x.Lit))
+		return fmt.Sprintf("site %d %s", x.Site, ImmString(x.Lit)) + own(x.Own)
 	case Lit:
 		s := strconv.Quote(x.Text)
 		if x.Fold {
@@ -319,6 +327,14 @@ func ImmString(imm any) string {
 		return fmt.Sprintf("%+v", x)
 	}
 	return fmt.Sprintf("%T", imm)
+}
+
+// own prints the mark of a node that its rule or operand line owns (Own).
+func own(on bool) string {
+	if on {
+		return " own"
+	}
+	return ""
 }
 
 func names(n *Names) string {

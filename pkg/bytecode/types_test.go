@@ -216,7 +216,7 @@ func TestFlowTypesRejects(t *testing.T) {
 // matched after the jump of a failed match.
 func TestFlowNodeMatchFailureWritesNoNode(t *testing.T) {
 	classNode := bytecode.FlowInstr{Op: bytecode.FlowMatchClassNode, Dst: []int{0, 1, 2, 3, 4}, Target: 2,
-		Imm: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: bytecode.FixedExps + 2}}}
+		Imm: bytecode.FlowClassNodeOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: bytecode.FixedExps + 2}}}}
 	litNode := bytecode.FlowInstr{Op: bytecode.FlowMatchLitNode, Dst: []int{3, 5, 1, 4}, Target: 2,
 		Imm: bytecode.FlowLitNodeOf{Lit: bytecode.FlowLitOf{Str: 0, Exp: bytecode.FixedExps}, Text: 0}}
 	for _, c := range []struct {

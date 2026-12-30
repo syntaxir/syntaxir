@@ -120,11 +120,11 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 	case bytecode.FlowMatchClassNode:
 		size, start, text := reg(in.Dst[1]), reg(in.Dst[3]), fresh()
 		return []bytecode.FlowInstr{
-			{Op: bytecode.FlowMatchClass, Dst: []int{in.Dst[0], size, in.Dst[2]}, Target: in.Target, Imm: in.Imm},
+			{Op: bytecode.FlowMatchClass, Dst: []int{in.Dst[0], size, in.Dst[2]}, Target: in.Target, Imm: in.Imm.(bytecode.FlowClassNodeOf).Test},
 			{Op: bytecode.FlowPos, Dst: []int{start}},
 			{Op: bytecode.FlowAdvance, Args: []int{size}},
 			{Op: bytecode.FlowText, Dst: []int{text}, Args: []int{start}},
-			{Op: bytecode.FlowNewTerminal, Dst: []int{in.Dst[4]}, Args: []int{start, text}},
+			{Op: bytecode.FlowNewTerminal, Dst: []int{in.Dst[4]}, Args: []int{start, text}, Imm: in.Imm.(bytecode.FlowClassNodeOf).Own},
 		}
 	case bytecode.FlowMatchLitNode:
 		x := in.Imm.(bytecode.FlowLitNodeOf)
@@ -133,7 +133,7 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 			{Op: bytecode.FlowPos, Dst: []int{start}},
 			{Op: bytecode.FlowMatchLitJump, Dst: []int{in.Dst[1], in.Dst[2]}, Target: in.Target, Imm: x.Lit},
 			{Op: bytecode.FlowStr, Dst: []int{text}, Imm: x.Text},
-			{Op: bytecode.FlowNewTerminal, Dst: []int{in.Dst[3]}, Args: []int{start, text}},
+			{Op: bytecode.FlowNewTerminal, Dst: []int{in.Dst[3]}, Args: []int{start, text}, Imm: x.Own},
 		}
 	}
 	return nil

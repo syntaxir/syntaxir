@@ -2,10 +2,7 @@
 
 package state
 
-import (
-	"syntaxir.dev/sxir/internal/runtime/nodes"
-	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
-)
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // EmitStream passes a committed element v of the start rule's #stream repetition to the caller and
 // commits the input before end. The recovered errors committed so far are reported first, so that an
@@ -19,9 +16,6 @@ func (p *Parser) EmitStream(v *valueimpl.Node, end int) {
 	}
 	if p.Diagnostic != nil || p.DiagnosticTail.Limit > 0 {
 		p.streamReport()
-	}
-	if v != nil {
-		nodes.D(v).SetFresh(false)
 	}
 	p.EmitCall = true
 	err := p.Emit(v)

@@ -135,7 +135,7 @@ func (m *ruleMachine) evaluate(index int64, p *Parser, level int) (*valueimpl.No
 	if !e.OK {
 		return nil, false
 	}
-	return nodes.Ptr(valueimpl.NewData(nil, 0, 0, valueimpl.FlagFresh)), true
+	return nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, valueimpl.FlagFresh)), true
 }
 
 func (m *ruleMachine) spec(index int64) ref.RuleSpec {

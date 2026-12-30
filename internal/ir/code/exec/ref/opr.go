@@ -837,7 +837,8 @@ func sharedCopy(v any) any {
 // withCaptures makes the captures in the slots of f fields of the value v of the range [start, end),
 // by the names of the slots; none if every slot is empty. A value that is not fresh, the null value
 // and one that is itself a capture are first wrapped in a fresh node of the range whose one element
-// is v.
+// is v. No module brings a value that is not fresh here (spec/core-ir/invariants.md), so what a runtime does
+// with one is not observable.
 func withCaptures(v any, f *Frame, start, end int64) any {
 	found := false
 	n, _ := v.(*OprValue)

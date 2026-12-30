@@ -232,6 +232,20 @@ type Shape struct {
 	Shared bool
 }
 
+// scopePasses reports that the value of a scope whose body has the shape s is the node that the body
+// made, not a tuple made around it or a copy of it.
+func (s Shape) scopePasses() bool { return s.passes(s.Tuple) }
+
+// singlePasses is scopePasses for the value of an expression of the shape s where it takes one element.
+func (s Shape) singlePasses() bool { return s.Mode != SingleNone && s.passes(s.Mode == SingleTuple) }
+
+func (s Shape) passes(tuple bool) bool {
+	if tuple {
+		return s.Elems && !s.Shared
+	}
+	return !s.Elems
+}
+
 // SingleMode is how the value of an expression is made where it takes one element (an
 // alternative, the operand of an option, a captured or recovered expression).
 type SingleMode uint8

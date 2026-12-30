@@ -99,9 +99,9 @@ func TestVerifyModule(t *testing.T) {
 		{"stream start in a typed function", fn{body: []code.Stmt{do(OpStreamStart, nil)}}, "flow.streamStart outside a framed Node function"},
 		{"frame release in a Node function", fn{attrs: setNode, vars: []code.Param{code.P("fr", h(prim.TFrame))},
 			body: []code.Stmt{do(OpFreeFrame, nil, code.L("fr"))}}, "flow.freeFrame in a Node function"},
-		{"typed value in a Node function", fn{attrs: setNode, body: []code.Stmt{code.Assign("v", call(OpNewMatch, nil, code.L("start"), code.L("v")))}},
+		{"typed value in a Node function", fn{attrs: setNode, body: []code.Stmt{code.Assign("v", call(OpNewMatch, prim.Own(false), code.L("start"), code.L("v")))}},
 			"typed match in a Node function"},
-		{"Node value in a typed function", fn{body: []code.Stmt{code.Assign("v", call(OpNewTerminalNode, nil, code.L("start"), code.L("v")))}},
+		{"Node value in a typed function", fn{body: []code.Stmt{code.Assign("v", call(OpNewTerminalNode, prim.Own(false), code.L("start"), code.L("v")))}},
 			"Node terminal in a typed function"},
 		{"in-place read in a traced function", fn{attrs: func(a *Attrs) { a.Traced = true }, vars: []code.Param{ok},
 			body: []code.Stmt{code.Assign("ok", call(OpMatchClass, class))}}, "a class table read in a traced function"},
@@ -122,9 +122,9 @@ func TestVerifyModule(t *testing.T) {
 		// A local function has no value of its own: its value is the Result variable.
 		{"local function with a value", fn{body: []code.Stmt{&code.Return{Values: []code.Expr{code.Null(h(prim.TValue)), code.BoolC(true)}}}}, "return of 2 values, want 0"},
 		{"typed node nested in a Node function", fn{attrs: setNode, vars: []code.Param{code.P("ks", h(prim.TVals))}, body: []code.Stmt{
-			do(OpPushKid, nil, call(OpNewNode, prim.List(false), code.L("start"), code.L("ks")))}}, "typed node in a Node function"},
+			do(OpPushKid, nil, call(OpNewNode, prim.Branch{}, code.L("start"), code.L("ks")))}}, "typed node in a Node function"},
 		{"Node branch nested in a typed function", fn{vars: []code.Param{code.P("ks", h(prim.TVals))}, body: []code.Stmt{
-			code.Assign("v", call(OpScopeValue, prim.Shape{}, call(OpNewBranchNode, prim.List(false), code.L("start"), code.L("ks")), code.L("start")))}},
+			code.Assign("v", call(OpScopeValue, prim.Shape{}, call(OpNewBranchNode, prim.Branch{}, code.L("start"), code.L("ks")), code.L("start")))}},
 			"Node branch in a typed function"},
 		{"local capture values in a Node function", fn{attrs: setNode, body: []code.Stmt{
 			code.Assign("v", call(OpAttachCaptures, prim.Attach{Names: &prim.Names{}}, code.L("v"), code.L("start")))}},

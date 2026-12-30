@@ -31,15 +31,21 @@ func RenamedExpected(p *Parser, expected []ExpID, name ExpID) []ExpID {
 	return expected
 }
 
-// ShapeTuple returns the tuple node, shaped by s, of the result v of a match of [start, p.pos).
+// ShapeTuple returns the tuple node, shaped by s, of the result v of a match of [start, p.pos). A
+// node that it makes is the caller's own, at distance 0, and is marked if s.Own.
 func ShapeTuple(p *Parser, s program.Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
-			// The copy of a shifted result is made of its target and stands at its distance.
 			t, dist := valueimpl.Follow(v, 0)
-			d := valueimpl.NewData(valueimpl.SeqKind, nodes.D(t).Start, nodes.D(t).End, valueimpl.FlagFresh)
-			d.InitElemsOf(nodes.D(t), p.shift)
-			return p.shift(p.NewNode(d), dist)
+			d := valueimpl.NewData(valueimpl.SeqKind, nodes.D(t).Start+dist, nodes.D(t).End+dist, valueimpl.FlagIf(s.Own, valueimpl.FlagFresh))
+			if dist == 0 {
+				d.InitElemsOf(nodes.D(t), p.shift)
+			} else {
+				// The rule names the copy and gives it its captures, which a shift object cannot take,
+				// so the distance of a shifted result goes to the elements.
+				d.InitElems(nodes.D(t).AppendElemsAt(p.Nodes(nodes.D(t).Len())[:0], dist, p.shift))
+			}
+			return p.NewNode(d)
 		}
 		return v
 	}
@@ -48,7 +54,7 @@ func ShapeTuple(p *Parser, s program.Shaper, v *valueimpl.Node, start int) *valu
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+	nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagIf(s.Own, valueimpl.FlagFresh))
 	nd.InitElems(kids)
 	return p.NewNode(nd)
 }

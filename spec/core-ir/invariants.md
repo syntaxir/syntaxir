@@ -28,6 +28,10 @@ analysis, and the verifier of the IR package checks them on an analyzed module, 
 - The bodies of a negative `Look`, of `Text` and of `Drop`, and the skip expression of a `Recover`, want no value and
   write no capture of the enclosing scope.
 - The body of a positive `Look` wants a value only where it captures.
+- A node whose shape has Elems has Tuple too, and its mode is not that of the element itself.
+- In a typed module, the value of a scope whose body captures in it is a tuple: a rule with the finish Scope, a `Repeat`
+  with a scope, and an operand line without an action. The captures become fields of the tuple, which nothing else holds.
+- The rule whose value a text capture builds has the finish Scope and a body value that is not a tuple.
 
 ## Guards and Optimized Forms
 

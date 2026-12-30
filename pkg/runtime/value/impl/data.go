@@ -39,7 +39,7 @@ type Data[N any] struct {
 
 // Flags is the flags byte of a node. Its bits, from the lowest:
 //
-//	bit 0     FlagFresh     the node is fresh (Data.Fresh)
+//	bit 0     FlagFresh     its rule or operand line owns the node (Data.Fresh)
 //	bit 1     FlagTerminal  the node is a terminal (Data.Terminal)
 //	bit 2     FlagLabeled   the node's captures are output (Data.Labeled)
 //	bits 3-5  the form of the payload (formMask): formNone, formText, formElems, formFields,
@@ -53,7 +53,7 @@ type Data[N any] struct {
 type Flags uint8
 
 const (
-	FlagFresh    Flags = 1 << iota // the node is fresh (Data.Fresh)
+	FlagFresh    Flags = 1 << iota // its rule or operand line owns the node (Data.Fresh)
 	FlagTerminal                   // the node is a terminal (Data.Terminal)
 	FlagLabeled                    // the node's captures are output (Data.Labeled)
 )
@@ -700,11 +700,14 @@ func replaceable(old, f Flags) bool {
 	return false
 }
 
-// Fresh reports that the node was created in the rule body currently being evaluated and has not
-// yet been returned to any rule. That rule may freely modify a fresh node.
+// Fresh reports the mark of a node that the rule or the operand line being evaluated made as its own value
+// and has not finished: its end names or converts the node in place and clears the mark. The compiler
+// decides which nodes get the mark (core.Attrs.Own). No other node has it, so no node that a result or a
+// memo entry holds does, and nothing writes such a node.
 func (d *Data[N]) Fresh() bool { return d.flags&FlagFresh != 0 }
 
-// SetFresh sets whether the node is fresh.
+// SetFresh sets the mark (Fresh). Its caller owns the node: a node without the mark may be read by another
+// goroutine.
 func (d *Data[N]) SetFresh(b bool) { d.flags = d.flags&^FlagFresh | FlagIf(b, FlagFresh) }
 
 // Terminal reports that the node is a terminal.

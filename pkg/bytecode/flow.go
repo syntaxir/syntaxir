@@ -48,8 +48,8 @@ const (
 	// FlowExpect records the expectation of the immediate FlowExpectOf at the position Args[0]
 	// (flow.expect).
 	FlowExpect
-	// FlowUnfresh marks the node Args[0], if it is one, as no longer owned by its maker
-	// (flow.unfresh).
+	// FlowUnfresh clears the mark of the node Args[0] if it is a node with the mark (FlowImmOwn), and
+	// writes nothing otherwise (flow.unfresh).
 	FlowUnfresh
 	// FlowCall calls the rule of the immediate FlowCallOf and sets Dst[0] to its value and Dst[1] to
 	// its success (flow.callRule).
@@ -95,10 +95,10 @@ const (
 	// enclosing scope (flow.mergeExpected).
 	FlowMergeExpected
 	// FlowNewTerminal sets Dst[0] to a terminal node from the int Args[0] to the position with the
-	// text Args[1] (flow.newTerminalNode).
+	// text Args[1], marked if the immediate holds (flow.newTerminalNode).
 	FlowNewTerminal
 	// FlowNewSeq sets Dst[0] to a sequence node from the int Args[0] to the position with the children
-	// Args[1] (flow.newBranchNode).
+	// Args[1], marked if the immediate holds (flow.newBranchNode).
 	FlowNewSeq
 	// FlowNewList is FlowNewSeq for a list node (flow.newBranchNode of a list).
 	FlowNewList
@@ -212,7 +212,7 @@ const (
 	// FlowAppendError appends the syntax error Args[0] to the recovered errors (flow.appendError).
 	FlowAppendError
 	// FlowNewErrorNode sets Dst[0] to the error node of the syntax error Args[1] from the int Args[0]
-	// to the position (flow.newErrorNode).
+	// to the position, marked if the immediate holds (flow.newErrorNode).
 	FlowNewErrorNode
 	// FlowRecLen sets Dst[0] to the number of recovered errors (flow.recLen).
 	FlowRecLen
@@ -330,11 +330,11 @@ const (
 	// FlowScanClassOf, as FlowScanReachAt sets it.
 	FlowScanClassAt
 	// FlowMatchClassNode matches one character of a class into a terminal node: it tests the
-	// character at the position as FlowMatchClass does with the immediate FlowClassTestOf, into
-	// Dst[0], Dst[1] and Dst[2], continuing at the target if it is not in the class; otherwise Dst[3]
-	// is the position, as FlowPos sets it, the position moves past the character as FlowAdvance moves
-	// it, and Dst[4] is the terminal node of the text from Dst[3], as FlowText and FlowNewTerminal make
-	// it.
+	// character at the position as FlowMatchClass does with the test of the immediate FlowClassNodeOf,
+	// into Dst[0], Dst[1] and Dst[2], continuing at the target if it is not in the class; otherwise
+	// Dst[3] is the position, as FlowPos sets it, the position moves past the character as FlowAdvance
+	// moves it, and Dst[4] is the terminal node of the text from Dst[3], as FlowText and FlowNewTerminal
+	// make it.
 	FlowMatchClassNode
 	// FlowMatchLitNode matches a literal into a terminal node: Dst[0] is the position, as FlowPos sets
 	// it, and the literal of the immediate FlowLitNodeOf is matched into Dst[1] and Dst[2] as
@@ -507,6 +507,11 @@ const (
 	FlowImmKeep
 	// FlowImmScanCommit is a FlowScanCommitOf.
 	FlowImmScanCommit
+	// FlowImmOwn is a bool: whether the node that the operation makes is the value of its rule or operand
+	// line, which the end of the rule or line names. Such a node is marked, and no other node is.
+	FlowImmOwn
+	// FlowImmClassNode is a FlowClassNodeOf.
+	FlowImmClassNode
 )
 
 // FlowShape is what the instructions of an operation hold: the number of destination and argument
@@ -559,9 +564,9 @@ var FlowShapes = [...]FlowShape{
 	FlowIsolate:           {Name: "ISOLATE", Dst: 1, DstTypes: []FlowType{tx}},
 	FlowUnisolate:         {Name: "UNISOLATE", Dst: 2, Args: 1, DstTypes: []FlowType{ti, te}, ArgTypes: []FlowType{tx}},
 	FlowMergeExpected:     {Name: "MERGEEXPECTED", Args: 2, ArgTypes: []FlowType{ti, te}},
-	FlowNewTerminal:       {Name: "NEWTERMINAL", Dst: 1, Args: 2, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, tt}},
-	FlowNewSeq:            {Name: "NEWSEQ", Dst: 1, Args: 2, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, tv}},
-	FlowNewList:           {Name: "NEWLIST", Dst: 1, Args: 2, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, tv}},
+	FlowNewTerminal:       {Name: "NEWTERMINAL", Dst: 1, Args: 2, Imm: FlowImmOwn, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, tt}},
+	FlowNewSeq:            {Name: "NEWSEQ", Dst: 1, Args: 2, Imm: FlowImmOwn, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, tv}},
+	FlowNewList:           {Name: "NEWLIST", Dst: 1, Args: 2, Imm: FlowImmOwn, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, tv}},
 	FlowNewVals:           {Name: "NEWVALS", Dst: 1, Imm: FlowImmCount, DstTypes: []FlowType{tv}},
 	FlowAppend:            {Name: "APPEND", Dst: 1, Args: 2, DstTypes: []FlowType{tv}, ArgTypes: []FlowType{tv, tn}},
 	FlowSpread:            {Name: "SPREAD", Dst: 1, Args: 2, DstTypes: []FlowType{tv}, ArgTypes: []FlowType{tv, tn}},
@@ -601,7 +606,7 @@ var FlowShapes = [...]FlowShape{
 	FlowKeep:              {Name: "KEEP", Dst: 1, Args: 1, DstTypes: []FlowType{te}, ArgTypes: []FlowType{te}},
 	FlowMakeError:         {Name: "MAKEERROR", Dst: 1, Args: 2, DstTypes: []FlowType{ty}, ArgTypes: []FlowType{ti, te}},
 	FlowAppendError:       {Name: "APPENDERROR", Args: 1, ArgTypes: []FlowType{ty}},
-	FlowNewErrorNode:      {Name: "NEWERRORNODE", Dst: 1, Args: 2, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, ty}},
+	FlowNewErrorNode:      {Name: "NEWERRORNODE", Dst: 1, Args: 2, Imm: FlowImmOwn, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti, ty}},
 	FlowRecLen:            {Name: "RECLEN", Dst: 1, DstTypes: []FlowType{ti}},
 	FlowRestore:           {Name: "RESTORE", Args: 2, ArgTypes: []FlowType{ti, ti}},
 	FlowGuardLit:          {Name: "GUARDLIT", Dst: 1, Imm: FlowImmLitGuard, DstTypes: []FlowType{tb}},
@@ -630,7 +635,7 @@ var FlowShapes = [...]FlowShape{
 	FlowScanClass:         {Name: "SCANCLASS", Dst: 3, Imm: FlowImmClassTest, DstTypes: []FlowType{tr, ti, tb}},
 	FlowScanClassCount:    {Name: "SCANCLASSCOUNT", Dst: 4, Args: 1, Imm: FlowImmClassTest, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti}},
 	FlowScanClassAt:       {Name: "SCANCLASSAT", Dst: 4, Args: 2, Imm: FlowImmScanClass, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti}},
-	FlowMatchClassNode:    {Name: "MATCHCLASSNODE", Dst: 5, Target: true, Imm: FlowImmClassTest, DstTypes: []FlowType{tr, ti, tb, ti, tn}},
+	FlowMatchClassNode:    {Name: "MATCHCLASSNODE", Dst: 5, Target: true, Imm: FlowImmClassNode, DstTypes: []FlowType{tr, ti, tb, ti, tn}},
 	FlowMatchLitNode:      {Name: "MATCHLITNODE", Dst: 4, Target: true, Imm: FlowImmLitNode, DstTypes: []FlowType{ti, tz, tb, tn}},
 	FlowInserting:         {Name: "INSERTING", Dst: 1, DstTypes: []FlowType{tb}},
 	FlowInsertMissing:     {Name: "INSERTMISSING", Dst: 2, Args: 2, Imm: FlowImmInsertion, DstTypes: []FlowType{ty, tb}, ArgTypes: []FlowType{ti, te}},
@@ -747,19 +752,29 @@ type FlowLitOf struct {
 	Fold bool
 }
 
-// FlowLitNodeOf is the immediate of FlowMatchLitNode: the literal, as FlowMatchLitJump takes it, and
-// the text of the node, an index of Module.Strings, as FlowStr takes it.
+// FlowClassNodeOf is the immediate of FlowMatchClassNode: the test of the character, as FlowMatchClass
+// takes it, and whether the node is marked, as FlowNewTerminal takes it.
+type FlowClassNodeOf struct {
+	Test FlowClassTestOf
+	Own  bool
+}
+
+// FlowLitNodeOf is the immediate of FlowMatchLitNode: the literal, as FlowMatchLitJump takes it, the
+// text of the node, an index of Module.Strings, as FlowStr takes it, and whether the node is marked, as
+// FlowNewTerminal takes it.
 type FlowLitNodeOf struct {
 	Lit  FlowLitOf
 	Text int
+	Own  bool
 }
 
 // FlowInsertionOf is the immediate of FlowInsertMissing and FlowNewMissingNode: the #missing site,
 // numbered from 1 as the compiler numbers the sites of the grammar, and the text that its literal
-// inserts, an index of Module.Strings.
+// inserts, an index of Module.Strings. Own reports that the node is marked, as FlowNewTerminal takes it.
 type FlowInsertionOf struct {
 	Site int
 	Text int
+	Own  bool
 }
 
 // FlowSilenceOf is the immediate of FlowSilent: Delta 1 enters a lookahead and -1 leaves it, whose
@@ -775,10 +790,12 @@ type FlowSilenceOf struct {
 // value: Elems if the value is the tuple node of its elements, Shared if that node is shared through
 // a splice rule's memo entry, K the number of valued elements, Mode how the value where it takes one
 // element is made (0 no value, 1 the element itself, 2 the tuple node of the elements), and Tuple if
-// the value of a scope with this body is the tuple node.
+// the value of a scope with this body is the tuple node. Own reports that a node made here is marked, as
+// FlowNewTerminal takes it.
 type FlowShapeOf struct {
 	Elems, Shared, Tuple bool
 	K, Mode              int
+	Own                  bool
 }
 
 // FlowRunWalkOf is the immediate of FlowRunBegin: the run site, whether the iterations of the walk

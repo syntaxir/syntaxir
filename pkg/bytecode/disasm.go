@@ -181,6 +181,14 @@ func (m *Module) flowOperands(in *FlowInstr, str func(int) string) string {
 	return strings.Join(parts, " ")
 }
 
+// own renders the mark of a node (FlowImmOwn).
+func own(on bool) string {
+	if on {
+		return " own"
+	}
+	return ""
+}
+
 // flowImm renders the immediate v of the kind k, or "" for none.
 func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 	var parts []string
@@ -210,6 +218,12 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 			parts = append(parts, fmt.Sprint(x))
 		}
 	case bool:
+		if k == FlowImmOwn {
+			if x {
+				parts = append(parts, "own")
+			}
+			break
+		}
 		parts = append(parts, fmt.Sprint(x))
 	case FlowRunWalkOf:
 		parts = append(parts, fmt.Sprintf("site=%d build=%t keyenv=%t", x.Site, x.Build, x.KeyEnv))
@@ -264,13 +278,15 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 		}
 		parts = append(parts, l+" "+e)
 	case FlowShapeOf:
-		parts = append(parts, fmt.Sprintf("elems=%t shared=%t tuple=%t k=%d mode=%d", x.Elems, x.Shared, x.Tuple, x.K, x.Mode))
+		parts = append(parts, fmt.Sprintf("elems=%t shared=%t tuple=%t k=%d mode=%d", x.Elems, x.Shared, x.Tuple, x.K, x.Mode)+own(x.Own))
 	case FlowSilenceOf:
 		parts = append(parts, fmt.Sprintf("delta=%d site=%d ok=%t", x.Delta, x.Site, x.Ok))
 	case FlowClassTestOf:
 		parts = append(parts, m.flowImm(FlowImmClass, x.Class, str), m.flowImm(FlowImmExpect, x.Expect, str))
+	case FlowClassNodeOf:
+		parts = append(parts, m.flowImm(FlowImmClassTest, x.Test, str)+own(x.Own))
 	case FlowLitNodeOf:
-		parts = append(parts, m.flowImm(FlowImmLit, x.Lit, str), m.flowImm(FlowImmStr, x.Text, str))
+		parts = append(parts, m.flowImm(FlowImmLit, x.Lit, str), m.flowImm(FlowImmStr, x.Text, str)+own(x.Own))
 	case FlowScanClassOf:
 		parts = append(parts, m.flowImm(FlowImmClassTest, x.Test, str), m.flowImm(FlowImmScanSite, x.Site, str))
 	case FlowScanCommitOf:

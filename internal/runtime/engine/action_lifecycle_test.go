@@ -24,7 +24,7 @@ func TestActionResultReleasesTracking(t *testing.T) {
 	}{
 		{"nil", nil, nil},
 		{"typed nil", (*valueimpl.Node)(nil), nil},
-		{"node", nodes.Ptr(valueimpl.NewData(nil, 90, 91, valueimpl.FlagFresh)), nil},
+		{"node", nodes.Ptr(valueimpl.NewData(nil, 90, 91, 0)), nil},
 		{"error", nil, errors.New("action failed")},
 		{"boxed value", 1, nil},
 	} {

@@ -1,7 +1,6 @@
 package state
 
 import (
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -96,14 +95,9 @@ func (p *Parser) ScanStore(site, start, examined, count int, kids []*valueimpl.N
 		p.skipTables[i] = s
 	}
 	rec := skipRecord{end: p.Pos, far: count, from: start, examined: examined, state: skipRecorded}
-	for _, k := range kids {
-		// The lists of the walks that take the record share the elements, so they are final from here, as
-		// those of run sites are (SkipValue).
-		if k != nil {
-			nodes.D(k).SetFresh(false)
-		}
-	}
 	if kids != nil {
+		// The lists of the walks that take the record share the elements, which are final when made: no
+		// element of a repetition is marked (core.Attrs.Own).
 		rec.vals = valSuffix[*valueimpl.Node]{buf: &valBuf[*valueimpl.Node]{a: kids}}
 	}
 	s.put(start, nil, rec)
@@ -132,8 +126,9 @@ func (p *Parser) FinishScan(site, start, count int, hot, hit bool, hw0 int) {
 
 // FinishScanList ends a walk of a scan site that builds a value and reached its ScanHotSpan-th
 // character: it returns the list of the elements, those of the record if the walk took the rest from
-// it, and records the walk if the site is hot and the walk did not.
-func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec skipRecord, hw0 int) *valueimpl.Node {
+// it, and records the walk if the site is hot and the walk did not. own is core.Attrs.Own of the
+// repetition.
+func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec skipRecord, hw0 int, own bool) *valueimpl.Node {
 	var kids []*valueimpl.Node
 	if hit {
 		clear(p.KidStack[base:])
@@ -143,7 +138,7 @@ func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec
 		kids = p.Kids(base)
 	}
 	p.EndScanWalk(site, start, count, kids, hot, hit, hw0)
-	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagIf(own, valueimpl.FlagFresh))
 	nd.InitElems(kids)
 	return p.NewNode(nd)
 }

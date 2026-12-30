@@ -108,10 +108,10 @@ func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 	values := []*valueimpl.Node{
 		value.Ptr(valueimpl.NewString(nil, 0, 0, "first-value", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "old-duplicate", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "third-value", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "new-duplicate", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "late-value", 0)),
 	}
-	base := value.Ptr(valueimpl.NewString(nil, 0, 0, "fresh-body", valueimpl.FlagFresh))
+	base := value.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 	result := p.AttachCaptures(base, &program.Scope{Names: fields}, &state.Frame{Vals: values}, 0, 5)
 	if result != base {
-		t.Fatal("fresh body was unexpectedly wrapped")
+		t.Fatal("the tuple of the scope was unexpectedly wrapped")
 	}
 	wantNames := []string{"first", "duplicate", "third", fields[4]}
 	if value.D(result).NumFields() != len(wantNames) {
@@ -127,7 +127,7 @@ func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 	}
 }
 
-func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
+func TestBudgetAttachCapturesWrapsOtherNodesAndSelfCapture(t *testing.T) {
 	t.Parallel()
 	child := value.Ptr(valueimpl.NewString(nil, 0, 0, "retained-child", 0))
 	prior := valueimpl.Fields{{Name: "prior", Value: "unchanged"}}
@@ -135,7 +135,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
 	wrapped := p.AttachCaptures(shared, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*valueimpl.Node{child}}, 4, 7)
 	if wrapped == shared || value.D(wrapped).Len() != 1 || valuetest.At(value.D(wrapped).Elem(0)) != shared {
-		t.Fatal("nonfresh node was not wrapped before capture attachment")
+		t.Fatal("a node that is not a plain tuple was not wrapped before capture attachment")
 	}
 	if got, ok := value.D(wrapped).FieldValue("child"); !ok || got != child {
 		t.Fatalf("wrapped child capture = %v, %t", got, ok)
@@ -144,7 +144,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 		t.Fatal("capture attachment modified a retained node")
 	}
 
-	self := value.Ptr(valueimpl.NewString(nil, 0, 0, "self", valueimpl.FlagFresh))
+	self := value.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 	got := p.AttachCaptures(self, &program.Scope{Names: []string{"self"}}, &state.Frame{Vals: []*valueimpl.Node{self}}, 1, 2)
 	if got == self || value.D(got).Len() != 1 || valuetest.At(value.D(got).Elem(0)) != self {
 		t.Fatal("self-capture did not wrap the body node")
@@ -157,7 +157,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 // TestBudgetAttachCapturesWideScopesChargeNothing checks that attaching captures charges nothing however
 // wide the scope (spec/runtime/parsing.md#cost: captures are not an item of the cost): neither the scan
 // of a scope whose slots are all empty nor the field walk of many long names, each under a limit smaller
-// than the scope; and that attaching to a node that is not fresh leaves that node unchanged.
+// than the scope; and that attaching to a node that is not a plain tuple leaves that node unchanged.
 func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	t.Parallel()
 	base := value.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithFields(valueimpl.Fields{{Name: "prior", Value: "kept"}}))
