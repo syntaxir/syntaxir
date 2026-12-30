@@ -42,5 +42,14 @@ func (p *tsPrimPrinter) skippedCalls(x prim.SkippedCalls) string {
 		}
 		return fmt.Sprintf("p.skipUnits(%d);\n", len(x.Rules))
 	}
-	return fmt.Sprintf("p.skipCalls([%s], %s);\n", strings.Join(rules, ", "), p.exp(x.Exp))
+	terminal := ""
+	if g.Observability {
+		// An observed parse records what the calls examine: the character of the terminal they fail at.
+		want := rune(-1)
+		if x.Guard.Lit {
+			want = x.Guard.Rune
+		}
+		terminal = fmt.Sprintf(", %d, %t", want, x.Guard.Fold)
+	}
+	return fmt.Sprintf("p.skipCalls([%s], %s%s);\n", strings.Join(rules, ", "), p.exp(x.Guard.Exp), terminal)
 }

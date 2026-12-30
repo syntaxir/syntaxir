@@ -34,6 +34,10 @@ const logicalPoll = "if p.Units > p.UnitsCheck {\np.PollUnits()\n}"
 // too, which the library makes in every parser. In a Document no skip passes over a call of a rule
 // that the Document memoizes (lowerdata.GuardsExact), so the transient rules, which only Documents
 // memoize, only count their units.
+//
+// A traced body measures what the skipped calls examine, as it measures an actual call: the
+// character of the terminal they fail at, which it reads again because the guard may have read it
+// before other alternatives ran.
 func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 	g := p.g
 	memo := false
@@ -57,10 +61,18 @@ func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 	for i, k := range x.Rules {
 		rules[i] = fmt.Sprintf("%s[%d]", table, g.RuleOf(k).ID)
 	}
+	skip := fmt.Sprintf("p.SkipCalls(%s, %s)", p.exp(x.Guard.Exp), strings.Join(rules, ", "))
 	if len(rules) == 1 {
-		return fmt.Sprintf("p.SkipCall(%s, %s)", rules[0], p.exp(x.Exp))
+		skip = fmt.Sprintf("p.SkipCall(%s, %s)", rules[0], p.exp(x.Guard.Exp))
 	}
-	return fmt.Sprintf("p.SkipCalls(%s, %s)", p.exp(x.Exp), strings.Join(rules, ", "))
+	if !g.Traced {
+		return skip
+	}
+	read := fmt.Sprintf("p.%s()", g.helper("Peek"))
+	if x.Guard.Lit {
+		read = fmt.Sprintf("p.%s(%d, %t)", g.helper("HasChar"), x.Guard.Rune, x.Guard.Fold)
+	}
+	return fmt.Sprintf("{\nh := p.ExaminedBegin()\n%s\n%s\np.ExaminedEnd(h)\n}", read, skip)
 }
 
 // pickLogical returns the name of the library method name, or of its logical form under logical

@@ -178,7 +178,7 @@ func (t *Tables) imm(x any) error {
 	case Expectation:
 		return t.exp(x.Exp)
 	case SkippedCalls:
-		return t.exp(x.Exp)
+		return t.imm(x.Guard)
 	case Lit:
 		if x.Text == "" {
 			return nil

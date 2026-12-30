@@ -545,14 +545,22 @@ func TestTracesAgreeAcrossBackends(t *testing.T) {
 	}
 }
 
-// firstCharEnd returns the position after the character at pos in the unit u: what a call that
-// looks at that character only has examined, which is pos+1 at the end of the input.
+// firstCharEnd returns the end of what a call that looks at the character at pos only has examined in the
+// unit u: the position after the character, which is pos+1 at the end of the input. In Bytes, the units
+// after an invalid byte decide that it is a character of its own, up to the first that no valid character
+// has there or the end of the input.
 func firstCharEnd(input string, pos int, u sxirinput.PositionUnit) int {
-	if u == sxirinput.Bytes && pos < len(input) {
-		_, size := utf8.DecodeRuneInString(input[pos:])
+	if u != sxirinput.Bytes || pos >= len(input) {
+		return pos + 1
+	}
+	if r, size := utf8.DecodeRuneInString(input[pos:]); r != utf8.RuneError || size > 1 {
 		return pos + size
 	}
-	return pos + 1
+	end := pos + 1
+	for end <= len(input) && !utf8.FullRuneInString(input[pos:end]) {
+		end++
+	}
+	return end
 }
 
 // firstDifference returns the index of the first line where a and b differ, or -1.

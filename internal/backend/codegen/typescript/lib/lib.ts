@@ -4433,8 +4433,12 @@ export class Parser {
   // own, and the call stores the failure entry with that record's expectations, after those of the
   // calls inside it. The failing terminal records exp. The calls are outside every left-recursion
   // context and Document, which the guards that make them are not kept in. A rule that the parse
-  // does not memoize is given by its rec flag, all that its call's unit reads.
-  skipCalls(rules: (Rule | boolean)[], exp: number): void {
+  // does not memoize is given by its rec flag, all that its call's unit reads. A parser with
+  // observability names the terminal, whose character the calls examine: want is the first character of
+  // a literal, compared with fold as matchChar compares it, or -1 for a class. Only an observed parse
+  // reads them (trackedLayer).
+  skipCalls(rules: (Rule | boolean)[], exp: number, want = -1, fold = false): void {
+    void [want, fold];
     this.skipCallsFrom(rules, 0, exp);
   }
 
@@ -4478,6 +4482,7 @@ export class Parser {
     if (!(this.silent > 0) || entry.silent) {
       entry.far = far;
       entry.expected = kept;
+      if (this.track) entry.examined = this.docExamined;
     }
     this.mergeExpected(far, from, to);
   }
@@ -8865,6 +8870,18 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
       const examined = this.docExamined;
       this.docExamined = Math.max(enclosing, examined);
       return examined;
+    }
+
+    // The skipped calls examine the character of the terminal they fail at, which the guard may have
+    // read before other alternatives ran, so it is read again for them alone.
+    override skipCalls(rules: (Rule | boolean)[], exp: number, want = -1, fold = false): void {
+      const enclosing = this.docExaminedBegin();
+      const size = this.psize;
+      if (want < 0) this.peek();
+      else this.matchChar(want, fold);
+      this.psize = size;
+      super.skipCalls(rules, exp, want, fold);
+      this.docExaminedEnd(enclosing);
     }
 
     // scanExamined is the examined end of the enclosing call while the rest of a scan walk that records

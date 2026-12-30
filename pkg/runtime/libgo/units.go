@@ -284,7 +284,8 @@ func (p *Parser) SkipRunUnits(n uint64, from int) {
 
 // SkipCall makes the effects of a call of the memoized rule r that a skipped alternative would
 // have made at the position: the call is the alternative's only call, and fails at r's first
-// terminal, whose expectation is exp (skipCalls).
+// terminal, whose expectation is exp (skipCalls). An observed parse examined the input of the calls,
+// the character of that terminal, since the last ExaminedBegin.
 //
 // SkipCall is for generated parsers; not a stable API.
 func (p *Parser) SkipCall(r *Rule, exp ExpID) {
@@ -293,7 +294,8 @@ func (p *Parser) SkipCall(r *Rule, exp ExpID) {
 
 // SkipCalls makes the effects of the calls of rules that a skipped alternative would have made at
 // the position: each rule calls the next before its first terminal, and the last fails at its
-// first terminal, whose expectation is exp (skipCalls).
+// first terminal, whose expectation is exp (skipCalls). An observed parse examined the input of the
+// calls as SkipCall says.
 //
 // SkipCalls is for generated parsers; not a stable API.
 func (p *Parser) SkipCalls(exp ExpID, rules ...*Rule) {
@@ -307,7 +309,9 @@ func (p *Parser) SkipCalls(exp ExpID, rules ...*Rule) {
 // and the calls it would make are not made; otherwise the rest of the calls run in a record of
 // their own, and the call stores the failure entry with that record's expectations, after those of
 // the calls inside it. The failing terminal records exp. The calls are outside every left-recursion
-// context, and outside Documents: a Document's guards skip no call of a rule that it memoizes.
+// context, and outside Documents: a Document's guards skip no call of a rule that it memoizes. In an
+// observed parse the entry records the input examined since ExaminedBegin, which the traced body
+// calls before it reads the character of the failing terminal and makes the skip.
 func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	if len(rules) == 0 {
 		p.Expect(p.Pos, exp)
@@ -345,6 +349,9 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	if !(p.Silent > 0) || entry.silent {
 		entry.far = int32(far)
 		entry.setExps(&p.memo.sides, kept)
+		if p.track {
+			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+		}
 	}
 	p.MergeExpected(far, inner)
 }
@@ -398,6 +405,9 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	if !(p.Silent > 0) || entry.silent {
 		entry.far = int32(far)
 		entry.setExps(&p.memoSides, kept)
+		if p.track {
+			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+		}
 	}
 	p.MergeExpected(far, inner)
 }
