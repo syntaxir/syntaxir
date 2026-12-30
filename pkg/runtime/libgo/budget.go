@@ -107,6 +107,22 @@ type BudgetControl struct {
 	memP   *Parser
 	memT   *TParser
 	memExt memoryCounter
+	// shared is the memory of the strict pass that the recovery pass keeps reachable through strict
+	// entries: in a batch or stream parse those that the strict pass handed to it
+	// (Parser.handStrictEntries), their keys and expectations, the records of a typed table, and the
+	// storage of the strict pass's values when an entry holds one, and in a Document what the strict
+	// memo refers to (holdPassStorage). sharedValues reports that the parse counts the storage of the strict pass's
+	// values (strictValueBytes), which the handed entries and the checkpoint the recovery pass resumes
+	// from (Parser.strictKept) may both keep, once. releasePass keeps both.
+	shared       uint64
+	sharedValues bool
+	// memSeen is the memory count that the last memory check left, after what it released, or the count
+	// at the start of the parse before the first (memoryRise).
+	memSeen uint64
+	// release, when not nil, drops caches of the parse that it may do without rather than stop for
+	// memory: the recovery memo of a Document during its strict pass (documentState.armRelease). The
+	// first check above the limit calls it, once.
+	release func()
 }
 
 // newBudgetControl returns the control of the resolved limits, or nil when they set no compute or
@@ -454,29 +470,191 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 		}
 	}
 	if p.memoControlled() {
-		return p.memoGetControlled(rule, pos, min, key, docOnly)
+		return p.memoGetControlled(&p.memo, rule, pos, min, key, docOnly)
 	}
 	return p.memo.get(rule, pos, min, key)
 }
 
+// AnswersDeferred reports whether the strict memo that the pass reads may answer a call of the rule r
+// whose memoization is deferred (DeferredAnswer): in the recovery pass of a batch parse, which defers
+// (deferMemo), for an adoptable rule (adopts) that makes no value or whose program has no
+// left-recursion cycle (Rule.deferredAnswers, Rule.deferredAnswersIns). A growth compares the values
+// of two steps, and a second value from one strict entry would be the same object where two evaluations
+// build two (spec/runtime/parsing.md#pass-independent-rules).
+//
+// AnswersDeferred is for generated parsers; not a stable API.
+func (p *Parser) AnswersDeferred(r *Rule) bool { return p.strictMemo != nil && p.answersDeferred(r) }
+
+// answersDeferred is AnswersDeferred for a pass that reads a strict memo.
+func (p *Parser) answersDeferred(r *Rule) bool {
+	if !p.deferMemo || r.strictId < 0 {
+		return false
+	}
+	if p.Inserting() {
+		return r.deferredAnswersIns
+	}
+	return r.deferredAnswers
+}
+
+// DeferredAnswer answers the deferred call of the rule r at binding level min at the position from the
+// strict memo, for a rule that AnswersDeferred accepts, and reports with hit whether an entry answers
+// it. It stores nothing: the recovery pass keeps the memo that it would have if it evaluated the call,
+// whose evaluation leaves nothing behind but its result.
+//
+// DeferredAnswer is for generated parsers; not a stable API.
+func (p *Parser) DeferredAnswer(r *Rule, min int) (v *valueimpl.Node, ok, hit bool) {
+	e := p.strictAnswer(r, p.Pos, min, p.memoEnv(r))
+	if e == nil {
+		return nil, false, false
+	}
+	p.Observation.memoHit()
+	p.documentTouch(int(e.examined))
+	p.MergeExpected(int(e.far), e.exps())
+	if !e.ok {
+		return nil, false, true
+	}
+	p.Pos = int(e.end)
+	return e.node, true, true
+}
+
+// strictAnswer returns the entry of the strict memo that a batch or stream parse handed to its recovery
+// pass for the key of the call of the rule r at pos, if it answers the call, and nil otherwise. The
+// lookup finds an entry however long the chain at the position is (memoGetIn).
+func (p *Parser) strictAnswer(r *Rule, pos, min int, key []any) *memoEntry {
+	if pos -= p.strictBase; pos < 0 {
+		return nil // below the floor of a stream's strict memo
+	}
+	if s := p.memoGetIn(p.strictMemo, r.strictId, pos, min, key, false, true, false); s != nil && (!s.silent || p.Silent > 0) {
+		return s
+	}
+	return nil
+}
+
+// strictLookup is the lookup of a recovery pass in the strict pass's memo (strictMemo), after the call
+// of the rule r found no entry in its own memo that is still valid: e is what memoGet returned there,
+// with the key of memoGet, which holds the ID of the rule in the program of the pass where the strict
+// memo holds strictId. It returns the entry that the call reuses, and whether there is one. A miss
+// returns e, never an entry of the strict memo.
+//
+// The recovery pass of a Document answers the call of a rule that it reads (readsStrict) from the
+// strict entry and stores nothing. The read changes nothing in the strict memo, so that the strict
+// pass of a later parse finds what it would find with recovery off
+// (spec/runtime/documents.md#recovery): the edits that the entry does not account for yet are applied
+// to a copy (strictAdvanced). It compares at most memoScan entries that do not lag and then misses,
+// using and building no index; like any lookup it may unlink the lagging entries it passes, which no
+// lookup finds.
+//
+// The recovery pass of a batch or stream parse adopts the entry of an adoptable rule (adopts), so that
+// it goes on with the memo that an evaluation of the call would leave (adopt).
+func (p *Parser) strictLookup(r *Rule, e *memoEntry, pos, min int, key []any, docOnly bool) (*memoEntry, bool) {
+	if p.Document != nil {
+		if p.readsStrict(r) {
+			if s := p.memoGetIn(p.strictMemo, r.strictId, pos, min, key, docOnly, true, true); s != nil {
+				if c, ok := p.strictAdvanced(s); ok {
+					return c, true
+				}
+			}
+		}
+		return e, false
+	}
+	if e == nil && adopts(r, p.Inserting()) {
+		if s := p.strictAnswer(r, pos, min, key); s != nil {
+			return p.adopt(r, s, pos, min, key), true
+		}
+	}
+	return e, false
+}
+
+// adopt stores in the memo of a recovery pass the entry that the evaluation of the call of the rule r
+// at pos would store, with the result of the strict entry s and the lookahead state of the call, and
+// returns it. An entry of a call in a lookahead holds no expectations, as such a call records none.
+func (p *Parser) adopt(r *Rule, s *memoEntry, pos, min int, key []any) *memoEntry {
+	e := p.memo.alloc()
+	e.node, e.next = s.node, nil
+	e.reset(memoSide{ok: s.ok, end: s.end, silent: p.Silent > 0})
+	e = p.memoPut(r.Id, pos, min, key, false, e)
+	e.far = int32(pos)
+	if !e.silent {
+		e.far = s.far
+		e.setExps(&p.memo.sides, s.exps())
+	}
+	e.examined, e.from = s.examined, s.from
+	return e
+}
+
+// strictAdvanced returns the entry s of the strict memo with the Document edits that it does not
+// account for yet applied, and reports whether it is still valid (advanceEntry). An entry that
+// accounts for every edit and holds no shift is returned itself, as the caller then changes nothing
+// in it. Any other is copied first and the edits are applied to the copy: the strict entry keeps the
+// positions, edit generation and shift that the strict pass left. The copy shares the entry's value,
+// key and rare part, which neither changes. The call places the value under the copy's shift
+// (documentMove), so two reads, of one entry or of two that hold one node, give the same node at the
+// same distance, which the comparison of growing results takes for one value (nodesEqualAt).
+func (p *Parser) strictAdvanced(s *memoEntry) (*memoEntry, bool) {
+	if s.vgen() == p.gen && s.shift() == 0 {
+		return s, true
+	}
+	c := new(memoEntry)
+	*c = *s
+	c.next, c.x = nil, new(memoExt)
+	if s.x != nil {
+		*c.x = *s.x
+	}
+	return c, c.vgen() == p.gen || p.advanceEntry(c, p.edits)
+}
+
+// readsStrict reports whether the call of the rule r of the recovery pass of a Document reads the
+// entries of the strict memo under the ID of its rule in the strict program (strictId): the strict
+// program has a rule of its form, and both are pass-independent (passIndependent).
+func (p *Parser) readsStrict(r *Rule) bool {
+	inserting := p.Inserting()
+	return r.strictId >= 0 && passIndependent(r, inserting) && (r.strict == nil || passIndependent(r.strict, inserting))
+}
+
+// adopts reports whether the recovery pass of a batch or stream parse, which inserts missing tokens
+// when inserting is set, takes the results of the rule r from the strict pass: the rule is adoptable in
+// such a pass (Rule.adoptable, Rule.adoptableIns), and the strict program has a rule of its form.
+func adopts(r *Rule, inserting bool) bool {
+	return r.strictId >= 0 && (inserting && r.adoptableIns || !inserting && r.adoptable)
+}
+
+// passIndependent reports whether the rule r of a recovery pass computes the same results in the
+// strict pass, in a parse that inserts missing tokens when inserting is set: it reaches no #recover
+// that can fail (Rule.Recovers) and, in a parse that inserts missing tokens, no #missing
+// (Rule.Missing).
+func passIndependent(r *Rule, inserting bool) bool {
+	return !r.Recovers && !(r.Missing && inserting)
+}
+
 // memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
 // the lookup of its key (keySize). The walk compares at most memoScan entries and then probes the
-// index of the position, so it costs at most a constant plus the size of the key.
-func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *memoEntry {
+// index of the position, so it costs at most a constant plus the size of the key. t is the memo of
+// the parse.
+func (p *Parser) memoGetControlled(t *memoTable, rule, pos, min int, key []any, ident bool) *memoEntry {
+	return p.memoGetIn(t, rule, pos, min, key, ident, false, false)
+}
+
+// memoGetIn is memoGetControlled in the table t: the memo of the pass, or, when strict is set, the strict
+// memo that a recovery pass reads (unlinkStale). When bounded is set, it misses after the walk instead of
+// probing the index of the position: the read of a Document's strict memo by its recovery pass
+// (strictLookup).
+func (p *Parser) memoGetIn(t *memoTable, rule, pos, min int, key []any, ident, strict, bounded bool) *memoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual).
-	t := &p.memo
 	i := t.slot(pos)
 	if i >= len(t.slots) {
 		return nil
 	}
-	link := p.unlinkStale(&t.slots[i], memoScan)
+	link := p.unlinkStale(t, &t.slots[i], memoScan, strict)
 	for e := t.slots[i]; e != nil && e != *link; e = e.next {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
 			return e
 		}
 	}
-	ix := p.memoChainIndex(i, link)
+	if bounded {
+		return nil
+	}
+	ix := p.memoChainIndex(t, i, link, strict)
 	if ix == nil {
 		return nil
 	}
@@ -486,20 +664,19 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	return x
 }
 
-// memoChainIndex returns the index of the chain at the slot i, for a walk that passed the first memoScan
-// entries and stopped at link, or nil if no entry stands behind them. The walk that builds the index
-// removes the stale entries of the rest of the chain first, so that the index holds none. An index
-// belongs to one parse (memoTable.dropIndexes), during which no entry becomes stale: while the
-// position has one, nothing is left to remove.
-func (p *Parser) memoChainIndex(i int, link **memoEntry) memoIndex[memoEntry] {
-	t := &p.memo
+// memoChainIndex returns the index of the chain at the slot i of the table t, for a walk that passed the
+// first memoScan entries and stopped at link, or nil if no entry stands behind them. The walk that builds
+// the index removes the stale entries of the rest of the chain first (unlinkStale, with strict), so that the
+// index holds none. An index belongs to one parse (memoTable.dropIndexes), during which no entry becomes
+// stale: while the position has one, nothing is left to remove.
+func (p *Parser) memoChainIndex(t *memoTable, i int, link **memoEntry, strict bool) memoIndex[memoEntry] {
 	if *link == nil {
 		return nil
 	}
 	if ix := t.index[i]; ix != nil {
 		return ix
 	}
-	if p.unlinkStale(link, -1); *link == nil {
+	if p.unlinkStale(t, link, -1, strict); *link == nil {
 		return nil
 	}
 	return t.indexAt(i)
@@ -511,9 +688,9 @@ func (p *Parser) lagged(e *memoEntry) bool {
 	return p.gen-e.vgen() > pendingEditLimit
 }
 
-// outOfReach reports whether no lookup of this parse or of a later one finds an entry under the key: it
-// holds the value of an assignment of an earlier parse (assigned), whose stamp the Document's counter
-// had passed when this parse started (Parser.reach). A parse starts with the initial values of the
+// outOfReach reports whether no lookup of this pass or of a later one finds an entry of its memo under
+// the key: it holds the value of an assignment of an earlier parse (assigned), whose stamp the Document's
+// counter had passed when this parse started (Parser.reach). A parse starts with the initial values of the
 // variables and stamps every assignment anew, so no variable holds that value again. An initial value is
 // a plain string, which keeps no entry out of reach.
 func (p *Parser) outOfReach(key []any) bool {
@@ -528,22 +705,24 @@ func (p *Parser) outOfReach(key []any) bool {
 	return false
 }
 
-// unlinkStale removes from the chain, starting at the link, the stale entries, those that lag behind
-// (lagged) or are out of reach (outOfReach), among the next limit entries that are neither, or among all
-// of them if limit is negative, and reports where the walk ends: the link before the first entry it did
-// not visit. Removing an entry charges nothing, as the walk does not (memo.lookup): each entry is removed
-// once, after the counted call that stored it. No index holds an entry that it removes
-// (memoChainIndex). A Document drops such entries where a walk meets them, so the entries of earlier texts
-// and parses that it retains, and the work of a walk that compares them, stay bounded.
-func (p *Parser) unlinkStale(link **memoEntry, limit int) **memoEntry {
+// unlinkStale removes from a chain of the table t, starting at the link, the stale entries among the next
+// limit entries that are not stale, or among all of them if limit is negative, and reports where the walk
+// ends: the link before the first entry it did not visit. An entry is stale if it lags behind (lagged) or is
+// out of reach (outOfReach). When a recovery pass reads the strict memo (strict), only an entry that lags
+// is, as the entries that no pass of this parse can find belong to the strict pass, which removes them.
+// Removing an entry charges nothing, as the walk does not (memo.lookup): each entry is removed once, after
+// the counted call that stored it. No index holds an entry that it removes (memoChainIndex). A Document
+// drops such entries where a walk meets them, so the entries of earlier texts and parses that it retains,
+// and the work of a walk that compares them, stay bounded.
+func (p *Parser) unlinkStale(t *memoTable, link **memoEntry, limit int, strict bool) **memoEntry {
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
-		if !p.lagged(e) && !p.outOfReach(e.key()) {
+		if !p.lagged(e) && (strict || !p.outOfReach(e.key())) {
 			link, kept = &e.next, kept+1
 			continue
 		}
 		*link = e.next
-		p.memo.retire(e)
+		t.retire(e)
 	}
 	return link
 }
@@ -601,7 +780,8 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 // the join of the two, which answers every call that either answers. A store never narrows the
 // calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x
 // stays if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes
-// its present set, to which the caller adds that of e's context. Both read no growing result, so
+// its present set, to which the caller adds that of e's context. The entry kept notes a read of a
+// seed if the evaluation of either read one (readSeed). Both read no growing result, so
 // each is the result of the call outside every context: neither makes a call at the position that
 // a growth of either present set would answer, and the result holds in every context whose growths
 // are in their union.
@@ -612,9 +792,11 @@ func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
 		return e
 	}
 	if !x.silent && e.silent {
+		x.setReadSeed(x.readSeed() || e.readSeed())
 		return x
 	}
 	e.setPresentSet(&p.memo.sides, x.presentSet())
+	e.setReadSeed(e.readSeed() || x.readSeed())
 	return e
 }
 
@@ -636,7 +818,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	same := func(x *memoEntry) bool {
 		return x == e || x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
 	}
-	end := p.unlinkStale(link, memoScan)
+	end := p.unlinkStale(t, link, memoScan, false)
 	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
 		if same(x) {
 			replaced = x
@@ -647,7 +829,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	var ixSlot uint64
 	if replaced == nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
-		ix = p.memoChainIndex(i, link)
+		ix = p.memoChainIndex(t, i, link, false)
 	}
 	if ix != nil {
 		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)

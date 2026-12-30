@@ -92,20 +92,53 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	p.heldPeak = 0
 }
 
-// checkMemory fails the parse when the memory count exceeds the limit.
+// checkMemory fails the parse when the memory count exceeds the limit. In a strict pass it first
+// releases what the parse keeps only for a recovery pass, and counts again after each step
+// (spec/runtime/parsing.md#memory-limit): the caches that the pass may drop (BudgetControl.release), and,
+// if the count still exceeds the limit, the checkpoint (Parser.dropCheckpoint). So the strict pass
+// stops exactly where the parse with recovery off stops.
 func (c *BudgetControl) checkMemory() {
-	if used := c.memoryUsed(); used > c.limits.Memory {
-		c.interrupted = true
-		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: c.limits.Memory, Used: used}})
+	limit := c.limits.Memory
+	used, rise := c.memoryRise()
+	if used > limit && c.release != nil {
+		release := c.release
+		c.release = nil
+		release()
+		used, _ = c.memoryRise()
 	}
+	if used > limit && c.memP != nil && c.memP.dropCheckpoint(limit, used, rise) {
+		used, _ = c.memoryRise()
+	}
+	if used > limit {
+		c.stopMemory(&sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: limit, Used: used})
+	}
+}
+
+// memoryRise returns the memory count and its rise since the count before (memSeen), and records it.
+func (c *BudgetControl) memoryRise() (used, rise uint64) {
+	used = c.memoryUsed()
+	rise = used - min(used, c.memSeen)
+	c.memSeen = used
+	return used, rise
+}
+
+// stopMemory ends the parse with the memory stop e.
+func (c *BudgetControl) stopMemory(e *sxirruntime.LimitError) {
+	c.interrupted = true
+	panic(fatal{err: e})
 }
 
 // memoryUsed returns the memory count of the parse, in bytes.
 func (c *BudgetControl) memoryUsed() uint64 {
-	used := c.counted()
+	used := saturatingAdd(c.counted(), c.shared)
 	if p := c.memP; p != nil {
 		used = saturatingAdd(used, saturatingAdd(p.takenBytes(), p.memKept))
 		used = saturatingAdd(used, p.memo.chargedBytes())
+		if p.strictMemo != nil {
+			// The recovery pass of a Document, or of a batch parse, reads the strict memo, whose lookups
+			// may index it.
+			used = saturatingAdd(used, p.strictMemo.chargedBytes())
+		}
 		used = saturatingAdd(used, p.captureScratch.bytes())
 		used = saturatingAdd(used, p.heldBytes())
 	}
@@ -166,6 +199,7 @@ func (p *Parser) heldBytes() uint64 {
 	n += uint64(len(p.skipTables))*ptrBytes + uint64(len(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
 	n += p.skipBytes + p.noteWalks() + p.openWalkBytes()
 	n += p.scanBytes()
+	n += p.checkpointBytes()
 	for _, s := range p.skipTables {
 		if s != nil {
 			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(len(s.marks))*8 + s.expBytes
@@ -181,10 +215,11 @@ func (p *Parser) heldBytes() uint64 {
 	return n
 }
 
-// heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
+// heldBytes returns the bytes of the typed parser's arenas in use and of its working stacks, each at the
+// most that it has held at once.
 func (p *TParser) heldBytes() uint64 {
-	n := p.nodes.bytes() + p.vals.bytes() + p.cframes.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
-	n += p.matches.bytes() + p.matchesV.bytes()
+	n := p.nodes.bytes() + p.vals.bytes() + p.cframes.bytes() + p.fields.bytes() + p.matches.bytes() + p.matchesV.bytes()
+	n += p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes + p.strictIndexBytes
 	t := &p.tpeaks
 	if p.holder != nil {
 		n += p.noteHeld()

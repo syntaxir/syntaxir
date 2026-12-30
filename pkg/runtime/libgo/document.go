@@ -50,9 +50,6 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	if err != nil {
 		return nil, err
 	}
-	// With a missing-token limit, every parse of the Document runs the insertion table: the limit
-	// is fixed at construction.
-	root = root.forMissing(o)
 	defer recoverParse(&d, &err)
 	o = prepareText(o, text)
 	// Construction performs the same input decoding and budget checks as a parse,
@@ -72,6 +69,12 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	state := &documentState{root: root, unit: o.unit}
 	state.setText(text)
 	state.expectations = o.expectations
+	// The missing-token limit and the recovery setting are fixed at construction, so are the tables
+	// of the passes (documentPasses) and the recovery memo.
+	state.recovers, state.strictOnly = recoveryEnabled(root, o), o.noRecovery
+	if state.recovers {
+		state.recovery = &documentRecovery{}
+	}
 	return &Document{State: state, defaults: o}, nil
 }
 
@@ -123,8 +126,12 @@ func (d *Document) ResolveParseOptions(opts []sxirruntime.ParseOption) (parseOpt
 		return o, err
 	}
 	if o.missingTokens != d.defaults.missingTokens {
-		// The Document runs the table that its limit selected at construction.
+		// The Document runs the tables that its limit selected at construction.
 		return o, fmt.Errorf("document parse cannot change the missing-token limit")
+	}
+	if o.noRecovery != d.defaults.noRecovery {
+		// And its passes, which the recovery setting selected.
+		return o, fmt.Errorf("document parse cannot change recovery")
 	}
 	if o.computeOut != nil {
 		*o.computeOut = 0
@@ -135,7 +142,7 @@ func (d *Document) ResolveParseOptions(opts []sxirruntime.ParseOption) (parseOpt
 // Unit returns the position unit of the document, fixed at construction.
 func (d *Document) Unit() sxirinput.PositionUnit { return d.State.unit }
 
-// ResetHistory releases the memo and the repetition runs, the incremental reuse history of a
+// ResetHistory releases the memos and the repetition runs, the incremental reuse history of a
 // generated Document, without changing the text, the construction options or the statistics of the
 // last parse. Trees returned earlier are detached from future node movement; this does not undo
 // earlier movement.
@@ -144,38 +151,89 @@ func (d *Document) ResetHistory() { d.State.resetHistory() }
 // resetHistory drops everything that the Document keeps of its earlier parses, for ResetHistory, for the
 // edit that finds the log full and for a parse whose memory limit it alone passes.
 func (d *documentState) resetHistory() {
-	d.memo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil
-	d.releaseText()
+	d.dropMemo()
 }
 
 // retainedBytes returns the bytes that a parse under a memory limit starts its count at: everything
-// the Document keeps from earlier parses, each once. If they alone pass the limit, the parse resets
-// the whole history first (resetHistory). The kept stack of repetition values is an
-// empty working stack, which holds nothing between parses, so it counts nowhere: the parse that
-// takes it counts it at the most it holds on it at once (heldBytes), whatever room an earlier parse left
-// it (spec/runtime/parsing.md#memory-limit).
+// the Document keeps from earlier parses, each once. If they alone pass the limit, the parse releases
+// the recovery memo first (dropRecoveryMemo), and then the whole history if the rest still does
+// (resetHistory). The kept stacks of repetition values are empty working stacks, which hold nothing
+// between parses, so they count nowhere: the pass that takes one counts it at the most it holds on it at
+// once (heldBytes), whatever room an earlier parse left it (spec/runtime/parsing.md#memory-limit).
 func (d *documentState) retainedBytes() uint64 {
-	return saturatingAdd(d.memo.chargedBytes(), d.historyBytes())
+	return saturatingAdd(saturatingAdd(d.memo.chargedBytes(), d.historyBytes()), d.recoveryBytes())
 }
 
-// kidsBytes returns the bytes of the storage of the kept stack of repetition values, which CacheStats
+// recoveryBytes returns the part of retainedBytes that the recovery memo takes, which dropRecoveryMemo
+// releases: the memo and its runs.
+func (d *documentState) recoveryBytes() uint64 {
+	r := d.recovery
+	if r == nil {
+		return 0
+	}
+	return saturatingAdd(r.memo.chargedBytes(), d.recoveryRecordBytes())
+}
+
+// recoveryRecordBytes returns recoveryBytes without the memo table, which the recovery
+// pass counts itself (heldBytes).
+func (d *documentState) recoveryRecordBytes() uint64 {
+	r := d.recovery
+	if r == nil {
+		return 0
+	}
+	return runBytes(r.runs)
+}
+
+// retainedBesides returns the bytes that the memory count of a pass starts at: what the
+// Document retains besides what the pass's parser reads as it counts, its own memo and, in a recovery
+// pass, the strict memo (Parser.strictMemo). The strict pass counts the recovery memo here.
+func (d *documentState) retainedBesides(recovery bool) uint64 {
+	n := d.historyBytes()
+	if recovery {
+		return saturatingAdd(n, d.recoveryRecordBytes())
+	}
+	return saturatingAdd(n, d.recoveryBytes())
+}
+
+// keptStackBytes returns the bytes of the storage of a kept stack of repetition values, which CacheStats
 // reports and the memory count does not hold (retainedBytes).
-func (d *documentState) kidsBytes() uint64 {
-	return uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
+func keptStackBytes(kids []*valueimpl.Node) uint64 {
+	return uint64(cap(kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 }
 
-// historyBytes returns what the Document keeps beside the memo table of Node parses: the run
-// records and the edit log. A Node parse reads its memo table whole as it counts (attachMemory), so
-// the count of its control starts at these bytes.
+// historyBytes returns what the Document keeps beside the strict memo table, apart from the recovery
+// memo (recoveryBytes): the run records and the edit log, which both memos share. A pass reads its memo
+// tables whole as it counts (attachMemory), so the count of its control starts at the rest
+// (retainedBesides).
 func (d *documentState) historyBytes() uint64 {
 	return saturatingAdd(runBytes(d.runs), uint64(cap(d.edits))*uint64(unsafe.Sizeof(documentEdit{})))
 }
 
-// CacheStats returns a point-in-time estimate of the memo and the repetition runs that the Document
-// retains. It does not measure the process heap or bytes returned to the operating system.
+// CacheStats returns a point-in-time estimate of the memos and the repetition runs that the Document
+// retains: by memo, the strict memo and the recovery memo (Strict, Recovery), each with the stack of
+// repetition values kept for its pass, and in all, with the edit log, which the memos share. It does not
+// measure the process heap or bytes returned to the operating system.
 func (d *Document) CacheStats() sxirruntime.CacheStats {
+	st := d.State
 	var s sxirruntime.CacheStats
-	t := &d.State.memo
+	s.Strict = memoCacheStats(&st.memo, st.runs, st.kids)
+	if r := st.recovery; r != nil {
+		s.Recovery = memoCacheStats(&r.memo, r.runs, r.kids)
+	}
+	for _, m := range []sxirruntime.MemoCacheStats{s.Strict, s.Recovery} {
+		s.LiveMemoEntries += m.LiveMemoEntries
+		s.RetiredMemoEntries += m.RetiredMemoEntries
+		s.RepetitionElements += m.RepetitionElements
+		s.EstimatedBytes = saturatingAdd(s.EstimatedBytes, m.EstimatedBytes)
+	}
+	s.EstimatedBytes = saturatingAdd(s.EstimatedBytes, uint64(cap(st.edits))*uint64(unsafe.Sizeof(documentEdit{})))
+	return s
+}
+
+// memoCacheStats returns the estimate of CacheStats for one memo of a Document: the memo table t of
+// its passes with their runs and the stack of repetition values kids.
+func memoCacheStats(t *memoTable, runs map[runKey]*runRecord, kids []*valueimpl.Node) sxirruntime.MemoCacheStats {
+	var s sxirruntime.MemoCacheStats
 	for _, head := range t.slots {
 		for e := head; e != nil; e = e.next {
 			s.LiveMemoEntries++
@@ -197,19 +255,26 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 	}
 	s.EstimatedBytes += uint64(cap(t.bitPages.chunks)) * uint64(unsafe.Sizeof((*[64][16]uint64)(nil)))
 	s.EstimatedBytes += uint64(len(t.bitPages.chunks)) * uint64(unsafe.Sizeof([64][16]uint64{}))
-	for _, run := range d.State.runs {
+	for _, run := range runs {
 		s.RepetitionElements += len(run.elems)
 	}
-	s.EstimatedBytes += runBytes(d.State.runs)
-	s.EstimatedBytes += d.State.kidsBytes()
+	s.EstimatedBytes += runBytes(runs) + keptStackBytes(kids)
 	return s
 }
 
 // Stats returns the evaluation and reuse counts of the last Parse: Reused counts the memo hits and the
-// elements of repetitions that the parse resumed.
+// elements of repetitions that the parse resumed. The counts are the totals of the passes of the
+// parse, and Strict and Recovery hold those of each; a parse without recovery enabled, or
+// strict-only, has its one pass in Strict.
 func (d *Document) Stats() sxirruntime.ParseStats {
-	s := d.State.stats
-	return sxirruntime.ParseStats{Evaluated: s.Evaluated, Reused: s.Reused, MemoHits: s.Reused - s.Resumed, ResumedElements: s.Resumed}
+	ps := d.State.passStats
+	pass := func(s documentStats) sxirruntime.PassStats {
+		return sxirruntime.PassStats{Evaluated: s.Evaluated, Reused: s.Reused, MemoHits: s.Reused - s.Resumed, ResumedElements: s.Resumed}
+	}
+	strict, recovery := pass(ps[0]), pass(ps[1])
+	return sxirruntime.ParseStats{Evaluated: strict.Evaluated + recovery.Evaluated, Reused: strict.Reused + recovery.Reused,
+		MemoHits: strict.MemoHits + recovery.MemoHits, ResumedElements: strict.ResumedElements + recovery.ResumedElements,
+		Strict: strict, Recovery: recovery}
 }
 
 // newDocumentState parses only the configured start rule. In CodePoints the text is normalized
@@ -280,14 +345,32 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 	} else {
 		d.edits = append(d.edits, ed)
 		d.memo.splice(d.edits)
+		if r := d.recovery; r != nil {
+			r.memo.splice(d.edits)
+		}
 	}
 	return ed, nil
 }
 
-// dropMemo drops the memo of Node parses, the runs that they recorded and the edit log.
+// dropMemo drops the strict memo and the recovery memo, with the runs that their passes recorded and the
+// value stacks kept beside them, and the edit log: when a stop in either pass, or after them, ends a
+// parse, and for resetHistory. It is the one function that empties the strict memo, so that memo never
+// goes without the recovery memo, whose entries and values it would otherwise leave behind for edits
+// that no log holds.
 func (d *documentState) dropMemo() {
-	d.memo, d.runs, d.edits = memoTable{}, nil, nil
+	d.memo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil
+	d.dropRecoveryMemo()
 	d.releaseText()
+}
+
+// dropRecoveryMemo drops the recovery memo alone, with its runs and its value stack. The strict memo, its
+// runs and the edit log stay, whose edits the strict entries still have to be moved by: for a parse whose
+// memory limit needs the room, before it or during its strict pass (releaseOverLimit, armRelease), and
+// where the missing-token limit stops a recovery pass, as the strict pass before it completed.
+func (d *documentState) dropRecoveryMemo() {
+	if d.recovery != nil {
+		*d.recovery = documentRecovery{}
+	}
 }
 
 // maxDocumentEdits bounds the edit log of a Document (documentState.edits): the edit that finds it
@@ -353,11 +436,16 @@ func (t *memoTable) retire(e *memoEntry) {
 // (advanceEntry), up to date, as the engine does (internal/runtime/state/document_ops.go): it places
 // the value under the entry's shift (record 082), and the entry keeps the shifted value, so that a
 // later hit in the same parse returns the same one. No node of the value changes, so the trees of
-// earlier parses keep their positions, and none is visited. It always reports true: the values of
+// earlier parses keep their positions, and none is visited. The values of
 // Parse are nodes and basic values, whose positions every backend brings up to date
 // (spec/runtime/documents.md#reuse-model). Placing the shift is one step of the Document's work,
 // which a parse from scratch does not do (placeStep); an entry without a value has nothing to place.
+// It reports false, and places nothing, only for an entry that the top call does not reuse
+// (evaluatesTop).
 func (p *Parser) documentMove(e *memoEntry) bool {
+	if p.evaluatesTop(e.rule, e.ok, e.end) {
+		return false
+	}
 	if x := e.x; x != nil && x.shift != 0 {
 		if e.node != nil {
 			e.node = p.placeStep(e.node, x.shift)
@@ -408,6 +496,11 @@ func documentByteBoundary(text string, pos int) error {
 // parse retains completed memo entries after ordinary syntax failures. A
 // panic or budget interruption discards all entries because they may depend on
 // unfinished left-recursion growth or partially evaluated actions.
+//
+// With recovery enabled the parse runs the strict pass on the strict memo and, only when that pass
+// fails with a syntax error, the recovery pass on the recovery memo, under the same control, whose
+// units continue from the strict pass; the recovery pass reads the strict memo for the
+// pass-independent rules (memoLookup) and stores nothing in it (spec/runtime/documents.md#recovery).
 func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	defer recoverParse(&res, &err)
 	if o.unit != d.unit {
@@ -420,81 +513,41 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 		return res, fmt.Errorf("document start rule is missing")
 	}
 	o = prepareUnits(o, uint64(d.units()))
-	if o.control != nil && o.control.limits.Memory != 0 && d.retainedBytes() > o.control.limits.Memory {
-		// What the Document retains alone exceeds the limit: the parse starts without it, as after
-		// ResetHistory.
-		d.resetHistory()
-	}
-	p := &Parser{unit: d.unit, MaxDepth: o.maxDepth}
-	p.setControl(o.control)
-	p.setGrammar(d.root.g)
-	p.Expectations = o.expectations
-	p.Observation = newObservation(&o.observe, p, &d.stats.Resumed)
-	defer p.releaseObservation()
-	p.useDocumentInput(d)
-	p.Document, p.memo = d, d.memo
-	p.edits, p.gen = d.edits, uint32(len(d.edits))
-	p.reach = d.assignments
-	// The runs of the last parse: the records of the same text, which this parse takes over, or those
-	// of the text before the edits since, which it may resume once.
-	p.runs, p.lastRuns = d.runs, d.runs
-	if p.runs != nil && d.runGen == p.gen {
-		p.lastRuns = nil
-	} else {
-		p.runs = map[runKey]*runRecord{}
-	}
-	if len(d.memo.slots) != 0 || len(d.runs) != 0 {
-		p.startOwnValues()
-	}
-	p.setTracking()
-	p.setDeferMemo()
-	// Each parse has the whole limit, as a parse from scratch of the text has. The memo keeps no result
-	// of a rule that can insert and the runs keep no element that reached an insertion site
-	// (runClean), so a later parse reuses no insertion and no attempt of this one. A parse that
-	// reaches the limit panics, which drops the memo and the runs.
-	p.startMissing(o)
-	o.control.attachMemory(p)
-	// The parse takes the kept stack, after attachMemory, which gives a pooled parser no stack: this
-	// one is the Document's, and the parse counts it as it holds it (heldBytes). A parse that stops
-	// on a panic does not give it back.
-	p.KidStack, d.kids = d.kids, nil
-	if o.control != nil && o.control.limits.Memory != 0 {
-		o.control.retained = d.historyBytes()
-	}
-	d.stats = documentStats{}
+	d.releaseOverLimit(o)
+	d.armRelease(o)
+	// last is the parser of the pass that decides the parse, whose counter reports the units of both.
+	var last *Parser
 	defer func() {
-		if x := recover(); x != nil {
-			// The parse stopped inside growths and runs: none of its state is kept.
-			d.dropMemo()
-			panic(x)
+		if last != nil {
+			last.reportUnits()
 		}
-		p.memo.dropIndexes()
-		d.memo, d.runs, d.runGen = p.memo, p.runs, p.gen
-		// Every pop clears what it takes off, so only what the parse left on the stack holds values.
-		clear(p.KidStack)
-		d.kids = p.KidStack[:0]
 	}()
-	p.Control.Check()
-	p.startUnits(o)
-	defer p.reportUnits()
-	v, ok := p.Call(d.root.forParse(p), 0)
-	p.Control.Check()
-	p.endUnits(!ok || p.Pos != p.n)
-	if p.units.memo != nil {
-		p.reportMemo(p.memoLines())
-	}
-	var n *valueimpl.Node
-	if ok && p.Pos == p.n {
-		n = v
-		if len(p.Recovered) > 0 {
-			err = sxirvalue.SyntaxErrors(p.recoveredErrors())
+	first := d.firstPass()
+	p, n, err := d.runPass(o, first, nil, nil, checkpoints{}, &last)
+	// A pass that stops keeps or drops the memos itself (runPass). From here to the end of the parse,
+	// between its passes, or in the copy of its diagnostics, a stop keeps none.
+	completed := false
+	defer func() {
+		if !completed {
+			d.dropMemo()
 		}
-	} else {
-		if ok {
-			p.Expect(p.Pos, IdEndInput)
+	}()
+	if strictErr := d.fallsBack(first, p, err); strictErr != nil {
+		// The strict pass failed with a syntax error: it is complete, and the recovery pass runs from
+		// fresh state on the recovery memo. The memory that the strict pass held, apart from what the
+		// Document retains, is no longer reachable.
+		units := p.endPassUnits()
+		p.releaseObservation()
+		o.control.endStrictPass(p)
+		resume := p.takeCheckpoints()
+		o.control.releasePass()
+		p, n, err = d.runPass(o, passRecovery, strictErr, units, resume, &last)
+		var keep bool
+		if err, keep = passOutcome(strictErr, err); !keep {
+			n = nil
 		}
-		err = p.MakeError(p.farthest, p.exp[p.expBase:])
 	}
+	defer p.releaseObservation()
 	err = publishDocumentError(p, err)
 	if p.units.on {
 		// The copy is work of the Document that counts no unit: the context and the memory count are
@@ -506,7 +559,208 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	c, done := conversionControl(o.unitsCtx, o.control)
 	defer done()
 	c.Check()
+	completed = true
 	return n, err
+}
+
+// releaseOverLimit releases what the Document retains when it alone passes the memory limit of a
+// parse with the options o: the recovery memos first, as recovery stays on and the recovery pass reads
+// the strict memo for the pass-independent rules, and then, if it still passes the limit, the whole
+// history, so that the parse starts as after ResetHistory rather than fail.
+func (d *documentState) releaseOverLimit(o parseOptions) {
+	if o.control == nil || o.control.limits.Memory == 0 {
+		return
+	}
+	if d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {
+		d.dropRecoveryMemo()
+	}
+	if d.retainedBytes() > o.control.limits.Memory {
+		d.resetHistory()
+	}
+}
+
+// armRelease makes the memory check of a parse with the options o release the recovery memos before it
+// stops the parse (BudgetControl.release), when the Document has recovery enabled: they come from
+// earlier parses, and neither the strict pass nor the publication of a parse that it decides reads
+// them, so the parse stops on a valid text only where that of a Document with recovery off does.
+// Recovery stays on. They go as a whole, with their runs and the value stack, since entries share the
+// storage of their values. The release lowers the count by the bytes that the parse added for them at its
+// start (retainedBesides), and leaves the rest as the pass counted it then. The recovery pass, which reads
+// them, releases nothing (endStrictPass).
+func (d *documentState) armRelease(o parseOptions) {
+	c := o.control
+	if c == nil || c.limits.Memory == 0 || !d.recovers {
+		return
+	}
+	added := d.recoveryBytes()
+	c.release = func() {
+		c.retained -= min(c.retained, added)
+		d.dropRecoveryMemo()
+	}
+}
+
+// endStrictPass ends the strict pass on p of a Document parse under c that failed with a syntax error,
+// before its recovery pass: the parse stops if the pass released its checkpoint (Parser.stopReleased),
+// the recovery pass releases nothing, and the storage of the strict memo's values stays counted
+// (holdPassStorage). It is safe on a nil c.
+func (c *BudgetControl) endStrictPass(p *Parser) {
+	if c == nil {
+		return
+	}
+	p.stopReleased()
+	c.release = nil
+	c.holdPassStorage(p)
+}
+
+// firstPass returns the kind of the first pass of a parse of the Document: the strict pass of a
+// Document with recovery enabled or strict-only (WithoutRecovery), and otherwise its one pass, which
+// runs as a parse from scratch would.
+func (d *documentState) firstPass() passKind {
+	if d.recovers || d.strictOnly {
+		return passStrict
+	}
+	return passOnly
+}
+
+// fallsBack returns the syntax error of the pass of the kind k that ended on p with err when the
+// recovery pass follows it: the Document has recovery enabled, and its strict pass failed with a syntax
+// error. It returns nil otherwise.
+func (d *documentState) fallsBack(k passKind, p *Parser, err error) *sxirvalue.SyntaxError {
+	if k != passStrict || !d.recovers {
+		return nil
+	}
+	e, _ := err.(*sxirvalue.SyntaxError)
+	return e
+}
+
+// runPass runs the pass of the kind k of a parse of the Document with the options o, and
+// returns its parser, its value if it matched the whole input and its error. The recovery pass
+// follows a strict pass that failed with strictErr, whose counter ended as prev and which recorded the
+// checkpoint that resume holds, if any (takeCheckpoints): it resumes from it, continues the
+// counter, reads the strict memo and returns strictErr when the missing-token limit stops it, which
+// drops the recovery memo alone. last is set to the parser once its counter runs. A pass that any
+// other stop ends drops the memos of both passes, as the stop ends the parse, with one exception: until the
+// check at the start of the first pass has passed, the parse has changed nothing that the Document keeps.
+// A stop there leaves the statistics of the last parse and, unless the memory limit is the cause, its memos.
+// A memory stop there drops the whole history, which fits the limit alone but not with the text: every later
+// parse would stop here otherwise (spec/runtime/parsing.md#memory-limit).
+func (d *documentState) runPass(o parseOptions, k passKind, strictErr *sxirvalue.SyntaxError, prev *passUnits, resume checkpoints, last **Parser) (p *Parser, n *valueimpl.Node, err error) {
+	root := d.root.forPass(o, k)
+	p = &Parser{unit: d.unit, MaxDepth: o.maxDepth}
+	p.setControl(o.control)
+	p.setGrammar(root.g)
+	p.Expectations = o.expectations
+	pass := 0
+	if k == passRecovery {
+		pass = 1
+	}
+	d.stats = documentStats{}
+	p.Observation = newObservation(&o.observe, p, &d.stats.Resumed)
+	p.useDocumentInput(d)
+	p.Document = d
+	memo, runs, runGen, kids := &d.memo, &d.runs, &d.runGen, &d.kids
+	if k == passRecovery {
+		r := d.recovery
+		memo, runs, runGen, kids = &r.memo, &r.runs, &r.runGen, &r.kids
+		p.strictMemo = &d.memo
+		p.StrictError = strictErr
+		p.ckpt = resume
+	}
+	p.memo = *memo
+	p.edits, p.gen = d.edits, uint32(len(d.edits))
+	if k != passRecovery {
+		d.reach = d.assignments
+	}
+	p.reach = d.reach
+	// The runs of the last parse: the records of the same text, which this parse takes over, or those
+	// of the text before the edits since, which it may resume once.
+	p.runs, p.lastRuns = *runs, *runs
+	if p.runs != nil && *runGen == p.gen {
+		p.lastRuns = nil
+	} else {
+		p.runs = map[runKey]*runRecord{}
+	}
+	if len(memo.slots) != 0 || len(*runs) != 0 {
+		// Only a pass whose own memo and runs hold no results of an earlier parse builds its values in
+		// chunks, whatever it reads from the strict memo (spec/runtime/documents.md#retained-storage).
+		p.startOwnValues()
+	}
+	p.setTracking()
+	p.setDeferMemo()
+	// Each parse has the whole limit, as a parse from scratch of the text has. The memo keeps no result
+	// of a rule that can insert and the runs keep no element that reached an insertion site
+	// (runClean), so a later parse reuses no insertion and no attempt of this one.
+	p.startPass(o, k)
+	o.control.attachMemory(p)
+	// The pass takes the stack kept for it, after attachMemory, which gives a pooled parser no stack:
+	// this one is the Document's, and the pass counts it as it holds it (heldBytes). A pass that stops
+	// on a panic does not give it back.
+	p.KidStack, *kids = *kids, nil
+	if o.control != nil && o.control.limits.Memory != 0 {
+		o.control.retained = d.retainedBesides(k == passRecovery)
+	}
+	starting := k != passRecovery // the first pass is being set up, up to the check at its start
+	defer func() {
+		x := recover()
+		if starting {
+			*kids = p.KidStack
+			if f, ok := x.(fatal); ok {
+				if stop, ok := f.err.(*sxirruntime.LimitError); ok && stop.Kind == sxirruntime.LimitMemory {
+					d.resetHistory()
+				}
+			}
+			p.releaseObservation()
+			panic(x)
+		}
+		d.passStats[pass] = d.stats
+		if x != nil {
+			if f, ok := x.(fatal); ok && k == passRecovery {
+				if _, limit := f.err.(*missingLimitStop); limit {
+					// The strict pass before it completed: only the recovery memo goes, and the parse
+					// returns the strict error (passOutcome).
+					d.dropRecoveryMemo()
+					n, err = nil, strictErr
+					return
+				}
+			}
+			// The parse stopped inside growths and runs: none of its state is kept.
+			d.dropMemo()
+			p.releaseObservation()
+			panic(x)
+		}
+		p.memo.dropIndexes()
+		*memo, *runs, *runGen = p.memo, p.runs, p.gen
+		// Every pop clears what it takes off, so only what the parse left on the stack holds values.
+		clear(p.KidStack)
+		*kids = p.KidStack[:0]
+	}()
+	if prev != nil {
+		p.continueUnits(prev)
+	} else {
+		p.startUnits(o)
+	}
+	*last = p
+	p.Control.Check() // after the counter starts, which a stop here reports (reportUnits)
+	if starting {
+		// Execution starts: from here the statistics are the counts of this parse's passes.
+		starting, d.passStats = false, [2]documentStats{}
+	}
+	p.keepCheckpoints(root, k == passStrict && d.recovers)
+	v, ok := p.callTop(root)
+	p.Control.Check()
+	p.endUnits(!ok || p.Pos != p.n)
+	if p.units.memo != nil {
+		p.reportMemo(p.memoLines())
+	}
+	if ok && p.Pos == p.n {
+		n = v
+		if len(p.Recovered) > 0 {
+			err = sxirvalue.SyntaxErrors(p.recoveredErrors())
+		}
+	} else {
+		err = p.passError(ok)
+	}
+	return p, n, err
 }
 
 // publishDocumentError separates caller-owned diagnostics from private memo

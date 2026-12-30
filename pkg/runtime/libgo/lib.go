@@ -229,6 +229,34 @@ type Rule struct {
 	// missing-token insertion enabled runs instead (SetInsertion, forMissing); nil for a grammar
 	// without #missing and in the table of the insertion program itself.
 	ins *Rule
+	// Recovers means the rule reaches a #recover whose expression can fail, directly or through the
+	// rules it calls (program.Rule.Recovers): a parse from it with recovery enabled runs a strict pass
+	// first (recoveryEnabled).
+	Recovers bool
+	// adoptable means that a recovery pass of a batch or stream parse that inserts no missing token may
+	// take the results of the rule from the strict pass instead of evaluating it (adopts): the rule is
+	// memoized, computes the same in both passes, and an evaluation of it leaves nothing behind that a
+	// later call could meet but its own memo entry. adoptableIns is the same for a pass that inserts
+	// missing tokens (RuleAdoptable, RuleAdoptableIns).
+	adoptable, adoptableIns bool
+	// deferredAnswers means that such a pass may also take the strict pass's result for a call of the
+	// rule whose memoization is deferred (AnswersDeferred): the rule is adoptable, and it makes no value
+	// or the program has no left-recursion cycle. deferredAnswersIns is the same for a pass that inserts
+	// missing tokens (RuleAnswersDeferred, RuleAnswersDeferredIns).
+	deferredAnswers, deferredAnswersIns bool
+	// strict is the rule of the same name and value form in the table of the strict program, which the
+	// strict pass of a parse runs instead (SetStrict, forPass); nil for a grammar whose strict pass
+	// runs the rules of its program, and in the table of the strict program itself.
+	strict *Rule
+	// strictId is the ID under which the memo of the strict pass holds the entries of the rule, which
+	// the recovery pass reads (strictLookup): that of strict, the rule's own for a grammar whose strict
+	// pass runs the rules of its program, and -1 for a rule that the strict program has no rule of the
+	// same name and value form for, as a twin that only one of the programs has (SetStrict).
+	strictId int
+	// top is the stream body of a start rule with a #stream repetition, which the top call of a parse
+	// runs (SetStreamBody, forTop): the stream body itself for the stream body, and nil for a rule
+	// without one.
+	top *Rule
 	// Rec means the rule is on a cycle of calls: its entries count against the nesting limit.
 	Rec bool
 	// Cycle numbers the left-recursion cycle of a leader or a member of one from 1, and is 0 for
@@ -274,13 +302,19 @@ var tracedCopies sync.Map
 // TraceRules returns the traced copies of rules, one for one: a copy of each rule, recorded as its
 // traced copy (forParse), whose Body and OperatorsRule the generated code sets to forms that report
 // their calls to the observation and track the examined input. A copy starts without them, so that a
-// form the generated code leaves out fails instead of running untraced.
+// form the generated code leaves out fails instead of running untraced. A rule has one traced copy:
+// a rule that is also the row of another table (a shared row of a table of the insertion or the
+// strict program) keeps the copy that it has.
 //
 // TraceRules is for generated parsers; not a stable API.
 func TraceRules(rules []*Rule) []*Rule {
 	table := make([]Rule, len(rules))
 	traced := make([]*Rule, len(rules))
 	for i, r := range rules {
+		if t, ok := tracedCopies.Load(r); ok {
+			traced[i] = t.(*Rule)
+			continue
+		}
 		traced[i] = r.trace(&table[i])
 	}
 	return traced
@@ -289,7 +323,12 @@ func TraceRules(rules []*Rule) []*Rule {
 // TraceRule returns the traced copy of the rule r, as TraceRules does for a table.
 //
 // TraceRule is for generated parsers; not a stable API.
-func TraceRule(r *Rule) *Rule { return r.trace(new(Rule)) }
+func TraceRule(r *Rule) *Rule {
+	if t, ok := tracedCopies.Load(r); ok {
+		return t.(*Rule)
+	}
+	return r.trace(new(Rule))
+}
 
 // trace makes t the traced copy of r.
 func (r *Rule) trace(t *Rule) *Rule {
@@ -559,7 +598,10 @@ type parseOptions struct {
 	// unitsAdaptive is set for a stream under its default compute limit, which rises with the
 	// furthest position the parse demands.
 	unitsAdaptive bool
-	unitsCtx      context.Context
+	// unitsDefault is set for a parse whose compute limit is the default, which caps each pass on its
+	// own (unitsState.passDefault).
+	unitsDefault bool
+	unitsCtx     context.Context
 	// eagerCount is grammar.EagerInputCount. lazyCount is the input of a parse under the default
 	// compute budget whose code points it has not counted: the budget is that of a lower bound of
 	// them until the units pass it (lazyInputUnits).
@@ -578,6 +620,8 @@ type parseOptions struct {
 	// missingTokens is the limit of missing tokens that a parse may insert (WithMissingTokens); zero
 	// disables insertion.
 	missingTokens int
+	// noRecovery turns recovery off (WithoutRecovery): the parse is its strict pass alone.
+	noRecovery bool
 }
 
 // applyOptions applies opts, in order, over the settings of o and derives the fields of o from
@@ -590,7 +634,7 @@ func (o *parseOptions) applyOptions(opts []sxirruntime.ParseOption) error {
 	if u.MissingTokens < 0 {
 		return fmt.Errorf("missing token limit must be nonnegative")
 	}
-	o.missingTokens = u.MissingTokens
+	o.missingTokens, o.noRecovery = u.MissingTokens, u.NoRecovery
 	o.unit, o.limits, o.expectations = u.Unit, u.Limits, u.Expectations
 	o.context, o.computeOut = u.Context, u.ComputeReport
 	o.diagnostic, o.diagnosticLimit, o.diagnosticLimitSet = u.DiagnosticCallback, u.DiagnosticLimit, u.DiagnosticLimitSet
@@ -692,6 +736,7 @@ func prepareOptions(o parseOptions, n uint64, stream bool) parseOptions {
 	if !o.prepared {
 		o.prepared = true
 		l, adaptive := o.limits, false
+		o.unitsDefault = l.Compute == 0 && o.controls
 		o.maxInput = int(resolveInput(l.Input))
 		if l.Memory == sxirruntime.Unlimited {
 			l.Memory = 0 // the default of Memory is Unlimited
@@ -824,8 +869,52 @@ func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *valueimpl.Nod
 }
 
 // parseSpend parses with the prepared options o the input string, or the input of src if src is
-// not nil (a reader parse, whose window takes the place of the input read in place).
+// not nil (a reader parse, whose window takes the place of the input read in place), in the passes
+// of the parse (recovery_passes.go).
 func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *valueimpl.Node, err error) {
+	first, recovers := planPasses(r, o)
+	p := acquireParser()
+	defer func() { p.release() }() // the parser of the last pass
+	defer func() { p.reportUnits() }()
+	p.startParse(r.forPass(o, first), input, src, o, first, nil)
+	p.keepCheckpoints(r.forPass(o, first), recovers)
+	v, ok, atEnd := p.runParse(r.forPass(o, first))
+	if atEnd {
+		return v, p.recoveredErr()
+	}
+	strictErr := p.passError(ok)
+	if !recovers {
+		return nil, strictErr
+	}
+	p.stopReleased()
+	q := acquireParser()
+	p.handStrictEntries(q, r.forPass(o, passRecovery), o)
+	q.resumeAt(p)
+	if src != nil {
+		p.moveReaderInput(q)
+	}
+	o.control.releasePass()
+	units := p.endPassUnits()
+	p.release()
+	p = q
+	err = runRecoveryPass(strictErr, func() error {
+		p.startParse(r.forPass(o, passRecovery), input, src, o, passRecovery, units)
+		p.StrictError = strictErr
+		v, ok, atEnd = p.runParse(r.forPass(o, passRecovery))
+		if atEnd {
+			return p.recoveredErr()
+		}
+		return p.passError(ok)
+	})
+	err, ok = passOutcome(strictErr, err)
+	if !ok {
+		return nil, err
+	}
+	return v, err
+}
+
+// acquireParser returns a parser for a pass, from ppool when it keeps one.
+func acquireParser() *Parser {
 	var p *Parser
 	if scratchPools {
 		p, _ = ppool.Get().(*Parser)
@@ -833,8 +922,14 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if p == nil {
 		p = &Parser{}
 	}
-	defer p.release()
-	r = r.forMissing(o)
+	return p
+}
+
+// startParse sets up p for a pass of the kind k of a parse from the rule r, the rule of the pass,
+// with the prepared options o, over the input string, or the input of src if src is not nil. The
+// recovery pass, which follows a strict pass whose counter ended as prev, takes the input of a reader
+// parse that moveReaderInput moved to it, and continues the counter (continueUnits).
+func (p *Parser) startParse(r *Rule, input string, src *ReaderSource, o parseOptions, k passKind, prev *passUnits) {
 	p.setGrammar(r.g)
 	p.Expectations = o.expectations
 	p.setControl(o.control)
@@ -842,35 +937,43 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	p.Observation = newObservation(&o.observe, p, nil)
 	p.setTracking()
 	p.setDeferMemo()
-	p.startMissing(o)
+	p.startPass(o, k)
 	p.MaxDepth = o.maxDepth
 	if src == nil {
 		p.setSource(input, o.unit)
 	}
 	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
-	p.Control.Check()
-	p.startUnits(o)
-	defer p.reportUnits()
-	if src != nil {
+	if prev != nil {
+		p.continueUnits(prev)
+	} else {
+		p.startUnits(o)
+	}
+	p.Control.Check() // after the counter starts, which a stop here reports (reportUnits)
+	if src != nil && prev == nil {
 		p.setReaderSource(src, o)
 	}
-	v, ok := p.Call(r.forParse(p), 0)
+}
+
+// runParse runs a pass of the rule r, which startParse set up, and returns its value, whether r
+// matched and whether it matched the whole input.
+func (p *Parser) runParse(r *Rule) (*valueimpl.Node, bool, bool) {
+	v, ok := p.callTop(r)
 	p.Control.Check()
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
 	if p.units.memo != nil {
 		p.reportMemo(p.memoLines())
 	}
-	if atEnd {
-		if len(p.Recovered) > 0 {
-			return v, sxirvalue.SyntaxErrors(p.recoveredErrors())
-		}
-		return v, nil
+	return v, ok, atEnd
+}
+
+// recoveredErr returns the error of a pass that matched the whole input: the errors it recovered,
+// or nil for none.
+func (p *Parser) recoveredErr() error {
+	if len(p.Recovered) > 0 {
+		return sxirvalue.SyntaxErrors(p.recoveredErrors())
 	}
-	if ok {
-		p.Expect(p.Pos, IdEndInput)
-	}
-	return nil, p.MakeError(p.farthest, p.exp[p.expBase:])
+	return nil
 }
 
 // ppool keeps parsers of parse, with their scratch memory, for later parses. What a parse returns
@@ -1000,11 +1103,14 @@ type Parser struct {
 	// find there, and that has no U+FFFD (which an invalid byte decodes to), does not match, and its
 	// miss is only its expectation. setTracking and setSource keep it.
 	UntrackedInPlace bool
-	// Strict is flow.strict: whether the parse is the strict pass of a parse with recovery enabled,
-	// in which every #recover is inert (spec/runtime/parsing.md#strict-first-recovery). A generated
-	// parser runs each parse as one pass, with Strict false, so a #recover whose expression fails
-	// recovers.
+	// Strict is flow.strict: the parse is a strict pass (spec/runtime/parsing.md#strict-first-recovery), in
+	// which every #recover is inert. The driver of the passes sets it for the strict pass of a parse
+	// with recovery enabled and for a parse with recovery off (startPass).
 	Strict bool
+	// recovery reports that the parse is the recovery pass of a parse with recovery enabled, whose
+	// failure leaves the strict pass's error: it builds no syntax error of its own and counts no unit
+	// for one (passError, endUnits). startPass sets it.
+	recovery bool
 	// deferMemo reports that the parse defers the memoization of a rule to its second call at a
 	// position (seen.defers): a parse of a whole input from scratch, neither a stream nor a Document
 	// parse (setDeferMemo).
@@ -1094,6 +1200,13 @@ type Parser struct {
 	// match that the caller applies or refuses next, or the null attempt.
 	Settled OperatorsRuleAttempt
 	memo    memoTable
+	// strictMemo is the memo of the strict pass that the recovery pass of a Document reads for the
+	// pass-independent rules (strictLookup), or the table of the entries that the strict pass of a
+	// batch parse handed to its recovery pass (handStrictEntries); nil in every other parse.
+	strictMemo *memoTable
+	// strictBase is the position of the first slot of strictMemo: the floor of the memo of the strict
+	// pass of a stream when it handed its entries over (memoFloor), and 0 otherwise.
+	strictBase int
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
 	Silent   int
@@ -1113,6 +1226,9 @@ type Parser struct {
 
 	// missing is the state of the missing-token mode, nil outside it (missing.go).
 	missing *missingState
+	// ckpt is the state of the checkpoints of a start rule with a #stream repetition
+	// (stream_checkpoint.go).
+	ckpt checkpoints
 
 	// core is the state of the mechanisms the library shares with the engine (core.go): the
 	// record of recovered errors and the stream's progress in delivering them.
@@ -1198,8 +1314,12 @@ type Parser struct {
 // documentState owns reusable memo entries. The regular Parse path never sets
 // parser.Document.
 type documentState struct {
-	root *Rule
-	unit sxirinput.PositionUnit
+	// root is the start rule. recovers reports that the parses have recovery enabled
+	// (recoveryEnabled), and strictOnly that they run the strict pass alone (WithoutRecovery): both
+	// are fixed at construction.
+	root                 *Rule
+	recovers, strictOnly bool
+	unit                 sxirinput.PositionUnit
 	// The text (document_text.go): chunks, which give token text and convert positions, of length
 	// units in the position unit; and the whole text, which a parse reads (source): the text as given
 	// in text until the first edit, which copies it into buf, and then buf, which the edits change in
@@ -1221,13 +1341,26 @@ type documentState struct {
 	ascii  int
 	// expectations is the recording mode of the Document, fixed at its construction.
 	expectations bool
-	memo         memoTable
+	// memo, with runs and runGen, is the strict memo: the memo of the strict pass of a parse
+	// with recovery enabled, and the one memo of any other parse. recovery holds the recovery memo, for
+	// the recovery passes of a Document with recovery enabled, and is nil otherwise
+	// (spec/runtime/documents.md#recovery).
+	memo     memoTable
+	recovery *documentRecovery
 	// assignments counts the assignments of string variables that the parses of the Document made,
 	// which stamp them (Parser.binding): over the life of the Document, so that no two assignments
 	// whose bindings the memo's keys hold share a stamp.
 	assignments uint64
-	stats       documentStats
-	// edits is the log of the edits since the memo was last empty: an edit applies itself at once
+	// reach is assignments at the start of the last parse, from which its passes take Parser.reach. The
+	// recovery pass counts from there too, not from the end of the strict pass: resumed at a commit point,
+	// it continues with the variables that the strict pass assigned (streamCheckpoint.env), whose stamps
+	// its own memo keys then hold.
+	reach uint64
+	// stats counts the pass that runs, and passStats holds the counts of the strict pass and of the
+	// recovery pass of the last parse (countPass).
+	stats     documentStats
+	passStats [2]documentStats
+	// edits is the log of the edits since the memos were last empty: an edit applies itself at once
 	// only to the entries at its positions, and a lookup applies it to an entry it finds
 	// (advanceEntry).
 	edits []documentEdit
@@ -1235,8 +1368,10 @@ type documentState struct {
 	// resumes them (document_runs.go). They are dropped with the memo (dropMemo).
 	runs   map[runKey]*runRecord
 	runGen uint32
-	// kids is the stack of repetition values of the last Node parse, empty, kept for the next one, as
-	// a parse from scratch would grow it again.
+	// kids is the stack of repetition values of the last strict pass, empty, kept for
+	// the next one, as a parse from scratch would grow it again. Like the memo, the runs and runGen, it
+	// belongs to the pass: the recovery pass keeps its own (documentRecovery.kids), so that what one
+	// pass holds does not depend on the other.
 	kids []*valueimpl.Node
 }
 
@@ -1246,6 +1381,16 @@ type documentStats struct {
 	Evaluated int
 	Reused    int
 	Resumed   int
+}
+
+// documentRecovery is the recovery memo of a Document with recovery enabled, with the records kept
+// beside it, as documentState keeps them for the strict memo: the memo of the recovery passes, the runs
+// they recorded after runGen edits and the stack of repetition values they keep.
+type documentRecovery struct {
+	memo   memoTable
+	runs   map[runKey]*runRecord
+	runGen uint32
+	kids   []*valueimpl.Node
 }
 
 // setGrammar prepares p to parse with the rules of g.
