@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -55,6 +56,46 @@ func documentPieceOf(text string, unit input.PositionUnit) DocumentPiece {
 	return DocumentPiece{Text: text, Runes: runes, Offs: offs}
 }
 
+// joinDocumentPieces returns the piece of the text of parts, each a piece or a part of one, with a
+// source of its own. It copies their characters and offsets, which costs less than decoding the text.
+func joinDocumentPieces(parts []DocumentPiece, unit input.PositionUnit) DocumentPiece {
+	size, runes := 0, 0
+	for _, p := range parts {
+		size += len(p.Text)
+		runes += len(p.Runes)
+	}
+	var b strings.Builder
+	b.Grow(size)
+	for _, p := range parts {
+		b.WriteString(p.Text)
+	}
+	joined := DocumentPiece{Text: b.String(), source: &pieceSource{size: size}}
+	if unit == input.Bytes {
+		return joined
+	}
+	if int64(size) > 1<<31-1 {
+		return newDocumentPiece(joined.Text, unit)
+	}
+	joined.Runes = make([]rune, 0, runes)
+	joined.Offs = make([]int32, 0, runes+1)
+	at := 0
+	for _, p := range parts {
+		joined.Runes = append(joined.Runes, p.Runes...)
+		if p.LargeOffs != nil {
+			for i := range p.Runes {
+				joined.Offs = append(joined.Offs, int32(at+p.byteOffset(i)))
+			}
+		} else {
+			for _, off := range p.Offs[:len(p.Runes)] {
+				joined.Offs = append(joined.Offs, int32(at)+off-p.Offs[0])
+			}
+		}
+		at += len(p.Text)
+	}
+	joined.Offs = append(joined.Offs, int32(at))
+	return joined
+}
+
 func (p DocumentPiece) byteOffset(i int) int {
 	if p.LargeOffs != nil {
 		return p.LargeOffs[i] - p.LargeOffs[0]
@@ -92,7 +133,8 @@ func (p DocumentPiece) Substring(from, to int, unit input.PositionUnit) string {
 }
 
 // documentPieces keeps the editable text separate from the contiguous batch
-// and stream input paths. Each edit copies descriptors, not unchanged text.
+// and stream input paths. An edit copies the text around it, not the rest of
+// the document (Replace).
 //
 // Text within one piece is a substring of that piece. A text that crosses
 // pieces is copied while the copies since the last edit stay shorter than the
@@ -112,6 +154,8 @@ type documentPieces struct {
 	fullLargeOffs []int
 	// copied is the length of the texts copied across pieces since the last edit.
 	copied int
+	// last is the piece that find found last, where the next position usually is.
+	last int
 }
 
 func NewDocumentPieces(text string, unit input.PositionUnit) *documentPieces {
@@ -125,6 +169,12 @@ func NewDocumentPieces(text string, unit input.PositionUnit) *documentPieces {
 
 // find locates a logical position. An end position has no containing piece.
 func (d *documentPieces) find(pos int) (int, int) {
+	if d.last < len(d.Parts) {
+		p := &d.Parts[d.last]
+		if off := pos - p.start; off >= 0 && off < p.length(d.unit) {
+			return d.last, off
+		}
+	}
 	i := sort.Search(len(d.Parts), func(i int) bool {
 		p := &d.Parts[i]
 		return p.start+p.length(d.unit) > pos
@@ -132,6 +182,7 @@ func (d *documentPieces) find(pos int) (int, int) {
 	if i == len(d.Parts) {
 		return i, 0
 	}
+	d.last = i
 	return i, pos - d.Parts[i].start
 }
 
@@ -232,43 +283,114 @@ func (d *documentPieces) ValidBoundary(pos int) error {
 	return nil
 }
 
-func (d *documentPieces) partition(pos int) (before, after []DocumentPiece) {
-	for _, p := range d.Parts {
-		end := p.start + p.length(d.unit)
-		switch {
-		case end <= pos:
-			before = append(before, p)
-		case p.start >= pos:
-			after = append(after, p)
-		default:
-			before = append(before, p.Sub(0, pos-p.start, d.unit))
-			after = append(after, p.Sub(pos-p.start, end-p.start, d.unit))
-		}
-	}
-	return before, after
-}
+// documentPieceMin is the least length of a piece of a longer text, so that a text of n positions has
+// at most n/documentPieceMin+1 pieces after any edits.
+const documentPieceMin = 2 << 10
 
+// documentPieceMax is the greatest length of a piece that an edit makes, except one that replaces the
+// whole text. A remainder of a piece keeps the storage of all of it, so it bounds the text that edits
+// have removed and that a piece still holds to a constant factor of the piece.
+const documentPieceMax = 32 << 10
+
+// Replace replaces the positions [start, end) with text and returns the change in length. It copies
+// the inserted text and at most a few times documentPieceMin positions around it, and moves the
+// descriptors of the pieces after the edit; every other piece stays as it is, unless little of its
+// source is left (place). The descriptors change in place: the copies of d that a snapshot or a batch
+// of edits reads are not kept past it.
 func (d *documentPieces) Replace(start, end int, text string) int {
-	left, _ := d.partition(start)
-	_, right := d.partition(end)
 	added := newDocumentPiece(text, d.unit)
-	parts := make([]DocumentPiece, 0, len(left)+len(right)+1)
-	parts = append(parts, left...)
-	if added.length(d.unit) != 0 {
-		parts = append(parts, added)
+	m := added.length(d.unit)
+	delta := m - (end - start)
+	if m == 0 && delta == 0 {
+		return 0
 	}
-	parts = append(parts, right...)
-	d.place(parts)
 	d.Full, d.FullOK, d.fullOffs, d.fullLargeOffs, d.copied = "", false, nil, nil, 0
-	if len(d.Parts) > 512 {
-		// Bound descriptor search and references to abandoned source chunks.
-		var b strings.Builder
-		for _, p := range d.Parts {
-			b.WriteString(p.Text)
-		}
-		*d = *NewDocumentPieces(b.String(), d.unit)
+
+	// The pieces [lo, hi) are replaced: left and right are what remains of them on both sides.
+	lo, from := d.find(start)
+	hi := lo
+	var left, right DocumentPiece
+	if from > 0 {
+		left = d.Parts[lo].Sub(0, from, d.unit)
+		hi++
 	}
-	return added.length(d.unit) - (end - start)
+	for hi < len(d.Parts) && d.Parts[hi].start < end {
+		hi++
+	}
+	if hi > lo {
+		last := d.Parts[hi-1]
+		if n := last.length(d.unit); last.start+n > end {
+			right = last.Sub(end-last.start, n, d.unit)
+		}
+	}
+
+	// The middle piece, of m positions, is the inserted text with what it takes from both sides: all of
+	// a remainder too short for a piece, and enough of the text beside it not to be too short itself.
+	middle := append(make([]DocumentPiece, 0, 4), added)
+	take := func(n int) int {
+		switch {
+		case n < documentPieceMin:
+			return n
+		case m == 0 || m >= documentPieceMin:
+			return 0
+		case n < 2*documentPieceMin:
+			return n
+		}
+		return documentPieceMin
+	}
+	fromLeft := func() {
+		n := left.length(d.unit)
+		if k := take(n); k > 0 {
+			middle, m = slices.Insert(middle, 0, left.Sub(n-k, n, d.unit)), m+k
+			left = left.Sub(0, n-k, d.unit)
+		}
+	}
+	fromRight := func() {
+		n := right.length(d.unit)
+		if k := take(n); k > 0 {
+			middle, m = append(middle, right.Sub(0, k, d.unit)), m+k
+			right = right.Sub(k, n, d.unit)
+		}
+	}
+	fromLeft()
+	fromRight()
+	fromLeft() // a middle that only a short right remainder began may still be too short
+	if m > 0 && m < documentPieceMin && left.length(d.unit) == 0 && lo > 0 {
+		lo--
+		left = d.Parts[lo]
+		fromLeft()
+	}
+	if m > 0 && m < documentPieceMin && right.length(d.unit) == 0 && hi < len(d.Parts) {
+		right = d.Parts[hi]
+		hi++
+		fromRight()
+	}
+
+	parts := make([]DocumentPiece, 0, 3)
+	if left.length(d.unit) > 0 {
+		parts = append(parts, left)
+	}
+	switch {
+	case m == 0:
+	case m <= documentPieceMax || m == d.N+delta:
+		if m != added.length(d.unit) {
+			added = joinDocumentPieces(middle, d.unit)
+		}
+		parts = append(parts, added)
+	default:
+		whole := joinDocumentPieces(middle, d.unit)
+		count := (m + documentPieceMax - 1) / documentPieceMax
+		for i := range count {
+			part := whole.Sub(m*i/count, m*(i+1)/count, d.unit)
+			parts = append(parts, joinDocumentPieces([]DocumentPiece{part}, d.unit))
+		}
+	}
+	if right.length(d.unit) > 0 {
+		parts = append(parts, right)
+	}
+
+	d.place(slices.Replace(d.Parts, lo, hi, parts...))
+	return delta
 }
 
 func (d *documentPieces) Text(start, end int) string {

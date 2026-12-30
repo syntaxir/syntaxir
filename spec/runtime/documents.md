@@ -830,11 +830,10 @@ the text and to the graph that they capture, which includes the values that the
 parse reused ([Snapshots](#snapshots)). An edit does its own work outside every
 parse: in proportion to its text, to the positions that it replaces, as far as an
 earlier parse reached them, and to their entries and to the chunks of the memo's
-slots behind it ([Reuse](#reuse)), and,
-once the text is held in pieces, a walk over the pieces, a copy of the rest of the
-initial text or of an inserted one when edits have removed more than three quarters
-of it and, when the number of the pieces passes a bound, a copy of the whole text
-into one piece. Generated Go copies the pieces that an edit touches. A drop of the
+slots behind it ([Reuse](#reuse)), a walk over the pieces that hold the text, each
+of at least a fixed number of positions but for the ends of the text, and a copy of
+the rest of the initial text or of an inserted one when edits have removed more
+than three quarters of it. A drop of the
 history can copy the text once, to let go of the storage of a longer one. A backend meets the
 bounds without moving work of a parse into the edits beyond that.
 

@@ -135,14 +135,14 @@ func TestDocumentPieceTextFlattensOnce(t *testing.T) {
 	}
 	for _, unit := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 		pieces := state.NewDocumentPieces(strings.Repeat("é", 8192), unit)
-		pieces.Replace(10, 11, "x\xff")
+		pieces.Replace(4096, 4097, "x\xff")
 		c := state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
 		in := state.Input{Unit: unit, Eof: true, BaseLine: 1, BaseCol: 1, Pieces: pieces, Control: c}
 		flat := strings.Repeat("é", 8192)
 		if unit == input.Bytes {
-			flat = flat[:10] + "x\xff" + flat[11:]
+			flat = flat[:4096] + "x\xff" + flat[4097:]
 		} else {
-			flat = string([]rune(flat)[:10]) + "x�" + string([]rune(flat)[11:])
+			flat = string([]rune(flat)[:4096]) + "x�" + string([]rune(flat)[4097:])
 		}
 		at := func(i int) int { // the byte offset of position i of flat
 			if unit == input.Bytes {
@@ -155,21 +155,22 @@ func TestDocumentPieceTextFlattensOnce(t *testing.T) {
 		if got := in.Text(100, 200); got != flat[at(100):at(200)] || c.Used != 0 || pieces.FullOK {
 			t.Fatalf("%v: text within a piece spent %d (flattened %t)", unit, c.Used, pieces.FullOK)
 		}
+		// The edit left a piece before position 2048 and made another from it on.
 		// Texts across pieces are copied while the copies stay shorter than the document;
 		// the one that would reach its length flattens the document.
 		for range (n - 1) / 95 {
-			if got := in.Text(5, 100); got != flat[at(5):at(100)] || pieces.FullOK {
+			if got := in.Text(2000, 2095); got != flat[at(2000):at(2095)] || pieces.FullOK {
 				t.Fatalf("%v: crossing text differs or flattened early", unit)
 			}
 		}
-		if got := in.Text(5, 100); got != flat[at(5):at(100)] || !pieces.FullOK {
+		if got := in.Text(2000, 2095); got != flat[at(2000):at(2095)] || !pieces.FullOK {
 			t.Fatalf("%v: crossing text differs or did not flatten", unit)
 		}
 		if c.Used > uint64(4*len(flat)) {
 			t.Fatalf("%v: copies and flattening spent %d for a document of %d bytes", unit, c.Used, len(flat))
 		}
 		used := c.Used
-		for _, r := range [][2]int{{0, n}, {3, n - 3}, {9, 12}} {
+		for _, r := range [][2]int{{0, n}, {3, n - 3}, {4095, 4098}} {
 			if got := in.Text(r[0], r[1]); got != flat[at(r[0]):at(r[1])] {
 				t.Fatalf("%v: text %v differs", unit, r)
 			}
