@@ -283,6 +283,9 @@ const (
 	// DocPassStampsApart numbers the assignments of the recovery pass of a Document in its own memo,
 	// so that their stamps repeat those of the strict pass's assignments.
 	DocPassStampsApart
+	// DocPassReachPerPass takes the reach of the recovery pass of a Document at its own start instead of
+	// the start of the parse (Parser.Reach), so that the assignments of the strict pass are out of it.
+	DocPassReachPerPass
 	// DocPassStrictStamps lets a recovery pass's read of the strict memo of a Document stamp the entry
 	// that it finds as seen, and nothing else of DocPassStrictReadWrites.
 	DocPassStrictStamps
