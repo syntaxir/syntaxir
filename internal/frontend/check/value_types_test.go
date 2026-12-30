@@ -52,6 +52,8 @@ func TestValueTypes(t *testing.T) {
 		// A repetition element with captures is a node of its tuple, which its parts give as those of a rule do.
 		{"rule a = (l:b \"-\" r:c / b)*\nrule b = \"b\"\nrule c = \"c\"", "a", `node[[](node[(b, node[string], c), {"l": 0, "r": 2}] | node[(b,), {"l": -, "r": -}])]`},
 		{"rule a = _h\nrule _h = b (l:b \"-\" / b)*\nrule b = \"b\"", "a", `node[(b, node[[](node[(b, node[string]), {"l": 0}] | node[(b,), {"l": -}])])]`},
+		// An operand without an action gives its tuple in the same way.
+		{"rule e = #operators {\n    operand l:n \"-\" r:n / n\n    level { infix left \"+\" }\n}\nrule n = [0-9]+", "e", `node[(n, node[string], n), {"l": 0, "r": 2}] | node[(n,), {"l": -, "r": -}] | node[(e, node[string], e), {"lhs": 0, "op": 1, "rhs": 2}]`},
 		{`rule a = x:(y:.)*`, "a", `node[(node[[]node[(node[string],), {"y": 0}]],), {"x": 0}]`},
 		// A captured sequence is one element; captures inside it have longer paths.
 		{"rule a = x:(y:b c) d\nrule b = \"b\"\nrule c = \"c\"\nrule d = \"d\"", "a", `node[(node[(b, c), {"y": 0}], d), {"x": 0, "y": 0.0}]`},

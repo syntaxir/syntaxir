@@ -230,13 +230,13 @@ type Shape struct {
 	Tuple bool
 	// Shared reports that the tuple node is shared through a splice rule's memo entry.
 	Shared bool
-	// Scope is what the expression gives where the body of a rule or of a repetition makes the tuple of
-	// the value of the rule or the iteration in its parts (check.ShapeCache.BodyTuple).
+	// Scope is what the expression gives where the body of a rule, of a repetition or of an operand line
+	// makes the tuple of the value of the rule, the iteration or the operand in its parts (check.ShapeCache.BodyTuple).
 	Scope ScopePart
 }
 
-// Element returns the shape from which the value of an iteration is made whose body has the shape s: s
-// itself, or, for a body that gives the tuple of the iteration in its parts, that of a sequence, whose
+// Element returns the shape from which the value of an iteration or an operand is made whose body has the
+// shape s: s itself, or, for a body that gives the tuple of that value in its parts, that of a sequence, whose
 // value is the tuple node as it is.
 func (s Shape) Element() Shape {
 	if s.Scope == ScopeOwn {
@@ -245,8 +245,8 @@ func (s Shape) Element() Shape {
 	return s
 }
 
-// ScopePart is how a part of the body of a rule or of a repetition gives the tuple of the value of the
-// rule or the iteration.
+// ScopePart is how a part of the body of a rule, of a repetition or of an operand line gives the tuple of
+// the value of the rule, the iteration or the operand.
 type ScopePart uint8
 
 const (

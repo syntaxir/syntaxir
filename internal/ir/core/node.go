@@ -283,7 +283,8 @@ type OpLine struct {
 	// has no slots, instead of the shared empty frame (the setting empty-scopes off at the line).
 	FreshFrame bool
 	Action     ActionExpr
-	// Shape is the shape of the line body's value.
+	// Shape is the shape from which the value of the line is made: that of the body, or, for an operand
+	// line whose body gives the tuple of the operand in its parts, that of a sequence (Shape.Element).
 	Shape Shape
 	// Want reports that the line's body builds its value: false for the skip line, for the lines of
 	// a value-free rule, for an operand line whose action reads only captures, and for a span-valued

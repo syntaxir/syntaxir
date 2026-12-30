@@ -527,10 +527,10 @@ func intersectMade(a, b map[string]bool) map[string]bool {
 	return out
 }
 
-// ScopeValue is the value of e as the body of a scope whose value is made from the whole of e: an operand
-// or a body for which BodyValue has no parts. A scope whose body is a sequence, or that has captures, is a node of its
+// scopeValue is the value of e as the body of a scope whose value is made from the whole of e, which
+// has no parts for BodyValue. A scope whose body is a sequence, or that has captures, is a node of its
 // tuple; otherwise its one element is its value, and a scope without elements is node[()].
-func (v *ValueInference) ScopeValue(e ast.Expr) Ty {
+func (v *ValueInference) scopeValue(e ast.Expr) Ty {
 	elems := v.elems(e)
 	seq := v.isSeq(e)
 	if !seq && len(elems) == 1 && len(elems[0].caps) == 0 {
@@ -571,8 +571,8 @@ func (v *ValueInference) givesTuple(e ast.Expr) bool {
 	return b
 }
 
-// BodyValue is the value of e as the body of a rule without an action or of a repetition: ScopeValue,
-// except that a body that makes the tuple of the value in its parts (bodyTuple) is the join of the
+// BodyValue is the value of e as the body of a rule without an action or of a repetition, or as an operand
+// of an Operators Rule without an action: scopeValue, except that a body that makes the tuple of the value in its parts (bodyTuple) is the join of the
 // tuples that they give. Each is a node of its own type, which has every capture of the scope: one that
 // another part makes is never made there.
 func (v *ValueInference) BodyValue(e ast.Expr) Ty {
@@ -583,7 +583,7 @@ func (v *ValueInference) BodyValue(e ast.Expr) Ty {
 		v = &w
 	}
 	if !v.bodyTuple(e) {
-		return v.ScopeValue(e)
+		return v.scopeValue(e)
 	}
 	var tuples []NodeTy   // of the parts that give a tuple of their own
 	var wrapped []Ty      // the types of the values that a tuple of one element holds, without nil
@@ -1201,7 +1201,7 @@ func (v *ValueInference) operatorsLines(rd *ast.RuleDef, pr *ast.OperatorsRule, 
 		if o.Action != nil {
 			ts = append(ts, v.actionExpr(o.Action, env))
 		} else {
-			ts = append(ts, v.ScopeValue(o.Expr))
+			ts = append(ts, v.BodyValue(o.Expr))
 		}
 		if checked {
 			v.checkResult(o, rd, ts[len(ts)-1])

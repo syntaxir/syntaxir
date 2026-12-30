@@ -373,7 +373,7 @@ func tsNamesIdentifier(code, name string) bool {
 	}
 }
 
-// tsShape packs a shape as the library's Shaper (tsShaper).
+// tsShape packs a shape as the library's Shaper (packShape).
 func tsShape(sh prim.Shape) int {
 	s := int(sh.Mode)<<2 | sh.K<<5
 	if sh.Elems {

@@ -522,6 +522,11 @@ func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip b
 		return nil, err
 	}
 	l := &core.OpLine{Body: body, Shape: b.shape(e), Want: build, Span: span}
+	if !operator && action == nil && build && b.chk != nil && b.shapes.BodyTuple(e) {
+		// The value of the operand is that of the line, made as that of a rule is.
+		b.bodyTuple(body, e)
+		l.Shape = body.Attrs().Shape.Element()
+	}
 	if action != nil && !b.cur.Novalue {
 		env := map[string]*core.Local{}
 		if operator {
@@ -556,8 +561,8 @@ func (b *coreBuilder) shape(e ast.Expr) core.Shape {
 	return core.Shape{Elems: elems, K: k, Mode: core.SingleMode(mode), Tuple: tuple, Shared: elems && check.SharesTuple(chk, e)}
 }
 
-// bodyTuple marks the parts of n, built from e, that give the tuple of the value of a rule or an iteration
-// whose body makes it in its parts (check.ShapeCache.BodyTuple): a sequence gives the tuple of its elements
+// bodyTuple marks the parts of n, built from e, that give the tuple of the value of a rule, an iteration or
+// an operand whose body makes it in its parts (check.ShapeCache.BodyTuple): a sequence gives the tuple of its elements
 // as it is, and a value that is not a tuple of the body is wrapped in one.
 func (b *coreBuilder) bodyTuple(n core.Node, e ast.Expr) {
 	sh := &n.Attrs().Shape

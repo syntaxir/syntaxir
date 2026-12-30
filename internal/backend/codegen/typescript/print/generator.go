@@ -721,12 +721,6 @@ func (g *Generator) printErr(err error) {
 	}
 }
 
-// tsShaper returns the library shaper of the expression e, its static shape (internal/frontend/check/value_shape.go), packed
-// as the library's Shaper.
-func tsShaper(prog *common.Program, e ast.Expr) int {
-	return packShape(check.RuleShapeOf(prog.Checker(), e, false))
-}
-
 // packShape packs the shape sh as the library's Shaper.
 func packShape(sh check.RuleShape) int {
 	s := int(sh.Mode)<<2 | sh.K<<5
@@ -845,7 +839,7 @@ func (g *Generator) operatorsRuleLine(e ast.Expr, action ast.ActionExpr, operato
 	// Every line literal has the same fields in the same order, so that the library's reads of lines
 	// see one shape.
 	return fmt.Sprintf("{ scope: %s, m: %s, action: %s, value: %d, freshFrame: %t, span: %t, opUnused: %t }", TsStrings(s.Names), m, act,
-		tsShaper(g.Prog, e), l.FreshFrame, l.Span, l.OpUnused)
+		packShape(check.RuleShapeOf(g.Prog.Checker(), e, !operator && action == nil && !g.Cur.Novalue)), l.FreshFrame, l.Span, l.OpUnused)
 }
 
 // tsOperatorsTable returns the dispatch table t of a list of operators as a value of the library,

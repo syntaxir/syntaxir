@@ -1581,16 +1581,8 @@ func (g *Generator) bodyMethod(comment, body string) string {
 	return name
 }
 
-// shaper returns the name of the package variable that holds the library shaper of the expression
-// e, its static shape (internal/frontend/check/value_shape.go); own is whether the scope of e ends by
-// naming or converting its value, as that of a rule or operand line without an action does
-// (core.Attrs.Own). Few distinct shapes occur, so the variables are shared.
-func (g *Generator) shaper(e ast.Expr, own bool) string {
-	return g.shaperOf(shaperLit(g.Prog, e, own))
-}
-
 // shaperOf returns the name of the package variable that holds the shaper of the literal lit,
-// declaring it on first use.
+// declaring it on first use. Few distinct shapes occur, so the variables are shared.
 func (g *Generator) shaperOf(lit string) string {
 	if g.shaperNames == nil {
 		g.shaperNames = map[string]string{}
@@ -1603,11 +1595,6 @@ func (g *Generator) shaperOf(lit string) string {
 	g.shaperKeys = append(g.shaperKeys, lit)
 	fmt.Fprintf(&g.Vars, "var %s = %s\n", name, lit)
 	return name
-}
-
-// shaperLit returns the literal of the library shaper of the expression e.
-func shaperLit(prog *common.Program, e ast.Expr, own bool) string {
-	return ruleShaperLit(check.RuleShapeOf(prog.Checker(), e, false), own)
 }
 
 // ruleShaperLit returns the literal of the library shaper of the shape s; own is Shaper.Own.
@@ -1880,7 +1867,7 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 		// The line is a function that returns its value, which only the functions of the rule's own call:
 		// the table has its place, without a matcher or an action.
 		lines[k.Line], slots[k.Line] = g.valueLine(k), 0
-		return fmt.Sprintf("&%s{Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), g.shaper(e, action == nil && !operator))
+		return fmt.Sprintf("&%s{Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), g.lineShaper(e, action, operator))
 	}
 	s := check.NewScope()
 	m := g.operatorsRuleBody(k, s)
@@ -1906,7 +1893,15 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 	if l.OpUnused {
 		fresh += ", OpUnused: true"
 	}
-	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e, action == nil && !operator))
+	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.lineShaper(e, action, operator))
+}
+
+// lineShaper returns the name of the package variable that holds the shaper of the value of a line of an
+// Operators Rule with the expression e and the action: that of an operand without an action is made as the
+// value of a rule is, and is the value of the line (Shaper.Own).
+func (g *Generator) lineShaper(e ast.Expr, action ast.ActionExpr, operator bool) string {
+	own := !operator && action == nil
+	return g.shaperOf(ruleShaperLit(check.RuleShapeOf(g.Prog.Checker(), e, own && !g.Cur.Novalue), own))
 }
 
 // documentTable reports whether the table being generated is a Node table that a Document parses

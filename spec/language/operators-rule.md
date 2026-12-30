@@ -418,8 +418,13 @@ of the operator part: a string node for `"+"`, a tuple for `"[" i:e "]"`, whose
 elements include the captured `i`, and so on. A node of a nested operand or
 operator is not wrapped: the number of levels does not make the tree deeper.
 
-The value of an `operand` item without an action appears unchanged; with source
-information, a node that it creates is labeled with the name of the rule.
+The value of an `operand` item without an action appears unchanged. It is made from
+the expression of the item as the value of a rule without an action is made from its body,
+so that the captures of the item belong to
+[the tuple of a sequence or to a tuple of one element](parser-expressions.md#capture): for
+`operand l:num "-" r:num / num`, the value is the tuple of three elements where the first
+alternative matched, and otherwise a tuple of one element, the value of `num`. With source
+information, a node that the item creates is labeled with the name of the rule.
 
 ```sxir
 rule e = #operators {

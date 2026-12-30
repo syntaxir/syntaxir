@@ -392,8 +392,9 @@ A capture `label:a` records the value of `a` under the name `label` so that
 rule full_name = first:word " " last:word => Name{First: $first, Last: $last}
 ```
 
-Captures belong to a **scope**. A scope is either a rule body or a single
-iteration of a repetition (`*`, `+`, `#repeat(...)`).
+Captures belong to a **scope**. A scope is a rule body, a single
+iteration of a repetition (`*`, `+`, `#repeat(...)`), or an `operand` item or an operator
+part of an [Operators Rule](operators-rule.md).
 
 - A capture inside a choice or an optional expression belongs to the enclosing
   scope. If it did not match, its value is `nil`.
@@ -417,7 +418,9 @@ an iteration. The captures of a node are part of a parse result only with
 
 In a rule without an action, the captures of the rule body belong to the value of
 the rule, a tuple node; those of the element of a repetition belong to the value of the iteration
-in the same way, with the element as the body, also in a rule with an action. If the body has a
+in the same way, with the element as the body, also in a rule with an action, and those of an
+[`operand` item](operators-rule.md#operand) without an action to the value of the operand, with
+the expression of the item as the body. If the body has a
 capture outside the elements of the repetitions in it, whether or not it matched, and its value is
 not a tuple that the body creates itself, the value is first wrapped in a tuple of one element, the
 value. A capture that did not match is `nil`.
@@ -425,7 +428,7 @@ value. A capture that did not match is `nil`.
 The body creates a tuple itself where a sequence with a value makes the value of the body.
 What the body matched decides, so the alternatives of one choice can differ:
 
-| Body, or part of it | Value of the rule or the iteration |
+| Body, or part of it | Value of the rule, the iteration or the operand |
 |:--|:--|
 | A sequence with a value, also one of a single element with a value, and a call of a [hidden rule](actions.md#hidden-rules) without an action whose body is such a sequence | The tuple of the sequence |
 | A choice | That of the alternative that matched |

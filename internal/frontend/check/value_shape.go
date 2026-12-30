@@ -146,7 +146,7 @@ func scopeTuple(elems []ValueElem, seq bool) bool {
 	return seq || len(elems) != 1 || elems[0].t == nil || len(elems[0].caps) != 0
 }
 
-// RuleShape is the static shape from which the value of a rule is made.
+// RuleShape is the static shape from which the value of a rule or of a line of an Operators Rule is made.
 type RuleShape struct {
 	Elems  bool       // IsElems
 	K      int        // ValuedCount
@@ -155,9 +155,10 @@ type RuleShape struct {
 	Shared bool       // SharesTuple of a body with Elems
 }
 
-// RuleShapeOf returns the shape of the body e of a rule; value reports that the value of the body is the
-// value of the rule, which has no action, is no splice rule and builds its value. A body that makes the
-// tuple of the rule in its parts (ShapeCache.BodyTuple) has the shape of a sequence, whose value is the
+// RuleShapeOf returns the shape of e, the body of a rule or a line of an Operators Rule; value reports that
+// the value of e is that of the rule, which has no action, is no splice rule and builds its value, or that
+// of an operand, whose line has no action and is of a rule that builds its value. Such an e that makes the
+// tuple of the value in its parts (ShapeCache.BodyTuple) has the shape of a sequence, whose value is the
 // tuple node itself.
 func RuleShapeOf(p *Checker, e ast.Expr, value bool) RuleShape {
 	if value && NewShapeCache(p).BodyTuple(e) {
@@ -208,8 +209,9 @@ func (c *ShapeCache) Facts(e ast.Expr) (k int, mode SingleMode, tuple bool) {
 	return shapeFacts(c.p, c.inference().elems(e), e)
 }
 
-// BodyTuple reports whether e, the body of a rule without an action or of a repetition, makes the tuple of
-// the value of the rule or of an iteration in its parts (spec/language/parser-expressions.md, Capture):
+// BodyTuple reports whether e, the body of a rule without an action or of a repetition, or an operand of an
+// Operators Rule without an action, makes the tuple of the value of the rule, of an iteration or of the
+// operand in its parts (spec/language/parser-expressions.md, Capture):
 // the body is not a sequence, has captures, which need a tuple to belong to, and gives a tuple of its own
 // in some match (GivesTuple). Each part then gives the tuple of the value: its own or, for a value that is
 // not one, a tuple of that one value. Every backend builds the values from this one decision, through the

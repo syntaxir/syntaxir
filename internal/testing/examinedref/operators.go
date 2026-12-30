@@ -158,13 +158,10 @@ func (x *opsRun) nud(st state) (opsResult, int) {
 		x.see(o.h)
 		if o.matched {
 			var v value
-			switch {
-			case operand.Action != nil && !operand.DefaultAction:
+			if operand.Action != nil && !operand.DefaultAction {
 				v = x.ev.actionValue(operand.Action, o.vars, o.caps)
-			case x.ev.valued(operand.Expr):
-				v = x.ev.single(o, line)
-			default:
-				v = &node{kind: tupleNode, start: st.pos, end: o.end, caps: o.caps}
+			} else {
+				v = x.ev.scopeValue(operand.Expr, o, line)
 			}
 			after := advance(line, o)
 			after.caps, after.look, after.fold = st.caps, st.look, st.fold

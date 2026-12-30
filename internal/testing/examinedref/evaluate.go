@@ -738,7 +738,7 @@ func (ev *evaluator) repeat(e *ast.Repeat, st state) outcome {
 			break
 		}
 		count++
-		elems = append(elems, ev.iteration(e.Expr, o, it))
+		elems = append(elems, ev.scopeValue(e.Expr, o, it))
 		progressed := o.end != cur.pos
 		cur.pos, cur.vars, cur.path = o.end, o.vars, o.path
 		if !progressed {
@@ -753,11 +753,12 @@ func (ev *evaluator) repeat(e *ast.Repeat, st state) outcome {
 	return o
 }
 
-// iteration is the value of one iteration: the value of the element, or the unit when it has none. When
-// the element has a capture, whether or not this iteration made one, the value is the tuple that holds
-// the captures of the iteration: the one that the element creates itself, or else a tuple of its one
-// value (spec/language/parser-expressions.md, Capture).
-func (ev *evaluator) iteration(body ast.Expr, o outcome, st state) value {
+// scopeValue is the value of one iteration of body, or of an operand body without an action, which matched
+// at st with the outcome o: the value of the body, or the unit when it has none. When the body has a
+// capture, whether or not this match made one, the value is the tuple that holds the captures of the scope:
+// the one that the body creates itself, or else a tuple of its one value
+// (spec/language/parser-expressions.md, Capture).
+func (ev *evaluator) scopeValue(body ast.Expr, o outcome, st state) value {
 	caps := o.caps
 	switch {
 	case o.seq:

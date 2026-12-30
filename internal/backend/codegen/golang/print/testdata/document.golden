@@ -28,7 +28,7 @@ corpus/0/alias terminals in structs	828a0e78348a14dc444e966c
 corpus/0/an infix part calling its rule after an empty operand	9e6ac5e50091d6c02e06243e
 corpus/0/anchors and classes	a3be26cb2f0769908a2ba31e
 corpus/0/any-character lookahead	4189f236dd2535ba25ad2910
-corpus/0/arith	dae66e73cb8a0d9b80355684
+corpus/0/arith	7570bd75888d98ab5aa44898
 corpus/0/ast	1550f6d8faafcdcd5c2ebfb1
 corpus/0/attribute shape/diagnostic in a field	f3d03e2a94a8665cc528408f
 corpus/0/attribute shape/diagnostic in a repetition	5bcdd46b2ed00e27191c6a4f
@@ -397,7 +397,7 @@ corpus/1/alias terminals in structs	828a0e78348a14dc444e966c
 corpus/1/an infix part calling its rule after an empty operand	9e6ac5e50091d6c02e06243e
 corpus/1/anchors and classes	a3be26cb2f0769908a2ba31e
 corpus/1/any-character lookahead	4189f236dd2535ba25ad2910
-corpus/1/arith	dae66e73cb8a0d9b80355684
+corpus/1/arith	7570bd75888d98ab5aa44898
 corpus/1/ast	1550f6d8faafcdcd5c2ebfb1
 corpus/1/attribute shape/diagnostic in a field	f3d03e2a94a8665cc528408f
 corpus/1/attribute shape/diagnostic in a repetition	5bcdd46b2ed00e27191c6a4f

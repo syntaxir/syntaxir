@@ -255,7 +255,7 @@ In a rule without an action whose body is a choice, the alternative that matched
 gives its own tuple; an alternative that is anything else, such as a call of another rule, is wrapped in a tuple of one
 element, so that every result of the rule is a tuple that can hold the captures. An iteration follows the same rule: an
 element of `(l:digit "-" r:digit / digit)*` that matches `1-2` is `(("1") "-" ("2"))`, and one that matches `1` is
-`(("1"))`.
+`(("1"))`. So does an [operand](operators-rule.md#captures-and-operators) of an Operators Rule without an action.
 
 ```sxir
 // capture-choice.sxir
@@ -290,9 +290,9 @@ Two details matter in practice:
 A rule whose name begins with `_` is hidden: it lets you share part of a grammar without adding a level to the tree. A
 visible rule makes a node, so a call of it nests its elements one level deeper. A hidden rule without an action makes
 no node of its own: its elements are spliced into the sequence that calls it, as if its expression were written there as
-a group. Only the captures of a rule or an iteration tell the two apart: an alternative that is a call of a hidden rule
-whose body is a choice is wrapped in a tuple of one element, as a call of a visible rule is, also where a sequence
-matched in it.
+a group. Only the captures of a rule, an iteration or an operand tell the two apart: an alternative that is a call of a
+hidden rule whose body is a choice is wrapped in a tuple of one element, as a call of a visible rule is, also where a
+sequence matched in it.
 
 ```sxir
 // hidden.sxir

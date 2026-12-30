@@ -10,7 +10,8 @@ import (
 )
 
 // TestCaptureTupleMarks pins, in the text form of the Core IR, the shape of a rule that makes the tuple
-// of its captures in the parts of its body and the mark of each part of the body of a rule or a repetition (spec/core-ir/modules.md, Shape).
+// of its captures in the parts of its body and the mark of each part of the body of a
+// rule, a repetition or an operand (spec/core-ir/modules.md, Shape).
 func TestCaptureTupleMarks(t *testing.T) {
 	const rest = "\nrule t = d:[0-9]\nrule _m = \"a\" \"b\"\n"
 	for _, tc := range []struct {
@@ -28,6 +29,9 @@ func TestCaptureTupleMarks(t *testing.T) {
 		{`rule main = (x:t / t)*`, "", nil},
 		// A repetition that the action does not read builds no elements.
 		{`rule main = (l:t "-" / t)* x:t => $x`, "", nil},
+		// An operand without an action, and no other line of an Operators Rule.
+		{"rule main = #operators {\n operand l:t \"-\" / t\n level { infix left (o:t \"+\" / \"-\") }\n}", "", []string{"choice own", "call wrap"}},
+		{"rule main = #operators {\n operand l:t \"-\" / t => $l\n operand x:t / t\n}", "", nil},
 		// No part makes a tuple, the body is one, or the rule has no capture: no marks.
 		{`rule main = x:t / t`, "", nil},
 		{`rule main = l:t (r:t "-" / t)`, "", nil},

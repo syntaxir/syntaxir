@@ -611,8 +611,10 @@ it `rule num E = ...`), or the Operators Rule must be declared as a join that in
 
 ### Captures and Operators
 
-Operator actions refer to their operands as `$lhs`, `$rhs` and `$op`, and to the captures in the operator part. Operand
-actions use the captures of their line:
+Operator actions refer to their operands as `$lhs`, `$rhs` and `$op`, and to the captures in the operator part. An operand
+without an action holds the captures of its line as a rule does ([Captures](shaping-trees.md#captures)): with
+`operand l:num "-" r:num / num`, `1-2` gives the tuple of the sequence, and `1` a tuple of one element. Operand actions use
+the captures of their line:
 
 ```sxir
 // operand-captures.sxir

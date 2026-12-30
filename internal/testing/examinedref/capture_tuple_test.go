@@ -52,6 +52,7 @@ func TestReferenceCaptureTupleRecovered(t *testing.T) {
 		// A recovered expression without a value has none either way.
 		{`rule main = l:w "-" / (-"z") #recover(skip="!")`, "!", `(nil)`},
 		{`rule main = l:w "-" / (-"z") #recover(skip="!")`, "z", `(nil)`},
+		{"rule main = #operators {\n    operand (l:w \"-\" r:w) #recover(skip=\"!\") / w\n    level { infix left \"+\" }\n}", "1-2+!", `(("1" "-" "2") "+" (error))`},
 		{`rule main = ((l:w "-" r:w) #recover(skip="!") / w)* $$`, "1-2!3", `([("1" "-" "2") (error) ("3")])`},
 	} {
 		g, err := enginetest.ParseGrammar(tc.src + rules)

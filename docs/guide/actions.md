@@ -40,10 +40,10 @@ form `(expression => { ... })` is not supported.
 
 The rule behind an inline action is hidden: a rule whose name begins with `_`. You can write such a rule yourself to
 share a part of a grammar without giving it a node. A hidden rule without an action makes no node, and a call of it
-contributes what its expression would if it were written in its place as a group, except that a rule or an iteration with
-captures wraps the value of a hidden rule whose body is a choice ([Captures](shaping-trees.md#captures)). A hidden rule is
-not an entry point: it cannot be the start rule or be parsed by name. [Shaping Trees](shaping-trees.md#hidden-rules) shows
-the effect on the tree.
+contributes what its expression would if it were written in its place as a group, except that a rule, an iteration or
+an operand with captures wraps the value of a hidden rule whose body is a choice ([Captures](shaping-trees.md#captures)). A
+hidden rule is not an entry point: it cannot be the start rule or be parsed by name.
+[Shaping Trees](shaping-trees.md#hidden-rules) shows the effect on the tree.
 
 ```sxir
 rule pair = "(" _items ")"
