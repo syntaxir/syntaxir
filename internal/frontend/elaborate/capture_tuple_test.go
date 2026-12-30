@@ -10,7 +10,7 @@ import (
 )
 
 // TestCaptureTupleMarks pins, in the text form of the Core IR, the shape of a rule that makes the tuple
-// of its captures in the parts of its body and the mark of each part (spec/core-ir/modules.md, Shape).
+// of its captures in the parts of its body and the mark of each part of the body of a rule or a repetition (spec/core-ir/modules.md, Shape).
 func TestCaptureTupleMarks(t *testing.T) {
 	const rest = "\nrule t = d:[0-9]\nrule _m = \"a\" \"b\"\n"
 	for _, tc := range []struct {
@@ -22,6 +22,12 @@ func TestCaptureTupleMarks(t *testing.T) {
 		{`rule main = (l:t "-" / "x" / y:t)?`, "(elems,k=1,mode=2,tuple)", []string{"opt own", "choice own", "lit wrap", "capture wrap"}},
 		{`rule main = (l:t "-") #recover(skip="!") / t*`, "(elems,k=1,mode=2,tuple)", []string{"choice own", "recover own", "repeat wrap"}},
 		{`rule main = _m / x:t`, "(elems,k=1,mode=2,tuple)", []string{"choice own", "capture wrap"}},
+		// The body of a repetition, whose shape the element has (core.Shape.Element).
+		{`rule main = (l:t "-" / t)*`, "", []string{"choice own", "call wrap"}},
+		{`rule main = ((l:t "-")?)* $$`, "", []string{"opt own"}},
+		{`rule main = (x:t / t)*`, "", nil},
+		// A repetition that the action does not read builds no elements.
+		{`rule main = (l:t "-" / t)* x:t => $x`, "", nil},
 		// No part makes a tuple, the body is one, or the rule has no capture: no marks.
 		{`rule main = x:t / t`, "", nil},
 		{`rule main = l:t (r:t "-" / t)`, "", nil},

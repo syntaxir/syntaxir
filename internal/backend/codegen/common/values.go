@@ -303,5 +303,5 @@ func StreamValue(p *Program, rd *ast.RuleDef) (types.Ty, bool) {
 	for _, r := range p.Grammar.Rules() {
 		v.Rules[r.Name] = r
 	}
-	return v.ScopeValue(rep.Expr), true
+	return v.BodyValue(rep.Expr), true
 }

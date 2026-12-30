@@ -157,10 +157,10 @@ type RuleShape struct {
 
 // RuleShapeOf returns the shape of the body e of a rule; value reports that the value of the body is the
 // value of the rule, which has no action, is no splice rule and builds its value. A body that makes the
-// tuple of the rule in its parts (ShapeCache.RuleTuple) has the shape of a sequence, whose value is the
+// tuple of the rule in its parts (ShapeCache.BodyTuple) has the shape of a sequence, whose value is the
 // tuple node itself.
 func RuleShapeOf(p *Checker, e ast.Expr, value bool) RuleShape {
-	if value && NewShapeCache(p).RuleTuple(e) {
+	if value && NewShapeCache(p).BodyTuple(e) {
 		return RuleShape{Elems: true, K: 1, Mode: SingleTuple, Tuple: true}
 	}
 	k, mode, tuple := ShapeFacts(p, e)
@@ -208,13 +208,14 @@ func (c *ShapeCache) Facts(e ast.Expr) (k int, mode SingleMode, tuple bool) {
 	return shapeFacts(c.p, c.inference().elems(e), e)
 }
 
-// RuleTuple reports whether the body e of a rule without an action makes the tuple of the rule's value
-// in its parts (spec/language/parser-expressions.md, Capture): the body is not a sequence, has captures,
-// which need a tuple to belong to, and gives a tuple of its own in some match (GivesTuple). Each part
-// then gives the rule's tuple: its own or, for a value that is not one, a tuple of that one value. Every
-// backend builds the value of a rule from this one decision, through the Core IR (core.Shape.Scope) and
-// RuleShapeOf, and the type of the rule follows it (ValueInference.ruleTuple).
-func (c *ShapeCache) RuleTuple(e ast.Expr) bool { return c.inference().ruleTuple(e) }
+// BodyTuple reports whether e, the body of a rule without an action or of a repetition, makes the tuple of
+// the value of the rule or of an iteration in its parts (spec/language/parser-expressions.md, Capture):
+// the body is not a sequence, has captures, which need a tuple to belong to, and gives a tuple of its own
+// in some match (GivesTuple). Each part then gives the tuple of the value: its own or, for a value that is
+// not one, a tuple of that one value. Every backend builds the values from this one decision, through the
+// Core IR (core.Shape.Scope) and RuleShapeOf, and the types of rules and lists follow it
+// (ValueInference.BodyValue).
+func (c *ShapeCache) BodyTuple(e ast.Expr) bool { return c.inference().bodyTuple(e) }
 
 // GivesTuple reports whether e, where it takes one element, gives in some match a tuple node that e
 // makes itself: the tuple of a sequence with a value, as the whole of e or as what a choice, an optional

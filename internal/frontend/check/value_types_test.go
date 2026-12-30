@@ -49,7 +49,9 @@ func TestValueTypes(t *testing.T) {
 		{"rule a = (l:b \"-\") #recover(skip=\"!\")\nrule b = \"b\"", "a", `node[(b, node[string]), {"l": 0}] | node[(error,), {"l": -}]`},
 		{"rule a = l:b \"-\" / x:b _|_ / &\"z\" / b\nrule b = \"b\"", "a", `node[(b, node[string]), {"l": 0, "x": -}] | node[(*b,), {"l": -, "x": -}]`},
 		{"rule a = x:(b \"-\") / b\nrule b = \"b\"", "a", `node[(node[(b, node[string])] | b,), {"x": 0}]`},
-		// A repetition element with captures is a node of its tuple.
+		// A repetition element with captures is a node of its tuple, which its parts give as those of a rule do.
+		{"rule a = (l:b \"-\" r:c / b)*\nrule b = \"b\"\nrule c = \"c\"", "a", `node[[](node[(b, node[string], c), {"l": 0, "r": 2}] | node[(b,), {"l": -, "r": -}])]`},
+		{"rule a = _h\nrule _h = b (l:b \"-\" / b)*\nrule b = \"b\"", "a", `node[(b, node[[](node[(b, node[string]), {"l": 0}] | node[(b,), {"l": -}])])]`},
 		{`rule a = x:(y:.)*`, "a", `node[(node[[]node[(node[string],), {"y": 0}]],), {"x": 0}]`},
 		// A captured sequence is one element; captures inside it have longer paths.
 		{"rule a = x:(y:b c) d\nrule b = \"b\"\nrule c = \"c\"\nrule d = \"d\"", "a", `node[(node[(b, c), {"y": 0}], d), {"x": 0, "y": 0.0}]`},

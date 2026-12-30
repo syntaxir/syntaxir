@@ -937,6 +937,11 @@ rule S = "(" x:R / "[" x:R
 rule R = b:B => list($b)
 rule B = l:"b"* ";" m:"a"* => foldl(list(), map($l, (q) => $m), (a, e) => concat(a, e))
 `, ClassPoly, 4, -1},
+	{"indexes", "fold over a member of the tuple of an alternative of an iteration", `@start
+rule main = ys:("(" x:R / "[" x:R)* "/" k:"c"* "/" j:"d"* => foldl(0, $k, (s, p) => s + foldl(0, $j, (u, q) => u + foldl(0, $ys[0][1][0], (a, e) => a + 1)))
+rule R = b:B => list($b)
+rule B = l:"b"* ";" m:"a"* => foldl(list(), map($l, (q) => $m), (a, e) => concat(a, e))
+`, ClassPoly, 4, -1},
 	// An index into a value that the view does not reshape takes an element of it, whose parts
 	// are own and add up to at most the input.
 	{"indexes", "map over an element of the value of a rule, control", `@start

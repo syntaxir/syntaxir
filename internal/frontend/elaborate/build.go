@@ -458,10 +458,10 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		cr.Finish.Kind = core.FinishSplice
 	default:
 		cr.Finish.Kind = core.FinishScope
-		if b.chk != nil && b.shapes.RuleTuple(body) {
+		if b.chk != nil && b.shapes.BodyTuple(body) {
 			sh := check.RuleShapeOf(b.chk, body, true)
 			cr.Finish.Shape = core.Shape{Elems: sh.Elems, K: sh.K, Mode: core.SingleMode(sh.Mode), Tuple: sh.Tuple, Shared: sh.Shared}
-			b.ruleTuple(n, body)
+			b.bodyTuple(n, body)
 		}
 	}
 	cr.Scope = s.slots()
@@ -556,10 +556,10 @@ func (b *coreBuilder) shape(e ast.Expr) core.Shape {
 	return core.Shape{Elems: elems, K: k, Mode: core.SingleMode(mode), Tuple: tuple, Shared: elems && check.SharesTuple(chk, e)}
 }
 
-// ruleTuple marks the parts of n, built from e, that give the tuple of the value of a rule whose body
-// makes it in its parts (check.ShapeCache.RuleTuple): a sequence gives the tuple of its elements as it is, and a
-// value that is not a tuple of the body is wrapped in one.
-func (b *coreBuilder) ruleTuple(n core.Node, e ast.Expr) {
+// bodyTuple marks the parts of n, built from e, that give the tuple of the value of a rule or an iteration
+// whose body makes it in its parts (check.ShapeCache.BodyTuple): a sequence gives the tuple of its elements
+// as it is, and a value that is not a tuple of the body is wrapped in one.
+func (b *coreBuilder) bodyTuple(n core.Node, e ast.Expr) {
 	sh := &n.Attrs().Shape
 	switch {
 	case sh.Mode == core.SingleTuple:
@@ -571,14 +571,14 @@ func (b *coreBuilder) ruleTuple(n core.Node, e ast.Expr) {
 	sh.Scope = core.ScopeOwn
 	switch n := n.(type) {
 	case *core.Label:
-		b.ruleTuple(n.Body, e)
+		b.bodyTuple(n.Body, e)
 	case *core.Recover:
-		b.ruleTuple(n.Body, e)
+		b.bodyTuple(n.Body, e)
 	case *core.Opt:
-		b.ruleTuple(n.Body, unattributed(e).(*ast.Optional).Expr)
+		b.bodyTuple(n.Body, unattributed(e).(*ast.Optional).Expr)
 	case *core.Choice:
 		for i, alt := range unattributed(e).(*ast.Choice).Alts {
-			b.ruleTuple(n.Alts[i].Body, alt)
+			b.bodyTuple(n.Alts[i].Body, alt)
 		}
 	default:
 		panic(fmt.Sprintf("elaborate: %T gives a tuple of its own", n))
@@ -952,6 +952,9 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 		return nil, err
 	}
 	n.Body = x
+	if build && field == "" && b.chk != nil && b.shapes.BodyTuple(e.Expr) {
+		b.bodyTuple(x, e.Expr)
+	}
 	if es != s {
 		n.Scope = es.slots()
 		if n.Scope == nil {

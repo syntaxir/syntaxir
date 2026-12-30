@@ -56,10 +56,11 @@ type ValueInference struct {
 	nodeMembers map[*ast.FieldAccess]bool
 	// rec, if not nil, receives the types of action expressions, scopes and rules.
 	rec *ValueRecord
-	// memo, if not nil, holds the elements of the expressions met outside the bodies of splice
-	// rules being expanded, which depend on nothing else (ShapeCache). Its slices are shared:
-	// nothing may change them.
-	memo map[ast.Expr][]ValueElem
+	// memo, if not nil, holds the elements of the expressions met while the bodies of memoSpliced
+	// splice rules are being expanded, those that were when it was made (none for a ShapeCache), which
+	// depend on nothing else. Its slices are shared: nothing may change them.
+	memo        map[ast.Expr][]ValueElem
+	memoSpliced int
 	// gives, not nil where memo is not, holds the answers of givesTuple.
 	gives map[ast.Expr]bool
 }
@@ -404,7 +405,7 @@ func (v *ValueInference) ruleDef(rd *ast.RuleDef) Ty {
 		if rd.Type == nil && v.bottomRule(rd.Name) {
 			return TyBottom // a body that never matches gives no value
 		}
-		return v.declared(rd, v.ruleScopeValue(rd.Expr))
+		return v.declared(rd, v.BodyValue(rd.Expr))
 	}
 	return v.declared(rd, v.actionExpr(rd.Action, env))
 }
@@ -526,8 +527,8 @@ func intersectMade(a, b map[string]bool) map[string]bool {
 	return out
 }
 
-// ScopeValue is the value of e as the body of a scope: a rule body, an operand or a repetition
-// element. A scope whose body is a sequence, or that has captures, is a node of its
+// ScopeValue is the value of e as the body of a scope whose value is made from the whole of e: an operand
+// or a body for which BodyValue has no parts. A scope whose body is a sequence, or that has captures, is a node of its
 // tuple; otherwise its one element is its value, and a scope without elements is node[()].
 func (v *ValueInference) ScopeValue(e ast.Expr) Ty {
 	elems := v.elems(e)
@@ -538,8 +539,8 @@ func (v *ValueInference) ScopeValue(e ast.Expr) Ty {
 	return tupleNode(elems)
 }
 
-// ruleTuple is ShapeCache.RuleTuple.
-func (v *ValueInference) ruleTuple(e ast.Expr) bool {
+// bodyTuple is ShapeCache.BodyTuple.
+func (v *ValueInference) bodyTuple(e ast.Expr) bool {
 	elems := v.elems(e)
 	return !v.isSeq(e) && len(elems) == 1 && elems[0].t != nil && len(elems[0].caps) != 0 && v.givesTuple(e)
 }
@@ -570,17 +571,18 @@ func (v *ValueInference) givesTuple(e ast.Expr) bool {
 	return b
 }
 
-// ruleScopeValue is the value of e as the body of a rule without an action: ScopeValue, except that a
-// body that makes the tuple of the rule in its parts (ruleTuple) is the join of the tuples that they
-// give. Each is a node of its own type, which has every capture of the rule: one that another part makes
-// is never made there.
-func (v *ValueInference) ruleScopeValue(e ast.Expr) Ty {
-	if v.memo == nil {
+// BodyValue is the value of e as the body of a rule without an action or of a repetition: ScopeValue,
+// except that a body that makes the tuple of the value in its parts (bodyTuple) is the join of the
+// tuples that they give. Each is a node of its own type, which has every capture of the scope: one that
+// another part makes is never made there.
+func (v *ValueInference) BodyValue(e ast.Expr) Ty {
+	if v.memo == nil || len(v.spliced) != v.memoSpliced {
+		// The elements of e are read several times, at each level of nested repetitions.
 		w := *v
-		w.memo, w.gives = map[ast.Expr][]ValueElem{}, map[ast.Expr]bool{}
+		w.memo, w.gives, w.memoSpliced = map[ast.Expr][]ValueElem{}, map[ast.Expr]bool{}, len(v.spliced)
 		v = &w
 	}
-	if !v.ruleTuple(e) {
+	if !v.bodyTuple(e) {
 		return v.ScopeValue(e)
 	}
 	var tuples []NodeTy   // of the parts that give a tuple of their own
@@ -762,7 +764,7 @@ func (v *ValueInference) isSeq(e ast.Expr) bool {
 
 // elems returns the elements e contributes to the tuple of its scope.
 func (v *ValueInference) elems(e ast.Expr) []ValueElem {
-	if v.memo == nil || len(v.spliced) != 0 {
+	if v.memo == nil || len(v.spliced) != v.memoSpliced {
 		return v.exprElems(e)
 	}
 	if out, ok := v.memo[e]; ok {
@@ -865,7 +867,7 @@ func (v *ValueInference) exprElems(e ast.Expr) []ValueElem {
 			// type whose only value is the empty list (a+ has the type _|_, see bottom).
 			return []ValueElem{{t: NodeTy{Value: ListTy{Elem: TyBottom}}}}
 		}
-		return []ValueElem{{t: NodeTy{Value: ListTy{Elem: v.ScopeValue(e.Expr)}}}}
+		return []ValueElem{{t: NodeTy{Value: ListTy{Elem: v.BodyValue(e.Expr)}}}}
 	case *ast.Capture:
 		el, ok := v.single(e.Expr)
 		if !ok {

@@ -881,7 +881,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 			scan++
 		}
 	}
-	elemValue := scopeValueOf(n.Body.Attrs().Shape, false)
+	elemValue := scopeValueOf(n.Body.Attrs().Shape.Element(), false)
 	// A run site walks as a plain repetition until its walks overlap, and keeps records after.
 	var hot state.Matcher
 	if run != 0 {
@@ -1124,7 +1124,7 @@ func singleMatcher(s ir.Shape, m state.Matcher, own bool) state.Matcher {
 }
 
 // scopeTuple returns the tuple of the one value v, matched from start, that stands for the value of a
-// rule (ir.ScopeWrap, ir.ScopeOwn); own is as for shaper.
+// rule or an iteration (ir.ScopeWrap, ir.ScopeOwn); own is as for shaper.
 func scopeTuple(p *state.Parser, v *valueimpl.Node, start int, own bool) *valueimpl.Node {
 	return state.ShapeTuple(p, program.Shaper{K: 1, Own: own}, v, start)
 }

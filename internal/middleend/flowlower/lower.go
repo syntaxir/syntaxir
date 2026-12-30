@@ -1303,7 +1303,7 @@ func (l *lowerer) shapeOne(n core.Node, x code.Expr, start code.Expr, capture, o
 }
 
 // scopeTuple returns the tuple of the one value x, matched from start, that stands for the value of a
-// rule whose body makes the rule's tuple in its parts (core.ScopeWrap, core.ScopeOwn). own
+// rule or an iteration whose body makes the tuple of it in its parts (core.ScopeWrap, core.ScopeOwn). own
 // reports that it is the value of the rule or operand line (core.Attrs.Own).
 func scopeTuple(x, start code.Expr, own bool) code.Expr {
 	return call(flow.OpScopeValue, prim.Shape{K: 1, Mode: prim.SinglePass, Tuple: true, Own: own}, x, start)
@@ -1368,7 +1368,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	v, cut := l.cutNode(n.Body, es, build, f)
 	if build {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, use(m.pos)))
+		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape.Element(), false), v, use(m.pos)))
 		v = use(sv)
 	}
 	if own && build {
@@ -1634,7 +1634,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	v, cut := l.cutNode(n.Body, s, build, f)
 	if build {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, m.at()))
+		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape.Element(), false), v, m.at()))
 		rr.end(l, true, use(sv))
 		l.emit(do(flow.OpPushKid, nil, use(sv)))
 	} else {
@@ -2183,7 +2183,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	v, cut := l.cutNode(n.Body, es, build && field == "", f)
 	if build && field == "" {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, m.at()))
+		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape.Element(), false), v, m.at()))
 		v = use(sv)
 	}
 	if own {

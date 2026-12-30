@@ -14,8 +14,12 @@ import (
 func TestCaptureTupleGeneratedTypeScriptTyped(t *testing.T) {
 	t.Parallel()
 	cases := codegentest.CaptureTupleGenCases()
-	for _, m := range tsDocumentInsertionMismatches(t, tooltest.RequireNode(t), insertingCases(cases), func(s string) string { return s }, true, true) {
+	patched := 0
+	for _, m := range tsDocumentInsertionMismatches(t, tooltest.RequireNode(t), codegentest.CaptureTupleDocumentCases(), everyRun(&patched), true, true) {
 		t.Error(m)
+	}
+	if patched == 0 {
+		t.Error("no Document records runs")
 	}
 	t.Run("typed only", func(t *testing.T) { checkTypedOnly(t, cases, 0) })
 	t.Run("rule value", func(t *testing.T) { checkRuleValue(t, cases, 0) })

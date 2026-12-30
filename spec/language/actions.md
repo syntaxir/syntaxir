@@ -113,7 +113,7 @@ other rules in three ways.
 - **No node of its own.** A hidden rule without an action, not even `=> ...`,
   makes no node. A call of it contributes what its expression contributes written
   in its place as a group (see [Nodes](../runtime/nodes.md#node-model)): the elements of a sequence
-  in its body are elements of the sequence that calls it. The value of a rule with captures makes an
+  in its body are elements of the sequence that calls it. The value of a rule or an iteration with captures makes an
   exception ([Capture](parser-expressions.md#capture)). The captures made inside it
   end with the rule and are not visible to the caller. A hidden rule with a Value
   Action yields the value of the action, as any rule does. A hidden rule without an

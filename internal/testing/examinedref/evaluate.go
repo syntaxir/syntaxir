@@ -753,9 +753,10 @@ func (ev *evaluator) repeat(e *ast.Repeat, st state) outcome {
 	return o
 }
 
-// iteration is the value of one iteration: the value of the element, the unit when it has none, and
-// a tuple of the element's values that holds the captures of the iteration when the element has a
-// capture, whether or not this iteration made one (spec/language/parser-expressions.md, Capture).
+// iteration is the value of one iteration: the value of the element, or the unit when it has none. When
+// the element has a capture, whether or not this iteration made one, the value is the tuple that holds
+// the captures of the iteration: the one that the element creates itself, or else a tuple of its one
+// value (spec/language/parser-expressions.md, Capture).
 func (ev *evaluator) iteration(body ast.Expr, o outcome, st state) value {
 	caps := o.caps
 	switch {
@@ -763,6 +764,10 @@ func (ev *evaluator) iteration(body ast.Expr, o outcome, st state) value {
 		return &node{kind: tupleNode, start: st.pos, end: o.end, elems: o.vals, caps: caps}
 	case !ev.valued(body):
 		return &node{kind: tupleNode, start: st.pos, end: o.end, caps: caps}
+	case o.own && scopeCaptures(body):
+		n := *o.vals[0].(*node)
+		n.caps = caps
+		return &n
 	case scopeCaptures(body):
 		return &node{kind: tupleNode, start: st.pos, end: o.end, elems: o.vals, caps: caps}
 	}

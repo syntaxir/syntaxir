@@ -9,8 +9,8 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-// TestCaptureTuple checks the tuple that holds the captures of a rule without an action whose body is
-// not a sequence: a tuple that the body makes itself, and any other value wrapped in a tuple of one.
+// TestCaptureTuple checks the tuple that holds the captures of a rule without an action or an iteration
+// whose body is not a sequence: a tuple that the body makes itself, and any other value wrapped in a tuple of one.
 func TestCaptureTuple(t *testing.T) {
 	t.Parallel()
 	for _, tc := range codegentest.CaptureTupleCases() {

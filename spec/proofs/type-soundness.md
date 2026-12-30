@@ -447,8 +447,9 @@ survives holds a well-formed value of the type of its operand.
 - **Optional.** The value of the operand, or `nil`, of type `*A`.
 - **Capture.** The value of the operand, of its type; the capture holds it
   (M4).
-- **Body with captures.** The value of a rule without an action is a tuple node
-  when its body has a capture outside the elements of repetitions
+- **Body with captures.** The value of a rule without an action, and that of an
+  iteration, whose body is the element, is a tuple node
+  when the body has a capture outside the elements of the repetitions in it
   ([Capture](../language/parser-expressions.md#capture)). For a sequence it is
   the tuple above. For any other body, by induction on the choices, optionals,
   recoveries, groups and labels that the body begins with, it is the tuple of

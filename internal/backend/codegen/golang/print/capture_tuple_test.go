@@ -36,3 +36,18 @@ func testCaptureTupleGeneratedGoParity(t *testing.T) {
 		t.Error("no outcome of a Document compared")
 	}
 }
+
+// TestCaptureTupleGeneratedGoDocumentUnits checks that the Documents of the generated Go parsers count the
+// compute units of the engine's Documents on the grammars of TestCaptureTuple, also where they resume the
+// runs of the iterations.
+func TestCaptureTupleGeneratedGoDocumentUnits(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	lib := codegentest.LibCopyWith(t, recordEveryRun(t), nil)
+	for _, m := range generatedDocumentInsertionMismatches(t, "go", lib, codegentest.CaptureTupleDocumentCases(), true, false) {
+		t.Error(m)
+	}
+}
