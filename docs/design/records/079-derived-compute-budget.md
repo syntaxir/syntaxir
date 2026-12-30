@@ -3,6 +3,9 @@
 - **Status**: Partially Implemented: the derivation and its report have landed, and the derived value is not the default until the linear-cost proof confirms its constants
 - **Author**: @ornew
 - **Date**: 2026-11-22
+- **Amended by**: [107](107-strict-first-recovery.md): the default resolves for each pass of a parse with recovery, so a
+  derived default applies to the strict pass also when the parse inserts, and only the recovery pass that inserts keeps
+  the general default
 
 ## Summary
 

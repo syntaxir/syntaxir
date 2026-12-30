@@ -441,8 +441,10 @@ recovered errors:
 3. **The reader fails.** Any error from `Read` other than `io.EOF` is returned as it is. Elements completed before it are
    delivered; an element cut in two by the failure is not.
 4. **Recovered errors.** With [`#recover`](../../spec/language/pragmas.md#recover) inside the element, a bad element becomes
-   an error value (delivered like any other element) and parsing continues. At the end, `ParseStream` returns the
-   recorded errors as `value.SyntaxErrors`, even though every element was delivered. Treat that as "success with
+   an error value (delivered like any other element) and parsing continues. The elements before the first bad one are
+   those of the [strict pass](recovery.md#when-recovery-runs); from there on the stream goes on with the recovery
+   pass, and it never parses an element again that it already handed out. At the end, `ParseStream` returns the
+   error of the strict pass and the recorded errors as `value.SyntaxErrors`, even though every element was delivered. Treat that as "success with
    diagnostics" and use `errors.As(err, &recovered)` to tell it from a fatal `*SyntaxError`. By default all recovered
    errors are kept until the end, so a very large input with an error on every line holds one `SyntaxError` per line.
    See [Recovering from Errors](recovery.md).
@@ -457,8 +459,9 @@ delivered. Recoveries in a successful suffix are reported before the terminal
 result.
 
 By default, the terminal error retains every recovered diagnostic as `value.SyntaxErrors`, so an input with an error on
-every line holds them all. Add `runtime.WithDiagnosticLimit(n)` to retain only the latest `n`. If any were dropped, the
-terminal error is a `*value.TruncatedSyntaxErrors`, which you inspect with `errors.As` (`Errors`, `Total`, `Dropped`).
+every line holds them all. Add `runtime.WithDiagnosticLimit(n)` to retain at most `n`: the syntax error that started the
+recovery, first, and the latest of the others. If any were dropped, the terminal error is a
+`*value.TruncatedSyntaxErrors`, which you inspect with `errors.As` (`Errors`, `Total`, `Dropped`).
 The callback still receives every committed recovery, and errors that the callback stores itself are not bounded. The
 diagnostic options are for streams only; `Parse`, `ParsePrefix` and `Document` reject them. `WithContext` and
 `WithLimits` cover the callbacks too, but a callback or reader that is blocked in your code cannot be preempted. The
@@ -492,7 +495,7 @@ What a stream parse releases as it goes:
 What it holds: the element being matched (an element is matched in memory, so the largest element bounds the working
 set, and one huge element, such as a whole document wrapped in a single rule, defeats streaming), the memo entries of
 the last few elements, your callback's own state, and the list of recovered errors. The recovered errors grow with
-the stream unless `WithDiagnosticLimit` keeps only the latest ones; a diagnostic callback alone does not release them.
+the stream unless `WithDiagnosticLimit` bounds how many are kept; a diagnostic callback alone does not release them.
 They count against `Limits.Memory` too, so a stream that recovers from errors and runs under a memory limit should
 set a diagnostic limit.
 

@@ -485,7 +485,6 @@ The errors are those of the engine, with the same messages:
 | Syntax error | The input does not match | `SyntaxError`: `pos`, `line`, `col`, `expected`, `messages` |
 | Recovered errors | `#recover` skipped parts of the input | `SyntaxErrors` (and `node` is set) |
 | Runtime error in an action | e.g. `action in main: division by zero` | `Error` |
-| Missing-token limit exhausted | a parse with a positive `missingTokens` needed more insertions than the limit | `MissingTokenLimitError`: `limit`, `position`; `missing token insertion limit 2 exceeded at position 7` |
 | Too deep nesting | more than the configured nested recursive rule-call limit (100,000 by default) | `ParseInterruptionError` of kind `"depth-limit"`: `nesting too deep: more than 100000 nested recursive rule calls` |
 | JavaScript stack exhausted | before the limit, with `ts-deep-calls` off, see below | `Error`: `nesting too deep: the JavaScript stack overflowed at N nested recursive rule calls` |
 
@@ -526,10 +525,15 @@ A parser of a grammar that marks literals with [`#missing`](../../spec/language/
 they are absent when a parse sets a positive `missingTokens` in its options, as `WithMissingTokens` does in Go: each
 insertion is a recovered error in `SyntaxErrors`, the tree holds a missing node whose JSON form has `expected`, and
 typed values hold a `Missing`. Zero, the default, inserts nothing. The limit counts the insertions of abandoned
-alternatives too, and a parse that needs more returns a `MissingTokenLimitError` and no tree. `recognize`, the streams
+alternatives too, and a parse that needs more returns the syntax error of the [strict
+pass](recovery.md#when-recovery-runs) and no tree. `recognize`, the streams
 and the parses of a Document insert alike; a Document takes the limit when it is created, and a stream has one limit
 for the whole stream. The results, errors and compute units are those of the engine. A positive limit for a grammar
 without `#missing` is an error. See [Inserting a Missing Literal](recovery.md#inserting-a-missing-literal) for how insertion chooses its tokens.
+
+Insertion and `#recover` act only on an input that is invalid without them. The option `withoutRecovery: true` parses
+with both off, whatever `missingTokens` says, and every parser accepts it (see
+[When Recovery Runs](recovery.md#when-recovery-runs)).
 
 ## Cancellation and Compute Limits
 
@@ -553,7 +557,8 @@ if (result.error instanceof ParseInterruptionError) {
 A parse is synchronous and does not yield to the event loop, so a timer such as `AbortSignal.timeout` cannot fire during
 the call: use the compute limit for a bound that holds, and a signal that is already aborted or a worker
 that you terminate for cancellation. To size the `compute` limit, pass `computeReport`, an object whose `units` the
-parse sets to the units it spent when it ends, whether it succeeds, fails or is interrupted: a parse that succeeded
+parse sets to the units it spent when it ends, whether it succeeds, fails or is interrupted, with their split by pass
+in `strictUnits` and `recoveryUnits`: a parse that succeeded
 with `r` units is accepted by `compute: r` ([Measuring a Parse](cancellation-and-limits.md#measuring-a-parse)). The units of the limits are explained in
 [Cancellation and Compute Limits](../../spec/runtime/parsing.md#cancellation-and-compute-limits).
 
@@ -632,7 +637,7 @@ input that is not valid UTF-8 can show). To accept deeper input with the setting
 
 Generated TypeScript supports every feature of the grammar language: Rule Expressions, Operators Rules, left recursion, Predicates and variables, actions, built-in functions, `@error`,
 `#recover` and `#missing`. It adds `parseRule` for another start rule, a `unit` argument for the position unit, `recognize` (with
-`-recognize`) for matching without a tree, `limits.input`, `limits.depth` and `missingTokens`, and, unless generated with `-no-limits`, `signal` and the compute limit, in the options-aware
+`-recognize`) for matching without a tree, `limits.input`, `limits.depth`, `missingTokens` and `withoutRecovery`, and, unless generated with `-no-limits`, `signal` and the compute limit, in the options-aware
 entry points. With `-document` it adds [`createDocument`](generated-documents.md#typescript-documents), a Document that reuses the results of earlier parses as the Go `Document` does. With `-stream` it adds the push stream [`createStream`](generated-streams.md#typescript-streams), which the caller feeds chunk by chunk; the other entry points treat `#stream` as an ordinary repetition, as in Go.
 Typed values (`-types`) give interfaces and aliases, `parseValue`/`parseValueWithOptions` for the configured start rule and `parseRuleValue`/`parseRuleValueWithOptions` for a named one,
 while `parse` still returns Nodes. The [specification](../../spec/runtime/generated-parsers.md#compatibility-and-support) has
