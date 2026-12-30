@@ -314,7 +314,7 @@ rule mark = m:"a"`
 
 // TestDocumentStopsBetweenStores checks that a parse that stops while its stores go through the chunks of the
 // slots, by a limit, a canceled context or a panic, leaves an empty memo that counts no bytes, and that the
-// next parse fills it as the first parse of another Document does.
+// next parse fills it as the first parse of another Document does, also when edits follow the stop at once.
 func TestDocumentStopsBetweenStores(t *testing.T) {
 	prog := mustCompile(t, turnsGrammar)
 	text := strings.Repeat("a", 12_000)
@@ -350,48 +350,91 @@ func TestDocumentStopsBetweenStores(t *testing.T) {
 			}
 			d.ResetHistory()
 		}
-		for _, share := range []uint64{1, 3} {
-			limited := o
-			limited.Limits.Compute = units / 4 * share
-			if _, err := d.ParseWith(limited); err == nil {
-				t.Fatalf("a parse within %d of %d units did not stop", limited.Limits.Compute, units)
-			}
-			after(fmt.Sprintf("stopped after %d of 4 parts of the units", share))
-
-			// The parse stops at the return of a mark, with the slots of its stores in the memo.
-			stopAt := func(marks int, stop func()) func(TraceEvent) {
-				return func(e TraceEvent) {
-					if e.Kind != TraceExit || e.Rule != "mark" {
-						return
-					}
-					if marks--; marks == 0 {
-						if state.TraceParser(e).Memo.SlotStorage() == 0 {
-							t.Error("the parse stops before its stores")
-						}
-						stop()
-					}
+		// edited edits the text right after a parse that stopped, at places where its chunks were open, and
+		// again after a complete parse. Each parse gives what a new Document of the text gives, and the first
+		// stores as much.
+		edited := func(when string) {
+			t.Helper()
+			for _, ed := range []struct {
+				start, end int
+				text       string
+			}{{11_900, 11_900, "a"}, {4_000, 9_000, "aba"}, {0, 1, ""}} {
+				if err := d.Edit(ed.start, ed.end, ed.text); err != nil {
+					t.Fatal(err)
 				}
 			}
-			ctx, cancel := context.WithCancel(context.Background())
-			canceled := o
-			canceled.Context, canceled.Trace = ctx, stopAt(100*int(share), cancel)
-			if _, err := d.ParseWith(canceled); !errors.Is(err, context.Canceled) {
-				t.Fatalf("canceled parse: %v", err)
+			for _, step := range []string{"edits", "a parse and an edit"} {
+				other, err := prog.NewDocumentWith("main", d.Text(), o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := resultJSON(other.ParseWith(o))
+				if got := resultJSON(d.ParseWith(o)); got != want {
+					t.Fatalf("%s: the parse after %s gives another result than a new Document", when, step)
+				}
+				if step != "edits" {
+					break
+				}
+				if n, b, m, c := d.Memo().Len(), d.Memo().SlotStorage(), other.Memo().Len(), other.Memo().SlotStorage(); n != m || b != c {
+					t.Fatalf("%s: the parse after %s keeps %d entries and %d bytes of slots, want %d and %d", when, step, n, b, m, c)
+				}
+				if err := d.Edit(3_000, 3_001, "ba"); err != nil {
+					t.Fatal(err)
+				}
 			}
-			cancel()
-			after(fmt.Sprintf("canceled at mark %d", 100*share))
-
-			panics := o
-			panics.Trace = stopAt(100*int(share), func() { panic("stop") })
-			func() {
-				defer func() {
-					if x := recover(); x != "stop" {
-						t.Fatalf("panic = %v", x)
+			d = open()
+		}
+		// stopAt calls stop at the return of a mark, with the slots of its stores in the memo.
+		stopAt := func(marks int, stop func()) func(TraceEvent) {
+			return func(e TraceEvent) {
+				if e.Kind != TraceExit || e.Rule != "mark" {
+					return
+				}
+				if marks--; marks == 0 {
+					if state.TraceParser(e).Memo.SlotStorage() == 0 {
+						t.Error("the parse stops before its stores")
 					}
-				}()
-				_, _ = d.ParseWith(panics)
-			}()
-			after(fmt.Sprintf("panic at mark %d", 100*share))
+					stop()
+				}
+			}
+		}
+		for _, share := range []uint64{1, 3} {
+			for _, stop := range []struct {
+				name string
+				run  func()
+			}{
+				{fmt.Sprintf("stopped after %d of 4 parts of the units", share), func() {
+					limited := o
+					limited.Limits.Compute = units / 4 * share
+					if _, err := d.ParseWith(limited); err == nil {
+						t.Fatalf("a parse within %d of %d units did not stop", limited.Limits.Compute, units)
+					}
+				}},
+				{fmt.Sprintf("canceled at mark %d", 100*share), func() {
+					ctx, cancel := context.WithCancel(context.Background())
+					defer cancel()
+					canceled := o
+					canceled.Context, canceled.Trace = ctx, stopAt(100*int(share), cancel)
+					if _, err := d.ParseWith(canceled); !errors.Is(err, context.Canceled) {
+						t.Fatalf("canceled parse: %v", err)
+					}
+				}},
+				{fmt.Sprintf("panic at mark %d", 100*share), func() {
+					defer func() {
+						if x := recover(); x != "stop" {
+							t.Fatalf("panic = %v", x)
+						}
+					}()
+					panics := o
+					panics.Trace = stopAt(100*int(share), func() { panic("stop") })
+					_, _ = d.ParseWith(panics)
+				}},
+			} {
+				stop.run()
+				after(stop.name)
+				stop.run()
+				edited(stop.name)
+			}
 		}
 	})
 }

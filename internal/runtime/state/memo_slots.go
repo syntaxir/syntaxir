@@ -325,6 +325,9 @@ func (d *docSlots[S]) vacate(c *docSlotChunk[S], from, to int) {
 // emptied the slots of [start, end]. An edit that reaches the end of the
 // covered positions leaves no slot to move: one that shortens the text only ends the cover at its start,
 // where the caller may store again.
+//
+// It closes the chunks first, whether or not the parse before did: the edit of a plain chunk does not move the
+// marks that a parse sets in it, which then would be of other positions, and too few.
 func (d *docSlots[S]) edit(start, end, delta int) {
 	d.close()
 	if start >= d.n {
