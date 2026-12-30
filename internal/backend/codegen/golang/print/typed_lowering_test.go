@@ -44,6 +44,7 @@ var typedLoweringCases = []codegentest.Case{
 	splitContextErrors,
 	splitLookahead,
 	splitGrowths,
+	splitDeferred,
 	nodeJoins,
 	nodeJoinsBoxed,
 	memoizedNodes,

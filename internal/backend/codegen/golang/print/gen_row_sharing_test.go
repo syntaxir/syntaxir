@@ -96,17 +96,21 @@ func TestGeneratedRowSharing(t *testing.T) {
 // before that of c. The twin of c is the same code in both tables, at different positions.
 const twinRowsGrammar = "rule main = &a &c (a / c) $$\nrule a = \"x\" #recover(skip=a \"y\")\nrule c = \"c\" \"d\""
 
-// twinRowsTexts are the texts that a Document of twinRowsGrammar is edited through, in order.
+// calledTwinGrammar has the twin of c in the body of b alone, which is the same code in both programs but
+// for the position of that twin: 4 in the program, where the strict program has the twin of a, and 5 there.
+const calledTwinGrammar = "rule main = (&a b / c) $$\nrule a = \"x\" #recover(skip=a \"y\")\nrule b = &c [a-z]*\nrule c = \"c\" \"d\""
+
+// twinRowsTexts are the texts that a Document of either grammar is edited through, in order.
 var twinRowsTexts = []string{"cd", "xy", "x", "cdd", "xyy", "cd"}
 
-// twinRowsMismatches returns the parses of Documents of twinRowsGrammar, of nodes and of typed values,
+// twinRowsMismatches returns the parses of Documents of the grammar, of nodes and of typed values,
 // that differ from a parse from scratch of the same text, with the generator hooks h (nil for none).
-func twinRowsMismatches(t *testing.T, goBin string, h *print.Hooks) []string {
+func twinRowsMismatches(t *testing.T, goBin, grammar string, h *print.Hooks) []string {
 	t.Helper()
 	if h != nil {
 		codegentest.SetGenHooks(t, h)
 	}
-	g, err := compiletest.Parse(twinRowsGrammar)
+	g, err := compiletest.Parse(grammar)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +149,8 @@ func main() {
 	for _, typed := range []bool{false, true} {
 		parse := func(d *g.Document) string {
 			if typed {
-				return show(d.ParseValue(opts...))
+				v, err := d.ParseValue(opts...)
+				return show(g.MaterializeValue(v), err)
 			}
 			return show(d.Parse(opts...))
 		}
@@ -197,8 +202,8 @@ func main() {
 // TestGeneratedRowSharingPositions checks that row sharing compares the position of a rule row, which
 // is the rule's ID and keys its memo entries: a Document of a grammar whose strict program has the twin
 // of a rule at another position parses as a parse from scratch, nodes and typed values alike, and the
-// mutant that leaves the positions out, so that the strict pass runs the program's code of the twin
-// with the program's ID, must parse differently.
+// mutant that leaves the positions out must parse differently: the strict pass then runs the program's
+// code of b, whose call of the twin of c finds the entry of the twin of a.
 func TestGeneratedRowSharingPositions(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -206,11 +211,13 @@ func TestGeneratedRowSharingPositions(t *testing.T) {
 		t.Skip("builds generated code")
 	}
 	goBin := "go"
-	for _, m := range twinRowsMismatches(t, goBin, nil) {
-		t.Error(m)
+	for _, grammar := range []string{twinRowsGrammar, calledTwinGrammar} {
+		for _, m := range twinRowsMismatches(t, goBin, grammar, nil) {
+			t.Error(m)
+		}
 	}
 	t.Run("positionless", func(t *testing.T) {
-		if len(twinRowsMismatches(t, goBin, &print.Hooks{ShareRowsPositionless: true})) == 0 {
+		if len(twinRowsMismatches(t, goBin, calledTwinGrammar, &print.Hooks{ShareRowsPositionless: true})) == 0 {
 			t.Error("mutant sharing the twin of c across positions not caught")
 		}
 	})
