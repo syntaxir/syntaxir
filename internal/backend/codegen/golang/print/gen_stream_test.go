@@ -1119,7 +1119,8 @@ func (r *lineReader) Read(b []byte) (int, error) {
 	return n, nil
 }
 
-// Retaining every recovered error would take tens of megabytes.
+// Retaining every recovered error would take tens of megabytes. The error of the strict pass, which
+// also expects the end of the input, comes before the n errors that the recovery pass recovers.
 func TestDiagnosticLimitBoundsMemory(t *testing.T) {
 	for _, unit := range []PositionUnit{CodePoints, Bytes} {
 		const n = 100000
@@ -1136,7 +1137,7 @@ func TestDiagnosticLimitBoundsMemory(t *testing.T) {
 			return nil
 		}, WithUnit(unit), sxirruntime.WithDiagnosticLimit(3), sxirruntime.WithDiagnosticCallback(func(*SyntaxError) error { diags++; return nil }))
 		var truncated *sxirvalue.TruncatedSyntaxErrors
-		if !errors.As(err, &truncated) || truncated.Total != n || truncated.Dropped != n-3 || truncated.CountsSaturated || count != 2*n || diags != n {
+		if !errors.As(err, &truncated) || truncated.Total != n+1 || truncated.Dropped != n-2 || truncated.CountsSaturated || count != 2*n || diags != n+1 {
 			t.Fatal(err, count, diags)
 		}
 		var list SyntaxErrors
@@ -1201,7 +1202,7 @@ func TestIterateValue(t *testing.T) {
 	var want []StreamValue
 	err := ParseStreamValue(strings.NewReader("ab;1x;cd;"), func(v StreamValue) error { want = append(want, v); return nil })
 	var errs SyntaxErrors
-	if !errors.As(err, &errs) || len(errs) != 1 || len(want) != 3 {
+	if !errors.As(err, &errs) || len(errs) != 2 || len(want) != 3 {
 		t.Fatal(err, want)
 	}
 	var diags []*SyntaxError
@@ -1212,13 +1213,13 @@ func TestIterateValue(t *testing.T) {
 	for i := 0; ; i++ {
 		v, ok, err := it.Next()
 		if !ok {
-			if i != 3 || err == nil || err.Error() != errs.Error() || len(diags) != 1 {
+			if i != 3 || err == nil || err.Error() != errs.Error() || len(diags) != 2 {
 				t.Fatal(i, err, diags)
 			}
 			break
 		}
 		if i == 1 {
-			if _, isError := v.(*Error); !isError || len(diags) != 1 || diags[0].Pos != 3 {
+			if _, isError := v.(*Error); !isError || len(diags) != 2 || diags[0].Pos != 3 || diags[1].Pos != 3 {
 				t.Fatal(v, diags)
 			}
 		}
