@@ -890,12 +890,12 @@ func TestCaptureFrameMutantsFail(t *testing.T) {
 func TestMemoRecordMutantsFail(t *testing.T) {
 	state := []string{"syntaxir.dev/sxir/internal/runtime/state"}
 	runPrintedMutants(t, "internal/runtime/state/memo_table.go", []printedMutant{
-		{"an entry with a value loses its edits", []printedEdit{{"\tref |= memoValued", "\tref = ref&^memoGenMask | memoValued"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+		{"an entry with a value loses its edits", printedEdits(mutanttest.Edit{File: "internal/runtime/state/memo_table.go", Old: "key := next&memoRefMask", New: "if d.v != *new(V) {\n\t\tref &^= memoGenMask\n\t}\n\tkey := next&memoRefMask"}), "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"the errors of an entry are lost", []printedEdit{{"r.errp = unsafe.Pointer(rs.err)", "_ = rs.err"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a set of several expectations is lost", []printedEdit{{"form = memoExpRare", "_ = r"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a present set of a leader of 16 or more is lost", []printedEdit{{"e.extend().present = s", "e.extend()"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a retired entry drops its extension", []printedEdit{{"t.freeExt = memoRef(r)", "_ = r"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a retired entry leaves its rare part to the next", []printedEdit{{"*x.rare = memoRare{}", "_ = x.rare"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
-		{"a parse of a Document loses the edits of new entries", []printedEdit{{"\tref |= memoValued", "\tref = ref&^memoGenMask | memoValued"}}, "^TestDocumentMovesReusedTrees$", []string{"."}},
+		{"a parse of a Document loses the edits of new entries", printedEdits(mutanttest.Edit{File: "internal/runtime/state/memo_table.go", Old: "key := next&memoRefMask", New: "if d.v != *new(V) {\n\t\tref &^= memoGenMask\n\t}\n\tkey := next&memoRefMask"}), "^TestDocumentMovesReusedTrees$", []string{"."}},
 	})
 }

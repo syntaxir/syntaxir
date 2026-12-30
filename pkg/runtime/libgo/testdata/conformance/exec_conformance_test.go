@@ -718,9 +718,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		"store appends without replacing": {op: "memo.store", call: func(m *rtMachine, args []any) []any {
 			rule, pos, level, env := int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)]
 			t, d, key := &m.p.memo.memoTable, args[4].(*memoDraft[*valueimpl.Node]), memoKey{rule: int32(rule), min: int32(level), env: env}
-			r, c := t.newCell(d.v)
-			c.key = 0
-			t.write(c, d, &key, key.packed(), 0)
+			r := t.write(nil, 0, d, &key, key.packed(), 0)
 			link := t.needSlot(pos, 0)
 			for *link&memoRefMask != 0 {
 				link = &t.cellOf(*link).key
