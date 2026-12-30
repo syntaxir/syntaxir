@@ -60,7 +60,7 @@ func ParseRule(name, input string, opts ...sxirruntime.ParseOption) (sxirvalue.N
 }
 
 var lit1 = []rune("\ufeff")
-var sh2 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false}
+var sh2 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: false}
 var lit5 = []rune(",")
 var scope4 = []string{"f"}
 var lit7 = []rune("\"")
@@ -68,8 +68,9 @@ var lit8 = []rune("\"\"")
 var lit9 = []rune("\r")
 var lit11 = []rune("\r\n")
 var lit12 = []rune("\n")
-var sh14 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false}
-var sh15 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false}
+var sh14 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh15 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh16 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
 
 type ruleSpec struct {
 	Name  string
@@ -91,9 +92,9 @@ type ruleExtra struct {
 var rulesSpec = [...]ruleSpec{
 	{"main", &sh14, rt.RuleDocMemo, 0, 1, 0},
 	{"record", &sh15, rt.RuleDocMemo, 0, 2, 0},
-	{"field", &sh2, rt.RuleDocMemo, 0, 0, 0},
-	{"eol", &sh2, rt.RuleDocMemo, 0, 0, 0},
-	{"eol", &sh2, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
+	{"field", &sh16, rt.RuleDocMemo, 0, 0, 0},
+	{"eol", &sh16, rt.RuleDocMemo, 0, 0, 0},
+	{"eol", &sh16, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -106,8 +107,8 @@ var rulesExtras = [...]ruleExtra{
 	{2, "", "Field", "", 0},
 }
 
-var structKind16 = rt.StructKind("File", "Records")
-var structKind17 = rt.StructKind("Record", "Fields")
+var structKind17 = rt.StructKind("File", "Records")
+var structKind18 = rt.StructKind("Record", "Fields")
 
 var sxirStructs = [][]string{
 	{"File", "Records", "l"},
@@ -127,7 +128,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct(structKind16, 1)
+		tn2 := c.ActionStruct(structKind17, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "Records", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
@@ -150,7 +151,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct(structKind17, 1)
+		tn7 := c.ActionStruct(structKind18, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Fields", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -238,14 +239,14 @@ L5:
 	if x9 {
 		p.ResumeFinish(x10)
 	}
-	v18 = p.NewBranch(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
+	v18 = p.NewBranch(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8), 0)
 	p.SetCapture(0, v18)
 	x2 = append(x2, v18)
 	if !p.AtEnd() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	v19 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
+	v19 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, 0)
 	return v19, true
 fail:
 	return nil, false
@@ -337,7 +338,7 @@ L2:
 	if x9 {
 		p.ResumeFinish(x10)
 	}
-	v18 = p.NewBranch(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6))
+	v18 = p.NewBranch(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6), 0)
 	p.SetCapture(1, v18)
 	if _, ok = p.Call(rules[4], 0); !ok {
 		goto fail
@@ -638,7 +639,7 @@ L4:
 	}
 	goto L3
 L3:
-	v36 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	v36 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
 	return v36, true
 }
 
@@ -710,4 +711,4 @@ fail:
 	return nil, false
 }
 
-const _ = rt.Protocol112
+const _ = rt.Protocol124
