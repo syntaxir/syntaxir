@@ -454,21 +454,38 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 		}
 	}
 	if p.memoControlled() {
-		return p.memoGetControlled(rule, pos, min, key, docOnly)
+		return p.memoGetControlled(rule, p.memo.slot(pos), min, key, docOnly)
 	}
 	return p.memo.get(rule, pos, min, key)
 }
 
+// thrGet is memoGet for a call of a threshold rule, the only one whose entry a table kept by entry can
+// hold: the other lookups find nothing there and do not ask for the form of the table.
+func (p *Parser) thrGet(rule, pos, min int, key []any) *memoEntry {
+	p.use(featureMemo)
+	if p.Stream != nil {
+		if pos -= p.Stream.memoBase; pos < 0 {
+			return nil
+		}
+	}
+	i := p.memo.slot(pos)
+	if p.memo.byEntry {
+		i = p.memo.entrySlot(pos)
+	}
+	if p.memoControlled() {
+		return p.memoGetControlled(rule, i, min, key, false)
+	}
+	return p.memo.getAt(rule, i, min, key)
+}
+
 // memoPlace returns the slot of a store at the position pos, an offset from the floor of the memo, in a
-// table that has no slot for pos by position (memoWhere). A store at a marked start is that of a
-// threshold entry: a table without slots becomes one kept by entry, and the position takes its slot
-// there, a new one if it has none. A store at another position makes a table kept by entry dense, and
-// its slot is that of the position. The slot may be past the slots of the table, which then grows.
+// table that has no slot for pos by position and is kept by entry or has no slots at all
+// (memoWhere.places). A store at a marked start is that of a threshold entry: a table without slots
+// becomes one kept by entry, and the position takes its slot there, a new one if it has none. A store at
+// another position makes a table kept by entry dense, and its slot is that of the position. The slot may
+// be past the slots of the table, which then grows.
 func (p *Parser) memoPlace(pos int) int {
 	t := &p.memo
-	if !t.byEntry && len(t.slots) != 0 {
-		return t.slot(pos)
-	}
 	at := pos
 	if p.Stream != nil {
 		at += p.Stream.memoBase
@@ -499,18 +516,15 @@ func (p *Parser) memoPlace(pos int) int {
 	return pos
 }
 
-// memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
-// the lookup of its key (keySize). The walk compares at most memoScan entries and then probes the
-// index of the position, so it costs at most a constant plus the size of the key.
-func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *memoEntry {
+// memoGetControlled is memoGet under a memory limit, for the slot i of the position. The lookup charges
+// nothing: the call paid for the lookup of its key (keySize). The walk compares at most memoScan entries
+// and then probes the index of the position, so it costs at most a constant plus the size of the key.
+func (p *Parser) memoGetControlled(rule, i, min int, key []any, ident bool) *memoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual).
 	t := &p.memo
-	i := t.slot(pos)
 	if i >= len(t.slots) {
-		if i = t.entrySlot(pos); i < 0 {
-			return nil
-		}
+		return nil
 	}
 	link := p.unlinkStale(&t.slots[i], memoScan)
 	for e := t.slots[i]; e != nil && e != *link; e = e.next {
@@ -665,7 +679,7 @@ func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
 func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *memoEntry) *memoEntry {
 	t := &p.memo
 	i := t.slot(pos)
-	if i >= len(t.slots) {
+	if i >= len(t.slots) && t.places(len(t.slots)) {
 		i = p.memoPlace(pos)
 	}
 	slots := t.slots

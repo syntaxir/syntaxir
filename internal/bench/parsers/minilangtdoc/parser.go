@@ -5,7 +5,6 @@ package minilangtdoc
 
 import (
 	"io"
-	"iter"
 
 	types "syntaxir.dev/sxir/internal/bench/parsers/minilangtdoc/types"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -92,8 +91,6 @@ func (d *Document) CacheStats() sxirruntime.CacheStats { return d.doc.CacheStats
 // ResetHistory discards the incremental reuse history while keeping the text, the construction
 // options, and the statistics of the last parse.
 func (d *Document) ResetHistory() { d.doc.ResetHistory() }
-
-func astNode(v any) *rt.StoredNode { n, _ := v.(*rt.StoredNode); return n }
 
 func tinit() {
 	tnamedPub := func(a any, x rt.TVal) any {
@@ -546,6 +543,7 @@ type tslabs struct {
 	convList0Chunk rt.Chunk[types.Expr]
 	convList1Chunk rt.Chunk[types.Stmt]
 	convList2Chunk rt.Chunk[*types.Ident]
+	move           typedDocumentMove
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -576,2296 +574,1552 @@ func (a *tslabs) spend() {
 	}
 }
 
+func (a *tslabs) OwnValues() {
+	a.pubMatch.OwnValues()
+	a.pubMatchV.OwnValues()
+	a.tArrayLit.OwnValues()
+	a.tAssign.OwnValues()
+	a.tBinary.OwnValues()
+	a.tBlock.OwnValues()
+	a.tCall.OwnValues()
+	a.tCond.OwnValues()
+	a.tExprStmt.OwnValues()
+	a.tFunc.OwnValues()
+	a.tIf.OwnValues()
+	a.tIndex.OwnValues()
+	a.tLet.OwnValues()
+	a.tMember.OwnValues()
+	a.tProgram.OwnValues()
+	a.tReturn.OwnValues()
+	a.tUnary.OwnValues()
+	a.tWhile.OwnValues()
+	a.convList0Chunk.OwnValues()
+	a.convList1Chunk.OwnValues()
+	a.convList2Chunk.OwnValues()
+	a.move.OwnValues()
+}
+
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes()
-}
-
-// ArrayLitView is a read-only view of a value of the struct type ArrayLit in a parse result. The zero
-// ArrayLitView stands where the plain value is nil.
-type ArrayLitView struct{ n sxirvalue.Node }
-
-// ArrayLitViewOf returns the view of n as a value of type ArrayLit, and the zero view if n is none.
-func ArrayLitViewOf(n sxirvalue.Node) ArrayLitView {
-	if !rt.ViewIs(n, "ArrayLit") {
-		return ArrayLitView{}
-	}
-	return ArrayLitView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v ArrayLitView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v ArrayLitView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v ArrayLitView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v ArrayLitView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v ArrayLitView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Elems returns the field Elems.
-func (v ArrayLitView) Elems() ListView[ExprView] { return ListViewOf[ExprView](v.n.Field("Elems")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v ArrayLitView) Materialize() *types.ArrayLit {
-	if !v.n.IsValid() {
-		var zero *types.ArrayLit
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeArrayLit(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// AssignView is a read-only view of a value of the struct type Assign in a parse result. The zero
-// AssignView stands where the plain value is nil.
-type AssignView struct{ n sxirvalue.Node }
-
-// AssignViewOf returns the view of n as a value of type Assign, and the zero view if n is none.
-func AssignViewOf(n sxirvalue.Node) AssignView {
-	if !rt.ViewIs(n, "Assign") {
-		return AssignView{}
-	}
-	return AssignView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v AssignView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v AssignView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v AssignView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v AssignView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v AssignView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Target returns the field Target.
-func (v AssignView) Target() ExprView { return ExprViewOf(v.n.Field("Target")) }
-
-// Value returns the field Value.
-func (v AssignView) Value() ExprView { return ExprViewOf(v.n.Field("Value")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v AssignView) Materialize() *types.Assign {
-	if !v.n.IsValid() {
-		var zero *types.Assign
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeAssign(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// BinaryView is a read-only view of a value of the struct type Binary in a parse result. The zero
-// BinaryView stands where the plain value is nil.
-type BinaryView struct{ n sxirvalue.Node }
-
-// BinaryViewOf returns the view of n as a value of type Binary, and the zero view if n is none.
-func BinaryViewOf(n sxirvalue.Node) BinaryView {
-	if !rt.ViewIs(n, "Binary") {
-		return BinaryView{}
-	}
-	return BinaryView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v BinaryView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v BinaryView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v BinaryView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v BinaryView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v BinaryView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Left returns the field Left.
-func (v BinaryView) Left() ExprView { return ExprViewOf(v.n.Field("Left")) }
-
-// Op returns the field Op.
-func (v BinaryView) Op() TNodeView { return TNodeViewOf(v.n.Field("Op")) }
-
-// Right returns the field Right.
-func (v BinaryView) Right() ExprView { return ExprViewOf(v.n.Field("Right")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v BinaryView) Materialize() *types.Binary {
-	if !v.n.IsValid() {
-		var zero *types.Binary
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeBinary(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// BlockView is a read-only view of a value of the struct type Block in a parse result. The zero
-// BlockView stands where the plain value is nil.
-type BlockView struct{ n sxirvalue.Node }
-
-// BlockViewOf returns the view of n as a value of type Block, and the zero view if n is none.
-func BlockViewOf(n sxirvalue.Node) BlockView {
-	if !rt.ViewIs(n, "Block") {
-		return BlockView{}
-	}
-	return BlockView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v BlockView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v BlockView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v BlockView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v BlockView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v BlockView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Body returns the field Body.
-func (v BlockView) Body() ListView[StmtView] { return ListViewOf[StmtView](v.n.Field("Body")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v BlockView) Materialize() *types.Block {
-	if !v.n.IsValid() {
-		var zero *types.Block
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeBlock(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// CallView is a read-only view of a value of the struct type Call in a parse result. The zero
-// CallView stands where the plain value is nil.
-type CallView struct{ n sxirvalue.Node }
-
-// CallViewOf returns the view of n as a value of type Call, and the zero view if n is none.
-func CallViewOf(n sxirvalue.Node) CallView {
-	if !rt.ViewIs(n, "Call") {
-		return CallView{}
-	}
-	return CallView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v CallView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v CallView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v CallView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v CallView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v CallView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Fn returns the field Fn.
-func (v CallView) Fn() ExprView { return ExprViewOf(v.n.Field("Fn")) }
-
-// Args returns the field Args.
-func (v CallView) Args() ListView[ExprView] { return ListViewOf[ExprView](v.n.Field("Args")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v CallView) Materialize() *types.Call {
-	if !v.n.IsValid() {
-		var zero *types.Call
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeCall(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// CondView is a read-only view of a value of the struct type Cond in a parse result. The zero
-// CondView stands where the plain value is nil.
-type CondView struct{ n sxirvalue.Node }
-
-// CondViewOf returns the view of n as a value of type Cond, and the zero view if n is none.
-func CondViewOf(n sxirvalue.Node) CondView {
-	if !rt.ViewIs(n, "Cond") {
-		return CondView{}
-	}
-	return CondView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v CondView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v CondView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v CondView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v CondView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v CondView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Cond returns the field Cond.
-func (v CondView) Cond() ExprView { return ExprViewOf(v.n.Field("Cond")) }
-
-// Then returns the field Then.
-func (v CondView) Then() ExprView { return ExprViewOf(v.n.Field("Then")) }
-
-// Else returns the field Else.
-func (v CondView) Else() ExprView { return ExprViewOf(v.n.Field("Else")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v CondView) Materialize() *types.Cond {
-	if !v.n.IsValid() {
-		var zero *types.Cond
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeCond(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// ExprStmtView is a read-only view of a value of the struct type ExprStmt in a parse result. The zero
-// ExprStmtView stands where the plain value is nil.
-type ExprStmtView struct{ n sxirvalue.Node }
-
-// ExprStmtViewOf returns the view of n as a value of type ExprStmt, and the zero view if n is none.
-func ExprStmtViewOf(n sxirvalue.Node) ExprStmtView {
-	if !rt.ViewIs(n, "ExprStmt") {
-		return ExprStmtView{}
-	}
-	return ExprStmtView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v ExprStmtView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v ExprStmtView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v ExprStmtView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v ExprStmtView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v ExprStmtView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// X returns the field X.
-func (v ExprStmtView) X() ExprView { return ExprViewOf(v.n.Field("X")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v ExprStmtView) Materialize() *types.ExprStmt {
-	if !v.n.IsValid() {
-		var zero *types.ExprStmt
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeExprStmt(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// FuncView is a read-only view of a value of the struct type Func in a parse result. The zero
-// FuncView stands where the plain value is nil.
-type FuncView struct{ n sxirvalue.Node }
-
-// FuncViewOf returns the view of n as a value of type Func, and the zero view if n is none.
-func FuncViewOf(n sxirvalue.Node) FuncView {
-	if !rt.ViewIs(n, "Func") {
-		return FuncView{}
-	}
-	return FuncView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v FuncView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v FuncView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v FuncView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v FuncView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v FuncView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Name returns the field Name.
-func (v FuncView) Name() IdentView { return IdentViewOf(v.n.Field("Name")) }
-
-// Params returns the field Params.
-func (v FuncView) Params() ListView[IdentView] { return ListViewOf[IdentView](v.n.Field("Params")) }
-
-// Body returns the field Body.
-func (v FuncView) Body() BlockView { return BlockViewOf(v.n.Field("Body")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v FuncView) Materialize() *types.Func {
-	if !v.n.IsValid() {
-		var zero *types.Func
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeFunc(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// IfView is a read-only view of a value of the struct type If in a parse result. The zero
-// IfView stands where the plain value is nil.
-type IfView struct{ n sxirvalue.Node }
-
-// IfViewOf returns the view of n as a value of type If, and the zero view if n is none.
-func IfViewOf(n sxirvalue.Node) IfView {
-	if !rt.ViewIs(n, "If") {
-		return IfView{}
-	}
-	return IfView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v IfView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v IfView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v IfView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v IfView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v IfView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Cond returns the field Cond.
-func (v IfView) Cond() ExprView { return ExprViewOf(v.n.Field("Cond")) }
-
-// Then returns the field Then.
-func (v IfView) Then() BlockView { return BlockViewOf(v.n.Field("Then")) }
-
-// Else returns the field Else.
-func (v IfView) Else() IfOrBlockView { return IfOrBlockViewOf(v.n.Field("Else")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v IfView) Materialize() *types.If {
-	if !v.n.IsValid() {
-		var zero *types.If
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeIf(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// IndexView is a read-only view of a value of the struct type Index in a parse result. The zero
-// IndexView stands where the plain value is nil.
-type IndexView struct{ n sxirvalue.Node }
-
-// IndexViewOf returns the view of n as a value of type Index, and the zero view if n is none.
-func IndexViewOf(n sxirvalue.Node) IndexView {
-	if !rt.ViewIs(n, "Index") {
-		return IndexView{}
-	}
-	return IndexView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v IndexView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v IndexView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v IndexView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v IndexView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v IndexView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// X returns the field X.
-func (v IndexView) X() ExprView { return ExprViewOf(v.n.Field("X")) }
-
-// Index returns the field Index.
-func (v IndexView) Index() ExprView { return ExprViewOf(v.n.Field("Index")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v IndexView) Materialize() *types.Index {
-	if !v.n.IsValid() {
-		var zero *types.Index
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeIndex(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// LetView is a read-only view of a value of the struct type Let in a parse result. The zero
-// LetView stands where the plain value is nil.
-type LetView struct{ n sxirvalue.Node }
-
-// LetViewOf returns the view of n as a value of type Let, and the zero view if n is none.
-func LetViewOf(n sxirvalue.Node) LetView {
-	if !rt.ViewIs(n, "Let") {
-		return LetView{}
-	}
-	return LetView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v LetView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v LetView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v LetView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v LetView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v LetView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Name returns the field Name.
-func (v LetView) Name() IdentView { return IdentViewOf(v.n.Field("Name")) }
-
-// Value returns the field Value.
-func (v LetView) Value() ExprView { return ExprViewOf(v.n.Field("Value")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v LetView) Materialize() *types.Let {
-	if !v.n.IsValid() {
-		var zero *types.Let
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeLet(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// MemberView is a read-only view of a value of the struct type Member in a parse result. The zero
-// MemberView stands where the plain value is nil.
-type MemberView struct{ n sxirvalue.Node }
-
-// MemberViewOf returns the view of n as a value of type Member, and the zero view if n is none.
-func MemberViewOf(n sxirvalue.Node) MemberView {
-	if !rt.ViewIs(n, "Member") {
-		return MemberView{}
-	}
-	return MemberView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v MemberView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v MemberView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v MemberView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v MemberView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v MemberView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// X returns the field X.
-func (v MemberView) X() ExprView { return ExprViewOf(v.n.Field("X")) }
-
-// Name returns the field Name.
-func (v MemberView) Name() IdentView { return IdentViewOf(v.n.Field("Name")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v MemberView) Materialize() *types.Member {
-	if !v.n.IsValid() {
-		var zero *types.Member
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeMember(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// ProgramView is a read-only view of a value of the struct type Program in a parse result. The zero
-// ProgramView stands where the plain value is nil.
-type ProgramView struct{ n sxirvalue.Node }
-
-// ProgramViewOf returns the view of n as a value of type Program, and the zero view if n is none.
-func ProgramViewOf(n sxirvalue.Node) ProgramView {
-	if !rt.ViewIs(n, "Program") {
-		return ProgramView{}
-	}
-	return ProgramView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v ProgramView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v ProgramView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v ProgramView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v ProgramView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v ProgramView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Body returns the field Body.
-func (v ProgramView) Body() ListView[StmtView] { return ListViewOf[StmtView](v.n.Field("Body")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v ProgramView) Materialize() *types.Program {
-	if !v.n.IsValid() {
-		var zero *types.Program
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeProgram(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// ReturnView is a read-only view of a value of the struct type Return in a parse result. The zero
-// ReturnView stands where the plain value is nil.
-type ReturnView struct{ n sxirvalue.Node }
-
-// ReturnViewOf returns the view of n as a value of type Return, and the zero view if n is none.
-func ReturnViewOf(n sxirvalue.Node) ReturnView {
-	if !rt.ViewIs(n, "Return") {
-		return ReturnView{}
-	}
-	return ReturnView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v ReturnView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v ReturnView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v ReturnView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v ReturnView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v ReturnView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Value returns the field Value.
-func (v ReturnView) Value() ExprView { return ExprViewOf(v.n.Field("Value")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v ReturnView) Materialize() *types.Return {
-	if !v.n.IsValid() {
-		var zero *types.Return
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeReturn(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// UnaryView is a read-only view of a value of the struct type Unary in a parse result. The zero
-// UnaryView stands where the plain value is nil.
-type UnaryView struct{ n sxirvalue.Node }
-
-// UnaryViewOf returns the view of n as a value of type Unary, and the zero view if n is none.
-func UnaryViewOf(n sxirvalue.Node) UnaryView {
-	if !rt.ViewIs(n, "Unary") {
-		return UnaryView{}
-	}
-	return UnaryView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v UnaryView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v UnaryView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v UnaryView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v UnaryView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v UnaryView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Op returns the field Op.
-func (v UnaryView) Op() TNodeView { return TNodeViewOf(v.n.Field("Op")) }
-
-// X returns the field X.
-func (v UnaryView) X() ExprView { return ExprViewOf(v.n.Field("X")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v UnaryView) Materialize() *types.Unary {
-	if !v.n.IsValid() {
-		var zero *types.Unary
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeUnary(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// WhileView is a read-only view of a value of the struct type While in a parse result. The zero
-// WhileView stands where the plain value is nil.
-type WhileView struct{ n sxirvalue.Node }
-
-// WhileViewOf returns the view of n as a value of type While, and the zero view if n is none.
-func WhileViewOf(n sxirvalue.Node) WhileView {
-	if !rt.ViewIs(n, "While") {
-		return WhileView{}
-	}
-	return WhileView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v WhileView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v WhileView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v WhileView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v WhileView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v WhileView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Cond returns the field Cond.
-func (v WhileView) Cond() ExprView { return ExprViewOf(v.n.Field("Cond")) }
-
-// Body returns the field Body.
-func (v WhileView) Body() BlockView { return BlockViewOf(v.n.Field("Body")) }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v WhileView) Materialize() *types.While {
-	if !v.n.IsValid() {
-		var zero *types.While
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeWhile(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// BoolView is a read-only view of a node of the node type Bool in a parse result. The zero BoolView
-// stands where the plain value is nil.
-type BoolView struct{ n sxirvalue.Node }
-
-// BoolViewOf returns the view of n as a value of type Bool, and the zero view if n is none.
-func BoolViewOf(n sxirvalue.Node) BoolView {
-	if !rt.ViewIs(n, "Bool") {
-		return BoolView{}
-	}
-	return BoolView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v BoolView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v BoolView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v BoolView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v BoolView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v BoolView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Value returns the value of the node.
-func (v BoolView) Value() string { return v.n.Text() }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v BoolView) Materialize() *types.Bool {
-	if !v.n.IsValid() {
-		var zero *types.Bool
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeBool(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// IdentView is a read-only view of a node of the node type Ident in a parse result. The zero IdentView
-// stands where the plain value is nil.
-type IdentView struct{ n sxirvalue.Node }
-
-// IdentViewOf returns the view of n as a value of type Ident, and the zero view if n is none.
-func IdentViewOf(n sxirvalue.Node) IdentView {
-	if !rt.ViewIs(n, "Ident") {
-		return IdentView{}
-	}
-	return IdentView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v IdentView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v IdentView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v IdentView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v IdentView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v IdentView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Value returns the value of the node.
-func (v IdentView) Value() string { return v.n.Text() }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v IdentView) Materialize() *types.Ident {
-	if !v.n.IsValid() {
-		var zero *types.Ident
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeIdent(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// NumberView is a read-only view of a node of the node type Number in a parse result. The zero NumberView
-// stands where the plain value is nil.
-type NumberView struct{ n sxirvalue.Node }
-
-// NumberViewOf returns the view of n as a value of type Number, and the zero view if n is none.
-func NumberViewOf(n sxirvalue.Node) NumberView {
-	if !rt.ViewIs(n, "Number") {
-		return NumberView{}
-	}
-	return NumberView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v NumberView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v NumberView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v NumberView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v NumberView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v NumberView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Value returns the value of the node.
-func (v NumberView) Value() string { return v.n.Text() }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v NumberView) Materialize() *types.Number {
-	if !v.n.IsValid() {
-		var zero *types.Number
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeNumber(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// StringView is a read-only view of a node of the node type String in a parse result. The zero StringView
-// stands where the plain value is nil.
-type StringView struct{ n sxirvalue.Node }
-
-// StringViewOf returns the view of n as a value of type String, and the zero view if n is none.
-func StringViewOf(n sxirvalue.Node) StringView {
-	if !rt.ViewIs(n, "String") {
-		return StringView{}
-	}
-	return StringView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v StringView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v StringView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v StringView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v StringView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v StringView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Value returns the value of the node.
-func (v StringView) Value() string { return v.n.Text() }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v StringView) Materialize() *types.String {
-	if !v.n.IsValid() {
-		var zero *types.String
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeString(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// ExprView is a read-only view of a value of the join type Expr in a parse result: a method per
-// member reports whether the value is that member and returns its view. The zero ExprView stands where
-// the plain value is nil.
-type ExprView struct{ n sxirvalue.Node }
-
-// ExprViewOf returns the view of n as a value of type Expr, and the zero view if n is none.
-func ExprViewOf(n sxirvalue.Node) ExprView {
-	if (ExprView{n}).sxirMember() == 0 {
-		return ExprView{}
-	}
-	return ExprView{n}
-}
-
-func (v ExprView) sxirMember() int {
-	if !v.n.IsValid() || v.n.Kind() == sxirvalue.KindValue {
-		return 0
-	}
-	switch v.n.Type() {
-	case "error":
-		return 1
-	case "Ident":
-		return 2
-	case "Number":
-		return 3
-	case "String":
-		return 4
-	case "Bool":
-		return 5
-	case "Binary":
-		return 6
-	case "Unary":
-		return 7
-	case "Call":
-		return 8
-	case "Index":
-		return 9
-	case "Member":
-		return 10
-	case "Cond":
-		return 11
-	case "ArrayLit":
-		return 12
-	}
-	return 0
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v ExprView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v ExprView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v ExprView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v ExprView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v ExprView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Error returns the view of the value as a member of type ErrorView, and whether it is one.
-func (v ExprView) Error() (ErrorView, bool) {
-	if v.sxirMember() != 1 {
-		return ErrorView{}, false
-	}
-	return ErrorView{v.n}, true
-}
-
-// Ident returns the view of the value as a member of type IdentView, and whether it is one.
-func (v ExprView) Ident() (IdentView, bool) {
-	if v.sxirMember() != 2 {
-		return IdentView{}, false
-	}
-	return IdentView{v.n}, true
-}
-
-// Number returns the view of the value as a member of type NumberView, and whether it is one.
-func (v ExprView) Number() (NumberView, bool) {
-	if v.sxirMember() != 3 {
-		return NumberView{}, false
-	}
-	return NumberView{v.n}, true
-}
-
-// String returns the view of the value as a member of type StringView, and whether it is one.
-func (v ExprView) String() (StringView, bool) {
-	if v.sxirMember() != 4 {
-		return StringView{}, false
-	}
-	return StringView{v.n}, true
-}
-
-// Bool returns the view of the value as a member of type BoolView, and whether it is one.
-func (v ExprView) Bool() (BoolView, bool) {
-	if v.sxirMember() != 5 {
-		return BoolView{}, false
-	}
-	return BoolView{v.n}, true
-}
-
-// Binary returns the view of the value as a member of type BinaryView, and whether it is one.
-func (v ExprView) Binary() (BinaryView, bool) {
-	if v.sxirMember() != 6 {
-		return BinaryView{}, false
-	}
-	return BinaryView{v.n}, true
-}
-
-// Unary returns the view of the value as a member of type UnaryView, and whether it is one.
-func (v ExprView) Unary() (UnaryView, bool) {
-	if v.sxirMember() != 7 {
-		return UnaryView{}, false
-	}
-	return UnaryView{v.n}, true
-}
-
-// Call returns the view of the value as a member of type CallView, and whether it is one.
-func (v ExprView) Call() (CallView, bool) {
-	if v.sxirMember() != 8 {
-		return CallView{}, false
-	}
-	return CallView{v.n}, true
-}
-
-// Index returns the view of the value as a member of type IndexView, and whether it is one.
-func (v ExprView) Index() (IndexView, bool) {
-	if v.sxirMember() != 9 {
-		return IndexView{}, false
-	}
-	return IndexView{v.n}, true
-}
-
-// Member returns the view of the value as a member of type MemberView, and whether it is one.
-func (v ExprView) Member() (MemberView, bool) {
-	if v.sxirMember() != 10 {
-		return MemberView{}, false
-	}
-	return MemberView{v.n}, true
-}
-
-// Cond returns the view of the value as a member of type CondView, and whether it is one.
-func (v ExprView) Cond() (CondView, bool) {
-	if v.sxirMember() != 11 {
-		return CondView{}, false
-	}
-	return CondView{v.n}, true
-}
-
-// ArrayLit returns the view of the value as a member of type ArrayLitView, and whether it is one.
-func (v ExprView) ArrayLit() (ArrayLitView, bool) {
-	if v.sxirMember() != 12 {
-		return ArrayLitView{}, false
-	}
-	return ArrayLitView{v.n}, true
-}
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v ExprView) Materialize() types.Expr {
-	if !v.n.IsValid() {
-		var zero types.Expr
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeExpr(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// StmtView is a read-only view of a value of the join type Stmt in a parse result: a method per
-// member reports whether the value is that member and returns its view. The zero StmtView stands where
-// the plain value is nil.
-type StmtView struct{ n sxirvalue.Node }
-
-// StmtViewOf returns the view of n as a value of type Stmt, and the zero view if n is none.
-func StmtViewOf(n sxirvalue.Node) StmtView {
-	if (StmtView{n}).sxirMember() == 0 {
-		return StmtView{}
-	}
-	return StmtView{n}
-}
-
-func (v StmtView) sxirMember() int {
-	if !v.n.IsValid() || v.n.Kind() == sxirvalue.KindValue {
-		return 0
-	}
-	switch v.n.Type() {
-	case "error":
-		return 1
-	case "Let":
-		return 2
-	case "Assign":
-		return 3
-	case "If":
-		return 4
-	case "While":
-		return 5
-	case "Return":
-		return 6
-	case "Func":
-		return 7
-	case "ExprStmt":
-		return 8
-	case "Block":
-		return 9
-	}
-	return 0
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v StmtView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v StmtView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v StmtView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v StmtView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v StmtView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Error returns the view of the value as a member of type ErrorView, and whether it is one.
-func (v StmtView) Error() (ErrorView, bool) {
-	if v.sxirMember() != 1 {
-		return ErrorView{}, false
-	}
-	return ErrorView{v.n}, true
-}
-
-// Let returns the view of the value as a member of type LetView, and whether it is one.
-func (v StmtView) Let() (LetView, bool) {
-	if v.sxirMember() != 2 {
-		return LetView{}, false
-	}
-	return LetView{v.n}, true
-}
-
-// Assign returns the view of the value as a member of type AssignView, and whether it is one.
-func (v StmtView) Assign() (AssignView, bool) {
-	if v.sxirMember() != 3 {
-		return AssignView{}, false
-	}
-	return AssignView{v.n}, true
-}
-
-// If returns the view of the value as a member of type IfView, and whether it is one.
-func (v StmtView) If() (IfView, bool) {
-	if v.sxirMember() != 4 {
-		return IfView{}, false
-	}
-	return IfView{v.n}, true
-}
-
-// While returns the view of the value as a member of type WhileView, and whether it is one.
-func (v StmtView) While() (WhileView, bool) {
-	if v.sxirMember() != 5 {
-		return WhileView{}, false
-	}
-	return WhileView{v.n}, true
-}
-
-// Return returns the view of the value as a member of type ReturnView, and whether it is one.
-func (v StmtView) Return() (ReturnView, bool) {
-	if v.sxirMember() != 6 {
-		return ReturnView{}, false
-	}
-	return ReturnView{v.n}, true
-}
-
-// Func returns the view of the value as a member of type FuncView, and whether it is one.
-func (v StmtView) Func() (FuncView, bool) {
-	if v.sxirMember() != 7 {
-		return FuncView{}, false
-	}
-	return FuncView{v.n}, true
-}
-
-// ExprStmt returns the view of the value as a member of type ExprStmtView, and whether it is one.
-func (v StmtView) ExprStmt() (ExprStmtView, bool) {
-	if v.sxirMember() != 8 {
-		return ExprStmtView{}, false
-	}
-	return ExprStmtView{v.n}, true
-}
-
-// Block returns the view of the value as a member of type BlockView, and whether it is one.
-func (v StmtView) Block() (BlockView, bool) {
-	if v.sxirMember() != 9 {
-		return BlockView{}, false
-	}
-	return BlockView{v.n}, true
-}
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v StmtView) Materialize() types.Stmt {
-	if !v.n.IsValid() {
-		var zero types.Stmt
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeStmt(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// IfOrBlockView is a read-only view of a value of the join type IfOrBlock in a parse result: a method per
-// member reports whether the value is that member and returns its view. The zero IfOrBlockView stands where
-// the plain value is nil.
-type IfOrBlockView struct{ n sxirvalue.Node }
-
-// IfOrBlockViewOf returns the view of n as a value of type IfOrBlock, and the zero view if n is none.
-func IfOrBlockViewOf(n sxirvalue.Node) IfOrBlockView {
-	if (IfOrBlockView{n}).sxirMember() == 0 {
-		return IfOrBlockView{}
-	}
-	return IfOrBlockView{n}
-}
-
-func (v IfOrBlockView) sxirMember() int {
-	if !v.n.IsValid() || v.n.Kind() == sxirvalue.KindValue {
-		return 0
-	}
-	switch v.n.Type() {
-	case "error":
-		return 1
-	case "If":
-		return 2
-	case "Block":
-		return 3
-	}
-	return 0
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v IfOrBlockView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v IfOrBlockView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v IfOrBlockView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v IfOrBlockView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v IfOrBlockView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Error returns the view of the value as a member of type ErrorView, and whether it is one.
-func (v IfOrBlockView) Error() (ErrorView, bool) {
-	if v.sxirMember() != 1 {
-		return ErrorView{}, false
-	}
-	return ErrorView{v.n}, true
-}
-
-// If returns the view of the value as a member of type IfView, and whether it is one.
-func (v IfOrBlockView) If() (IfView, bool) {
-	if v.sxirMember() != 2 {
-		return IfView{}, false
-	}
-	return IfView{v.n}, true
-}
-
-// Block returns the view of the value as a member of type BlockView, and whether it is one.
-func (v IfOrBlockView) Block() (BlockView, bool) {
-	if v.sxirMember() != 3 {
-		return BlockView{}, false
-	}
-	return BlockView{v.n}, true
-}
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v IfOrBlockView) Materialize() types.IfOrBlock {
-	if !v.n.IsValid() {
-		var zero types.IfOrBlock
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeIfOrBlock(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// TNodeView is a read-only view of a string node in a parse result (TNode[string]).
-type TNodeView struct{ n sxirvalue.Node }
-
-// TNodeViewOf returns the view of n as a string node, and the zero view if n is no string node.
-func TNodeViewOf(n sxirvalue.Node) TNodeView {
-	if !rt.ViewIsString(n) {
-		return TNodeView{}
-	}
-	return TNodeView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v TNodeView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v TNodeView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v TNodeView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v TNodeView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v TNodeView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Value returns the text of the node.
-func (v TNodeView) Value() string { return v.n.Text() }
-
-// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
-// shares nothing with the Document.
-func (v TNodeView) Materialize() *types.TNode[string] {
-	if !v.n.IsValid() {
-		var zero *types.TNode[string]
-		return zero
-	}
-	a := &astConv{}
-	out := a.toMatch(astNode(rt.ViewSlot(v.n)))
-	a.finish()
-	return out
-}
-
-// ErrorView is a read-only view of input skipped by error recovery (Error).
-type ErrorView struct{ n sxirvalue.Node }
-
-// ErrorViewOf returns the view of n as an error value, and the zero view if n is none.
-func ErrorViewOf(n sxirvalue.Node) ErrorView {
-	if !rt.ViewIs(n, "error") {
-		return ErrorView{}
-	}
-	return ErrorView{n}
-}
-
-// IsValid reports whether the view refers to a value. The zero view does not; it stands where the
-// plain typed value is nil.
-func (v ErrorView) IsValid() bool { return v.n.IsValid() }
-
-// Node returns the Node that the view reads.
-func (v ErrorView) Node() sxirvalue.Node { return v.n }
-
-// Start returns the start of the range of the value, in the position unit of the parse.
-func (v ErrorView) Start() int { return v.n.Start() }
-
-// End returns the end of the range of the value (exclusive).
-func (v ErrorView) End() int { return v.n.End() }
-
-// Span returns the range of the value.
-func (v ErrorView) Span() sxirinput.Span {
-	return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())}
-}
-
-// Message returns the message of the error that recovery replaced.
-func (v ErrorView) Message() string { return rt.ViewText(v.n, "message") }
-
-// Materialize returns the plain value of the error.
-func (v ErrorView) Materialize() *types.Error {
-	if !v.n.IsValid() {
-		return nil
-	}
-	a := &astConv{}
-	return a.toError(rt.ViewSlot(v.n))
-}
-
-// ListView is a read-only view of a list in a parse result: the elements as views V, which are Go
-// scalars for lists of int, string or bool and Nodes for lists of values without a Go type of their
-// own. The zero ListView stands where the plain list is nil.
-type ListView[V any] struct{ n sxirvalue.Node }
-
-// ListViewOf returns the view of the list n, and the zero view if n is no list.
-func ListViewOf[V any](n sxirvalue.Node) ListView[V] {
-	if !n.IsValid() {
-		return ListView[V]{}
-	}
-	if k := n.Kind(); k != sxirvalue.KindList && k != sxirvalue.KindListValue {
-		return ListView[V]{}
-	}
-	return ListView[V]{n}
-}
-
-// IsValid reports whether the view refers to a list. The zero view does not; it stands where the
-// plain list is nil.
-func (l ListView[V]) IsValid() bool { return l.n.IsValid() }
-
-// Node returns the Node of the list, whose elements hold the ranges of the elements.
-func (l ListView[V]) Node() sxirvalue.Node { return l.n }
-
-// Len returns the number of elements.
-func (l ListView[V]) Len() int {
-	if !l.n.IsValid() {
-		return 0
-	}
-	return l.n.Len()
-}
-
-// At returns the element i. It panics if i is out of the range [0, Len()).
-func (l ListView[V]) At(i int) V { return sxirViewAs[V](l.n.Elem(i)) }
-
-// All returns the elements in order.
-func (l ListView[V]) All() iter.Seq2[int, V] {
-	return func(yield func(int, V) bool) {
-		if !l.n.IsValid() {
-			return
-		}
-		for i, e := range l.n.Elems() {
-			if !yield(i, sxirViewAs[V](e)) {
-				return
-			}
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes() + a.move.MemoryBytes()
+}
+
+type typedDocumentClone struct {
+	rt.TypedDocumentCloneBase
+	match        rt.Chunk[types.TNode[string]]
+	error        rt.Chunk[types.Error]
+	tArrayLit    rt.Chunk[types.ArrayLit]
+	tAssign      rt.Chunk[types.Assign]
+	tBinary      rt.Chunk[types.Binary]
+	tBlock       rt.Chunk[types.Block]
+	tCall        rt.Chunk[types.Call]
+	tCond        rt.Chunk[types.Cond]
+	tExprStmt    rt.Chunk[types.ExprStmt]
+	tFunc        rt.Chunk[types.Func]
+	tIf          rt.Chunk[types.If]
+	tIndex       rt.Chunk[types.Index]
+	tLet         rt.Chunk[types.Let]
+	tMember      rt.Chunk[types.Member]
+	tProgram     rt.Chunk[types.Program]
+	tReturn      rt.Chunk[types.Return]
+	tUnary       rt.Chunk[types.Unary]
+	tWhile       rt.Chunk[types.While]
+	seenMatch    map[*types.TNode[string]]*types.TNode[string]
+	seenError    map[*types.Error]*types.Error
+	seenArrayLit map[*types.ArrayLit]*types.ArrayLit
+	seenAssign   map[*types.Assign]*types.Assign
+	seenBinary   map[*types.Binary]*types.Binary
+	seenBlock    map[*types.Block]*types.Block
+	seenCall     map[*types.Call]*types.Call
+	seenCond     map[*types.Cond]*types.Cond
+	seenExprStmt map[*types.ExprStmt]*types.ExprStmt
+	seenFunc     map[*types.Func]*types.Func
+	seenIf       map[*types.If]*types.If
+	seenIndex    map[*types.Index]*types.Index
+	seenLet      map[*types.Let]*types.Let
+	seenMember   map[*types.Member]*types.Member
+	seenProgram  map[*types.Program]*types.Program
+	seenReturn   map[*types.Return]*types.Return
+	seenUnary    map[*types.Unary]*types.Unary
+	seenWhile    map[*types.While]*types.While
+	list0Chunk   rt.Chunk[types.Expr]
+	list1Chunk   rt.Chunk[types.Stmt]
+	list2Chunk   rt.Chunk[*types.Ident]
+}
+
+func (c *typedDocumentClone) Finish() {
+	for len(c.Tasks) > 0 {
+		i := len(c.Tasks) - 1
+		task := c.Tasks[i]
+		c.Tasks[i] = rt.TypedDocumentCloneTask{}
+		c.Tasks = c.Tasks[:i]
+		switch v := task.Source.(type) {
+		case *types.ArrayLit:
+			out := task.Target.(*types.ArrayLit)
+			_ = out
+			_ = v
+			out.Elems = c.list0(v.Elems)
+		case *types.Assign:
+			out := task.Target.(*types.Assign)
+			_ = out
+			_ = v
+			out.Target = c.toTypeExpr(v.Target)
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Binary:
+			out := task.Target.(*types.Binary)
+			_ = out
+			_ = v
+			out.Left = c.toTypeExpr(v.Left)
+			out.Op = c.cv0(v.Op)
+			out.Right = c.toTypeExpr(v.Right)
+		case *types.Block:
+			out := task.Target.(*types.Block)
+			_ = out
+			_ = v
+			out.Body = c.list1(v.Body)
+		case *types.Call:
+			out := task.Target.(*types.Call)
+			_ = out
+			_ = v
+			out.Fn = c.toTypeExpr(v.Fn)
+			out.Args = c.list0(v.Args)
+		case *types.Cond:
+			out := task.Target.(*types.Cond)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Then = c.toTypeExpr(v.Then)
+			out.Else = c.toTypeExpr(v.Else)
+		case *types.ExprStmt:
+			out := task.Target.(*types.ExprStmt)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+		case *types.Func:
+			out := task.Target.(*types.Func)
+			_ = out
+			_ = v
+			out.Name = c.cv1(v.Name)
+			out.Params = c.list2(v.Params)
+			out.Body = c.toTypeBlock(v.Body)
+		case *types.If:
+			out := task.Target.(*types.If)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Then = c.toTypeBlock(v.Then)
+			out.Else = c.toTypeIfOrBlock(v.Else)
+		case *types.Index:
+			out := task.Target.(*types.Index)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+			out.Index = c.toTypeExpr(v.Index)
+		case *types.Let:
+			out := task.Target.(*types.Let)
+			_ = out
+			_ = v
+			out.Name = c.cv1(v.Name)
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Member:
+			out := task.Target.(*types.Member)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+			out.Name = c.cv1(v.Name)
+		case *types.Program:
+			out := task.Target.(*types.Program)
+			_ = out
+			_ = v
+			out.Body = c.list1(v.Body)
+		case *types.Return:
+			out := task.Target.(*types.Return)
+			_ = out
+			_ = v
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Unary:
+			out := task.Target.(*types.Unary)
+			_ = out
+			_ = v
+			out.Op = c.cv0(v.Op)
+			out.X = c.toTypeExpr(v.X)
+		case *types.While:
+			out := task.Target.(*types.While)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Body = c.toTypeBlock(v.Body)
+
+		default:
+			_ = v
 		}
 	}
+	c.Control.Check()
 }
+func (c *typedDocumentClone) Release() {
+	c.ReleaseBase()
+	c.seenMatch = nil
+	c.seenError = nil
+	c.seenArrayLit = nil
+	c.seenAssign = nil
+	c.seenBinary = nil
+	c.seenBlock = nil
+	c.seenCall = nil
+	c.seenCond = nil
+	c.seenExprStmt = nil
+	c.seenFunc = nil
+	c.seenIf = nil
+	c.seenIndex = nil
+	c.seenLet = nil
+	c.seenMember = nil
+	c.seenProgram = nil
+	c.seenReturn = nil
+	c.seenUnary = nil
+	c.seenWhile = nil
 
-func sxirViewAs[V any](n sxirvalue.Node) (out V) {
-	switch p := any(&out).(type) {
-	case *sxirvalue.Node:
-		*p = n
-	case *int:
-		*p = rt.ViewScalar[int](n)
-	case *string:
-		*p = rt.ViewScalar[string](n)
-	case *bool:
-		*p = rt.ViewScalar[bool](n)
-	case *BlockView:
-		*p = BlockViewOf(n)
-	case *ErrorView:
-		*p = ErrorViewOf(n)
-	case *ExprView:
-		*p = ExprViewOf(n)
-	case *IdentView:
-		*p = IdentViewOf(n)
-	case *IfOrBlockView:
-		*p = IfOrBlockViewOf(n)
-	case *ListView[ExprView]:
-		*p = ListViewOf[ExprView](n)
-	case *ListView[IdentView]:
-		*p = ListViewOf[IdentView](n)
-	case *ListView[StmtView]:
-		*p = ListViewOf[StmtView](n)
-	case *ProgramView:
-		*p = ProgramViewOf(n)
-	case *StmtView:
-		*p = StmtViewOf(n)
-	case *TNodeView:
-		*p = TNodeViewOf(n)
-	}
-	return out
 }
-
-func (a *astConv) toMatch(n *rt.StoredNode) *types.TNode[string] {
-	a.step()
-	if n == nil || rt.KindOfNode(n) == nil || rt.KindOfNode(n).Base != rt.BaseString {
+func typedDocumentClonePointer[T any](c *typedDocumentClone, v *T) *T {
+	if v == nil {
 		return nil
 	}
-	if v, ok := a.texts[rt.RefOf(n)]; ok {
-		return v
+	if old, ok := c.Values[v]; ok {
+		return old.(*T)
 	}
-	v := rt.Alloc(&a.match)
-	*v = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}, Value: n.Text()}
-	if a.texts == nil {
-		a.texts = make(map[rt.NodeRef]*types.TNode[string])
+	out := new(T)
+	*out = *v
+	c.Remember(v, out)
+	return out
+}
+func (c *typedDocumentClone) toMatch(v *types.TNode[string]) *types.TNode[string] {
+	if v == nil {
+		return nil
 	}
-	a.texts[rt.RefOf(n)] = v
+	if old, ok := c.seenMatch[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.match)
+	*out = *v
+	if c.seenMatch == nil {
+		c.seenMatch = make(map[*types.TNode[string]]*types.TNode[string])
+	}
+	c.seenMatch[v] = out
+	return out
+}
+func (c *typedDocumentClone) toError(v *types.Error) *types.Error {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenError[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.error)
+	*out = *v
+	if c.seenError == nil {
+		c.seenError = make(map[*types.Error]*types.Error)
+	}
+	c.seenError[v] = out
+	return out
+}
+func (c *typedDocumentClone) toTypeArrayLit(v *types.ArrayLit) *types.ArrayLit {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenArrayLit[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tArrayLit)
+	out.Span = v.Span
+	if c.seenArrayLit == nil {
+		c.seenArrayLit = make(map[*types.ArrayLit]*types.ArrayLit)
+	}
+	c.seenArrayLit[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeAssign(v *types.Assign) *types.Assign {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenAssign[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tAssign)
+	out.Span = v.Span
+	if c.seenAssign == nil {
+		c.seenAssign = make(map[*types.Assign]*types.Assign)
+	}
+	c.seenAssign[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeBinary(v *types.Binary) *types.Binary {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenBinary[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tBinary)
+	out.Span = v.Span
+	if c.seenBinary == nil {
+		c.seenBinary = make(map[*types.Binary]*types.Binary)
+	}
+	c.seenBinary[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeBlock(v *types.Block) *types.Block {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenBlock[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tBlock)
+	out.Span = v.Span
+	if c.seenBlock == nil {
+		c.seenBlock = make(map[*types.Block]*types.Block)
+	}
+	c.seenBlock[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeCall(v *types.Call) *types.Call {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenCall[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tCall)
+	out.Span = v.Span
+	if c.seenCall == nil {
+		c.seenCall = make(map[*types.Call]*types.Call)
+	}
+	c.seenCall[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeCond(v *types.Cond) *types.Cond {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenCond[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tCond)
+	out.Span = v.Span
+	if c.seenCond == nil {
+		c.seenCond = make(map[*types.Cond]*types.Cond)
+	}
+	c.seenCond[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeExprStmt(v *types.ExprStmt) *types.ExprStmt {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenExprStmt[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tExprStmt)
+	out.Span = v.Span
+	if c.seenExprStmt == nil {
+		c.seenExprStmt = make(map[*types.ExprStmt]*types.ExprStmt)
+	}
+	c.seenExprStmt[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeFunc(v *types.Func) *types.Func {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenFunc[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tFunc)
+	out.Span = v.Span
+	if c.seenFunc == nil {
+		c.seenFunc = make(map[*types.Func]*types.Func)
+	}
+	c.seenFunc[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeIf(v *types.If) *types.If {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenIf[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tIf)
+	out.Span = v.Span
+	if c.seenIf == nil {
+		c.seenIf = make(map[*types.If]*types.If)
+	}
+	c.seenIf[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeIndex(v *types.Index) *types.Index {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenIndex[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tIndex)
+	out.Span = v.Span
+	if c.seenIndex == nil {
+		c.seenIndex = make(map[*types.Index]*types.Index)
+	}
+	c.seenIndex[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeLet(v *types.Let) *types.Let {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenLet[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tLet)
+	out.Span = v.Span
+	if c.seenLet == nil {
+		c.seenLet = make(map[*types.Let]*types.Let)
+	}
+	c.seenLet[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeMember(v *types.Member) *types.Member {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenMember[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tMember)
+	out.Span = v.Span
+	if c.seenMember == nil {
+		c.seenMember = make(map[*types.Member]*types.Member)
+	}
+	c.seenMember[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeProgram(v *types.Program) *types.Program {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenProgram[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tProgram)
+	out.Span = v.Span
+	if c.seenProgram == nil {
+		c.seenProgram = make(map[*types.Program]*types.Program)
+	}
+	c.seenProgram[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeReturn(v *types.Return) *types.Return {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenReturn[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tReturn)
+	out.Span = v.Span
+	if c.seenReturn == nil {
+		c.seenReturn = make(map[*types.Return]*types.Return)
+	}
+	c.seenReturn[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeUnary(v *types.Unary) *types.Unary {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenUnary[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tUnary)
+	out.Span = v.Span
+	if c.seenUnary == nil {
+		c.seenUnary = make(map[*types.Unary]*types.Unary)
+	}
+	c.seenUnary[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeWhile(v *types.While) *types.While {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenWhile[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tWhile)
+	out.Span = v.Span
+	if c.seenWhile == nil {
+		c.seenWhile = make(map[*types.While]*types.While)
+	}
+	c.seenWhile[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentClone) toTypeExpr(v types.Expr) types.Expr {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.Ident:
+		return c.cv1(v)
+	case *types.Number:
+		return c.cv2(v)
+	case *types.String:
+		return c.cv3(v)
+	case *types.Bool:
+		return c.cv4(v)
+	case *types.Binary:
+		return c.toTypeBinary(v)
+	case *types.Unary:
+		return c.toTypeUnary(v)
+	case *types.Call:
+		return c.toTypeCall(v)
+	case *types.Index:
+		return c.toTypeIndex(v)
+	case *types.Member:
+		return c.toTypeMember(v)
+	case *types.Cond:
+		return c.toTypeCond(v)
+	case *types.ArrayLit:
+		return c.toTypeArrayLit(v)
+	}
+	return nil
+}
+func (c *typedDocumentClone) toTypeStmt(v types.Stmt) types.Stmt {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.Let:
+		return c.toTypeLet(v)
+	case *types.Assign:
+		return c.toTypeAssign(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.While:
+		return c.toTypeWhile(v)
+	case *types.Return:
+		return c.toTypeReturn(v)
+	case *types.Func:
+		return c.toTypeFunc(v)
+	case *types.ExprStmt:
+		return c.toTypeExprStmt(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	}
+	return nil
+}
+func (c *typedDocumentClone) toTypeIfOrBlock(v types.IfOrBlock) types.IfOrBlock {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	}
+	return nil
+}
+func (c *typedDocumentClone) toOpen(v any) any {
+	switch v := v.(type) {
+	case *types.TNode[string]:
+		return c.toMatch(v)
+	case *types.TNode[any]:
+		return c.toNode(v)
+	case *types.Error:
+		return c.toError(v)
+	case []any:
+		return c.toElems(v)
+	case *types.ArrayLit:
+		return c.toTypeArrayLit(v)
+	case *types.Assign:
+		return c.toTypeAssign(v)
+	case *types.Binary:
+		return c.toTypeBinary(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	case *types.Call:
+		return c.toTypeCall(v)
+	case *types.Cond:
+		return c.toTypeCond(v)
+	case *types.ExprStmt:
+		return c.toTypeExprStmt(v)
+	case *types.Func:
+		return c.toTypeFunc(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.Index:
+		return c.toTypeIndex(v)
+	case *types.Let:
+		return c.toTypeLet(v)
+	case *types.Member:
+		return c.toTypeMember(v)
+	case *types.Program:
+		return c.toTypeProgram(v)
+	case *types.Return:
+		return c.toTypeReturn(v)
+	case *types.Unary:
+		return c.toTypeUnary(v)
+	case *types.While:
+		return c.toTypeWhile(v)
+	case *types.Bool:
+		return c.cv4(v)
+	case *types.Ident:
+		return c.cv1(v)
+	case *types.Number:
+		return c.cv2(v)
+	case *types.String:
+		return c.cv3(v)
+	}
 	return v
 }
-
-func (a *astConv) toNode(n *rt.StoredNode) *types.TNode[any] {
-	a.step()
-	if n == nil || n.Type() == "error" {
+func (c *typedDocumentClone) toNode(v *types.TNode[any]) *types.TNode[any] {
+	if v == nil {
 		return nil
 	}
-	if v, ok := a.nodes[rt.RefOf(n)]; ok {
-		return v
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.TNode[any])
 	}
-	v := &types.TNode[any]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
-	if a.nodes == nil {
-		a.nodes = make(map[rt.NodeRef]*types.TNode[any])
-	}
-	a.nodes[rt.RefOf(n)] = v
-	if n.IsTerminal() {
-		v.Value = n.Text()
+	out := &types.TNode[any]{Span: v.Span}
+	c.Remember(v, out)
+	if elems, ok := v.Value.([]any); ok {
+		out.Value = c.toElems(elems)
 	} else {
-		v.Value = a.elems(n)
-	}
-	return v
-}
-
-func (a *astConv) elems(n *rt.StoredNode) []any {
-	out := make([]any, n.Len())
-	for i, c := range rt.NodeElems(n) {
-		a.step()
-		out[i] = a.anyValue(c)
+		out.Value = v.Value
 	}
 	return out
 }
-
-func (a *astConv) toError(n *rt.StoredNode) *types.Error {
-	a.step()
-	if n == nil || n.Type() != "error" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Error)
-	}
-	msg, _ := a.field(n, "message").(string)
-	v := rt.Alloc(&a.error)
-	*v = types.Error{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}, Message: msg}
-	a.remember(n, v)
-	return v
-}
-
-func (a *astConv) anyValue(v any) any {
-	a.step()
-	n, ok := v.(*rt.StoredNode)
-	if !ok {
-		return v
-	}
-	if n == nil {
-		return nil
-	}
-	switch n.Type() {
-	case "string":
-		return a.toMatch(n)
-	case "error":
-		return a.toError(n)
-	case "tuple", "list":
-		return a.toNode(n)
-	case "(box)":
-		return a.anyValue(rt.UnboxNode(n))
-	case "(tuple)", "(list)":
-		return a.elems(n)
-	case "ArrayLit":
-		return a.toTypeArrayLit(n)
-	case "Assign":
-		return a.toTypeAssign(n)
-	case "Binary":
-		return a.toTypeBinary(n)
-	case "Block":
-		return a.toTypeBlock(n)
-	case "Call":
-		return a.toTypeCall(n)
-	case "Cond":
-		return a.toTypeCond(n)
-	case "ExprStmt":
-		return a.toTypeExprStmt(n)
-	case "Func":
-		return a.toTypeFunc(n)
-	case "If":
-		return a.toTypeIf(n)
-	case "Index":
-		return a.toTypeIndex(n)
-	case "Let":
-		return a.toTypeLet(n)
-	case "Member":
-		return a.toTypeMember(n)
-	case "Program":
-		return a.toTypeProgram(n)
-	case "Return":
-		return a.toTypeReturn(n)
-	case "Unary":
-		return a.toTypeUnary(n)
-	case "While":
-		return a.toTypeWhile(n)
-	case "Bool":
-		return a.toTypeBool(n)
-	case "Ident":
-		return a.toTypeIdent(n)
-	case "Number":
-		return a.toTypeNumber(n)
-	case "String":
-		return a.toTypeString(n)
-	}
-	return n
-}
-
-func (a *astConv) toTypeBool(n *rt.StoredNode) *types.Bool {
-	a.step()
-	if n == nil || n.Type() != "Bool" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Bool)
-	}
-	v := &types.Bool{}
-	a.remember(n, v)
-	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
-	v.TNode.Value = n.Text()
-	return v
-}
-
-func (a *astConv) toTypeIdent(n *rt.StoredNode) *types.Ident {
-	a.step()
-	if n == nil || n.Type() != "Ident" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Ident)
-	}
-	v := &types.Ident{}
-	a.remember(n, v)
-	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
-	v.TNode.Value = n.Text()
-	return v
-}
-
-func (a *astConv) toTypeNumber(n *rt.StoredNode) *types.Number {
-	a.step()
-	if n == nil || n.Type() != "Number" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Number)
-	}
-	v := &types.Number{}
-	a.remember(n, v)
-	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
-	v.TNode.Value = n.Text()
-	return v
-}
-
-func (a *astConv) toTypeString(n *rt.StoredNode) *types.String {
-	a.step()
-	if n == nil || n.Type() != "String" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.String)
-	}
-	v := &types.String{}
-	a.remember(n, v)
-	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
-	v.TNode.Value = n.Text()
-	return v
-}
-
-func (a *astConv) toTypeArrayLit(n *rt.StoredNode) *types.ArrayLit {
-	a.step()
-	if n == nil || n.Type() != "ArrayLit" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.ArrayLit)
-	}
-	v := rt.Alloc(&a.tArrayLit)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeArrayLit(n, v) })
-		return v
-	}
-	a.fillTypeArrayLit(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeArrayLit(n *rt.StoredNode, v *types.ArrayLit) {
-	a.depth++
-	v.Elems = a.list0(astNode(a.field(n, "Elems")))
-	a.depth--
-}
-
-func (a *astConv) toTypeAssign(n *rt.StoredNode) *types.Assign {
-	a.step()
-	if n == nil || n.Type() != "Assign" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Assign)
-	}
-	v := rt.Alloc(&a.tAssign)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.Target = a.toTypeExpr(astNode(a.field(n, "Target")))
-	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
-	return v
-}
-
-func (a *astConv) toTypeBinary(n *rt.StoredNode) *types.Binary {
-	a.step()
-	if n == nil || n.Type() != "Binary" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Binary)
-	}
-	v := rt.Alloc(&a.tBinary)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeBinary(n, v) })
-		return v
-	}
-	a.fillTypeBinary(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeBinary(n *rt.StoredNode, v *types.Binary) {
-	a.depth++
-	v.Left = a.toTypeExpr(astNode(a.field(n, "Left")))
-	v.Op = a.toMatch(astNode(a.field(n, "Op")))
-	v.Right = a.toTypeExpr(astNode(a.field(n, "Right")))
-	a.depth--
-}
-
-func (a *astConv) toTypeBlock(n *rt.StoredNode) *types.Block {
-	a.step()
-	if n == nil || n.Type() != "Block" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Block)
-	}
-	v := rt.Alloc(&a.tBlock)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeBlock(n, v) })
-		return v
-	}
-	a.fillTypeBlock(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeBlock(n *rt.StoredNode, v *types.Block) {
-	a.depth++
-	v.Body = a.list1(astNode(a.field(n, "Body")))
-	a.depth--
-}
-
-func (a *astConv) toTypeCall(n *rt.StoredNode) *types.Call {
-	a.step()
-	if n == nil || n.Type() != "Call" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Call)
-	}
-	v := rt.Alloc(&a.tCall)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeCall(n, v) })
-		return v
-	}
-	a.fillTypeCall(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeCall(n *rt.StoredNode, v *types.Call) {
-	a.depth++
-	v.Fn = a.toTypeExpr(astNode(a.field(n, "Fn")))
-	v.Args = a.list0(astNode(a.field(n, "Args")))
-	a.depth--
-}
-
-func (a *astConv) toTypeCond(n *rt.StoredNode) *types.Cond {
-	a.step()
-	if n == nil || n.Type() != "Cond" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Cond)
-	}
-	v := rt.Alloc(&a.tCond)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeCond(n, v) })
-		return v
-	}
-	a.fillTypeCond(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeCond(n *rt.StoredNode, v *types.Cond) {
-	a.depth++
-	v.Cond = a.toTypeExpr(astNode(a.field(n, "Cond")))
-	v.Then = a.toTypeExpr(astNode(a.field(n, "Then")))
-	v.Else = a.toTypeExpr(astNode(a.field(n, "Else")))
-	a.depth--
-}
-
-func (a *astConv) toTypeExprStmt(n *rt.StoredNode) *types.ExprStmt {
-	a.step()
-	if n == nil || n.Type() != "ExprStmt" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.ExprStmt)
-	}
-	v := rt.Alloc(&a.tExprStmt)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
-	return v
-}
-
-func (a *astConv) toTypeFunc(n *rt.StoredNode) *types.Func {
-	a.step()
-	if n == nil || n.Type() != "Func" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Func)
-	}
-	v := rt.Alloc(&a.tFunc)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeFunc(n, v) })
-		return v
-	}
-	a.fillTypeFunc(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeFunc(n *rt.StoredNode, v *types.Func) {
-	a.depth++
-	v.Name = a.toTypeIdent(astNode(a.field(n, "Name")))
-	v.Params = a.list2(astNode(a.field(n, "Params")))
-	v.Body = a.toTypeBlock(astNode(a.field(n, "Body")))
-	a.depth--
-}
-
-func (a *astConv) toTypeIf(n *rt.StoredNode) *types.If {
-	a.step()
-	if n == nil || n.Type() != "If" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.If)
-	}
-	v := rt.Alloc(&a.tIf)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeIf(n, v) })
-		return v
-	}
-	a.fillTypeIf(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeIf(n *rt.StoredNode, v *types.If) {
-	a.depth++
-	v.Cond = a.toTypeExpr(astNode(a.field(n, "Cond")))
-	v.Then = a.toTypeBlock(astNode(a.field(n, "Then")))
-	v.Else = a.toTypeIfOrBlock(astNode(a.field(n, "Else")))
-	a.depth--
-}
-
-func (a *astConv) toTypeIndex(n *rt.StoredNode) *types.Index {
-	a.step()
-	if n == nil || n.Type() != "Index" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Index)
-	}
-	v := rt.Alloc(&a.tIndex)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeIndex(n, v) })
-		return v
-	}
-	a.fillTypeIndex(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeIndex(n *rt.StoredNode, v *types.Index) {
-	a.depth++
-	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
-	v.Index = a.toTypeExpr(astNode(a.field(n, "Index")))
-	a.depth--
-}
-
-func (a *astConv) toTypeLet(n *rt.StoredNode) *types.Let {
-	a.step()
-	if n == nil || n.Type() != "Let" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Let)
-	}
-	v := rt.Alloc(&a.tLet)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.Name = a.toTypeIdent(astNode(a.field(n, "Name")))
-	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
-	return v
-}
-
-func (a *astConv) toTypeMember(n *rt.StoredNode) *types.Member {
-	a.step()
-	if n == nil || n.Type() != "Member" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Member)
-	}
-	v := rt.Alloc(&a.tMember)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeMember(n, v) })
-		return v
-	}
-	a.fillTypeMember(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeMember(n *rt.StoredNode, v *types.Member) {
-	a.depth++
-	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
-	v.Name = a.toTypeIdent(astNode(a.field(n, "Name")))
-	a.depth--
-}
-
-func (a *astConv) toTypeProgram(n *rt.StoredNode) *types.Program {
-	a.step()
-	if n == nil || n.Type() != "Program" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Program)
-	}
-	v := rt.Alloc(&a.tProgram)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.Body = a.list1(astNode(a.field(n, "Body")))
-	return v
-}
-
-func (a *astConv) toTypeReturn(n *rt.StoredNode) *types.Return {
-	a.step()
-	if n == nil || n.Type() != "Return" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Return)
-	}
-	v := rt.Alloc(&a.tReturn)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	v.Value = a.toTypeExpr(astNode(a.field(n, "Value")))
-	return v
-}
-
-func (a *astConv) toTypeUnary(n *rt.StoredNode) *types.Unary {
-	a.step()
-	if n == nil || n.Type() != "Unary" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.Unary)
-	}
-	v := rt.Alloc(&a.tUnary)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeUnary(n, v) })
-		return v
-	}
-	a.fillTypeUnary(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeUnary(n *rt.StoredNode, v *types.Unary) {
-	a.depth++
-	v.Op = a.toMatch(astNode(a.field(n, "Op")))
-	v.X = a.toTypeExpr(astNode(a.field(n, "X")))
-	a.depth--
-}
-
-func (a *astConv) toTypeWhile(n *rt.StoredNode) *types.While {
-	a.step()
-	if n == nil || n.Type() != "While" {
-		return nil
-	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		return v.(*types.While)
-	}
-	v := rt.Alloc(&a.tWhile)
-	a.remember(n, v)
-	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeWhile(n, v) })
-		return v
-	}
-	a.fillTypeWhile(n, v)
-	return v
-}
-
-func (a *astConv) fillTypeWhile(n *rt.StoredNode, v *types.While) {
-	a.depth++
-	v.Cond = a.toTypeExpr(astNode(a.field(n, "Cond")))
-	v.Body = a.toTypeBlock(astNode(a.field(n, "Body")))
-	a.depth--
-}
-
-func (a *astConv) toTypeExpr(n *rt.StoredNode) types.Expr {
-	a.step()
-	if n == nil {
-		return nil
-	}
-	switch n.Type() {
-	case "error":
-		return a.toError(n)
-	case "Ident":
-		return a.toTypeIdent(n)
-	case "Number":
-		return a.toTypeNumber(n)
-	case "String":
-		return a.toTypeString(n)
-	case "Bool":
-		return a.toTypeBool(n)
-	case "Binary":
-		return a.toTypeBinary(n)
-	case "Unary":
-		return a.toTypeUnary(n)
-	case "Call":
-		return a.toTypeCall(n)
-	case "Index":
-		return a.toTypeIndex(n)
-	case "Member":
-		return a.toTypeMember(n)
-	case "Cond":
-		return a.toTypeCond(n)
-	case "ArrayLit":
-		return a.toTypeArrayLit(n)
-	case "string":
-		return nil
-	case "tuple":
-		return nil
-	case "list":
-		return nil
-	}
-	return nil
-}
-
-func (a *astConv) toTypeStmt(n *rt.StoredNode) types.Stmt {
-	a.step()
-	if n == nil {
-		return nil
-	}
-	switch n.Type() {
-	case "error":
-		return a.toError(n)
-	case "Let":
-		return a.toTypeLet(n)
-	case "Assign":
-		return a.toTypeAssign(n)
-	case "If":
-		return a.toTypeIf(n)
-	case "While":
-		return a.toTypeWhile(n)
-	case "Return":
-		return a.toTypeReturn(n)
-	case "Func":
-		return a.toTypeFunc(n)
-	case "ExprStmt":
-		return a.toTypeExprStmt(n)
-	case "Block":
-		return a.toTypeBlock(n)
-	case "string":
-		return nil
-	case "tuple":
-		return nil
-	case "list":
-		return nil
-	}
-	return nil
-}
-
-func (a *astConv) toTypeIfOrBlock(n *rt.StoredNode) types.IfOrBlock {
-	a.step()
-	if n == nil {
-		return nil
-	}
-	switch n.Type() {
-	case "error":
-		return a.toError(n)
-	case "If":
-		return a.toTypeIf(n)
-	case "Block":
-		return a.toTypeBlock(n)
-	case "string":
-		return nil
-	case "tuple":
-		return nil
-	case "list":
-		return nil
-	}
-	return nil
-}
-
-func (a *astConv) nodeValue(n *rt.StoredNode) any {
-	if n.IsTerminal() {
-		return n.Text()
-	}
-	return a.elems(n)
-}
-
-func (a *astConv) list0(n *rt.StoredNode) []types.Expr {
-	a.step()
-	if n == nil {
-		return nil
-	}
-	out := rt.AllocSlice(&a.list0Chunk, n.Len())
-	for i, c := range rt.NodeElems(n) {
-		a.step()
-		out[i] = a.toTypeExpr(astNode(rt.UnboxNode(c)))
+func (c *typedDocumentClone) toElems(v []any) []any {
+	out := make([]any, len(v))
+	for i, x := range v {
+		out[i] = c.toOpen(x)
 	}
 	return out
 }
-
-func (a *astConv) list1(n *rt.StoredNode) []types.Stmt {
-	a.step()
-	if n == nil {
+func (c *typedDocumentClone) cv0(v *types.TNode[string]) *types.TNode[string] {
+	if v == nil {
 		return nil
 	}
-	out := rt.AllocSlice(&a.list1Chunk, n.Len())
-	for i, c := range rt.NodeElems(n) {
-		a.step()
-		out[i] = a.toTypeStmt(astNode(rt.UnboxNode(c)))
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.TNode[string])
+	}
+	out := &types.TNode[string]{Span: v.Span}
+	c.Remember(v, out)
+	out.Value = v.Value
+	return out
+}
+func (c *typedDocumentClone) cv1(v *types.Ident) *types.Ident {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.Ident)
+	}
+	out := &types.Ident{}
+	c.Remember(v, out)
+	if u := c.cv0(&v.TNode); u != nil {
+		out.TNode = *u
 	}
 	return out
 }
-
-func (a *astConv) list2(n *rt.StoredNode) []*types.Ident {
-	a.step()
-	if n == nil {
+func (c *typedDocumentClone) cv2(v *types.Number) *types.Number {
+	if v == nil {
 		return nil
 	}
-	out := rt.AllocSlice(&a.list2Chunk, n.Len())
-	for i, c := range rt.NodeElems(n) {
-		a.step()
-		out[i] = a.toTypeIdent(astNode(rt.UnboxNode(c)))
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.Number)
+	}
+	out := &types.Number{}
+	c.Remember(v, out)
+	if u := c.cv0(&v.TNode); u != nil {
+		out.TNode = *u
 	}
 	return out
 }
-
-type astConv struct {
-	control    *rt.BudgetControl
-	steps      uint64
-	values     map[rt.NodeRef]any
-	texts      map[rt.NodeRef]*types.TNode[string]
-	nodes      map[rt.NodeRef]*types.TNode[any]
-	match      rt.Chunk[types.TNode[string]]
-	error      rt.Chunk[types.Error]
-	tArrayLit  rt.Chunk[types.ArrayLit]
-	tAssign    rt.Chunk[types.Assign]
-	tBinary    rt.Chunk[types.Binary]
-	tBlock     rt.Chunk[types.Block]
-	tCall      rt.Chunk[types.Call]
-	tCond      rt.Chunk[types.Cond]
-	tExprStmt  rt.Chunk[types.ExprStmt]
-	tFunc      rt.Chunk[types.Func]
-	tIf        rt.Chunk[types.If]
-	tIndex     rt.Chunk[types.Index]
-	tLet       rt.Chunk[types.Let]
-	tMember    rt.Chunk[types.Member]
-	tProgram   rt.Chunk[types.Program]
-	tReturn    rt.Chunk[types.Return]
-	tUnary     rt.Chunk[types.Unary]
-	tWhile     rt.Chunk[types.While]
-	list0Chunk rt.Chunk[types.Expr]
-	list1Chunk rt.Chunk[types.Stmt]
-	list2Chunk rt.Chunk[*types.Ident]
-	depth      int
-	later      []func()
-}
-
-const astConvDepth = 256
-
-func (a *astConv) finish() {
-	for len(a.later) > 0 {
-		last := len(a.later) - 1
-		fill := a.later[last]
-		a.later[last] = nil
-		a.later = a.later[:last]
-		fill()
+func (c *typedDocumentClone) cv3(v *types.String) *types.String {
+	if v == nil {
+		return nil
 	}
-}
-func (a *astConv) remember(n *rt.StoredNode, v any) {
-	if a.values == nil {
-		a.values = make(map[rt.NodeRef]any)
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.String)
 	}
-	a.values[rt.RefOf(n)] = v
+	out := &types.String{}
+	c.Remember(v, out)
+	if u := c.cv0(&v.TNode); u != nil {
+		out.TNode = *u
+	}
+	return out
 }
-
-func (a *astConv) step() {
-	if a.control != nil {
-		a.steps++
-		if a.steps%256 == 0 {
-			a.control.Check()
+func (c *typedDocumentClone) cv4(v *types.Bool) *types.Bool {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.Bool)
+	}
+	out := &types.Bool{}
+	c.Remember(v, out)
+	if u := c.cv0(&v.TNode); u != nil {
+		out.TNode = *u
+	}
+	return out
+}
+func (c *typedDocumentClone) list0(v []types.Expr) []types.Expr {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]types.Expr)
 		}
 	}
+	out := rt.AllocSlice(&c.list0Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.toTypeExpr(item)
+	}
+	return out
 }
-func (a *astConv) field(n *rt.StoredNode, name string) any {
-	return rt.RawField(n, name)
+func (c *typedDocumentClone) list1(v []types.Stmt) []types.Stmt {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]types.Stmt)
+		}
+	}
+	out := rt.AllocSlice(&c.list1Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.toTypeStmt(item)
+	}
+	return out
+}
+func (c *typedDocumentClone) list2(v []*types.Ident) []*types.Ident {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]*types.Ident)
+		}
+	}
+	out := rt.AllocSlice(&c.list2Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.cv1(item)
+	}
+	return out
+}
+
+type typedDocumentMove struct {
+	rt.TypedDocumentCloneBase
+	M            *rt.TMove
+	shift        int
+	others       map[int]typedDocumentMoveCopies
+	tArrayLit    rt.Chunk[types.ArrayLit]
+	tAssign      rt.Chunk[types.Assign]
+	tBinary      rt.Chunk[types.Binary]
+	tBlock       rt.Chunk[types.Block]
+	tCall        rt.Chunk[types.Call]
+	tCond        rt.Chunk[types.Cond]
+	tExprStmt    rt.Chunk[types.ExprStmt]
+	tFunc        rt.Chunk[types.Func]
+	tIf          rt.Chunk[types.If]
+	tIndex       rt.Chunk[types.Index]
+	tLet         rt.Chunk[types.Let]
+	tMember      rt.Chunk[types.Member]
+	tProgram     rt.Chunk[types.Program]
+	tReturn      rt.Chunk[types.Return]
+	tUnary       rt.Chunk[types.Unary]
+	tWhile       rt.Chunk[types.While]
+	seenArrayLit map[*types.ArrayLit]*types.ArrayLit
+	seenAssign   map[*types.Assign]*types.Assign
+	seenBinary   map[*types.Binary]*types.Binary
+	seenBlock    map[*types.Block]*types.Block
+	seenCall     map[*types.Call]*types.Call
+	seenCond     map[*types.Cond]*types.Cond
+	seenExprStmt map[*types.ExprStmt]*types.ExprStmt
+	seenFunc     map[*types.Func]*types.Func
+	seenIf       map[*types.If]*types.If
+	seenIndex    map[*types.Index]*types.Index
+	seenLet      map[*types.Let]*types.Let
+	seenMember   map[*types.Member]*types.Member
+	seenProgram  map[*types.Program]*types.Program
+	seenReturn   map[*types.Return]*types.Return
+	seenUnary    map[*types.Unary]*types.Unary
+	seenWhile    map[*types.While]*types.While
+	list0Chunk   rt.Chunk[types.Expr]
+	list1Chunk   rt.Chunk[types.Stmt]
+	list2Chunk   rt.Chunk[*types.Ident]
+}
+
+func (c *typedDocumentMove) MemoryBytes() uint64 {
+	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
+}
+
+func (c *typedDocumentMove) OwnValues() {
+	c.tArrayLit.OwnValues()
+	c.tAssign.OwnValues()
+	c.tBinary.OwnValues()
+	c.tBlock.OwnValues()
+	c.tCall.OwnValues()
+	c.tCond.OwnValues()
+	c.tExprStmt.OwnValues()
+	c.tFunc.OwnValues()
+	c.tIf.OwnValues()
+	c.tIndex.OwnValues()
+	c.tLet.OwnValues()
+	c.tMember.OwnValues()
+	c.tProgram.OwnValues()
+	c.tReturn.OwnValues()
+	c.tUnary.OwnValues()
+	c.tWhile.OwnValues()
+	c.list0Chunk.OwnValues()
+	c.list1Chunk.OwnValues()
+	c.list2Chunk.OwnValues()
+}
+func (c *typedDocumentMove) Finish() {
+	for len(c.Tasks) > 0 {
+		i := len(c.Tasks) - 1
+		task := c.Tasks[i]
+		c.Tasks[i] = rt.TypedDocumentCloneTask{}
+		c.Tasks = c.Tasks[:i]
+		switch v := task.Source.(type) {
+		case *types.ArrayLit:
+			out := task.Target.(*types.ArrayLit)
+			_ = out
+			_ = v
+			out.Elems = c.list0(v.Elems)
+		case *types.Assign:
+			out := task.Target.(*types.Assign)
+			_ = out
+			_ = v
+			out.Target = c.toTypeExpr(v.Target)
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Binary:
+			out := task.Target.(*types.Binary)
+			_ = out
+			_ = v
+			out.Left = c.toTypeExpr(v.Left)
+			out.Op = c.mv0(v.Op)
+			out.Right = c.toTypeExpr(v.Right)
+		case *types.Block:
+			out := task.Target.(*types.Block)
+			_ = out
+			_ = v
+			out.Body = c.list1(v.Body)
+		case *types.Call:
+			out := task.Target.(*types.Call)
+			_ = out
+			_ = v
+			out.Fn = c.toTypeExpr(v.Fn)
+			out.Args = c.list0(v.Args)
+		case *types.Cond:
+			out := task.Target.(*types.Cond)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Then = c.toTypeExpr(v.Then)
+			out.Else = c.toTypeExpr(v.Else)
+		case *types.ExprStmt:
+			out := task.Target.(*types.ExprStmt)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+		case *types.Func:
+			out := task.Target.(*types.Func)
+			_ = out
+			_ = v
+			out.Name = c.mv1(v.Name)
+			out.Params = c.list2(v.Params)
+			out.Body = c.toTypeBlock(v.Body)
+		case *types.If:
+			out := task.Target.(*types.If)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Then = c.toTypeBlock(v.Then)
+			out.Else = c.toTypeIfOrBlock(v.Else)
+		case *types.Index:
+			out := task.Target.(*types.Index)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+			out.Index = c.toTypeExpr(v.Index)
+		case *types.Let:
+			out := task.Target.(*types.Let)
+			_ = out
+			_ = v
+			out.Name = c.mv1(v.Name)
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Member:
+			out := task.Target.(*types.Member)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+			out.Name = c.mv1(v.Name)
+		case *types.Program:
+			out := task.Target.(*types.Program)
+			_ = out
+			_ = v
+			out.Body = c.list1(v.Body)
+		case *types.Return:
+			out := task.Target.(*types.Return)
+			_ = out
+			_ = v
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Unary:
+			out := task.Target.(*types.Unary)
+			_ = out
+			_ = v
+			out.Op = c.mv0(v.Op)
+			out.X = c.toTypeExpr(v.X)
+		case *types.While:
+			out := task.Target.(*types.While)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Body = c.toTypeBlock(v.Body)
+
+		default:
+			_ = v
+		}
+	}
+	c.Control.Check()
+}
+func typedDocumentMovePointer[T any](c *typedDocumentMove, v *T) *T {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.Values[v]; ok {
+		return old.(*T)
+	}
+	out := new(T)
+	*out = *v
+	c.Remember(v, out)
+	return out
+}
+func (c *typedDocumentMove) toMatch(v *types.TNode[string]) *types.TNode[string] {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) toError(v *types.Error) *types.Error { return rt.TMoveError(c.M, v) }
+func (c *typedDocumentMove) toTypeArrayLit(v *types.ArrayLit) *types.ArrayLit {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenArrayLit[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tArrayLit)
+	out.Span = c.M.Span(v.Span)
+	if c.seenArrayLit == nil {
+		c.seenArrayLit = make(map[*types.ArrayLit]*types.ArrayLit)
+	}
+	c.seenArrayLit[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeAssign(v *types.Assign) *types.Assign {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenAssign[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tAssign)
+	out.Span = c.M.Span(v.Span)
+	if c.seenAssign == nil {
+		c.seenAssign = make(map[*types.Assign]*types.Assign)
+	}
+	c.seenAssign[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeBinary(v *types.Binary) *types.Binary {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenBinary[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tBinary)
+	out.Span = c.M.Span(v.Span)
+	if c.seenBinary == nil {
+		c.seenBinary = make(map[*types.Binary]*types.Binary)
+	}
+	c.seenBinary[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeBlock(v *types.Block) *types.Block {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenBlock[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tBlock)
+	out.Span = c.M.Span(v.Span)
+	if c.seenBlock == nil {
+		c.seenBlock = make(map[*types.Block]*types.Block)
+	}
+	c.seenBlock[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeCall(v *types.Call) *types.Call {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenCall[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tCall)
+	out.Span = c.M.Span(v.Span)
+	if c.seenCall == nil {
+		c.seenCall = make(map[*types.Call]*types.Call)
+	}
+	c.seenCall[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeCond(v *types.Cond) *types.Cond {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenCond[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tCond)
+	out.Span = c.M.Span(v.Span)
+	if c.seenCond == nil {
+		c.seenCond = make(map[*types.Cond]*types.Cond)
+	}
+	c.seenCond[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeExprStmt(v *types.ExprStmt) *types.ExprStmt {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenExprStmt[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tExprStmt)
+	out.Span = c.M.Span(v.Span)
+	if c.seenExprStmt == nil {
+		c.seenExprStmt = make(map[*types.ExprStmt]*types.ExprStmt)
+	}
+	c.seenExprStmt[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeFunc(v *types.Func) *types.Func {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenFunc[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tFunc)
+	out.Span = c.M.Span(v.Span)
+	if c.seenFunc == nil {
+		c.seenFunc = make(map[*types.Func]*types.Func)
+	}
+	c.seenFunc[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeIf(v *types.If) *types.If {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenIf[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tIf)
+	out.Span = c.M.Span(v.Span)
+	if c.seenIf == nil {
+		c.seenIf = make(map[*types.If]*types.If)
+	}
+	c.seenIf[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeIndex(v *types.Index) *types.Index {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenIndex[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tIndex)
+	out.Span = c.M.Span(v.Span)
+	if c.seenIndex == nil {
+		c.seenIndex = make(map[*types.Index]*types.Index)
+	}
+	c.seenIndex[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeLet(v *types.Let) *types.Let {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenLet[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tLet)
+	out.Span = c.M.Span(v.Span)
+	if c.seenLet == nil {
+		c.seenLet = make(map[*types.Let]*types.Let)
+	}
+	c.seenLet[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeMember(v *types.Member) *types.Member {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenMember[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tMember)
+	out.Span = c.M.Span(v.Span)
+	if c.seenMember == nil {
+		c.seenMember = make(map[*types.Member]*types.Member)
+	}
+	c.seenMember[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeProgram(v *types.Program) *types.Program {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenProgram[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tProgram)
+	out.Span = c.M.Span(v.Span)
+	if c.seenProgram == nil {
+		c.seenProgram = make(map[*types.Program]*types.Program)
+	}
+	c.seenProgram[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeReturn(v *types.Return) *types.Return {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenReturn[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tReturn)
+	out.Span = c.M.Span(v.Span)
+	if c.seenReturn == nil {
+		c.seenReturn = make(map[*types.Return]*types.Return)
+	}
+	c.seenReturn[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeUnary(v *types.Unary) *types.Unary {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenUnary[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tUnary)
+	out.Span = c.M.Span(v.Span)
+	if c.seenUnary == nil {
+		c.seenUnary = make(map[*types.Unary]*types.Unary)
+	}
+	c.seenUnary[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeWhile(v *types.While) *types.While {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenWhile[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tWhile)
+	out.Span = c.M.Span(v.Span)
+	if c.seenWhile == nil {
+		c.seenWhile = make(map[*types.While]*types.While)
+	}
+	c.seenWhile[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeExpr(v types.Expr) types.Expr {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.Ident:
+		return c.mv1(v)
+	case *types.Number:
+		return c.mv2(v)
+	case *types.String:
+		return c.mv3(v)
+	case *types.Bool:
+		return c.mv4(v)
+	case *types.Binary:
+		return c.toTypeBinary(v)
+	case *types.Unary:
+		return c.toTypeUnary(v)
+	case *types.Call:
+		return c.toTypeCall(v)
+	case *types.Index:
+		return c.toTypeIndex(v)
+	case *types.Member:
+		return c.toTypeMember(v)
+	case *types.Cond:
+		return c.toTypeCond(v)
+	case *types.ArrayLit:
+		return c.toTypeArrayLit(v)
+	}
+	return nil
+}
+func (c *typedDocumentMove) toTypeStmt(v types.Stmt) types.Stmt {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.Let:
+		return c.toTypeLet(v)
+	case *types.Assign:
+		return c.toTypeAssign(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.While:
+		return c.toTypeWhile(v)
+	case *types.Return:
+		return c.toTypeReturn(v)
+	case *types.Func:
+		return c.toTypeFunc(v)
+	case *types.ExprStmt:
+		return c.toTypeExprStmt(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	}
+	return nil
+}
+func (c *typedDocumentMove) toTypeIfOrBlock(v types.IfOrBlock) types.IfOrBlock {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	}
+	return nil
+}
+func (c *typedDocumentMove) toOpen(v any) any {
+	switch v := v.(type) {
+	case *types.TNode[string]:
+		return c.toMatch(v)
+	case *types.TNode[any]:
+		return c.toNode(v)
+	case *types.Error:
+		return c.toError(v)
+	case []any:
+		return c.toElems(v)
+	case *types.ArrayLit:
+		return c.toTypeArrayLit(v)
+	case *types.Assign:
+		return c.toTypeAssign(v)
+	case *types.Binary:
+		return c.toTypeBinary(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	case *types.Call:
+		return c.toTypeCall(v)
+	case *types.Cond:
+		return c.toTypeCond(v)
+	case *types.ExprStmt:
+		return c.toTypeExprStmt(v)
+	case *types.Func:
+		return c.toTypeFunc(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.Index:
+		return c.toTypeIndex(v)
+	case *types.Let:
+		return c.toTypeLet(v)
+	case *types.Member:
+		return c.toTypeMember(v)
+	case *types.Program:
+		return c.toTypeProgram(v)
+	case *types.Return:
+		return c.toTypeReturn(v)
+	case *types.Unary:
+		return c.toTypeUnary(v)
+	case *types.While:
+		return c.toTypeWhile(v)
+	case *types.Bool:
+		return c.mv4(v)
+	case *types.Ident:
+		return c.mv1(v)
+	case *types.Number:
+		return c.mv2(v)
+	case *types.String:
+		return c.mv3(v)
+	}
+	return v
+}
+func (c *typedDocumentMove) toNode(v *types.TNode[any]) *types.TNode[any] {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.TNode[any])
+	}
+	out := &types.TNode[any]{Span: c.M.Span(v.Span)}
+	c.Remember(v, out)
+	if elems, ok := v.Value.([]any); ok {
+		out.Value = c.toElems(elems)
+	} else {
+		out.Value = v.Value
+	}
+	return out
+}
+func (c *typedDocumentMove) toElems(v []any) []any {
+	out := make([]any, len(v))
+	for i, x := range v {
+		out[i] = c.toOpen(x)
+	}
+	return out
+}
+func (c *typedDocumentMove) mv0(v *types.TNode[string]) *types.TNode[string] {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.TNode[string])
+	}
+	out := &types.TNode[string]{Span: c.M.Span(v.Span)}
+	c.Remember(v, out)
+	out.Value = v.Value
+	return out
+}
+func (c *typedDocumentMove) mv1(v *types.Ident) *types.Ident {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) mv2(v *types.Number) *types.Number {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) mv3(v *types.String) *types.String {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) mv4(v *types.Bool) *types.Bool {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) list0(v []types.Expr) []types.Expr {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]types.Expr)
+		}
+	}
+	out := rt.AllocSlice(&c.list0Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.toTypeExpr(item)
+	}
+	return out
+}
+func (c *typedDocumentMove) list1(v []types.Stmt) []types.Stmt {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]types.Stmt)
+		}
+	}
+	out := rt.AllocSlice(&c.list1Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.toTypeStmt(item)
+	}
+	return out
+}
+func (c *typedDocumentMove) list2(v []*types.Ident) []*types.Ident {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]*types.Ident)
+		}
+	}
+	out := rt.AllocSlice(&c.list2Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.mv1(item)
+	}
+	return out
+}
+func (c *typedDocumentMove) TMoveStruct(m *rt.TMove, v rt.TVal) rt.TVal {
+	c.M = m
+	c.turn(m.Shift)
+	out, _ := c.toOpen(v).(rt.TVal)
+	c.Finish()
+	return out
+}
+func (c *typedDocumentMove) TMoveForget() {
+	c.M, c.shift, c.others = nil, 0, nil
+	clear(c.Values)
+	clear(c.Slices)
+	clear(c.seenArrayLit)
+	clear(c.seenAssign)
+	clear(c.seenBinary)
+	clear(c.seenBlock)
+	clear(c.seenCall)
+	clear(c.seenCond)
+	clear(c.seenExprStmt)
+	clear(c.seenFunc)
+	clear(c.seenIf)
+	clear(c.seenIndex)
+	clear(c.seenLet)
+	clear(c.seenMember)
+	clear(c.seenProgram)
+	clear(c.seenReturn)
+	clear(c.seenUnary)
+	clear(c.seenWhile)
+}
+
+type typedDocumentMoveCopies struct {
+	values       map[any]any
+	slices       map[rt.DocumentSliceKey]any
+	seenArrayLit map[*types.ArrayLit]*types.ArrayLit
+	seenAssign   map[*types.Assign]*types.Assign
+	seenBinary   map[*types.Binary]*types.Binary
+	seenBlock    map[*types.Block]*types.Block
+	seenCall     map[*types.Call]*types.Call
+	seenCond     map[*types.Cond]*types.Cond
+	seenExprStmt map[*types.ExprStmt]*types.ExprStmt
+	seenFunc     map[*types.Func]*types.Func
+	seenIf       map[*types.If]*types.If
+	seenIndex    map[*types.Index]*types.Index
+	seenLet      map[*types.Let]*types.Let
+	seenMember   map[*types.Member]*types.Member
+	seenProgram  map[*types.Program]*types.Program
+	seenReturn   map[*types.Return]*types.Return
+	seenUnary    map[*types.Unary]*types.Unary
+	seenWhile    map[*types.While]*types.While
+}
+
+func (c *typedDocumentMove) turn(shift int) {
+	if c.shift != 0 && c.shift != shift {
+		if c.others == nil {
+			c.others = make(map[int]typedDocumentMoveCopies)
+		}
+		c.others[c.shift] = typedDocumentMoveCopies{c.Values, c.Slices, c.seenArrayLit, c.seenAssign, c.seenBinary, c.seenBlock, c.seenCall, c.seenCond, c.seenExprStmt, c.seenFunc, c.seenIf, c.seenIndex, c.seenLet, c.seenMember, c.seenProgram, c.seenReturn, c.seenUnary, c.seenWhile}
+		copies := c.others[shift]
+		c.Values, c.Slices = copies.values, copies.slices
+		c.seenArrayLit = copies.seenArrayLit
+		c.seenAssign = copies.seenAssign
+		c.seenBinary = copies.seenBinary
+		c.seenBlock = copies.seenBlock
+		c.seenCall = copies.seenCall
+		c.seenCond = copies.seenCond
+		c.seenExprStmt = copies.seenExprStmt
+		c.seenFunc = copies.seenFunc
+		c.seenIf = copies.seenIf
+		c.seenIndex = copies.seenIndex
+		c.seenLet = copies.seenLet
+		c.seenMember = copies.seenMember
+		c.seenProgram = copies.seenProgram
+		c.seenReturn = copies.seenReturn
+		c.seenUnary = copies.seenUnary
+		c.seenWhile = copies.seenWhile
+	}
+	c.shift = shift
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -2896,25 +2150,34 @@ func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOpti
 	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.Program { a.result = true; return rt.TAs[*types.Program](v) })
 }
 
-// ParseValue parses the Document like Parse and returns the typed view of the result: a read-only
-// view over the Node that Parse returns, which reads the values and the positions of that result. It
-// counts the units and the statistics of Parse. MaterializeValue returns the plain typed value.
-func (d *Document) ParseValue(opts ...sxirruntime.ParseOption) (ProgramView, error) {
-	n, err := d.Parse(opts...)
-	return ProgramViewOf(n), err
+// ParseValue directly parses the Document and returns typed values. The values are shared with the
+// Document and with earlier results, so a caller that modifies one may change later results, as with
+// Node values. CloneValue returns an independent copy.
+func (d *Document) ParseValue(opts ...sxirruntime.ParseOption) (*types.Program, error) {
+	if err := d.doc.BeginParse(); err != nil {
+		var zero *types.Program
+		return zero, err
+	}
+	defer d.doc.EndParse()
+	o, err := d.doc.ResolveParseOptions(opts)
+	if err != nil {
+		var zero *types.Program
+		return zero, err
+	}
+	a := &tslabs{}
+	return rt.TypedDocumentParse(d.doc, trules[0], o, a, &a.move, func(v any) *types.Program {
+		a.result = true
+		return rt.TAs[*types.Program](v)
+	})
 }
 
-// MaterializeValue returns the plain typed value of the view v of a Document's result, converted
-// from the Node of the view. The value shares nothing with the Document.
-func MaterializeValue(v ProgramView) *types.Program {
-	n := v.Node()
-	if !n.IsValid() {
-		var zero *types.Program
-		return zero
-	}
-	a := &astConv{}
-	out := a.toTypeProgram(astNode(rt.ViewSlot(n)))
-	a.finish()
+// CloneValue returns a copy of a value that ParseValue returned. The copy shares nothing with the
+// Document or with other results, so the caller may modify it; aliases within value are preserved.
+func CloneValue(value *types.Program) *types.Program {
+	c := &typedDocumentClone{}
+	out := c.toTypeProgram(value)
+	c.Finish()
+	c.Release()
 	return out
 }
 
@@ -2954,22 +2217,22 @@ var lit32 = []rune("\\")
 var lit34 = []rune("true")
 var lit35 = []rune("false")
 var lit37 = []rune("//")
-var sh38 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: false}
-var lit41 = []rune("let")
-var lit43 = []rune("if")
-var lit45 = []rune("else")
-var lit47 = []rune("while")
-var lit49 = []rune("return")
-var lit51 = []rune("fn")
-var sh55 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: true, Shared: false, Own: false}
-var sh56 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh57 = rt.Shaper{Elems: true, K: 8, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh58 = rt.Shaper{Elems: true, K: 6, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh59 = rt.Shaper{Elems: true, K: 5, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh60 = rt.Shaper{Elems: true, K: 10, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh61 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh62 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
-var sh63 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh38 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false}
+var sh39 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false}
+var lit42 = []rune("let")
+var lit44 = []rune("if")
+var lit46 = []rune("else")
+var lit48 = []rune("while")
+var lit50 = []rune("return")
+var lit52 = []rune("fn")
+var sh56 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: true, Shared: false}
+var sh57 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false}
+var sh58 = rt.Shaper{Elems: true, K: 8, Mode: 2, Tuple: true, Shared: false}
+var sh59 = rt.Shaper{Elems: true, K: 6, Mode: 2, Tuple: true, Shared: false}
+var sh60 = rt.Shaper{Elems: true, K: 5, Mode: 2, Tuple: true, Shared: false}
+var sh61 = rt.Shaper{Elems: true, K: 10, Mode: 2, Tuple: true, Shared: false}
+var sh62 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false}
+var sh63 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false}
 
 type ruleSpec struct {
 	Name  string
@@ -2989,38 +2252,38 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh38, rt.RuleDocMemo, 0, 1, 0},
-	{"stmts", &sh55, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 1, 2, 0},
-	{"block", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 2, 1, 0},
-	{"stmt", &sh55, rt.RuleDocMemo | rt.RuleRec, 0, 3, 0},
-	{"let", &sh57, rt.RuleDocMemo, 0, 4, 0},
-	{"assign", &sh58, rt.RuleDocMemo, 0, 5, 0},
-	{"if", &sh59, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 3, 6, 0},
-	{"else", &sh56, rt.RuleDocMemo | rt.RuleRec, 0, 7, 0},
-	{"while", &sh56, rt.RuleDocMemo | rt.RuleRec, 0, 8, 0},
-	{"return", &sh56, rt.RuleDocMemo, 0, 9, 0},
-	{"func", &sh60, rt.RuleDocMemo | rt.RuleRec, 0, 10, 0},
-	{"params", &sh38, rt.RuleDocMemo, 0, 11, 0},
-	{"exprStmt", &sh61, rt.RuleDocMemo, 0, 7, 0},
-	{"expr", &sh55, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 4, 12, 0},
+	{"main", &sh39, rt.RuleDocMemo, 0, 1, 0},
+	{"stmts", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 1, 2, 0},
+	{"block", &sh57, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 2, 1, 0},
+	{"stmt", &sh56, rt.RuleDocMemo | rt.RuleRec, 0, 3, 0},
+	{"let", &sh58, rt.RuleDocMemo, 0, 4, 0},
+	{"assign", &sh59, rt.RuleDocMemo, 0, 5, 0},
+	{"if", &sh60, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 3, 6, 0},
+	{"else", &sh57, rt.RuleDocMemo | rt.RuleRec, 0, 7, 0},
+	{"while", &sh57, rt.RuleDocMemo | rt.RuleRec, 0, 8, 0},
+	{"return", &sh57, rt.RuleDocMemo, 0, 9, 0},
+	{"func", &sh61, rt.RuleDocMemo | rt.RuleRec, 0, 10, 0},
+	{"params", &sh39, rt.RuleDocMemo, 0, 11, 0},
+	{"exprStmt", &sh62, rt.RuleDocMemo, 0, 7, 0},
+	{"expr", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 4, 12, 0},
 	{"operation", nil, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 5, 0, 0},
-	{"args", &sh38, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 6, 11, 0},
-	{"ident", &sh62, rt.RuleMemo | rt.RuleDocMemo, 7, 0, 0},
-	{"name", &sh55, rt.RuleMemo | rt.RuleDocMemo, 8, 13, 0},
+	{"args", &sh39, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 6, 11, 0},
+	{"ident", &sh38, rt.RuleMemo | rt.RuleDocMemo, 7, 0, 0},
+	{"name", &sh56, rt.RuleMemo | rt.RuleDocMemo, 8, 13, 0},
 	{"keyword", &sh63, rt.RuleDocMemo, 0, 0, 0},
-	{"idchar", &sh62, rt.RuleDocMemo, 0, 0, 0},
-	{"number", &sh62, rt.RuleDocMemo, 0, 0, 0},
-	{"string", &sh61, rt.RuleDocMemo, 0, 3, 0},
-	{"strchars", &sh62, rt.RuleDocMemo, 0, 0, 0},
-	{"bool", &sh62, rt.RuleDocMemo, 0, 0, 0},
+	{"idchar", &sh38, rt.RuleDocMemo, 0, 0, 0},
+	{"number", &sh38, rt.RuleDocMemo, 0, 0, 0},
+	{"string", &sh62, rt.RuleDocMemo, 0, 3, 0},
+	{"strchars", &sh38, rt.RuleDocMemo, 0, 0, 0},
+	{"bool", &sh38, rt.RuleDocMemo, 0, 0, 0},
 	{"kw_let", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"kw_fn", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"kw_if", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"kw_else", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"kw_while", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"kw_return", &sh63, rt.RuleDocMemo, 0, 0, 0},
-	{"ws", &sh62, rt.RuleDocMemo, 0, 0, 0},
-	{"ws", &sh62, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
+	{"ws", &sh38, rt.RuleDocMemo, 0, 0, 0},
+	{"ws", &sh38, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
 	{"kw_let", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
 	{"kw_if", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
 	{"kw_else", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
@@ -3028,7 +2291,7 @@ var rulesSpec = [...]ruleSpec{
 	{"kw_return", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
 	{"kw_fn", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
 	{"keyword", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"idchar", &sh62, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
+	{"idchar", &sh38, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -3073,24 +2336,23 @@ var lit84 = []rune(":")
 var structKind86 = rt.StructKind("Cond", "Cond", "Then", "Else")
 var lit87 = []rune("||")
 var structKind89 = rt.StructKind("Binary", "Left", "Op", "Right")
-var sh90 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: false}
-var lit91 = []rune("&&")
-var lit93 = []rune("==")
-var lit94 = []rune("!=")
-var lit95 = []rune("<=")
-var lit96 = []rune(">=")
-var lit97 = []rune("<")
-var lit98 = []rune(">")
-var lit100 = []rune("+")
-var lit101 = []rune("-")
-var lit103 = []rune("*")
-var lit104 = []rune("/")
-var lit105 = []rune("%")
-var lit107 = []rune("!")
-var structKind109 = rt.StructKind("Unary", "Op", "X")
-var structKind111 = rt.StructKind("Call", "Fn", "Args")
-var structKind113 = rt.StructKind("Index", "X", "Index")
-var structKind115 = rt.StructKind("Member", "X", "Name")
+var lit90 = []rune("&&")
+var lit92 = []rune("==")
+var lit93 = []rune("!=")
+var lit94 = []rune("<=")
+var lit95 = []rune(">=")
+var lit96 = []rune("<")
+var lit97 = []rune(">")
+var lit99 = []rune("+")
+var lit100 = []rune("-")
+var lit102 = []rune("*")
+var lit103 = []rune("/")
+var lit104 = []rune("%")
+var lit106 = []rune("!")
+var structKind108 = rt.StructKind("Unary", "Op", "X")
+var structKind110 = rt.StructKind("Call", "Fn", "Args")
+var structKind112 = rt.StructKind("Index", "X", "Index")
+var structKind114 = rt.StructKind("Member", "X", "Name")
 
 var sxirStructs = [][]string{
 	{"ArrayLit", "Elems", "l"},
@@ -3280,13 +2542,13 @@ func init() {
 	rules[14].OperatorsRule = &rt.OperatorsRule{
 		Skip: e73,
 		Operands: []*rt.OperatorsRuleLine{
-			&rt.OperatorsRuleLine{Scope: []string{}, M: e74, Action: nil, Value: sh62},
-			&rt.OperatorsRuleLine{Scope: []string{}, M: e75, Action: nil, Value: sh62},
-			&rt.OperatorsRuleLine{Scope: []string{}, M: e76, Action: nil, Value: sh62},
-			&rt.OperatorsRuleLine{Scope: []string{}, M: e77, Action: nil, Value: sh62},
+			&rt.OperatorsRuleLine{Scope: []string{}, M: e74, Action: nil, Value: sh38},
+			&rt.OperatorsRuleLine{Scope: []string{}, M: e75, Action: nil, Value: sh38},
+			&rt.OperatorsRuleLine{Scope: []string{}, M: e76, Action: nil, Value: sh38},
+			&rt.OperatorsRuleLine{Scope: []string{}, M: e77, Action: nil, Value: sh38},
 			&rt.OperatorsRuleLine{Scope: []string{"e"}, M: e78, Action: func(c *rt.ActCtx) (any, any) {
 				return c.Cap(0), nil
-			}, Value: sh56},
+			}, Value: sh57},
 			&rt.OperatorsRuleLine{Scope: []string{"xs"}, M: e81, Action: func(c *rt.ActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
 				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
@@ -3302,12 +2564,12 @@ func init() {
 				tfirst7 = c.P.ActionCover(tn6, tf5, tfirst7)
 				c.P.ActionMade(c, tn6, tfirst7)
 				return any(tn6), nil
-			}, Value: sh56},
+			}, Value: sh57},
 		},
-		Prefix: []*rt.OperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e108, Action: func(c *rt.ActCtx) (any, any) {
+		Prefix: []*rt.OperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e107, Action: func(c *rt.ActCtx) (any, any) {
 			tf1 := rt.UnboxValue(c.Op)
 			tf2 := rt.UnboxValue(c.Rhs)
-			tn3 := c.ActionStruct(structKind109, 2)
+			tn3 := c.ActionStruct(structKind108, 2)
 			tfirst4 := true
 			c.ActionSetField(tn3, "Op", tf1)
 			tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -3315,7 +2577,7 @@ func init() {
 			tfirst4 = c.P.ActionCover(tn3, tf2, tfirst4)
 			c.P.ActionMade(c, tn3, tfirst4)
 			return any(tn3), nil
-		}, Value: sh90}, Skip: []rt.ExpID{46, 50}}},
+		}, Value: sh38}, Skip: []rt.ExpID{46, 50}}},
 		Led: []*rt.OperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "right", Level: 1, Line: &rt.OperatorsRuleLine{Scope: []string{"t"}, M: e85, Action: func(c *rt.ActCtx) (any, any) {
 			tf1 := rt.UnboxValue(c.Lhs)
 			tf2 := c.Cap(0)
@@ -3330,7 +2592,7 @@ func init() {
 			tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 			c.P.ActionMade(c, tn4, tfirst5)
 			return any(tn4), nil
-		}, Value: sh56}, Skip: []rt.ExpID{35}},
+		}, Value: sh57}, Skip: []rt.ExpID{35}},
 			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e88, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
@@ -3345,8 +2607,8 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh90}, Skip: []rt.ExpID{37}},
-			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e92, Action: func(c *rt.ActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{37}},
+			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e91, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -3360,8 +2622,8 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh90}, Skip: []rt.ExpID{38}},
-			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e99, Action: func(c *rt.ActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{38}},
+			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e98, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -3375,8 +2637,8 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh90}, Skip: []rt.ExpID{39, 40, 41, 42, 43, 44}},
-			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e102, Action: func(c *rt.ActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{39, 40, 41, 42, 43, 44}},
+			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e101, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -3390,8 +2652,8 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh90}, Skip: []rt.ExpID{45, 46}},
-			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e106, Action: func(c *rt.ActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{45, 46}},
+			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e105, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -3405,8 +2667,8 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh90}, Skip: []rt.ExpID{47, 48, 49}},
-			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"xs"}, M: e110, Action: func(c *rt.ActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{47, 48, 49}},
+			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"xs"}, M: e109, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tm2 := len(c.P.KidStack)
 				tf3 := c.P.ActionPushItems(c, "concat", c.Cap(0))
@@ -3416,7 +2678,7 @@ func init() {
 				tk4 := c.P.Kids(tm2)
 				tn5 := c.P.ActionHullLogical(c, false, tk4)
 				tf6 := any(tn5)
-				tn7 := c.ActionStruct(structKind111, 2)
+				tn7 := c.ActionStruct(structKind110, 2)
 				tfirst8 := true
 				c.ActionSetField(tn7, "Fn", tf1)
 				tfirst8 = c.P.ActionCover(tn7, tf1, tfirst8)
@@ -3424,11 +2686,11 @@ func init() {
 				tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
 				c.P.ActionMade(c, tn7, tfirst8)
 				return any(tn7), nil
-			}, Value: sh56}, Skip: []rt.ExpID{15}},
-			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"i"}, M: e112, Action: func(c *rt.ActCtx) (any, any) {
+			}, Value: sh57}, Skip: []rt.ExpID{15}},
+			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"i"}, M: e111, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := c.Cap(0)
-				tn3 := c.ActionStruct(structKind113, 2)
+				tn3 := c.ActionStruct(structKind112, 2)
 				tfirst4 := true
 				c.ActionSetField(tn3, "X", tf1)
 				tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -3436,11 +2698,11 @@ func init() {
 				tfirst4 = c.P.ActionCover(tn3, tf2, tfirst4)
 				c.P.ActionMade(c, tn3, tfirst4)
 				return any(tn3), nil
-			}, Value: sh56}, Skip: []rt.ExpID{33}},
-			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"n"}, M: e114, Action: func(c *rt.ActCtx) (any, any) {
+			}, Value: sh57}, Skip: []rt.ExpID{33}},
+			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"n"}, M: e113, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := c.Cap(0)
-				tn3 := c.ActionStruct(structKind115, 2)
+				tn3 := c.ActionStruct(structKind114, 2)
 				tfirst4 := true
 				c.ActionSetField(tn3, "X", tf1)
 				tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -3448,7 +2710,7 @@ func init() {
 				tfirst4 = c.P.ActionCover(tn3, tf2, tfirst4)
 				c.P.ActionMade(c, tn3, tfirst4)
 				return any(tn3), nil
-			}, Value: sh61}, Skip: []rt.ExpID{26}}},
+			}, Value: sh62}, Skip: []rt.ExpID{26}}},
 		PrefixTable: rt.NewOperatorsRuleTable(&[...]uint64{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0}),
 		LedTable:    rt.NewOperatorsRuleTable(&[...]uint64{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x8, 0x0, 0x0, 0x0, 0x20, 0x4, 0x0, 0x40, 0x0, 0x20, 0x10, 0x0, 0x10, 0x100, 0x20, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x8, 0x8, 0x8, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x80, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x2, 0x0, 0x0, 0x0, 0x1ff, 0x0}),
 	}
@@ -3482,16 +2744,16 @@ func init() {
 	}
 	rules[22].Body = e33
 	rules[23].Body = e36
-	rules[30].Body = e39
-	rules[31].Body = e40
-	rules[32].Body = e42
-	rules[33].Body = e44
-	rules[34].Body = e46
-	rules[35].Body = e48
-	rules[36].Body = e50
-	rules[37].Body = e52
-	rules[38].Body = e53
-	rules[39].Body = e54
+	rules[30].Body = e40
+	rules[31].Body = e41
+	rules[32].Body = e43
+	rules[33].Body = e45
+	rules[34].Body = e47
+	rules[35].Body = e49
+	rules[36].Body = e51
+	rules[37].Body = e53
+	rules[38].Body = e54
+	rules[39].Body = e55
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
@@ -3504,19 +2766,19 @@ func init() {
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = u0
-	trules[3].Body = e116
+	trules[3].Body = e115
 	trules[3].Action = action3
 	trules[14].OperatorsRule = &rt.TOperatorsRule{
-		Skip: e117,
+		Skip: e116,
 		Operands: []*rt.TOperatorsRuleLine{
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e118, Action: nil, Value: sh62},
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e119, Action: nil, Value: sh62},
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e120, Action: nil, Value: sh62},
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e121, Action: nil, Value: sh62},
-			&rt.TOperatorsRuleLine{Scope: []string{"e"}, M: e122, Action: func(c *rt.TActCtx) (any, any) {
+			&rt.TOperatorsRuleLine{Scope: []string{}, M: e117, Action: nil, Value: sh38},
+			&rt.TOperatorsRuleLine{Scope: []string{}, M: e118, Action: nil, Value: sh38},
+			&rt.TOperatorsRuleLine{Scope: []string{}, M: e119, Action: nil, Value: sh38},
+			&rt.TOperatorsRuleLine{Scope: []string{}, M: e120, Action: nil, Value: sh38},
+			&rt.TOperatorsRuleLine{Scope: []string{"e"}, M: e121, Action: func(c *rt.TActCtx) (any, any) {
 				return c.Cap(0), nil
-			}, Value: sh56},
-			&rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e123, Action: func(c *rt.TActCtx) (any, any) {
+			}, Value: sh57},
+			&rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e122, Action: func(c *rt.TActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
 				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
 				if tf2 != nil {
@@ -3526,37 +2788,37 @@ func init() {
 				tk3 := c.P.Kids(tm1)
 				tv4 := tmk_e1_ArrayLit(c, tk3)
 				return tv4, nil
-			}, Value: sh56},
+			}, Value: sh57},
 		},
-		Prefix: []*rt.TOperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e130, Action: func(c *rt.TActCtx) (any, any) {
+		Prefix: []*rt.TOperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e129, Action: func(c *rt.TActCtx) (any, any) {
 			tv1 := tmk_Unary(c, true, (c.Op), (c.Rhs))
 			return tv1, nil
-		}, Value: sh90}, Skip: []rt.ExpID{46, 50}}},
-		Led: []*rt.TOperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "right", Level: 1, Line: &rt.TOperatorsRuleLine{Scope: []string{"t"}, M: e124, Action: func(c *rt.TActCtx) (any, any) {
+		}, Value: sh38}, Skip: []rt.ExpID{46, 50}}},
+		Led: []*rt.TOperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "right", Level: 1, Line: &rt.TOperatorsRuleLine{Scope: []string{"t"}, M: e123, Action: func(c *rt.TActCtx) (any, any) {
 			tv1 := tmk_Cond(c, true, (c.Lhs), c.Cap(0), (c.Rhs))
 			return tv1, nil
-		}, Value: sh56}, Skip: []rt.ExpID{35}},
-			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e125, Action: func(c *rt.TActCtx) (any, any) {
+		}, Value: sh57}, Skip: []rt.ExpID{35}},
+			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e124, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
-			}, Value: sh90}, Skip: []rt.ExpID{37}},
-			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e126, Action: func(c *rt.TActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{37}},
+			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e125, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
-			}, Value: sh90}, Skip: []rt.ExpID{38}},
-			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e127, Action: func(c *rt.TActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{38}},
+			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e126, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
-			}, Value: sh90}, Skip: []rt.ExpID{39, 40, 41, 42, 43, 44}},
-			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e128, Action: func(c *rt.TActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{39, 40, 41, 42, 43, 44}},
+			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e127, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
-			}, Value: sh90}, Skip: []rt.ExpID{45, 46}},
-			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e129, Action: func(c *rt.TActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{45, 46}},
+			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e128, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
-			}, Value: sh90}, Skip: []rt.ExpID{47, 48, 49}},
-			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e131, Action: func(c *rt.TActCtx) (any, any) {
+			}, Value: sh38}, Skip: []rt.ExpID{47, 48, 49}},
+			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e130, Action: func(c *rt.TActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
 				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
 				if tf2 != nil {
@@ -3566,15 +2828,15 @@ func init() {
 				tk3 := c.P.Kids(tm1)
 				tv4 := tmk_e2_Call(c, (c.Lhs), tk3)
 				return tv4, nil
-			}, Value: sh56}, Skip: []rt.ExpID{15}},
-			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"i"}, M: e132, Action: func(c *rt.TActCtx) (any, any) {
+			}, Value: sh57}, Skip: []rt.ExpID{15}},
+			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"i"}, M: e131, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Index(c, true, (c.Lhs), c.Cap(0))
 				return tv1, nil
-			}, Value: sh56}, Skip: []rt.ExpID{33}},
-			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"n"}, M: e133, Action: func(c *rt.TActCtx) (any, any) {
+			}, Value: sh57}, Skip: []rt.ExpID{33}},
+			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"n"}, M: e132, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Member(c, true, (c.Lhs), c.Cap(0))
 				return tv1, nil
-			}, Value: sh61}, Skip: []rt.ExpID{26}}},
+			}, Value: sh62}, Skip: []rt.ExpID{26}}},
 		PrefixTable: rt.NewOperatorsRuleTable(&[...]uint64{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0}),
 		LedTable:    rt.NewOperatorsRuleTable(&[...]uint64{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x8, 0x0, 0x0, 0x0, 0x20, 0x4, 0x0, 0x40, 0x0, 0x20, 0x10, 0x0, 0x10, 0x100, 0x20, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x8, 0x8, 0x8, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x80, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x2, 0x0, 0x0, 0x0, 0x1ff, 0x0}),
 	}
@@ -3661,7 +2923,7 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if x5 {
 		p.ResumeFinish(x6)
 	}
-	v14 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2), 0)
+	v14 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
 	p.SetCapture(0, v14)
 	return nil, true
 }
@@ -3869,7 +3131,7 @@ L40:
 	}
 	x41 = p.MakeErrorLogical(x4, x5)
 	p.PushRecovered(x41)
-	v8 = p.NewErrorNode(x2.Pos, x41, false)
+	v8 = p.NewErrorNode(x2.Pos, x41)
 	goto L7
 L34:
 	p.Reset(x2)
@@ -4266,7 +3528,7 @@ func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if x7 {
 		p.ResumeFinish(x8)
 	}
-	v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4), 0)
+	v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v16)
 	return nil, true
 fail:
@@ -4395,7 +3657,7 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if x7 {
 		p.ResumeFinish(x8)
 	}
-	v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4), 0)
+	v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v16)
 	return nil, true
 fail:
@@ -4494,7 +3756,7 @@ L3:
 			p.RunWalked(2, x7)
 		}
 	}
-	v13 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v13 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v13, true
 fail:
 	return nil, false
@@ -4601,7 +3863,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L5:
 	p.Reset(x4)
 L6:
-	v9 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v9 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v9, true
 fail:
 	return nil, false
@@ -4756,7 +4018,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.RunWalked(3, x5)
 		}
 	}
-	v19 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v19 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v19, true
 }
 
@@ -4811,13 +4073,13 @@ L9:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x8)
-	v10 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v10 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v10, true
 fail:
 	return nil, false
 }
 
-func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x2, size, x18, x22, x24, x26, x27, x28, x35 int
 	var x3, x5, x8, x15, ok, x29, x32 bool
 	var x4, x30 *rt.RunState
@@ -4880,7 +4142,7 @@ func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x18 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v19 = p.NewTerminal(p.At(x18), p.At(p.Pos), p.Text(x18, p.Pos), rt.FlagTerminal)
+		v19 = p.NewTerminal(p.At(x18), p.At(p.Pos), p.Text(x18, p.Pos))
 		v12 = v19
 		goto L13
 	L17:
@@ -4902,7 +4164,7 @@ func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit37, "//", 31, false); !ok {
 			goto L21
 		}
-		v25 = p.NewTerminal(p.At(x24), p.At(p.Pos), "//", rt.FlagTerminal)
+		v25 = p.NewTerminal(p.At(x24), p.At(p.Pos), "//")
 		x23 = append(x23, v25)
 		x26, x28, x27 = p.Pos, len(p.KidStack), 0
 		x29 = p.ResumeOn()
@@ -4940,8 +4202,8 @@ func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			x35 = p.Pos
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			v36 = p.NewTerminal(p.At(x35), p.At(p.Pos), p.Text(x35, p.Pos), rt.FlagTerminal)
-			v37 = v36
+			v36 = p.NewTerminal(p.At(x35), p.At(p.Pos), p.Text(x35, p.Pos))
+			v37 = p.ScopeValue(sh38, v36, x33.Pos)
 			if x29 {
 				p.ResumeEnd(x30, true, v37)
 			}
@@ -4962,13 +4224,13 @@ func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.ResumeFinish(x30)
 		}
 		if x29 {
-			v38 = p.NewBranch(rt.ListKind, p.At(x26), p.At(p.Pos), p.Kids(x28), 0)
+			v38 = p.NewBranch(rt.ListKind, p.At(x26), p.At(p.Pos), p.Kids(x28))
 		} else {
-			v38 = p.NewBranch(rt.ListKind, p.At(x26), p.At(p.Pos), p.ScanKids(10, x26, x28, x27), 0)
+			v38 = p.NewBranch(rt.ListKind, p.At(x26), p.At(p.Pos), p.ScanKids(10, x26, x28, x27))
 		}
 		x23 = append(x23, v38)
-		v39 = p.NewBranch(rt.SeqKind, p.At(x22), p.At(p.Pos), x23, 0)
-		v40, _ = p.ShapeSingle(sh38, v39, x11.Pos)
+		v39 = p.NewBranch(rt.SeqKind, p.At(x22), p.At(p.Pos), x23)
+		v40, _ = p.ShapeSingle(sh39, v39, x11.Pos)
 		v12 = v40
 		goto L13
 	L21:
@@ -4976,7 +4238,7 @@ func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L20:
 		goto L10
 	L13:
-		v41 = v12
+		v41 = p.ScopeValue(sh38, v12, x9.Pos)
 		if x3 {
 			p.ResumeEnd(x4, true, v41)
 		}
@@ -5000,19 +4262,19 @@ func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.ResumeFinish(x4)
 	}
 	if x5 {
-		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids(), rt.FlagOwn)
+		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
 	} else {
 		if !x3 {
 			if p.Pos-x1 >= rt.RunHotSpan {
 				p.RunWalked(4, x1)
 			}
 		}
-		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2), rt.FlagOwn)
+		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
 	}
 	return v42, true
 }
 
-func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x3, x7, x13, ok bool
 	var x2 *rt.RunState
 	var x4, size, x18, x19 int
@@ -5146,7 +4408,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	return nil, true
 }
 
-func e42(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e43(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
@@ -5156,7 +4418,7 @@ func e42(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
-	} else if _, ok = p.MatchLiteralLogical(lit41, "let", 7, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit42, "let", 7, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -5179,7 +4441,7 @@ fail:
 	return nil, false
 }
 
-func e44(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e45(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
@@ -5189,7 +4451,7 @@ func e44(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto fail
-	} else if _, ok = p.MatchLiteralLogical(lit43, "if", 9, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit44, "if", 9, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -5212,7 +4474,7 @@ fail:
 	return nil, false
 }
 
-func e46(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e47(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
@@ -5222,7 +4484,7 @@ func e46(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 21)
 		goto fail
-	} else if _, ok = p.MatchLiteralLogical(lit45, "else", 21, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit46, "else", 21, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -5245,11 +4507,11 @@ fail:
 	return nil, false
 }
 
-func e48(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e49(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
-	if _, ok = p.MatchLiteralLogical(lit47, "while", 10, false); !ok {
+	if _, ok = p.MatchLiteralLogical(lit48, "while", 10, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -5272,11 +4534,11 @@ fail:
 	return nil, false
 }
 
-func e50(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e51(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
-	if _, ok = p.MatchLiteralLogical(lit49, "return", 11, false); !ok {
+	if _, ok = p.MatchLiteralLogical(lit50, "return", 11, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -5299,7 +4561,7 @@ fail:
 	return nil, false
 }
 
-func e52(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e53(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
@@ -5309,7 +4571,7 @@ func e52(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 8)
 		goto fail
-	} else if _, ok = p.MatchLiteralLogical(lit51, "fn", 8, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit52, "fn", 8, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -5332,7 +4594,7 @@ fail:
 	return nil, false
 }
 
-func e53(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e54(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x1, x2, x20, x21 int
 	var ok bool
@@ -5347,7 +4609,7 @@ func e53(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto L5
-	} else if _, ok = p.MatchLiteralLogical(lit41, "let", 7, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit42, "let", 7, false); !ok {
 		goto L5
 	}
 	goto L3
@@ -5364,7 +4626,7 @@ L4:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 8)
 		goto L7
-	} else if _, ok = p.MatchLiteralLogical(lit51, "fn", 8, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit52, "fn", 8, false); !ok {
 		goto L7
 	}
 	goto L3
@@ -5381,7 +4643,7 @@ L6:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto L9
-	} else if _, ok = p.MatchLiteralLogical(lit43, "if", 9, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit44, "if", 9, false); !ok {
 		goto L9
 	}
 	goto L3
@@ -5398,7 +4660,7 @@ L8:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 21)
 		goto L11
-	} else if _, ok = p.MatchLiteralLogical(lit45, "else", 21, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit46, "else", 21, false); !ok {
 		goto L11
 	}
 	goto L3
@@ -5409,7 +4671,7 @@ L10:
 		p.Expect(p.Pos, 10)
 		goto L12
 	}
-	if _, ok = p.MatchLiteralLogical(lit47, "while", 10, false); !ok {
+	if _, ok = p.MatchLiteralLogical(lit48, "while", 10, false); !ok {
 		goto L13
 	}
 	goto L3
@@ -5420,7 +4682,7 @@ L12:
 		p.Expect(p.Pos, 11)
 		goto L14
 	}
-	if _, ok = p.MatchLiteralLogical(lit49, "return", 11, false); !ok {
+	if _, ok = p.MatchLiteralLogical(lit50, "return", 11, false); !ok {
 		goto L15
 	}
 	goto L3
@@ -5477,7 +4739,7 @@ fail:
 	return nil, false
 }
 
-func e54(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e55(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ch rune
 	var size int
@@ -5644,7 +4906,7 @@ func e85(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit83, "?", 35, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "?", rt.FlagTerminal)
+	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "?")
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -5665,9 +4927,9 @@ func e85(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit84, ":", 36, false); !ok {
 		goto fail
 	}
-	v9 = p.NewTerminal(p.At(x8), p.At(p.Pos), ":", rt.FlagTerminal)
+	v9 = p.NewTerminal(p.At(x8), p.At(p.Pos), ":")
 	x2 = append(x2, v9)
-	v10 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, 0)
+	v10 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v10, true
 fail:
 	return nil, false
@@ -5689,7 +4951,7 @@ fail:
 	return nil, false
 }
 
-func e92(p *rt.Parser) (*rt.StoredNode, bool) {
+func e91(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&&") {
 		p.Pos += 2
@@ -5697,7 +4959,7 @@ func e92(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 38)
 		goto fail
-	} else if _, ok = p.MatchLiteralLogical(lit91, "&&", 38, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit90, "&&", 38, false); !ok {
 		goto fail
 	}
 	return nil, true
@@ -5705,7 +4967,7 @@ fail:
 	return nil, false
 }
 
-func e99(p *rt.Parser) (*rt.StoredNode, bool) {
+func e98(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -5719,7 +4981,7 @@ func e99(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 39)
 		goto L4
-	} else if _, ok = p.MatchLiteralLogical(lit93, "==", 39, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit92, "==", 39, false); !ok {
 		goto L4
 	}
 	goto L2
@@ -5736,7 +4998,7 @@ L3:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 40)
 		goto L6
-	} else if _, ok = p.MatchLiteralLogical(lit94, "!=", 40, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit93, "!=", 40, false); !ok {
 		goto L6
 	}
 	goto L2
@@ -5753,7 +5015,7 @@ L5:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 41)
 		goto L8
-	} else if _, ok = p.MatchLiteralLogical(lit95, "<=", 41, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit94, "<=", 41, false); !ok {
 		goto L8
 	}
 	goto L2
@@ -5770,7 +5032,7 @@ L7:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 42)
 		goto L10
-	} else if _, ok = p.MatchLiteralLogical(lit96, ">=", 42, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit95, ">=", 42, false); !ok {
 		goto L10
 	}
 	goto L2
@@ -5787,7 +5049,7 @@ L9:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 43)
 		goto L12
-	} else if _, ok = p.MatchLiteralLogical(lit97, "<", 43, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit96, "<", 43, false); !ok {
 		goto L12
 	}
 	goto L2
@@ -5804,7 +5066,7 @@ L11:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 44)
 		goto L14
-	} else if _, ok = p.MatchLiteralLogical(lit98, ">", 44, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit97, ">", 44, false); !ok {
 		goto L14
 	}
 	goto L2
@@ -5818,7 +5080,7 @@ fail:
 	return nil, false
 }
 
-func e102(p *rt.Parser) (*rt.StoredNode, bool) {
+func e101(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -5832,7 +5094,7 @@ func e102(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 45)
 		goto L4
-	} else if _, ok = p.MatchLiteralLogical(lit100, "+", 45, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit99, "+", 45, false); !ok {
 		goto L4
 	}
 	goto L2
@@ -5849,7 +5111,7 @@ L3:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 46)
 		goto L6
-	} else if _, ok = p.MatchLiteralLogical(lit101, "-", 46, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit100, "-", 46, false); !ok {
 		goto L6
 	}
 	goto L2
@@ -5863,7 +5125,7 @@ fail:
 	return nil, false
 }
 
-func e106(p *rt.Parser) (*rt.StoredNode, bool) {
+func e105(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -5877,7 +5139,7 @@ func e106(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 47)
 		goto L4
-	} else if _, ok = p.MatchLiteralLogical(lit103, "*", 47, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit102, "*", 47, false); !ok {
 		goto L4
 	}
 	goto L2
@@ -5894,7 +5156,7 @@ L3:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 48)
 		goto L6
-	} else if _, ok = p.MatchLiteralLogical(lit104, "/", 48, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit103, "/", 48, false); !ok {
 		goto L6
 	}
 	goto L2
@@ -5911,7 +5173,7 @@ L5:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 49)
 		goto L8
-	} else if _, ok = p.MatchLiteralLogical(lit105, "%", 49, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit104, "%", 49, false); !ok {
 		goto L8
 	}
 	goto L2
@@ -5925,7 +5187,7 @@ fail:
 	return nil, false
 }
 
-func e108(p *rt.Parser) (*rt.StoredNode, bool) {
+func e107(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -5939,7 +5201,7 @@ func e108(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 46)
 		goto L4
-	} else if _, ok = p.MatchLiteralLogical(lit101, "-", 46, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit100, "-", 46, false); !ok {
 		goto L4
 	}
 	goto L2
@@ -5956,7 +5218,7 @@ L3:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 50)
 		goto L6
-	} else if _, ok = p.MatchLiteralLogical(lit107, "!", 50, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit106, "!", 50, false); !ok {
 		goto L6
 	}
 	goto L2
@@ -5970,7 +5232,7 @@ fail:
 	return nil, false
 }
 
-func e110(p *rt.Parser) (*rt.StoredNode, bool) {
+func e109(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1, x3, x12 int
 	var x2 []*rt.StoredNode
 	var ok bool
@@ -5988,7 +5250,7 @@ func e110(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit16, "(", 15, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "(", rt.FlagTerminal)
+	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "(")
 	x2 = append(x2, v4)
 	x6 = p.Mark()
 	if v10, ok = p.Call(rules[15], 0); !ok {
@@ -6016,15 +5278,15 @@ L9:
 	} else if _, ok = p.MatchLiteralLogical(lit17, ")", 16, false); !ok {
 		goto fail
 	}
-	v13 = p.NewTerminal(p.At(x12), p.At(p.Pos), ")", rt.FlagTerminal)
+	v13 = p.NewTerminal(p.At(x12), p.At(p.Pos), ")")
 	x2 = append(x2, v13)
-	v14 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, 0)
+	v14 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v14, true
 fail:
 	return nil, false
 }
 
-func e112(p *rt.Parser) (*rt.StoredNode, bool) {
+func e111(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1, x3, x8 int
 	var x2 []*rt.StoredNode
 	var ok bool
@@ -6041,7 +5303,7 @@ func e112(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit79, "[", 33, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "[", rt.FlagTerminal)
+	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "[")
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -6062,15 +5324,15 @@ func e112(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit80, "]", 34, false); !ok {
 		goto fail
 	}
-	v9 = p.NewTerminal(p.At(x8), p.At(p.Pos), "]", rt.FlagTerminal)
+	v9 = p.NewTerminal(p.At(x8), p.At(p.Pos), "]")
 	x2 = append(x2, v9)
-	v10 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, 0)
+	v10 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v10, true
 fail:
 	return nil, false
 }
 
-func e114(p *rt.Parser) (*rt.StoredNode, bool) {
+func e113(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1, x3 int
 	var x2 []*rt.StoredNode
 	var ok bool
@@ -6087,7 +5349,7 @@ func e114(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit28, ".", 26, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), ".", rt.FlagTerminal)
+	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), ".")
 	x2 = append(x2, v4)
 	if v5, ok = p.Call(rules[30], 0); !ok {
 		goto fail
@@ -6098,7 +5360,7 @@ func e114(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.SetCapture(0, v7)
 	x2 = append(x2, v7)
-	v8 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, 0)
+	v8 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v8, true
 fail:
 	return nil, false
@@ -6185,11 +5447,11 @@ func operatorsExprOfRules14(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNode, 
 		if op.Assoc == "right" {
 			rmin--
 		}
+		p.AfterEmpty = p.Pos == start
 		if p.Carry.FailOp == op && p.Carry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
-		p.AfterEmpty = p.Pos == start
 		saved := p.Carry
 		rhs, rok := operatorsLevelOfRules14(p, r, rmin)
 		if !rok {
@@ -6476,7 +5738,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e92(p)
+			v, ok := e91(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -6511,7 +5773,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e99(p)
+			v, ok := e98(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -6546,7 +5808,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e102(p)
+			v, ok := e101(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -6581,7 +5843,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e106(p)
+			v, ok := e105(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -6616,7 +5878,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			f := p.NewFrame(1)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e110(p)
+			v, ok := e109(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -6653,7 +5915,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			f := p.NewFrame(1)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e112(p)
+			v, ok := e111(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -6690,7 +5952,7 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			f := p.NewFrame(1)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e114(p)
+			v, ok := e113(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -6739,7 +6001,7 @@ func longestPrefixOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e108(p)
+			v, ok := e107(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -6779,7 +6041,7 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	}
 }
 
-func e116(p *rt.TParser, _ int) (any, bool) {
+func e115(p *rt.TParser, _ int) (any, bool) {
 	var x4, x35, size int
 	var x2, x9, x36, x38 rt.Mark
 	var x3 rt.ExpMark
@@ -6791,7 +6053,7 @@ func e116(p *rt.TParser, _ int) (any, bool) {
 	x2 = p.Mark()
 	x3 = p.Isolate(p.Pos)
 	x9 = p.Mark()
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 7)
 		p.SkipUnits(2)
 		goto L12
@@ -6804,7 +6066,7 @@ func e116(p *rt.TParser, _ int) (any, bool) {
 L13:
 	p.Reset(x9)
 L12:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth+1 <= p.MaxDepth {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 8)
 		p.SkipUnits(2)
 		goto L15
@@ -6817,7 +6079,7 @@ L12:
 L16:
 	p.Reset(x9)
 L15:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth+1 <= p.MaxDepth {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 9)
 		p.SkipCalls(9, rules[6], rules[33])
 		goto L18
@@ -6830,7 +6092,7 @@ L15:
 L19:
 	p.Reset(x9)
 L18:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 119 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(119, false)) && p.Depth+1 <= p.MaxDepth {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 119 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(119, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 10)
 		p.SkipUnits(2)
 		goto L21
@@ -6843,7 +6105,7 @@ L18:
 L22:
 	p.Reset(x9)
 L21:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 114 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(114, false)) && p.Depth <= p.MaxDepth {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 114 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(114, false)) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 11)
 		p.SkipUnits(2)
 		goto L24
@@ -6856,7 +6118,7 @@ L21:
 L25:
 	p.Reset(x9)
 L24:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(123, false)) && p.Depth+1 <= p.MaxDepth {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(123, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 5)
 		p.SkipCall(rules[2], 5)
 		goto L27
@@ -6906,7 +6168,7 @@ L6:
 			p.PollUnits()
 		}
 		x36 = p.Mark()
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -6931,7 +6193,7 @@ L6:
 		goto L34
 	}
 	x38 = p.Mark()
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -6949,7 +6211,7 @@ L40:
 	}
 	x41 = p.MakeErrorLogical(x4, x5)
 	p.PushRecovered(x41)
-	v8 = p.NewTError(x2.Pos, p.Pos, x41.Error(), false)
+	v8 = p.NewTError(x2.Pos, p.Pos, x41.Error())
 	goto L7
 L34:
 	p.Reset(x2)
@@ -6966,6 +6228,9 @@ var trules []*rt.TRule
 
 // rule main
 func u0(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[0], 0, i0)
+	}
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i0(p)
@@ -7009,6 +6274,9 @@ fail:
 
 // rule stmts
 func u1(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[1], 0, i1)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7025,37 +6293,64 @@ func u1(p *rt.TParser) (any, bool) {
 }
 
 func i1(p *rt.TParser) (any, bool) {
-	var start, x2, x3, x5, x6 int
-	var v, k1, k7, v10, v11 any
+	var start, x2, x3, x9, x10 int
+	var v, k1, v7, k11, v14, v15 any
 	var c *rt.TActCtx
-	var ok bool
+	var x5, x8, ok bool
+	var x6 *rt.TRunState
 	start = p.Pos
 	p.Enter()
 	x2, x3, _ = p.Pos, len(p.KidStack), 0
+	x5 = p.ResumeOn()
+	if x5 {
+		x6 = p.ResumeStart(1, 0, -1, true, false)
+	}
 	for {
+		if x5 {
+			if !p.ResumeMore(x6) {
+				break
+			}
+			v7, x8 = p.ResumeNext(x6)
+			if x8 {
+				p.PushKid(v7)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5, x6 = p.Pos, len(p.Recovered)
-		k7 = nil
+		x9, x10 = p.Pos, len(p.Recovered)
+		k11 = nil
+		if x5 {
+			p.ResumeBegin(x6)
+		}
 		if _, ok = s31(p); !ok {
-			goto L8
+			goto L12
 		}
-		if v10, ok = u3(p); !ok {
-			goto L8
+		if v14, ok = u3(p); !ok {
+			goto L12
 		}
-		k7 = v10
-		p.PushKid(k7)
-		if p.Pos == x5 {
+		k11 = v14
+		if x5 {
+			p.ResumeEnd(x6, true, k11)
+		}
+		p.PushKid(k11)
+		if p.Pos == x9 {
 			break
 		}
 		continue
-	L8:
-		p.Restore(x5, x6)
+	L12:
+		if x5 {
+			p.ResumeEnd(x6, false, nil)
+		}
+		p.Restore(x9, x10)
 		break
 	}
-	v11 = p.NewNode("list", x2, p.Pos, p.Kids(x3), false)
-	k1 = v11
+	if x5 {
+		p.ResumeFinish(x6)
+	}
+	v15 = p.NewNode("list", x2, p.Pos, p.Kids(x3))
+	k1 = v15
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "stmts"
 	{
@@ -7077,6 +6372,9 @@ func i1(p *rt.TParser) (any, bool) {
 
 // rule block
 func u2(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[2], 0, i2)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7099,7 +6397,7 @@ func i2(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7115,7 +6413,7 @@ func i2(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7147,6 +6445,9 @@ func action3(c *rt.TActCtx) (any, any) {
 
 // rule stmt
 func u3(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[3], 0, i3)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7167,7 +6468,7 @@ func i3(p *rt.TParser) (any, bool) {
 	p.Enter()
 	start := p.Pos
 	_ = start
-	v, ok := e116(p, 0)
+	v, ok := e115(p, 0)
 	p.Depth--
 	p.Frame, p.Cut = prevFrame, prevCut
 	p.DropTrail(trail)
@@ -7183,6 +6484,9 @@ func i3(p *rt.TParser) (any, bool) {
 
 // rule let
 func u4(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[4], 0, i4)
+	}
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i4(p)
@@ -7211,7 +6515,7 @@ func i4(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7227,7 +6531,7 @@ func i4(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7253,6 +6557,9 @@ fail:
 
 // rule assign
 func u5(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[5], 0, i5)
+	}
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i5(p)
@@ -7275,7 +6582,7 @@ func i5(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7287,7 +6594,7 @@ func i5(p *rt.TParser) (any, bool) {
 	x4, x5 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(1)
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7311,7 +6618,7 @@ L6:
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7337,6 +6644,9 @@ fail:
 
 // rule if
 func u6(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[6], 0, i6)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7403,6 +6713,9 @@ fail:
 
 // rule else
 func u7(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[7], 0, i7)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7432,7 +6745,7 @@ func i7(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x3, x4 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth+1 <= p.MaxDepth {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 9)
 		p.SkipCalls(9, rules[6], rules[33])
 		goto L7
@@ -7445,7 +6758,7 @@ func i7(p *rt.TParser) (any, bool) {
 L8:
 	p.Restore(x3, x4)
 L7:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(123, false)) && p.Depth+1 <= p.MaxDepth {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(123, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 5)
 		p.SkipCall(rules[2], 5)
 		goto L10
@@ -7480,6 +6793,9 @@ fail:
 
 // rule while
 func u8(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[8], 0, i8)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7532,6 +6848,9 @@ fail:
 
 // rule return
 func u9(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[9], 0, i9)
+	}
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i9(p)
@@ -7564,7 +6883,7 @@ L7:
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7590,6 +6909,9 @@ fail:
 
 // rule func
 func u10(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[10], 0, i10)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7622,7 +6944,7 @@ func i10(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7645,7 +6967,7 @@ L10:
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7687,6 +7009,9 @@ fail:
 
 // rule params
 func u11(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[11], 0, i11)
+	}
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i11(p)
@@ -7697,52 +7022,79 @@ func u11(p *rt.TParser) (any, bool) {
 }
 
 func i11(p *rt.TParser) (any, bool) {
-	var start, x5, x6, x8, x9 int
-	var v, k1, v3, k4, k10, v13, v14 any
+	var start, x5, x6, x12, x13 int
+	var v, k1, v3, k4, v10, k14, v17, v18 any
 	var c *rt.TActCtx
-	var ok bool
+	var ok, x8, x11 bool
+	var x9 *rt.TRunState
 	start = p.Pos
 	if v3, ok = u17(p); !ok {
 		goto fail
 	}
 	k1 = v3
 	x5, x6, _ = p.Pos, len(p.KidStack), 0
+	x8 = p.ResumeOn()
+	if x8 {
+		x9 = p.ResumeStart(2, 0, -1, true, false)
+	}
 	for {
+		if x8 {
+			if !p.ResumeMore(x9) {
+				break
+			}
+			v10, x11 = p.ResumeNext(x9)
+			if x11 {
+				p.PushKid(v10)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x8, x9 = p.Pos, len(p.Recovered)
-		k10 = nil
-		if _, ok = s31(p); !ok {
-			goto L11
+		x12, x13 = p.Pos, len(p.Recovered)
+		k14 = nil
+		if x8 {
+			p.ResumeBegin(x9)
 		}
-		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
+		if _, ok = s31(p); !ok {
+			goto L15
+		}
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 17)
-			goto L11
+			goto L15
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit20, ",", 17, false); !ok {
-			goto L11
+			goto L15
 		}
 		if _, ok = s31(p); !ok {
-			goto L11
+			goto L15
 		}
-		if v13, ok = u17(p); !ok {
-			goto L11
+		if v17, ok = u17(p); !ok {
+			goto L15
 		}
-		k10 = v13
-		p.PushKid(k10)
-		if p.Pos == x8 {
+		k14 = v17
+		if x8 {
+			p.ResumeEnd(x9, true, k14)
+		}
+		p.PushKid(k14)
+		if p.Pos == x12 {
 			break
 		}
 		continue
-	L11:
-		p.Restore(x8, x9)
+	L15:
+		if x8 {
+			p.ResumeEnd(x9, false, nil)
+		}
+		p.Restore(x12, x13)
 		break
 	}
-	v14 = p.NewNode("list", x5, p.Pos, p.Kids(x6), false)
-	k4 = v14
+	if x8 {
+		p.ResumeFinish(x9)
+	}
+	v18 = p.NewNode("list", x5, p.Pos, p.Kids(x6))
+	k4 = v18
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "params"
 	{
@@ -7773,6 +7125,9 @@ fail:
 
 // rule exprStmt
 func u12(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[12], 0, i12)
+	}
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i12(p)
@@ -7795,7 +7150,7 @@ func i12(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7821,6 +7176,9 @@ fail:
 
 // rule expr
 func u13(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[13], 0, i13)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7875,7 +7233,7 @@ fail:
 	return nil, false
 }
 
-func e117(p *rt.TParser) (any, bool) {
+func e116(p *rt.TParser) (any, bool) {
 	var ok bool
 	if _, ok = s31(p); !ok {
 		goto fail
@@ -7885,7 +7243,7 @@ fail:
 	return nil, false
 }
 
-func e118(p *rt.TParser) (any, bool) {
+func e117(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v1 any
 	if v1, ok = s20(p); !ok {
@@ -7896,7 +7254,7 @@ fail:
 	return nil, false
 }
 
-func e119(p *rt.TParser) (any, bool) {
+func e118(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v1 any
 	if v1, ok = u21(p); !ok {
@@ -7907,7 +7265,7 @@ fail:
 	return nil, false
 }
 
-func e120(p *rt.TParser) (any, bool) {
+func e119(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v1 any
 	if v1, ok = s23(p); !ok {
@@ -7918,7 +7276,7 @@ fail:
 	return nil, false
 }
 
-func e121(p *rt.TParser) (any, bool) {
+func e120(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v1 any
 	if v1, ok = u16(p); !ok {
@@ -7929,10 +7287,10 @@ fail:
 	return nil, false
 }
 
-func e122(p *rt.TParser) (any, bool) {
+func e121(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v2 any
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7948,7 +7306,7 @@ func e122(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7962,11 +7320,11 @@ fail:
 	return nil, false
 }
 
-func e123(p *rt.TParser) (any, bool) {
+func e122(p *rt.TParser) (any, bool) {
 	var ok bool
 	var x2 rt.Mark
 	var v3, v6 any
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -7989,7 +7347,7 @@ L5:
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -8003,7 +7361,7 @@ fail:
 	return nil, false
 }
 
-func e124(p *rt.TParser) (any, bool) {
+func e123(p *rt.TParser) (any, bool) {
 	var x1, x3, x8 int
 	var x2 []any
 	var ok bool
@@ -8011,7 +7369,7 @@ func e124(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -8020,7 +7378,7 @@ func e124(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit83, "?", 35, false); !ok {
 		goto fail
 	}
-	v4 = p.NewMatch(x3, p.Pos, "?", false)
+	v4 = p.NewMatch(x3, p.Pos, "?", true)
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(trules[14], 0); !ok {
 		goto fail
@@ -8032,7 +7390,7 @@ func e124(p *rt.TParser) (any, bool) {
 	}
 	x2 = append(x2, v7)
 	x8 = p.Pos
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 58 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 58) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -8041,17 +7399,17 @@ func e124(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit84, ":", 36, false); !ok {
 		goto fail
 	}
-	v9 = p.NewMatch(x8, p.Pos, ":", false)
+	v9 = p.NewMatch(x8, p.Pos, ":", true)
 	x2 = append(x2, v9)
-	v10 = p.NewNode("tuple", x1, p.Pos, x2, false)
+	v10 = p.NewNode("tuple", x1, p.Pos, x2)
 	return v10, true
 fail:
 	return nil, false
 }
 
-func e125(p *rt.TParser) (any, bool) {
+func e124(p *rt.TParser) (any, bool) {
 	var ok bool
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "||" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "||") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -8065,15 +7423,15 @@ fail:
 	return nil, false
 }
 
-func e126(p *rt.TParser) (any, bool) {
+func e125(p *rt.TParser) (any, bool) {
 	var ok bool
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&&" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&&") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 38)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit91, "&&", 38, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit90, "&&", 38, false); !ok {
 		goto fail
 	}
 	return nil, true
@@ -8081,106 +7439,106 @@ fail:
 	return nil, false
 }
 
-func e127(p *rt.TParser) (any, bool) {
+func e126(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 61 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(61, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 61 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(61, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 39)
 		goto L3
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "==" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "==") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 39)
 		goto L4
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit93, "==", 39, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit92, "==", 39, false); !ok {
 		goto L4
 	}
 	goto L2
 L4:
 	p.Reset(x1)
 L3:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 40)
 		goto L5
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "!=" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "!=") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 40)
 		goto L6
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit94, "!=", 40, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit93, "!=", 40, false); !ok {
 		goto L6
 	}
 	goto L2
 L6:
 	p.Reset(x1)
 L5:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 41)
 		goto L7
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<=" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<=") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 41)
 		goto L8
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit95, "<=", 41, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit94, "<=", 41, false); !ok {
 		goto L8
 	}
 	goto L2
 L8:
 	p.Reset(x1)
 L7:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 42)
 		goto L9
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == ">=" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == ">=") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 42)
 		goto L10
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit96, ">=", 42, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit95, ">=", 42, false); !ok {
 		goto L10
 	}
 	goto L2
 L10:
 	p.Reset(x1)
 L9:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 43)
 		goto L11
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 43)
 		goto L12
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit97, "<", 43, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit96, "<", 43, false); !ok {
 		goto L12
 	}
 	goto L2
 L12:
 	p.Reset(x1)
 L11:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 44)
 		goto L13
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 44)
 		goto L14
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit98, ">", 44, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit97, ">", 44, false); !ok {
 		goto L14
 	}
 	goto L2
@@ -8194,38 +7552,38 @@ fail:
 	return nil, false
 }
 
-func e128(p *rt.TParser) (any, bool) {
+func e127(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 43 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(43, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 43 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(43, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 45)
 		goto L3
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 43 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 43) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 45)
 		goto L4
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit100, "+", 45, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit99, "+", 45, false); !ok {
 		goto L4
 	}
 	goto L2
 L4:
 	p.Reset(x1)
 L3:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
 		goto L5
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 46)
 		goto L6
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit101, "-", 46, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit100, "-", 46, false); !ok {
 		goto L6
 	}
 	goto L2
@@ -8239,55 +7597,55 @@ fail:
 	return nil, false
 }
 
-func e129(p *rt.TParser) (any, bool) {
+func e128(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(42, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(42, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 47)
 		goto L3
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 42 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 42) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 47)
 		goto L4
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit103, "*", 47, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit102, "*", 47, false); !ok {
 		goto L4
 	}
 	goto L2
 L4:
 	p.Reset(x1)
 L3:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 48)
 		goto L5
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 47 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 47) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 48)
 		goto L6
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit104, "/", 48, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit103, "/", 48, false); !ok {
 		goto L6
 	}
 	goto L2
 L6:
 	p.Reset(x1)
 L5:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 37 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(37, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 37 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(37, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 49)
 		goto L7
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 49)
 		goto L8
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit105, "%", 49, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit104, "%", 49, false); !ok {
 		goto L8
 	}
 	goto L2
@@ -8301,38 +7659,38 @@ fail:
 	return nil, false
 }
 
-func e130(p *rt.TParser) (any, bool) {
+func e129(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
 		goto L3
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 46)
 		goto L4
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit101, "-", 46, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit100, "-", 46, false); !ok {
 		goto L4
 	}
 	goto L2
 L4:
 	p.Reset(x1)
 L3:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 50)
 		goto L5
 	}
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 33 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 33) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 50)
 		goto L6
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit107, "!", 50, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit106, "!", 50, false); !ok {
 		goto L6
 	}
 	goto L2
@@ -8346,7 +7704,7 @@ fail:
 	return nil, false
 }
 
-func e131(p *rt.TParser) (any, bool) {
+func e130(p *rt.TParser) (any, bool) {
 	var x1, x3, x12 int
 	var x2 []any
 	var ok bool
@@ -8355,7 +7713,7 @@ func e131(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -8364,7 +7722,7 @@ func e131(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "(", 15, false); !ok {
 		goto fail
 	}
-	v4 = p.NewMatch(x3, p.Pos, "(", false)
+	v4 = p.NewMatch(x3, p.Pos, "(", true)
 	x2 = append(x2, v4)
 	x6 = p.Mark()
 	if v10, ok = u15(p); !ok {
@@ -8383,7 +7741,7 @@ L9:
 	}
 	x2 = append(x2, v11)
 	x12 = p.Pos
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -8392,15 +7750,15 @@ L9:
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit17, ")", 16, false); !ok {
 		goto fail
 	}
-	v13 = p.NewMatch(x12, p.Pos, ")", false)
+	v13 = p.NewMatch(x12, p.Pos, ")", true)
 	x2 = append(x2, v13)
-	v14 = p.NewNode("tuple", x1, p.Pos, x2, false)
+	v14 = p.NewNode("tuple", x1, p.Pos, x2)
 	return v14, true
 fail:
 	return nil, false
 }
 
-func e132(p *rt.TParser) (any, bool) {
+func e131(p *rt.TParser) (any, bool) {
 	var x1, x3, x8 int
 	var x2 []any
 	var ok bool
@@ -8408,7 +7766,7 @@ func e132(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -8417,7 +7775,7 @@ func e132(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit79, "[", 33, false); !ok {
 		goto fail
 	}
-	v4 = p.NewMatch(x3, p.Pos, "[", false)
+	v4 = p.NewMatch(x3, p.Pos, "[", true)
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(trules[14], 0); !ok {
 		goto fail
@@ -8429,7 +7787,7 @@ func e132(p *rt.TParser) (any, bool) {
 	}
 	x2 = append(x2, v7)
 	x8 = p.Pos
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -8438,15 +7796,15 @@ func e132(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit80, "]", 34, false); !ok {
 		goto fail
 	}
-	v9 = p.NewMatch(x8, p.Pos, "]", false)
+	v9 = p.NewMatch(x8, p.Pos, "]", true)
 	x2 = append(x2, v9)
-	v10 = p.NewNode("tuple", x1, p.Pos, x2, false)
+	v10 = p.NewNode("tuple", x1, p.Pos, x2)
 	return v10, true
 fail:
 	return nil, false
 }
 
-func e133(p *rt.TParser) (any, bool) {
+func e132(p *rt.TParser) (any, bool) {
 	var x1, x3 int
 	var x2 []any
 	var ok bool
@@ -8454,7 +7812,7 @@ func e133(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(3)[:0]
 	x3 = p.Pos
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -8463,7 +7821,7 @@ func e133(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit28, ".", 26, false); !ok {
 		goto fail
 	}
-	v4 = p.NewMatch(x3, p.Pos, ".", false)
+	v4 = p.NewMatch(x3, p.Pos, ".", true)
 	x2 = append(x2, v4)
 	if v5, ok = s30(p); !ok {
 		goto fail
@@ -8474,7 +7832,7 @@ func e133(p *rt.TParser) (any, bool) {
 	}
 	p.SetCapture(0, v7)
 	x2 = append(x2, v7)
-	v8 = p.NewNode("tuple", x1, p.Pos, x2, false)
+	v8 = p.NewNode("tuple", x1, p.Pos, x2)
 	return v8, true
 fail:
 	return nil, false
@@ -8561,11 +7919,11 @@ func operatorsExprTypedOfTyped14(p *rt.TParser, r *rt.TRule, min int) (any, bool
 		if op.Assoc == "right" {
 			rmin--
 		}
+		p.AfterEmpty = p.Pos == start
 		if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
-		p.AfterEmpty = p.Pos == start
 		saved := p.TCarry
 		rhs, rok := operatorsLevelTypedOfTyped14(p, r, rmin)
 		if !rok {
@@ -8631,7 +7989,7 @@ func operatorsNudTypedOfTyped14(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		f := p.NewFrame(0)
 		p.Frame = f
 		p.Cut = false
-		v, ok := e118(p)
+		v, ok := e117(p)
 		cut := p.Cut
 		p.Frame = prevFrame
 		p.Cut = prevCut
@@ -8654,7 +8012,7 @@ func operatorsNudTypedOfTyped14(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		f := p.NewFrame(0)
 		p.Frame = f
 		p.Cut = false
-		v, ok := e119(p)
+		v, ok := e118(p)
 		cut := p.Cut
 		p.Frame = prevFrame
 		p.Cut = prevCut
@@ -8677,7 +8035,7 @@ func operatorsNudTypedOfTyped14(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		f := p.NewFrame(0)
 		p.Frame = f
 		p.Cut = false
-		v, ok := e120(p)
+		v, ok := e119(p)
 		cut := p.Cut
 		p.Frame = prevFrame
 		p.Cut = prevCut
@@ -8700,7 +8058,7 @@ func operatorsNudTypedOfTyped14(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		f := p.NewFrame(0)
 		p.Frame = f
 		p.Cut = false
-		v, ok := e121(p)
+		v, ok := e120(p)
 		cut := p.Cut
 		p.Frame = prevFrame
 		p.Cut = prevCut
@@ -8723,7 +8081,7 @@ func operatorsNudTypedOfTyped14(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		f := p.NewFrame(1)
 		p.Frame = f
 		p.Cut = false
-		v, ok := e122(p)
+		v, ok := e121(p)
 		cut := p.Cut
 		p.Frame = prevFrame
 		p.Cut = prevCut
@@ -8746,7 +8104,7 @@ func operatorsNudTypedOfTyped14(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		f := p.NewFrame(1)
 		p.Frame = f
 		p.Cut = false
-		v, ok := e123(p)
+		v, ok := e122(p)
 		cut := p.Cut
 		p.Frame = prevFrame
 		p.Cut = prevCut
@@ -8781,7 +8139,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(1)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e124(p)
+			v, ok := e123(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -8818,7 +8176,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e125(p)
+			v, ok := e124(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -8853,7 +8211,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e126(p)
+			v, ok := e125(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -8888,7 +8246,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e127(p)
+			v, ok := e126(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -8923,7 +8281,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e128(p)
+			v, ok := e127(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -8958,7 +8316,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e129(p)
+			v, ok := e128(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -8993,7 +8351,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(1)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e131(p)
+			v, ok := e130(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -9030,7 +8388,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(1)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e132(p)
+			v, ok := e131(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -9067,7 +8425,7 @@ func longestLedOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt {
 			f := p.NewFrame(1)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e133(p)
+			v, ok := e132(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -9116,7 +8474,7 @@ func longestPrefixOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt
 			f := p.NewFrame(0)
 			p.Frame = f
 			p.Cut = false
-			v, ok := e130(p)
+			v, ok := e129(p)
 			cut := p.Cut
 			p.Frame = prevFrame
 			p.Cut = prevCut
@@ -9147,7 +8505,7 @@ func longestPrefixOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt
 func skipTriviaOfTyped14(p *rt.TParser, r *rt.TRule) {
 	m := p.Mark()
 	p.Silent = p.Silent + 1
-	_, ok := e117(p)
+	_, ok := e116(p)
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)
@@ -9158,6 +8516,9 @@ func skipTriviaOfTyped14(p *rt.TParser, r *rt.TRule) {
 
 // rule args
 func u15(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[15], 0, i15)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -9174,10 +8535,11 @@ func u15(p *rt.TParser) (any, bool) {
 }
 
 func i15(p *rt.TParser) (any, bool) {
-	var start, x5, x6, x8, x9 int
-	var v, k1, v3, k4, k10, v13, v14 any
+	var start, x5, x6, x12, x13 int
+	var v, k1, v3, k4, v10, k14, v17, v18 any
 	var c *rt.TActCtx
-	var ok bool
+	var ok, x8, x11 bool
+	var x9 *rt.TRunState
 	start = p.Pos
 	p.Enter()
 	if v3, ok = u13(p); !ok {
@@ -9185,39 +8547,65 @@ func i15(p *rt.TParser) (any, bool) {
 	}
 	k1 = v3
 	x5, x6, _ = p.Pos, len(p.KidStack), 0
+	x8 = p.ResumeOn()
+	if x8 {
+		x9 = p.ResumeStart(3, 0, -1, true, false)
+	}
 	for {
+		if x8 {
+			if !p.ResumeMore(x9) {
+				break
+			}
+			v10, x11 = p.ResumeNext(x9)
+			if x11 {
+				p.PushKid(v10)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x8, x9 = p.Pos, len(p.Recovered)
-		k10 = nil
-		if _, ok = s31(p); !ok {
-			goto L11
+		x12, x13 = p.Pos, len(p.Recovered)
+		k14 = nil
+		if x8 {
+			p.ResumeBegin(x9)
 		}
-		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
+		if _, ok = s31(p); !ok {
+			goto L15
+		}
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 17)
-			goto L11
+			goto L15
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit20, ",", 17, false); !ok {
-			goto L11
+			goto L15
 		}
-		if v13, ok = u13(p); !ok {
-			goto L11
+		if v17, ok = u13(p); !ok {
+			goto L15
 		}
-		k10 = v13
-		p.PushKid(k10)
-		if p.Pos == x8 {
+		k14 = v17
+		if x8 {
+			p.ResumeEnd(x9, true, k14)
+		}
+		p.PushKid(k14)
+		if p.Pos == x12 {
 			break
 		}
 		continue
-	L11:
-		p.Restore(x8, x9)
+	L15:
+		if x8 {
+			p.ResumeEnd(x9, false, nil)
+		}
+		p.Restore(x12, x13)
 		break
 	}
-	v14 = p.NewNode("list", x5, p.Pos, p.Kids(x6), false)
-	k4 = v14
+	if x8 {
+		p.ResumeFinish(x9)
+	}
+	v18 = p.NewNode("list", x5, p.Pos, p.Kids(x6))
+	k4 = v18
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "args"
 	{
@@ -9250,6 +8638,9 @@ fail:
 
 // rule ident
 func u16(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[16], 0, inv16)
+	}
 	p.Units++
 	if !p.FirstCall(rules[16]) {
 		return p.CallMemo(trules[16], inv16)
@@ -9258,10 +8649,11 @@ func u16(p *rt.TParser) (any, bool) {
 }
 
 func inv16(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2, x3, size, x6, x8, x9 int
-	var v, v11, bv any
-	var ok, x5 bool
+	var start, rec, x1, x2, x3, size, x8, x12, x13 int
+	var v, v15, bv any
+	var ok, x5, x7, x11 bool
 	var ch rune
+	var x6 *rt.TRunState
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
 	x2, x3 = p.Pos, len(p.Recovered)
@@ -9278,7 +8670,7 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.Peek()
@@ -9289,13 +8681,26 @@ L4:
 	}
 	p.Pos += size
 	p.Units += uint64(1 + (size-1)&p.WideMask)
-	x6 = p.Pos
-	x5 = p.RunHot(2)
+	x5 = p.ResumeOn()
 	if x5 {
+		x6 = p.ResumeStart(4, 0, -1, true, false)
+	}
+	x8 = p.Pos
+	x7 = !x5 && p.RunHot(2)
+	if x7 {
 		p.RunBegin(2, false, false)
 	}
 	for {
 		if x5 {
+			if !p.ResumeMore(x6) {
+				break
+			}
+			_, x11 = p.ResumeNext(x6)
+			if x11 {
+				continue
+			}
+		}
+		if x7 {
 			if p.SkipHit() {
 				break
 			}
@@ -9304,28 +8709,40 @@ L4:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x8, x9 = p.Pos, len(p.Recovered)
-		if _, ok = s39(p); !ok {
-			goto L10
+		x12, x13 = p.Pos, len(p.Recovered)
+		if x5 {
+			p.ResumeBegin(x6)
 		}
-		if p.Pos == x8 {
+		if _, ok = s39(p); !ok {
+			goto L14
+		}
+		if x5 {
+			p.ResumeEnd(x6, true, nil)
+		}
+		if p.Pos == x12 {
 			break
 		}
 		continue
-	L10:
-		p.Restore(x8, x9)
+	L14:
+		if x5 {
+			p.ResumeEnd(x6, false, nil)
+		}
+		p.Restore(x12, x13)
 		break
 	}
 	if x5 {
+		p.ResumeFinish(x6)
+	}
+	if x7 {
 		p.SkipEnd()
-	} else {
-		if p.Pos-x6 >= rt.RunHotSpan {
-			p.RunWalked(2, x6)
+	} else if !x5 {
+		if p.Pos-x8 >= rt.RunHotSpan {
+			p.RunWalked(2, x8)
 		}
 	}
-	v11 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v11)
-	v = v11
+	v15 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v15)
+	v = p.ScopeValue(sh38, v15, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -9338,6 +8755,9 @@ fail:
 
 // rule name
 func u17(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[17], 0, i17)
+	}
 	p.Units++
 	if !p.FirstCall(rules[17]) {
 		return p.CallMemo(trules[17], i17)
@@ -9388,7 +8808,14 @@ fail:
 }
 
 func s20(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[20], 0, ds20)
+	}
 	p.Units++
+	return ds20(p)
+}
+
+func ds20(p *rt.TParser) (any, bool) {
 	var start, rec, x1, size, x2, x3, x4, x5, x8, x9 int
 	var v, v10, bv any
 	var ch rune
@@ -9401,7 +8828,7 @@ func s20(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -9424,7 +8851,7 @@ func s20(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x4, x5 = p.Pos, len(p.Recovered)
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -9439,7 +8866,7 @@ func s20(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -9467,7 +8894,7 @@ L6:
 L7:
 	v10 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v10)
-	v = v10
+	v = p.ScopeValue(sh38, v10, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -9480,6 +8907,9 @@ fail:
 
 // rule string
 func u21(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[21], 0, i21)
+	}
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i21(p)
@@ -9495,7 +8925,7 @@ func i21(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -9508,7 +8938,7 @@ func i21(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	k1 = v3
-	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
@@ -9533,19 +8963,41 @@ fail:
 }
 
 func s22(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[22], 0, ds22)
+	}
 	p.Units++
-	var v, v17, bv any
-	var x1, x3, x5, x6, x8, x9, x18, size int
-	var x2, x12, ok bool
-	var x11 rune
+	return ds22(p)
+}
+
+func ds22(p *rt.TParser) (any, bool) {
+	var start, x1, x5, x9, x10, x12, x13, size int
+	var v, v21, bv any
+	var x2, x4, x8, x16, ok bool
+	var x3 *rt.TRunState
+	var x15, ch rune
+	start = p.Pos
 	x1 = p.Pos
-	x3 = p.Pos
-	x2 = p.RunHot(3)
+	x2 = p.ResumeOn()
 	if x2 {
+		x3 = p.ResumeStart(5, 0, -1, true, false)
+	}
+	x5 = p.Pos
+	x4 = !x2 && p.RunHot(3)
+	if x4 {
 		p.RunBegin(3, false, false)
 	}
 	for {
 		if x2 {
+			if !p.ResumeMore(x3) {
+				break
+			}
+			_, x8 = p.ResumeNext(x3)
+			if x8 {
+				continue
+			}
+		}
+		if x4 {
 			if p.SkipHit() {
 				break
 			}
@@ -9554,69 +9006,92 @@ func s22(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5, x6 = p.Pos, len(p.Recovered)
-		x8, x9 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			x11, x18, x12 = rune(p.Src[p.Pos]), 1, true
+		x9, x10 = p.Pos, len(p.Recovered)
+		if x2 {
+			p.ResumeBegin(x3)
+		}
+		x12, x13 = p.Pos, len(p.Recovered)
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x15, _, x16 = rune(p.Src[p.Pos]), 1, true
 		} else {
-			x11, x18, x12 = p.Peek()
+			x15, _, x16 = p.Peek()
 		}
-		if !(x12 && (!(x11 == 34 || x11 == 92 || x11 == 10))) && p.Depth <= p.MaxDepth {
+		if !(x16 && (!(x15 == 34 || x15 == 92 || x15 == 10))) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 28)
-			goto L13
+			goto L17
 		}
-		p.Pos += x18
-		p.Units += uint64(1 + (x18-1)&p.WideMask)
-		goto L10
-	L13:
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 92 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(92, false)) && p.Depth <= p.MaxDepth {
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.Peek()
+		}
+		if !ok || (ch == 34 || ch == 92 || ch == 10) {
+			p.Expect(p.Pos, 28)
+			goto L18
+		}
+		p.Pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		goto L14
+	L18:
+		p.Restore(x12, x13)
+	L17:
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 92 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(92, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 29)
-			goto L15
+			goto L19
 		}
-		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 92 {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 92) {
 			p.Pos++
 			p.Units += 1
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 29)
-			goto L16
+			goto L20
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
-			goto L16
+			goto L20
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			_, size, ok = p.Peek()
 		}
 		if !ok {
 			p.Expect(p.Pos, rt.IdAny)
-			goto L16
+			goto L20
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		goto L10
-	L16:
-		p.Restore(x8, x9)
-	L15:
-		goto L7
-	L10:
-		if p.Pos == x5 {
+		goto L14
+	L20:
+		p.Restore(x12, x13)
+	L19:
+		goto L11
+	L14:
+		if x2 {
+			p.ResumeEnd(x3, true, nil)
+		}
+		if p.Pos == x9 {
 			break
 		}
 		continue
-	L7:
-		p.Restore(x5, x6)
+	L11:
+		if x2 {
+			p.ResumeEnd(x3, false, nil)
+		}
+		p.Restore(x9, x10)
 		break
 	}
 	if x2 {
+		p.ResumeFinish(x3)
+	}
+	if x4 {
 		p.SkipEnd()
-	} else {
-		if p.Pos-x3 >= rt.RunHotSpan {
-			p.RunWalked(3, x3)
+	} else if !x2 {
+		if p.Pos-x5 >= rt.RunHotSpan {
+			p.RunWalked(3, x5)
 		}
 	}
-	v17 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v17)
-	v = v17
+	v21 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v21)
+	v = p.ScopeValue(sh38, v21, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -9625,18 +9100,25 @@ func s22(p *rt.TParser) (any, bool) {
 }
 
 func s23(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[23], 0, ds23)
+	}
 	p.Units++
+	return ds23(p)
+}
+
+func ds23(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2, x3, x9, x10 int
 	var v, v12, bv any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
 	x2, x3 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 22)
 		goto L5
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true" {
+	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true") {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -9649,7 +9131,7 @@ func s23(p *rt.TParser) (any, bool) {
 L6:
 	p.Restore(x2, x3)
 L5:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 23)
 		goto L7
 	}
@@ -9678,7 +9160,7 @@ L11:
 	p.Restore(x9, x10)
 	v12 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v12)
-	v = v12
+	v = p.ScopeValue(sh38, v12, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -9690,19 +9172,42 @@ fail:
 }
 
 func s30(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[30], 0, ds30)
+	}
 	p.Units++
-	var v, v10, v17, v23, v31, v32, v33, v34, v35, v36, v37 any
-	var x1, x2, x5, x6, x8, x9, x38, x16, x20, x22, x24, x25, x26, x27, x28, size, x30 int
-	var x3, x13, ok bool
-	var x12, ch rune
-	var x21 []any
+	return ds30(p)
+}
+
+func ds30(p *rt.TParser) (any, bool) {
+	var start, x1, x2, x9, x10, x12, x13, size, x20, x24, x26, x28, x29, x30, x35, x36, x38 int
+	var v, v7, v14, v21, v27, v33, v39, v40, v41, v42, v43, v44, v45 any
+	var x3, x5, x8, x17, ok, x31, x34 bool
+	var x4, x32 *rt.TRunState
+	var x16, ch rune
+	var x25 []any
+	start = p.Pos
 	x1, x2 = p.Pos, len(p.KidStack)
-	x3 = p.RunHot(4)
+	x3 = p.ResumeOn()
 	if x3 {
+		x4 = p.ResumeStart(6, 0, -1, true, false)
+	}
+	x5 = !x3 && p.RunHot(4)
+	if x5 {
 		p.RunBegin(4, true, false)
 	}
 	for {
 		if x3 {
+			if !p.ResumeMore(x4) {
+				break
+			}
+			v7, x8 = p.ResumeNext(x4)
+			if x8 {
+				p.PushKid(v7)
+				continue
+			}
+		}
+		if x5 {
 			if p.SkipHit() {
 				break
 			}
@@ -9711,106 +9216,162 @@ func s30(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5, x6 = p.Pos, len(p.Recovered)
-		x8, x9 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			x12, x38, x13 = rune(p.Src[p.Pos]), 1, true
+		x9, x10 = p.Pos, len(p.Recovered)
+		if x3 {
+			p.ResumeBegin(x4)
+		}
+		x12, x13 = p.Pos, len(p.Recovered)
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x16, _, x17 = rune(p.Src[p.Pos]), 1, true
 		} else {
-			x12, x38, x13 = p.Peek()
+			x16, _, x17 = p.Peek()
 		}
-		if !(x13 && (x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10)) && p.Depth <= p.MaxDepth {
+		if !(x17 && (x16 == 32 || x16 == 9 || x16 == 13 || x16 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
-			goto L14
-		}
-		x16 = p.Pos
-		p.Pos += x38
-		p.Units += uint64(1 + (x38-1)&p.WideMask)
-		v17 = p.NewMatch(x16, p.Pos, p.Text(x16, p.Pos), false)
-		v10 = v17
-		goto L11
-	L14:
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
-			p.Expect(p.Pos, 31)
 			goto L18
 		}
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.Peek()
+		}
+		if !ok || !(ch == 32 || ch == 9 || ch == 13 || ch == 10) {
+			p.Expect(p.Pos, 30)
+			goto L19
+		}
 		x20 = p.Pos
-		x21 = p.NewVals(2)[:0]
-		x22 = p.Pos
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
+		p.Pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		v21 = p.NewMatch(x20, p.Pos, p.Text(x20, p.Pos), true)
+		v14 = v21
+		goto L15
+	L19:
+		p.Restore(x12, x13)
+	L18:
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 31)
+			goto L22
+		}
+		x24 = p.Pos
+		x25 = p.NewVals(2)[:0]
+		x26 = p.Pos
+		if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//") {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 31)
-			goto L19
+			goto L23
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit37, "//", 31, false); !ok {
-			goto L19
+			goto L23
 		}
-		v23 = p.NewMatch(x22, p.Pos, "//", false)
-		x21 = append(x21, v23)
-		x24, x26, x25 = p.Pos, len(p.KidStack), 0
+		v27 = p.NewMatch(x26, p.Pos, "//", true)
+		x25 = append(x25, v27)
+		x28, x30, x29 = p.Pos, len(p.KidStack), 0
+		x31 = p.ResumeOn()
+		if x31 {
+			x32 = p.ResumeStart(7, 0, -1, true, false)
+		}
 		for {
+			if x31 {
+				if !p.ResumeMore(x32) {
+					break
+				}
+				v33, x34 = p.ResumeNext(x32)
+				if x34 {
+					x29++
+					p.PushKid(v33)
+					continue
+				}
+			}
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			x27, x28 = p.Pos, len(p.Recovered)
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x35, x36 = p.Pos, len(p.Recovered)
+			if x31 {
+				p.ResumeBegin(x32)
+			}
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.Peek()
 			}
 			if !ok || (ch == 10) {
 				p.Expect(p.Pos, 32)
-				goto L29
+				goto L37
 			}
-			x30 = p.Pos
+			x38 = p.Pos
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			v31 = p.NewMatch(x30, p.Pos, p.Text(x30, p.Pos), false)
-			v32 = v31
-			p.PushKid(v32)
-			x25++
-			if x25 == 16 {
-				x25 = p.ScanReach(10, x24, x25)
+			v39 = p.NewMatch(x38, p.Pos, p.Text(x38, p.Pos), true)
+			v40 = p.ScopeValue(sh38, v39, x35)
+			if x31 {
+				p.ResumeEnd(x32, true, v40)
+			}
+			p.PushKid(v40)
+			x29++
+			if !x31 && x29 == 16 {
+				x29 = p.ScanReach(10, x28, x29)
 			}
 			continue
-		L29:
-			p.Restore(x27, x28)
+		L37:
+			if x31 {
+				p.ResumeEnd(x32, false, nil)
+			}
+			p.Restore(x35, x36)
 			break
 		}
-		v33 = p.NewNode("list", x24, p.Pos, p.ScanKids(10, x24, x26, x25), false)
-		x21 = append(x21, v33)
-		v34 = p.NewNode("tuple", x20, p.Pos, x21, false)
-		v35, _ = p.ShapeSingle(sh38, v34, x8)
-		v10 = v35
-		goto L11
-	L19:
-		p.Restore(x8, x9)
-	L18:
-		goto L7
-	L11:
-		v36 = v10
-		if x3 {
-			p.SkipValue(v36)
-		} else {
-			p.PushKid(v36)
+		if x31 {
+			p.ResumeFinish(x32)
 		}
-		if p.Pos == x5 {
+		if x31 {
+			v41 = p.NewNode("list", x28, p.Pos, p.Kids(x30))
+		} else {
+			v41 = p.NewNode("list", x28, p.Pos, p.ScanKids(10, x28, x30, x29))
+		}
+		x25 = append(x25, v41)
+		v42 = p.NewNode("tuple", x24, p.Pos, x25)
+		v43, _ = p.ShapeSingle(sh39, v42, x12)
+		v14 = v43
+		goto L15
+	L23:
+		p.Restore(x12, x13)
+	L22:
+		goto L11
+	L15:
+		v44 = p.ScopeValue(sh38, v14, x9)
+		if x3 {
+			p.ResumeEnd(x4, true, v44)
+		}
+		if x5 {
+			p.SkipValue(v44)
+		} else {
+			p.PushKid(v44)
+		}
+		if p.Pos == x9 {
 			break
 		}
 		continue
-	L7:
-		p.Restore(x5, x6)
+	L11:
+		if x3 {
+			p.ResumeEnd(x4, false, nil)
+		}
+		p.Restore(x9, x10)
 		break
 	}
 	if x3 {
-		v37 = p.NewNode("list", x1, p.Pos, p.SkipKids(), true)
-	} else {
-		if p.Pos-x1 >= rt.RunHotSpan {
-			p.RunWalked(4, x1)
-		}
-		v37 = p.NewNode("list", x1, p.Pos, p.Kids(x2), true)
+		p.ResumeFinish(x4)
 	}
-	v = v37
+	if x5 {
+		v45 = p.NewNode("list", x1, p.Pos, p.SkipKids())
+	} else {
+		if !x3 {
+			if p.Pos-x1 >= rt.RunHotSpan {
+				p.RunWalked(4, x1)
+			}
+		}
+		v45 = p.NewNode("list", x1, p.Pos, p.Kids(x2))
+	}
+	v = p.ScopeValue(sh38, v45, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -9818,18 +9379,39 @@ func s30(p *rt.TParser) (any, bool) {
 }
 
 func s31(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[31], 0, ds31)
+	}
 	p.Units++
+	return ds31(p)
+}
+
+func ds31(p *rt.TParser) (any, bool) {
 	var v any
-	var x1, x11, ok bool
-	var x2, x4, x5, x7, x8, x18, size, x16, x17 int
-	var x10, ch rune
-	x2 = p.Pos
-	x1 = p.RunHot(4)
+	var x1, x3, x7, x15, ok bool
+	var x2 *rt.TRunState
+	var x4, x8, x9, x11, x12, size, x20, x21 int
+	var x14, ch rune
+	x1 = p.ResumeOn()
 	if x1 {
+		x2 = p.ResumeStart(8, 0, -1, true, false)
+	}
+	x4 = p.Pos
+	x3 = !x1 && p.RunHot(4)
+	if x3 {
 		p.RunBegin(4, false, false)
 	}
 	for {
 		if x1 {
+			if !p.ResumeMore(x2) {
+				break
+			}
+			_, x7 = p.ResumeNext(x2)
+			if x7 {
+				continue
+			}
+		}
+		if x3 {
 			if p.SkipHit() {
 				break
 			}
@@ -9838,41 +9420,55 @@ func s31(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x4, x5 = p.Pos, len(p.Recovered)
-		x7, x8 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			x10, x18, x11 = rune(p.Src[p.Pos]), 1, true
+		x8, x9 = p.Pos, len(p.Recovered)
+		if x1 {
+			p.ResumeBegin(x2)
+		}
+		x11, x12 = p.Pos, len(p.Recovered)
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x14, _, x15 = rune(p.Src[p.Pos]), 1, true
 		} else {
-			x10, x18, x11 = p.Peek()
+			x14, _, x15 = p.Peek()
 		}
-		if !(x11 && (x10 == 32 || x10 == 9 || x10 == 13 || x10 == 10)) && p.Depth <= p.MaxDepth {
+		if !(x15 && (x14 == 32 || x14 == 9 || x14 == 13 || x14 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
-			goto L12
+			goto L16
 		}
-		p.Pos += x18
-		p.Units += uint64(1 + (x18-1)&p.WideMask)
-		goto L9
-	L12:
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.Peek()
+		}
+		if !ok || !(ch == 32 || ch == 9 || ch == 13 || ch == 10) {
+			p.Expect(p.Pos, 30)
+			goto L17
+		}
+		p.Pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		goto L13
+	L17:
+		p.Restore(x11, x12)
+	L16:
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 31)
-			goto L14
+			goto L18
 		}
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
+		if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//") {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 31)
-			goto L15
+			goto L19
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit37, "//", 31, false); !ok {
-			goto L15
+			goto L19
 		}
-		x16 = p.Pos
-		x17 = 0
+		x20 = p.Pos
+		x21 = 0
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.Peek()
@@ -9883,33 +9479,42 @@ func s31(p *rt.TParser) (any, bool) {
 			}
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x17++
-			if x17 == 16 {
-				x17 = p.ScanReach(9, x16, x17)
+			x21++
+			if x21 == 16 {
+				x21 = p.ScanReach(9, x20, x21)
 			}
 		}
-		if 15 < x17 {
-			p.ScanEnd(9, x16, x17)
+		if 15 < x21 {
+			p.ScanEnd(9, x20, x21)
 		}
-		goto L9
-	L15:
-		p.Restore(x7, x8)
-	L14:
-		goto L6
-	L9:
-		if p.Pos == x4 {
+		goto L13
+	L19:
+		p.Restore(x11, x12)
+	L18:
+		goto L10
+	L13:
+		if x1 {
+			p.ResumeEnd(x2, true, nil)
+		}
+		if p.Pos == x8 {
 			break
 		}
 		continue
-	L6:
-		p.Restore(x4, x5)
+	L10:
+		if x1 {
+			p.ResumeEnd(x2, false, nil)
+		}
+		p.Restore(x8, x9)
 		break
 	}
 	if x1 {
+		p.ResumeFinish(x2)
+	}
+	if x3 {
 		p.SkipEnd()
-	} else {
-		if p.Pos-x2 >= rt.RunHotSpan {
-			p.RunWalked(4, x2)
+	} else if !x1 {
+		if p.Pos-x4 >= rt.RunHotSpan {
+			p.RunWalked(4, x4)
 		}
 	}
 	v = nil
@@ -9917,18 +9522,25 @@ func s31(p *rt.TParser) (any, bool) {
 }
 
 func s32(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[32], 0, ds32)
+	}
 	p.Units++
+	return ds32(p)
+}
+
+func ds32(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let" {
+	if p.Document == nil && (p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let") {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, "let", 7, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit42, "let", 7, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -9953,18 +9565,25 @@ fail:
 }
 
 func s33(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[33], 0, ds33)
+	}
 	p.Units++
+	return ds33(p)
+}
+
+func ds33(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit43, "if", 9, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit44, "if", 9, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -9989,18 +9608,25 @@ fail:
 }
 
 func s34(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[34], 0, ds34)
+	}
 	p.Units++
+	return ds34(p)
+}
+
+func ds34(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else" {
+	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else") {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 21)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit45, "else", 21, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit46, "else", 21, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -10025,12 +9651,19 @@ fail:
 }
 
 func s35(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[35], 0, ds35)
+	}
 	p.Units++
+	return ds35(p)
+}
+
+func ds35(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if _, ok = p.Parser.MatchLiteralLogical(lit47, "while", 10, false); !ok {
+	if _, ok = p.Parser.MatchLiteralLogical(lit48, "while", 10, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -10055,12 +9688,19 @@ fail:
 }
 
 func s36(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[36], 0, ds36)
+	}
 	p.Units++
+	return ds36(p)
+}
+
+func ds36(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if _, ok = p.Parser.MatchLiteralLogical(lit49, "return", 11, false); !ok {
+	if _, ok = p.Parser.MatchLiteralLogical(lit50, "return", 11, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -10085,18 +9725,25 @@ fail:
 }
 
 func s37(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[37], 0, ds37)
+	}
 	p.Units++
+	return ds37(p)
+}
+
+func ds37(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 8)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit51, "fn", 8, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit52, "fn", 8, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -10121,107 +9768,114 @@ fail:
 }
 
 func s38(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[38], 0, ds38)
+	}
 	p.Units++
+	return ds38(p)
+}
+
+func ds38(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2, x20, x21 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
 		goto L4
 	}
-	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let" {
+	if p.Document == nil && (p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let") {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto L5
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, "let", 7, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit42, "let", 7, false); !ok {
 		goto L5
 	}
 	goto L3
 L5:
 	p.Restore(x1, x2)
 L4:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 8)
 		goto L6
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 8)
 		goto L7
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit51, "fn", 8, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit52, "fn", 8, false); !ok {
 		goto L7
 	}
 	goto L3
 L7:
 	p.Restore(x1, x2)
 L6:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 9)
 		goto L8
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if" {
+	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto L9
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit43, "if", 9, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit44, "if", 9, false); !ok {
 		goto L9
 	}
 	goto L3
 L9:
 	p.Restore(x1, x2)
 L8:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 101 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(101, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 101 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(101, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 21)
 		goto L10
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else" {
+	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else") {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 21)
 		goto L11
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit45, "else", 21, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(lit46, "else", 21, false); !ok {
 		goto L11
 	}
 	goto L3
 L11:
 	p.Restore(x1, x2)
 L10:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 119 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(119, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 119 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(119, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 10)
 		goto L12
 	}
-	if _, ok = p.Parser.MatchLiteralLogical(lit47, "while", 10, false); !ok {
+	if _, ok = p.Parser.MatchLiteralLogical(lit48, "while", 10, false); !ok {
 		goto L13
 	}
 	goto L3
 L13:
 	p.Restore(x1, x2)
 L12:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 114 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(114, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 114 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(114, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 11)
 		goto L14
 	}
-	if _, ok = p.Parser.MatchLiteralLogical(lit49, "return", 11, false); !ok {
+	if _, ok = p.Parser.MatchLiteralLogical(lit50, "return", 11, false); !ok {
 		goto L15
 	}
 	goto L3
 L15:
 	p.Restore(x1, x2)
 L14:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 22)
 		goto L16
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true" {
+	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true") {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -10234,7 +9888,7 @@ L14:
 L17:
 	p.Restore(x1, x2)
 L16:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 23)
 		goto L18
 	}
@@ -10269,13 +9923,20 @@ fail:
 }
 
 func s39(p *rt.TParser) (any, bool) {
+	if p.TypedDocument != nil {
+		return p.DocumentCall(trules[39], 0, ds39)
+	}
 	p.Units++
+	return ds39(p)
+}
+
+func ds39(p *rt.TParser) (any, bool) {
 	var start, rec, size int
 	var v any
 	var ch rune
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.Peek()
@@ -10295,4 +9956,4 @@ fail:
 
 const _ = types.SXIRSchema_0aceccb5ad4f4d0c
 
-const _ = rt.Protocol123
+const _ = rt.Protocol112

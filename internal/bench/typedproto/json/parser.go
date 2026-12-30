@@ -375,12 +375,10 @@ var lit26 = []rune("\\")
 var lit27 = []rune("u")
 var lit28 = []rune("0")
 var lit29 = []rune(".")
-var sh30 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh31 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
-var sh32 = rt.Shaper{Elems: true, K: 5, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh33 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh34 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: true}
-var sh35 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh30 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false}
+var sh31 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false}
+var sh32 = rt.Shaper{Elems: true, K: 5, Mode: 2, Tuple: true, Shared: false}
+var sh33 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false}
 
 type ruleSpec struct {
 	Name  string
@@ -409,20 +407,20 @@ var rulesSpec = [...]ruleSpec{
 	{"elements", &sh33, rt.RuleRec, 0, 3, 0},
 	{"string", &sh30, rt.RuleMemo, 3, 6, 0},
 	{"chars", &sh31, 0, 0, 0, 0},
-	{"escape", &sh34, 0, 0, 0, 0},
+	{"escape", &sh33, 0, 0, 0, 0},
 	{"hex", &sh31, 0, 0, 0, 0},
 	{"number", &sh31, 0, 0, 0, 0},
 	{"int", &sh31, 0, 0, 0, 0},
-	{"frac", &sh34, 0, 0, 0, 0},
-	{"exp", &sh35, 0, 0, 0, 0},
+	{"frac", &sh33, 0, 0, 0, 0},
+	{"exp", &sh30, 0, 0, 0, 0},
 	{"bool", &sh31, 0, 0, 0, 0},
 	{"null", &sh31, 0, 0, 0, 0},
 	{"ws", &sh31, 0, 0, 0, 0},
 	{"ws", &sh31, rt.RuleNovalue, 0, 0, 0},
-	{"escape", &sh34, rt.RuleNovalue, 0, 0, 0},
+	{"escape", &sh33, rt.RuleNovalue, 0, 0, 0},
 	{"int", &sh31, rt.RuleNovalue, 0, 0, 0},
-	{"frac", &sh34, rt.RuleNovalue, 0, 0, 0},
-	{"exp", &sh35, rt.RuleNovalue, 0, 0, 0},
+	{"frac", &sh33, rt.RuleNovalue, 0, 0, 0},
+	{"exp", &sh30, rt.RuleNovalue, 0, 0, 0},
 	{"hex", &sh31, rt.RuleNovalue, 0, 0, 0},
 }
 
@@ -443,9 +441,9 @@ var rulesExtras = [...]ruleExtra{
 	{16, "", "Null", "", 0},
 }
 
-var structKind36 = rt.StructKind("Object", "Members")
-var structKind37 = rt.StructKind("Member", "Key", "Value")
-var structKind38 = rt.StructKind("Array", "Elements")
+var structKind34 = rt.StructKind("Object", "Members")
+var structKind35 = rt.StructKind("Member", "Key", "Value")
+var structKind36 = rt.StructKind("Array", "Elements")
 
 var sxirStructs = [][]string{
 	{"Array", "Elements", "l"},
@@ -460,24 +458,22 @@ var sxirNodeTypeNames = [][2]string{
 	{"String", "String"},
 }
 
-var sh43 = rt.Shaper{Elems: true, K: 5, Mode: 2, Tuple: true, Shared: false, Own: true}
-
 var recRulesSpec = [...]ruleSpec{
-	{"main", &sh35, rt.RuleNovalue, 0, 0, 0},
+	{"main", &sh30, rt.RuleNovalue, 0, 0, 0},
 	{"value", &sh31, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 1, 0, 0},
-	{"object", &sh43, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"members", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"member", &sh43, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 2, 0, 0},
-	{"array", &sh43, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"elements", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"string", &sh35, rt.RuleMemo | rt.RuleNovalue, 3, 0, 0},
+	{"object", &sh32, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"members", &sh33, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"member", &sh32, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 2, 0, 0},
+	{"array", &sh32, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"elements", &sh33, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"string", &sh30, rt.RuleMemo | rt.RuleNovalue, 3, 0, 0},
 	{"chars", &sh31, rt.RuleNovalue, 0, 0, 0},
-	{"escape", &sh34, rt.RuleNovalue, 0, 0, 0},
+	{"escape", &sh33, rt.RuleNovalue, 0, 0, 0},
 	{"hex", &sh31, rt.RuleNovalue, 0, 0, 0},
 	{"number", &sh31, rt.RuleNovalue, 0, 0, 0},
 	{"int", &sh31, rt.RuleNovalue, 0, 0, 0},
-	{"frac", &sh34, rt.RuleNovalue, 0, 0, 0},
-	{"exp", &sh35, rt.RuleNovalue, 0, 0, 0},
+	{"frac", &sh33, rt.RuleNovalue, 0, 0, 0},
+	{"exp", &sh30, rt.RuleNovalue, 0, 0, 0},
 	{"bool", &sh31, rt.RuleNovalue, 0, 0, 0},
 	{"null", &sh31, rt.RuleNovalue, 0, 0, 0},
 	{"ws", &sh31, rt.RuleNovalue, 0, 0, 0},
@@ -507,7 +503,7 @@ func init() {
 		tk3 := c.P.Kids(tm1)
 		tn4 := c.P.ActionHullLogical(c, false, tk3)
 		tf5 := any(tn4)
-		tn6 := c.ActionStruct(structKind36, 1)
+		tn6 := c.ActionStruct(structKind34, 1)
 		tfirst7 := true
 		c.ActionSetField(tn6, "Members", tf5)
 		tfirst7 = c.P.ActionCover(tn6, tf5, tfirst7)
@@ -535,7 +531,7 @@ func init() {
 	rules[4].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct(structKind37, 2)
+		tn3 := c.ActionStruct(structKind35, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Key", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -554,7 +550,7 @@ func init() {
 		tk3 := c.P.Kids(tm1)
 		tn4 := c.P.ActionHullLogical(c, false, tk3)
 		tf5 := any(tn4)
-		tn6 := c.ActionStruct(structKind38, 1)
+		tn6 := c.ActionStruct(structKind36, 1)
 		tfirst7 := true
 		c.ActionSetField(tn6, "Elements", tf5)
 		tfirst7 = c.P.ActionCover(tn6, tf5, tfirst7)
@@ -591,10 +587,10 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 3)
-	recRules[0].Body = e39
-	recRules[1].Body = e40
-	recRules[4].Body = e41
-	recRules[7].Body = e42
+	recRules[0].Body = e37
+	recRules[1].Body = e38
+	recRules[4].Body = e39
+	recRules[7].Body = e40
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -797,7 +793,7 @@ func e8(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Reset(x8)
 		break
 	}
-	v12 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4), 0)
+	v12 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v12)
 	return nil, true
 fail:
@@ -929,7 +925,7 @@ func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Reset(x8)
 		break
 	}
-	v12 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4), 0)
+	v12 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v12)
 	return nil, true
 fail:
@@ -1043,7 +1039,7 @@ func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.RunWalked(3, x3)
 		}
 	}
-	v13 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v13 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v13, true
 }
 
@@ -1086,7 +1082,7 @@ L7:
 L9:
 	p.Reset(x8)
 L10:
-	v11 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v11 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v11, true
 fail:
 	return nil, false
@@ -1129,7 +1125,7 @@ L7:
 L6:
 	goto fail
 L3:
-	v8 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v8 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v8, true
 fail:
 	return nil, false
@@ -1149,7 +1145,7 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit24, "null", 8, false); !ok {
 		goto fail
 	}
-	v2 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v2 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v2, true
 fail:
 	return nil, false
@@ -1543,7 +1539,7 @@ fail:
 	return nil, false
 }
 
-func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e37(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	if _, ok = q17(p); !ok {
@@ -1565,7 +1561,7 @@ fail:
 	return nil, false
 }
 
-func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e38(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -1636,7 +1632,7 @@ fail:
 	return nil, false
 }
 
-func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if _, ok = p.Call(recRules[7], 0); !ok {
 		goto fail
@@ -1664,7 +1660,7 @@ fail:
 	return nil, false
 }
 
-func e42(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
@@ -2583,7 +2579,7 @@ L18:
 L17:
 	goto fail
 L3:
-	v = v2
+	v = p.ScopeValue(sh31, v2, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -2735,7 +2731,7 @@ func i3(p *rt.TParser) (any, bool) {
 		p.Pos = x8
 		break
 	}
-	v13 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6), false)
+	v13 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6))
 	k4 = v13
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "members"
@@ -2971,7 +2967,7 @@ func i6(p *rt.TParser) (any, bool) {
 		p.Pos = x8
 		break
 	}
-	v13 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6), false)
+	v13 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6))
 	k4 = v13
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "elements"
@@ -3062,10 +3058,11 @@ fail:
 
 func s8(p *rt.TParser) (any, bool) {
 	p.Units++
+	var start, x1, x3, x5, x7, size, x10 int
 	var v, v13, bv any
-	var x1, x3, x5, x7, size, x10 int
 	var x2, ok bool
 	var ch rune
+	start = p.Pos
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(3)
@@ -3139,7 +3136,7 @@ func s8(p *rt.TParser) (any, bool) {
 	}
 	v13 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v13)
-	v = v13
+	v = p.ScopeValue(sh31, v13, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -3189,7 +3186,7 @@ L9:
 L10:
 	v11 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v11)
-	v = v11
+	v = p.ScopeValue(sh31, v11, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -3240,7 +3237,7 @@ L6:
 L3:
 	v8 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v8)
-	v = v8
+	v = p.ScopeValue(sh31, v8, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -3269,7 +3266,7 @@ func s16(p *rt.TParser) (any, bool) {
 	}
 	v2 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v2)
-	v = v2
+	v = p.ScopeValue(sh31, v2, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -3602,4 +3599,4 @@ fail:
 
 const _ = types.SXIRSchema_6bfdc81d8eebe81c
 
-const _ = rt.Protocol123
+const _ = rt.Protocol112
