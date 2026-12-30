@@ -22,12 +22,21 @@ import (
 // holds the page to the pipelines that the compiler builds, so that a step that is added, renamed or
 // moved without the page fails the docs gate, which runs this test by name, and the code gate. It checks
 // the names, the order and that the page names each setting that a step reads, not what the page proves.
+//
+// It cannot see a wrong order of two steps that no build runs together, such as those of two backends. A
+// setting that a step reads must stand in a row of that step, but for the steps of settingsInText, whose
+// rows name their settings as a group, and for a setting that a block of a pipeline reads and no step of
+// it: these need only be named somewhere on the page.
 
 // proofLoweringPage is the page whose table lists the steps of the compiler.
 const proofLoweringPage = "spec/proofs/lowering.md"
 
 // proofStepsHeader is the start of the header row of the table of steps.
 const proofStepsHeader = "| Step | From, to |"
+
+// settingsInText are the steps whose rows do not name what they read: the text of the page names the
+// patterns of canonicalize, and the printer and storage settings of the printers.
+var settingsInText = []string{"canonicalize", "print-go", "print-libgo", "print-ts", "print-ts-lib"}
 
 // codeSpan matches a code span of a page.
 var codeSpan = regexp.MustCompile("`([^`\n]+)`")
@@ -39,30 +48,32 @@ var pipelineStep = regexp.MustCompile(`^([a-z][a-z0-9-]*)(?:#\d+)?!?(?:\[([a-z0-
 // pipelineBlock matches a line of a pipeline text that opens a block with a list of settings.
 var pipelineBlock = regexp.MustCompile(`^[a-z]+ [a-z0-9@-]+\[([a-z0-9,-]*)\] \{$`)
 
-// backendSteps is the pipeline of one build: its steps in order, a step that runs twice twice, and the
-// settings and patterns that its text names.
+// backendSteps is the pipeline of one build: its steps in order, a step that runs twice twice, the
+// settings and patterns that each step reads, by its name, and those that the blocks around steps read.
 type backendSteps struct {
-	name  string
-	steps []string
-	reads []string
+	name       string
+	steps      []string
+	reads      map[string][]string
+	blockReads []string
 }
 
 // TestProofLoweringSteps checks that the table of steps of the lowering proof lists the steps that the
 // compiler runs for each backend and for each library that it prints alone, in the order in which they
-// run, and no other step, and that the page names each setting that a step reads.
+// run, and no other step, and that the page names each setting that a step reads where it should.
 func TestProofLoweringSteps(t *testing.T) {
 	page, err := os.ReadFile(filepath.Join(moduleRoot, proofLoweringPage))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range loweringProblems(string(page), compilerSteps(t)) {
+	for _, p := range loweringProblems(string(page), compilerSteps(t), settingsInText) {
 		t.Errorf("%s: %s", proofLoweringPage, p)
 	}
 }
 
 // TestProofLoweringStepsCatchesMissing is the negative control of TestProofLoweringSteps: the check
 // names a step that the table lacks, one that it has at another place, a second instance that it
-// lacks, a step that no build runs and a setting that the page does not name.
+// lacks, a step that no build runs, a setting that the row of its step does not name, though another row
+// does, and a setting of a step of the text or of a block that the page does not name.
 func TestProofLoweringStepsCatchesMissing(t *testing.T) {
 	builds := []backendSteps{
 		parseSteps("x", "sxir-pipeline 1.0\ndebug a=b\npipeline p -> q {\n  each tables[per-table] {\n    first!\n    slot s {\n      second\n    }\n  }\n  clean![fold]\n  third[speed,size]\n  clean#2![fold]\n}\n"),
@@ -79,6 +90,7 @@ func TestProofLoweringStepsCatchesMissing(t *testing.T) {
 		}
 		return b.String() + "\n| `other` | a table after it |\n"
 	}
+	complete := table("`first`", "`second`", "`clean`", "`third`", "`clean`", "`last`")
 	for _, c := range []struct {
 		name string
 		page string
@@ -89,10 +101,13 @@ func TestProofLoweringStepsCatchesMissing(t *testing.T) {
 		{"moved", table("`first`", "`clean`", "`second`", "`third`", "`clean`", "`last`"), []string{"the table lists the step third before clean, which comes first in the pipeline of x"}},
 		{"second instance", table("`first`", "`second`", "`clean`", "`third`", "`last`"), []string{"the table lists the step clean before third, which comes first in the pipeline of x"}},
 		{"unknown", table("`first`", "`second`", "`clean`", "`third`", "`clean`", "`gone`", "`last`"), []string{"the table lists the step gone, which no build runs there"}},
-		{"unnamed setting", strings.ReplaceAll(table("`first`", "`second`", "`clean`", "`third`", "`clean`", "`last`"), "`size`", "size"), []string{"the page does not name size, which the pipeline of x reads"}},
+		{"unnamed setting", strings.ReplaceAll(complete, "`size`", "size"), []string{"no row of the step third names size, which it reads in the pipeline of x"}},
+		{"setting in another row", strings.Replace(complete, "| `third` | A to B | `speed`, `size` |", "| `third` | A to B | `speed` |", 1), []string{"no row of the step third names size, which it reads in the pipeline of x"}},
+		{"unnamed setting of the text", strings.ReplaceAll(complete, "`fold`", "fold"), []string{"the page does not name fold, which the pipeline of x reads"}},
+		{"unnamed setting of a block", strings.ReplaceAll(complete, "`per-table`", "per-table"), []string{"the page does not name per-table, which the pipeline of x reads"}},
 		{"no table", "text\n", []string{"the page has no table of steps"}},
 	} {
-		if got := loweringProblems(c.page, builds); !slices.Equal(got, c.want) {
+		if got := loweringProblems(c.page, builds, []string{"clean"}); !slices.Equal(got, c.want) {
 			t.Errorf("%s: the problems are\n%s\nwant\n%s", c.name, strings.Join(got, "\n"), strings.Join(c.want, "\n"))
 		}
 	}
@@ -153,13 +168,14 @@ func compilerSteps(t *testing.T) []backendSteps {
 
 // parseSteps reads the steps and the settings of the pipeline text of the build name.
 func parseSteps(name, text string) backendSteps {
-	b := backendSteps{name: name}
-	read := func(list string) {
+	b := backendSteps{name: name, reads: map[string][]string{}}
+	read := func(to []string, list string) []string {
 		for r := range strings.SplitSeq(list, ",") {
-			if r != "" && !slices.Contains(b.reads, r) {
-				b.reads = append(b.reads, r)
+			if r != "" && !slices.Contains(to, r) {
+				to = append(to, r)
 			}
 		}
+		return to
 	}
 	inside := false
 	for line := range strings.Lines(text) {
@@ -173,22 +189,23 @@ func parseSteps(name, text string) backendSteps {
 		}
 		if m := pipelineStep.FindStringSubmatch(line); m != nil {
 			b.steps = append(b.steps, m[1])
-			read(m[2])
+			b.reads[m[1]] = read(b.reads[m[1]], m[2])
 		} else if m := pipelineBlock.FindStringSubmatch(line); m != nil {
-			read(m[1])
+			b.blockReads = read(b.blockReads, m[1])
 		}
 	}
 	return b
 }
 
-// tableSteps returns the steps that the table of the page lists in its first column, in order, or
-// false when the page has no such table.
-func tableSteps(page string) ([]string, bool) {
+// tableSteps returns the steps that the table of the page lists in its first column, in order, and the
+// code spans of the rows of each step, or false when the page has no such table.
+func tableSteps(page string) ([]string, map[string][]string, bool) {
 	_, table, found := strings.Cut(page, "\n"+proofStepsHeader)
 	if !found {
-		return nil, false
+		return nil, nil, false
 	}
 	var steps []string
+	rows := map[string][]string{}
 	for i, row := range strings.Split(table, "\n") {
 		if i < 2 { // the rest of the header and the line under it
 			continue
@@ -198,18 +215,29 @@ func tableSteps(page string) ([]string, bool) {
 			break
 		}
 		cell, _, _ = strings.Cut(cell, "|")
-		for _, m := range codeSpan.FindAllStringSubmatch(cell, -1) {
-			steps = append(steps, m[1])
+		for _, s := range codeSpans(cell) {
+			steps = append(steps, s)
+			rows[s] = append(rows[s], codeSpans(row)...)
 		}
 	}
-	return steps, true
+	return steps, rows, true
+}
+
+// codeSpans returns the texts of the code spans of s, in order.
+func codeSpans(s string) []string {
+	var spans []string
+	for _, m := range codeSpan.FindAllStringSubmatch(s, -1) {
+		spans = append(spans, m[1])
+	}
+	return spans
 }
 
 // loweringProblems returns where the page departs from the pipelines: a step that its table lacks or
-// lists out of order, a step that it lists and no pipeline runs there, and a setting that it does not name.
+// lists out of order, a step that it lists and no pipeline runs there, and a setting that no row of its
+// step names or, for the steps inText and for the blocks, that the page does not name.
 // The steps of each pipeline must be a subsequence of the table.
-func loweringProblems(page string, builds []backendSteps) []string {
-	table, ok := tableSteps(page)
+func loweringProblems(page string, builds []backendSteps, inText []string) []string {
+	table, rows, ok := tableSteps(page)
 	if !ok {
 		return []string{"the page has no table of steps"}
 	}
@@ -254,11 +282,25 @@ func loweringProblems(page string, builds []backendSteps) []string {
 		}
 	}
 	named := map[string]bool{}
-	for _, m := range codeSpan.FindAllStringSubmatch(page, -1) {
-		named[m[1]] = true
+	for _, s := range codeSpans(page) {
+		named[s] = true
 	}
 	for _, b := range builds {
-		for _, r := range b.reads {
+		onPage := slices.Clone(b.blockReads)
+		for i, s := range b.steps {
+			switch {
+			case slices.Index(b.steps, s) < i:
+			case slices.Contains(inText, s):
+				onPage = append(onPage, b.reads[s]...)
+			case rows[s] != nil: // a step without a row is a problem already
+				for _, r := range b.reads[s] {
+					if !slices.Contains(rows[s], r) {
+						report("no row of the step %s names %s, which it reads in the pipeline of %s", s, r, b.name)
+					}
+				}
+			}
+		}
+		for _, r := range onPage {
 			if !named[r] {
 				report("the page does not name %s, which the pipeline of %s reads", r, b.name)
 			}

@@ -1157,8 +1157,9 @@ counts what its node counts. $\square$
 
 ### Rule Ends
 
-*With `rule-ends`, every rule and every application of an operator gives the
-value, the failure and the units that it gives without the setting.*
+*With `rule-ends`, every rule, every operand line and every application of an
+operator gives the value, the failure and the units that it gives without the
+setting.*
 
 This part uses Lemmas 10 and 11 and the rows of Lemma 12, and not its
 conclusion. The setting acts on the Node and the recognizer table of a
@@ -1225,13 +1226,22 @@ over the captures of the line, the operands and the operator, finished with
 the range of the application: from the operator for a prefix line and from the
 left operand for the others, to the end of the right operand or, for a postfix
 line, of the operator; and converted to the node type of the operators ([Value
-Actions](../language/operators-rule.md#value-actions)). The value of an
-operand line is that of its action, or the value of its body. A line end
-evaluates the same action over the same values and finishes it by the cases
-above. A line keeps the general form where the module does not decide the
-case, and where the action reads the value of an operator that is not a text.
-So the premise of (L) on actions holds for the lines with an end as for the
-others. $\square$
+Actions](../language/operators-rule.md#value-actions)). Without an action it
+is the node of the tuple of the operands and the operator. The value of an
+operand line is that of its action or, without one, its shaped value with its
+captures.
+
+A line has an end only in two cases. In the first its action has a function
+that evaluates it in place, and the module decides which of the cases above
+its result is; the end then evaluates the same action over the same values
+and finishes it by that case. In the second it is an operand line without an
+action and without captures whose shaped value is the value of its body; the
+end gives that value. Every other line keeps the general form: an application
+without an action, an application whose action reads the value of an operator
+that is not a text, an operand line without an action that has captures or
+whose shaped value is not that of its body, and a line whose action has no
+such function or leaves the case to the run time. So the premise of (L) on
+actions holds for the lines with an end as for the others. $\square$
 
 An end does not record the struct that is the result of its action, so the
 memory count of a parser with the setting can be lower. That count is
@@ -1514,9 +1524,9 @@ patterns.
 
   With `returned-operators` on, the levels of an Operators Rule return their
   outcomes in place of a carry, in a rule that has an infix or a postfix
-  operator and in which no operand line and no infix part is nullable, with
-  insertion in a parser that inserts. A nullable part is the only one that can
-  match without consuming input (A), so the rule meets the condition of
+  operator and in which no operand line and no infix part is nullable, counting
+  insertion, whether the parser inserts or not. Only a nullable part can match
+  without consuming input (A), so the rule meets the condition of
   [Returned Outcomes](operator-carries.md#returned-outcomes), and by Lemma 7 of
   that proof the levels then evaluate what the levels with a carry evaluate, in
   the same states and order, and give the same outcome and units. Every other
@@ -1540,8 +1550,18 @@ patterns.
   without captures holds nothing that anything reads. So the function
   without these steps leaves the same state at every point where a line, an
   action or a caller reads it. The steps count nothing, so the outcome and
-  the units are the same. Both settings together are covered, as the first
-  decides which rounds evaluate and the second what an evaluation saves.
+  the units are the same.
+
+  In a rule without prefix operators in which the skip or some line cannot
+  change one of the parts, the function also leaves out the longest match of
+  the empty list of prefix operators. That match tries no line, counts
+  nothing and moves no position. Its one effect is to clear the note of the
+  loop that a part failed after a cut, and nothing reads the note before it is
+  set again, by the longest match of the infix and postfix operators or by the
+  outcome that a round takes. So leaving it out changes nothing either.
+
+  Both settings together are covered, as the first decides which rounds
+  evaluate and the second what an evaluation saves.
 
   The step's request names the features of the parser, as for any composition,
   and `specialize` below makes the functions for them.
