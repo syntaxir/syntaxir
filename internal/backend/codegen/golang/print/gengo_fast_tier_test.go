@@ -18,6 +18,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/examinedref"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/sample"
@@ -355,6 +356,12 @@ func oracleVerdicts(t *testing.T, c fastTierCase, g *ast.Grammar) string {
 // and fails the test if a recognizer does not build.
 func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 	t.Helper()
+	return runFastTierFixtureAt(t, cases, codegentest.LibCopy())
+}
+
+// runFastTierFixtureAt is runFastTierFixture with the library in the module copy lib.
+func runFastTierFixtureAt(t *testing.T, cases []fastTierCase, lib string) []string {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name, source string) {
 		path := filepath.Join(dir, filepath.FromSlash(name))
@@ -442,7 +449,7 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 			}
 		}
 	}
-	write("go.mod", codegentest.GoMod("fixture"))
+	write("go.mod", codegentest.GoModAt("fixture", lib))
 	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
@@ -459,7 +466,7 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 	if err != nil && len(failed) == 0 {
 		t.Fatalf("fast tier fixture: %v\n%s", err, out)
 	}
-	if len(failed) > 0 && cases[0].mutant == "" {
+	if len(failed) > 0 && cases[0].mutant == "" && lib == codegentest.LibCopy() {
 		t.Logf("%s", out)
 	}
 	return failed
@@ -532,6 +539,69 @@ func TestFastTierMutants(t *testing.T) {
 		if !slices.Contains(failed, c.name) {
 			t.Errorf("the recognizer without the lowering %s passes the parity checks", c.name)
 		}
+	}
+}
+
+// TestFastLookupLookaheadMutant is the proof that the parity checks hold the condition of the library's
+// FastLookup, which FastSkip asks too, that an entry stored inside a lookahead answers no call outside one:
+// without it, a case of skipped calls fails.
+func TestFastLookupLookaheadMutant(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	if testing.Short() {
+		t.Skip("builds and runs generated parsers")
+	}
+	const name = "skipped calls inside and outside a lookahead"
+	all := codegentest.FastTierCases()
+	i := slices.IndexFunc(all, func(c codegentest.FastTierCase) bool { return c.Name == name })
+	if i < 0 {
+		t.Fatalf("no case %q", name)
+	}
+	lib := codegentest.LibCopyWith(t, codegentest.LibEditsPatch(t, map[string][][2]string{
+		"call_exec.go": {{"if found && (!e.silent || p.Silent > 0) {", "if found {"}},
+	}), nil)
+	if failed := runFastTierFixtureAt(t, []fastTierCase{{name: name, src: all[i].Src, inputs: all[i].Inputs, fast: true}}, lib); len(failed) == 0 {
+		t.Error("a lookup that takes an entry of a lookahead outside one passes the parity checks")
+	}
+}
+
+// TestFastSkipSize checks that the code of the fast tier for the skipped calls of a chain of memoized rules
+// grows with the length of the chain, not with a power of it. Each rule of the chain calls the next first,
+// in alternatives that a guard skips, so the guard of a rule skips the calls of all the rules after it. The
+// exact tier passes them to the library as a list, which is in both parsers and so is not counted.
+func TestFastSkipSize(t *testing.T) {
+	t.Parallel()
+	size := func(n int) int {
+		var src strings.Builder
+		src.WriteString("@start\nrule main = r1* $$\n")
+		for i := 1; i < n; i++ {
+			fmt.Fprintf(&src, "rule r%d = r%d (r%d \"a\" / \"b\" / r%d \"c\")\n", i, i+1, i+1, i+1)
+		}
+		fmt.Fprintf(&src, "rule r%d = \"x\" \"y\"\n", n)
+		g, err := parseTest(src.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		bytes := func(opt map[string]int) int {
+			files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: "p", RecognizeOnly: true, Lib: common.LibImport, Opt: opt})
+			if err != nil {
+				t.Fatal(err)
+			}
+			code := string(codegentest.MergeGenerated(files))
+			if opt != nil && !strings.Contains(code, "p.FastSkip(") {
+				t.Fatalf("the fast tier of a chain of %d rules skips no memoized call", n)
+			}
+			return len(code)
+		}
+		return bytes(map[string]int{print.FastTier: 1}) - bytes(nil)
+	}
+	s20, s40, s80 := size(20), size(40), size(80)
+	t.Logf("the fast tier of chains of 20, 40 and 80 rules: %d, %d and %d bytes", s20, s40, s80)
+	// The step from 40 to 80 rules is twice that from 20 to 40 if the size is linear, four times if it is
+	// quadratic and eight times if it is cubic. Longer numbers in names add a little.
+	if a, b := s40-s20, s80-s40; float64(b) > 2.3*float64(a) {
+		t.Errorf("20 more rules add %d bytes, and 40 more after them %d: more than linear growth", a, b)
 	}
 }
 

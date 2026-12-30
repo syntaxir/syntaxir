@@ -39,9 +39,10 @@ const (
 	invokeFuncs = "inv"
 	actionFuncs = "action"
 	// fastRuleFuncs are the functions of the fast tier that call a rule, and fastBodyFuncs those of its body
-	// (fastRuleFunc and fastBodyFunc).
+	// (fastRuleFunc and fastBodyFunc). fastSkipFuncs are those of skipped calls (fastSkipFunc).
 	fastRuleFuncs = "fast"
 	fastBodyFuncs = "fastBody"
+	fastSkipFuncs = "fastSkip"
 )
 
 // ordinaryHelperName reports whether the library has an Ordinary form of the method name, which

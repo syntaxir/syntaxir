@@ -24,8 +24,10 @@ rule reachable from the start rule gets one function that takes the byte positio
 events of the call, evaluates the body and returns the end of the match with the outcome. The functions
 read the input string directly, keep no expectations and build no values, and leave out the operations of diagnostics. A rule
 that only takes a run of the characters of one class, such as the whitespace between tokens, is called
-only if the first byte can begin a member: at any other byte the caller itself makes the events of the
-empty run, the unit of the call and one check of the counter. A capture
+only at a byte that is a member, at every byte past ASCII, whose class only the decoded character decides,
+and at the end of the input: at any other byte the caller itself makes the events of the
+empty run, the unit of the call and one check of the counter. The code that only a failure of such a call
+could reach, such as the alternatives after it, is left out, since the call never fails. A capture
 that a predicate reads is held as the offsets of its match, and a predicate of the in-place fragment
 of [design record 098](../../design/records/098-fast-tier-left-recursion-and-predicates.md) is
 evaluated over them, with the units of its string comparisons. An eligible left-recursion leader of

@@ -575,6 +575,9 @@ type Generator struct {
 	// fastStartName is the start rule of the recognizer whose fast tier the printer prints, if
 	// Params.FastTier; fastStart is the fast tier's function that calls it, once printed.
 	fastStartName, fastStart string
+	// fastSkips are the functions of the fast tier that make the effects of skipped calls, by the rules
+	// that they call (fastSkipFunc).
+	fastSkips map[string]string
 	// FastTierOff says why a recognizer printed with Params.FastTier has no fast tier: the first
 	// construct outside the fast tier's subset that its start rule reaches.
 	FastTierOff string

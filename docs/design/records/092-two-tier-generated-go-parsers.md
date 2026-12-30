@@ -203,7 +203,9 @@ pooled parser per parse is a cost that the exact tier already pays. The fast tie
 5. **Skipped alternatives.** The memo bookkeeping of a skipped alternative, by the exact tier's guard emulation
    (`SkipUnits`, `SkipCalls`), with no expectation. Where a skipped call is of a memoized rule, the generated code
    makes the units, checks and first-call records of the chain of calls as item 3 does, and `FastSkip` makes the lookup
-   and the store of the first call that is not deferred, with the calls inside it.
+   and the store of the first call that is not deferred, around the calls inside it. The calls inside a rule's are a
+   function of their own, one for each end of a chain, which `FastSkip` takes and which the guards over the rules of
+   the chain share. The code for skipped calls is therefore linear in the number of rules and guards.
 
 Before each host call of items 3 to 5 that reads them, the fast tier stores its position into `p.Pos` and its lookahead depth into
 `p.Silent`, and after it reads `p.Pos` back. The lookahead depth is stored because the host keys state on it: an
@@ -426,7 +428,8 @@ They are tested together as one tier against the exact tier.
   of the call and the check at the start of the loop: a walk shorter than the hot span leaves nothing in the records of
   its scan site. The caller tests the first byte in a table and makes these events in place. It enters the rule at a
   member, at a byte past ASCII, whose class only the decoded character decides, and at the end of the input. The caller
-  prints nothing for a failure of the call.
+  prints nothing for a failure of the call, and nothing that only such a failure reaches: the alternatives after a
+  call that is one by itself, their locals, and the functions that only they call.
 - **Calls.** A rule called from one site is inlined. Every other rule is one function, with no wrapper and body pair.
   Each exit of its body ends the call there: it leaves the nesting count that the call entered, stores the result if the
   call stores one, and returns the end of the match, or the position of the call for a failure. Only a left-recursion

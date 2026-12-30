@@ -77,6 +77,10 @@ const (
 //   - alternatives that a guard skips and that would call memoized rules in a chain, with a plain rule
 //     between two of them, so that the first, second and third skip at one position record, look up
 //     and store their calls;
+//   - the same inside a lookahead and after it, so that a skipped call outside finds an entry that was
+//     stored inside, which does not answer it;
+//   - calls that never fail as an alternative, or as the operand of a negative lookahead, so that no
+//     input reaches the alternatives or the elements after them, which scan and test on their own;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
 //   - the constructs outside the subset, which keep the entry point exact-only.
 //
@@ -114,6 +118,32 @@ rule e = [y]*
 rule d = [0-4]
 rule s = [5-9]
 `, Inputs: []string{"", "7", "3", "1789", "xba!", "xyba?7", "xba.9", "x,", "xy;8x;", "9x", "77777xyyba."}}},
+		{Case: Case{Name: "skipped calls inside and outside a lookahead", Src: `@start
+rule main = (&(p "!" / p "?" / p ";" / [0-9]) [0-9] "z" / p "." / p "," / p ":" / [0-9])* $$
+rule p = o "a"
+rule o = q "b"
+rule q = "x" "y"
+`, Inputs: []string{"", "7", "7z", "77z7", "xyba.", "xyba,7z", "xyba:xyba.", "xyb", "xyba!", "7xyba,8z9"}}},
+		{Case: Case{Name: "alternatives after an empty scan", Src: `@start
+rule main = ("(" b ")")* $$
+rule b = w / [ab]+ "c"
+rule w = [ ]*
+`, Inputs: []string{"", "()", "( )", "(  )()", "(a)", "(abc)", "(é)", "("}}},
+		{Case: Case{Name: "alternatives after two empty scans", Src: `@start
+rule main = ("(" b ")")* $$
+rule b = w w / [ab]+ "c"
+rule w = [ ]*
+`, Inputs: []string{"", "()", "( )", "(  )()", "(a)", "(abc)", "("}}},
+		{Case: Case{Name: "alternatives around an empty scan", Src: `@start
+rule main = ("(" b ")")* $$
+rule b = [ab]+ "c" / w / "x" [cd]+
+rule w = [ ]*
+`, Inputs: []string{"", "()", "( )", "(abc)(ac)", "(ab)", "(xcd)", "(a", "("}}},
+		{Case: Case{Name: "elements after a lookahead that never holds", Src: `@start
+rule main = ("(" b ")")* $$
+rule b = !w [ab]+ "c" / "d"
+rule w = [ ]*
+`, Inputs: []string{"", "(d)", "(d)(d)", "(abc)", "( d)", "()", "("}}},
 		{Case: Case{Name: "end tag match", Src: `@start
 rule main = "<" n:name ">" "</" e:name {text($e) == text($n)} ">" $$
 rule name = [a-zA-Zé]+
