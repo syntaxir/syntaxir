@@ -736,7 +736,7 @@ var tsTarget = &Target{
 	},
 	Handle: func(name string) string {
 		return map[string]string{
-			exec.Rule: "Rule", exec.Value: "R", exec.Entry: "MemoEntry | null", exec.Values: "Value[] | null",
+			exec.Rule: "Rule", exec.Value: "R", exec.Entry: "MemoEntry | null", exec.Draft: "MemoEntry", exec.Values: "Value[] | null",
 			exec.Errs: "Errs", exec.Kept: "number[]", exec.ExpID: "number", exec.EditLog: "DocumentEdit[]",
 			exec.Ctx: "CtxCall", exec.Res: "CtxResult | null", exec.Grow: "GrowState", exec.Run: "RunState",
 			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
@@ -1145,6 +1145,9 @@ var tsTarget = &Target{
 			return "storeMemo"
 		case "ctx.storeCtx":
 			return "storeCtx"
+		case "memo.draft":
+			// The entry itself, which memo.store takes into the table with its position.
+			return fmt.Sprintf("newEntry(%s, %s, %s, %s, %s)", a[4], a[1], a[2], a[3], a[5])
 		case "memo.setPresent":
 			return fmt.Sprintf("%s.present |= %s.present", a[0], a[1])
 		case "ctx.keep":
@@ -1184,9 +1187,6 @@ var tsTarget = &Target{
 		// The argument docOnly of memo.lookup and memo.store has no place in the library: the key of a rule
 		// that only a Document memoizes holds the bindings of its strings (DocumentParser.memoKey), which
 		// the comparison of keys tells apart by assignment.
-		entry := func(e, node, ok, end, silent, errs string) string {
-			return fmt.Sprintf("%s = this.memoPut(%s, newEntry(%s, %s, %s, %s, %s));", lhs(e), key(), node, ok, end, silent, errs)
-		}
 		// absent prints an operation whose result is undefined where it has none as its two results.
 		absent := func(call string) string {
 			if dst[1] == "_" {
@@ -1280,7 +1280,7 @@ var tsTarget = &Target{
 			}
 			return s, true
 		case "memo.store":
-			return entry(dst[0], a[7], a[4], a[5], a[6], a[8]), true
+			return fmt.Sprintf("this.memoStore(%s, %s);", key(), a[4]), true
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
 			c, seed := dst[0], dst[1]
@@ -1344,13 +1344,10 @@ var tsDocTarget = func() *Target {
 		case "memo.pin":
 			return a[0] + ".pinned = true"
 		case "memo.examine":
-			// The entry records the start of the examined input, the low end that memo.before compares
+			// The draft records the start of the examined input, the low end that memo.before compares
 			// with its position: a call examines at most the unit before its position, so the start is
 			// the position or the unit before it.
-			return fmt.Sprintf("%[1]s.examined = %[2]s;\n%[1]s.from = this.docLow;\n%[1]s.pinned = false", a[0], a[2])
-		case "memo.seed":
-			// The memo of a Document holds no seed: a growth keeps its seed in its own state.
-			return "false"
+			return fmt.Sprintf("%[1]s.examined = %[2]s;\n%[1]s.from = this.docLow", a[0], a[2])
 		case "memo.reach":
 			return "(" + a[0] + "!.examined - " + a[0] + "!.pos)"
 		case "memo.pinned", "memo.errs":
@@ -1415,7 +1412,7 @@ var tsObsTarget = func() *Target {
 			return fmt.Sprintf("%s.examined = %s", a[0], a[2])
 		case "doc.touchFrom", "doc.low", "doc.reused", "doc.evaluated", "doc.move", "memo.before", "memo.pin",
 			"memo.keepRead", "ctx.replayRead",
-			"memo.seed", "memo.reach", "memo.pinned", "memo.applied", "memo.advance",
+			"memo.reach", "memo.pinned", "memo.applied", "memo.advance",
 			"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift":
 			panic("tsgen: the Document operation " + c.Callee + " in a method of an observed parse")
 		}

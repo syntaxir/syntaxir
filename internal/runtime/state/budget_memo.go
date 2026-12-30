@@ -46,7 +46,8 @@ func (p *Parser) memoGet(k MemoKey) memoHit[*valueimpl.Node] {
 			return e
 		}
 	}
-	return p.Memo.get(k.Pos, k.key(), p.Gen)
+	key := k.key()
+	return p.Memo.get(k.Pos, &key, p.Gen)
 }
 
 // hashMemoKey hashes the key of a record of a skip run for the index of its records. Hashing is
@@ -56,19 +57,24 @@ func (p *Parser) hashMemoKey(rule, min int32, silent bool, env []any) uint64 {
 	return h
 }
 
-// memoPut stores the new entry e for k, unless the join with the entry stored there keeps that entry
-// (joinStored), and returns the entry it keeps. The store charges nothing: it follows the evaluation of a
-// body that counted, and its walk of the chain at the position costs what that of memoGet does. Growing
-// the table charges nothing either: it takes slots for positions of counted calls, up to those of the
-// whole input, and once.
-func (p *Parser) memoPut(k MemoKey, e memoHit[*valueimpl.Node]) memoHit[*valueimpl.Node] {
-	if k.Pos < p.CommitPoint {
-		if x, table := p.memoPutBelow(k, e); !table {
-			return x
-		}
+// memoStore stores the draft d under k, joined with the entry stored there (memoTable.store). The store
+// charges nothing: it follows the evaluation of a body that counted, and its walk of the chain at the
+// position costs what that of memoGet does. Growing the table charges nothing either: it takes slots for
+// positions of counted calls, up to those of the whole input, and once.
+func (p *Parser) memoStore(k MemoKey, d *memoDraft[*valueimpl.Node]) {
+	if k.Pos < p.CommitPoint && p.memoStoreBelow(k, d) {
+		return
 	}
 	p.noteStored(k.Pos)
-	return p.Memo.put(e, k.key(), p.Gen, p.memoPositions(), p.joinStored)
+	key := k.key()
+	p.Memo.store(d, &key, p.Gen, p.memoPositions(), p.memoCurrent)
+}
+
+// memoCurrent reports whether a lookup would return the entry x of the memo, and brings it up to date
+// with the edits of the Document. One that lags behind an edit it cannot be advanced past (AdvanceEntry)
+// is not current.
+func (p *Parser) memoCurrent(x memoHit[*valueimpl.Node]) bool {
+	return x.vgen() == p.Gen || AdvanceEntry(x, x.pos, p.Edits[:p.Gen])
 }
 
 // ChargeKey counts the key of a call of r, a rule that a parse from scratch memoizes, a sized event

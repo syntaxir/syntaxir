@@ -128,13 +128,10 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 				p.PollUnits()
 			}
 		}
-		entry := p.memo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
-		entry.setRecs(p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
-		entry.setPresent(entry.present() | c.present)
-		if !(p.Silent > 0) || entry.silent() {
-			entry.setExpected(far, kept)
-		}
+		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft.setExpected(far, kept)
+		draft.present = c.present
+		p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), &draft)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
@@ -501,16 +498,13 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 				p.PollUnits()
 			}
 		}
-		entry := p.tmemo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
-		entry.setRecs(p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresent(entry.present() | c.present)
-		if !(p.Silent > 0) || entry.silent() {
-			entry.setExpected(far, kept)
-			if p.track {
-				entry.examine(false, p.docExamined)
-			}
+		draft := memoDraft[any]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft.setExpected(far, kept)
+		draft.present = c.present
+		if p.track {
+			draft.examine(false, p.docExamined)
 		}
+		p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
@@ -625,16 +619,13 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 				p.PollUnits()
 			}
 		}
-		entry := p.tmemo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
-		entry.setRecs(p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresent(entry.present() | c.present)
-		if !(p.Silent > 0) || entry.silent() {
-			entry.setExpected(far, kept)
-			if p.track {
-				entry.examine(false, p.docExamined)
-			}
+		draft := memoDraft[any]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft.setExpected(far, kept)
+		draft.present = c.present
+		if p.track {
+			draft.examine(false, p.docExamined)
 		}
+		p.memoStore(r.Id, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
@@ -752,16 +743,13 @@ func (p *TParser) CallMemoEnd(r *TRule, st *TCallState, v any, ok bool) (any, bo
 				p.PollUnits()
 			}
 		}
-		entry := p.tmemo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
-		entry.setRecs(p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresent(entry.present() | c.present)
-		if !(p.Silent > 0) || entry.silent() {
-			entry.setExpected(far, kept)
-			if p.track {
-				entry.examine(false, p.docExamined)
-			}
+		draft := memoDraft[any]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft.setExpected(far, kept)
+		draft.present = c.present
+		if p.track {
+			draft.examine(false, p.docExamined)
 		}
+		p.memoStore(r.Id, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
@@ -1085,24 +1073,21 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 				}
 			}
 		}
-		entry := p.memo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
-		entry.setRecs(p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
-		entry.setPresent(entry.present() | c.present)
-		if !(p.Silent > 0) || entry.silent() {
-			entry.setExpected(far, kept)
-			if p.track {
-				if p.Document != nil {
-					entry.examine(p.docLow < start, p.docExamined)
-					entry.setReadSeed(p.readSeed)
-					if r.Positional {
-						entry.pin()
-					}
-				} else {
-					entry.examine(false, p.docExamined)
+		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft.setExpected(far, kept)
+		draft.present = c.present
+		if p.track {
+			if p.Document != nil {
+				draft.examine(p.docLow < start, p.docExamined)
+				draft.setReadSeed(p.readSeed)
+				if r.Positional {
+					draft.pin()
 				}
+			} else {
+				draft.examine(false, p.docExamined)
 			}
 		}
+		p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), &draft)
 	} else if store == storeCtx {
 		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
 			if (len(p.Recovered) - rec) > 0 {
@@ -1311,18 +1296,15 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 				}
 			}
 		}
-		entry := p.tmemo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
-		entry.setRecs(p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresent(entry.present() | c.present)
-		if !(p.Silent > 0) || entry.silent() {
-			entry.setExpected(far, kept)
-			entry.examine(p.docLow < start, p.docExamined)
-			entry.setReadSeed(p.readSeed)
-			if r.Positional {
-				entry.pin()
-			}
+		draft := memoDraft[any]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft.setExpected(far, kept)
+		draft.present = c.present
+		draft.examine(p.docLow < start, p.docExamined)
+		draft.setReadSeed(p.readSeed)
+		if r.Positional {
+			draft.pin()
 		}
+		p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 	} else if store == storeCtx {
 		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
 			if (len(p.Recovered) - rec) > 0 {
@@ -1351,25 +1333,22 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 // entry that lags behind more than PendingEditLimit edits is invalid. A form specialized for budget charges
 // one unit for each edit it applies, as work of the Document that a parse from scratch does not do. The
 // entry changes only if it is still valid, and after every charge: one that is not valid stays in its slot
-// until a store replaces it, and a lookup before that applies the same edits again. The first test, of
-// memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse, when
-// no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// until a store replaces it, and a lookup before that applies the same edits again.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) advanceEntry(e memoHit[*valueimpl.Node], pos int, log []documentEdit) bool {
 	var fm uint64
 	_ = fm
 	var i int
-	if false {
-		return false
-	}
-	if len(log)-int(e.vgen()) > 128 {
+	applied := int(e.vgen())
+	if len(log)-applied > 128 {
 		return false
 	}
 	at := pos
 	reach := e.reach()
+	movable := !e.pinned() && e.recs().None()
 	vshift := 0
-	for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {
+	for i = len(log) + -1; i >= applied; i = i + -1 {
 		delta := int(log[i].delta)
 		if at <= int(log[i].end)+delta {
 			if at+reach > int(log[i].start) {
@@ -1377,7 +1356,7 @@ func (p *Parser) advanceEntry(e memoHit[*valueimpl.Node], pos int, log []documen
 			}
 			continue
 		}
-		if !(!e.pinned() && e.recs().None()) {
+		if !movable {
 			return false
 		}
 		at = at - delta
@@ -1396,25 +1375,22 @@ func (p *Parser) advanceEntry(e memoHit[*valueimpl.Node], pos int, log []documen
 // entry that lags behind more than PendingEditLimit edits is invalid. A form specialized for budget charges
 // one unit for each edit it applies, as work of the Document that a parse from scratch does not do. The
 // entry changes only if it is still valid, and after every charge: one that is not valid stays in its slot
-// until a store replaces it, and a lookup before that applies the same edits again. The first test, of
-// memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse, when
-// no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// until a store replaces it, and a lookup before that applies the same edits again.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document.
 func advanceEntry(e memoHit[*valueimpl.Node], pos int, log []documentEdit) bool {
 	var fm uint64
 	_ = fm
 	var i int
-	if false {
-		return false
-	}
-	if len(log)-int(e.vgen()) > 128 {
+	applied := int(e.vgen())
+	if len(log)-applied > 128 {
 		return false
 	}
 	at := pos
 	reach := e.reach()
+	movable := !e.pinned() && e.recs().None()
 	vshift := 0
-	for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {
+	for i = len(log) + -1; i >= applied; i = i + -1 {
 		delta := int(log[i].delta)
 		if at <= int(log[i].end)+delta {
 			if at+reach > int(log[i].start) {
@@ -1422,7 +1398,7 @@ func advanceEntry(e memoHit[*valueimpl.Node], pos int, log []documentEdit) bool 
 			}
 			continue
 		}
-		if !(!e.pinned() && e.recs().None()) {
+		if !movable {
 			return false
 		}
 		at = at - delta
@@ -1441,25 +1417,22 @@ func advanceEntry(e memoHit[*valueimpl.Node], pos int, log []documentEdit) bool 
 // entry that lags behind more than PendingEditLimit edits is invalid. A form specialized for budget charges
 // one unit for each edit it applies, as work of the Document that a parse from scratch does not do. The
 // entry changes only if it is still valid, and after every charge: one that is not valid stays in its slot
-// until a store replaces it, and a lookup before that applies the same edits again. The first test, of
-// memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse, when
-// no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// until a store replaces it, and a lookup before that applies the same edits again.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document, units.
 func (p *TParser) advanceEntry(e memoHit[any], pos int, log []documentEdit) bool {
 	var fm uint64
 	_ = fm
 	var i int
-	if false {
-		return false
-	}
-	if len(log)-int(e.vgen()) > 128 {
+	applied := int(e.vgen())
+	if len(log)-applied > 128 {
 		return false
 	}
 	at := pos
 	reach := e.reach()
+	movable := !e.pinned() && e.recs().None()
 	vshift := 0
-	for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {
+	for i = len(log) + -1; i >= applied; i = i + -1 {
 		delta := int(log[i].delta)
 		if at <= int(log[i].end)+delta {
 			if at+reach > int(log[i].start) {
@@ -1467,7 +1440,7 @@ func (p *TParser) advanceEntry(e memoHit[any], pos int, log []documentEdit) bool
 			}
 			continue
 		}
-		if !(!e.pinned() && e.recs().None()) {
+		if !movable {
 			return false
 		}
 		at = at - delta
@@ -1486,25 +1459,22 @@ func (p *TParser) advanceEntry(e memoHit[any], pos int, log []documentEdit) bool
 // entry that lags behind more than PendingEditLimit edits is invalid. A form specialized for budget charges
 // one unit for each edit it applies, as work of the Document that a parse from scratch does not do. The
 // entry changes only if it is still valid, and after every charge: one that is not valid stays in its slot
-// until a store replaces it, and a lookup before that applies the same edits again. The first test, of
-// memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse, when
-// no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// until a store replaces it, and a lookup before that applies the same edits again.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document.
 func advanceTEntry(e memoHit[any], pos int, log []documentEdit) bool {
 	var fm uint64
 	_ = fm
 	var i int
-	if false {
-		return false
-	}
-	if len(log)-int(e.vgen()) > 128 {
+	applied := int(e.vgen())
+	if len(log)-applied > 128 {
 		return false
 	}
 	at := pos
 	reach := e.reach()
+	movable := !e.pinned() && e.recs().None()
 	vshift := 0
-	for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {
+	for i = len(log) + -1; i >= applied; i = i + -1 {
 		delta := int(log[i].delta)
 		if at <= int(log[i].end)+delta {
 			if at+reach > int(log[i].start) {
@@ -1512,7 +1482,7 @@ func advanceTEntry(e memoHit[any], pos int, log []documentEdit) bool {
 			}
 			continue
 		}
-		if !(!e.pinned() && e.recs().None()) {
+		if !movable {
 			return false
 		}
 		at = at - delta

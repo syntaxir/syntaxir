@@ -73,22 +73,22 @@ func TestMemoTableFollowsEdits(t *testing.T) {
 			if before {
 				e.from--
 			}
-			h := m.newEntry(pos, "v", ok, e.end, false, uint32(len(log)))
+			h := draftAt[any](pos, "v", ok, e.end, false)
 			if e.errs {
-				h.setRecs(recEntry{err: &sxirvalue.SyntaxError{}})
+				h.recs = recEntry{err: &sxirvalue.SyntaxError{}}
 			}
 			h.setExpected(e.far, []ExpID{ExpID(rule % 5)})
 			h.examine(before, e.examined)
 			if e.pinned {
 				h.pin()
 			}
-			m.put(h, memoKey{rule: int32(rule)}, uint32(len(log)), units+1, nil)
+			storeDraft(m, h, memoKey{rule: int32(rule)}, uint32(len(log)), units+1)
 			models[rule] = e
 			rule++
 		}
 		lookup := func(r int, w *editModel) {
 			// The model says where the entry would be; one that an edit removed is nowhere.
-			e := m.get(w.pos, memoKey{rule: int32(r)}, uint32(len(log)))
+			e := m.get(w.pos, &memoKey{rule: int32(r)}, uint32(len(log)))
 			found := e.found() && advanceTEntry(e, e.pos, log)
 			late := len(log)-w.applied > pendingEditLimit
 			if want := w.valid && !late; found != want {
@@ -174,16 +174,16 @@ func TestMemoTableBytesPerEntry(t *testing.T) {
 		}
 		for i := range n {
 			pos := i / 2
-			e := m.newEntry(pos, v, valued || i%4 < 2, pos+i%300, false, 0)
+			e := draftAt(pos, v, valued || i%4 < 2, pos+i%300, false)
 			var exps []ExpID
 			if i%3 != 0 {
 				exps = []ExpID{ExpID(i % 1000)}
 			}
 			e.setExpected(pos+i%300, exps)
 			e.examine(i%5 == 0, pos+i%300)
-			e.setPresent(uint32(i % 4))
+			e.present = uint32(i % 4)
 			k := memoKey{rule: int32(i % 200), min: int32(i % 8)}
-			m.put(e, k, 0, n/2+1, nil)
+			storeDraft(m, e, k, 0, n/2+1)
 		}
 		if live, _ := m.counts(); live != n {
 			t.Fatalf("%d entries, want %d", live, n)

@@ -24,10 +24,10 @@ type expMachine struct {
 	metered bool
 	// kept are the kept sets by identity: the start of their memory and their length.
 	kept map[keptID][]ExpID
-	// setWith is the kept set that memo.setExpected gave each entry last. An entry keeps a set of one
+	// setWith is the kept set that memo.setExpected gave each draft last. The entry of a draft keeps a set of one
 	// expectation in place (memoExt.exp), so the set it returns is that set by its contents, not by
 	// its memory.
-	setWith map[*memoBox[*valueimpl.Node]]keptID
+	setWith map[*memoDraft[*valueimpl.Node]]keptID
 }
 
 // keptID is the identity of a kept set of the engine, a slice: equal identities are one set.
@@ -55,7 +55,7 @@ func newExpMachine(cfg ref.Config, controlled bool) conform.Impl {
 		em = x.engineMachine
 	}
 	em.p.Expectations = !cfg.NoExpectations
-	m := &expMachine{engineMachine: em, metered: controlled, kept: map[keptID][]ExpID{}, setWith: map[*memoBox[*valueimpl.Node]]keptID{}}
+	m := &expMachine{engineMachine: em, metered: controlled, kept: map[keptID][]ExpID{}, setWith: map[*memoDraft[*valueimpl.Node]]keptID{}}
 	if controlled {
 		return meteredExp{m}
 	}
@@ -130,14 +130,14 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.expected":
 		e := args[0].(*memoBox[*valueimpl.Node])
 		s := p.confMemoExpected(e.e)
-		if id, ok := m.setWith[e]; ok && len(s) == 1 && slices.Equal(s, m.kept[id]) {
+		if id, ok := m.setWith[e.from]; ok && len(s) == 1 && slices.Equal(s, m.kept[id]) {
 			return []any{id}
 		}
 		return []any{m.keptHandle(s)}
 	case "memo.setExpected":
-		e := args[0].(*memoBox[*valueimpl.Node])
-		p.confMemoSetExpected(e.e, int(args[1].(int64)), m.kept[args[2].(keptID)])
-		m.setWith[e] = args[2].(keptID)
+		d := args[0].(*memoDraft[*valueimpl.Node])
+		*d = p.confMemoSetExpected(*d, int(args[1].(int64)), m.kept[args[2].(keptID)])
+		m.setWith[d] = args[2].(keptID)
 		return nil
 	}
 	return m.engineMachine.Call(o, args)
@@ -236,8 +236,7 @@ func TestEngineExpConformanceDetectsBrokenEngine(t *testing.T) {
 			return []any{m.keptHandle(m.p.LastKept)}
 		},
 		"memo.setExpected keeps the far position": func(m *expMachine, args []any) []any {
-			e := args[0].(*memoBox[*valueimpl.Node]).e
-			e.setExpected(e.far(), m.kept[args[2].(keptID)])
+			args[0].(*memoDraft[*valueimpl.Node]).exps = m.kept[args[2].(keptID)]
 			return nil
 		},
 	}

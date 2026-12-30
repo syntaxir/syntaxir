@@ -34,7 +34,7 @@ var CtxMissingOps = []string{ref.CtxInsertedOp}
 
 // CtxSupportOps are the operations that cases of the family call to make the entries, errors and
 // expectations they pass: the implementation provides them besides CtxOps and CtxTestOps.
-var CtxSupportOps = []string{"memo.store", "rec.mark", "rec.push", "rec.since", "exp.isolate", "exp.add",
+var CtxSupportOps = []string{"memo.lookup", "memo.draft", "memo.store", "memo.silent", "rec.mark", "rec.push", "rec.since", "exp.isolate", "exp.add",
 	"exp.unisolate", "exp.copy", "exp.empty", "exp.count", "exp.keptCount", "rec.none", "rec.truncate", "rec.add", "exp.reset"}
 
 // CtxSuiteOps returns the operations that a suite of the family provides.
@@ -139,6 +139,20 @@ func CtxCases() []Case {
 	keep := func(b *code.Builder, c code.Expr, r, key int64, ok bool, end int64, value, errs, k code.Expr) {
 		b.Do("ctx.keep", c, rule(r), i(0), i(0), code.C(ValuesOp, i(key)), code.BoolC(ok), i(end), f, value, errs, i(end), k)
 	}
+	// storeSilent stores a match of length one of the call of r with the key, in a silent context if silent is
+	// true, with the present set of c unless it is nil, and returns the entry that a lookup finds then; store
+	// stores one outside a silent context.
+	storeSilent := func(b *code.Builder, name string, r, key int64, silent, c code.Expr) code.Expr {
+		d := b.Let(name+"Draft", code.C("memo.draft", i(0), t, i(1), silent, noValue, noErrs))
+		if c != nil {
+			b.Do("memo.setPresent", d, c)
+		}
+		b.Do("memo.store", i(r), i(0), i(0), code.C(ValuesOp, i(key)), d, f)
+		return b.LetN([]string{name, name + "Found"}, code.C("memo.lookup", i(r), i(0), i(0), code.C(ValuesOp, i(key)), f))[0]
+	}
+	store := func(b *code.Builder, name string, r, key int64, c code.Expr) code.Expr {
+		return storeSilent(b, name, r, key, f, c)
+	}
 	// readSeed evaluates a call of the rule that reads the seed of the leader r: its result depends on it.
 	readSeed := func(b *code.Builder, name string, r int64) {
 		_, s := enter(b, name, r)
@@ -226,8 +240,7 @@ func CtxCases() []Case {
 		c, _ := enter(b, "c", ctxMember)
 		b.Do("ctx.push", c)
 		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "a result that read no seed goes to the memo")
-		e := b.Let("e", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(0)), t, i(1), f, noValue, noErrs, f))
-		b.Do("memo.setPresent", e, c)
+		e := store(b, "e", ctxMember, 0, c)
 		b.Do("ctx.done", c)
 		b.Assert(code.C("ctx.allows", c, e), "the context where it was stored reuses it")
 		grow(b, ctxLeaderB, 0, false, 0, 1)
@@ -239,10 +252,18 @@ func CtxCases() []Case {
 		c4, _ := enter(b, "c4", ctxMember)
 		b.Do("ctx.push", c4)
 		b.Assert(eq(code.C("ctx.pop", c4), code.C("ctx.storeMemo")), "a result in both leaders' context")
-		e2 := b.Let("e2", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(1)), t, i(1), f, noValue, noErrs, f))
-		b.Do("memo.setPresent", e2, c4)
+		e2 := store(b, "e2", ctxMember, 1, c4)
 		b.Do("ctx.done", c4)
 		b.Assert(code.C("ctx.allows", c4, e2), "is reused there")
+		grow(b, ctxLeaderB, 0, false, 0, 1)
+		c5, _ := enter(b, "c5", ctxMember)
+		b.Do("ctx.push", c5)
+		b.Assert(code.And(eq(code.C("ctx.pop", c5), code.C("ctx.storeMemo")), code.Not(code.C("ctx.allows", c5, e))),
+			"the first result is not reused where another leader grows")
+		e3 := storeSilent(b, "e3", ctxMember, 0, t, c5)
+		b.Do("ctx.done", c5)
+		b.Assert(code.And(code.Not(code.C("memo.silent", e3)), code.C("ctx.allows", c5, e3)),
+			"until a store in a silent context, which keeps its entry, adds the present set of that context")
 	})
 	// A growth of a leader at another binding level is another growth of the context: a result stored where
 	// the leader grew at one level answers no call where it grows at two, since the call there may read the
@@ -252,16 +273,14 @@ func CtxCases() []Case {
 		c, _ := enter(b, "c", ctxMember)
 		b.Do("ctx.push", c)
 		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "a result that read no seed goes to the memo")
-		e := b.Let("e", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(0)), t, i(1), f, noValue, noErrs, f))
-		b.Do("memo.setPresent", e, c)
+		e := store(b, "e", ctxMember, 0, c)
 		b.Do("ctx.done", c)
 		grow(b, ctxLeaderA, 1, false, 0, 1)
 		c2, _ := enter(b, "c2", ctxMember)
 		b.Assert(code.Not(code.C("ctx.allows", c2, e)), "not where the leader grows at another binding level too")
 		b.Do("ctx.push", c2)
 		b.Assert(eq(code.C("ctx.pop", c2), code.C("ctx.storeMemo")), "a result in the context of both levels")
-		e2 := b.Let("e2", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(1)), t, i(1), f, noValue, noErrs, f))
-		b.Do("memo.setPresent", e2, c2)
+		e2 := store(b, "e2", ctxMember, 1, c2)
 		b.Do("ctx.done", c2)
 		b.Assert(code.C("ctx.allows", c2, e2), "is reused there")
 		b.Do(ref.CtxUngrowOp)
@@ -516,7 +535,7 @@ func CtxCases() []Case {
 		grow(b, ctxWideLead, 0, true, 1, 7)
 		c, _ := enter(b, "c", ctxWide)
 		b.Assert(code.C("ctx.active", c), "the call is in the context")
-		e := b.Let("e", code.C("memo.store", i(ctxWide), i(0), i(0), code.C(ValuesOp, i(0)), t, i(1), f, noValue, noErrs, f))
+		e := store(b, "e", ctxWide, 0, nil)
 		b.Assert(code.Not(code.C("ctx.allows", c, e)), "a memo entry answers no call in a context with a leader that has no bit")
 		b.Do("ctx.push", c)
 		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeCtx")), "a result that read no seed goes to the context too")
@@ -1021,10 +1040,12 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 					cExpr, rx, code.Int(start), code.Int(0), code.C(ValuesOp, code.Int(key)), code.BoolC(ok), code.Int(end),
 					code.BoolC(silent), v.expr, er.expr, code.Int(end), k.expr)
 			case store == ref.CtxStoreMemo && rng.IntN(2) == 0:
-				res, ex, _ := call("memo.store", []any{r, start, int64(0), key, ok, end, false, nil, nil, false},
-					code.Int(r), code.Int(start), code.Int(0), code.C(ValuesOp, code.Int(key)), code.BoolC(ok), code.Int(end),
-					code.BoolC(false), code.Null(code.THandle(exec.Value)), code.Null(code.THandle(exec.Errs)), code.BoolC(false))
-				call("memo.setPresent", []any{res[0], c}, ex[0], cExpr)
+				d, dx, _ := call("memo.draft", []any{start, ok, end, false, nil, nil}, code.Int(start), code.BoolC(ok), code.Int(end),
+					code.BoolC(false), code.Null(code.THandle(exec.Value)), code.Null(code.THandle(exec.Errs)))
+				call("memo.setPresent", []any{d[0], c}, dx[0], cExpr)
+				at := []code.Expr{code.Int(r), code.Int(start), code.Int(0), code.C(ValuesOp, code.Int(key))}
+				call("memo.store", []any{r, start, int64(0), key, d[0], false}, append(slices.Clone(at), dx[0], code.BoolC(false))...)
+				res, ex, _ := call("memo.lookup", []any{r, start, int64(0), key, false}, append(slices.Clone(at), code.BoolC(false))...)
 				entries = append(entries, ctxEntry{ex[0], res[0]})
 			}
 			call("ctx.done", []any{c}, cExpr)

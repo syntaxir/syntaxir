@@ -83,8 +83,8 @@ func expBindingOps(m *code.Module) []string {
 }
 
 // bindings returns a copy of the compositions module m with a binding function for each operation
-// of names, and the bindings in that order. A context state (exec.Ctx) and a growth (exec.Grow) are values
-// that the operations change in place, so a binding returns each one it takes after its results, for
+// of names, and the bindings in that order. A context state (exec.Ctx), a growth (exec.Grow) and a draft
+// (exec.Draft) are values that the operations change in place, so a binding returns each one it takes after its results, for
 // the harness to keep.
 func bindings(m *code.Module, names []string) (*code.Module, []*code.Func) {
 	m = m.Clone()
@@ -135,8 +135,10 @@ func bindings(m *code.Module, names []string) (*code.Module, []*code.Func) {
 }
 
 // isState reports whether t is a handle that the targets hold by value and the operations change in
-// place: a context state or a growth.
-func isState(t code.Type) bool { return t == code.THandle(exec.Ctx) || t == code.THandle(exec.Grow) }
+// place: a context state, a growth or the draft of a memo entry.
+func isState(t code.Type) bool {
+	return t == code.THandle(exec.Ctx) || t == code.THandle(exec.Grow) || t == code.THandle(exec.Draft)
+}
 
 // bindingFile prints the bindings of the compositions module m with the target t into a Go file of
 // package pkg. A file of the
