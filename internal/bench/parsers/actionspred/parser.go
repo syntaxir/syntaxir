@@ -219,13 +219,13 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	}
 }
 
-var sh1 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false}
+var sh1 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: false}
 var lit3 = []rune(";")
 var lit4 = []rune("\n")
 var lit6 = []rune(" ")
-var sh8 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false}
-var sh9 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false}
-var sh10 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false}
+var sh8 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh9 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh10 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: true}
 
 type ruleSpec struct {
 	Name  string
@@ -266,9 +266,12 @@ var sxirStructs = [][]string{
 	{"Line", "N", "i"},
 }
 
+var sh15 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh16 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
+
 var recRulesSpec = [...]ruleSpec{
-	{"main", &sh8, rt.RuleNovalue, 0, 0, 0},
-	{"line", &sh9, rt.RuleNovalue, 0, 1, 0},
+	{"main", &sh15, rt.RuleNovalue, 0, 0, 0},
+	{"line", &sh16, rt.RuleNovalue, 0, 1, 0},
 	{"word", &sh10, 0, 0, 0, 0},
 }
 
@@ -348,7 +351,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Reset(x5)
 		break
 	}
-	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3))
+	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3), 0)
 	p.SetCapture(0, v9)
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
@@ -410,12 +413,12 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	if x4 {
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.SkipKids())
+		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.SkipKids(), 0)
 	} else {
 		if p.Pos-x2 >= rt.RunHotSpan {
 			p.RunWalked(1, x2)
 		}
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3))
+		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3), 0)
 	}
 	p.SetCapture(0, v10)
 	if !p.Predicate(func(c *rt.ActCtx) (any, any) {
@@ -528,7 +531,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x8 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v9 = p.NewTerminalOrdinary(p.At(x8), p.At(p.Pos), p.Text(x8, p.Pos))
+		v9 = p.NewTerminalOrdinary(p.At(x8), p.At(p.Pos), p.Text(x8, p.Pos), rt.FlagTerminal)
 		v10 = p.ScopeValue(sh1, v9, x6.Pos)
 		p.KidStack = append(p.KidStack, v10)
 		x4++
@@ -544,7 +547,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.DropKids(x5)
 		goto fail
 	}
-	v11 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.ScanKids(3, x3, x5, x4))
+	v11 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.ScanKids(3, x3, x5, x4), 0)
 	x2 = append(x2, v11)
 	x12 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {
@@ -556,9 +559,9 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit6, " ", 8, false); !ok {
 		goto fail
 	}
-	v13 = p.NewTerminalOrdinary(p.At(x12), p.At(p.Pos), " ")
+	v13 = p.NewTerminalOrdinary(p.At(x12), p.At(p.Pos), " ", rt.FlagTerminal)
 	x2 = append(x2, v13)
-	v14 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
+	v14 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, rt.FlagOwn)
 	return v14, true
 fail:
 	return nil, false
@@ -662,12 +665,12 @@ func e14(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	if x4 {
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.SkipKids())
+		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.SkipKids(), 0)
 	} else {
 		if p.Pos-x2 >= rt.RunHotSpan {
 			p.RunWalked(1, x2)
 		}
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3))
+		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3), 0)
 	}
 	p.SetCapture(0, v10)
 	if !p.Predicate(func(c *rt.ActCtx) (any, any) {
@@ -808,7 +811,7 @@ func i0(p *rt.TParser) (any, bool) {
 		p.Pos = x6
 		break
 	}
-	v10 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4))
+	v10 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4), false)
 	k1 = v10
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
@@ -897,12 +900,12 @@ func i1(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	if x5 {
-		v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+		v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids(), false)
 	} else {
 		if p.Pos-x3 >= rt.RunHotSpan {
 			p.RunWalked(1, x3)
 		}
-		v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4))
+		v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4), false)
 	}
 	k1 = v11
 	if !p.Predicate(func(c *rt.TActCtx) (any, any) {
@@ -1030,7 +1033,7 @@ func s2(p *rt.TParser) (any, bool) {
 		x8 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v9 = p.NewMatchOrdinary(x8, p.Pos, p.Text(x8, p.Pos), true)
+		v9 = p.NewMatchOrdinary(x8, p.Pos, p.Text(x8, p.Pos), false)
 		v10 = p.ScopeValue(sh1, v9, x6)
 		p.PushKid(v10)
 		x4++
@@ -1046,7 +1049,7 @@ func s2(p *rt.TParser) (any, bool) {
 		p.DropKids(x5)
 		goto fail
 	}
-	v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.ScanKids(3, x3, x5, x4))
+	v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.ScanKids(3, x3, x5, x4), false)
 	x2 = append(x2, v11)
 	x12 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {
@@ -1058,9 +1061,9 @@ func s2(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit6, " ", 8, false); !ok {
 		goto fail
 	}
-	v13 = p.NewMatchOrdinary(x12, p.Pos, " ", true)
+	v13 = p.NewMatchOrdinary(x12, p.Pos, " ", false)
 	x2 = append(x2, v13)
-	v14 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2)
+	v14 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, true)
 	v = p.ScopeValue(sh10, v14, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
@@ -1073,4 +1076,4 @@ fail:
 
 const _ = types.SXIRSchema_75e57c36df5c90c4
 
-const _ = rt.Protocol112
+const _ = rt.Protocol124
