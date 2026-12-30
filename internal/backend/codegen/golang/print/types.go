@@ -1240,8 +1240,9 @@ func (a *astConv) field(n *StoredNode, name string) any {
 }
 
 // libOK reports whether the typed library can build every value an entry point may return: the
-// result type and the field types of every struct type have Go types of their own (no CST
-// node types, node or any).
+// result type, the field types of every struct type and the types of the nodes of every named node type are
+// representable. The named node types count wherever they occur, since a value without a static type may hold a
+// node of any of them.
 func (t *TypedGen) libOK(st types.Ty) bool {
 	if !t.representable(st) || t.readsFields() {
 		return false
@@ -1251,6 +1252,11 @@ func (t *TypedGen) libOK(st types.Ty) bool {
 			if !t.representable(f.T) {
 				return false
 			}
+		}
+	}
+	for _, name := range t.NodeTypes {
+		if n, ok := t.G.Prog.Check.NodeTypeOf(name); ok && !t.representable(n.Underlying()) {
+			return false
 		}
 	}
 	return true
@@ -1648,7 +1654,8 @@ func (t *TypedGen) backNodeTypes(b *strings.Builder) {
 	defer func() { t.nest = "" }()
 	var cases strings.Builder
 	for _, name := range t.NodeTypes {
-		if n, ok := t.G.Prog.Check.NodeTypeOf(name); ok {
+		// A parser of a grammar with a type that is not representable converts from nodes (libOK) and reads none back.
+		if n, ok := t.G.Prog.Check.NodeTypeOf(name); ok && t.representable(n) {
 			fmt.Fprintf(&cases, "\t\tcase *%s:\n\t\t\treturn %s\n", name, t.back(n, "x"))
 		}
 	}
@@ -1728,7 +1735,7 @@ func (t *TypedGen) back(x types.Ty, v string) string {
 	case types.ListTy:
 		return fmt.Sprintf("func() any { if %[1]s == nil { return nil }; kids := make([]any, len(%[1]s)); for i, x := range %[1]s { kids[i] = %[2]s }; return %[3]s.TListOf(kids) }()", v, t.back(x.Elem, "x"), libAlias)
 	}
-	return "nil"
+	panic(fmt.Sprintf("gogen: a value of type %s in the typed library", x))
 }
 
 // dconv returns a Go expression of type goType(x) converting v, a value of the typed library,

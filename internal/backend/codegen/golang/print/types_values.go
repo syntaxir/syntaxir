@@ -170,10 +170,27 @@ func (t *TypedGen) nodeValueConv(x types.NodeTy) string {
 		case types.TyTop, types.TyAny:
 			return "a.nodeValue(n)"
 		}
-	case types.TupleTy, types.ListTy:
-		return t.conv(value, "n")
 	}
-	return t.conv(x.Value, "a.nodeValue(n)")
+	return t.conv(x.Value, t.nodeSource(x.Value))
+}
+
+// nodeSource returns the Go expression that the conversion to x, the type of the value of the node n, reads. A tuple
+// or a list is read from the elements of n itself, also as an optional one or as a member of a join whose members
+// share a Go type: a.nodeValue has converted them already, as values without a static type.
+func (t *TypedGen) nodeSource(x types.Ty) string {
+	switch x := x.(type) {
+	case types.TupleTy, types.ListTy:
+		return "n"
+	case types.OptTy:
+		return t.nodeSource(x.Elem)
+	case common.Vrule:
+		return t.nodeSource(t.Vres[x.Name])
+	case types.JoinTy:
+		if _, ok := t.joinGoType(x); ok {
+			return t.nodeSource(x.Alts[0])
+		}
+	}
+	return "a.nodeValue(n)"
 }
 
 // typedHelpers writes the pending typed library helpers, and reports whether it wrote any.
@@ -238,8 +255,8 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 					return fmt.Sprintf("\tif x == nil || x.TName() != %q {\n\t\treturn nil\n\t}\n\tif out, ok := a.named[x]; ok {\n\t\treturn out.(*%s)\n\t}\n%s\tif a.named == nil {\n\t\ta.named = map[any]any{}\n\t}\n\ta.named[x] = out\n", x.Name, g, node)
 				}
 				if !holdsElems(x) {
-					// The node may also be a string node, as one of type node[_] is. The library counts the depth of
-					// what it holds.
+					// The type is one of node[_] (libOK), whose node may also be a string node. The library counts the
+					// depth of what it holds.
 					fmt.Fprintf(b, "\tx := AsTval(v)\n%s\treturn out\n", named(fmt.Sprintf("\tu := %s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tout := astNew(&a.t%s)\n\tout.TNode = *u\n", t.dconv(x.Underlying(), "v", "a"), x.Name)))
 					break
 				}
@@ -256,7 +273,8 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			if holdsElems(x) {
 				fmt.Fprintf(b, "\t\tout.Value = %s\n", t.dconv(x.Value, "x", "a"))
 			} else if x.Value != types.TyString {
-				fmt.Fprintf(b, "\t\tout.Value = %s\n", t.dconv(x.Value, "tnodeValue(x)", "a"))
+				// libOK admits no node of another value, and dconv handles node[_].
+				panic(fmt.Sprintf("gogen: a node of type %s in the typed library", x))
 			}
 			recovered := "*TError"
 			if t.missing() {
@@ -363,7 +381,8 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 					fmt.Fprintf(b, "\treturn &rt.TSeq{%sTyp: \"tuple\", Kids: %s}\n", span, elems(value, "v.Value"))
 				}
 			default:
-				b.WriteString("\treturn nil\n")
+				// libOK admits no node of another value, and back handles the string node and node[_].
+				panic(fmt.Sprintf("gogen: a node of type %s in the typed library", x))
 			}
 		}
 		b.WriteString("}\n\n")

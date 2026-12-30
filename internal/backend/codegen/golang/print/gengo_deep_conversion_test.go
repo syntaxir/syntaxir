@@ -117,6 +117,37 @@ rule keep Box = v:opens => Box{V: $v}
 // on what a field holds would prevent.
 var deepDirectGrammar = strings.Replace(deepConversionGrammar, "text($r.V)", `"2"`, 1)
 
+// deepValueGrammar has nodes of named types that nest and whose value is no tuple or list of its own: an optional
+// tuple, an optional list and a join of tuples that share a Go type. A parser converts them from nodes, whether or
+// not it could build the other values directly.
+const deepValueGrammar = `type Opt = node[*(*Opt, node[string])]
+type Chain = node[*[]Chain]
+type Joined = node[(*Joined, node[string]) | (Joined, node[string])]
+type Box = { V _ }
+@start(default)
+rule opt Box = v:opts $$ => Box{V: $v}
+rule opts Opt = opts? "+"
+@start
+rule seq Box = v:seqs $$ => Box{V: $v}
+rule seqs Chain = more+ / first+
+rule more Chain = v:seqs "+" => $v
+rule first Chain = "." v:nothing => $v
+rule nothing Chain = never*
+rule never Chain = "!" v:seqs => $v
+@start
+rule joined Box = v:joins $$ => Box{V: $v}
+rule joins Joined = joins "+" / joins? "."
+@start
+rule optMoved Box = b:keepOpt $$ => Box{V: $b.V}
+rule keepOpt Box = v:opts => Box{V: $v}
+@start
+rule seqMoved Box = b:keepSeq $$ => Box{V: $b.V}
+rule keepSeq Box = v:seqs => Box{V: $v}
+@start
+rule joinedMoved Box = b:keepJoined $$ => Box{V: $b.V}
+rule keepJoined Box = v:joins => Box{V: $v}
+`
+
 // deepStreamGrammar hands the caller elements that nest in the same way.
 const deepStreamGrammar = `type Num = { V node[string] }
 type Sum = { Left Expr; Right Num; T string }
@@ -148,23 +179,23 @@ func deepConversionModule(t *testing.T, depth string) string {
 	write("go.mod", codegentest.GoMod("codegentest"))
 	write("same/same.go", deepConversionSame)
 	for _, c := range []struct {
-		name, grammar, test string
-		document            bool
+		name, start, grammar, test string
+		document                   bool
 	}{
-		{"values", deepConversionGrammar, deepConversionValues + deepConversionRecursive, false},
-		{"document", deepConversionGrammar, deepConversionValues + deepConversionRecursive + deepConversionDocument, true},
-		{"stream", deepStreamGrammar, deepConversionStream, false},
+		{"values", "sum", deepConversionGrammar, deepConversionValues + deepConversionRecursive, false},
+		{"document", "sum", deepConversionGrammar, deepConversionValues + deepConversionRecursive + deepConversionDocument, true},
+		{"stream", "main", deepStreamGrammar, deepConversionStream, false},
+		{"nodevalues", "opt", deepValueGrammar, deepNodeValues + deepConversionRecursive, false},
+		{"nodevaluesdefault", "opt", deepValueGrammar, deepNodeValues + deepConversionRecursive, false},
+		{"nodevaluesdocument", "opt", deepValueGrammar, deepNodeValues + deepConversionRecursive + deepNodeDocument, true},
 	} {
 		g, err := parseTest(c.grammar)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		start := "sum"
-		if c.name == "stream" {
-			start = "main"
-		}
-		// Every rule converts, also those whose values the parser could build directly.
-		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: c.name, Start: start, Types: true, Document: c.document, Stream: c.name == "stream", NoOpt: codegentest.ConvertIf(true)})
+		// Every rule converts, also those whose values the parser could build directly, but in nodevaluesdefault, whose
+		// parser has to choose this itself.
+		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: c.name, Start: c.start, Types: true, Document: c.document, Stream: c.name == "stream", NoOpt: codegentest.ConvertIf(c.name != "nodevaluesdefault")})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -210,6 +241,9 @@ func TestMutantDeepConversionRecurses(t *testing.T) {
 	}
 	for _, rule := range []string{"sum", "named", "untyped", "operators", "left", "right", "memo", "mixed", "list", "optional", "moved", "open", "many", "back", "reopen"} {
 		run["values"] = append(run["values"], "TestDeep$/^"+rule+"$")
+	}
+	for _, rule := range []string{"opt", "seq", "joined", "optMoved", "seqMoved", "joinedMoved"} {
+		run["nodevalues"] = append(run["nodevalues"], "TestDeep$/^"+rule+"$")
 	}
 	overflows(t, dir, run)
 }
@@ -549,20 +583,6 @@ func linkLevels(v any) (n int) {
  for l := v.(*Link); l.Next != nil; l = l.Next { n++ }
  return n
 }
-func TestDeep(t *testing.T) {
- for _, s := range shapes {
-  t.Run(s.rule, func(t *testing.T) {
-   for _, n := range []int{100_000, 1_000_000} {
-    text := s.text(n)
-    same.Small(func() {
-     v, err := ParseRuleValue(s.rule, text, limits)
-     if err != nil { t.Errorf("%d levels: %v", n, err); return }
-     if got := s.levels(v); got != n { t.Errorf("%d levels, want %d", got, n) }
-    })
-   }
-  })
- }
-}
 func TestDeepEntries(t *testing.T) {
  for _, n := range []int{100_000, 1_000_000} {
   text := same.Repeat("1", "+2", n)
@@ -581,10 +601,28 @@ func TestDeepEntries(t *testing.T) {
   }
  }
 }
+` + deepShapeTests
+
+// deepShapeTests tests each of the shapes.
+const deepShapeTests = `
+func TestDeep(t *testing.T) {
+ for _, s := range shapes {
+  t.Run(s.rule, func(t *testing.T) {
+   for _, n := range []int{100_000, 1_000_000} {
+    text := s.text(n)
+    same.Small(func() {
+     v, err := ParseRuleValue(s.rule, text, limits)
+     if err != nil { t.Errorf("%d levels: %v", n, err); return }
+     if got := s.levels(v); got != n { t.Errorf("%d levels, want %d", got, n) }
+    })
+   }
+  })
+ }
+}
 func TestEqualsRecursion(t *testing.T) {
  for _, s := range shapes {
   for _, n := range []int{0, 1, 2, 127, 128, 254, 255, 256, 257, 258, 511, 512, 513, 3000} {
-   if (s.rule == "memo" || s.rule == "back") && n == 0 { continue }
+   if n == 0 && (s.rule == "memo" || s.rule == "back" || strings.HasPrefix(s.rule, "opt") && s.rule != "optional") { continue } // no text
    var want any
    var wantErr error
    recursive(func() { want, wantErr = ParseRuleValue(s.rule, s.text(n)) })
@@ -592,6 +630,53 @@ func TestEqualsRecursion(t *testing.T) {
    if fmt.Sprint(err) != fmt.Sprint(wantErr) || err != nil { t.Fatalf("%s, %d levels: %v, %v", s.rule, n, err, wantErr) }
    if err := same.Check(got, want); err != nil { t.Errorf("%s, %d levels: %v", s.rule, n, err) }
   }
+ }
+}
+`
+
+// deepNodeValues has the shapes of deepValueGrammar.
+const deepNodeValues = `package PACKAGE
+import (
+ "codegentest/same"
+ "fmt"
+ "math"
+ "strings"
+ "testing"
+)
+var limits = WithLimits(Limits{Compute: math.MaxUint64, Memory: math.MaxUint64})
+var shapes = []struct { rule string; text func(n int) string; levels func(v any) int }{
+ {"opt", pluses, levelsIn}, {"seq", dotted, levelsIn}, {"joined", dotted, levelsIn},
+ {"optMoved", pluses, levelsIn}, {"seqMoved", dotted, levelsIn}, {"joinedMoved", dotted, levelsIn},
+}
+func pluses(n int) string { return strings.Repeat("+", n) }
+func dotted(n int) string { return same.Repeat(".", "+", n) }
+func levelsIn(v any) (n int) {
+ switch x := v.(*Box).V.(type) {
+ case *Opt:
+  for ; x != nil; x = x.Value.E0 { n++ }
+  return n
+ case *Chain:
+  // The text without a "+" is a list of an empty one.
+  for ; len(x.Value) > 0; x = x.Value[0] { n++ }
+  return n - 1
+ case *Joined:
+  for ; x != nil; x = x.Value.E0 { n++ }
+  return n - 1
+ }
+ return -1
+}
+` + deepShapeTests
+
+const deepNodeDocument = `
+func TestDeepMaterialize(t *testing.T) {
+ for _, n := range []int{1, 256, 257, 100_000, 1_000_000} {
+  d, err := NewDocument(pluses(n))
+  if err != nil { t.Fatal(err) }
+  v, err := d.ParseValue(limits)
+  if err != nil { t.Fatal(err) }
+  same.Small(func() {
+   if got := levelsIn(MaterializeValue(v)); got != n { t.Errorf("%d levels, want %d", got, n) }
+  })
  }
 }
 `
