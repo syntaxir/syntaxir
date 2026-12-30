@@ -96,7 +96,8 @@ func TestConcatFusionStopsWhereConcatStops(t *testing.T) {
 // two exceeded limits as well: the list counts after the storage of its values.
 func TestConcatFusionMemoryStops(t *testing.T) {
 	t.Parallel()
-	// slack bounds by how much the memory count of the parse that builds the list is larger before it is made.
+	// slack bounds by how much the registers make the memory count of the unfused parse larger. The hundred
+	// values of the list take 1600 bytes and more, so a count before their pushes shows.
 	const slack = 128
 	for _, b := range concatBackends {
 		t.Run(fmt.Sprint(b), func(t *testing.T) {
@@ -145,9 +146,8 @@ func TestConcatFusionMemoryStops(t *testing.T) {
 			for n := 150; n < 250; n += 3 {
 				in := strings.Repeat("a", n)
 				total, _ := run(off, in, sxirruntime.Limits{})
-				// The list that list makes ends 200 units before the parse does: its copy and the list that
-				// concat makes count a hundred each.
-				list := total.units - 200
+				// The list that concat makes counts a hundred units, after the list that list makes.
+				list := total.units - 100
 				if compare(on, off, in, list+1)[list] {
 					atList++
 				}
@@ -158,11 +158,12 @@ func TestConcatFusionMemoryStops(t *testing.T) {
 			on, off = concatPrograms(t, codegentest.ConcatStops.Map)
 			in := strings.Repeat("a", 400)
 			total, _ := run(off, in, sxirruntime.Limits{})
-			// The list that map makes, its copy and the list that concat makes count 400 units each.
-			loop := total.units - 3*400
+			// After the loop, the list that map makes and the one that concat makes count 400 units each. In
+			// it, each element counts a visit and a list of two.
+			loop := total.units - 2*400
 			within := 0
 			for units := range compare(on, off, in, loop) {
-				if units > loop-400 {
+				if units > loop-3*400 {
 					within++
 				}
 			}

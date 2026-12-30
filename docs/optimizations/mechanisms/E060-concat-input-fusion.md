@@ -35,10 +35,9 @@ concat call as written: each argument builds its list, and concat copies the
 elements of the lists in order. The Action module is the only place where the
 decision is made, so the setting acts on the closure engine, both VMs and the
 generated parsers alike. Results, errors and compute units stay the same: a
-fused concat counts the units of the lists it does not build. It counts a list
-that `map` or a nested `concat` would build once all its elements are gathered, where
-the list would be made, so an action that fails before that counts nothing for
-it, as without fusion. A parse that does not build the lists also counts less
+fused concat counts the units of the lists it does not build. It counts each
+of them once all its elements are gathered, where the list would be made, so an
+action that fails before that counts nothing for it, as without fusion. A parse that does not build the lists also counts less
 memory, so a `Memory` limit can end it later or not at all. Bisection asks
 about each concat call that can be fused, by rule and action site. The
 projected repetitions that a fused concat reads stay projected, as the
