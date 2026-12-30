@@ -441,14 +441,16 @@ A Document keeps two memos with their run records: the **strict memo** and the *
 - **Edits and interruption.** Edits invalidate both memos by the same examined-range rule. An interruption in either
   pass clears both memos, as an interruption clears the memo today. The memory stop of a parse that released its
   checkpoint does so too: a memo kept there would count in the next parse from its start.
-- **One drop for both memos.** Whatever drops the history of a Document drops both memos together: a reset, a batch,
-  an edit that finds the log full, the memory limit before a parse, and a parse that does not complete. A pass from
-  scratch may build its values in shared storage because no older entry keeps that storage alive, and that holds only
-  if no memo starts from empty beside one that stays. The cost is that the next parse evaluates the strict pass again.
-- **A stop at the insertion limit.** A recovery pass that stops at the missing-token limit clears both memos, and the
-  parse returns the strict pass's error. The recovery memo can hold entries of an unfinished evaluation, such as a
-  growth in progress, so it cannot be kept. The strict pass completed, so its memo would be sound; it goes with the
-  other by the rule above. The stop is no new error. Observation shows that a recovery pass ran and ended without a limit
+- **Drops of the memos.** Whatever drops the strict memo drops the recovery memo with it: a reset, a batch, an edit
+  that finds the log full, an interruption, and the memory limit where the strict memo alone passes it. A pass that
+  starts without entries of its own builds its values in shared storage. If the recovery memo stayed over such strict
+  passes, its entries could keep the storage of each of them. The other direction gathers nothing, since no strict entry
+  refers to a value of a recovery pass: the recovery memo may go alone, with its own runs, and the strict memo, its runs
+  and the edit log stay.
+- **A stop at the insertion limit.** A recovery pass that stops at the missing-token limit clears the recovery memo
+  and keeps the strict memo, and the parse returns the strict pass's error. The recovery memo can hold entries of an
+  unfinished evaluation, such as a growth in progress, so it is not kept. The strict pass completed, so its memo is
+  sound and stays. The stop is no new error. Observation shows that a recovery pass ran and ended without a limit
   error: trace events with the pass `recovery`, the `RecoveryUnits` of the compute report, and no `LimitError`. As
   for a batch parse, the result itself does not tell the stop from a failed recovery pass.
 - **Results.** Each parse that completes returns what a parse of its text from scratch returns.
@@ -482,10 +484,10 @@ A Document keeps two memos with their run records: the **strict memo** and the *
   share list nodes, the holders of a node are the run records of both memos, the runs that the pass in progress took
   out of them, and the checkpoint, so a release subtracts only what no other holder has. Under a finite `Memory`,
   during the strict pass, the Document releases the recovery memo, which comes from earlier parses, as a whole before
-  it reports a memory stop. That is the one release of a single memo: the strict memo is in use then. Before a parse
-  whose retained bytes alone exceed `Memory`, it drops both memos. The recovery pass releases none of its entries:
+  it reports a memory stop. Before a parse whose retained bytes alone exceed `Memory`, it drops the recovery memo
+  first and the strict memo only if that alone still exceeds it. The recovery pass releases none of its entries:
   passing `Memory` there is a memory stop of the recovery pass. Those entries are a cache that no strict pass reads,
-  so a strict pass that starts with its caches stops on valid text only where that of a Document with recovery off stops. Recovery stays on after the
+  so a Document stops on valid text only where a Document with recovery off stops. Recovery stays on after the
   release: the recovery pass runs correctly without the released entries, evaluating their calls again or answering
   them from the strict memo where it finds an entry.
 - **Options.** The strict-only option is fixed at construction, as the missing-token limit is. Each option is
