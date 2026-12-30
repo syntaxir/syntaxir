@@ -24,7 +24,6 @@ import (
 // (go test -tags sxir_long -run Mutants on the owning package) before it is ready.
 var unmigratedMutantTables = []string{
 	"internal/analysis/complexity/view_equiv_mutants_long_test.go",
-	"internal/backend/codegen/common/recovered_mutants_long_test.go",
 	"internal/backend/codegen/golang/print/equal_units_multibyte_long_test.go",
 	"internal/backend/codegen/golang/print/gen_stream_memory_window_long_test.go",
 	"internal/backend/codegen/golang/print/gengo_action_budget_long_test.go",
@@ -48,7 +47,7 @@ var unmigratedMutantTables = []string{
 
 // unmigratedMutantTablesCap bounds unmigratedMutantTables, so that the list can only shrink: lower it as tables
 // leave the list, and never raise it.
-const unmigratedMutantTablesCap = 21
+const unmigratedMutantTablesCap = 20
 
 // migratedMutantPackages are the packages whose mutant tables are mutanttest.Edit literals: the scan must find
 // edits in each, so that a scan that silently finds nothing fails.

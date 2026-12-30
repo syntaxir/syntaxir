@@ -18,17 +18,28 @@ import (
 // of a missing token, in MissingNode or EnterMissingScope of internal/runtime/state/missing_token.go and in
 // the literal that the closure builder passes to it, and the ranges of the reference model, in
 // internal/ir/code/exec/ref/action.go.
-var recoveredMutants = []struct{ name, file, fn, old, new string }{
-	{"expected holds the message", "internal/runtime/state/missing_token.go", "MissingNode", `{Name: "expected", Value: expected}`, `{Name: "expected", Value: p.RecoveryErrorText(e)}`},
-	{"expected is quoted", "internal/runtime/state/missing_token.go", "MissingNode", `{Name: "expected", Value: expected}`, `{Name: "expected", Value: "\"" + expected + "\""}`},
-	{"expected is the spelling in the grammar", "internal/backend/closure/build.go", "node", "n.Lit.Text, want, own)",
-		`fmt.Sprintf("%+q", n.Lit.Text)[1:len(fmt.Sprintf("%+q", n.Lit.Text))-1], want, own)`},
-	{"message holds the literal", "internal/runtime/state/missing_token.go", "MissingNode", `{Name: "message", Value: p.RecoveryErrorText(e)}`, `{Name: "message", Value: expected}`},
-	{"message has no position", "internal/runtime/state/missing_token.go", "MissingNode", `{Name: "message", Value: p.RecoveryErrorText(e)}`, `{Name: "message", Value: e.Message()}`},
-	{"message ignores @error", "internal/runtime/state/missing_token.go", "EnterMissingScope", "if p.Expectations && prev == 0 {", "if false {"},
-	{"a recovered field does not cover", "internal/ir/code/exec/ref/action.go", "structRange", " && x.Kind != KError {", " {"},
-	{"a recovered element has the range of the rule", "internal/ir/code/exec/ref/action.go", "nodeRange", "case KNode, KError:", "case KNode:"},
-	{"a recovered value encodes no message", "internal/ir/code/exec/ref/action.go", "plain", `"error": v.Fields["message"].S}`, `"error": ""}`},
+var recoveredMutants = []struct {
+	name string
+	edit mutanttest.Edit
+}{
+	{"expected holds the message", mutanttest.Edit{File: "internal/runtime/state/missing_token.go",
+		Old: `{Name: "expected", Value: expected}`, New: `{Name: "expected", Value: p.RecoveryErrorText(e)}`}},
+	{"expected is quoted", mutanttest.Edit{File: "internal/runtime/state/missing_token.go",
+		Old: `{Name: "expected", Value: expected}`, New: `{Name: "expected", Value: "\"" + expected + "\""}`}},
+	{"expected is the spelling in the grammar", mutanttest.Edit{File: "internal/backend/closure/build.go",
+		Old: "n.Lit.Text, want, own)", New: `fmt.Sprintf("%+q", n.Lit.Text)[1:len(fmt.Sprintf("%+q", n.Lit.Text))-1], want, own)`}},
+	{"message holds the literal", mutanttest.Edit{File: "internal/runtime/state/missing_token.go",
+		Old: `{Name: "message", Value: p.RecoveryErrorText(e)}`, New: `{Name: "message", Value: expected}`}},
+	{"message has no position", mutanttest.Edit{File: "internal/runtime/state/missing_token.go",
+		Old: `{Name: "message", Value: p.RecoveryErrorText(e)}`, New: `{Name: "message", Value: e.Message()}`}},
+	{"message ignores @error", mutanttest.Edit{File: "internal/runtime/state/missing_token.go",
+		Old: "if p.Expectations && prev == 0 {", New: "if false {"}},
+	{"a recovered field does not cover", mutanttest.Edit{File: "internal/ir/code/exec/ref/action.go",
+		Old: " && x.Kind != KError {", New: " {"}},
+	{"a recovered element has the range of the rule", mutanttest.Edit{File: "internal/ir/code/exec/ref/action.go",
+		Old: "case KNode, KError:", New: "case KNode:"}},
+	{"a recovered value encodes no message", mutanttest.Edit{File: "internal/ir/code/exec/ref/action.go",
+		Old: `"error": v.Fields["message"].S}`, New: `"error": ""}`}},
 }
 
 // TestRecoveredValueMutants is the proof that TestActionFixedReference holds the fields expected and message of a
@@ -42,14 +53,14 @@ func TestRecoveredValueMutants(t *testing.T) {
 	for _, m := range recoveredMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			path := filepath.Join(root, filepath.FromSlash(m.file))
+			path := filepath.Join(root, filepath.FromSlash(m.edit.File))
 			src, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			mutated, ok := codegentest.MutateFunc(string(src), m.fn, m.old, m.new)
-			if !ok {
-				t.Fatalf("%s has no %s with %q", m.file, m.fn, m.old)
+			mutated, err := m.edit.Apply(string(src))
+			if err != nil {
+				t.Fatal(err)
 			}
 			dir := t.TempDir()
 			file := filepath.Join(dir, filepath.Base(path))
