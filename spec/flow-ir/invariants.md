@@ -28,6 +28,8 @@ violation it finds in a function, naming the function. Every function that lower
   node or result conversion, uses no action context, and attaches no captures from the values of variables; a typed
   function builds no terminal, branch or error node of the node runtime.
 - StreamStart and EmitStream appear only in a framed Node function.
+- The operations of the checkpoints (CheckpointOn, ResumeTop, CheckpointItem, CheckpointSlot, RestoreItem, RestoreSlot,
+  Checkpoint and ResumeStream) appear only in a framed function.
 - DropTrail and FreeFrame appear only in a typed function.
 - The site of a SkipBegin is positive.
 - A rule end is a Node function that is not framed, with a Body and a Captures variable, which no other function has. It

@@ -71,6 +71,9 @@ of a Flow body, which holds the full implementation-int range.
 | Where | The text that names the rule in the message of a failed action, as an index into the string table, or -1 for the name. The hidden rule of an inline action is named by the rule that holds the action. |
 | Splice | The rule makes no node of its own (a hidden rule without an action). Its body returns the tuple node of its elements, if the body builds one, else its one element or nil; the value of the rule is that result as it is, without the captures of the body, and its callers take its elements with `SPREAD`. |
 | Missing | The rule or a rule it calls contains `#missing`. While missing tokens are inserted, such a rule is not memoized and its memo keys carry the insertion state ([`#missing`](../language/pragmas.md#missing)) |
+| Recovers | The rule or a rule it calls, through the calls of skips too, has a fallible `#recover`: one whose expression the recovery analysis does not prove always succeeds, inside a lookahead too. A parse from such a start rule has recovery enabled and runs its strict pass first ([Strict-First Recovery](../runtime/parsing.md#strict-first-recovery)). [Pass independence](../runtime/parsing.md#pass-independent-rules) follows from this mark and Missing: the module carries no mark of its own for it |
+| Adoptable | A recovery pass of a batch parse or a stream may take the strict pass's result of the rule in place of an evaluation ([Recovery Passes](#recovery-passes)). Only a rule that is pass-independent in the parses of the module and memoized, and that reaches no call of a memoized rule through calls of rules that are not, may be marked |
+| Answers deferred | The recovery pass of a batch parse may take the strict pass's result also for a call of the rule that it evaluates without storing the result ([Recovery Passes](#recovery-passes)). Only an adoptable rule may be marked, and in a module that has a rule on a left-recursion cycle only a value-free twin |
 | Plain | The calls of the rule take the plain route ([Rule calls](#rule-calls)): only a rule that is not a leader, is not memoized unless it is transient, and has an empty scope may be plain. A rule that may be plain and is not marked runs every call as `CALL` describes, with the same results and units |
 | Fresh frame | Each call of the rule evaluates its body in a frame of its own although its scope is empty ([Body Evaluation](#body-evaluation)). Only a rule that is not plain and has an empty scope may have it |
 | Step | The rule is a step rule of a direct left recursion ([Rule calls](#rule-calls)): it is called only from the body of its leader, and its body begins with the left call of the leader, which the immediate of that `CALL` marks left. Only a rule that is not a leader, is not memoized unless it is transient, and is not plain may be a step rule. A rule that is not marked runs every call as `CALL` describes, with the same results and units |
@@ -111,6 +114,7 @@ A walk of the site keeps a record of a position for the values that the variable
 | Capture trail | Writes to captures (frame, slot, previous value) |
 | Environment | The values of the declared variables, as a persistent vector indexed by variable slot (the position in the variable table). Saved environments are never modified: rebinding a variable copies only the path to its slot. A parse starts from the environment built from the variable table, so every declared variable is bound before the start rule runs. |
 | Recovered errors | Syntax errors recovered by `#recover` |
+| Strict | Whether the parse is a strict pass ([Strict-First Recovery](../runtime/parsing.md#strict-first-recovery)), in which every `#recover` is inert. Fixed for the parse; `STRICT` reads it |
 | `silent` | While positive, expectations are not recorded |
 | Farthest failure | A position and the set of expectations recorded there. A parse that does not [record expectations](../runtime/parsing.md#recording-expectations) tracks the position only: the set holds at most a placeholder that stands for a failure at the position and describes nothing |
 | Memo | (rule, position, level) → result |
@@ -119,6 +123,56 @@ A Flow body saves and restores the state as its function does, with `MARK` and `
 `flow.reset`): restoring the state returns the position, the capture trail, the environment and the recovered errors to
 the saved ones, writing each undone capture's previous value back into its slot. A Flow body fails by returning failure;
 there is no stack of backtrack entries.
+
+## Recovery Passes
+
+A parse runs its strict pass, and then its recovery pass where [Strict-First
+Recovery](../runtime/parsing.md#strict-first-recovery) says so, as two runs of the
+VM with separate state.
+
+The strict pass needs the rule flags and left-recursion leaders of the [strict
+analysis](../language/parser-expressions.md#left-recursion), which the
+instructions of [Flow bodies](#flow-bodies) depend on. Where they differ from
+those of the module of the parse, a compiled grammar carries a **strict module**,
+a part of its own as the insertion module is, and the strict pass runs it.
+Otherwise the strict pass runs the module of the parse. A recovery pass that
+inserts runs the insertion module, and one that does not runs the module of the
+parse.
+
+`STRICT` answers whether the run is a strict pass. In a strict pass a `#recover`
+whose expression fails fails with it: the run records no error, does not run the
+skip and builds no error value, and it counts the
+units of its expression and no unit of its own. A [strict-only](../runtime/parsing.md#strict-only-parses)
+parse is the strict pass alone.
+
+Each rule of a module carries the bit `Recovers`, whether the rule
+[reaches](../runtime/parsing.md#recovery-enabled) a fallible `#recover` by the
+analysis of that module, and the bit `Missing`, whether it reaches a `#missing`
+literal. A runtime reads them in the module of the recovery pass, the insertion
+module when the parse inserts, and derives from them whether recovery is enabled
+and whether a rule is
+[pass-independent](../runtime/parsing.md#pass-independent-rules): a rule without
+`Recovers` is, unless the parse inserts and the rule is marked `Missing`. A module
+does not store pass independence.
+
+A rule may carry the bit `Adoptable`: a recovery pass of a batch parse or a stream
+may take the strict pass's result of the rule in place of an evaluation. The bit is
+set, by the analysis of the module, on a rule that is pass-independent in the parses
+of the module, is memoized and is **quiet**: its body, with the bodies of the rules
+it reaches through calls of rules that are not memoized, calls no memoized rule and,
+in a module without insertion, holds no repetition (`*`, `+` or `#repeat`; an option
+is none). If the grammar has a left-recursion cycle in the parses of the module, the
+rule is also quiet in the strict program, with no repetition. The text of the grammar
+decides, so a skip that never runs counts. The recovery passes of an incremental parse
+do not read the bit. A loader refuses a marked rule that is not memoized, that is
+marked `Recovers`, or that reaches a call of a memoized rule as above; it does not
+check the clause on repetitions.
+
+An adoptable rule carries the bit `AnswersDeferred` if it is a value-free twin or if no
+rule of the grammar is on a left-recursion cycle in the parses of the module: a
+deferred call of it may then take the strict pass's result too, and stores nothing. A
+loader refuses the bit on a rule that is not adoptable, and on a rule with a value in
+a module that has a rule on such a cycle.
 
 ## Rule Calls
 
@@ -131,6 +185,13 @@ A rule is marked transient when it calls no other rule, or when it is referenced
 3. If the rule is a leader, evaluate it by [growing the seed](#left-recursion); otherwise [evaluate the body](#body-evaluation) once. On failure, remove the errors recovered during this call.
 4. If the call is memoized, store in the memo, replacing the entry for the same key, the result, the end position, the recovered errors, whether the call ran inside a lookahead, and the expectations recorded inside; then merge those expectations into the saved farthest failure and restore it. A call in a context records the leaders of the growths of its context with its result. A result that read a growing result of its context, or observed a lookahead at the position that read one, is kept for the context instead, with what it read and observed ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). In a parse that inserts missing tokens, the result of a call of an inserting rule in a context is stored nowhere, and its expectations are merged all the same.
 5. On failure, reset the position to the start position.
+
+In a recovery pass of a batch parse or a stream, a call of a rule that the rule table marks adoptable may take the result that the strict pass stored for the same key, if that result answers the call as a result in the memo does in step 1. The call then counts as a call that the memo answers, and the body is not evaluated:
+
+- Where the memo of the recovery pass holds no result for the key at all, the VM stores the strict result in that memo, as step 4 stores the result of an evaluation of the call, and uses it. A result that is there and does not answer the call, such as one computed inside a lookahead for a call outside one, leaves the call to steps 2 to 5.
+- Where the call is not memoized because the memoization of the rule is deferred, the VM uses the strict result and stores nothing, if the rule table marks the rule answers deferred. The call is recorded as a first call as any other is. A stream defers no memoization, so no call of a stream takes a result in this way.
+
+Neither changes the memo of the strict pass. The calls that a [guard](#flow-bodies) counts in place of making them are of rules without memoization, which are not adoptable. Any other call at the start of an alternative is made, whatever the next character is, so a call of an adoptable rule there takes the strict result.
 
 A call of a rule that the rule table marks plain takes the plain route: it is never memoized outside an incremental parse and has no captures, so steps 1, 2 and 4 do nothing for it, and the VM evaluates the body directly. An incremental parse memoizes transient rules and calls every rule as above. The plain route charges the same units as the steps above.
 
@@ -177,19 +238,19 @@ memo entry or a record holds is marked, and a node without the mark is only read
 A runtime relies on the marks, so a module is valid only if they are right on every path through each body, the bodies
 of the lines among them:
 
-- A node marked own is not stored: not in a list, a capture, a frame or a record, and not in another node. It is not
-  the element that `EMITSTREAM` delivers. It leaves a body only as the value of a rule with a value shape or of an
-  operand line without an action.
+- A node marked own is not stored: not in a list, a capture, a frame, a record or a checkpoint, and not in another node.
+  It is not the element that `EMITSTREAM` delivers. It leaves a body only as the value of a rule with a value shape or
+  of an operand line without an action.
 - The value of such a rule or line is not a node that its body made without the mark.
 - The value that `ATTACHFRAME` reads, and the value of an operator line that takes captures as a tuple, is a tuple that
   the body made and did not store.
 - `INSERTMISSING`, which makes no node, is not marked own.
 
 These rules are about nodes, not registers: a node that `MOVE` copied is one node, whichever register an instruction
-reads it from. Where paths join, two registers can hold one node on one path and two on another. Storing the node of
-one then counts as storing that of the other, but `UNFRESH` counts as clearing the mark only for the registers that hold
-the same node on every path. A value that a call returns, and one read back from a frame or a record, is a node that the
-body did not make.
+reads it from. Where paths join, two registers can hold one node on one path and two on another. Storing the node of one
+then counts as storing that of the other, but `UNFRESH` counts as clearing the mark only for the registers that hold the
+same node on every path. A value that a call returns, and one read back from a frame, a record or a checkpoint, is a
+node that the body did not make.
 
 A runtime may bound the work of the check: it may refuse a body in which what the registers can hold at an instruction
 changes 8 or more times over back edges, the jumps that close a loop. A compiled body has no such change. Its loops
@@ -349,9 +410,10 @@ Flow body: it runs that expression ([Operators Rule](#operators-rule)).
 A rule whose body has a `#stream` repetition has a stream body: the code of the framed Flow function of the rule's body
 whose `#stream` repetition delivers its elements, which the Go code generated for a stream parse runs for its start
 rule. Any such rule may start a stream parse, so every one has its stream body. A call of the rule that delivers the
-elements of the repetition, as `STREAMON` tests it, runs the stream body in place of the rule's body, in the rule's
-frame of captures, in both models; any other call runs the rule's body. The module file holds the stream bodies after
-the Flow bodies.
+elements of the repetition, as `STREAMON` tests it, or that records or resumes from the checkpoint of the repetition,
+as `CHECKPOINTON` and `RESUMETOP` test it ([Recovery in a Stream](../runtime/streaming.md#recovery-in-a-stream)), runs
+the stream body in place of the rule's body, in the rule's frame of captures, in both models; any other call runs the
+rule's body. The module file holds the stream bodies after the Flow bodies.
 
 `EMITSTREAM` commits the input and the recovered errors before the position, so nothing after it may go back before
 it. A body therefore never restores a state saved before an `EMITSTREAM` that has run since: on no path from an
@@ -549,6 +611,15 @@ other instructions does, a test of the input that leaves the block when it fails
 | 122 | `CALLJUMPIF` | node, bool | bool | `CALLIF` into the destinations; continue at the target if the call failed. In the iterative model it suspends the body as `CALL` does. |
 | 123 | `SCANCLASSCOMMIT` | rune, int, bool, int | int, int, int, int | A scan that is a commit site: `SCANCLASSAT` of the count in the first argument for a walk of the scan site of the immediate that began at the integer third argument, or `SCANCLASSCOUNT` of it if the site is 0, and after each `ADD` and the `SCANREACHAT` of the site, `MINREACHED` of the count and the minimum of the immediate, `MINREACHEDAND` of the count and the integer fourth argument, the threshold that a `SCANHOT` wrote, if the site is not 0, and `MINREACHEDAND` of the count and the integer second argument, the count at which the chunk ends, into a register of its own, then `COMMITIF` of it and, if it holds, `ADD` of the span of the immediate and the count into the second argument. The second argument and the register of the guard are read nowhere else; the third and fourth are read only if the site is not 0. The immediate is the class test, as for `MATCHCLASS`, then the site (0 for none), the minimum (not negative) and the span (at least 1) (signed integers). |
 | 124 | `SCANCLASSCOMMITIF` | rune, int, bool, int | int, int, int, int, bool | `SCANCLASSCOMMIT` whose comparisons begin with the boolean fifth argument, the guard of the repetitions around the scan, which a `MINREACHED` or `MINREACHEDAND` wrote: a `MINREACHEDAND` of it, the count and the minimum in place of the `MINREACHED`. |
+| 125 | `STRICT` | bool | – | `flow.strict`: whether the parse is a strict pass. The lowering of a `#recover` whose expression can fail tests it where the expression fails: in a strict pass the `#recover` merges the expectations of the expression and fails with it, without `KEEP`, its skip, `MAKEERROR` or `APPENDERROR`. |
+| 126 | `CHECKPOINTON` | bool | – | `flow.checkpointOn`: whether the call of the rule of the immediate records the checkpoint of each commit point of its `#stream` repetition: the parse is the strict pass of a parse with recovery enabled, the rule is its start rule, and, if the rule is recursive, the call is its top call ([Recovery in a Stream](../runtime/streaming.md#recovery-in-a-stream)). |
+| 127 | `RESUMETOP` | bool | – | `flow.resumeTop`: whether the call of the rule of the immediate resumes from the checkpoint of the strict pass: the parse is the recovery pass that follows it, the call is the top call of its start rule, and its `#stream` repetition has not yet taken the state of the commit point. |
+| 128 | `CHECKPOINTITEM` | – | node | `flow.checkpointItem`: records in the checkpoint the value of the argument, an item that a sequence on the path to the `#stream` repetition matched before the item on the path, and its end, the position. |
+| 129 | `CHECKPOINTSLOT` | – | node | `flow.checkpointSlot`: records in the checkpoint the value of the argument, a capture that the item recorded last made. |
+| 130 | `RESTOREITEM` | node | – | `flow.restoreItem`: the value of the next item that the resume replays; the position moves to its end. |
+| 131 | `RESTORESLOT` | node | – | `flow.restoreSlot`: the value of the next capture that the resume replays. |
+| 132 | `CHECKPOINT` | – | int, bool, node, bool | `flow.checkpoint`: records the checkpoint of the commit point at the position, the end of the element of the third argument, the element numbered by the integer first, which matched the empty string if the boolean second holds; a parse that does not deliver the elements keeps the element when the boolean fourth holds, for the list of the repetition. It counts nothing. |
+| 133 | `RESUMESTREAM` | int, bool | int | `flow.resumeStream`: the `#stream` repetition takes the state of the commit point of the checkpoint, the position and the variables, and the elements before it that the strict pass kept are pushed as `PUSHKID` pushes them; the destinations are the number of those elements and whether the repetition ended there, at the integer argument of elements (-1 for no bound) or after an empty element. |
 
 A destination of -1 discards the value. The other destinations of an instruction are distinct registers.
 
@@ -602,18 +673,19 @@ Expectation strings are those the compiler placed in the string table: literals 
 
 ## File Format
 
-A compiled grammar uses container version 10. It stores one execution-only compile result: the module of one mode and the start rule, and for a grammar with `#missing` the module of the same mode that the parses inserting missing tokens run, with no grammar AST and no output schema (see [Compiled Grammars](../runtime/compiled-grammars.md)). The container version and the module's instruction-set version cover separate layers: the container version covers the outer frame, the header and the order of the parts below, and the instruction-set version covers the encoding of the module's contents, action code included. A change to the module layout therefore bumps only the instruction-set version. A loader accepts only container version 10. Integers are variable-length: unsigned integers use LEB128 and signed integers use zigzag-encoded LEB128, each in its shortest encoding. A boolean is one byte (0 or 1).
+A compiled grammar uses container version 11. It stores one execution-only compile result: the module of one mode and the start rule, for a grammar with `#missing` the module of the same mode that the parses inserting missing tokens run, and for a grammar whose strict passes have rule flags of their own the module of the same mode that those passes run, with no grammar AST and no output schema (see [Compiled Grammars](../runtime/compiled-grammars.md)). The container version and the module's instruction-set version cover separate layers: the container version covers the outer frame, the header and the order of the parts below, and the instruction-set version covers the encoding of the module's contents, action code included. A change to the module layout therefore bumps only the instruction-set version. A loader accepts only container version 11. Integers are variable-length: unsigned integers use LEB128 and signed integers use zigzag-encoded LEB128, each in its shortest encoding. A boolean is one byte (0 or 1).
 
 | Part | Contents |
 |:--|:--|
 | Magic | `SXC\x00` (4 bytes) |
-| Version | 1 byte: 10. A loader refuses any other value. |
+| Version | 1 byte: 11. A loader refuses any other value. |
 | Mode | 1 byte: 0 parse, 1 recognize, 2 document. The module serves the operations of this mode only. A parse-mode module is the module of the grammar for the parses of its mode, which may leave out the operations that only Documents and traced or profiled parses run, such as `RESUMEON` and the other operations of resumed runs; a document-mode module is the module of the grammar for the parses of its mode and is marked as lowered for them (Documents, module item 4); a recognize-mode module is the module of its recognizer. A loader refuses any other value. |
-| Instruction-set version | Unsigned integer for this module: 54. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
+| Instruction-set version | Unsigned integer for this module: 64. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
 | String table | Count, then each string (byte length and UTF-8 bytes), all unsigned. The module's string table is a prefix of this table. |
 | Start rule | String index, unsigned: the start rule the saved parser uses. It is a start rule of the module, or the empty string for the module's default start rule. |
 | Module | See below |
 | Insertion part | A boolean: whether an insertion module follows; then, if it does, its own string table, laid out as the string table above, of which the insertion module's string table is a prefix, and the insertion module, laid out as a module and referring only to that table. The insertion module is the module of the same mode of the grammar built with the rule flags of insertion and lowered with the insertions of its `#missing` sites; the parses with a positive limit of missing tokens run it. A grammar in which a rule uses `#missing` has one; any other grammar has none, including one that only names the type `missing`, which has nothing to insert. |
+| Strict part | A boolean: whether a strict module follows; then, if it does, its own string table and the strict module, laid out as for the insertion part. The strict module is the module of the same mode of the grammar built with the rule flags of the strict pass, in which the skips of the recoveries make no left calls ([Strict-First Recovery](../runtime/parsing.md#strict-first-recovery)); the strict passes of the parses with recovery enabled and the strict-only parses run it. A grammar has one exactly when those flags differ from the module's own, which needs a `#recover` that can recover; any other grammar has none, and its strict passes run the module. |
 | Checksum | CRC-32 (IEEE) of everything from the magic up to this point, 4 bytes little-endian |
 
 The module is laid out in the following order. A *list* is a count (unsigned) followed by its elements. Indices, positions and other integers inside the module are signed unless stated otherwise.
@@ -626,34 +698,73 @@ The module is laid out in the following order. A *list* is a count (unsigned) fo
 6. Type table: a list of (name, list of field names, list of the zero descriptors of the fields, underlying node type). A zero descriptor is a string index; it tells how a field that a constructor left unset reads (see `member` in [Action Code](#action-code)), and is written as in the type chapter of the language specification: `i`, `s` and `b` for 0, `""` and false, `n` for nil, `l` for the empty list, the descriptors of the elements in parentheses for a tuple, `{Name}` for the zero value of the struct type Name, and `-` for a type that has no zero value. The underlying node type is a string index, or -1 for a struct type.
 7. Scope table: a list of lists of string indices, then the list of the indices of the fresh scopes in increasing order, each an empty scope.
 8. Variable table: a list of (name, type, integer, string). The type is 0 for `int`, 1 for `string` and 2 for `bool`. The integer is the initial value of an `int` variable, and 0 or 1 for a `bool` variable. The string is the string table index of the initial value of a `string` variable, and -1 for the other types.
-9. Rule table: a list of (name, scope, action, node type, memoize, leader, member, cycle, position-dependent, Operators Rule, value-free twin, transient, recursive, where, splice, missing, plain, fresh frame, step, value shape, variables). The value shape is a boolean, whether there is one, followed by the shape as the immediate of `SCOPEVALUE` if there is.
+9. Rule table: a list of (name, scope, action, node type, memoize, leader, member, cycle, position-dependent, Operators Rule, value-free twin, transient, recursive, where, splice, missing, recovers, adoptable, answers deferred, plain, fresh frame, step, value shape, variables). The value shape is a boolean, whether there is one, followed by the shape as the immediate of `SCOPEVALUE` if there is.
 10. Start rules: a list of the rule table indices of the start rules, the rules marked `@start`, in increasing order, followed by the rule table index of the default start rule. Parsing begins only at these rules.
 11. Operators Rule table: a list of (skip body, list of operand lines, list of prefix operators, list of infix and postfix operators). A line is (scope, action, Flow body, shape, fresh frame), the Flow body as a body of the Flow bodies (item 14) without its rule index and the shape as the immediate of `SHAPESINGLE`; an operator is (index, kind, associativity, level, line). A skip body is a boolean, whether there is one, followed by the body if there is, as a line's Flow body.
 12. Action table: a list of action expressions. An action expression is the sizes of its four register files (unsigned: values, integers, sequences, strings); its constants, a list of (kind as 1 byte: 0 nil, 1 int, 2 string, 3 bool; signed integer: the int, the string index, or 0 or 1); its names, a list of string indices; its member reads, a list of (member kind, name, field); its node types, a list of string indices; its casts, a list of (type text, line, column), the type text -1 for a cast that checks nothing; its struct literals, a list of (type name, number of fields, layout as a list of string indices); and its code, a list of instructions. Between the register sizes and the constants, a byte whose bits 0 to 5 mark the pools that are not empty (constants, names, member reads, node types, casts, struct literals) precedes them; only those pools are written, and a marked pool is not empty. An instruction is its opcode (1 byte), a byte whose bits 0 to 3 mark the operands D, `A`, `B` and `C` that are not zero, and those operands; a marked operand is not zero.
 13. Run key table: a list of (run site, list of string indices of the key's variables, list of string indices of the variables it binds), by increasing run site. Each list is sorted by name.
-14. Flow bodies ([Flow Bodies](#flow-bodies)): a list of (rule table index, number of registers (unsigned), list of instructions), by increasing rule index. An instruction is its operation (1 byte: its code), then its destination registers, its argument registers, its target and its immediate, each only if the operation has it and in the numbers the operation fixes. An immediate is, by operation: for `CONST` a kind (1 byte: 0 nil, 1 int, 3 bool, as for action expression constants) and a signed integer (0 for nil, the int, or 0 or 1); for `GUARD` (class index, depth); for `GUARDLIT` (character, case-folded (boolean), depth); for `EXPECT` and `MERGERENAMED` (expectation, message (boolean)), the expectation 0 to 4 one of the fixed expectations (any character, beginning of input, end of input, beginning of line, end of line) and 5 + i the string i of the string table; for `CALL`, `CALLIF` and `CALLJUMPIF` (rule table index, binding level, left (boolean), committed (boolean)), committed for every `CALLIF` and `CALLJUMPIF`; for `INCLASS` the class index; for `ATANCHOR` the anchor; for `MATCHLIT` (string index of the literal, for a case-insensitive literal its text with ASCII letters lowercased, expectation as for `EXPECT`, case-insensitive (boolean)); for `SILENT` (change of depth, site, matched (boolean)); for `NEWVALS` the count; for `LITERALTEXT` and `STR` the string index; for `SETCAPTURE` and `FRAMEVAL` the slot; for `NEWFRAME` and `ATTACHFRAME` the scope table index; for `RUNHOT`, `RUNWALKED`, `SCANREACH`, `SCANEND`, `SCANKIDS`, `SCANREACHAT`, `SCANENDAT` and `SCANHOT` the site, numbered as the compiler numbers the run and scan sites of the grammar; for `RUNBEGIN` (site, values (boolean), keyed by the variables (boolean)); for `PRED` the action table index; for `BIND` (variable table index, action table index); for `MATCHCLASS`, `SCANCLASS` and `SCANCLASSCOUNT` the class index and then the expectation as for `EXPECT`; for `SCANCLASSAT` the immediate of `MATCHCLASS` and then the site, as for `SCANREACHAT`; for `SCANCLASSCOMMIT` and `SCANCLASSCOMMITIF` the immediate of `MATCHCLASS` and then (site, 0 for none, minimum, span (signed integers)); for `MATCHCLASSNODE` the immediate of `MATCHCLASS` and then own (boolean); for `NEWTERMINAL`, `NEWSEQ`, `NEWLIST` and `NEWERRORNODE` own (boolean); for `MATCHLITNODE` the immediate of `MATCHLIT` and then the string index of the node's text, as for `STR`, and own (boolean); for `INSERTMISSING` and `NEWMISSINGNODE` (`#missing` site, numbered from 1 as the compiler numbers the `#missing` sites of the grammar, string index of the text that its literal inserts, own (boolean), false for `INSERTMISSING`); for `MISSINGSCOPE` the expectation as for `EXPECT`; for `GUARDJUMP` the guard as for `GUARD` and then the expectation; for `GUARDLITJUMP` the guard as for `GUARDLIT` and then the expectation; for `ASSERTJUMP` the anchor and then the expectation; for `TRIVIAGUARD` and `TRIVIAGUARDJUMP` (number of calls on the way, at least 1, depth of those of recursive rules, at most the number of calls (signed integers)), the class of the trivia and its expectation as for `MATCHCLASS`, the scan site of the trivia's repetition (signed integer, 0 for none, numbered as for `SCANREACH`), and the terms (unsigned count, at least 1), each a literal (boolean) and then for a literal (character, case-folded (boolean)), as for `GUARDLIT`, and for a class the class index, and then the expectation as for `EXPECT`; for `MATCHLITJUMP` the immediate of `MATCHLIT`; for `CALLJUMP` the immediate of `CALL`; for `ANCHOR` (bytes, UTF-16 units (signed integers, not negative)), the input after the anchor that the later alternatives of a choice read before they fail, 0 for an anchor that is no choice's; for `STREAMON` the rule table index; for `RESUMESTART` (repetition, numbered from 1 among those that a Document parse resumes, least number of elements, most number of elements or -1 for no bound (signed integers), shiftable (boolean), seeded (boolean)); for `SHAPESINGLE`, `SHAPECAPTURE` and `SCOPEVALUE` the shape (elements (boolean), shared (boolean), tuple (boolean), number of valued elements, single mode: 0 no value, 1 the element, 2 the tuple node, own (boolean)).
+14. Flow bodies ([Flow Bodies](#flow-bodies)): a list of (rule table index, number of registers (unsigned), list of
+instructions), by increasing rule index. An instruction is its operation (1 byte: its code), then its destination
+registers, its argument registers, its target and its immediate, each only if the operation has it and in the numbers
+the operation fixes. An immediate is, by operation: for `CONST` a kind (1 byte: 0 nil, 1 int, 3 bool, as for action
+expression constants) and a signed integer (0 for nil, the int, or 0 or 1); for `GUARD` (class index, depth); for
+`GUARDLIT` (character, case-folded (boolean), depth); for `EXPECT` and `MERGERENAMED` (expectation, message (boolean)),
+the expectation 0 to 4 one of the fixed expectations (any character, beginning of input, end of input, beginning of
+line, end of line) and 5 + i the string i of the string table; for `CALL`, `CALLIF` and `CALLJUMPIF` (rule table index,
+binding level, left (boolean), committed (boolean)), committed for every `CALLIF` and `CALLJUMPIF`; for `INCLASS` the
+class index; for `ATANCHOR` the anchor; for `MATCHLIT` (string index of the literal, for a case-insensitive literal its
+text with ASCII letters lowercased, expectation as for `EXPECT`, case-insensitive (boolean)); for `SILENT` (change of
+depth, site, matched (boolean)); for `NEWVALS` the count; for `LITERALTEXT` and `STR` the string index; for `SETCAPTURE`
+and `FRAMEVAL` the slot; for `NEWFRAME` and `ATTACHFRAME` the scope table index; for `RUNHOT`, `RUNWALKED`, `SCANREACH`,
+`SCANEND`, `SCANKIDS`, `SCANREACHAT`, `SCANENDAT` and `SCANHOT` the site, numbered as the compiler numbers the run and
+scan sites of the grammar; for `RUNBEGIN` (site, values (boolean), keyed by the variables (boolean)); for `PRED` the
+action table index; for `BIND` (variable table index, action table index); for `MATCHCLASS`, `SCANCLASS` and
+`SCANCLASSCOUNT` the class index and then the expectation as for `EXPECT`; for `SCANCLASSAT` the immediate of
+`MATCHCLASS` and then the site, as for `SCANREACHAT`; for `SCANCLASSCOMMIT` and `SCANCLASSCOMMITIF` the immediate of
+`MATCHCLASS` and then (site, 0 for none, minimum, span (signed integers)); for `MATCHCLASSNODE` the immediate of
+`MATCHCLASS` and then own (boolean); for `NEWTERMINAL`, `NEWSEQ`, `NEWLIST` and `NEWERRORNODE` own (boolean); for
+`MATCHLITNODE` the immediate of `MATCHLIT` and then the string index of the node's text, as for `STR`, and own
+(boolean); for `INSERTMISSING` and `NEWMISSINGNODE` (`#missing` site, numbered from 1 as the compiler numbers the
+`#missing` sites of the grammar, string index of the text that its literal inserts, own (boolean), false for
+`INSERTMISSING`); for `MISSINGSCOPE` the expectation as for `EXPECT`; for `GUARDJUMP` the guard as for `GUARD` and then
+the expectation; for `GUARDLITJUMP` the guard as for `GUARDLIT` and then the expectation; for `ASSERTJUMP` the anchor
+and then the expectation; for `TRIVIAGUARD` and `TRIVIAGUARDJUMP` (number of calls on the way, at least 1, depth of
+those of recursive rules, at most the number of calls (signed integers)), the class of the trivia and its expectation as
+for `MATCHCLASS`, the scan site of the trivia's repetition (signed integer, 0 for none, numbered as for `SCANREACH`),
+and the terms (unsigned count, at least 1), each a literal (boolean) and then for a literal (character, case-folded
+(boolean)), as for `GUARDLIT`, and for a class the class index, and then the expectation as for `EXPECT`; for
+`MATCHLITJUMP` the immediate of `MATCHLIT`; for `CALLJUMP` the immediate of `CALL`; for `ANCHOR` (bytes, UTF-16 units
+(signed integers, not negative)), the input after the anchor that the later alternatives of a choice read before they
+fail, 0 for an anchor that is no choice's; for `STREAMON`, `CHECKPOINTON` and `RESUMETOP` the rule table index; for
+`RESUMESTART` (repetition, numbered from 1 among those that a Document parse resumes, least number of elements, most
+number of elements or -1 for no bound (signed integers), shiftable (boolean), seeded (boolean)); for `SHAPESINGLE`,
+`SHAPECAPTURE` and `SCOPEVALUE` the shape (elements (boolean), shared (boolean), tuple (boolean), number of valued
+elements, single mode: 0 no value, 1 the element, 2 the tuple node, own (boolean)).
 15. Stream bodies ([Flow Bodies](#flow-bodies)): a list of (rule table index, Flow body), by increasing rule index, each written as an element of the Flow bodies is.
 
 ### Canonical Encoding
 
-The encoding is canonical. A compiler and a saving runtime encode one compile result as exactly one sequence of bytes: equal compile results encode to identical bytes, whatever the run, the process or the iteration order of the compiler's internal tables. Decoding a file and encoding what it decodes to gives back the file, so a program loaded from a file saves to the bytes it was loaded from, and no two files encode the same modules with the same mode and start rule. The parts above fix every byte of a file once its module, its insertion module, its mode and its start rule are fixed:
+The encoding is canonical. A compiler and a saving runtime encode one compile result as exactly one sequence of bytes: equal compile results encode to identical bytes, whatever the run, the process or the iteration order of the compiler's internal tables. Decoding a file and encoding what it decodes to gives back the file, so a program loaded from a file saves to the bytes it was loaded from, and no two files encode the same modules with the same mode and start rule. The parts above fix every byte of a file once its module, its insertion module, its strict module, its mode and its start rule are fixed:
 
 - Every integer is in its shortest encoding: the last byte of an integer longer than one byte is not zero.
-- The string table holds no string twice. It is the module's string table, followed by the start rule if the module's table does not hold it, and holds no other string. The insertion part's string table is the insertion module's string table and holds no other string.
+- The string table holds no string twice. It is the module's string table, followed by the start rule if the module's table does not hold it, and holds no other string. The string table of the insertion part and of the strict part is that part's module's string table and holds no other string.
 - The Flow bodies and the stream bodies are each written in strictly increasing rule order.
 
 The order of the module's own string table, and any string of it that the module does not refer to, are part of the module: a compiler chooses them, and a runtime saving a loaded module keeps them.
 
-Canonical is relative to the decoded modules: a runtime accepts a file only if it is the one encoding of the module and the insertion module it decodes to. It does not check that those modules are what a compiler makes from some grammar, which it could only tell by compiling the grammar: a module whose string table is in another order or holds a string the module does not use, or an insertion module consistent with the module but not its insertion lowering, encodes canonically too. [Load-Time Validation](#load-time-validation) lists what a runtime checks of any module: among others the structure, the range of every reference, that every cycle of a Flow body is bounded and that every rule on a cycle of calls is marked recursive, so that every run of a Flow body ends and every unbounded nesting counts against the nesting limit. It does not check the types of actions, which values registers hold when a body runs (it does check that every Flow body is well typed, so that each instruction reads a register as a type that the register holds there: [Register Types](#register-types)), that the mode matches the module beyond the mark of a document-mode module, that a marked module holds what its mark declares, or that action code terminates.
+Canonical is relative to the decoded modules: a runtime accepts a file only if it is the one encoding of the module, the insertion module and the strict module it decodes to. It does not check that those modules are what a compiler makes from some grammar, which it could only tell by compiling the grammar: a module whose string table is in another order or holds a string the module does not use, or an insertion or strict module consistent with the module but not its insertion or strict lowering, encodes canonically too. [Load-Time Validation](#load-time-validation) lists what a runtime checks of any module: among others the structure, the range of every reference, that every cycle of a Flow body is bounded and that every rule on a cycle of calls is marked recursive, so that every run of a Flow body ends and every unbounded nesting counts against the nesting limit. It does not check the types of actions, which values registers hold when a body runs (it does check that every Flow body is well typed, so that each instruction reads a register as a type that the register holds there: [Register Types](#register-types)), that the mode matches the module beyond the mark of a document-mode module, that a marked module holds what its mark declares, or that action code terminates.
 
 ### Load-Time Validation
 
 On load, a runtime checks the following and rejects the file if any check fails:
 
-- The checksum, the version, the mode and the instruction-set version are valid, the start rule is empty or a start rule of the module, and no data remains after the insertion part.
-- The file is in the canonical encoding ([Canonical Encoding](#canonical-encoding)): no integer is longer than its shortest encoding; no string table holds a string twice; the file's string table is the module's string table, followed by the start rule only if the module's table does not hold it, and the insertion part's string table is the insertion module's; and the Flow bodies and the stream bodies are each in strictly increasing rule order. The other parts admit one encoding by their layout (a boolean is 0 or 1, a marked pool is not empty and a marked operand not zero), so a file that passes these checks is the encoding of what it decodes to.
-- The module and the insertion module of a document-mode file are marked as lowered for Documents (module item 4).
+- The checksum, the version, the mode and the instruction-set version are valid, the start rule is empty or a start rule of the module, and no data remains after the strict part.
+- The file is in the canonical encoding ([Canonical Encoding](#canonical-encoding)): no integer is longer than its shortest encoding; no string table holds a string twice; the file's string table is the module's string table, followed by the start rule only if the module's table does not hold it, and the string table of the insertion part and of the strict part is that part's module's; and the Flow bodies and the stream bodies are each in strictly increasing rule order. The other parts admit one encoding by their layout (a boolean is 0 or 1, a marked pool is not empty and a marked operand not zero), so a file that passes these checks is the encoding of what it decodes to.
+- The module, the insertion module and the strict module of a document-mode file are marked as lowered for Documents (module item 4).
 - There is an insertion module exactly when a rule of the module is marked missing. The insertion module passes every check below on its own, has a rule marked missing, and has the start rules and the default start rule of the module. This checks that the insertion module is consistent with the module, not that it is the module's insertion lowering.
+- A strict module is present only when a rule of the module or of the insertion module is marked recovers. It passes every check below on its own, has a rule marked missing exactly when the module has one, has the start rules and the default start rule of the module, and memoizes what the module memoizes, since the memo decisions of the strict program come from the call sites of the grammar with recovery, the calls of skips included. For each rule of the strict module that is not a leader there, and that the module has too, by name and by being a value-free twin:
+  - if the module marks the rule memoized, the strict module does, and it marks the rule transient only if the module does;
+  - if the rule is a leader of the module, the strict module does not mark it transient, and marks it memoized exactly when the grammar was compiled with memoization. The mark memoized of the first rule of the module that is not a leader shows whether it was, or that of the strict module if every rule of the module is a leader.
 - Each variable is named once, has a valid type, and has an initial value that matches its type.
 - Every reference in the tables and instructions (strings, character classes, scopes, rules, Operators Rule tables, action expressions) is in range.
 - There is at least one start rule. The start rules are in increasing order and have distinct names, and the default start rule is one of them.
@@ -666,5 +777,8 @@ On load, a runtime checks the following and rejects the file if any check fails:
 - The line and column of a cast are not negative. The type text of a cast parses as a field type naming only declared types, `error`, `missing`, `node[T]`, tuple types `(T, ...)`, `int`, `string`, `bool` and `nil`. These type texts are resolved types, which contain no `&` or `_|_`, and no `_` other than the argument of `node[_]`.
 - Every Flow body, a stream body among them, belongs to a rule of the rule table, or to a skip or a line of the Operators Rule table, and ends with `JUMP` or a return. Each of its instructions has a known operation with the registers, target and immediate the operation fixes; every register is within the frame (a destination may be -1), no register is two destinations of one instruction, every target is an instruction of the body, no reachable instruction may read a register before the body writes it, the body is well typed ([Register Types](#register-types)), no instruction may restore a state saved before an `EMITSTREAM`, or a commit of a reader parse that no held anchor keeps, that has run since, and every guarded commit reads a guard that a `MINREACHED` or `MINREACHEDAND` wrote last on every path to it and every `UNANCHOR` reads a register that an `ANCHOR` wrote last on every path to it ([Flow Bodies](#flow-bodies)), every cycle of the instructions passes through a `STEP` whose register no other instruction of the cycle writes, or reuses the elements of a run it does not start ([Flow Bodies](#flow-bodies)), and the classes, expectations and rules of the immediates are in range (the callee of a committed call has a Flow body) (the character of a guard of a literal is a Unicode scalar value, not an upper-case ASCII letter when case-folded), with depths and binding levels not negative; a literal is a string of the string table, a `#missing` site is positive, an anchor is 0 to 3, the input an `ANCHOR` keeps is not negative, a lookahead enters (1) or leaves (-1) with a site not below -1, and only on leaving says whether it matched, a scope is an entry of the scope table, and a capture slot is not negative and below the number of names of the scope of its rule or line (none for a skip) or of a scope of a `NEWFRAME` of the body, a run site is from 1 to the number of instructions of the module's Flow bodies, and a scan site from 1 to three times that number plus two (or 0, for none, in a `SCANCLASSCOMMIT` or `SCANCLASSCOMMITIF`, whose minimum is not negative and whose span is at least 1), a resumed repetition of `RESUMESTART` is numbered from 1 with a least count not negative and a most count of -1 or not below the least, and an action expression or a variable is an entry of the action expression or variable table.
 - Every rule on a cycle of calls is marked recursive (`Rec`), so that every unbounded nesting of calls counts against the nesting limit. The cycles are those of a graph that over-approximates the calls a run can make: a rule leads to the rules that the `CALL`, `CALLJUMP`, `CALLIF` and `CALLJUMPIF` instructions of its Flow body, of its stream body and of the Flow bodies of the lines and skip of its Operators Rule call. A rule is on a cycle when the graph leads from the rule back to it. A rule may be marked without being on a cycle.
+- The marks of recovery cover the code of their module, on the graph of calls of the previous check: in the module, the insertion module and the strict module alike, a rule is marked recovers when a Flow body or stream body of its own holds a `STRICT` or calls a rule that is marked recovers, the calls of skips included. The Flow bodies of the lines and skip of a rule's Operators Rule are its own. A rule that reaches a `STRICT` is therefore marked, so a parse that the marks give recovery disabled never tests for a strict pass. A marked rule need not reach one: the mark is a fact of the grammar (Recovers in the rule table), and the lowering writes no code for a `#recover` that no run reaches, such as one in an alternative after one that cannot fail or in the skip of a `#recover` whose expression always succeeds. A parse from such a rule has recovery enabled, and a loader accepts the mark.
+- A rule marked adoptable is memoized and not transient, or is a leader; it is not marked recovers, and it reaches no call of a rule that is a leader or is memoized and not transient, through calls of the other rules, on the same graph of calls. A rule marked answers deferred is marked adoptable, and is a value-free twin when a rule of its module is on a left-recursion cycle. The code does not tell every repetition of the grammar, so a runtime does not check the repetitions of an adoptable rule.
+- The marks of the parts agree with those of the module, comparing the rules of a part that the module has by name and by being a value-free twin: a rule of the insertion module or of the strict module is marked missing as it is in the module, and a rule of the strict module is marked recovers as it is in the module. The recovers marks of the insertion module need not be those of the module: what the recovery analysis proves depends on the insertion mode, and they are checked against its own code alone.
 
 A runtime does not verify when it loads a module that the registers of action code hold what an instruction reads ([Action Code](#action-code)), and it trusts the mode as it trusts the module's types: it checks that the mode byte names a mode, not that the module is the one a compiler writes for that mode. A file whose mode does not match its module MAY return wrong results without an error, such as no value from a parse. Runtime errors caused by invalid code are reported as parse errors. A run of a Flow body ends ([Flow Bodies](#flow-bodies)), but the termination of action code is not guaranteed, so load files only from trusted sources.

@@ -35,8 +35,8 @@ the `#stream` repetition of the start rule.
 | Finite bounds | `#repeat(n,m)` delivers at most `m` elements and fails if fewer than `n` match. `#repeat(0)` executes no elements. Input beyond the maximum is left for the suffix: `"a" #repeat(1,2) #stream "a" $$` accepts `aaa` and delivers two elements. A later suffix or minimum failure does not retract elements already delivered |
 | Empty elements | If the maximum permits an element, the first element that matches the empty string is delivered once and ends the repetition. It counts toward the minimum; if the total is still below the minimum, the parse fails without retracting delivered elements. For example, `_ #repeat(2) #stream` on empty input delivers once and fails, as batch parsing fails after one empty iteration |
 | Recovery | `#recover` MUST NOT wrap the `#stream` repetition, in either pragma order, because rewinding could reach discarded input. `#recover` inside each repeated element or its rule is allowed. `@error` MAY label the streaming repetition. A compiled grammar that contains the unsafe wrapper is rejected when it is loaded |
-| Ordinary parses | `Parse` and every other non-stream entry point treat `#stream` as an ordinary repetition |
-| Recognition | Recognition treats `#stream` as an ordinary repetition and invokes no callbacks. Captures that element predicates read are still built; element values are not collected |
+| Ordinary parses | `Parse` and every other non-stream entry point treat `#stream` as an ordinary repetition, except that a recovery pass resumes after the elements that the strict pass matched ([Recovery in a Stream](#recovery-in-a-stream)) |
+| Recognition | Recognition treats `#stream` as an ordinary repetition, resuming a recovery pass as an ordinary parse does, and invokes no callbacks. Captures that element predicates read are still built; element values are not collected |
 
 ### Entry Points
 
@@ -136,23 +136,122 @@ at the start of the next element. No construct of the language looks further bac
 | `WithUnit`, `Limits.Depth` | Apply |
 | `WithContext`, `WithLimits` | Apply to the whole stream invocation, including diagnostic callbacks and the retained tail of a [diagnostic limit](#recovered-errors), which the memory count holds ([Memory](#memory)) and which spends no compute units. A zero `Compute` selects the [default budget of a stream](parsing.md#default-limits): `max(2^20, 1024 * d)` for the furthest demanded position `d`, which does not depend on how the reader chunks the input; `Unlimited` disables it. The resolved `Input`, at most the [longest input](parsing.md#default-limits) of 2^31−1 units, fails the stream with `LimitInput` when the parse [demands](parsing.md#checks-and-interruptions) a unit beyond it and the stream has one; a parser that reads ahead past it fails only at that demand. A finite `Memory` bounds the window of the stream, as [Memory](#memory) describes |
 | `Recognize` | An error |
+| `WithoutRecovery` | The stream is the [strict pass](parsing.md#strict-only-parses) alone, keeps no checkpoints and ends at the first syntax error |
 | `WithDiagnosticCallback`, `WithDiagnosticLimit` | Stream-only; see [Recovered errors](#recovered-errors) |
 
 A `Parser` supports any number of concurrent stream parses; each has its own state.
 
+### Recovery in a Stream
+
+A stream cannot go back before an element that it has delivered. So the
+[recovery pass](parsing.md#strict-first-recovery) of a start rule with a
+streaming repetition **resumes at the last commit point**. The rule is the same
+in every parse of such a start rule, whatever the entry point (a stream, a
+whole-input or typed parse, recognition, a prefix or reader parse, or a
+[Document](documents.md#recovery) parse), so a stream delivers the elements of
+the batch parse of its input. It holds of the start rule at call depth 1; a rule
+with `#stream` called below that has an ordinary repetition.
+
+A **commit point** is the end of each element of the repetition that the strict
+pass matched: in a stream, the point where the element is delivered. At each
+commit point the strict pass replaces its **checkpoint** with the state at that
+point:
+
+- the position, with its line and column;
+- the captures and variables of the start rule;
+- the scope of its cuts and the `@error` label in effect at the repetition;
+- the number of iterations;
+- the start of the start rule's frame, and of each capture, group, `@error` label
+  and `@diagnostic` label of the start rule that is open there, each with its line
+  and column;
+- an insertion state with no insertion on the path and no attempts but with the
+  activation of the start rule's body that began at its call, and an empty list of
+  recovered errors.
+
+A checkpoint holds no farthest failure and no memo entry. Its size is bounded by
+the frame of the start rule, and it counts no compute units, so the strict pass
+counts what the parse with recovery off counts.
+
+When the strict pass fails after it matched an element, the recovery pass
+continues the start rule from the checkpoint, with recovery on:
+
+- If the repetition can take another element, with the next iteration.
+- If the repetition ended at the checkpoint, at the maximum of `#repeat(n,m)` or
+  after an empty element, with the end of the repetition, as in any parse. When it
+  matched fewer elements than its minimum, which only an empty element can cause
+  there, it fails, and the recovery pass fails with it. Otherwise the pass goes on
+  with the part of the rule after the repetition.
+
+The recovery pass thereby continues the call of the start rule that the strict pass
+made and counted, in a stream, a batch parse and a [Document](documents.md) alike:
+
+- It counts no unit for that call or for its key.
+- It neither looks up nor stores a result of that call. So it takes no entries of
+  recovered errors for a stored result, and in a Document no later parse finds one of
+  a call that continued from a checkpoint.
+- The call is active: when the start rule is recursive, it counts as one level against
+  the [nesting limit](parsing.md#limits), as in a pass from the beginning of the input.
+
+A [trace or a profile](observability.md) still reports the call once in the recovery
+pass, since the pass evaluates the rest of its body.
+
+The elements before the checkpoint keep the values that the strict pass gave
+them, and their typed values in a typed parse; the recovery pass appends to the
+same list. A stream has delivered them already. When the strict pass matched no
+element, the recovery pass starts at the beginning of the input.
+
+The diagnostics of the parse begin with the syntax error of the strict pass, as
+for every [recovery pass](parsing.md#recovery-pass). A stream delivers that error
+with the first element of its recovery pass, before the element; when the
+recovery pass delivers no element, at the end of the stream, before its result.
+The first recovered error that equals it, if there is one, is no diagnostic: it
+is not listed, the diagnostic callback never receives it and a
+[diagnostic limit](#recovered-errors) does not count it. Later errors that equal
+it are kept.
+When the recovery pass fails with a syntax error or stops at the limit of missing
+tokens, the stream ends with the syntax error of the strict pass; any other stop
+of that pass ends the stream with its own error. The elements delivered before
+stay delivered.
+
+The compute units of both passes add up, as for a batch parse
+([Compute Units](parsing.md#compute-units)). An explicit `Compute` limit applies
+to the sum, and the default budget of a stream applies to each pass on its own
+([Default Limits](parsing.md#default-limits)). The recovery pass
+[adopts](parsing.md#pass-independent-rules) the strict pass's memo entries of
+adoptable rules that start at or after the position of the checkpoint it continues
+from, and none that starts before it. Since a stream stores every result, it defers
+no call. A commit of the recovery pass drops an adopted entry before the commit
+point as it drops any other result. A finite `Memory` is a hard bound, and what a parse keeps
+for a possible recovery pass counts against it: the checkpoint and, for a reader,
+the strict entries that it keeps for the recovery pass and, from a source without
+a size, the input that the pass would read again. The entries are a cache, which
+the parse releases first, and recovery stays on without them. When the count is still
+past `Memory`, the parse releases the checkpoint and the input together, which lowers
+the [memory count](parsing.md#memory-limit), and goes on strict-only. A success is not
+affected. A syntax failure then ends the stream with a `LimitError` of kind
+`LimitMemory` whose `Pass` is recovery, not with the error of the strict pass (the
+fields are those of the [memory limit](parsing.md#memory-limit)). So the strict pass
+stops for memory only where the parse with recovery off does. A
+[strict-only](parsing.md#strict-only-parses) stream keeps no checkpoint and does not
+resume.
+
 ### Missing Tokens
 
-With a positive `WithMissingTokens(n)`, a stream parse inserts missing tokens for
-[`#missing`](../language/pragmas.md#missing) as the batch parse of its input
-does: it delivers the elements of the batch result, with the same insertions and
-recovered errors, and fails where the batch parse fails. The limit `n` holds for
-the whole stream, not for each element. A delivered element fixes the insertions
-before its end, which no backtracking reaches. A commit keeps the count of
-attempted insertions and the insertions on the path at or after the commit
-point, so a rule that begins at the commit point inserts there as in the batch
-parse. A parse that exhausts the limit
-returns a `*MissingTokenLimitError`, and the elements delivered before stay
-delivered.
+With a positive `WithMissingTokens(n)`, the recovery pass of a stream parse
+inserts missing tokens for [`#missing`](../language/pragmas.md#missing) as the
+batch parse of its input does: it delivers the elements of the batch result, with
+the same insertions and recovered errors, and fails where the batch parse fails.
+The limit `n` holds for the recovery pass of the whole stream, not for each
+element. A delivered element of the recovery pass fixes the insertions before its
+end, which no backtracking reaches. A commit of that pass keeps the count of
+attempted insertions and the records of the insertions on the path at or after the
+commit point, so a rule that begins at the commit point inserts there as in the
+batch parse, and drops the records before it: the records by which a site inserts
+at most once for an activation at a position, not the inserted values or the
+recovered errors. Backtracking below a commit point never brings a dropped record
+back. A
+parse that exhausts the limit ends with the syntax error of its strict pass, and
+the elements delivered before stay delivered.
 
 ## Validation and Errors
 
@@ -173,7 +272,7 @@ A stream parse ends in one of the following ways.
 
 | Cause | Result |
 |:--|:--|
-| The input does not match | A `*SyntaxError` with the absolute position, line and column. Elements delivered earlier stay delivered. The repetition ends where an element stops matching; the parser then expects either another element or the rest of the start rule, so a trailing `$$` makes unparsable input an error and not a silent stop |
+| The input does not match, with recovery not enabled or in both passes | The `*SyntaxError` of the strict pass, with the absolute position, line and column. Elements delivered earlier, by either pass, stay delivered. The repetition ends where an element stops matching; the parser then expects either another element or the rest of the start rule, so a trailing `$$` makes unparsable input an error and not a silent stop |
 | `emit` returns an error | Parsing stops at once, no further element is delivered and `ParseStream` returns that error unchanged (`errors.Is` and `==` both work) |
 | The reader fails | A non-EOF error from `Read` is returned as it is, when the parse [demands](parsing.md#checks-and-interruptions) the position after the input that the reader yielded before it; a parser that reads ahead holds the error until that demand, and a parse that ends first does not return it. Elements completed before the demand are delivered; an element cut by it is not |
 | Errors were recovered | `ParseStream` returns the recorded errors as `SyntaxErrors` after every element was delivered |
@@ -182,8 +281,9 @@ A stream parse ends in one of the following ways.
 
 ### Recovered Errors
 
-With `#recover` inside an element, a bad element becomes an error value that is
-delivered like any other element, and parsing continues. At the end the parse
+With `#recover` inside an element, the [recovery pass](#recovery-in-a-stream)
+turns a bad element into an error value that is delivered like any other element,
+and parsing continues. At the end the parse
 returns the recorded errors as `SyntaxErrors`, a result that means success with
 diagnostics and is distinguished from a fatal `*SyntaxError` by `errors.As`. By
 default all recovered errors are retained until the end of the input.
@@ -194,26 +294,32 @@ advancing to that element. Recoveries that were backtracked are not reported.
 The callback receives a copy that it may keep or modify. If it returns an error,
 parsing stops with that error and the element is not delivered. Recoveries in a
 successful suffix are reported before the terminal result. A recovery made
-before the streaming repetition is reported with those of the first element,
-or with those of the suffix when no element is delivered.
+before the streaming repetition is made by a recovery pass that starts at the
+beginning of the input, and is reported with those of the first element,
+or with those of the suffix when no element is delivered. The callback receives
+the [syntax error of the strict pass](#recovery-in-a-stream) before the first
+recovery of the recovery pass that it receives.
 
-`WithDiagnosticLimit(n)` retains only the latest `n` committed recoveries, in
-order of occurrence. A positive limit bounds the retained tail, while the callback
-still receives every committed recovery for as long as it returns nil. If errors
-were dropped, the terminal error is `*TruncatedSyntaxErrors` with the fields
-`Errors`, `Total`, `Dropped` and `CountsSaturated`; its `Unwrap` exposes the
-retained errors as `SyntaxErrors`. `Errors` is the retained tail, `Total` the
-number of committed recoveries of the stream, and `Dropped` the number of them
-that the tail does not hold. Counts saturate and do not wrap; when
-`CountsSaturated` is true, `Total` and `Dropped` are lower bounds. If the total
-does not exceed the limit, the terminal error is an ordinary `SyntaxErrors`. A
-limit of zero keeps the unbounded behavior. Neither diagnostic option changes
-the compute units of a stream. A negative limit is invalid. The two
-diagnostic options are rejected by `Parse`, `ParsePrefix` and `Document`; any
-value, including zero, is a stream-only option. A limit does not bound what the
-callback stores. With tracing enabled and a positive limit, the successful
-start-rule exit event exposes the retained tail through `TraceEvent.Recovered()`;
-only the terminal `TruncatedSyntaxErrors` has the total and dropped counts.
+`WithDiagnosticLimit(n)` retains at most `n` diagnostics, in order of
+occurrence: the committed recoveries and, once the stream reports it, the
+syntax error of the strict pass. That error counts in `Total` and is always
+retained, first in the list, so a positive limit keeps it and the latest `n -
+1` of the others. A positive limit bounds the retained tail, while the callback
+still receives every committed recovery for as long as it returns nil. If
+errors were dropped, the terminal error is `*TruncatedSyntaxErrors` with the
+fields `Errors`, `Total`, `Dropped` and `CountsSaturated`; its `Unwrap` exposes
+the retained errors as `SyntaxErrors`. `Errors` is the retained tail, `Total`
+the number of diagnostics of the stream, and `Dropped` the number of them that
+the tail does not hold. Counts saturate and do not wrap; when `CountsSaturated`
+is true, `Total` and `Dropped` are lower bounds. If the total does not exceed
+the limit, the terminal error is an ordinary `SyntaxErrors`. A limit of zero
+keeps the unbounded behavior. Neither diagnostic option changes the compute
+units of a stream. A negative limit is invalid. The two diagnostic options are
+rejected by `Parse`, `ParsePrefix` and `Document`; any value, including zero,
+is a stream-only option. A limit does not bound what the callback stores. With
+tracing enabled and a positive limit, the successful start-rule exit event
+exposes the retained tail through `TraceEvent.Recovered()`; only the terminal
+`TruncatedSyntaxErrors` has the total and dropped counts.
 
 ## Memory
 
@@ -223,10 +329,14 @@ returned, the parser keeps no reference to the element, and the input and memo
 entries before it are released as parsing continues, so the memory held does not
 grow with the number of elements delivered. Recovered errors are retained until the
 end of the input unless a [diagnostic limit](#recovered-errors) is set. A stream
+with recovery enabled keeps one [checkpoint](#recovery-in-a-stream). A stream
 drops its memo entries, skip slots and run and scan records before the commit point
 at the first commit at least 1,024 position units past the commit at which it last
 dropped them, or past the start of the input, so after each commit it holds none at a
-position 1,024 or more units before the commit point. An action
+position 1,024 or more units before the commit point. A recovery pass that continues
+from a checkpoint has dropped nothing yet and starts with no entries, slots or records
+of its own, so it measures the distance to its first drop from the checkpoint instead
+of the start of the input. An action
 that returns `nil` delivers `nil` to the caller. Variable values, active rollback
 points and memoization keys keep their own data alive.
 

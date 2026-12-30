@@ -316,7 +316,9 @@ NOT contain captures. Failures inside a lookahead are not included in the
 expected items of a [syntax error](../runtime/parsing.md#syntax-errors).
 Errors that [`#recover`](pragmas.md#recover) recovers inside a lookahead are
 discarded when the lookahead ends, whether it succeeds or fails, so `&a` and
-`!!a` have the same effect.
+`!!a` have the same effect. A recovery inside a lookahead happens only in a
+[recovery pass](../runtime/parsing.md#strict-first-recovery), whose result
+carries the syntax error of the strict pass even when no recovered error is left.
 
 A capture inside a positive lookahead MUST NOT capture a value that can hold an
 error value of `#recover`: one of an expression with `#recover`, or a call of a
@@ -517,8 +519,10 @@ of left calls, the leaders depend on declaration order only. A rule that is not
 left-recursive is evaluated once.
 
 Static analysis considers calls that may run before consuming input, including
-calls in `#recover(skip=...)`: recovery returns to the base expression's starting
-position before trying the skip. It excludes zero-count repetition bodies and
+calls in `#recover(skip=...)` when the expression that it annotates can fail:
+recovery returns to the base expression's starting position before trying the
+skip. A skip after an expression that always succeeds is never evaluated, so its
+calls are no left calls and it does not make the `#recover` nullable. It excludes zero-count repetition bodies and
 ordered-choice suffixes when an earlier alternative is proven to succeed on every
 input. Success proofs respect cut scopes; calls inside a left-recursion cycle
 can read a failing seed and do not prove success. Removing unreachable calls and
@@ -544,11 +548,16 @@ instead.
 A [`#missing`](pragmas.md#missing) literal consumes no input when it is
 inserted, so with token insertion enabled the calls after it may also run
 before consuming input. The analysis is made twice, without and with
-insertion, and a parse uses the one for its mode: a rule that is left-recursive
-only through an insertion, such as `a` in `rule a = "(" #missing a "x" / "y"`,
-is grown only when insertion is enabled, and parses without insertion evaluate
-it once. Its growth rounds attempt insertions like any other evaluation, so they
-count toward the limit of missing tokens. A lookahead never sees an insertion.
+insertion. A recovery pass that inserts uses the one with insertion, and a
+recovery pass that does not uses the one without. The
+[strict pass](../runtime/parsing.md#strict-first-recovery) of a parse with
+recovery enabled uses the **strict analysis**: the analysis without insertion of
+the grammar without the `skip` expression of any `#recover`, so that a call in a
+skip is no left call in it. A rule that is left-recursive only through an
+insertion, such as `a` in `rule a = "(" #missing a "x" / "y"`, is grown only in a
+recovery pass that inserts, and every other pass evaluates it once. Its growth
+rounds attempt insertions like any other evaluation, so they count toward the
+limit of missing tokens. A lookahead never sees an insertion.
 Inside a lookahead or the `skip` of an Operators Rule, a call of a growing
 inserting rule (one that holds `#missing`, itself or in a rule that it calls, a
 lookahead included) reads the current result of the growth that began outside
