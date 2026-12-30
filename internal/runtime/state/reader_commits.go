@@ -436,10 +436,7 @@ func (p *Parser) memoStoreBelow(k MemoKey, d *memoDraft[*valueimpl.Node]) bool {
 		p.Memo.update(i, &a.memo, c, d, &key, packed, p.Gen, p.memoCurrent)
 		return true
 	}
-	r, c := p.Memo.newCell(d.v)
-	c.key = a.memo & memoRefMask
-	p.Memo.write(c, d, &key, packed, p.Gen)
-	setLink(&a.memo, r)
+	setLink(&a.memo, p.Memo.write(nil, a.memo, d, &key, packed, p.Gen))
 	return true
 }
 
