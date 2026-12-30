@@ -594,8 +594,11 @@ func Captures(f *code.Func) map[string]string {
 }
 
 // Parts returns the captures whose elements the typed function f takes from scratch stacks (OpPart), in the order of
-// the takes and joins that read them, which is the order in which the caller pushes them.
-func Parts(f *code.Func) []Part {
+// the takes and joins that read them.
+func Parts(f *code.Func) []Part { return slices.Concat(Lists(f)...) }
+
+// Lists returns the parts of each list that the typed function f takes or joins, in the order of the elements.
+func Lists(f *code.Func) [][]Part {
 	lets := map[string]Part{}
 	code.Walk(f.Body, func(s code.Stmt) {
 		if l, ok := s.(*code.Let); ok && len(l.Names) == 1 {
@@ -604,16 +607,18 @@ func Parts(f *code.Func) []Part {
 			}
 		}
 	}, nil)
-	var out []Part
+	var out [][]Part
 	code.Walk(f.Body, nil, func(e code.Expr) {
 		if c, ok := e.(*code.Call); ok && (c.Callee == OpTake || c.Callee == OpJoin) {
+			var parts []Part
 			for _, a := range c.Args {
 				if l, ok := a.(*code.Local); ok {
 					if p, ok := lets[l.Name]; ok {
-						out = append(out, p)
+						parts = append(parts, p)
 					}
 				}
 			}
+			out = append(out, parts)
 		}
 	})
 	return out

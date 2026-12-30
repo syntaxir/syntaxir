@@ -35,12 +35,12 @@ Two steps act on the typed table:
 
 **Lists.** A list type of a struct field is a static value type too. A rule whose action makes a struct gathers the
 elements of its lists on a **scratch stack**, one for each list type, in the form that the list holds them, or as
-offsets for string nodes. It pushes an element where it matches it, and a single one that no repetition or captured list
-follows in its list only just before the action. Every way that drops elements cuts the stack back to the height before
-them, and the action copies each list once, at its exact size, into the storage of the result (`tval.take`). That
-replaces the kid stack, the dynamic list, and the conversion of the list at the field. A rule whose value is such a
-list, and of which every call serves a rule that gathers, returns the range of its elements on the stack, and its caller
-takes the elements from there or adds others after them.
+offsets for string nodes. It pushes an element where it matches it, but a single one only just before the action, unless
+elements that a repetition or a captured list pushes must lie above it. Every way that drops elements cuts the stack
+back to the height before them, and the action copies each list once, at its exact size, into the storage of the result
+(`tval.take`). That replaces the kid stack, the dynamic list, and the conversion of the list at the field. A rule whose
+value is such a list, and of which every call serves a rule that gathers, returns the range of its elements on the
+stack, and its caller takes the elements from there or adds others after them.
 
 **String nodes.** A rule of a string node type returns the two offsets of its match, or of the capture that its action
 gives on, and its callers hold them until a struct field, a list or the result stores the value: only there does

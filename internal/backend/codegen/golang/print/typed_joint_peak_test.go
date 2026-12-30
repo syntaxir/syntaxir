@@ -20,6 +20,7 @@ import (
 // "!", three lists of one struct, whose elements all wait for the action at its end. After "?" it is a list of string
 // nodes, which ends in "." or belongs to a rule that fails there, so that another reads the input without a list. After
 // "(" it is nested rules that each make a list of one element, or, without the last ")", rules that fail after theirs.
+// After "<" each of these also has a repetition, whose elements are another list of the same type.
 const heldLists = `type W = node[string]
 type A = { V W }
 type B = { V W }
@@ -32,10 +33,11 @@ type Out = { P P; Q Q; R R }
 type Names = { Ws []W }
 type Text = { V W }
 type Nest = { As []A; In *Nest }
-type Top ~ Out | All | Names | Text | Nest
+type Both = { As []A; Rs []A; In *Both }
+type Top ~ Out | All | Names | Text | Nest | Both
 @start
 rule main Top = v:top $$ => $v
-rule top Top = out / all / names / text / nest / open
+rule top Top = out / all / names / text / nest / both / open
 rule out Out = p:pa q:pb r:pc => Out{P: $p, Q: $q, R: $r}
 rule pa P = "[" as:a* "]" => P{As: $as.Value}
 rule pb Q = "[" bs:b* "]" => Q{Bs: $bs.Value}
@@ -45,8 +47,9 @@ rule names Names = "?" ws:word* "." => Names{Ws: $ws.Value}
 rule text Text = "?" t:letters => Text{V: $t}
 rule letters W = ([a-z]*) #atomic
 rule nest Nest = "(" v:a n:nest? ")" => Nest{As: list($v), In: $n}
-rule open Text = "(" t:marks => Text{V: $t}
-rule marks W = ([a-z(]*) #atomic
+rule both Both = "<" v:a n:both? rs:(r:a)* ">" => Both{As: list($v), Rs: map($rs, (x) => x.$r), In: $n}
+rule open Text = ("(" / "<") t:marks => Text{V: $t}
+rule marks W = ([a-z(<]*) #atomic
 rule a A = w:word => A{V: $w}
 rule b B = w:word => B{V: $w}
 rule c C = w:word => C{V: $w}
@@ -80,7 +83,7 @@ var heldBytesMethod = regexp.MustCompile(`(func \(a \*tslabs\) HeldBytes\(\) uin
 //   - a list of n string nodes, whose rule makes it or fails after them: all, at the 16 bytes of two offsets and a
 //     cell;
 //   - n nested rules that each make a list of one struct: one element, since each waits in a register until its action,
-//     and none if the rules fail before their actions.
+//     and none if the rules fail before their actions, also beside a repetition that makes another list of the type.
 //
 // The stop of a parse at a limit is compared with the setting off, on a list whose elements have one size on both.
 // The count of the library is reduced to these stacks there, so that nothing else moves a stop.
@@ -217,6 +220,8 @@ func TestHeld(t *testing.T) {
 			{"?" + x(l[0]), 16 * l[0]},
 			{strings.Repeat("(a", max(l[0], 1)) + strings.Repeat(")", max(l[0], 1)), 8},
 			{strings.Repeat("(a", max(l[0], 1)), 0},
+			{strings.Repeat("<a", max(l[0], 1)) + strings.Repeat(">", max(l[0], 1)), 8},
+			{strings.Repeat("<a", max(l[0], 1)), 0},
 		} {
 			with := least(t, func(s string, o ...sxirruntime.ParseOption) error { _, err := held.ParseValue(s, o...); return err }, c.in)
 			without := least(t, func(s string, o ...sxirruntime.ParseOption) error { _, err := silent.ParseValue(s, o...); return err }, c.in)
