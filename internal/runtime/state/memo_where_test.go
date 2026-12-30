@@ -11,14 +11,15 @@ import (
 )
 
 // TestMemoKeptByEntry checks the two forms of the slots of the engine's memo against a model of its
-// entries, on the path of a parse with controls and on that of one without. A table whose stores are
-// all at marked starts holds one slot for each position with an entry and counts a slot and a map
+// entries, on the path of a parse with controls and on that of one without. A table that holds
+// threshold entries only holds one slot for each position with an entry and counts a slot and a map
 // entry for each, as the library of generated Go parsers does; a prune drops those before the new
-// base; and the first store at a position that is not marked gives every position its slot and counts
-// the slots alone.
+// base; and the first store of a memoized rule, also at the start of a threshold entry, gives every
+// position its slot and counts the slots alone.
 func TestMemoKeptByEntry(t *testing.T) {
-	for _, budgeted := range []bool{false, true} {
-		t.Run(fmt.Sprint("budgeted=", budgeted), func(t *testing.T) {
+	for _, c := range []struct{ budgeted, marked bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
+		budgeted := c.budgeted
+		t.Run(fmt.Sprintf("budgeted=%t/marked=%t", budgeted, c.marked), func(t *testing.T) {
 			rng := rand.New(rand.NewSource(1))
 			table := NewMemoTable()
 			p := memoStorageParser(table, runtime.Limits{Compute: 1 << 40})
@@ -27,10 +28,10 @@ func TestMemoKeptByEntry(t *testing.T) {
 			}
 			model := map[[2]int]*MemoEntry{}
 			positions := map[int]bool{}
-			put := func(rule, pos int) {
+			put := func(rule, pos int, threshold bool) {
 				t.Helper()
 				e := table.Alloc()
-				if kept := p.MemoPut(MemoKey{Rule: rule, Pos: pos}, e); kept != e {
+				if kept := p.MemoPut(MemoKey{Rule: rule, Pos: pos, Threshold: threshold}, e); kept != e {
 					t.Fatalf("the store of rule %d at %d kept another entry", rule, pos)
 				}
 				model[[2]int{rule, pos}] = e
@@ -66,7 +67,7 @@ func TestMemoKeptByEntry(t *testing.T) {
 						rules = 3 * memoScan
 					}
 					for rule := 0; rule < rules; rule++ {
-						put(rule, pos)
+						put(rule, pos, true)
 					}
 				}
 				check(fmt.Sprint("round ", round))
@@ -92,14 +93,17 @@ func TestMemoKeptByEntry(t *testing.T) {
 					t.Fatalf("round %d: after the prune the table counts %d bytes for its slots, want %d", round, table.MemBytes, want)
 				}
 			}
-			// The first store at a position without a mark makes the table dense.
+			// The first store of a memoized rule makes the table dense.
 			top := 0
 			for pos := range positions {
 				top = max(top, pos)
 			}
-			put(0, top+10)
-			if table.byEntry || len(table.Slots) != top+10-floor+1 {
-				t.Fatalf("a store without a mark left %d slots (by entry: %t), want %d", len(table.Slots), table.byEntry, top+10-floor+1)
+			if !c.marked {
+				top += 10
+			}
+			put(-1, top, false)
+			if table.byEntry || len(table.Slots) != top-floor+1 {
+				t.Fatalf("the store of a memoized rule left %d slots (by entry: %t), want %d", len(table.Slots), table.byEntry, top-floor+1)
 			}
 			if want := uint64(len(table.Slots)) * memoSlotBytes; table.MemBytes != want {
 				t.Fatalf("the dense table counts %d bytes for its slots, want %d", table.MemBytes, want)

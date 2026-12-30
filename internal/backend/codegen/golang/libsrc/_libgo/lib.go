@@ -1875,21 +1875,19 @@ func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 // memo t is then, keeps that entry (Parser.joinStored), and returns the entry it keeps. A replaced
 // entry is retired, so that it no longer holds the values of its result.
 func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, p *Parser) *memoEntry {
-	at := pos
-	pos = t.slot(pos)
+	return t.putAt(rule, t.slot(pos), min, env, e, p)
+}
+
+// putAt is put for the slot pos of the position, which the table grows to hold.
+func (t *memoTable) putAt(rule, pos, min int, env []any, e *memoEntry, p *Parser) *memoEntry {
 	if pos >= len(t.slots) {
 		positions := 0
 		if p != nil {
 			positions = p.memoPositions()
-			if t.places(len(t.slots)) {
-				pos = p.memoPlace(at)
-			}
 		}
-		if pos >= len(t.slots) {
-			var added int
-			t.slots, added = growSlots(t.slots, pos, positions)
-			t.memBytes += uint64(added) * ptrBytes
-		}
+		var added int
+		t.slots, added = growSlots(t.slots, pos, positions)
+		t.memBytes += uint64(added) * ptrBytes
 	}
 	same := func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)

@@ -29,11 +29,11 @@ call of a threshold rule looks an entry up only at a marked start. An evaluation
 stores nothing and marks nothing, and none of its repetitions that consumed input, skips and
 operator parts ended 16 position units or more past its start.
 
-A memo whose stores are all at marked starts is kept by entry, with a slot for each position that
-holds an entry and a map that finds it, and turns dense, with a slot for each position, at its first
-store at a position without a mark. A grammar whose only entries are threshold entries therefore
-allocates in proportion to the entries that it stores, and the start table of a parse that has its
-whole input is allocated once.
+A memo that holds threshold entries only is kept by entry, with a slot for each position that
+holds an entry and a map that finds it, and turns dense, with a slot for each position, at the
+first store of a rule that the parse memoizes at every call. A grammar whose only entries are
+threshold entries therefore allocates in proportion to the entries that it stores, and the start
+table of a parse that has its whole input is allocated once.
 
 The decisions depend only on the positions in position units, so the stores, the lookups and the
 compute units are the same on every backend; the Memory count of the start table follows the unit of

@@ -1648,21 +1648,25 @@ func (p *TParser) unlinkStale(link **tmemoEntry, limit int) **tmemoEntry {
 // does, and an entry that kept its value would keep the values of the parse that stored it alive.
 func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with it
 
-// memoPlace is Parser.memoPlace for the typed memo, which counts its slots only under a memory limit
+// thrSlot is Parser.thrSlot for the typed memo, which counts its slots only under a memory limit
 // (memoPutControlled) and has no floor.
-func (p *TParser) memoPlace(pos int) int {
+func (p *TParser) thrSlot(pos int) int {
+	w := &p.memoWhere
+	i := p.memoGap.slot(pos)
+	if i < len(p.memoSlots) || !w.places(len(p.memoSlots)) {
+		return i
+	}
+	w.byEntry, p.memoGap = true, memoGap{gapLen: pastSlots}
+	i, added := w.place(pos, len(p.memoSlots))
+	if added && p.memoControlled() {
+		p.memUsed += whereBytes
+	}
+	return i
+}
+
+// memoDensify is Parser.memoDensify for the typed memo.
+func (p *TParser) memoDensify() {
 	w, counted := &p.memoWhere, p.memoControlled()
-	if p.starts.marked(pos) {
-		w.byEntry, p.memoGap = true, memoGap{gapLen: pastSlots}
-		k, added := w.place(pos, len(p.memoSlots))
-		if added && counted {
-			p.memUsed += whereBytes
-		}
-		return k
-	}
-	if !w.byEntry {
-		return p.memoGap.slot(pos)
-	}
 	if counted {
 		p.memUsed -= min(p.memUsed, uint64(len(p.memoSlots))*ptrBytes+uint64(len(w.where))*whereBytes)
 	}
@@ -1679,23 +1683,29 @@ func (p *TParser) memoPlace(pos int) int {
 		}
 		p.memoIndexes = moved
 	}
-	return pos
 }
 
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
-	if p.memoControlled() {
-		return p.memoPutControlled(rule, pos, min, env, docOnly, e)
+	if p.memoWhere.byEntry {
+		p.memoDensify()
 	}
-	i := p.memoGap.slot(pos)
+	return p.memoPutAt(rule, p.memoGap.slot(pos), min, env, docOnly, e)
+}
+
+// thrPut is Parser.thrPut for the typed memo.
+func (p *TParser) thrPut(rule, pos, min int, env []any, e *tmemoEntry) *tmemoEntry {
+	return p.memoPutAt(rule, p.thrSlot(pos), min, env, false, e)
+}
+
+// memoPutAt is memoPut for the slot i of the position.
+func (p *TParser) memoPutAt(rule, i, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
+	if p.memoControlled() {
+		return p.memoPutControlled(rule, i, min, env, docOnly, e)
+	}
 	if i >= len(p.memoSlots) {
-		if p.memoWhere.places(len(p.memoSlots)) {
-			i = p.memoPlace(pos)
-		}
-		if i >= len(p.memoSlots) {
-			p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
-		}
+		p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
 	}
 	same := func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
@@ -1768,13 +1778,9 @@ func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
 	return e
 }
 
-// memoPutControlled is memoPut under a memory limit. As in Parser.memoPutControlled, the store
-// charges nothing, and its walk unlinks the stale entries (unlinkStale).
-func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
-	i := p.memoGap.slot(pos)
-	if i >= len(p.memoSlots) && p.memoWhere.places(len(p.memoSlots)) {
-		i = p.memoPlace(pos)
-	}
+// memoPutControlled is memoPut under a memory limit, for the slot i of the position. As in
+// Parser.memoPutControlled, the store charges nothing, and its walk unlinks the stale entries (unlinkStale).
+func (p *TParser) memoPutControlled(rule, i, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
 	slots := p.memoSlots
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by

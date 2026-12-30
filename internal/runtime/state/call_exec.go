@@ -437,7 +437,7 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 			entry.setVgen(p.Memo, p.Gen)
 			entry.SetRecs(p.Memo, p.RecSince(rec))
 		}
-		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: false}, entry)
+		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, Threshold: true}, entry)
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, p.Keep(inner))

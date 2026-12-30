@@ -93,7 +93,7 @@ type HotStats struct {
 	// ThresholdStores counts the threshold entries stored.
 	ThresholdStores atomic.Int64
 	// MemoByEntry counts the memo tables that took the form kept by entry (memoWhere), and
-	// MemoTurnedDense those of them that a store at a position without a mark made dense.
+	// MemoTurnedDense those of them that the store of a memoized rule made dense.
 	MemoByEntry, MemoTurnedDense atomic.Int64
 }
 

@@ -34,7 +34,7 @@ type MemoTable struct {
 	// Document edits splice positions in and out at the gap (in Document tables, where base is 0):
 	// moving it costs only the distance to the next edit.
 	memoGap
-	// memoWhere is the form of the slots: kept by entry while the table stores only at marked starts.
+	// memoWhere is the form of the slots: kept by entry while the table holds threshold entries only.
 	memoWhere
 	// firstCalls records the calls whose memoization a whole-input parse defers (seen.first).
 	firstCalls
@@ -84,16 +84,16 @@ func (t *MemoTable) slotOf(i int) int {
 	return -1
 }
 
-// place returns the index of the slot of a store of the parse p at the position pos, the offset i
-// from the base. In a table that is kept by entry or has no slots, a store at a marked start is that
-// of a threshold entry: a table without slots becomes one kept by entry, and the position takes its
-// slot there, a new one if it has none. A store at another position makes a table kept by entry
-// dense (memoWhere).
+// place returns the index of the slot of a store of the parse p at the offset i from the base, in a
+// table that is kept by entry or has no slots. The store of a threshold entry (MemoKey.Threshold)
+// makes a table without slots one kept by entry, and the position takes its slot there, a new one if
+// it has none. The store of any other rule makes a table kept by entry dense, also at a start that has
+// a threshold entry (memoWhere).
 //
 // Only a store asks for which the table has no slot by position and is kept by entry or has no slots
 // (memoWhere.places).
-func (t *MemoTable) place(p *Parser, pos, i int) int {
-	if p != nil && p.thrMarked(pos) {
+func (t *MemoTable) place(p *Parser, threshold bool, i int) int {
+	if p != nil && threshold {
 		if s := p.tune.Stats; s != nil && !t.byEntry {
 			s.MemoByEntry.Add(1)
 		}
@@ -210,7 +210,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	at := i
 	if i = t.slot(i); i >= len(t.Slots) {
 		if t.places(len(t.Slots)) {
-			i = t.place(p, k.Pos, at)
+			i = t.place(p, k.Threshold, at)
 		}
 		if i >= len(t.Slots) {
 			t.Slots = t.grow(t.Slots, i, p.memoPositions())

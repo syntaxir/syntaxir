@@ -478,29 +478,27 @@ func (p *Parser) thrGet(rule, pos, min int, key []any) *memoEntry {
 	return p.memo.getAt(rule, i, min, key)
 }
 
-// memoPlace returns the slot of a store at the position pos, an offset from the floor of the memo, in a
-// table that has no slot for pos by position and is kept by entry or has no slots at all
-// (memoWhere.places). A store at a marked start is that of a threshold entry: a table without slots
-// becomes one kept by entry, and the position takes its slot there, a new one if it has none. A store at
-// another position makes a table kept by entry dense, and its slot is that of the position. The slot may
-// be past the slots of the table, which then grows.
-func (p *Parser) memoPlace(pos int) int {
+// thrSlot returns the slot of a store of a threshold entry at the position pos, an offset from the floor
+// of the memo. A table without slots becomes one kept by entry, and in such a table the position takes a
+// new slot if it has none (memoWhere). The slot may be past the slots of the table, which then grows.
+func (p *Parser) thrSlot(pos int) int {
 	t := &p.memo
-	at := pos
-	if p.Stream != nil {
-		at += p.Stream.memoBase
+	i := t.slot(pos)
+	if i < len(t.slots) || !t.places(len(t.slots)) {
+		return i
 	}
-	if p.starts.marked(at) {
-		t.byEntry, t.memoGap = true, memoGap{gapLen: pastSlots}
-		k, added := t.place(pos, len(t.slots))
-		if added {
-			t.memBytes += whereBytes
-		}
-		return k
+	t.byEntry, t.memoGap = true, memoGap{gapLen: pastSlots}
+	i, added := t.place(pos, len(t.slots))
+	if added {
+		t.memBytes += whereBytes
 	}
-	if !t.byEntry {
-		return t.slot(pos)
-	}
+	return i
+}
+
+// memoDensify makes a table kept by entry dense, for the first store of a memoized rule, whose lookups go
+// by position (thrGet).
+func (p *Parser) memoDensify() {
+	t := &p.memo
 	t.memBytes -= min(t.memBytes, uint64(len(t.slots))*ptrBytes+uint64(len(t.where))*whereBytes)
 	var was []int32
 	t.slots, was = densify(&t.memoWhere, t.slots, p.memoPositions())
@@ -513,7 +511,6 @@ func (p *Parser) memoPlace(pos int) int {
 		}
 		t.index = moved
 	}
-	return pos
 }
 
 // memoGetControlled is memoGet under a memory limit, for the slot i of the position. The lookup charges
@@ -647,10 +644,33 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 			return e
 		}
 	}
-	if p.memoControlled() {
-		return p.memoPutControlled(rule, pos, min, key, docOnly, e)
+	if p.memo.byEntry {
+		p.memoDensify()
 	}
-	return p.memo.put(rule, pos, min, key, e, p)
+	return p.memoPutAt(rule, p.memo.slot(pos), min, key, docOnly, e)
+}
+
+// thrPut is memoPut for the evaluation of a threshold rule, whose entry leaves a table without other
+// entries kept by entry. The store of any other rule makes the table dense, also at a start that has a
+// threshold entry: its lookups do not ask for the form of the table (thrGet).
+func (p *Parser) thrPut(rule, pos, min int, key []any, e *memoEntry) *memoEntry {
+	if p.Stream != nil {
+		if p.countsMemory() {
+			p.Control.noteStored(pos)
+		}
+		if pos -= p.Stream.memoBase; pos < 0 {
+			return e
+		}
+	}
+	return p.memoPutAt(rule, p.thrSlot(pos), min, key, false, e)
+}
+
+// memoPutAt is memoPut for the slot i of the position.
+func (p *Parser) memoPutAt(rule, i, min int, key []any, docOnly bool, e *memoEntry) *memoEntry {
+	if p.memoControlled() {
+		return p.memoPutControlled(rule, i, min, key, docOnly, e)
+	}
+	return p.memo.putAt(rule, i, min, key, e, p)
 }
 
 // joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
@@ -674,14 +694,10 @@ func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
 	return e
 }
 
-// memoPutControlled is memoPut under a memory limit. The store charges nothing: it follows the
-// evaluation of a body that counted, and its walk costs what memoGetControlled's does.
-func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *memoEntry) *memoEntry {
+// memoPutControlled is memoPut under a memory limit, for the slot i of the position. The store charges
+// nothing: it follows the evaluation of a body that counted, and its walk costs what memoGetControlled's does.
+func (p *Parser) memoPutControlled(rule, i, min int, key []any, ident bool, e *memoEntry) *memoEntry {
 	t := &p.memo
-	i := t.slot(pos)
-	if i >= len(t.slots) && t.places(len(t.slots)) {
-		i = p.memoPlace(pos)
-	}
 	slots := t.slots
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by

@@ -303,7 +303,7 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, min, env, false, entry)
+		entry = p.thrPut(r.Id, start, min, env, entry)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, p.Keep(inner))
@@ -372,7 +372,7 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, min, env, false, entry)
+		entry = p.thrPut(r.Id, start, min, env, entry)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, p.Keep(inner))
@@ -444,7 +444,7 @@ func (p *Parser) ThresholdStore(r *Rule, start int, rec int, m ExpMark, v *value
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, 0, env, false, entry)
+		entry = p.thrPut(r.Id, start, 0, env, entry)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, p.Keep(inner))
@@ -528,7 +528,7 @@ func (p *TParser) ThresholdStore(r *TRule, start int, rec int, m ExpMark, v any,
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, 0, env, false, entry)
+		entry = p.thrPut(r.Id, start, 0, env, entry)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, p.Keep(inner))

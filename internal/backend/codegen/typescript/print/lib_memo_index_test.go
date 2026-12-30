@@ -10,7 +10,8 @@ import (
 
 // TestMemoIndex runs the TypeScript library's memo table against a plain map, and checks that the
 // budget of a lookup in a long chain does not depend on the length of the chain; and the memo of a
-// Document parse, whose keys hold the assignments of strings.
+// Document parse, whose keys hold the assignments of strings. A memo that holds threshold entries only is
+// kept by entry, and the first store of a memoized rule, at any start, gives every position its slot.
 func TestMemoIndex(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	source, err := os.ReadFile(filepath.Join(libDir, tsLibFileName))
@@ -201,5 +202,32 @@ for (const kept of [40, 10]) {
   for (const [k, e] of stay) check(p.memoGet(1, 0, 0, [k]) === e, "the entry under " + String(k) + " is lost");
   const e = p.memoPut(1, 0, 0, [own], entry());
   check(p.memoGet(1, 0, 0, [own]) === e, "the entry of this parse is not found");
+}
+
+// The two forms of the memo. The memoized rule stores at a position of its own or at the marked start of
+// a threshold entry, which it can begin with.
+for (const at of [3, 1]) {
+  const same = (got: unknown, want: unknown, what: string): void => {
+    if (got !== want) throw new Error("a memoized store at " + at + ": " + what + " is " + String(got) + ", want " + String(want));
+  };
+  const p = parser(0);
+  (p as any).memControl = { mem: 0 };
+  p.alloc = (n: number) => { (p as any).memControl.mem += n; };
+  const stored: [number, number, MemoEntry][] = [];
+  const put = (rule: number, pos: number, threshold: boolean): void => {
+    if (threshold) p.thrMark(pos);
+    stored.push([rule, pos, p.memoPut(rule, pos, 0, null, entry(), threshold)]);
+  };
+  put(1, 4, true);
+  put(1, 1, true);
+  put(2, 1, true);
+  same(p.slots.length, 0, "the number of slots of a memo of threshold entries");
+  same(p.memoByEntry?.size, 2, "the number of its positions");
+  put(3, at, false);
+  same(p.slots.length, 6, "the number of slots after it");
+  same(p.memoByEntry, null, "the map after it");
+  put(1, 2, true);
+  same(p.slots.length, 6, "the number of slots after another threshold entry");
+  for (const [rule, pos, e] of stored) same(p.memoGet(rule, pos, 0, null), e, "the entry of rule " + rule + " at " + pos);
 }
 `

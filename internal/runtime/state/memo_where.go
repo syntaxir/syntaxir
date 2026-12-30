@@ -9,12 +9,12 @@ import (
 
 // memoWhere is the form of the slots of a memo table. A table is dense: a slot for each position,
 // which the entries of the rules that a parse memoizes at every call fill. A table without slots that
-// stores at a start that the start table marks, where a threshold entry goes (threshold.go), is kept
-// by entry instead: it holds a slot for each position with an entry, in the order of their first
-// stores, and where maps the position to the slot, so that the table takes storage in proportion to
-// its entries and not to the positions of the input. A store at a position that is not marked makes
-// it dense again (densify). A Document and a parse that inserts missing tokens mark no start, so
-// their tables are always dense.
+// stores a threshold entry (threshold.go) is kept by entry instead: it holds a slot for each position
+// with an entry, in the order of their first stores, and where maps the position to the slot, so that
+// the table takes storage in proportion to its entries and not to the positions of the input. The
+// first store of a memoized rule makes it dense again (densify), whatever its position, so a table kept
+// by entry holds threshold entries only. A Document and a parse that inserts missing tokens store
+// none, so their tables are always dense.
 //
 // Memory counts the map by its keys and values, whereBytes for each entry, beside the slots.
 type memoWhere struct {
@@ -26,12 +26,11 @@ type memoWhere struct {
 const whereBytes = 8
 
 // pastSlots is the gap of a table kept by entry (memoGap): from position 0 on, it moves the slot of every
-// position past the slots of the table. So a lookup by position finds nothing in a table kept by entry. In the
-// library of the generated parsers that of a memoized rule ends there, since such a table holds no entry of
-// one, and only the lookup of a threshold rule tests for the form (Parser.thrGet); the engine tests for it
-// where a lookup has no slot by position. A store tests for it only where the table by position has no slot, which a store
-// that grows the slots finds anyway. A table kept by entry is never that of a Document, which alone has a gap
-// of its own.
+// position past the slots of the table. So a lookup by position finds nothing in a table kept by entry. In
+// the library of the generated parsers that of a memoized rule ends there, since such a table holds no entry
+// of one, and only the lookup of a threshold rule tests for the form (Parser.thrGet); the engine tests for it
+// where a lookup has no slot by position. A table kept by entry is never that of a Document, which alone has
+// a gap of its own.
 const pastSlots = math.MaxInt / 2
 
 // places reports whether a store at a position that has no slot chooses the form of a table with n slots:
