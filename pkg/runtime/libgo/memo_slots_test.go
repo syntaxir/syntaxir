@@ -489,12 +489,10 @@ func TestDocSlotsWorkOfAnEdit(t *testing.T) {
 	}
 }
 
-// firstEntry returns the first entry of the chain at pos, or nil if the position has none.
-func firstEntry(t *memoTable, pos int) *memoEntry {
-	if head := t.at(pos); head != nil {
-		return *head
-	}
-	return nil
+// occupiedAt reports whether the chain at pos has an entry.
+func occupiedAt[V comparable](t *memoTable[V], pos int) bool {
+	head := t.slot(pos)
+	return head != nil && *head != 0
 }
 
 // TestDocumentMemoHoldsSlotsForEntriesOnly checks that the packed chunks of the memo of a Document hold a slot
@@ -517,7 +515,7 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 				continue
 			}
 			entries := 0
-			c.each(func(int, *memoEntry) { entries++ })
+			c.each(func(int, uint64) { entries++ })
 			if len(c.s) != entries {
 				t.Fatalf("%s: chunk %d has %d slots for %d positions with entries", when, k, len(c.s), entries)
 			}
@@ -532,12 +530,12 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 		_ = d.run(t, "Node", func(m reachMemo) {
 			for range 200 {
 				pos := rng.Intn(reach)
-				had := firstEntry(&m.memo, pos) != nil
-				if m.memoGet(1, pos, 0, nil, false) == nil && had && m.memo.at(pos) == nil {
+				had := occupiedAt(&m.memo.memoTable, pos)
+				if !m.memoGet(1, pos, 0, nil, false).found() && had && m.memo.slot(pos) == nil {
 					emptied++
 				}
 				if rng.Intn(2) == 0 {
-					m.memoPut(1, pos, 0, nil, false, m.memo.alloc())
+					m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
 				}
 			}
 		})
@@ -580,7 +578,8 @@ func TestDocumentParseStopsBetweenStores(t *testing.T) {
 				return d.run(t, "Node", func(m reachMemo) {
 					for turn := range turns {
 						for c := range 9 {
-							m.memoPut(1, (c+1)*docChunkSlots-3*turn-1, 0, nil, false, m.memo.alloc())
+							pos := (c+1)*docChunkSlots - 3*turn - 1
+							m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
 						}
 					}
 					open = len(m.memo.doc.opened)

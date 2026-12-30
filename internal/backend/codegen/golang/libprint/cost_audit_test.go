@@ -301,11 +301,12 @@ var unitsOps = map[string]bool{"units.add": true, "units.items": true, "units.si
 // edit to a memo entry that a lookup finds (memoAdvance). They declare no cost: the edit is the work of
 // memoAdvance, as TestMemoLookupChargesItsPendingEdits and the conformance suites of the Document memo
 // measure.
-var editForms = []string{"memo.seed", "memo.from", "memo.pinned", "memo.applied", "memo.advance",
+var editForms = []string{"memo.seed", "memo.reach", "memo.pinned", "memo.applied", "memo.advance",
 	"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift"}
 
 // TestEditFormsCallNothing holds the forms of the operations that a lookup reads and writes while it
-// applies an edit to an entry to fields and conversions, in the engine and in both libraries.
+// applies an edit to an entry to fields, conversions and the methods of the entry, which read and write
+// its cell and its extension, in the engine and in both libraries.
 func TestEditFormsCallNothing(t *testing.T) {
 	for _, tg := range []struct {
 		name string

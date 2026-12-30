@@ -66,8 +66,8 @@ func TestCanonicalSeedComparesByValue(t *testing.T) {
 		},
 	}
 	different := []string{"text", "kind", "range", "children", "nil child", "field"}
-	step := func(n *valueimpl.Node) *MemoEntry {
-		return &MemoEntry{Ok: true, End: 3, Examined: 4, From: 0, Node: n}
+	step := func(n *valueimpl.Node) *CtxResult {
+		return &CtxResult{Ok: true, End: 3, Examined: 4, From: 0, Node: n}
 	}
 	g := growKey{rule: 1}
 	for name, held := range equal {
@@ -113,7 +113,7 @@ func TestCanonicalSeedComparesStructRepresentations(t *testing.T) {
 		fs := valueimpl.Fields{{Name: names[0], Value: vs[names[0]]}, {Name: names[1], Value: vs[names[1]]}}
 		return nodes.Ptr(valueimpl.NewData(plain, 0, 2, 0).WithFields(fs))
 	}
-	step := func(n *valueimpl.Node) *MemoEntry { return &MemoEntry{Ok: true, End: 2, Examined: 2, Node: n} }
+	step := func(n *valueimpl.Node) *CtxResult { return &CtxResult{Ok: true, End: 2, Examined: 2, Node: n} }
 	for _, c := range []struct {
 		name         string
 		first, later *valueimpl.Node

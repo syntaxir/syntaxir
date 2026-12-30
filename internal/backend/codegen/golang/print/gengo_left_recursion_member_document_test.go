@@ -183,28 +183,25 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 	flush := "for _, f := range keptSeedResults {\n\t\tf()\n\t}\n\tkeptSeedResults = nil\n"
 	reps := map[string][2]string{
 		"document.go":       {"\t\td.memo, d.runs, d.runGen = p.memo, p.runs, p.gen\n", "\t" + flush + "\t\td.memo, d.runs, d.runGen = p.memo, p.runs, p.gen\n"},
-		"typed_document.go": {"\tcache.runs, cache.runGen = p.truns, p.gen\n", flush + "\tcache.runs, cache.runGen = p.truns, p.gen\n"},
+		"typed_document.go": {"\tcache.memo, cache.runs, cache.runGen = p.tmemo, p.truns, p.gen\n", flush + "\tcache.memo, cache.runs, cache.runGen = p.tmemo, p.truns, p.gen\n"},
 	}
 	// The results that a call keeps in its context are also put in the memo when the parse ends:
 	// before each ctxKeep of a call, in the compositions of the Exec IR (call_exec.go).
-	keep := func(doc, minExpr, entry, alloc string) string {
+	// The entry records what the evaluation examined now, since the parse goes on.
+	keep := func(doc, table, minExpr string) string {
 		return "if " + doc + " != nil {\n" +
-			"\t\t\tentry := " + entry + "\n" +
-			"\t\t\tentry.reset(memoSide{ok: ok, end: int32(p.Pos), examined: uint32(p.docExamined), from: int32(p.docLow), far: int32(far)})\n" +
-			"\t\t\tentry.ext(nil).vgen = p.gen\n" +
-			"\t\t\tentry.setPresentSet(nil, ^uint32(0))\n" +
-			"\t\t\tentry.setRecs(nil, p.RecSince(rec))\n" +
-			"\t\t\tentry.setExps(nil, kept)\n" +
-			"\t\t\trule := r.Id\n" +
+			"\t\t\trule, pos, silent, examined, low, errs := r.Id, p.Pos, p.Silent > 0, p.docExamined, p.docLow, p.RecSince(rec)\n" +
 			"\t\t\tkeptSeedResults = append(keptSeedResults, func() {\n" +
-			"\t\t\t\te := " + alloc + "\n\t\t\t\t*e = entry\n" +
+			"\t\t\t\te := " + table + ".newEntry(start, v, ok, pos, silent, p.gen)\n" +
+			"\t\t\t\te.setRecs(errs)\n" +
+			"\t\t\t\te.setExpected(far, kept)\n" +
+			"\t\t\t\te.setPresent(^uint32(0))\n" +
+			"\t\t\t\te.examine(low < start, examined)\n" +
 			"\t\t\t\tp.memoPut(rule, start, " + minExpr + ", env, false, e)\n" +
 			"\t\t\t})\n\t\t}\n\t\t"
 	}
-	nodeKeep := keep("p.Document", "min", "memoEntry{node: v}", "p.memo.alloc()")
-	typedKeep := func(minExpr string) string {
-		return keep("p.TypedDocument", minExpr, "tmemoEntry{val: v}", "p.memoSlab.one()")
-	}
+	nodeKeep := keep("p.Document", "p.memo", "min")
+	typedKeep := func(minExpr string) string { return keep("p.TypedDocument", "p.tmemo", minExpr) }
 	// Each anchor is the ctxKeep of a call, which the mutation prefixes, and the number of times it
 	// occurs in the file.
 	anchors := map[string][]struct {
@@ -258,7 +255,7 @@ func TestGeneratedDocumentLeftRecursionRunControl(t *testing.T) {
 		t.Skip("builds generated code")
 	}
 	codegentest.PinOrdinary(t)
-	const anchor = "\tif m.readSeed() {\n"
+	const anchor = "\tif read {\n"
 	rt := codegentest.LibCopyWith(t, func(name, src string) string {
 		if name != "document_runs.go" {
 			return src

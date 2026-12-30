@@ -11,6 +11,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
@@ -54,7 +55,7 @@ func TestGeneratedDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 	codegentest.NeedsBudgetControls(t)
 	t.Run("moved", func(t *testing.T) {
 		t.Parallel()
-		contextUnitsAgree(t, goBin, documentContextGrammar, "1+2-3+4-5+6", documentContextEdits)
+		contextUnitsAgree(t, goBin, documentContextGrammar, "1+2-3+4-5+6", documentContextEdits, 1)
 	})
 	t.Run("values", func(t *testing.T) {
 		t.Parallel()
@@ -62,14 +63,38 @@ func TestGeneratedDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 		for _, e := range codegentest.GrowthValuesEdits {
 			edits = append(edits, contextEdit{e.Start, e.End, e.Text})
 		}
-		contextUnitsAgree(t, goBin, codegentest.GrowthValuesGrammar, codegentest.GrowthValuesText, edits)
+		contextUnitsAgree(t, goBin, codegentest.GrowthValuesGrammar, codegentest.GrowthValuesText, edits, 1)
 	})
+}
+
+// TestGeneratedDocumentEditLagAgreesWithEngine holds generated Go Documents to the engine's where edits
+// follow one another without a parse: a result that the last of them moves is there for the next parse
+// when it lags behind as many edits as a result may, that one included, and gone when it lags behind one
+// more. TestTSDocumentEditLagAgreesWithEngine holds TypeScript to the same.
+func TestGeneratedDocumentEditLagAgreesWithEngine(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, n := range []int{state.PendingEditLimit, state.PendingEditLimit + 1} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			t.Parallel()
+			var edits []contextEdit
+			for _, e := range codegentest.EditLagEdits(n) {
+				edits = append(edits, contextEdit{e.Start, e.End, e.Text})
+			}
+			reused := contextUnitsAgree(t, goBin, codegentest.EditLagGrammar, codegentest.EditLagText, edits, n)
+			if within := n <= state.PendingEditLimit; (reused != 0) != within {
+				t.Errorf("the parse after %d edits reuses %d results, want some only within the limit", n, reused)
+			}
+		})
+	}
 }
 
 // contextUnitsAgree runs a generated Go Document of grammar over text and edits, and an engine
 // Document on each engine backend, and compares their units, outcomes, counts and trees parse by
-// parse.
-func contextUnitsAgree(t *testing.T, goBin, grammar, text string, edits []contextEdit) {
+// parse: one before the edits and one after each run of every edits. It returns the number of results that the
+// last parse of the engine reused.
+func contextUnitsAgree(t *testing.T, goBin, grammar, text string, edits []contextEdit, every int) (reused int) {
 	g, err := parseTest(grammar)
 	if err != nil {
 		t.Fatal(err)
@@ -122,17 +147,19 @@ func main() {
 		fmt.Printf("%%d %%v %%d %%d %%s\n", n, err == nil, s.Evaluated, s.Reused, tree)
 	}
 	parse()
-	for _, e := range []struct {
+	for i, e := range []struct {
 		start, end int
 		text       string
 	}{%s} {
 		if err := d.Edit(e.start, e.end, e.text); err != nil {
 			panic(err)
 		}
-		parse()
+		if (i+1)%%%d == 0 {
+			parse()
+		}
 	}
 }
-`, text, editList.String())))
+`, text, editList.String(), every)))
 	cmd := childexec.Command(goBin, "run", ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod -trimpath", "GOTOOLCHAIN=local")
@@ -141,8 +168,8 @@ func main() {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	if len(got) != len(edits)+1 {
-		t.Fatalf("%d lines for %d parses:\n%s", len(got), len(edits)+1, out)
+	if len(got) != len(edits)/every+1 {
+		t.Fatalf("%d lines for %d parses:\n%s", len(got), len(edits)/every+1, out)
 	}
 	prog := mustCompile(t, grammar)
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
@@ -152,9 +179,10 @@ func main() {
 		}
 		for i := range got {
 			if i > 0 {
-				e := edits[i-1]
-				if err := d.Edit(e.start, e.end, e.text); err != nil {
-					t.Fatal(err)
+				for _, e := range edits[(i-1)*every : i*every] {
+					if err := d.Edit(e.start, e.end, e.text); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 			var n uint64
@@ -164,6 +192,7 @@ func main() {
 				t.Fatal(jerr)
 			}
 			s := d.Stats()
+			reused = s.Reused
 			// A generated Go node names no rule of its own and keeps no capture paths; the trees
 			// compare without them.
 			tree = engineOnly.ReplaceAll(tree, nil)
@@ -173,4 +202,5 @@ func main() {
 			}
 		}
 	}
+	return reused
 }

@@ -44,6 +44,11 @@ func (t *MemoTable) Len() int {
 	return live
 }
 
+// SlotStorage returns the bytes of the slots that the table holds, by capacity.
+func (t *MemoTable) SlotStorage() uint64 {
+	return uint64(cap(t.slots))*memoSlotBytes + t.doc.bytes()
+}
+
 // Indexes returns the number of the positions that the table has an index for, and the bytes that it
 // counts for the indexes.
 func (t *MemoTable) Indexes() (positions int, bytes uint64) { return len(t.index), t.indexBytes }
