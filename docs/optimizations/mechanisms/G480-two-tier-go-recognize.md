@@ -20,13 +20,13 @@ them.
 
 With the setting on, the generator prints a second lowering of the recognizer's Exec-stage table,
 the fast tier ([design record 092](../../design/records/092-two-tier-generated-go-parsers.md)). Each
-rule reachable from the start rule gets a body and a call function that take the byte position as a
-local and return the end of the match with the outcome. The bodies read the input string directly,
-keep no expectations and build no values, and leave out the operations of diagnostics. A capture
+rule reachable from the start rule gets one function that takes the byte position as a local, makes the
+events of the call, evaluates the body and returns the end of the match with the outcome. The functions
+read the input string directly, keep no expectations and build no values, and leave out the operations of diagnostics. A capture
 that a predicate reads is held as the offsets of its match, and a predicate of the in-place fragment
 of [design record 098](../../design/records/098-fast-tier-left-recursion-and-predicates.md) is
 evaluated over them, with the units of its string comparisons. An eligible left-recursion leader of
-the same record grows in a loop in its call function: a local holds the end of the current result,
+the same record has a function for its body too, and grows in a loop in its call function: a local holds the end of the current result,
 each step evaluates the leader's body with it, and the left calls read it instead of entering the
 call protocol. Each step and each left call counts its unit, and the last result goes to the memo as
 in the exact tier. Recognize runs a batch parse of a string with the fast tier first. On any outcome

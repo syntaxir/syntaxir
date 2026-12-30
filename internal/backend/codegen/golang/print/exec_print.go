@@ -80,6 +80,9 @@ type Target struct {
 	// Name, if not nil, returns the name that a Go constant has for the int constant v that a call of
 	// the function callee takes as its argument number arg, or reports false to print the number.
 	Name func(callee string, arg int, v int64) (string, bool)
+	// Return, if not nil, returns the Go statements of a Return of the printed values vals, which must
+	// leave the function on every path.
+	Return func(vals []string) string
 	// Scan, if not nil, reports whether the scan loop that is printed takes its ASCII stretch before
 	// its body (scan_stretch.go). It is called once for each scan loop, and a call may be a site of a
 	// setting; the stretch reads the bytes in place and leaves the other characters to the body.
@@ -535,7 +538,11 @@ func (p *execPrinter) stmt(st code.Stmt) {
 		for i, x := range s.Values {
 			vals[i] = p.expr(x, 0)
 		}
-		p.w("return %s\n", strings.Join(vals, ", "))
+		if p.t.Return != nil {
+			p.w("%s", p.t.Return(vals))
+		} else {
+			p.w("return %s\n", strings.Join(vals, ", "))
+		}
 		p.dead = true
 	case *code.Assert:
 		p.w("if !(%s) {\npanic(%q)\n}\n", p.expr(s.Cond, 0), "assertion failed: "+s.Msg)

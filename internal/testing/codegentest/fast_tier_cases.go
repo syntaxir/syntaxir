@@ -69,6 +69,9 @@ const (
 //     hold as offsets, and an action outside every capture that a predicate reads, which it skips;
 //   - memoized rules that fail after a scan, whose memo entries hold the position where the
 //     failure ended, past the scan, as the exact tier's do;
+//   - calls that fail after they consumed input, as the last of a memoized rule's body, whose entry then
+//     holds the position of the failed call, and in rules on a cycle of calls, which leave the nesting
+//     count that they entered;
 //   - alternatives that a guard skips and that would call memoized rules in a chain, with a plain rule
 //     between two of them, so that the first, second and third skip at one position record, look up
 //     and store their calls;
@@ -87,6 +90,13 @@ rule b = ws "y"
 rule c = ws "z"
 rule ws = [ ]*
 `, Inputs: []string{"   ", "   z:", "x;y: z;", "  q", ""}}},
+		{Case: Case{Name: "failed calls", Src: `@start
+rule main = (a ";" / a ":" / b ";" / b ":" / n ";" / n "." / [-;:.()xyz])* $$
+rule a = "-" c
+rule b = "-" "-" c
+rule c = "x" "y"
+rule n = "(" n ")" / "z"
+`, Inputs: []string{"", "-x", "-xz", "-xy;", "-xy.", "--x:", "--xy:-x--x", "((z", "((z))", "((z));", "(((z))((z;", "((((((x"}}},
 		{Case: Case{Name: "skipped calls of memoized rules", Src: `@start
 rule main = (p "!" / d / p "?" / s / p "." / q "," / s / q ";" / s)* $$
 rule p = o "a"
