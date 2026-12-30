@@ -354,8 +354,12 @@ for each edit it applies, which no `Compute` limit counts
 edits is treated as absent and the call evaluates again, so a lookup applies at most 128 edits and the
 [linear cost proof](../proofs/linear-cost.md#setting) bounds their work by that
 constant. An edit applies itself at once only to the entries at the positions it replaced
-([Reuse Model](#reuse-model)), so it costs time in proportion to them and to its distance from the
-previous edit, not to the memo. The number 128 is where reuse stops paying when the edits are
+([Reuse Model](#reuse-model)). The memo keeps the slots of its positions in chunks, each of 2,048
+positions when it is new, of at most 4,096 after edits and, but for the first and the last, of at
+least 512. So an edit takes time in proportion to its text, to the positions that it replaces, as far as
+an earlier parse reached them, and to their entries; it moves the slots of a constant number of
+chunks besides, and takes one step for each chunk behind it, to move the start of the chunk. The
+number 128 is where reuse stops paying when the edits are
 spread over the whole text; it is one constant shared by every backend, and every backend counts
 the lag of each entry from the parse that stored it or last found it.
 
@@ -826,7 +830,7 @@ comparison of change notifications follow the outcome and are proportional to
 the text and to the graph that they capture, which includes the values that the
 parse reused ([Snapshots](#snapshots)). An edit does its own work outside every
 parse: in proportion to its text, to the entries at the positions that it
-replaces and to its distance from the previous edit ([Reuse](#reuse)), and,
+replaces and to the chunks of the memo's slots behind it ([Reuse](#reuse)), and,
 once the text is held in pieces, a walk over the pieces, a copy of the rest of the
 initial text or of an inserted one when edits have removed more than three quarters
 of it and, when the number of the pieces passes a bound, a copy of the whole text
@@ -842,9 +846,7 @@ grow with what the Document retains:
   and their probes, and the walk of a store to the entry it replaces, which grow with the entries
   that earlier texts left at a position;
 - the search in a recorded run of the previous parse, which passes the
-  recorded iterations of that parse;
-- the growth of the slots of the memo table, which grows with the slots that
-  deletions leave.
+  recorded iterations of that parse.
 
 This exceeds item 2 for some grammars without linear cost:
 
