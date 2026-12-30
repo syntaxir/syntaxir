@@ -8,17 +8,18 @@ import (
 )
 
 func TestCacheControlsRetiredAndRunAccounting(t *testing.T) {
-	d := &Document{memo: state.NewDocumentMemo()}
-	live := d.memo.Alloc()
-	d.memo.Put(state.MemoKey{Rule: 1, Pos: 0}, live)
-	retired := d.memo.Alloc()
-	d.memo.Retire(retired)
-	d.runs = map[state.RunKey]*state.RunRecord{{Site: 1}: {Elems: make([]state.RunElem, 7, 11)}}
+	d := &Document{strict: pass{memo: state.NewDocumentMemo()}}
+	live := d.strict.memo.Alloc()
+	d.strict.memo.Put(state.MemoKey{Rule: 1, Pos: 0}, live)
+	retired := d.strict.memo.Alloc()
+	d.strict.memo.Retire(retired)
+	d.strict.runs = map[state.RunKey]*state.RunRecord{{Site: 1}: {Elems: make([]state.RunElem, 7, 11)}}
 	got := d.CacheStats()
-	if got.LiveMemoEntries != 1 || got.RetiredMemoEntries != 1 || got.RepetitionElements != 7 || got.EstimatedBytes == 0 {
+	if got.LiveMemoEntries != 1 || got.RetiredMemoEntries != 1 || got.RepetitionElements != 7 || got.EstimatedBytes == 0 ||
+		got.Strict.LiveMemoEntries != 1 || got.Strict.RetiredMemoEntries != 1 || got.Strict.RepetitionElements != 7 || got.Strict.EstimatedBytes == 0 || got.Recovery != (runtime.MemoCacheStats{}) {
 		t.Fatalf("stats: %+v", got)
 	}
-	if e, _ := d.memo.Get(state.MemoKey{Rule: 1, Pos: 0}); d.memo.Free != retired || e != live {
+	if e, _ := d.strict.memo.Get(state.MemoKey{Rule: 1, Pos: 0}); d.strict.memo.Free != retired || e != live {
 		t.Fatal("inspection mutated cache")
 	}
 	d.ResetHistory()
