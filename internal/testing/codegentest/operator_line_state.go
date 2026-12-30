@@ -20,15 +20,16 @@ rule expr = #operators {
     level { prefix {n := n + 1} "-" }
     level { postfix {n := n + 1} "!" {n < 4} }
 }`, Inputs: []string{"1", "1+2", "1+2+3+4", "1*2", "1*2*3*4", "1+2*3+4*5", "a", "a+a+a", "1!", "1!!!!!", "1+2!+3!+4!+5!", "-1", "--1*2", "1++2*3", "1*", "1*+", "1+2*", "a*a*a", ""}},
-		{Name: "errors recovered in operators that are not applied", Src: `rule main = e [@\[\]{}x0-9+?]* $$
+		{Name: "errors recovered in operators that are not applied", Src: `rule main = e [@\[\]{}x0-9+?!]* $$
 rule e = #operators {
     operand [0-9]
     level { infix right "@" }
-    level { infix left "{" e "}" #recover(skip="}") }
+    level { infix left ("{" e "}") #recover(skip="{" [^}]* "}") }
     level { infix left "+" }
-    level { prefix "-" "[" e "]" #recover(skip="]") }
-    level { postfix "[" e "]" #recover(skip="]") / "[" e "]" #recover(skip="]") "?" }
-}`, Inputs: []string{"1", "1[2]", "1[x]", "1[x]?", "1[2]?", "1{x}2", "1{x}", "1{2}", "1{x}2{x}3", "1{x}2{x}", "1+2{x}3", "1+2{x}", "1@2{x}", "1@2+3[x]", "1{x}2[x]+3{x}", "-[x]1", "-[x]", "-[1]2{x}", "1[2[x]]", "1[", "1{x", ""}},
+    level { prefix "-" ("[" e "]") #recover(skip="[" [^\]]* "]") }
+    level { postfix ("[" e "]") #recover(skip="[" [^\]]* "]") / ("[" e "]") #recover(skip="[" [^\]]* "]") "?" }
+    level { postfix "[" [a-z]+ "]" "!" }
+}`, Inputs: []string{"1", "1[2]", "1[x]", "1[x]?", "1[2]?", "1[x]!", "1[x]!+2[x]", "1{x}2", "1{x}", "1{2}", "1{x}2{x}3", "1{x}2{x}", "1+2{x}3", "1+2{x}", "1@2{x}", "1@2+3[x]", "1{x}2[x]+3{x}", "-[x]1", "-[x]", "-[1]2{x}", "1[2[x]]", "1[", "1{x", ""}},
 		{Name: "captures of operators that are not applied", Src: `rule main = e [+*0-9a-z]* $$
 rule e = #operators {
     operand x:[0-9] y:[a-z]? => (text($x), $y)
@@ -37,5 +38,11 @@ rule e = #operators {
     level { infix left o:"+" m:[a-z] "*" => ($lhs, $o, $m, $rhs) }
     level { infix right "*" => ($lhs, $rhs) }
 }`, Inputs: []string{"1", "1a", "1a+2b", "1+a2", "1+a2b3", "1+a*2", "1+a*", "1*2+a*3*4", "1*2a*3", "ab(1)", "ab(1", "ab", "1+ab(2a)*3", "1+a2(", "1+", ""}},
+		{Name: "cuts in operators that do not match", Src: `rule main = e [+*0-9]* $$
+rule e = #operators {
+    operand [0-9]
+    level { infix left "+" #cut "+" }
+    level { infix left "*" }
+}`, Inputs: []string{"1", "1+2", "1++2", "1*2+3", "1*2++3", "1++2+3", "1++2*3", ""}},
 	}
 }

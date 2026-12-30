@@ -12,7 +12,13 @@ import (
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	"syntaxir.dev/sxir/internal/testing/enginetest"
 )
+
+// The tests compare generated parsers with the engine.
+func init() { enginetest.UseEngine() }
+
+func TestMain(m *testing.M) { enginetest.Main(m) }
 
 var lineState = common.GenOptions{Opt: map[string]int{golang.OperatorLineState: 1, golang.ReturnedOperators: 1}}
 
@@ -28,13 +34,7 @@ var lineStates = []struct {
 func TestOperatorLineStateMisjudged(t *testing.T) {
 	codegentest.NeedsBudgetControls(t)
 	cases := codegentest.OperatorLineStateCases()
-	cut := codegentest.Case{Name: "a cut in an operator", Src: `rule main = e $$ / [0-9+*]* $$
-rule e = #operators {
-    operand [0-9]
-    level { infix left "+" #cut "+" / "+" }
-    level { infix left "*" }
-}`, Inputs: []string{"1", "1+2", "1++2", "1*2+3", "1*2++3"}}
-	of := map[compose.LineState]codegentest.Case{compose.StateCut: cut, compose.StateBind: cases[0], compose.StateRecover: cases[1], compose.StateCapture: cases[2]}
+	of := map[compose.LineState]codegentest.Case{compose.StateCut: cases[3], compose.StateBind: cases[0], compose.StateRecover: cases[1], compose.StateCapture: cases[2]}
 	for _, x := range lineStates {
 		t.Run(x.name, func(t *testing.T) {
 			wrong := 0
@@ -67,6 +67,7 @@ rule e = #operators {
 // TestOperatorLineStateOfGrammars counts the lines of the Operators Rules of the grammars of the
 // repository that lack each kind of state.
 func TestOperatorLineStateOfGrammars(t *testing.T) {
+	codegentest.NeedsBudgetControls(t)
 	root := codegentest.ModuleRoot()
 	for _, file := range []string{"examples/calculator/calc.sxir", "examples/minilang/minilang.sxir", "testdata/grammars/cel/cel.sxir",
 		"testdata/grammars/cue/cue.sxir", "testdata/grammars/golang/golang.sxir", "testdata/grammars/python/python.sxir",
