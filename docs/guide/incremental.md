@@ -56,6 +56,10 @@ runs the grammar from the start rule as usual, but each rule call that finds a v
 running. A long repetition is not even run element by element: it **resumes** its run from the last parse (see
 [What is reused, and why](incremental-reuse.md#what-is-reused-and-why)). The result is always the same as parsing the new text from scratch. For an application-level check, compare the tree, positions and syntax errors after representative edits with a fresh parse.
 
+A grammar with `#recover` or `#missing` is parsed in a [strict pass, followed by a recovery pass](recovery.md#when-recovery-runs)
+if the text is invalid, and a Document keeps a memo table for each of the two passes. Edits apply to both, so a text
+that stays invalid reuses both, and an edit back to a valid text reuses the table of the strict pass.
+
 Intermediate calls in an indirect left recursion can depend on an unfinished
 seed whose eventual input range is not part of the call's own range. These
 results, and calls that depend on them, are recomputed after any edit. A completed head retains
@@ -68,7 +72,7 @@ reuse.
 
 | | |
 |:--|:--|
-| `p.NewDocument(text, opts...)` | A document holding `text`. `WithUnit` (also the unit of `Edit`) and `WithExpectations` fix its mode; `WithContext` and `WithLimits` set defaults for initialization and later parses. Fails for an unknown start rule, or interrupted initialization. Nothing is parsed yet. |
+| `p.NewDocument(text, opts...)` | A document holding `text`. `WithUnit` (also the unit of `Edit`), `WithExpectations`, `WithMissingTokens` and [`WithoutRecovery`](recovery.md#when-recovery-runs) fix its mode; `WithContext` and `WithLimits` set defaults for initialization and later parses. Fails for an unknown start rule, or interrupted initialization. Nothing is parsed yet. |
 | `doc.Edit(start, end, text)` | Replace `[start, end)` with `text`, in the document's unit. `start == end` inserts, an empty `text` deletes. An error if the range is outside the text, and with `Bytes`, if `start` or `end` is inside a character. Does not parse. |
 | `doc.Parse(opts...)` | Parse the current text using construction defaults plus invocation overrides. Counters reset per call. Results and errors are those of `Parser.Parse`, including recovered `SyntaxErrors`. |
 | `doc.Snapshot(opts...)` | Parse and capture the current revision as an immutable read-only result. Ordinary syntax and recovered errors are stored in the Snapshot; interruption or an option that changes the fixed unit/backend/mode returns no Snapshot. |

@@ -46,6 +46,7 @@ rule ws = [ \t\n]*
 
 ```text
 sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-recognize]
+           [-missing-tokens <n>] [-no-recovery]
            [-unit codepoints|bytes] [-backend closure|bytecode|bytecode-iterative] [-source-info] [-default-value]
            [-optimize <profile>] [-opt <names>] [-no-opt <names>]
            [-max-compute <n|unlimited>] [-max-memory <n|unlimited>] [-max-input <n|unlimited>] [-max-depth <n|unlimited>]
@@ -58,6 +59,8 @@ sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-rec
 | `-i` | standard input | The input text. Without `-i`, input is read from standard input. |
 | `-f` | `json` | Output format: `json` (indented, like `encoding/json`'s `MarshalIndent`) or `sexpr` (`Node.String()`) |
 | `-recognize` | off | Recognition only: print `ok`, or the syntax error |
+| `-missing-tokens` | `0` | Insert up to this many missing [`#missing`](recovery.md#inserting-a-missing-literal) literals in an invalid input. `0` inserts nothing |
+| `-no-recovery` | off | Parse with recovery off: `#recover` and `#missing` do nothing, and an invalid input fails with its syntax error, whatever `-missing-tokens` says (see [When Recovery Runs](recovery.md#when-recovery-runs)) |
 | `-unit` | `codepoints` | Position unit |
 | `-backend` | `closure` for grammar source, `bytecode` for a `.sxirc` | `closure`, `bytecode` or `bytecode-iterative` |
 | `-source-info` | off | Record the rule of each node and the names of captures, and print them |
@@ -70,6 +73,9 @@ sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-rec
 | `-max-depth` | `0` | `Limits.Depth`: the deepest nesting of recursive rule calls. `0` selects the default (100,000 on every backend), and `unlimited`, accepted only with `bytecode-iterative`, disables the limit |
 
 `sxir parse`, like `explain`, `trace`, `profile`, `test` and `edit-fuzz`, records [expectations](error-messages.md#recording-expectations), so a syntax error lists what was expected.
+
+`-missing-tokens` and `-no-recovery` apply to every command that parses: `parse`, `debug`, `trace`, `profile`, `explain`,
+`test`, `edit-fuzz` and `lsp`.
 
 A parse that reaches a limit prints the message of the `*runtime.LimitError` (for example `parse compute limit exceeded: limit 1048576, used 1048576, requested 1`) to standard error and exits with status 1, like any other failed parse. See [cancellation-and-limits.md](cancellation-and-limits.md).
 
@@ -154,7 +160,7 @@ sxir parse -g pairs.sxir -source-info -f sexpr -i 'abc=12'
 [Pair{Key: "abc"@key, Value: "12"@value}]
 ```
 
-When the parse recovered from errors with `#recover`, the tree is
+When the input is invalid and the parse recovered from errors with `#recover`, the tree is
 printed first and then the errors, with exit status 1, so you can still inspect the tree.
 
 ## `fmt`
@@ -343,9 +349,9 @@ sxir schema diff -all-rules -f json before.json pairs.sxir
 ## `explain`, `trace` and `profile`
 
 ```text
-sxir explain -g <grammar> [-s <rule>] [-i <input>] [-n <calls>]
-sxir trace -g <grammar> [-s <rule>] [-i <input>] [-show-depth <n>] [-rule <name>] [-failures] [-f text|json]
-sxir profile -g <grammar> [-s <rule>] [-i <input>] [-sort <column>] [-n <rows>] [-f text|json]
+sxir explain -g <grammar> [-s <rule>] [-i <input>] [-n <calls>] [-missing-tokens <n>] [-no-recovery]
+sxir trace -g <grammar> [-s <rule>] [-i <input>] [-show-depth <n>] [-rule <name>] [-failures] [-f text|json] [-missing-tokens <n>] [-no-recovery]
+sxir profile -g <grammar> [-s <rule>] [-i <input>] [-sort <column>] [-n <rows>] [-f text|json] [-missing-tokens <n>] [-no-recovery]
 ```
 
 Debugging tools; all three also take `-unit`, `-backend`, `-optimize`, `-opt`, `-no-opt`, `-max-compute`, `-max-memory`, `-max-input` and `-max-depth` (as in `parse`), and all read the input from standard input without `-i`. The `-show-depth` of `trace` selects the calls it shows; `-max-depth` is the depth limit of the parse.
