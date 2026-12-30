@@ -468,9 +468,7 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		"store appends without replacing": {op: "memo.store", call: func(m *engineMachine, args []any) []any {
 			k := m.key(args)
 			t, d, key := &m.p.Memo.memoTable, args[4].(*memoDraft[*valueimpl.Node]), k.key()
-			r, c := t.newCell(d.v)
-			c.key = 0
-			t.write(c, d, &key, key.packed(), 0)
+			r := t.write(nil, 0, d, &key, key.packed(), 0)
 			link := t.needSlot(k.Pos, 0)
 			for *link&memoRefMask != 0 {
 				link = &t.cellOf(*link).key
