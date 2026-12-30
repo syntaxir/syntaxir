@@ -170,7 +170,9 @@ about interruptions.
   [Interruption](../runtime/documents.md#interruption)). Under a finite
   `Memory`, the count of a parse starts at the bytes that the Document
   retains; if they alone exceed `Memory`, the Document drops them before the
-  parse, as `ResetHistory` does, and parses from scratch, and an interruption
+  parse, as `ResetHistory` does, and parses from scratch, with recovery enabled
+  the recovery memo first and the strict memo only if it alone still exceeds
+  `Memory`, and an interruption
   by the memory limit clears what was retained. The count depends on the
   backend, so a drop or such an interruption can happen on one backend and not
   on another
@@ -183,10 +185,15 @@ about interruptions.
   the limit of the former), `Used`,
   the counter at the check that stopped the parse, and `Requested`, which is
   zero. One of kind `LimitMemory` has `Limit`, `Used`, the count, and
-  `Requested` zero. An input of known length over `Input` fails with
-  `LimitInput` before a context is consulted; in a stream, at the demand of a
-  unit beyond it (T), after the check of (K6) before that demand, which
-  consults it, with `Requested` equal to `Input` + 1, the units through the
+  `Requested` zero. The exception is the error of a parse that released its
+  checkpoint or its retained input and whose strict pass then failed: its `Used`
+  is the count just before that release and its `Requested` the rise that the
+  releasing check found
+  ([Memory Limit](../runtime/parsing.md#memory-limit)). No observation decides
+  that error; the failure of the strict pass does. An input of known length over
+  `Input` fails with `LimitInput` before a context is consulted; in a stream, at
+  the demand of a unit beyond it (T), after the check of (K6) before that demand,
+  which consults it, with `Requested` equal to `Input` + 1, the units through the
   unit demanded.
 
 ## Setting
@@ -208,7 +215,8 @@ same state, with `Compute` `Unlimited`, no context and no observation of the
 memory count that stops it, and $T$ is its total. A Document whose retained
 caches alone exceed a finite `Memory` drops them before the parse (C), which
 depends only on those bytes and `Memory`, so it drops them in the run without
-a limit as well, and $T$ is the total of the parse from scratch.
+a limit as well, and $T$ is the total of the parse from what it keeps, from
+scratch when it keeps nothing.
 
 The **limit** $L$ is the resolved compute limit. It is a constant for an
 invocation with an explicit `Compute`, and for one whose default is that of a
@@ -452,7 +460,9 @@ Let an invocation be interrupted. The state that outlives it is one of:
    depend on a growth that had not ended
    ([Interruption](../runtime/documents.md#interruption)). The memory limit
    is no exception. A parse whose retained caches alone exceed `Memory` drops
-   them before it runs, as `ResetHistory` does, and then parses from scratch;
+   them before it runs, with recovery enabled the recovery memo first and the
+   strict memo only if it alone still exceeds `Memory`, and then parses from what
+   it keeps, from scratch when it keeps nothing;
    one that keeps them and is interrupted by the memory limit clears them, and
    the next parse starts without them (C).
 4. **Delivered elements** of a stream (Lemma 4).
@@ -482,7 +492,8 @@ and no parse reads them again. The Document proof shows that a parse
 from such a state gives the result of a fresh parse of the text. A retry
 therefore gives the result of parsing the current text from scratch (C). The
 same holds of the parse that the memory limit makes run from scratch: it
-starts from the state that `ResetHistory` leaves, which is that state.
+starts from the state that `ResetHistory` leaves, which is that state, with recovery
+enabled too, where it drops both memos.
 
 ## Lemma 6 (the Default Limit of a Stream)
 
@@ -548,7 +559,9 @@ the parse `Used` is the total of the parse. `Limit` is $L$, the limit of the
 comparison that stopped the parse: under the default limit of a stream, the
 limit before the demand that the comparison concerns, which for the
 comparisons after a literal or a chunk of a scan can be below the limit at
-$c$. `Requested` is zero. `Used` can differ between backends within these
+$c$. Where a parse has two passes and the default limit applies to each
+([Strict-First Recovery](strict-first.md), (D4)), the counter, the total and
+the limit are those of the pass in which $c$ is. `Requested` is zero. `Used` can differ between backends within these
 bounds.
 
 *Proof.* `Used` is the counter at $c$ (E), which exceeds $L$ (S); after a
