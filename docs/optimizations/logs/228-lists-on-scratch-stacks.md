@@ -13,8 +13,9 @@ each element as `any` on the kid stack, copies them into a dynamic list, the act
 elements beside it, and the constructor converts the result into the slice of the field.
 
 With `typed-lowering`, a rule whose action makes a struct now pushes the elements of its lists on a stack of their Go
-type and copies each list once, at its exact size, into the storage of the result. A rule whose list only such rules
-read returns the range of its elements on the stack. This is the second stage of
+type and copies each list once, at its exact size, into the storage of the result. A single element that no repetition
+or captured list follows in its list waits in a register and goes on the stack just before the action. A rule whose list
+only such rules read returns the range of its elements on the stack. This is the second stage of
 [design record 102](../../design/records/102-typed-lowering.md); string nodes keep their dynamic form until they are
 pushed or stored.
 
