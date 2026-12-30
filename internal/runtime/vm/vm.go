@@ -91,6 +91,9 @@ func New(m *bytecode.Module, actionExprs []*state.ActionProgram, f state.Family)
 // Rule returns the rule called name, or nil when the module has none.
 func (vm *Program) Rule(name string) *state.Rule { return vm.byName[name] }
 
+// Rules returns the rules of the program by ID.
+func (vm *Program) Rules() []*state.Rule { return vm.rules }
+
 // Descs returns the expectation table of the program: program.FixedDescs followed by the string
 // table.
 func (vm *Program) Descs() []string { return vm.descs }
@@ -162,9 +165,12 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 	vm.actionExprs = actionExprs
 	for i := range m.Rules {
 		ri := &m.Rules[i]
+		// The recovers, adoptable and answers-deferred marks are the facts of the parses that the module is for (with
+		// insertion in an insertion module), which this program only runs, so each gives both facts of
+		// the rule.
 		r := &state.Rule{
 			ID: i, Name: m.Strings[ri.Name], Scope: vm.scope(ri.Scope, ri.FreshFrame),
-			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Vars: vm.names(ri.Vars),
+			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Recovers: ri.Recovers, RecoversIns: ri.Recovers, Adoptable: ri.Adoptable, AdoptableIns: ri.Adoptable, AnswersDeferred: ri.AnswersDeferred, AnswersDeferredIns: ri.AnswersDeferred, Vars: vm.names(ri.Vars),
 		}
 		if ri.Where >= 0 {
 			r.Where = m.Strings[ri.Where]
@@ -237,11 +243,11 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 	return vm
 }
 
-// ruleFlow returns the Flow body that a call of r runs in p: its stream body if the call delivers the
-// elements of its #stream repetition, otherwise its Flow body; nil for a rule whose body is the
-// expression of its Operators Rule.
+// ruleFlow returns the Flow body that a call of r runs in p: its stream body if the call is the top
+// call of a start rule with a #stream repetition (state.Parser.TopBody), otherwise its Flow body; nil
+// for a rule whose body is the expression of its Operators Rule.
 func (vm *Program) ruleFlow(p *state.Parser, r *state.Rule) *xflow {
-	if f := vm.streams[r.ID]; f != nil && p.StreamsIn(r.ID, r.Rec) {
+	if f := vm.streams[r.ID]; f != nil && p.TopBody(r.ID, r.Rec) {
 		return f
 	}
 	return vm.flows[r.ID]

@@ -51,11 +51,26 @@ type Program struct {
 	mode   CompiledMode
 	// ins is the program that the parses with missing-token insertion enabled run when the
 	// grammar uses #missing (insertionProgram); it is built on first use. insertion reports that
-	// the program is such a program, which runs its insertion parses itself.
+	// the program is such a program, which runs its insertion parses itself, or its recognizer or
+	// metered program.
 	insOnce   sync.Once
 	ins       *Program
 	insErr    error
 	insertion bool
+	// strict is the program that the strict passes of the parses with recovery enabled run
+	// (strictProgram); it is built on first use.
+	strictOnce sync.Once
+	strict     *Program
+	strictErr  error
+	// kept holds the names of the adoptable rules of the recovery passes of the program without
+	// insertion and with it (keptRules), each made on first use.
+	kept [2]struct {
+		once  sync.Once
+		names map[string]bool
+	}
+	// links records the rule sets whose StrictID a recovery pass of the program has set
+	// (linkStrict).
+	links strictLinks
 }
 
 // closureFamily holds the rules of a closure family once a parse needs them. The build runs under

@@ -5,8 +5,8 @@ package state
 import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // Call calls rule r at binding level min in the engine: unmemoized while its
-// memoization is deferred, and otherwise between the begin and the end of the split call protocol,
-// growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
+// memoization is deferred, unless the strict memo of a recovery pass answers it, and otherwise
+// between the begin and the end of the split call protocol, growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
 // engineCallDoc instead, which is decided by one test of a field that the parse sets once.
 //
 // Printed from Exec IR function engineCall of internal/ir/code/exec/compose, specialized for document, missing, units.
@@ -33,6 +33,12 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	start := p.Pos
 	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
 	if direct {
+		if p.AnswersDeferred(r) {
+			v, ok, hit = p.DeferredAnswer(r, min)
+			if hit {
+				return v, ok
+			}
+		}
 		if len(r.Scope.Names) == 0 {
 			v, ok = p.InvokePlain(r, min)
 			return v, ok
@@ -80,7 +86,7 @@ func (p *Parser) FirstCall(r *Rule) bool {
 	if !(p.DeferMemo && s >= 0) {
 		return false
 	}
-	return p.Memo.first(p.Pos, s)
+	return p.seenFirst(s, p.Pos)
 }
 
 // callDoc is engineCall for a parse that reads a Document. What a parse from scratch does not do is
@@ -180,10 +186,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		}
 		return seed.Node, true, true
 	}
-	e, found := p.MemoGet(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)})
-	if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
-		found = false
-	}
+	e, found := p.MemoLookup(r, MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)})
 	if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent || p.Silent > 0) && !(p.Missing != nil && r.Missing) {
 		p.touch(int(e.Examined))
 		if int(e.From) < start {
@@ -283,11 +286,13 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
 		entry.setPresent(p.Memo, entry.Present()|uint32(c.present))
+		if p.readSeed {
+			entry.setReadSeed(true)
+		}
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, kept)
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
-			entry.setReadSeed(p.readSeed)
 			if r.Positional {
 				entry.Positional = true
 			}

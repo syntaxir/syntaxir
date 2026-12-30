@@ -75,7 +75,7 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 		return
 	}
 	c.memP = p
-	p.MemUsed, p.MemKept = 0, 0
+	p.MemUsed, p.MemKept, p.FrameBytes = 0, 0, 0
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 	p.peaks, p.actionExprs.peaks = stackPeaks{}, actionPeaks{}
 	if p.Scratch != nil {
@@ -85,21 +85,51 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	p.frameStack.peakFrames, p.frameStack.peakSlots = p.frameStack.top.frames, p.frameStack.top.slots
 }
 
-// checkMemory fails the parse when the memory count exceeds the limit.
+// checkMemory fails the parse when the memory count exceeds the limit, after it has released, once,
+// the storage that the parse may drop for room (SetRelease), then what the parse keeps for its
+// recovery pass, a part at a time (Parser.dropKept), and counted again after each.
 func (c *BudgetControl) checkMemory() {
-	if used := c.MemoryUsed(); used > c.Limits.Memory {
+	used, rise := c.memoryCheck()
+	if used > c.Limits.Memory && c.release != nil {
+		release := c.release
+		c.release = nil
+		release()
+		used = c.MemoryUsed()
+		c.memSeen = used
+	}
+	for used > c.Limits.Memory && c.memP.dropKept(c.Limits.Memory, used, rise) {
+		used = c.MemoryUsed()
+		c.memSeen = used
+	}
+	if used > c.Limits.Memory {
 		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitMemory, Limit: c.Limits.Memory, Used: used}})
 	}
 }
 
+// memoryCheck returns the memory count at a check and its increase since the previous check, which
+// it then records: the increase is the Requested of the memory stop of a parse that releases what
+// it kept for its recovery pass (spec/runtime/parsing.md#memory-limit).
+func (c *BudgetControl) memoryCheck() (used, rise uint64) {
+	used = c.MemoryUsed()
+	if used > c.memSeen {
+		rise = used - c.memSeen
+	}
+	c.memSeen = used
+	return used, rise
+}
+
 // MemoryUsed returns the memory count of the parse, in bytes.
 func (c *BudgetControl) MemoryUsed() uint64 {
-	used := c.counted()
+	used := limits.SaturatingAdd(c.counted(), c.shared)
 	if p := c.memP; p != nil {
-		used = limits.SaturatingAdd(used, p.MemUsed+p.MemKept)
+		used = limits.SaturatingAdd(used, p.MemUsed+p.MemKept+p.FrameBytes)
 		used = limits.SaturatingAdd(used, p.nodeMemory())
 		if p.Memo != nil {
 			used = limits.SaturatingAdd(used, p.Memo.ChargedBytes())
+		}
+		if p.StrictMemo != nil {
+			// The strict pass's memo, which the recovery pass reads and so still holds.
+			used = limits.SaturatingAdd(used, p.StrictMemo.ChargedBytes())
 		}
 		used = limits.SaturatingAdd(used, p.heldBytes())
 	}
@@ -110,10 +140,11 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 // and the table of line starts by their lengths, a stream's read buffer, the working stacks and the
 // walks in progress at the most that each has held at once (stackPeaks; the capture-frame stack and
 // the action registers among them), the context tables and skip-run records by the counts they keep,
-// and the state of missing-token insertion, and the maps of moved nodes and shifts of a Document
-// parse.
+// the state of missing-token insertion, the units of a reader kept for the recovery pass and the
+// checkpoint of a #stream repetition, and the maps of moved nodes and shifts of a Document parse.
 func (p *Parser) heldBytes() uint64 {
 	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(len(p.Lines))*intBytes
+	n += p.rereadBytes() + p.checkpointBytes()
 	if p.Reader != nil {
 		n += uint64(p.Reader.Size())
 	}

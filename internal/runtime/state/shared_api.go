@@ -74,6 +74,16 @@ type TracePanic = tracePanic
 // memory check of c counts.
 func (c *BudgetControl) SetRetained(n uint64) { c.retained = n }
 
+// SetRelease sets release, the release of cached storage that the parse may drop rather than stop
+// for memory, or clears it with nil: when the memory count passes the limit, the check calls release
+// once, then counts again, and stops only if the count still passes the limit. release lowers the
+// count itself, through what it releases (SetRetained). It is safe on a nil receiver.
+func (c *BudgetControl) SetRelease(release func()) {
+	if c != nil {
+		c.release = release
+	}
+}
+
 // StartFirstCalls sets the rule count of the record of first calls of a parse (FirstCall) and
 // whether it records them sparsely, by visited page of positions.
 func (t *MemoTable) StartFirstCalls(stride int, sparse bool) { t.stride, t.sparse = stride, sparse }

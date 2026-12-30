@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -84,9 +84,10 @@ func TestReaderInsertionAcrossCommit(t *testing.T) {
 				if c.limit > 0 {
 					low := o
 					low.MissingTokens = c.limit
-					var exceeded *runtime.MissingTokenLimitError
-					if _, err := prog.ParseWith("main", c.inputs[0], low); !errors.As(err, &exceeded) {
-						t.Fatalf("input %q, limit %d: %v: want the error of the limit of missing tokens", c.inputs[0], c.limit, err)
+					var exceeded *state.MissingLimitStop
+					var se *value.SyntaxError
+					if _, err := prog.ParseWith("main", c.inputs[0], withLimitStop(low, &exceeded)); exceeded == nil || !errors.As(err, &se) {
+						t.Fatalf("input %q, limit %d: %v: want a stop at the limit of missing tokens, and the strict error", c.inputs[0], c.limit, err)
 					}
 					checkReaderMatchesString(t, prog, c.inputs[0], low)
 				}

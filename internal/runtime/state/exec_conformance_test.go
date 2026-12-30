@@ -167,7 +167,7 @@ func interrupt() {
 			panic(x)
 		}
 		var le *runtime.LimitError
-		var me *runtime.MissingTokenLimitError
+		var me *MissingLimitStop
 		switch {
 		case errors.As(f.Err, &le) && le.Kind == runtime.LimitDepth:
 			panic(code.Interrupt{Reason: "nesting"})

@@ -140,7 +140,17 @@ func TestNestedUnclosedInsertion(t *testing.T) {
 					}
 					continue
 				}
-				if !errors.As(err, &recovered) || len(recovered) != len(want) {
+				// The strict pass's error, at the end of the input, leads the insertions, unless it
+				// equals the first of them, which it then stands for (spec/runtime/parsing.md,
+				// "Recovery Passes").
+				if !errors.As(err, &recovered) || recovered[0].Pos != len(in) {
+					t.Errorf("input %q (%v) %v: recovered %v; want the strict error at the end", in, u, b, err)
+					continue
+				}
+				if len(recovered) == len(want)+1 {
+					recovered = recovered[1:]
+				}
+				if len(recovered) != len(want) {
 					t.Errorf("input %q (%v) %v: recovered %v; want insertions of %q", in, u, b, err, want)
 					continue
 				}
@@ -302,7 +312,10 @@ func TestInsertionOncePerActivation(t *testing.T) {
 	}{
 		// Each step of the growth runs the body again for the activation of the seed, which inserted.
 		{"a growth over an inserted seed", "rule main = e $$\nrule e = e \"x\" / \";\" #missing", "xx", 1},
-		{"a repetition", `rule main = "a" (";" #missing)* $$`, "a", 1},
+		// The strict pass accepts "a", so nothing is inserted; after a failure the repetition
+		// inserts once.
+		{"a repetition", `rule main = "a" (";" #missing)* $$`, "a", 0},
+		{"a repetition before a failure", `rule main = "a" (";" #missing)* "!" #missing $$`, "a", 2},
 		{"calls that begin at one position", "rule main = x x $$\nrule x = \"]\" #missing", "", -1},
 		{"calls that begin at one position, one matching", "rule main = x x $$\nrule x = \"]\" #missing", "]", 1},
 		{"calls that begin at different positions", "rule main = x \"a\"? x $$\nrule x = \"b\"? \"]\" #missing", "ab", 2},
@@ -311,14 +324,22 @@ func TestInsertionOncePerActivation(t *testing.T) {
 		prog := mustCompile(t, c.src)
 		for _, b := range append([]Backend{Closure}, vmBackends...) {
 			n, err := prog.ParseWith("main", c.in, ParseOptions{Backend: b, Expectations: true, MissingTokens: 64})
+			// The errors of a recovered result lead with the strict pass's error, which hides an
+			// insertion error equal to it (spec/runtime/parsing.md, "Strict-First Recovery"), so the
+			// insertions are counted in the tree: each is an empty node with the expected token.
 			var recovered value.SyntaxErrors
+			inserts := strings.Count(codegentest.ResultJSON(n, nil), `,"expected":`)
 			switch {
 			case c.inserts < 0:
 				if n.IsValid() {
 					t.Errorf("%s %v: input %q parsed (%v)", c.name, b, c.in, err)
 				}
-			case !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != c.inserts:
-				t.Errorf("%s %v: input %q: %v; want %d insertions", c.name, b, c.in, err, c.inserts)
+			case c.inserts == 0:
+				if !n.IsValid() || err != nil {
+					t.Errorf("%s %v: input %q: %v; want no insertion", c.name, b, c.in, err)
+				}
+			case !n.IsValid() || !errors.As(err, &recovered) || inserts != c.inserts:
+				t.Errorf("%s %v: input %q: %v, %d insertions; want %d", c.name, b, c.in, err, inserts, c.inserts)
 			}
 		}
 	}
