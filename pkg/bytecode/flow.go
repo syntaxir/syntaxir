@@ -435,8 +435,8 @@ const (
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
 	// FlowReach is the test of the threshold policy where a repetition without an upper bound that
-	// consumed the int Args[0] position units stopped, or with 1 the skip of a #recover ended
-	// (flow.reach).
+	// consumed the int Args[0] position units stopped, or with 1 the skip of a #recover that consumed
+	// input ended (flow.reach).
 	FlowReach
 )
 

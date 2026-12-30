@@ -166,10 +166,10 @@ for a rule whose every evaluation is stored (the experiment control of the polic
 from the beginning.`})
 	m.AddOp(&code.Op{Name: "thr.reach", Component: Thr, Params: []code.Param{code.P("n", code.TInt)}, Reads: []string{Thr, Pos}, Writes: []string{Thr},
 		Contract: `Records that a repetition without an upper bound that consumed n position units stopped at
-the position, or with n = 1 that the skip of a #recover, an operand or the application of an operator
-part ended there: the evaluation of the threshold rule in progress is long if n > 0 and the position is
-16 position units or more past its start. Outside the evaluation of a threshold rule the call has no
-effect that a parse observes: thr.enter resets what it writes.`})
+the position, or with n = 1 that the skip of a #recover that consumed input, an operand or the
+application of an operator part ended there: the evaluation of the threshold rule in progress is long if
+n > 0 and the position is 16 position units or more past its start. Outside the evaluation of a threshold
+rule the call has no effect that a parse observes: thr.enter resets what it writes.`})
 	m.AddOp(&code.Op{Name: "thr.long", Component: Thr, Results: []code.Type{code.TBool}, Reads: []string{Thr},
 		Contract: `Reports whether the evaluation that the last thr.enter began is long.`})
 	m.AddOp(&code.Op{Name: "thr.marked", Component: Thr, Params: []code.Param{code.P("pos", code.TInt)}, Results: []code.Type{code.TBool},

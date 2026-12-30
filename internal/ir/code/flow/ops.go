@@ -371,8 +371,8 @@ and copies the elements of the record it took where it cannot share them, a unit
 	op(&code.Op{Name: OpReach, Params: []code.Param{P("n", i)}, Reads: pos, Writes: []string{State}, NoReturn: true,
 		Contract: `The test of the threshold policy in the body of a threshold rule
 (spec/runtime/parsing.md#evaluations-of-rules): a repetition without an upper bound that consumed n position
-units stopped at the position, whether or not it then matches, or, with n = 1, the skip of a #recover ended
-there. If n > 0 and the position is the threshold or more position units past the start of the evaluation of the
+units stopped at the position, whether or not it then matches, or, with n = 1, the skip of a #recover that
+consumed input ended there. If n > 0 and the position is the threshold or more position units past the start of the evaluation of the
 threshold rule in progress, that evaluation is long. It counts nothing.`})
 	withImm(op(&code.Op{Name: OpRunWalked, Params: []code.Param{P("start", i)}, Reads: pos, Writes: []string{State},
 		Contract: `Ends the walk of the run site that was not hot (flow.runHot), which began at start and ends at the

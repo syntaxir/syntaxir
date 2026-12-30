@@ -4,10 +4,10 @@ package libgo
 // Evaluations of Rules), shared with the engine.
 
 // thresholdUnits is the number of position units past its start at which the end of a repetition
-// without an upper bound, of the skip of a #recover or of an operand or an operator application makes
-// the evaluation of a threshold rule long, so that it stores a threshold entry. It decides the charged
-// units, so every backend uses the same value and no option changes it; it equals ref.ThresholdUnits of
-// the reference model.
+// without an upper bound or of the skip of a #recover, where they consumed input, or of an operand or
+// an operator application makes the evaluation of a threshold rule long, so that it stores a threshold
+// entry. It decides the charged units, so every backend uses the same value and no option changes it;
+// it equals ref.ThresholdUnits of the reference model.
 const thresholdUnits = 16
 
 // startTable is the start table: one bit for each position unit of the input that the parse holds, set

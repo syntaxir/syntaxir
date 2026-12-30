@@ -1028,7 +1028,7 @@ func (b *Builder) recover(body ir.Node, m, skip state.Matcher, build, own bool) 
 	if build {
 		m = captureMatcher(body.Attrs().Shape, m, own)
 	}
-	return recoverAttr(m, skip, build, own)
+	return recoverAttr(m, skip, build, own, b.cur.Threshold)
 }
 
 func errorAttr(m state.Matcher, msg state.ExpID) state.Matcher {
@@ -1058,8 +1058,9 @@ func diagnosticAttr(m state.Matcher, name state.ExpID) state.Matcher {
 }
 
 // recoverAttr records an error when the expression fails, skips the input matched by skip, and
-// returns an Error node. If skip fails or skips no characters, it fails without recovering.
-func recoverAttr(m, skip state.Matcher, build, own bool) state.Matcher {
+// returns an Error node. If skip fails or skips no characters, it fails without recovering. In a
+// threshold rule (threshold) a skip that consumed input is tested where it ends (state.Parser.ThrReach).
+func recoverAttr(m, skip state.Matcher, build, own, threshold bool) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
 		v, ok, far, expected := state.Tracked(p, m)
@@ -1073,6 +1074,9 @@ func recoverAttr(m, skip state.Matcher, build, own bool) state.Matcher {
 			p.Reset(m0)
 			p.MergeExpected(far, expected)
 			return nil, false
+		}
+		if threshold {
+			p.ThrReach(1)
 		}
 		e := p.RecoveryError(far, expected)
 		p.PushRecovered(e)

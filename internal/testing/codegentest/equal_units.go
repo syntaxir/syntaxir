@@ -323,12 +323,14 @@ func NestingLimitInputs(limit int) []string {
 //   - a repetition under an attribute, of characters of each width;
 //   - a repetition past the threshold whose only iteration is empty or fails, which is not long;
 //   - a repetition inside a lookahead, and one whose rule fails after it;
-//   - the skip of a #recover, and the operands and operator parts of an Operators Rule;
+//   - the skip of a #recover, one that matches without input among them, and the operands and
+//     operator parts of an Operators Rule;
 //   - rules that read a variable, whose calls at marked starts and stores count their key, one of
 //     them behind a first terminal, where no alternative may be skipped on its guard;
 //   - a #stream repetition at the start of a rule that calls no rule, which a stream parses at its
 //     top call without entries and any other parse as an ordinary repetition.
 func thresholdCases() []Case {
+	long := strings.Repeat("a", 20)
 	return []Case{
 		{Name: "threshold rule, repetition", Src: `rule main = (w "x" / w "y" / w "z")* $$
 rule w = (("a" / "é" / "あ" / "😀") @error("a letter"))*
@@ -345,6 +347,10 @@ rule v = &(("a" @error("an a"))* "z")
 		{Name: "threshold rule, recovery", Src: `rule main = (w "x" / w "y" / w "z")* $$
 rule w = "q" #recover(skip=[a]+)
 `, Inputs: append(thresholdRuns([]string{"a"}, "x", "z", "?"), "qx", "qz", "q?", "qaz")},
+		// A skip that matches without input recovers nothing: only one that consumed input is tested.
+		{Name: "threshold rule, recovery with a nullable skip", Src: `rule main = (w "x" / w "y" / w "z" / [a-g]* "z")* $$
+rule w = "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip="c"*)) / "d" "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip=[c]*)) / "e" "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip="c"?)) / "f" "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip="")) / "g" "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip=&"z"))
+`, Inputs: prefixed([]string{"", "d", "e", "f", "g"}, []string{long + "z", long + "cz", long + "ccy", long + "bz", long + "bqz", long + "?", long + "z" + long + "cx"})},
 		{Name: "threshold rule, Operators Rule", Src: `rule main = (e "x" / e "y" / e "z")* $$
 rule e = #operators {
     operand [0-9]
