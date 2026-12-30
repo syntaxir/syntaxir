@@ -392,6 +392,10 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	goto L6
 L5:
 	x3, x4 = p.Unisolate(x2)
+	if p.Strict {
+		p.MergeExpected(x3, x4)
+		goto fail
+	}
 	x4 = p.Keep(x4)
 	p.Reset(x1)
 	p.SkipBegin(1)
@@ -692,6 +696,10 @@ func e14(p *rt.TParser, _ int) (any, bool) {
 	goto L6
 L5:
 	x3, x4 = p.Unisolate(x2)
+	if p.Strict {
+		p.MergeExpected(x3, x4)
+		goto fail
+	}
 	x4 = p.Keep(x4)
 	p.Reset(x1)
 	p.SkipBegin(1)
@@ -1050,4 +1058,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol108
+const _ = rt.Protocol117
