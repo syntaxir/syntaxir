@@ -110,8 +110,73 @@ func TestCasts(t *testing.T) {
 }
 `
 
+// joinGrammar has joins with unnamed node members whose value is an optional or joined tuple or list, and with ones
+// that hold neither: an optional string, a string or a tuple, and an int, which no node holds. The type TupleNode has
+// the name of a method.
+const joinGrammar = `type Foo = { Name string }
+type TupleNode = { Name string }
+type Optional ~ Foo | node[*(node[string], node[string])] | node[*[]node[string]] | node[int] | node[*string]
+type Joined ~ Foo | TupleNode | node[(node[string], node[string]) | (node[string], *node[string])] | node[[]node[string] | []*node[string]]
+type Mixed ~ Foo | node[string | (node[string], node[string])] | node[int]
+type All = { O node[[]Optional]; J node[[]Joined]; M node[[]Mixed] }
+rule main All = o:optional* ";" j:joined* ";" m:mixed* $$ => All{O: $o, J: $j, M: $m}
+rule optional Optional = foo / pair / list / word
+rule joined Joined = foo / named / pair / list
+rule mixed Mixed = foo / pair / word
+rule foo = "f" => Foo{Name: "foo"}
+rule named = "t" => TupleNode{Name: "named"}
+rule pair = "a" "b"
+rule list = [x-z]+
+rule word = "w"
+`
+
+const joinTest = `package joins
+import (
+ "fmt"
+ "reflect"
+ "testing"
+)
+func pair(n TNodeOfView[Tuple2View[TNodeView, TNodeView]]) string { return n.Value().E0().Value() + n.Value().E1().Value() }
+func list(n TNodeOfView[ListView[TNodeView]]) (s string) {
+ for _, x := range n.Value().All() { s += x.Value() }
+ return s
+}
+func TestJoins(t *testing.T) {
+ d, err := NewDocument("fabxyw;ftabxy;fabw")
+ if err != nil { t.Fatal(err) }
+ v, err := d.ParseValue()
+ if err != nil { t.Fatal(err) }
+ var got []string
+ add := func(member, text string) { got = append(got, member+" "+text) }
+ for _, x := range v.O().Value().All() {
+  if m, ok := x.Foo(); ok { add("Foo", m.Name()) }
+  if m, ok := x.TupleNode(); ok { add("TupleNode", pair(m)) }
+  if m, ok := x.ListNode(); ok { add("ListNode", list(m)) }
+  if _, ok := x.OtherNode(); ok { t.Error("a node of an int") }
+  if m, ok := x.OtherNode_(); ok { add("OtherNode_", fmt.Sprint(m.Value())) }
+ }
+ for _, x := range v.J().Value().All() {
+  if m, ok := x.Foo(); ok { add("Foo", m.Name()) }
+  if m, ok := x.TupleNode(); ok { add("TupleNode", m.Name()) }
+  if m, ok := x.TupleNode_(); ok { add("TupleNode_", pair(m)) }
+  if m, ok := x.ListNode(); ok { add("ListNode", list(m)) }
+ }
+ for _, x := range v.M().Value().All() {
+  if m, ok := x.Foo(); ok { add("Foo", m.Name()) }
+  if m, ok := x.OtherNode(); ok { add("OtherNode", fmt.Sprint(m.Type())) }
+  if _, ok := x.OtherNode_(); ok { t.Error("a node of an int") }
+ }
+ want := "[Foo foo TupleNode ab ListNode xy OtherNode_ w Foo foo TupleNode named TupleNode_ ab ListNode xy Foo foo OtherNode tuple OtherNode string]"
+ if fmt.Sprint(got) != want { t.Errorf("members %v, want %s", got, want) }
+ plain, err := ParseValue("fabxyw;ftabxy;fabw")
+ if err != nil { t.Fatal(err) }
+ if m := MaterializeValue(v); !reflect.DeepEqual(m, plain) { t.Errorf("materialized %+v, want %+v", m, plain) }
+}
+`
+
 // TestGeneratedNodeValueTypes checks the nodes whose value is an optional or joined tuple or list: the views of a
-// Document read one after another what ParseValue returns, and a parser takes them as the value of a rule without a
+// Document read one after another what ParseValue returns, the methods of a join are named by what its members hold,
+// and a parser takes them as the value of a rule without a
 // declared type, whether it is told to convert from nodes or chooses this itself.
 func TestGeneratedNodeValueTypes(t *testing.T) {
 	t.Parallel()
@@ -135,6 +200,7 @@ func TestGeneratedNodeValueTypes(t *testing.T) {
 		opts                common.GenOptions
 	}{
 		{"views", nodeValueGrammar, nodeValueTest, common.GenOptions{Document: true}},
+		{"joins", joinGrammar, joinTest, common.GenOptions{Document: true}},
 		{"casts", castGrammar, castTest, common.GenOptions{}},
 		{"castsconverted", castGrammar, castTest, common.GenOptions{NoOpt: codegentest.ConvertIf(true)}},
 	} {

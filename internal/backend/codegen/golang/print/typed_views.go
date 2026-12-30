@@ -28,7 +28,8 @@ import (
 //     a node of a tuple or a list value is TNodeOfView[V], whose Value is the view V of the value,
 //     also where the type of the value is optional: the value of a node is never absent;
 //   - a join Expr is ExprView, with one method per member that returns the member's view and
-//     whether the value is that member, so no interface value is built;
+//     whether the value is that member, so no interface value is built; an unnamed node member's
+//     is TNode, TupleNode, ListNode, AnyNode or OtherNode, by the value of its nodes (elemsOf);
 //   - a list is ListView[V] and a tuple TupleNView[E0, ...], over the views of their elements;
 //   - Error is ErrorView, and in a grammar with #missing Missing is MissingView and ErrorValue
 //     ErrorValueView;
@@ -440,7 +441,8 @@ func (v *viewGen) join(w *strings.Builder, name string, span, own func(*strings.
 		case n.Value == types.TyString:
 			method = "TNode"
 		default:
-			switch n.Value.(type) {
+			elems, _ := t.elemsOf(n.Value)
+			switch elems.(type) {
 			case types.TupleTy:
 				method = "TupleNode"
 			case types.ListTy:

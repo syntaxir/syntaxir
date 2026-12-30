@@ -420,8 +420,11 @@ mapping that converts a `Node` result to typed values outside a Document:
   has its method named with `_` suffixes until the name is neither such a method nor the name of another field, so
   beside a field `Node_` a field `Node` has the method `Node__`. A named node type `T` is `TView`, whose `Value` returns the view of its
   value; a union `T` is `TView`, with a method per member that returns the member's view and whether the value is
-  that member, named as the member's type and, for an unnamed node member, `TNode`, `TupleNode`, `ListNode`,
-  `AnyNode` or `OtherNode`, which takes `_` suffixes as a field does where a member's type has that name.
+  that member, named as the member's type. The method of an unnamed node member is named by the value of
+  the node: `TNode` for `node[string]`, `TupleNode` and `ListNode` for a tuple and a list value, also an optional one
+  or a union of such values that share a Go type, `AnyNode` for `node[_]`, and `OtherNode` for any other value. Such a
+  name takes `_` suffixes until no other member's method has it: a member's type keeps the name, and of two unnamed
+  members the first in the order of the union.
 - The library's views are `ListView[V]` (`Len`, `At`, `All`), `TupleNView[E0, ...]` (`E0`, ...), `TNodeView`
   (`node[string]`), `TNodeOfView[V]` (a node of a tuple or a list value, also of an optional one), `ErrorView` and, in a grammar with
   `#missing`, `MissingView` and `ErrorValueView`. A value of Go type `any`, a node of an unknown value and an optional
