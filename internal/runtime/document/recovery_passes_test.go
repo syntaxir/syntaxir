@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	goruntime "runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -294,11 +295,11 @@ func TestDocumentMissingReuse(t *testing.T) {
 	}
 }
 
-// TestDocumentRecoveryDropsTogether checks that whatever drops the history of a Document drops the
-// strict memo and the recovery memo together (spec/runtime/documents.md#recovery): a reset, a batch, the
-// edit that finds the log full, the memory limit before a parse, an interruption, and a recovery pass
-// that the missing-token limit stops. The mutants that leave one of the memos in place are caught by
-// each of them. The memos are compared right after the drop, or after the parse that made it.
+// TestDocumentRecoveryDropsTogether checks that whatever drops the strict memo of a Document drops the
+// recovery memo with it (spec/runtime/documents.md#recovery): a reset, a batch, the edit that finds the log
+// full, a memory limit that the strict memo alone passes, and an interruption. Each catches the mutant
+// that leaves the recovery memo in place. The memos are compared right after the drop, or after the parse
+// that made it.
 func TestDocumentRecoveryDropsTogether(t *testing.T) {
 	needsControls(t)
 	t.Parallel()
@@ -316,20 +317,14 @@ func TestDocumentRecoveryDropsTogether(t *testing.T) {
 			}
 		}},
 		{"full log", func(t *testing.T, d *document.Document, o ParseOptions) {
-			strict, recovery := d.Memo(), d.RecoveryMemo()
 			for range 1<<16 + 1 {
 				if err := d.Edit(0, 1, "a"); err != nil {
 					t.Fatal(err)
 				}
-				if d.Memo() != strict || d.RecoveryMemo() != recovery {
-					return
-				}
 			}
-			t.Error("no edit found the log full")
 		}},
 		{"memory limit", func(t *testing.T, d *document.Document, o ParseOptions) {
-			o.Limits.Memory = d.RetainedBytes() - 1
-			o.Context = &pollCtx{at: 2} // after the drop, before a pass stores anything
+			o.Limits.Memory = d.RetainedBytes() / 4
 			d.ParseWith(o)
 		}},
 		{"interruption", func(t *testing.T, d *document.Document, o ParseOptions) {
@@ -341,19 +336,11 @@ func TestDocumentRecoveryDropsTogether(t *testing.T) {
 				t.Fatalf("got %v; want a compute limit", err)
 			}
 		}},
-		{"missing-token limit", func(t *testing.T, d *document.Document, o ParseOptions) {
-			if err := d.Edit(0, 0, strings.Repeat("ab\n", 10)); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := d.Parse(); isRecovered(err) || err == nil {
-				t.Fatalf("got %v; want the error of the strict pass", err)
-			}
-		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			for _, b := range docBackends {
-				for _, mut := range []int{0, state.DocPassDropKeepsRecovery, state.DocPassDropKeepsStrict} {
+				for _, mut := range []int{0, state.DocPassDropKeepsRecovery} {
 					o := docRecovering(b, state.Tuning{DocPassMut: mut})
 					d, err := prog.NewDocumentWith("main", text, o)
 					if err != nil {
@@ -367,9 +354,11 @@ func TestDocumentRecoveryDropsTogether(t *testing.T) {
 						t.Fatalf("%s: before the drop the cache is %+v", b, cs)
 					}
 					c.drop(t, d, o)
-					droppedStrict, droppedRecovery := d.Memo() != strict, d.RecoveryMemo() != recovery
-					if droppedStrict != (mut != state.DocPassDropKeepsStrict) || droppedRecovery != (mut != state.DocPassDropKeepsRecovery) {
-						t.Errorf("%s mutant %d: strict memo dropped %v, recovery memo dropped %v", b, mut, droppedStrict, droppedRecovery)
+					if d.Memo() == strict {
+						t.Fatalf("%s mutant %d: the strict memo stayed", b, mut)
+					}
+					if dropped := d.RecoveryMemo() != recovery; dropped != (mut == 0) {
+						t.Errorf("%s mutant %d: the recovery memo went with the strict memo: %v", b, mut, dropped)
 					}
 					if mut != 0 {
 						continue
@@ -380,6 +369,153 @@ func TestDocumentRecoveryDropsTogether(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestDocumentRecoveryDropsAlone checks that a drop of the recovery memo alone keeps the strict memo with
+// its entries and the edit log (spec/runtime/documents.md#recovery), where the missing-token limit stops
+// a recovery pass and where the memory limit needs the room before a parse. In both, edits before the
+// kept entries change their positions and no pass has moved the entries by those edits when the
+// recovery memo goes. The lengths of the inserted lines differ from those of the others, so an entry that
+// missed an edit is at no line. The next strict pass reuses the entries all the same and returns what a
+// parse from scratch returns. The mutant that clears the edit log with the recovery memo is caught.
+func TestDocumentRecoveryDropsAlone(t *testing.T) {
+	needsControls(t)
+	t.Parallel()
+	edit := func(t *testing.T, d *document.Document, start, end int, text string) {
+		t.Helper()
+		if err := d.Edit(start, end, text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		name, grammar, text string
+		// drop makes the drop of the recovery memo alone and leaves a valid text that the strict pass
+		// of the last parse, whose options it returns, has to parse.
+		drop func(t *testing.T, d *document.Document, o ParseOptions) ParseOptions
+	}{
+		// The strict pass of the second parse fails in the first line, so it moves none of the entries
+		// after the lines that the edit inserts.
+		{"missing-token limit", "rule main = line* $$\nrule line = word \";\" #missing \"\\n\"\nrule word = [a-z]+", strings.Repeat("ab;\n", 300), func(t *testing.T, d *document.Document, o ParseOptions) ParseOptions {
+			edit(t, d, 0, 0, strings.Repeat("abcd\n", 10)) // ten insertions, more than the limit of 8
+			if _, err := d.ParseWith(o); isRecovered(err) || err == nil {
+				t.Fatalf("got %v; want the error of the strict pass", err)
+			}
+			edit(t, d, 0, 50, strings.Repeat("abcd;\n", 10))
+			return o
+		}},
+		{"memory limit", linesGrammar, strings.Repeat("ab\n", 299) + "1b\n", func(t *testing.T, d *document.Document, o ParseOptions) ParseOptions {
+			edit(t, d, 897, 898, "a")
+			edit(t, d, 0, 0, "abc\n")
+			o.Limits.Memory = d.RetainedBytes() - 1
+			return o
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			prog := mustCompile(t, c.grammar)
+			for _, b := range docBackends {
+				for _, mut := range []int{0, state.DocPassRecoveryDropsLog} {
+					o := docRecovering(b, state.Tuning{DocPassMut: mut})
+					d, err := prog.NewDocumentWith("main", c.text, o)
+					if err != nil {
+						t.Fatal(err)
+					}
+					d.Parse()
+					strict, recovery := d.Memo(), d.RecoveryMemo()
+					got := func() (got string) {
+						defer func() {
+							if x := recover(); x != nil {
+								got = fmt.Sprintf("panic: %v", x)
+							}
+						}()
+						return resultJSON(d.ParseWith(c.drop(t, d, o)))
+					}()
+					want := resultJSON(prog.ParseWith("main", d.Text(), docRecovering(b, state.Tuning{})))
+					if mut != 0 {
+						if got == want && d.Stats().Strict.Evaluated < 100 {
+							t.Errorf("%s: the mutant that clears the edit log is not caught", b)
+						}
+						continue
+					}
+					if got != want {
+						t.Errorf("%s: after the drop got %s; from scratch %s", b, got, want)
+					}
+					if d.Memo() != strict || d.RecoveryMemo() == recovery {
+						t.Errorf("%s: strict memo kept %v, recovery memo dropped %v", b, d.Memo() == strict, d.RecoveryMemo() != recovery)
+					}
+					if s := d.Stats().Strict; s.Evaluated >= 100 || s.Reused == 0 {
+						t.Errorf("%s: the strict pass after the drop counted %+v; want its entries reused", b, s)
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestDocumentRecoveryDropsGatherNothing checks that recovery passes which start from an empty recovery
+// memo beside a strict memo that stays keep no storage of one another
+// (spec/runtime/documents.md#retained-storage). Each round changes one line, lets the missing-token limit
+// stop a recovery pass, which drops the recovery memo alone, and then completes one, which builds its
+// values in chunks from an empty memo and from results of the strict memo. The live heap after the
+// rounds stays near that after the first. The control, a Document whose passes with entries take
+// their values from chunks too, passes the limit.
+func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
+	const lines, rounds = 1000, 600
+	prog := mustCompile(t, "rule main = line* $$\nrule line = word \";\" #missing \"\\n\"\nrule word = [a-z]+")
+	live := func() uint64 {
+		goruntime.GC()
+		goruntime.GC()
+		var m goruntime.MemStats
+		goruntime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	for _, b := range []Backend{Closure, Bytecode} {
+		run := func(share bool) (first, last uint64) {
+			base := live()
+			d, err := prog.NewDocumentWith("main", strings.Repeat("ab;\n", lines)+"ab\n", docRecovering(b, state.Tuning{ShareChunks: share}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			end := 4 * lines // of the valid lines
+			edit := func(start, end int, text string) {
+				if err := d.Edit(start, end, text); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for i := range rounds {
+				at := 4 * (i * 7 % lines)
+				edit(at, at+1, "z")
+				edit(end, end+3, strings.Repeat("ab\n", 10))
+				if _, err := d.Parse(); isRecovered(err) || err == nil {
+					t.Fatalf("%s round %d: got %v; want the error of the strict pass", b, i, err)
+				}
+				edit(end, end+30, "ab\n")
+				if _, err := d.Parse(); !isRecovered(err) {
+					t.Fatalf("%s round %d: got %v; want a recovered error", b, i, err)
+				}
+				if s := d.Stats(); i > 0 && s.Strict.Evaluated >= lines {
+					t.Fatalf("%s round %d: the strict pass evaluated %+v; the strict memo is gone", b, i, s.Strict)
+				}
+				if i == 0 {
+					first = live()
+					first -= min(base, first)
+				}
+			}
+			last = live()
+			last -= min(base, last)
+			goruntime.KeepAlive(d)
+			return first, last
+		}
+		limit := func(first uint64) uint64 { return first + first/2 + 256<<10 }
+		first, last := run(false)
+		t.Logf("%s: %d KB after the first round, %d KB after %d", b, first>>10, last>>10, rounds)
+		if last > limit(first) {
+			t.Errorf("%s: %d KB after %d rounds, %d KB after the first", b, last>>10, rounds, first>>10)
+		}
+		if first, last := run(true); last <= limit(first) {
+			t.Errorf("%s: the control holds %d KB after %d rounds, %d KB after the first; want more than the limit", b, last>>10, rounds, first>>10)
+		}
 	}
 }
 
@@ -524,17 +660,16 @@ func TestDocumentWithoutRecovery(t *testing.T) {
 	}
 }
 
-// TestDocumentRecoveryLimitDropsBoth checks that a parse whose recovery pass the missing-token limit
-// stops returns the strict error and drops both memos (spec/runtime/documents.md#recovery): the parse
-// after a later edit evaluates the text again and returns what a parse from scratch returns. The mutant
-// that keeps the strict memo reuses it.
-func TestDocumentRecoveryLimitDropsBoth(t *testing.T) {
+// TestDocumentRecoveryLimitKeepsStrict checks that a recovery pass that the missing-token limit stops
+// returns the strict error and drops the recovery memo alone: a later edit reuses the strict memo,
+// which the mutant that drops both memos does not.
+func TestDocumentRecoveryLimitKeepsStrict(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, "rule main = line* $$\nrule line = [a-z]+ \";\" #missing \"\\n\"")
 	valid := strings.Repeat("ab;\n", 1000)
 	text := valid + strings.Repeat("ab\n", 10) // ten insertions, more than the limit of 8
 	for _, b := range docBackends {
-		for _, mut := range []int{0, state.DocPassLimitKeepsStrict} {
+		for _, mut := range []int{0, state.DocPassLimitDropsBoth} {
 			d, err := prog.NewDocumentWith("main", text, docRecovering(b, state.Tuning{DocPassMut: mut}))
 			if err != nil {
 				t.Fatal(err)
@@ -543,16 +678,16 @@ func TestDocumentRecoveryLimitDropsBoth(t *testing.T) {
 			if got := resultJSON(d.Parse()); got != strict {
 				t.Fatalf("%s: a recovery pass stopped at the limit returned %s; want the strict error %s", b, got, strict)
 			}
-			if cs := d.CacheStats(); (cs.Strict.LiveMemoEntries > 0) != (mut != 0) || cs.Recovery.LiveMemoEntries != 0 {
+			if cs := d.CacheStats(); (cs.Strict.LiveMemoEntries > 0) != (mut == 0) || cs.Recovery.LiveMemoEntries != 0 {
 				t.Fatalf("%s mutant %d: after the stop the cache is %+v", b, mut, d.CacheStats())
 			}
 			if err := d.Edit(len(valid), len(text), strings.Repeat("ab;\n", 10)); err != nil {
 				t.Fatal(err)
 			}
-			if got, want := resultJSON(d.Parse()), resultJSON(prog.ParseWith("main", d.Text(), docRecovering(b, state.Tuning{}))); got != want {
-				t.Fatalf("%s mutant %d: after the stop got %s; from scratch %s", b, mut, got, want)
+			if _, err := d.Parse(); err != nil {
+				t.Fatal(err)
 			}
-			if local := d.Stats().Strict.Evaluated < 200; local != (mut != 0) {
+			if local := d.Stats().Strict.Evaluated < 200; local != (mut == 0) {
 				t.Errorf("%s mutant %d: the parse after the edit evaluated %+v", b, mut, d.Stats())
 			}
 		}
@@ -595,20 +730,19 @@ func TestDocumentRecoveryStreamTop(t *testing.T) {
 	}
 }
 
-// TestDocumentRecoveryMemoryRelease checks that a Document whose caches pass its memory limit drops
-// both memos together before the parse, and stays with recovery on: after an edit that makes the text
-// valid, a parse under a limit just below what the Document retains runs from scratch, and a later
-// recovery pass reads the strict memo that this parse built. The mutant that drops the recovery memo
-// alone is caught. The error is on the last line, so that the strict memo already holds the lines
-// before it and the parse of the valid text adds few entries to it. The edit also deletes half of the
-// lines, whose entries the caches still count, so that the parse from scratch fits the limit.
+// TestDocumentRecoveryMemoryRelease checks that a Document whose caches pass its memory limit
+// releases its recovery memo first: after an edit that makes the text valid, a parse under a limit
+// just below what the Document retains keeps its strict memo and recovery on, and a later recovery
+// pass reads the strict memo. The mutant that drops both memos is caught. The error is on the last
+// line, so that the strict memo already holds the lines before it and the parse of the valid text
+// adds few entries to it.
 func TestDocumentRecoveryMemoryRelease(t *testing.T) {
 	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 300)
 	broken := valid[:897] + "1" + valid[898:]
-	for _, mut := range []int{0, state.DocPassReleaseRecoveryOnly} {
+	for _, mut := range []int{0, state.DocPassReleaseBoth} {
 		opts := docRecovering(Closure, state.Tuning{DocPassMut: mut})
 		d, err := prog.NewDocumentWith("main", broken, opts)
 		if err != nil {
@@ -617,29 +751,26 @@ func TestDocumentRecoveryMemoryRelease(t *testing.T) {
 		if _, err := d.Parse(); !isRecovered(err) {
 			t.Fatal(err)
 		}
-		if err := d.Edit(450, 898, "a"); err != nil {
+		if err := d.Edit(897, 898, "a"); err != nil {
 			t.Fatal(err)
 		}
 		strict := d.Memo()
 		o := opts
 		o.Limits.Memory = d.RetainedBytes() - 1
-		if _, err := d.ParseWith(o); err != nil {
+		if _, err := d.ParseWith(o); err != nil && (mut == 0 || !isLimit(err, runtime.LimitMemory)) {
 			t.Fatalf("mutant %d: the valid text under the limit: %v", mut, err)
 		}
 		cs := d.CacheStats()
-		if cs.Strict.LiveMemoEntries == 0 || cs.Recovery.LiveMemoEntries != 0 {
-			t.Fatalf("mutant %d: after the drop and the parse of the valid text the cache is %+v", mut, cs)
-		}
-		if kept := d.Memo() == strict; kept != (mut != 0) {
-			t.Fatalf("mutant %d: strict memo kept %v, cache %+v", mut, kept, cs)
+		if kept := d.Memo() == strict && cs.Strict.LiveMemoEntries > 0 && cs.Recovery.LiveMemoEntries == 0; kept != (mut == 0) {
+			t.Fatalf("mutant %d: strict memo kept and recovery memo released %v, cache %+v", mut, kept, cs)
 		}
 		if !d.HasRecoveryMemo() {
-			t.Fatal("dropping the memos turned recovery off")
+			t.Fatal("releasing the recovery memo turned recovery off")
 		}
-		if err := d.Edit(450, 451, "1"); err != nil {
+		if err := d.Edit(897, 898, "1"); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := resultJSON(d.Parse()), resultJSON(prog.ParseWith("main", d.Text(), docRecovering(Closure, state.Tuning{}))); got != want {
+		if got, want := resultJSON(d.Parse()), resultJSON(prog.ParseWith("main", broken, docRecovering(Closure, state.Tuning{}))); got != want {
 			t.Fatalf("mutant %d: after the release got %s; from scratch %s", mut, got, want)
 		}
 		if mut == 0 && d.Stats().Recovery.MemoHits == 0 {
@@ -649,13 +780,12 @@ func TestDocumentRecoveryMemoryRelease(t *testing.T) {
 }
 
 // TestDocumentRecoveryMemoryReleaseOrder checks which memos a Document drops when its caches pass the
-// memory limit before a parse (spec/runtime/parsing.md#memory-limit): both together, also where the
-// strict memo alone would fit. After an edit that makes the text valid and deletes half of the lines,
-// under a limit halfway between the caches without the recovery memo and those with it, and under one
-// byte less than the former, the parse has the outcome and the strict pass the counts of the parse
-// without recovery that dropped its one memo. That parse keeps its memo under the first limit and so
-// counts fewer units there, as the mutant does that drops the recovery memo first and the strict memo
-// only when it alone passes the limit.
+// memory limit before a parse (spec/runtime/parsing.md#memory-limit): the recovery memo first, and
+// the strict memo only when it alone still passes the limit, as a Document without recovery drops
+// its one memo. After an edit that makes the text valid, under the limit that the caches without the
+// recovery memo just fit and under one byte less, the parse has the outcome and the strict pass
+// the counts of the parse without recovery, which keeps its memo under the first limit alone and so
+// counts fewer units there. The mutant that drops both memos at once is caught.
 func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 	needsControls(t)
 	t.Parallel()
@@ -676,7 +806,7 @@ func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 			if _, err := d.Parse(); err == nil {
 				t.Fatal("the invalid text parsed")
 			}
-			if err := d.Edit(450, 898, "a"); err != nil {
+			if err := d.Edit(897, 898, "a"); err != nil {
 				t.Fatal(err)
 			}
 			retained = d.RetainedBytes()
@@ -685,23 +815,17 @@ func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 			return outcome, d.Stats().Strict, retained
 		}
 		var counted [2]uint64
-		want, counts, alone := parse(true, 0, func(retained uint64) uint64 { return retained - 1 })
-		counted[1] = units
-		var between uint64 // the limit that the strict caches fit and those of both memos pass
-		parse(false, 0, func(both uint64) uint64 { between = alone + (both-alone)/2; return both })
-		if between <= alone {
-			t.Fatalf("%s: the caches of both memos hold no more than those of the strict memo, %d bytes", b, alone)
-		}
-		if got, _, _ := parse(true, 0, func(uint64) uint64 { return between }); got != want {
-			t.Fatalf("%s: without recovery got %s with the memo and %s without it", b, got, want)
-		}
-		counted[0] = units
-		for _, limit := range []uint64{between, alone - 1} {
-			for _, mut := range []int{0, state.DocPassReleaseRecoveryOnly} {
-				got, strict, _ := parse(false, mut, func(uint64) uint64 { return limit })
-				// Under the smaller limit the mutant drops the strict memo as well.
-				if same := got == want && strict == counts; same != (mut == 0 || limit < alone) {
-					t.Errorf("%s mutant %d, limit %d, strict caches of %d bytes: got %s, strict pass %+v; without recovery %s, %+v", b, mut, limit, alone, got, strict, want, counts)
+		for less := range uint64(2) {
+			want, counts, alone := parse(true, 0, func(retained uint64) uint64 { return retained - less })
+			counted[less] = units
+			for _, mut := range []int{0, state.DocPassReleaseBoth} {
+				got, strict, both := parse(false, mut, func(uint64) uint64 { return alone - less })
+				if both <= alone {
+					t.Fatalf("%s: the caches of both memos hold %d bytes, those of the strict memo %d", b, both, alone)
+				}
+				// Under the smaller limit the mutant drops what the rule drops.
+				if same := got == want && strict == counts; same != (mut == 0 || less == 1) {
+					t.Errorf("%s mutant %d, %d bytes less than the strict caches: got %s, strict pass %+v; without recovery %s, %+v", b, mut, less, got, strict, want, counts)
 				}
 			}
 		}
@@ -713,9 +837,8 @@ func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 
 // TestDocumentRecoveryReleaseKeepsStrictCount checks that a strict pass which releases the recovery memo
 // counts its own caches as a Document without recovery does, also after it took the record of the run
-// of lines that it resumes: from the limit that the caches of both memos just fit upwards, the two
-// Documents stop at the same check with the same count, or both parse the valid text, which the edit
-// makes twice as long, so that the strict pass passes those limits.
+// of lines that it resumes: from the limit that the strict caches just fit upwards, the two Documents
+// stop at the same check with the same count, or both parse the valid text.
 func TestDocumentRecoveryReleaseKeepsStrictCount(t *testing.T) {
 	needsControls(t)
 	t.Parallel()
@@ -735,7 +858,7 @@ func TestDocumentRecoveryReleaseKeepsStrictCount(t *testing.T) {
 			if _, err := d.Parse(); err == nil {
 				t.Fatal("the invalid text parsed")
 			}
-			if err := d.Edit(897, 898, strings.Repeat("ab\n", 300)+"a"); err != nil {
+			if err := d.Edit(897, 898, "a"); err != nil {
 				t.Fatal(err)
 			}
 			retained := d.RetainedBytes()
@@ -749,13 +872,12 @@ func TestDocumentRecoveryReleaseKeepsStrictCount(t *testing.T) {
 			}
 			return resultJSON(n, err), d.Stats().Strict, retained
 		}
-		for more := uint64(0); more <= 192<<10; more += 4 << 10 {
-			var both uint64
-			got, strict, _ := parse(false, func(retained uint64) uint64 { both = retained + more; return both })
-			gotUnits := units
-			want, counts, _ := parse(true, func(uint64) uint64 { return both })
-			if got != want || strict != counts || gotUnits != units {
-				t.Errorf("%s, %d bytes more than the caches: got %s, strict pass %+v, %d units; without recovery %s, %+v, %d", b, more, got, strict, gotUnits, want, counts, units)
+		for more := uint64(0); more <= 48<<10; more += 1 << 10 {
+			want, counts, alone := parse(true, func(retained uint64) uint64 { return retained + more })
+			wantUnits := units
+			got, strict, _ := parse(false, func(uint64) uint64 { return alone + more })
+			if got != want || strict != counts || units != wantUnits {
+				t.Errorf("%s, %d bytes more than the strict caches: got %s, strict pass %+v, %d units; without recovery %s, %+v, %d", b, more, got, strict, units, want, counts, wantUnits)
 			}
 		}
 	}
@@ -1355,15 +1477,14 @@ rule body = w:[a-z] { text($w) == t }`, []string{"b=b;", "a=b;", "b=b;", "a=b;c=
 
 // TestDocumentRecoveryStackApart checks that a strict pass does not count the stack of repetition
 // values that a recovery pass grew. The first text is long and fails on its first line, so only the
-// recovery pass gathers its lines; the text after the edit is short and valid. With as many bytes above
-// what it retains as a Document with recovery off needs to parse the text and keep its memo, one with
-// recovery on keeps both memos: its strict pass passes the limit at no check.
+// recovery pass gathers its lines; the text after the edit is short and valid. Under the least limit at
+// which a Document with recovery off parses it and keeps its memo, one with recovery on does too.
 func TestDocumentRecoveryStackApart(t *testing.T) {
 	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	broken := "1\n" + strings.Repeat("ab\n", 5000)
-	parse := func(noRecovery bool, more uint64) (kept bool, err error) {
+	parse := func(noRecovery bool, limit uint64) (kept bool, err error) {
 		o := docRecovering(Closure, state.Tuning{})
 		o.NoRecovery = noRecovery
 		d, err := prog.NewDocumentWith("main", broken, o)
@@ -1376,12 +1497,12 @@ func TestDocumentRecoveryStackApart(t *testing.T) {
 		if err := d.Edit(0, len(broken), "ab\n"); err != nil {
 			t.Fatal(err)
 		}
-		memo, recovery := d.Memo(), d.RecoveryMemo()
-		o.Limits.Memory = d.RetainedBytes() + more
+		memo := d.Memo()
+		o.Limits.Memory = limit
 		_, err = d.ParseWith(o)
-		return d.Memo() == memo && d.RecoveryMemo() == recovery, err
+		return d.Memo() == memo, err
 	}
-	lo, hi := uint64(0), uint64(1<<30)
+	lo, hi := uint64(1), uint64(1<<30)
 	for lo < hi {
 		mid := lo + (hi-lo)/2
 		if kept, err := parse(true, mid); err == nil && kept {
@@ -1391,6 +1512,6 @@ func TestDocumentRecoveryStackApart(t *testing.T) {
 		}
 	}
 	if kept, err := parse(false, lo); err != nil || !kept {
-		t.Errorf("with %d bytes above the caches, as with recovery off: error %v, memos kept %v", lo, err, kept)
+		t.Errorf("under the limit %d of the Document with recovery off: error %v, strict memo kept %v", lo, err, kept)
 	}
 }
