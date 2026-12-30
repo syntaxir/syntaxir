@@ -75,7 +75,9 @@ const (
 // encoding; Encoding is empty otherwise. For LimitDepth, Limit is the resolved Depth limit,
 // Used is the depth reached (the limit) and Requested is one, the nested call that would exceed
 // it. For LimitMemory, Used is the count of bytes at the check that failed and Requested is zero,
-// since memory is checked at polls rather than reserved.
+// since memory is checked at polls rather than reserved, except in the stop of a parse that
+// released what it kept for a recovery pass, whose Requested is the increase in the count since
+// the previous check.
 //
 // For LimitCompute, Hotspot is the rule that the Profile of the parse ranks first when the limit is
 // exceeded (Profile.Hotspot: the most evaluations at one position and level, a tie going to the

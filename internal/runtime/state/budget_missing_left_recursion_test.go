@@ -60,15 +60,20 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		ctxOff    bool
 	}
 	type usage struct{ compute, memory uint64 }
+	// The strict pass fails at the first "b", where only the skip of g goes on, so the recovery pass
+	// runs and the compute is the units of both passes: the strict pass's, then the 43 of the
+	// recovery pass, on every backend. The memory is the larger of the two passes: the recovery
+	// pass's, except on the iterative VM with insertion, where the strict pass, which runs the
+	// module without insertion, holds more (spec/runtime/parsing.md, "Strict-First Recovery").
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 21516},
-		{engine.Closure, true, 10, false}:            {43, 5092},
-		{engine.Closure, false, 0, true}:             {43, 22940},
-		{engine.Bytecode, false, 0, true}:            {43, 23548},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 25804},
-		{engine.Bytecode, false, 10, false}:          {43, 22124},
-		{engine.BytecodeIterative, false, 10, false}: {43, 23748},
-		{engine.Bytecode, true, 10, false}:           {43, 5420},
+		{engine.Closure, false, 10, false}:           {53, 21516},
+		{engine.Closure, true, 10, false}:            {53, 5092},
+		{engine.Closure, false, 0, true}:             {52, 22940},
+		{engine.Bytecode, false, 0, true}:            {52, 23548},
+		{engine.BytecodeIterative, false, 0, true}:   {52, 25804},
+		{engine.Bytecode, false, 10, false}:          {53, 22124},
+		{engine.BytecodeIterative, false, 10, false}: {53, 24776},
+		{engine.Bytecode, true, 10, false}:           {53, 5420},
 	}
 	const source = "abb+a-a+a"
 	for r, w := range want {

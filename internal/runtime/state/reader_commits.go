@@ -40,6 +40,10 @@ type Anchor struct {
 	// memo was pruned past it, and those stored at Pos since. Only the first anchor at a position
 	// holds them (anchorAt).
 	memo *MemoEntry
+	// strict holds, in a recovery pass that reads the strict memo (Parser.StrictMemo), the entries
+	// of that memo at Pos that the anchor took when the watermark pruned the strict memo past it,
+	// under their keys in the strict program. The recovery pass stores none there.
+	strict *MemoEntry
 }
 
 // farRecord is a farthest failure position with its line and column (ok), recorded before the
@@ -91,6 +95,7 @@ const (
 	CommitDropBefore = 1 + iota
 	CommitDropKept
 	CommitDropAnchorMemo
+	CommitKeepInsertions
 )
 
 // PoisonUnit is the unit that Tuning.PoisonDropped writes: a byte that is never valid UTF-8, and in
@@ -98,16 +103,43 @@ const (
 const PoisonUnit = 0xFF
 
 // BeginCommits prepares the commit points of a parse before its top call: a reader parse runs the call
-// in a committed frame and anchors its start.
+// in a committed frame and anchors its start. When the call resumes from a checkpoint, the input before
+// the commit point is let go first (resumeCommits).
 func (p *Parser) BeginCommits() {
 	p.readerCommits = readerCommits{Anchors: p.Anchors[:0]}
 	p.anchored = nil
 	if p.ReaderCommits {
 		p.anchored = &p.readerCommits
 		p.keepLines = p.Tr != nil
+		if ck := p.StreamResume(); ck != nil {
+			p.resumeCommits(ck)
+		}
 		p.commitCall = true
 		p.Anchor(p.Pos, 0)
 	}
+}
+
+// resumeCommits puts a reader parse whose recovery pass resumes from ck in the state that the strict
+// pass had at the commit point: the watermark is there, and anchors that it has passed hold the line
+// and column of the start of the call and of the end of each item that the resume replays, where the
+// expressions on the path to the streaming repetition begin and record anchors of their own. When the
+// parse reads its source again, it drops the input before the unit before the commit point as it
+// reads it.
+func (p *Parser) resumeCommits(ck *StreamCheckpoint) {
+	f := ck.pos - 1
+	if f <= 0 {
+		return
+	}
+	p.Anchors = append(p.Anchors, Anchor{Pos: 0, passed: true, Line: 1, Col: 1})
+	for _, it := range ck.items {
+		p.Anchors = append(p.Anchors, Anchor{Pos: it.end, passed: true, Line: it.line, Col: it.col})
+	}
+	p.maxAnchors = len(p.Anchors)
+	for p.Loaded() < f && p.fill(min(f, p.Loaded()+rereadReuse)) {
+		p.Discard(min(f, p.Loaded()))
+	}
+	p.Floor = max(p.Floor, min(f, p.Loaded()))
+	p.CommitPoint, p.Memo.Base = ck.pos, ck.pos
 }
 
 // SetCommitCall sets whether the next rule body that starts runs in a committed frame.
@@ -247,6 +279,17 @@ func (p *Parser) dropBelow(w int) {
 	if w-p.Memo.Base >= 1024 {
 		p.pruneBelow(w)
 	}
+	if r := p.reread; r != nil {
+		r.keepUnits(&p.Input, f)
+		if c := p.Control; c != nil && c.Limits.Memory != 0 {
+			// Keeping them can pass a limit that the strict pass is within.
+			used, rise := c.memoryCheck()
+			for used > c.Limits.Memory && p.dropKept(c.Limits.Memory, used, rise) {
+				used = c.MemoryUsed()
+				c.memSeen = used
+			}
+		}
+	}
 	if p.tune.PoisonDropped {
 		p.lineCol(f) // the line starts below f are found before the units go
 		p.poison(f)
@@ -270,9 +313,11 @@ func (p *Parser) copyKept(a *Anchor, f int) {
 }
 
 // pruneBelow prunes the memo, the records and the slot marks below w, and moves the memo entries at
-// the positions of anchors into the first anchor at each.
+// the positions of anchors into the first anchor at each. A strict pass that keeps entries for its
+// recovery pass keeps a copy of those below w first (keepBelow).
 func (p *Parser) pruneBelow(w int) {
 	t := p.Memo
+	p.keepBelow(w)
 	for i := range p.Anchors {
 		a := &p.Anchors[i]
 		if a.Pos < t.Base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.CommitMut == CommitDropAnchorMemo {
@@ -291,7 +336,61 @@ func (p *Parser) pruneBelow(w int) {
 		t.dropIndex(a.Pos)
 	}
 	t.Prune(w)
+	p.pruneStrictBelow(w)
 	p.pruneSkipRecords(w)
+	p.CommitMissing(w)
+}
+
+// pruneStrictBelow prunes the strict memo that a recovery pass reads (StrictMemo) below w, as
+// pruneBelow prunes the pass's own memo: the entries at the positions of anchors move into the
+// first anchor at each (Anchor.strict), where a lookup below the commit point finds them
+// (strictGet), and the others are dropped, as a parse below the commit point reads only at anchors.
+func (p *Parser) pruneStrictBelow(w int) {
+	t := p.StrictMemo
+	if t == nil || w <= t.Base {
+		return
+	}
+	for i := range p.Anchors {
+		a := &p.Anchors[i]
+		if a.Pos < t.Base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.ShareMut == ShareAnchorDrop {
+			continue
+		}
+		j := t.slot(a.Pos - t.Base)
+		if j >= len(t.Slots) || t.Slots[j] == nil {
+			continue
+		}
+		last := t.Slots[j]
+		for last.Next != nil {
+			last = last.Next
+		}
+		last.Next, a.strict = a.strict, t.Slots[j]
+		t.Slots[j] = nil
+		t.dropIndex(a.Pos)
+	}
+	t.Prune(w)
+}
+
+// strictGet looks up the entry under k, a key of the strict program, in the strict memo
+// (StrictMemo): below the commit point of a reader parse, at the anchor of the position, whose
+// entries the strict memo held there until a prune (pruneStrictBelow), and in the table otherwise.
+func (p *Parser) strictGet(k MemoKey) (*MemoEntry, bool) {
+	t := p.StrictMemo
+	if k.Pos < p.CommitPoint {
+		a := p.anchorAt(k.Pos)
+		if a == nil {
+			p.floorFail("a strict memo lookup at %d", k.Pos)
+		}
+		if k.Pos >= t.Base {
+			return p.memoGetIn(t, k, true)
+		}
+		for e := a.strict; e != nil; e = e.Next {
+			if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && keysEqual(e.EnvKey(), k.Env) {
+				return e, true
+			}
+		}
+		return nil, false
+	}
+	return p.memoGetIn(t, k, true)
 }
 
 // poison overwrites the units of the window below f with PoisonUnit.
@@ -444,12 +543,14 @@ func (p *Parser) memoPutBelow(k MemoKey, e *MemoEntry) (kept *MemoEntry, table b
 			setKey(e, k)
 			e.Next = x.Next
 			*link = e
+			p.keepEntry(k, e)
 			return e, false
 		}
 	}
 	setKey(e, k)
 	e.Next = a.memo
 	a.memo = e
+	p.keepEntry(k, e)
 	return e, false
 }
 

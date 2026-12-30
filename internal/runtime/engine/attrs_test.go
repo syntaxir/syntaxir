@@ -40,18 +40,21 @@ rule stmt = ([a-z]+ #atomic ";") #recover(skip=[^;]+ ";")`)
 	if got := n.String(); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
+	// The strict pass's error leads, then the recovered errors. It differs from the first recovered
+	// error at the same position, whose expected items lack the end of input, so both are listed
+	// (spec/runtime/parsing.md, "Strict-First Recovery").
 	var errs value.SyntaxErrors
-	if !errors.As(err, &errs) || len(errs) != 2 {
+	if !errors.As(err, &errs) || len(errs) != 3 {
 		t.Fatalf("got %v", err)
 	}
-	if errs[0].Line != 1 || errs[0].Col != 4 || errs[1].Col != 10 {
+	if errs[0].Error() != "1:4: syntax error: expected end of input, [a-z]" || errs[1].Line != 1 || errs[1].Col != 4 || errs[2].Col != 10 {
 		t.Errorf("positions %v", err)
 	}
 
-	// If the whole parse fails, only the final error is returned.
+	// If the recovery pass fails too, here at 1:6, only the strict pass's error is returned.
 	_, err = prog.ParseWith("main", "1x;ab", ParseOptions{Expectations: true})
 	var se *value.SyntaxError
-	if !errors.As(err, &se) || se.Error() != `1:6: syntax error: expected ";", [^;], [a-z]` {
+	if !errors.As(err, &se) || se.Error() != `1:1: syntax error: expected end of input, [a-z]` {
 		t.Errorf("got %v", err)
 	}
 }
@@ -96,17 +99,23 @@ rule p0 = #operators {
 func TestRecoverDiscardedByLookahead(t *testing.T) {
 	t.Parallel()
 	const r = "\nrule r = (\"a\" \"b\") #recover(skip=[^qz]+)\nrule t = [a-z]+"
+	// The strict pass, where #recover is inert, rejects axq and aq at the lookahead, which records
+	// no expected item. The recovery pass recovers inside the lookahead, which keeps no error, so
+	// the result leads with the strict pass's error and has no other (spec/runtime/parsing.md,
+	// "Recovery Passes").
 	for _, look := range []string{"&", "!!"} {
 		check(t, "rule main = "+look+"(r \"q\") t $$"+r,
 			ok("abq", `(["a" "b" "q"]@t)@main`),
-			ok("axq", `(["a" "x" "q"]@t)@main`),
-			ok("aq", `(["a" "q"]@t)@main`),
+			recovers("axq", `(["a" "x" "q"]@t)@main`, "1:1: syntax error"),
+			recovers("aq", `(["a" "q"]@t)@main`, "1:1: syntax error"),
 			fails("axz", "1:1: syntax error"),
 		)
 	}
+	// The strict pass accepts axz: r fails without its recovery, so the negative lookahead
+	// succeeds, and the recovery pass does not run.
 	check(t, "rule main = !(r \"z\") t $$"+r,
 		ok("axq", `(["a" "x" "q"]@t)@main`),
-		fails("axz", "1:1: syntax error"),
+		ok("axz", `(["a" "x" "z"]@t)@main`),
 	)
 	check(t, "rule main = &(r \"q\") r \"q\" $$"+r,
 		ok("abq", `(("a" "b")@r "q")@main`),
@@ -115,7 +124,8 @@ func TestRecoverDiscardedByLookahead(t *testing.T) {
 }
 
 // TestRecoverDiscardedByOperatorsRuleSkip checks that the errors recovered inside the skip of an
-// Operators Rule are discarded when the skip ends.
+// Operators Rule are discarded when the skip ends. The strict pass rejects "1 x+2", so its error
+// is the only one of the recovered result (spec/runtime/parsing.md, "Strict-First Recovery").
 func TestRecoverDiscardedByOperatorsRuleSkip(t *testing.T) {
 	t.Parallel()
 	check(t, `rule main = e $$
@@ -125,7 +135,7 @@ rule e = #operators {
     level { infix left "+" }
 }`,
 		ok("1 !+2", `((lhs:"1"@e op:"+" rhs:"2"@e)@e)@main`),
-		ok("1 x+2", `((lhs:"1"@e op:"+" rhs:"2"@e)@e)@main`),
+		recovers("1 x+2", `((lhs:"1"@e op:"+" rhs:"2"@e)@e)@main`, `1:2: syntax error: expected end of input, "+", [0-9]`),
 		ok("1+2", `((lhs:"1"@e op:"+" rhs:"2"@e)@e)@main`),
 	)
 }
@@ -173,8 +183,11 @@ func TestRecoverWithoutValueAddsNoElement(t *testing.T) {
 		for i, in := range c.inputs {
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				n, err := prog.ParseWith("main", in, ParseOptions{Expectations: true, Backend: b})
+				// A recovered result leads with the strict pass's error, which is listed once when
+				// the recovered error equals it and before it otherwise (spec/runtime/parsing.md,
+				// "Recovery Passes"); the recovered error is at the expression, after "q".
 				var errs value.SyntaxErrors
-				recovered := errors.As(err, &errs) && len(errs) == 1
+				recovered := errors.As(err, &errs) && len(errs) <= 2 && errs[len(errs)-1].Pos == 1
 				if !n.IsValid() || (i == 0) != (err == nil) || i == 1 && !recovered {
 					t.Errorf("%v, %q: got %v, %v\n%s", b, in, n, err, c.src)
 				}
@@ -207,8 +220,11 @@ func TestRecoverWithValueIsOneElement(t *testing.T) {
 		for i, in := range c.inputs {
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				n, err := prog.ParseWith("main", in, ParseOptions{Expectations: true, Backend: b})
+				// A recovered result leads with the strict pass's error, which is listed once when
+				// the recovered error equals it and before it otherwise (spec/runtime/parsing.md,
+				// "Recovery Passes"); the recovered error is at the expression, after "q".
 				var errs value.SyntaxErrors
-				recovered := errors.As(err, &errs) && len(errs) == 1
+				recovered := errors.As(err, &errs) && len(errs) <= 2 && errs[len(errs)-1].Pos == 1
 				if !n.IsValid() || (i == 0) != (err == nil) || i == 1 && !recovered {
 					t.Errorf("%v, %q: got %v, %v\n%s", b, in, n, err, c.src)
 				}

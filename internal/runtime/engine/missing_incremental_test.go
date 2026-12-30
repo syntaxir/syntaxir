@@ -11,7 +11,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
-	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -125,8 +124,9 @@ func minimalEdit(from, to string, u sxirinput.PositionUnit) (start, end int, tex
 }
 
 // TestDocumentInsertionLimitKeepsSnapshot checks that a reparse of a Document that reaches the
-// missing-token limit fails without a snapshot, keeping the one published before it, and that the
-// parse after an edit within the limit again matches the parse from scratch.
+// missing-token limit fails without a snapshot, with the error of its strict pass, as the parse from
+// scratch does, keeping the snapshot published before it, and that the parse after an edit within the
+// limit again matches the parse from scratch.
 func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, "rule main = item* $$\nrule item = \"a\" \";\" #missing")
@@ -144,9 +144,18 @@ func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 		if err := d.Edit(3, 3, "aa"); err != nil {
 			t.Fatal(err)
 		}
-		var limit *runtime.MissingTokenLimitError
-		if s, err := d.SnapshotWith(o); s != nil || !errors.As(err, &limit) {
-			t.Fatalf("%v: past the limit: snapshot %v, error %v", b, s, err)
+		var limit *state.MissingLimitStop
+		_, scratch := prog.ParseWith("main", "a;aaa", withLimitStop(o, &limit))
+		var strict *value.SyntaxError
+		if limit == nil || !errors.As(scratch, &strict) {
+			t.Fatalf("%v: the parse from scratch: %v, limit stop %v", b, scratch, limit)
+		}
+		var stop *state.MissingLimitStop
+		if s, err := d.SnapshotWith(withLimitStop(o, &stop)); s != nil || stop == nil || !errors.As(err, &strict) || err.Error() != scratch.Error() {
+			t.Fatalf("%v: past the limit: snapshot %v, limit stop %v, error %v, from scratch %v", b, s, stop, err, scratch)
+		}
+		if ev := d.DrainChanges(); len(ev) == 0 || ev[len(ev)-1].Kind != sxirinput.ChangeOutcome || ev[len(ev)-1].Output != sxirinput.OutputUnavailable {
+			t.Errorf("%v: past the limit: the last event is no outcome without output: %+v", b, ev)
 		}
 		if after := snapshotJSON(t, first); after != before {
 			t.Errorf("%v: the published snapshot changed:\n before %s\n after  %s", b, before, after)
@@ -159,6 +168,17 @@ func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 			t.Errorf("%v: after the failed parse:\n document     %s\n from scratch %s", b, got, want)
 		}
 	}
+}
+
+// withLimitStop returns o, which then stores in *stop the stop of a pass of the parse at the limit of
+// missing tokens, whose error the strict error replaces.
+func withLimitStop(o ParseOptions, stop **state.MissingLimitStop) ParseOptions {
+	o.Tune.PassEnd = func(_ *state.Parser, err error) {
+		if s, ok := err.(*state.MissingLimitStop); ok {
+			*stop = s
+		}
+	}
+	return o
 }
 
 func isSyntaxErrors(err error) bool {

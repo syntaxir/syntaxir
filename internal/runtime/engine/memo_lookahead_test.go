@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
@@ -13,6 +14,13 @@ import (
 // evaluate a rule at most three times per variant, whether or not its result has recovered errors:
 // an entry computed outside a lookahead answers the calls in both states ("Evaluations of Rules" in
 // spec/runtime/parsing.md).
+//
+// The input of each case is invalid only where a has a #recover, whose body fails on it. Then the
+// strict pass fails and the recovery pass runs: a reaches a fallible #recover, so it is pass-dependent
+// and the recovery pass evaluates it again instead of reading the strict memo ("Recovery Passes" in
+// spec/runtime/parsing.md). Each pass evaluates it as the case says, so a twice as often in all;
+// s and a are the pass-dependent rules, and b is pass-independent. The other cases are valid and
+// run one pass.
 func TestMemoLookaheadStateEvaluations(t *testing.T) {
 	t.Parallel()
 	for _, c := range codegentest.MemoLookaheadCases() {
@@ -37,6 +45,9 @@ func TestMemoLookaheadStateEvaluations(t *testing.T) {
 					want := c.Evals
 					if recognize {
 						want = c.Recognized
+					}
+					if strings.Contains(c.Src, "#recover") {
+						want *= 2
 					}
 					if evals != want {
 						t.Errorf("%s %v limits %v recognize %v: a evaluated %d times, want %d", c.Name, b, lim.Compute != 0, recognize, evals, want)

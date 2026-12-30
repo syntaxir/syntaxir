@@ -86,6 +86,21 @@ type Parser struct {
 	Trail     []Undo // capture writes to undo on backtracking
 	Cut       bool   // whether a cut has been passed in the current alternative
 	Memo      *MemoTable
+	// StrictMemo, when not nil, is the memo of the strict pass that a recovery pass follows: the
+	// recovery pass takes results from it when its own memo has no entry for a call, and stores
+	// nothing in it (MemoLookup, strict_memo.go). strictUses tells what the pass of a batch parse or
+	// a stream takes (ReadStrict); a Document answers every pass-independent rule from it.
+	StrictMemo *MemoTable
+	strictUses StrictUses
+	// EvalStreamTop makes the top call of the start rule evaluate its body rather than reuse a
+	// result from the memo when the rule has a #stream repetition (MemoLookup), unless the result is
+	// a success that reaches the end of the input, which is reused.
+	// The strict pass of a Document with recovery enabled sets it, so that a recovery pass after a
+	// failure has the checkpoint of the strict pass's last iteration of the repetition to resume
+	// from. Top is the start rule of the
+	// parse, which the engine sets before its call.
+	EvalStreamTop bool
+	Top           *Rule
 
 	// While silent is positive (inside a lookahead), expectations are not recorded.
 	Silent   int
@@ -111,9 +126,28 @@ type Parser struct {
 	core
 	// readerCommits is the state of the commit points of a reader parse (BeginCommits).
 	readerCommits
+	// Strict reports that the parse is a strict pass (spec/runtime/parsing.md#strict-first-recovery): every
+	// #recover is inert, failing when its expression fails, without running its skip, recording an
+	// error or building an error value. Each backend reads it where the expression of a #recover
+	// fails. The driver sets it before the pass, on the strict pass of a parse with recovery enabled
+	// and on a parse whose options turn recovery off (ParseOptions.NoRecovery); a strict pass never
+	// inserts either, as it runs with Missing nil.
+	Strict bool
+	// RecoveryPass reports that the parse is the recovery pass of a parse with recovery enabled,
+	// which the driver sets before the pass. A syntax failure of the recovery pass returns the strict
+	// pass's error, so the pass builds no final error of its own and charges none (SyntaxError).
+	RecoveryPass bool
+	// ck is the checkpoint of the top call of a start rule with a #stream repetition, which a strict
+	// pass records and a recovery pass resumes from as ckMode says (stream_checkpoint.go).
+	ck     *StreamCheckpoint
+	ckMode checkpointMode
+	// seed is the error of the strict pass that the recovery pass of a stream delivers as its first
+	// diagnostic, until it does (SeedRecovered). It stays out of Recovered, whose marks the calls of
+	// the pass take, the top call of the start rule among them.
+	seed    *value.SyntaxError
 	Missing *MissingTokenState // invocation-local opt-in insertion accounting
-	// MissingLen is len(missing.path), or 0 without missing. It lives here so that mark and reset
-	// need no pointer chase or call on strict parses.
+	// MissingLen is the number of insertions on the path (MissingTokenState.length), or 0 without
+	// missing. It lives here so that mark and reset need no pointer chase or call on strict parses.
 	MissingLen int
 	// missingNewest is the id of the newest insertion event of the path, 0 for an empty path or
 	// without missing: the carry of an Operators Rule compares it at every iteration of the loop.
@@ -132,9 +166,9 @@ type Parser struct {
 	Created []*valueimpl.Node
 	// MemoAll requests memoizing transient rules (rule.transient) too (used by Document).
 	MemoAll bool
-	// Reach is the number of assignments that the Document's memo table had stamped when the parse
-	// started (MemoTable.Assignments), 0 outside a Document and in its first parse: an entry whose key
-	// holds one of them is out of reach (outOfReach).
+	// Reach is the number of assignments that the Document had stamped when the pass started
+	// (AssignmentsMade), 0 outside a Document and in its first pass: an entry whose key holds one of
+	// them is out of reach (outOfReach).
 	Reach uint64
 	// NoPlain keeps call sites from calling InvokePlain directly for plain rules, which the Core IR's
 	// Policy.Plain (bytecode RuleInfo.Plain) decides, so that every rule call goes through Call. It is set when MemoAll is (plain rules are then
@@ -147,6 +181,9 @@ type Parser struct {
 	// DeferMemo defers memoizing a rule at a position to its second call there (FirstCall). It is
 	// set for whole-input parses; Document and streams memoize on the first call.
 	DeferMemo bool
+	// strictHitRules holds the rules by seen index under the mutant ShareStrictHit
+	// (SetStrictHitRules), and is nil otherwise.
+	strictHitRules []*Rule
 
 	// Backend is the state that the backend running the parse keeps beside the parser, or nil
 	// when it keeps none.
@@ -347,10 +384,25 @@ func (p *Parser) Bind(slot int, val any) {
 // holds in its place; otherwise val.
 func (p *Parser) binding(val any) any {
 	if s, ok := val.(string); ok && p.MemoAll {
-		return assigned{s: s, stamp: p.Memo.assign()}
+		return assigned{s: s, stamp: p.assignTable().assign()}
 	}
 	return val
 }
+
+// assignTable returns the memo table that numbers the assignments of the parse (MemoTable.assign): the
+// strict memo in a recovery pass that reads it, and the memo of the parse otherwise. One table numbers
+// the assignments of both passes of a Document, so that the stamp in the key of a strict entry never
+// equals that of an assignment of a recovery pass, which may have bound another string.
+func (p *Parser) assignTable() *MemoTable {
+	if p.StrictMemo != nil && p.tune.DocPassMut != DocPassStampsApart {
+		return p.StrictMemo
+	}
+	return p.Memo
+}
+
+// AssignmentsMade returns the number of assignments that the table which numbers those of the parse has
+// stamped, for Reach at the start of a pass.
+func (p *Parser) AssignmentsMade() uint64 { return p.assignTable().Assignments() }
 
 // Mark is the state restored on backtracking.
 type Mark struct {
@@ -427,6 +479,15 @@ func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 // the backend built for it.
 type Rule struct {
 	staticRule
+	// StrictID is the ID of the same rule (the same Name and Novalue) in the strict program whose
+	// memo a recovery pass on this rule's program reads (Parser.StrictMemo), or -1 when the rule is
+	// not pass-independent (program.Rule.PassIndependent) or has no counterpart there. The IDs of
+	// the two programs differ where one has a value-free twin that the other lacks. The engine sets
+	// it on every rule of a program before a recovery pass of that program reads a strict memo
+	// (LinkStrict), and nothing reads it otherwise.
+	StrictID int
+	// strictUse holds the uses of the rule's strict entries (useAdopt), set with StrictID.
+	strictUse uint8
 	// Kinds are the node kinds the rule makes (valueimpl.NewRuleKinds).
 	Kinds valueimpl.RuleKinds
 	// Body matches the body of the rule at the current position and returns its node; min is the
@@ -999,8 +1060,13 @@ func Min2(a, b int) int {
 }
 
 // SyntaxError builds the syntax error of a failed parse, an event of one unit
-// (spec/runtime/parsing.md#compute-units), which it counts and checks before it builds it.
+// (spec/runtime/parsing.md#compute-units), which it counts and checks before it builds it. In the
+// recovery pass (RecoveryPass), whose failure returns the strict pass's error, it builds none and
+// counts nothing: it returns an error with only the farthest position, which the driver replaces.
 func (p *Parser) SyntaxError() *value.SyntaxError {
+	if p.RecoveryPass && p.tune.PassMut != PassRecoveryErrorBuilt {
+		return &value.SyntaxError{Pos: p.Farthest}
+	}
 	p.Spend()
 	return p.MakeError(p.Farthest, p.Exp[p.ExpBase:])
 }

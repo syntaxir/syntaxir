@@ -3,6 +3,7 @@
 package state
 
 import (
+	"slices"
 	"unsafe"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -135,7 +136,7 @@ func (c *core) recoveredErrors() []*sxirvalue.SyntaxError {
 	if len(c.Recovered) == 0 {
 		return nil
 	}
-	return appendRecErrors(make([]*sxirvalue.SyntaxError, 0, len(c.Recovered)), c.Recovered)
+	return dropStrict(appendRecErrors(make([]*sxirvalue.SyntaxError, 0, len(c.Recovered)), c.Recovered), c.StrictError)
 }
 
 // RecSince returns the errors recovered after the mark m (rec.since), charging one unit for each
@@ -180,6 +181,50 @@ func (p *Parser) PushRecovered(e *sxirvalue.SyntaxError) {
 	p.Recovered = append(p.Recovered, recEntry{err: e})
 }
 
+// The recovery pass that follows a strict pass reports the strict pass's error (StrictError) first,
+// so the parse leaves out the first error that the recovery pass recovered equal to it
+// (sameSyntaxError), which reports it again: its record keeps it, as the record of any pass keeps
+// what backtracking has not undone, and its lists and reports skip it (recoveredErrors,
+// deliverRecovered). A stream delivers its record in order, so the error that its reports skip is
+// the one that its list skips.
+
+// skipsStrict reports whether the report of the error e skips it as the first recovered error equal
+// to the strict pass's error, and notes that the reports have skipped it.
+func (c *core) skipsStrict(e *sxirvalue.SyntaxError) bool {
+	if c.StrictError == nil || c.strictSkipped || e == c.StrictError || !sameSyntaxError(e, c.StrictError) {
+		return false
+	}
+	c.strictSkipped = true
+	return true
+}
+
+// dropStrict returns errs without the first error after the strict pass's error strict that equals
+// it, if any; strict is nil outside a recovery pass.
+func dropStrict(errs []*sxirvalue.SyntaxError, strict *sxirvalue.SyntaxError) []*sxirvalue.SyntaxError {
+	if strict == nil {
+		return errs
+	}
+	for i, e := range errs {
+		if e != strict && sameSyntaxError(e, strict) {
+			return append(errs[:i], errs[i+1:]...)
+		}
+	}
+	return errs
+}
+
+// sameSyntaxError reports whether a and b report the same error: the same position and the same
+// reported content, which is the @error messages when either has some, whatever expected items they
+// hide, and the expected items otherwise.
+func sameSyntaxError(a, b *sxirvalue.SyntaxError) bool {
+	if a.Pos != b.Pos {
+		return false
+	}
+	if len(a.Messages) > 0 || len(b.Messages) > 0 {
+		return slices.Equal(a.Messages, b.Messages)
+	}
+	return slices.Equal(a.Expected, b.Expected)
+}
+
 // compactDiagnosed keeps the progress of the stream's reports (deliverRecovered) when the entries of
 // the record from m become the list l. The reports deliver whole entries, and diagnosedSkip errors
 // of the entry at diagnosed when it is diagnosedList, so a list that takes the place of reported
@@ -214,7 +259,7 @@ func (p *Parser) deliverRecovered() error {
 	for p.diagnosed < len(p.Recovered) {
 		if e := p.Recovered[p.diagnosed]; e.list == nil {
 			// An error, delivered without listing it.
-			if e.err != nil {
+			if e.err != nil && !p.skipsStrict(e.err) {
 				if err := p.reportError(e.err); err != nil {
 					// The error ends the parse.
 					return err
@@ -225,6 +270,9 @@ func (p *Parser) deliverRecovered() error {
 		}
 		errs = appendRecErrors(errs[:0], p.Recovered[p.diagnosed:p.diagnosed+1])
 		for _, original := range errs[p.partialDiagnosed():] {
+			if p.skipsStrict(original) {
+				continue
+			}
 			if err := p.reportError(original); err != nil {
 				return err
 			}

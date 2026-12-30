@@ -164,7 +164,7 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 	}
 	// What callChild does, written out on this hot path
 	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
-		if len(r.Scope.Names) == 0 {
+		if len(r.Scope.Names) == 0 && !p.AnswersDeferred(r) {
 			p.CallCharge(r)
 			return mc.plainCallFrame(r, min)
 		}
@@ -177,7 +177,7 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 func (mc *ivmMachine) callChild(r *state.Rule, min int) iframe {
 	p := mc.p
 	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
-		if len(r.Scope.Names) == 0 {
+		if len(r.Scope.Names) == 0 && !p.AnswersDeferred(r) {
 			p.CallCharge(r)
 			return mc.plainCallFrame(r, min)
 		}
@@ -190,7 +190,15 @@ func (mc *ivmMachine) callChild(r *state.Rule, min int) iframe {
 // and returns the frame that runs its body.
 func (mc *ivmMachine) plainCallFrame(r *state.Rule, min int) iframe {
 	p := mc.p
-	if f := mc.ruleFlow(r); f != nil {
+	if mc.streams[r.ID] != nil {
+		// Which body the call runs depends on its depth (state.Parser.TopBody), which begin counts.
+		var c plainCall
+		c.begin(p, r)
+		ff := mc.flowFrame(r, mc.ruleFlow(r))
+		ff.call, ff.plain = true, c
+		return ff
+	}
+	if f := mc.flows[r.ID]; f != nil {
 		ff := mc.flowFrame(r, f)
 		ff.call = true
 		ff.plain.begin(p, r)
@@ -230,7 +238,7 @@ func (f *operatorsRuleCallFrame) next(mc *ivmMachine, vm *Program, res iresult) 
 
 // ruleFlow returns the Flow body that a call of r runs, as Program.ruleFlow does.
 func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
-	if f := mc.streams[r.ID]; f != nil && mc.p.StreamsIn(r.ID, r.Rec) {
+	if f := mc.streams[r.ID]; f != nil && mc.p.TopBody(r.ID, r.Rec) {
 		return f
 	}
 	return mc.flows[r.ID]
@@ -424,7 +432,8 @@ type callFrame struct {
 	min   int
 	state int
 	// memoized is set for a memoized call (CallBegin and CallEnd); otherwise the call is not
-	// memoized (unmemoized calls of rules without captures use plainCallFrame instead).
+	// memoized (unmemoized calls of rules without captures use plainCallFrame instead, unless the
+	// strict memo may answer them, state.Parser.AnswersDeferred).
 	memoized            bool
 	st                  state.CallState
 	g                   state.GrowState
@@ -444,6 +453,11 @@ func (f *callFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 	case cBegin:
 		p.CallCharge(r) // the charge of Parser.Call
 		if !f.memoized {
+			if p.AnswersDeferred(r) {
+				if v, ok, hit := p.DeferredAnswer(r, f.min); hit {
+					return nil, iresult{v: v, ok: ok}, true
+				}
+			}
 			f.start, f.rec, f.missing = p.Pos, len(p.Recovered), p.MissingLen
 			return f.invoke(mc), iresult{}, false
 		}

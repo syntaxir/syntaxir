@@ -34,10 +34,13 @@ type Source interface {
 	Core(ctx context.Context) (any, error)
 	// Family builds the rules of the closure family f from core, by ID.
 	Family(core any, f Family) ([]*Rule, error)
-	// Recognizer compiles the grammar again as a program that builds no tree, and Insertion as the
-	// program of the parses with missing-token insertion enabled, with the rule flags of insertion.
+	// Recognizer compiles the grammar again as a program that builds no tree, Insertion as the
+	// program of the parses with missing-token insertion enabled, with the rule flags of insertion,
+	// and Strict as the program of the strict passes of the parses with recovery enabled, with the
+	// rule flags of the strict pass; Strict returns the source itself when those are its own.
 	Recognizer() (Source, error)
 	Insertion() (Source, error)
+	Strict() (Source, error)
 	// RuleType, RuleTypeWithPoll, ShapeSignature and ValueType describe the types of the rules
 	// (see the methods of engine.Program of the same names).
 	RuleType(name string) (string, bool)
