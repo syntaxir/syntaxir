@@ -564,7 +564,8 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 
 ## Limitations and Open Questions
 
-- Time is not measured. The estimate of entries is static and uses approximations of the trivia rules.
+- Time is not measured; [Remaining cost](#amendment-rules-covered-by-records) counts instructions. The estimate of
+  entries is static and uses approximations of the trivia rules.
 - If Documents stop memoizing the twins of lexical rules that build no value, those twins have no bound on their
   evaluations from one start in a Document, unless the Document keeps the entries of their long evaluations, as an
   ordinary parse does. The threshold is exact, unlike a threshold on the examined length, which was rejected for
@@ -707,6 +708,37 @@ The fourth row is what an entry is for. The fifth is the same rule where its val
 the records of its run site bound it without the policy, at 5.60. Its value-free twin is a threshold rule all the
 same, by the definition, so with the policy entries answer the later calls and it counts fewer units. The classifier
 does not call that grammar Linear today.
+
+**Remaining cost.** Instructions for one parse with the policy against the parse without it, with the collector off,
+in generated Go where the row names no other backend. They count work and not time. "Repeat" is the parse without the
+policy counted a second time, so a difference of its size is noise. The rows are the parse and action benchmarks of
+the `bench` module.
+
+| Parse | With the policy | Repeat |
+|:--|--:|--:|
+| JSON, nodes | -0.04% | -0.60% |
+| JSON, typed values | -0.28% | -0.25% |
+| JSON, recognition | +0.02% | -0.18% |
+| JSON with Japanese text, nodes | -0.01% | +0.04% |
+| JSON with Japanese text, typed values | +0.12% | +0.10% |
+| JSON with Japanese text, recognition | +0.31% | -0.04% |
+| CSV, nodes | +0.07% | +0.13% |
+| XML, nodes | +0.07% | +0.09% |
+| Arithmetic with an Operators Rule, nodes | +0.10% | +0.24% |
+| Minilang, nodes | -0.10% | -0.22% |
+| Actions, heavy: nodes | +0.15% | +0.12% |
+| Actions, heavy: typed values | 0.00% | 0.00% |
+| Actions, heavy: closures | +0.01% | -0.09% |
+| Actions, heavy: bytecode | +0.05% | +0.15% |
+| Actions, elements: nodes | +0.40% | +0.40% |
+| Actions, elements: typed values | -0.03% | +0.14% |
+| Actions, elements: closures | +0.30% | +0.20% |
+| Actions, elements: bytecode | +0.08% | -0.03% |
+
+Two rows are above 0.3%: the nodes of the elements, whose repeat differs as much, and the recognition of JSON with
+Japanese text, whose repeat does not; the cause of the latter is not known. In a count of the typed parse and the
+recognition of larger grammars, with and without limits, the policy costs up to 0.2% in Python, 0.3% in YAML, 0.4% in
+DuckDB and 0.4% in TypeScript, where a part of it is the noise of the count, and it saves 7 to 12% in Go.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
