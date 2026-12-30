@@ -53,11 +53,10 @@ func TestOwnValuesShareNoStorage(t *testing.T) {
 		p := &Parser{}
 		var c Chunk[int]
 		var a tarena[int]
-		var s memoSides
 		if own {
 			p.startOwnValues()
 			c.OwnValues()
-			a.own, s.own = true, true
+			a.own = true
 		}
 		// Past the values that a Chunk allocates on their own in every parse.
 		for range 4 {
@@ -70,19 +69,12 @@ func TestOwnValuesShareNoStorage(t *testing.T) {
 		p.NewSide()
 		p.Keep([]ExpID{1, 2})
 		a.slice(3)
-		s.ext()
-		s.rare()
-		s.ext()
-		s.rare()
 		left := []bool{
 			len(p.nodeSlab) != 0, len(p.ptrSlab) != 0, len(p.fieldSlab) != 0, len(p.valueSlab) != 0,
 			len(p.sideSlab) != 0, cap(p.arena) != len(p.arena), len(c.free) != 0, len(a.chunks) != 0,
 		}
 		if slices.Contains(left, own) {
 			t.Errorf("own %v: storage left for the next value, by allocator: %v", own, left)
-		}
-		if own && (len(s.exts) != 0 || len(s.rares) != 0) {
-			t.Error("a chunk of records is left for the next entry")
 		}
 	}
 }

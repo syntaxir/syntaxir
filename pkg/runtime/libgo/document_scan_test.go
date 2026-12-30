@@ -93,15 +93,15 @@ func TestPrivateDocumentScanRecordHitExaminedEnd(t *testing.T) {
 		}
 		// The last matched character, at run-1, reads the two characters after it.
 		want := run + 2
-		e := d.memo.get(last.Id, 0, 0, nil)
-		if e == nil || int(e.examined) != want {
+		e := d.memo.get(0, memoKey{rule: int32(last.Id)}, d.gen())
+		if !e.found() || e.examined() != want {
 			t.Fatalf("unit %d: entry = %+v, want examined %d", unit, e, want)
 		}
 		// An edit of the position before the recorded end must drop the entry.
 		if err := d.edit(run+1, run+2, "x"); err != nil {
 			t.Fatal(err)
 		}
-		if e := liveEntry(d, last.Id, 0); e != nil {
+		if e := liveEntry(d, last.Id, 0); e.found() {
 			t.Fatalf("unit %d: entry survived an edit inside its examined range", unit)
 		}
 		got, gotErr := d.parse(o)

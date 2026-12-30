@@ -1,0 +1,97 @@
+package libgo_test
+
+import (
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
+)
+
+// memoEntryMutants lose a part of a memo entry between its cell and its records (memo_table.go), or a
+// record itself, in one way each.
+var memoEntryMutants = []goMutant{
+	{"an entry with a value loses its edits", "memo_table.go", "newEntry", "list, ref = 1, ref|memoValued", "list, ref = 1, memoValued|memoPinned"},
+	{"an entry without a record of its examined input stays", "memo_table.go", "newEntry", "uint64(gen)<<memoGenShift|memoPinned", "uint64(gen)<<memoGenShift"},
+	{"an extension loses the examined end of the cell", "memo_table.go", "newExt", "reach: reach, ", "reach: 0 * reach, "},
+	{"an extension loses the expectation of the cell", "memo_table.go", "newExt", "form, x.exp = memoExpInline, unpackExp(n)", "_ = n"},
+	{"an extension loses the present set of the cell", "memo_table.go", "newExt", "present: uint32(c.ref >> memoPresentShift),", ""},
+	{"the errors of an entry are lost", "memo_table.go", "setRecsRare", "r.errp = unsafe.Pointer(rs.err)", "_ = rs.err"},
+	{"a list of errors reads as one", "memo_table.go", "setRecsRare", "r.expN |= sideErrList", ""},
+	{"a set of several expectations is lost", "memo_table.go", "setExpectedExt", "form = memoExpRare", ""},
+	{"an expectation past the packed ones is lost", "memo_table.go", "setExpectedExt", "form, x.exp = memoExpInline, exps[0]", "form = memoExpInline"},
+	{"a wide present set is lost", "memo_table.go", "setPresent", "e.extend().present = s", "e.extend()"},
+	{"a wide key is lost", "memo_table.go", "setKeyExt", "r.rule, r.min, r.missing = k.rule, k.min, k.missing", "_ = r"},
+	{"a retired entry leaves its rare part to the next", "memo_table.go", "dropExt", "*x.rare = memoRare{}", ""},
+	{"a retired entry drops its extension", "memo_table.go", "dropExt", "t.freeExt = memoRef(r)", "_ = r"},
+	{"a retired entry drops its cell", "memo_table.go", "retire", "t.free[list] = r", "_ = r"},
+}
+
+// TestMemoEntryMutants is the proof that TestMemoEntryKeepsWhatItIsGiven holds the cell and the records
+// of the memo entries: with the source of each mutant, it fails.
+func TestMemoEntryMutants(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	if testing.Short() {
+		t.Skip("runs the tests on mutated sources")
+	}
+	heads := map[string]string{"newEntry": "func (t *memoTable[V]) ", "retire": "func (t *memoTable[V]) "}
+	for _, m := range memoEntryMutants {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+			head := heads[m.fn]
+			if head == "" {
+				head = "func (e memoHit[V]) "
+			}
+			overlay := mutatedLib(t, m.file, head, m.fn, m.old, m.new)
+			// -vet=off: the verdict reads what the test reports, and vet would only analyze the mutated code again.
+			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^TestMemoEntryKeepsWhatItIsGiven$").CombinedOutput()
+			if err == nil {
+				t.Fatalf("the entry test passes with the mutant %q:\n%s", m.name, out)
+			}
+			if !strings.Contains(string(out), "--- FAIL: TestMemoEntryKeepsWhatItIsGiven") {
+				t.Fatalf("the mutant %q fails no entry test:\n%s", m.name, out)
+			}
+		})
+	}
+}
+
+// memoTableMutants make entries larger, or decide the entries at an edit in another way, and name the test
+// that fails.
+var memoTableMutants = []struct {
+	goMutant
+	test string
+}{
+	{goMutant{"every entry takes an extension", "memo_table.go", "examine", "if d < memoFieldMax &&", "if d < 0 &&"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"an expectation takes an extension", "memo_table.go", "setExpected", "len(exps) <= 1 &&", "len(exps) < 1 &&"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"a present set takes an extension", "memo_table.go", "setPresent", "s <= memoPresentMax &&", "s < 1 &&"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"an entry without a value keeps its shift", "memo_table.go", "advance", "shift != 0 && e.valRef() != 0", "shift != 0"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"an entry one edit past the limit stays", "memo_table.go", "splice", "memoLagged(e.c, uint32(gen))", "memoLagged(e.c, uint32(gen-1))"}, "TestSpliceDropsEntriesPastTheEditLimit"},
+	{goMutant{"an edit leaves the entries at its end", "memo_table.go", "splice", "pos <= min(ed.end,", "pos < min(ed.end,"}, "TestMemoTableFollowsEdits"},
+	{goMutant{"an entry that read before its position moves", "memo_table.go", "splice", "&& !e.before()", ""}, "TestMemoTableFollowsEdits"},
+	{goMutant{"an entry with errors moves", "memo_table.go", "movable", "&& e.recs().None()", ""}, "TestMemoTableFollowsEdits"},
+	{goMutant{"an entry of an assignment of an earlier parse stays", "memo_table.go", "outOfReach", "a.stamp <= t.reach", "a.stamp < 0"}, "TestEntriesOutOfReach"},
+	{goMutant{"a Document keeps its indexes", "memo_table.go", "dropIndexes", "t.index, t.indexBytes = nil, 0", ""}, "TestDocumentKeepsNoIndex"},
+}
+
+// TestMemoTableMutants is the proof that the tests of the table hold the size of an entry and the edits of a
+// table: with the source of each mutant, its test fails.
+func TestMemoTableMutants(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	if testing.Short() {
+		t.Skip("runs the tests on mutated sources")
+	}
+	for _, m := range memoTableMutants {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+			head := "func (e memoHit[V]) "
+			switch m.fn {
+			case "splice", "outOfReach", "dropIndexes":
+				head = "func (t *memoTable[V]) "
+			}
+			overlay := mutatedLib(t, m.file, head, m.fn, m.old, m.new)
+			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^"+m.test+"$").CombinedOutput()
+			if err == nil || !strings.Contains(string(out), "--- FAIL: "+m.test) {
+				t.Fatalf("%s does not fail with the mutant %q (%v):\n%s", m.test, m.name, err, out)
+			}
+		})
+	}
+}

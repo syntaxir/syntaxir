@@ -44,12 +44,12 @@ var examinedMutants = []examinedMutant{
 	// record the same field, so each mutant names the condition of its hit: the Node hit moves the
 	// entry of a Document, the typed hits of a parse without a Document do not.
 	{name: "a Node memo hit records nothing", file: "call_exec.go", copies: 1,
-		old:     "p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(int(e.examined))\n",
+		old:     "p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(e.examined())\n",
 		new:     "p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(0)\n",
 		entries: []string{"parse", "recognize"}},
 	{name: "a typed memo hit records nothing", file: "call_exec.go", copies: 3,
-		old:     "(!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(int(e.examined))\n",
-		new:     "(!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(0)\n",
+		old:     "(!e.silent() || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(e.examined())\n",
+		new:     "(!e.silent() || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(0)\n",
 		entries: []string{"value"}},
 	{name: "a context replay records nothing", file: "call_exec.go", copies: 5, old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)",
 		entries: []string{"parse"}},
@@ -59,11 +59,11 @@ var examinedMutants = []examinedMutant{
 	// calls. It has no mutant of the replay of a seed, which it cannot reach
 	// (TestObservedExaminedEndsAreExactLowered).
 	{name: "a memo hit of the split door records nothing", file: "call_exec.go", fn: splitDoorBegin, copies: 1,
-		old: "p.documentTouch(int(e.examined))", new: "p.documentTouch(0)", entries: []string{"value"}},
+		old: "p.documentTouch(e.examined())", new: "p.documentTouch(0)", entries: []string{"value"}},
 	{name: "a context replay of the split door records nothing", file: "call_exec.go", fn: splitDoorBegin, copies: 1,
 		old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)", entries: []string{"value"}},
 	{name: "the split door stores a memo entry without its examined end", file: "call_exec.go", fn: splitDoorEnd, copies: 1,
-		old: "= uint32(p.docExamined), int32(p.docLow), false", new: "= 0, int32(p.docLow), false", entries: []string{"value"}},
+		old: "entry.examine(false, p.docExamined)", new: "entry.examine(false, start)", entries: []string{"value"}},
 	{name: "the split door keeps a result in the context without its examined end", file: "call_exec.go", fn: splitDoorEnd, copies: 1,
 		old: "examined: p.examinedNow()", new: "examined: 0", entries: []string{"value"}},
 	// examinedExtras reaches the last step of a growth taken from the context; the known case that

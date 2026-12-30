@@ -43,7 +43,6 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 				p := diagnosticParser(runtime.Limits{})
 				list := state.NewErrList(records)
 				p.Memo, p.Recovered = state.NewMemoTable(), []state.RecEntry{state.ErrEntry(prefix)}
-				p.Memo.Slots = make([]*state.MemoEntry, 1)
 				r := &state.Rule{ID: 7}
 				key := state.MemoKey{Rule: 7}
 				steps := uint64(len(records))
@@ -72,8 +71,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 				aborted = func() {}
 				switch name {
 				case "memo replay":
-					p.Memo.Slots[0] = &state.MemoEntry{Rule: 7, Ok: true, End: 1, Node: retained}
-					p.Memo.Slots[0].SetRecs(nil, list)
+					p.Memo.Store(state.MemoStored{Key: key, CtxResult: state.CtxResult{Ok: true, End: 1, Node: retained, Errs: list}})
 					// The lookup charges nothing: the call paid for its key (budget.chargeKey); the
 					// replay is free.
 					var ok, hit bool
@@ -94,13 +92,14 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 					// The memo put after the snapshot charges nothing (memo.store).
 					run = func() { p.CallEnd(r, &st, retained, true) }
 					completed = func() {
-						assertSnapshot(p.Memo.Slots[0].Recs())
-						if len(p.Recovered) != 2 || p.Recovered[1].List() != p.Memo.Slots[0].Recs().List() {
+						x, _ := p.Memo.Load(key)
+						assertSnapshot(x.Errs)
+						if len(p.Recovered) != 2 || p.Recovered[1].List() != x.Errs.List() {
 							t.Fatal("the snapshot did not take the place of the records")
 						}
 					}
 					aborted = func() {
-						if p.Memo.Slots[0] != nil {
+						if _, ok := p.Memo.Load(key); ok {
 							t.Fatal("partial memo snapshot published")
 						}
 					}
@@ -116,7 +115,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 						}
 					}
 					completed = func() {
-						assertSnapshot(g.Best.Recs())
+						assertSnapshot(g.Best.Errs)
 						if s, _ := p.GrowingSeed(key); s != g.Best || len(p.Recovered) != 1 {
 							t.Fatal("LR publication state differs")
 						}
@@ -127,8 +126,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 						}
 					}
 				case "LR replay":
-					best := &state.MemoEntry{Ok: true, End: 1, Node: retained}
-					best.SetRecs(nil, list)
+					best := &state.CtxResult{Ok: true, End: 1, Node: retained, Errs: list}
 					g := state.GrowState{Rec: 1, Best: best}
 					run = func() { p.GrowEndVM(r, &g) }
 					completed = assertReplay

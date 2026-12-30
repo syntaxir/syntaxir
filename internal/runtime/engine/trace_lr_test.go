@@ -68,7 +68,7 @@ rule seed = ^ "é"`, "\né", true},
 							return
 						}
 						seed, found := state.TraceParser(e).GrowingSeed(state.MemoKey{Rule: prog.ByName["expr"].ID, Pos: e.Pos})
-						if !found || !seed.Growing || !seed.Ok {
+						if !found || !seed.Ok {
 							t.Fatal("successful growing seed is not available")
 						}
 						seen = true

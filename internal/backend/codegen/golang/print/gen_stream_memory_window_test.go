@@ -29,7 +29,7 @@ func windowLib(t *testing.T, mutate func(name, src string) string) string {
 		if strings.Count(src, end) != 1 {
 			t.Fatalf("runtime anchor changed: %q", end)
 		}
-		return strings.Replace(src, end, strings.TrimSuffix(end, "}\n")+"\tif CommitHook != nil {\n\t\tCommitHook(pos, p.Stream.memoBase, p.Control.memoryUsed())\n\t}\n}\n", 1)
+		return strings.Replace(src, end, strings.TrimSuffix(end, "}\n")+"\tif CommitHook != nil {\n\t\tCommitHook(pos, p.memo.base, p.Control.memoryUsed())\n\t}\n}\n", 1)
 	})
 	lib := codegentest.LibCopyWith(t, patch, map[string]string{"zz_hooks.go": "package libgo\n\nvar CommitHook func(commit, floor int, used uint64)\n"})
 	check()

@@ -19,8 +19,12 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 	check := func(when string) {
 		t.Helper()
 		entries, slots := 0, 0
-		p.Memo.Doc.each(func(int, *MemoEntry) { entries++ })
-		for _, c := range p.Memo.Doc.list {
+		p.Memo.doc.each(func(_ int, link uint64) {
+			if link != 0 {
+				entries++
+			}
+		})
+		for _, c := range p.Memo.doc.list {
 			for _, g := range c.g {
 				slots += bits.OnesCount64(g.mask)
 			}
@@ -33,15 +37,13 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 	for range 40 {
 		for range 200 {
 			k := MemoKey{Pos: rng.IntN(reach)}
-			had := p.Memo.at(k.Pos) != nil
-			if _, ok := p.MemoGet(k); !ok && had && p.Memo.at(k.Pos) == nil {
+			had := p.Memo.slot(k.Pos) != nil
+			if _, ok := p.MemoGet(k); !ok && had && p.Memo.slot(k.Pos) == nil {
 				emptied++
 			}
 			check("after a lookup")
 			if rng.IntN(2) == 0 {
-				e := p.Memo.Alloc()
-				*e = docEntry(MemoEntry{Ok: true, End: int32(k.Pos)}, p.Gen, 0)
-				p.MemoPut(k, e)
+				p.MemoPut(k, MemoStored{CtxResult: CtxResult{Ok: true, End: int32(k.Pos)}, Applied: p.Gen})
 				check("after a store")
 			}
 		}

@@ -35,11 +35,11 @@ func TestStreamStorageCommitReferences(t *testing.T) {
 	copy(regs.push(2), []*valueimpl.Node{dead, dead}) // the registers of a finished call
 	regs.release(mark)
 	p.Commit(1023)
-	if len(p.Trail) != 0 || p.Memo.Base != 0 || active[0] != live || root.Vals[0] != live {
+	if len(p.Trail) != 0 || p.Memo.Floor() != 0 || active[0] != live || root.Vals[0] != live {
 		t.Fatal("early commit damaged live state or pruned too soon")
 	}
 	p.Commit(1024)
-	if p.Memo.Base != 1024 || active[0] != live || root.Vals[0] != live {
+	if p.Memo.Floor() != 1024 || active[0] != live || root.Vals[0] != live {
 		t.Fatal("pruning damaged live root or active VM register")
 	}
 	if state.StreamUndoCleanup {

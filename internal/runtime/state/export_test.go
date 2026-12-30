@@ -3,6 +3,7 @@ package state
 import (
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/pkg/bytecode"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The exports of the internal test helpers to the tests of package state_test, which compile action expressions
@@ -31,15 +32,35 @@ func NamePresent(leaders []*program.Rule) (sets, mem [2]uint64) {
 	return sets, mem
 }
 
-// ShiftResult exports shiftResult to the checkpoint tests of the work of a Document, with the shift
-// of the entry, which the edits set.
-func ShiftResult(p *Parser, e *MemoEntry, shift int32) {
-	e.ext(nil).shift = shift
-	p.shiftResult(e)
+// MemoGet looks up the entry for k as a call does (memoGet), and returns it read out.
+func (p *Parser) MemoGet(k MemoKey) (MemoStored, bool) {
+	e := p.memoGet(k)
+	if !e.found() {
+		return MemoStored{}, false
+	}
+	return stored(e), true
 }
 
-// EntryShift returns the shift that edits left on e, which shiftResult places.
-func EntryShift(e *MemoEntry) int32 { return e.shift() }
+// MemoPut stores x for k as a call does (memoPut), and returns the entry that the store kept.
+func (p *Parser) MemoPut(k MemoKey, x MemoStored) MemoStored {
+	return stored(p.memoPut(k, p.Memo.newStored(k.Pos, &x.CtxResult, x.Present, x.Applied)))
+}
+
+// Entry is an entry of the memo in its table.
+type Entry = memoHit[*valueimpl.Node]
+
+// NewEntry returns an entry at pos with the result x, of a table of its own.
+func NewEntry(pos int, x CtxResult) Entry { return docEntry(pos, x, 0, 0) }
+
+// EntryStored returns the entry e read out.
+func EntryStored(e Entry) MemoStored { return stored(e) }
+
+// ShiftResult exports shiftResult to the checkpoint tests of the work of a Document, with the shift
+// of the entry, which the edits set.
+func ShiftResult(p *Parser, e Entry, shift int32) {
+	e.extend().shift = shift
+	p.shiftResult(e)
+}
 
 // The dependency-memo mutants of Tuning.MemoMut and the skip-record mutants of Tuning.SkipMut that
 // only the tests of package state_test set.

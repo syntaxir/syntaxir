@@ -107,6 +107,18 @@ import (
 	"testing"
 )
 
+// clearChunks checks that the chunks of the memo that a released parser keeps hold nothing.
+func clearChunks[T comparable](t *testing.T, name string, chunks [][]T) {
+	t.Helper()
+	for i, chunk := range chunks {
+		for j, x := range chunk {
+			if x != *new(T) {
+				t.Fatalf("memo %s: chunk %d record %d retains parse state", name, i, j)
+			}
+		}
+	}
+}
+
 func TestUntypedPoolRetention(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -146,17 +158,13 @@ func TestUntypedPoolRetention(t *testing.T) {
 				t.Fatalf("oversized input buffers retained: index=%d decoded=%d, %d bytes", cap(p.X_idx.X_counts), cap(p.X_decInv), kept)
 			}
 			for i, entry := range p.X_memo.X_slots[:cap(p.X_memo.X_slots)] {
-				if entry != nil {
+				if entry != 0 {
 					t.Fatalf("memo slot %d retains an entry", i)
 				}
 			}
-			for i, chunk := range p.X_memo.X_chunks {
-				for j, entry := range chunk {
-					if entry.X_node != nil || entry.X_memoSide != (sxirrt.X_memoSide{}) || entry.X_next != nil {
-						t.Fatalf("memo chunk %d entry %d retains parse state", i, j)
-					}
-				}
-			}
+			clearChunks(t, "values", p.X_memo.X_vals.X_chunks)
+			clearChunks(t, "extensions", p.X_memo.X_exts.X_chunks)
+			clearChunks(t, "rare parts", p.X_memo.X_rares.X_chunks)
 			after, err := json.Marshal(sxirvalue.NodeOf(n))
 			if err != nil || string(after) != string(before) {
 				t.Fatalf("release changed returned node: %s / %s (error %v)", before, after, err)

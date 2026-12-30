@@ -7,8 +7,8 @@ import (
 )
 
 // TestMissingSeedBytesFollowTheRecords holds the memory count of the insertions of seeds to the
-// records that the memo table keeps: recording a seed adds its insertions, recording it again
-// replaces them, and retiring its entry, or ending the parse of a Document, takes them off.
+// records that the parse keeps: recording a seed adds its insertions, recording it again replaces
+// them, and giving its result back takes them off. The records of a parse end with it.
 func TestMissingSeedBytesFollowTheRecords(t *testing.T) {
 	t.Parallel()
 	p := &Parser{Memo: NewMemoTable()}
@@ -16,8 +16,8 @@ func TestMissingSeedBytesFollowTheRecords(t *testing.T) {
 	insert := func(pos int) {
 		p.InsertMissing(MissingTokenEvent{Site: MissingTokenSite{ID: 1, Pos: pos}, Err: &value.SyntaxError{Pos: pos}})
 	}
+	seed := p.result(false)
 	base := p.heldBytes()
-	seed := p.Memo.Alloc()
 	insert(0)
 	p.RecordMissingSeed(seed, 0)
 	one := p.heldBytes()
@@ -26,18 +26,18 @@ func TestMissingSeedBytesFollowTheRecords(t *testing.T) {
 	}
 	insert(1)
 	p.RecordMissingSeed(seed, 0)
-	if got, want := p.Memo.seedBytes, seedEventsBytes(p.MissingSeedEvents(seed)); got != want {
+	if got, want := p.Missing.seedBytes, seedEventsBytes(p.MissingSeedEvents(seed)); got != want {
 		t.Fatalf("a seed recorded again counts %d bytes of insertions, want those of its last record, %d", got, want)
 	}
 	before := p.heldBytes()
-	p.Memo.Retire(seed)
-	if p.Memo.seedBytes != 0 || len(p.Memo.seeds) != 0 || p.heldBytes() >= before {
-		t.Fatalf("a retired seed still counts: %d bytes of insertions, %d records, %d bytes held of %d", p.Memo.seedBytes, len(p.Memo.seeds), p.heldBytes(), before)
+	p.grown = seed
+	p.releaseGrown(false)
+	if p.Missing.seedBytes != 0 || len(p.Missing.Seeds) != 0 || p.heldBytes() >= before {
+		t.Fatalf("a seed given back still counts: %d bytes of insertions, %d records, %d bytes held of %d", p.Missing.seedBytes, len(p.Missing.Seeds), p.heldBytes(), before)
 	}
-	other := p.Memo.Alloc()
-	p.RecordMissingSeed(other, 0)
-	p.Memo.DropMissingSeeds()
-	if p.Memo.seedBytes != 0 || len(p.Memo.seeds) != 0 {
-		t.Fatalf("the end of a parse leaves %d seeds and %d bytes", len(p.Memo.seeds), p.Memo.seedBytes)
+	p.RecordMissingSeed(p.result(false), 0)
+	p.StartMissing(8)
+	if p.Missing.seedBytes != 0 || len(p.Missing.Seeds) != 0 {
+		t.Fatalf("a parse starts with %d seeds and %d bytes", len(p.Missing.Seeds), p.Missing.seedBytes)
 	}
 }

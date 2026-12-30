@@ -169,8 +169,8 @@ func TestTypedDocumentMemoryLimitCountsEditLog(t *testing.T) {
 	fresh := least("a first typed parse", func(mem uint64) bool { return parse(newDoc(), mem) == nil })
 	d := parsed(int(fresh/editBytes) + 1)
 	// A Node memo with a slot, which keeps the log when only the typed memo is dropped.
-	d.State.memo.doc = &docSlots[*memoEntry]{}
-	d.State.memo.need(0, 1)
+	d.State.memo.doc = &docSlots[uint64]{}
+	d.State.memo.needSlot(0, 1)
 	if err := parse(d, fresh); err != nil {
 		t.Fatalf("a Document whose log alone passes the limit of a first typed parse: %v", err)
 	}
@@ -240,10 +240,9 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 		grow  func(d *Document)
 	}{
 		{"nothing", 0, func(*Document) {}},
-		{"the Node memo table", 10_000, func(d *Document) { d.State.memo.memBytes += 10_000 }},
+		{"the Node memo table", 10_000, func(d *Document) { d.State.memo.slotBytes += 10_000 }},
 		{"the typed memo", 1000 * 8, func(d *Document) {
-			c := d.State.typedMemo.(*typedDocumentState)
-			c.slots = append(c.slots, make([]*tmemoEntry, 1000)...)
+			d.State.typedMemo.(*typedDocumentState).memo.doc.taken += 1000
 		}},
 		{"the edit log", 1000 * 4 * 4, func(d *Document) { d.State.edits = make([]documentEdit, 0, 1000) }},
 		{"a larger kept child stack", 0, func(d *Document) { d.State.kids = make([]*valueimpl.Node, 0, 1000) }},

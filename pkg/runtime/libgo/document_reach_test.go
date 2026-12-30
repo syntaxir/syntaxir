@@ -18,43 +18,39 @@ type reachMemo struct {
 	entries func() int
 	// indexed returns the number of entries in the index of the position, 0 when it has none.
 	indexed func() int
+	// reach returns the number of assignments that the parse has out of reach.
+	reach func() uint64
 }
 
 func nodeReachMemo(p *Parser) reachMemo {
-	return reachMemo{p,
-		func(key any) any { return p.memoPut(1, 0, 0, []any{key}, true, p.memo.alloc()) },
-		func(key any) any {
-			if e := p.memoGet(1, 0, 0, []any{key}, true); e != nil {
-				return e
-			}
-			return nil
-		},
-		func() (n int) {
-			for e := firstEntry(&p.memo, 0); e != nil; e = e.next {
-				n++
-			}
-			return n
-		},
-		func() int { return len(p.memo.index[0]) },
-	}
+	m := reachMemoOf(&p.memo.memoTable, func(key []any) memoHit[*valueimpl.Node] { return p.memoGet(1, 0, 0, key, true) },
+		func(key []any, e memoHit[*valueimpl.Node]) memoHit[*valueimpl.Node] {
+			return p.memoPut(1, 0, 0, key, true, e)
+		})
+	m.Parser = p
+	return m
 }
 
 func typedReachMemo(p *TParser) reachMemo {
-	return reachMemo{p.Parser,
-		func(key any) any { return p.memoPut(1, 0, 0, []any{key}, true, new(tmemoEntry)) },
-		func(key any) any {
-			if e := p.memoGet(1, 0, 0, []any{key}, true); e != nil {
-				return e
+	m := reachMemoOf(&p.tmemo, func(key []any) memoHit[any] { return p.memoGet(1, 0, 0, key, true) },
+		func(key []any, e memoHit[any]) memoHit[any] { return p.memoPut(1, 0, 0, key, true, e) })
+	m.Parser = p.Parser
+	return m
+}
+
+func reachMemoOf[V comparable](t *memoTable[V], get func(key []any) memoHit[V], put func(key []any, e memoHit[V]) memoHit[V]) reachMemo {
+	return reachMemo{
+		// An entry is known by its cell.
+		put: func(key any) any { return put([]any{key}, t.newEntry(0, *new(V), true, 0, false, 0)).c },
+		get: func(key any) any {
+			if e := get([]any{key}); e.found() {
+				return e.c
 			}
 			return nil
 		},
-		func() (n int) {
-			for e := p.memoSlots[p.memoGap.slot(0)]; e != nil; e = e.next {
-				n++
-			}
-			return n
-		},
-		func() int { return len(p.memoIndexes[p.memoGap.slot(0)]) },
+		entries: func() int { live, _ := t.counts(); return live },
+		indexed: func() int { return len(t.index[0]) },
+		reach:   func() uint64 { return t.reach },
 	}
 }
 
@@ -124,7 +120,7 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 				}
 				hashes := map[uint64]bool{}
 				for _, key := range keys {
-					hashes[keyHash(1, 0, []any{key})] = true
+					hashes[(&memoKey{rule: 1, env: []any{key}}).hash()] = true
 				}
 				if len(hashes) != n {
 					t.Errorf("%d hashes of %d assignments", len(hashes), n)
@@ -246,8 +242,8 @@ func TestReachAfterStoppedParse(t *testing.T) {
 					t.Fatalf("%d assignments stamped, %d in the stopped parse", before, stamped)
 				}
 				if err := d.run(t, f, func(m reachMemo) {
-					if m.reach != before {
-						t.Errorf("%s parse: %d assignments out of reach, want %d", f, m.reach, before)
+					if m.reach() != before {
+						t.Errorf("%s parse: %d assignments out of reach, want %d", f, m.reach(), before)
 					}
 					own := m.binding("x")
 					if f == form {
