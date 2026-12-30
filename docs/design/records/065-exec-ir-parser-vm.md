@@ -391,7 +391,7 @@ typed Go runtime, whose nodes carry no rule name, so every case runs again speci
 none there. Those that keep missing tokens
 (`opr.attemptMissing`, `opr.replay`) have a model on the reference model of the missing-token mode: a match copies the
 tokens inserted after its mark, and applying it records them again with its errors, leaving out those of tokens that
-are present, as `missing.replay` does; the cases run on the engine, the only target with the mode, with their charges
+are present, as `missing.replayResult` does; the cases run on the engine, the only target with the mode, with their charges
 held to the exact cost; the cases on that one target bind them, as the mode exists there alone. *Target*: the
 representation of lists, lines and attempts.
 
