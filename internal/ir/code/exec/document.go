@@ -64,9 +64,6 @@ func documentEdits(m *code.Module) {
 		host(&code.Op{Name: name, Component: Memo, Params: []code.Param{code.P("e", entry)}, Results: []code.Type{t},
 			Reads: []string{Memo}, Contract: doc})
 	}
-	attribute("memo.seed", code.TBool, `Reports whether entry e is the seed of a growth, which no edit keeps. It guards memoAdvance: a seed
-lives within one parse, when no edit is pending, so the guard is not reached in a parse; only a case of
-conformance, which stores seeds without a parse, reaches it.`)
 	attribute("memo.reach", code.TInt, `Returns how far past its position entry e examined the input: memo.examined less the position, which
 no edit that keeps the entry changes.`)
 	attribute("memo.pinned", code.TBool, `Reports whether a call pinned entry e (memo.pin).`)
@@ -136,19 +133,19 @@ func documentReads(m *code.Module) {
 		o.Features = []string{Document}
 		m.AddOp(o)
 	}
-	c, e := code.P("c", code.THandle(Ctx)), code.P("e", code.THandle(Entry))
+	c, e, d := code.P("c", code.THandle(Ctx)), code.P("e", code.THandle(Entry)), code.P("d", code.THandle(Draft))
 	host(&code.Op{Component: Growth, Name: "ctx.readsBegin", Params: []code.Param{c}, Reads: []string{Growth}, Writes: []string{Growth},
 		Contract: `Starts the note of whether the evaluation of the call of the context state c reads the current result of
 a growth, as run.readSeed counts the reads, and sets the note of the enclosing evaluation aside in c.`})
-	host(&code.Op{Component: Memo, Name: "memo.keepRead", Params: []code.Param{e}, Reads: []string{Growth}, Writes: []string{Memo},
-		Contract: `Records with the entry e whether the evaluation in progress, whose result e holds, read the current
+	host(&code.Op{Component: Memo, Name: "memo.keepRead", Params: []code.Param{d}, Reads: []string{Growth}, Writes: []string{Memo},
+		Contract: `Records with the draft d whether the evaluation in progress, whose result d holds, read the current
 result of a growth, for ctx.replayRead.`,
 		Requires: `ctx.readsBegin started the note of the evaluation, and ctx.readsEnd has not ended it.`})
 	host(&code.Op{Component: Growth, Name: "ctx.readsEnd", Params: []code.Param{c}, Reads: []string{Growth}, Writes: []string{Growth},
 		Contract: `Ends the note that ctx.readsBegin(c) started: a read that it notes is one of the enclosing evaluation too.`})
 	host(&code.Op{Component: Growth, Name: "ctx.replayRead", Params: []code.Param{e}, Reads: []string{Growth, Memo}, Writes: []string{Growth},
 		Contract: `Counts the reuse of the entry e as a read of the current result of a growth, for run.readSeed and the note
-of the evaluation in progress, if memo.keepRead recorded one with e.`})
+of the evaluation in progress, if memo.keepRead recorded one with its draft.`})
 }
 
 // documentRuns adds to m the host operations of the repetition runs of a Document (spec/runtime/documents.md,

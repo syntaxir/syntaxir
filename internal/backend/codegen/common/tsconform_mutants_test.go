@@ -57,9 +57,9 @@ func TestTypeScriptConformanceExecDetectsMutants(t *testing.T) {
 	mutants := []tsMutant{
 		// The memo.
 		{name: "a lookup ignores the level", sig: "memoGet(rule: number", old: "e.min === min", new: "true", suite: 0},
-		{name: "a store replaces the entry of another level", sig: "memoPut(rule: number", old: "x.min === min", new: "true", suite: 0},
-		{name: "a store in a silent context narrows the entry", sig: "joinStored(_pos: number, x: MemoEntry", old: "if (!x.silent && e.silent) return x;", new: "", suite: 0},
-		{name: "a store keeps the entry of the silent context", sig: "joinStored(_pos: number, x: MemoEntry", old: "if (!x.silent && e.silent) return x;", new: "if (x.silent && !e.silent) return x;", suite: 0},
+		{name: "a store replaces the entry of another level", sig: "memoStore(rule: number", old: "x.min === min", new: "true", suite: 0},
+		{name: "a store in a silent context narrows the entry", sig: "joinStored(_pos: number, x: MemoEntry", old: "x.silent || !e.silent", new: "true", suite: 0},
+		{name: "a store keeps the entry of the silent context", sig: "joinStored(_pos: number, x: MemoEntry", old: "x.silent || !e.silent", new: "!x.silent || e.silent", suite: 0},
 		{name: "a lookup counts the entries it walks", sig: "memoGet(rule: number", old: "if (e.rule === rule && e.min === min && sameValues(e.env, env)) {", new: "this.units++;\n      if (e.rule === rule && e.min === min && sameValues(e.env, env)) {", suite: 0, charges: true},
 		// Deferred memoization.
 		{name: "a rule is never eager", sig: "seenFirst(s: number", old: "this.eager[s] = 1;", new: "", suite: 0},

@@ -389,15 +389,12 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	p.skipCalls(rules[1:], exp)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
-	entry := p.memo.newEntry(start, nil, false, start, p.Silent > 0, p.gen)
-	entry.setRecs(p.RecSince(len(p.Recovered)))
-	entry = p.memoPut(r.Id, start, 0, env, false, entry)
-	if !(p.Silent > 0) || entry.silent() {
-		entry.setExpected(far, kept)
-		if usedFeatures&featureObserve != 0 && p.track {
-			entry.examine(false, p.docExamined)
-		}
+	draft := memoDraft[*valueimpl.Node]{ref: memoAttrs(false, p.Silent > 0), pos: start}
+	draft.setExpected(far, kept)
+	if usedFeatures&featureObserve != 0 && p.track {
+		draft.examine(false, p.docExamined)
 	}
+	p.memoStore(r.Id, 0, env, false, &draft)
 	p.MergeExpected(far, inner)
 }
 
@@ -450,15 +447,12 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	p.skipCalls(rules[1:], exp)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
-	entry := p.tmemo.newEntry(start, nil, false, start, p.Silent > 0, p.gen)
-	entry.setRecs(p.RecSince(len(p.Recovered)))
-	entry = p.memoPut(r.Id, start, 0, env, false, entry)
-	if !(p.Silent > 0) || entry.silent() {
-		entry.setExpected(far, kept)
-		if usedFeatures&featureObserve != 0 && p.track {
-			entry.examine(false, p.docExamined)
-		}
+	draft := memoDraft[any]{ref: memoAttrs(false, p.Silent > 0), pos: start}
+	draft.setExpected(far, kept)
+	if usedFeatures&featureObserve != 0 && p.track {
+		draft.examine(false, p.docExamined)
 	}
+	p.memoStore(r.Id, 0, env, false, &draft)
 	p.MergeExpected(far, inner)
 }
 

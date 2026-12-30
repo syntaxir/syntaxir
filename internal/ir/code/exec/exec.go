@@ -86,7 +86,9 @@ const (
 
 // Names of handle types.
 const (
-	Entry  = "Entry"
+	Entry = "Entry"
+	// Draft is a result on its way into the memo.
+	Draft  = "Draft"
 	Values = "Values"
 	// Value is a value or node of a rule's result.
 	Value = "Value"
@@ -136,6 +138,7 @@ host's value equality.`)
 	m.AddComponent(Rules, `The rules of the grammar: their descriptors and bodies.`)
 
 	entry := m.AddHandle(Entry, Memo, "A memo entry: the result of a rule call with its outcome and end.")
+	draft := m.AddHandle(Draft, Memo, "The result of a rule call on its way into the memo, which its call fills before it is stored.")
 	values := m.AddHandle(Values, Env, "The values of a rule's variables, as a memo key.")
 	value := m.AddHandle(Value, Host, "The value of a rule's result: a node or a typed value.")
 	errs := m.AddHandle(Errs, Rec, "The errors recovered in a rule call, kept with its memo entry.")
@@ -165,28 +168,31 @@ that entry however many entries are stored at the position, as a lookup without 
 evaluation after a miss can reuse a recorded run, whose iterations count no unit, so the units do
 not bound what a miss costs (Work of a Document Parse in spec/runtime/documents.md).`,
 		Laws: []string{"two lookups with no write of memo between them return the same result"}})
-	m.AddOp(&code.Op{Name: "memo.store", Component: Memo, Params: with(with(with(key, code.P("ok", code.TBool), code.P("end", code.TInt)), result...), docOnly),
-		Results: []code.Type{entry}, Reads: []string{Memo}, Writes: []string{Memo},
-		Contract: `Stores a complete entry with the outcome ok, the end, whether it was computed in a silent
-context, its value and its recovered errors under the key, replacing the entry stored under the same
-key, and returns it. The store never narrows the calls that the entry under the key answers: when
-a lookup would return that entry and it was computed outside a silent context while the new one is
-computed inside one, the store keeps it, stores nothing and returns it; otherwise the new entry
-starts with the present set of the entry it replaces if a lookup would return that one
-(memo.setPresent), and with none if not. Entries under other keys are unchanged. With docOnly set, the key of a stored
-entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
-the entry of the same values only, and finds it however many entries are stored at the position. A
-target that keeps records beside the entries (memo.examine) drops
-those of the entry that the store replaces.`,
-		Requires: `end is at least pos. The handle of the entry that the store replaces is not used after
-it: an implementation may reuse it for a later entry.`})
+	m.AddOp(&code.Op{Name: "memo.draft", Component: Memo, Params: with([]code.Param{code.P("pos", code.TInt), code.P("ok", code.TBool),
+		code.P("end", code.TInt)}, result...), Results: []code.Type{draft}, Writes: []string{Memo},
+		Contract: `Returns the draft of an entry at pos: the result of a call with the outcome ok, its end, whether it
+was computed in a silent context, its value and its recovered errors. The other operations on a draft add
+to it what its entry records besides. It is no entry before memo.store stores it.`,
+		Requires: `end is at least pos.`})
+	m.AddOp(&code.Op{Name: "memo.store", Component: Memo, Params: with(key, code.P("d", draft), docOnly),
+		Reads: []string{Memo}, Writes: []string{Memo},
+		Contract: `Stores the draft d as the entry under the key, in place of the entry stored under the same key.
+The store never narrows the calls that the entry under the key answers: when a lookup would return that
+entry and it was computed outside a silent context while d was computed inside one, the store keeps it and
+adds the present set of d to its own; otherwise the new entry has what d holds, and in its present set also
+that of the entry it replaces if a lookup would return that one. Either way the entry answers the calls in
+contexts whose growths are all in the union (ctx.allows), since a result stored in the memo read no growing
+result and is the same in each of them. Entries under other keys are unchanged. With docOnly set, the key of
+a stored entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
+the entry of the same values only, and finds it however many entries are stored at the position.`,
+		Requires: `memo.draft made d at pos, and no store took it. The handle of the entry that the store replaces is
+not used after it: an implementation may reuse it for a later entry.`})
 	m.AddOp(&code.Op{Name: "memo.prune", Component: Memo, Params: []code.Param{code.P("pos", code.TInt)},
 		Reads: []string{Memo}, Writes: []string{Memo}, Features: []string{Stream}, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QPruned}, {Coef: 3, Quantity: QCovered}}},
 		Contract: `Removes the entries stored at positions before pos and raises the floor of the memo to pos.
-Below the floor the memo keeps nothing: a lookup there finds no entry, and a store there returns its
-entry without keeping it. The removed entries are no longer valid; entries at or after pos are
-unchanged.`,
+Below the floor the memo keeps nothing: a lookup there finds no entry, and a store there has no effect.
+The removed entries are no longer valid; entries at or after pos are unchanged.`,
 		Requires: `pos is at least the floor (memo.floor). The handles of the removed entries are not used
 after the prune: an implementation may reuse them for later entries.`})
 	m.AddOp(&code.Op{Name: "memo.floor", Component: Memo, Results: []code.Type{code.TInt}, Reads: []string{Memo},
@@ -195,26 +201,25 @@ after the prune: an implementation may reuse them for later entries.`})
 memo.prune.`})
 	doc := []string{Document}
 	m.AddOp(&code.Op{Name: "memo.examine", Component: Memo,
-		Params: []code.Param{code.P("e", entry), code.P("before", code.TBool), code.P("end", code.TInt)},
-		Reads:  []string{Memo}, Writes: []string{Memo}, Features: doc,
-		Contract: `Records with entry e the input that the call which computed it examined, for the reuse of e
-after an edit (memo.splice): from the position of e, or from the unit before it if before (a call
+		Params: []code.Param{code.P("d", draft), code.P("before", code.TBool), code.P("end", code.TInt)},
+		Writes: []string{Memo}, Features: doc,
+		Contract: `Records with the draft d the input that the call which computed it examined, for the reuse of
+its entry after an edit (memo.splice): from the position of d, or from the unit before it if before (a call
 reads at most that unit before its position, to tell a line start), to end, exclusive, and for the
-report of a call that reuses e in an observed parse (memo.examined). The record replaces those that
-memo.examine and memo.pin made before.`,
-		Requires: `end is at or after the position of e.`})
+report of a call that reuses the entry in an observed parse (memo.examined).`,
+		Requires: `end is at or after the position of d.`})
 	m.AddOp(&code.Op{Name: "memo.examined", Component: Memo, Params: []code.Param{code.P("e", entry)},
 		Results: []code.Type{code.TInt}, Reads: []string{Memo}, Features: doc,
-		Contract: `Returns the end of the input that memo.examine recorded with entry e.`,
+		Contract: `Returns the end of the input that memo.examine recorded with the draft of entry e.`,
 		Requires: `memo.examine recorded the input that entry e examined.`})
 	m.AddOp(&code.Op{Name: "memo.before", Component: Memo, Params: []code.Param{code.P("e", entry)},
 		Results: []code.Type{code.TBool}, Reads: []string{Memo}, Features: doc,
-		Contract: `Reports whether the input that memo.examine recorded with entry e starts before its position;
+		Contract: `Reports whether the input that memo.examine recorded with the draft of entry e starts before its position;
 false if none was recorded.`})
-	m.AddOp(&code.Op{Name: "memo.pin", Component: Memo, Params: []code.Param{code.P("e", entry)},
-		Reads: []string{Memo}, Writes: []string{Memo}, Features: doc,
-		Contract: `Marks entry e as depending on positions, not only on the input it examined: an edit before
-it removes it instead of moving it (memo.splice).`})
+	m.AddOp(&code.Op{Name: "memo.pin", Component: Memo, Params: []code.Param{code.P("d", draft)},
+		Writes: []string{Memo}, Features: doc,
+		Contract: `Marks the entry of the draft d as depending on positions, not only on the input it examined: an
+edit before it removes it instead of moving it (memo.splice).`})
 	m.AddOp(&code.Op{Name: "memo.splice", Component: Memo,
 		Params: []code.Param{code.P("start", code.TInt), code.P("end", code.TInt), code.P("delta", code.TInt)},
 		Reads:  []string{Memo}, Writes: []string{Memo}, Features: doc,
@@ -237,7 +242,7 @@ seen had the edit applied at once.`,
 	}{
 		{"memo.ok", code.TBool, "Returns whether the call of entry e succeeded.", ""},
 		{"memo.end", code.TInt, "Returns the end of the match of entry e.", `memo.ok(e): a failure has no end, and an
-entry need not keep the one that memo.store took.`},
+entry need not keep the one that memo.draft took.`},
 		{"memo.silent", code.TBool, "Returns whether entry e was computed in a silent context.", ""},
 		{"memo.value", value, "Returns the value of entry e.", ""},
 		{"memo.errs", errs, "Returns the recovered errors of entry e.", ""},

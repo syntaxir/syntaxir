@@ -9,15 +9,15 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// docEntry returns a new entry of a table of its own at pos with the result x, which accounts for vgen
+// docEntry returns an entry of a table of its own at pos with the result x, which accounts for vgen
 // edits, which moved its value, if it has one, by shift.
 func docEntry(pos int, x CtxResult, vgen uint32, shift int32) memoHit[*valueimpl.Node] {
-	e := NewDocumentMemo().newStored(pos, &x, 0, vgen)
+	e := storeDraft(&NewDocumentMemo().memoTable, draftOf(pos, &x, 0), memoKey{}, vgen, pos+1)
 	e.advance(int(vgen), shift)
 	return e
 }
 
-// TestMemoEntryKeepsWhatItIsGiven checks that an entry gives back what its setters were given, whether
+// TestMemoEntryKeepsWhatItIsGiven checks that an entry gives back what its draft was given, whether
 // its cell holds it or an extension does: the edits it accounts for, the end, the examined input and the
 // farthest failure at and past what the cell holds, the errors, a set of no, one or several
 // expectations, a present set of a leader of 16 or more, and a key that the cell cannot pack; and that a
@@ -44,25 +44,28 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 							if ki/2%2 == 1 {
 								gen = memoGenMask >> memoGenShift
 							}
-							e := tab.newEntry(pos, v, true, pos+dist, ki%3 == 0, gen)
-							if !e.pinned() || e.examined() < 1<<31 {
+							d := draftAt(pos, v, true, pos+dist, ki%3 == 0)
+							d.recs, d.present = rs, present
+							d.setExpected(pos+dist, xs)
+							d.setReadSeed(ki%4 < 2)
+							if e := storeDraft(&tab.memoTable, d, k, gen, 0); !e.pinned() || e.examined() < 1<<31 {
 								t.Fatal("an entry without a record of its examined input can stay at an edit")
 							}
-							e.setRecs(rs)
-							e.setExpected(pos+dist, xs)
-							e.examine(ki%2 == 0, pos+dist)
-							e.setPresent(present)
-							e.setReadSeed(ki%4 < 2)
-							e.setKey(&k, k.packed())
+							d.examine(ki%2 == 0, pos+dist)
+							e := storeDraft(&tab.memoTable, d, k, gen, 0)
 							if e.value() != v || e.vgen() != gen || !e.ok() || e.silent() != (ki%3 == 0) || e.before() != (ki%2 == 0) || e.readSeed() != (ki%4 < 2) || e.pinned() {
 								t.Fatalf("the attributes of the entry at distance %d with the key %+v changed", dist, k)
 							}
-							if e.end() != pos+dist || e.examined() != pos+dist || e.far() != pos+dist {
-								t.Fatalf("end %d, examined %d and far %d, want %d", e.end(), e.examined(), e.far(), pos+dist)
+							holds := func(present uint32, shift int32) {
+								t.Helper()
+								if e.end() != pos+dist || e.examined() != pos+dist || e.far() != pos+dist {
+									t.Fatalf("end %d, examined %d and far %d, want %d", e.end(), e.examined(), e.far(), pos+dist)
+								}
+								if e.recs() != rs || !slices.Equal(e.exps(), xs) || e.present() != present || e.shift() != shift {
+									t.Fatalf("errors %+v, expectations %v, present set %#x and shift %d, want %+v, %v, %#x and %d", e.recs(), e.exps(), e.present(), e.shift(), rs, xs, present, shift)
+								}
 							}
-							if e.recs() != rs || !slices.Equal(e.exps(), xs) || e.present() != present || e.shift() != 0 {
-								t.Fatalf("errors %+v, expectations %v and present set %#x, want %+v, %v and %#x", e.recs(), e.exps(), e.present(), rs, xs, present)
-							}
+							holds(present, 0)
 							if len(xs) > 1 && &e.exps()[0] != &xs[0] {
 								t.Fatal("the expectations are not the set the entry was given")
 							}
@@ -77,7 +80,16 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 									t.Fatalf("the entry of the key %+v matches %+v", k, other)
 								}
 							}
-							tab.retire(e.c, e.r)
+							// An edit and a join of present sets change the entry where it is.
+							shift := int32(0)
+							if v != nil {
+								shift = 5
+								e.advance(int(gen), shift)
+								holds(present, shift)
+							}
+							e.setPresent(^uint32(0))
+							holds(^uint32(0), shift)
+							tab.unlink(tab.slot(pos), e.c)
 						}
 					}
 				}
