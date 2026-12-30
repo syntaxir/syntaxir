@@ -357,6 +357,13 @@ sites, in every kind of parse they run, and the generated parsers:
   positions before the input it commits. A dropped record is never looked up
   again, since no walk returns before a commit, so Lemma 1 holds of the
   records that remain, and Lemmas 2 and 3 count fewer evaluations.
+- **Start calls.** The call that a parse makes of its start rule walks the
+  `#stream` repetition of that rule without records, in every pass, and does
+  not tell the site of the walk, except where a document resumes it, as below.
+  The lemmas count the other walks of the site. The start call evaluates the
+  body of the rule once, and the repetition stands in no other repetition of
+  that body, so it is one walk in each pass, which evaluates the element at
+  most $n + 1$ times, as the proof of Lemma 3 shows of any walk.
 - **Documents.** The records of a parse last for that parse: a parse of an
   [incremental document](../runtime/documents.md) starts without them. A
   repetition that the document resumes is not walked as a run site in that

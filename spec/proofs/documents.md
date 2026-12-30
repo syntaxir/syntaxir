@@ -363,8 +363,9 @@ outcome
 
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 states three bounds on a parse $P$ of a Document: its units $U$ are at most the
-units $U_0$ of a parse of its text from scratch (item 1), its work is at most
-$c \cdot (U_0 + J)$ (item 2), and its work is at most
+units $U_0$ of a parse of its text from scratch (item 1), its work keeps the
+linear bound of a parse from scratch under the conditions for linear cost
+(item 2), and its work is at most
 $c \cdot (U + R + D + J)$ (item 3), where $J$, $R$ and $D$ are the
 copied text, the reused recorded iterations and the published
 recovered errors defined there. That section marks items 2 and 3 as not
@@ -378,8 +379,10 @@ specification and the implementation of the engine support today:
   separate terms, which are zero where it does not apply (Lemma 6);
 - the bound $D \le c \cdot U_0$ for every outcome but a success with
   missing-token insertion (Lemma 7);
-- item 2 given item 1 and the bound on $R$ that item 3 sets as
-  targets (Corollary).
+- item 3 without those terms, under a hypothesis on them (Corollary).
+
+[Document Reparse Cost](document-reparse.md) derives item 2 from Lemma 6, under
+its assumptions A1 to A3.
 
 [Open Parts](#open-parts) lists what remains: item 1, the bound on $R$,
 and the terms of Lemma 6 that grow with what the Document retains.
@@ -693,21 +696,20 @@ lemma uses none of the conditions for linear cost. $\square$
 
 In the missing-token mode an insertion records an error over no input and
 Lemma 16 does not hold, so $D$ of a parse that succeeds is not bounded by
-$U_0$; item 2 keeps $D$ as a term there.
+$U_0$; item 3 keeps $D$ as a term.
 
 ## Corollary (Work of a Document Parse)
 
 Let $P$ satisfy Lemma 6. Then its work is at most
 $c \cdot (U + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{search}}$ and
-$X_{\text{slots}}$ are each at most a constant times $U + R$, which is item 3. If
-in addition $U \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work
-is at most
-$c \cdot (U_0 + J)$, which is item 2, for every outcome but a success with
-missing-token insertion, and at most $c \cdot (U_0 + D + J)$ for that one.
+$X_{\text{slots}}$ are each at most a constant times $U + R$, which is item 3.
 
-*Proof.* Lemma 6 under the hypothesis on its three terms gives item 3.
-Substituting the hypotheses, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
-start call, gives item 2. $\square$
+*Proof.* Lemma 6 under the hypothesis on its three terms. $\square$
+
+Item 2 does not follow from a comparison with $U_0$.
+[Document Reparse Cost](document-reparse.md) derives it from Lemma 6 and the
+Linear Cost theorem, read on $P$ itself, under its assumptions A1 to A3, of
+which the engine as it is built does not meet A2.
 
 ## Open Parts
 
@@ -737,7 +739,12 @@ that needs it.
   position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
   which makes it count less, but it also compares the growing results of left
   recursion with their examined ranges, which can make it reuse less.
-- **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
+- **$R \le c \cdot U_0$.** Item 2 does not need it: Document Reparse
+  Cost bounds $R$ itself under its assumptions A1, the premises of Linear Cost, and
+  A2, that every lookup finds its entry and that a threshold rule is keyed by the
+  values of its string variables ([Lemma 2 there](document-reparse.md#lemma-2-reused-iterations-and-published-errors)). As a
+  comparison $R \le c \cdot U_0$ is shown
+  by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
@@ -750,9 +757,9 @@ that needs it.
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6: the `ParseValue` of a generated Go parser copies a reused value once
-  for each distinct value and shift in a parse, and the TypeScript runtime
-  copies it at each reuse.
+  Lemma 6, which is about the engine: the `ParseValue` of a generated Go parser
+  and the TypeScript runtime copy a reused value, once for each stored value and
+  distance in a pass.
 - **Reads of shifted values.** A read of the elements of a shifted list or of
   the children of a shifted node builds every element at its distance, so its
   work grows with the length of the value, not with the units; Lemma 6 excludes
