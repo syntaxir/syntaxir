@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"unsafe"
 
-	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -33,6 +32,9 @@ type missingToken struct {
 	// id identifies the recording of the insertion on the path (newestMissing): installMissing gives each
 	// recording a new one, also of an insertion that a match or a seed records again.
 	id int
+	// index is the number of entries on the path before it, those that a commit dropped included:
+	// the mark (MissingLen) at which it was recorded.
+	index int
 }
 
 // missingSite is a site for an activation and at a position, which inserts at most once on the path.
@@ -50,8 +52,12 @@ type missingState struct {
 	// where the repetition runs again inside the growth. A Document keeps no run of the repetition
 	// elements in which it changed (runClean).
 	reached int
-	// path is the insertions on the current path, in order; installed holds their sites.
+	// path is the entries on the current path that no commit dropped, in order (commitMissing);
+	// installed holds the sites of its insertions. length is the number of entries on the path, the
+	// dropped ones included, which marks count (MissingLen): a reset to a mark drops those at or after it,
+	// whichever commits dropped before.
 	path      []missingToken
+	length    int
 	installed map[missingSite]bool
 	// label is the message of the outermost @error label entered around #missing sites (MissingScope),
 	// or 0 outside one.
@@ -150,7 +156,7 @@ func (p *Parser) MissingLen() int {
 	if !p.Inserting() {
 		return 0
 	}
-	return len(p.missing.path)
+	return p.missing.length
 }
 
 // NewestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside the
@@ -167,7 +173,7 @@ func (p *Parser) NewestMissing() int {
 //
 // ResetMissing is for generated parsers; not a stable API.
 func (p *Parser) ResetMissing(n int) {
-	if p.Inserting() && n < len(p.missing.path) {
+	if p.Inserting() && n < p.missing.length {
 		p.dropMissing(n)
 	}
 }
@@ -178,13 +184,59 @@ func (p *Parser) ResetMissing(n int) {
 //go:noinline
 func (p *Parser) dropMissing(n int) {
 	s := p.missing
-	for _, t := range s.path[n:] {
+	i := s.since(n)
+	for _, t := range s.path[i:] {
 		if t.err != nil {
 			delete(s.installed, t.key())
 		}
 	}
-	clear(s.path[n:])
-	s.path = cutStack(&p.peaks.path, s.path, n)
+	clear(s.path[i:])
+	s.path = cutStack(&p.peaks.path, s.path, i)
+	s.length = n
+}
+
+// since returns the index in path of the first entry at or after the mark n.
+func (s *missingState) since(n int) int {
+	i := len(s.path)
+	for i > 0 && s.path[i-1].index >= n {
+		i--
+	}
+	return i
+}
+
+// commitMissing drops, at a commit at pos of a stream (missing.commit), the insertions on the path
+// before pos with the records by which their sites insert at most once for an activation at a
+// position: no evaluation reads below pos again, so no site asks for them. The entries that record no
+// insertion go too: they speak to the calls in progress when they were recorded, and none of those asks
+// for the path across a commit. The attempts stay counted, and the inserted values and the recovered
+// errors stay in the result. The marks stay valid (missingState.length).
+func (p *Parser) commitMissing(pos int) {
+	if !p.Inserting() {
+		return
+	}
+	s := p.missing
+	p.peaks.path = max(p.peaks.path, len(s.path))
+	kept := s.path[:0]
+	for _, t := range s.path {
+		if t.err == nil {
+			continue
+		}
+		if t.pos >= pos {
+			kept = append(kept, t)
+		} else {
+			delete(s.installed, t.key())
+		}
+	}
+	clear(s.path[len(kept):])
+	s.path = kept
+}
+
+// missingLimitStop ends a parse that needs more insertions of missing tokens than its limit, at the
+// insertion past it. It is no type of the public API.
+type missingLimitStop struct{ limit, position int }
+
+func (e *missingLimitStop) Error() string {
+	return fmt.Sprintf("missing token insertion limit %d exceeded at position %d", e.limit, e.position)
 }
 
 // install puts the insertion t on the path, taking an attempt of the limit if charge is set, and reports
@@ -197,7 +249,7 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 	}
 	if charge {
 		if s.attempts >= s.limit {
-			panic(fatal{err: &sxirruntime.MissingTokenLimitError{Limit: s.limit, Position: p.position(t.pos)}})
+			panic(fatal{err: &missingLimitStop{limit: s.limit, position: p.position(t.pos)}})
 		}
 		s.attempts++
 	}
@@ -206,7 +258,8 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 	}
 	s.installed[k] = true
 	s.events++
-	t.id = s.events
+	t.id, t.index = s.events, s.length
+	s.length++
 	s.path = append(s.path, t)
 	return true
 }
@@ -216,7 +269,7 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 // missing-token mode, outside a lookahead, where the site has not inserted for the activation at the
 // position on the path, it builds the syntax error of the insertion (with
 // the message of the @error label that MissingScope entered in place of exps, in a parse that records
-// expectations), takes an attempt of the limit, which ends the parse with a MissingTokenLimitError where
+// expectations), takes an attempt of the limit, which ends the parse with a missingLimitStop where
 // none remains, puts the insertion on the path, records the error as recovered and returns it and true.
 // Otherwise it returns false and inserts nothing; in the missing-token mode it counts the arrival either
 // way (missingState.reached).
@@ -304,7 +357,9 @@ func insertionCount(seed []missingToken) int {
 // repeatMissing puts on the path an entry that records no insertion. It keeps the id of the newest
 // insertion, since the insertions on the path are as before.
 func (p *Parser) repeatMissing() {
-	p.missing.path = append(p.missing.path, missingToken{id: p.NewestMissing()})
+	s := p.missing
+	s.path = append(s.path, missingToken{id: p.NewestMissing(), index: s.length})
+	s.length++
 }
 
 // MissingSince returns a copy of the insertions on the path after the first n, nil if there are none,
@@ -315,13 +370,14 @@ func (p *Parser) MissingSince(n int) missingSeed {
 		return nil
 	}
 	s := p.missing
-	if n >= len(s.path) {
+	if n >= s.length {
 		return nil
 	}
-	if k := insertionCount(s.path[n:]); k > 0 {
+	i := s.since(n)
+	if k := insertionCount(s.path[i:]); k > 0 {
 		p.unitsSized(k)
 	}
-	return missingSeed(append([]missingToken(nil), s.path[n:]...))
+	return missingSeed(append([]missingToken(nil), s.path[i:]...))
 }
 
 // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
