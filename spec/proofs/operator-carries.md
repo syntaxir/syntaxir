@@ -382,9 +382,9 @@ makes, never meets one that is still to be taken.
 
 ## Lemma 7 (Returned Outcomes)
 
-*Let $R$ be such a rule. Then an evaluation of its expression in $\mathcal{Q}$ evaluates what the evaluation in
+Let $R$ be such a rule. Then an evaluation of its expression in $\mathcal{Q}$ evaluates what the evaluation in
 $\mathcal{P}$ from the same state evaluates, in the same order and in the same states, and gives the same outcome. It
-charges the same attempts and the same units.*
+charges the same attempts and the same units.
 
 *Proof.* Compare the steps of the two evaluations in order. They differ only where a round takes the carry in one and
 evaluates, or takes a returned outcome, in the other, and where a level takes a recorded failure. By induction on the
@@ -396,9 +396,9 @@ not occur: an infix, a prefix and a postfix part each consume input in $R$. The 
 which made the carry, or took the carry at $q$; and where the right operand of its selected part failed, the level
 restored that carry with the failure recorded.
 
-1. *$r$ follows the application of an infix part, or is the first round after the application of a prefix part.* The
-   level that parsed the operand ended in success at $q$, so the carry is at $q$. Between the round $r_0$ at which it
-   ended and $r$ only the action of an application ran, which assigns no variable, records no event and moves no
+1. *A round after the application of an infix part, or the first round after that of a prefix part.* Let $r$ be one.
+   The level that parsed the operand ended in success at $q$, so the carry is at $q$. Between the round $r_0$ at which
+   it ended and $r$ only the action of an application ran, which assigns no variable, records no event and moves no
    position. The level ended without applying a part, or after a right operand that failed, which leaves the state in
    which $r_0$ began. So the environment and the newest event at $r$ are those of the carry. The level of $r_0$ is
    nested in $\Lambda$, and a round that took the carry was no deeper than the carried one, so $r$ is at a nesting no
@@ -414,10 +414,10 @@ restored that carry with the failure recorded.
    record and charge nothing, by item 5 of Lemma 5 and Lemma 6. The level of $\mathcal{Q}$ returns the outcome that
    selects no part again, and the same argument holds of the level around it.
 
-2. *$r$ follows an operand line or the application of a postfix part.* The line or the part matched input that ends at
-   $q$ and began at some $s < q$. Suppose that the carry of $\mathcal{P}$ is at $q$. It was made by a round of the
-   evaluation at $q$, before the match that began at $s$, so the evaluation went back from $q$ to a position at or
-   before $s$ after that round. It goes back in three ways.
+2. *A round after an operand line or the application of a postfix part.* Let $r$ be one. The line or the part matched
+   input that ends at $q$ and began at some $s < q$. Suppose that the carry of $\mathcal{P}$ is at $q$. It was made by
+   a round of the evaluation at $q$, before the match that began at $s$, so the evaluation went back from $q$ to a
+   position at or before $s$ after that round. It goes back in three ways.
    - *To the start of a prefix part whose operand failed.* That clears the carry, since the part begins before $q$.
    - *To the position before an infix part whose right operand failed, where the part passed no cut.* The level ends
      there and succeeds. Every level around it whose operand it was then ends too: its next round is at that position
