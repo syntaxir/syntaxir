@@ -2318,9 +2318,15 @@ type frameScratch struct {
 	poison framePoisonState
 	// slotWords is the number of slots in the chunks of slots.
 	slotWords int
-	// slotsLive is the number of the slots of the frames taken, and peakFrames and peakSlots are the
-	// most frames and slots taken at once, by which the memory count holds the stack (bytes).
-	slotsLive, peakFrames, peakSlots int
+	// before is the number of the slots taken in the chunks before the one of the top, without those that a
+	// frame too large for the rest of a chunk left unused, and befores holds it for each chunk up to the one
+	// of the top, for a rewind to it.
+	before  int
+	befores []int
+	// peakFrames and peakSlots are the most frames and slots taken at once, by which the memory count
+	// holds the stack (bytes). Frames are given back only after note has recorded them, so taking a frame
+	// records nothing.
+	peakFrames, peakSlots int
 }
 
 // FrameMark is for generated parsers; not a stable API. It is the top of the capture-frame stack at a
@@ -2351,6 +2357,19 @@ func (p *Parser) RewindFrames(m FrameMark) {
 	}
 }
 
+// slotsTaken returns the number of the slots of the frames taken.
+func (a *frameScratch) slotsTaken() int { return a.before + a.top.slot }
+
+// note records the frames and slots taken in their high-water marks.
+func (a *frameScratch) note() {
+	if a.top.frames > a.peakFrames {
+		a.peakFrames = a.top.frames
+	}
+	if n := a.slotsTaken(); n > a.peakSlots {
+		a.peakSlots = n
+	}
+}
+
 // alloc takes a frame of n slots.
 func (a *frameScratch) alloc(n int) *CaptureFrame {
 	i := a.top.frames
@@ -2360,8 +2379,6 @@ func (a *frameScratch) alloc(n int) *CaptureFrame {
 	}
 	f := &a.frames[ci][i%nodeChunk]
 	a.top.frames++
-	a.slotsLive += n
-	a.peakFrames, a.peakSlots = max(a.peakFrames, a.top.frames), max(a.peakSlots, a.slotsLive)
 	if t := a.top; n == 0 {
 		f.Vals = nil
 	} else if t.chunk < len(a.slots) && t.slot+n <= len(a.slots[t.chunk]) {
@@ -2379,6 +2396,7 @@ func (a *frameScratch) alloc(n int) *CaptureFrame {
 // nextChunk takes n slots from the start of the next chunk, which it adds, or replaces when it has
 // fewer than n slots (the chunks above the top hold no live frame).
 func (a *frameScratch) nextChunk(n int) []*valueimpl.Node {
+	before := a.slotsTaken()
 	if a.top.chunk < len(a.slots) && a.top.slot > 0 {
 		a.top.chunk++
 	}
@@ -2392,34 +2410,37 @@ func (a *frameScratch) nextChunk(n int) []*valueimpl.Node {
 		a.slotWords += size - len(a.slots[c])
 		a.slots[c] = make([]*valueimpl.Node, size)
 	}
+	a.before, a.befores = before, append(a.befores[:c], before)
 	a.top.slot = n
 	return a.slots[c][:n:n]
 }
 
 // rewind gives back the frames taken since m, clearing them and their slots.
 func (a *frameScratch) rewind(m FrameMark) {
+	a.note()
 	t := a.top
 	for i := m.frames; i < t.frames; i++ {
-		f := &a.frames[i/nodeChunk][i%nodeChunk]
-		a.slotsLive -= len(f.Vals)
-		f.Vals = nil
+		a.frames[i/nodeChunk][i%nodeChunk].Vals = nil
 	}
-	for c := m.chunk; c <= t.chunk && c < len(a.slots); c++ {
-		lo, hi := 0, len(a.slots[c])
-		if c == m.chunk {
-			lo = m.slot
-		}
-		if c == t.chunk {
-			hi = t.slot
-		}
-		if lo < hi {
-			clear(a.slots[c][lo:hi])
-		}
+	if m.chunk != t.chunk {
+		a.clearChunks(m)
+	} else if m.slot < t.slot {
+		clear(a.slots[t.chunk][m.slot:t.slot])
 	}
 	if framePoison {
 		a.poisonRewind(m.frames)
 	}
 	a.top = m
+}
+
+// clearChunks clears the slots taken since m, whose chunk is before the one of the top, for rewind.
+func (a *frameScratch) clearChunks(m FrameMark) {
+	clear(a.slots[m.chunk][m.slot:])
+	for c := m.chunk + 1; c < a.top.chunk; c++ {
+		clear(a.slots[c])
+	}
+	clear(a.slots[a.top.chunk][:a.top.slot])
+	a.before = a.befores[m.chunk]
 }
 
 // sliceBytes is the size of a slice header, an entry of the directory of slot chunks.
@@ -2435,7 +2456,7 @@ func (a *frameScratch) reset(b *keepBudget) {
 	if a.top.frames > 0 {
 		usedFrames, usedSlots = (a.top.frames+nodeChunk-1)/nodeChunk, min(a.top.chunk+1, len(a.slots))
 	}
-	if !b.keep(uint64(cap(a.frames))*ptrBytes + uint64(cap(a.slots))*sliceBytes) {
+	if !b.keep(uint64(cap(a.frames))*ptrBytes + uint64(cap(a.slots))*sliceBytes + uint64(cap(a.befores))*intBytes) {
 		*a = frameScratch{}
 		return
 	}
@@ -2456,7 +2477,7 @@ func (a *frameScratch) reset(b *keepBudget) {
 	}
 	clear(a.frames[kf:cap(a.frames)])
 	clear(a.slots[ks:cap(a.slots)])
-	*a = frameScratch{frames: a.frames[:kf], slots: a.slots[:ks], slotWords: words}
+	*a = frameScratch{frames: a.frames[:kf], slots: a.slots[:ks], befores: a.befores[:min(ks, len(a.befores))], slotWords: words}
 }
 
 type undo struct {

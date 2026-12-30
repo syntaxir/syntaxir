@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"math/rand/v2"
 	"testing"
 
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -93,6 +94,59 @@ func TestFrameStackLargeFrames(t *testing.T) {
 	larger := p.NewFrame(2 * ptrChunk)
 	if len(p.captureScratch.slots) != 2 || p.captureScratch.slotWords != 3*ptrChunk || len(larger.Vals) != 2*ptrChunk {
 		t.Fatal("a larger frame did not replace the chunk above the top")
+	}
+}
+
+// TestFrameStackCountsEveryPeak checks the memory count of the capture-frame stack against a count of the
+// frames and slots taken, over sequences of frames taken and given back that leave chunks partly unused,
+// replace them and return to them, in a new scratch and in one that an earlier parse leaves.
+func TestFrameStackCountsEveryPeak(t *testing.T) {
+	needsFrameReuse(t)
+	sizes := []int{0, 1, 3, ptrChunk / 3, ptrChunk/2 + 1, ptrChunk - 1, ptrChunk, ptrChunk + 1, 2*ptrChunk + 5}
+	for seed := range uint64(200) {
+		r := rand.New(rand.NewPCG(seed, 1))
+		p := &Parser{}
+		crossed := false
+		for parse := range 3 {
+			type taken struct {
+				mark  FrameMark
+				slots int
+			}
+			var calls []taken
+			slots, peakFrames, peakSlots := 0, 0, 0
+			for step := range 300 {
+				if len(calls) > 0 && r.IntN(5) < 2 {
+					i := len(calls) - 1 - r.IntN(min(len(calls), 4))
+					crossed = crossed || calls[i].mark.chunk != p.FrameTop().chunk
+					p.RewindFrames(calls[i].mark)
+					slots, calls = calls[i].slots, calls[:i]
+				} else {
+					calls = append(calls, taken{p.FrameTop(), slots})
+					n := sizes[r.IntN(len(sizes))]
+					for _, v := range p.slotFrame(n).Vals {
+						if v != nil {
+							t.Fatalf("seed %d, parse %d, step %d: a new frame holds a value", seed, parse, step)
+						}
+					}
+					f := &p.captureScratch.frames[(p.FramesTaken()-1)/nodeChunk][(p.FramesTaken()-1)%nodeChunk]
+					for i := range f.Vals {
+						f.Vals[i] = new(valueimpl.Node)
+					}
+					slots += n
+				}
+				peakFrames, peakSlots = max(peakFrames, len(calls)), max(peakSlots, slots)
+				// Not at each step, so that the marks are what gives a frame back records.
+				if r.IntN(20) == 0 || step == 299 {
+					if got, want := p.captureScratch.bytes(), uint64(peakFrames)*frameBytes+uint64(peakSlots)*ptrBytes; got != want {
+						t.Fatalf("seed %d, parse %d, step %d: memory count %d, want %d", seed, parse, step, got, want)
+					}
+				}
+			}
+			p.captureScratch.reset(fullKeep())
+		}
+		if !crossed {
+			t.Fatalf("seed %d gives no frames of two chunks back at once", seed)
+		}
 	}
 }
 

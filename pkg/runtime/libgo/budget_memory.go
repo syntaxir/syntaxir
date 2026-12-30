@@ -134,6 +134,7 @@ func (t *memoTable) chargedBytes() uint64 {
 // bytes returns the bytes of the capture-frame stack, a working stack: the most frames and slots that
 // the parse has taken from it at once, whatever chunks hold them or were kept for the next frames.
 func (a *frameScratch) bytes() uint64 {
+	a.note()
 	return uint64(a.peakFrames)*frameBytes + uint64(a.peakSlots)*ptrBytes
 }
 
