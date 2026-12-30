@@ -127,7 +127,7 @@ var flowConformMutants = []flowConformMutant{
 		cases: []string{"ends"}},
 	{name: "a rule end that loses the text of a scope", op: flow.OpFinishScope, file: "rule_end.go",
 		from:  "\tif r.nodeKinds == nil || owned && r.nodeKinds.convertOwned(v) {\n\t\treturn v\n\t}\n\treturn p.convertResult(r, v)",
-		to:    "\t_ = owned\n\tif v == nil {\n\t\treturn nil\n\t}\n\treturn p.NewTerminal(int32(v.Start()), int32(v.End()), \"\")",
+		to:    "\t_ = owned\n\tif v == nil {\n\t\treturn nil\n\t}\n\treturn p.NewTerminal(int32(v.Start()), int32(v.End()), \"\", valueimpl.FlagTerminal)",
 		cases: []string{"ends"}},
 	{name: "a rule end that drops the value that an action read", op: flow.OpFinishRead, file: "rule_end.go",
 		from: "v.(*valueimpl.Node); ok {\n\t\treturn n", to: "v.(*valueimpl.Node); ok {\n\t\t_ = n\n\t\treturn nil",

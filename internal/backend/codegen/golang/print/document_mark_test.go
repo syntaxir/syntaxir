@@ -1,6 +1,7 @@
 package print_test
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -63,12 +64,45 @@ rule c = _p "."
 rule b = _p
 rule _p = word ";" word
 rule word = [a-z]+`, "1ab;cd.", `{0, 1, "22"}, {0, 2, "1"}`},
+	{"ends", markEnds, "k=ab;v:cd;[ef];(gh);ij!;", `{2, 3, "z"}, {0, 0, "q=q;"}, {9, 10, "x"}, {26, 27, "?"}`},
+	{"lines", markLines, "1.2+-3.4*(5.6)!;x,y+7.8;", `{2, 3, "9"}, {0, 0, "1.1;"}, {24, 25, "0"}, {8, 9, ""}`},
 }
+
+// markEnds has a rule for each way in which the end of a rule finishes a scope: a tuple with the captures of the
+// rule, one of a single element, a node type, a text and the value of another rule.
+const markEnds = `type Pair = node[_]
+type Name = node[string]
+rule main = (stmt [;])* $$
+rule stmt = bound / typed / one / text / mark "!" / mark "?"
+rule bound = k:word -"=" v:word
+rule typed Pair = word ":" word
+rule one = -"[" w:word -"]"
+rule text = ("(" word ")") #atomic
+rule mark = w:word => $w
+rule word Name = [a-z]+ #atomic`
+
+// markLines has operand lines that make a tuple, with captures and without, and operators whose actions return
+// an operand or a struct.
+const markLines = `type Bin = { L _; R _ }
+rule main = (e:expr -";")* $$
+rule expr = #operators {
+    operand num "." num
+    operand x:name "," y:name
+    operand "(" e:expr ")" => $e
+    level { infix left "+" => Bin{L: $lhs, R: $rhs} }
+    level { infix left "*" }
+    level { prefix "-" => $rhs }
+    level { postfix "!" => $lhs }
+}
+rule num = [0-9]+
+rule name = [a-z]+`
 
 // TestDocumentNodesKeepNoMark checks, on every Go backend, that no node that a Document or its results hold has
 // the mark of a node that its rule still owns, that the trees of the edits are those of parses from scratch, and,
 // with the race detector, that a parse writes no node of an earlier tree, which another goroutine may read
-// (spec/runtime/documents.md).
+// (spec/runtime/documents.md). The route settings has the ends of rules and lines of their own and the forms of
+// Operators Rules that the settings of a Node parser add. Its controls are parsers whose ends leave the mark of the
+// value of a rule, or of an operand line, which the walk must find.
 func TestDocumentNodesKeepNoMark(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -88,6 +122,10 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 	}
 	write("go.mod", codegentest.GoModAt("documentmark", codegentest.ModuleRoot()))
 	write("walk/walk.go", markWalker)
+	controls := []struct{ grammar, name, from string }{
+		{"ends", "rule", "p.FinishScope("},
+		{"lines", "line", "p.FinishLine("},
+	}
 	for _, c := range markCases {
 		src := "@start\n" + c.grammar
 		if i := strings.Index(c.grammar, "rule main"); i > 0 {
@@ -97,17 +135,40 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 		if err != nil {
 			t.Fatal(c.name, err)
 		}
-		for _, route := range []string{"node", "direct", "convert"} {
+		for _, route := range []string{"node", "settings", "direct", "convert"} {
 			name := c.name + "_" + route
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: name, Start: "main", Document: true, Types: route != "node", NoOpt: codegentest.ConvertIf(route == "convert")})
+			opts := common.GenOptions{Package: name, Start: "main", Document: true, Types: route != "node" && route != "settings", NoOpt: codegentest.ConvertIf(route == "convert")}
+			if route == "settings" {
+				opts.SourceInfo = true
+				opts = nodeSettings(opts)
+			}
+			code, err := codegentest.GenerateCode(t, g, opts)
 			if err != nil {
 				t.Fatal(name, err)
 			}
+			if route == "settings" {
+				for _, m := range controls {
+					if m.grammar != c.name {
+						continue
+					}
+					mutant := bytes.ReplaceAll(code, []byte(m.from), []byte("keepMark(p, "))
+					if bytes.Equal(mutant, code) {
+						t.Fatalf("no %s in the parser of %s", m.from, c.name)
+					}
+					mutant = bytes.Replace(mutant, []byte("package "+name), []byte("package control_"+m.name), 1)
+					mutant = append(mutant, "\nfunc keepMark(_ *rt.Parser, _ *rt.Rule, v *rt.StoredNode) *rt.StoredNode { return v }\n"...)
+					write("control_"+m.name+"/parser.go", string(mutant))
+					consumer := strings.NewReplacer("PACKAGE", "control_"+m.name, "ROUTES", generated, "TEXT", fmt.Sprintf("%q", c.text), "EDITS", c.edits).Replace(markConsumer)
+					write("control_"+m.name+"/mark_test.go", strings.Replace(consumer, "\t\"syntaxir.dev/sxir/pkg/compiler\"\n", "", 1))
+				}
+			}
 			write(name+"/parser.go", string(code))
-			routes := `func(s string) walk.Document { d, err := NewDocument(s); return walk.Generated(t, d, err, d.Parse) },`
-			if route == "node" {
+			routes := generated
+			switch route {
+			case "settings":
+			case "node":
 				routes += fmt.Sprintf("\nfunc(s string) walk.Document { return walk.Engine(t, compiler.Compile, %[1]q, s) },\nfunc(s string) walk.Document { return walk.Engine(t, compiler.NewReferenceParser, %[1]q, s) },", src)
-			} else {
+			default:
 				routes += "\nfunc(s string) walk.Document { d, err := NewDocument(s); return walk.Generated(t, d, err, d.ParseValue) },"
 			}
 			consumer := strings.NewReplacer("PACKAGE", name, "ROUTES", routes, "TEXT", fmt.Sprintf("%q", c.text), "EDITS", c.edits).Replace(markConsumer)
@@ -117,12 +178,26 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 			write(name+"/mark_test.go", consumer)
 		}
 	}
-	cmd := childexec.Command("go", "test", "-race", "-count=1", "./...")
+	args := []string{"test", "-race", "-count=1"}
+	for _, c := range markCases {
+		args = append(args, "./"+c.name+"_...")
+	}
+	cmd := childexec.Command("go", args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("marks of the nodes of Documents: %v\n%s", err, out)
 	}
+	for _, m := range controls {
+		cmd := childexec.Command("go", "test", "-count=1", "./control_"+m.name)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err == nil || !bytes.Contains(out, []byte("holds a marked node")) {
+			t.Errorf("the walk finds no mark that the end of a %s leaves: %v\n%s", m.name, err, out)
+		}
+	}
 }
+
+// generated is the route of a parser with NewDocument and Parse.
+const generated = `func(s string) walk.Document { d, err := NewDocument(s); return walk.Generated(t, d, err, d.Parse) },`
 
 const markConsumer = `package PACKAGE
 
