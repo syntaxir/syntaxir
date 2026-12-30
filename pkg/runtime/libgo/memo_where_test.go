@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"fmt"
 	"math/rand"
 	"testing"
 	"unsafe"
@@ -12,18 +13,25 @@ import (
 type whereModel map[[2]int]*memoEntry
 
 // TestMemoKeptByEntry checks the two forms of the slots of the Node memo against a model of its
-// entries. A table whose stores are all at marked starts holds one slot for each position with an
-// entry, whatever the positions, and counts a slot and a map entry for each; the first store at a
-// position that is not marked gives every position its slot, moves the hash indexes of the long
-// chains with them and counts the slots alone.
+// entries. A table that holds threshold entries only holds one slot for each position with an entry,
+// whatever the positions, and counts a slot and a map entry for each; the first store of a memoized rule
+// gives every position its slot, moves the hash indexes of the long chains with them and counts the slots
+// alone. It does so also at a start that has a threshold entry and a mark, where a table that stayed kept by
+// entry would hide the entry from the lookups of the memoized rule.
 func TestMemoKeptByEntry(t *testing.T) {
+	for _, pos := range []int{9, 7} {
+		t.Run(fmt.Sprintf("memoized rule at %d", pos), func(t *testing.T) { testMemoKeptByEntry(t, pos) })
+	}
+}
+
+func testMemoKeptByEntry(t *testing.T, memoized int) {
 	const n = 1 << 20
 	p := &Parser{n: n}
 	model := whereModel{}
 	put := func(rule, pos int) {
 		t.Helper()
 		e := p.memo.alloc()
-		if kept := p.memoPut(rule, pos, 0, nil, false, e); kept != e {
+		if kept := p.thrPut(rule, pos, 0, nil, e); kept != e {
 			t.Fatalf("the store of rule %d at %d kept another entry", rule, pos)
 		}
 		model[[2]int{rule, pos}] = e
@@ -31,12 +39,15 @@ func TestMemoKeptByEntry(t *testing.T) {
 	check := func(when string) {
 		t.Helper()
 		for k, e := range model {
-			if got := p.memoGet(k[0], k[1], 0, nil, false); got != e {
-				t.Fatalf("%s: the lookup of rule %d at %d returns %p, want %p", when, k[0], k[1], got, e)
+			if got := p.thrGet(k[0], k[1], 0, nil); got != e {
+				t.Fatalf("%s: the lookup of threshold rule %d at %d returns %p, want %p", when, k[0], k[1], got, e)
+			}
+			if got := p.memoGet(k[0], k[1], 0, nil, false); got != e && !p.memo.byEntry {
+				t.Fatalf("%s: the lookup of memoized rule %d at %d returns %p, want %p", when, k[0], k[1], got, e)
 			}
 		}
 		for _, pos := range []int{0, 1, 4095, n} {
-			if _, ok := model[[2]int{0, pos}]; !ok && p.memoGet(0, pos, 0, nil, false) != nil {
+			if _, ok := model[[2]int{0, pos}]; !ok && (p.memoGet(0, pos, 0, nil, false) != nil || p.thrGet(0, pos, 0, nil) != nil) {
 				t.Fatalf("%s: the lookup at %d, which holds no entry, returns one", when, pos)
 			}
 		}
@@ -66,16 +77,24 @@ func TestMemoKeptByEntry(t *testing.T) {
 		t.Fatalf("the report lists %d entries from %q, want %d in the order of their positions", len(lines), lines[0], len(model))
 	}
 
-	// A store at a marked start keeps the form, also of another rule.
+	// The entry of another threshold rule keeps the form.
 	put(100, 7)
 	if !p.memo.byEntry || len(p.memo.slots) != len(starts) {
-		t.Fatalf("a store at a marked start changed the form or the slots (%d)", len(p.memo.slots))
+		t.Fatalf("the entry of another threshold rule changed the form or the slots (%d)", len(p.memo.slots))
 	}
 
-	// The first store at a position without a mark makes the table dense.
-	put(101, 9)
+	// The first store of a memoized rule makes the table dense.
+	putMemoized := func(rule, pos int) {
+		t.Helper()
+		e := p.memo.alloc()
+		if kept := p.memoPut(rule, pos, 0, nil, false, e); kept != e {
+			t.Fatalf("the store of memoized rule %d at %d kept another entry", rule, pos)
+		}
+		model[[2]int{rule, pos}] = e
+	}
+	putMemoized(101, memoized)
 	if p.memo.byEntry || p.memo.where != nil {
-		t.Fatal("a store at a position without a mark left the table kept by entry")
+		t.Fatal("the store of a memoized rule left the table kept by entry")
 	}
 	if want := uint64(n-5+1) * ptrBytes; p.memo.memBytes != want || len(p.memo.slots) != n-5+1 {
 		t.Fatalf("the dense table counts %d bytes for %d slots, want %d", p.memo.memBytes, len(p.memo.slots), want)
@@ -84,7 +103,7 @@ func TestMemoKeptByEntry(t *testing.T) {
 		t.Fatalf("the hash index did not move to its position: %d indexes", len(p.memo.index))
 	}
 	check("dense")
-	put(1, n) // and stays dense, growing as before
+	putMemoized(1, n) // and stays dense, growing as before
 	check("dense, grown")
 	if p.memo.byEntry {
 		t.Fatal("a dense table with slots became one kept by entry")
@@ -94,7 +113,11 @@ func TestMemoKeptByEntry(t *testing.T) {
 // TestMemoKeptByEntryTyped is TestMemoKeptByEntry for the memo of typed parses, with and without a
 // memory count.
 func TestMemoKeptByEntryTyped(t *testing.T) {
-	for _, counted := range []bool{false, true} {
+	for _, c := range []struct {
+		counted  bool
+		memoized int
+	}{{false, 9}, {true, 9}, {false, 7}, {true, 7}} {
+		counted := c.counted
 		const n = 1 << 20
 		q := &Parser{n: n}
 		if counted {
@@ -108,7 +131,7 @@ func TestMemoKeptByEntryTyped(t *testing.T) {
 		put := func(rule, pos int) {
 			t.Helper()
 			e := &tmemoEntry{}
-			if kept := p.memoPut(rule, pos, 0, nil, false, e); kept != e {
+			if kept := p.thrPut(rule, pos, 0, nil, e); kept != e {
 				t.Fatalf("the store of rule %d at %d kept another entry", rule, pos)
 			}
 			model[[2]int{rule, pos}] = e
@@ -116,11 +139,14 @@ func TestMemoKeptByEntryTyped(t *testing.T) {
 		check := func(when string) {
 			t.Helper()
 			for k, e := range model {
-				if got := p.memoGet(k[0], k[1], 0, nil, false); got != e {
-					t.Fatalf("%s: the lookup of rule %d at %d returns %p, want %p", when, k[0], k[1], got, e)
+				if got := p.thrGet(k[0], k[1], 0, nil); got != e {
+					t.Fatalf("%s: the lookup of threshold rule %d at %d returns %p, want %p", when, k[0], k[1], got, e)
+				}
+				if got := p.memoGet(k[0], k[1], 0, nil, false); got != e && !p.memoWhere.byEntry {
+					t.Fatalf("%s: the lookup of memoized rule %d at %d returns %p, want %p", when, k[0], k[1], got, e)
 				}
 			}
-			if p.memoGet(1, 8, 0, nil, false) != nil {
+			if p.memoGet(1, 8, 0, nil, false) != nil || p.thrGet(1, 8, 0, nil) != nil {
 				t.Fatalf("%s: the lookup at 8, which holds no entry, returns one", when)
 			}
 		}
@@ -140,12 +166,16 @@ func TestMemoKeptByEntryTyped(t *testing.T) {
 		if want := uint64(len(starts)) * (ptrBytes + whereBytes); counted && used != want {
 			t.Fatalf("the table counts %d bytes for its slots, want %d", used, want)
 		}
-		put(101, 9)
+		e := &tmemoEntry{}
+		if kept := p.memoPut(101, c.memoized, 0, nil, false, e); kept != e {
+			t.Fatalf("the store of memoized rule 101 at %d kept another entry", c.memoized)
+		}
+		model[[2]int{101, c.memoized}] = e
 		if want := uint64(n-5+1) * ptrBytes; counted && p.memUsed != want {
 			t.Fatalf("the dense table counts %d bytes for its slots, want %d", p.memUsed, want)
 		}
 		if p.memoWhere.byEntry || len(p.memoSlots) != n-5+1 {
-			t.Fatalf("counted %t: a store without a mark left %d slots (by entry: %t)", counted, len(p.memoSlots), p.memoWhere.byEntry)
+			t.Fatalf("counted %t: the store of a memoized rule left %d slots (by entry: %t)", counted, len(p.memoSlots), p.memoWhere.byEntry)
 		}
 		check("dense")
 	}
@@ -170,9 +200,9 @@ func TestMemoKeptByEntryStreamPrune(t *testing.T) {
 			}
 			for rule := 0; rule < rules; rule++ {
 				e := p.memo.alloc()
-				model[[2]int{rule, pos}] = p.memoPut(rule, pos, 0, nil, false, e)
+				model[[2]int{rule, pos}] = p.thrPut(rule, pos, 0, nil, e)
 			}
-			p.memoGet(-1, pos, 0, nil, false) // builds the index of a long chain
+			p.thrGet(-1, pos, 0, nil) // builds the index of a long chain
 			positions[pos] = true
 		}
 		floor += rng.Intn(1500)
@@ -183,7 +213,7 @@ func TestMemoKeptByEntryStreamPrune(t *testing.T) {
 			}
 		}
 		for k, e := range model {
-			got := p.memoGet(k[0], k[1], 0, nil, false)
+			got := p.thrGet(k[0], k[1], 0, nil)
 			if k[1] < floor {
 				delete(model, k)
 				if got != nil {

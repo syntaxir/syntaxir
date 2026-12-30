@@ -3614,10 +3614,10 @@ export class Parser {
   gap = 0;
   gapLen = 0;
   // memoByEntry holds the chains of a memo that is kept by entry, by position, and is null for one
-  // kept by position in slots. A memo without slots that stores at a start that the start table marks,
-  // where a threshold entry goes, is kept by entry, so that it takes storage in proportion to its
-  // entries and not to the positions of the input; a store at a position that is not marked moves its
-  // chains to slots (memoDensify). A Document and a parse that inserts missing tokens mark no start.
+  // kept by position in slots. A memo without slots that stores a threshold entry is kept by entry, so
+  // that it takes storage in proportion to its entries and not to the positions of the input; the store
+  // of a memoized rule, also at the start of a threshold entry, moves its chains to slots (memoDensify).
+  // A Document and a parse that inserts missing tokens store no threshold entry.
   memoByEntry: Map<number, MemoEntry> | null = null;
   // seen is a bit set of the (position, rule) pairs called once (firstCall), with stride bits per
   // position.
@@ -4104,7 +4104,8 @@ export class Parser {
 
   // memoPut stores e under the key, replacing an entry with the same key unless the join of the two
   // keeps that entry (joinStored), and returns the entry it keeps. The store counts no units: it
-  // follows the evaluation of a body that counted, and its walk costs what memoGet's does.
+  // follows the evaluation of a body that counted, and its walk costs what memoGet's does. threshold is
+  // set for the entry of a threshold rule (memoPlace).
   // memoSlotCount returns the number of slots that the first store makes: one for each position of the
   // input.
   memoSlotCount(): number {
@@ -4118,13 +4119,12 @@ export class Parser {
     return e !== undefined ? e : this.memoByEntry?.get(pos) ?? null;
   }
 
-  // memoPlace makes the storage of the first store of a memo that has no slots, at pos, and returns the
-  // map of a memo kept by entry, or null for one with a slot for each position. A store at a marked
-  // start is that of a threshold entry, which a memo that holds no other entry keeps by entry; a store at
-  // another position gives the memo its slots.
-  memoPlace(pos: number): Map<number, MemoEntry> | null {
+  // memoPlace makes the storage of a store in a memo that has no slots, and returns the map of a memo
+  // kept by entry, or null for one with a slot for each position. A memo that holds no other entry keeps
+  // threshold entries by entry; the store of any other rule gives the memo its slots.
+  memoPlace(threshold: boolean): Map<number, MemoEntry> | null {
     const m = this.memoByEntry;
-    if (this.thrMarked(pos)) {
+    if (threshold) {
       if (m !== null) return m;
       if (this.memControl !== null) this.alloc(mapBytes);
       return this.memoByEntry = new Map();
@@ -4157,10 +4157,10 @@ export class Parser {
     this.memoByEntry = null;
   }
 
-  memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
+  memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry, threshold = false): MemoEntry {
     this.alloc(entryBytes);
     const same = (x: MemoEntry): boolean => x === e || (x.rule === rule && x.min === min && sameValues(x.env, env));
-    const m = this.slots.length === 0 ? this.memoPlace(pos) : null;
+    const m = this.slots.length === 0 ? this.memoPlace(threshold) : null;
     const i = pos < this.gap ? pos : pos + this.gapLen;
     let prev: MemoEntry | null = null;
     let x = this.memoHead(pos);
@@ -8253,7 +8253,7 @@ export class StreamParser extends Parser {
   // A store that adds no entry to the memo replaced the entry under its key or kept it, so the memo
   // holds one entry for the key: the count returns the bytes of the one it no longer holds, which
   // memoPrune would never find (spec/runtime/streaming.md, Memory).
-  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
+  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry, threshold = false): MemoEntry {
     if (pos < this.memoFloor) return e;
     if (pos > this.memoHigh) this.memoHigh = pos;
     // The slots hold the positions from the memo floor on (the gap is at 0, gapLen is -memoFloor), and
@@ -8265,7 +8265,7 @@ export class StreamParser extends Parser {
       while (slots.length < need) slots.push(null);
     }
     const entries = this.memoEntries;
-    const kept = super.memoPut(rule, pos, min, env, e);
+    const kept = super.memoPut(rule, pos, min, env, e, threshold);
     if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;
     return kept;
   }

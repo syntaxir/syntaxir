@@ -302,6 +302,9 @@ type MemoKey struct {
 	// bound by the same assignment (identEqual).
 	// It shares a word with MissingSilent, so it adds nothing to the memory a key holds.
 	DocOnly bool
+	// Threshold is set for the store of the entry of a threshold rule, which leaves a table without other
+	// entries kept by entry (MemoTable.place). It is no part of the key: no lookup reads it.
+	Threshold bool
 	// Env holds the values of the variables the rule reads (rule.vars) when it is called, or nil.
 	// Results of such rules are memoized per combination of these values.
 	Env []any

@@ -180,7 +180,9 @@ starts with the present set of the entry it replaces if a lookup would return th
 entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
 the entry of the same values only, and finds it however many entries are stored at the position. A
 target that keeps records beside the entries (memo.examine) drops
-those of the entry that the store replaces.`,
+those of the entry that the store replaces. The store of a threshold
+rule is the one whose docOnly is the constant false: the storage that a memo takes may depend on whether it holds
+entries of threshold rules only, and nothing else of the memo does.`,
 		Requires: `end is at least pos. The handle of the entry that the store replaces is not used after
 it: an implementation may reuse it for a later entry.`})
 	m.AddOp(&code.Op{Name: "memo.prune", Component: Memo, Params: []code.Param{code.P("pos", code.TInt)},
@@ -405,4 +407,12 @@ that env.scope returned earlier do not change.`,
 		Contract: `Returns the values of the variables the rule reads, as its memo key. Two keys are equal when
 they have the same length and the host's value equality holds for each pair of their values. Taking
 the key costs nothing: the call charged or counted it (budget.chargeKey, units.key).`})
+}
+
+// ThresholdEntry reports whether c, a memo.lookup or a memo.store, is that of a threshold rule: its
+// docOnly, the last argument, is the constant false. For any other rule it is an expression over the rule,
+// which a printer may print as false too, so a printer asks here and not its own text.
+func ThresholdEntry(c *code.Call) bool {
+	k, ok := c.Args[len(c.Args)-1].(*code.Const)
+	return ok && k.Value == false
 }

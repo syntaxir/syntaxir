@@ -213,17 +213,18 @@ for each position of the input. A grammar whose only entries are threshold entri
 slot for every position would cost eight bytes for each unit of the input in a parse that stores a handful of
 entries, where the parse without the policy allocated no memo at all.
 
-So a memo is **kept by entry** while every store is at a marked start: it holds one slot for each position with an
-entry, in the order of their first stores, and a map from the position to the slot. The evaluation marks its start
-before it stores, so the store finds by the mark that its entry belongs to this form. The first store at a position
-that is not marked, which is that of a rule memoized at every call, makes the memo **dense**: every position gets
-its slot, the chains move there, and the map is dropped. A memo with slots never returns to the other form, except
-that a stream whose prune leaves it without slots starts again.
+So a memo is **kept by entry** while it holds threshold entries only: it holds one slot for each position with an
+entry, in the order of their first stores, and a map from the position to the slot. The first store of a rule
+memoized at every call makes the memo **dense**: every position gets its slot, the chains move there, and the map is
+dropped. That holds also for a store at a marked start. The mark tells that the start has a threshold entry, not that
+the store is one: a rule memoized at every call can begin with a call of a threshold rule, so both store at one start.
+A memo with slots never returns to the other form, except that a stream whose prune leaves it without slots starts
+again.
 
 One table serves both forms. A second index for the threshold entries beside the slots of the other entries would
 put a choice of table on every lookup, and would save nothing in a parse that has the slots already. A lookup in
-a memo kept by entry happens only at a marked start, so it finds the slot in the map; a memo that is dense is read
-as before.
+a memo kept by entry finds something only for a threshold rule, whose call looks up at a marked start, so it finds the
+slot in the map; the lookup of a rule memoized at every call goes by position and need not ask for the form.
 
 `Memory` counts the slots by their number and the map by its keys and values, eight bytes for each position with
 an entry in the engine and in the parsers generated as Go; the parsers generated as TypeScript count the map as
