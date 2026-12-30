@@ -124,6 +124,13 @@ rule main R = t:"a" n:main? => R{A: $t, B: $t, C: $t, D: $t, E: $t, Next: $n}`, 
 rule main R = t:"a" n:main? => R{B: $t, A: $t, E: $t, D: $t, C: $t, Next: $n}`, heldTexts, heldAliases},
 		{"sequences", `type R = { A node[_]; B node[[]node[string]]; C _; D node[_] }
 rule main R = t:"a"* $$ => R{A: $t, B: $t, C: $t, D: $t}`, `"", "a", "aaa"`, ""},
+		{"named", `type N = node[string]
+type L = node[[]node[string]]
+type R = { N N; N2 N; A node[_]; D node[_]; B node[string]; E node[string]; L L; L2 L; LA node[_]; LD node[_]; LB node[[]node[string]]; LE node[[]node[string]]; U node[[]node[string]]; V node[[]node[string]]; Next *R }
+rule name N = "a"
+rule names L = "b"*
+rule main R = t:name l:names u:"c"* n:main? => R{N: $t, N2: $t, A: $t, D: $t, B: $t, E: $t, L: $l, L2: $l, LA: $l, LD: $l, LB: $l, LE: $l, U: $u, V: $u, Next: $n}`,
+			`"a", "abbc", strings.Repeat("abcc", 300)`, namedAliases},
 		{"aliases", `type M ~ *int
 type S ~ *string
 type L ~ []int
@@ -168,6 +175,30 @@ func TestAliasesByType(t *testing.T) {
   n++
  }
  if n != 600 { t.Fatalf("%d levels", n) }
+}
+`
+
+// namedAliases checks the same of nodes of named types, which a field holds by the name, by the type that the
+// name stands for or as node[_], and of nodes of lists.
+const namedAliases = `
+func TestAliasesOfNamedNodes(t *testing.T) {
+ d, err := NewDocument(strings.Repeat("abcc", 300))
+ if err != nil { t.Fatal(err) }
+ v, err := d.ParseValue()
+ if err != nil { t.Fatal(err) }
+ n := 0
+ for r := MaterializeValue(v); r != nil; r = r.Next {
+  for name, same := range map[string]bool{
+   "N": r.N != nil && r.N == r.N2, "node[_] of N": r.A != nil && r.A == r.D, "node[string] of N": r.B != nil && r.B == r.E,
+   "L": r.L != nil && r.L == r.L2, "node[_] of L": r.LA != nil && r.LA == r.LD, "a list node of L": r.LB != nil && r.LB == r.LE,
+   "a list node": r.U != nil && r.U == r.V,
+  } {
+   if !same { t.Errorf("level %d: two fields that hold %s hold two values", n, name) }
+  }
+  if t.Failed() { return }
+  n++
+ }
+ if n != 300 { t.Fatalf("%d levels", n) }
 }
 `
 

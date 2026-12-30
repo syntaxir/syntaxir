@@ -2119,17 +2119,15 @@ func (a *astConv) toMatch(n *rt.StoredNode) *types.TNode[string] {
 	if n == nil || rt.KindOfNode(n) == nil || rt.KindOfNode(n).Base != rt.BaseString {
 		return nil
 	}
-	named := rt.KindOfNode(n).IsNodeType()
-	if !named {
-		if v, ok := a.values[rt.RefOf(n)]; ok {
-			return v.(*types.TNode[string])
-		}
+	if v, ok := a.texts[rt.RefOf(n)]; ok {
+		return v
 	}
 	v := rt.Alloc(&a.match)
 	*v = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}, Value: n.Text()}
-	if !named {
-		a.remember(n, v)
+	if a.texts == nil {
+		a.texts = make(map[rt.NodeRef]*types.TNode[string])
 	}
+	a.texts[rt.RefOf(n)] = v
 	return v
 }
 
@@ -2142,12 +2140,10 @@ func (a *astConv) toNode(n *rt.StoredNode) *types.TNode[any] {
 		return v
 	}
 	v := &types.TNode[any]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
-	if !rt.KindOfNode(n).IsNodeType() {
-		if a.nodes == nil {
-			a.nodes = make(map[rt.NodeRef]*types.TNode[any])
-		}
-		a.nodes[rt.RefOf(n)] = v
+	if a.nodes == nil {
+		a.nodes = make(map[rt.NodeRef]*types.TNode[any])
 	}
+	a.nodes[rt.RefOf(n)] = v
 	if n.IsTerminal() {
 		v.Value = n.Text()
 	} else {
@@ -2919,6 +2915,7 @@ type astConv struct {
 	control    *rt.BudgetControl
 	steps      uint64
 	values     map[rt.NodeRef]any
+	texts      map[rt.NodeRef]*types.TNode[string]
 	nodes      map[rt.NodeRef]*types.TNode[any]
 	match      rt.Chunk[types.TNode[string]]
 	error      rt.Chunk[types.Error]

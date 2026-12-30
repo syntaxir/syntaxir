@@ -208,8 +208,7 @@ func ParseValue(input string, opts ...ParseOption) (T, error) // T: the Go type 
 func ParseRuleValue(name, input string, opts ...ParseOption) (any, error)
 ```
 
-`ParseValue` returns the errors of `Parse`. A value that several places of the result hold, as `$x` in
-`T{A: $x, B: $x}`, is converted once, and the result shares it. In the tables of typed values, a grammar with `#missing` also stands for one that only names the type `missing`
+`ParseValue` returns the errors of `Parse`. In the tables of typed values, a grammar with `#missing` also stands for one that only names the type `missing`
 (in a type declaration or a rule's declared type): its values have that type, so its types are those of a grammar
 with `#missing`, though it inserts nothing and its parser has no insertion option.
 
@@ -265,8 +264,9 @@ The mapping of types is:
   that `Parse` returns, for a start rule where it can give every read of a struct
   field in an action or a predicate the value that the field holds; the result is the
   same either way.
-- Which parts of a result share storage is not specified, except as
-  [Incremental Documents](#incremental-documents) states; typed values are compared part by part.
+- Which parts of a result share storage is not specified, also where several places hold one value, as `$x` in
+  `T{A: $x, B: $x}`; typed values are compared part by part. Only the plain values that a Document materializes
+  have a rule ([Incremental Documents](#incremental-documents)).
 
 ### Values Without Spans
 
@@ -423,11 +423,13 @@ mapping that converts a `Node` result to typed values outside a Document:
   returns its `Node`, and the views of one stored value at one position are equal. Every view type `XView` has a
   constructor `XViewOf(Node)`, which returns the zero view for a `Node` of another type.
 - `Materialize` on a view without type parameters, and `MaterializeValue` on the view of a result, return the plain
-  typed value of that subtree: the conversion of the `Node` result to typed values by the mapping above. A value that
-  the result reaches by several edges, such as one memo result that two fields hold, is one value in what a call
-  returns. Each call returns a new value that shares nothing with the Document, the views or other calls. Its use of
-  the goroutine stack does not grow with the nesting of the value, which no limit bounds: the value of a
-  left-recursive rule nests with the length of the text.
+  typed value of that subtree: the conversion of the `Node` result to typed values by the mapping above. A struct
+  value, node, error or missing value that the result reaches by several edges, such as one memo result that two
+  fields hold, is one Go value in what a call returns wherever the mapping gives it one Go type. Lists, tuples and
+  optional scalars and tuples have no such identity: each place that holds one gets its own. Each call returns a new
+  value that shares nothing with the Document, the views or other calls. Its use of the goroutine stack does not grow
+  with the nesting of the value, which no limit bounds: the value of a left-recursive rule nests with the length of
+  the text.
 - A grammar type named `List` or `TNodeOf` would give its view the name of a library view of the package;
   generation with `-types` and `-document` rejects it with a message. A view's constructor cannot take the name of a
   view, since every view type ends in `View` and every constructor in `ViewOf`.

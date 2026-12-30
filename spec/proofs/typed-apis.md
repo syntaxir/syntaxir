@@ -190,7 +190,7 @@ are flattened and joins have no join members (T1), an alias never refers to
 itself (T1), a rule's value type names no rule that is still being replaced,
 and the own type of a value is no `any`; so the rank is finite. Values are
 finite, so the conversion ends. No case raises an error. A value that several
-parts of a parse share converts once per type it is converted by. ∎
+parts of a parse share may convert once or at each of them, with equal results. ∎
 
 ## Lemma 3 (One Go Type, One Conversion)
 
