@@ -44,7 +44,8 @@ type Unit struct {
 	// out keeps its framed lines, which the table interpreter of the library runs.
 	OperandValues bool
 	// Streams are the rules whose stream bodies the table has, in order: the copy of each that emits
-	// the elements of its #stream repetition (flowplan.Stream). A Go parser has the one of its start
+	// the elements of its #stream repetition (flowplan.Stream), or, in the typed table, that records
+	// and replays its checkpoints alone (flowplan.StreamTyped). A Go parser has the one of its start
 	// rule; the VM, whose one module serves every start rule, one for each rule with a #stream
 	// repetition.
 	Streams []*Rule

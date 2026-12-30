@@ -48,6 +48,10 @@ func Corpus() []codegentest.Case {
 			strings.Repeat("ab ", 50) + strings.Repeat("日本 é,", 1500), strings.Repeat("𝄞x;", 2000),
 			strings.Repeat("é ", 3000) + "\xff" + strings.Repeat("a ", 100)}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
+		// A grammar whose strict program differs from the program in the leaders of a cycle that a skip
+		// calls, and whose insertion program differs in the rule that inserts: the rows of the other rule
+		// are equal, and the tables of the strict program share them.
+		codegentest.Case{Name: "strict rows", Src: strictRows, Inputs: []string{"", "axw", "ax", "a", "q;y", "q;", "(axz", "(qz", "(x"}},
 	)
 	return cases
 }
@@ -82,6 +86,14 @@ const structLiterals = `type Pair = { Key node[string]; Value *node[string] }
 rule main = (p:pair -" "*)* $$
 rule pair Pair = k:word "=" v:word? ";" => Pair{Key: $k, Value: $v}
 rule word = [a-z]+ #atomic
+`
+
+// strictRows is a grammar whose strict and insertion programs have rows of their own and rows equal
+// to the program's.
+const strictRows = `rule a = s "x" / a "w" / "a"
+@start
+rule s = "(" #recover(skip=s "z") / a / t
+rule t = "q" ";" #missing "y"
 `
 
 // captureFrames is a grammar whose rules keep captures where a parse backtracks over them: in
