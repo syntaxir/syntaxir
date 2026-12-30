@@ -80,8 +80,21 @@ func joinLines(lines [][]string) []string {
 	return out
 }
 
-// documentSessionEngine returns the transcript of the session c on an engine Document.
+// documentSessionEngine returns the transcript of the session c on an engine Document, the same on each of the
+// engine's backends.
 func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
+	t.Helper()
+	first := documentSessionOn(t, c, engine.Closure)
+	for _, b := range []engine.Backend{engine.Bytecode, engine.BytecodeIterative} {
+		if got := documentSessionOn(t, c, b); got != first {
+			t.Errorf("%v:\n%swant the transcript of %v:\n%s", b, got, engine.Closure, first)
+		}
+	}
+	return first
+}
+
+// documentSessionOn returns the transcript of the session c on a Document of the backend.
+func documentSessionOn(t *testing.T, c codegentest.DocumentSession, backend engine.Backend) string {
 	t.Helper()
 	prog := compileBare(t, c.Grammar)
 	unit := input.CodePoints
@@ -97,7 +110,7 @@ func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
 	// replay makes the Document and runs the steps up to the parse k, which it parses with the
 	// Compute limit compute; the parses before it have no limit.
 	replay := func(k int, compute uint64) (runtime.ParseStats, int, error) {
-		d, err := prog.NewDocumentWith("main", c.Text, engine.ParseOptions{Unit: unit})
+		d, err := prog.NewDocumentWith("main", c.Text, engine.ParseOptions{Unit: unit, Backend: backend})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,7 +125,7 @@ func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
 				continue
 			}
 			if n == k {
-				node, err := d.ParseWith(engine.ParseOptions{Unit: unit, Limits: runtime.Limits{Compute: compute}})
+				node, err := d.ParseWith(engine.ParseOptions{Unit: unit, Backend: backend, Limits: runtime.Limits{Compute: compute}})
 				end := -1
 				if node.IsValid() {
 					end = node.End()
@@ -120,7 +133,7 @@ func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
 				return d.Stats(), end, err
 			}
 			n++
-			d.ParseWith(engine.ParseOptions{Unit: unit, Limits: runtime.Limits{Compute: runtime.Unlimited}})
+			d.ParseWith(engine.ParseOptions{Unit: unit, Backend: backend, Limits: runtime.Limits{Compute: runtime.Unlimited}})
 		}
 		t.Fatalf("no parse %d", k)
 		return runtime.ParseStats{}, 0, nil
