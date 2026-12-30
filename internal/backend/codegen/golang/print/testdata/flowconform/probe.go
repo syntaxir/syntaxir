@@ -207,7 +207,7 @@ func confState(p any) (s confSnap) {
 			}
 		}
 	}
-	s.depth, s.emits, s.emitLast, s.memKept, s.memUsed = q.Depth, confEmits, confEmitLast, q.memKept, q.memUsed
+	s.depth, s.emits, s.emitLast, s.memKept, s.memUsed = q.Depth, confEmits, confEmitLast, q.memKept, q.takenBytes()
 	if c := q.Control; c != nil {
 		s.memUsed += c.values // the texts, strings and environments counted apart from the chunks
 	}
