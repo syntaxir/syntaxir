@@ -17,8 +17,9 @@
 # command runs with SXIR_IN_TESTSLOT=1, so that an exclusive benchlock.sh inside it, which would wait for
 # the machine to drain of its own job, refuses at once.
 # Memory and CPU (hack/memguard-lib.sh, machine-load.md): the memory reservation is the peak of the command's
-# history with a margin; for a command without history, the typical peak of its kind and class of command
-# (hack/memguard.sh plan), at least SXIR_MEM_LIGHT_GB when light (SXIR_MEM_CLASS=light). The CPU share is planned
+# history with a margin; for a command without history, the largest peak of commands that differ only in the commits
+# they name, when there are at least 3, else the typical peak of its kind and class of command,
+# the latter at least SXIR_MEM_LIGHT_GB when light (SXIR_MEM_CLASS=light) (hack/memguard.sh plan). The CPU share is planned
 # from the threads that the command's last runs kept busy, at most the class maximum (hack/memguard.sh plan), or the
 # threads free at admission when fewer are, at least 2; the command's -p and GOMAXPROCS stay within it. The
 # command runs with memguard wired in (hack/memguard.sh env) at its reservation: its test binaries and the

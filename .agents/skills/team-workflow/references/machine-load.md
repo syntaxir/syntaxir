@@ -9,7 +9,7 @@ into four classes, and every queued job and every gate run within the memory bud
 | Run | How |
 |:--|:--|
 | Docs, spec, site and skill checks (`cd site && go test -count=1 ./...`, the site build and check), `go vet`, deterministic count or charge probes that measure no time | Directly, throttled: `nice -n 15 env GOMAXPROCS=4 ...`. Never queue them. |
-| Targeted package tests while developing | Throttled, through the queue: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither: a go command that names `GOMAXPROCS` or `-p` is refused before it queues. A light or heavy run without a history of its command reserves the typical peak of its class and kind of command, a light one at least `SXIR_MEM_LIGHT_GB` (default 4 GiB) (see Memory reservations below), and runs beside the other jobs that fit |
+| Targeted package tests while developing | Throttled, through the queue: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither: a go command that names `GOMAXPROCS` or `-p` is refused before it queues. A light or heavy run without a history of its command reserves what similar commands reached (see Memory reservations below), and runs beside the other jobs that fit |
 | Whole packages of the large test suites (engine, codegen and complexity tests), the root suite, `-tags sxir_long`, `go generate ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./internal/frontend/parser ./spec/language/... ./internal/optcatalog`, `hack/test-alpha-parsers.sh`, `hack/test-reference-tags.sh`, the engine and full gates, and any other heavy run that measures no time | Only through the queue, in its shared class: `BENCHLOCK_CLASS=shared .agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` (`run-gate.sh` and `alpha-check.sh` do this) |
 | Benchmarks, A/B runs, profiles and any other timed run | Only in a measurement window that the leader declares with the owner, through the queue, exclusive (the default): `.agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` |
 
@@ -136,7 +136,9 @@ division of the same holders.
   The memory reservation is the largest peak of the command's
   last 10 runs (its history under `reserve/history/`, keyed by `mg_key` in `hack/memguard-lib.sh`: the
   command as typed, with the worktree paths written as `WT` and the output options' values dropped), plus
-  21/16 of it (a quarter, and 5% more) and 256 MiB, at most the budget. A heavy command without history reserves the typical peak
+  21/16 of it (a quarter, and 5% more) and 256 MiB, at most the budget. A command without history that names commits
+  reserves the largest peak of the commands of its class that differ only in those commits, with the same margin, when the
+  history holds at least 3 of them: a script that counts two commits plans from its runs on other commits. Any other heavy command without history reserves the typical peak
   of its kind with the same margin, at least `SXIR_MEM_DEFAULT_FLOOR_GB` (default 4): the
   `SXIR_MEM_DEFAULT_PCT` percentile (default 90) of the peaks of the heavy commands in the history (the
   history records each command's class; light and timed runs do not count), of the gates or of the other

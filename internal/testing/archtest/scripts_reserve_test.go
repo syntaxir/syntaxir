@@ -288,6 +288,73 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 	}
 }
 
+// TestMemguardPlanTakesThePeakOfTheSameScript checks the reservation of a command without history that names commits:
+// the largest peak, with the margin and without a floor, of the commands of its class that differ from it only in the
+// commits, when the history holds at least three of them, and the default of its kind otherwise. Its own history and a
+// declared reservation go before it. It stays heavy, and it plans no gate step, whose key names a digest of its packages.
+func TestMemguardPlanTakesThePeakOfTheSameScript(t *testing.T) {
+	const gib = 1 << 30
+	const mib = 1 << 20
+	const key = "bash count.sh cd6c867e9 a9cbf498a"
+	type run struct {
+		key, class string
+		peak       int
+	}
+	// typical makes the default of the heavy and of the light commands margin(8 GiB).
+	var typical []run
+	for i := range 40 {
+		typical = append(typical, run{fmt.Sprintf("go test ./internal/h%d", i), "heavy", 8 * gib}, run{fmt.Sprintf("go test ./internal/l%d", i), "light", 8 * gib})
+	}
+	counts := func(class string) []run {
+		return []run{
+			{"bash count.sh 5c8e9e172 49f45d73b", class, 300 * mib},
+			{"bash count.sh e0eb84c8247609f2a819dcda4ab6f50deaf865de d79360c270737409fa0ffc1257d8743309396771", class, 600 * mib},
+			{"bash count.sh 123456a abcdef0", class, 500 * mib},
+		}
+	}
+	margin := func(peak int) string { return fmt.Sprint(planMargin(peak)) }
+	cases := []struct {
+		name, key, class string
+		runs             []run
+		env              []string
+		res              string
+	}{
+		{"the largest of three", key, "heavy", counts("heavy"), nil, margin(600 * mib)},
+		{"light", key, "light", counts("light"), nil, margin(600 * mib)},
+		{"two are too few", key, "heavy", counts("heavy")[:2], nil, margin(8 * gib)},
+		{"runs of another class do not count", key, "heavy", counts("light"), nil, margin(8 * gib)},
+		{"another script", "bash other.sh cd6c867e9 a9cbf498a", "heavy", counts("heavy"), nil, margin(8 * gib)},
+		{"another argument beside the commits", key + " out", "heavy", counts("heavy"), nil, margin(8 * gib)},
+		{"a branch is no commit", "bash count.sh cd6c867e9 perf/x", "heavy", counts("heavy"), nil, margin(8 * gib)},
+		{"a word of the letters a to f is no commit", "bash count.sh cd6c867e9 defaced", "heavy", counts("heavy"), nil, margin(8 * gib)},
+		{"a number is no commit", "bash count.sh cd6c867e9 500000000", "heavy", counts("heavy"), nil, margin(8 * gib)},
+		{"a word longer than a commit", "bash count.sh cd6c867e9 e0eb84c8247609f2a819dcda4ab6f50deaf865de1", "heavy", counts("heavy"), nil, margin(8 * gib)},
+		{"six digits are no commit", "bash count.sh cd6c867e9 a9cbf4", "heavy", counts("heavy"), nil, margin(8 * gib)},
+		{"its own history goes first", key, "heavy", append(counts("heavy"), run{key, "heavy", 2 * gib}), nil, margin(2 * gib)},
+		{"a declared reservation goes first", key, "heavy", counts("heavy"), []string{"SXIR_MEM_RESERVE_GB=3"}, fmt.Sprint(3 * gib)},
+		{"a rerun plans from what it passed", key, "heavy", counts("heavy"), []string{fmt.Sprintf("SXIR_MEM_RERUN=%d", 2*gib)}, margin(2 * gib)},
+		{"alone keeps the budget", key, "alone", counts("heavy"), nil, fmt.Sprint(32 * gib)},
+		{"a gate step", "gate:test a234567", "heavy", []run{
+			{"gate:test a234568", "heavy", gib}, {"gate:test a234569", "heavy", gib}, {"gate:test a234560", "heavy", gib},
+		}, nil, margin(8 * gib)},
+		// Three gates are too few for a typical peak of their kind: the whole budget.
+		{"a gate", "bash hack/gate.sh --base a234567 code", "heavy", []run{
+			{"bash hack/gate.sh --base a234568 code", "heavy", gib}, {"bash hack/gate.sh --base a234569 code", "heavy", gib},
+			{"bash hack/gate.sh --base a234560 code", "heavy", gib},
+		}, nil, fmt.Sprint(32 * gib)},
+	}
+	for _, c := range cases {
+		files := map[string]string{}
+		for _, r := range append(slices.Clone(typical), c.runs...) {
+			files[historyName(r.key)] = fmt.Sprintf("%d %s\nclass %s\n", r.peak, r.key, r.class)
+		}
+		got := reservePlanWith(t, c.key, c.class, files, c.env...)
+		if got["res"] != c.res || got["class"] != c.class {
+			t.Errorf("%s: res=%s class=%s, want res=%s class=%s", c.name, got["res"], got["class"], c.res, c.class)
+		}
+	}
+}
+
 // TestMemguardHistoryRecordsTheClass checks the classes of mg_history_note: each peak of the window keeps the class of
 // its run (a run without one, that of the class line), and the class line is the class of the window's largest peak,
 // kept while that peak stays, replaced with it, following it as it ages out, and added to a history that has none

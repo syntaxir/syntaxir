@@ -186,7 +186,13 @@ fi
 #            256 MiB covers the process start-up of a small job. A job that passes its reservation is stopped (a lower bound of its peak,
 #            which the history does not note); it reruns shared with the reservation of that peak (rerun, below), and alone only
 #            when that reservation reaches the most its class may reserve shared (the budget, less lrsv when heavy).
-#   unknown: heavy reserves the typical peak of its kind of command with the same margin, at least
+#   akin:    a command without history that names commits, when the history holds at least 3 commands of its class that
+#            differ from it only in those commits (a word of 7 to 40 hexadecimal digits, with one of 0-9 and one of a-f): the
+#            largest of their peaks with the margin of known. Runs of one script on other commits need about the same
+#            memory, while the typical peak of all commands can be many times that. No floor: they are measured.
+#            It keeps the class heavy, as a guess does. A gate and a gate step are never akin: a step's key
+#            names the digest of its packages, which decide its peak.
+#   unknown: any other command without history. heavy reserves the typical peak of its kind of command with the same margin, at least
 #            SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB): the SXIR_MEM_DEFAULT_PCT percentile (default 90) of
 #            the peaks of the heavy commands in the history (light runs of a few tests and timed runs do
 #            not count, nor histories without a class), of the gates (a key that runs hack/gate.sh) or of
@@ -287,7 +293,8 @@ if [ "$mode" = plan ]; then
 		declared=
 		if [ -z "$peak" ] || [ "$peak" -lt "$rerun" ]; then peak=$rerun; fi
 	fi
-	# The default of a heavy or light command without history: the SXIR_MEM_DEFAULT_PCT percentile (nearest
+	# A command without history: akin, the largest peak of the commands of its class that differ from it only in the
+	# commits they name (see akin above), or 0, and typical, the SXIR_MEM_DEFAULT_PCT percentile (nearest
 	# rank) of the peaks of the commands of its class and kind in the history, a gate (hack/gate.sh) or any
 	# other command, when the history holds at least SXIR_MEM_DEFAULT_SAMPLES of them; empty otherwise. The history files
 	# are the 40-digit names; a "<name>.<pid>" is a history being written. The key reaches awk through the
@@ -300,37 +307,55 @@ if [ "$mode" = plan ]; then
 	case $samples in '' | *[!0-9]* | 0) die "SXIR_MEM_DEFAULT_SAMPLES must be a positive integer, not '$samples'" ;; esac
 	floor_gb=${SXIR_MEM_DEFAULT_FLOOR_GB:-4}
 	case $floor_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_DEFAULT_FLOOR_GB must be a positive number of GiB, not '$floor_gb'" ;; esac
-	typical=
+	akin= typical= peaks=
 	if [ "$class" != alone ] && [ -z "$peak" ] && [ -d "$dir/reserve/history" ]; then
-		typical=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' ! -name '*.*' -exec awk -v C="$class" 'FNR == 1 { l = $0 } FNR == 2 && $1 == "class" && $2 == C { print l }' {} + 2>/dev/null | K=$key awk -v Q="$pct" -v S="$samples" '
+		peaks=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' ! -name '*.*' -exec awk -v C="$class" 'FNR == 1 { l = $0 } FNR == 2 && $1 == "class" && $2 == C { print l }' {} + 2>/dev/null | K=$key awk -v Q="$pct" -v S="$samples" '
 			function kind(k) { return k ~ /gate\.sh( |$)/ ? "gate" : "other" }
-			BEGIN { want = kind(ENVIRON["K"]) }
-			$1 ~ /^[0-9]+$/ { k = $0; sub(/^[0-9]+ /, "", k); if (kind(k) == want) v[n++] = $1 + 0 }
+			# script(k) is k with each commit it names replaced, or empty when it names none.
+			function script(k,   w, c, i, s, named) {
+				if (k ~ /^gate:/ || kind(k) == "gate") return ""
+				c = split(k, w, " ")
+				for (i = 1; i <= c; i++) {
+					if (w[i] ~ /^[0-9a-f]+$/ && w[i] ~ /[0-9]/ && w[i] ~ /[a-f]/ && length(w[i]) >= 7 && length(w[i]) <= 40) { w[i] = "<commit>"; named = 1 }
+					s = s " " w[i]
+				}
+				return named ? s : ""
+			}
+			BEGIN { want = kind(ENVIRON["K"]); mine = script(ENVIRON["K"]) }
+			$1 ~ /^[0-9]+$/ {
+				k = $0; sub(/^[0-9]+ /, "", k)
+				if (kind(k) == want) v[n++] = $1 + 0
+				if (mine != "" && script(k) == mine) { like++; if ($1 + 0 > most) most = $1 + 0 }
+			}
 			END {
+				printf "%d ", (like >= 3 ? most : 0)
 				if (n < S) exit
 				for (i = 1; i < n; i++) { x = v[i]; for (j = i - 1; j >= 0 && v[j] > x; j--) v[j + 1] = v[j]; v[j + 1] = x }
 				r = int((Q * n + 99) / 100); if (r < 1) r = 1
 				printf "%d", v[r - 1]
-			}') || typical=
+			}') || peaks=
+		read -r akin typical <<< "$peaks"
+		[ "${akin:-0}" != 0 ] || akin=
 	fi
 	# The memory reservation is planned from the budget alone. The CPU maximum is a class limit: a heavy job
 	# (and a gate) runs at most 3 binaries of GOMAXPROCS 4; a light job 4 threads; an alone job the whole
 	# CPU budget. Below it, the command's runs plan its threads (see above). The share it gets is chosen at
 	# admission, from the CPUs that are free then.
-	# margin is the one margin of every planned peak (known, typical and rerun): 21/16 of it plus 256 MiB.
+	# margin is the one margin of every planned peak (known, akin, typical and rerun): 21/16 of it plus 256 MiB.
 	small_gb=${SXIR_MEM_SMALL_GB:-2}
 	case $small_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_SMALL_GB must be a positive number of GiB, not '$small_gb'" ;; esac
 	lrsv_gb=${SXIR_MEM_LIGHT_RESERVE_GB:-$light_gb}
 	case $lrsv_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_RESERVE_GB must be a number of GiB, not '$lrsv_gb'" ;; esac
 	cpu_rsv=${SXIR_CPU_LIGHT_RESERVE:-2}
 	case $cpu_rsv in '' | *[!0-9]*) die "SXIR_CPU_LIGHT_RESERVE must be a nonnegative integer, not '$cpu_rsv'" ;; esac
-	read -r res cpumax eclass lrsv <<< "$(awk -v RS_="$cpu_rsv" -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" -v LR="$lrsv_gb" -v MA="$most_alone" '
+	read -r res cpumax eclass lrsv <<< "$(awk -v RS_="$cpu_rsv" -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v A="$akin" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" -v LR="$lrsv_gb" -v MA="$most_alone" '
 	function margin(p) { return int(p * 21 / 16) + 256 * 2 ^ 20 }
 	BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
 		if (C == "alone") r = b
 		else if (D != "") { r = int(D * gib); if (r > b || r <= 0) r = b }
 		else if (P != "") { r = margin(P); if (r > b) r = b }
+		else if (A != "") { r = margin(A); if (r > b) r = b }
 		else if (Y != "") { r = margin(Y); f = int((C == "light" ? L : F) * gib); if (r < f) r = f; if (r > b) r = b }
 		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
 		else r = b

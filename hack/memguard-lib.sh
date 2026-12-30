@@ -8,8 +8,9 @@
 #
 # Reservations (mg_plan, mg_res_admit): before it runs, a job reserves memory and CPU threads. The memory
 # reservation is the peak that the job's command reached before (the history of its command, keyed by
-# mg_key), with a margin; a command without history reserves the typical peak of its kind and class of command
-# (memguard.sh plan), at least SXIR_MEM_DEFAULT_FLOOR_GB (heavy) or SXIR_MEM_LIGHT_GB (light). The CPU share
+# mg_key), with a margin; a command without history reserves the largest peak of the commands of its class that differ
+# only in the commits they name, when there are at least 3, else the typical peak of its kind and class of command,
+# the latter at least SXIR_MEM_DEFAULT_FLOOR_GB (heavy) or SXIR_MEM_LIGHT_GB (light) (memguard.sh plan). The CPU share
 # is planned from the threads that the command's last runs kept busy (the history's cpu line, memguard.sh
 # plan), at most the class maximum (heavy and gate 12 threads, light 4, alone the whole CPU budget), which a
 # command without such runs takes; at admission it is the threads free when fewer are free, and at least 2 (1
@@ -216,7 +217,7 @@ fi
 # with the paths of this repository's worktrees replaced by WT, so that every lane shares the history of a
 # command, and the values of the options that name an output (--base, --summary, -o and the profiles)
 # dropped, since they do not change what runs. Commands that differ in packages, tags, -run or -p have
-# their own history: a command without history reserves the typical peak of its kind (memguard.sh plan).
+# their own history; what a command without history reserves is in memguard.sh plan.
 # A key is one line, since its history writes it on the first line ("<peak> <key>", then "class" and "cpu"
 # lines): a command that spans lines (a bash -c script) has each newline written as a space.
 # SXIR_MEM_KEY, when set, is the key in place of the command: a caller whose command text can change while

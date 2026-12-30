@@ -45,8 +45,9 @@
 # Memory (hack/memguard-lib.sh, machine-load.md): the command runs with memguard wired in (hack/memguard.sh
 # env), so its test binaries and the rest of the job (under a watch) count in the machine's memory budget,
 # SXIR_MEM_BUDGET_GB (default 44). The reservation is the peak that the command reached before (its history, keyed by
-# mg_key), with a margin, or the typical peak of its kind and class of command when it has no history (hack/memguard.sh
-# plan; a light run, SXIR_MEM_CLASS=light, at least SXIR_MEM_LIGHT_GB); an exclusive (timed) job reserves the whole
+# mg_key), with a margin; without history, the largest peak of the commands that differ only in the commits they name,
+# when there are at least 3, or the typical peak of its kind and class of command, for a light
+# run (SXIR_MEM_CLASS=light) at least SXIR_MEM_LIGHT_GB (hack/memguard.sh plan); an exclusive (timed) job reserves the whole
 # budget. The reservation is the command's memory cap: when the command passes it, the job reruns as a new pending job
 # (hack/memguard-lib.sh mg_rerun_how): shared, reserving that peak with a margin (SXIR_MEM_RERUN), or alone with the
 # whole budget (SXIR_MEM_ALONE=1) when that reservation would reach the most a shared job of its class may reserve. An
