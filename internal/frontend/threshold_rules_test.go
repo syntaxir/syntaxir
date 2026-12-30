@@ -39,7 +39,15 @@ func TestThresholdRules(t *testing.T) {
 		{"a run site with a minimum in a positive lookahead beside a repetition with a capture", head + "rule a = &((x:\"q\" \"r\")* (!\"*/\" .)+) \"q\"\nrule b = [ ]*\nrule c = \"k\"\n", nil},
 		{"a capture in a repetition between a value-free lookahead and a run site with a minimum", head + "rule a = &((x:(!\"*/\" .)+ \"q\")*) \"q\"\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
 		{"a capture outside the #atomic of a run site with a minimum", head + "rule a = x:(((!\"*/\" .)+) #atomic) \"q\"\nrule b = [ ]*\nrule c = \"k\"\n", nil},
-		{"a predicate", "var n int = 0\n" + head + "rule a = [ ]* ?{n == 0}\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a predicate", "var n int = 0\n" + head + "rule a = [ ]* ?{n == 0}\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a predicate in the element of a run site", "var n int = 0\n" + head + "rule a = (\"ab\" {n == 0})*\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a predicate that reads the length of a capture", "var n int = 0\n" + head + "rule a = x:[ ]* {len($x) + 1 > n}\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a predicate that reads the text of a capture", head + "rule a = x:[ ]* {text($x) != \"  \"}\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a predicate that reads the length of the text of a capture", head + "rule a = x:[ ]* {len(text($x)) > 1}\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a predicate that compares a capture", head + "rule a = x:\"q\"? [ ]* {$x == nil}\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a binding", "var n int = 0\n" + head + "rule a = [ ]* {n := 1}\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a binding in the element of a run site", "var n int = 0\n" + head + "rule a = (\"ab\" {n := n + 1})*\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a predicate and a run site with a minimum", "var n int = 0\n" + head + "rule a = (\"ab\" {n == 0})+\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
 		{"a rule that calls a rule", head + "rule a = (b \",\")*\nrule b = [ ]*\nrule c = \"k\"\n", nil},
 	} {
 		g, err := parser.Parse(tc.src)
@@ -89,9 +97,9 @@ func TestThresholdRulesOfTheCorpus(t *testing.T) {
 	want := map[string][]string{
 		"json": nil, "csv": nil, "xml": nil, "typescript": nil, "cel": nil,
 		"golang": {"dirNum", "dirUint", "sp", "ws"},
-		"python": {"bin_lit", "hex_lit", "oct_lit", "ws"},
-		"yaml":   {"s_flow_line_prefix", "s_indent"},
-		"cue":    {"g_interp_open", "gs_quote"},
+		"python": {"bin_lit", "hex_lit", "oct_lit"},
+		"yaml":   nil,
+		"cue":    nil,
 		"duckdb": {"quoted_ident"},
 	}
 	files, err := filepath.Glob("../../testdata/grammars/*/*.sxir")
@@ -155,6 +163,36 @@ func TestThresholdRulesSeeCaptures(t *testing.T) {
 		}
 		if got := prog.ByName["a"].Threshold; got == mutant {
 			t.Errorf("without the captures %t: the rule is a threshold rule: %t", mutant, got)
+		}
+	}
+}
+
+// TestThresholdRulesAdmit checks that the definition refuses a rule that binds a variable and one whose
+// predicate reads a capture other than by its length: with each refusal taken out, the rule is no
+// threshold rule.
+func TestThresholdRulesAdmit(t *testing.T) {
+	defer func() { corepass.ThresholdMutation = 0 }()
+	const head = "@start\nrule main = (a \"x\" / a \".\")* $$\n"
+	for _, tc := range []struct {
+		name, src string
+		mutation  int
+	}{
+		{"a binding", "var n int = 0\n" + head + "rule a = (\"ab\" {n := n + 1})*\n", corepass.ThresholdAdmitBindings},
+		{"the text of a capture", head + "rule a = x:[ ]* {text($x) != \"  \"}\n", corepass.ThresholdAdmitCaptures},
+	} {
+		for _, mutation := range []int{0, tc.mutation} {
+			corepass.ThresholdMutation = mutation
+			g, err := parser.Parse(tc.src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			prog, err := Check(g, check.Options{}, nil, desugar.InlineNames{}, checkfacts.Source{}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := prog.ByName["a"].Threshold, mutation == 0; got != want {
+				t.Errorf("%s, mutation %d: the rule is a threshold rule: %t, want %t", tc.name, mutation, got, want)
+			}
 		}
 	}
 }
