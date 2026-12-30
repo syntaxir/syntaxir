@@ -171,7 +171,11 @@ const (
   in their typed counterparts (`ParseValue`, `ParseRuleValue`, `ParseStreamValue`, `IterateValue` and
   `Document.ParseValue`), with the results, diagnostics and compute units of the engine. A Document takes the limit at
   construction ([Missing Tokens](documents.md#missing-tokens)), and a stream has one limit
-  ([Missing Tokens](streaming.md#missing-tokens)). A parser is
+  ([Missing Tokens](streaming.md#missing-tokens)). Every parser
+  also exports `WithoutRecovery`, which makes every parse, the Document and stream parses and the typed
+  parses included, [strict-only](parsing.md#strict-only-parses); a Document takes it at construction, and it
+  takes precedence over `WithMissingTokens` in any order, an exception to the rule that options apply in
+  order. A parser is
   generated with limit controls unless it opts out (`-no-limits`, `NoLimitControls`), and one generated
   with them also exports `WithContext`. A parser generated with limit controls has the controlled form
   only, and a parse that sets no limit runs it with the [default budget](parsing.md#default-limits):
@@ -182,6 +186,8 @@ const (
   that the parser was generated without limit controls; no option is ignored. A nil context,
   `Compute` and `Memory` limits that are zero or `Unlimited`, any `Input` and any `Depth` set
   no control and are accepted.
+- A parse with [recovery enabled](parsing.md#strict-first-recovery) runs the strict pass and then, when that
+  fails, the recovery pass, with the results, errors and compute units of the engine.
 - `WithContext` and `WithLimits` apply the semantics of
   [Cancellation and Compute Limits](parsing.md#cancellation-and-compute-limits) to each
   invocation, with counters that restart for every call. They apply to named rules,
@@ -189,8 +195,9 @@ const (
   merges [field by field](parsing.md#default-limits); a nil context means no cancellation; a zero limit selects the
   [default](parsing.md#default-limits) and `Unlimited` disables it.
   An exhausted limit matches `ErrLimit`, and `errors.As` retrieves a
-  `*LimitError` with `Kind` (`LimitCompute`, `LimitInput` or `LimitMemory`), `Limit`, `Used`
-  and `Requested`, and for `LimitCompute` also `Hotspot`, which names the rule that the
+  `*LimitError` with `Kind` (`LimitCompute`, `LimitInput` or `LimitMemory`), `Limit`, `Used`,
+  `Requested` and `Pass`, the
+  [pass](parsing.md#strict-first-recovery) that stopped, and for `LimitCompute` also `Hotspot`, which names the rule that the
   [profile of the parse](parsing.md#cancellation-and-compute-limits) ranks first. A finite `Memory` bounds the storage of the parse as the
   [memory limit](parsing.md#memory-limit) defines; the typed values of `-types` count too. An input longer than `Input` fails with `LimitInput` before any
   matching, in every entry point, and a generated stream fails when the parser reaches a
@@ -379,7 +386,8 @@ API.
   depth, the context and the compute limits; it MUST NOT change the unit.
 - `ParseStats` counts the rule evaluations (`Evaluated`) and reuses (`Reused`) of the
   last parse: the reused memo results (`MemoHits`) and the elements of repetitions
-  that it resumed (`ResumedElements`). `Parse` reuses and resumes them by the rules of
+  that it resumed (`ResumedElements`), in total and, as `Strict` and `Recovery`, for each
+  pass ([Statistics](documents.md#statistics)). `Parse` reuses and resumes them by the rules of
   the engine's [Reuse Model](documents.md#reuse-model), so its `Stats` equal the
   engine's after the same grammar, text and edits. `ParseValue` keeps its own typed
   memo and repetition records, which it reuses and resumes by the same rules, so the
@@ -423,11 +431,15 @@ and, with `-types`, `parseValue(options?)`.
   callback, returns an error.
 - A parse reuses the memo results of earlier parses that the edits since left valid
   and resumes the runs of repetitions, by the rules of the Go `Document`. `stats()`
-  returns `{ evaluated, reused, memoHits, resumedElements }`, the rule evaluations,
-  the reused results, and among them the memo hits and the resumed elements of
-  repetitions of the last parse, which equal the Go `Stats` after `Parse` of the same
-  grammar, text and edits, and after `ParseValue`; `parseValue` converts the result of
-  such a parse.
+  returns a `DocumentStats`, which extends `PassStats`, `{ evaluated, reused, memoHits,
+  resumedElements }`: the rule evaluations, the reused results, and among them the memo
+  hits and the resumed elements of repetitions of the last parse. Its `strict` and
+  `recovery`, each a `PassStats`, hold those of each [pass](documents.md#recovery), and
+  the counts of the `DocumentStats` are their sums; `recovery` is zero when no recovery
+  pass ran, and a parse without [recovery enabled](parsing.md#strict-first-recovery), or
+  strict-only, has all its counts in `strict`. They equal the Go `Stats` after `Parse`
+  of the same grammar, text and edits, and after `ParseValue`; `parseValue` converts the
+  result of such a parse.
 - A returned tree can share nodes with the results of later parses, so mutating it
   can change what they contain. A reused result whose position an edit moved is
   returned in copies, which leave earlier trees unchanged.
@@ -513,8 +525,10 @@ export interface ParseOptions {
   computeReport?: ComputeReport | null;    // unless generated with -no-limits
   limits?: Limits;
   missingTokens?: number;                 // a positive limit needs a grammar with #missing
+  withoutRecovery?: boolean;              // the strict pass alone
 }
-export interface ComputeReport { units: number }  // set by the parse: see parsing.md#reporting-the-units-spent
+// Set by the parse: see parsing.md#reporting-the-units-spent
+export interface ComputeReport { units: number; strictUnits: number; recoveryUnits: number }
 export interface Limits {
   compute?: number;                       // unless generated with -no-limits
   memory?: number;                        // unless generated with -no-limits
@@ -533,12 +547,8 @@ export class ParseInterruptionError extends Error {
   readonly used: number;
   readonly requested: number;
   readonly hotspot: string; // "" unless a compute-limit with a profile
+  readonly pass: "strict" | "recovery" | ""; // "" for a cancellation
   readonly cause: unknown;
-}
-// With #missing in the grammar:
-export class MissingTokenLimitError extends Error {
-  readonly limit: number;
-  readonly position: number;
 }
 export type Unit = 0 | 1;
 export const CodePoints: Unit; // the default
@@ -551,7 +561,7 @@ export function marshal(n: Node | null): string;
   `NodeJSON`, `Node`, `marshal`, `SyntaxError`, `SyntaxErrors`, `ParseResult`, `ParseOptions`, `Limits`,
   `ParseInterruptionKind`, `ParseInterruptionError`, `Unlimited`, `TraceKind`, `TraceEvent`, `TraceFunction`,
   `SkipReason`, `Profile`, `CallSite`, `SkipReasonCount`, `RuleProfile` and `ProfileSnapshot`, and, unless generated with `-no-limits`, also
-  `CancellationSignal` and `ComputeReport`; for a grammar with `#missing`, also `MissingTokenLimitError`. With `-no-limits` the exported `ParseOptions` and `Limits` are the forms without `signal`, `computeReport` and
+  `CancellationSignal` and `ComputeReport`. With `-no-limits` the exported `ParseOptions` and `Limits` are the forms without `signal`, `computeReport` and
   `limits.compute`. `TraceKind` is `"enter"`, `"exit"` or `"skipped"`. The other exports of `lib.ts`, such as
   `ProfileData`, are the contract between the library and the generated code. They are not
   public API and may change between versions.
@@ -586,12 +596,16 @@ export function marshal(n: Node | null): string;
   limit inserts missing tokens for [`#missing`](../language/pragmas.md#missing) in `parse`, `parseRule`,
   `recognize`, the streams and the parses of a Document, and with `-types` in their typed counterparts,
   with the results, diagnostics and compute units of the engine. A parse that exhausts the limit returns
-  `node` (or `value`) as `null` and `error` as a `MissingTokenLimitError` with `limit` and `position`,
-  whose message is that of the engine's error. A negative or fractional limit, and a positive limit for
+  `node` (or `value`) as `null` and `error` as the syntax error of its
+  [strict pass](parsing.md#strict-first-recovery), as the engine does. A negative or fractional limit, and a positive limit for
   a grammar without `#missing`, return a configuration error in the result before matching. A Document
   takes the limit at construction, and a parse option that changes it is an error
   ([Missing Tokens](documents.md#missing-tokens)); a stream has one limit
   ([Missing Tokens](streaming.md#missing-tokens)).
+- `withoutRecovery`, a boolean, `false` by default, makes a parse [strict-only](parsing.md#strict-only-parses):
+  it turns off `#recover` and insertion, whatever `missingTokens` is. Every parser accepts it, also one
+  whose grammar has neither pragma. A Document takes it at construction, and a parse option that changes it is
+  an error.
 - A parser generated with `-no-limits` emits no code that spends budget and sets no control, so a parse charges nothing, and its
   `ParseOptions` has no `signal` or `computeReport` and its `Limits` has no `compute` or `memory`; it does not
   export `CancellationSignal` or `ComputeReport`. A call that passes a signal, a compute report or a finite nonzero compute or
@@ -622,7 +636,9 @@ export function marshal(n: Node | null): string;
   `parseValue` hands to the caller, and what the JavaScript engine adds beyond the model.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
-  memory limit, `used` the count and `requested` zero.
+  memory limit, `used` the count and `requested` zero, except in the error of a parse
+  that released what it kept for a recovery pass, whose `used` and `requested` the
+  [memory limit](parsing.md#memory-limit) defines.
 - An interrupted parse returns `node` as `null` and `error` as a `ParseInterruptionError`
   whose `kind` is `"canceled"`, `"compute-limit"`, `"memory-limit"` or `"input-limit"`. For a limit,
   `limit`, `used` and `requested` give the accounting, with the meaning that
@@ -698,7 +714,8 @@ error of the JavaScript stack. The parse results, errors and logical units are t
 | Predicates, variables, lookahead, cut | Supported | Supported |
 | Actions, types, built-in functions | Supported | Supported |
 | `@error`, `#recover`, `SyntaxErrors` | Supported | Supported |
-| `#missing` | `WithMissingTokens` in whole-input `Parse`, `ParseRule` and `Recognize`, stream parses and Documents, Node and typed | `missingTokens` in the same parses, Node and typed; `MissingTokenLimitError` |
+| `#missing` | `WithMissingTokens` in whole-input `Parse`, `ParseRule` and `Recognize`, stream parses and Documents, Node and typed | `missingTokens` in the same parses, Node and typed |
+| Strict-only parses | `WithoutRecovery` | `withoutRecovery` |
 | Position units | `WithUnit` | `unit` |
 | Another start rule | `ParseRule` | `parseRule` |
 | Recognition | `Recognize` with `-recognize` | `recognize` with `-recognize` |
