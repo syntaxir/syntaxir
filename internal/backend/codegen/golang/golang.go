@@ -36,8 +36,9 @@ var FlowTarget = flowpass.Target{Terminals: true, ClassRuns: true, ClassTables: 
 
 // TableLabels are the names of the tables that a Go parser can have, in the order in which they are
 // built: the Node table, the recognizer, the typed table, the Node table, the recognizer and the typed
-// table of the insertion program, and their traced copies.
-var TableLabels = []string{"rules", "recRules", "typed", "insRules", "insRecRules", "insTyped", "rulesTraced", "recRulesTraced", "typedTraced", "insRulesTraced", "insRecRulesTraced", "insTypedTraced"}
+// table of the insertion program, those of the strict program, and their traced copies.
+var TableLabels = []string{"rules", "recRules", "typed", "insRules", "insRecRules", "insTyped", "strictRules", "strictRecRules", "strictTyped",
+	"rulesTraced", "recRulesTraced", "typedTraced", "insRulesTraced", "insRecRulesTraced", "insTypedTraced", "strictRulesTraced", "strictRecRulesTraced", "strictTypedTraced"}
 
 // Target is the Go target of a compilation (common.Target), which print-go reads: the program, the
 // builds of the programs derived from it, the start rule and the options of the target, which
@@ -77,6 +78,7 @@ func (t *Target) Decide(direct func(*common.Rule) bool, operators func() bool) (
 		}
 		if t.err == nil && t.hooks != nil {
 			t.decision.refuse = t.hooks.RefuseRecRule
+			t.decision.defaultStreamOnly = t.hooks.StreamStartsDefaultOnly
 		}
 	})
 	return t.decision, t.err
@@ -90,7 +92,8 @@ func (t *Target) Decision() (*Decision, error) {
 }
 
 // tableSpec is one table of a Go parser: its name in the dumps (print.Generator.IRTable), the rule table it
-// fills (rules, recRules, trules, insRules, insRecRules or insTrules), the program of its rules, the input of the
+// fills (rules, recRules, trules, insRules, insRecRules, insTrules, strictRules, strictRecRules or
+// strictTrules), the program of its rules, the input of the
 // elaboration of the program, and whether it is a traced copy.
 type tableSpec struct {
 	name, table string
@@ -112,6 +115,8 @@ type Decision struct {
 	specs []tableSpec
 	// refuse is a test's hook (hooks.RefuseRecRule).
 	refuse func(*common.Rule, *core.Rule) bool
+	// defaultStreamOnly is a test's mutant (hooks.StreamStartsDefaultOnly).
+	defaultStreamOnly bool
 	// guards is what the guards of choices do under logical units (common.GenOptions.LogicalVariant).
 	guards lowerdata.LogicalGuards
 }
@@ -119,8 +124,10 @@ type Decision struct {
 // Decide decides the Go parser of prog that starts at start with the options opts, which Validate
 // completed: the typed entry points, and with them whether the typed table is built and whether a
 // typed-only parser keeps its Node rules (common.GenOptions.KeepNodes), and the derived programs that
-// derived checks: the recognizer, and for a grammar that uses #missing the insertion program, whose
-// tables the parses with missing-token insertion enabled run, with its recognizer. It asks direct
+// derived checks: the recognizer, for a grammar that uses #missing the insertion program, whose
+// tables the parses with missing-token insertion enabled run, with its recognizer, and for a grammar
+// whose strict pass has rule flags of its own (check.Model.StrictFlags) the strict program, whose
+// tables the strict passes of the parses with recovery enabled run, with its recognizer. It asks direct
 // once about each typed rule whose entry points may build its values directly
 // (print.TypedEntries).
 func Decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, opts common.GenOptions, direct func(*common.Rule) bool) (*Decision, error) {
@@ -199,6 +206,26 @@ func decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, o
 			d.InsRec = insRec.View
 		}
 	}
+	var strict, strictRec codegen.Checked
+	if prog.View.StrictFlags != nil {
+		// The strict passes of the parses with recovery enabled run the strict program
+		// (spec/runtime/parsing.md#strict-first-recovery): its leaders leave out the left calls of the
+		// skips of recoveries. A grammar whose strict pass has the rule flags of the program runs the
+		// tables of the program in its strict passes.
+		var err error
+		if !opts.RecognizeOnly {
+			if strict, err = derived.Strict(); err != nil {
+				return nil, err
+			}
+			d.Strict = strict.View
+		}
+		if opts.Recognize {
+			if strictRec, err = derived.StrictRecognizer(); err != nil {
+				return nil, err
+			}
+			d.StrictRec = strictRec.View
+		}
+	}
 	add := func(traced bool, suffix string) {
 		if !traced || !print.NoNodeRules(opts) {
 			d.specs = append(d.specs, tableSpec{"rules" + suffix, "rules", prog.View, prog.Elab, traced})
@@ -220,6 +247,16 @@ func decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, o
 			// insertion enabled run, as the Node parses run insRules.
 			d.specs = append(d.specs, tableSpec{"insTyped" + suffix, "insTrules", ins.View, ins.Elab, traced})
 		}
+		if d.Strict != nil {
+			d.specs = append(d.specs, tableSpec{"strictRules" + suffix, "strictRules", strict.View, strict.Elab, traced})
+		}
+		if d.StrictRec != nil {
+			d.specs = append(d.specs, tableSpec{"strictRecRules" + suffix, "strictRecRules", strictRec.View, strictRec.Elab, traced})
+		}
+		if typed && d.Strict != nil {
+			// The typed table of the strict program, which the strict passes of the typed parses run.
+			d.specs = append(d.specs, tableSpec{"strictTyped" + suffix, "strictTrules", strict.View, strict.Elab, traced})
+		}
 	}
 	add(false, "")
 	if opts.Observability {
@@ -230,9 +267,99 @@ func decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, o
 }
 
 // insTyped reports whether the parser has the typed table of the insertion program (insTrules).
-func (d *Decision) insTyped() bool {
+func (d *Decision) insTyped() bool { return d.hasTable("insTrules") }
+
+// strictTyped reports whether the parser has the typed table of the strict program (strictTrules).
+func (d *Decision) strictTyped() bool { return d.hasTable("strictTrules") }
+
+// hasTable reports whether the parser has the rule table table.
+func (d *Decision) hasTable(table string) bool {
 	for _, s := range d.specs {
-		if s.table == "insTrules" {
+		if s.table == table {
+			return true
+		}
+	}
+	return false
+}
+
+// streamStarts returns the start rules whose stream bodies the table of the spec s has, in the order
+// of the program's start rules. The Node tables of a stream parser run that of the start rule of
+// ParseStream: the Node table, the insertion table, which a stream parse with missing-token insertion
+// enabled runs, and the strict table, which a strict-only stream parse runs. Every table that a batch
+// parse of a start rule with a #stream repetition runs has its stream body when that parse may
+// recover, as its recovery pass resumes from the checkpoint of the strict pass
+// (spec/runtime/streaming.md#recovery-in-a-stream), or when a rule calls the start rule again, as the
+// parse's own call walks the repetition outside the run site that the nested calls walk
+// (spec/runtime/parsing.md#run-sites): the typed tables and the Node tables of a parser
+// with Node parses for every such start rule, which ParseRule and ParseRuleValue parse, and the tables
+// of the recognizer, which record and replay the checkpoints alone, for the start rule of Recognize.
+func (d *Decision) streamStarts(s tableSpec) []*common.Rule {
+	var starts []*common.Rule
+	for _, name := range d.Prog.StartRules {
+		if !d.Prog.ByName[name].Stream {
+			continue
+		}
+		start, runs := name == d.Start.Name, d.startRecovers(name) || s.prog.ByName[name].Rec
+		if !start && d.defaultStreamOnly {
+			continue
+		}
+		var has bool
+		switch s.table {
+		case "rules", "insRules", "strictRules":
+			has = start && d.Opts.Stream || runs && !print.NoNodeRules(d.Opts)
+		case "trules", "insTrules", "strictTrules":
+			has = runs
+		case "recRules", "insRecRules", "strictRecRules":
+			has = start && runs
+		}
+		if has {
+			starts = append(starts, s.prog.ByName[name])
+		}
+	}
+	return starts
+}
+
+// checkStreamBodies returns an error if a table of t has no stream body for a start rule that needs one
+// (streamStarts), which the planning leaves out where it cannot lower the body: a parse of the rule would
+// then walk the repetition as a run site, and its recovery pass would start at the beginning of the input.
+// A typed table needs that of a rule whose typed entry points build the values directly (Parser.Direct).
+func (d *Decision) checkStreamBodies(t *execdata.Tables) error {
+	for _, s := range d.specs {
+		table := t.Table(s.name)
+		if table == nil {
+			return fmt.Errorf("internal error: the table %s is not lowered", s.name)
+		}
+		for _, r := range d.streamStarts(s) {
+			if typedTable(s.table) && !d.Direct[d.Prog.ByName[r.Name].ID] {
+				continue
+			}
+			if _, ok := table.Plan.Func(plandata.Key{Use: plandata.StreamBody, Rule: r.ID}); !ok {
+				return fmt.Errorf("internal error: the table %s has no stream body of the start rule %s", s.name, r.Name)
+			}
+		}
+	}
+	return nil
+}
+
+// checkpoints reports whether a stream body of the table of the spec s keeps and resumes checkpoints:
+// whether the table has that of a start rule whose batch parse may recover (streamStarts).
+func (d *Decision) checkpoints(s tableSpec) bool {
+	for _, r := range d.streamStarts(s) {
+		if d.startRecovers(r.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+// startRecovers reports whether a batch parse of the start rule name may run a recovery pass: the rule
+// or a rule it calls has a #recover, or a #missing site, with or without insertion.
+func (d *Decision) startRecovers(name string) bool {
+	for _, prog := range []*common.Program{d.Prog, d.Ins} {
+		if prog == nil {
+			continue
+		}
+		if r := prog.ByName[name]; r != nil && (r.Recovers || r.Missing) {
 			return true
 		}
 	}
@@ -240,14 +367,19 @@ func (d *Decision) insTyped() bool {
 }
 
 // typedTable reports whether the rule table table is a typed one: the typed table, or that of the
-// insertion program.
-func typedTable(table string) bool { return table == "trules" || table == "insTrules" }
+// insertion or the strict program.
+func typedTable(table string) bool {
+	return table == "trules" || table == "insTrules" || table == "strictTrules"
+}
 
 // framesOf returns the label of the unit whose frame layouts the framed bodies of the rule table
 // table have: the typed table has those of the Node table of its program.
 func framesOf(table string) string {
-	if table == "insTrules" {
+	switch table {
+	case "insTrules":
 		return "insRules"
+	case "strictTrules":
+		return "strictRules"
 	}
 	return "rules"
 }
@@ -275,6 +407,10 @@ func (d *Decision) Sources() []common.TableSource {
 			s[i] = common.TableSource{Build: flowplan.TableBuild(t.elab, plandata.TableConfig{Values: true}), Key: "insertion", Origin: true}
 		case "insRecRules":
 			s[i] = common.TableSource{Build: flowplan.TableBuild(t.elab, plandata.TableConfig{}), Key: "insertion-recognizer", Origin: true}
+		case "strictRules", "strictTrules":
+			s[i] = common.TableSource{Build: flowplan.TableBuild(t.elab, plandata.TableConfig{Values: true}), Key: "strict", Origin: true}
+		case "strictRecRules":
+			s[i] = common.TableSource{Build: flowplan.TableBuild(t.elab, plandata.TableConfig{}), Key: "strict-recognizer", Origin: true}
 		default:
 			s[i] = common.TableSource{Build: flowplan.TableBuild(t.elab, plandata.TableConfig{Values: true}), Key: "program", Origin: true}
 		}
@@ -306,6 +442,14 @@ func (d *Decision) module(mods []*core.Module, table string) *core.Module {
 			}
 		}
 	}
+	if table == "strictTrules" || table == "strictRules" {
+		// And those of the strict program.
+		for i, s := range d.specs {
+			if s.prog == d.Strict && !s.traced {
+				return mods[i]
+			}
+		}
+	}
 	return nil
 }
 
@@ -322,28 +466,44 @@ func (d *Decision) module(mods []*core.Module, table string) *core.Module {
 // Documents, whose typed table the typed lowering leaves as it is. It polls control, which may be nil.
 func (d *Decision) Cores(mods []*core.Module, operandValues bool, control *cancel.Control) *plandata.Cores {
 	c := &plandata.Cores{}
+	// The Node tables of the insertion and the strict program of a parser without Node rules
+	// (print.NoNodeRules) are entered by no entry point: their rows only carry the facts that the
+	// typed tables of those programs share, as the Node table's rows do.
+	nodes := print.NoNodeRules(d.Opts)
 	for _, name := range d.Prog.StartRules {
 		c.Roots = append(c.Roots, plandata.Entry{Table: "rules", ID: d.Prog.ByName[name].ID})
 		if d.Rec != nil {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "recRules", ID: d.Rec.ByName[name].ID})
 		}
-		if d.Ins != nil {
+		if d.Ins != nil && !nodes {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "insRules", ID: d.Ins.ByName[name].ID})
 		}
 		if d.InsRec != nil {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "insRecRules", ID: d.InsRec.ByName[name].ID})
 		}
+		if d.Strict != nil && !nodes {
+			c.Roots = append(c.Roots, plandata.Entry{Table: "strictRules", ID: d.Strict.ByName[name].ID})
+		}
+		if d.StrictRec != nil {
+			c.Roots = append(c.Roots, plandata.Entry{Table: "strictRecRules", ID: d.StrictRec.ByName[name].ID})
+		}
 	}
 	c.Roots = append(c.Roots, d.roots...)
 	if d.insTyped() {
 		// The typed table of the insertion program is entered where the typed table is: the insertion
-		// program has the rules of the grammar first, in the same order (SetInsertion).
+		// program has the rules of the grammar in the order of the program (SetInsertion).
 		for _, e := range d.roots {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "insTrules", ID: e.ID, Wrapper: e.Wrapper})
 		}
 	}
+	if d.strictTyped() {
+		// So is the typed table of the strict program (SetStrict).
+		for _, e := range d.roots {
+			c.Roots = append(c.Roots, plandata.Entry{Table: "strictTrules", ID: e.ID, Wrapper: e.Wrapper})
+		}
+	}
 	add := func(table string, pr *common.Program) {
-		t := plandata.CoreTable{Name: table, M: d.module(mods, table), Typed: typedTable(table), Slots: (table == "rules" || table == "insRules") && d.Opts.Document}
+		t := plandata.CoreTable{Name: table, M: d.module(mods, table), Typed: typedTable(table), Slots: (table == "rules" || table == "insRules" || table == "strictRules") && d.Opts.Document}
 		for _, r := range append(append([]*common.Rule(nil), pr.RuleList...), pr.Twins...) {
 			_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
 			t.Rules = append(t.Rules, plandata.CallRule{Leader: r.Leader, Operators: operatorsRule})
@@ -366,7 +526,15 @@ func (d *Decision) Cores(mods []*core.Module, operandValues bool, control *cance
 	if d.insTyped() {
 		add("insTrules", d.Ins)
 	}
-	nodes := print.NoNodeRules(d.Opts)
+	if d.Strict != nil {
+		add("strictRules", d.Strict)
+	}
+	if d.StrictRec != nil {
+		add("strictRecRules", d.StrictRec)
+	}
+	if d.strictTyped() {
+		add("strictTrules", d.Strict)
+	}
 	for i, s := range d.specs {
 		all := append(append([]*common.Rule(nil), s.prog.RuleList...), s.prog.Twins...)
 		u := plandata.Unit{Label: s.name, Table: s.table, IR: d.tableIR(s, mods[i], control), Rules: make([]*plandata.Rule, len(all)),
@@ -378,10 +546,8 @@ func (d *Decision) Cores(mods []*core.Module, operandValues bool, control *cance
 		for j, r := range all {
 			u.Rules[j] = r.PlanRule()
 		}
-		if d.Opts.Stream && (s.table == "rules" || s.table == "insRules") {
-			// The Node table and the insertion table, which a stream parse with missing-token
-			// insertion enabled runs, each have the body of the start rule that ParseStream runs.
-			u.Streams = []*plandata.Rule{s.prog.ByName[d.Start.Name].PlanRule()}
+		for _, r := range d.streamStarts(s) {
+			u.Streams = append(u.Streams, r.PlanRule())
 		}
 		if d.refuse != nil && !u.Typed {
 			refuse := d.refuse
@@ -401,17 +567,17 @@ func (d *Decision) Cores(mods []*core.Module, operandValues bool, control *cance
 func (d *Decision) tableIR(s tableSpec, m *core.Module, control *cancel.Control) *plandata.TableIR {
 	o := d.Opts
 	examined := o.Document || s.traced
-	if s.table == "trules" {
+	if s.table == "trules" || s.table == "strictTrules" {
 		// Node is false: a function lowered with the options of one runtime is never printed for the other.
 		// A typed Document parse resumes the runs of its repetitions, as a Node one does.
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: d.guards, Recovers: flowlower.Recovers(m), Sure: flowplan.SureRecoveries(m, false, control), Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, TextRanges: true}}
+			Resume: o.Document, Traced: s.traced, TextRanges: true, Checkpoints: d.checkpoints(s)}}
 	}
 	if s.table == "insTrules" {
 		// The typed table of the insertion program lowers the #missing sites with their insertions and
 		// keeps no guard, as the Node table of the program does (insRules).
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Recovers: flowlower.Recovers(m),
-			Inserts: flowlower.Inserts(m), Sure: flowplan.SureRecoveries(m, flowlower.Inserts(m), control), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true}}
+			Inserts: flowlower.Inserts(m), Sure: flowplan.SureRecoveries(m, flowlower.Inserts(m), control), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true, Checkpoints: d.checkpoints(s)}}
 	}
 	if s.table == "insRules" || s.table == "insRecRules" {
 		// The tables of the insertion program, which only parses inserting missing tokens run: they
@@ -419,17 +585,19 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module, control *cancel.Control)
 		// the insertion modules of the VMs do. A Document with a missing-token limit runs them, so with
 		// Documents they resume runs as the other tables do; an observed parse records the examined input.
 		return flowplan.TableOf(m, plandata.TableConfig{Values: s.table == "insRules", Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, Inserts: true}, control)
+			Resume: o.Document, Traced: s.traced, Inserts: true, Checkpoints: d.checkpoints(s)}, control)
 	}
-	return flowplan.TableOf(m, plandata.TableConfig{Values: s.table != "recRules", Logical: o.LogicalUnits(), Guards: d.guards, Observe: s.traced, Document: examined,
+	return flowplan.TableOf(m, plandata.TableConfig{Values: s.table != "recRules" && s.table != "strictRecRules", Logical: o.LogicalUnits(), Guards: d.guards, Observe: s.traced, Document: examined,
 		// A parser with Documents resumes the runs of its repetitions; an observed parse records the
 		// examined input (Document) but keeps no runs (lowerdata.Options.Resume). Its #missing sites
-		// lower as their literals, so that the parses without insertion pay nothing for them.
-		Resume: o.Document, Traced: s.traced}, control)
+		// lower as their literals, so that the parses without insertion pay nothing for them. The
+		// stream body of a start rule keeps and resumes its checkpoints when a parse of the rule may
+		// recover (lowerdata.Options.Checkpoints, checkpoints).
+		Resume: o.Document, Traced: s.traced, Checkpoints: d.checkpoints(s)}, control)
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.
-var printingParams = append(slices.Clone(codegen.Params), TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth, SpanlessValues, print.DirectReads, print.LazyInputCount)
+var printingParams = append(slices.Clone(codegen.Params), TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth, SpanlessValues, print.DirectReads, print.LazyInputCount, print.RowSharing)
 
 // Printing is the step print-go: it prints the files of the Go parser of the target of the pipeline
 // (codegen.TargetFeature) from its tables at the Exec stage, with the Go printer, which receives the
@@ -460,7 +628,11 @@ var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 		params.TypedOutputBootstrap, params.TypedChunkGrowth = storage(TypedOutputBootstrap), storage(TypedChunkGrowth)
 		// The count of the input is decided once for the parser.
 		params.LazyInputCount = c.Value(print.LazyInputCount) != 0 && c.Allow(print.LazyInputCount, nil)
+		params.RowSharing = c.Value(print.RowSharing) != 0
 		params.StaticOperators = staticPrinter(t.Library)
+		if err := d.checkStreamBodies(t); err != nil {
+			return nil, pass.PreserveNone(), err
+		}
 		files, err := print.Print(&d.Parser, params, t, h)
 		if err != nil {
 			return nil, pass.PreserveNone(), err
