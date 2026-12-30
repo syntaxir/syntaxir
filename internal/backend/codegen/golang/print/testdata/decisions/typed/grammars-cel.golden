@@ -37,7 +37,7 @@ cond	34	"ch == 96"
 cond	35	"ch == 97"
 cond	36	"ch == 98"
 cond	37	"ch == 99"
-grammar	lean,logical,lean boxed	"grammars/cel"
+grammar	lean,logical,controlled document,lean boxed	"grammars/cel"
 guard	1	13	1	0	0	"\"<=\""	28
 guard	1	14	1	0	0	"\"<\""	28
 guard	1	15	1	0	0	"\">=\""	30
@@ -297,7 +297,7 @@ scope	5	2
 scope	5	25	q,i
 scope	5	3	q,f
 terminal	50	1
-grammar	lean observable,controlled document	"grammars/cel"
+grammar	lean observable	"grammars/cel"
 guard	1	13	1	0	0	"\"<=\""	28
 guard	1	14	1	0	0	"\"<\""	28
 guard	1	15	1	0	0	"\">=\""	30

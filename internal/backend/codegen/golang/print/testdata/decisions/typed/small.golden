@@ -377,11 +377,11 @@ guard	0	1	1	0	0	"\"e\""	16
 guard	0	6	1	0	0	"\"e\""	16
 scope	1	1	
 scope	1	2	
-grammar	lean,logical,lean boxed	"cut in a recovered body before later alternatives"
+grammar	lean,logical,controlled document,lean boxed	"cut in a recovered body before later alternatives"
 guard	1	1	0	0	0	""	0
 guard	1	10	1	0	0	"\"(\""	54
 guard	1	14	1	0	1	"[a-z]"	12
-grammar	lean observable,controlled document	"cut in a recovered body before later alternatives"
+grammar	lean observable	"cut in a recovered body before later alternatives"
 guard	1	1	0	0	0	""	0
 guard	1	10	1	0	0	"\"(\""	54
 guard	1	14	1	0	0	"[a-z]"	12
@@ -396,10 +396,10 @@ guard	0	9	1	0	0	"\"b\""	72
 grammar	lean,lean observable,logical,controlled document,lean boxed	"cut in recovery skip"
 guard	0	1	0	0	0	""	0
 guard	0	7	0	0	0	""	0
-grammar	lean,logical,lean boxed	"cut in the skip of a recovery"
+grammar	lean,logical,controlled document,lean boxed	"cut in the skip of a recovery"
 guard	1	1	0	0	0	""	0
 guard	1	12	1	0	1	"[0-9]"	9
-grammar	lean observable,controlled document	"cut in the skip of a recovery"
+grammar	lean observable	"cut in the skip of a recovery"
 guard	1	1	0	0	0	""	0
 guard	1	12	1	0	0	"[0-9]"	9
 grammar	lean,lean observable,logical,controlled document,lean boxed	"cut inside a positive lookahead"
@@ -510,7 +510,7 @@ scan	2	20
 scan	2	4
 scan	2	9
 scope	1	7	f
-grammar	lean,logical,lean boxed	"grammars/json"
+grammar	lean,logical,controlled document,lean boxed	"grammars/json"
 guard	1	1	1	1	0	"\"{\""	42
 guard	1	2	1	1	0	"\"[\""	68
 guard	1	3	1	0	0	"\"\\\"\""	51
@@ -536,7 +536,7 @@ scan	22	4
 scan	8	3
 scope	3	5	m
 scope	6	5	v
-grammar	lean observable,controlled document	"grammars/json"
+grammar	lean observable	"grammars/json"
 guard	1	1	1	1	0	"\"{\""	42
 guard	1	2	1	1	0	"\"[\""	68
 guard	1	3	1	0	0	"\"\\\"\""	51
@@ -719,7 +719,7 @@ guard	1	4	1	0	0	"\"y\""	40
 grammar	lean,lean observable,logical,controlled document,lean boxed	"len of nodes and strings"
 scan	1	1
 scan	2	1
-grammar	lean,logical,lean boxed	"literal expected text"
+grammar	lean,logical,controlled document,lean boxed	"literal expected text"
 guard	0	1	0	0	0	""	0
 guard	0	10	1	0	0	"\"é\""	48
 guard	0	11	1	0	0	"\"😀\""	45
@@ -740,7 +740,7 @@ guard	0	7	1	0	0	"\"\\u{0}\""	13
 guard	0	8	1	0	0	"\"\\u{c}\\u{b}\""	38
 guard	0	9	1	0	0	"\"\\u{80}\""	44
 terminal	0	2
-grammar	lean observable,controlled document	"literal expected text"
+grammar	lean observable	"literal expected text"
 guard	0	1	0	0	0	""	0
 guard	0	10	1	0	0	"\"é\""	48
 guard	0	11	1	0	0	"\"😀\""	45
@@ -772,7 +772,7 @@ grammar	lean,lean observable,logical,controlled document,lean boxed	"literal tex
 scan	0	3
 grammar	lean,lean observable,logical,controlled document,lean boxed	"literal text variable alias control"
 scan	0	3
-grammar	lean,logical,lean boxed	"long expected lists"
+grammar	lean,logical,controlled document,lean boxed	"long expected lists"
 guard	0	1	1	0	0	"\"t\""	34
 guard	0	13	1	0	0	"\"r\""	31
 guard	0	5	1	0	0	"\"e\""	16
@@ -794,7 +794,7 @@ guard	3	2	0	0	0	""	0
 guard	3	5	1	0	0	"\"é\""	48
 guard	3	6	1	0	0	"\"😀\""	45
 guard	3	7	1	0	1	"[A-Z]"	11
-grammar	lean observable,controlled document	"long expected lists"
+grammar	lean observable	"long expected lists"
 guard	0	1	1	0	0	"\"t\""	34
 guard	0	13	1	0	0	"\"r\""	31
 guard	0	5	1	0	0	"\"e\""	16
@@ -835,7 +835,7 @@ guard	3	6	1	0	0	"\"[\""	68
 guard	4	1	1	0	0	"\"{\""	42
 guard	4	11	0	0	0	""	0
 guard	4	6	1	0	0	"\"{\""	42
-grammar	lean,logical,lean boxed	"members that read two leaders"
+grammar	lean,logical,controlled document,lean boxed	"members that read two leaders"
 guard	1	1	0	0	0	""	0
 guard	1	5	0	0	0	""	0
 guard	2	1	0	0	0	""	0
@@ -845,7 +845,7 @@ guard	3	1	0	0	0	""	0
 guard	3	5	0	0	0	""	0
 guard	4	1	1	0	1	"[0-9]"	9
 guard	4	2	1	0	0	"\"(\""	54
-grammar	lean observable,controlled document	"members that read two leaders"
+grammar	lean observable	"members that read two leaders"
 guard	1	1	0	0	0	""	0
 guard	1	5	0	0	0	""	0
 guard	2	1	0	0	0	""	0
@@ -896,14 +896,14 @@ scan	4	1
 scan	5	1
 scope	1	4	r
 scope	2	5	c
-grammar	lean,logical,lean boxed	"nested left recursion"
+grammar	lean,logical,controlled document,lean boxed	"nested left recursion"
 guard	1	1	0	0	0	""	0
 guard	1	5	0	0	0	""	0
 guard	2	1	0	0	0	""	0
 guard	2	5	0	0	0	""	0
 guard	3	1	1	0	1	"[0-9]"	9
 guard	3	2	1	0	0	"\"(\""	54
-grammar	lean observable,controlled document	"nested left recursion"
+grammar	lean observable	"nested left recursion"
 guard	1	1	0	0	0	""	0
 guard	1	5	0	0	0	""	0
 guard	2	1	0	0	0	""	0
@@ -1037,7 +1037,7 @@ scope	1	6
 scope	1	7	
 scope	1	8	
 grammar	lean,lean observable,logical,controlled document,lean boxed	"optional with a cut followed by input"
-grammar	lean,logical,lean boxed	"outlined keywords"
+grammar	lean,logical,controlled document,lean boxed	"outlined keywords"
 guard	1	1	1	0	1	"[sS]"	2
 guard	1	105	1	0	1	"[wW]"	5
 guard	1	112	1	0	1	"[wW]"	5
@@ -1060,7 +1060,7 @@ guard	1	80	1	0	1	"[vV]"	4
 guard	1	88	1	0	1	"[wW]"	5
 guard	1	93	1	0	1	"[wW]"	5
 guard	1	99	1	0	1	"[wW]"	5
-grammar	lean observable,controlled document	"outlined keywords"
+grammar	lean observable	"outlined keywords"
 guard	1	1	1	0	0	"[sS]"	2
 guard	1	105	1	0	0	"[wW]"	5
 guard	1	112	1	0	0	"[wW]"	5
@@ -1100,10 +1100,10 @@ scan	2	4
 scan	2	9
 grammar	lean,lean observable,logical,controlled document,lean boxed	"recover"
 scan	1	3
-grammar	lean,logical,lean boxed	"recovery after a cut"
+grammar	lean,logical,controlled document,lean boxed	"recovery after a cut"
 guard	1	1	0	0	0	""	0
 guard	1	10	1	0	1	"[a-z]"	12
-grammar	lean observable,controlled document	"recovery after a cut"
+grammar	lean observable	"recovery after a cut"
 guard	1	1	0	0	0	""	0
 guard	1	10	1	0	0	"[a-z]"	12
 grammar	lean,lean observable,logical,controlled document,lean boxed	"recovery in a statement list"
@@ -1119,10 +1119,10 @@ guard	1	8	0	0	0	""	0
 scan	2	1
 grammar	lean,lean observable,logical,controlled document,lean boxed	"recovery under a lookahead"
 grammar	lean,lean observable,logical,controlled document,lean boxed	"recovery under a negative lookahead"
-grammar	lean,logical,lean boxed	"recovery whose skip fails after consuming"
+grammar	lean,logical,controlled document,lean boxed	"recovery whose skip fails after consuming"
 guard	1	1	0	0	0	""	0
 guard	1	11	1	0	1	"[0-9]"	9
-grammar	lean observable,controlled document	"recovery whose skip fails after consuming"
+grammar	lean observable	"recovery whose skip fails after consuming"
 guard	1	1	0	0	0	""	0
 guard	1	11	1	0	0	"[0-9]"	9
 grammar	lean,lean observable,logical,controlled document,lean boxed	"recovery with a far failing choice"
