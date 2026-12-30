@@ -669,8 +669,8 @@ func TestDocumentKeepsTheChildStack(t *testing.T) {
 				t.Fatalf("parse %d: the kept stack holds a value at %d", i, j)
 			}
 		}
-		if want := uint64(cap(d.kids)) * 8; d.kidsBytes() != want {
-			t.Fatalf("parse %d: the kept stack reports %d bytes, want %d", i, d.kidsBytes(), want)
+		if want := uint64(cap(d.kids)) * 8; keptStackBytes(d.kids) != want {
+			t.Fatalf("parse %d: the kept stack reports %d bytes, want %d", i, keptStackBytes(d.kids), want)
 		}
 		if err := d.edit(0, 0, "a"); err != nil {
 			t.Fatal(err)
@@ -813,7 +813,7 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 // TestDocumentCountsTheTrueSizes checks that the memory count of a Document holds the true sizes of
 // the memo entries and of the kept child stack: the entry chunks in use at the size of an entry,
 // 72 bytes (80 for the typed library) where pointers have 8, and the stack only in the parse that holds it,
-// at the most it holds at once: the Document reports its storage (kidsBytes) and counts none of it
+// at the most it holds at once: the Document reports its storage (keptStackBytes) and counts none of it
 // between parses.
 func TestDocumentCountsTheTrueSizes(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 72 || unsafe.Sizeof(tmemoEntry{}) != 80) {
@@ -862,8 +862,8 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 		if counted := uint64(m.used) * 256 * memoEntryBytes; m.used == 0 || counted != entries {
 			t.Fatalf("parse %d: %d entry chunks count %d bytes, their size is %d", i, m.used, counted, entries)
 		}
-		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); d.kidsBytes() != want || want == 0 {
-			t.Fatalf("parse %d: the kept stack reports %d bytes, its size is %d", i, d.kidsBytes(), want)
+		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); keptStackBytes(d.kids) != want || want == 0 {
+			t.Fatalf("parse %d: the kept stack reports %d bytes, its size is %d", i, keptStackBytes(d.kids), want)
 		}
 		if err := d.edit(0, 0, "a"); err != nil {
 			t.Fatal(err)

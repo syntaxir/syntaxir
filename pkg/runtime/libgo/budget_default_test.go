@@ -83,6 +83,88 @@ func TestPrepareOptionsDefault(t *testing.T) {
 	}
 }
 
+// TestDefaultLimitOfEachPass checks the compute limit that a recovery pass continues with: under the
+// default, the default of the input past the units of the strict pass, which a demand and the count of
+// a lazily counted input keep past those units; under an explicit limit, the same limit, and none under
+// Unlimited.
+func TestDefaultLimitOfEachPass(t *testing.T) {
+	next := func(o parseOptions, demand int) *Parser {
+		p := &Parser{}
+		p.startUnits(o)
+		p.unitsDemand(demand)
+		p.Units = 1000
+		q := &Parser{}
+		q.continueUnits(p.endPassUnits())
+		return q
+	}
+	limits := func(compute uint64) parseOptions {
+		return parseOptions{controls: true, limits: sxirruntime.Limits{Compute: compute}}
+	}
+	if q := next(prepareOptions(limits(0), 5000, false), 0); q.Units != 1000 || q.units.limit != 1000+5000*1024 || q.UnitsCheck != q.units.limit {
+		t.Errorf("default: units %d, limit %d, check %d", q.Units, q.units.limit, q.UnitsCheck)
+	}
+	if q := next(prepareOptions(limits(7000), 5000, false), 0); q.Units != 1000 || q.units.limit != 7000 {
+		t.Errorf("explicit: units %d, limit %d", q.Units, q.units.limit)
+	}
+	if q := next(prepareOptions(limits(sxirruntime.Unlimited), 5000, false), 0); q.units.limit != 0 {
+		t.Errorf("Unlimited: limit %d", q.units.limit)
+	}
+	q := next(prepareOptions(limits(0), 0, true), 3<<10)
+	if q.units.limit != 1000+(3<<20) {
+		t.Errorf("stream: limit %d", q.units.limit)
+	}
+	q.unitsDemand(4 << 10)
+	if q.units.limit != 1000+(4<<20) {
+		t.Errorf("stream after a demand: limit %d", q.units.limit)
+	}
+	text := strings.Repeat("é", 10_000)
+	o := prepareText(parseOptions{controls: true, unit: sxirinput.CodePoints}, text)
+	if !o.lazyCount.pending() {
+		t.Fatal("the text is counted")
+	}
+	q = next(o, 0)
+	q.Units = q.units.limit + 1
+	q.unitsExceeded()
+	if q.units.limit != 1000+10_000*1024 {
+		t.Errorf("lazy count: limit %d", q.units.limit)
+	}
+}
+
+// TestStartOfPassReportsUnits checks the compute report of a parse that the memory check at the start
+// of a pass stops: the units of the strict pass when the recovery pass stops there, as what it keeps of
+// the strict pass passes the limit, and none when the first pass does.
+func TestStartOfPassReportsUnits(t *testing.T) {
+	g := NewGrammar(100)
+	r := &Rule{Name: "main", g: g}
+	g.SetRules([]*Rule{r}, 0)
+	for _, tc := range []struct {
+		kind passKind
+		prev uint64
+	}{{passStrict, 0}, {passRecovery, 1000}} {
+		units := uint64(math.MaxUint64)
+		o := prepareText(parseOptions{controls: true, limits: sxirruntime.Limits{Memory: 1 << 20}, computeOut: &units}, "a")
+		strict := &Parser{}
+		strict.startUnits(o)
+		strict.Units = tc.prev
+		var prev *passUnits
+		if tc.kind == passRecovery {
+			prev = strict.endPassUnits()
+		}
+		o.control.shared = 2 << 20
+		p := &Parser{}
+		e := limitPanic(t, func() {
+			defer p.reportUnits()
+			p.startParse(r, "a", nil, o, tc.kind, prev)
+		})
+		if e == nil || e.Kind != sxirruntime.LimitMemory {
+			t.Errorf("pass %d: stop %+v, want one by the memory limit", tc.kind, e)
+		}
+		if units != tc.prev {
+			t.Errorf("pass %d: %d units reported, want %d", tc.kind, units, tc.prev)
+		}
+	}
+}
+
 // prepareText rejects a text longer than the Input limit before any work, counting code points only when
 // the byte length passes the limit; zero and Unlimited select the longest input and need no control.
 func TestPrepareTextInput(t *testing.T) {
