@@ -254,7 +254,7 @@ op memo.store(rule int, pos int, level int, key Values, ok bool, end int, silent
     // a lookup would return that entry and it was computed outside a silent context while the new one is
     // computed inside one, the store keeps it, stores nothing and returns it; otherwise the new entry
     // starts with the present set of the entry it replaces if a lookup would return that one
-    // (memo.setPresent), and with none if not. Entries under other keys are unchanged. With docOnly set, the key of a stored
+    // (memo.setPresent), and with that entry's note of a read (memo.keepRead), and with none if not. Entries under other keys are unchanged. With docOnly set, the key of a stored
     // entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
     // the entry of the same values only, and finds it however many entries are stored at the position. A
     // target that keeps records beside the entries (memo.examine) drops
@@ -754,6 +754,30 @@ op rule.opensFrames(r Rule) bool
   cost <= 0
   contract:
     // Reports whether the body of the rule may open capture frames besides that of its invocation, for a repetition or a line of an Operators Rule: a call of a rule whose body opens none has none to give back. It may hold for a rule whose body opens none.
+
+op rule.answersDeferred(r Rule) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether a call of the rule whose memoization is deferred may take its result from the memo
+    // of the strict pass that the parse reads beside its own (rule.deferredAnswer): in the recovery pass of a
+    // batch parse, for an adoptable rule that makes no value or in a program without a left-recursion
+    // cycle. It is false of a rule that the parse does not memoize, and in every other parse except the
+    // recovery pass of a stream, which defers no memoization and so has no call to ask it for.
+
+op rule.deferredAnswer(r Rule, min int) (Value, bool, bool)
+  component rules
+  reads memo, pos, silent
+  writes rules, pos
+  cost <= 0
+  contract:
+    // Makes the deferred call of the rule at the binding level min at the position from the memo of the
+    // strict pass, if that memo holds a valid entry under the key of the call that the call may reuse: it
+    // returns the value and the success of the entry and true, and leaves the position, the expectations and
+    // the examined input as the evaluation of the rule would. Otherwise it returns null, false and false and
+    // changes nothing. It stores nothing in either memo and charges nothing.
+  requires:
+    // rule.answersDeferred is true of r, and the call was recorded (seen.first).
 
 op rule.id(r Rule) int
   component rules
@@ -1767,8 +1791,10 @@ host op memo.keepRead(e Entry)
   features document
   cost <= 0
   contract:
-    // Records with the entry e whether the evaluation in progress, whose result e holds, read the current
-    // result of a growth, for ctx.replayRead.
+    // Notes with the entry e, which the store of the evaluation in progress returned, that an evaluation of
+    // its call read the current result of a growth, if the one in progress did, for ctx.replayRead. It never
+    // removes the note: the store returns a new entry without one, or with that of the entry it replaces if a
+    // lookup would return that one, or the entry stored before with its own (memo.store).
   requires:
     // ctx.readsBegin started the note of the evaluation, and ctx.readsEnd has not ended it.
 
@@ -2527,6 +2553,23 @@ op missing.reset(mark int)
     // Removes the tokens inserted after mark, in the missing-token mode; does nothing outside it.
   requires:
     // mark is a result of missing.mark at or before every later mark that is still in use.
+
+op missing.commit(pos int)
+  component recovered
+  writes recovered
+  features missing
+  noreturn
+  cost <= 0 + 1*tokens
+  contract:
+    // Drops, at a commit at pos, the tokens inserted on the path before pos with the records by which
+    // their sites insert at most once for an activation at a position, in the missing-token mode; does nothing
+    // outside it. The attempts stay counted, and the marks of missing.mark stay valid: a later missing.reset
+    // to a mark made before the commit drops the tokens inserted after it that remain, and brings back none.
+    // An entry of the path that holds no token (missing.replay) goes too, wherever it was recorded.
+    // missing.newest then identifies the newest token that remains.
+  requires:
+    // No later operation inserts or records a token before pos, and no call that is active at the
+    // commit compares missing.newest across it.
 
 op missing.replay(e Entry)
   component recovered

@@ -9,6 +9,7 @@ import (
 	gopass "syntaxir.dev/sxir/internal/backend/codegen/golang/pass"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	tsbackend "syntaxir.dev/sxir/internal/backend/codegen/typescript"
+	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/middleend/actionlower"
 	"syntaxir.dev/sxir/internal/middleend/actionpass"
@@ -170,8 +171,8 @@ func actionLabels() []string {
 var closureActions = pipe.RegisterSplit(closure.InputIR, plandata.TableCoreIR, code.ActionStage, closure.InputIR,
 	&pipe.Split[closure.Input, *plandata.TableIR, code.At[code.Action], closure.Input]{
 		Name: "closure-actions", Labels: []string{vmTable},
-		Parts: func(_ pipe.SplitCtx, in closure.Input) ([]*plandata.TableIR, []string, error) {
-			return []*plandata.TableIR{flowplan.TableOf(in.Module, vmTableConfig)}, []string{vmTable}, nil
+		Parts: func(x pipe.SplitCtx, in closure.Input) ([]*plandata.TableIR, []string, error) {
+			return []*plandata.TableIR{flowplan.TableOf(in.Module, vmTableConfig, cancel.New(x.Context()))}, []string{vmTable}, nil
 		},
 		Join: func(_ pipe.SplitCtx, in closure.Input, mods []code.At[code.Action]) (closure.Input, error) {
 			if len(mods) != 1 {

@@ -46,10 +46,12 @@ const (
 	Recognizer                      // derived for recognition: no rule builds a value
 	Insertion                       // derived for missing-token insertion
 	InsertionRecognizer             // derived from the insertion program for recognition
+	Strict                          // derived for the strict pass of a parse with recovery enabled
+	StrictRecognizer                // derived from the strict program for recognition
 )
 
-// String returns the name of the role in a pipeline text: parser, recognizer, insertion or
-// insertion-recognizer.
+// String returns the name of the role in a pipeline text: parser, recognizer, insertion,
+// insertion-recognizer, strict or strict-recognizer.
 func (r Role) String() string {
 	switch r {
 	case Parser:
@@ -60,6 +62,10 @@ func (r Role) String() string {
 		return "insertion"
 	case InsertionRecognizer:
 		return "insertion-recognizer"
+	case Strict:
+		return "strict"
+	case StrictRecognizer:
+		return "strict-recognizer"
 	}
 	return fmt.Sprintf("Role(%d)", uint8(r))
 }

@@ -12,7 +12,7 @@ type nodeMark uint8
 
 const (
 	// markHeld is a node that the body did not make, or whose mark it cleared: the value of a call, or a
-	// node read back from a frame or a record.
+	// node read back from a frame, a record or a checkpoint.
 	markHeld nodeMark = 1 << iota
 	// markOwn is a node that the body made and marked (FlowImmOwn).
 	markOwn
@@ -64,8 +64,8 @@ var (
 
 // checkMarks checks the marks of the nodes that f makes against what takes them, on every path from the
 // first instruction (Own Nodes of the specification). A node marked own only becomes the value of the
-// body, for an end that names it: no instruction stores it in a list, a frame, a record or another node,
-// or delivers it from a stream. The end finds no node that the body made without the mark. Captures are
+// body, for an end that names it: no instruction stores it in a list, a frame, a record, a checkpoint or
+// another node, or delivers it from a stream. The end finds no node that the body made without the mark. Captures are
 // attached to a tuple that the body made, and has not stored. A mark that no path brings to a taker has
 // no effect, and is not checked.
 //

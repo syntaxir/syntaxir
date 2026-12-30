@@ -182,6 +182,11 @@ func TestModuleMarkFlows(t *testing.T) {
 	}
 	emit := ins(bytecode.FlowEmitStream, nil, nil, []int{0})
 	yes := ins(bytecode.FlowConst, true, []int{6}, nil)
+	item := ins(bytecode.FlowCheckpointItem, nil, nil, []int{0})
+	slot := ins(bytecode.FlowCheckpointSlot, nil, nil, []int{0})
+	checkpoint := ins(bytecode.FlowCheckpoint, nil, nil, []int{1, 6, 0, 6})
+	restore := ins(bytecode.FlowRestoreItem, nil, []int{0}, nil)
+	restoreSlot := ins(bytecode.FlowRestoreSlot, nil, []int{0}, nil)
 	jump := func(op bytecode.FlowOp, to int, args ...int) bytecode.FlowInstr {
 		return bytecode.FlowInstr{Op: op, Args: args, Target: to}
 	}
@@ -224,6 +229,14 @@ func TestModuleMarkFlows(t *testing.T) {
 		{"a stored and returned tuple", "is not marked own", []bytecode.FlowInstr{pos, kids, seq(false), copied, pushCopy, ret}},
 		{"a stream element", "", []bytecode.FlowInstr{pos, kids, seq(false), emit, null, ret}},
 		{"a marked stream element", "nothing clears its mark", []bytecode.FlowInstr{pos, kids, seq(true), emit, null, ret}},
+		{"nodes in a checkpoint", "", []bytecode.FlowInstr{pos, kids, yes, seq(false), item, slot, checkpoint, push, null, ret}},
+		{"a marked item in a checkpoint", "nothing clears its mark", []bytecode.FlowInstr{pos, kids, seq(true), item, null, ret}},
+		{"a marked capture in a checkpoint", "nothing clears its mark", []bytecode.FlowInstr{pos, kids, seq(true), slot, null, ret}},
+		{"a marked element in a checkpoint", "nothing clears its mark", []bytecode.FlowInstr{pos, kids, yes, seq(true), checkpoint, null, ret}},
+		{"captures of a tuple in a checkpoint", "not a tuple made for them", []bytecode.FlowInstr{pos, kids, seq(false), item, frame, attach, push, null, ret}},
+		{"captures of a restored item", "not a tuple made for them", []bytecode.FlowInstr{pos, restore, frame, attach, push, null, ret}},
+		{"captures of a restored capture", "not a tuple made for them", []bytecode.FlowInstr{pos, restoreSlot, frame, attach, push, null, ret}},
+		{"a restored item as the value of the rule", "", []bytecode.FlowInstr{pos, restore, ret}},
 		{"an insertion", "", []bytecode.FlowInstr{pos, noIDs, insert(false), null, ret}},
 		{"a marked insertion", "no node to mark", []bytecode.FlowInstr{pos, noIDs, insert(true), null, ret}},
 	} {
@@ -284,6 +297,7 @@ func TestModuleMarksOfGrammars(t *testing.T) {
 		"left recursion":      "rule main = e $$\nrule e = l:e o:(p:\"+\" / q:\"-\") r:t / t\nrule t = l:t o:\"*\" r:f / f\nrule f = \"(\" x:e \")\" / [0-9]\n",
 		"inserted tokens":     "rule main = semi (word semi)* $$\nrule semi = \";\" #missing\nrule word = x:(a:[a-z] b:(\"!\" #missing))\n",
 		"stream":              "rule main = (x:(" + alternatives(12) + " \"z\"))* #stream $$\n",
+		"stream after items":  "rule main = h:[a-z] k:(\"!\" (n:[0-9])*) t ((n:[a-z] \"=\" v:[0-9] \";\") #recover(skip=[^;]* \";\"))* #stream $$\nrule t = [a-z] \"t\"\n",
 		"stream and recovery": "rule main = ((n:[a-z] \"=\" v:(a:[0-9] / b:[A-Z]) \";\") #recover(skip=[^;]* \";\"))* #stream $$\n",
 	}
 	for _, n := range []int{9, 20, 200} {

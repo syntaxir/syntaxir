@@ -18,12 +18,95 @@ func validateRec(m *Module) error {
 	sc := recScratchPool.Get().(*recScratch)
 	defer recScratchPool.Put(sc)
 	g := newCallGraph(m, sc)
-	return g.components(func(v int32, cycle bool) error {
+	if err := g.components(func(v int32, cycle bool) error {
 		if m.Rules[v].Rec || !cycle && !slices.Contains(g.succ(v), v) {
 			return nil
 		}
 		return fmt.Errorf("rule %s is on a cycle of calls but is not marked recursive", m.Strings[m.Rules[v].Name])
-	})
+	}); err != nil {
+		return err
+	}
+	return validateRecovery(m, &g)
+}
+
+// validateRecovery checks the marks of recovery of the rules of m against their code and the graph
+// g of its calls: a rule is marked Recovers when a Flow body of its own tests for a strict pass
+// (FlowStrict) or calls a rule that is marked, the calls of skips included. So no parse that its marks
+// give recovery disabled, and no rule that they make pass-independent, reaches such a test. The
+// converse is not checked: the mark is a fact of the grammar, which counts every fallible #recover of
+// the rules that a rule calls, and the lowering writes no code for some of them, such as those of an
+// alternative after one that cannot fail. It checks the Adoptable marks too (validateAdoptable).
+func validateRecovery(m *Module, g *callGraph) error {
+	for i := range m.Rules {
+		r := &m.Rules[i]
+		if r.Recovers {
+			continue
+		}
+		for _, k := range g.succ(int32(i)) {
+			if m.Rules[k].Recovers {
+				return fmt.Errorf("rule %s calls rule %s, which is marked recovers, but is not marked recovers", m.Strings[r.Name], m.Strings[m.Rules[k].Name])
+			}
+		}
+		strict := false
+		bodies := func(f *Flow) {
+			if f != nil && !strict {
+				strict = slices.ContainsFunc(f.Code, func(in FlowInstr) bool { return in.Op == FlowStrict })
+			}
+		}
+		bodies(m.Flows[i])
+		bodies(m.Streams[i])
+		if o := r.OperatorsRule; o >= 0 && o < len(m.OperatorsRules) {
+			flowLines(&m.OperatorsRules[o], bodies)
+		}
+		if strict {
+			return fmt.Errorf("rule %s tests for a strict pass but is not marked recovers", m.Strings[r.Name])
+		}
+	}
+	return validateAdoptable(m, g)
+}
+
+// validateAdoptable checks the Adoptable marks of the rules of m against the graph g of its calls: a
+// marked rule is memoized, is not marked Recovers, and reaches no call of a memoized rule through
+// calls of rules that are not memoized. The code does not tell every repetition of the grammar from
+// a form without a loop, so the clauses on repetitions are not checked. A rule marked
+// AnswersDeferred is Adoptable, and is a value-free twin if a rule of m is on a left-recursion cycle.
+func validateAdoptable(m *Module, g *callGraph) error {
+	cycle := slices.ContainsFunc(m.Rules, func(r RuleInfo) bool { return r.Cycle != 0 })
+	memoized := func(r *RuleInfo) bool { return r.Leader || r.Memo && !r.Transient }
+	// seen holds the rules without memoization that a marked rule reaches, whose calls are checked
+	// once for all marked rules.
+	var seen []bool
+	var work []int32
+	for i := range m.Rules {
+		r := &m.Rules[i]
+		if r.AnswersDeferred && (!r.Adoptable || cycle && !r.ValueFreeTwin) {
+			return fmt.Errorf("rule %s is marked answers-deferred but is not adoptable or has a value in a grammar with left recursion", m.Strings[r.Name])
+		}
+		if !r.Adoptable {
+			continue
+		}
+		if !memoized(r) || r.Recovers {
+			return fmt.Errorf("rule %s is marked adoptable but is not memoized or is marked recovers", m.Strings[r.Name])
+		}
+		if seen == nil {
+			seen = make([]bool, len(m.Rules))
+		}
+		work = append(work, int32(i))
+		for len(work) > 0 {
+			v := work[len(work)-1]
+			work = work[:len(work)-1]
+			for _, k := range g.succ(v) {
+				if memoized(&m.Rules[k]) {
+					return fmt.Errorf("rule %s is marked adoptable but reaches a call of a memoized rule", m.Strings[r.Name])
+				}
+				if !seen[k] {
+					seen[k] = true
+					work = append(work, k)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // recScratch holds the buffer of newCallGraph, which loads reuse.

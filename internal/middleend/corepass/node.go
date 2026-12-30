@@ -20,12 +20,19 @@ func (f *Facts) WithControl(control *cancel.Control) *Facts {
 
 // Succeeds reports a proof that n cannot fail, at any position, in a parse without token insertion
 // (see Rule.Succeeds). Errors that end the parse are not failures.
-func (f *Facts) Succeeds(n core.Node) bool { return f.c.alwaysSucceeds(n, false) }
+func (f *Facts) Succeeds(n core.Node) bool { return f.c.alwaysSucceeds(n, plainAnalysis) }
+
+// RecoverySure reports a proof that the expression of the recovery n always succeeds in a recovery
+// program that inserts missing tokens or not, as inserts says, so that the recovery never runs
+// there and does not count in the rule's Recovers (RecoversIns) fact (recoverCanFail).
+func (f *Facts) RecoverySure(n *core.Recover, inserts bool) bool {
+	return !f.c.recoverCanFail(n, analysisOf(inserts))
+}
 
 // SucceedsIns reports a proof that n cannot fail, at any position, in a parse with token insertion
 // enabled (see Rule.SucceedsIns). The proofs of the two parses differ where a rule is on a
 // left-recursion cycle of one parse and not of the other.
-func (f *Facts) SucceedsIns(n core.Node) bool { return f.c.alwaysSucceeds(n, true) }
+func (f *Facts) SucceedsIns(n core.Node) bool { return f.c.alwaysSucceeds(n, insertionAnalysis) }
 
 // SucceedsEveryMode reports proofs that n cannot fail, at any position, in a parse with token
 // insertion enabled and in one without it: Succeeds and SucceedsIns. A fact about code that both
@@ -45,11 +52,11 @@ func (f *Facts) NullableBeforeEnd(n core.Node) bool { return f.c.nullableAt(n, f
 func (f *Facts) MayMatch(n core.Node) bool { return f.c.mayMatch(n) }
 
 // Fails reports a proof that n cannot succeed in a parse without token insertion (Succeeds).
-func (f *Facts) Fails(n core.Node) bool { return f.c.alwaysFails(n, false) }
+func (f *Facts) Fails(n core.Node) bool { return f.c.alwaysFails(n, plainAnalysis) }
 
 // LeftCalls returns the rules n may call before it consumes input, in the order of the body, a
 // rule called at several such places listed at each; with token insertion enabled if ins.
-func (f *Facts) LeftCalls(n core.Node, ins bool) []int { return f.c.leftCalls(n, nil, ins) }
+func (f *Facts) LeftCalls(n core.Node, ins bool) []int { return f.c.leftCalls(n, nil, analysisOf(ins)) }
 
 // LooseCut reports a cut in n that can commit the choice, option or repetition around n: one
 // outside nested choices, options, repetitions, lookaheads and calls. A recovery's skip runs in
