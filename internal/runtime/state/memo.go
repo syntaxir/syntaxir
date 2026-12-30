@@ -73,17 +73,53 @@ func NewMemoTable() *MemoTable { return &MemoTable{} }
 // NewDocumentMemo returns an empty table for the parses of a Document, which its edits splice.
 func NewDocumentMemo() *MemoTable { return &MemoTable{Doc: &docSlots[*MemoEntry]{}} }
 
-// at returns the slot of the position at the distance i from Base, or nil if the table has none there.
-func (t *MemoTable) at(i int) **MemoEntry { return slotAt(t.Slots, t.Doc, i) }
+// at returns the slot of the position at the distance i from Base, or nil if the table has none there. The caller stores no entry
+// through it (need). A parse goes on near its last position, so in a Document the slot is mostly in the plain
+// chunk found last: at finds it there with one comparison, without a call.
+func (t *MemoTable) at(i int) **MemoEntry {
+	if d := t.Doc; d != nil {
+		if j := i - d.lo; uint(j) < uint(len(d.cur)) {
+			return &d.cur[j]
+		}
+	}
+	return t.find(i)
+}
+
+// find is at for a position outside the plain chunk found last, and for a table without chunks.
+func (t *MemoTable) find(i int) **MemoEntry {
+	if uint(i) < uint(len(t.Slots)) {
+		return &t.Slots[i]
+	}
+	if t.Doc == nil {
+		return nil
+	}
+	return t.Doc.find(i)
+}
+
+// held is need for a position in the plain chunk found last, and nil for any other.
+func (t *MemoTable) held(i int) **MemoEntry {
+	d := t.Doc
+	if d == nil {
+		return nil
+	}
+	j := i - d.lo
+	if uint(j) >= uint(len(d.cur)) {
+		return nil
+	}
+	if w := j >> 6; d.cur[j] == nil && uint(w) < uint(len(d.marks)) {
+		d.marks[w].mask |= 1 << (j & 63)
+	}
+	return &d.cur[j]
+}
 
 // need returns the slot of the position at the distance i from Base, i >= 0, for a store, growing the
 // table to hold it, up to positions (grow).
 func (t *MemoTable) need(i, positions int) **MemoEntry {
-	if s := t.at(i); s != nil {
-		return s
-	}
 	if t.Doc != nil {
 		return t.Doc.need(i, positions)
+	}
+	if uint(i) < uint(len(t.Slots)) {
+		return &t.Slots[i]
 	}
 	t.Slots = t.grow(t.Slots, i, positions)
 	return &t.Slots[i]

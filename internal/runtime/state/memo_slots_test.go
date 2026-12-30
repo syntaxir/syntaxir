@@ -20,7 +20,7 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 		t.Helper()
 		for k := range p.Memo.Doc.list {
 			c := &p.Memo.Doc.list[k]
-			if c.marks == nil {
+			if !c.packed {
 				continue
 			}
 			entries := 0

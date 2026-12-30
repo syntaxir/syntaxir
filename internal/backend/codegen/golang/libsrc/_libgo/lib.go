@@ -1403,17 +1403,53 @@ func growSlots[E any](slots []*E, i, positions int) ([]*E, int) {
 	return grown, added
 }
 
-// at returns the slot of the position pos, or nil if the table has none there.
-func (t *memoTable) at(pos int) **memoEntry { return slotAt(t.slots, t.doc, pos) }
+// at returns the slot of the position pos, or nil if the table has none there. The caller stores no entry
+// through it (need). A parse goes on near its last position, so in a Document the slot is mostly in the plain
+// chunk found last: at finds it there with one comparison, without a call.
+func (t *memoTable) at(pos int) **memoEntry {
+	if d := t.doc; d != nil {
+		if j := pos - d.lo; uint(j) < uint(len(d.cur)) {
+			return &d.cur[j]
+		}
+	}
+	return t.find(pos)
+}
+
+// find is at for a position outside the plain chunk found last, and for a table without chunks.
+func (t *memoTable) find(pos int) **memoEntry {
+	if uint(pos) < uint(len(t.slots)) {
+		return &t.slots[pos]
+	}
+	if t.doc == nil {
+		return nil
+	}
+	return t.doc.find(pos)
+}
+
+// held is need for a position in the plain chunk found last, and nil for any other.
+func (t *memoTable) held(pos int) **memoEntry {
+	d := t.doc
+	if d == nil {
+		return nil
+	}
+	j := pos - d.lo
+	if uint(j) >= uint(len(d.cur)) {
+		return nil
+	}
+	if w := j >> 6; d.cur[j] == nil && uint(w) < uint(len(d.marks)) {
+		d.marks[w].mask |= 1 << (j & 63)
+	}
+	return &d.cur[j]
+}
 
 // need returns the slot of the position pos for a store, growing the table to hold it, up to
 // positions (growSlots).
 func (t *memoTable) need(pos, positions int) **memoEntry {
-	if s := t.at(pos); s != nil {
-		return s
-	}
 	if t.doc != nil {
 		return t.doc.need(pos, positions)
+	}
+	if uint(pos) < uint(len(t.slots)) {
+		return &t.slots[pos]
 	}
 	var added int
 	t.slots, added = growSlots(t.slots, pos, positions)
