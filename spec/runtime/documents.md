@@ -356,8 +356,8 @@ for each edit it applies, which no `Compute` limit counts
 edits is treated as absent and the call evaluates again, so a lookup applies at most 128 edits and the
 [linear cost proof](../proofs/linear-cost.md#setting) bounds their work by that
 constant. An edit applies itself at once only to the entries at the positions it replaced
-([Reuse Model](#reuse-model)), so it costs time in proportion to them and to its distance from the
-previous edit, not to the memo. The number 128 is where reuse stops paying when the edits are
+([Reuse Model](#reuse-model)), so its work on the memo is in proportion to them and to the descriptors of
+the chunks of the memo ([Work of a Document Parse](#work-of-a-document-parse)), not to the entries of the memo. The number 128 is where reuse stops paying when the edits are
 spread over the whole text; it is one constant shared by every backend, and every backend counts
 the lag of each entry from the parse that stored it or last found it.
 
