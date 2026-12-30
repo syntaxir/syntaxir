@@ -3,6 +3,9 @@
 - **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-13
+- **Amended by**: [107](107-strict-first-recovery.md), for parses with recovery enabled: the fast tier serves their
+  strict pass and strict-only parses, a failing `#recover` body and a syntax failure of a strict pass are no
+  bail-outs, and the Non-Goal on missing-token insertion narrows to the recovery pass
 
 ## Summary
 
@@ -173,7 +176,8 @@ Otherwise the exact tier parses again from position 0 with fresh memo, counters 
 syntax errors and the units reported are those of one exact parse.
 
 A rule-level bail-out, which would re-run only the failed rule in the exact tier, is not sound. The farthest failure
-is global to the parse, and a `#recover` reports the farthest failure of everything evaluated before it.
+is global to the parse, and a `#recover` around the rule reports the farthest failure of everything that its
+expression evaluated.
 
 ### What the fast tier reproduces
 

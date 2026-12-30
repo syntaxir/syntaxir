@@ -53,7 +53,9 @@ Compared with the engine's API:
   `runtime.WithLimits` and the `With` functions that `api.go` repeats are the same options. A parser generated from a
   grammar with `#missing` exports `WithMissingTokens` and inserts missing tokens in `Parse`, `ParseRule`,
   `Recognize`, the stream parses and Documents, and with `-types` in the typed parses, with the results, diagnostics
-  and compute units of the engine ([Documents](../../spec/runtime/documents.md#compatibility-and-support)). The events of `WithTrace` carry no parser state: their `LineCol`, `Text` and `Failure` return zero values.
+  and compute units of the engine ([Documents](../../spec/runtime/documents.md#compatibility-and-support)).
+  Every parser also exports `WithoutRecovery`, which parses
+  [with recovery off](recovery.md#when-recovery-runs). The events of `WithTrace` carry no parser state: their `LineCol`, `Text` and `Failure` return zero values.
 - **`Parse` and `ParseRule` replace `Parser.Parse`.** Position units and rule-call limits use
   functional options (`Parse(input, pairsparser.WithUnit(pairsparser.Bytes))`), like the engine. `ParseRule(name, input)` plays the role of
   `Parser.WithStart(name).Parse(input)`, and like it accepts only rules marked `@start`: another rule is an error,
@@ -155,8 +157,9 @@ node, err := pairsparser.Parse(input,
 So do the entry points of readers: `ParseReader(r io.Reader, ...)` and `ParseReaderAt(r io.ReaderAt, size int64, ...)`
 beside `Parse`, and likewise `RecognizeReader`/`RecognizeReaderAt` and `ParseValueReader`/`ParseValueReaderAt`. They
 read the input as the parse demands it and return what the entry point of strings returns for it; a reader of
-chunks takes the limits of a stream, and a source with a size those of a string
-([Reader Input](../../spec/runtime/parsing.md#reader-input)).
+chunks takes the limits of a stream, and a source with a size those of a string. The source with a size must yield
+the same bytes at an offset for the whole parse, since it may be read more than once, as the [recovery
+pass](recovery.md#when-recovery-runs) of a grammar with recovery does ([Reader Input](../../spec/runtime/parsing.md#reader-input)).
 With `-typed-only` (`TypedOnly` of `compiler.GoConfig`, which needs `-types`) the package has only `ParseValue` and `ParseRuleValue`, and `Recognize` with `-recognize`: `Parse`, `ParseRule` and the code that builds `Node` values are not generated, and `-document` and `-stream` are rejected. With `-recognize-only` (`RecognizeOnly`) the package has only `Recognize`; it cannot be combined with `-types`, `-document` or `-stream`. When a typed entry point converts the Node of its rule (an action reads a field of a struct that has no plain Go form, such as a node, other than to copy it into a field of the same type, or a result type has no Go type of its own), the generated package keeps the unexported Node rule functions that conversion runs, so the saving is smaller for such a grammar.
 No options preserves CodePoints and the generated depth default, normally 100,000. A positive `Limits.Depth`
 overrides that default for one invocation, including typed direct parsing and node conversion. Zero selects the
@@ -175,7 +178,8 @@ types; a package generated with `-no-limits` exports no `WithContext`, and a par
 that passes a context, a compute report or a finite `Compute` or `Memory` limit returns an error saying that the parser
 was generated without limit controls (a nil context, a nil report and `Compute` and `Memory` limits that are zero or
 `Unlimited` set no control and are accepted, as are any `Input` and `Depth`, which every parser checks).
-`WithComputeReport(&units)` stores the units that the parse spent, the measure for choosing a `Compute` limit
+`WithComputeReport(&report)` stores the units that the parse spent in a `runtime.ComputeReport`, the measure for
+choosing a `Compute` limit
 ([Measuring a Parse](cancellation-and-limits.md#measuring-a-parse)):
 
 ```go

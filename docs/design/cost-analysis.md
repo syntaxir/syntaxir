@@ -80,11 +80,11 @@ grammar. The proof gives the form of the bound; the constants themselves are che
   moving values. The proof bounds that work only in terms of what the Document retains, and only for the engine, for
   grammars whose start rule reaches no threshold rule other than the scan-only rules, and for parses whose actions do
   not read the elements of a list, or the children of a node, that an edit moved. Such a read, an index into the list
-  for example, places every element again each time, and no bound covers it. That a parse after edits costs at most a
-  constant factor more than a fresh parse is a
+  for example, places every element again each time, and no bound covers it. That this work keeps the linear bound of a parse
+  from scratch, whatever the Document retains, is a
   [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result:
-  [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it from assumptions that are still open, and
-  shows by a counterexample that one of them fails where another does not hold.
+  [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it from assumptions, one of which the engine
+  as it is built does not meet.
 - *Missing-token insertion*: such a parse keeps fewer results and records, and is outside the promises.
 
 ## Units, Continuations and Scanning Sources

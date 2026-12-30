@@ -142,7 +142,8 @@ the block that holds them, and `if nested` is still a block with its own list.
 ## Variations and Limits
 
 - A block that is never closed is not recovered. The skip cannot cross a brace, so the statement that holds the block
-  fails as a whole, and the parse fails with one syntax error near the start of that block instead of a tree. Braces are
+  fails as a whole, and the parse fails with one syntax error, at the first place where the input stops matching
+  without recovery, instead of a tree. Braces are
   the structure, so the recipe leaves them out of the skip on purpose.
 - A skip that is allowed to cross braces recovers more, but a `}` inside the skipped text then ends nothing, and the rest
   of the file can be read as part of the wrong block. See the

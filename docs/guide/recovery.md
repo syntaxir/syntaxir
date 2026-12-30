@@ -7,6 +7,7 @@ to the normative text on [pragmas](../../spec/language/pragmas.md) (`#recover` a
 
 Contents:
 
+- [When Recovery Runs](#when-recovery-runs): the strict pass, the recovery pass, and turning recovery off
 - [Recovering at the Statement Level](#recovering-at-the-statement-level): `#recover`, error values, attribute order
 - [What Happens to the Errors](#what-happens-to-the-errors): where they go, when they are dropped
 - [Using the Errors from Go](#using-the-errors-from-go): a program that handles every outcome
@@ -62,10 +63,44 @@ rule number = [0-9]+ #atomic
 rule ws = (&[ \t\r\n] .)*
 ```
 
+## When Recovery Runs
+
+Recovery, meaning both `#recover` and `#missing`, acts only on an input that is invalid without it. A parse of a grammar
+with recovery has up to two passes:
+
+- The **strict pass** runs first, with recovery off. If the input matches, its result is the result of the parse: the
+  same tree, no errors and the same compute units as a parse with recovery off.
+- The **recovery pass** runs only when the strict pass finds a syntax error. It parses with recovery on and reports what
+  it recovered.
+
+The recovery pass starts at the beginning of the input, except that a start rule with a `#stream` repetition resumes
+after the elements that already matched, in a stream and in every other parse alike (see [Streaming](streaming.md)).
+
+- A valid input never takes an inserted token or a recovery, so adding `#recover` or `#missing` to a grammar does not
+  change what valid inputs mean.
+- The errors of a recovered result always start with the strict pass's error, followed by what was recovered; a
+  recovered error that is the same as the first is not listed again. So a parse with a nil error is a parse of a valid input,
+  also when every recovery was made inside a lookahead, which keeps no error of its own.
+- If both passes fail, or recovery needs more tokens than `WithMissingTokens` allows, the error is the strict pass's:
+  the first place where the input stops matching.
+- An invalid input costs the strict pass up to its failure and the recovery pass. A compute limit that
+  you set covers both together, and the default limit applies to each pass on its own
+  ([Cancellation and Limits](cancellation-and-limits.md)).
+
+To ask only whether an input is valid, turn recovery off: `runtime.WithoutRecovery()` in Go, `withoutRecovery: true`
+in the options of a generated TypeScript parser and `-no-recovery` for the `sxir` commands that parse. The whole parse is
+then the strict pass alone, whatever `WithMissingTokens` says, and an invalid input fails with the error of that pass
+instead of returning a tree with errors.
+
+```go
+node, err := p.Parse(src, runtime.WithoutRecovery())
+```
+
 ## Recovering at the Statement Level
 
 Without recovery, the first error ends the parse. A language server, a linter or a compiler that wants to report all
-problems in a file needs the parser to continue. `#recover(skip=e)` turns a failure into a success:
+problems in a file needs the parser to continue. In the recovery pass of an invalid input, `#recover(skip=e)` turns a
+failure into a success:
 
 1. The expression is tried. If it matches, nothing happens.
 2. If it fails, the syntax error is **recorded** (what would have been the error of the whole parse).
@@ -175,8 +210,13 @@ sxir parse -g order.sxir -s bad -f sexpr -i 'a;b;a;'
 
 ```text
 ([("a" ";") error("1:3: syntax error: expected \"a\"") ("a" ";")])
-sxir: 1:3: syntax error: expected "a"
+sxir: 1:3: bad statement
+1:3: syntax error: expected "a"
 ```
+
+The `error` value of the tree carries the label only in `good`. The first diagnostic of each run is the
+[error of the strict pass](#when-recovery-runs), where the `@error` label applies in both orders. In `good` the
+recovered error has the same position and message, so it is listed once.
 
 ## What Happens to the Errors
 
@@ -187,30 +227,31 @@ command line prints the tree, then each error on its own line, and exits with st
 (an alternative that fails after the recovered part). The errors recorded on that path are discarded with the path, and
 a memoized result carries its recovered errors with it, so a reused result still reports them.
 
-**If the parse fails in the end, only the last syntax error is returned**, not the errors that were recovered before it.
-This matters most for unclosed constructs. The statements recovered inside a block that never closes are on a path that
-failed, so a single missing `}` at the end of the file replaces all the earlier reports with one:
+**If the recovery pass fails in the end, the strict pass's error is returned**, and not the errors that were recovered
+before. This matters most for unclosed constructs. The statements recovered inside a block that never closes are on a
+path that failed, so the result is the single error of the strict pass, at the first broken statement:
 
 ```bash
 sxir parse -g toy.sxir -i $'{ let = 1;\nprint 2;\n'
 ```
 
 ```text
-sxir: 3:1: expected '}'
+sxir: 1:7: expected a name
 ```
 
 Here `let = 1;` had been recovered inside the block, but the block as a whole failed at the end of the input (see the
-[recipe for a missing closing bracket](#report-a-missing-closing-bracket)).
+[recipe for a missing closing bracket](#report-a-missing-closing-bracket)). The missing `}` is reported once the first
+error is fixed.
 
-**When recovery is impossible**, because `skip` cannot match at that position, you get the ordinary syntax error. Its
-list of expected items also contains the class that `skip` tried to match:
+**When recovery is impossible**, because `skip` cannot match at that position, you get the syntax error of the strict
+parse, as if the grammar had no `#recover`:
 
 ```bash
 sxir parse -g toy.sxir -i $'print 1;\n}\n'
 ```
 
 ```text
-sxir: 2:1: syntax error: expected end of input, "let", "print", "{", [^;{}\n]
+sxir: 2:1: syntax error: expected end of input, "let", "print", "{"
 ```
 
 The stray `}` stops every recovery in this grammar, because `skip` refuses to eat braces. That is the right trade-off
@@ -294,7 +335,7 @@ func main() {
 				fmt.Printf("  error value [%d,%d): %s\n", n.Start(), n.End(), n.Text())
 			}
 		case errors.As(err, &failed):
-			// The parse failed: there is no tree, only the last error.
+			// The parse failed: there is no tree, only the error of the strict pass.
 			fmt.Printf("failed: %v (node is nil: %v)\n", failed, !node.IsValid())
 			fmt.Printf("  expected=%q messages=%q\n", failed.Expected, failed.Messages)
 		default:
@@ -314,14 +355,14 @@ recovered from 2 error(s); tree: Program{Body: [error("1:5: expected a name") er
   error value [0,8): 1:5: expected a name
   error value [9,21): 2:11: expected an expression
 --- "print 1;\n}\n"
-failed: 2:1: syntax error: expected end of input, "let", "print", "{", [^;{}\n] (node is nil: true)
-  expected=["end of input" "\"let\"" "\"print\"" "\"{\"" "[^;{}\\n]"] messages=[]
+failed: 2:1: syntax error: expected end of input, "let", "print", "{" (node is nil: true)
+  expected=["end of input" "\"let\"" "\"print\"" "\"{\""] messages=[]
 ```
 
 ## Do Not Let the Skip Eat the Closer
 
-A recovery inside a repetition is attempted every time an element fails to parse, including the normal end of the
-repetition. When the closing bracket of the enclosing construct can be matched by `skip`, recovery swallows it. This is
+In a recovery pass, a recovery inside a repetition is attempted every time an element fails to parse, including the
+normal end of the repetition. When the closing bracket of the enclosing construct can be matched by `skip`, recovery swallows it. This is
 what the `toy.sxir` statement rule does if `{}` is not excluded from the skip:
 
 ```sxir
@@ -350,20 +391,25 @@ rule number = [0-9]+ #atomic
 rule ws = (&[ \t\r\n] .)*
 ```
 
+The input below has one mistake, the empty `print ;` on the second line:
+
 ```bash
-sxir parse -g toy_greedy.sxir -f sexpr -i $'{ print 1; }\nprint 2;\n'
+sxir parse -g toy_greedy.sxir -f sexpr -i $'{ print 1; }\nprint ;\n'
 ```
 
 ```text
-Program{Body: [error("3:1: expected '}'") error("1:12: syntax error: expected \"let\", \"print\", \"{\"") Print{Value: "2"}]}
-sxir: 3:1: expected '}'
+Program{Body: [error("3:1: expected '}'") error("1:12: syntax error: expected \"let\", \"print\", \"{\"") error("2:7: syntax error: expected [0-9], [a-z]")]}
+sxir: 2:7: syntax error: expected [0-9], [a-z]
+3:1: expected '}'
 1:12: syntax error: expected "let", "print", "{"
 ```
 
-The valid input `{ print 1; }` is reported as erroneous. At the `}`, the `stmt` rule inside the block fails (a `}` is
-not a statement), and `skip` consumes the `}` as the "rest of a broken line". The block runs on to the end of the input
-without finding its closing brace, and the outer statement recoveries then produce the two errors shown. The fix is the
-one `toy.sxir` uses: `skip` must not be able to start at, or run over, the token that ends the enclosing repetition. The
+The first line is the error of the strict pass, at the real mistake. After it, the correct block on line 1 is reported
+as erroneous. Because of line 2, the recovery pass parses the whole input again.
+At the `}` of line 1, the `stmt` rule inside the block fails (a `}` is not a statement), and `skip` consumes the `}` as
+the "rest of a broken line". The block runs on to the end of the input without finding its closing brace, and the outer
+statement recoveries then produce the errors shown. With `toy.sxir`, whose `skip` excludes braces, the same input
+reports only `2:7: expected an expression`. The fix is the one `toy.sxir` uses: `skip` must not be able to start at, or run over, the token that ends the enclosing repetition. The
 same applies to `)`, `]`, `end` and so on. In general, `skip` should describe "the rest of this element" and be unable
 to match at the delimiter that closes the list the element is in.
 
@@ -372,7 +418,8 @@ to match at the delimiter that closes the list the element is in.
 Use `#missing` on a nonempty literal when an editor needs a tree even though that
 token is absent. In a whole-input parse, a stream parse or a `Document` on any
 backend, `runtime.WithMissingTokens(n)` enables up to `n` insertion attempts for
-that call. Without the option, the
+that call. They are made only in the recovery pass of an input that is invalid
+without them ([When Recovery Runs](#when-recovery-runs)). Without the option, the
 literal remains strict. For example, `rule main = "name" ";" #missing $$`
 parses `name` with a zero-width `missing` value at EOF and returns a recovered
 `SyntaxErrors` value. The value records the expected token `;` and the
@@ -385,8 +432,8 @@ semicolon was read;
 `map(filter(list($x), (i) => i.Value == nil), (i) => i.(missing).message)` gives
 the message of an inserted token and nothing for a string node.
 
-The limit counts abandoned attempts too. Exhaustion returns
-`*runtime.MissingTokenLimitError` with no tree. The closure backend, both
+The limit counts abandoned attempts too. Exhaustion ends the recovery pass, and the parse returns the strict pass's
+`*value.SyntaxError` with no tree. The closure backend, both
 bytecode VMs, compiled grammars and generated Go parsers, typed values included,
 insert alike, and so do generated TypeScript parsers with `missingTokens`; in generated typed
 Go values an inserted token is a `*Missing`, and in typed TypeScript values a `Missing`. A `Document` takes the limit at
@@ -397,7 +444,7 @@ limit for the whole stream and delivers the elements of the whole-input parse. T
 replay, so a limit of 16 does not guarantee acceptance of a tree with 16 missing
 nodes. An inserted literal consumes no input, so a rule such as
 `rule a = "(" #missing a "x" / "y"` is left-recursive when insertion is enabled
-and is grown only then; each growth round attempts its insertions again and
+and is grown only in the recovery pass; each growth round attempts its insertions again and
 charges them. The [pragma
 specification](../../spec/language/pragmas.md#missing) defines the full contract.
 
@@ -450,8 +497,8 @@ sxir: 3:1: expected '}'
 - The error is at the end of the input, where the `}` was expected. It cannot point at the *opening* brace: errors are
   reported at the farthest position, and the opener is earlier than whatever failed after it. Put what the user needs
   into the message text (`expected '}' to close the block`).
-- The parse fails as a whole: there is no tree, and the errors recovered earlier are dropped (see "If the parse fails
-  in the end" in [What Happens to the Errors](#what-happens-to-the-errors)). `skip` of the statement rule refuses to start at `{`, and an unclosed block leaves nothing
+- The parse fails as a whole: there is no tree, the errors recovered earlier are dropped and the error is the strict
+  pass's (see "If the recovery pass fails in the end" in [What Happens to the Errors](#what-happens-to-the-errors)). `skip` of the statement rule refuses to start at `{`, and an unclosed block leaves nothing
   to skip anyway, so nothing can recover it.
 
 ### Skip to the Next Statement or Line and Continue
@@ -588,14 +635,14 @@ sxir: 1:6: expected ',' or ']'
 - A *missing* element (`[1, , 3]`) cannot be recovered: `skip` cannot match at the `,`, there is nothing to skip, and
   an empty skip is not a recovery. The ordinary error, with its label, is reported.
 - A missing closer at the end of the input is reported by the label on `"]"`. The elements before it are no longer
-  reported separately, because the whole list failed (see "If the parse fails in the end" above).
+  reported separately, because the whole list failed (see "If the recovery pass fails in the end" above).
 
 ## Troubleshooting
 
 | Symptom | Likely cause | What to do |
 |:--|:--|:--|
-| `#recover` has no effect | `skip` fails at the start of the expression or matches nothing; the expression is not where the failure occurs; or the parse failed in the end so all recovered errors were dropped | Test `skip` on the broken text alone; check that the error is not outside the `#recover`; check for an unclosed construct |
-| Valid input fails after adding `#recover` | `skip` can match the closing token of the enclosing construct | Exclude the closers from `skip` |
+| `#recover` has no effect | The input is valid; `skip` fails at the start of the expression or matches nothing; the expression is not where the failure occurs; or the recovery pass failed in the end so all recovered errors were dropped | Test `skip` on the broken text alone; check that the error is not outside the `#recover`; check for an unclosed construct |
+| Correct parts of a file are reported as errors | `skip` can match the closing token of the enclosing construct | Exclude the closers from `skip` |
 | Errors recovered inside `&(...)`, `!(...)` or an Operators Rule `skip` are not reported | The end of a lookahead or a skip discards them | Recover outside the lookahead; a capture inside `&(...)` cannot hold a recovered value (compile error `capture k inside a positive lookahead can hold an error value of #recover`) |
 | `err != nil`, yet a tree is wanted | The parse recovered; the error is a `value.SyntaxErrors` | Check for `SyntaxErrors` with `errors.As` before returning |
 

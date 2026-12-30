@@ -44,7 +44,9 @@ case node.IsValid():
 `Compute` counts the [compute units](../../spec/runtime/parsing.md#compute-units) of a parse in one counter: its
 logical events, such as rule calls, the input that terminals advance over and the values built or compared, in
 proportion to their size. The count is the same on every backend and optimization setting; it is neither a time
-nor a memory limit, and backtracking never refunds it. Input read again after backtracking counts again, so one
+nor a memory limit, and backtracking never refunds it. An invalid input of a grammar with recovery has two
+passes, the [strict pass and the recovery pass](recovery.md#when-recovery-runs). A limit that you set covers both
+together; the default budget applies to each pass on its own. Input read again after backtracking counts again, so one
 limit bounds the cost of large input, rule calls and values that grow. The memory a parse allocates, long values included, is at most proportional to the budget it
 spends plus the input, so a smaller budget also bounds memory; [`Memory`](#bounding-memory) bounds it in bytes
 without cutting the time a parse may take. An interruption is fatal to the parse and `#recover` cannot consume it,
@@ -78,25 +80,26 @@ without a profile leaves `Hotspot` empty.
 
 ## Measuring a Parse
 
-To size a `Compute` limit, measure the units that typical inputs spend. `runtime.WithComputeReport(&units)` stores
-them in `units` when the parse ends, after a success, a syntax error or a stop by a limit or a context alike:
+To size a `Compute` limit, measure the units that typical inputs spend. `runtime.WithComputeReport(&report)` stores
+them in `report`, a `runtime.ComputeReport`, when the parse ends, after a success, a syntax error or a stop by a limit or a context alike:
 
 ```go
-var units uint64
-node, err := p.Parse(input, runtime.WithComputeReport(&units))
+var report runtime.ComputeReport
+node, err := p.Parse(input, runtime.WithComputeReport(&report))
 ```
 
-They are the units that the `Compute` limit counts, so a parse that succeeded with the report `r` is accepted by
-`Compute: r` and rejected by any lower limit. A parse rejected before it starts, by an invalid option or an input over
+`report.Units` is what the `Compute` limit counts, so a parse that succeeded with `Units` equal to `r` is accepted by
+`Compute: r` and rejected by any lower limit. `StrictUnits` and `RecoveryUnits` split it between the
+[two passes of a parse that recovers](recovery.md#when-recovery-runs). A parse rejected before it starts, by an invalid option or an input over
 the `Input` limit, stores zero. Every entry point that runs a parse reports, a stream when it ends. Generated Go
-parsers take the same option, and TypeScript parsers a `computeReport` object whose `units` the parse sets; a parser
-generated with `-no-limits` rejects both. `ParseValue` reports the units of `Parse`, also in a parser generated with
-`-types -document`.
+parsers take the same option, and TypeScript parsers a `computeReport` object whose `units`, `strictUnits` and
+`recoveryUnits` the parse sets; a parser generated with `-no-limits` rejects both. `ParseValue` reports the units of
+`Parse`, also in a parser generated with `-types -document`.
 
-Choose a limit with a margin above the units you measured, and measure again when you regenerate a parser with
-another version of SyntaxIR. A generated parser counts the units that its generator and library implement: if it
-counts a call that the parser you measured left out, it reports more units, and a limit without a margin stops a
-parse that it accepted before.
+Choose a limit with a margin above the units you measured, and measure again when you regenerate a parser with another
+version of SyntaxIR. A generated parser counts the units that its generator and library implement: if it counts a call
+that the parser you measured left out, it reports more units, and a limit without a margin stops a parse that it
+accepted before.
 
 ## Bounding the Input Length
 
@@ -142,7 +145,7 @@ sizes of their elements, not the bytes the Go allocator hands out, and it does n
 `Input` bounds. A finite `Memory` makes the parse controlled, like a finite `Compute`, so a parser generated with
 `-no-limits` rejects it. A stream returns what it has delivered, so its count follows the largest element and the
 working set around it, not the length of the stream, except for recovered errors, which it keeps for the result
-unless `WithDiagnosticLimit` keeps only the latest ones ([Streaming](streaming.md#memory)). A `Document` counts the caches it keeps from earlier parses:
+unless `WithDiagnosticLimit` bounds how many it keeps ([Streaming](streaming.md#memory)). A `Document` counts the caches it keeps from earlier parses:
 when they alone pass the limit it drops them and parses from scratch, and when a parse that reuses them passes the
 limit, the next parse starts without them. Counts differ between backends and position units, as compute counts do,
 but they are the same on every run of the same parse.
