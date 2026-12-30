@@ -325,6 +325,7 @@ func NestingLimitInputs(limit int) []string {
 //   - a repetition inside a lookahead, and one whose rule fails after it;
 //   - the skip of a #recover, one that matches without input among them, and the operands and
 //     operator parts of an Operators Rule;
+//   - rules whose value is the text of their match;
 //   - rules that read a variable, whose calls at marked starts and stores count their key, one of
 //     them behind a first terminal, where no alternative may be skipped on its guard;
 //   - a #stream repetition at the start of a rule that calls no rule, which a stream parses at its
@@ -344,6 +345,12 @@ rule w = "aaaaaaaaaaaaaaaaaa" ("b"? @error("a b"))* / "c" (&"d" @error("a d"))* 
 rule w = ("a" @error("an a"))* "q"+
 rule v = &(("a" @error("an a"))* "z")
 `, Inputs: thresholdRuns([]string{"a"}, "z", "!", "qx", "qqy", "?")},
+		// Text rules, whose bodies run flat without a value where the rules have ends of their own
+		// (the setting rule-ends): one that ends with its repetition, and one that can fail after it.
+		{Name: "threshold rule, text", Src: `rule main = (w "x" / w "y" / v "x" / v "y" / w "z")* $$
+rule w = (("a" @error("an a"))*) #atomic
+rule v = (("a" @error("an a"))* "q") #atomic
+`, Inputs: thresholdRuns([]string{"a"}, "x", "y", "z", "qx", "qy", "q?", "?")},
 		{Name: "threshold rule, recovery", Src: `rule main = (w "x" / w "y" / w "z")* $$
 rule w = "q" #recover(skip=[a]+)
 `, Inputs: append(thresholdRuns([]string{"a"}, "x", "z", "?"), "qx", "qz", "q?", "qaz")},
