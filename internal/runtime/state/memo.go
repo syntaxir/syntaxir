@@ -78,7 +78,10 @@ func (t *MemoTable) slotOf(i int) int {
 	if s := t.slot(i); s < len(t.Slots) {
 		return s
 	}
-	return t.entrySlot(i)
+	if s := t.entrySlot(i); t.byEntry && s < len(t.Slots) {
+		return s
+	}
+	return -1
 }
 
 // place returns the index of the slot of a store of the parse p at the position pos, the offset i
@@ -117,7 +120,10 @@ func (t *MemoTable) place(p *Parser, pos, i int) int {
 func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 	i := t.slot(k.Pos - t.Base)
 	if i < 0 || i >= len(t.Slots) {
-		if i = t.entrySlot(k.Pos - t.Base); i < 0 {
+		if !t.byEntry {
+			return nil, false
+		}
+		if i = t.entrySlot(k.Pos - t.Base); i >= len(t.Slots) {
 			return nil, false
 		}
 	}

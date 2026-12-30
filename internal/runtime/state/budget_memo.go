@@ -188,7 +188,10 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	t := p.Memo
 	i := t.slot(k.Pos - t.Base)
 	if i < 0 || i >= len(t.Slots) {
-		if i = t.entrySlot(k.Pos - t.Base); i < 0 {
+		if !t.byEntry {
+			return nil, false
+		}
+		if i = t.entrySlot(k.Pos - t.Base); i >= len(t.Slots) {
 			return nil, false
 		}
 	}

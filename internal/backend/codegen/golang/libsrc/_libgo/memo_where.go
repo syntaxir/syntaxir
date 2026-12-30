@@ -24,9 +24,10 @@ type memoWhere struct {
 const whereBytes = 8
 
 // pastSlots is the gap of a table kept by entry (memoGap): from position 0 on, it moves the slot of every
-// position past the slots of the table. So a lookup of a memoized rule finds nothing in a table kept by
-// entry, which holds no entry of such a rule, and does not test for the form; only the lookup of a threshold
-// rule does (Parser.thrGet). A store tests for it only where the table by position has no slot, which a store
+// position past the slots of the table. So a lookup by position finds nothing in a table kept by entry. In the
+// library of the generated parsers that of a memoized rule ends there, since such a table holds no entry of
+// one, and only the lookup of a threshold rule tests for the form (Parser.thrGet); the engine tests for it
+// where a lookup has no slot by position. A store tests for it only where the table by position has no slot, which a store
 // that grows the slots finds anyway. A table kept by entry is never that of a Document, which alone has a gap
 // of its own.
 const pastSlots = math.MaxInt / 2
