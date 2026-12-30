@@ -69,6 +69,10 @@ func (p *Parser) PrivatePrefixAlloc() bool {
 // called before the parse builds the first.
 func (p *Parser) OwnValues() { p.own, p.ownShift = &ownValues{}, nodeChunkShift }
 
+// HasOwnValues reports whether the parse gives each value storage of its own (OwnValues). The texts of one
+// that does not are parts of the whole text.
+func (p *Parser) HasOwnValues() bool { return p.own != nil }
+
 // nodeMemory returns the bytes of the node chunks that NodeChunks counts.
 func (p *Parser) nodeMemory() uint64 {
 	return uint64(max(p.NodeChunks, 0)) * (NodeChunk >> p.ownShift) * nodeBytes
