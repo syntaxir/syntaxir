@@ -177,12 +177,18 @@ memo entry or a record holds is marked, and a node without the mark is only read
 A runtime relies on the marks, so a module is valid only if they are right on every path through each body, the bodies
 of the lines among them:
 
-- A node marked own is not stored: not in a list, a capture, a frame or a record, and not in another node. It leaves a
-  body only as the value of a rule with a value shape or of an operand line without an action.
+- A node marked own is not stored: not in a list, a capture, a frame or a record, and not in another node. It is not
+  the element that `EMITSTREAM` delivers. It leaves a body only as the value of a rule with a value shape or of an
+  operand line without an action.
 - The value of such a rule or line is not a node that its body made without the mark.
 - The value that `ATTACHFRAME` reads, and the value of an operator line that takes captures as a tuple, is a tuple that
   the body made and did not store.
 - `INSERTMISSING`, which makes no node, is not marked own.
+
+These rules are about nodes, not registers: a node that `MOVE` copied is one node, so storing it, or clearing its mark
+with `UNFRESH`, through one register counts for every register that holds it. Registers that hold one node on some path
+count as holding one node wherever the paths have joined. A value that a call returns, and one read back from a frame or
+a record, is a node that the body did not make.
 
 The mark of a shape has no effect where the shape makes no tuple, and neither has the mark of a node that no instruction
 after it reads.
@@ -496,7 +502,7 @@ other instructions does, a test of the input that leaves the block when it fails
 | 82 | `CALLJUMP` | node, bool | – | `CALL` of the rule of the immediate into the destinations; continue at the target if the call failed. In the iterative model it suspends the body as `CALL` does. |
 | 83 | `STREAMON` | bool | – | `flow.streamOn`: whether the call of the rule of the immediate delivers the elements of its `#stream` repetition: the parse is a stream parse with a consumer, the rule is its start rule, and, if the rule is recursive, the call is its top call. |
 | 84 | `STREAMSTART` | – | – | `flow.streamStart`: the repetition that delivers the elements is about to run; the elements' values are allocated apart from those of the input before it, and each commit gives back the capture frames taken after it. |
-| 85 | `EMITSTREAM` | – | node | `flow.emitStream`: the element of the argument, a node or the null value, is passed to the consumer (its mark cleared if it has one), after the recovered errors committed so far are reported, and then the input before the position is committed ([Delivery and Finality](../runtime/streaming.md#delivery-and-finality)). |
+| 85 | `EMITSTREAM` | – | node | `flow.emitStream`: the element of the argument, a node or the null value, is passed to the consumer, not marked own, after the recovered errors committed so far are reported, and then the input before the position is committed ([Delivery and Finality](../runtime/streaming.md#delivery-and-finality)). |
 | 86 | `RESUMEON` | bool | – | `flow.resumeOn`: whether the repetitions resume their runs: the parse is a Document's, outside lookaheads and the evaluation of a skip expression. |
 | 87 | `RESUMESTART` | run | – | `flow.resumeStart`: starts the run of the repetition of the immediate at the position, with the record of the run that it takes over ([Reuse Model](../runtime/documents.md#reuse-model)); the destination is the run. |
 | 88 | `RESUMEMORE` | bool | run | `flow.resumeMore`: whether the run of the argument may take another element. |

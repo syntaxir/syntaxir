@@ -3,6 +3,7 @@ package bytecode_test
 import (
 	"fmt"
 	"maps"
+	"os"
 	"strings"
 	"testing"
 
@@ -168,6 +169,16 @@ func TestModuleMarkFlows(t *testing.T) {
 	insert := func(own bool) bytecode.FlowInstr {
 		return ins(bytecode.FlowInsertMissing, bytecode.FlowInsertionOf{Site: 1, Own: own}, []int{4, 5}, []int{1, 6})
 	}
+	copied := ins(bytecode.FlowMove, nil, []int{4}, []int{0})
+	pushCopy := ins(bytecode.FlowPushKid, nil, nil, []int{4})
+	attachCopy := ins(bytecode.FlowAttachFrame, 0, []int{5}, []int{4, 1, 3})
+	retCopy := ins(bytecode.FlowReturnOk, nil, nil, []int{4})
+	unfresh := ins(bytecode.FlowUnfresh, nil, nil, []int{4})
+	emit := ins(bytecode.FlowEmitStream, nil, nil, []int{0})
+	yes := ins(bytecode.FlowConst, true, []int{6}, nil)
+	jump := func(op bytecode.FlowOp, to int, args ...int) bytecode.FlowInstr {
+		return bytecode.FlowInstr{Op: op, Args: args, Target: to}
+	}
 	noIDs := ins(bytecode.FlowConst, nil, []int{6}, nil)
 	for _, tc := range []struct {
 		name, want string
@@ -177,6 +188,24 @@ func TestModuleMarkFlows(t *testing.T) {
 		{"captures of an element", "", []bytecode.FlowInstr{pos, kids, seq(false), frame, attach, push, null, ret}},
 		{"captures of a stored tuple", "not a tuple made for them", []bytecode.FlowInstr{pos, kids, seq(false), push, frame, attach, push, null, ret}},
 		{"captures of the tuple of the rule", "not a tuple made for them", []bytecode.FlowInstr{pos, kids, seq(true), frame, attach, push, null, ret}},
+		{"captures of a tuple stored through a copy", "not a tuple made for them", []bytecode.FlowInstr{pos, kids, seq(false), copied, pushCopy, frame, attach, push, null, ret}},
+		{"captures of a copy of a stored tuple", "not a tuple made for them", []bytecode.FlowInstr{pos, kids, seq(false), copied, push, frame, attachCopy, null, ret}},
+		{"captures of a copy", "", []bytecode.FlowInstr{pos, kids, seq(false), copied, frame, attachCopy, push, null, ret}},
+		{"captures of a tuple stored through a copy on one path", "not a tuple made for them", []bytecode.FlowInstr{
+			pos, kids, seq(false), copied, frame, yes, jump(bytecode.FlowJumpFalse, 8, 6), pushCopy, attach, push, null, ret}},
+		{"captures of a new tuple in each iteration", "", []bytecode.FlowInstr{
+			pos, kids, frame, yes, seq(false), copied, attach, pushCopy, jump(bytecode.FlowJumpFalse, 11, 6),
+			ins(bytecode.FlowStep, nil, []int{1}, []int{1}), jump(bytecode.FlowJump, 4), null, ret}},
+		{"captures of the tuple of an earlier iteration", "not a tuple made for them", []bytecode.FlowInstr{
+			pos, kids, frame, yes, seq(false), attach, push, jump(bytecode.FlowJumpFalse, 10, 6),
+			ins(bytecode.FlowStep, nil, []int{1}, []int{1}), jump(bytecode.FlowJump, 5), null, ret}},
+		{"a marked tuple stored through a copy", "nothing clears its mark", []bytecode.FlowInstr{pos, kids, seq(true), copied, pushCopy, null, ret}},
+		{"a marked tuple cleared through a copy and stored", "", []bytecode.FlowInstr{pos, kids, seq(true), copied, unfresh, push, null, ret}},
+		{"the copy of the tuple of the rule", "", []bytecode.FlowInstr{pos, kids, seq(true), copied, retCopy}},
+		{"an unmarked tuple of the rule", "is not marked own", []bytecode.FlowInstr{pos, kids, seq(false), ret}},
+		{"a stored and returned tuple", "is not marked own", []bytecode.FlowInstr{pos, kids, seq(false), copied, pushCopy, ret}},
+		{"a stream element", "", []bytecode.FlowInstr{pos, kids, seq(false), emit, null, ret}},
+		{"a marked stream element", "nothing clears its mark", []bytecode.FlowInstr{pos, kids, seq(true), emit, null, ret}},
 		{"an insertion", "", []bytecode.FlowInstr{pos, noIDs, insert(false), null, ret}},
 		{"a marked insertion", "no node to mark", []bytecode.FlowInstr{pos, noIDs, insert(true), null, ret}},
 	} {
@@ -188,4 +217,56 @@ func TestModuleMarkFlows(t *testing.T) {
 			t.Errorf("%s: got %v, want an error with %q", tc.name, err, tc.want)
 		}
 	}
+}
+
+// TestModuleMarkWork checks that the work of the check of the marks grows with the size of a module: it
+// visits each instruction once, and again only in a loop, with only the registers that hold a node of
+// interest there. It counts visits and registers, not time.
+func TestModuleMarkWork(t *testing.T) {
+	t.Parallel()
+	check := func(name string, f *bytecode.Flow, r *bytecode.FlowShapeOf, visits, nodes int) {
+		v, n, err := bytecode.MarkWork(f, r)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if v > visits*len(f.Code) || n > nodes*len(f.Code) {
+			t.Errorf("%s: %d visits and %d registers for %d instructions, want at most %d and %d for each", name, v, n, len(f.Code), visits, nodes)
+		}
+	}
+	src, err := os.ReadFile("../../testdata/grammars/duckdb/duckdb.sxir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := enginetest.CompileBare(t, string(src)).Module()
+	largest := 0
+	for i, f := range m.Flows {
+		check(m.Strings[m.Rules[i].Name], f, m.Rules[i].Value, 3, 8)
+		largest = max(largest, len(f.Code))
+	}
+	if largest < 1000 {
+		t.Errorf("the largest body has %d instructions, too few to show how the work grows", largest)
+	}
+
+	// A chain of forward branches that join: each doubles the paths, and a check that visits an
+	// instruction before all that lead to it visits the rest of the chain again.
+	const diamonds, width = 800, 4
+	f := &bytecode.Flow{Regs: 3 + diamonds}
+	add := func(op bytecode.FlowOp, imm any, target int, dst []int, args ...int) {
+		f.Code = append(f.Code, bytecode.FlowInstr{Op: op, Imm: imm, Target: target, Dst: dst, Args: args})
+	}
+	add(bytecode.FlowPos, nil, 0, []int{0})
+	add(bytecode.FlowNewVals, 0, 0, []int{1})
+	add(bytecode.FlowConst, true, 0, []int{2})
+	for i := range diamonds {
+		r := 3 + i
+		add(bytecode.FlowNewSeq, false, 0, []int{r}, 0, 1)
+		add(bytecode.FlowJumpFalse, nil, len(f.Code)+2, nil, 2)
+		add(bytecode.FlowPushKid, nil, 0, nil, r)
+		if i >= width {
+			add(bytecode.FlowPushKid, nil, 0, nil, r-width)
+		}
+	}
+	add(bytecode.FlowConst, nil, 0, []int{3})
+	add(bytecode.FlowReturnOk, nil, 0, nil, 3)
+	check("a chain of branches", f, nil, 1, 2*width)
 }
