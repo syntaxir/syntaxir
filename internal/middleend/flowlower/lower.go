@@ -1083,7 +1083,7 @@ func (l *lowerer) missing(n *core.Missing, s *scope, build bool, fail string) co
 	l.emit(&code.Set{Dst: []code.Place{{Name: err}, {Name: ok}}, Values: []code.Expr{call(flow.OpInsertMissing, insertion(n), use(l.act), use(exps))}})
 	l.failIf(nil, code.Not(use(ok)), fail, do(flow.OpMergeExpected, nil, use(far), use(exps)))
 	if build {
-		l.set(v, l.missingValue(insertion(n), use(start), use(err)))
+		l.set(v, l.missingValue(insertionValue(n), use(start), use(err)))
 	}
 	l.close(bd)
 	if !build {

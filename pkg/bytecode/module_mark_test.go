@@ -261,7 +261,7 @@ func checkMarkWork(t *testing.T, name string, m *bytecode.Module, nodes int) int
 
 // TestModuleMarksOfGrammars checks that the compiled file of a grammar whose bodies join many states loads,
 // in every mode: choices with many alternatives that capture, nested repetitions, operators, left
-// recursion with captures, and streams with recovery.
+// recursion with captures, and streams with recovery; and of one whose rules return inserted tokens.
 func TestModuleMarksOfGrammars(t *testing.T) {
 	t.Parallel()
 	// The alternatives of a captured sequence: each sets another register of the sequence's captures.
@@ -282,6 +282,7 @@ func TestModuleMarksOfGrammars(t *testing.T) {
 		"operators": "rule main = e $$\nrule e = #operators {\n    operand a:(" + alternatives(12) + " \"z\")\n    operand [0-9]\n" +
 			"    level { infix left o:(p:\"+\" q:\"!\"? / r:\"-\") }\n    level { prefix m:\"~\" }\n}\n",
 		"left recursion":      "rule main = e $$\nrule e = l:e o:(p:\"+\" / q:\"-\") r:t / t\nrule t = l:t o:\"*\" r:f / f\nrule f = \"(\" x:e \")\" / [0-9]\n",
+		"inserted tokens":     "rule main = semi (word semi)* $$\nrule semi = \";\" #missing\nrule word = x:(a:[a-z] b:(\"!\" #missing))\n",
 		"stream":              "rule main = (x:(" + alternatives(12) + " \"z\"))* #stream $$\n",
 		"stream and recovery": "rule main = ((n:[a-z] \"=\" v:(a:[0-9] / b:[A-Z]) \";\") #recover(skip=[^;]* \";\"))* #stream $$\n",
 	}

@@ -103,9 +103,16 @@ func (tb *tables) trivia(g *core.TriviaGuard) prim.TriviaGuard {
 // lit returns the immediate of the literal n.
 func lit(n *core.Lit) prim.Lit { return prim.Lit{Text: n.Text, Fold: n.Fold, Exp: prim.ExpID(n.Exp)} }
 
-// insertion returns the immediate of the #missing site n.
+// insertion returns the immediate of the insertion of the #missing site n, which makes no node to mark own.
 func insertion(n *core.Missing) prim.Insertion {
-	return prim.Insertion{Site: n.Site, Lit: lit(n.Lit), Own: n.Attrs().Own}
+	return prim.Insertion{Site: n.Site, Lit: lit(n.Lit)}
+}
+
+// insertionValue returns the immediate of the value of an insertion of the #missing site n.
+func insertionValue(n *core.Missing) prim.Insertion {
+	ins := insertion(n)
+	ins.Own = n.Attrs().Own
+	return ins
 }
 
 // shape returns the immediate of the shape s; own reports that a tuple made of it is the value of the
