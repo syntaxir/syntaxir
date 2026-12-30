@@ -520,11 +520,12 @@ rule r = [x]* [y]* "!" / t:[x] #repeat(20,) { len($t) > 0 } "w" / [xyz]`
 
 // TestScanSitesRecordWalksBelowTheMinimum checks that a walk that builds a value and falls short of
 // its minimum stores its record, which later walks from its start take, on every backend, with the
-// result of the parse without scan sites.
+// result of the parse without scan sites. The rule has no action, which would make it a threshold rule,
+// whose entry would answer the walks after the first.
 func TestScanSitesRecordWalksBelowTheMinimum(t *testing.T) {
 	t.Parallel()
 	const src = `rule main = (r "a" / r "b" / r "c" / r "d" / r "e" / "z")* [x]* $$
-rule r = t:[x] #repeat(100,) => len(text($t))`
+rule r = t:[x] #repeat(100,)`
 	prog, plain := enginetest.MustCompile(t, src), compileWithoutScanSites(t, src)
 	in := strings.Repeat("x", 50)
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
