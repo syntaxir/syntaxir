@@ -62,7 +62,8 @@ type OperatorsRuleLine struct {
 	M     Matcher
 	Act   Evaluator // action (nil if none)
 	// Value makes the value of an operand line without an action, and single that of an operator
-	// line's operator, from the value of the line's expression.
+	// line's operator, from the value of the line's expression. Value is nil for a line whose value is
+	// that of its expression.
 	Value  func(p *Parser, v *valueimpl.Node, start int) *valueimpl.Node
 	Single program.SingleMode
 	Shape  program.Shaper
@@ -256,7 +257,9 @@ func (p *Parser) LineResult(r *Rule, l *OperatorsRuleLine, f *Frame, v *valueimp
 		ctx := p.UseCtx(EvalCtx{P: p, Scope: l.Scope, Frame: f, Start: start, End: p.Pos, Locals: locals, Cbase: len(p.Created)})
 		v = p.ActionResult(ctx, l.Act, r.WhereName())
 	} else {
-		v = l.Value(p, v, start)
+		if l.Value != nil {
+			v = l.Value(p, v, start)
+		}
 		if len(l.Scope.Names) > 0 {
 			v = p.AttachCaptures(v, l.Scope, f, start, p.Pos, true)
 		}

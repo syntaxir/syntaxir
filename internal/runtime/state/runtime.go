@@ -440,7 +440,8 @@ type Rule struct {
 	// actCapture is one more than the capture slot that the action returns when the action is that
 	// capture (=> $x, ActionProgram.capturedSlot), and 0 otherwise.
 	actCapture int32
-	// Value makes the rule's value from the value of its body, for a rule without an action.
+	// Value makes the rule's value from the value of its body, for a rule without an action. It is
+	// nil for a rule whose value is that of its body.
 	Value func(p *Parser, v *valueimpl.Node, start int) *valueimpl.Node
 	// InitVals are the initial values of vars, in the same order (nil when vars is empty).
 	InitVals []any
@@ -871,7 +872,9 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *valueimpl.Node, start int) *valuei
 		}
 		return v
 	}
-	v = r.Value(p, v, start)
+	if r.Value != nil {
+		v = r.Value(p, v, start)
+	}
 	if r.Splice {
 		// No node of its own, and its captures end here: the caller takes the elements.
 		return v

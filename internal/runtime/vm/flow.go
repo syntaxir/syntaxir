@@ -950,6 +950,15 @@ func flowShaper(x *bytecode.FlowShapeOf) program.Shaper {
 	return program.Shaper{Elems: x.Elems, Shared: x.Shared, Own: x.Own, K: x.K}
 }
 
+// flowScopePasses reports that the value of a scope whose body has the shape x is the value of the body
+// (core.Shape.ScopePasses).
+func flowScopePasses(x *bytecode.FlowShapeOf) bool {
+	if x.Tuple {
+		return x.Elems && !x.Shared
+	}
+	return !x.Elems
+}
+
 // flowShapeTuple returns the tuple node of the result v of a match from start, as the Go library's
 // shapeTuple does.
 func flowShapeTuple(p *state.Parser, x *bytecode.FlowShapeOf, v *valueimpl.Node, start int) *valueimpl.Node {

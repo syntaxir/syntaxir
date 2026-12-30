@@ -39,7 +39,7 @@ type RunSite struct {
 	Min, Max        int
 	Shiftable       bool // the elements' values contain no position values
 	Seeded          bool // an element may read the seed of a growth that is open where it starts
-	// Value makes an element's value from the value of the element expression.
+	// Value makes an element's value from the value of the element expression, or is nil if they are the same.
 	Value func(p *Parser, v *valueimpl.Node, start int) *valueimpl.Node
 	// Projected marks a projected repetition: its elements, in their own scope of Frame slots,
 	// share one frame, cleared for each element, and an element's value is that of the capture in
@@ -251,7 +251,9 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 		case ok && rs.Projected:
 			v = shared.Vals[rs.Field]
 		case ok && rs.Build:
-			v = rs.Value(p, v, m0.Pos)
+			if rs.Value != nil {
+				v = rs.Value(p, v, m0.Pos)
+			}
 			if rs.OwnScope {
 				v = p.AttachCaptures(v, rs.Scope, f, m0.Pos, p.Pos, false)
 			}

@@ -182,8 +182,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 		}
 		r.Kinds = valueimpl.NewRuleKinds(r.Name)
 		switch x := ri.Value; {
-		case x == nil:
-			r.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node { return v }
+		case x == nil || flowScopePasses(x): // the value of the body
 		case x.Tuple:
 			x := *x
 			r.Value = func(p *state.Parser, v *valueimpl.Node, start int) *valueimpl.Node {
@@ -275,11 +274,13 @@ func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
 	pl := &state.OperatorsRuleLine{Scope: vm.scope(l.Scope, l.FreshFrame), M: vm.lineMatcher(xf), Entry: vm.addLine(xf), Span: l.Span, OpUnused: l.OpUnused}
 	x := l.Shape
 	pl.Single, pl.Shape = program.SingleMode(x.Mode), flowShaper(&x)
-	if x.Tuple {
+	switch {
+	case flowScopePasses(&x): // the value of the line's expression
+	case x.Tuple:
 		pl.Value = func(p *state.Parser, v *valueimpl.Node, start int) *valueimpl.Node {
 			return flowShapeTuple(p, &x, v, start)
 		}
-	} else {
+	default:
 		sh := flowShaper(&x)
 		pl.Value = func(p *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
 			if x, ok := sh.OneFlat(v); ok {
