@@ -21051,6 +21051,11 @@ character charges at most three units beyond the examination of the input that
 $C$ counts for it
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
 so the third is at most $3C$. Lemma 12 bounds the fourth.
+The bound of the work adds the steps that charge no unit. Lemma 12 counts them
+too, and its proof uses its two premises only for the growth of the slots and for
+the probes that build an index; without the premises these steps are
+$X_{\text{slots}}$ and, but for one last step of each probe, which the hash of
+its key pays for, $X_{\text{build}}$.
 The part of the lookups is the theorem's bound of the calls, plus the edits and
 the walks of Lemma 12. $\square$
 

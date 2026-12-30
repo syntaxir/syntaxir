@@ -160,8 +160,8 @@ the fold builds one integer at each of its steps. On $k$ parentheses around $k$ 
 of the $k$ evaluations of `p` visits the $k$ elements of the same list for $k \ne 3$, so $V_0 \ge k^2$
 with $\hat{n} = 3k + 1$, one combination of variables and no string. The list is a part of the value of
 a call on the recursion, so condition 4 refuses the grammar for the fold, and by a run of the
-classifier for nothing else: it gives the degree 2 with the fold as its only witness, and without
-the predicate it accepts the grammar as linear.
+classifier of commit 4f6b99063 for nothing else: it gives the degree 2 with the fold as its only
+witness, and without the predicate it accepts the grammar as linear.
 
 ## Lemma 3 (Characters Taken From Records)
 
@@ -356,8 +356,10 @@ at the `.`, and the two positions become one. After $k$ edits the chain holds $k
 under one key, and, since each edit links the entries again in the reverse order, that of `s`
 between them. The lookup of `s` passes 32 entries for $k > 64$ or so and builds the index, whose
 probes pass about $k^2/2$ entries, against a constant number of units in this parse. For $k = 200$,
-$400$ and $800$ the last parse hashes 202, 402 and 802 keys, its probes pass 20,303, 80,603 and
-321,203 entries, and it counts 20 units. The walks of the edits pass $k$ entries.
+$400$ and $800$ the last parse hashes 202, 402 and 802 keys, its probes take 20,303, 80,603 and
+321,203 steps, and it counts 20 units. The last step of a probe ends at an empty place, and the
+others pass the $k(k+1)/2$ entries: 20,100, 80,200 and 320,400. The walks of the edits pass $k$
+entries.
 
 The example needs a variable that `r` reads. Because of it the engine records no run for the
 repetition, so each parse calls `r` at every position and finds the entries there again, and none of
