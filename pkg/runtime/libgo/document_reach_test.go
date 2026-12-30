@@ -31,7 +31,7 @@ func nodeReachMemo(p *Parser) reachMemo {
 			return nil
 		},
 		func() (n int) {
-			for e := *p.memo.at(0); e != nil; e = e.next {
+			for e := firstEntry(&p.memo, 0); e != nil; e = e.next {
 				n++
 			}
 			return n

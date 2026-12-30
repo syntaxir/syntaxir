@@ -478,6 +478,9 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	}
 	ix := p.memoChainIndex(pos, *head, link)
 	if ix == nil {
+		if *head == nil {
+			t.dropSlot(pos)
+		}
 		return nil
 	}
 	_, x := ix.probe(keyHash(int32(rule), int32(min), key), func(x *memoEntry) bool {
