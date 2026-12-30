@@ -1,6 +1,7 @@
 # 101. Per-Rule Printed Node Constructors
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-28: the design follows from its requirements, with [Decisions](#decisions) 1 to 7;
+  measurements decide which profiles turn each setting on)
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -550,6 +551,11 @@ Inferred from the profiles above, not measured:
 6. **Rule ends are a setting of kind `flow pass`**: they are the Flow lowering's finish extended to framed functions.
    Rejected: an Exec composition specialized by an Exec pass
    ([Alternatives Considered](#alternatives-considered)).
+7. **Acceptance.** The end of a rule has one definition, in the Flow lowering, for every rule and both languages, and
+   direct list building is one analysis that every backend obeys. The values, the units and the errors are those of
+   today, and `Memory` follows the storage. The alternatives either keep a second definition or bind one backend
+   only. Acceptance covers the design. Each setting stays off until its counts and timed runs decide its value in each
+   profile, and the prototype count of direct list building comes before its stage.
 
 ## Limitations and Open Questions
 
