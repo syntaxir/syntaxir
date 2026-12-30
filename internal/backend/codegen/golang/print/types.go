@@ -1532,8 +1532,11 @@ func (t *TypedGen) representable(x types.Ty) bool {
 			return true
 		}
 		return false
-	case types.NamedTy, types.RecordTy, common.Vrule:
+	case types.NamedTy, types.RecordTy:
+		// libOK looks into the struct types and the named node types, and a record is read as a node.
 		return true
+	case common.Vrule:
+		return t.representable(t.Vres[x.Name])
 	case types.TupleTy:
 		for _, e := range x.Elems {
 			if !t.representable(e) {

@@ -423,7 +423,7 @@ mapping that converts a `Node` result to typed values outside a Document:
   that member, named as the member's type and, for an unnamed node member, `TNode`, `TupleNode`, `ListNode`,
   `AnyNode` or `OtherNode`, which takes `_` suffixes as a field does where a member's type has that name.
 - The library's views are `ListView[V]` (`Len`, `At`, `All`), `TupleNView[E0, ...]` (`E0`, ...), `TNodeView`
-  (`node[string]`), `TNodeOfView[V]` (a node of a tuple or a list value), `ErrorView` and, in a grammar with
+  (`node[string]`), `TNodeOfView[V]` (a node of a tuple or a list value, also of an optional one), `ErrorView` and, in a grammar with
   `#missing`, `MissingView` and `ErrorValueView`. A value of Go type `any`, a node of an unknown value and an optional
   scalar inside a list or a tuple are read as the `Node` itself.
 - The zero view stands where the plain value is nil; `IsValid` reports whether a view refers to a value, `Node`

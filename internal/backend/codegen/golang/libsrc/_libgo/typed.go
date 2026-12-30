@@ -1134,15 +1134,6 @@ func TKid(kids []any, i int) any {
 	return nil
 }
 
-// tnodeValue returns the Value of a tuple or list node as a tuple or list value.
-func tnodeValue(n *TSeq) any {
-	typ := TypeTupleValue
-	if n.Typ == "list" {
-		typ = TypeListValue
-	}
-	return &TSeq{Span: n.Span, Typ: typ, Kids: n.Kids}
-}
-
 func tbackAll(h *TPubHooks, vs []any, depth int) []any {
 	out := make([]any, len(vs))
 	if depth >= twalkDepth {

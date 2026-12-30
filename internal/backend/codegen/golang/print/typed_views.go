@@ -25,7 +25,8 @@ import (
 //     view of the field's type; an int, string or bool field returns the Go scalar, and an optional
 //     one returns the scalar and whether it is present;
 //   - a named node type Ident is IdentView, and TNode[string] is TNodeView: Value returns the text;
-//     a node of a tuple or a list value is TNodeOfView[V], whose Value is the view V of the value;
+//     a node of a tuple or a list value is TNodeOfView[V], whose Value is the view V of the value,
+//     also where the type of the value is optional: the value of a node is never absent;
 //   - a join Expr is ExprView, with one method per member that returns the member's view and
 //     whether the value is that member, so no interface value is built;
 //   - a list is ListView[V] and a tuple TupleNView[E0, ...], over the views of their elements;
@@ -108,10 +109,9 @@ func (v *viewGen) viewOf(x types.Ty, h string) (string, string) {
 		case x.Value == types.TyString:
 			return note("TNodeView", "TNodeViewOf")
 		}
-		switch x.Value.(type) {
-		case types.TupleTy, types.ListTy:
+		if elems, ok := t.elemsOf(x.Value); ok {
 			v.tnodeOf = true
-			e, _ := v.viewOf(x.Value, h)
+			e, _ := v.viewOf(elems, h)
 			return note("TNodeOfView["+e+"]", "TNodeOfViewOf["+e+"]")
 		}
 		return viewNode, h
@@ -369,14 +369,11 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 // nodeValue returns the view type of the Value of a node of the unnamed node type under, read from
 // the node h itself, and its expression.
 func (v *viewGen) nodeValue(under types.NodeTy, h string) (string, string) {
-	switch x := under.Value.(type) {
-	case types.BasicTy:
-		if x == types.TyString {
-			return "string", h + ".Text()"
-		}
-		return viewNode, h
-	case types.TupleTy, types.ListTy:
-		return v.viewOf(x, h)
+	if under.Value == types.TyString {
+		return "string", h + ".Text()"
+	}
+	if elems, ok := v.t.elemsOf(under.Value); ok {
+		return v.viewOf(elems, h)
 	}
 	return viewNode, h
 }

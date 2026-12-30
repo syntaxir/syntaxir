@@ -171,26 +171,30 @@ func (t *TypedGen) nodeValueConv(x types.NodeTy) string {
 			return "a.nodeValue(n)"
 		}
 	}
-	return t.conv(x.Value, t.nodeSource(x.Value))
+	if _, ok := t.elemsOf(x.Value); ok {
+		// a.nodeValue would convert the elements already, as values without a static type.
+		return t.conv(x.Value, "n")
+	}
+	return t.conv(x.Value, "a.nodeValue(n)")
 }
 
-// nodeSource returns the Go expression that the conversion to x, the type of the value of the node n, reads. A tuple
-// or a list is read from the elements of n itself, also as an optional one or as a member of a join whose members
-// share a Go type: a.nodeValue has converted them already, as values without a static type.
-func (t *TypedGen) nodeSource(x types.Ty) string {
+// elemsOf returns the tuple or list type whose elements a node with a value of type x holds, and whether it is of
+// one: x itself, the element of an optional type, or the first member of a join whose members share a Go type. The
+// value of such a node is read from the node itself.
+func (t *TypedGen) elemsOf(x types.Ty) (types.Ty, bool) {
 	switch x := x.(type) {
 	case types.TupleTy, types.ListTy:
-		return "n"
+		return x, true
 	case types.OptTy:
-		return t.nodeSource(x.Elem)
+		return t.elemsOf(x.Elem)
 	case common.Vrule:
-		return t.nodeSource(t.Vres[x.Name])
+		return t.elemsOf(t.Vres[x.Name])
 	case types.JoinTy:
 		if _, ok := t.joinGoType(x); ok {
-			return t.nodeSource(x.Alts[0])
+			return t.elemsOf(x.Alts[0])
 		}
 	}
-	return "a.nodeValue(n)"
+	return nil, false
 }
 
 // typedHelpers writes the pending typed library helpers, and reports whether it wrote any.
