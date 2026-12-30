@@ -36,7 +36,8 @@ for a value until the value is reused. A lookup applies the pending edits from t
 knows where the entry is after all of them.
 
 The engine and the Node and typed parsers of generated Go share the table. The heads of the chains are in the slots of
-the Document, which it holds for the positions with entries only.
+the Document. Where at most a quarter of the positions of a chunk have entries, it keeps slots for these positions
+only; elsewhere it keeps one of 8 bytes for each position.
 
 ## Applicability
 
@@ -61,9 +62,9 @@ the same slots with the entries of record 196:
 
 | Input | Tree | Before | After | Before / tree | After / tree |
 |:--|--:|--:|--:|--:|--:|
-| Settings | 23.30 | 71.95 | 60.05 | 3.09 | 2.58 |
-| CSV | 46.20 | 123.65 | 88.85 | 2.68 | 1.92 |
-| Minilang | 53.34 | 358.86 | 168.38 | 6.73 | 3.16 |
+| Settings | 23.30 | 71.41 | 59.50 | 3.06 | 2.55 |
+| CSV | 46.20 | 121.83 | 86.99 | 2.64 | 1.88 |
+| Minilang | 53.34 | 367.00 | 174.21 | 6.88 | 3.27 |
 
 Minilang has 3,910,987 entries, whose cells take 93.9 MB; 923,162 of them have a value.
 
@@ -94,18 +95,13 @@ test compares them at 128 and 129 edits.
 The memory count falls with the storage: it holds the chunks in use by the size of their records, on every backend, so a
 parse that failed at a memory limit before can now succeed.
 
-The events of an observed parse are corrected too. A guard that skips an alternative stores the failure entries of the
-calls that it skips, and such an entry held no record of the input that the call examined. A call that found one, and the
-calls around it, reported an examined end at their own position, one character short. The entry now holds that end, in
-generated Go and TypeScript.
-
 In generated Go an entry costs more instructions to store and to compare, since its fields are packed. Minilang pays the
 most, whose positions have the longest chains.
 
 ## Decision and Limits
 
-Adopted. **Minilang misses the target of 3 times its tree**: it keeps 3.16 times. The test of retained bytes holds
-settings and CSV to 3, and Minilang only to 3.2, just above what it reaches at 20,000 lines. Three in four of its
+Adopted. **Minilang misses the target of 3 times its tree**: it keeps 3.27 times. The test of retained bytes holds
+settings and CSV to 3, and Minilang only to 3.3, just above what it reaches at 20,000 lines. Three in four of its
 entries belong to calls without a value, and
 [record 151](151-documents-without-value-less-lexical-entries.md) found that a Document without those of its lexical
 rules reparses more at each edit.
