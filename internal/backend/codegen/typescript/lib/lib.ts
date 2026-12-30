@@ -1252,8 +1252,6 @@ export interface MissingState {
   // label is the message of the outermost @error label entered around #missing sites (missingScope),
   // or 0 outside one.
   label: number;
-  // seedBytes counts the bytes of the insertions that seeds hold (missingSeedOf), for the memory limit.
-  seedBytes: number;
   // activation is the start of the innermost activation of an Operators Rule, which the #missing sites
   // of its lines insert for (missingActivation).
   activation: number;
@@ -3942,7 +3940,7 @@ export interface CtxResult {
   from: number;
   ok: boolean;
   silent: boolean;
-  // ins is the insertions of a seed of a growth in the missing-token mode (Parser.missingSeedOf), or
+  // ins is the insertions of a seed of a growth in the missing-token mode (Parser.missingSince), or
   // null: only a seed holds insertions, since a context keeps no result of a rule that can insert.
   ins: MissingToken[] | null;
 }
@@ -4102,7 +4100,7 @@ export interface GrowState {
   ms: boolean;
   start: number;
   // missing is the length in entries of the insertion path when the growth began, after which the
-  // insertions of a step are its seed's (missingSeedOf).
+  // insertions of a step are its seed's (missingSince).
   missing: number;
   gi: number;
   gp: number;
@@ -4413,7 +4411,7 @@ export class Parser {
       // The insertions on the path with their ids, the sites they installed and the insertions that
       // seeds hold.
       k.path = Math.max(k.path, m.path.length);
-      n += k.path * (missingTokenBytes + 8) + m.installed.size * mapEntryBytes + m.seedBytes;
+      n += k.path * (missingTokenBytes + 8) + m.installed.size * mapEntryBytes + this.seedHeldBytes();
     }
     return n;
   }
@@ -6184,7 +6182,7 @@ export class Parser {
   // The results of a rule that can insert (Rule.missing) depend on the insertions before them, so the
   // missing-token mode evaluates them again at every call instead of reusing them from the memo or from
   // a context of left recursion. Only the seed of a growing leader is reused, as the growth adopted it,
-  // with the insertions that it made (missingSeedOf), which a reuse records again (replayMissing).
+  // with the insertions that it made (missingSince), which a reuse records again (replayMissing).
 
   // missing is the state of the missing-token mode, null outside it.
   missing: MissingState | null = null;
@@ -6197,7 +6195,7 @@ export class Parser {
   // startMissing sets up the missing-token mode of a parse with the limit limit.
   startMissing(limit: number): void {
     if ((usedFeatures & featureMissing) !== 0 && limit > 0 && this.g.hasMissing) {
-      this.missing = { limit, attempts: 0, reached: 0, path: [], dropped: 0, droppedNewest: 0, ended: false, installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
+      this.missing = { limit, attempts: 0, reached: 0, path: [], dropped: 0, droppedNewest: 0, ended: false, installed: new Set(), ids: [], events: 0, label: 0, activation: 0 };
     }
     void limit;
   }
@@ -6409,24 +6407,15 @@ export class Parser {
     return seed;
   }
 
-  // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
-  // of a growth that replaces the seed old: the parse keeps the new seed's insertions until another
-  // replaces it or the growth ends (releaseMissingSeed), and their bytes count against the memory limit
-  // while it does.
-  missingSeedOf(n: number, old: MissingToken[] | null): MissingToken[] | null {
-    this.releaseMissingSeed(old);
-    const seed = this.missingSince(n);
-    if (seed !== null) {
-      this.missing!.seedBytes += arrayBytes(seed.length);
+  // seedHeldBytes returns the bytes of the insertions that the seeds of the growths in progress hold:
+  // a growth holds its seed's until it adopts another seed or ends, and only the growth holds them. A
+  // growth that inserts takes its steps outside a context (growBegin), so its seed is its own.
+  seedHeldBytes(): number {
+    let n = 0;
+    for (const g of this.gamma) {
+      if (g.seed.ins !== null) n += arrayBytes(g.seed.ins.length);
     }
-    return seed;
-  }
-
-  // releaseMissingSeed stops counting the insertions of a seed that the parse no longer keeps.
-  releaseMissingSeed(seed: MissingToken[] | null): void {
-    if (seed !== null) {
-      this.missing!.seedBytes -= arrayBytes(seed.length);
-    }
+    return n;
   }
 
   // replayMissing records again the insertions seed that a reused result made and the errors errs that
@@ -7241,7 +7230,7 @@ export class Parser {
     seed.errs = errs;
     seed.examined = this.examinedNow();
     seed.from = this.fromNow();
-    seed.ins = this.missingSeedOf(g.missing, seed.ins);
+    seed.ins = this.missingSince(g.missing);
     rec.id = this.nextSeedID();
     this.pos = g.start;
   }
@@ -7341,8 +7330,6 @@ export class Parser {
     this.recordJumps(g);
     this.dropTable(g.gi);
     const best = this.gamma[g.gi]!.seed;
-    // The call records the insertions of the result again; the growth keeps them no longer.
-    this.releaseMissingSeed(best.ins);
     this.pk.gamma = truncatePeak(this.gamma, g.gi, this.pk.gamma);
     if (g.gi === 0 && this.interned.size > 0) {
       this.interned.clear();
