@@ -107,3 +107,40 @@ rule item = t:"a" => Item{Text: text($t)}`)
 		}
 	}
 }
+
+// A parser that allocates every value and every list on its own holds no storage for them: its chunk type is
+// empty. With either of the two in chunks it has the fields of a chunk.
+func TestIndividualValuesHoldNoChunks(t *testing.T) {
+	codegentest.EachMode(t, testIndividualValuesHoldNoChunks)
+}
+
+func testIndividualValuesHoldNoChunks(t *testing.T) {
+	g, err := parseTest(`type Item = { Text string }
+type Root = { Items []Item }
+rule main = xs:item* $$ => Root{Items: $xs.Value}
+rule item = t:"a" => Item{Text: text($t)}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		off   []string
+		empty bool
+	}{
+		{[]string{"typed-object-slabs", "typed-list-slabs"}, true},
+		{[]string{"typed-object-slabs", "typed-list-slabs", "typed-chunk-growth"}, true},
+		{[]string{"typed-object-slabs"}, false},
+		{[]string{"typed-list-slabs"}, false},
+	} {
+		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "chunks", Start: "main", Types: true, NoOpt: c.off})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(code)
+		if got := strings.Contains(s, "type astChunk[T any] struct{}"); got != c.empty {
+			t.Errorf("without %v: an empty chunk type %v, want %v", c.off, got, c.empty)
+		}
+		if got := strings.Contains(s, "func (s *astChunk[T]) grow("); got == c.empty {
+			t.Errorf("without %v: a chunk that grows %v, want %v", c.off, got, !c.empty)
+		}
+	}
+}

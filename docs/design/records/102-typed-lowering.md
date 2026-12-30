@@ -1505,3 +1505,21 @@ The expected figures above were written before the prototype; stage 0 replaces t
   bodies, and how many registers Selection rule 1 keeps dynamic, is unverified until stage 1's counters.
 - The verifier checks the stack discipline of a table only with the verification after every pass (`-verify-each`), as
   for every required step. A normal build relies on the tests that generate the corpus that way.
+- **The storage of a parse grows by a constant.** A typed parse allocates one object that holds the chunks of its
+  values, and with the setting on also the scratch stacks of its lists, one for each element type that a rule gathers.
+  Every parse allocates it, however small the input, and the `Memory` count does not hold it. The heap rounds its size up
+  to one of its size classes, so the rise is a step, or nothing where both sizes fall into one class. In bytes, for ten
+  grammars with typed values only, without limits and without Documents:
+
+  | Grammar | Speed profile, setting off | on | Memory profile, setting off | on |
+  |:--|--:|--:|--:|--:|
+  | CEL | 768 | 896 | 32 | 80 |
+  | CSV | 288 | 320 | 32 | 80 |
+  | CUE | 1,408 | 1,536 | 32 | 128 |
+  | DuckDB SQL | 9,472 | 9,472 | 32 | 320 |
+  | Go | 2,304 | 2,688 | 32 | 128 |
+  | JSON | 320 | 384 | 32 | 80 |
+  | Python | 4,096 | 4,096 | 32 | 160 |
+  | TypeScript | 6,528 | 6,784 | 32 | 352 |
+  | XML | 1,152 | 1,408 | 32 | 208 |
+  | YAML | 640 | 704 | 32 | 80 |

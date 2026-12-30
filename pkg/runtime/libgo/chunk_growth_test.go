@@ -224,3 +224,80 @@ func TestChunkAllocatedCountsEveryAllocation(t *testing.T) {
 		}
 	})
 }
+
+// countedChunk takes the chunks of Chunk with a count of its own of the values and lists allocated alone, where
+// Chunk reads it from the values allocated and the size of the next chunk.
+type countedChunk struct {
+	c     Chunk[uint64]
+	alone int
+}
+
+func (s *countedChunk) alloc() {
+	if len(s.c.free) == 0 {
+		if s.alone < 3 {
+			s.alone++
+			s.c.allocated++
+			return
+		}
+		s.c.grow(1, 8, 256)
+	}
+	s.c.free = s.c.free[1:]
+}
+
+func (s *countedChunk) allocSlice(n int) {
+	if n == 0 {
+		return
+	}
+	if n > 256 {
+		s.c.allocated += n
+		return
+	}
+	if len(s.c.free) < n {
+		if s.alone == 0 {
+			s.alone = 1
+			s.c.allocated += n
+			return
+		}
+		s.c.grow(n, 64, 1024)
+	}
+	s.c.free = s.c.free[n:]
+}
+
+// The first three values are allocated on their own, and so is the first nonempty small list, also after lists
+// above the small-list limit; every later request finds the chunk that a separate count of them gives.
+func TestChunkFirstValuesOnTheirOwn(t *testing.T) {
+	check := func(t *testing.T, i, n int, c *Chunk[uint64], want *countedChunk) {
+		t.Helper()
+		if len(c.free) != len(want.c.free) || c.allocated != want.c.allocated {
+			t.Fatalf("request %d of %d: %d free of %d allocated, want %d of %d", i, n, len(c.free), c.allocated, len(want.c.free), want.c.allocated)
+		}
+	}
+	var c Chunk[uint64]
+	var want countedChunk
+	for i := range 20000 {
+		Alloc(&c)
+		want.alloc()
+		check(t, i, 1, &c, &want)
+	}
+	sizes := []int{0, 1, 300, 5, 64, 256, 257, 3, 0, 100, 2000, 1}
+	for first := range sizes {
+		var c Chunk[uint64]
+		var want countedChunk
+		for i := range 5000 {
+			n := sizes[(first+i*(1+i/len(sizes)))%len(sizes)]
+			if got := AllocSlice(&c, n); len(got) != n || cap(got) != n {
+				t.Fatalf("a list of %d has length %d and capacity %d", n, len(got), cap(got))
+			}
+			want.allocSlice(n)
+			check(t, i, n, &c, &want)
+		}
+	}
+}
+
+// A parser holds a chunk for each type of its values in every parse, so a chunk is its unused values, the size of
+// the next chunk and the count, and nothing more.
+func TestChunkSize(t *testing.T) {
+	if got, want := unsafe.Sizeof(Chunk[uint64]{}), 5*unsafe.Sizeof(uintptr(0)); got != want {
+		t.Errorf("a chunk takes %d bytes, want %d", got, want)
+	}
+}

@@ -51,17 +51,19 @@ func TestOwnTextEqualsDocumentText(t *testing.T) {
 func TestOwnValuesShareNoStorage(t *testing.T) {
 	for _, own := range []bool{false, true} {
 		p := &Parser{}
-		var c Chunk[int]
+		var c, l Chunk[int]
 		var a tarena[int]
 		var s memoSides
 		if own {
 			p.startOwnValues()
 			c.OwnValues()
+			l.OwnValues()
 			a.own, s.own = true, true
 		}
 		// Past the values that a Chunk allocates on their own in every parse.
 		for range 4 {
 			Alloc(&c)
+			AllocSlice(&l, 3)
 		}
 		p.NewNode(Data{})
 		p.Nodes(3)
@@ -76,7 +78,7 @@ func TestOwnValuesShareNoStorage(t *testing.T) {
 		s.rare()
 		left := []bool{
 			len(p.nodeSlab) != 0, len(p.ptrSlab) != 0, len(p.fieldSlab) != 0, len(p.valueSlab) != 0,
-			len(p.sideSlab) != 0, cap(p.arena) != len(p.arena), len(c.free) != 0, len(a.chunks) != 0,
+			len(p.sideSlab) != 0, cap(p.arena) != len(p.arena), len(c.free) != 0, len(l.free) != 0, len(a.chunks) != 0,
 		}
 		if slices.Contains(left, own) {
 			t.Errorf("own %v: storage left for the next value, by allocator: %v", own, left)

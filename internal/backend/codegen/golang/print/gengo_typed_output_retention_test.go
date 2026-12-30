@@ -74,8 +74,12 @@ rule small Token = t:("b") #atomic => Token{Text: text($t)}
 				if strings.Contains(string(code), "disableTypedObjectSlabs") || strings.Contains(string(code), "disableTypedListSlabs") || strings.Contains(string(code), "disableTypedOutputBootstrap") {
 					t.Fatal("generation-only allocator controls leaked into the parser")
 				}
-				if variant.legacy && strings.Contains(string(code), "s.bootstrap") {
-					t.Fatal("reference output used untracked bootstrap allocations")
+				// The helper that allocates the first values on their own is printed where only the lists have no chunks,
+				// and that of the first list where only the objects have none; the library has both for "slabs".
+				for alone, in := range map[string]string{"s.allocated++": "slices", "s.next = 64": "objects"} {
+					if has := strings.Contains(string(code), alone); has != (variant.name == in) {
+						t.Fatalf("the parser contains %q: %v", alone, has)
+					}
 				}
 				dir := os.Getenv("SXIR_TYPED_OUTPUT_RETENTION_DIR")
 				if dir == "" {

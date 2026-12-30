@@ -355,11 +355,13 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 			}
 		}
 	} else {
-		if !g.params.TypedChunkGrowth {
-			for i, u := range units {
-				if u.Name == "astChunk" {
-					units[i].Text = astFixedChunkHelper
-				}
+		for i, u := range units {
+			switch {
+			case u.Name != "astChunk":
+			case !g.params.TypedObjectSlabs && !g.params.TypedListSlabs:
+				units[i].Text = astNoChunkHelper
+			case !g.params.TypedChunkGrowth:
+				units[i].Text = astFixedChunkHelper
 			}
 		}
 		switch {
@@ -2005,7 +2007,6 @@ func astBool(v any) bool     { x, _ := UnboxValue(v).(bool); return x }
 type astChunk[T any] struct {
 	free []T
 	next int
-	bootstrap uint8
 	allocated int // the values allocated so far
 }
 
@@ -2039,7 +2040,6 @@ const astFixedChunkHelper = `// astChunk owns unused values and the next allocat
 type astChunk[T any] struct {
 	free []T
 	next int
-	bootstrap uint8
 	allocated int // the values allocated so far
 }
 
@@ -2056,6 +2056,13 @@ func (s *astChunk[T]) grow(n, initial, limit int) {
 	s.allocated += size
 	s.next = min(size*2, limit)
 }
+
+`
+
+// astNoChunkHelper is astChunk where every value and every list is allocated on its own: the storage of a parse
+// then holds nothing for a type.
+const astNoChunkHelper = `// astChunk stands for the storage of the values of one type, each of which is allocated on its own.
+type astChunk[T any] struct{}
 
 `
 
@@ -2076,8 +2083,7 @@ const astBootstrapObjectHelper = `// astNew allocates the first three values ind
 // Later values use the original chunk growth.
 func astNew[T any](s *astChunk[T]) *T {
 	if len(s.free) == 0 {
-		if s.bootstrap < 3 {
-			s.bootstrap++
+		if s.allocated < 3 {
 			s.allocated++
 			return new(T)
 		}
@@ -2121,8 +2127,8 @@ func astSlice[T any](s *astChunk[T], n int) []T {
 		return make([]T, n)
 	}
 	if len(s.free) < n {
-		if s.bootstrap == 0 {
-			s.bootstrap = 1
+		if s.next == 0 {
+			s.next = 64
 			s.allocated += n
 			return make([]T, n)
 		}
