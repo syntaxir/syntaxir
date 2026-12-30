@@ -362,7 +362,8 @@ func (t *memoTable) splice(log []documentEdit) {
 			next := e.next
 			// The entry accounts for the edits before this one first, at its slot; this one then keeps
 			// it at its position or moves it by the delta. The record of the edits comes from the table.
-			if advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
+			// The lag counts this edit too, as it does for the entries elsewhere.
+			if len(log)-int(e.vgen()) <= pendingEditLimit && advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
 				to := pos
 				if int(e.examined) > int(ed.start) {
 					to += int(ed.delta)
