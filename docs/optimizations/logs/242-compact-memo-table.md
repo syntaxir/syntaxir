@@ -24,15 +24,14 @@ The table now stores an entry in parts:
 | Extension | 48 B | variables of the key, the shift of a moved value, distances of 65,535 and more, expectation numbers past 15 bits, present sets past 5 bits | those that need one |
 | Rare part | 32 B | recovered errors, a set of several expectations, a key past its bits | those that need one |
 
-A cell and the slots name records by number, so neither holds a pointer. The records come from chunks of 8 to 4,096, and a
-number is the chunk and the place there, so that a walk of a chain finds a record by two loads.
+A cell and the slots name records by number, so neither holds a pointer. The records come from chunks of 64 to 4,096. A
+number is a block of 64 records and the place there, so that a walk of a chain finds a record by two loads, and only
+the block needs a bounds check: the type of a block has its size, so every place of a number is in it.
 
 A call gathers its result in a draft on the stack, and the store packs the draft into the cell with one write of each
 word. Writing the cell in steps, as the call learned each part, cost a first parse of generated Minilang 8.7% more
 instructions than the entries before, where the draft cost 2.3% (both on an earlier form of the slots). The store also
-takes the cell itself instead of getting it from a function of its own, and an access by number checks the chunk but not
-the place in it, which a number never passes, and a walk loads each key
-once. These changes brought generated Go below the entries before.
+takes the cell itself instead of getting it from a function of its own, and a walk loads each key once. These changes brought generated Go below the entries before.
 
 A distance does not change when an edit moves the entry, so an edit costs an entry only its count of edits, and a shift
 for a value until the value is reused. A lookup applies the pending edits from the last back to the first, because it
@@ -115,4 +114,9 @@ entries belong to calls without a value, and
 [record 151](151-documents-without-value-less-lexical-entries.md) found that a Document without those of its lexical
 rules reparses more at each edit.
 
-It is a representation with no second form to choose, so it has no setting (record 080).
+It is a representation of the memo, so it has no setting (record 080), and the entries before are a former design. How a
+number finds its record had other forms. With whole chunks as the unit of a number, a second check of the place cost up
+to 2% more instructions on a first parse of generated Minilang. A form of these chunks without that check, by pointer
+arithmetic, costs the same as the blocks, within the noise of the counts, so the blocks keep the memory safety of Go for
+no work. They cost memory: a list with 8 bytes for each block, 0.4% of what a Document of Minilang keeps, and a first
+chunk of 64 records where 8 were enough. A Document of one line allocates 2 to 3 KB more with its first parse.

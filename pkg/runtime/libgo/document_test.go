@@ -907,7 +907,7 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 
 // slabBytes returns the bytes of the chunks of s in use, from the chunks themselves.
 func slabBytes[T any](s *memoSlab[T]) (n uint64) {
-	for _, c := range s.chunks[:s.used()] {
+	for _, c := range s.chunks[:s.inUse] {
 		n += uint64(cap(c)) * uint64(unsafe.Sizeof(c[0]))
 	}
 	return n
