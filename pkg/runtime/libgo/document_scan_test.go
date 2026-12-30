@@ -93,7 +93,7 @@ func TestPrivateDocumentScanRecordHitExaminedEnd(t *testing.T) {
 		}
 		// The last matched character, at run-1, reads the two characters after it.
 		want := run + 2
-		e := d.memo.get(0, memoKey{rule: int32(last.Id)}, d.gen())
+		e := d.memo.get(0, &memoKey{rule: int32(last.Id)}, d.gen())
 		if !e.found() || e.examined() != want {
 			t.Fatalf("unit %d: entry = %+v, want examined %d", unit, e, want)
 		}

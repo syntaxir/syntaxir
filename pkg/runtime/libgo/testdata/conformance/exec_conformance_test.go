@@ -19,8 +19,8 @@ import (
 
 // The generated Go library is the first implementation of the parser VM's operations under
 // conformance (design 065). The binding calls the library's own functions; where an operation is
-// inline code of a composition, it does what that code does: memo.store allocates an entry and
-// stores it with memoPut as the call does. A stream parse also provides the pruning of its memo.
+// inline code of a composition, it does what that code does: memo.draft makes the draft that memo.store
+// stores with memoStore, as the call does. A stream parse also provides the pruning of its memo.
 
 type rtMachine struct {
 	p    *Parser
@@ -271,12 +271,14 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		e := p.memoGet(rule, pos, level, env, false)
 		found := e.found() && (e.vgen() == p.gen || p.advanceEntry(e, e.pos, p.edits))
 		return []any{m.entries.box(e), found}
+	case "memo.draft":
+		return []any{conformDraft[*valueimpl.Node](args)}
 	case "memo.store":
 		rule, pos, level, env := key()
-		// The new entry has no record of the input it examined until memo.examine makes one.
-		e := p.memo.newEntry(pos, nil, args[4].(bool), i(5), args[6].(bool), p.gen)
-		e.setRecs(recoveredErrors(args[8]))
-		return []any{m.entries.box(p.memoPut(rule, pos, level, env, false, e))}
+		d := args[4].(*memoDraft[*valueimpl.Node])
+		p.memoStore(rule, level, env, false, d)
+		m.entries.stored(d, p.memoGet(rule, pos, level, env, false))
+		return nil
 	case "memo.splice":
 		// A Document edit: the Document's memo is the table of its next parse.
 		confEdit(p, byteEdit(i(0), i(1), i(2)))
@@ -316,17 +318,17 @@ func confEdit(p *Parser, ed documentEdit) {
 }
 
 var (
-	rtMemoOps   = []string{"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first"}
+	rtMemoOps   = []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first"}
 	rtBudgetOps = []string{"budget.charge", "budget.used"}
 	rtStreamOps = []string{"memo.prune", "memo.floor"}
 	rtDocOps    = []string{"memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
 	// rtDocEditOps are the operations of the randomized cases that edit a Document's memo, with
 	// nothing between a store and the edit that follows it that would remove the entry: the cases
 	// then check which entries an edit keeps, moves and removes.
-	rtDocEditOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
+	rtDocEditOps = []string{"memo.lookup", "memo.draft", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
 	// rtEnvOps are the operations of the variable environment, with the memo operations that keys of
 	// the environment reach.
-	rtEnvOps = []string{"env.lookup", "env.bind", "env.scope", "env.restore", "env.key", "memo.lookup", "memo.store"}
+	rtEnvOps = []string{"env.lookup", "env.bind", "env.scope", "env.restore", "env.key", "memo.lookup", "memo.draft", "memo.store"}
 	// rtEnvFree are the environment operations that count no compute unit: the key of a call is counted
 	// where the call counts it (KeyUnits).
 	rtEnvFree = []string{"env.lookup", "env.bind", "env.key"}
@@ -372,7 +374,7 @@ func rtSuites() []conform.Suite {
 			New: func(c ref.Config) conform.Impl { return newRTMachine(c, false, false, false) }})
 	for _, controlled := range []bool{false, true} {
 		// The typed memo serves the parses from scratch: a typed Document parses Nodes.
-		ops := []string{"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent"}
+		ops := []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent"}
 		free := slices.Clone(ops)
 		if controlled {
 			ops = append(ops, rtBudgetOps...)
@@ -420,8 +422,14 @@ func rtSuites() []conform.Suite {
 	return suites
 }
 
+// conformDraft returns the draft that memo.draft makes of a result without a value: it has no record of the
+// input that the call examined until memo.examine makes one.
+func conformDraft[V comparable](args []any) *memoDraft[V] {
+	return &memoDraft[V]{ref: memoAttrs(args[1].(bool), args[3].(bool)), pos: int(args[0].(int64)), end: int(args[2].(int64)), recs: recoveredErrors(args[5])}
+}
+
 // recoveredErrors returns the errors that an entry of the library holds for the recovered errors of
-// an argument of memo.store: none for nil, one error for the errors that conform.ErrsOp makes, and
+// an argument of memo.draft: none for nil, one error for the errors that conform.ErrsOp makes, and
 // the entry of a handle that rec.since returned.
 func recoveredErrors(arg any) recEntry {
 	switch a := arg.(type) {
@@ -494,11 +502,13 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.lookup":
 		e := p.memoGet(i(0), i(1), i(2), m.vals[args[3].(int64)], false)
 		return []any{m.entries.box(e), e.found()}
+	case "memo.draft":
+		return []any{conformDraft[any](args)}
 	case "memo.store":
-		// As in the node binding, the entry holds no record of the input it examined.
-		e := p.tmemo.newEntry(i(1), nil, args[4].(bool), i(5), args[6].(bool), p.gen)
-		e.setRecs(recoveredErrors(args[8]))
-		return []any{m.entries.box(p.memoPut(i(0), i(1), i(2), m.vals[args[3].(int64)], false, e))}
+		d, env := args[4].(*memoDraft[any]), m.vals[args[3].(int64)]
+		p.memoStore(i(0), i(2), env, false, d)
+		m.entries.stored(d, p.memoGet(i(0), i(1), i(2), env, false))
+		return nil
 	case "budget.charge":
 		p.unitsSized(int(args[0].(uint64)))
 		return nil
@@ -703,19 +713,20 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			return nil
 		}},
 
-		// memoTable.put that links a new entry behind the chain instead of replacing the entry under
+		// A store that links a new entry behind the chain instead of replacing the entry under
 		// the same key: lookups keep finding the old entry.
 		"store appends without replacing": {op: "memo.store", call: func(m *rtMachine, args []any) []any {
 			rule, pos, level, env := int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)]
-			t := &m.p.memo.memoTable
-			e, key := t.newEntry(pos, nil, args[4].(bool), int(args[5].(int64)), false, 0), memoKey{rule: int32(rule), min: int32(level), env: env}
-			e.setKey(&key, key.packed())
+			t, d, key := &m.p.memo.memoTable, args[4].(*memoDraft[*valueimpl.Node]), memoKey{rule: int32(rule), min: int32(level), env: env}
+			r, c := t.newCell(d.v)
+			c.key = 0
+			t.write(c, d, &key, key.packed(), 0)
 			link := t.needSlot(pos, 0)
 			for *link&memoRefMask != 0 {
 				link = &t.cellOf(*link).key
 			}
-			setLink(link, e.r)
-			return []any{m.entries.box(e)}
+			setLink(link, r)
+			return nil
 		}},
 		// A first-call record that drops the rule from the bit index (every rule shares one bit).
 		"seen ignores the rule": {op: "seen.first", call: func(m *rtMachine, args []any) []any {
@@ -748,15 +759,15 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			m.p.unitsSized(1)
 			return nil
 		}},
-		// A store before the floor that lands on the floor's slot instead of being dropped. In case
-		// memo_prune it replaces the entry of the same key at the floor, #4, which the model keeps; the
-		// table retires the replaced entry, so the next store reuses its storage and returns #4 where
-		// the model returns a new entry, #8.
-		"store below the floor is kept": {op: "memo.store", stream: true, want: "result 0 is handle #8 on the model and #4 on the implementation", call: func(m *rtMachine, args []any) []any {
+		// A store before the floor that lands on the floor's slot instead of being dropped: a lookup at the
+		// floor finds its result, where the model has none.
+		"store below the floor is kept": {op: "memo.store", stream: true, want: "result 1: model false, implementation true", call: func(m *rtMachine, args []any) []any {
 			rule, pos, level, env := int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)]
-			pos = max(pos, m.p.memo.base)
-			e := m.p.memo.newEntry(pos, nil, args[4].(bool), int(args[5].(int64)), args[6].(bool), 0)
-			return []any{m.entries.box(m.p.memoPut(rule, pos, level, env, false, e))}
+			d := *args[4].(*memoDraft[*valueimpl.Node])
+			d.pos = max(pos, m.p.memo.base)
+			m.p.memoStore(rule, level, env, false, &d)
+			m.entries.stored(&d, m.p.memoGet(rule, d.pos, level, env, false))
+			return nil
 		}},
 		// A splice that reads an empty examined input as no record: it drops an entry that examined no
 		// input.
@@ -764,7 +775,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			m.p.memo.each(func(e memoHit[*valueimpl.Node]) {
 				if e.vgen() == m.p.gen && !e.before() && e.reach() == 0 {
 					e.extend().reach = math.MaxUint32
-					e.pin()
+					e.c.ref |= memoPinned
 				}
 			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
