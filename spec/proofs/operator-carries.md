@@ -154,7 +154,7 @@ on agreeing values*); a lookahead runs in a lookahead state of its own; a call o
 growth reads its current result, which is part of the state; and a literal that may insert its text inserts it
 exactly when it does not match and no event of the path holds its site, its activation and its position, and then
 charges one attempt and records a new event at the end of the path. The nesting decides only whether the nesting
-limit stops the parse, and the number of attempts only whether a `MissingTokenLimitError` does, both outside the
+limit stops the parse, and the number of attempts only whether the limit of missing tokens does, both outside the
 setting. $\mathcal{R}$ answers no call from an entry or a record, so a call inside $x_2$ is evaluated as its
 counterpart inside $x_1$ is; it starts in the state of its counterpart, by the induction, so it has the same outcome,
 by the induction applied to the body of the rule. The nesting of each call is the nesting of the state plus the calls
@@ -329,8 +329,8 @@ expression.
 
 **The budget.** Where the budget of missing tokens would stop $\mathcal{R}$, it may not stop $\mathcal{P}$, which
 charges less. No step reads the number of attempts but the check against the limit, so $\mathcal{P}$ then returns
-what $\mathcal{R}$ returns under a limit large enough not to stop it, or stops with its own
-`MissingTokenLimitError`.
+what $\mathcal{R}$ returns under a limit large enough not to stop it, or stops at the limit
+itself.
 
 **The nesting limit.** By Lemma 2, the evaluation that a round or a level stands for when it takes the carry makes,
 in $\mathcal{R}$, no call deeper than the evaluation that set the carry made, because the taking round or level runs

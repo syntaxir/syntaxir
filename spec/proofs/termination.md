@@ -39,7 +39,7 @@ analyses.
   captures and the variables
   ([Evaluation](../language/parser-expressions.md#evaluation)). An evaluation
   can also end the parse with an error: a run-time error of an action, an
-  exceeded limit, a cancellation or a `MissingTokenLimitError`. Such an error
+  exceeded limit, a cancellation or a stop at the limit of missing tokens. Such an error
   is not a failure: no construct absorbs it
   ([Cancellation and Compute Limits](../runtime/parsing.md#cancellation-and-compute-limits)).
 - **(E2) Combinators.** A sequence evaluates its items from left to right, each

@@ -1115,8 +1115,13 @@ site of a parse depends on the records that the implementation keeps:
   cost in proportion to the size of the key and not to the number of
   combinations at the position, which the memo assumes as well, and
   a walk that takes a record binds the variables that the site binds, a
-  constant number of steps. So, with $c_R$ at least the constants of those
-  lemmas, such a site is a recorded site of every such parse.
+  constant number of steps. The call that a parse makes of its start rule
+  walks the `#stream` repetition of that rule without records
+  ([Scope](run-sites.md#scope) of the Run Sites proof): one walk in a pass,
+  with at most $\hat{n}$ evaluations of the element and no lookup or store,
+  which adds at most 1 to the constant of (R2) and nothing to that of (R3). So,
+  with $c_R$ at least the constants of those lemmas plus 1, such a site is a
+  recorded site of every such parse.
 - *Repetitions of a single character.* In a rule that calls no rule, such a
   repetition is a [scan site](../runtime/parsing.md#scan-sites), and the
   engine and the generated Go and TypeScript parsers keep one record for a
@@ -22900,6 +22905,11 @@ changes in a chunk before it makes it plain, and makes it plain at most once, so
 searches and the added chunks it does at most $64 \cdot 2{,}374 + 7{,}424 = 159{,}360$ steps in a chunk,
 in whatever order its stores go from chunk to chunk. No term depends on the edits
 before the parse or on the texts before them. A parse that does not complete replaces the table by an empty one, a constant.
+
+A recovery pass of a Document ([Recovery](../runtime/documents.md#recovery)) also reads the memo of the
+strict pass, which has slots of its own. A read stores nothing there, but it can remove the last entry of a position and so
+make a packed chunk plain again; the end of the recovery pass packs these chunks too. So the two bounds hold of each
+of the two tables in each pass, with the calls of that pass in $A$, but that no chunk is added by a read.
 
 *One edit.* An edit is no part of a parse, and Lemma 12 does not count it. Let it replace $r$
 positions of the cover, the position behind them included, by $q$ positions. It touches at most $r / 512 + 2$ chunks. It looks

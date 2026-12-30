@@ -651,8 +651,13 @@ insertions, that a parse of its current text from scratch with that limit
 returns, or ends with the same `MissingTokenLimitError`, when no other limit
 stops it.*
 
+With recovery enabled, a parse has two passes, and only the recovery pass inserts. The theorem is then one of
+that pass, with the recovery memo and its runs, and the parse turns its stop at the limit into
+the syntax error of the strict pass. [Theorem 4 of Strict-First
+Recovery](strict-first.md#theorem-4-documents) composes the two passes.
+
 *Proof.* By induction on the parses of the Document, as for the theorem above.
-A parse that exhausts the limit clears the memo and the runs as an
+A pass that exhausts the limit clears its memo and its runs as an
 interruption does ([Missing Tokens](../runtime/documents.md#missing-tokens)),
 so every entry and record that a parse can use was left by completed parses,
 with the edits since applied, or stored earlier in the same parse. By
@@ -677,8 +682,9 @@ stops neither. $\square$
 
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 states three bounds on a parse $P$ of a Document: its units $U$ are at most the
-units $U_0$ of a parse of its text from scratch (item 1), its work is at most
-$c \cdot (U_0 + J)$ (item 2), and its work is at most
+units $U_0$ of a parse of its text from scratch (item 1), its work keeps the
+linear bound of a parse from scratch under the conditions for linear cost
+(item 2), and its work is at most
 $c \cdot (U + R + D + J)$ (item 3), where $J$, $R$ and $D$ are the
 copied text, the reused recorded iterations and the published
 recovered errors defined there. That section marks items 2 and 3 as not
@@ -692,9 +698,11 @@ specification and the implementation of the engine support today:
   separate terms, which are zero where it does not apply (Lemma 6);
 - the bound $D \le c \cdot U_0$ for every outcome but a success with
   missing-token insertion (Lemma 7);
-- item 2, with one more term for the chunks of slots that $P$ adds to its memo, given item 1,
-  the bound on $R$ that item 3 sets as
-  targets, and a bound on the other terms of Lemma 6 (Corollary).
+- item 3 without those terms and with one more term for the chunks of slots that $P$ adds to
+  its memo, under a hypothesis on two of them (Corollary).
+
+[Document Reparse Cost](document-reparse.md) derives item 2 from Lemma 6, under
+its assumptions A1 to A3.
 
 [Open Parts](#open-parts) lists what remains: item 1, the bound on $R$,
 and the terms of Lemma 6 that grow with what the Document retains or that the units do not bound.
@@ -1078,24 +1086,23 @@ lemma uses none of the conditions for linear cost. $\square$
 
 In the missing-token mode an insertion records an error over no input and
 Lemma 16 does not hold, so $D$ of a parse that succeeds is not bounded by
-$U_0$; item 2 keeps $D$ as a term there.
+$U_0$; item 3 keeps $D$ as a term.
 
 ## Corollary (Work of a Document Parse)
 
 Let $P$ satisfy Lemma 6, and let $\hat{n}$ be one plus the length of its text. Then its work is at most
 $c \cdot (U + R + D + J + \hat{n} / 512)$ wherever $X_{\text{chain}}$ and $X_{\text{search}}$
-are each at most a constant times $U + R$, which is item 3 but for the term in $\hat{n}$. If
-in addition $U \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work
-is at most
-$c \cdot (U_0 + J + \hat{n} / 512)$, which is item 2 but for that term, for every outcome but a success with
-missing-token insertion, and at most $c \cdot (U_0 + D + J + \hat{n} / 512)$ for that one.
+are each at most a constant times $U + R$, which is item 3 but for the term in $\hat{n}$.
 
 *Proof.* By [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo),
 $X_{\text{slots}}$ is at most a constant times $A + \hat{n} / 512 + 1$, with the $A$ of the
 proof of Lemma 6, so $A \le U$, and $U \ge 1$ for the start call. With the hypothesis on the other two terms, Lemma 6
-gives the first bound.
-Substituting the hypotheses, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
-start call, gives the second. $\square$
+gives the bound. $\square$
+
+Item 2 does not follow from a comparison with $U_0$.
+[Document Reparse Cost](document-reparse.md) derives it from Lemma 6 and the
+Linear Cost theorem, read on $P$ itself, under its assumptions A1 to A3, of
+which the engine as it is built does not meet A2.
 
 ## Open Parts
 
@@ -1125,7 +1132,12 @@ that needs it.
   position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
   which makes it count less, but it also compares the growing results of left
   recursion with their examined ranges, which can make it reuse less.
-- **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
+- **$R \le c \cdot U_0$.** Item 2 does not need it: Document Reparse
+  Cost bounds $R$ itself under its assumptions A1, the premises of Linear Cost, and
+  A2, that every lookup finds its entry and that a threshold rule is keyed by the
+  values of its string variables ([Lemma 2 there](document-reparse.md#lemma-2-reused-iterations-and-published-errors)). As a
+  comparison $R \le c \cdot U_0$ is shown
+  by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
@@ -1154,7 +1166,8 @@ that needs it.
 - **Other backends.** The generated Go and TypeScript Documents are outside
   Lemma 6, which is about the engine. Generated Go places a reused value under a
   shift as the engine does, and its `ParseValue` adds the view of the result, a
-  constant; the TypeScript runtime copies a reused value at each reuse.
+  constant; the TypeScript runtime copies a reused value, once for each stored
+  value and distance in a pass.
 - **Reads of shifted values.** A read of the elements of a shifted list or of
   the children of a shifted node builds every element at its distance, so its
   work grows with the length of the value, not with the units; Lemma 6 excludes
