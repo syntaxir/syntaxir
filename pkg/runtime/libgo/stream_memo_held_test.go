@@ -1,6 +1,8 @@
 package libgo
 
 import (
+	"bufio"
+	"strings"
 	"testing"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -128,5 +130,31 @@ func TestStreamKeepsChunksMemoReferences(t *testing.T) {
 	p.pruneStreamMemo(2200)
 	if c.pending != 0 {
 		t.Errorf("a prune that leaves no entry stored before the commit leaves pending %d, want 0", c.pending)
+	}
+}
+
+// TestStreamKeepsPrefixValues checks that the memory count keeps, for the whole stream, the texts,
+// strings and environments that the start rule built before its #stream repetition, which are counted
+// apart from the chunks (spec/runtime/streaming.md#memory), and still returns those of the elements,
+// and that the text snapshot of the prefix is counted once.
+func TestStreamKeepsPrefixValues(t *testing.T) {
+	p := &Parser{Stream: &streamInput{reader: bufio.NewReader(strings.NewReader("")), baseLine: 1, baseCol: 1}}
+	p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+	c := p.Control
+	c.attachMemory(p)
+	p.Stream.text = streamTextSnapshot{source: "prefix"}
+	c.values = 5000
+	before := c.memoryUsed()
+	p.StreamStart()
+	if used := c.memoryUsed(); used != before {
+		t.Errorf("the start of the repetition changes the count from %d to %d", before, used)
+	}
+	for i := range 2 {
+		c.values += 640 // what an element built
+		p.streamRelease()
+		p.pruneStreamMemo(1100 * (i + 1))
+		if p.memKept != 5000 || c.values != 0 || c.pending != 0 {
+			t.Errorf("commit %d leaves %d bytes of the prefix, %d of values and %d pending, want 5000, 0 and 0", i+1, p.memKept, c.values, c.pending)
+		}
 	}
 }

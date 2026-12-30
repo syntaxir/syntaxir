@@ -95,6 +95,10 @@ func IncrementalInsertionCorpus() []Case {
 		Case{Name: "elements that call an inserting leader in the skip of an Operators Rule",
 			Src:    "rule main = r \"!\" / l $$\nrule l = \"(\" #missing r / \"x\"\nrule r = w*\nrule w = #operators {\n    skip l\n    operand \"x\"\n}",
 			Inputs: []string{"xxx", "xx", "xx!", "xxxxx", "(xxx", "x"}},
+		// The strict pass fails at the "x", so the recovery pass runs on every input, and only it
+		// recovers there. The elements take the attempts of the limit and recover no error.
+		Case{Name: "elements whose insertion backtracks before a recovery", Src: "rule main = item* end $$\nrule item = \"a\" \";\" #missing \"!\" / \"a\" \"?\"\nrule end = \".\" #recover(skip=\"x\")",
+			Inputs: []string{"a?a?x", "a?a?a?x", "a?x", "a?a?a?a?x", "a?a?."}},
 	)
 }
 
@@ -189,6 +193,8 @@ rule atom Tok = x:"(" #missing => $x`,
 @start
 rule main []M = xs:(x:("," #missing) => M{E: $x.(missing).expected, M: $x.(missing).message, S: $x.Start, N: $x.End})* "a" $$ => $xs.Value`,
 			Inputs: []string{"a", "b"}},
+		{Name: "a rule that only insertion makes a leader", Src: "rule main = u #recover(skip=\"!\") $$\nrule u = \"(\" #missing u \"k\" / \"\"",
+			Inputs: []string{"", "(k", "((kk", "k", "kk", "(", "!"}},
 	}
 }
 

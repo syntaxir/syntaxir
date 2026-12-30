@@ -80,7 +80,7 @@ var engineOperatorSplit = []string{"triviaBegin", "triviaEnd", "longestBegin", "
 // body, so the compositions need no split form.
 var engineStreamSpecs = []goSpec{
 	{fn: "streamEmit", on: []string{exec.Stream}, name: "EmitStream"},
-	{fn: "streamCommit", on: []string{exec.Stream}, name: "Commit"},
+	{fn: "streamCommit", on: []string{exec.Stream, exec.Missing}, name: "Commit"},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "StreamsIn"},
 }
 
@@ -314,6 +314,8 @@ func engineTarget() *print.Target {
 			return "p.streamRelease()"
 		case "stream.dropRecords":
 			return "p.streamDropRecords(" + a[0] + ")"
+		case "missing.commit":
+			return "p.CommitMissing(" + a[0] + ")"
 		case "stream.tail":
 			return "p.DiagnosticTail.Limit > 0"
 		case "stream.settleErrors":
@@ -499,7 +501,7 @@ func engineTarget() *print.Target {
 		case "seen.defers":
 			return "p.DeferMemo"
 		case "seen.first":
-			return "p.Memo.first(" + a[1] + ", " + a[0] + ")"
+			return "p.seenFirst(" + a[0] + ", " + a[1] + ")"
 		case "call.state":
 			return "&CallState{}"
 		case "call.save":
@@ -520,6 +522,10 @@ func engineTarget() *print.Target {
 			return "len(" + a[0] + ".Scope.Names) == 0"
 		case "rule.positional":
 			return a[0] + ".Positional"
+		case "rule.answersDeferred":
+			return "p.AnswersDeferred(" + a[0] + ")"
+		case "rule.deferredAnswer":
+			return fmt.Sprintf("p.DeferredAnswer(%s, %s)", a[0], a[1])
 		case "rule.id":
 			return a[0] + ".ID"
 		case "rule.seen":
@@ -679,7 +685,7 @@ func engineTarget() *print.Target {
 		case "ctx.readsBegin":
 			return a[0] + ".outerReads, p.readSeed = p.readSeed, false"
 		case "memo.keepRead":
-			return a[0] + ".setReadSeed(p.readSeed)"
+			return "if p.readSeed {\n" + a[0] + ".setReadSeed(true)\n}"
 		case "ctx.readsEnd":
 			return "p.readSeed = p.readSeed || " + a[0] + ".outerReads"
 		case "ctx.replayRead":
@@ -740,9 +746,14 @@ func engineTarget() *print.Target {
 			if found == "_" {
 				panic("core: the engine's memo.lookup needs its found result")
 			}
-			// A Document applies its edits to an entry when the entry is found (AdvanceEntry).
-			return fmt.Sprintf("%s, %s%sp.MemoGet(%s)\nif %[2]s && %[1]s.Vgen() != p.Gen && !p.AdvanceEntry(%[1]s.withExt(p.Memo), p.Edits[:p.Gen]) {\n%[2]s = false\n}",
-				e, found, op, key(a, a[4])), true
+			// A Document applies its edits to an entry when the entry is found, and a recovery pass
+			// takes the strict pass's entries (MemoLookup), which needs the
+			// rule whose ID the key holds.
+			rule, ok := strings.CutSuffix(a[0], ".ID")
+			if !ok {
+				panic("core: the engine's memo.lookup needs the ID of a rule, not " + a[0])
+			}
+			return fmt.Sprintf("%s, %s%sp.MemoLookup(%s, %s)", e, found, op, rule, key(a, a[4])), true
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
 			cs, seed := dst[0], dst[1]

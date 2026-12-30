@@ -1000,6 +1000,11 @@ type Parser struct {
 	// find there, and that has no U+FFFD (which an invalid byte decodes to), does not match, and its
 	// miss is only its expectation. setTracking and setSource keep it.
 	UntrackedInPlace bool
+	// Strict is flow.strict: whether the parse is the strict pass of a parse with recovery enabled,
+	// in which every #recover is inert (spec/runtime/parsing.md#strict-first-recovery). A generated
+	// parser runs each parse as one pass, with Strict false, so a #recover whose expression fails
+	// recovers.
+	Strict bool
 	// deferMemo reports that the parse defers the memoization of a rule to its second call at a
 	// position (seen.defers): a parse of a whole input from scratch, neither a stream nor a Document
 	// parse (setDeferMemo).
