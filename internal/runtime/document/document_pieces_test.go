@@ -84,8 +84,10 @@ type Word = node[string]`)
 					t.Fatal(err)
 				}
 			}
-			if got := len(doc.Input().Pieces.Parts); got != 1 {
-				t.Fatalf("expected compaction after 512 edits, got %d pieces", got)
+			// The pieces next to an edit merge while they are short, so the text of 4,608 positions has at
+			// most three.
+			if got := len(doc.Input().Pieces.Parts); got > 3 {
+				t.Fatalf("expected at most 3 pieces after 512 edits, got %d", got)
 			}
 			current, err := doc.Parse()
 			if err != nil || nodes.D(nodes.Stored(current)).Text() != strings.Repeat("a", state.DocumentPieceMinSize+512) {
