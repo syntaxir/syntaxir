@@ -3495,7 +3495,8 @@ The promises of the first two classes hold for a parse that inserts no missing
 token, in an implementation that keeps the records of
 [scan sites](#scan-sites) and [run sites](#run-sites) and the
 [threshold entries](#threshold-entries) as those sections describe them.
-Threshold rules in a parse of a Document are an exception, stated below. An
+Threshold rules, and rules [covered by records](#rules-covered-by-records) that
+read a variable, are an exception in a parse of a Document, stated below. An
 implementation that reports these classes MUST keep them in the parses for which
 those sections describe them. The conditions share a
 call of a [scan-only rule](#conditions-for-linear-cost) where nested evaluations
