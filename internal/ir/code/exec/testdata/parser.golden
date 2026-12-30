@@ -786,10 +786,10 @@ op thr.reach(n int)
   cost <= 0
   contract:
     // Records that a repetition without an upper bound that consumed n position units stopped at
-    // the position, or with n = 1 that the skip of a #recover, an operand or the application of an operator
-    // part ended there: the evaluation of the threshold rule in progress is long if n > 0 and the position is
-    // 16 position units or more past its start. Outside the evaluation of a threshold rule the call has no
-    // effect that a parse observes: thr.enter resets what it writes.
+    // the position, or with n = 1 that the skip of a #recover that consumed input, an operand or the
+    // application of an operator part ended there: the evaluation of the threshold rule in progress is long if
+    // n > 0 and the position is 16 position units or more past its start. Outside the evaluation of a threshold
+    // rule the call has no effect that a parse observes: thr.enter resets what it writes.
 
 op thr.long() bool
   component threshold

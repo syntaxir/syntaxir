@@ -36,9 +36,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // the parts of that call that a generated call runs around its own evaluation of the rule
 // (ThresholdMarked, ThresholdHit, ThresholdEnter, ThresholdLong, ThresholdStore and
 // ThresholdLeave), and Parser.ThrReach, which the bodies of threshold rules call where a repetition
-// without an upper bound and the skip of a #recover end. Generated code of version 124 uses them, so
-// it does not build against the library of an earlier version, and a parser of an earlier version
-// would keep no threshold entries.
+// without an upper bound ends and where the skip of a #recover that consumed input does. Generated code
+// of version 124 uses them, so it does not build against the library of an earlier version, and a
+// parser of an earlier version would keep no threshold entries.
 // It also adds TParser.NewMatchSizedV, which makes the match cell of a parser with spanless-values whose len an
 // action reads: the cell keeps the width of its range.
 // Version 123 bounds the goroutine stack

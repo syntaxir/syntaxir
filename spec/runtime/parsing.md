@@ -1657,7 +1657,8 @@ these ends at `s + T` or later, with `T` = 16 position units:
   consumed input when it ends after the position where it began; one whose
   iterations were all empty, or that matched none, does not make the
   evaluation long, wherever it stands;
-- the skip of a `#recover`;
+- the skip of a `#recover` that consumed input: one that matches without
+  consuming any recovers nothing and does not make the evaluation long;
 - an operand or the application of an operator part, in an Operators Rule. A
   part is applied when it has matched and before its right operand is parsed, so
   its application counts whether or not that operand then succeeds.

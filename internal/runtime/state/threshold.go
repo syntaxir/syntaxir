@@ -23,9 +23,9 @@ func (p *Parser) thrEnter(r *Rule, start int) {
 }
 
 // ThrReach is thr.reach: a repetition without an upper bound stopped at the position after it consumed
-// n units of the input, or with n = 1 the skip of a #recover, an operand or the application of an
-// operator part ended there. The evaluation of the threshold rule in progress is long if n > 0 and
-// the position is the threshold or more past its start.
+// n units of the input, or with n = 1 the skip of a #recover that consumed input, an operand or the
+// application of an operator part ended there. The evaluation of the threshold rule in progress is long
+// if n > 0 and the position is the threshold or more past its start.
 func (p *Parser) ThrReach(n int) {
 	if n > 0 && p.Pos >= p.thrLimit {
 		p.thrLong = true

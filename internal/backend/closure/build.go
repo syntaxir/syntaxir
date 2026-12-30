@@ -251,19 +251,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		}
 		return m
 	case *ir.Recover:
-		body, skip := b.node(n.Body), b.node(n.Skip)
-		if b.cur.Threshold {
-			// The skip of a #recover is tested where it ends (state.Parser.ThrReach).
-			plain := skip
-			skip = func(p *state.Parser) (*valueimpl.Node, bool) {
-				v, ok := plain(p)
-				if ok {
-					p.ThrReach(1)
-				}
-				return v, ok
-			}
-		}
-		return b.recover(n.Body, body, skip, want && n.Attrs().Shape.K > 0, own, n.Attrs().Shape.Scope == ir.ScopeOwn)
+		return b.recover(n.Body, b.node(n.Body), b.node(n.Skip), want && n.Attrs().Shape.K > 0, own, n.Attrs().Shape.Scope == ir.ScopeOwn)
 	case *ir.Missing:
 		return state.MissingLiteral(b.node(n.Body), n.Site, n.Lit.Text, want, own)
 	}

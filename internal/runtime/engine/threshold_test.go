@@ -113,6 +113,59 @@ func TestThresholdStoresLongEvaluations(t *testing.T) {
 	}
 }
 
+// TestThresholdTestsConsumedInput parses inputs whose evaluation of w ends a repetition or the skip of a
+// #recover 20 units or more after its start. One that consumed no input is no test of the threshold policy:
+// the evaluation stores no entry. One that consumed input makes it long, also where the repetition then fails
+// its minimum or by a cut. The trees, errors and compute units are the same on every backend of the engine.
+func TestThresholdTestsConsumedInput(t *testing.T) {
+	t.Parallel()
+	const lit = `"aaaaaaaaaaaaaaaaaaaa" `
+	for _, c := range []struct {
+		body, tail string
+		stores     int64
+	}{
+		{lit + `(("b" "q") #recover(skip="c"*))`, "z", 0},
+		{lit + `(("b" "q") #recover(skip=[c]*))`, "z", 0},
+		{lit + `(("b" "q") #recover(skip="c"?))`, "z", 0},
+		{lit + `(("b" "q") #recover(skip=""))`, "z", 0},
+		{lit + `(("b" "q") #recover(skip=&"z"))`, "z", 0},
+		{lit + `(("b" "q") #recover(skip="c"*))`, "cz", 1},
+		{lit + `(("b" "q") #recover(skip=[c]*))`, "cz", 1},
+		{lit + `(("b" "q") #recover(skip="c"?))`, "cz", 1},
+		{lit + `("c" @error("a c"))*`, "z", 0},
+		{lit + `("c" @error("a c"))+`, "z", 0},
+		{lit + `("c"?)*`, "z", 0},
+		{lit + `(!"q" "c"?)*`, "z", 0},
+		{lit + `("c" "d")*`, "cz", 0},
+		{lit + `("c" #cut "d")*`, "cz", 0},
+		{lit + `x:("c" @error("a c"))*`, "z", 0},
+		{lit + `x:("c" @error("a c"))*`, "cz", 1},
+		{`("a" @error("an a")) #repeat(30,)`, "z", 1},
+		{`x:("a" @error("an a")) #repeat(30,)`, "z", 1},
+		{`(x:"a" "b"?) #repeat(30,)`, "z", 1},
+		{`("a" #cut "a")*`, "az", 1},
+	} {
+		prog := mustCompile(t, `
+rule main = (w "x" / w "y" / w "z" / [ac]* "z") $$
+rule w = `+c.body+"\n")
+		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+			var first string
+			for _, b := range engineBackends {
+				tree, msg, units, stores := thresholdParse(t, prog, strings.Repeat("a", 20)+c.tail, b, unit)
+				if stores != c.stores {
+					t.Errorf("%s, %v, %v, %q: %d threshold entries stored, want %d", c.body, b, unit, c.tail, stores, c.stores)
+				}
+				got := fmt.Sprintf("%s | %s | %d units", tree, msg, units)
+				if first == "" {
+					first = got
+				} else if got != first {
+					t.Errorf("%s, %v, %v, %q:\n %s\nthe closure backend:\n %s", c.body, b, unit, c.tail, got, first)
+				}
+			}
+		}
+	}
+}
+
 // TestThresholdNest checks the nest of design record 097: every level of e calls r at one start, and
 // the units for each character stay the same as the nest deepens. A threshold rule and its value-free
 // twin store one entry for all the levels, and a rule covered by records stores none.

@@ -2350,7 +2350,7 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 		l.node(n.Skip, s, false, skipFail)
 		l.failIf(nil, code.Bin("==", pos(), m.at()), skipFail)
 		if l.threshold {
-			// The skip of a #recover is tested where it ends.
+			// The skip of a #recover that consumed input is tested where it ends.
 			l.emit(do(flow.OpReach, nil, num(1)))
 		}
 		err := l.decl("x", prim.TypeError)

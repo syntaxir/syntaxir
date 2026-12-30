@@ -1292,9 +1292,9 @@ export const emptyFrame: Frame = [];
 const maxClosedSlots = 16;
 
 // thresholdUnits is the number of position units past its start at which the end of a repetition
-// without an upper bound that consumed input, of the skip of a #recover or of an operand or an operator
-// application makes the evaluation of a threshold rule long, so that it stores a threshold entry. It
-// decides the counted units, so every backend uses the same value and no option changes it.
+// without an upper bound or of the skip of a #recover, where they consumed input, or of an operand or
+// an operator application makes the evaluation of a threshold rule long, so that it stores a threshold
+// entry. It decides the counted units, so every backend uses the same value and no option changes it.
 const thresholdUnits = 16;
 const maxClosedFrames = 256;
 
@@ -5637,9 +5637,9 @@ export class Parser {
   }
 
   // thrReach is thr.reach: a repetition without an upper bound stopped at the position after it
-  // consumed n units of the input, or with n = 1 the skip of a #recover, an operand or the application of
-  // an operator part ended there. The evaluation of the threshold rule in progress is long if n > 0 and
-  // the position is the threshold or more past its start.
+  // consumed n units of the input, or with n = 1 the skip of a #recover that consumed input, an operand
+  // or the application of an operator part ended there. The evaluation of the threshold rule in
+  // progress is long if n > 0 and the position is the threshold or more past its start.
   thrReach(n: number): void {
     if (n > 0 && this.pos - this.thrStart >= thresholdUnits) this.thrLong = true;
   }

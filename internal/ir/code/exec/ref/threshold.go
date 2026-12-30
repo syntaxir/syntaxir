@@ -6,7 +6,7 @@ import "syntaxir.dev/sxir/internal/ir/code"
 // in progress and the start table (spec/runtime/parsing.md, Evaluations of Rules).
 
 // ThresholdUnits is T: an evaluation of a threshold rule is long when a repetition without an upper
-// bound that consumed input, the skip of a #recover, an operand or the application of an
+// bound that consumed input, the skip of a #recover that consumed input, an operand or the application of an
 // operator part ends this many position units past its start or later.
 const ThresholdUnits = 16
 

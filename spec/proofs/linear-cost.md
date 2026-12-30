@@ -648,9 +648,10 @@ proof as above.
 - An evaluation of a threshold rule from a start $s$ is **long** when one of these ends at
   $s + T$ or later, with $T = 16$ position units: a repetition without an upper bound of its
   body that consumed input, at any depth, inside a lookahead and inside an alternative that
-  later fails included, whether or not the repetition then succeeds; the skip of a `#recover`;
+  later fails included, whether or not the repetition then succeeds; the skip of a `#recover` that
+  consumed input;
   or an operand or the application of an operator part, in an Operators Rule. A repetition
-  consumed input when it ends after the position where it began. The application of an
+  or a skip consumed input when it ends after the position where it began. The application of an
   operator part ends where the match of the part ends. A part that takes a right operand is
   applied before that operand is parsed, so its application counts whether or not the operand
   then succeeds. How the parse reached these positions does not matter: iterations that a record
