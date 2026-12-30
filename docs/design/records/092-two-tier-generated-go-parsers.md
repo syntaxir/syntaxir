@@ -422,6 +422,9 @@ They are tested together as one tier against the exact tier.
   input and position with one class table per grammar. They write the position once, and they check per chunk of
   at most B units.
 - **Calls.** A rule called from one site is inlined. Every other rule is one function, with no wrapper and body pair.
+  Each exit of its body ends the call there: it leaves the nesting count that the call entered, stores the result if the
+  call stores one, and returns the end of the match, or the position of the call for a failure. Only a left-recursion
+  leader has a function for its body too, since its growth evaluates the body repeatedly.
   Position restore happens at the backtrack point that needs it, and not at all where failure bails out.
 - **Positions.** The fast tier works on the bytes of the input string. It builds no position index and validates
   nothing in advance.

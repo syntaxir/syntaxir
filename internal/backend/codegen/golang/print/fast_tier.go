@@ -59,6 +59,8 @@ import (
 //   - doorPoll off does not check the counter at the call of a memoized rule on a cycle of calls.
 //   - doorIndex off records the first calls of every memoized rule as those of one rule.
 //   - doorSync off looks up the memo without storing the position in p.Pos first.
+//   - failBegin off returns the position where a call failed instead of the position of the call.
+//   - failDepth off does not leave the nesting count at the end of a call that fails.
 //   - skipFirst off records no first call of a memoized rule that a skipped alternative would call.
 //   - skipMemo off leaves the memo out of such a call that is not the first at its position.
 //   - storeEnd off stores the start of a call in the memo instead of the position its body ended at.
@@ -96,6 +98,7 @@ import (
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
 	"doorPoll": true, "doorIndex": true, "doorSync": true, "skipFirst": true, "skipMemo": true,
+	"failBegin": true, "failDepth": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
 	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
@@ -118,7 +121,7 @@ type fastFn struct {
 }
 
 // fastRuleFunc names the function of the fast tier that calls rule id, and fastBodyFunc the one of
-// its body.
+// the body of a leader.
 func fastRuleFunc(id int) string { return fastRuleFuncs + strconv.Itoa(id) }
 func fastBodyFunc(id int) string { return fastBodyFuncs + strconv.Itoa(id) }
 
@@ -449,29 +452,60 @@ func readsLocal(b *code.Block, name string) bool {
 	return found
 }
 
-// fastRule prints the fast tier's functions of rule r from the rewritten lowered function l: the
-// body, fastBodyK, and the call, fastK, which makes the call's events (one unit, checked on a cycle
-// of calls, for a plain rule; the memo door otherwise, fastDoor), the entry against the nesting limit for a
-// rule on a cycle, and the restore of the position on failure. The body of an eligible leader and the
-// functions of a step rule also take the end of the leader's current result (fastGrown), and the call of
-// a leader grows it (fastGrowth).
+// fastRule prints the fast tier's function of rule r from the rewritten lowered function l, fastK: the
+// events of the call (one unit, checked on a cycle of calls, for a plain rule; the memo door otherwise,
+// fastDoor), the entry against the nesting limit for a rule on a cycle, the body, and at each exit of
+// the body the end of the call (fastExits). The functions of a step rule also take the end of the
+// leader's current result (fastGrown). The body of an eligible leader is a function of its own,
+// fastBodyK, which takes that end too, since the call of a leader evaluates it repeatedly (fastGrowth).
 func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysis) {
 	l := fn.l
 	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
 		leader: fn.leader, steps: sub.Steps}
 	a := prim.AttrsOf(l.Func)
-	res := Body(l.Module, l.Func, fp.target(), l.Vars)
+	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
+	// A step rule is neither memoized nor a leader, so its call has the events of a plain rule's, also
+	// where the rule has captures.
+	memo := memoizes(r) && !fn.leader && !fn.step && fastLowerings["door"]
+	x := &fastExits{r: r, body: fn.leader, begin: freshLocal(l.Func, "begin")}
+	if memo {
+		x.store, x.row = freshLocal(l.Func, "store"), row
+	}
+	t := fp.target()
+	t.Return = x.returns
+	res := Body(l.Module, l.Func, t, l.Vars)
+	end := ""
+	if res.End {
+		end = x.exit(true)
+	}
+	if res.Exited {
+		end += a.Fail + ":\n" + x.exit(false)
+	}
 	st := res.Stores
 	m := &g.Methods
-	params, args := "", ""
+	params := ""
 	if fn.leader || fn.step {
-		params, args = ", "+fastGrown+" int", ", "+fastGrown
+		params = ", " + fastGrown + " int"
 	}
-	bodyParams := params
-	if fn.leader && !fastLowerings["growBase"] {
-		bodyParams += ", first *fastFirst"
+	if fn.leader {
+		if !fastLowerings["growBase"] {
+			params += ", first *fastFirst"
+		}
+		fmt.Fprintf(m, "// %s, the body of the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastBodyFunc(r.ID), params)
+	} else {
+		fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastRuleFunc(r.ID), params)
+		if memo {
+			m.WriteString(g.fastDoor(r, row, x.store))
+		} else {
+			m.WriteString(g.fastUnit(r, "units", "poll"))
+		}
+		if fastLowerings["nesting"] {
+			m.WriteString(enterRec(r))
+		}
 	}
-	fmt.Fprintf(m, "// %s, the body of the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastBodyFunc(r.ID), bodyParams)
+	if x.begins {
+		fmt.Fprintf(m, "\t%s := pos\n", x.begin)
+	}
 	var vs []dvar
 	dead, quiet := map[string]bool{}, map[string]bool{}
 	var unread []string
@@ -517,47 +551,76 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 		fmt.Fprintf(m, "\t%s = pos\n", a.Start)
 	}
 	m.WriteString(res.Text)
-	if res.End {
-		m.WriteString("\treturn pos, true\n")
-	}
-	if res.Exited {
-		m.WriteString(a.Fail + ":\n\treturn pos, false\n")
-	}
+	m.WriteString(end)
 	m.WriteString("}\n\n")
-
-	// The call.
-	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
 	if fn.leader {
 		g.fastGrowth(r, row)
-		return
 	}
-	fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastRuleFunc(r.ID), params)
-	// A step rule is neither memoized nor a leader, so its call has the events of a plain rule's, also
-	// where the rule has captures.
-	memo := memoizes(r) && !fn.step && fastLowerings["door"]
-	if memo {
-		m.WriteString(g.fastDoor(r, row, "store"))
-	} else {
-		m.WriteString(g.fastUnit(r, "units", "poll"))
+}
+
+// fastExits prints the exits of the function of a rule: the end of the call for each outcome, at the
+// place where the body reaches it.
+type fastExits struct {
+	r *common.Rule
+	// body reports that the function is the body of a leader, whose caller makes the end of the call.
+	body bool
+	// begin is the local that holds the position of the call, and begins reports that an exit reads it.
+	begin  string
+	begins bool
+	// store is the local that says whether the call stores its result in the memo, and row the rule's
+	// row; empty for a call without a memo door.
+	store, row string
+}
+
+// exit returns the statements that end the call with the outcome ok: they leave the nesting count that
+// the call entered, store the result with the position where the body ended, as the exact tier's call
+// stores it (the end of a match, and for a failure the position that the body left, which its own
+// restores set as the exact tier's do), and return the end of a match or the position of the call.
+func (x *fastExits) exit(ok bool) string {
+	if x.body {
+		return fmt.Sprintf("return pos, %t\n", ok)
 	}
-	if fastLowerings["nesting"] {
-		m.WriteString(enterRec(r))
+	s, pos := "", "pos"
+	if fastLowerings["nesting"] && (ok || fastLowerings["failDepth"]) {
+		s = leaveRec(x.r)
 	}
-	fmt.Fprintf(m, "\tend, ok := %s(p, pos%s)\n", fastBodyFunc(r.ID), args)
-	if fastLowerings["nesting"] {
-		m.WriteString(leaveRec(r))
-	}
-	if memo {
-		// The memo stores the position where the body ended, as the exact tier's call stores it: the
-		// end of a match, and for a failure the position that the body left, which the body's own
-		// restores set as the exact tier's do.
-		end := "end"
+	if x.store != "" {
+		end := "pos"
 		if !fastLowerings["storeEnd"] {
-			end = "pos"
+			end = x.begin
 		}
-		fmt.Fprintf(m, "\tif store {\n\t\tp.Pos = %s\n\t\tp.FastStore(%s, pos, ok)\n\t}\n", end, row)
+		s += fmt.Sprintf("if %s {\np.Pos = %s\np.FastStore(%s, %s, %t)\n}\n", x.store, end, x.row, x.begin, ok)
+		x.begins = true
 	}
-	m.WriteString("\tif !ok {\n\t\treturn pos, false\n\t}\n\treturn end, true\n}\n\n")
+	if !ok && fastLowerings["failBegin"] {
+		pos = x.begin
+		x.begins = true
+	}
+	return s + fmt.Sprintf("return %s, %t\n", pos, ok)
+}
+
+// returns returns the statements of a Return of a framed body, whose values are the position and the
+// outcome.
+func (x *fastExits) returns(vals []string) string {
+	switch {
+	case x.body:
+		return "return " + strings.Join(vals, ", ") + "\n"
+	case vals[1] == "true" || vals[1] == "false":
+		return x.exit(vals[1] == "true")
+	}
+	return "if " + vals[1] + " {\n" + x.exit(true) + "}\n" + x.exit(false)
+}
+
+// freshLocal returns name, or name with the first number that makes it the name of no local of f.
+func freshLocal(f *code.Func, name string) string {
+	taken := func(n string) bool {
+		return slices.ContainsFunc(f.Locals, func(l code.Param) bool { return l.Name == n })
+	}
+	fresh := name
+	for i := 1; taken(fresh); i++ {
+		fresh = name + strconv.Itoa(i)
+	}
+	return fresh
 }
 
 // memoizes reports whether a parse from scratch memoizes the calls of r. A transient rule is memoized
