@@ -371,7 +371,8 @@ func (t *MemoTable) ChargedBytes() uint64 {
 	return t.MemBytes + t.Doc.bytes() + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
 }
 
-// SlotStorage returns the bytes of the slots that the table holds, by capacity.
+// SlotStorage returns the bytes of the slots that the table holds, by capacity, and in a Document those of the
+// descriptors of the chunks in use.
 func (t *MemoTable) SlotStorage() uint64 { return uint64(cap(t.Slots))*memoSlotBytes + t.Doc.bytes() }
 
 // Retire releases all result references and makes an unlinked entry reusable.
@@ -463,12 +464,8 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 		pos int
 	}
 	var stay []kept
-	for pos := ed.Start; pos <= ed.End; pos++ {
-		head := t.Doc.at(pos)
-		if head == nil {
-			continue
-		}
-		for e := *head; e != nil; {
+	t.Doc.take(ed.Start, ed.End, func(pos int, e *MemoEntry) {
+		for e != nil {
 			next := e.Next
 			if len(edits)-int(e.Vgen()) <= PendingEditLimit && AdvanceEntry(e.withExt(t), edits[:len(edits)-1]) {
 				to := pos
@@ -484,8 +481,7 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 			t.Retire(e)
 			e = next
 		}
-		*head = nil
-	}
+	})
 	t.Doc.edit(ed.Start, ed.End, ed.Delta)
 	for _, k := range stay {
 		head := t.Doc.need(k.pos, 0)

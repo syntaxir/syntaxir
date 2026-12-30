@@ -357,12 +357,8 @@ func (t *memoTable) splice(log []documentEdit) {
 		pos int
 	}
 	var stay []kept
-	for pos := int(ed.start); pos <= int(ed.end); pos++ {
-		head := t.doc.at(pos)
-		if head == nil {
-			continue
-		}
-		for e := *head; e != nil; {
+	t.doc.take(int(ed.start), int(ed.end), func(pos int, e *memoEntry) {
+		for e != nil {
 			next := e.next
 			// The entry accounts for the edits before this one first, at its slot; this one then keeps
 			// it at its position or moves it by the delta. The record of the edits comes from the table.
@@ -380,8 +376,7 @@ func (t *memoTable) splice(log []documentEdit) {
 			t.retire(e)
 			e = next
 		}
-		*head = nil
-	}
+	})
 	t.doc.edit(int(ed.start), int(ed.end), int(ed.delta))
 	for _, k := range stay {
 		head := t.doc.need(k.pos, 0)
