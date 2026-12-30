@@ -70,7 +70,7 @@ every element to the end, in time and storage proportional to the number of elem
 A change notification compares with the last snapshot. Snapshots share the records of nodes that did not change. A
 snapshot that shares none holds its records in one array; in every other one, a new record is an allocation of its own.
 Besides its own records, the last snapshot therefore keeps at most the array of one earlier snapshot. A snapshot after a
-drop of the history shares nothing with one from before it, whose text it would keep.
+drop of the history, or of the recovery memo alone, shares nothing with one from before it, whose text it would keep.
 
 In the engine and in the library of generated Go, one function drops the whole history, and storage that a Document gains
 belongs there. Generated Go has a memo for Node trees and one for typed values. Neither takes values from the other, and

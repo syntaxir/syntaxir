@@ -535,6 +535,73 @@ func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
 	}
 }
 
+// TestDocumentRecoveryDropsLetGoOfSnapshots checks that snapshots taken after drops of the recovery memo
+// alone do not keep the texts of the revisions before (Document.dropRecovery). Each round changes one line
+// without moving another, lets the missing-token limit stop a recovery pass, which drops the recovery memo,
+// and takes a snapshot of a text that recovers: its recovery pass starts from an empty memo, so the text of
+// the changed line is a part of the text of that revision. The caller keeps the last snapshot alone, whose
+// records the next one could share. The mutant that keeps the previous snapshot for sharing over the drop
+// passes the limit.
+func TestDocumentRecoveryDropsLetGoOfSnapshots(t *testing.T) {
+	const lines, rounds = 1000, 600
+	prog := mustCompile(t, "rule main = line* $$\nrule line = [a-z]+ \";\" #missing \"\\n\"")
+	live := func() uint64 {
+		goruntime.GC()
+		goruntime.GC()
+		var m goruntime.MemStats
+		goruntime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	for _, b := range []Backend{Closure, Bytecode} {
+		run := func(mut int) (first, last uint64) {
+			base := live()
+			d, err := prog.NewDocumentWith("main", strings.Repeat("ab;\n", lines)+"ab\n", docRecovering(b, state.Tuning{DocPassMut: mut}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			end := 4 * lines // of the valid lines
+			edit := func(start, end int, text string) {
+				if err := d.Edit(start, end, text); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var kept *document.Snapshot
+			for i := range rounds {
+				at := 4 * (i * 7 % lines)
+				edit(at, at+1, "z")
+				edit(end, end+3, strings.Repeat("ab\n", 10))
+				if _, err := d.Parse(); isRecovered(err) || err == nil {
+					t.Fatalf("%s round %d: got %v; want the error of the strict pass", b, i, err)
+				}
+				edit(end, end+30, "ab\n")
+				if kept, err = d.SnapshotWith(docRecovering(b, state.Tuning{DocPassMut: mut})); !isRecovered(err) || kept == nil {
+					t.Fatalf("%s round %d: got %v; want a snapshot with a recovered error", b, i, err)
+				}
+				if i == 0 {
+					first = live()
+					first -= min(base, first)
+				}
+			}
+			last = live()
+			last -= min(base, last)
+			goruntime.KeepAlive(d)
+			goruntime.KeepAlive(kept)
+			return first, last
+		}
+		limit := func(first uint64) uint64 { return first + first/2 + 256<<10 }
+		first, last := run(0)
+		t.Logf("%s: %d KB after the first round, %d KB after %d", b, first>>10, last>>10, rounds)
+		if last > limit(first) {
+			t.Errorf("%s: %d KB after %d rounds, %d KB after the first", b, last>>10, rounds, first>>10)
+		}
+		first, last = run(state.DocPassRecoveryKeepsSnapshot)
+		t.Logf("%s, mutant: %d KB after the first round, %d KB after %d", b, first>>10, last>>10, rounds)
+		if document.SnapshotSharingEnabled && last <= limit(first) {
+			t.Errorf("%s: the mutant that keeps the previous snapshot holds %d KB after %d rounds, %d KB after the first; want more than the limit", b, last>>10, rounds, first>>10)
+		}
+	}
+}
+
 // TestDocumentRecoveryInterruption checks that an interruption in either pass drops both memos, which
 // the mutant that drops only the memo of the interrupted pass does not.
 func TestDocumentRecoveryInterruption(t *testing.T) {

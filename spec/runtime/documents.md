@@ -364,7 +364,11 @@ performs and can count more than the recovery pass of a parse from scratch.
   they still exceed it, as those of a Document without recovery would. And
   during the strict pass, the Document releases the recovery memo, which comes from
   earlier parses, before it reports a memory stop. So a Document with recovery enabled stops on a valid
-  text only where a Document without recovery does. It releases that memo as a whole,
+  text only where a Document without recovery does, except in a parse after an
+  interruption that cleared both memos: when the interruption was one of the recovery
+  pass, or of a parse that had released its checkpoint, a Document without recovery had
+  none there and still has its memo, while this parse starts from empty and can count
+  more. The Document releases the recovery memo as a whole,
   with its runs and all storage kept only for them: entries share the storage of their
   values, so releasing some of them need not lower the count. The recovery pass
   releases nothing of it: passing `Memory` there is a memory stop of the recovery

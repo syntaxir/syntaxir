@@ -258,6 +258,9 @@ const (
 	// DocPassRecoveryDropsLog clears the edit log of a Document where it drops the recovery memo alone
 	// (Document.dropRecovery), so that the strict entries miss the edits that no parse has applied.
 	DocPassRecoveryDropsLog
+	// DocPassRecoveryKeepsSnapshot keeps the previous snapshot of a Document for sharing where it drops
+	// the recovery memo alone (Document.dropRecovery).
+	DocPassRecoveryKeepsSnapshot
 	// DocPassStrictKeepsRecovery keeps the recovery memo of a Document during the strict pass when
 	// the memory count passes the limit, and stops for memory instead.
 	DocPassStrictKeepsRecovery
