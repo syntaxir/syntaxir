@@ -5,97 +5,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
-
-// markCases are the places where a node that a memo entry or a record of a Document holds comes back into a
-// parse as a value: each grammar once wrote such a node there to clear its mark (value.Data.Fresh). The edits
-// replace the text from start to end in positions.
-var markCases = []struct {
-	name, grammar, text, edits string
-}{
-	{"action", `rule main = stmt* $$
-rule stmt = mark / semi
-rule mark = w:word [0-9]* "!" => $w
-rule semi = w:word [0-9]* ";" => $w
-rule word = [a-z]+`, "ab12;cd34!ef;", `{3, 4, "7"}, {4, 5, "!"}, {0, 0, "q;"}`},
-	{"element", `rule main = stmt* $$
-rule stmt = mark / semi
-rule mark = w:pair "!" => $w[1]
-rule semi = w:pair ";" => $w[1]
-rule pair = [a-z]+ "."`, "ab.;cd.!ef.;", `{3, 4, "!"}, {7, 8, ";"}, {0, 0, "q.;"}`},
-	{"hidden", `rule main = stmt* $$
-rule stmt = _q "!" / _p
-rule _p = _q
-rule _q = -"<" _p -">" ";" / word ";"
-rule word = [a-z]+`, "ab;!<cd;>;!ef;", `{3, 4, ""}, {9, 10, ""}, {0, 0, "q;!"}`},
-	{"runs", `rule main = line* [!?] $$
-rule line = &(l:item* "!") item / &(l:item* "?") item
-rule item = w:word [,.] => $w
-rule word = [a-z]+`, strings.Repeat("a,b.c,", 16) + "!", `{96, 97, "?"}, {0, 0, "z,"}, {98, 99, "!"}`},
-	{"scan", `rule main = line* [!?] $$
-rule line = &([a-z,.]* "!") item / &([a-z,.]* "?") item
-rule item = w:word [,.] => $w
-rule word = [a-z]+`, strings.Repeat("a,b.c,", 16) + "!", `{96, 97, "?"}, {0, 0, "z,"}, {98, 99, "!"}`},
-	{"operators", `rule main = (e:expr ";")* $$
-rule expr = #operators { operand num; level { infix left plus } }
-rule plus = "+" " "
-rule num = [0-9]+`, "1+ 2;3+ 4;", `{3, 4, "8"}, {0, 0, "9;"}, {10, 11, "2"}`},
-	{"choices", `rule main = item* $$
-rule item = a:(x:word "," / "(" word* ")")? ";" / (word / "." / -"#") "!" / [0-9]+
-rule word = [a-z]+`, "ab,;(cdef);gh!.!#!12;", `{0, 1, "z"}, {4, 5, "("}, {13, 14, "!"}, {0, 0, ";"}`},
-	{"recover", `rule main = (stmt #recover(skip=[^;]* ";"))* $$
-rule stmt = word "=" word ";"
-rule word = [a-z]+`, "a=b;c=;d=e;", `{0, 1, "z"}, {6, 6, "f"}, {0, 0, "q;"}`},
-	{"typed", `type Name = node[string]
-type T = node[_]
-rule main = (item [0-9]* ";")* $$
-rule item T = whole [0-9]* "!" / inner "." / whole
-rule inner T = w:whole [0-9]* => $w[1]
-rule whole = name ("=" name)
-rule name Name = [a-z]+ #atomic`, "a=b;c=d.;e=f1!;", `{3, 3, "2"}, {8, 9, ""}, {0, 0, "q=q;"}, {12, 12, "."}`},
-	{"splice", `rule main = "1"+ c $$ / "2"+ b "." $$
-rule c = _p "."
-rule b = _p
-rule _p = word ";" word
-rule word = [a-z]+`, "1ab;cd.", `{0, 1, "22"}, {0, 2, "1"}`},
-	{"ends", markEnds, "k=ab;v:cd;[ef];(gh);ij!;", `{2, 3, "z"}, {0, 0, "q=q;"}, {9, 10, "x"}, {26, 27, "?"}`},
-	{"lines", markLines, "1.2+-3.4*(5.6)!;x,y+7.8;", `{2, 3, "9"}, {0, 0, "1.1;"}, {24, 25, "0"}, {8, 9, ""}`},
-}
-
-// markEnds has a rule for each way in which the end of a rule finishes a scope: a tuple with the captures of the
-// rule, one of a single element, a node type, a text and the value of another rule.
-const markEnds = `type Pair = node[_]
-type Name = node[string]
-rule main = (stmt [;])* $$
-rule stmt = bound / typed / one / text / mark "!" / mark "?"
-rule bound = k:word -"=" v:word
-rule typed Pair = word ":" word
-rule one = -"[" w:word -"]"
-rule text = ("(" word ")") #atomic
-rule mark = w:word => $w
-rule word Name = [a-z]+ #atomic`
-
-// markLines has operand lines that make a tuple, with captures and without, and operators whose actions return
-// an operand or a struct.
-const markLines = `type Bin = { L _; R _ }
-rule main = (e:expr -";")* $$
-rule expr = #operators {
-    operand num "." num
-    operand x:name "," y:name
-    operand "(" e:expr ")" => $e
-    level { infix left "+" => Bin{L: $lhs, R: $rhs} }
-    level { infix left "*" }
-    level { prefix "-" => $rhs }
-    level { postfix "!" => $lhs }
-}
-rule num = [0-9]+
-rule name = [a-z]+`
 
 // TestDocumentNodesKeepNoMark checks, on every Go backend, that no node that a Document or its results hold has
 // the mark of a node that its rule still owns, that the trees of the edits are those of parses from scratch, and,
@@ -126,17 +45,18 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 		{"ends", "rule", "p.FinishScope("},
 		{"lines", "line", "p.FinishLine("},
 	}
-	for _, c := range markCases {
-		src := "@start\n" + c.grammar
-		if i := strings.Index(c.grammar, "rule main"); i > 0 {
-			src = c.grammar[:i] + "@start\n" + c.grammar[i:]
+	for _, c := range codegentest.MarkCases() {
+		src := c.Source()
+		var edits strings.Builder
+		for _, e := range c.Edits {
+			fmt.Fprintf(&edits, "{%d, %d, %q}, ", e.Start, e.End, e.Text)
 		}
 		g, err := parseTest(src)
 		if err != nil {
-			t.Fatal(c.name, err)
+			t.Fatal(c.Name, err)
 		}
 		for _, route := range []string{"node", "settings", "direct", "convert"} {
-			name := c.name + "_" + route
+			name := c.Name + "_" + route
 			opts := common.GenOptions{Package: name, Start: "main", Document: true, Types: route != "node" && route != "settings", NoOpt: codegentest.ConvertIf(route == "convert")}
 			if route == "settings" {
 				opts.SourceInfo = true
@@ -148,17 +68,17 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 			}
 			if route == "settings" {
 				for _, m := range controls {
-					if m.grammar != c.name {
+					if m.grammar != c.Name {
 						continue
 					}
 					mutant := bytes.ReplaceAll(code, []byte(m.from), []byte("keepMark(p, "))
 					if bytes.Equal(mutant, code) {
-						t.Fatalf("no %s in the parser of %s", m.from, c.name)
+						t.Fatalf("no %s in the parser of %s", m.from, c.Name)
 					}
 					mutant = bytes.Replace(mutant, []byte("package "+name), []byte("package control_"+m.name), 1)
 					mutant = append(mutant, "\nfunc keepMark(_ *rt.Parser, _ *rt.Rule, v *rt.StoredNode) *rt.StoredNode { return v }\n"...)
 					write("control_"+m.name+"/parser.go", string(mutant))
-					consumer := strings.NewReplacer("PACKAGE", "control_"+m.name, "ROUTES", generated, "TEXT", fmt.Sprintf("%q", c.text), "EDITS", c.edits).Replace(markConsumer)
+					consumer := strings.NewReplacer("PACKAGE", "control_"+m.name, "ROUTES", generated, "TEXT", fmt.Sprintf("%q", c.Text), "EDITS", edits.String()).Replace(markConsumer)
 					write("control_"+m.name+"/mark_test.go", strings.Replace(consumer, "\t\"syntaxir.dev/sxir/pkg/compiler\"\n", "", 1))
 				}
 			}
@@ -171,7 +91,7 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 			default:
 				routes += "\nfunc(s string) walk.Document { d, err := NewDocument(s); return walk.Generated(t, d, err, d.ParseValue) },"
 			}
-			consumer := strings.NewReplacer("PACKAGE", name, "ROUTES", routes, "TEXT", fmt.Sprintf("%q", c.text), "EDITS", c.edits).Replace(markConsumer)
+			consumer := strings.NewReplacer("PACKAGE", name, "ROUTES", routes, "TEXT", fmt.Sprintf("%q", c.Text), "EDITS", edits.String()).Replace(markConsumer)
 			if route != "node" {
 				consumer = strings.Replace(consumer, "\t\"syntaxir.dev/sxir/pkg/compiler\"\n", "", 1)
 			}
@@ -179,8 +99,8 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 		}
 	}
 	args := []string{"test", "-race", "-count=1"}
-	for _, c := range markCases {
-		args = append(args, "./"+c.name+"_...")
+	for _, c := range codegentest.MarkCases() {
+		args = append(args, "./"+c.Name+"_...")
 	}
 	cmd := childexec.Command("go", args...)
 	cmd.Dir = dir
@@ -194,6 +114,45 @@ func TestDocumentNodesKeepNoMark(t *testing.T) {
 			t.Errorf("the walk finds no mark that the end of a %s leaves: %v\n%s", m.name, err, out)
 		}
 	}
+}
+
+// droppedMark matches the mark of a node where a parser makes it, in the forms of a terminal and of the other nodes.
+var droppedMark = regexp.MustCompile(`\|rt\.FlagOwn\b|(\bp\.New(?:Node|Match)\w*\(.*), true\)`)
+
+// TestMarkedNodesMatchEngine compares the nodes of generated parsers on codegentest.MarkCorpus with those of the
+// engine, which finds a node that misses its mark: TestDocumentNodesKeepNoMark finds only a mark that stays. Its
+// controls are parsers that drop the marks where they make the nodes, with the ends of rules in place and as
+// functions of their own.
+func TestMarkedNodesMatchEngine(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	codegentest.EachMode(t, testMarkedNodesMatchEngine)
+}
+
+func testMarkedNodesMatchEngine(t *testing.T) {
+	cases := codegentest.MarkCorpus()
+	for _, opts := range []common.GenOptions{{SourceInfo: true}, nodeSettings(common.GenOptions{SourceInfo: true})} {
+		codegentest.GeneratedParsersCorpus(t, "go", cases, opts)
+		var dropped atomic.Bool
+		drop := func(code []byte) []byte {
+			out := droppedMark.ReplaceAllFunc(code, func(m []byte) []byte {
+				if bytes.HasPrefix(m, []byte("|")) {
+					return nil
+				}
+				return slices.Concat(bytes.TrimSuffix(m, []byte("true)")), []byte("false)"))
+			})
+			if !bytes.Equal(out, code) {
+				dropped.Store(true)
+			}
+			return out
+		}
+		if got := codegentest.GeneratedParsersMismatches(t, "go", cases, opts, drop); !dropped.Load() || len(got) == 0 {
+			t.Errorf("settings %v: the comparison finds no missing mark (a mark was dropped: %t)", opts.Opt, dropped.Load())
+		}
+	}
+	codegentest.GeneratedTypesCorpus(t, "go", cases, codegentest.ConvertRoute())
 }
 
 // generated is the route of a parser with NewDocument and Parse.
