@@ -667,3 +667,63 @@ func TestDocumentStreamTopCallUnits(t *testing.T) {
 		}
 	}
 }
+
+// TestDocumentRecoveryResumeReach checks that a recovery pass which resumes with a string variable that the
+// strict pass bound finds the results that it stores under it (state.Parser.Reach). The strict pass ends
+// at the item without a digit behind it, so only the recovery pass evaluates word at the items after it,
+// each of which calls word twice at its start, and three times behind the last: a later call finds the result
+// of the first. The parse then
+// counts no more than one from scratch, and as much again after its history is dropped. The mutant that
+// takes the reach at the start of the recovery pass loses each result and evaluates word again.
+func TestDocumentRecoveryResumeReach(t *testing.T) {
+	needsControls(t)
+	t.Parallel()
+	const items = 5
+	const again = items + 2 // evaluations; at the end of the text all three calls of word fail
+	c := docCase{"bound by the strict pass", `var t string = ""
+@start
+rule main = h:[a-z] #atomic { t := text($h) } xs:item* #stream $$
+rule item = word "1" / word "2" / word ";" #missing
+rule word = w:[a-z] #atomic { t != text($w) }`, []string{"ha1b" + strings.Repeat("c2", items), "ka1b" + strings.Repeat("c2", items), "ka1a1b" + strings.Repeat("c2", items+1)}}
+	for _, local := range []bool{false, true} {
+		for _, diff := range docDiffs(t, c, state.Tuning{}, local) {
+			t.Error(diff)
+		}
+	}
+	prog := mustCompile(t, c.grammar)
+	for _, b := range docBackends {
+		var evaluated, units [2]uint64
+		for i, mut := range []int{0, state.DocPassReachPerPass} {
+			o := docRecovering(b, state.Tuning{DocPassMut: mut})
+			d, err := prog.NewDocumentWith("", c.texts[0], o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for round := range 2 {
+				var n uint64
+				o.ComputeReport = &n
+				if _, err := d.ParseWith(o); !isRecovered(err) {
+					t.Fatalf("%s mutant %d: %v", b, mut, err)
+				}
+				if round > 0 && n != units[i] {
+					t.Errorf("%s mutant %d: %d units after a drop of the history, %d in the first parse", b, mut, n, units[i])
+				}
+				units[i], evaluated[i] = n, uint64(d.Stats().Recovery.Evaluated)
+				d.ResetHistory()
+			}
+		}
+		var scratch uint64
+		o := docRecovering(b, state.Tuning{})
+		o.ComputeReport = &scratch
+		if _, err := prog.ParseWith("", c.texts[0], o); !isRecovered(err) {
+			t.Fatalf("%s: %v", b, err)
+		}
+		t.Logf("%s: %d bodies and %d units, with the reach per pass %d and %d, from scratch %d units", b, evaluated[0], units[0], evaluated[1], units[1], scratch)
+		if units[0] > scratch {
+			t.Errorf("%s: the first parse of a Document counts %d units, one from scratch %d", b, units[0], scratch)
+		}
+		if evaluated[1] != evaluated[0]+again || units[1] <= units[0] {
+			t.Errorf("%s: the recovery pass evaluates %d bodies and the parse counts %d units, with the reach per pass %d and %d; want %d bodies more", b, evaluated[0], units[0], evaluated[1], units[1], again)
+		}
+	}
+}

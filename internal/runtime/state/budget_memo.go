@@ -85,8 +85,9 @@ func (p *Parser) lagged(e *MemoEntry) bool {
 
 // outOfReach reports whether no lookup of this parse or of a later one finds an entry under the key: it
 // holds the value of an assignment of an earlier parse (assigned), whose stamp the counter of the table
-// had passed when this parse started (Parser.Reach). A parse starts with the initial values of the
-// variables and stamps every assignment anew, so no variable holds that value again. An initial value is
+// had passed when this parse started (Parser.Reach), before its first pass: an assignment of the strict
+// pass is in reach of the recovery pass, which may resume with it. A parse starts with the initial values of
+// the variables and stamps every assignment anew, so no variable holds the value of an earlier parse again. An initial value is
 // a plain string, which keeps no entry out of reach.
 func (p *Parser) outOfReach(key []any) bool {
 	if p.Reach == 0 {
