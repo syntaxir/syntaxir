@@ -47,6 +47,7 @@ var typedLoweringCases = []codegentest.Case{
 	nodeJoinsBoxed,
 	memoizedNodes,
 	memoHitNodes,
+	memoHitLists,
 	choiceNodes,
 	droppedJoins,
 	inlineCaptures,
@@ -244,6 +245,21 @@ rule eq P = a:quoted "=" b:quoted => P{A: $a, B: $b}
 rule colon P = a:quoted ":" b:quoted => P{A: $a, B: $b}
 rule quoted = "<" w:word ">" => $w
 rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"<a>", "<é😁>", "<a>=<b>", "<a>:<b>", "<a>=", "<a>:", "<a", "a", ""}}
+
+// memoHitLists is memoHitNodes with a third alternative that gathers the values into a list: its first element is the
+// match cell of the memo entry, which the list keeps until it is taken.
+var memoHitLists = codegentest.Case{Name: "memo hits of string nodes in a list", Src: `type W = node[string]
+type J ~ P | L
+type P = { A W; B W }
+type L = { Ws []W }
+@start
+rule main J = v:val $$ => $v
+rule val J = eq / colon / many
+rule eq P = a:quoted "=" b:quoted => P{A: $a, B: $b}
+rule colon P = a:quoted ":" b:quoted => P{A: $a, B: $b}
+rule many L = ws:(q:quoted)* => L{Ws: map($ws, (x) => x.$q)}
+rule quoted = "<" w:word ">" => $w
+rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"<a>", "<é😁><b>", "<a>=<b>", "<a>:<b>", "<a>=", "<a><b", "a", ""}}
 
 // choiceNodes is the case of a rule without a type of its own that gives on the value of one of two alternatives,
 // each a call of the same rule of a string node type: the rule has the type of that rule, and returns the offsets
