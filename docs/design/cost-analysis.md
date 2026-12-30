@@ -59,14 +59,15 @@ it has premises, and the steps before and after it have a different standing.
 | The time of a parse is in proportion to its cost, and its memory to its cost plus the input | Required by the specification of every backend, outside a Document and missing-token insertion; the proof that the lowering meets the requirement is pending |
 
 **Threshold rules.** These are rules that call no rule, have a scan without an upper bound, and are not covered by the
-records of repetitions, for example because of an action, a predicate or a variable; an Operators Rule without calls is
+records of repetitions, for example because of an action or a predicate on the text of a capture; an Operators Rule without calls is
 one. A parser stores the result of an evaluation of such a rule that goes far, 16 position units or more, as a
 [threshold entry](../../spec/runtime/parsing.md#threshold-entries), and a later call at the same position, with the same
 values of the variables that the rule reads, takes it. With these entries the promises cover the rules too.
 
 A Document keeps no such entries. It stores every result of these rules, but it can miss one, for example when two
 bindings gave a variable equal strings. When the start rule reaches no threshold rule, other than the scan-only rules
-that the specification exempts, the promises hold for a Document in full. When it reaches one, they hold for the cost
+that the specification exempts, and no covered rule that reads a variable, the promises hold for a Document in full.
+When it reaches one, they hold for the cost
 apart from the evaluations of these rules, and no bound of those evaluations together is promised. The classification
 does not tell the two cases apart. [Classification](../../spec/runtime/parsing.md#classification) has the details.
 
@@ -81,7 +82,7 @@ grammar. The proof gives the form of the bound; the constants themselves are che
 - *Whole input*: the bounds hold as stated.
 - *Streams*: a text costs its length there, so the total length of the texts is added to both bounds.
 - *Documents*: after any sequence of edits, the compute units of a parse have the same bound, with the exception for
-  threshold rules above. A Document also does work that no unit counts, such as applying edits to stored results,
+  the rules above. A Document also does work that no unit counts, such as applying edits to stored results,
   searching the results that earlier parses left and moving values. The proof bounds that work only for the engine and
   for parses whose actions do not read the elements of a list, or the children of a node, that an edit moved, and only
   in terms of what the Document retains and, where the start rule reaches a threshold rule other than the scan-only
@@ -321,8 +322,8 @@ Cost](../cookbook/linear-rewrites.md) has a grammar for each cause, its rewrite,
   The slow input that a witness describes may not exist.
 - **Unknown grammars.** Large grammars often are unknown: of the ready-made parsers, only JSON is classified linear. A
   grammar of the class unknown can be linear.
-- **Two linear cases in one class.** The report does not say whether a grammar reaches a threshold rule, on which the
-  promise for a Document depends.
+- **Two linear cases in one class.** The report does not say whether a grammar reaches a threshold rule, or a covered
+  rule that reads a variable, on which the promise for a Document depends.
 - **Predicted, not measured.** The constants are not part of the class. A budget is an upper bound that a parse usually
   stays far below.
 

@@ -11,11 +11,12 @@ import (
 // threshold entries when they go far (see "Threshold Entries" in spec/runtime/parsing.md): its body has
 // a repetition without an upper bound or a #recover, or is an Operators Rule, and the rule is not
 // covered by records. A rule covered by records needs no entry, because the records of its sites answer
-// its walks again from a start: it reads no variable, has no action, predicate or binding, no #recover,
-// Operators Rule or #stream, and each of its repetitions without an upper bound, at any depth, is a scan
-// site, or a run site that has a minimum of 0 or builds no list (listFree). The run sites of such a rule
-// are free of the environment (Sites.EnvFree): only a predicate, a binding or a called rule reads or
-// binds a variable.
+// its walks again from a start: it has no action, binding, #recover, Operators Rule or #stream, its
+// predicates read captures only as operands of len (cheapCaptures), and each of its repetitions without an
+// upper bound, at any depth, is a scan site, or a run site that has a minimum of 0 or builds no list
+// (listFree). Its predicates may read variables: such a rule binds none, so an evaluation keeps the values
+// that it starts with, and the records of a run site whose element reads them are kept by those values
+// (Sites.RunKeys).
 //
 // This is the only place that decides it. The test reads the rules as written and the site numbers only,
 // no result of the classifier, so every backend finds the same rules; the compiler carries the answer as
@@ -25,32 +26,36 @@ import (
 // of its tests; nothing else sets it.
 var NoCaptureBetween bool
 
+// ThresholdMutation, when not zero, admits a construct that the definition of a rule covered by records
+// excludes, for the negative controls of its tests; nothing else sets it.
+var ThresholdMutation int
+
+// The constructs that ThresholdMutation admits.
+const (
+	ThresholdAdmitBindings = 1 + iota // a binding of a variable
+	ThresholdAdmitCaptures            // any read of a capture by a predicate
+)
+
 // ThresholdRules returns, by rule ID, whether each rule of m, which has no value-free twins, is a
-// threshold rule; sites numbers the sites of m, rules[i] is what the numbering read of rule i, and
-// action[i] reports that rule i has an action. A non-nil control polls for cancellation.
-func ThresholdRules(m *core.Module, sites *Sites, rules []SiteRule, action []bool, control *cancel.Control) []bool {
+// threshold rule; sites numbers the sites of m, and action[i] reports that rule i has an action. A non-nil
+// control polls for cancellation.
+func ThresholdRules(m *core.Module, sites *Sites, action []bool, control *cancel.Control) []bool {
 	out := make([]bool, len(m.Rules))
 	for _, r := range m.Rules {
 		control.Poll()
-		if r == nil {
-			continue
+		if r != nil {
+			out[r.ID] = thresholdRule(r, sites, r.ID < len(action) && action[r.ID])
 		}
-		var vars []string
-		if r.ID < len(rules) {
-			vars = rules[r.ID].Vars
-		}
-		out[r.ID] = thresholdRule(r, sites, len(vars) > 0 || r.ID < len(action) && action[r.ID])
 	}
 	return out
 }
 
-// thresholdRule reports whether r is a threshold rule; uncovered reports that it reads a variable or
-// has an action.
-func thresholdRule(r *core.Rule, sites *Sites, uncovered bool) bool {
+// thresholdRule reports whether r, which has an action if action is set, is a threshold rule.
+func thresholdRule(r *core.Rule, sites *Sites, action bool) bool {
 	// far reports a construct whose evaluation can go far: an unbounded repetition, a #recover or an
 	// Operators Rule. covered reports that the rule is covered by records so far.
 	far, calls := false, false
-	covered := !uncovered
+	covered := !action
 	free := map[*core.Repeat]bool{}
 	listFree(r.Body, false, free)
 	core.Walk(r.Body, func(n core.Node) {
@@ -59,8 +64,12 @@ func thresholdRule(r *core.Rule, sites *Sites, uncovered bool) bool {
 			calls = true
 		case *core.Recover, *core.OperatorsRule:
 			far, covered = true, false
-		case *core.Stream, *core.Pred, *core.BindNode:
+		case *core.Stream:
 			covered = false
+		case *core.BindNode:
+			covered = covered && ThresholdMutation == ThresholdAdmitBindings
+		case *core.Pred:
+			covered = covered && (cheapCaptures(n.Action) || ThresholdMutation == ThresholdAdmitCaptures)
 		case *core.Repeat:
 			if n.Max >= 0 {
 				return
@@ -70,6 +79,28 @@ func thresholdRule(r *core.Rule, sites *Sites, uncovered bool) bool {
 		}
 	})
 	return !calls && far && !covered
+}
+
+// cheapCaptures reports whether t, the expression of a predicate in a rule that calls no rule, reads
+// captures only as the operands of len. Such a capture is a node, a list of nodes or nil, never a string
+// value, so its length costs a constant however far it reaches. Any other read can cost the length of the
+// capture at every evaluation, which no record saves: its text in a stream, or what an expression builds
+// from it.
+func cheapCaptures(t core.ActionExpr) bool {
+	if _, ok := t.(*core.SlotRef); ok {
+		return false
+	}
+	if b, ok := t.(*core.Builtin); ok && b.Func == "len" && len(b.Args) == 1 {
+		if _, ok := b.Args[0].(*core.SlotRef); ok {
+			return true
+		}
+	}
+	for _, x := range core.ActionExprChildren(t) {
+		if !cheapCaptures(x) {
+			return false
+		}
+	}
+	return true
 }
 
 // listFree adds to free the repetitions in n that build no list in any backend: those in an
