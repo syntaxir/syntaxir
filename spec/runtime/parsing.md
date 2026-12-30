@@ -4448,8 +4448,9 @@ change.
 
 A `Document` parse counts the caches the Document retains from earlier parses
 from its start. If they alone exceed `Memory`, the Document drops them before
-the parse, as `ResetHistory` does, and parses from scratch. With recovery enabled the
-caches are those of both memos, and it drops both together. Retained caches
+the parse, as `ResetHistory` does, and parses from scratch. With recovery enabled it
+drops the recovery memo first, and the strict memo only if that alone still exceeds
+`Memory`, as a Document with recovery off does. Retained caches
 within `Memory` are kept, so a parse that reuses them can fail where a parse
 from scratch would fit; the interruption clears them, and the next parse starts
 without them. The count depends on the backend, so a drop or such an
