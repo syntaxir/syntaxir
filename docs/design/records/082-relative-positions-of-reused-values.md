@@ -876,7 +876,10 @@ record; the correction of record 081 lands in record 081's train.
    test of slots beyond the noise of the window ([Measurement Plan](#measurement-plan)); a slowdown sends the
    representation back to this record.
 3. **Typed views of Go Documents** (after Decision 3): the generated view types, `Document.ParseValue` over `Parse`,
-   the typed memo and runs of the Document removed.
+   the typed memo and runs of the Document removed. Implemented: the views of
+   [Typed Views](../../../spec/runtime/generated-parsers.md#typed-views); the typed memo, its runs, moves and copies,
+   and the operation of the Exec IR that counted its evaluations are removed. `MaterializeValue` and `Materialize`
+   return the plain typed value on a bounded stack ([log 255](../../optimizations/logs/255-typed-views-of-go-documents.md)).
 4. **TypeScript views**, with the identity map and the lazy accessors, for nodes and for typed objects; the copy at
    each reuse removed.
 5. **The specification and the documents** listed above, and the Document item of the strategy. They land with stage

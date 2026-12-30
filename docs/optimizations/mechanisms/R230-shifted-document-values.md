@@ -56,7 +56,8 @@ visited every node of the result. The copies of generated TypeScript Documents
 take no poll; their steps follow with the TypeScript views, stage 4 of
 [design record 082](../../design/records/082-relative-positions-of-reused-values.md#implementation-sequence).
 
-Evidence records: [188](../logs/188-shifted-document-values.md).
+Evidence records: [188](../logs/188-shifted-document-values.md),
+[255](../logs/255-typed-views-of-go-documents.md).
 
 Source owners: the Document operations of the engine's state package, the
 Document of the Go library, and the shift objects of the value representation
