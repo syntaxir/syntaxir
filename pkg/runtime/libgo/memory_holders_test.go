@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"math/bits"
 	"testing"
 	"unsafe"
 
@@ -163,5 +164,35 @@ func TestInstalledSitesCountedByPathPeak(t *testing.T) {
 	}
 	if want := uint64(10) * (missingTokenBytes + uint64(unsafe.Sizeof(missingSite{})+1)); peak-base != want {
 		t.Fatalf("10 insertions count %d bytes, want %d", peak-base, want)
+	}
+}
+
+// A run that takes one element more at each parse is not copied whole at each one: the new lists
+// hold spare room, so their number grows with the logarithm of the elements, and each is charged by
+// its capacity.
+func TestRunListGrowsAmortized(t *testing.T) {
+	elem := uint64(unsafe.Sizeof(runElem{}))
+	for _, n := range []int{1000, 2000, 4000} {
+		p := &Parser{runs: map[runKey]*runRecord{}}
+		key := runKey{1, 0}
+		var old []runElem
+		lists, want := 0, uint64(0)
+		for range n {
+			p.runRecord(&RunState{key: key, J: -1, K: len(old), old: old, mid: []runElem{{}}})
+			next := p.runs[key].elems
+			want += uint64(unsafe.Sizeof(runRecord{}))
+			if unsafe.SliceData(next) != unsafe.SliceData(old) {
+				lists++
+				want += uint64(cap(next)) * elem
+			}
+			old = next
+		}
+		// A list that grows by a quarter passes n elements from 4 within 30 lists for n of 4000.
+		if lists > 4+4*bits.Len(uint(n)) {
+			t.Errorf("%d elements added one by one took %d lists", n, lists)
+		}
+		if want += runEntryBytes; p.runBytes != want {
+			t.Errorf("%d elements: %d bytes charged, want %d", n, p.runBytes, want)
+		}
 	}
 }

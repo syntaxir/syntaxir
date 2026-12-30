@@ -202,14 +202,16 @@ func (p *Parser) runRecord(r *RunState) {
 
 // recordElems returns the elements of a run that takes over old: old[:k] and mid, and, when j is not
 // negative, old[j:j+t] and post after them. It builds them in old's list when they fit there, and
-// otherwise in a new list of exactly their number, which it reports as fresh.
+// otherwise in a new list, which it reports as fresh. The new list holds at least a quarter more than
+// old's, so that a run that gains an element at each parse of a Document is not copied whole at each
+// one.
 func recordElems(old, mid, post []runElem, k, j, t int) (elems []runElem, fresh bool) {
 	n := k + len(mid)
 	if j >= 0 {
 		n += t + len(post)
 	}
 	if n > cap(old) {
-		elems = append(make([]runElem, 0, n), old[:k]...)
+		elems = append(make([]runElem, 0, max(n, cap(old)+cap(old)/4)), old[:k]...)
 		elems = append(elems, mid...)
 		if j >= 0 {
 			elems = append(append(elems, old[j:j+t]...), post...)
