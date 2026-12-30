@@ -115,7 +115,10 @@ Parsers](generated-parsers.md#reader-input)). The parse reads the input as its
 evaluation demands it, and never more than the decision needs: a parse that
 fails or succeeds before the end of the input need not read the rest.
 
-Let `s` be the input that the reader yields. A reader parse returns what the
+A source with a size must yield the same bytes at an offset each time it is read
+there, for the whole parse: the parse may read an offset more than once, and the
+[recovery pass](#strict-first-recovery) reads the source again. Let `s` be the
+input that the reader yields. Under that contract a reader parse returns what the
 parse of `s` as a string returns: outcome, values, ranges, texts, syntax errors
 with their lines, columns and expectations, compute units and limit decisions,
 on every backend and in both position units, whatever the sizes of the reads
@@ -150,7 +153,10 @@ panic of the reader is held and raised at that demand in the same way, with the
 value that the reader raised. A check comes before that demand ([Checks and
 Interruptions](#checks-and-interruptions), check 6). A source with a size that
 ends before `size` bytes fails with an error that wraps `io.ErrUnexpectedEOF`,
-and a negative size is an error.
+and a negative size is an error. These rules hold for the reads of each pass: a
+read error or a short read while the recovery pass reads the source again ends
+the parse in the recovery pass with that error, not with the syntax error of the
+strict pass.
 
 A reader parse, with a size or of chunks, may drop the input that it has read
 below a **commit point**: a position before which no evaluation of the parse
@@ -158,7 +164,44 @@ reads the input again, which the compiler finds in the grammar and marks in the
 [bytecode](../bytecode/README.md#flow-bodies) under the [optimization
 setting](optimization-settings.md) `reader-commits`. The parse then holds a
 window of its input from the unit before its latest commit point, with what the
-anchors of the evaluations that may still reset below it keep. Commit points
+anchors of the evaluations that may still reset below it keep.
+
+A **committed path** leads from the body of a rule to a commit site or to a call
+that can reach one, and a **committed frame** is the frame of a call from which
+the parse can still commit ([Commit Points](../flow-ir/lowering.md#commit-points)).
+An **anchor** is recorded at the start of each expression on a committed path and
+at the start of each committed frame. It is held until the expression matches,
+until an expression around it that goes on after a failure (an optional, a
+repetition or a choice) releases it, or until the call of its frame returns
+([`flow.anchor`, `flow.unanchor`](../flow-ir/operations.md)). While an anchor is
+held, it keeps its position with its line and column, and the memo entries and
+first-call sets at that position, those stored there after the window passed it
+included; the anchor of a choice also keeps the input that its later alternatives
+read.
+
+After a commit point, the parse may therefore drop the input before the unit
+before it, and the memo entries, first-call sets, scan records and skip slots
+below it, except what the anchors keep. A commit of a reader parse with
+[`#missing` insertion](../language/pragmas.md#missing) keeps the count of
+attempted insertions and the insertions on the path at or after the commit point,
+and drops those before it, as a
+[stream commit](streaming.md#missing-tokens) does. Backtracking below a commit
+point never brings a dropped insertion back. Only the record by which a site
+inserts at most once for an activation at a position is dropped: the inserted
+values and the recovered errors stay in the result.
+
+The parse keeps the position of the farthest failure, and of each one that an
+open expectation record set aside, with its line and column when the window passes
+it. A failure can become the farthest at a position that the window has passed, as
+when a later alternative of a choice fails at the start of the choice; it then
+takes the line and column of the anchor there, and keeps them when the anchor is
+released. The parse converts an offset to a
+position in the position unit, and to a line and a column, only while it holds
+the input from the base of the window to that offset, or for a position that an
+anchor or a farthest failure keeps with its conversion. So a value is converted
+when it is built: its range and, for a string node, its text, which the parse
+copies. A syntax error has its position, line and column converted when it is
+made. Commit points
 change only the memory that the parse holds: its outcome, values, ranges, texts,
 errors, compute units and the decisions of the other limits are those of the
 reader parse that keeps all the input it has read, and the [memory
@@ -173,6 +216,30 @@ other than what the anchors keep, which a module that the compiler wrote never
 does, ends the parse with the error of invalid bytecode. A parse that drops
 nothing keeps all the input that it has read until it ends.
 
+The [recovery pass](#strict-first-recovery) reads the input again, from its
+beginning or from the last commit point of a
+[`#stream`](streaming.md#recovery-in-a-stream) start rule. A reader parse with
+recovery enabled therefore keeps, until its strict pass ends, what the recovery
+pass needs from that point: its commit sites are no points to resume from. It
+keeps the strict memo entries of
+[adoptable rules](#pass-independent-rules) there, and, when its source has
+no size, the input. A source with a size (`ParseReaderAt`) keeps no input, since
+the recovery pass reads it again from the source.
+
+A finite `Memory` is a hard bound, and what is kept only for a possible recovery
+pass counts against it. The kept entries are a cache: under `Memory` the parse
+releases them before the retained input, and recovery stays on without them.
+When the count is still above `Memory`, the parse releases the input, together with the
+checkpoint of a `#stream` start rule, as the [Memory Limit](#memory-limit) states, and
+goes on [strict-only](#strict-only-parses), dropping input and entries by the window
+above. A success is not affected. A syntax failure then returns a `LimitError`
+of kind `LimitMemory` whose `Pass` is recovery, since the recovery pass cannot
+run, and not the syntax error of the strict pass. A source with a size keeps no
+input, so only the release of the checkpoint of a
+[`#stream`](streaming.md#recovery-in-a-stream) start rule brings it to this
+stop. So the strict pass stops for memory only where the parse with recovery off
+does. A reader parse without recovery enabled keeps the window above.
+
 ## Results
 
 A parse has one of the following outcomes.
@@ -180,8 +247,8 @@ A parse has one of the following outcomes.
 | Outcome | What the parse returns |
 |:--|:--|
 | Success | The value of the start rule, which is a [node](#nodes) or `nil` |
-| Success with recovered errors | The value, together with the list of [syntax errors](#syntax-errors) that [`#recover`](../language/pragmas.md#recover) recovered from |
-| Syntax error | No value; the [syntax error](#syntax-errors). If errors were recovered before, only the final syntax error is returned |
+| Success with recovered errors | The value, together with the diagnostics of the [recovery pass](#recovery-pass): the [syntax error](#syntax-errors) of the strict pass and then those that the recovery pass recovered from |
+| Syntax error | No value; the [syntax error](#syntax-errors) of the [strict pass](#strict-first-recovery) |
 | Run-time error | No value; the error of an [action](../language/actions.md#types-and-errors) or a [limit](#limits) that was exceeded. It aborts the whole parse |
 
 The value of the start rule is nil if the rule's value is an optional that did not
@@ -194,6 +261,216 @@ whose expression has no valued element, such as `rule main = -"a"`, has the unit
 The value of a rule without an action is a node. The properties of a node, the
 Go type `value.Node`, traversal, and the text and JSON renderings are defined in
 [Nodes and Values](nodes.md).
+
+## Strict-First Recovery
+
+**Recovery** is the insertion of [`#missing`](../language/pragmas.md#missing)
+tokens and the [`#recover`](../language/pragmas.md#recover) of a failed
+expression. It acts only on inputs that the [strict pass](#strict-pass)
+rejects: an input that parses with both off parses with recovery on to the same
+value, with no diagnostics, no insertions and the same [compute
+units](#compute-units). An input that the strict pass rejects never gets a
+result without a diagnostic.
+
+A parse with recovery enabled runs the **strict pass**, the parse with recovery
+off, and runs the **recovery pass**, the parse with recovery on, only when the
+strict pass fails with a syntax error.
+
+### Recovery Enabled
+
+The **recovery analysis** is the
+[analysis](../language/parser-expressions.md#left-recursion) of the grammar with
+its skip expressions, the calls in them included. A `#recover` is **fallible**
+unless the recovery analysis proves that the expression that it annotates, its
+body, always succeeds. The recovery analysis is that of the parse's insertion
+mode, so a `#recover` can be fallible with insertion and not without it. A `#recover` that is not fallible never evaluates its skip,
+so both passes evaluate it alike, and neither analysis counts the calls of its
+skip as left calls, nor takes its nullability from the skip.
+
+A rule **reaches** what its body holds and what the rules that it calls hold,
+transitively, the calls of skips included. A parse from a rule, the start rule or
+the rule of a prefix parse, has **recovery enabled** when it is not
+[strict-only](#strict-only-parses) and the rule reaches a fallible `#recover`,
+or reaches a `#missing` literal and the options give a positive
+`WithMissingTokens` limit. A parse without recovery enabled is its own strict
+pass and has no recovery pass.
+
+### Strict Pass
+
+The strict pass evaluates the grammar with every `#recover` in place and inert,
+with insertion off.
+
+- Its nullability, left calls, cycles, leaders and value-free twins are those of
+  the **strict analysis**: the analysis of the grammar without the skip expressions
+  and without insertion
+  ([Left Recursion](../language/parser-expressions.md#left-recursion)). A call in
+  a skip is no left call in it.
+- Its memoization is decided on the grammar with recovery, the call sites in
+  skips counting ([Memoization](#memoization)), and it memoizes at least every
+  rule that the recovery pass memoizes. So a rule that one body and one skip call
+  is memoized in the strict pass too.
+- A `#recover` is **inert**. It keeps its place, so the value of its expression is
+  one element of the sequence around it, as with recovery. When the expression
+  matches, the `#recover` has the outcome and counts the units of one that does
+  not recover. When the expression fails, the `#recover` fails with its outcome:
+  it evaluates no skip, records no error and builds no error value, and it counts
+  the units of its expression and no unit of its own.
+- No literal inserts and no insertion is attempted.
+
+Every other option applies unchanged: the start rule, the position unit, the
+recording of expectations, the nesting, memory and input limits, the context and
+the compute limit. The end of the strict pass is a
+[check](#checks-and-interruptions) of the compute limit, as the end of a parse is.
+
+| Strict pass | Parse |
+|:--|:--|
+| Success | Its outcome: the value or `PrefixResult`, no `SyntaxErrors` and its compute units. No recovery pass runs |
+| Syntax failure | It builds its syntax error and counts it, as a failed parse does. With recovery enabled the recovery pass runs; otherwise the parse fails with that error |
+| Fatal stop: a compute, memory, input or nesting limit, a cancellation, an error of the reader, or a run-time error of an action or a predicate | The parse ends with that error. No recovery pass runs |
+
+### Recovery Pass
+
+The recovery pass evaluates the grammar with the analysis with recovery, with
+insertion when the parse inserts, and every `#recover` active. It starts with a
+memo of its own, fresh records of runs and skips, the whole missing-token limit,
+no insertions and no recovered errors. The compute counter continues from the
+strict pass. It starts at the beginning of the input, except where a
+[`#stream`](streaming.md#recovery-in-a-stream) repetition of the start rule lets
+it resume after elements that the strict pass matched.
+
+The diagnostics of a successful recovery pass begin with the syntax error of the
+strict pass, which is never left out. The errors that the recovery pass recovered
+follow it in encounter order, without the first of them that equals the strict
+error, if there is one; later errors that equal it are kept. Two errors are equal
+here when they have the same position and the same
+[`Messages`](#syntax-errors), and, when neither has a message, the same whole
+list of expected items. When they have messages, nothing but the position and the
+messages is compared. The error that is dropped so is no
+diagnostic: it is not listed, a [diagnostic callback](streaming.md#recovered-errors)
+never receives it and a diagnostic limit does not count it. So the list is never empty, also when every
+recovery of the pass was made inside a lookahead or the `skip` of an Operators
+Rule, which keeps no error.
+
+| Recovery pass | Parse |
+|:--|:--|
+| Success | Its value, with those diagnostics as `SyntaxErrors` |
+| Syntax failure | The syntax error of the strict pass. The recovery pass builds no final error of its own and counts none |
+| The missing-token limit is exhausted | The syntax error of the strict pass |
+| Another fatal stop: a compute, memory, input or nesting limit, a cancellation, an error of the reader, or a run-time error of an action or a predicate | That error |
+
+Where this specification states something of a parse with missing-token
+insertion, it holds of a recovery pass that inserts, and what it states of a
+parse without insertion holds of the strict pass and of a recovery pass that does
+not insert. What `#recover` does when its expression fails happens only in a
+recovery pass.
+
+Recognition, typed parses and prefix parses run both passes in their own mode,
+with the same diagnostics. The typed values that a parse builds in a strict pass
+that fails are dropped, except those of the elements that a
+[`#stream`](streaming.md#recovery-in-a-stream) resume keeps.
+[Observation](observability.md) names the pass of each event.
+
+### Pass-Independent Rules
+
+Pass independence is decided per insertion mode. A rule is **pass-independent**
+in a parse when no [fallible](#recovery-enabled) `#recover` is reachable from it
+through calls, the calls of skips included, and, when the parse inserts, no
+`#missing` literal is. So a rule that reaches `#missing` is pass-independent in a
+parse without insertion. Both passes evaluate a pass-independent rule alike.
+
+A recovery pass takes results from the strict memo. It takes them as follows, and
+only entries that are not kept for a context of open growths. The result of the
+parse does not depend on what it takes, but its [compute units](#compute-units)
+do, so what it takes is the same on every backend.
+
+**Whole-input parses and streams.** In a whole-input parse, typed parses,
+recognition, prefix parsing and reader input included, and in a stream, the
+recovery pass **adopts** entries of adoptable rules. A rule is **adoptable** in a
+recovery pass when:
+
+- it is pass-independent, the strict analysis has the same rule (a value-free
+  twin counts as a rule of its own), and the recovery pass memoizes it;
+- it is **quiet** in the recovery pass: its body, and the bodies that it reaches
+  through calls of rules that the pass does not memoize, contain no call of a
+  rule that the pass memoizes and, when the pass does not insert, no repetition;
+- when the analysis with recovery finds a left-recursion cycle anywhere in the
+  grammar, also among rules that the start rule does not reach, it is also quiet in the
+  strict pass, whose memoized rules count there, and contains no repetition in that
+  sense.
+
+Every expression of a body counts, those in lookaheads and in the skips of
+`#recover`s included, also where the pass never evaluates the skip. A call of a
+value-free twin counts as a call of its rule. A repetition is `*`, `+` or `#repeat`,
+whatever its bounds; an option is none.
+
+- **Adoption.** Let a call of an adoptable rule be one that the recovery pass
+  would evaluate and store: the lookup of the recovery memo finds no entry of the
+  call's key, not even one that does not answer the call, and the call is not
+  deferred (below). When the strict memo has an entry of the key that answers the
+  call, the pass does not evaluate the call. It stores in the recovery memo the
+  entry that the evaluation would store, with the result of the strict entry and
+  the lookahead state of the call, and returns that result.
+- **Deferred calls.** In an ordinary parse the first evaluation of a rule at a
+  position may leave no result ([Evaluations of Rules](#evaluations-of-rules)).
+  The recovery pass counts its calls and decides which evaluations store as if it
+  read no strict entry. When it would evaluate a call of an adoptable rule and
+  store nothing, and the strict memo has an entry of the key that answers the
+  call, it returns the result of that entry and stores nothing, provided that
+  the analysis with recovery finds no left-recursion cycle anywhere in the grammar, or
+  that the call returns no value: a call of a value-free twin, or, in a
+  recognition, of a rule that builds no value there. Otherwise it evaluates the
+  call.
+- A call that is neither is evaluated or answered from the recovery memo as in a
+  pass that reads no strict entry.
+
+Such a call counts the units of a call that the memo answers. So, by the
+[adoption theorem](../proofs/strict-first.md#theorem-11-adoption), a recovery pass
+counts the units of the same pass that reads no strict entry, less those of the
+evaluations that the strict memo replaces, and it leaves the same memo, the same
+counts of calls and the same records of its repetitions, unless a limit, a
+cancellation or an error of the reader ends one of the two, or entries are
+released under `Memory`. A stream adopts only entries that start at or after its
+last [commit point](streaming.md#recovery-in-a-stream). An adopted entry makes no
+[demand](#checks-and-interruptions) of its own: the strict pass has demanded every
+position that it examined.
+
+**Documents.** In a [Document](documents.md#recovery) parse the recovery pass
+answers the calls of every pass-independent rule from the strict memo, after its
+own memo, and stores nothing for them. It is not compared with a pass that reads
+no strict entry.
+
+In every parse the recovery pass stores the results that it computes in its own
+memo, those of pass-independent rules included, and none in the strict memo. Its
+reads change no strict entry that a lookup finds: a read does not count as finding the
+entry, and applies no edit to it in place. Outside a Document, a read finds the
+entry of the key however many entries the position has. The bound on the entries
+that a read compares is that of a [Document](documents.md#recovery) alone.
+
+A whole-input parse releases the other storage of its strict pass before the
+recovery pass starts, the entries of rules that are not adoptable included.
+
+### Strict-Only Parses
+
+A **strict-only** parse is the strict pass alone, with no recovery pass. It is
+selected with `runtime.WithoutRecovery()` in the Go API,
+`withoutRecovery: true` in the [parse options of a generated TypeScript
+parser](generated-parsers.md#generated-typescript-api), `-no-recovery` on the
+command line and `noRecovery` in the playground.
+
+- It turns off `#recover` and insertion. It takes precedence over
+  `WithMissingTokens`, in whichever order the options are given: an exception to
+  the rule that the last value wins. A positive missing-token limit has no
+  effect; a negative one is still a configuration error, since options are
+  validated as they resolve.
+- Its outcome is the strict pass's: the value and units on success, and the
+  strict pass's syntax error and units, with no recovered errors, on a syntax
+  failure.
+- It applies to every parse mode. A [stream](streaming.md#recovery-in-a-stream)
+  keeps no checkpoint, and a [Document](documents.md#recovery) keeps only its
+  strict memo.
+- Every parser accepts it, and every generated Go parser exports
+  `WithoutRecovery`. On a grammar with neither `#recover` nor `#missing` it
+  changes nothing.
 
 ## Prefix Parsing
 
@@ -228,8 +505,12 @@ Outcomes:
 | Outcome | Result |
 |:--|:--|
 | The rule matches | The `PrefixResult` and a nil error |
-| The rule matches after `#recover` or after inserting missing tokens | The `PrefixResult` and `SyntaxErrors`, as a whole-input parse returns a node with recovered errors |
-| Syntax failure, including a failure after an earlier recovery, or a fatal error, including an exhausted missing-token limit | The zero `PrefixResult` and the error. No speculative endpoint is exposed |
+| The strict pass fails and the recovery pass matches | The `PrefixResult` and `SyntaxErrors`, as a whole-input parse returns a node with recovered errors |
+| Syntax failure of the strict pass without recovery enabled or of both passes, an exhausted missing-token limit, or another fatal error | The zero `PrefixResult` and the error, which for a syntax failure is the strict pass's. No speculative endpoint is exposed |
+
+Both passes of a prefix parse are prefix parses, the evaluation without the
+end-of-input check, so a fragment that matches without recovery is returned
+unchanged.
 
 A zero result alone cannot distinguish failure from a successful zero-width rule
 that returns nil; the error does.
@@ -238,8 +519,8 @@ that returns nil; the error does.
 limits, context and compute limits, and missing-token insertion. Stream diagnostic
 options are rejected, as for `Parse`. Options resolve in order.
 
-With a positive `WithMissingTokens` limit, a prefix parse inserts missing tokens
-by the rules of a whole-input parse
+With a positive `WithMissingTokens` limit, the recovery pass of a prefix parse
+inserts missing tokens by the rules of a whole-input parse
 ([`#missing`](../language/pragmas.md#missing)): it is the evaluation of the rule
 that a whole-input parse makes, without the implicit end-of-input check. The
 limit is one budget for the call. An insertion consumes no input, so `Consumed`
@@ -247,9 +528,10 @@ is the cursor after the rule, insertions included or not; each insertion is a
 recovered error of the `SyntaxErrors` the call returns, in encounter order. The
 compute units are those of the same evaluation in a whole-input parse, which
 counts nothing for its end-of-input check. A rule that ends in an insertable
-literal therefore inserts it where the input does not continue with it, also at
-the end of a fragment: `rule stmt = name ";" #missing` parses `ab` as a prefix
-of two characters with an inserted `;`, where strict prefix matching fails. A
+literal therefore inserts it where the input does not continue with it and the
+strict pass fails, also at the end of a fragment: `rule stmt = name ";" #missing`
+parses `ab` as a prefix of two characters with an inserted `;`, where strict
+prefix matching fails. A
 zero or omitted limit keeps strict prefix matching for every grammar, including
 one that contains `#missing`. An explicit `$$` sees the
 actual end of the entire supplied string, so a fragment is confined by slicing
@@ -270,6 +552,14 @@ document API, versions, snapshots, interruption and change notifications are
 defined in [Incremental Documents](documents.md).
 
 ## Syntax Errors
+
+A parse that fails returns the syntax error of its
+[strict pass](#strict-first-recovery), whether or not recovery is enabled: its
+position, its expected items and its `@error` messages, in the recording mode of
+the parse. A recovery pass that fails contributes nothing to it, so the expected
+items of skip expressions are not part of it. A successful recovery pass returns
+it with the errors that it [recovered](#recovery-pass). What follows defines
+the syntax error of one pass.
 
 When the input does not match the grammar, the parser reports the **farthest
 position** that parsing reached. When the parse [records
@@ -349,7 +639,7 @@ Recording is requested as follows.
 |:--|:--|
 | `Parser.Parse`, `ParseStream`, `ParsePrefix`, `Document` | The option `runtime.WithExpectations()`. A `Document` fixes the mode when it is created; a later parse that asks for the other mode is an error |
 | Generated Go and TypeScript parsers | Generate with the option `Expectations` (`-expectations` in `sxir gen`), which gives the parser its table of expectations and a parse option `WithExpectations` (Go) or `expectations` (TypeScript). A parse records them only when it passes the option; a generated parser without the generation option has no table and no such option, and a parse of it that passes the runtime's `WithExpectations` or `expectations: true` returns an error |
-| `sxir parse`, `sxir debug`, `sxir trace`, `sxir explain`, `sxir profile`, `sxir test`, `sxir editfuzz` and the playground | Always on |
+| `sxir parse`, `sxir trace`, `sxir explain`, `sxir profile`, `sxir test`, `sxir editfuzz` and the playground | Always on |
 
 ### Errors in Go and on the Command Line
 
@@ -377,8 +667,9 @@ most three times for each binding level and combination of the values of the
 variables that the rule reads, since a first evaluation at a position may leave
 no result in the memo. [Evaluations of Rules](#evaluations-of-rules) lists the
 exceptions. A rule that calls no rule, or that is called from at most one place
-in the grammar, is not memoized in an ordinary parse, apart from the exceptions
-listed there.
+in the grammar, the call sites in `#recover` skips counting, is not memoized in
+an ordinary parse, apart from the exceptions listed there. Both
+[passes](#strict-first-recovery) count the places so.
 Memoization has the following observable consequences, and no others.
 
 - **It never changes the result of a parse.** The value, the recovered errors
@@ -446,6 +737,9 @@ The **cost** of a parse is the sum of the following:
 - the elements that a walk of a [run site](#run-sites) copies from the record
   it takes behind its own values (its suffix copies).
 
+The cost of a parse that runs both passes of [strict-first
+recovery](#strict-first-recovery) is the sum of their costs.
+
 A **text value**, the result of `text` of a node, denotes a range of the
 input. In a parse of a whole input, in bytes or in code points and whether or
 not the input is valid UTF-8, and in a parse of a [Document](documents.md),
@@ -474,7 +768,7 @@ and the list of recovered errors is at most a constant times the input. The
 same holds of each evaluation: the memo entries, nodes and values that an
 evaluation and the evaluations inside it build are at most proportional to the
 cost of that evaluation, since each is built by a step of it that is counted.
-A parse with missing-token insertion is an exception to both, as below: the
+A recovery pass with missing-token insertion is an exception to both, as below: the
 specification gives no bound of the number of its errors by the input or the
 cost.
 The [compute limit](#cancellation-and-compute-limits) caps the [compute
@@ -493,6 +787,17 @@ selection](observability.md)), the recording of expectations and the
 conversion of the result to typed values do not change it. A parser generated
 without limit controls counts no units.
 
+The total of a parse with [recovery enabled](#strict-first-recovery) is the total
+of its strict pass, and, when that fails, the total of the strict pass plus the
+total of the recovery pass. Each pass counts the events that it performs, the
+syntax error of a failed strict pass included; a recovery pass that fails builds
+and counts no final error, and it counts a memo answer for each call whose result
+it takes from the [strict memo](#pass-independent-rules). An input that the strict pass
+accepts therefore counts what a [strict-only](#strict-only-parses) parse counts. An
+explicit `Compute` limit covers the sum: the parse stops when the total of its passes
+exceeds it, in either pass. The default limit covers each pass on its own
+([Default Limits](#default-limits)).
+
 | Event | Units |
 |:--|:--|
 | A call of a rule: every call, one that the memo or a growing seed answers included, a call of a value-free twin, the entry of the parse into its start rule and each step of a growing left-recursive rule that evaluates the rule's body | 1 |
@@ -504,7 +809,7 @@ without limit controls counts no units.
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
 | A [cast](../language/actions.md#casts) that examines the elements of a list or a tuple | 1 for each element it examines, those of the lists and tuples inside the value included |
 | A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
-| A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
+| A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse or pass | 1 |
 | An entry of recovered errors taken where a result is stored (below) | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
 | The recovered errors of a reused result whose insertions include one already on the path (of the same site, [activation](../language/pragmas.md#missing) and position), which a parse with missing-token insertion therefore records one by one, leaving out the errors of those insertions (below) | 1 for each error of the result, those left out included |
@@ -625,30 +930,33 @@ except in a parse with missing-token insertion, which records the errors of
 every reused result one by one; the syntax errors that it builds are events,
 which bound them.
 
-The first parse of a [Document](documents.md) counts at most the total of an
-ordinary parse of its text from scratch, and can count less: an ordinary parse
+The [strict pass](#strict-pass) of the first parse of a [Document](documents.md)
+counts at most the total of the strict pass of an ordinary parse of its text from
+scratch, and can count less: an ordinary parse
 may leave the first evaluation of a memoized rule at a position without a result
 ([Evaluations of Rules](#evaluations-of-rules)) and evaluates the rule again at
 the next call there, while a Document stores the result of every evaluation and
 also memoizes the transient rules that carry a memo, so it answers such calls
-from its memo. A later parse counts the events it performs: a result that it
-reuses from an earlier parse counts as a call, and its key if the rule is
-memoized, and a result that it evaluates again counts its evaluation. What a
-later parse reuses is therefore part of its total, and [Documents](documents.md)
-states it. A later parse counts the same units on every backend, and so
-reaches the same decision of a limit, under the conditions that
-[Checks and Interruptions](#checks-and-interruptions) states for a Document:
-an interruption by a context or by the memory limit, or a drop of retained
-caches by the memory limit, can change what later parses reuse.
-The work of the Document itself, applying pending edits to the memo
-entries a parse finds, moving or copying the values it reuses and working through what
-the Document retains from earlier parses, is not an event;
-[Work of a Document Parse](documents.md#work-of-a-document-parse) bounds it,
-and [Bound of a Document Parse](documents.md#bound-of-a-document-parse) states
-the bound that the whole of a Document parse is to meet: a constant times the
-total of an ordinary parse of its text from scratch.
-The [memory limit](#memory-limit) caps the storage a parse takes into use in
-bytes.
+from its memo. A Document parse without recovery enabled is its strict pass. The
+[recovery pass](documents.md#recovery) of a Document has no such comparison, in
+its first parse or a later one: it can count more than the recovery pass of a parse
+from scratch, since an answer from the strict memo leaves neither the entries nor
+the records that the evaluation would have left. A later parse counts the events it
+performs: a result that it reuses from an earlier parse counts as a call, and its key if
+the rule is memoized, and a result that it evaluates again counts its evaluation. What a
+later parse reuses is therefore part of its total, and [Documents](documents.md) states
+it. A later parse counts the same units on every backend, and so reaches the same
+decision of a limit, under the conditions that [Checks and
+Interruptions](#checks-and-interruptions) states for a Document: an interruption by a
+context or by the memory limit, or a drop of retained caches by the memory limit, can
+change what later parses reuse. The work of the Document itself, applying pending edits
+to the memo entries a parse finds, moving or copying the values it reuses and working
+through what the Document retains from earlier parses, is not an event; [Work of a
+Document Parse](documents.md#work-of-a-document-parse) bounds it, and [Bound of a
+Document Parse](documents.md#bound-of-a-document-parse) states the bound that the whole
+of a Document parse is to meet: the linear bound of a parse from scratch, whatever the
+Document retains. The [memory limit](#memory-limit) caps the storage a parse takes into
+use in bytes.
 
 ### Termination
 
@@ -936,7 +1244,11 @@ exceptions are these.
   the comparison of values decides by visiting pairs of values depth first:
 
   - two values that are one value, built once and held by both results, are
-    equal, and the comparison does not look inside them;
+    equal, and the comparison does not look inside them. In a pass of a
+    [Document](documents.md) parse, a stored value read at one distance
+    ([Identity](nodes.md#identity)) is one value, whichever memo, entry, record
+    or enclosing value it is read from, also on a backend that copies what it
+    reads;
   - nil, ints, strings and bools are equal when `==` finds them equal, and a
     box that holds another value is equal only to itself;
   - a node, a list, a tuple or a struct is a composite, and two composites
@@ -974,7 +1286,8 @@ growing result; when the steps drop its result and it goes on over the input
 that later steps cover, it covers that input again in each step. Condition 5 of
 [Conditions for Linear Cost](#conditions-for-linear-cost) excludes it.
 
-An ordinary parse without missing-token insertion therefore memoizes every rule
+Each pass of a parse has its own memo, and this section applies to each pass. An
+ordinary parse without missing-token insertion therefore memoizes every rule
 that it reaches, a rule of a left-recursion cycle outside the contexts of
 growths, except the rules that the first exception of this section leaves out,
 none of which is a leader: a rule that calls no rule, and a rule called from at
@@ -994,8 +1307,8 @@ call outside every context of growths is stored in the memo as that of any
 leader, and the entries of its recovered errors are taken; the result of a call
 in a context of growths is stored nowhere, so no entries are taken for that
 result. The steps of the growth in such a call take, and count, the entries of
-their own results as the steps of any growth do. Such a parse is outside the
-classes of [Classification](#classification).
+their own results as the steps of any growth do. Such a recovery pass is
+outside the classes of [Classification](#classification).
 
 A parser may skip an alternative of a choice by the next character, without
 evaluating it, only where the alternative must begin with a terminal, a
@@ -1031,25 +1344,27 @@ the way, outermost first, and with limit controls counts its unit and the key
 of each call of a rule that the parse memoizes; for such a call it marks the
 position as seen and counts the call among the calls of the rule as the
 evaluation would. The first call that the memo answers ends the skip, with the
-expectations of its entry. On the way back, the skip stores the failure of each
-call that the evaluation would store, innermost first, with the expectation of
-the terminal and whether the call is inside a lookahead or a `skip`. A lookahead, an option, a
-repetition, a choice, a predicate or an expression with an `@` attribute or
-the pragma `#recover` or `#stream` is not on the way: an alternative that
-begins with `&([a-z]*) "q"` is evaluated where the next character is not `q`,
-and its lookahead consumes input inside it. The pragmas `#ignorecase` and
-`#missing` annotate a literal, which stays a terminal: a case-insensitive
-literal and a literal that may insert its text. Parsers need not skip the same
-alternatives, so they can differ in the calls that they make
-([Observability](observability.md)) but not in the outcome of any evaluation
-or the compute units of a parse. The memo is observable through the compute
-units and the [memory count](#memory-limit) of a parse with limit controls,
-which counts memo entries, through the [nesting limit](#limits), since a call
-that the memo answers does not nest, and through a [Document](documents.md),
-which keeps it for later parses; otherwise a memo entry answers a call as its evaluation
-would. So parsers do not differ in what the memo holds either, with or
-without limit controls: a skip stores the failures of the calls that it
-passes over exactly where the evaluation would store them.
+expectations of its entry. So does, in a recovery pass, the first call that would
+take the result of a strict entry ([Pass-Independent
+Rules](#pass-independent-rules)), after the skip has counted it and marked its
+position: a call that would adopt the entry stores it first; a deferred call, and
+any such call in a Document, stores nothing. On the way back, the skip stores the
+failure of each call that the evaluation would store, innermost first, with the
+expectation of the terminal and whether the call is inside a lookahead or a `skip`. A
+lookahead, an option, a repetition, a choice, a predicate or an expression with an `@`
+attribute or the pragma `#recover` or `#stream` is not on the way: an alternative that
+begins with `&([a-z]*) "q"` is evaluated where the next character is not `q`, and its
+lookahead consumes input inside it. The pragmas `#ignorecase` and `#missing` annotate a
+literal, which stays a terminal: a case-insensitive literal and a literal that may
+insert its text. Parsers need not skip the same alternatives, so they can differ in the
+calls that they make ([Observability](observability.md)) but not in the outcome of any
+evaluation or the compute units of a parse. The memo is observable through the compute
+units and the [memory count](#memory-limit) of a parse with limit controls, which counts
+memo entries, through the [nesting limit](#limits), since a call that the memo answers
+does not nest, and through a [Document](documents.md), which keeps it for later parses;
+otherwise a memo entry answers a call as its evaluation would. So parsers do not differ
+in what the memo holds either, with or without limit controls: a skip stores the
+failures of the calls that it passes over exactly where the evaluation would store them.
 
 A parser may likewise skip a line of an [Operators
 Rule](../language/operators-rule.md) in the longest match of its operators, by the
@@ -1354,6 +1669,17 @@ repetition for which all of the following hold:
   sequences, alternatives and calls, so a walk of it begins at each position
   at most once per environment and no walk could reuse the record of another.
 
+The call that a parse makes of its start rule, at call depth 1, walks the
+`#stream` repetition of the rule outside the run site: the walk neither reads nor
+makes records there, charges nothing for one, and does not count among the walks
+that show whether the site restarts. This holds in every entry point and in both
+passes of [strict-first recovery](#strict-first-recovery), with recovery enabled
+or not, so that they count the same units. Any other call of the rule, such as a
+nested call of a recursive start rule, walks the repetition as the run site that
+it is. In an [incremental document](documents.md) the call of the start rule
+resumes a [run that an earlier parse recorded](documents.md#reuse-model) instead,
+where the document can resume it.
+
 The result of the rest of a walk from a position is a function of the
 position, the variables and the input: an iteration reads the variables that
 its predicates, its actions and the rules it calls read, and the captures of
@@ -1616,8 +1942,8 @@ The following grammars have the class shown on the inputs shown.
 | `main = ("a" !Rest)* "a"* $$; Rest = "a"* "c"` | `a` n times | Degree 2 | The lookahead scans to the end of the input at every position |
 | `main = A* $$; A = "a" &(x:W) => text($x) + "!"; W = "a" W / ""` | `a` n times | Degree 2 | The lookahead is linear, since `W` is memoized, but each iteration copies the rest of the input, which the capture in the lookahead holds |
 | `main = A* $$; A = "a" y:L => text($y) + "!"; L = &(x:W) => $x; W = "a" W / ""` | `a` n times | Degree 2 | As above: `L` consumes nothing, but its value is the capture in its lookahead |
-| `main = (X / "a")* $$; X = (Y #recover(skip=[a]+)) "c"; Y = "b"` | `a` n times | Linear | The skip consumes the rest of the input, `"c"` then fails, and the recovery is abandoned, but `[a]+` is a [skip run](#skip-runs): the walk from each later position takes the rest of the walk from its record |
-| `main = (X / "a")* $$; X = (Y #recover(skip=S)) "c"; Y = "b"; S = [a]+` | `a` n times | Degree 2 | As above, but the repetition is in a rule that the skip calls, so it is not a skip run, and each skip walks to the end of the input again |
+| `main = (X / "a")* $$; X = (Y #recover(skip=[a]+)) "c"; Y = "b"` | `a` n times, then `x` | Linear | The strict pass fails at `x`, so the recovery pass runs. In it the skip consumes the rest of the input, `"c"` then fails, and the recovery is abandoned, but `[a]+` is a [skip run](#skip-runs): the walk from each later position takes the rest of the walk from its record |
+| `main = (X / "a")* $$; X = (Y #recover(skip=S)) "c"; Y = "b"; S = [a]+` | `a` n times, then `x` | Degree 2 | As above, but the repetition is in a rule that the skip calls, so it is not a skip run, and each skip walks to the end of the input again |
 | `main = (A / "a")* $$; A = (B / "a")* "c"; B = "a"* "d"` | `a` n times | Degree 3 | A repetition that can restart inside another one that can restart |
 | `main = R* $$; R = (R [ab] S . . .)*; S = ([a]* "ab"+ " "*)?` | `a` n times | Degree 3 | Each step of the growth of `R` runs the repetition, and each iteration of it restarts the scan in `S` |
 | `main = S $$; S = &R S "q" / "y"; R = R "q" / S` | `y`, then `q` n times | Degree 2 | In each step of the growth of `S`, the lookahead grows `R` from the growing result of `S` over the rest of the input, and drops it |
@@ -3330,6 +3656,15 @@ defines them; a backend that charges other units for the same parse can report
 not applied: it never changes the default of `Compute` or any limit. No other class has a
 budget, because no constant of the grammar bounds its cost.
 
+For a start rule with [recovery](#strict-first-recovery), where a left call in a
+`#recover` skip lies on a cycle of rules reachable from that start rule, the
+classification also classifies the strict program on its own, beside the grammar
+with recovery. The class of the start rule is then the worse of the two classes,
+so it is Linear only when both are. Its causes and reasons are those of both
+programs, and those that only the strict program has are marked as such. Each of
+`c` and `k` of its budget is the larger of the two, and it has no budget if either
+of the two has none.
+
 | Class | Promise |
 |:--|:--|
 | Linear | Every parse from the start rule has a cost of at most c · (n + 1) |
@@ -3603,23 +3938,34 @@ measure elapsed time, memory or buffered input; the
 
 ### Reporting the Units Spent
 
-The option `runtime.WithComputeReport(out)` stores in `*out` the compute units
-that the invocation spent, when it ends: after a success, after a failure and
+The option `runtime.WithComputeReport(out)`, whose `out` is a
+`*runtime.ComputeReport`, stores in `*out` the compute units that the invocation
+spent, when it ends: after a success, after a failure and
 after an interruption by a limit or by the context. They are the units used
 that [Checks and Interruptions](#checks-and-interruptions)
-define, so an invocation that succeeded with report r is accepted by a
+define, so an invocation that succeeded with a report of r `Units` is accepted by a
 `Compute` limit of r, and one that stops at a `Compute` limit reports the
-units used when it stopped. An invocation that ends before it starts, because
+units used when it stopped. The report has three fields:
+
+| Field | Units |
+|:--|:--|
+| `Units` | The total, which the `Compute` limit counts |
+| `StrictUnits` | Those of the [strict pass](#strict-first-recovery) |
+| `RecoveryUnits` | Those of the recovery pass; zero when none ran |
+
+`StrictUnits + RecoveryUnits` is `Units`. A parse without recovery enabled and a
+[strict-only](#strict-only-parses) parse report all their units as
+`StrictUnits`. An invocation that ends before it starts, because
 an option is invalid or the input is longer than the `Input` limit, stores
-zero. Every entry point that runs a parse reports, one that streams when its
+zero in each field. Every entry point that runs a parse reports, one that streams when its
 stream ends. The work that only a Document parse does (on pending edits,
 entries and moves) is no unit of the `Compute` limit and not of the report. The
 option turns the count on for an invocation that sets no limit and no context,
 and a nil `out` is the absence of the option. A generated Go parser takes it
 only if it was generated with limit controls, as it does a context or a finite
 `Compute` limit. The `computeReport` option of a generated TypeScript parser
-is the same: an object whose `units` the parse sets to zero when it starts and
-to the units spent when it ends, taken only by a parser generated with limit
+is the same: an object whose `units`, `strictUnits` and `recoveryUnits` the parse
+sets to zero when it starts and to the units spent when it ends, taken only by a parser generated with limit
 controls, as it takes a `signal`.
 
 ### Checks and Interruptions
@@ -3677,7 +4023,8 @@ error.
      and the check's comparison of its own counter both reject, the
      comparison for the demand stops the parse, and its limit is the one
      reported;
-  6. at the end of the parse, however it ends: before its outcome is
+  6. at the end of the parse, however it ends, and at the end of a
+     [strict pass](#strict-pass) that the recovery pass follows: before its outcome is
      returned, and before the demand at which an error or a panic of the
      reader or the `Input` limit ends it. Inside a literal or a chunk of a scan
      whose demands are checked together, this check makes the comparisons for
@@ -3694,7 +4041,10 @@ error.
   which no check after which the parse goes on splits.
 - **The decision.** A parse ends with a `LimitError` of kind `LimitCompute` if
   and only if its total exceeds `Compute`, also when it would otherwise fail
-  with a syntax error. A stream under its default limit, which rises with
+  with a syntax error. Under the default limit, which applies to each pass on
+  its own ([Default Limits](#default-limits)), the total and the counter in
+  these rules are those of the pass, and each pass has a limit of its own. A
+  stream under its default limit, which rises with
   each demand, ends with it if and only if the events before some demand
   exceed the limit before that demand, or its total exceeds its final limit.
   The decision depends only on the events, so it is the same on every backend
@@ -3781,6 +4131,16 @@ error.
 | `Input` | the length of the input | `2^31−1`, the longest input of any parse |
 | `Depth` | the nesting of recursive rule calls ([Limits](#limits)) | 100,000; the generated default |
 
+The limits are those of the whole parse. `Compute` covers both passes of
+[strict-first recovery](#strict-first-recovery), and `Depth` applies to each pass.
+An explicit `Compute` limit applies to the sum of the units of the two passes. The
+default, which a zero `Compute` selects, applies to each pass on its own, in
+batch parses, in [Documents](documents.md#recovery) and in streams: a pass stops
+when its own units exceed the default budget of a parse of its mode. For the
+strict pass that is the default of the parse with recovery off, also when the
+parse inserts, so the strict pass stops where that parse does. The recovery
+pass has the default of its own mode.
+
 Here `n` is the length of the input in the position unit of the parse: bytes
 for `Bytes`, code points for `CodePoints`. `Input` has no smaller default
 because the default `Compute` already grows with `n`, and `Memory` has none
@@ -3865,17 +4225,19 @@ splits the input into reads, on what a parser reads ahead or on which
 alternatives it skips. A parser generated without limit controls spends no
 budget and accepts only a zero `Compute` and `Unlimited`.
 
-For a `Document`, `n` is the length of the text at each `Parse`. The first
-parse of a `Document` counts at most the total of a parse of its text from
-scratch, and a later parse counts the events that it performs
+For a `Document`, `n` is the length of the text at each `Parse`. The strict pass
+of the first parse of a `Document` counts at most the total of the strict pass of a
+parse of its text from scratch, and every pass counts the events that it performs
 ([Compute Units](#compute-units)); an explicit `Compute` limit and the default
 count the same events. A result that a later parse reuses counts as a call,
 and its key if the rule is memoized, where the parse from scratch counts at
-least that call, so a later parse counts no more than a parse of the same text
-from scratch, and under the default limit it succeeds whenever that parse does,
-and returns its result; the
+least that call, so the strict pass of a later parse counts no more than that of a
+parse of the same text from scratch, and under the default limit it completes
+whenever that pass does, and returns its result; the
 [linear cost proof](../proofs/linear-cost.md#lemma-12-document-units) argues
-this and does not prove it. The work of the `Document` itself is not an
+this and does not prove it. This does not hold of the recovery pass, which can
+count more than that of a parse from scratch and so can reach the default limit
+where that pass does not. The work of the `Document` itself is not an
 event, under an explicit limit as under the default: applying pending edits
 to the memo entries that a parse finds, moving or copying the values it reuses, working through what it retains from earlier parses and
 copying the diagnostics it returns. Pending edits add at most 128 steps to a
@@ -3920,14 +4282,27 @@ parse used and `Used` the counter at that check, so
 `Limit < Used <= Limit + K + B`, or up to the units of the sized event that
 the check follows ([Checks and Interruptions](#checks-and-interruptions)).
 When the check at the end of the parse stops it, `Used` is the total of the
-parse. For a stream under its default limit, `Limit` is the limit before the
-demand that the stopping comparison concerns: that of the check before the
+parse. `Used` is counted as the limit is: under an explicit limit it is the
+sum of the units of both passes, and under the default limit the units of the
+pass that stopped, without those of a pass before it. `Limit` is then the
+default budget of that pass, and when the check at the end of the pass stops
+it, `Used` is the total of the pass. For a stream under its default limit,
+`Limit` is the limit before the demand that the stopping comparison concerns: that of the check before the
 demand, or of the comparison after a literal or a chunk of a scan that stands
 for it, which can be below the limit at that check; when that comparison and
 the comparison of the check's own counter with the limit at the check both
 reject, the comparison for the demand decides `Limit`. `Requested` is zero: a
 check covers many events, so no request failed. `Used` may differ between
 backends within the overshoot; the decision does not.
+
+Every `LimitError` also has `Pass`, the
+[pass](#strict-first-recovery) in which the parse stopped, strict or recovery; a
+parse without recovery enabled, and a parse that stops before it starts, stop in
+the strict pass. A parse that [released what it kept](#memory-limit) for a
+recovery pass and then fails with a syntax error stops for memory in the recovery
+pass.
+[`WithComputeReport`](#reporting-the-units-spent) reports the units of each pass
+and their total.
 
 A `LimitError` of kind `LimitCompute` also has `Hotspot`, the rule that the
 [profile](observability.md) of the parse ranks first when the limit is exceeded:
@@ -3974,13 +4349,15 @@ overhead, except in the chunks of the engine's memo table: the engine counts
 each chunk of memo entries, of their records of edits and of their rare parts
 at the bytes the Go allocator takes for it, the size class of the request with
 the header of an object that holds pointers and is larger than 512 bytes, or
-the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned. Capture frames
+the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned, and
+storage in use stays counted, with the exception of what a parse releases when it
+cannot keep it for a [recovery pass](#strict-first-recovery) (below). Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted at its peak, so a reused
 frame is counted once. A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
-unless a diagnostic limit keeps only the latest ones, so without one they grow
+unless a diagnostic limit bounds how many it keeps, so without one they grow
 the count of a stream
 ([Streaming](streaming.md#memory)). Counts depend on the backend, the position
 unit and the generated artifact, and for a given artifact, input and options
@@ -3998,16 +4375,81 @@ count, then the compute limit: a check that finds the context ended and the
 memory exceeded reports the context, and one that finds the memory and the
 compute limit exceeded reports the memory. A count above `Memory` fails the parse with a `LimitError` of kind
 `LimitMemory`, message `parse memory limit exceeded: limit N, used M`, whose
-`Limit` is `Memory`, `Used` the count, and `Requested` zero: memory is checked
+`Limit` is `Memory`, `Used` the count, and `Requested` zero (except in the stop
+of a parse that released what it kept for a recovery
+pass, below): memory is checked
 at observations, not reserved before an allocation, so the count can pass
 `Memory` by what the parse allocates between two observations, which are at
 most 256 + K + B compute units apart, plus the units of a sized event that
 the later one follows. A parse whose final count is at
 most `Memory` succeeds.
 
+A whole-input parse that runs both [passes](#strict-first-recovery) releases the
+storage of its strict pass before the recovery pass starts, except the entries of
+[adoptable rules](#pass-independent-rules) with the values that they hold and, for a
+`#stream` start rule, what a [resume](streaming.md#recovery-in-a-stream) keeps: the
+checkpoint and the values of the elements before it. The values count once, whether the
+checkpoint, an entry or both hold them. The storage of values is counted as a whole
+where a value keeps the whole of it, and not at all when neither the checkpoint nor a
+kept entry holds a value, as in a recognition. The memory of the parse is the
+larger of the peak of the strict pass and the peak during the recovery pass,
+which holds what was kept, until the parse ends, with the recovery memo and the working
+state. In a parse of any kind, a stream and a Document included, the recovery pass
+releases nothing to stay within `Memory`: a count above it
+there fails the parse with a `LimitError` whose `Requested` is zero and whose `Pass` is
+recovery.
+
+The input, the memo entries and the checkpoint that a parse keeps only for a
+possible recovery pass count against `Memory` while the strict pass runs, whether or
+not the input turns out to be valid. The checkpoint counts from the commit that takes
+it, at the size of its record and of the lists that it holds, and a new checkpoint takes
+the place of the old one in the count. The values of the elements before it are values
+of the strict pass, which counts them already, with recovery off too. The checkpoint
+adds none.
+
+A check that finds the count above `Memory` in the strict pass releases what is kept
+only for the recovery pass, in this order, and counts again after each step:
+
+1. The memo entries, with the values that only they hold where the parse with recovery
+   off returns the storage of such values, as a stream does. Elsewhere the values stay
+   counted, as with recovery off. The entries are a cache, so recovery stays on without
+   them.
+2. If the count is still above `Memory`, the input and the checkpoint together, since
+   the recovery pass needs both. The parse goes on [strict-only](#strict-only-parses)
+   and keeps no input, entry or checkpoint for a recovery pass from then on.
+
+Only the count after the releases can stop the strict pass. A
+success is not affected by a release. After the second step a syntax failure returns a
+`LimitError` of kind `LimitMemory`. Its `Limit` is `Memory`. Its `Used` is the
+count just before the second step, with the input and the checkpoint and without the
+entries that the first step released. Its `Requested` is what the count that the check
+found, before any release, is above the count that the previous check left, or above the
+count at the start of the parse when there was none. Its `Pass` is recovery. A
+reader parse that keeps input for a possible recovery pass, a parse of a source
+without a size with recovery enabled, also checks the count at each commit,
+where it keeps the input that its window drops, and releases there in the same order
+when the count is above `Memory`. That check only releases: it
+reports nothing and stops nothing, even when the count is still above `Memory`
+after the release, and it leaves the interval between observations as it is. So
+the strict pass meets every observation where the parse with recovery off meets
+it, with the same count once all of this is released, and stops for memory exactly
+where that parse stops. The check at a commit and each observation of the memory
+count are the checks from which `Requested` measures the increase.
+
+A parse that releases cached entries under `Memory`, the kept entries of a reader
+parse or a Document's recovery memo, evaluates the released calls
+again in its recovery pass, unless it can answer them from the strict memo. It can
+then count more [compute units](#compute-units) than the same parse without the
+release. These units count as any others, against an explicit `Compute` limit and
+against the default budget of the recovery pass, so either can stop the parse with a
+compute `LimitError` where a parse without memory pressure would not stop. Otherwise
+the result is the same. The strict pass reads none of these caches, so the units of a valid input do not
+change.
+
 A `Document` parse counts the caches the Document retains from earlier parses
 from its start. If they alone exceed `Memory`, the Document drops them before
-the parse, as `ResetHistory` does, and parses from scratch. Retained caches
+the parse, as `ResetHistory` does, and parses from scratch. With recovery enabled the
+caches are those of both memos, and it drops both together. Retained caches
 within `Memory` are kept, so a parse that reuses them can fail where a parse
 from scratch would fit; the interruption clears them, and the next parse starts
 without them. The count depends on the backend, so a drop or such an

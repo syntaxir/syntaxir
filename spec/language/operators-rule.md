@@ -93,7 +93,9 @@ comments. If `skip` does not match, nothing is skipped. Failures inside `skip`
 are not included in the expected items of a
 [syntax error](../runtime/parsing.md#syntax-errors), and errors that
 [`#recover`](pragmas.md#recover) recovers inside `skip` are discarded when it
-ends, as in a [lookahead](parser-expressions.md#lookahead). `skip` MUST NOT contain captures.
+ends, as in a [lookahead](parser-expressions.md#lookahead). Such a recovery
+happens only in a [recovery pass](../runtime/parsing.md#strict-first-recovery),
+whose result carries the syntax error of the strict pass. `skip` MUST NOT contain captures.
 
 `skip` is not inserted inside an operator part or an operand, so an operator
 such as `"?" t:expr ":"` must spell out the whitespace before `":"` (as in

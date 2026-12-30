@@ -32,8 +32,11 @@ the document is created; see [Positions](parsing.md#positions).
 
 A `Document` has one owner and is not safe for concurrent use; a `Parser` is safe
 for concurrent use. A document is always parsed as a whole: `#stream` has no
-effect on it and it is not a stream parse. `WithMissingTokens` fixes the
-missing-token limit of every parse ([Missing Tokens](#missing-tokens)).
+effect on it, apart from where a [recovery pass](#recovery) resumes, and it is
+not a stream parse. `WithMissingTokens` fixes the
+missing-token limit of every parse ([Missing Tokens](#missing-tokens)), and
+`WithoutRecovery` makes every parse [strict-only](parsing.md#strict-only-parses)
+([Recovery](#recovery)).
 
 For `Bytes`, construction can charge no budget, because a large immutable
 input need not be scanned or copied. For `CodePoints`, initialization decodes and
@@ -90,8 +93,8 @@ replacement never joins with the text around it.
 `doc.Parse(opts...)` parses the current text using the construction defaults
 overridden by the options of the call; `WithLimits` overrides only the nonzero
 fields it sets ([Default Limits](parsing.md#default-limits)). Context, limits and
-tracing MAY vary per call; the unit, backend, start rule, non-recognition mode
-and missing-token limit MUST NOT, and an option that tries to change them is an
+tracing MAY vary per call; the unit, backend, start rule, non-recognition mode,
+missing-token limit and strict-only selection MUST NOT, and an option that tries to change them is an
 error. Counters reset on
 each call. Results and errors are those of `Parser.Parse`, including recovered
 `SyntaxErrors`.
@@ -117,12 +120,12 @@ retry.
 
 Under a finite [memory limit](parsing.md#memory-limit), the count of a `Parse`
 starts at the bytes the document retains from earlier parses: its memo table,
-its repetition records and edits. The stacks that a document keeps for the next
+its repetition records and edits, with [recovery](#recovery) enabled those of both memos. The stacks that a document keeps for the next
 parse are empty working stacks, which count nowhere between parses: the parse
 that takes one counts it at the most it holds at once, whatever room an earlier
 parse left it, and `EstimatedBytes` reports their storage. If the retained bytes
-alone exceed `Memory`, the document drops them before parsing, as `ResetHistory` does, and the
-parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
+alone exceed `Memory`, the document drops them before parsing, both memos
+together, as `ResetHistory` does, and the parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
 that reuses them can exceed the limit where a parse from scratch would not; that
 interruption clears them, and the next parse starts without them. The retained
 bytes are counted as the memory limit counts storage, not as `EstimatedBytes`
@@ -179,6 +182,12 @@ each parse makes storage of its own up to the common end, and the entry of each
 element can keep that of another parse. The values need not be nested. The factor
 is up to the number of elements of the list.
 
+A pass whose memo is empty can build the values that it keeps in storage that they
+share, since the memo is dropped as a whole. With [recovery](#recovery) enabled that holds
+for each memo by itself, and only for a pass that takes no value from the other memo: a
+recovery pass that reads the strict memo gives each value that it keeps storage of its own,
+also when its own memo is empty.
+
 Edits at the innermost level of a nest alone stay within the bound, and so do edits
 at places side by side that are not elements of such a list.
 
@@ -186,15 +195,29 @@ at places side by side that are not elements of such a list.
 
 | Operation | Behavior |
 |:--|:--|
-| `doc.Stats()` | `ParseStats` of the last parse. `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
-| `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, read by the owner of the document |
+| `doc.Stats()` | `ParseStats` of the last parse, in total and for each [pass](#recovery). `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
+| `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, for each [memo](#recovery), read by the owner of the document |
 | `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier keep the positions of their revisions |
+
+`ParseStats` has the fields `Evaluated`, `Reused`, `MemoHits` and
+`ResumedElements`, and `Strict` and `Recovery`, each a `PassStats` with those
+four counts for one pass. Each count of `ParseStats` is the sum of the counts of
+the two passes. `Recovery` is zero when no recovery pass ran. A parse of a
+Document without [recovery enabled](parsing.md#strict-first-recovery), or
+[strict-only](parsing.md#strict-only-parses), has all its counts in `Strict`.
 
 `CacheStats` has the fields `LiveMemoEntries` (memo entries linked for reuse),
 `RetiredMemoEntries` (retired entries retained for reuse), `RepetitionElements`
 (elements in resumable repetition runs) and `EstimatedBytes` (approximate
-cache-owned backing storage). All four are zero immediately after
-`ResetHistory`. `EstimatedBytes` excludes the text, caller-held result trees,
+cache-owned backing storage), as totals over the memos, and `Strict` and
+`Recovery`, each a `MemoCacheStats` with those four counts for the strict memo or
+the recovery memo and the records and buffers kept beside it. The three entry and
+element counts are the sums of those of the two memos. `EstimatedBytes` also
+counts what the memos share, the edit log among it, so it can exceed the sum of
+the two. A Document without recovery enabled, or strict-only, has its one memo in
+`Strict` and a zero `Recovery`. All counts are zero immediately after
+`ResetHistory`.
+`EstimatedBytes` excludes the text, caller-held result trees,
 shared strings, shared expectation, error and environment payloads, map buckets
 and allocator overhead; it is neither process heap use nor a limit.
 
@@ -266,7 +289,9 @@ collections.
 ### Interruption
 
 A cancellation or option error detected before execution touches reusable state
-preserves valid caches and the last statistics. Once execution starts, an
+preserves valid caches and the last statistics. A memory stop there keeps the
+statistics too, but clears the caches, which the limit does not fit together with
+the text ([Memory Limit](parsing.md#memory-limit)). Once execution starts, an
 interruption clears memo and repetition state before the next attempt, because
 entries can depend on unfinished left-recursion work. Fully completed input
 tables MAY be retained; incomplete tables are never published. The text and
@@ -274,24 +299,129 @@ options stay available for retry or editing. A retry with fresh controls MUST
 produce the result of parsing the current text from scratch. Syntax errors and
 recovered errors are completed outcomes and keep their reusable caches.
 
+### Recovery
+
+A Document with [recovery enabled](parsing.md#strict-first-recovery) keeps two
+memos, each with its records of runs: the **strict memo** and the **recovery
+memo**. Each `Parse` and `Snapshot` runs the strict pass on the strict memo, and,
+only when that pass fails, the recovery pass on the recovery memo. Each parse
+that completes returns what a parse of its text from scratch returns. The strict
+pass of the first parse counts at most the total of the strict pass of that parse.
+The recovery pass, of the first parse or a later one, counts the events that it
+performs and can count more than the recovery pass of a parse from scratch.
+
+- The strict pass reads and stores only the strict memo, which follows the reuse
+  rules of a parse without insertion. So a Document with insertion reuses, on a
+  valid text, the results of rules that reach `#missing`.
+- The recovery pass looks up a call in the recovery memo. When that lookup finds no
+  entry of the call's key, or only one that an edit dropped, and the rule is
+  [pass-independent](parsing.md#pass-independent-rules), it reads the strict memo,
+  and when it finds an entry there that answers the call, it answers the call from
+  it. Such an answer counts a memo answer and stores nothing. When the recovery
+  memo has an entry of the key that no edit dropped and that does not answer the
+  call, the pass evaluates the call and does not read the strict memo.
+- The recovery pass stores the results that it computes only in
+  the recovery memo, those of pass-independent rules included, and none in the
+  strict memo. The recovery memo keeps no result that depends on insertions
+  ([Missing Tokens](#missing-tokens)).
+- A read of the strict memo by the recovery pass changes no entry that a lookup
+  finds. It does not
+  count as finding the entry. It applies the edits since the entry was stored or
+  last found by a strict pass to a copy, again at each read. For the
+  [comparison of growing results](parsing.md#evaluations-of-rules), one stored
+  value read at one distance is one value in the pass, whichever entry it is read
+  from: two entries can hold the same value, as those of `p` and `q` do with
+  `p = q`. So the strict
+  pass of a later parse finds what the strict pass of a Document with recovery off
+  finds, except where it evaluates the call of a `#stream` start rule that an entry
+  would answer (below). The read compares at most the first 32 entries at the
+  position that do not lag, uses no index, and may unlink the entries that lag. An
+  entry that an edit dropped counts among the 32 while it stays in the chain
+  ([Reuse Model](#reuse-model)). A read that stops there is a miss: the pass evaluates
+  the call and stores the result in the recovery memo, where a later lookup of the key
+  finds it.
+- An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
+- Whatever drops the history of a Document drops both memos together, with their runs
+  and the edit log: `ResetHistory`, a batch, an edit that finds the log full, the memory
+  limit before a parse, and a parse that does not complete. So neither memo starts from
+  empty beside values that the other keeps from earlier texts
+  ([Retained Storage](#retained-storage)). The one release of a single memo is that of the
+  recovery memo during the strict pass (below), which leaves the strict memo in use.
+- A parse that an [interruption](#interruption) ends, in either pass, clears
+  both. So does a recovery pass that stops at the limit of missing tokens
+  ([Missing Tokens](#missing-tokens)). So does a parse that returns a memory `LimitError` because it released its
+  checkpoint and its strict pass then failed: that pass completed, but a memo kept
+  from it would count in the next parse from its start.
+- The memory of a Document is what its two memos hold, with storage that both share
+  counted once: releasing one memo frees only what neither the other memo nor the
+  pass in progress still holds. Under a finite `Memory`,
+  during the strict pass, the Document releases the recovery memo, which comes from
+  earlier parses, before it reports a memory stop, so a strict pass that starts with
+  its caches stops on a valid text only where that of a Document without recovery does.
+  A parse that drops both memos at its start runs from scratch where a Document without
+  recovery can keep its one memo, and counts its units and its memory as such. It releases that memo as a whole,
+  with its runs and all storage kept only for them: entries share the storage of their
+  values, so releasing some of them need not lower the count. The recovery pass
+  releases nothing of it: passing `Memory` there is a memory stop of the recovery
+  pass. The release in the strict pass leaves recovery on, since a recovery pass can
+  still answer from the strict memo and evaluate the rest. Only the release of
+  [retained input or a checkpoint](parsing.md#memory-limit) makes a parse go on
+  strict-only.
+
+What an edit costs when it changes whether the text is valid follows from what each
+pass reads:
+
+- **From valid to invalid.** The recovery pass evaluates each call of a
+  pass-dependent rule that the recovery memo does not answer and each call of a
+  pass-independent rule that neither memo answers. The strict memo answers only from
+  entries that a strict pass stored or found within the last 128 edits
+  ([Reuse](#reuse)). A strict pass that resumes a [run](#reuse-model) looks up no
+  entry of the iterations that it reuses, so it does not find them. With
+  `program = stmt*`, after 129 edits of valid text with a parse each, the entries of
+  the untouched statements lag, and the edit that makes the text invalid evaluates
+  the whole text again.
+- **From invalid to valid.** The strict pass reads only the strict memo, in which
+  the strict passes of the invalid text stored nothing behind the farthest position
+  that they examined. It evaluates every call behind that position that no entry of
+  an earlier strict pass answers, although the recovery memo may hold results of
+  those calls. A Document that was first parsed with an error in the middle of its
+  text evaluates the second half when an edit corrects the error, as a Document with
+  recovery off does.
+
+A Document with a [`#stream`](streaming.md#recovery-in-a-stream) start rule
+resumes its recovery pass as a batch parse does. Its strict pass answers the call
+of the start rule at call depth 1 from the strict memo only when that entry is a
+success that reaches the end that the parse needs, the end of the input for a
+whole-input parse. Otherwise it evaluates the call, so that the
+[checkpoint](streaming.md#recovery-in-a-stream) exists.
+
+A [strict-only](parsing.md#strict-only-parses) Document and a Document without
+recovery enabled keep only the strict memo. `WithoutRecovery` and the
+missing-token limit are fixed at construction. Each is compared as it resolves,
+independently of the precedence between them: a call that passes a value that
+resolves to another one than the construction's changes a fixed setting
+([Parsing](#parsing)).
+
 ### Missing Tokens
 
-With a positive `WithMissingTokens(n)` at construction, every parse of a
-Document inserts missing tokens for [`#missing`](../language/pragmas.md#missing)
-as a parse of its text from scratch with that limit does: each `Parse` and
+With a positive `WithMissingTokens(n)` at construction, the recovery pass of
+every parse of a Document inserts missing tokens for
+[`#missing`](../language/pragmas.md#missing) as a parse of its text from scratch
+with that limit does: each `Parse` and
 `Snapshot` has the whole limit `n`, and attempts of earlier parses do not count.
-No result that depends on insertions reaches a later parse. A parse with
-insertion memoizes no inserting rule other than a leader, and the memo answers
+No result that depends on insertions reaches a later parse. A recovery pass
+with insertion memoizes no inserting rule other than a leader, and the memo answers
 no call of an inserting leader ([Evaluations of
 Rules](parsing.md#evaluations-of-rules)): a call of an inserting rule is
-evaluated, or answered by a growth in progress in the same parse ([Growths of
-Left Recursion](parsing.md#growths-of-left-recursion)). Such a parse also
+evaluated, or answered by a growth in progress in the same pass ([Growths of
+Left Recursion](parsing.md#growths-of-left-recursion)). Such a pass also
 records no run during which a `#missing` literal failed to match its text in an
 iteration, in a lookahead or the `skip` of an Operators Rule too, or an
 iteration restored an insertion ([Reuse Model](#reuse-model)); so a result that
-a later parse reuses has neither inserted a token nor taken an attempt. A parse
-that exhausts the limit returns a `*MissingTokenLimitError` and no result, and
-clears the memo and the runs as an [interruption](#interruption) does;
+a later parse reuses has neither inserted a token nor taken an attempt. A
+recovery pass that stops at the limit makes the parse return the syntax error of
+its strict pass and no result. The document then clears both memos and their runs,
+as an [interruption](#interruption) does;
 `Snapshot` returns a nil snapshot, so the snapshot published before stays the
 latest. A grammar that uses `#missing` parses with strict literals when the
 limit is zero.
@@ -309,7 +439,9 @@ deeper than the nesting limit, so code that recurses over the tree must not rely
 on that limit to bound its own depth. The other way round, a Document parse
 can be stopped by the nesting limit where the parse from scratch is not: a call
 that no kept entry answers, such as one whose entry lags, is evaluated on a
-deeper path than in the parse from scratch, whose own memo answers it. Such a
+deeper path than in the parse from scratch, whose own memo answers it. A recovery pass
+can also be stopped by the compute limit where that of the parse from scratch is
+not ([Recovery](#recovery)). Such a
 parse is stopped by its limit as any parse is, and returns no result to
 compare. Reuse does change the
 [compute units](parsing.md#compute-units) of a parse. A later parse counts
@@ -332,6 +464,8 @@ normative, and the same on every backend:
   result of a left recursion, and every result of a parse that does not
   complete;
 - that a store never narrows the calls that the entry it finds answers;
+- the entries of the strict memo that the recovery pass answers from
+  ([Recovery](#recovery));
 - the run records: which runs a parse records, with at least 16 iterations,
   and which recorded iterations a repetition resumes, at most once for each
   record in a parse ([Reuse Model](#reuse-model)).
@@ -357,7 +491,8 @@ constant. An edit applies itself at once only to the entries at the positions it
 ([Reuse Model](#reuse-model)), so it costs time in proportion to them and to its distance from the
 previous edit, not to the memo. The number 128 is where reuse stops paying when the edits are
 spread over the whole text; it is one constant shared by every backend, and every backend counts
-the lag of each entry from the parse that stored it or last found it.
+the lag of each entry from the parse that stored it or last found it in its own memo; a
+recovery pass's read of the strict memo does not count ([Recovery](#recovery)).
 
 A result that read the growing result of a left recursion in progress when it
 started depends on that growth, not only on the text. A parse keeps it only
@@ -430,12 +565,13 @@ keeps no entries of its own.
 Edits are applied to an entry in order, either all at once or when the entry is
 next looked up. Every backend applies them to an entry when a lookup finds it, and
 at once to the entries at the positions a to b, both included. An entry found to be
-dropped may stay where it is, where no lookup returns it, until a store under
+dropped stays where it is, where no lookup returns it, until a store under
 its key replaces it, a later edit whose positions include its position drops
 it, a walk of its chain finds that it lags behind by more than 128 edits or
 that it is out of reach (below)
 ([Work of a Document Parse](#work-of-a-document-parse)), or the whole memo is
-dropped. A batch is one edit for the text and drops
+dropped. Each rule of this section applies to the strict memo and to the
+recovery memo ([Recovery](#recovery)). A batch is one edit for the text and drops
 every entry and run ([Edits](#edits)).
 
 **Results that are stored.** A parse stores entries under the rules of
@@ -483,7 +619,7 @@ at least 16 iterations.
   seeded repetition during which such a read or reuse happened is not
   recorded. What the parse that recorded a run read is no read of a run that
   reuses it. A repetition that is not seeded has no condition on reads. In a
-  parse with missing-token insertion, for every repetition, no
+  recovery pass with missing-token insertion, for every repetition, no
   `#missing` literal failed to match its text during an iteration, whether it
   then inserted, found its insertion on the path already or failed, and also
   where the parse backtracked over it; and no iteration restored an insertion
@@ -493,6 +629,12 @@ at least 16 iterations.
   same call reads the current result of a growth where the repetition runs again
   inside that growth
   ([Growths of Left Recursion](parsing.md#growths-of-left-recursion)).
+- *After a resume at a commit point.* In a recovery pass that
+  [resumes](#recovery) at the last commit point of the strict pass, the run of
+  the `#stream` repetition begins at that commit point, not where the repetition
+  begins. The pass resumes a record there as if the repetition were at that
+  position, and records its own run there: the record holds only iterations of
+  the recovery pass, and only those count towards the 16.
 - *Seeded repetitions.* A repetition is seeded when its element may read the
   current result of a growth that is open where the element starts. The
   grammar decides it: the rule that contains the repetition is on a
@@ -607,7 +749,12 @@ compares. The work of a lookup stays bounded by that payment:
 - when the entry it finds does not account for every edit of the log, it
   applies the pending edits to the entry, one unit of work for each, at most 128
   ([Reuse](#reuse)), since an entry that lags is never found. This is the only
-  work of a lookup beyond the bound above, and no limit counts it.
+  work of a lookup beyond the bound above, and no limit counts it;
+- a read of the strict memo by the recovery pass ([Recovery](#recovery)) does the
+  work of a lookup that stops after 32 entries that do not lag. It applies the
+  pending edits, at most 128 units of work, at every read, since the entry does not
+  keep them. The bound of a lookup holds of it where it removes the lagging entries
+  that it passes; a read that leaves them passes them again.
 
 **Stores.** A store does only bounded work: it walks and indexes the chain as a
 lookup does to find the entry it replaces, and links the new entry. When the
@@ -656,18 +803,24 @@ positions up to date and changes no stored node: a node of a result is a stored
 node read at a distance ([Identity](nodes.md#identity)). This is the work of the
 engine as built for release and of the `Parse` of a generated Go parser; a build
 of the engine that copies for comparison copies instead each stored node that a
-result reaches at a distance, once for each node and distance in a parse. An
+result reaches at a distance, once for each node and distance in a parse. A read of
+the strict memo by the recovery pass places the value under one shift at each read,
+which gives the same node at the same distance. An
 action reads a member of a shifted node at the same distance, at one shift. Until
 the reads of the elements of a shifted list and of the children of a shifted node
 take constant work, such a read builds every element at its distance, in work
 proportional to their number.
-The `ParseValue` of a generated Go parser copies a reused value that an edit
-shifted, in one pass and at most once for each distinct value and shift in a
-parse, at one unit of work for each value it copies and one for each child and
-field of it. A generated TypeScript parser copies it at each reuse, in two
-passes, one that checks the value and one that copies it, each of which does one
-unit of work for each distinct node it visits and one for each child and field
-of it.
+The `ParseValue` of a generated Go parser is that `Parse` and the view of its
+result, so it copies no reused value. A generated TypeScript parser copies a
+reused value that an edit shifted in two steps, one that
+checks the value and one that copies it, each of which does one unit of work
+for each distinct node it visits and one for each child and field of it. It
+keeps, until the pass ends, a table from each stored value
+and distance to its copy, so it copies each at most once in a pass, and a read
+of a value that it has copied, or of one inside it, returns that copy. The
+table and the copies count toward the [memory limit](parsing.md#memory-limit)
+of that backend, whose counts depend on the representation. They count no unit,
+and the units of a parse are the same on every backend.
 
 **Runs.** The operations of a repetition that may resume a record
 ([Reuse Model](#reuse-model)) merge the expected items of an iteration into
@@ -724,8 +877,8 @@ each examination of the input.
 
 ### Bound of a Document Parse
 
-A parse of a Document after edits is to cost at most a constant factor more
-than a parse of its text from scratch, however often the Document has been
+A parse of a Document after edits is to keep the linear bound that a parse of
+its text from scratch keeps ([Cost](parsing.md#cost)), however often the Document has been
 edited and whatever it keeps from earlier parses. This section states that
 bound, a finer bound in terms of what a parse evaluates again, and the
 conditions under which they hold. The items marked (not implemented) are
@@ -735,8 +888,8 @@ lists where it exceeds them.
 Let P be a parse of a Document, t the text that it parses and n the length of t.
 Let U₀ be the total ([Compute Units](parsing.md#compute-units)) of an ordinary
 parse of t from scratch, neither a Document nor a stream parse, with the
-grammar, the start rule, the position unit, the expectation mode and the
-missing-token limit of the Document, run with no compute, memory or nesting
+grammar, the start rule, the position unit, the expectation mode, the
+missing-token limit and the strict-only selection of the Document, run with no compute, memory or nesting
 limit; it is the same on every backend. Let U be the total of P. The **work** of
 P is its compute units together with the units of work of
 [Work of a Document Parse](#work-of-a-document-parse) that it does from the
@@ -756,20 +909,33 @@ Let:
 
 Then, for a constant c:
 
-1. **Units.** U is at most U₀. P counts the events that it performs: a result
-   that it reuses counts its call, and its key if an ordinary parse memoizes
-   the rule, which the parse from scratch counts at that call too, and a
-   result that it evaluates again counts its evaluation ([Reuse](#reuse)).
-   This is argued and checked by the tests on random edits, not proved: which
-   calls a parse evaluates also depends on the state of that parse, the memo
-   entries that it stores, the evaluations of a key that it keeps and the
-   records of its run sites with the walks that make a site keep them
-   ([Run Sites](parsing.md#run-sites)), and that state differs between P and
-   the parse from scratch.
-2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
-   at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
-   errors the specification does not bound by the cost
-   ([Cost](parsing.md#cost)) (not implemented).
+1. **Units.** The units of the strict pass of P are at most those of the strict pass
+   of the parse from scratch. So U is at most U₀ when P runs no recovery pass. P counts
+   the events that it performs: a result that it reuses counts its call, and its key if
+   an ordinary parse memoizes the rule, which the parse from scratch counts at that call
+   too, and a result that it evaluates again counts its evaluation ([Reuse](#reuse)).
+   This is argued and checked by the tests on random edits, not proved: which calls a
+   parse evaluates also depends on the state of that parse, the memo entries that it
+   stores, the evaluations of a key that it keeps and the records of its run sites with
+   the walks that make a site keep them ([Run Sites](parsing.md#run-sites)), and that
+   state differs between P and the parse from scratch. The recovery pass of P can count
+   more than that of the parse from scratch ([Recovery](#recovery)): an entry of the
+   strict memo answers a call without the entries and records that its evaluation
+   leaves, and a later call or walk then counts in full. It is to count at most c · U₀,
+   which is not proved.
+2. **Work.** When the parse meets the
+   [conditions for linear cost](parsing.md#conditions-for-linear-cost), the work of P
+   is at most c · K · (L + 1) · (n + 1) (not implemented), the form of the bound of a
+   parse from scratch. K is the greatest of the K of
+   [Classification](parsing.md#classification) for t, the K_R of P and K_T, the largest
+   number of combinations of the values of the variables that one rule that calls no
+   rule reads, among the calls of the reference parse of t at one position. L is that of
+   P. The [linear cost proof](../proofs/linear-cost.md#theorem-linear-cost) defines all
+   of them. In the class Linear it is at most c · (n + 1). The bound compares P with no
+   other parse. [Document Reparse Cost](../proofs/document-reparse.md) proves it under
+   the assumptions that it lists, for the reference engine and a parse without a
+   recovery pass. That the bound holds with a recovery pass is not proved. A parse whose
+   recovery pass inserts is outside the conditions, and item 3 is its bound.
 3. **Work after edits.** The work of P is at most c · (U + R + D + J)
    (not implemented). R is at most U₀ where the parse from scratch evaluates
    each iteration that P reuses, or copies it as a suffix copy of a run site,
@@ -860,8 +1026,8 @@ These exceed items 2 and 3, since they grow with the length of a reused value:
 
 - the reads of the elements of a shifted list and of the children of a shifted
   node, which build every element at its distance;
-- the `ParseValue` of a generated Go parser and the generated TypeScript
-  runtime, which copy a reused value instead of placing it under a shift.
+- the generated TypeScript runtime, which copies a reused value instead of
+  placing it under a shift.
 
 The engine also clears, at the end of each Document parse, the whole capacity
 of its stack of repetition values, which grows with the longest stack of an
@@ -925,8 +1091,8 @@ edit: edits that follow an outcome are not part of it.
 | A negative `WithMissingTokens` limit in `NewDocument` | Error; no document |
 | `Edit` range outside the text, or inside a character in `Bytes` | Error; text and version unchanged |
 | `EditBatch` with a foreign or stale version, unordered or overlapping edits, repeated starts or invalid ranges | The whole batch is rejected |
-| Parse option that changes unit, backend, start rule, mode or missing-token limit | Error before execution; caches and statistics kept |
-| Missing-token limit exhausted during `Parse` or `Snapshot` | `*MissingTokenLimitError`, no result and a nil snapshot; execution state cleared ([Missing Tokens](#missing-tokens)) |
+| Parse option that changes unit, backend, start rule, mode, missing-token limit or strict-only selection | Error before execution; caches and statistics kept |
+| Missing-token limit exhausted during `Parse` or `Snapshot` | The `*SyntaxError` of the strict pass, no result and a nil snapshot; execution state cleared, both memos with it ([Missing Tokens](#missing-tokens)) |
 | Cancellation, or a compute or memory limit, during `Parse` | Error and no result; execution state cleared |
 | Cancellation or a memory limit during `Snapshot`, or a compute limit during its parse | Nil snapshot and a fatal error |
 | Unsupported field value type while freezing | Nil snapshot and `*SnapshotCaptureError` |
