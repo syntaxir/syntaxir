@@ -28,8 +28,11 @@ A cell and the slots name records by number, so neither holds a pointer. The rec
 number is the chunk and the place there, so that a walk of a chain finds a record by two loads.
 
 A call gathers its result in a draft on the stack, and the store packs the draft into the cell with one write of each
-word. Writing the cell in steps, as the call learned each part, cost generated Minilang 8.7% more instructions for a
-first parse than the entries before, instead of 2.3%.
+word. Writing the cell in steps, as the call learned each part, cost a first parse of generated Minilang 8.7% more
+instructions than the entries before, where the draft cost 2.3% (both on an earlier form of the slots). The store also
+takes the cell itself instead of getting it from a function of its own, and an access by number checks the chunk but not
+the place in it, which a number never passes, and a walk loads each key
+once. These changes brought generated Go below the entries before.
 
 A distance does not change when an edit moves the entry, so an edit costs an entry only its count of edits, and a shift
 for a value until the value is reused. A lookup applies the pending edits from the last back to the first, because it
@@ -64,23 +67,28 @@ the same slots with the entries of record 196:
 |:--|--:|--:|--:|--:|--:|
 | Settings | 23.30 | 71.41 | 59.50 | 3.06 | 2.55 |
 | CSV | 46.20 | 121.83 | 86.99 | 2.64 | 1.88 |
-| Minilang | 53.34 | 367.00 | 174.21 | 6.88 | 3.27 |
+| Minilang | 53.34 | 367.04 | 174.25 | 6.88 | 3.27 |
 
 Minilang has 3,910,987 entries, whose cells take 93.9 MB; 923,162 of them have a value.
 
-Instructions of one operation, with the collector off and one processor, the least of three counts. An edit replaces one
-character by itself and parses. The rows with CJK have Japanese text in comments, fields or strings.
+Instructions of one operation against the same slots with the entries of record 196, with the collector off and one
+processor, the least of three counts. The texts have 80,000 to 155,000 characters. An edit replaces, inserts or deletes
+one digit and parses; the last three columns are its change.
 
-| Document | First parse, before | After | Change | Edit, before | After | Change |
-|:--|--:|--:|--:|--:|--:|--:|
-| Minilang, generated Go | 474.8 M | 485.9 M | +2.3% | 1.696 M | 1.728 M | +1.9% |
-| Minilang with CJK, generated Go | 485.0 M | 496.6 M | +2.4% | 1.622 M | 1.645 M | +1.4% |
-| CSV, generated Go | 129.4 M | 131.5 M | +1.6% | 1.414 M | 1.413 M | −0.1% |
-| CSV with CJK, generated Go | 141.9 M | 144.0 M | +1.5% | 1.483 M | 1.482 M | −0.1% |
-| JSON, closures | 308.3 M | 301.0 M | −2.4% | 1.176 M | 0.968 M | −17.7% |
-| JSON with CJK, closures | 119.5 M | 116.7 M | −2.4% | 0.797 M | 0.598 M | −25.0% |
-| JSON, bytecode | 386.6 M | 378.9 M | −2.0% | 1.426 M | 1.219 M | −14.5% |
-| JSON with CJK, bytecode | 149.8 M | 147.2 M | −1.7% | 0.940 M | 0.745 M | −20.8% |
+| Document | Parser | First parse, before | After | Change | Digit replaced | Inserted | Deleted |
+|:--|:--|--:|--:|--:|--:|--:|--:|
+| Settings | generated Go | 25.0 M | 24.8 M | −0.8% | −0.3% | +0.2% | 0.0% |
+| Settings | closures | 48.3 M | 45.9 M | −4.9% | −9.9% | −6.2% | −6.5% |
+| Settings | bytecode | 59.3 M | 56.9 M | −4.1% | −6.7% | −4.7% | −4.7% |
+| CSV | generated Go | 114.0 M | 113.1 M | −0.8% | 0.0% | −0.3% | −0.1% |
+| CSV | closures | 189.4 M | 182.6 M | −3.6% | −10.5% | −6.8% | −6.2% |
+| CSV | bytecode | 263.6 M | 256.6 M | −2.7% | −7.0% | −5.6% | −5.0% |
+| Minilang | generated Go | 430.5 M | 419.7 M | −2.5% | −0.6% | −0.5% | −0.8% |
+| Minilang | closures | 669.4 M | 623.0 M | −6.9% | −16.6% | −16.7% | −17.1% |
+| Minilang | bytecode | 930.8 M | 881.7 M | −5.3% | −14.0% | −14.5% | −14.9% |
+| JSON | generated Go | 176.3 M | 172.8 M | −2.0% | −0.2% | −0.6% | −0.3% |
+| JSON | closures | 279.5 M | 263.1 M | −5.9% | −19.8% | −17.7% | −17.6% |
+| JSON | bytecode | 357.3 M | 340.0 M | −4.8% | −15.5% | −14.6% | −14.5% |
 
 The engine's edits also gain from a change of its text: the short pieces beside an edit are joined with it, by copying
 their characters and offsets. Times were not measured.
@@ -92,8 +100,9 @@ Results, errors and compute units are the same.
 The memory count falls with the storage: it holds the chunks in use by the size of their records, on every backend, so a
 parse that failed at a memory limit before can now succeed.
 
-In generated Go an entry costs more instructions to store and to compare, since its fields are packed. Minilang pays the
-most, whose positions have the longest chains.
+A lookup stops at the entry that it finds and removes the stale entries in front of it only, where it removed those among
+the first 32 entries before. So a Document can keep more stale entries, which no lookup returns, until a lookup that
+passes them or a later edit removes them.
 
 ## Decision and Limits
 
