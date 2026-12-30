@@ -475,11 +475,13 @@ func TestDocumentRecoveryDropsAlone(t *testing.T) {
 // stop a recovery pass, which drops the recovery memo alone, and then completes one, which builds its
 // values in chunks from an empty memo and from results of the strict memo. Once each line has been changed,
 // the live heap stays where it is over as many rounds again, but for the edit log, which grows by 24 bytes an
-// edit up to its bound. The control, a Document whose passes with entries take their values from chunks
-// too, holds more.
+// edit up to its bound. By then the Document also holds at most a few times what a new Document of its text
+// holds after one parse, which a text or a chunk kept for each changed line passes. The control, a Document
+// whose passes with entries take their values from chunks too, holds more.
 func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
 	const lines, rounds = 500, 1000
-	prog := mustCompile(t, "rule main = line* $$\nrule line = word \";\" #missing \"\\n\"\nrule word = [a-z]+")
+	const line = "abcdefghijklmn;\n"
+	prog := mustCompile(t, "rule main = line* $$\nrule line = word \";\" #missing \"\\n\"\nrule word = [a-z]+ #atomic")
 	live := func() uint64 {
 		goruntime.GC()
 		goruntime.GC()
@@ -488,20 +490,20 @@ func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
 		return m.HeapAlloc
 	}
 	for _, b := range []Backend{Closure, Bytecode} {
-		run := func(share bool) (first, last uint64) {
+		run := func(share bool) (first, last, fresh uint64) {
 			base := live()
-			d, err := prog.NewDocumentWith("main", strings.Repeat("ab;\n", lines)+"ab\n", docRecovering(b, state.Tuning{ShareChunks: share}))
+			d, err := prog.NewDocumentWith("main", strings.Repeat(line, lines)+"ab\n", docRecovering(b, state.Tuning{ShareChunks: share}))
 			if err != nil {
 				t.Fatal(err)
 			}
-			end := 4 * lines // of the valid lines
+			end := len(line) * lines // of the valid lines
 			edit := func(start, end int, text string) {
 				if err := d.Edit(start, end, text); err != nil {
 					t.Fatal(err)
 				}
 			}
 			for i := range rounds {
-				at := 4 * (i * 7 % lines)
+				at := len(line) * (i * 7 % lines)
 				edit(at, at+1, "z")
 				edit(end, end+3, strings.Repeat("ab\n", 10))
 				if _, err := d.Parse(); isRecovered(err) || err == nil {
@@ -521,16 +523,31 @@ func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
 			}
 			last = live()
 			last -= min(base, last)
+			text := d.Text()
 			goruntime.KeepAlive(d)
-			return first, last
+			d = nil
+			base = live()
+			if d, err = prog.NewDocumentWith("main", text, docRecovering(b, state.Tuning{ShareChunks: share})); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(); !isRecovered(err) {
+				t.Fatalf("%s: a new Document: got %v; want a recovered error", b, err)
+			}
+			fresh = live()
+			fresh -= min(base, fresh)
+			goruntime.KeepAlive(d)
+			return first, last, fresh
 		}
 		const slack = 256 << 10 // the edit log grows by 36 KB, and its array may have room for more
-		first, last := run(false)
-		t.Logf("%s: %d KB after %d rounds, %d KB after %d", b, first>>10, lines, last>>10, rounds)
+		first, last, fresh := run(false)
+		t.Logf("%s: %d KB after %d rounds, %d KB after %d, %d KB in a new Document", b, first>>10, lines, last>>10, rounds, fresh>>10)
 		if last > first+slack {
 			t.Errorf("%s: %d KB after %d rounds, %d KB after %d", b, last>>10, rounds, first>>10, lines)
 		}
-		_, control := run(true)
+		if last > 3*fresh+slack {
+			t.Errorf("%s: %d KB after %d rounds, %d KB in a new Document of the same text; want at most 3 times that", b, last>>10, rounds, fresh>>10)
+		}
+		_, control, _ := run(true)
 		t.Logf("%s, control: %d KB after %d rounds", b, control>>10, rounds)
 		if control <= last+slack {
 			t.Errorf("%s: the control holds %d KB after %d rounds, the Document %d KB; want more", b, control>>10, rounds, last>>10)
@@ -538,16 +555,31 @@ func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
 	}
 }
 
-// TestDocumentRecoverySnapshotsGatherNothing checks that the snapshots of recovery passes from scratch do not
-// keep the texts of the revisions before (Document.shareWithPrevious). Each round changes one line without
-// moving another and takes a snapshot of a text that recovers. No rule keeps a result for a later recovery
-// pass, so each starts from an empty memo and the text of the changed line is a part of the text of that
-// revision; with drops, the missing-token limit also stops a recovery pass in each round. The caller keeps
-// the last snapshot alone, whose records the next one could take over. The mutant that lets it do so
-// passes the limit.
+// TestDocumentRecoverySnapshotsGatherNothing checks that snapshots do not keep the texts of the revisions
+// that recovery passes from scratch parsed (Document.newPassParser). Each round changes one line without
+// moving another and takes a snapshot of a text that recovers. In the first two cases no rule keeps a result
+// for a later recovery pass, so each starts from an empty memo and the text of the changed line is a part of
+// the text of that revision; with drops, the missing-token limit also stops a recovery pass in each round. In
+// the last case a line keeps its result, and a parse between the drop and the snapshot is the pass from
+// scratch: the pass of the snapshot takes the lines from the memo which that parse filled. The strict pass
+// fails on the first line there and holds none of the others. The caller keeps the last snapshot alone, whose
+// records the next one could take over. The mutant that lets it do so passes the limit.
 func TestDocumentRecoverySnapshotsGatherNothing(t *testing.T) {
 	const lines, rounds = 1000, 600
-	prog := mustCompile(t, "rule main = line* $$\nrule line = [a-z]+ #atomic \";\" #missing \"\\n\"")
+	inserting := mustCompile(t, "rule main = line* $$\nrule line = [a-z]+ #atomic \";\" #missing \"\\n\"")
+	keeping := mustCompile(t, "rule main = line* stop* $$\nrule line = ([a-z]+ #atomic \";\" \"\\n\") #recover(skip=[^\\n]* \"\\n\")\nrule stop = \".\" \"!\" #missing")
+	type sequence struct {
+		name       string
+		prog       *Program
+		head, tail string // the text before and after the lines
+		stopped    string // the tail with which the missing-token limit stops the recovery pass, if any
+		parse      bool   // a parse comes before the snapshot
+	}
+	sequences := []sequence{
+		{"drops", inserting, "", "ab\n", strings.Repeat("ab\n", 10), false},
+		{"no drops", inserting, "", "ab\n", "", false},
+		{"drops and a parse", keeping, "1;\n", ".", strings.Repeat(".", 10), true},
+	}
 	live := func() uint64 {
 		goruntime.GC()
 		goruntime.GC()
@@ -556,13 +588,13 @@ func TestDocumentRecoverySnapshotsGatherNothing(t *testing.T) {
 		return m.HeapAlloc
 	}
 	for _, b := range []Backend{Closure, Bytecode} {
-		run := func(mut int, drops bool) (first, last uint64) {
+		run := func(s sequence, mut int) (first, last uint64) {
 			base := live()
-			d, err := prog.NewDocumentWith("main", strings.Repeat("ab;\n", lines)+"ab\n", docRecovering(b, state.Tuning{DocPassMut: mut}))
+			d, err := s.prog.NewDocumentWith("main", s.head+strings.Repeat("ab;\n", lines)+s.tail, docRecovering(b, state.Tuning{DocPassMut: mut}))
 			if err != nil {
 				t.Fatal(err)
 			}
-			end := 4 * lines // of the valid lines
+			end := len(s.head) + 4*lines // of the lines
 			edit := func(start, end int, text string) {
 				if err := d.Edit(start, end, text); err != nil {
 					t.Fatal(err)
@@ -570,18 +602,29 @@ func TestDocumentRecoverySnapshotsGatherNothing(t *testing.T) {
 			}
 			var kept *document.Snapshot
 			for i := range rounds {
-				at := 4 * (i * 7 % lines)
+				at := len(s.head) + 4*(i*7%lines)
 				edit(at, at+1, "z")
-				if drops {
-					edit(end, end+3, strings.Repeat("ab\n", 10))
+				if s.stopped != "" {
+					edit(end, end+len(s.tail), s.stopped)
 					if _, err := d.Parse(); isRecovered(err) || err == nil {
-						t.Fatalf("%s round %d: got %v; want the error of the strict pass", b, i, err)
+						t.Fatalf("%s, %s, round %d: got %v; want the error of the strict pass", b, s.name, i, err)
 					}
-					edit(end, end+30, "ab\n")
+					edit(end, end+len(s.stopped), s.tail)
+				}
+				if s.parse {
+					if _, err := d.Parse(); !isRecovered(err) {
+						t.Fatalf("%s, %s, round %d: got %v; want a recovered error", b, s.name, i, err)
+					}
+					if n := d.Stats().Recovery.Evaluated; n < lines {
+						t.Fatalf("%s, %s, round %d: the recovery pass of the parse evaluated %d rules; want every line", b, s.name, i, n)
+					}
 				}
 				previous := kept // alive until the next one is taken, as change notifications keep it
 				if kept, err = d.SnapshotWith(docRecovering(b, state.Tuning{DocPassMut: mut})); !isRecovered(err) || kept == nil {
-					t.Fatalf("%s round %d: got %v; want a snapshot with a recovered error", b, i, err)
+					t.Fatalf("%s, %s, round %d: got %v; want a snapshot with a recovered error", b, s.name, i, err)
+				}
+				if n := d.Stats().Recovery.Evaluated; s.parse && n >= lines {
+					t.Fatalf("%s, %s, round %d: the recovery pass of the snapshot evaluated %d rules; want the lines from the memo", b, s.name, i, n)
 				}
 				goruntime.KeepAlive(previous)
 				if i == 0 {
@@ -596,16 +639,16 @@ func TestDocumentRecoverySnapshotsGatherNothing(t *testing.T) {
 			return first, last
 		}
 		limit := func(first uint64) uint64 { return first + first/2 + 256<<10 }
-		for _, drops := range []bool{true, false} {
-			first, last := run(0, drops)
-			t.Logf("%s, drops %v: %d KB after the first round, %d KB after %d", b, drops, first>>10, last>>10, rounds)
+		for _, s := range sequences {
+			first, last := run(s, 0)
+			t.Logf("%s, %s: %d KB after the first round, %d KB after %d", b, s.name, first>>10, last>>10, rounds)
 			if last > limit(first) {
-				t.Errorf("%s, drops %v: %d KB after %d rounds, %d KB after the first", b, drops, last>>10, rounds, first>>10)
+				t.Errorf("%s, %s: %d KB after %d rounds, %d KB after the first", b, s.name, last>>10, rounds, first>>10)
 			}
-			first, last = run(state.DocPassScratchShares, drops)
-			t.Logf("%s, drops %v, mutant: %d KB after the first round, %d KB after %d", b, drops, first>>10, last>>10, rounds)
+			first, last = run(s, state.DocPassScratchShares)
+			t.Logf("%s, %s, mutant: %d KB after the first round, %d KB after %d", b, s.name, first>>10, last>>10, rounds)
 			if document.SnapshotSharingEnabled && last <= limit(first) {
-				t.Errorf("%s, drops %v: the mutant holds %d KB after %d rounds, %d KB after the first; want more than the limit", b, drops, last>>10, rounds, first>>10)
+				t.Errorf("%s, %s: the mutant holds %d KB after %d rounds, %d KB after the first; want more than the limit", b, s.name, last>>10, rounds, first>>10)
 			}
 		}
 	}

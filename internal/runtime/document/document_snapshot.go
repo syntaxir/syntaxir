@@ -646,19 +646,14 @@ func snapshotFieldPath(p *state.Parser, stack []snapshotFrame, edge snapshotEdge
 // the previous snapshot held. The reuse itself then runs unmetered, within what was reserved, and
 // still observes cancellation.
 //
-// A graph whose values a pass from scratch built shares nothing. Its texts are parts of the text of its
-// revision, so records shared from snapshot to snapshot over many such passes would keep a whole text for
-// each. A recovery pass can be from scratch in every parse: after each drop of the recovery memo alone, and
-// where no result of the pass is kept for later ones, as when every rule reaches an insertion.
+// No pass from scratch has started since the previous snapshot was taken, the pass of this one included:
+// each gives up the previous snapshot (newPassParser).
 func (d *Document) shareWithPrevious(p *state.Parser, next snapshotGraph) snapshotGraph {
 	if d.previousRoot != next.root {
 		return next
 	}
 	p.SpendN(uint64(snapshotSharingCharge(&next)))
 	p.Control.Check()
-	if !p.HasOwnValues() && p.Tuning().DocPassMut != state.DocPassScratchShares {
-		return next
-	}
 	previous := d.previousSnapshot.Value()
 	if previous == nil {
 		return next
