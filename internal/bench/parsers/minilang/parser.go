@@ -1536,6 +1536,10 @@ L11:
 	goto L7
 L6:
 	x4, x5 = p.Unisolate(x3)
+	if p.Strict {
+		p.MergeExpected(x4, x5)
+		goto fail
+	}
 	x5 = p.Keep(x5)
 	p.Reset(x2)
 	p.SkipBegin(1)
@@ -4556,6 +4560,10 @@ L8:
 	goto L6
 L5:
 	x3, x4 = p.Unisolate(x2)
+	if p.Strict {
+		p.MergeExpected(x3, x4)
+		goto fail
+	}
 	x4 = p.Keep(x4)
 	p.Reset(x1)
 	p.SkipBegin(1)
@@ -6963,6 +6971,10 @@ L11:
 	goto L7
 L6:
 	x4, x5 = p.Unisolate(x3)
+	if p.Strict {
+		p.MergeExpected(x4, x5)
+		goto fail
+	}
 	x5 = p.Keep(x5)
 	p.Reset(x2)
 	p.SkipBegin(1)
