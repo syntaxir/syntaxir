@@ -41,6 +41,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // TypedDocumentCloneBase and TypedDocumentCloneTask, the moves of reused values (TMove, TMover and
 // TMoveMatch, TMoveMatchV, TMoveError and TMoveMissing), the typed repetition runs (TRunState and the
 // Resume methods of TParser), TParser.DocumentCall and the field TParser.TypedDocument.
+// BaseNode goes too: a converter makes the value of a node of a named type from the node itself.
 // OwnValues, which the storage of the typed values and Chunk had for that parse since version 85, goes with it, and
 // RunStateOf becomes RunState, the run of the one library that resumes repetitions. The node representation gains
 // Each of Data and Chunked, which reads the elements of a list without a function that escapes.

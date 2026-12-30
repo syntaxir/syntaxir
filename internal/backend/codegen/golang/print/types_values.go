@@ -151,23 +151,29 @@ func (t *TypedGen) nodeHelpers(b *strings.Builder, done *int) bool {
 			b.WriteString("\treturn out\n")
 		case types.NodeTy:
 			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tif v, ok := a.%[3]sNodes[RefOf(n)]; ok {\n\t\treturn v\n\t}\n\tout := &%[1]s{%[2]s}\n\tif a.%[3]sNodes == nil {\n\t\ta.%[3]sNodes = make(map[NodeRef]%[4]s)\n\t}\n\ta.%[3]sNodes[RefOf(n)] = out\n", g[1:], t.rangeLit("Span{Start: int32(n.Start()), End: int32(n.End())}"), h.name, g)
-			switch value := x.Value.(type) {
-			case types.BasicTy:
-				if value == types.TyString {
-					b.WriteString("\tout.Value = n.Text()\n")
-				} else {
-					fmt.Fprintf(b, "\tout.Value = %s\n", t.conv(value, "a.nodeValue(n)"))
-				}
-			case types.TupleTy, types.ListTy:
-				fmt.Fprintf(b, "\tout.Value = %s\n", t.conv(value, "n"))
-			default:
-				fmt.Fprintf(b, "\tout.Value = %s\n", t.conv(value, "a.nodeValue(n)"))
-			}
+			fmt.Fprintf(b, "\tout.Value = %s\n", t.nodeValueConv(x))
 			b.WriteString("\treturn out\n")
 		}
 		b.WriteString("}\n\n")
 	}
 	return wrote
+}
+
+// nodeValueConv returns the Go expression that converts the value of the node n, which the converter has as a
+// *StoredNode, by the node type x.
+func (t *TypedGen) nodeValueConv(x types.NodeTy) string {
+	switch value := x.Value.(type) {
+	case types.BasicTy:
+		switch value {
+		case types.TyString:
+			return "n.Text()"
+		case types.TyTop, types.TyAny:
+			return "a.nodeValue(n)"
+		}
+	case types.TupleTy, types.ListTy:
+		return t.conv(value, "n")
+	}
+	return t.conv(x.Value, "a.nodeValue(n)")
 }
 
 // typedHelpers writes the pending typed library helpers, and reports whether it wrote any.

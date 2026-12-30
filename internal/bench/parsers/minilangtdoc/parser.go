@@ -2260,20 +2260,9 @@ func (a *astConv) toTypeBool(n *rt.StoredNode) *types.Bool {
 	}
 	v := &types.Bool{}
 	a.remember(n, v)
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeBool(n, v) })
-		return v
-	}
-	a.fillTypeBool(n, v)
+	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
+	v.TNode.Value = n.Text()
 	return v
-}
-
-func (a *astConv) fillTypeBool(n *rt.StoredNode, v *types.Bool) {
-	a.depth++
-	if u := a.toMatch(astNode(rt.BaseNode(n))); u != nil {
-		v.TNode = *u
-	}
-	a.depth--
 }
 
 func (a *astConv) toTypeIdent(n *rt.StoredNode) *types.Ident {
@@ -2286,20 +2275,9 @@ func (a *astConv) toTypeIdent(n *rt.StoredNode) *types.Ident {
 	}
 	v := &types.Ident{}
 	a.remember(n, v)
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeIdent(n, v) })
-		return v
-	}
-	a.fillTypeIdent(n, v)
+	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
+	v.TNode.Value = n.Text()
 	return v
-}
-
-func (a *astConv) fillTypeIdent(n *rt.StoredNode, v *types.Ident) {
-	a.depth++
-	if u := a.toMatch(astNode(rt.BaseNode(n))); u != nil {
-		v.TNode = *u
-	}
-	a.depth--
 }
 
 func (a *astConv) toTypeNumber(n *rt.StoredNode) *types.Number {
@@ -2312,20 +2290,9 @@ func (a *astConv) toTypeNumber(n *rt.StoredNode) *types.Number {
 	}
 	v := &types.Number{}
 	a.remember(n, v)
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeNumber(n, v) })
-		return v
-	}
-	a.fillTypeNumber(n, v)
+	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
+	v.TNode.Value = n.Text()
 	return v
-}
-
-func (a *astConv) fillTypeNumber(n *rt.StoredNode, v *types.Number) {
-	a.depth++
-	if u := a.toMatch(astNode(rt.BaseNode(n))); u != nil {
-		v.TNode = *u
-	}
-	a.depth--
 }
 
 func (a *astConv) toTypeString(n *rt.StoredNode) *types.String {
@@ -2338,20 +2305,9 @@ func (a *astConv) toTypeString(n *rt.StoredNode) *types.String {
 	}
 	v := &types.String{}
 	a.remember(n, v)
-	if a.depth == astConvDepth {
-		a.later = append(a.later, func() { a.fillTypeString(n, v) })
-		return v
-	}
-	a.fillTypeString(n, v)
+	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
+	v.TNode.Value = n.Text()
 	return v
-}
-
-func (a *astConv) fillTypeString(n *rt.StoredNode, v *types.String) {
-	a.depth++
-	if u := a.toMatch(astNode(rt.BaseNode(n))); u != nil {
-		v.TNode = *u
-	}
-	a.depth--
 }
 
 func (a *astConv) toTypeArrayLit(n *rt.StoredNode) *types.ArrayLit {

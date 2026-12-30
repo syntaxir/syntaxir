@@ -105,9 +105,6 @@ const (
 // BaseString is for generated parsers; not a stable API.
 const BaseString = valueimpl.BaseString
 
-// baseKinds are the kinds without a rule of the bases a named node type converts.
-var baseKinds = [...]*valueimpl.Kind{valueimpl.BaseString: valueimpl.MatchKind, valueimpl.BaseTuple: valueimpl.SeqKind, valueimpl.BaseList: valueimpl.ListKind}
-
 // shape returns what the node n stands for in the value model.
 func shape(n *valueimpl.Node) valueimpl.Shape {
 	n = valueimpl.Target(n)

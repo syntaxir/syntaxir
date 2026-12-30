@@ -141,25 +141,6 @@ func (ks *nodeTypeKinds) convertOwned(n *valueimpl.Node) bool {
 	return true
 }
 
-// BaseNode returns the node n of a named node type as the string, tuple or list node it was
-// converted from: a copy with the kind of that node (n itself for other nodes).
-//
-// BaseNode is for generated parsers; not a stable API.
-func BaseNode(n *valueimpl.Node) *valueimpl.Node {
-	if t, d := valueimpl.Follow(n, 0); d != 0 {
-		if b := BaseNode(t); b != t {
-			return valueimpl.ShiftHeap(b, d)
-		}
-		return n
-	}
-	if !D(n).Kind().IsNodeType() {
-		return n
-	}
-	c := *D(n)
-	c.SetKind(baseKinds[D(n).Kind().Base])
-	return nodeOfData(&c)
-}
-
 // ActionNodeType returns the named node type typ, the operand of ActionConvert.
 //
 // ActionNodeType is for generated parsers; not a stable API.

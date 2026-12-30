@@ -1113,18 +1113,14 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	}
 	b.WriteString("\t}\n\treturn n\n}\n\n")
 	for _, name := range t.NodeTypes {
-		// A node of a named node type converts as the node it was converted from (baseNode).
+		// The value of a node of a named node type embeds the TNode of the node type that the name stands for. It is
+		// made in place and not looked up as a node held by that type is: no field shares an embedded value.
 		n, _ := t.G.Prog.Check.NodeTypeOf(name)
-		base, embedded := t.conv(n.Underlying(), "BaseNode(n)"), embeddedName(t.goType(n.Underlying()))
-		fmt.Fprintf(b, "func (a *astConv) %[3]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n", t.ref(name), name, convName(name))
-		if t.boundedConv() {
-			// The node it was converted from is copied, so it is converted where v is filled. It always
-			// converts: the type of n says that it has the underlying type.
-			end, method := t.fill("fillType"+name, "v", "*"+t.ref(name), fmt.Sprintf("\tif u := %s; u != nil {\n\t\tv.%s = *u\n\t}\n", base, embedded))
-			fmt.Fprintf(b, "\tv := &%s{}\n\ta.remember(n, v)\n%s}\n\n%s", t.ref(name), end, method)
-			continue
-		}
-		fmt.Fprintf(b, "\tu := %s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tv := &%s{%s: *u}\n\ta.remember(n, v)\n\treturn v\n}\n\n", base, t.ref(name), embedded)
+		goType := t.goType(n.Underlying())
+		embedded := embeddedName(goType)
+		fields := fmt.Sprintf("\tv.%[1]s = %[2]s{%[3]s}\n\tv.%[1]s.Value = %[4]s\n", embedded, goType[1:], t.rangeLit("Span{Start: int32(n.Start()), End: int32(n.End())}"), t.nodeValueConv(n))
+		end, method := t.fill("fillType"+name, "v", "*"+t.ref(name), fields)
+		fmt.Fprintf(b, "func (a *astConv) %[3]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tv := &%[1]s{}\n\ta.remember(n, v)\n%[4]s}\n\n%[5]s", t.ref(name), name, convName(name), end, method)
 	}
 	for _, name := range t.structs {
 		structSpan := fmt.Sprintf("\tv.%[1]s = %[1]s{Start: int32(n.Start()), End: int32(n.End())}\n", span)
