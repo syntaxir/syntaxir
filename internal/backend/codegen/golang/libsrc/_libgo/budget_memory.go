@@ -138,9 +138,12 @@ func (a *frameScratch) bytes() uint64 {
 }
 
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
-// text, a stream's window, its conversion marks and the tables of line starts by their length, the
-// position index, the working stacks and the walks in progress at the most that each has held at once
-// (stackPeaks), and the context tables and skip-run records by the counts they keep.
+// text, a stream's window up to the furthest offset demanded (streamInput.window) and its read buffer
+// at its size, its conversion marks and the tables of line starts by their length, the position
+// index, the working stacks and the walks in progress at the most that each has held at once
+// (stackPeaks), the context tables and skip-run records by the counts they keep, and, in a Document
+// parse, the run records it made and, in the reference control of relative positions, the map of the
+// copies of reused values.
 func (p *Parser) heldBytes() uint64 {
 	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(len(p.lines))*intBytes
 	if d := p.Document; d != nil {
@@ -149,7 +152,7 @@ func (p *Parser) heldBytes() uint64 {
 		n += uint64(len(d.chunks))*uint64(unsafe.Sizeof(docChunk{})) + uint64(d.offsLen)*4
 	}
 	if s := p.Stream; s != nil {
-		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(len(s.lines))*8
+		n += uint64(s.window()-s.base) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(len(s.lines))*8
 		n += uint64(len(s.nlStarts))*intBytes + uint64(len(s.tail.errors))*ptrBytes + s.tail.bytes
 	}
 	if p.Env != nil && (p.g == nil || p.Env != p.g.initEnv) {
@@ -173,13 +176,18 @@ func (p *Parser) heldBytes() uint64 {
 	if p.Inserting() {
 		// The insertions on the path, the sites they installed and the insertions that seeds hold.
 		m := p.missing
-		n += notePeak(&p.peaks.path, m.path)*missingTokenBytes + m.seedBytes
-		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(missingSite{})+1)
+		path := notePeak(&p.peaks.path, m.path)
+		n += path*missingTokenBytes + p.seedHeldBytes()
+		// The sites hold one entry per insertion on the path, and a map keeps the buckets of its
+		// largest size after deletions, so they count at the most that the path has held, as the path
+		// does.
+		n += path * uint64(unsafe.Sizeof(missingSite{})+1)
 	}
-	return n
+	return n + p.runBytes + p.copies.bytes()
 }
 
-// heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
+// heldBytes returns the bytes of the typed parser's arenas in use, of its stacks and of the maps of
+// the copies that a typed Document parse made of the values that edits moved.
 func (p *TParser) heldBytes() uint64 {
 	n := p.nodes.bytes() + p.vals.bytes() + p.cframes.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
@@ -192,6 +200,7 @@ func (p *TParser) heldBytes() uint64 {
 	n += notePeak(&t.saved, p.Saved) * anyBytes
 	n += notePeak(&t.created, p.Created) * uint64(unsafe.Sizeof(TVal(nil)))
 	n += notePeak(&t.trail, p.Trail) * uint64(unsafe.Sizeof(tundo{}))
+	n += p.move.bytes() // the copies that edits moved in a typed Document parse
 	return n
 }
 

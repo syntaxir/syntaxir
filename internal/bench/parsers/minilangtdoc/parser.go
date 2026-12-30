@@ -1399,10 +1399,11 @@ type typedDocumentMove struct {
 	list0Chunk   rt.Chunk[types.Expr]
 	list1Chunk   rt.Chunk[types.Stmt]
 	list2Chunk   rt.Chunk[*types.Ident]
+	tasksPeak    int
 }
 
 func (c *typedDocumentMove) MemoryBytes() uint64 {
-	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes() + uint64(len(c.Values))*uint64(unsafe.Sizeof([2]any{})) + uint64(len(c.Slices))*uint64(unsafe.Sizeof(rt.DocumentSliceKey{})+unsafe.Sizeof([1]any{})) + uint64(cap(c.Tasks))*uint64(unsafe.Sizeof(rt.TypedDocumentCloneTask{})) + uint64(len(c.seenArrayLit)+len(c.seenAssign)+len(c.seenBinary)+len(c.seenBlock)+len(c.seenCall)+len(c.seenCond)+len(c.seenExprStmt)+len(c.seenFunc)+len(c.seenIf)+len(c.seenIndex)+len(c.seenLet)+len(c.seenMember)+len(c.seenProgram)+len(c.seenReturn)+len(c.seenUnary)+len(c.seenWhile))*uint64(unsafe.Sizeof([2]uintptr{}))
+	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes() + uint64(len(c.Values))*uint64(unsafe.Sizeof([2]any{})) + uint64(len(c.Slices))*uint64(unsafe.Sizeof(rt.DocumentSliceKey{})+unsafe.Sizeof([1]any{})) + uint64(max(c.tasksPeak, len(c.Tasks)))*uint64(unsafe.Sizeof(rt.TypedDocumentCloneTask{})) + uint64(len(c.seenArrayLit)+len(c.seenAssign)+len(c.seenBinary)+len(c.seenBlock)+len(c.seenCall)+len(c.seenCond)+len(c.seenExprStmt)+len(c.seenFunc)+len(c.seenIf)+len(c.seenIndex)+len(c.seenLet)+len(c.seenMember)+len(c.seenProgram)+len(c.seenReturn)+len(c.seenUnary)+len(c.seenWhile))*uint64(unsafe.Sizeof([2]uintptr{}))
 }
 
 func (c *typedDocumentMove) OwnValues() {
@@ -1428,6 +1429,7 @@ func (c *typedDocumentMove) OwnValues() {
 }
 func (c *typedDocumentMove) Finish() {
 	for len(c.Tasks) > 0 {
+		c.tasksPeak = max(c.tasksPeak, len(c.Tasks))
 		i := len(c.Tasks) - 1
 		task := c.Tasks[i]
 		c.Tasks[i] = rt.TypedDocumentCloneTask{}
@@ -2054,6 +2056,7 @@ func (c *typedDocumentMove) TMoveStruct(m *rt.TMove, v rt.TVal) rt.TVal {
 }
 func (c *typedDocumentMove) TMoveForget() {
 	c.M, c.shift, c.others = nil, 0, nil
+	c.tasksPeak = 0
 	clear(c.Values)
 	clear(c.Slices)
 	clear(c.seenArrayLit)
@@ -9958,4 +9961,4 @@ fail:
 
 const _ = types.SXIRSchema_0aceccb5ad4f4d0c
 
-const _ = rt.Protocol112
+const _ = rt.Protocol113

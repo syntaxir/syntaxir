@@ -1,4 +1,4 @@
-protocol 112
+protocol 113
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const FlagOwn syntaxir.dev/sxir/pkg/runtime/value/impl.Flags = 1
