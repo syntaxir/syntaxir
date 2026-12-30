@@ -124,8 +124,9 @@ its repetition records and edits, with [recovery](#recovery) enabled those of bo
 parse are empty working stacks, which count nowhere between parses: the parse
 that takes one counts it at the most it holds at once, whatever room an earlier
 parse left it, and `EstimatedBytes` reports their storage. If the retained bytes
-alone exceed `Memory`, the document drops them before parsing, both memos
-together, as `ResetHistory` does, and the parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
+alone exceed `Memory`, the document drops them before parsing, as `ResetHistory`
+does, and the parse runs from scratch; with recovery enabled it drops the
+recovery memo first, and the rest only if that still exceeds `Memory`. Retained bytes within `Memory` are kept, so a parse
 that reuses them can exceed the limit where a parse from scratch would not; that
 interruption clears them, and the next parse starts without them. The retained
 bytes are counted as the memory limit counts storage, not as `EstimatedBytes`
@@ -183,10 +184,13 @@ element can keep that of another parse. The values need not be nested. The facto
 is up to the number of elements of the list.
 
 A pass whose memo is empty can build the values that it keeps in storage that they
-share, since the memo is dropped as a whole. With [recovery](#recovery) enabled that holds
-for each memo by itself, and only for a pass that takes no value from the other memo: a
-recovery pass that reads the strict memo gives each value that it keeps storage of its own,
-also when its own memo is empty.
+share, since the memo is dropped as a whole. With [recovery](#recovery) enabled each pass
+decides this by its own memo and run records alone. A recovery pass whose memo is empty
+does so although its values can contain values of the strict memo: no strict
+entry refers to a value of a recovery pass, so dropping the recovery memo lets go of all that
+those passes built. The converse does not hold: a recovery memo that stayed after a drop of the
+strict memo could keep the storage of every strict pass that started from empty since, so
+the two then go together ([Recovery](#recovery)).
 
 Edits at the innermost level of a nest alone stay within the bound, and so do edits
 at places side by side that are not elements of such a list.
@@ -341,25 +345,25 @@ performs and can count more than the recovery pass of a parse from scratch.
   the call and stores the result in the recovery memo, where a later lookup of the key
   finds it.
 - An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
-- Whatever drops the history of a Document drops both memos together, with their runs
-  and the edit log: `ResetHistory`, a batch, an edit that finds the log full, the memory
-  limit before a parse, and a parse that does not complete. So neither memo starts from
-  empty beside values that the other keeps from earlier texts
-  ([Retained Storage](#retained-storage)). The one release of a single memo is that of the
-  recovery memo during the strict pass (below), which leaves the strict memo in use.
+- Whatever drops the strict memo drops the recovery memo with it, with the runs of both and
+  the edit log ([Retained Storage](#retained-storage)): `ResetHistory`, a batch, an edit that
+  finds the log full, and what is said below of an interruption and of the memory limit. The
+  recovery memo can be dropped alone, with its own runs. The strict memo, its runs and the
+  edit log then stay, so later passes go on reusing the strict entries under the edits made
+  since.
 - A parse that an [interruption](#interruption) ends, in either pass, clears
-  both. So does a recovery pass that stops at the limit of missing tokens
-  ([Missing Tokens](#missing-tokens)). So does a parse that returns a memory `LimitError` because it released its
-  checkpoint and its strict pass then failed: that pass completed, but a memo kept
+  both. A recovery pass that stops at the limit of missing tokens clears the recovery memo
+  alone ([Missing Tokens](#missing-tokens)). A parse that returns a memory `LimitError` because it released its
+  checkpoint and its strict pass then failed clears both: that pass completed, but a memo kept
   from it would count in the next parse from its start.
 - The memory of a Document is what its two memos hold, with storage that both share
   counted once: releasing one memo frees only what neither the other memo nor the
-  pass in progress still holds. Under a finite `Memory`,
+  pass in progress still holds. When the retained bytes alone exceed a finite `Memory`
+  before a parse, the Document drops the recovery memo, and the strict memo only if
+  they still exceed it, as those of a Document without recovery would. And
   during the strict pass, the Document releases the recovery memo, which comes from
-  earlier parses, before it reports a memory stop, so a strict pass that starts with
-  its caches stops on a valid text only where that of a Document without recovery does.
-  A parse that drops both memos at its start runs from scratch where a Document without
-  recovery can keep its one memo, and counts its units and its memory as such. It releases that memo as a whole,
+  earlier parses, before it reports a memory stop. So a Document with recovery enabled stops on a valid
+  text only where a Document without recovery does. It releases that memo as a whole,
   with its runs and all storage kept only for them: entries share the storage of their
   values, so releasing some of them need not lower the count. The recovery pass
   releases nothing of it: passing `Memory` there is a memory stop of the recovery
@@ -420,8 +424,8 @@ iteration, in a lookahead or the `skip` of an Operators Rule too, or an
 iteration restored an insertion ([Reuse Model](#reuse-model)); so a result that
 a later parse reuses has neither inserted a token nor taken an attempt. A
 recovery pass that stops at the limit makes the parse return the syntax error of
-its strict pass and no result. The document then clears both memos and their runs,
-as an [interruption](#interruption) does;
+its strict pass and no result. It clears the recovery memo and its runs and keeps
+the strict memo and its runs;
 `Snapshot` returns a nil snapshot, so the snapshot published before stays the
 latest. A grammar that uses `#missing` parses with strict literals when the
 limit is zero.
@@ -1105,7 +1109,7 @@ edit: edits that follow an outcome are not part of it.
 | `Edit` range outside the text, or inside a character in `Bytes` | Error; text and version unchanged |
 | `EditBatch` with a foreign or stale version, unordered or overlapping edits, repeated starts or invalid ranges | The whole batch is rejected |
 | Parse option that changes unit, backend, start rule, mode, missing-token limit or strict-only selection | Error before execution; caches and statistics kept |
-| Missing-token limit exhausted during `Parse` or `Snapshot` | The `*SyntaxError` of the strict pass, no result and a nil snapshot; execution state cleared, both memos with it ([Missing Tokens](#missing-tokens)) |
+| Missing-token limit exhausted during `Parse` or `Snapshot` | The `*SyntaxError` of the strict pass, no result and a nil snapshot; recovery memo cleared, strict memo kept ([Missing Tokens](#missing-tokens)) |
 | Cancellation, or a compute or memory limit, during `Parse` | Error and no result; execution state cleared |
 | Cancellation or a memory limit during `Snapshot`, or a compute limit during its parse | Nil snapshot and a fatal error |
 | Unsupported field value type while freezing | Nil snapshot and `*SnapshotCaptureError` |

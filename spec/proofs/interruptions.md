@@ -492,8 +492,9 @@ and no parse reads them again. The Document proof shows that a parse
 from such a state gives the result of a fresh parse of the text. A retry
 therefore gives the result of parsing the current text from scratch (C). The
 same holds of the parse that the memory limit makes run from scratch: it
-starts from the state that `ResetHistory` leaves, which is that state, with recovery
-enabled too, where it drops both memos.
+starts from the state that `ResetHistory` leaves, which is that state. A parse for
+which only the recovery memo is dropped starts from the strict memo as the
+earlier parses left it, whose entries are sound, and an empty recovery memo.
 
 ## Lemma 6 (the Default Limit of a Stream)
 

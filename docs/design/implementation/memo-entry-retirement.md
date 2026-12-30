@@ -27,6 +27,9 @@ One property, fixed when a parse starts, therefore decides where its values go:
   texts are parts of the text. A Document keeps the values of at most one such parse for each memo table.
 - **A parse that starts with entries or run records of an earlier one** gives each of them an allocation of its own size,
   except the lists of a [run site](skip-run-records.md) that end at the same element (below).
+  With recovery enabled each pass of a Document decides by the entries and run records of its own memo. The recovery memo
+  is dropped with the strict memo, or alone, never kept over a drop of the strict memo: its entries would keep the
+  chunks of each strict pass that started from empty since.
   Only the code that would take a new chunk asks which kind of parse it is, so the path of a parse from scratch is the
   same.
 

@@ -303,8 +303,10 @@ it uses them.
   the rules of [Reuse Model](../runtime/documents.md#reuse-model) for its pass:
   the strict memo those of a parse without insertion, the recovery memo those of
   the parse's insertion mode. Each edit applies to both memos. A parse that does
-  not complete, in either pass, drops both memos with their records. So does a
-  parse whose recovery pass stops at the limit of missing tokens, which returns
+  not complete, in either pass, drops both memos with their records, with one
+  exception: a recovery
+  pass that stops at the limit of missing tokens drops the recovery memo with
+  its records and keeps the strict memo with its records, and the parse returns
   $E_s$ (D1). When the start rule has a `#stream` repetition, the strict pass
   answers the call of the start rule at depth 1 from the strict memo only with
   an entry that is a success ending where the parse accepts it, at the end of
@@ -831,8 +833,8 @@ sound through consecutive edits with no parse between them (its Lemma 2), so
 the recovery memo is sound for the current text when the recovery pass
 starts. The recovery pass therefore starts from a table of sound entries. A
 parse that does not complete drops both memos (D8), as rule (P) of that proof
-requires of the one memo, and so does the stop at the limit of missing
-tokens, which is treated below. So the induction of the Documents
+requires of the one memo; the stop at the limit of missing tokens, which
+keeps the strict memo, is treated below. So the induction of the Documents
 theorem applies to the sequence of recovery passes, and the recovery pass
 returns what the recovery pass of a parse from scratch returns. (D1) picks
 the same result in both parses.
@@ -862,14 +864,17 @@ runs over the evaluations that complete, so it holds of the evaluations after
 the checkpoint, as Theorem 3 uses it for a stream. So this pass also returns
 what the recovery pass from scratch returns.
 
-A parse whose recovery pass stops at the limit of missing tokens leaves both
-memos empty (D8), and an empty memo is sound, so the inductions of Theorem 1 and
-of this proof hold of the parses after the stop. The recovery memo cannot be
-kept: the stop leaves evaluations of the recovery pass unfinished, and what they
-stored, such as the current result of a growth in progress, is not shown sound.
-The strict memo would be sound, since its pass completed. It goes with the
-recovery memo so that a Document never holds one memo that starts from empty
-beside the other ([Recovery](../runtime/documents.md#recovery)).
+A recovery pass that stops at the limit of missing tokens leaves the
+recovery memo empty (D8), and an empty memo is sound. Its strict pass
+completed: it failed with $E_s$ after every evaluation of it had completed,
+so it satisfies the invariant of the memoization theorem as the strict pass
+of any completed parse does, and the strict memo that it leaves is sound for
+its text. The recovery pass stored nothing in it (D8). So the strict memo is
+kept as the strict pass of a completed parse leaves it, and the inductions
+of Theorem 1 and of this proof hold of the parses after the stop. The
+recovery memo is not kept: the stop leaves evaluations of the recovery pass
+unfinished, and what they stored, such as the current result of a growth in
+progress, is not shown sound.
 
 A release of recovery-memo entries (D4) leaves a subset of a table of sound
 entries, which is sound. So the next recovery pass starts from a sound table,
