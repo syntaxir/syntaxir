@@ -4538,7 +4538,9 @@ export class Parser {
     const entry = newEntry(undefined, false, start, this.silent > 0, null);
     entry.far = far;
     entry.expected = kept;
-    if ((usedFeatures & featureObserve) !== 0 && this.track) entry.examined = this.docExamined;
+    if ((usedFeatures & featureObserve) !== 0 && this.track) {
+      entry.examined = this.docExamined;
+    }
     this.memoStore(r.id, start, 0, env, entry);
     this.mergeExpected(far, from, to);
   }
