@@ -320,13 +320,19 @@ func linesChecks[D any](rep *report, newDoc func(string, ...sxirruntime.ParseOpt
 	// starts below the estimate by more than the kept stacks of repetition values, which the estimate
 	// holds and the memory count does not (spec/runtime/parsing.md#memory-limit): room for twice the
 	// lines in each of the two. So each limit makes the parse release at its start.
+	// The Document parses the valid text first, so that its strict memo has every line.
+	full := func() D {
+		d := newDoc(linesValid)
+		parse(d)
+		edit(d, "1")
+		return d
+	}
 	released := false
-	d = newDoc(broken)
-	parse(d)
+	d = full()
 	_, _, cs = parse(d)
 	const stacks = 2 * 2 * 8 * uint64(len(linesValid)/3)
 	for limit := cs.EstimatedBytes - stacks; limit > cs.EstimatedBytes/8 && !released; limit -= cs.EstimatedBytes / 64 {
-		d := newDoc(broken)
+		d := full()
 		parse(d)
 		edit(d, "a")
 		err, s, cs := parse(d, sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit}))
@@ -396,9 +402,10 @@ func strictReads[D interface{ Edit(int, int, string) error }](rep *report, on, o
 // dropChecks checks what goes with the memos of a Document (spec/runtime/documents.md#recovery). The
 // memory limit that needs the room before a parse drops the recovery memo alone: the strict memo and
 // the edit log stay, so that the strict pass moves its entries by the edits since and reuses them,
-// where one edit makes the text valid and the next moves every line. Whatever empties the strict memo,
-// ResetHistory or a compute limit that stops the strict pass, drops the recovery memo with it. After
-// each, the Document returns what a parse from scratch returns.
+// where the edits make the text valid and move the lines after them. No limit makes the parse of that
+// text return a syntax error. Whatever empties the strict memo, ResetHistory or a compute limit that
+// stops the strict pass, drops the recovery memo with it. After each, the Document returns what a parse
+// from scratch returns.
 func dropChecks[D interface {
 	Edit(int, int, string) error
 	Text() string
@@ -406,17 +413,21 @@ func dropChecks[D interface {
 	CacheStats() sxirruntime.CacheStats
 	ResetHistory()
 }](rep *report, newDoc func(string, ...sxirruntime.ParseOption) D, parse func(D, ...sxirruntime.ParseOption) (string, error), scratch func(string) string) {
-	broken := linesValid[:linesAt] + "1" + linesValid[linesAt+1:]
 	fail := func(format string, args ...any) { rep.Drops = append(rep.Drops, fmt.Sprintf(format, args...)) }
 	edit := func(d D, start, end int, text string) {
 		if err := d.Edit(start, end, text); err != nil {
 			panic(err)
 		}
 	}
-	start := func() D {
-		d := newDoc(broken)
+	start := func(at int) D {
+		// The strict memo has every line: the valid text is parsed first.
+		d := newDoc(linesValid)
+		if _, err := parse(d); err != nil {
+			panic(err)
+		}
+		edit(d, at, at+1, "1")
 		if _, err := parse(d); !isRecovered(err) {
-			fail("first parse: %v", err)
+			fail("the parse of the broken text: %v", err)
 		}
 		return d
 	}
@@ -437,32 +448,52 @@ func dropChecks[D interface {
 		}
 	}
 
-	alone := 0
-	ready := func() D {
-		d := start()
-		edit(d, linesAt, linesAt+1, "a")
-		edit(d, 0, 0, "abc\n")
-		return d
-	}
-	top := ready().CacheStats().EstimatedBytes
-	for i := uint64(32); i < 128; i++ {
-		d, limit := ready(), top*i/64
-		if d.CacheStats().Recovery.LiveMemoEntries == 0 {
-			fail("no recovery memo to drop")
-			break
+	// After two edits no run resumes, and the strict pass looks up every line. The second edit moves the
+	// last quarter of them: a typed parse copies the values that it reads moved, and the copies of all lines
+	// would take more memory than the recovery memo leaves. After one edit near the end the strict pass
+	// resumes the lines before it, so that the parse takes less memory than the recovery memo: some limit
+	// drops that memo before the parse takes the edit log, by which the lines after the edit still move.
+	const moved, late = len(linesValid) / 4 * 3, len(linesValid) - 30
+	for _, c := range []struct {
+		what  string
+		ready func() D
+	}{
+		{"two edits", func() D {
+			d := start(linesAt)
+			edit(d, linesAt, linesAt+1, "a")
+			edit(d, moved, moved, "abc\n")
+			return d
+		}},
+		{"one edit near the end", func() D {
+			d := start(late)
+			edit(d, late, late+1, "abc")
+			return d
+		}},
+	} {
+		alone := 0
+		top := c.ready().CacheStats().EstimatedBytes
+		for i := uint64(32); i < 128; i++ {
+			d, limit := c.ready(), top*i/64
+			if d.CacheStats().Recovery.LiveMemoEntries == 0 {
+				fail("%s: no recovery memo to drop", c.what)
+				break
+			}
+			if err := attempt(d, sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit})); err != nil {
+				if !isLimit(err, sxirruntime.LimitMemory) {
+					fail("%s, memory limit %d: the parse of the valid text: %v", c.what, limit, err)
+					break
+				}
+				continue // the limit stops the parse
+			}
+			if d.CacheStats().Recovery.LiveMemoEntries != 0 || d.Stats().Strict.Evaluated >= 100 {
+				continue // the limit dropped nothing or both
+			}
+			alone++
+			checked(fmt.Sprintf("%s, memory limit %d", c.what, limit), c.ready(), sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit}))
 		}
-		if err := attempt(d, sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit})); err != nil {
-			continue // the limit stops the parse
+		if alone == 0 {
+			fail("%s: no memory limit dropped the recovery memo alone", c.what)
 		}
-		if d.CacheStats().Recovery.LiveMemoEntries != 0 || d.Stats().Strict.Evaluated >= 100 {
-			continue // the limit dropped nothing or both
-		}
-		alone++
-		d = ready()
-		checked(fmt.Sprintf("memory limit %d", limit), d, sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit}))
-	}
-	if alone == 0 {
-		fail("no memory limit dropped the recovery memo alone")
 	}
 
 	for _, c := range []struct {
@@ -477,7 +508,7 @@ func dropChecks[D interface {
 			}
 		}},
 	} {
-		d := start()
+		d := start(linesAt)
 		c.drop(d)
 		if cs := d.CacheStats(); cs.Strict.LiveMemoEntries != 0 || cs.Recovery.LiveMemoEntries != 0 {
 			fail("%s left the memos %+v", c.what, cs)
@@ -674,9 +705,9 @@ func docPassFindings(reports [][]docPassReport, want [][]uint64) []string {
 // those of the last, a recovery pass counts its assignments of string variables from the start again,
 // the missing-token limit drops both memos of a node or a typed parse, an
 // interruption keeps the recovery memo, the strict memo goes without the recovery memo, the recovery memo
-// takes the edit log with it, a Document over its memory limit releases both memos, the
-// recovery pass of a node or a typed parse applies the edits to the strict entries that it reads, and
-// each read of a strict entry of a node parse gives a value of its own.
+// takes the edit log with it, a Document over its memory limit releases both memos, and the
+// recovery pass of a node or a typed parse applies the edits to the strict entries that it reads. A
+// read that gives a value of its own changes no count here: TestStrictReadMutants of the library has it.
 var docPassMutants = []struct{ name, file, old, new string }{
 	{"one memo", "document.go", "\t\tmemo, runs, runGen, kids = &r.memo, &r.runs, &r.runGen, &r.kids\n", "\t\t_ = r\n"},
 	{"edit strict only", "document.go", "\t\t\tr.memo.splice(d.edits)\n", ""},
@@ -691,26 +722,6 @@ var docPassMutants = []struct{ name, file, old, new string }{
 	{"recovery memo takes the edits", "document.go", "\t\t*d.recovery = documentRecovery{}\n", "\t\t*d.recovery = documentRecovery{}\n\t\td.edits = nil\n"},
 	{"release both", "document.go", "\tif d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {\n\t\td.dropRecoveryMemo()\n", "\tif d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {\n\t\td.resetHistory()\n"},
 	{"node strict read writes", "budget.go", "\t\t\t\tif c, ok := p.strictAdvanced(s); ok {\n", "\t\t\t\tif c, ok := s, s.vgen() == p.gen || p.advanceEntry(s.withExt(&p.strictMemo.sides), p.edits); ok {\n"},
-	{"node strict read copies the value", "budget.go", "\t\t\t\tif c, ok := p.strictAdvanced(s); ok {\n", `		var own func(n *valueimpl.Node) *valueimpl.Node
-		own = func(n *valueimpl.Node) *valueimpl.Node {
-			if n == nil {
-				return nil
-			}
-			x, d := valueimpl.Follow(n, 0)
-			v := *D(x)
-			if elems := p.AppendElemsOf(nil, x); len(elems) > 0 {
-				for i, e := range elems {
-					elems[i] = own(e)
-				}
-				v = v.WithElems(elems)
-			}
-			return p.shift(p.buildNode(v), d)
-		}
-		if c, ok := p.strictAdvanced(s); ok {
-			if c != s {
-				c.node = own(c.node)
-			}
-`},
 	{"typed strict read writes", "typed.go", "\t\t\t\tif c, ok := p.strictAdvanced(s); ok {\n", "\t\t\t\tif c, ok := s, s.vgen() == p.gen || p.advanceEntry(s.withExt(&p.memoSides), p.edits); ok {\n"},
 }
 
