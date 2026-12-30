@@ -146,7 +146,7 @@ func (a *analyzer) run() {
 		if r != nil {
 			a.cur = r.ID
 			a.firsts(r.Body)
-			a.own(r.Body, r.Finish.Kind == FinishScope && r.Finish.Shape.scopePasses())
+			a.own(r.Body, r.Finish.Kind == FinishScope && r.Finish.Shape.ScopePasses())
 		}
 	}
 }
@@ -480,7 +480,7 @@ func (a *analyzer) own(n Node, own bool) {
 		// An operand line without an action makes its value as a rule does. The other lines and the
 		// applications of the operators mark nothing.
 		for _, l := range n.Operands {
-			a.own(l.Body, l.Want && l.Action == nil && l.Shape.scopePasses())
+			a.own(l.Body, l.Want && l.Action == nil && l.Shape.ScopePasses())
 		}
 		for _, o := range n.Ops {
 			a.own(o.Line.Body, false)

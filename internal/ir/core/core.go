@@ -261,11 +261,11 @@ const (
 	ScopeWrap
 )
 
-// scopePasses reports that the value of a scope whose body has the shape s is the node that the body
+// ScopePasses reports that the value of a scope whose body has the shape s is the node that the body
 // made, not a tuple made around it or a copy of it.
-func (s Shape) scopePasses() bool { return s.passes(s.Tuple) }
+func (s Shape) ScopePasses() bool { return s.passes(s.Tuple) }
 
-// singlePasses is scopePasses for the value of an expression of the shape s where it takes one element.
+// singlePasses is ScopePasses for the value of an expression of the shape s where it takes one element.
 // A value that is wrapped in the tuple of the rule (ScopeWrap) is an element of that tuple.
 func (s Shape) singlePasses() bool {
 	return s.Scope != ScopeWrap && s.Mode != SingleNone && s.passes(s.Mode == SingleTuple)
