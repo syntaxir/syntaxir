@@ -44,12 +44,12 @@ func TestReaderAnchorKeepsMemo(t *testing.T) {
 			p := readerWatermarkParser(4096, unit, mut)
 			p.Pos = 10
 			p.Anchor(10, 4) // a choice's anchor, keeping 4 units
-			p.MemoPut(MemoKey{Rule: 1, Pos: 10}, p.Memo.Alloc())
-			p.MemoPut(MemoKey{Rule: 1, Pos: 11}, p.Memo.Alloc())
+			p.MemoPut(MemoKey{Rule: 1, Pos: 10}, MemoStored{})
+			p.MemoPut(MemoKey{Rule: 1, Pos: 11}, MemoStored{})
 			p.Pos = 2048
 			p.MarkCommitPoint()
-			if p.Memo.Base <= 11 || p.Floor != 2047 {
-				t.Fatalf("%s mutant %d: memo base %d and floor %d after a commit point at 2048", unit, mut, p.Memo.Base, p.Floor)
+			if p.Memo.base <= 11 || p.Floor != 2047 {
+				t.Fatalf("%s mutant %d: memo base %d and floor %d after a commit point at 2048", unit, mut, p.Memo.base, p.Floor)
 			}
 			_, found := p.MemoGet(MemoKey{Rule: 1, Pos: 10})
 			if want := mut == 0; found != want {
@@ -75,14 +75,17 @@ func TestReaderAnchorStoresMemo(t *testing.T) {
 	p.Anchor(10, 4)
 	p.Pos = 2048
 	p.MarkCommitPoint()
-	e := p.Memo.Alloc()
-	if kept := p.MemoPut(MemoKey{Rule: 3, Pos: 10}, e); kept != e {
-		t.Fatalf("the store at the anchor kept %p, not the stored entry %p", kept, e)
+	key := MemoKey{Rule: 3, Pos: 10}
+	for _, end := range []int{12, 14} { // the second store replaces the entry of the first
+		e := p.Memo.newEntry(10, nil, true, end, false, 0)
+		if kept := p.memoPut(key, e); kept != e {
+			t.Fatalf("the store at the anchor kept %+v, not the stored entry %+v", kept, e)
+		}
+		if got := p.memoGet(key); got != e || got.end() != end {
+			t.Errorf("the lookup at the anchor found %+v, want the stored entry %+v", got, e)
+		}
 	}
-	if got, found := p.MemoGet(MemoKey{Rule: 3, Pos: 10}); !found || got != e {
-		t.Errorf("the lookup at the anchor found %p (%v), want the stored entry %p", got, found, e)
-	}
-	err := floorPanic(func() { p.MemoPut(MemoKey{Rule: 3, Pos: 12}, p.Memo.Alloc()) })
+	err := floorPanic(func() { p.MemoPut(MemoKey{Rule: 3, Pos: 12}, MemoStored{}) })
 	if err == nil || !strings.Contains(err.Error(), "invalid bytecode") {
 		t.Errorf("a store at 12, which no anchor keeps: %v, want the error of invalid bytecode", err)
 	}

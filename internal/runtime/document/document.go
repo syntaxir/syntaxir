@@ -183,7 +183,8 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	} else {
 		runs = map[state.RunKey]*state.RunRecord{}
 	}
-	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, Reach: d.memo.Assignments(), NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
+	d.memo.BeginParse()
+	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
 		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
 	if (!d.memo.Empty() || len(d.runs) != 0) && !o.Tune.ShareChunks {
 		p.OwnValues()
@@ -254,10 +255,6 @@ func (d *Document) checkOptions(o state.ParseOptions) error {
 // Mandatory cleanup is unbudgeted, so interruption cannot abort it.
 func (d *Document) finishParse(p *state.Parser) {
 	d.stats = p.ReportedStats()
-	// The insertions of the seeds of left recursion belong to this parse: the memo keeps no result
-	// of a rule that can insert, so no later parse replays them, and the document does not keep them
-	// among the bytes that it retains.
-	p.Memo.DropMissingSeeds()
 	// Let go of the nodes, even on a trace panic. Every truncation of the stack clears the slots
 	// it drops (state.Parser.TruncateKids and the functions beside it), so only the slots still on
 	// it hold nodes: clearing them costs what this parse pushed, not the capacity that earlier
@@ -280,8 +277,7 @@ func (d *Document) finishParse(p *state.Parser) {
 		d.invalidateParseState()
 	} else {
 		state.KeepSeedResults(d.memo, p)
-		d.memo.DropIndexes()
-		d.memo.CloseSlots()
+		d.memo.EndParse()
 		d.runs, d.resumed = p.Runs, p.Resumed
 		d.runGen = p.Gen
 	}

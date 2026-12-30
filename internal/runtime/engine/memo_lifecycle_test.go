@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/statetest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -87,29 +89,33 @@ func TestDocumentReplacedMemoMemoryIsBounded(t *testing.T) {
 
 func TestMemoPruneKeepsActiveSeed(t *testing.T) {
 	t.Parallel()
-	table := state.NewMemoTable()
-	seed := table.Alloc()
-	*seed = state.MemoEntry{Growing: true, Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "active", 0))}
-	table.Put(state.MemoKey{Rule: 1}, seed)
-	completed := table.Alloc()
-	*completed = state.MemoEntry{Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retired", 0))}
-	table.Put(state.MemoKey{Rule: 2}, completed)
+	prog := mustCompile(t, `rule main = expr $$
+
+rule expr = expr "a" / "a"`)
+	p := state.AcquirePooledParser(&prog.sharedProgram)
+	key := state.MemoKey{Rule: prog.ByName["expr"].ID}
+	g := p.GrowBegin(key, inlinedRules(t, prog)[prog.ByName["expr"].ID])
+	seed, before := g.Best, *g.Best
+	retired := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retired", 0))
+	table := p.Memo
+	table.Store(state.MemoStored{Key: state.MemoKey{Rule: 100}, CtxResult: state.CtxResult{Node: retired, Exps: []state.ExpID{1, 2}}})
+	holders := table.Holders(retired)
 	table.Prune(1)
-	if seed.Node == nil || nodes.D(seed.Node).Text() != "active" || !seed.Growing {
-		t.Fatal("pruning overwrote a stack-owned growth seed")
+	if now, ok := p.GrowingSeed(key); !ok || now != seed || !reflect.DeepEqual(*seed, before) {
+		t.Fatal("pruning overwrote the seed of a growth in progress")
 	}
-	if table.Len() != 0 {
-		t.Fatal("pruned entries remain in the lookup table")
+	if live, free := table.Counts(); live != 0 || free != 1 {
+		t.Fatalf("the pruned memo holds %d entries and %d retired ones, want 0 and 1", live, free)
 	}
-	if next := table.Alloc(); next == seed || next.Node != nil || next.EnvKey() != nil || next.Exps() != nil {
-		t.Fatal("allocation reused an active seed or retained a retired result")
+	statetest.RequireMemoCleared(t, holders)
+	next := state.MemoStored{Key: state.MemoKey{Rule: 101, Pos: 1}, CtxResult: state.CtxResult{Ok: true, End: 1, From: 1, Examined: 1, Far: 1}}
+	table.Store(next)
+	if got, _ := table.Load(next.Key); !reflect.DeepEqual(got, next) {
+		t.Fatalf("the entry stored after a prune reads %+v, want %+v", got, next)
 	}
 	table.Reset(state.NewKeepBudget())
-	if len(table.Chunks) == 0 {
-		t.Fatal("small memo was not kept")
-	}
-	if next := table.Alloc(); next.Node != nil || next.Next != nil {
-		t.Fatal("reset left stale slab/free-list references")
+	if live, free := table.Counts(); live != 0 || free != 0 || table.StorageBytes() == 0 {
+		t.Fatalf("the reset memo holds %d entries, %d retired ones and %d bytes", live, free, table.StorageBytes())
 	}
 }
 

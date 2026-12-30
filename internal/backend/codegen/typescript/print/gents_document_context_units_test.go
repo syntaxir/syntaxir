@@ -10,6 +10,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
@@ -52,8 +53,8 @@ var documentContextEdits = []contextEdit{
 	{Start: 3, End: 4, Text: ""}, {Start: 0, End: 2, Text: "1"}, {Start: 6, End: 6, Text: "+2-2"},
 }
 
-// documentContextScript parses a Document of TEXT, then after each edit of EDITS, and reports for
-// each parse its compute units, whether it succeeded, and the results it evaluated and reused.
+// documentContextScript parses a Document of TEXT, then after each run of EVERY edits of EDITS, and
+// reports for each parse its compute units, whether it succeeded, and the results it evaluated and reused.
 const documentContextScript = `
 {
   const { document } = createDocument(TEXT);
@@ -65,10 +66,10 @@ const documentContextScript = `
     out.push(r.units + " " + (res.error === null) + " " + s.evaluated + " " + s.reused);
   };
   parse();
-  for (const [start, end, text] of EDITS as [number, number, string][]) {
+  for (const [i, [start, end, text]] of (EDITS as [number, number, string][]).entries()) {
     const err = document!.edit(start, end, text);
     if (err !== null) throw err;
-    parse();
+    if ((i + 1) % EVERY === 0) parse();
   }
   console.log(out.join("\n"));
 }
@@ -91,62 +92,93 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 		{"run", longNumbersGrammar + "\nrule num = digit+\nrule digit = [0-9]", longNumbersText, longNumbersEdits},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			g, err := parseTest(c.grammar)
-			if err != nil {
-				t.Fatal(err)
+			tsDocumentUnitsAgree(t, node, c.grammar, c.text, c.edits, 1)
+		})
+	}
+}
+
+// TestTSDocumentEditLagAgreesWithEngine holds TypeScript Documents to the engine's where edits follow one
+// another without a parse: a result that the last of them moves is there for the next parse when it lags
+// behind as many edits as a result may, that one included, and gone when it lags behind one more.
+// TestGeneratedDocumentEditLagAgreesWithEngine holds generated Go to the same.
+func TestTSDocumentEditLagAgreesWithEngine(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	for _, n := range []int{state.PendingEditLimit, state.PendingEditLimit + 1} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			var edits []contextEdit
+			for _, e := range codegentest.EditLagEdits(n) {
+				edits = append(edits, e)
 			}
-			prog := mustCompile(t, c.grammar)
-			d, err := prog.NewDocumentWith("main", c.text, engine.ParseOptions{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var want []string
-			for i := 0; i <= len(c.edits); i++ {
-				if i > 0 {
-					e := c.edits[i-1]
-					if err := d.Edit(e.Start, e.End, e.Text); err != nil {
-						t.Fatal(err)
-					}
-				}
-				var units uint64
-				o := d.ParseDefaults()
-				o.ComputeReport = &units
-				_, err := d.ParseWith(o)
-				s := d.Stats()
-				want = append(want, fmt.Sprintf("%d %v %d %d", units, err == nil, s.Evaluated, s.Reused))
-			}
-			text, err := json.Marshal(c.text)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var edits []any
-			for _, e := range c.edits {
-				edits = append(edits, []any{e.Start, e.End, e.Text})
-			}
-			quoted, err := json.Marshal(edits)
-			if err != nil {
-				t.Fatal(err)
-			}
-			script := strings.NewReplacer("TEXT", string(text), "EDITS", string(quoted)).Replace(documentContextScript)
-			run := func() string {
-				code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", Document: true})
-				if err != nil {
-					t.Fatal(err)
-				}
-				src := string(code)
-				dir := t.TempDir()
-				for name, content := range map[string]string{"package.json": `{"type": "module"}`, "parser.ts": src + script, "main.ts": `import "./parser.ts";` + "\n"} {
-					if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-						t.Fatal(err)
-					}
-				}
-				out, _ := tooltest.NodeCombinedOutput(t, node, dir, "main.ts")
-				return strings.TrimSpace(string(out))
-			}
-			w := strings.Join(want, "\n")
-			if got := run(); got != w {
-				t.Fatalf("Document parses:\n%s\nwant the engine's\n%s", codegentest.Clip(got, 0), w)
+			reused := tsDocumentUnitsAgree(t, node, codegentest.EditLagGrammar, codegentest.EditLagText, edits, n)
+			if within := n <= state.PendingEditLimit; (reused != 0) != within {
+				t.Errorf("the parse after %d edits reuses %d results, want some only within the limit", n, reused)
 			}
 		})
 	}
+}
+
+// tsDocumentUnitsAgree runs a generated TypeScript Document and an engine Document of grammar over text and
+// edits, and compares their units, outcomes and counts parse by parse: one before the edits and one after
+// each run of every edits. It returns the number of results that the engine's last parse reused.
+func tsDocumentUnitsAgree(t *testing.T, node, grammar, text string, edits []contextEdit, every int) (reused int) {
+	t.Helper()
+	g, err := parseTest(grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog := mustCompile(t, grammar)
+	d, err := prog.NewDocumentWith("main", text, engine.ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for i := 0; i <= len(edits)/every; i++ {
+		if i > 0 {
+			for _, e := range edits[(i-1)*every : i*every] {
+				if err := d.Edit(e.Start, e.End, e.Text); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		var units uint64
+		o := d.ParseDefaults()
+		o.ComputeReport = &units
+		_, err := d.ParseWith(o)
+		s := d.Stats()
+		reused = s.Reused
+		want = append(want, fmt.Sprintf("%d %v %d %d", units, err == nil, s.Evaluated, s.Reused))
+	}
+	quotedText, err := json.Marshal(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list []any
+	for _, e := range edits {
+		list = append(list, []any{e.Start, e.End, e.Text})
+	}
+	quoted, err := json.Marshal(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := strings.NewReplacer("TEXT", string(quotedText), "EDITS", string(quoted), "EVERY", fmt.Sprint(every)).Replace(documentContextScript)
+	run := func() string {
+		code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", Document: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(code)
+		dir := t.TempDir()
+		for name, content := range map[string]string{"package.json": `{"type": "module"}`, "parser.ts": src + script, "main.ts": `import "./parser.ts";` + "\n"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, _ := tooltest.NodeCombinedOutput(t, node, dir, "main.ts")
+		return strings.TrimSpace(string(out))
+	}
+	w := strings.Join(want, "\n")
+	if got := run(); got != w {
+		t.Fatalf("Document parses:\n%s\nwant the engine's\n%s", codegentest.Clip(got, 0), w)
+	}
+	return reused
 }

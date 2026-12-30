@@ -37,13 +37,12 @@ import (
 // Sizes of the elements that the counters charge, of the types that this package defines for
 // itself; the others are in budget_sizes.go.
 const (
-	nodeBytes     = uint64(unsafe.Sizeof(valueimpl.Node{}))
-	frameBytes    = uint64(unsafe.Sizeof(Frame{}))
-	memoBytes     = uint64(unsafe.Sizeof(MemoEntry{}))
-	memoSlotBytes = uint64(unsafe.Sizeof((*MemoEntry)(nil)))
-	sdepBytes     = uint64(unsafe.Sizeof(sdep{}))
-	growKeyBytes  = uint64(unsafe.Sizeof(growKey{}))
-	runStepBytes  = uint64(unsafe.Sizeof(runStep{}))
+	nodeBytes    = uint64(unsafe.Sizeof(valueimpl.Node{}))
+	frameBytes   = uint64(unsafe.Sizeof(Frame{}))
+	resultBytes  = uint64(unsafe.Sizeof(CtxResult{}))
+	sdepBytes    = uint64(unsafe.Sizeof(sdep{}))
+	growKeyBytes = uint64(unsafe.Sizeof(growKey{}))
+	runStepBytes = uint64(unsafe.Sizeof(runStep{}))
 	// The storage of a context table: the table and its map of heads, a head (its key, the
 	// pointer in the map and the slice it points at), a set, a result slot with its key in the
 	// set's map, a canonical seed with its key, and a jump.
@@ -76,6 +75,7 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	}
 	c.memP = p
 	p.MemUsed, p.MemKept = 0, 0
+	p.results, p.resultsMade = nil, 0
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 	p.peaks, p.actionExprs.peaks = stackPeaks{}, actionPeaks{}
 	if p.Scratch != nil {
@@ -127,6 +127,9 @@ func (p *Parser) heldBytes() uint64 {
 	n += notePeak(&k.looks, p.looks)*uint64(unsafe.Sizeof(lookRec{})) + notePeak(&k.obsGuard, p.obsGuard)*4
 	n += notePeak(&k.keptSeedResults, p.keptSeedResults) * uint64(unsafe.Sizeof(keptSeedResult{}))
 	n += notePeak(&k.ctxs, p.ctxs) * ptrBytes
+	// A result is allocated when none is given back, so resultsMade is the most that were taken at once,
+	// and as many pointers hold those given back.
+	n += uint64(p.resultsMade) * (ptrBytes + resultBytes)
 	if p.Env != p.initEnv {
 		// The environment in use, which a stream keeps after it returns the copies made before.
 		n += uint64(p.envLevels+1) * envNodeBytes
@@ -150,9 +153,7 @@ func (p *Parser) heldBytes() uint64 {
 	if m := p.Missing; m != nil {
 		n += notePeak(&k.path, m.Path) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(MissingTokenSite{})+1)
-		if p.Memo != nil {
-			n += p.Memo.seedBytes + uint64(len(p.Memo.seeds))*(ptrBytes+uint64(unsafe.Sizeof([]MissingTokenEvent{})))
-		}
+		n += m.seedBytes + uint64(len(m.Seeds))*(ptrBytes+uint64(unsafe.Sizeof([]MissingTokenEvent{})))
 	}
 	if p.Backend != nil {
 		n += p.Backend.StackBytes()
@@ -177,5 +178,5 @@ func (p *Parser) diagnosticLimited() bool { return p.DiagnosticTail.Limit > 0 }
 
 // eachMemoHolder calls f with the recovered errors and the key values of each memo entry.
 func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any)) {
-	p.Memo.Each(func(e *MemoEntry) { f(e.Recs(), e.EnvKey()) })
+	p.Memo.each(func(e memoHit[*valueimpl.Node]) { f(e.recs(), e.key().env) })
 }

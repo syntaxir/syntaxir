@@ -15,7 +15,7 @@ import (
 
 // The engine's missing-token mode under conformance: every operation of the mode runs through its
 // binding in missing_bind_exec_test.go, which the engine's printer prints from the operation, so that the
-// suite runs the code that the engine's compositions run. The tokens a case inserts and the entries it
+// suite runs the code that the engine's compositions run. The tokens a case inserts and the results it
 // seeds go through the functions that the grammar's code calls.
 
 // missingMachine binds the missing-token mode of the engine, and the memo and the recovered errors
@@ -85,10 +85,10 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 	case "missing.setActivation":
 		p.SetMissingActivation(int(args[0].(int64)))
 		return nil
-	case "missing.replay":
-		p.confMissingReplay(args[0].(*MemoEntry))
+	case "missing.replayResult":
+		p.confMissingReplayResult(args[0].(*CtxResult))
 		return nil
-	case conform.MissingInsertOp, conform.MissingSeedOp:
+	case conform.MissingInsertOp, conform.MissingResultOp, conform.MissingSeedOp:
 		// The functions of the grammar's code are not operations: what they charge is not checked.
 		c := p.Control
 		p.Control = nil
@@ -102,8 +102,14 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 		}
 		p.PushRecovered(e)
 		return []any{true}
+	case conform.MissingResultOp:
+		r := &CtxResult{Ok: true}
+		if l, _ := args[0].(*errorList); l != nil {
+			r.Errs = l.e
+		}
+		return []any{r}
 	case conform.MissingSeedOp:
-		p.RecordMissingSeed(args[0].(*MemoEntry), int(args[1].(int64)))
+		p.RecordMissingSeed(args[0].(*CtxResult), int(args[1].(int64)))
 		return nil
 	}
 	return m.engineMachine.Call(o, args)
@@ -138,7 +144,7 @@ var missingFree = []string{"missing.reset"}
 // missingExact are the operations of the mode that count exactly their cost: recording again the
 // tokens of a reused result counts one unit for each, and one for each error that it records one by
 // one (spec/runtime/parsing.md#compute-units).
-var missingExact = []string{"missing.replay"}
+var missingExact = []string{"missing.replayResult"}
 
 func TestEngineMissingConformance(t *testing.T) {
 	seeds := 300
@@ -187,17 +193,17 @@ func TestEngineMissingConformanceDetectsBrokenEngine(t *testing.T) {
 		"missing.recompute ignores the rule": func(m *missingMachine, args []any) []any {
 			return []any{m.p.Missing != nil}
 		},
-		"missing.replay records the errors alone": func(m *missingMachine, args []any) []any {
-			m.p.RecAdd(args[0].(*MemoEntry).Recs())
+		"missing.replayResult records the errors alone": func(m *missingMachine, args []any) []any {
+			m.p.RecAdd(args[0].(*CtxResult).Errs)
 			return nil
 		},
 		// The errors of tokens that are present are recorded again.
-		"missing.replay records the errors of present tokens": func(m *missingMachine, args []any) []any {
-			e := args[0].(*MemoEntry)
+		"missing.replayResult records the errors of present tokens": func(m *missingMachine, args []any) []any {
+			e := args[0].(*CtxResult)
 			for _, ev := range m.p.MissingSeedEvents(e) {
 				m.p.installMissing(ev, true)
 			}
-			m.p.RecAdd(e.Recs())
+			m.p.RecAdd(e.Errs)
 			return nil
 		},
 		"missing.active is true": func(m *missingMachine, args []any) []any { return []any{true} },
@@ -216,7 +222,7 @@ func TestEngineMissingConformanceDetectsBrokenEngine(t *testing.T) {
 }
 
 // TestEngineMissingChargesArePinned is the negative control of the charges: the engine whose
-// missing.reset or missing.replay charges one unit more or nothing at all fails the controlled suite,
+// missing.reset or missing.replayResult charges one unit more or nothing at all fails the controlled suite,
 // so that a change of what they charge for the tokens and the errors fails a test. The reference
 // build charges nothing, having no budget controls.
 func TestEngineMissingChargesArePinned(t *testing.T) {
@@ -242,15 +248,15 @@ func TestEngineMissingChargesArePinned(t *testing.T) {
 		}
 	}
 	reset := func(m *missingMachine, args []any) { m.p.confMissingReset(int(args[0].(int64))) }
-	replay := func(m *missingMachine, args []any) { m.p.confMissingReplay(args[0].(*MemoEntry)) }
+	replay := func(m *missingMachine, args []any) { m.p.confMissingReplayResult(args[0].(*CtxResult)) }
 	variants := map[string]func(m *missingMachine, args []any) []any{
-		"missing.reset charges nothing":   uncharged(reset),
-		"missing.reset charges one more":  more(reset),
-		"missing.replay charges nothing":  uncharged(replay),
-		"missing.replay charges one more": more(replay),
-		"missing.replay charges every error": func(m *missingMachine, args []any) []any {
+		"missing.reset charges nothing":         uncharged(reset),
+		"missing.reset charges one more":        more(reset),
+		"missing.replayResult charges nothing":  uncharged(replay),
+		"missing.replayResult charges one more": more(replay),
+		"missing.replayResult charges every error": func(m *missingMachine, args []any) []any {
 			replay(m, args)
-			for range args[0].(*MemoEntry).Recs().AppendErrors(nil) {
+			for range args[0].(*CtxResult).Errs.AppendErrors(nil) {
 				m.p.Spend()
 			}
 			return nil
@@ -266,7 +272,7 @@ func TestEngineMissingChargesArePinned(t *testing.T) {
 			}}
 			fails, _ := missingConformanceFailures(s, 100, 150)
 			// missing.reset counts nothing, so its variant that charges nothing is the engine itself;
-			// missing.replay counts its exact cost, which every other variant changes.
+			// missing.replayResult counts its exact cost, which every other variant changes.
 			if same := name == "missing.reset charges nothing"; same != (len(fails) == 0) {
 				t.Fatalf("variant that charges nothing %v, failures %d", same, len(fails))
 			}

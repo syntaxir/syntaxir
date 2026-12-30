@@ -79,7 +79,7 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 
 // growEnd runs grow.end. The printed engine call names the rule of the enclosing composition, which the
 // operation does not take, so the suite finds the rule of the growth.
-func (m *ctxMachine) growEnd(g GrowState) (*MemoEntry, GrowState) {
+func (m *ctxMachine) growEnd(g GrowState) (*CtxResult, GrowState) {
 	r := m.ctxRules[m.p.gamma[g.gi].key.Rule]
 	return m.p.growEnd(r, &g), g
 }
@@ -139,8 +139,8 @@ func (m *ctxMachine) Call(o *code.Op, args []any) []any {
 // testOp runs a conformance operation of the growths.
 func (m *ctxMachine) testOp(name string, args []any) {
 	p := m.p
-	seed := func(ok bool, end int64) *MemoEntry {
-		return &MemoEntry{Ok: ok, End: int32(end), Examined: uint32(end), From: int32(p.Pos), Growing: true}
+	seed := func(ok bool, end int64) *CtxResult {
+		return &CtxResult{Ok: ok, End: int32(end), Examined: uint32(end), From: int32(p.Pos)}
 	}
 	switch name {
 	case ref.CtxGrowOp:
@@ -162,10 +162,10 @@ func (m *ctxMachine) testOp(name string, args []any) {
 		}
 	case ref.CtxInsertedOp:
 		e := p.gamma[len(p.gamma)-1].seed
-		if p.Memo.seeds == nil {
-			p.Memo.seeds = map[*MemoEntry][]MissingTokenEvent{}
+		if p.Missing.Seeds == nil {
+			p.Missing.Seeds = map[*CtxResult][]MissingTokenEvent{}
 		}
-		p.Memo.seeds[e] = append(p.Memo.seeds[e], MissingTokenEvent{})
+		p.Missing.Seeds[e] = append(p.Missing.Seeds[e], MissingTokenEvent{})
 	case ref.CtxLookBeginOp:
 		p.LookBegin(int(args[0].(int64)))
 	case ref.CtxLookEndOp:
@@ -184,6 +184,8 @@ func (c ctxConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 		return reflect.ValueOf(a.g), true
 	case *errorList:
 		return reflect.ValueOf(a.e), true
+	case *memoBox[*valueimpl.Node]:
+		return reflect.ValueOf(a.e), true
 	case keptID:
 		return reflect.ValueOf(c.m.kept[a]), true
 	case int64:
@@ -200,7 +202,7 @@ func (c ctxConv) FromImpl(v reflect.Value) (any, bool) {
 		return &ctxBox{x}, true
 	case GrowState:
 		return &growBox{x}, true
-	case *MemoEntry:
+	case *CtxResult:
 		if x == nil {
 			return nil, true
 		}

@@ -13,11 +13,12 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The engine implements the memo table and deferred memoization of the parser VM (design 065)
 // in MemoTable and the Parser's memo functions. The binding calls them as the printed call protocol
-// does (call_exec.go): memo.store allocates an entry and stores it with MemoPut.
+// does (call_exec.go): memo.store makes an entry and stores it with memoPut.
 
 type engineMachine struct {
 	p    *Parser
@@ -28,15 +29,14 @@ type engineMachine struct {
 	// lists are the Errs handles of the entries that rec.since returned, one for each entry, so that
 	// a list that two calls share is one handle.
 	lists map[RecEntry]*errorList
-	// at is the position of each entry that a store or a lookup at its key named last, which memo.examine
-	// and memo.before read as the engine reads the position of its call.
-	at map[*MemoEntry]int
+	// entries are the handles of the entries that the stores and the lookups returned.
+	entries memoBoxes[*valueimpl.Node]
 }
 
 func newEngineMachine(cfg ref.Config, controlled, sparse bool) conform.Impl {
 	p := &Parser{Memo: NewMemoTable(), MaxDepth: int(cfg.MaxDepth), DeferMemo: true}
 	p.Memo.stride, p.Memo.sparse = cfg.Rules, sparse
-	m := &engineMachine{p: p, vals: map[int64][]any{}, lists: map[RecEntry]*errorList{}, at: map[*MemoEntry]int{}}
+	m := &engineMachine{p: p, vals: map[int64][]any{}, lists: map[RecEntry]*errorList{}, entries: memoBoxes[*valueimpl.Node]{}}
 	if len(cfg.Vars) > 0 {
 		vals := make([]any, len(cfg.Vars))
 		for i, id := range cfg.Vars {
@@ -192,49 +192,20 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		p.streamSettleErrors()
 		return nil
 	case "memo.lookup":
-		e, found := p.MemoGet(m.key(args))
-		if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
-			found = false
-		}
-		if found {
-			m.at[e] = m.key(args).Pos
-		}
-		return []any{e, found}
+		e := p.memoGet(m.key(args))
+		found := e.found() && (e.vgen() == p.Gen || p.AdvanceEntry(e, e.pos, p.Edits[:p.Gen]))
+		return m.lookedUp(e, found)
 	case "memo.store":
-		e := p.Memo.Alloc()
-		// Every entry the call protocol stores has a record of the input it examined; the seed of a
-		// growth has none that an edit can keep, and stands here for an entry without a record.
-		*e = docEntry(MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), silent: args[6].(bool), Growing: true, From: int32(args[1].(int64))}, p.Gen, 0)
-		e.SetRecs(p.Memo, engineErrors(args[8]))
-		e = p.MemoPut(m.key(args), e)
-		m.at[e] = m.key(args).Pos
-		return []any{e}
-	case "memo.examine":
-		e := args[0].(*MemoEntry)
-		e.Growing, e.Examined, e.From, e.Positional = false, uint32(args[2].(int64)), int32(m.at[e]), false
-		if args[1].(bool) {
-			e.From--
-		}
-		return nil
-	case "memo.examined":
-		return []any{int64(args[0].(*MemoEntry).Examined)}
-	case "memo.before":
-		e := args[0].(*MemoEntry)
-		return []any{int(e.From) < m.at[e]}
-	case "memo.pin":
-		args[0].(*MemoEntry).Positional = true
-		return nil
+		k := m.key(args)
+		// The new entry has no record of the input it examined until memo.examine makes one.
+		e := p.Memo.newEntry(k.Pos, nil, args[4].(bool), int(args[5].(int64)), args[6].(bool), p.Gen)
+		e.setRecs(engineErrors(args[8]))
+		return []any{m.entries.box(p.memoPut(k, e))}
 	case "memo.splice":
-		documentMemo(p.Memo)
+		documentMemo(&p.Memo.memoTable)
 		p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))})
 		p.Gen = uint32(len(p.Edits))
 		return nil
-	case "memo.ok":
-		return []any{args[0].(*MemoEntry).Ok}
-	case "memo.end":
-		return []any{int64(args[0].(*MemoEntry).End)}
-	case "memo.silent":
-		return []any{args[0].(*MemoEntry).silent}
 	case "seen.first":
 		return []any{p.confSeenFirst(int(args[0].(int64)), int(args[1].(int64)))}
 	case "budget.charge":
@@ -257,7 +228,15 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		m.vals[m.nextKey] = p.keyVals(args[0].(*Rule)).Env
 		return []any{m.nextKey}
 	}
+	if res, ok := memoEntryOp[*valueimpl.Node](o, args); ok {
+		return res
+	}
 	panic("engine binding: no operation " + o.Name)
+}
+
+// lookedUp returns the results of a lookup that found e, or nothing.
+func (m *engineMachine) lookedUp(e memoHit[*valueimpl.Node], found bool) []any {
+	return []any{m.entries.box(e), found}
 }
 
 // engineErrors returns the errors that an entry of the engine holds for the recovered errors of an
@@ -479,23 +458,22 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		"lookup ignores the level": {op: "memo.lookup", call: func(m *engineMachine, args []any) []any {
 			k := m.key(args)
 			k.Min = 0
-			e, found := m.p.MemoGet(k)
-			return []any{e, found}
+			e := m.p.memoGet(k)
+			return m.lookedUp(e, e.found())
 		}},
 		// A store that links a new entry behind the chain instead of replacing the entry under the
 		// same key: lookups keep finding the old entry.
 		"store appends without replacing": {op: "memo.store", call: func(m *engineMachine, args []any) []any {
 			k := m.key(args)
-			e := m.p.Memo.Alloc()
-			*e = MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), Rule: int32(k.Rule), Min: int32(k.Min)}
-			e.SetEnvKey(k.Env)
-			t := m.p.Memo
-			link := t.need(k.Pos, 0)
-			for *link != nil {
-				link = &(*link).Next
+			t := &m.p.Memo.memoTable
+			e, key := t.newEntry(k.Pos, nil, args[4].(bool), int(args[5].(int64)), false, 0), k.key()
+			e.setKey(&key, key.packed())
+			link := t.needSlot(k.Pos, 0)
+			for *link&memoRefMask != 0 {
+				link = &t.cellOf(*link).key
 			}
-			*link = e
-			return []any{e}
+			setLink(link, e.r)
+			return []any{m.entries.box(e)}
 		}},
 		// A first-call record that drops the rule (every rule shares one record).
 		"seen ignores the rule": {op: "seen.first", call: func(m *engineMachine, args []any) []any {
@@ -504,40 +482,40 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		// A lookup that charges each entry it passes twice: within the results, beyond the bound.
 		"lookup charges twice": {op: "memo.lookup", controlled: true, want: "more than the bound", call: func(m *engineMachine, args []any) []any {
 			k := m.key(args)
-			if head := m.p.Memo.at(k.Pos - m.p.Memo.Base); head != nil {
-				for e := *head; e != nil; e = e.Next {
+			t := &m.p.Memo.memoTable
+			if head := t.slot(k.Pos - t.base); head != nil {
+				for c := t.cellOf(*head); c != nil; c = t.cellOf(c.key) {
 					m.p.Spend()
 					m.p.Spend()
 				}
 			}
-			e, found := m.p.MemoGet(k)
-			return []any{e, found}
+			e := m.p.memoGet(k)
+			return m.lookedUp(e, e.found())
 		}},
 		// A lookup that does not apply the pending edits finds an entry where the edit moved it or
 		// after the edit invalidated it.
 		"lookup skips the edits": {op: "memo.lookup", document: true, call: func(m *engineMachine, args []any) []any {
-			e, found := m.p.MemoGet(m.key(args))
-			return []any{e, found}
+			e := m.p.memoGet(m.key(args))
+			return m.lookedUp(e, e.found())
 		}},
 		// An edit that forgets its log moves the slots, and no entry learns how far.
 		"splice keeps no log": {op: "memo.splice", document: true, call: func(m *engineMachine, args []any) []any {
 			log := []DocEdit{{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))}}
-			documentMemo(m.p.Memo)
+			documentMemo(&m.p.Memo.memoTable)
 			m.p.Memo.Splice(log)
 			return nil
 		}},
 		// A lookup that applies each pending edit twice over: within the results, beyond the bound.
 		"lookup charges each edit twice": {op: "memo.lookup", document: true, controlled: true, want: "no event", call: func(m *engineMachine, args []any) []any {
-			e, found := m.p.MemoGet(m.key(args))
-			if found && e.Vgen() != m.p.Gen {
-				for range m.p.Gen - e.Vgen() {
+			e := m.p.memoGet(m.key(args))
+			found := e.found()
+			if found && e.vgen() != m.p.Gen {
+				for range m.p.Gen - e.vgen() {
 					m.p.Spend()
 				}
-				if !m.p.AdvanceEntry(e, m.p.Edits[:m.p.Gen]) {
-					found = false
-				}
+				found = m.p.AdvanceEntry(e, e.pos, m.p.Edits[:m.p.Gen])
 			}
-			return []any{e, found}
+			return m.lookedUp(e, found)
 		}},
 	}
 	for name, b := range variants {

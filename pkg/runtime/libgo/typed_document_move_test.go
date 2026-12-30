@@ -72,20 +72,25 @@ func TestTypedMoveSharing(t *testing.T) {
 	list := p.NewNode("List", 1, 4, []any{m, m}, true)
 	pair := &movePair{sxirinput.Span{Start: 0, End: 4}, m.publish(nil), list}
 	const shift = 5
-	entries := []*tmemoEntry{{val: pair, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: list, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: m, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: list, memoSide: memoSide{x: &memoExt{shift: shift}}}}
+	var entries []memoHit[any]
+	for _, v := range []any{pair, list, m, list} {
+		e := p.tmemo.newEntry(0, v, true, 1, false, 0)
+		e.advance(0, shift)
+		entries = append(entries, e)
+	}
 	for _, e := range entries {
 		if !p.typedMove(e) || e.shift() != 0 {
-			t.Fatalf("the entry of %T did not move", e.val)
+			t.Fatalf("the entry of %T did not move", e.value())
 		}
 	}
 	run := &TRunState{old: []runElemOf[any]{{start: 1, end: 4, v: list}}}
 	element := p.runTake(run, 0, shift, shift, 0)
 
-	cp, cl, cm := entries[0].val.(*movePair), entries[1].val.(*TSeq), entries[2].val.(*TMatch)
+	cp, cl, cm := entries[0].value().(*movePair), entries[1].value().(*TSeq), entries[2].value().(*TMatch)
 	switch {
 	case cp == pair || cl == list || cm == m:
 		t.Fatal("a move wrote to a value instead of copying it")
-	case cp.Items != cl || entries[3].val != cl || element != cl:
+	case cp.Items != cl || entries[3].value() != cl || element != cl:
 		t.Error("the list has more than one copy in the parse")
 	case cl.Kids[0] != cm || cl.Kids[1] != cm:
 		t.Error("the string node of the list has more than one copy in the parse")

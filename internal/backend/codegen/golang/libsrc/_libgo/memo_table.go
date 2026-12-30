@@ -1,0 +1,1267 @@
+package libgo
+
+import (
+	"fmt"
+	"math"
+	"unsafe"
+
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+)
+
+// memoTable is the memo of a parse, and of a Document between its parses: the results of rule calls
+// by position, rule, binding level and the values of the rule's variables. The Node library, the typed
+// library and the engine use it with the type V of their values.
+//
+// A Document keeps an entry for most calls of its text, several times as many as the nodes of its
+// tree, so an entry holds only what its result needs:
+//
+//   - every entry has a cell of 24 bytes (memoCell), which holds no pointer;
+//   - an entry with a value also has a slot of vals;
+//   - an entry that the cell cannot hold has an extension (memoExt) of 48 bytes, and behind it a rare
+//     part (memoRare) for what few entries keep.
+//
+// A cell keeps the end, the examined end and the farthest failure as distances from the position of
+// its slot, so an edit that moves the entry changes none of them.
+type memoTable[V comparable] struct {
+	// slots holds the first entry of the chain of each position from base on, as a link (memoCell.key).
+	slots []uint64
+	// base is the position of the first slot: the floor of a stream's memo (prune), below which lookups
+	// find nothing and stores keep nothing, and 0 otherwise.
+	base int
+	// doc holds the slots instead of slots in the table of a Document, whose edits move them (splice).
+	doc   *docSlots[uint64]
+	cells memoSlab[memoCell]
+	vals  memoSlab[V]
+	exts  memoSlab[memoExt]
+	rares memoSlab[memoRare]
+	// free links the retired cells: those without a slot of vals, and those that keep one.
+	free [2]memoRef
+	// freeExt links the extensions that no entry uses through memoExt.valEnv.
+	freeExt memoRef
+	// index holds the hash index of each slot whose chain is longer than a lookup walks (memoScan).
+	// An index belongs to one parse (dropIndexes) and holds no stale entry (indexed).
+	index map[int]memoIndex[memoCell]
+	// indexBytes counts the bytes of index, for the memory limit (tableBytes).
+	indexBytes uint64
+	// slotBytes counts the bytes of slots that the table has taken into use (tableBytes).
+	slotBytes uint64
+	// reach is the number of assignments that the Document had stamped when the parse started, 0 outside
+	// a Document and in its first parse: an entry whose key holds one of them is out of reach (outOfReach).
+	reach uint64
+	// one holds the expectation that memoHit.exps returns for an entry that keeps one in place.
+	one [1]ExpID
+}
+
+// memoRef names a record of a memoSlab; 0 names none.
+type memoRef uint64
+
+// memoRefBits is the width of a reference in a cell and in a link: 2^35 cells take 768 GiB.
+const memoRefBits = 35
+
+const memoRefMask = 1<<memoRefBits - 1
+
+// memoCell is what every entry keeps. Its fields, from the low bits up:
+//
+//	key: the next entry of the chain (35), and the packed key (29, memoKey.packed)
+//	ref: the slot of vals or the extension (35), the form (2), the edits that the entry accounts for
+//	     (17), ok, silent, pinned, before and readSeed (1 each), and the present set (5)
+//	at:  the end, the examined end and the farthest failure as distances from the position (16 each),
+//	     and the expectation there (16, packExp)
+//
+// With an extension, the distances and the present set are there, and the last field of at is the form
+// of the expectations (memoExpNone and the others).
+type memoCell struct{ key, ref, at uint64 }
+
+const (
+	memoFormShift = memoRefBits
+	memoFormMask  = 3 << memoFormShift
+	// The forms of a cell with a slot of vals and of a cell with an extension; 0 is a cell alone.
+	memoValued   = 1 << memoFormShift
+	memoExtended = 2 << memoFormShift
+
+	memoGenShift = memoFormShift + 2
+	memoGenBits  = 17
+	memoGenMask  = (1<<memoGenBits - 1) << memoGenShift
+
+	memoOK     = 1 << (memoGenShift + memoGenBits)
+	memoSilent = memoOK << 1
+	// memoPinned keeps the entry from moving with an edit (memo.pin).
+	memoPinned = memoOK << 2
+	// memoBefore says that the call examined the unit before its position.
+	memoBefore = memoOK << 3
+	// memoReadSeed says that the evaluation read the seed of a growth (memoHit.readSeed).
+	memoReadSeed = memoOK << 4
+
+	memoPresentShift = memoGenShift + memoGenBits + 5
+	memoPresentMax   = 1<<(64-memoPresentShift) - 1
+
+	memoFieldBits = 16
+	memoFieldMax  = 1<<memoFieldBits - 1
+	memoReachAt   = memoFieldBits
+	memoFarAt     = 2 * memoFieldBits
+	memoExpAt     = 3 * memoFieldBits
+)
+
+// The forms of the expectations of an entry with an extension.
+const (
+	memoExpNone   = 0 // the empty set
+	memoExpInline = 1 // the one expectation memoExt.exp
+	memoExpRare   = 2 // memoRare.expp and memoRare.expN, of more than one
+)
+
+// memoExt holds the fields of an entry that do not fit its cell.
+type memoExt struct {
+	// envp points to the first of the values of the rule's variables, which are the rest of the key;
+	// valEnv holds their number above memoRefBits.
+	envp *any
+	// valEnv holds the entry's slot of vals, or 0, in its low bits; in an extension that no entry
+	// uses, the next one.
+	valEnv uint64
+	rare   *memoRare
+	// shift is how far edits moved the entry since its value was last placed at its position.
+	shift int32
+	// present is the present set (memoHit.present).
+	present uint32
+	// end, reach and far are distances from the position, as in memoCell.at.
+	end, reach, far uint32
+	exp             ExpID
+}
+
+// memoRare holds what few entries keep: the errors recovered in the call, recorded again on reuse; a
+// set of more than one expectation, as the pointer to its first element and its length, which share the
+// array of the kept set (Keep's arena); and a key that does not fit the cell (memoKey.packed). The
+// errors are one pointer to an error or to a list, which the top bit of expN tells apart.
+type memoRare struct {
+	errp      unsafe.Pointer // *sxirvalue.SyntaxError, or *errList if expN&sideErrList != 0
+	expp      *ExpID
+	expN      uint32
+	rule, min int32
+	missing   bool
+}
+
+// sideErrList is the bit of memoRare.expN that says errp points to an errList. An expectation set
+// holds distinct expectations, numbered by int32 (ExpID), so its length never reaches it.
+const sideErrList = 1 << 31
+
+// memoKey is the key of an entry besides its position. missing is the part that the engine's
+// missing-token mode adds; the library passes false. ident selects the comparison of the values of a
+// rule that only a Document memoizes (keysIdentical).
+type memoKey struct {
+	rule, min int32
+	missing   bool
+	ident     bool
+	env       []any
+}
+
+const (
+	memoKeyBits  = 64 - memoRefBits
+	memoMinBits  = 8
+	memoRuleBits = memoKeyBits - memoMinBits - 1
+	// memoWideKey is the packed key of every key that does not fit: the entry holds it in its rare part.
+	memoWideKey = 1<<memoKeyBits - 1
+)
+
+// packed returns the rule, the level and missing in memoKeyBits bits, or memoWideKey.
+func (k *memoKey) packed() uint64 {
+	if uint32(k.rule) >= 1<<memoRuleBits-1 || uint32(k.min) >= 1<<memoMinBits {
+		return memoWideKey
+	}
+	n := uint64(k.rule)<<(memoMinBits+1) | uint64(k.min)<<1
+	if k.missing {
+		n |= 1
+	}
+	return n
+}
+
+// hash returns the hash of the key for the index of a long chain. It charges nothing: the call paid
+// for the lookup of its key, and an entry is hashed once, when it joins the index.
+func (k *memoKey) hash() uint64 {
+	h, _ := memoKeyHash(k.rule, k.min, k.missing, k.env)
+	return h
+}
+
+// packExp returns the expectation x in 16 bits, never 0, and whether it fits.
+func packExp(x ExpID) (uint64, bool) {
+	if x == ExpFar {
+		return 1, true
+	}
+	id := uint32(x &^ MsgBit)
+	if id > 1<<15-3 {
+		return 0, false
+	}
+	n := uint64(id) + 2
+	if x&MsgBit != 0 {
+		n |= 1 << 15
+	}
+	return n, true
+}
+
+// unpackExp returns the expectation that packExp packed as n.
+func unpackExp(n uint64) ExpID {
+	if n == 1 {
+		return ExpFar
+	}
+	x := ExpID(n&(1<<15-1)) - 2
+	if n&(1<<15) != 0 {
+		x |= MsgBit
+	}
+	return x
+}
+
+// memoSlab allocates the records of a table in chunks that double from 8 records to 4,096. A record
+// keeps its address and its reference as long as the table lives. A reference is the number of the chunk
+// and the place there, in memoChunkMaxLog bits, so that a walk of a chain finds a record by two loads. No
+// record has reference 0, whose place stays unused.
+type memoSlab[T any] struct {
+	chunks [][]T
+	cur    []T    // the rest of the chunk in use
+	n      uint64 // the highest reference given
+}
+
+const (
+	memoChunkMinLog = 3
+	memoChunkMaxLog = 12
+)
+
+// memoChunkLen returns the number of records of the chunk i.
+func memoChunkLen(i int) int {
+	return 1 << min(max(i-1, 0)+memoChunkMinLog, memoChunkMaxLog)
+}
+
+// at returns the record that r, which is not 0, names.
+func (s *memoSlab[T]) at(r memoRef) *T {
+	return &s.chunks[r>>memoChunkMaxLog][r&(1<<memoChunkMaxLog-1)]
+}
+
+// take returns a new record and its reference. The record holds what an earlier parse left there if the
+// table keeps its chunks uncleared (keep).
+func (s *memoSlab[T]) take() (memoRef, *T) {
+	if len(s.cur) == 0 {
+		s.grow()
+	}
+	x := &s.cur[0]
+	s.cur = s.cur[1:]
+	s.n++
+	return memoRef(s.n), x
+}
+
+// grow takes the next chunk into use.
+//
+//go:noinline
+func (s *memoSlab[T]) grow() {
+	c := s.used()
+	if c > memoRefMask>>memoChunkMaxLog {
+		panic("internal error: the memo has more entries than a reference names")
+	}
+	if c == len(s.chunks) {
+		s.chunks = append(s.chunks, make([]T, memoChunkLen(c)))
+	}
+	if c == 0 {
+		s.cur = s.chunks[0][1:]
+		return
+	}
+	s.cur, s.n = s.chunks[c], uint64(c)<<memoChunkMaxLog-1
+}
+
+// used returns the number of chunks in use.
+func (s *memoSlab[T]) used() int {
+	if s.n == 0 {
+		return 0
+	}
+	return int(s.n>>memoChunkMaxLog) + 1
+}
+
+// bytes returns the bytes of the chunks in use, whether kept from an earlier parse or new.
+func (s *memoSlab[T]) bytes() uint64 {
+	c := s.used()
+	if c == 0 {
+		return 0
+	}
+	const doubling = memoChunkMaxLog - memoChunkMinLog // the last chunk before those of 4,096 records
+	records := uint64(1) << (min(c-1, doubling) + memoChunkMinLog)
+	records += uint64(max(c-1-doubling, 0)) << memoChunkMaxLog
+	return records * uint64(unsafe.Sizeof(*new(T)))
+}
+
+// reserved returns the bytes of the chunks, in use or not, and of their directory.
+func (s *memoSlab[T]) reserved() uint64 {
+	n := uint64(cap(s.chunks)) * uint64(unsafe.Sizeof(s.chunks))
+	for _, c := range s.chunks {
+		n += uint64(len(c)) * uint64(unsafe.Sizeof(*new(T)))
+	}
+	return n
+}
+
+// keep returns the empty slab that the next parse starts with: the leading chunks that fit the budget
+// b after their directory, cleared, if clears says so, where this parse used them.
+func (s *memoSlab[T]) keep(b *keepBudget, clears bool) memoSlab[T] {
+	if !b.keep(uint64(cap(s.chunks)) * uint64(unsafe.Sizeof(s.chunks))) {
+		return memoSlab[T]{}
+	}
+	size := uint64(unsafe.Sizeof(*new(T)))
+	k := 0
+	for used := s.used(); k < len(s.chunks) && b.keep(uint64(len(s.chunks[k]))*size); k++ {
+		if clears && k < used {
+			clear(s.chunks[k])
+		}
+	}
+	clear(s.chunks[k:])
+	return memoSlab[T]{chunks: s.chunks[:k]}
+}
+
+// keep returns the empty table that the next parse starts with: the slots and the chunks that fit the
+// budget b, cleared only where this parse used them. What does not fit is dropped uncleared.
+func (t *memoTable[V]) keep(b *keepBudget) memoTable[V] {
+	slots := t.slots
+	if b.keep(uint64(cap(slots)) * memoSlotBytes) {
+		clear(slots) // the positions this parse reached; the rest is clear already
+		slots = slots[:0]
+	} else {
+		slots = nil
+	}
+	// A new entry writes all of its cell, and a cell refers to nothing.
+	return memoTable[V]{slots: slots, cells: t.cells.keep(b, false), vals: t.vals.keep(b, true),
+		exts: t.exts.keep(b, true), rares: t.rares.keep(b, true)}
+}
+
+const memoSlotBytes = uint64(unsafe.Sizeof(uint64(0)))
+
+// tableBytes returns the memory count of the table: the slots it has taken, its chunks in use, and the
+// hash indexes of long chains.
+func (t *memoTable[V]) tableBytes() uint64 {
+	return t.slotBytes + t.doc.bytes() + t.indexBytes + t.cells.bytes() + t.vals.bytes() + t.exts.bytes() + t.rares.bytes()
+}
+
+// reserved returns the bytes of the storage of the table, in use or not (Document.CacheStats).
+func (t *memoTable[V]) reserved() uint64 {
+	return uint64(cap(t.slots))*memoSlotBytes + t.doc.bytes() + t.indexBytes +
+		t.cells.reserved() + t.vals.reserved() + t.exts.reserved() + t.rares.reserved()
+}
+
+// memoHit is an entry of a table at a position; the zero memoHit is none. The position is that of the
+// entry's slot, since the entry keeps none of its own.
+type memoHit[V comparable] struct {
+	t   *memoTable[V]
+	c   *memoCell
+	r   memoRef // 0 in an entry that a lookup found through the index of its chain
+	pos int
+}
+
+func (e memoHit[V]) found() bool { return e.c != nil }
+
+// ext returns the extension of the entry, or nil.
+func (e memoHit[V]) ext() *memoExt {
+	if e.c.ref&memoFormMask != memoExtended {
+		return nil
+	}
+	return e.t.exts.at(memoRef(e.c.ref & memoRefMask))
+}
+
+// extend returns the extension of the entry, moving what its cell holds there if it has none.
+func (e memoHit[V]) extend() *memoExt {
+	if x := e.ext(); x != nil {
+		return x
+	}
+	return e.newExt()
+}
+
+//go:noinline
+func (e memoHit[V]) newExt() *memoExt {
+	t, c := e.t, e.c
+	r := t.freeExt
+	var x *memoExt
+	if r != 0 {
+		x = t.exts.at(r)
+		t.freeExt = memoRef(x.valEnv)
+	} else {
+		r, x = t.exts.take()
+	}
+	reach := uint32(e.reach())
+	*x = memoExt{rare: x.rare, valEnv: c.ref & memoRefMask, present: uint32(c.ref >> memoPresentShift),
+		end: uint32(c.at & memoFieldMax), reach: reach, far: uint32(c.at >> memoFarAt & memoFieldMax)}
+	form := uint64(memoExpNone)
+	if n := c.at >> memoExpAt; n != 0 {
+		form, x.exp = memoExpInline, unpackExp(n)
+	}
+	c.at = form << memoExpAt
+	c.ref = c.ref&(1<<memoPresentShift-1)&^(memoRefMask|memoFormMask) | uint64(r) | memoExtended
+	return x
+}
+
+// dropExt returns the extension x of the entry, cleared with its rare part, to the table. The cell
+// keeps the entry's slot of vals and none of the other fields of the extension.
+func (e memoHit[V]) dropExt(x *memoExt) {
+	t, c := e.t, e.c
+	r, val := c.ref&memoRefMask, x.valEnv&memoRefMask
+	if x.rare != nil {
+		*x.rare = memoRare{}
+	}
+	*x = memoExt{rare: x.rare, valEnv: uint64(t.freeExt)}
+	t.freeExt = memoRef(r)
+	c.at = 0
+	c.ref = c.ref&^(memoRefMask|memoFormMask) | val
+	if val != 0 {
+		c.ref |= memoValued
+	}
+}
+
+// rare returns the rare part of the entry, giving it one if it has none.
+func (e memoHit[V]) rare() *memoRare {
+	x := e.extend()
+	if x.rare == nil {
+		_, x.rare = e.t.rares.take()
+	}
+	return x.rare
+}
+
+// valRef returns the entry's slot of vals, or 0.
+func (e memoHit[V]) valRef() memoRef {
+	if x := e.ext(); x != nil {
+		return memoRef(x.valEnv & memoRefMask)
+	}
+	return memoRef(e.c.ref & memoRefMask)
+}
+
+// value returns the value of the entry.
+func (e memoHit[V]) value() V {
+	r := e.valRef()
+	if r == 0 {
+		return *new(V)
+	}
+	return *e.t.vals.at(r)
+}
+
+func (e memoHit[V]) ok() bool { return e.c.ref&memoOK != 0 }
+
+// silent reports that the result was computed inside a lookahead without recording expectations;
+// outside lookaheads it is computed again.
+func (e memoHit[V]) silent() bool { return e.c.ref&memoSilent != 0 }
+func (e memoHit[V]) pinned() bool { return e.c.ref&memoPinned != 0 }
+
+// before reports whether the call examined the unit before its position.
+func (e memoHit[V]) before() bool { return e.c.ref&memoBefore != 0 }
+
+// readSeed reports whether the evaluation that made the result of the entry, a result of a Document
+// parse, read the seed of a growth that ended within it, itself or by reusing a result whose evaluation
+// did (Parser.seedRead).
+func (e memoHit[V]) readSeed() bool { return e.c.ref&memoReadSeed != 0 }
+
+func (e memoHit[V]) setReadSeed(read bool) {
+	e.c.ref &^= memoReadSeed
+	if read {
+		e.c.ref |= memoReadSeed
+	}
+}
+
+// vgen returns the number of edits of the Document that the entry accounts for. A parse from scratch
+// leaves it 0.
+func (e memoHit[V]) vgen() uint32 { return uint32(e.c.ref & memoGenMask >> memoGenShift) }
+
+func (e memoHit[V]) setVgen(g uint32) {
+	e.c.ref = e.c.ref&^memoGenMask | uint64(g)<<memoGenShift
+}
+
+// end returns the end of the match. A failure has none (newEntry).
+func (e memoHit[V]) end() int {
+	if x := e.ext(); x != nil {
+		return e.pos + int(x.end)
+	}
+	return e.pos + int(e.c.at&memoFieldMax)
+}
+
+// reach returns the distance from the position to the end of the input that the call examined. An entry
+// without that record (examine), which is pinned too, reaches past every input, so that every edit
+// removes it.
+func (e memoHit[V]) reach() int {
+	if x := e.ext(); x != nil {
+		return int(x.reach)
+	}
+	if n := e.c.at >> memoReachAt & memoFieldMax; n != memoFieldMax {
+		return int(n)
+	}
+	none := uint32(math.MaxUint32)
+	return int(none)
+}
+
+// examined returns the end of the input that the call examined.
+func (e memoHit[V]) examined() int { return e.pos + e.reach() }
+
+// far returns the farthest failure position of the call; exps returns the expectations there.
+func (e memoHit[V]) far() int {
+	if x := e.ext(); x != nil {
+		return e.pos + int(x.far)
+	}
+	return e.pos + int(e.c.at>>memoFarAt&memoFieldMax)
+}
+
+// exps returns the expectations at far. The slice is valid until the next call of exps on an entry of
+// the table (MergeExpected copies it).
+func (e memoHit[V]) exps() []ExpID {
+	n := e.c.at >> memoExpAt
+	if n == 0 {
+		return nil
+	}
+	x := e.ext()
+	if x == nil {
+		e.t.one[0] = unpackExp(n)
+		return e.t.one[:]
+	}
+	if n == memoExpInline {
+		e.t.one[0] = x.exp
+		return e.t.one[:]
+	}
+	return unsafe.Slice(x.rare.expp, x.rare.expN&^sideErrList)
+}
+
+// present returns the present set of the entry: the set of growths (growRec.growthBit), each a leader
+// at a binding level, that were in progress at the position when a result of a rule of their cycle was
+// evaluated; it is reused only where every growth in progress there is in the set. Its bits are below 32.
+func (e memoHit[V]) present() uint32 {
+	if x := e.ext(); x != nil {
+		return x.present
+	}
+	return uint32(e.c.ref >> memoPresentShift)
+}
+
+// recs returns the errors recovered in the call.
+func (e memoHit[V]) recs() recEntry {
+	x := e.ext()
+	if x == nil || x.rare == nil {
+		return recEntry{}
+	}
+	if x.rare.expN&sideErrList != 0 {
+		return recEntry{list: (*errList)(x.rare.errp)}
+	}
+	return recEntry{err: (*sxirvalue.SyntaxError)(x.rare.errp)}
+}
+
+// shift returns how far edits moved the entry since its value was last placed at its position.
+func (e memoHit[V]) shift() int32 {
+	if x := e.ext(); x != nil {
+		return x.shift
+	}
+	return 0
+}
+
+// env returns the values of the rule's variables at the call.
+func (x *memoExt) env() []any {
+	if n := x.valEnv >> memoRefBits; n != 0 {
+		return unsafe.Slice(x.envp, n)
+	}
+	return nil
+}
+
+// key returns the key of the entry.
+func (e memoHit[V]) key() memoKey {
+	n := e.c.key >> memoRefBits
+	x := e.ext()
+	if n == memoWideKey {
+		return memoKey{rule: x.rare.rule, min: x.rare.min, missing: x.rare.missing, env: x.env()}
+	}
+	k := memoKey{rule: int32(n >> (memoMinBits + 1)), min: int32(n >> 1 & (1<<memoMinBits - 1)), missing: n&1 != 0}
+	if x != nil {
+		k.env = x.env()
+	}
+	return k
+}
+
+// setPresent sets the present set of the entry to s.
+func (e memoHit[V]) setPresent(s uint32) {
+	if s <= memoPresentMax && e.c.ref&memoFormMask != memoExtended {
+		e.c.ref = e.c.ref&(1<<memoPresentShift-1) | uint64(s)<<memoPresentShift
+		return
+	}
+	e.extend().present = s
+}
+
+// setExpected sets the farthest failure position of the call and the expectations there.
+func (e memoHit[V]) setExpected(far int, exps []ExpID) {
+	d := uint(far - e.pos)
+	if e.c.ref&memoFormMask != memoExtended && len(exps) <= 1 && d <= memoFieldMax {
+		n, fits := uint64(0), true
+		if len(exps) == 1 {
+			n, fits = packExp(exps[0])
+		}
+		if fits {
+			e.c.at = e.c.at&(1<<memoFarAt-1) | uint64(d)<<memoFarAt | n<<memoExpAt
+			return
+		}
+	}
+	e.setExpectedExt(uint32(d), exps)
+}
+
+//go:noinline
+func (e memoHit[V]) setExpectedExt(far uint32, exps []ExpID) {
+	x := e.extend()
+	x.far, x.exp = far, 0
+	if x.rare != nil {
+		x.rare.expp, x.rare.expN = nil, x.rare.expN&sideErrList
+	}
+	form := uint64(memoExpNone)
+	switch len(exps) {
+	case 0:
+	case 1:
+		form, x.exp = memoExpInline, exps[0]
+	default:
+		r := e.rare()
+		r.expp, r.expN = unsafe.SliceData(exps), r.expN&sideErrList|uint32(len(exps))
+		form = memoExpRare
+	}
+	e.c.at = form << memoExpAt
+}
+
+// examine records the input that the call examined, from the position, or from the unit before it if
+// before, to end, and unpins the entry.
+func (e memoHit[V]) examine(before bool, end int) {
+	c := e.c
+	c.ref &^= memoBefore | memoPinned
+	if before {
+		c.ref |= memoBefore
+	}
+	d := uint(end - e.pos)
+	if d < memoFieldMax && c.ref&memoFormMask != memoExtended {
+		c.at = c.at&^(memoFieldMax<<memoReachAt) | uint64(d)<<memoReachAt
+		return
+	}
+	e.extend().reach = uint32(d)
+}
+
+// pin keeps the entry from moving with an edit.
+func (e memoHit[V]) pin() { e.c.ref |= memoPinned }
+
+// setRecs sets the errors recovered in the call of a new entry to rs.
+func (e memoHit[V]) setRecs(rs recEntry) {
+	if rs != (recEntry{}) {
+		e.setRecsRare(rs)
+	}
+}
+
+//go:noinline
+func (e memoHit[V]) setRecsRare(rs recEntry) {
+	r := e.rare()
+	if rs.list != nil {
+		r.errp = unsafe.Pointer(rs.list)
+		r.expN |= sideErrList
+		return
+	}
+	r.errp = unsafe.Pointer(rs.err)
+	r.expN &^= sideErrList
+}
+
+// movable reports whether an edit before the entry moves it: the positions of recovered errors and of a
+// pinned result do not move with the input.
+func (e memoHit[V]) movable() bool { return !e.pinned() && e.recs().None() }
+
+// advance records that the entry accounts for the first applied edits of the log, which moved its value
+// by shift positions. The distances of the entry do not change.
+func (e memoHit[V]) advance(applied int, shift int32) {
+	e.setVgen(uint32(applied))
+	if shift != 0 && e.valRef() != 0 {
+		e.extend().shift += shift
+	}
+}
+
+// place replaces the value of the entry, whose pending shift v takes, and gives up the extension of the
+// entry if only the shift needed one.
+func (e memoHit[V]) place(v V) {
+	x := e.ext()
+	*e.t.vals.at(memoRef(x.valEnv & memoRefMask)) = v
+	x.shift = 0
+	form := e.c.at >> memoExpAt
+	if x.valEnv>>memoRefBits != 0 || x.present > memoPresentMax || form == memoExpRare || max(x.end, x.far) > memoFieldMax || x.reach >= memoFieldMax ||
+		e.c.key>>memoRefBits == memoWideKey || x.rare != nil && x.rare.errp != nil {
+		return
+	}
+	n := uint64(0)
+	if form == memoExpInline {
+		var fits bool
+		if n, fits = packExp(x.exp); !fits {
+			return
+		}
+	}
+	at := uint64(x.end) | uint64(x.reach)<<memoReachAt | uint64(x.far)<<memoFarAt | n<<memoExpAt
+	present := uint64(x.present)
+	e.dropExt(x)
+	e.c.at = at
+	e.c.ref |= present << memoPresentShift
+}
+
+// setKey sets the key of the new entry to k, keeping its link.
+func (e memoHit[V]) setKey(k *memoKey, packed uint64) {
+	e.c.key = e.c.key&memoRefMask | packed<<memoRefBits
+	if len(k.env) != 0 || packed == memoWideKey {
+		e.setKeyExt(k, packed)
+	}
+}
+
+//go:noinline
+func (e memoHit[V]) setKeyExt(k *memoKey, packed uint64) {
+	x := e.extend()
+	if len(k.env) != 0 {
+		if uint64(len(k.env)) >= 1<<(64-memoRefBits) {
+			panic("internal error: a memo key of too many variables")
+		}
+		x.envp, x.valEnv = unsafe.SliceData(k.env), x.valEnv&memoRefMask|uint64(len(k.env))<<memoRefBits
+	}
+	if packed == memoWideKey {
+		r := e.rare()
+		r.rule, r.min, r.missing = k.rule, k.min, k.missing
+	}
+}
+
+// matches reports whether the entry c has the key k, which packs as packed.
+func (t *memoTable[V]) matches(c *memoCell, k *memoKey, packed uint64) bool {
+	if c.key>>memoRefBits != packed {
+		return false
+	}
+	if c.ref&memoFormMask != memoExtended {
+		return len(k.env) == 0
+	}
+	return t.matchesExt(c, k, packed)
+}
+
+//go:noinline
+func (t *memoTable[V]) matchesExt(c *memoCell, k *memoKey, packed uint64) bool {
+	x := t.exts.at(memoRef(c.ref & memoRefMask))
+	if packed == memoWideKey && (x.rare.rule != k.rule || x.rare.min != k.min || x.rare.missing != k.missing) {
+		return false
+	}
+	if k.ident {
+		return keysIdentical(x.env(), k.env)
+	}
+	return keysEqual(x.env(), k.env)
+}
+
+// identEqual compares two key values for a lookup of a rule that only a Document parse memoizes
+// (memoBindings): two strings are equal if the same assignment bound them, the stamps of the
+// assignments being equal, which costs a constant, or if no assignment bound either and they are equal,
+// as the initial values of a variable are, which the grammar bounds. A string that another assignment
+// bound, even an equal one, is a miss, and a miss is sound, since the rule is then evaluated and that
+// work counts.
+func identEqual(l, r any) bool {
+	switch l := l.(type) {
+	case assigned:
+		m, ok := r.(assigned)
+		return ok && l.stamp == m.stamp
+	case string:
+		m, ok := r.(string)
+		return ok && l == m
+	}
+	return l == r
+}
+
+// keysIdentical is keysEqual under identEqual, which costs a constant per variable.
+func keysIdentical(l, r []any) bool {
+	if len(l) != len(r) {
+		return false
+	}
+	for i, v := range l {
+		if !identEqual(v, r[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// keysEqual reports whether two memo keys are equal under the interface equality of rawValueEqual. The
+// comparison charges nothing: the call paid for the lookup of its key, which its size bounds.
+func keysEqual(l, r []any) bool {
+	if len(l) != len(r) {
+		return false
+	}
+	for i, v := range l {
+		if s, ok := v.(string); ok {
+			if t, ok := r[i].(string); !ok || s != t {
+				return false
+			}
+		} else if v != r[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// newEntry returns a new entry at pos, of no chain and no key: a result with the value v, the outcome
+// ok, the end, which counts only for a success, and whether it was computed in a silent context, that
+// accounts for gen edits. It has no present set and no expectations yet, and no record of the input that
+// the call examined, so that until examine makes one every edit removes it (reach).
+func (t *memoTable[V]) newEntry(pos int, v V, ok bool, end int, silent bool, gen uint32) memoHit[V] {
+	e := memoHit[V]{t: t, pos: pos}
+	list, ref := 0, uint64(gen)<<memoGenShift|memoPinned
+	if v != *new(V) {
+		list, ref = 1, ref|memoValued
+	}
+	if e.r = t.free[list]; e.r != 0 {
+		e.c = t.cells.at(e.r)
+		t.free[list] = memoRef(e.c.key & memoRefMask)
+		if list == 1 {
+			val := e.c.ref & memoRefMask
+			*t.vals.at(memoRef(val)) = v
+			ref |= val
+		}
+	} else {
+		e.r, e.c = t.cells.take()
+		if list == 1 {
+			val, x := t.vals.take()
+			*x = v
+			ref |= uint64(val)
+		}
+	}
+	if silent {
+		ref |= memoSilent
+	}
+	var d uint
+	if ok {
+		ref |= memoOK
+		d = uint(end - pos)
+	}
+	*e.c = memoCell{ref: ref, at: uint64(d)&memoFieldMax | memoFieldMax<<memoReachAt}
+	if d > memoFieldMax {
+		e.extend().end = uint32(d)
+	}
+	return e
+}
+
+// retire returns the entry c, which r names and no chain holds, to the free list, dropping what it
+// refers to. It keeps its slot of vals.
+func (t *memoTable[V]) retire(c *memoCell, r memoRef) {
+	e := memoHit[V]{t: t, c: c, r: r}
+	if x := e.ext(); x != nil {
+		e.dropExt(x)
+	}
+	val, list := c.ref&memoRefMask, 0
+	if val != 0 {
+		*t.vals.at(memoRef(val)) = *new(V)
+		list = 1
+	}
+	*c = memoCell{key: uint64(t.free[list]), ref: val}
+	t.free[list] = r
+}
+
+// memoLagged reports whether a lookup in a parse after gen edits treats c as a miss because it lags
+// behind more than pendingEditLimit edits (advanceEntry).
+func memoLagged(c *memoCell, gen uint32) bool {
+	return gen-uint32(c.ref&memoGenMask>>memoGenShift) > pendingEditLimit
+}
+
+// outOfReach reports whether no lookup of this parse or of a later one finds c: its key holds the value
+// of an assignment of an earlier parse (assigned), whose stamp the Document's counter had passed when
+// this parse started (reach). A parse starts with the initial values of the variables and stamps every
+// assignment anew, so no variable holds that value again. An initial value is a plain string, which keeps
+// no entry out of reach.
+func (t *memoTable[V]) outOfReach(c *memoCell) bool {
+	if t.reach == 0 || c.ref&memoFormMask != memoExtended {
+		return false
+	}
+	for _, v := range t.exts.at(memoRef(c.ref & memoRefMask)).env() {
+		if a, ok := v.(assigned); ok && a.stamp <= t.reach {
+			return true
+		}
+	}
+	return false
+}
+
+// stale reports whether a parse after gen edits drops c where a walk meets it: whether it lags behind
+// (memoLagged) or is out of reach (outOfReach). No entry becomes stale during a parse.
+func (t *memoTable[V]) stale(c *memoCell, gen uint32) bool {
+	return memoLagged(c, gen) || t.outOfReach(c)
+}
+
+// setLink makes the link of a chain name r.
+func setLink(link *uint64, r memoRef) { *link = *link&^memoRefMask | uint64(r) }
+
+// cellOf returns the cell that the link names, or nil.
+func (t *memoTable[V]) cellOf(link uint64) *memoCell {
+	if link&memoRefMask == 0 {
+		return nil
+	}
+	return t.cells.at(memoRef(link & memoRefMask))
+}
+
+// slot returns the slot i, that of the position base+i, or nil if the table has none there. The caller
+// stores no entry through it (needSlot). A parse goes on near its last position, so in a Document the slot is
+// mostly in the plain chunk found last: slot finds it there with one comparison, without a call.
+func (t *memoTable[V]) slot(i int) *uint64 {
+	if d := t.doc; d != nil {
+		if j := i - d.lo; uint(j) < uint(len(d.cur)) {
+			return &d.cur[j]
+		}
+	}
+	return t.findSlot(i)
+}
+
+// findSlot is slot for a slot outside the plain chunk found last, and for a table without chunks.
+func (t *memoTable[V]) findSlot(i int) *uint64 {
+	if uint(i) < uint(len(t.slots)) {
+		return &t.slots[i]
+	}
+	if t.doc == nil {
+		return nil
+	}
+	return t.doc.find(i)
+}
+
+// heldSlot is needSlot for a slot in the plain chunk found last, and nil for any other.
+func (t *memoTable[V]) heldSlot(i int) *uint64 {
+	d := t.doc
+	if d == nil {
+		return nil
+	}
+	j := i - d.lo
+	if uint(j) >= uint(len(d.cur)) {
+		return nil
+	}
+	if w := j >> 6; d.cur[j] == 0 && uint(w) < uint(len(d.marks)) {
+		d.marks[w].mask |= 1 << (j & 63)
+	}
+	return &d.cur[j]
+}
+
+// needSlot returns the slot i for a store, growing the table to hold it, up to positions (growSlots).
+func (t *memoTable[V]) needSlot(i, positions int) *uint64 {
+	if t.doc != nil {
+		return t.doc.need(i, positions)
+	}
+	if uint(i) < uint(len(t.slots)) {
+		return &t.slots[i]
+	}
+	var added int
+	t.slots, added = growSlots(t.slots, i, positions)
+	t.slotBytes += uint64(added) * memoSlotBytes
+	return &t.slots[i]
+}
+
+// dropSlot lets go of the slot i, whose chain a lookup has emptied, in the table of a Document, which holds
+// no slot for most positions without entries.
+func (t *memoTable[V]) dropSlot(i int) {
+	if t.doc != nil {
+		t.doc.drop(i)
+	}
+}
+
+// empty reports whether the table has no slots.
+func (t *memoTable[V]) empty() bool { return len(t.slots) == 0 && (t.doc == nil || t.doc.n == 0) }
+
+// unlink removes from its chain the stale entry c that link names, and retires it. No index holds a stale
+// entry (indexed).
+func (t *memoTable[V]) unlink(link *uint64, c *memoCell) {
+	r := memoRef(*link & memoRefMask)
+	setLink(link, memoRef(c.key&memoRefMask))
+	t.retire(c, r)
+}
+
+// dropIndexes drops the hash indexes of the table: a Document parse that ends drops its own (endParse), so that the
+// index of a position tells that this parse removed the stale entries of the chain (indexed), and a
+// Document retains none between its parses.
+func (t *memoTable[V]) dropIndexes() { t.index, t.indexBytes = nil, 0 }
+
+// endParse ends a parse of the Document of the table: it drops the indexes, and the slots take the form
+// that they keep until the next parse (docSlots.close).
+func (t *memoTable[V]) endParse() {
+	t.dropIndexes()
+	t.doc.close()
+}
+
+// find returns the link of the chain at a slot, which is head, that names the entry with the key k, and
+// the entry, or the link after the last entry that it compared and nil. It compares at most memoScan
+// entries and removes the stale ones it meets (stale), so that the entries of earlier texts and parses
+// that a Document retains, and the work of a walk that compares them, stay bounded. The walk charges
+// nothing: the call paid for the lookup of its key, and each entry is removed once, after the counted
+// call that stored it.
+func (t *memoTable[V]) find(head *uint64, k *memoKey, packed uint64, gen uint32) (link *uint64, c *memoCell) {
+	link = head
+	cells, reach := t.cells.chunks, t.reach != 0
+	aged := reach || gen > pendingEditLimit // otherwise no entry is stale
+	for n := 0; n < memoScan; {
+		r := *link & memoRefMask
+		if r == 0 {
+			break
+		}
+		c := &cells[r>>memoChunkMaxLog][r&(1<<memoChunkMaxLog-1)]
+		if aged && (memoLagged(c, gen) || reach && t.outOfReach(c)) {
+			t.unlink(link, c)
+			continue
+		}
+		if c.key>>memoRefBits == packed && t.matches(c, k, packed) {
+			return link, c
+		}
+		link = &c.key
+		n++
+	}
+	return link, nil
+}
+
+// indexed returns the hash index of the chain at the slot i, which is head, for a walk that passed the
+// first memoScan entries and stopped at link, or nil if no entry stands behind them. The walk that builds
+// the index removes the stale entries of the rest of the chain first, so that the index holds none. An
+// index belongs to one parse (dropIndexes), during which no entry becomes stale: while the slot has one,
+// nothing is left to remove.
+func (t *memoTable[V]) indexed(i int, head, link *uint64, gen uint32) memoIndex[memoCell] {
+	if t.cellOf(*link) == nil {
+		return nil
+	}
+	if ix := t.index[i]; ix != nil {
+		return ix
+	}
+	for rest := link; ; {
+		c := t.cellOf(*rest)
+		if c == nil {
+			break
+		}
+		if t.stale(c, gen) {
+			t.unlink(rest, c)
+			continue
+		}
+		rest = &c.key
+	}
+	if t.cellOf(*link) == nil {
+		return nil
+	}
+	return indexAt(&t.index, &t.indexBytes, i, t.cellOf(*head), func(c *memoCell) *memoCell { return t.cellOf(c.key) }, t.hash)
+}
+
+// hash returns the hash of the key of c for the index of its chain.
+func (t *memoTable[V]) hash(c *memoCell) uint64 {
+	k := memoHit[V]{t: t, c: c}.key()
+	return k.hash()
+}
+
+// get returns the entry at pos with the key k in a parse after gen edits, or none. The lookup charges
+// nothing: it compares at most a constant number of entries and then probes the index of the position,
+// so it costs at most a constant plus the size of the key.
+func (t *memoTable[V]) get(pos int, k memoKey, gen uint32) memoHit[V] {
+	i := pos - t.base
+	head := t.slot(i)
+	if head == nil || *head == 0 {
+		return memoHit[V]{}
+	}
+	packed := k.packed()
+	link, c := t.find(head, &k, packed, gen)
+	if c != nil {
+		return memoHit[V]{t, c, memoRef(*link & memoRefMask), pos}
+	}
+	if *link&memoRefMask == 0 {
+		if link == head {
+			t.dropSlot(i)
+		}
+		return memoHit[V]{}
+	}
+	return t.getIndexed(pos, i, head, link, &k, packed, gen)
+}
+
+//go:noinline
+func (t *memoTable[V]) getIndexed(pos, i int, head, link *uint64, k *memoKey, packed uint64, gen uint32) memoHit[V] {
+	ix := t.indexed(i, head, link, gen)
+	if ix == nil {
+		return memoHit[V]{}
+	}
+	_, c := ix.probe(k.hash(), func(c *memoCell) bool { return t.matches(c, k, packed) })
+	if c == nil {
+		return memoHit[V]{}
+	}
+	return memoHit[V]{t: t, c: c, pos: pos}
+}
+
+// put stores the new entry e (newEntry) at its position under the key k and returns it. It replaces the
+// entry with that key, unless keeps, if not nil, reports that a join of the two keeps that one, which
+// put then returns. An entry below base is stored nowhere. The entry that does not stay is retired, so
+// that it no longer holds the values of its result. The slots grow up to positions (growSlots). The
+// store charges nothing: it follows the evaluation of a body that counted, and its walk costs what that
+// of get does.
+func (t *memoTable[V]) put(e memoHit[V], k memoKey, gen uint32, positions int, keeps func(x, e memoHit[V]) bool) memoHit[V] {
+	i := e.pos - t.base
+	if i < 0 {
+		return e
+	}
+	head := t.heldSlot(i)
+	if head == nil {
+		head = t.needSlot(i, positions)
+	}
+	packed := k.packed()
+	link, c := t.find(head, &k, packed, gen)
+	var ix memoIndex[memoCell]
+	var slot uint64
+	if c != nil {
+		// The entry replaced among the first of a long chain is indexed too.
+		if ix = t.index[i]; ix != nil {
+			slot, _ = ix.probe(t.hash(c), func(y *memoCell) bool { return y == c })
+		}
+	} else if *link&memoRefMask != 0 {
+		// A long chain: the index finds the entry to replace, and a walk finds its link.
+		if ix = t.indexed(i, head, link, gen); ix != nil {
+			slot, c = ix.probe(k.hash(), func(y *memoCell) bool { return t.matches(y, &k, packed) })
+			if c != nil {
+				link = head
+				for x := t.cellOf(*link); x != c; x = t.cellOf(*link) {
+					link = &x.key
+				}
+			}
+		}
+	}
+	if c != nil && keeps != nil {
+		if x := (memoHit[V]{t, c, memoRef(*link & memoRefMask), e.pos}); keeps(x, e) {
+			t.retire(e.c, e.r)
+			return x
+		}
+	}
+	e.setKey(&k, packed)
+	if ix != nil {
+		n := len(ix)
+		ix[slot] = e.c
+		t.indexBytes += uint64(len(ix)-n) * memoIndexEntryBytes
+	}
+	if c != nil {
+		r := memoRef(*link & memoRefMask)
+		setLink(&e.c.key, memoRef(c.key&memoRefMask))
+		setLink(link, e.r)
+		t.retire(c, r)
+		return e
+	}
+	setLink(&e.c.key, memoRef(*head))
+	*head = uint64(e.r)
+	return e
+}
+
+// stays reports whether x, a current entry, stays when e is stored under its key (Parser.joinStored); if
+// it does not, e takes its present set.
+func (x memoHit[V]) stays(e memoHit[V]) bool {
+	if !x.silent() && e.silent() {
+		return true
+	}
+	e.setPresent(x.present())
+	return false
+}
+
+// growSlots returns the slot array slots grown to hold slot i, and the number of slots it added, by
+// which the memory of the array is charged: by its length, not its capacity, which a pooled parser
+// keeps. The capacity doubles, but not past positions, the slots of the whole input when the parse has
+// it (Parser.memoPositions), which no slot of the parse passes. It does not start there: a parse that
+// memoizes only near the start of a long input would hold a slot for every offset of it.
+func growSlots(slots []uint64, i, positions int) ([]uint64, int) {
+	n := i + 1
+	added := n - len(slots)
+	if n <= cap(slots) {
+		return slots[:n], added
+	}
+	c := max(2*cap(slots), n, 64)
+	if positions > 0 {
+		c = min(c, max(positions, n))
+	}
+	grown := make([]uint64, n, c)
+	copy(grown, slots)
+	return grown, added
+}
+
+// prune discards the entries of the first k slots of a table of no Document, and moves the others
+// forward by k, with base. The bytes of the slots are returned; the entries go to the free lists, whose
+// reuse is not charged again.
+func (t *memoTable[V]) prune(k int) {
+	n := min(k, len(t.slots))
+	for _, link := range t.slots[:n] {
+		for c := t.cellOf(link); c != nil; c = t.cellOf(link) {
+			r := memoRef(link & memoRefMask)
+			link = c.key
+			t.retire(c, r)
+		}
+	}
+	t.slotBytes -= min(t.slotBytes, uint64(n)*memoSlotBytes)
+	m := copy(t.slots, t.slots[n:])
+	clear(t.slots[m:])
+	t.slots = t.slots[:m]
+	t.base += k
+	if t.index != nil {
+		moved := make(map[int]memoIndex[memoCell], len(t.index))
+		t.indexBytes = 0
+		for at, ix := range t.index {
+			if at >= k {
+				moved[at-k] = ix
+				t.indexBytes += indexBytes(ix)
+			}
+		}
+		t.index = moved
+	}
+}
+
+// memoEdit is an edit as the table sees it: the positions [start, end) are replaced by end-start+delta
+// positions, and the values of the entries after them move by shift.
+type memoEdit struct {
+	start, end, delta int
+	shift             int32
+}
+
+// splice applies the edit ed, the gen-th of the Document, to the table (memo.splice). The entries at the
+// positions it replaced, from its start to its end, both included, account for it at once: each takes
+// the edits before it (advance), and then stays, if it examined only input before the edit, moves by its
+// delta, if it examined only input after it, or goes, as one does that lags behind too many edits, this
+// one included (memoLagged), which a lookup after the edit would miss. The slots of the positions after
+// it follow them (docSlots.edit), and every other entry takes the edit when a lookup finds it. The hash
+// indexes of the chains are dropped, since positions move.
+func (t *memoTable[V]) splice(ed memoEdit, gen int, advance func(e memoHit[V]) bool) {
+	t.dropIndexes()
+	var stay []memoHit[V]
+	// The slots cover the text up to the last position of a store, so the walk ends there.
+	for pos := ed.start; pos <= min(ed.end, t.doc.n-1); pos++ {
+		head := t.doc.at(pos)
+		if head == nil {
+			continue
+		}
+		for link := *head; link&memoRefMask != 0; {
+			e := memoHit[V]{t, t.cellOf(link), memoRef(link & memoRefMask), pos}
+			link = e.c.key
+			switch {
+			case memoLagged(e.c, uint32(gen)) || int(e.vgen()) != gen-1 && !advance(e):
+				t.retire(e.c, e.r)
+			case e.examined() <= ed.start:
+				e.advance(gen, 0)
+				stay = append(stay, e)
+			case pos == ed.end && !e.before() && e.movable():
+				e.advance(gen, ed.shift)
+				e.pos += ed.delta
+				stay = append(stay, e)
+			default:
+				t.retire(e.c, e.r)
+			}
+		}
+		*head = 0
+	}
+	t.doc.edit(ed.start, ed.end, ed.delta)
+	for _, e := range stay {
+		head := t.doc.need(e.pos, t.doc.n)
+		setLink(&e.c.key, memoRef(*head))
+		*head = uint64(e.r)
+	}
+}
+
+// each passes every entry to f in the order of the positions.
+func (t *memoTable[V]) each(f func(e memoHit[V])) {
+	eachSlot(t.slots, t.doc, func(i int, link uint64) {
+		for link&memoRefMask != 0 {
+			e := memoHit[V]{t, t.cellOf(link), memoRef(link & memoRefMask), t.base + i}
+			link = e.c.key
+			f(e)
+		}
+	})
+}
+
+// counts returns the numbers of the entries of the table and of its retired cells.
+func (t *memoTable[V]) counts() (live, retired int) {
+	t.each(func(memoHit[V]) { live++ })
+	for _, r := range t.free {
+		for ; r != 0; retired++ {
+			r = memoRef(t.cells.at(r).key & memoRefMask)
+		}
+	}
+	return live, retired
+}
+
+// lines returns the lines of the report of SetMemoReport for the entries of the table: per position,
+// its chain in order, with the number of Document edits each entry accounts for.
+func (t *memoTable[V]) lines() []string {
+	var out []string
+	t.each(func(e memoHit[V]) {
+		k := e.key()
+		out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
+			e.pos, k.rule, k.min, k.env, e.ok(), e.end(), e.silent(), e.far(), e.exps(), e.recs().len(), e.vgen(), e.present()))
+	})
+	return out
+}
