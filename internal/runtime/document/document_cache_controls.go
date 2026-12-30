@@ -19,16 +19,17 @@ func (d *Document) ResetHistory() {
 }
 
 // dropHistory drops everything that the Document keeps of its earlier parses for later ones, for
-// ResetHistory, for a batch of edits, for the edit that finds the log full and for an interrupted parse:
-// the strict memo and the recovery memo together, since the entries of one that stayed would keep the
-// chunks of each parse from scratch of the other (spec/runtime/documents.md#retained-storage).
+// ResetHistory, for a batch of edits, for the edit that finds the log full and for an interrupted parse.
+// It is the one function that drops the strict memo, and it drops the recovery memo with it: a strict pass
+// that starts without entries builds its values in chunks, and the entries of a recovery memo that stayed
+// would keep the chunks of each such pass (spec/runtime/documents.md#retained-storage). The recovery memo
+// may go alone (dropRecovery), since no strict entry refers to a value of a recovery pass.
 // The next snapshot shares no record with one from before the drop, which would keep the text of that one.
 // previousRoot stays: it decides the units of the next capture, which do not depend on what is shared
 // (shareWithPrevious).
 func (d *Document) dropHistory() {
 	for _, pm := range d.passes() {
-		if pm != &d.strict && d.defaults.Tune.DocPassMut == state.DocPassDropKeepsRecovery ||
-			pm == &d.strict && d.defaults.Tune.DocPassMut == state.DocPassDropKeepsStrict {
+		if pm != &d.strict && d.defaults.Tune.DocPassMut == state.DocPassDropKeepsRecovery {
 			continue
 		}
 		pm.drop()

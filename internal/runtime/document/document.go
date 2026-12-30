@@ -238,12 +238,14 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		defer func() { *o.ComputeReport = c.Used - c.Doc }()
 	}
 	c.Check()
-	if lim.Memory != 0 && d.retainedBytes() > lim.Memory && d.recovery != nil && o.Tune.DocPassMut == state.DocPassReleaseRecoveryOnly {
-		d.invalidatePass(&d.recovery.pass)
+	if lim.Memory != 0 && d.retainedBytes() > lim.Memory && d.recovery != nil && o.Tune.DocPassMut != state.DocPassReleaseBoth {
+		// The recovery memo goes first, so that the strict memo goes only where that of a Document
+		// without recovery does.
+		d.dropRecovery()
 	}
 	if lim.Memory != 0 && d.retainedBytes() > lim.Memory {
-		// The caches alone pass the limit: drop them, both memos together, and parse from scratch,
-		// rather than fail every later parse of the Document.
+		// The caches alone pass the limit: drop them and parse from scratch, rather than fail every
+		// later parse of the Document.
 		d.ResetHistory()
 	}
 	if lim.Memory != 0 && d.recovery != nil && o.Tune.DocPassMut != state.DocPassStrictKeepsRecovery {
@@ -257,7 +259,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		start := d.retainedBesides(&d.strict, false, mut)
 		c.SetRelease(func() {
 			before := d.retainedBesides(&d.strict, false, mut)
-			d.invalidatePass(&d.recovery.pass)
+			d.dropRecovery()
 			c.SetRetained(start - (before - d.retainedBesides(&d.strict, false, mut)))
 		})
 	}
@@ -439,9 +441,9 @@ func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, 
 	p.Control = c
 	p.SetTuning(o.Tune)
 	p.Reach = p.AssignmentsMade()
-	if (len(pm.memo.Slots) != 0 || len(pm.runs) != 0 || share != nil) && !o.Tune.ShareChunks {
-		// Only a pass that starts without results of an earlier parse, and takes none of another pass,
-		// builds its values in chunks (spec/runtime/documents.md#retained-storage).
+	if (len(pm.memo.Slots) != 0 || len(pm.runs) != 0) && !o.Tune.ShareChunks {
+		// Only a pass whose own memo and runs hold no results of an earlier parse builds its values in
+		// chunks, whatever it reads from the strict memo (spec/runtime/documents.md#retained-storage).
 		p.OwnValues()
 	}
 	p.Strict = strict && o.Tune.PassMut != state.PassStrictRecovers
@@ -502,8 +504,8 @@ func (d *Document) checkOptions(o state.ParseOptions) error {
 // the parse when count is set (countPass). Mandatory cleanup is unbudgeted, so interruption cannot
 // abort it.
 //
-// limited reports that the missing-token limit stopped the recovery pass on p, for a mutant of the
-// tests (state.DocPassLimitKeepsStrict).
+// limited reports that the missing-token limit stopped the recovery pass on p: the parse returns the
+// error of its strict pass, which completed, so the Document keeps the strict memo.
 func (d *Document) finishParse(pm *pass, p *state.Parser, count, limited bool) {
 	if count {
 		d.countPass(pm, p)
@@ -531,7 +533,7 @@ func (d *Document) countPass(pm *pass, p *state.Parser) {
 }
 
 // keepPass keeps the reusable state of the pass on the memo pm that ended on p, or drops the history
-// when the pass stopped, also at the missing-token limit (limited).
+// when the pass stopped: only the recovery memo when the missing-token limit stopped it (limited).
 func (d *Document) keepPass(pm *pass, p *state.Parser, limited bool) {
 	// The insertions of the seeds of left recursion belong to this parse: the memo keeps no result
 	// of a rule that can insert, so no later parse replays them, and the document does not keep them
@@ -556,10 +558,14 @@ func (d *Document) keepPass(pm *pass, p *state.Parser, limited bool) {
 	if p.Aborted {
 		// The parse stopped inside growths and runs: discard its state rather than sort out which
 		// of its results a completed parse would have kept. An interruption in either pass drops
-		// both memos, and so does the missing-token limit (spec/runtime/documents.md#recovery).
-		if limited && p.Tuning().DocPassMut == state.DocPassLimitKeepsStrict || p.Tuning().DocPassMut == state.DocPassAbortKeepsOther {
-			d.invalidatePass(pm)
-		} else {
+		// both memos; the missing-token limit, which stops only a recovery pass, drops the recovery
+		// memo alone (spec/runtime/documents.md#recovery).
+		switch mut := p.Tuning().DocPassMut; {
+		case limited && mut != state.DocPassLimitDropsBoth:
+			d.dropRecovery()
+		case mut == state.DocPassAbortKeepsOther:
+			pm.release()
+		default:
 			d.invalidateParseState()
 		}
 	} else {
@@ -580,12 +586,19 @@ func (d *Document) invalidateParseState() {
 	d.dropHistory()
 }
 
-// invalidatePass drops the memo pm with its records and leaves the other memo: during a strict pass
-// that needs the room of the recovery memo (state.BudgetControl.SetRelease). Everything else drops
-// both memos together (dropHistory). The strict memo never goes alone: a strict pass that starts
-// without one takes its values from chunks, which the entries of a recovery memo that stayed would keep
-// (spec/runtime/documents.md#retained-storage).
-func (d *Document) invalidatePass(pm *pass) {
+// dropRecovery drops the recovery memo with its runs and stacks and leaves the strict memo, its runs and
+// the edit log, whose edits the strict entries still have to be moved by: for a recovery pass that stops
+// at the missing-token limit, and where the memory limit needs the room, before a parse or during its
+// strict pass. The strict memo never goes without the recovery memo (dropHistory).
+func (d *Document) dropRecovery() {
+	d.recovery.release()
+	if d.defaults.Tune.DocPassMut == state.DocPassRecoveryDropsLog {
+		d.edits = nil
+	}
+}
+
+// release drops the memo pm with its records and gives its backend's storage back.
+func (pm *pass) release() {
 	if pm.machine != nil {
 		pm.machine.Release()
 	}

@@ -435,7 +435,7 @@ func TestDocumentRecoveryStreamMemoryOrder(t *testing.T) {
 			t.Errorf("%s: the strict pass keeps the checkpoint from %d bytes on, with recovery off it ends from %d on; the recovery memo counts %d", b, kept, off, memo)
 		}
 		if held := d.RetainedBytes(); held > kept {
-			t.Fatalf("%s: the caches count %d bytes, over the limit %d, so the Document drops both memos before the parse", b, held, kept)
+			t.Fatalf("%s: the caches count %d bytes, over the limit %d, so the Document drops the recovery memo before the parse", b, held, kept)
 		}
 		if err := strictStopOf(d, o, kept); memoryStopOf(err) == nil {
 			t.Errorf("%s: the mutant that keeps the recovery memo is not caught: %v", b, err)

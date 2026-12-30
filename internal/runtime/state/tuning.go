@@ -241,22 +241,23 @@ const (
 	DocPassStatsLast
 	// DocPassMemoryOwnOnly leaves the memo of the other pass out of the memory of a pass.
 	DocPassMemoryOwnOnly
-	// DocPassLimitKeepsStrict drops only the recovery memo when the missing-token limit stops the
-	// recovery pass.
-	DocPassLimitKeepsStrict
+	// DocPassLimitDropsBoth drops both memos when the missing-token limit stops the recovery pass.
+	DocPassLimitDropsBoth
 	// DocPassStreamTopHit answers the top call of a start rule with #stream from the strict memo in
 	// the strict pass of a Document also when the entry is a failure.
 	DocPassStreamTopHit
 	// DocPassStreamTopShort reuses a success of the top call of a start rule with #stream that ends
 	// before the end of the input in the strict pass of a Document.
 	DocPassStreamTopShort
-	// DocPassReleaseRecoveryOnly drops only the recovery memo of a Document whose caches pass its memory
-	// limit, where that brings them within it.
-	DocPassReleaseRecoveryOnly
-	// DocPassDropKeepsRecovery and DocPassDropKeepsStrict leave one memo in place where the Document
-	// drops its history (Document.dropHistory).
+	// DocPassReleaseBoth drops both memos of a Document whose caches pass its memory limit, where
+	// releasing the recovery memo would bring them within it.
+	DocPassReleaseBoth
+	// DocPassDropKeepsRecovery leaves the recovery memo in place where the Document drops its history
+	// (Document.dropHistory).
 	DocPassDropKeepsRecovery
-	DocPassDropKeepsStrict
+	// DocPassRecoveryDropsLog clears the edit log of a Document where it drops the recovery memo alone
+	// (Document.dropRecovery), so that the strict entries miss the edits that no parse has applied.
+	DocPassRecoveryDropsLog
 	// DocPassStrictKeepsRecovery keeps the recovery memo of a Document during the strict pass when
 	// the memory count passes the limit, and stops for memory instead.
 	DocPassStrictKeepsRecovery
