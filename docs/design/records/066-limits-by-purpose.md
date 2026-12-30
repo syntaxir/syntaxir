@@ -258,6 +258,8 @@ If the retained bytes alone exceed the cap when `Parse` begins, the Document dro
 does, and parses from scratch under the cap. Caches are an optimization, and dropping them before failing keeps the
 cap from turning a reusable Document into a permanently failing one. Compute and the other measures keep their
 per-`Parse` meaning.
+(Amended 2026-12-28: a Document with recovery enabled drops its recovery memo first, and the rest only if it still
+exceeds the cap; see [107](107-strict-first-recovery.md#documents).)
 
 The rule is not monotonic. Retained bytes within the cap are kept, and a parse that reuses them counts them plus
 what it adds, so it can exceed a cap that a parse from scratch would meet. The parse then fails, and the interruption
