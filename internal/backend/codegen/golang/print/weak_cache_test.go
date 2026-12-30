@@ -34,7 +34,10 @@ func (c *weakCache[T]) get(t testing.TB, key string, build func() *T) *T {
 		}
 		c.m[key] = weak.Make(v)
 	}
-	t.Cleanup(func() { runtime.KeepAlive(v) })
+	// The cleanup drops the value. The testing package keeps the functions of the cleanups that ran, and
+	// the T of a parallel test, until the parent test ends, which for a top-level test is the whole run.
+	held := v
+	t.Cleanup(func() { runtime.KeepAlive(held); held = nil })
 	return v
 }
 
@@ -74,6 +77,20 @@ func TestWeakCacheSharesAValueOnlyWhileATestHoldsIt(t *testing.T) {
 		if builds != 2 {
 			t.Fatalf("builds %d after the value was collected, want 2", builds)
 		}
+	})
+	// The T of a parallel test lives until its parent ends, and the value must not: the cleanup of the
+	// parent runs after the parallel test and before the parent lets it go.
+	t.Run("parallel", func(t *testing.T) {
+		var held weak.Pointer[value]
+		t.Cleanup(func() {
+			if !collected(func() bool { return held.Value() == nil }) {
+				t.Error("the value stays alive after the parallel test that held it ended")
+			}
+		})
+		t.Run("held", func(t *testing.T) {
+			t.Parallel()
+			held = weak.Make(c.get(t, "p", build))
+		})
 	})
 }
 
