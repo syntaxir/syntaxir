@@ -2,7 +2,6 @@ package libgo
 
 import (
 	"math/bits"
-	"slices"
 	"sort"
 	"unsafe"
 )
@@ -46,10 +45,13 @@ type docSlots[S comparable] struct {
 	n    int
 	// opened holds the indexes of the chunks that became plain since the last close.
 	opened []int
-	// taken and words are the numbers of slots and of words of marks held, by capacity (bytes).
+	// taken and words are the numbers of slots and of words of marks held, by capacity (bytes). Each list is
+	// made with the capacity that its place names, so these numbers hold nothing that the allocator adds.
 	taken, words int
 	// moved counts the slots that stores and edits copied, for the tests of their work.
 	moved int
+	// passed counts the positions at which edits looked for entries (take), for the same tests.
+	passed int
 }
 
 // docSlotChunk is the slots of the positions [start, start+n). It is empty (neither s nor marks), plain (s holds
@@ -211,7 +213,7 @@ func (d *docSlots[S]) close() {
 
 // pack makes the plain chunk c, used of whose positions are marked, packed.
 func (d *docSlots[S]) pack(c *docSlotChunk[S], used int) {
-	s, n := d.room(used), 0
+	s, n := d.room(used, used), 0
 	for w := range c.marks {
 		for m := c.marks[w].mask; m != 0; m &= m - 1 {
 			s[n] = c.s[w<<6+bits.TrailingZeros64(m)]
@@ -223,11 +225,10 @@ func (d *docSlots[S]) pack(c *docSlotChunk[S], used int) {
 	c.s, c.packed, c.changes = s, true, 0
 }
 
-// room returns a list of n slots for a packed chunk, with what the allocator has beyond them as room.
-func (d *docSlots[S]) room(n int) []S {
-	s := slices.Grow([]S(nil), n)[:n]
-	d.taken += cap(s)
-	return s
+// room returns a list of n slots for a packed chunk, with room for size of them.
+func (d *docSlots[S]) room(n, size int) []S {
+	d.taken += size
+	return make([]S, n, size)
 }
 
 // insert makes the slot of the i-th position of the packed chunk c, which has none, and returns it.
@@ -235,7 +236,7 @@ func (d *docSlots[S]) insert(c *docSlotChunk[S], i int) *S {
 	old, n := c.s, len(c.s)
 	at := c.rank(i)
 	if n == cap(old) {
-		c.s = d.room(n + 1 + n/8)[:n+1]
+		c.s = d.room(n+1, n+1+n/8)
 		d.taken -= cap(old)
 		d.moved += copy(c.s, old[:at])
 	} else {
@@ -312,15 +313,30 @@ func (d *docSlots[S]) vacate(c *docSlotChunk[S], from, to int) {
 	if room := cap(c.s); room > 16 && 2*n < room {
 		// The list follows its slots down, so a chunk that empties keeps no room.
 		old := c.s
-		c.s = d.room(n)
+		c.s = d.room(n, n)
 		d.taken -= room
 		d.moved += copy(c.s, old)
 	}
 }
 
+// take removes the chain of each position of [start, end] that has entries and calls f with the position and
+// the head of the chain, as an edit does first. It ends with the covered positions: no entry is behind them,
+// however long the text is that the edit deletes there. f neither stores nor drops.
+func (d *docSlots[S]) take(start, end int, f func(pos int, head S)) {
+	var none S
+	for pos := start; pos <= min(end, d.n-1); pos++ {
+		d.passed++
+		if s := d.at(pos); s != nil && *s != none {
+			head := *s
+			*s = none
+			f(pos, head)
+		}
+	}
+}
+
 // edit applies an edit to the positions: end-start+delta positions without entries replace the
 // positions [start, end), and the positions from end on, with their slots, follow them. The caller has
-// emptied the slots of [start, end]. An edit that reaches the end of the
+// emptied the slots of [start, end] (take). An edit that reaches the end of the
 // covered positions leaves no slot to move: one that shortens the text only ends the cover at its start,
 // where the caller may store again.
 //
@@ -351,7 +367,7 @@ func (d *docSlots[S]) edit(start, end, delta int) {
 	d.cur, d.lo, d.marks = nil, 0, nil
 	next := j + 1
 	if i != j || !d.resize(c, start-c.start, end-c.start, delta) {
-		next = d.rebuild(i, j, start, end, delta)
+		next = d.rebuild(i, j, end, delta)
 	}
 	for k := next; k < len(d.list); k++ {
 		d.list[k].start += delta
@@ -377,7 +393,7 @@ func (d *docSlots[S]) cut(n int) {
 	d.cur, d.lo, d.marks, d.n = nil, 0, nil, n
 	if i > 0 && c.n < docSlotMin {
 		// Without this each cut could leave a chunk of one position behind.
-		d.rebuild(i-1, i, n, n, 0)
+		d.rebuild(i-1, i, n, 0)
 	}
 }
 
@@ -457,12 +473,13 @@ func (d *docSlots[S]) shiftMarks(c *docSlotChunk[S], from, to, delta int) {
 	c.count(first)
 }
 
-// rebuild makes the chunks from i to j, which hold the start and the end of an edit, anew, together
+// rebuild makes the chunks from i to j, which hold the start and the end of an edit whose positions have no
+// entries, anew, together
 // with a neighbor if they come out short, and returns the index of the first chunk after them, whose
 // start the caller moves. The new chunks are whole but for the edges, so a run of edits at one place
 // rebuilds a chunk once for the positions that it inserts or removes. Each takes the form that its
 // entries ask for.
-func (d *docSlots[S]) rebuild(i, j, start, end, delta int) int {
+func (d *docSlots[S]) rebuild(i, j, end, delta int) int {
 	lo, hi := d.list[i].start, d.list[j].start+d.list[j].n
 	if hi-lo+delta < docSlotMin {
 		if j+1 < len(d.list) {
@@ -509,7 +526,7 @@ func (d *docSlots[S]) rebuild(i, j, start, end, delta int) int {
 		switch c := &made[k]; {
 		case n == 0:
 		case docSlotPacks(n, c.n):
-			c.s, c.marks, c.packed = d.room(n)[:0], make([]docSlotWord, (c.n+63)>>6), true
+			c.s, c.marks, c.packed = d.room(0, n), make([]docSlotWord, (c.n+63)>>6), true
 			d.words += cap(c.marks)
 		default:
 			c.s = make([]S, c.n)

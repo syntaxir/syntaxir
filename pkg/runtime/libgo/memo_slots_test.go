@@ -161,6 +161,10 @@ func (d *docSlots[S]) occupied() (n int) {
 
 // emptySlots empties the slots of [start, end], as splice does before edit.
 func emptySlots(d slotForm, start, end int) {
+	if d, ok := d.(tableSlots); ok {
+		d.take(start, end, func(int, *memoEntry) {})
+		return
+	}
 	for pos := start; pos <= end; pos++ {
 		if head := d.at(pos); head != nil {
 			*head = nil
@@ -373,6 +377,11 @@ func TestDocSlotsMemory(t *testing.T) {
 		packed.check(t, n)
 		packed.close()
 		packed.check(t, n)
+		for k, c := range packed.(tableSlots).list {
+			if c.packed && cap(c.s) != len(c.s) {
+				t.Errorf("one position of %d occupied: chunk %d, just packed, has room for %d slots, want its %d", every, k, cap(c.s), len(c.s))
+			}
+		}
 		p, q := packed.bytes(), plain.bytes()
 		t.Logf("one position of %d occupied: %.2f bytes for each position, %.2f plain", every, float64(p)/n, float64(q)/n)
 		if p > q+n/docChunkSlots*uint64(unsafe.Sizeof(docSlotChunk[*memoEntry]{})) {
@@ -381,6 +390,161 @@ func TestDocSlotsMemory(t *testing.T) {
 		if every >= 6 && p > q/4 {
 			t.Errorf("one position of %d occupied: %d bytes, want at most a quarter of %d", every, p, q)
 		}
+	}
+}
+
+// TestDocSlotsCountWhatStoresAsk checks that a list that has no room for a store takes an eighth more slots than
+// it needs, whatever the allocator rounds that to, and that the bytes grow by these slots alone.
+func TestDocSlotsCountWhatStoresAsk(t *testing.T) {
+	t.Parallel()
+	for used := 1; used < docChunkSlots/4; used++ {
+		var d docSlots[*memoEntry]
+		for pos := range used {
+			*d.need(pos, docChunkSlots) = new(memoEntry)
+		}
+		d.close()
+		had := d.bytes()
+		*d.need(used, docChunkSlots) = new(memoEntry)
+		if got, want := (d.bytes()-had)/uint64(unsafe.Sizeof((*memoEntry)(nil))), uint64(1+used/8); got != want || !d.list[0].packed {
+			t.Fatalf("a store after %d in a packed chunk (%v) takes %d slots more, want %d", used, d.list[0].packed, got, want)
+		}
+	}
+}
+
+// TestDocSlotsMatchMapAtBorders is TestDocSlotsMatchMap for stores and edits that mostly fall on the borders of the
+// chunks and of the words of marks, and for entries that stay at the start and at the end of an edit, as splice
+// stores them again after it. It bounds the slots that each edit moves and the number of chunks too.
+func TestDocSlotsMatchMapAtBorders(t *testing.T) {
+	t.Parallel()
+	for seed := range int64(60) {
+		rng := rand.New(rand.NewSource(seed))
+		n := 1 + rng.Intn(20_000)
+		d := tableSlots{&docSlots[*memoEntry]{}, &memoTable{}}
+		model := map[int]*memoEntry{}
+		store := func(pos int) {
+			s := d.need(pos, n)
+			if *s != model[pos] {
+				t.Fatalf("seed %d: position %d holds another entry", seed, pos)
+			}
+			x := new(memoEntry)
+			*s, model[pos] = x, x
+		}
+		// near returns a position up to two from a border of a chunk, or that far from the first or last mark
+		// of a word beside it.
+		near := func() int {
+			if len(d.list) == 0 || rng.Intn(4) == 0 {
+				return rng.Intn(n)
+			}
+			c := d.list[rng.Intn(len(d.list))]
+			pos := c.start + rng.Intn(2)*c.n + rng.Intn(5) - 2 + 64*(rng.Intn(3)-1)
+			return max(0, min(n-1, pos))
+		}
+		for step := range 200 {
+			for range rng.Intn(150) {
+				store(near())
+			}
+			if rng.Intn(3) == 0 {
+				from := near()
+				for pos := from; pos < min(n, from+rng.Intn(3000)); pos++ {
+					store(pos)
+				}
+			}
+			for pos := range model {
+				if rng.Intn(20) == 0 {
+					break
+				}
+				*d.at(pos) = nil
+				d.drop(pos)
+				delete(model, pos)
+			}
+			d.check(t, n)
+			if rng.Intn(3) != 0 {
+				d.close()
+			}
+			for range 1 + rng.Intn(3) {
+				start, end := near(), near()
+				if start > end {
+					start, end = end, start
+				}
+				if rng.Intn(2) == 0 {
+					end = min(n-1, start+rng.Intn(4))
+				}
+				ins := []int{0, 1, 2, end - start, 63, 64, 65, docChunkSlots - 1, 2 * docChunkSlots, 20_000}[rng.Intn(10)]
+				if n > 60_000 {
+					ins = 0
+				}
+				delta := ins - (end - start)
+				atStart, atEnd, covered := model[start], model[end], d.n
+				emptySlots(d, start, end)
+				closed, had := len(d.opened) == 0, d.moved
+				d.edit(start, end, delta)
+				if moved := d.moved - had; closed && moved > 10*docChunkSlots { // else the edit ends the parse too
+					t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions moved %d slots", seed, step, start, end, ins, moved)
+				}
+				next := make(map[int]*memoEntry, len(model))
+				for pos, x := range model {
+					switch {
+					case pos < start:
+						next[pos] = x
+					case pos > end:
+						next[pos+delta] = x
+					}
+				}
+				n, model = n+delta, next
+				if atStart != nil && start < covered && rng.Intn(2) == 0 {
+					*d.need(start, 0), model[start] = atStart, atStart
+				}
+				if atEnd != nil && end+delta != start && rng.Intn(2) == 0 {
+					*d.need(end+delta, 0), model[end+delta] = atEnd, atEnd
+				}
+				d.check(t, n)
+				if len(d.list) > d.n/docSlotMin+2 {
+					t.Fatalf("seed %d step %d: %d chunks for %d positions", seed, step, len(d.list), d.n)
+				}
+				met := 0
+				d.each(func(pos int, x *memoEntry) {
+					if model[pos] != x {
+						t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions: the walk gives another entry at %d", seed, step, start, end, ins, pos)
+					}
+					met++
+				})
+				if met != len(model) {
+					t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions: the walk gives %d entries, want %d", seed, step, start, end, ins, met, len(model))
+				}
+				for pos, x := range model {
+					if s := d.at(pos); s == nil || *s != x {
+						t.Fatalf("seed %d step %d: edit [%d,%d) of %d positions: position %d holds another entry", seed, step, start, end, ins, pos)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestDeletionAfterAnEarlyErrorLooksAtCoveredPositions checks that an edit looks for entries only at the
+// positions that a parse reached: after an error near the start of a long text, the deletion of all that
+// follows passes the rest of the first chunk.
+func TestDeletionAfterAnEarlyErrorLooksAtCoveredPositions(t *testing.T) {
+	t.Parallel()
+	const text = 1 << 20
+	d := newReachDocument()
+	if err := d.State.edit(0, 0, strings.Repeat("a", text)); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.run(t, func(m reachMemo) { m.memoPut(1, 5, 0, nil, false, m.memo.alloc()) })
+	doc := d.State.memo.doc
+	if doc.n != docChunkSlots {
+		t.Fatalf("the slots cover %d positions, want %d", doc.n, docChunkSlots)
+	}
+	had := doc.passed
+	if err := d.State.edit(10, text, ""); err != nil {
+		t.Fatal(err)
+	}
+	if passed := doc.passed - had; passed != docChunkSlots-10 {
+		t.Errorf("the deletion of %d positions looked at %d of them, want %d", text-10, passed, docChunkSlots-10)
+	}
+	if firstEntry(&d.State.memo, 5) == nil {
+		t.Error("the entry before the deletion is gone")
 	}
 }
 
