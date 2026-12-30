@@ -44,7 +44,7 @@ func init() {
 		pass.Flag{Name: TypedChunkGrowth, Kind: pass.KindStorage, Default: 1, Doc: "grow the slabs of typed values with the values allocated before them (typed Go)",
 			Tradeoff:  "Allocations that grow with the logarithm of the output against an unused tail of at most 1/33 of the values",
 			Mechanism: "A280", Record: 139, Backends: pass.On(pass.BackendTypedGo),
-			Witnesses: []string{"guards"}},
+			Witnesses: []string{"guards", "typed text fields"}, ActsWith: []string{TypedObjectSlabs, TypedListSlabs}},
 		pass.Flag{Name: TypedDirectRules, Kind: pass.KindBackend, Default: 1, Doc: "build the typed values of an entry point's rule directly while parsing, for a rule whose every value has a Go type of its own (typed Go)",
 			Tradeoff:  "A typed table beside the Node rules against a Node tree and a conversion walk of it: far fewer allocations, more memory retained by the values; a typed-only parser is smaller with it",
 			Mechanism: "A060", Record: 160, Backends: pass.On(pass.BackendTypedGo),

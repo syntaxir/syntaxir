@@ -35,8 +35,8 @@ unused tail of the last slab is at most the larger of the fixed limit and 1/33 o
 
 Generated Go typed output, with the library imported or embedded, in both direct construction and Node
 conversion. Where object or list slabs are off ([A250](A250-typed-object-slabs.md),
-[A260](A260-typed-list-slabs.md)) it acts only on the slabs that remain. Ordinary
-Node parses, the engine backends and TypeScript are unchanged.
+[A260](A260-typed-list-slabs.md)) it acts only on the slabs that remain, and with both off, as in the `memory`
+profile, it changes nothing. Ordinary Node parses, the engine backends and TypeScript are unchanged.
 
 ## Controls and Measurements
 

@@ -130,7 +130,9 @@ func firstDiff(a, b []byte) string {
 }
 
 // An inactive variant is checked by generating it: one whose parsers equal the profile's passes, and
-// one of a flag that does change them is refused.
+// one of a flag that does change them is refused. In the memory profile, which leaves off both slab
+// flags, the bootstrap and the growth of the slabs change nothing. typed-object-slabs does: it needs no
+// other flag, and its variant turns it on, so the parser allocates its objects in slabs.
 func TestSettingsCheckInactive(t *testing.T) {
 	root, err := repoRoot()
 	if err != nil {
@@ -147,20 +149,27 @@ func TestSettingsCheckInactive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var inactive, active probe.SettingVariant
+	var inactive []probe.SettingVariant
+	var active probe.SettingVariant
 	for _, v := range vs {
 		switch {
-		case v.Profile == "memory" && v.Flag.Name == "typed-output-bootstrap":
-			inactive = v
-		case v.Profile == "memory" && v.Flag.Name == "typed-chunk-growth":
+		case v.Profile != "memory":
+		case v.Flag.Name == "typed-output-bootstrap" || v.Flag.Name == "typed-chunk-growth":
+			inactive = append(inactive, v)
+		case v.Flag.Name == "typed-object-slabs":
 			active = v
 		}
 	}
-	if !inactive.Inactive || active.Inactive {
-		t.Fatalf("typed-output-bootstrap inactive %v and typed-chunk-growth inactive %v in memory, want true and false", inactive.Inactive, active.Inactive)
+	if len(inactive) != 2 || active.Flag.Name == "" || active.Inactive {
+		t.Fatalf("%d variants of the bootstrap and the growth of the slabs, want 2; %q inactive %v in memory, want typed-object-slabs and false", len(inactive), active.Flag.Name, active.Inactive)
 	}
-	if err := s.checkInactive(inactive); err != nil {
-		t.Errorf("%s: %v", inactive.Name(), err)
+	for _, v := range inactive {
+		if !v.Inactive {
+			t.Errorf("%s is not inactive in memory", v.Name())
+		}
+		if err := s.checkInactive(v); err != nil {
+			t.Errorf("%s: %v", v.Name(), err)
+		}
 	}
 	if err := s.checkInactive(active); err == nil {
 		t.Errorf("%s changes the json parser in memory, but checkInactive accepts it", active.Name())
