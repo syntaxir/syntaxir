@@ -75,10 +75,10 @@ In Python, 161 of the 425 ends were copies of another but for the table that the
 instructions of `Parse`, `ParseValue` and `Recognize` on the calculator, JSON and Python do not differ between the two
 forms beyond the spread of the readings.
 
-The decision counts every benchmark grammar. Instructions retired per parse as above, the median of three readings, with `-lib import`. "Added" is the change where
-the other two of `rule-ends`, `returned-operators` and `operator-line-state` are already on. `Program` is the size of a
-linked program with the parser, its recognizer, its typed table and the limits, for the setting alone. The median spread
-of the three readings is 0.1% and that of nine in ten rows at most 0.4%.
+The decision counts every benchmark grammar. Instructions retired per parse as above, the median of three readings, with
+`-lib import`. "Added" is the change where the other two of `rule-ends`, `returned-operators` and `operator-line-state`
+are already on. `Program` is the size of a linked program with the parser, its recognizer, its typed table and the
+limits, for the setting alone. The median spread of the three readings is 0.1% and that of nine in ten rows at most 0.4%.
 
 | Grammar | `Parse` | added | `ParseValue` | added | `Recognize` | added | Program |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -124,9 +124,12 @@ In the speed profile `Parse` executes 12.0% fewer instructions, `ParseValue` 3.6
 means. The generated source with its limits shrinks by 0.2% to 8.9% but for CSV, which grows by 0.6%. `Memory` counts
 the same or less on every grammar, 10.3% less on DuckDB.
 
-With the setting off, a parser still pays the test in `Parser.Finish` that finds no end: 2.0 to 2.5 instructions at each
-call where a parse makes enough calls to measure it, 0.02% of `Parse` over the corpus. Avoiding it would take a second `Finish`
-or an indirect call for every rule.
+With the setting off, a parser still pays the test in `Parser.Finish` that finds no end. Against a library without the
+test, `Parse` executes 1.2 (CSV, Minilang) to 5.2 (XML) more instructions for each call of `Finish` on the grammars without
+left recursion that make at least 25,000 calls, and 0.11% more over all grammars, 0.06% without the calculator with left
+recursion. The grammars differ in both directions, from -0.11% (DuckDB) to +0.43% (XML) and +0.66% (the calculator with
+left recursion), which is the size of the spread of the readings, so the counts bound the cost and do not measure it.
+Avoiding the test would take a second `Finish` or an indirect call for every rule.
 
 ## Correctness and Tradeoffs
 
@@ -143,4 +146,5 @@ profiles have no reason to leave it off. With it off, a parser has the general e
 and the isolation of a miscompilation use.
 
 The times are of the three settings together. In the accepted run of 2026-12-30 the calculator's `Parse` takes 1.53 times
-the time of `go/parser` and minilang's 0.82 times. No time separates the settings.
+the time of `go/parser`, and Minilang's `Parse` 0.82 times the time of the same parser without the settings. No time
+separates the settings.
