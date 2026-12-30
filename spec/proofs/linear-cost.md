@@ -21674,7 +21674,8 @@ start, their actions included, cost at most a constant times $L + 1$ each. The
 calls of $\rho$ in $G$ are at most a constant times $K \hat{n}$, as the proof of 3
 shows of $N_G$, so these evaluations
 cost at most a constant times $K (L + 1) \hat{n}$ together. Each of the
-others costs at most a constant times the first evaluation there without records and entries. In that one, as above, an action of $\Omega$
+others costs at most a constant times the first evaluation there without records and entries, the keys of
+its walks left out, which Lemma 17 counts. In that one, as above, an action of $\Omega$
 costs at most a constant times what Lemma 6 charges to it in the evaluation of
 $\rho$ in $V$ from the same start: $L + 1$ and the activations of that
 evaluation. Item 4 of the proof of that Lemma 5 bounds the sum of these over the
