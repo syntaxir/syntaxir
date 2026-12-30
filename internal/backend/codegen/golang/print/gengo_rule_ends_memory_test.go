@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -134,15 +135,39 @@ func ruleEndsMemoryLib(t *testing.T) string {
 // with rule-ends is at most the one without, and differs by the capacities of the record of the values
 // made and of the working stack alone; the storage of nodes and the memo are equal; and no value stays
 // in the record, for one rule and for a thousand, in a parse, a Document's parse and its parse after an
-// edit. The negative control is a parser whose ends do not drop what their actions recorded.
+// edit; and so for the lines of Operators Rules, with one application and with a thousand. The negative
+// control is a parser whose ends, of rules or of lines, do not drop what their actions recorded.
 func TestRuleEndsMemory(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds generated parsers")
 	}
+	const many = 1000
+	// A struct in a struct, a zero struct as a field and one beside a scalar: their ends drop. The
+	// others make their value alone, return a zero struct, find one in a list, or are memoized.
+	dropping := [][2]string{{"", "nab "}, {"", "qhab "}, {"", "zhab "}}
+	items := append(slices.Clone(dropping), [][2]string{{"", "mab "}, {"", "uhab "}, {"", "bhab "}, {"", "2ab! "}, {"", "Aa,b "}, {"", "(ab c) "}, {"", "[[]] "}, {"", "Bab! "}, {"", "C12. "}}...)
+	t.Run("rules", func(t *testing.T) {
+		t.Parallel()
+		testRuleEndsMemory(t, codegentest.RuleEnds, codegentest.RuleEndsInputs, items, dropping, many, true)
+	})
+	// An application whose action makes a struct in a struct, and one that makes a scalar of structs. The
+	// others make their value alone or have the library's application.
+	dropping = [][2]string{{"c1", "+2"}, {"c1", "*2"}}
+	items = append(slices.Clone(dropping), [][2]string{{"m1", "+2"}, {"m1", "!"}, {"r1a", ",A"}, {"s1", "+a"}, {"g1", "+2"}, {"n1", "+2"}, {"e", "+1"}}...)
+	t.Run("lines", func(t *testing.T) {
+		t.Parallel()
+		testRuleEndsMemory(t, codegentest.LineEnds, codegentest.LineEndsInputs, items, dropping, many, false)
+	})
+}
+
+// testRuleEndsMemory is TestRuleEndsMemory for the grammar src on inputs and on each item, a text and one that
+// follows it once and many times. A parser whose ends drop nothing must keep more on those of dropping, and a
+// parse must have an entry in its memo and record fewer values made if rules.
+func testRuleEndsMemory(t *testing.T, src string, examples []string, items, dropping [][2]string, many int, rules bool) {
 	goBin := skipRunsGoBin(t)
-	g, err := parseTest(codegentest.RuleEnds)
+	g, err := parseTest(src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,14 +203,9 @@ func TestRuleEndsMemory(t *testing.T) {
 		fmt.Fprintf(&imports, "\t\"ruleends/%s\"\n", pkg)
 		forms.WriteString(strings.ReplaceAll(ruleEndsMemoryForm, "PKG", pkg))
 	}
-	const many = 1000
-	// A struct in a struct, a zero struct as a field and one beside a scalar: their ends drop. The
-	// others make their value alone, return a zero struct, find one in a list, or are memoized.
-	dropping := []string{"nab ", "qhab ", "zhab "}
-	items := append(append([]string(nil), dropping...), "mab ", "uhab ", "bhab ", "2ab! ", "Aa,b ", "(ab c) ", "[[]] ", "Bab! ", "C12. ")
-	inputs := append([]string(nil), codegentest.RuleEndsInputs...)
+	inputs := slices.Clone(examples)
 	for _, item := range items {
-		inputs = append(inputs, item, strings.Repeat(item, many))
+		inputs = append(inputs, item[0]+item[1], item[0]+strings.Repeat(item[1], many))
 	}
 	var data [][]byte
 	for _, in := range inputs {
@@ -241,14 +261,14 @@ func TestRuleEndsMemory(t *testing.T) {
 			caught[in] = true
 		}
 	}
-	if !saved {
+	if rules && !saved {
 		t.Error("no parse with rule ends records fewer values made than the one without")
 	}
-	if memos == 0 {
+	if rules && memos == 0 {
 		t.Error("no parse has an entry in its memo")
 	}
 	for _, item := range dropping {
-		if !caught[strings.Repeat(item, many)] {
+		if !caught[item[0]+strings.Repeat(item[1], many)] {
 			t.Errorf("%d times %q: a parser whose ends drop nothing keeps no more than the one without rule ends", many, item)
 		}
 	}

@@ -201,10 +201,12 @@ method (*Parser) ExaminedBegin() int
 method (*Parser) ExaminedEnd(int) int
 method (*Parser) Expect(int, ExpID)
 method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) FinishBox(any, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishBox(any, int32, int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishConvert(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) FinishMade(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) FinishRead(any, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishLine(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishMade(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int32, int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishOperator(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FinishRead(any, int32, int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishScope(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishText(*Rule, int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FirstCall(*Rule) bool
@@ -223,6 +225,7 @@ method (*Parser) KeepCarry(Mark, OperatorsRuleAttempt, int)
 method (*Parser) KeyUnits(*Rule)
 method (*Parser) Kids(int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) LeftAnswer(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) LineCtx(int32, int32) *ActCtx
 method (*Parser) LineResult(*Rule, *OperatorsRuleLine, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) LiteralText(int, string) string
 method (*Parser) LookBegin(int)
@@ -268,6 +271,8 @@ method (*Parser) NewTerminalOrdinary(int32, int32, string, syntaxir.dev/sxir/pkg
 method (*Parser) NewestMissing() int
 method (*Parser) Nodes(int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) OpenFrame(int, bool) *CaptureFrame
+method (*Parser) OperatorNode(int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) OperatorStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) int32
 method (*Parser) OperatorsRuleBuild(*Rule, *OperatorsRuleAttempt, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) OperatorsRuleParse(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) OperatorsRuleRow(*OperatorsRuleTable) uint64

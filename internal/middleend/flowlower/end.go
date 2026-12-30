@@ -78,7 +78,7 @@ func (l *lowerer) finishRule(r *core.Rule) {
 func (l *lowerer) scopeEnd(sh core.Shape) code.Expr {
 	f := l.at
 	switch {
-	case sh.Tuple && sh.Elems && !sh.Shared, !sh.Tuple && !sh.Elems:
+	case passes(sh):
 		return use(f.Body)
 	case sh.Tuple && !sh.Elems:
 		kids := l.decl("k", prim.TypeVals)
@@ -91,6 +91,11 @@ func (l *lowerer) scopeEnd(sh core.Shape) code.Expr {
 		return l.branch(false, true, use(f.Start), use(kids))
 	}
 	return call(flow.OpScopeValue, shape(sh, true), use(f.Body), use(f.Start))
+}
+
+// passes reports whether the value of a scope whose body has the shape sh is the value of the body.
+func passes(sh core.Shape) bool {
+	return sh.Tuple && sh.Elems && !sh.Shared || !sh.Tuple && !sh.Elems
 }
 
 // finishAction evaluates the action of the rule r in a rule end and makes its result the value of the

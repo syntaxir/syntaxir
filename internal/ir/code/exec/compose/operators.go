@@ -62,6 +62,9 @@ type StaticOperators struct {
 	// where it follows a right operand or the operand of a prefix operator. A rule without infix and
 	// postfix operators settles nothing, and must not set it.
 	Returned bool
+	// Ends reports that the rule has a function of its own that applies its operators (OpApply), in place of
+	// opr.build. It is read only in a table whose values are those of the runtime.
+	Ends bool
 	// SkipLacks is the state that the trivia lacks, as StaticLine.Lacks is of a line.
 	SkipLacks LineState
 }
@@ -93,6 +96,9 @@ type StaticLine struct {
 	// (OpRunValue): it keeps its captures itself and evaluates the line's action, so the functions of
 	// the rule open no frame for it and make no value from it (opr.lineValue).
 	Value bool
+	// End reports an operand line whose value a function of its own makes from the match (OpEndLine), in
+	// place of opr.lineValue.
+	End bool
 	// Passes reports, for an operand line of a rule with Values, that the line passes on a value made
 	// elsewhere, whose start the functions read from it (OpValueStart). The value of any other line
 	// starts where the line does.
@@ -125,6 +131,10 @@ const (
 	OpRunValue = "opr.runValue"
 	// OpApplyValue applies the operator of a match to operands in registers.
 	OpApplyValue = "opr.applyValue"
+	// OpApply applies the operator of a match by a function of the rule's own (StaticOperators.Ends).
+	OpApply = "opr.apply"
+	// OpEndLine makes the value of an operand line by a function of the line's own (StaticLine.End).
+	OpEndLine = "opr.endLine"
 	// OpValueStart reads where a value in a register starts.
 	OpValueStart = "opr.valueStart"
 	// OpPosition converts an offset of the input to the position that the range of a value holds.
@@ -186,6 +196,19 @@ range of that value starts. The range of a value that the action makes starts at
 action may give one of its operands instead. A prefix operator has no lhs and a postfix operator no rhs:
 the register is not read.`,
 		Requires: `The operator of a is one of the rule of the immediate operand.`})
+	build, line := m.Op("opr.build"), m.Op("opr.lineValue")
+	m.AddOp(&Op{Name: OpApply, Component: build.Component, Params: build.Params, Results: build.Results, Reads: build.Reads,
+		Writes: build.Writes, NoReturn: true, Cost: build.Cost,
+		Contract: `Returns what opr.build returns for the same operands, with the same events, by the function of the
+rule that the target makes for the actions of its operators.`,
+		Requires: `r is the rule of the functions.`})
+	m.AddOp(&Op{Name: OpEndLine, Component: line.Component, Params: []Param{P("r", rule), P("f", THandle(exec.Frame)), P("v", value), P("start", TInt)},
+		Results: line.Results, Reads: line.Reads, Writes: line.Writes, NoReturn: true, Cost: line.Cost,
+		Imm: "the number of the operand line (an int)", ImmType: reflect.TypeFor[int](),
+		Contract: `Returns what opr.lineValue returns for the operand line of r that the immediate operand numbers, with
+the same events, by the function that the target makes for the line. The frame is null for a line without
+captures.`,
+		Requires: `r is the rule of the functions, and f a frame of the slots of the line.`})
 	m.AddOp(&Op{Name: OpValueStart, Component: exec.Host, Params: []Param{P("v", TChecked)}, Results: []Type{TInt},
 		Typing: results(0), Reads: []string{exec.Host},
 		Contract: `Returns the position at which the range of the value v in a register starts.`})
@@ -1025,6 +1048,10 @@ character: the match makes what the match of every operator makes, in the same o
 			}
 			b.Return(none, BoolC(false))
 		}
+		applyName := "opr.build"
+		if s != nil && s.Ends {
+			applyName = OpApply
+		}
 		// build binds lhs, and lstart for typed values, to the application of the operator of a. A
 		// postfix operator has no right operand.
 		build := func(b *Builder, lhs, rhs Expr) {
@@ -1043,7 +1070,7 @@ character: the match makes what the match of every operator makes, in the same o
 				b.SetN([]Place{{Name: "lhs"}, {Name: "lstart"}}, C("opr.buildTyped", r, L("a"), lhs, L("lstart"), rhs))
 				return
 			}
-			b.Set("lhs", C("opr.build", r, L("a"), lhs, rhs))
+			b.Set("lhs", C(applyName, r, L("a"), lhs, rhs))
 		}
 
 		returned := s != nil && s.Returned
@@ -1263,7 +1290,7 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 							b.Return(L("x"), L("xstart"), BoolC(true))
 							return
 						}
-						b.Return(C("opr.build", r, a, Null(value), L("rhs")), BoolC(true))
+						b.Return(C(applyName, r, a, Null(value), L("rhs")), BoolC(true))
 					}, func(b *Builder) { fail(b, typed) })
 				}, func(b *Builder) {
 					if !prefixLacks.lacks(StateCut) {
@@ -1304,7 +1331,11 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 					}, func(b *Builder) { fail(b, typed) })
 					return
 				}
-				o := b.Let("o", C("opr.operand", r, i))
+				end := sl != nil && sl.End
+				o := Expr(C("opr.operand", r, i))
+				if !end {
+					o = b.Let("o", o)
+				}
 				l := oprLine{x: o, s: sl}
 				f, _ := framed(b, l, "ok")
 				var lacks LineState
@@ -1315,6 +1346,13 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 					b.Do("opr.setNudBound", Int(unbounded))
 					if typed {
 						b.Return(C("opr.lineValue", r, o, f, L("v"), start), start, BoolC(true))
+						return
+					}
+					if end {
+						if sl.Slots == 0 {
+							f = Null(THandle(exec.Frame))
+						}
+						b.Return(CI(OpEndLine, sl.Line, r, f, L("v"), start), BoolC(true))
 						return
 					}
 					b.Return(C("opr.lineValue", r, o, f, L("v"), start), BoolC(true))

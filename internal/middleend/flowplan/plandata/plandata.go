@@ -99,7 +99,38 @@ type TableIR struct {
 	// Actions is the Action module of M: the functions that evaluate the action expressions of its
 	// sites (action.Site), as the Action segment of the pipeline lowered them; no module before it.
 	Actions code.At[code.Action]
+	// LineEnds holds the ends of their own of the lines of the Operators Rules of M, which the pass
+	// rule-ends chooses with Opts.RuleEnds (flowplan.EndingRules). A line that it does not hold has none:
+	// the general application of the runtime (opr.build), or its general end of an operand line
+	// (opr.lineValue), makes the value.
+	LineEnds map[*core.OpLine]LineEnd
 }
+
+// LineEnd is what a line of an Operators Rule leaves to do after it matched and the operands are known, as
+// the end of a rule is what the rule leaves to do (lowerdata.End).
+type LineEnd struct {
+	Form LineForm
+	// Records reports that the action records structs that it makes besides its result, which the end then
+	// forgets (flow.dropCreated).
+	Records bool
+	// Operator reports that the action of an operator reads the value of the operator ($op).
+	Operator bool
+}
+
+// LineForm is the form of the result of a line's action, which decides how the result becomes the value.
+type LineForm uint8
+
+const (
+	// LinePass: an operand line without an action whose value is that of its expression.
+	LinePass LineForm = iota
+	// LineMade: the action is the literal of the struct that is the value, which takes the range of the line or
+	// the application (flow.finishMade).
+	LineMade
+	// LineRead: the result is no struct that the action made (flow.finishRead).
+	LineRead
+	// LineScalar: the result is an int, a string or a bool (flow.box).
+	LineScalar
+)
 
 // TableCoreIR is the kind of a table as the Action segment lowers it: its Core IR with the options of
 // the table.

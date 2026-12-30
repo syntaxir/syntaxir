@@ -17,10 +17,11 @@ import (
 // as their first parameter. The line numbered n of the rule runs as the call run(n)(p) of the
 // function of its expression (opr.runLine), or of the function that returns its value
 // (compose.OpRunValue), and the trivia as skip(p). The functions of a rule that holds its values in
-// registers of its static type (compose.StaticValues) are printed with values. A name that the source takes
+// registers of its static type (compose.StaticValues) are printed with values, and those that make its values by
+// functions of its own (compose.StaticOperators.Ends) with ends. A name that the source takes
 // from the library is unqualified, as the rest of the parser's source is before the generator
 // qualifies it.
-func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line int) string, skip string, values *print.StaticValues) (string, error) {
+func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line int) string, skip string, values *print.StaticValues, ends *print.OperatorsEnds) (string, error) {
 	if l == nil || l.Funcs == nil {
 		return "", fmt.Errorf("internal error: the library of the static Operators Rule functions is not specialized")
 	}
@@ -67,6 +68,10 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 		case compose.OpApplyValue:
 			// The function reads the attempt in place, as the library's application does.
 			return values.Apply + "(" + strings.Join(append([]string{"p", "&" + a[0]}, a[1:]...), ", ") + ")"
+		case compose.OpApply:
+			return ends.Apply + "(p, &" + strings.Join(a[1:], ", ") + ")"
+		case compose.OpEndLine:
+			return ends.Lines[c.Imm.(int)] + "(p, " + strings.Join(a[1:], ", ") + ")"
 		case compose.OpValueStart:
 			return values.Start + "(p, " + a[0] + ")"
 		case compose.OpSettled:

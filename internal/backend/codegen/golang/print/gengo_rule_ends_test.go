@@ -13,10 +13,11 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
-// ruleEndCases are the cases of the ends of rules: a rule for each form of an end, and the values that
-// recovery, streams of captures and left recursion give a rule.
+// ruleEndCases are the cases of the ends of rules: a rule for each form of an end, a line of an Operators
+// Rule for each, and the values that recovery, streams of captures and left recursion give a rule.
 func ruleEndCases() []codegentest.Case {
 	return append(codegentest.FlagParityCases(),
+		codegentest.Case{Name: "line ends", Src: codegentest.LineEnds, Inputs: codegentest.LineEndsInputs},
 		codegentest.Case{Name: "rule ends", Src: codegentest.RuleEnds, Inputs: codegentest.RuleEndsInputs},
 		codegentest.EqualUnitsCases()[0], codegentest.EqualUnitsCases()[1])
 }
@@ -92,7 +93,7 @@ func testRuleEnds(t *testing.T) {
 				t.Errorf("the control that loses %s changes nothing", m.name)
 			}
 			return append(out, []byte(`
-func endAsIs(_ *rt.Parser, n *rt.StoredNode, _, _ int) *rt.StoredNode { return n }
+func endAsIs(_ *rt.Parser, n *rt.StoredNode, _, _ int32) *rt.StoredNode { return n }
 func endOfScope(_ *rt.Parser, _ *rt.Rule, n *rt.StoredNode) *rt.StoredNode {
 	if n != nil {
 		rt.D(n).SetFresh(false)
@@ -170,7 +171,7 @@ func TestRuleEndsAgree(t *testing.T) {
 	}
 	cases := ruleEndCases()
 	if !codegentest.Long() {
-		cases = cases[len(cases)-3:]
+		cases = cases[len(cases)-4:]
 	}
 	// One rule and a thousand: what an action records besides its result must not stay.
 	var sizes []string
@@ -178,6 +179,12 @@ func TestRuleEndsAgree(t *testing.T) {
 		sizes = append(sizes, item, strings.Repeat(item, 1000))
 	}
 	cases = append(cases, codegentest.Case{Name: "rule ends by size", Src: codegentest.RuleEnds, Inputs: sizes})
+	// The same for the applications of one operator and of a thousand, in one Operators Rule.
+	sizes = nil
+	for _, item := range [][2]string{{"m1", "+2"}, {"m1", "!"}, {"ma", "^b"}, {"r1a", ",A"}, {"s1", "+a"}, {"c1", "+2"}, {"c1", "*a"}, {"n1", "+2"}, {"e", "+1"}} {
+		sizes = append(sizes, item[0]+item[1], item[0]+strings.Repeat(item[1], 1000))
+	}
+	cases = append(cases, codegentest.Case{Name: "line ends by size", Src: codegentest.LineEnds, Inputs: sizes})
 	eachForm(t, cases, [2]common.GenOptions{ruleEndOptions(common.GenOptions{}), {}}, func(c codegentest.Case, k int, parser string) {
 		if ends := strings.Contains(parser, "].End = "); ends != (k == 0) {
 			t.Fatalf("%s: the parser of form %d has rule ends: %v", c.Name, k, ends)

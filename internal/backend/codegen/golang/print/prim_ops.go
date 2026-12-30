@@ -343,11 +343,11 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpFinishScope:
 		return fmt.Sprintf("p.FinishScope(%s[%d], %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), args[0])
 	case prim.OpFinishMade:
-		return fmt.Sprintf("p.FinishMade(%s, %s, p.Pos)", args[0], args[1])
+		return fmt.Sprintf("p.FinishMade(%s, p.At(%s), p.At(p.Pos))", args[0], args[1])
 	case prim.OpFinishRead:
-		return fmt.Sprintf("p.FinishRead(%s, %s, p.Pos)", args[0], args[1])
+		return fmt.Sprintf("p.FinishRead(%s, p.At(%s), p.At(p.Pos))", args[0], args[1])
 	case prim.OpBox:
-		return fmt.Sprintf("p.FinishBox(%s, %s, p.Pos)", args[0], args[1])
+		return fmt.Sprintf("p.FinishBox(%s, p.At(%s), p.At(p.Pos))", args[0], args[1])
 	case prim.OpUseCtx:
 		if p.untyped() {
 			return fmt.Sprintf("p.RuleCtx(%s, p.Pos)", args[0])

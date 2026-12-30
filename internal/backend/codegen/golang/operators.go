@@ -223,10 +223,24 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec], all
 			if slices.ContainsFunc(o.Lines(), func(l *core.OpLine) bool { return lineLacks(l) != 0 }) && allowed(OperatorLineState, r.Name) {
 				setLineState(&s, o)
 			}
+			setEnds(&s, t.IR, o)
 			out = append(out, s)
 		}
 	}
 	return out
+}
+
+// setEnds sets which lines of the Operators Rule o of the table ir make their values by functions of their own
+// (print.OperatorsEnds) in its static table s. The rule applies its operators by its own function if one of
+// them has an end of its own.
+func setEnds(s *compose.StaticOperators, ir *plandata.TableIR, o *core.OperatorsRule) {
+	for i, l := range o.Operands {
+		_, s.Operands[i].End = ir.LineEnds[l]
+	}
+	for _, op := range o.Ops {
+		_, ends := ir.LineEnds[op.Line]
+		s.Ends = s.Ends || ends
+	}
 }
 
 // returnsOutcomes reports whether the functions of the Operators Rule o may take the form whose levels
@@ -347,11 +361,11 @@ func makes(t *plandata.Table[code.Exec], f *code.Func) bool {
 // library l holds (print.Params.StaticOperators), or nil if it holds none. The functions of a rule
 // were built with the slot counts of the plan, which must be those of the scopes that the printer
 // prints.
-func staticPrinter(l *library.Library) func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *print.StaticValues) (string, string, bool, error) {
+func staticPrinter(l *library.Library) func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *print.StaticValues, ends *print.OperatorsEnds) (string, string, bool, error) {
 	if l == nil || len(l.Requests) == 0 {
 		return nil
 	}
-	return func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *print.StaticValues) (string, string, bool, error) {
+	return func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *print.StaticValues, ends *print.OperatorsEnds) (string, string, bool, error) {
 		suffix := StaticSuffix(table, rule)
 		var reqs []int
 		for i, r := range l.Requests {
@@ -375,7 +389,7 @@ func staticPrinter(l *library.Library) func(table string, rule int, lines map[in
 			}
 			return m
 		}
-		src, err := libprint.StaticOperators(l, reqs, typed, run, skip, values)
+		src, err := libprint.StaticOperators(l, reqs, typed, run, skip, values, ends)
 		if err != nil {
 			return "", "", false, err
 		}

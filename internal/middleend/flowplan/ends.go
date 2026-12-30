@@ -36,7 +36,8 @@ func init() {
 }
 
 // EndingRules is the pass rule-ends: it asks the planning of each Node and recognizer table of the
-// program for the ends of its rules (lowerdata.Options.RuleEnds), but for a traced table, whose rows
+// program for the ends of its rules (lowerdata.Options.RuleEnds) and holds those of the lines of its
+// Operators Rules (plandata.TableIR.LineEnds), but for a traced table, whose rows
 // are copies of those of the table that it traces and have its ends. The bodies of the text rules leave
 // their value to those ends in both (lowerdata.Options.TextRules). The units that share a table keep
 // sharing it. The tables it is given are unchanged.
@@ -58,6 +59,7 @@ var EndingRules = pipe.New(pipe.Def[*plandata.Cores, *plandata.Cores]{
 				ending.Opts.TextRules = true
 				if !ending.Opts.Traced {
 					ending.Opts.RuleEnds = true
+					ending.LineEnds = flowlower.LineEnds(&ending)
 					n := 0
 					for _, r := range ending.M.Rules {
 						if r != nil && flowlower.HasEnd(r) {

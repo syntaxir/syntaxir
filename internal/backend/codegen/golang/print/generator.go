@@ -148,8 +148,9 @@ type Params struct {
 	// the table labeled table and the name of its parse function, which its Body calls, or reports
 	// false for a rule without them, which runs the library's table interpreter. lines are the line
 	// functions of the rule by line number (opr.runLine), skip its trivia function or "", and slots the
-	// number of capture slots of each line, which the functions must have been built with.
-	StaticOperators func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *StaticValues) (src, parse string, ok bool, err error)
+	// number of capture slots of each line, which the functions must have been built with. ends are the
+	// functions that make the values of the rule, or nil.
+	StaticOperators func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *StaticValues, ends *OperatorsEnds) (src, parse string, ok bool, err error)
 }
 
 // NoNodeRules reports whether the Node table of a parser with the options o holds no rule bodies: a
@@ -1814,7 +1815,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	var values *StaticValues
 	if h := g.params.StaticOperators; h != nil && co != nil {
 		values = g.staticValues(r, co)
-		src, name, ok, err := h(g.IRTable(), r.ID, lines, skip, slots, values)
+		src, name, ok, err := h(g.IRTable(), r.ID, lines, skip, slots, values, g.operatorsEnds(r, co))
 		if err != nil {
 			g.Unprintable(fmt.Sprintf("the functions of the Operators Rule %s: %v", g.Cur.Name, err))
 		}
