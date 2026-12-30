@@ -113,6 +113,10 @@ rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 128}, parse, parse}},
 	{Name: "lag 129", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 129}, parse, parse}},
+	// The last edit ends where tail starts, so it decides on the entry of tail at once. The lag of the entry
+	// counts that edit with those before it: an entry 128 edits behind moves with the edit, and one further
+	// behind goes.
+	lagAtEdit(127), lagAtEdit(128), lagAtEdit(129),
 	{Name: "lag moved", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, {Start: 0, End: 0, Text: "x", Times: 60}, parse, {Start: 0, End: 1, Text: "", Times: 60}, edit(10, 11, "e"), parse}},
 	// The repetition has more elements than a Document records a run with (exec.MinRecordedRun): the
@@ -192,6 +196,15 @@ rule w W = t:"" => W{N: $t}`, Text: "ab",
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }, scanExaminedSessions()...)
+
+// lagAtEdit is a session whose last edit, after before others, ends where the entry of tail starts.
+func lagAtEdit(before int) DocumentSession {
+	return DocumentSession{Name: "lag " + strconv.Itoa(before+1) + " at the edit", Grammar: `@start
+rule main = head tail
+rule head = "a"*
+rule tail = [b-z]+`, Text: "aabcdefgh",
+		Steps: []DocumentStep{parse, {Start: 0, End: 1, Text: "a", Times: before}, edit(1, 2, "a"), parse, parse}}
+}
 
 // scanExaminedSessions are the sessions of ScanExaminedForms: the edits make the first alternative of
 // r match the whole text, and fail again.
