@@ -270,8 +270,7 @@ func Build() *Module {
 		b.Let("m", C("exp.isolate", L("start")))
 	}
 	// recordEntry records with the entry that the call stored the expectations of the call and, with
-	// doc, the input it examined and whether it read a growing result, and pins the entry of a rule whose
-	// results depend on positions.
+	// doc, the input it examined, and pins the entry of a rule whose results depend on positions.
 	recordEntry := func(b *Builder, entry Expr, doc docMode) {
 		b.Do("memo.setExpected", entry, L("far"), L("kept"))
 		// The start of the examined input serves only a Document (doc.low), the end also the report of a
@@ -285,16 +284,28 @@ func Build() *Module {
 			case nodeDoc:
 				b.IfElse(C("doc.active"), func(b *Builder) {
 					examine(Bin("<", C("doc.low"), L("start")))(b)
-					b.Do("memo.keepRead", entry)
 					pin(b)
 				}, examine(BoolC(false)))
 			case typedTrack:
 				examine(BoolC(false))(b)
 			default:
 				examine(Bin("<", C("doc.low"), L("start")))(b)
-				b.Do("memo.keepRead", entry)
 				pin(b)
 			}
+		})
+	}
+	// keepRead notes with the entry that the store kept, with doc, whether the evaluation of the call read
+	// a growing result. The entry can be the one stored there before, whose note the read joins.
+	keepRead := func(b *Builder, entry Expr, doc docMode) {
+		if doc == typedTrack {
+			return // no Document parse makes the call
+		}
+		tracking(b, doc, func(b *Builder) {
+			if doc == nodeDoc {
+				b.If(C("doc.active"), func(b *Builder) { b.Do("memo.keepRead", entry) })
+				return
+			}
+			b.Do("memo.keepRead", entry)
 		})
 	}
 	// finish records the result of the evaluated call where its dependencies send it: in the memo,
@@ -333,6 +344,7 @@ func Build() *Module {
 			entry := b.Let("entry", C("memo.store", id, L("start"), level, L("env"), L("ok"), R(exec.Pos), silent,
 				L("v"), C("rec.since", L("rec")), C("rule.docOnlyMemo", r)))
 			b.Do("memo.setPresent", entry, c)
+			keepRead(b, entry, doc)
 			b.If(Bin("||", Not(silent), C("memo.silent", entry)), func(b *Builder) { recordEntry(b, entry, doc) })
 		}, func(b *Builder) {
 			b.If(Eq(L("store"), C("ctx.storeCtx")), func(b *Builder) {
@@ -702,9 +714,19 @@ dependencies send it, and restores the state from before the call.`
 			// the copy and the replay of recovered errors included, except the work of moving an entry and its
 			// value after an edit, which opens its own region.
 			work(b, C("rule.docOnlyMemo", r), func(b *Builder) {
-				b.Set("direct", Bin("||", And(Not(C("rule.memo", r)), Not(C("rule.leader", r))), C("firstCall", r)))
+				b.Set("direct", direct())
 			})
 			b.If(L("direct"), func(b *Builder) {
+				if !doc {
+					// A deferred call of the recovery pass may take the result of the strict pass
+					// (rule.deferredAnswer). It is asked after firstCall, so that the record of first calls
+					// counts every call, as in the recovery pass that reads no strict entry. A Document defers no
+					// call.
+					b.If(C("rule.answersDeferred", r), func(b *Builder) {
+						b.SetN([]Place{{Name: "v"}, {Name: "ok"}, {Name: "hit"}}, C("rule.deferredAnswer", r, L("min")))
+						b.If(L("hit"), ret)
+					})
+				}
 				unmemoized(b)
 			})
 			b.Let("st", C("call.state"))
@@ -722,8 +744,8 @@ dependencies send it, and restores the state from before the call.`
 	engineCallDoc := m.AddFunc("engineCallDoc", []Param{P("r", rule), P("min", TInt)}, result, engine, engineBody(true))
 	engineCall := m.AddFunc("engineCall", []Param{P("r", rule), P("min", TInt)}, result, engine, engineBody(false))
 	engineCall.Doc = `engineCall calls rule r at binding level min in the engine: unmemoized while its
-memoization is deferred, and otherwise between the begin and the end of the split call protocol,
-growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
+memoization is deferred, unless the strict memo of a recovery pass answers it, and otherwise
+between the begin and the end of the split call protocol, growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
 engineCallDoc instead, which is decided by one test of a field that the parse sets once.`
 	engineCallDoc.Doc = `engineCallDoc is engineCall for a parse that reads a Document. What a parse from scratch does not do is
 Document work and no Compute limit counts it: the memo
@@ -749,7 +771,7 @@ call after.`
 and otherwise the call without observation.`
 
 	// The stream compositions: delivery and commitment.
-	streamCommit := m.AddFunc("streamCommit", []Param{P("pos", TInt)}, nil, []string{exec.Stream}, func(b *Builder) {
+	streamCommit := m.AddFunc("streamCommit", []Param{P("pos", TInt)}, nil, []string{exec.Stream, exec.Missing}, func(b *Builder) {
 		pos := L("pos")
 		// The preceding unit is kept for detecting line starts.
 		b.Do("stream.discard", Bin("-", pos, Int(1)))
@@ -761,13 +783,15 @@ and otherwise the call without observation.`
 		b.If(Bin(">=", Bin("-", pos, C("memo.floor")), Int(streamPruneWindow)), func(b *Builder) {
 			b.Do("stream.dropRecords", pos)
 			b.Do("memo.prune", pos)
+			// The insertions before pos go with their records; the attempts stay counted.
+			b.If(F(exec.Missing), func(b *Builder) { b.Do("missing.commit", pos) })
 		})
 		b.If(C("stream.tail"), func(b *Builder) { b.Do("stream.settleErrors") })
 	})
 	streamCommit.Doc = `streamCommit makes it final that the parse never backtracks before pos: the input before pos - 1
 is discarded (the preceding unit stays for detecting line starts), no text of a node can begin before pos any
-more, the memory the committed elements held is released, and the memo and the records before pos are pruned once at least a window of
-input was committed since the last pruning.`
+more, the memory the committed elements held is released, and the memo, the records and the insertions of the missing-token mode
+before pos are pruned once at least a window of input was committed since the last pruning.`
 	streamEmit := m.AddFunc("streamEmit", []Param{P("v", value), P("end", TInt)}, nil, []string{exec.Stream, exec.Units}, func(b *Builder) {
 		// A parse that counts compute units checks them before each delivery: the recovered errors and
 		// the element, which the report and the delivery hand over with no event between them, and the

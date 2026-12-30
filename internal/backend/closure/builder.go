@@ -45,6 +45,9 @@ type Builder struct {
 	// being built.
 	cur   *program.Rule
 	scope *program.Scope
+	// path is the path from the body of cur to its #stream repetition (ir.StreamPath), along which
+	// the top call of a start rule records and resumes from its checkpoint, or nil.
+	path []ir.Node
 	// err is the first internal error of the build.
 	err error
 }
@@ -220,7 +223,13 @@ func (b *Builder) call(id, min int, left bool) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) { return p.Call(r, min) }
 }
 
-func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build, own bool) state.Matcher {
+// seq builds a sequence of the matchers ms. A sequence on the path to the #stream repetition of its
+// rule (Builder.path) has the item at path on it, and slots holds the slots that each item before it
+// captures: in the top call of the start rule, it records those items in the checkpoint of a strict
+// pass and replays them when a recovery pass resumes (state.StreamCheckpoint). path is -1 for any
+// other sequence.
+func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build, own bool, path int, slots [][]int) state.Matcher {
+	id, rec := b.cur.ID, b.cur.Rec
 	// The value is the tuple node of the elements, flattened through nested sequences.
 	flags := valueimpl.FlagIf(own, valueimpl.FlagFresh)
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
@@ -229,10 +238,26 @@ func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build, own
 		if build {
 			kids = p.Nodes(n)[:0]
 		}
+		resume := path > 0 && p.ResumesIn(id, rec)
+		record := path > 0 && !resume && p.CheckpointsIn(id, rec)
 		for i, m := range ms {
-			v, ok := m(p)
-			if !ok {
-				return nil, false
+			var v *valueimpl.Node
+			if resume && i < path {
+				v = p.RestoreItem()
+				for _, s := range slots[i] {
+					p.SetCapture(s, p.RestoreSlot())
+				}
+			} else {
+				var ok bool
+				if v, ok = m(p); !ok {
+					return nil, false
+				}
+				if record && i < path {
+					p.CheckpointItem(v)
+					for _, s := range slots[i] {
+						p.CheckpointSlot(p.Frame.Vals[s])
+					}
+				}
 			}
 			if !build {
 				continue
@@ -895,7 +920,8 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 	}
 	var rs *state.RunSite
 	if site != 0 {
-		rs = &state.RunSite{Id: site, M: m, Scope: elemScope, OwnScope: ownScope, Build: build, Own: own, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, Value: elemValue}
+		rs = &state.RunSite{Id: site, M: m, Scope: elemScope, OwnScope: ownScope, Build: build, Own: own, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, Value: elemValue,
+			Stream: stream, Rule: in.ID, RuleRec: in.Rec}
 	}
 	inID, inRec := in.ID, in.Rec
 	if scan != 0 && !stream && !ownScope && max < 0 && run == 0 {
@@ -906,7 +932,13 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		if rs != nil && p.Runs != nil && p.Silent == 0 {
 			return p.ResumeRepeat(rs)
 		}
-		if run != 0 && p.RunHot(run) {
+		// The top call of the start rule records the checkpoints of its streaming repetition, or
+		// resumes from one, as a plain repetition.
+		record, resume := stream && p.CheckpointsIn(inID, inRec), stream && p.ResumesIn(inID, inRec)
+		// The top call walks its streaming repetition outside the run site, as the stream body of the
+		// rule does on the other backends (spec/runtime/parsing.md#run-sites).
+		walk := run != 0 && !(stream && p.TopBody(inID, inRec))
+		if walk && p.RunHot(run) {
 			return hot(p)
 		}
 		start := p.Pos
@@ -917,8 +949,18 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 				p.StartStreamChunks()
 			}
 		}
-		count := 0
-		for n := 0; max < 0 || n < max; n++ {
+		count, n0 := 0, 0
+		if resume {
+			// The recovery pass continues the repetition after the elements that the strict pass
+			// matched before its last commit point (state.StreamCheckpoint).
+			var ended bool
+			count, ended = p.ResumeStream(max)
+			n0 = count
+			if ended {
+				n0 = -1
+			}
+		}
+		for n := n0; n >= 0 && (max < 0 || n < max); n++ {
 			m0 := p.Mark()
 			prevCut, prevFrame := p.Cut, p.Frame
 			p.Cut = false
@@ -947,6 +989,9 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 				}
 			}
 			count++
+			if record {
+				p.Checkpoint(count, p.Pos == m0.Pos, v, build)
+			}
 			if stream && p.StreamsIn(inID, inRec) {
 				// Elements of the start rule's #stream are passed on without being retained, and committed.
 				p.EmitStream(v, p.Pos)
@@ -967,7 +1012,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 			p.TruncateKids(base)
 			return nil, false
 		}
-		if run != 0 && p.Pos-start >= p.Tuning().RunHotSpan() {
+		if walk && p.Pos-start >= p.Tuning().RunHotSpan() {
 			p.RunWalked(run, start)
 		}
 		if !build {
@@ -1067,7 +1112,8 @@ func diagnosticAttr(m state.Matcher, name state.ExpID) state.Matcher {
 
 // recoverAttr records an error when the expression fails, skips the input matched by skip, and
 // returns an Error node, in the tuple of the rule with wrap. If skip fails or skips no characters, it
-// fails without recovering.
+// fails without recovering. In a strict pass (Parser.Strict) it fails with the expression, as if it
+// had no #recover.
 func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {
 	flags := valueimpl.FlagIf(own && !wrap, valueimpl.FlagFresh) | valueimpl.FlagTerminal
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
@@ -1076,6 +1122,10 @@ func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {
 		if ok {
 			p.MergeExpected(far, expected)
 			return v, true
+		}
+		if p.Strict {
+			p.MergeExpected(far, expected)
+			return nil, false
 		}
 		expected = p.Keep(expected) // keep them while skip runs
 		p.Reset(m0)

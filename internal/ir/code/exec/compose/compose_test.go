@@ -268,7 +268,8 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{args[0].(*trule).memo}
 	case "rule.leader":
 		return []any{args[0].(*trule).leader}
-	case "rule.plain", "rule.docOnlyMemo":
+	case "rule.plain", "rule.docOnlyMemo", "rule.answersDeferred":
+		// The machine runs one pass, without the memo of a strict pass (rule.answersDeferred).
 		return []any{false}
 	case "budget.freeBegin":
 		return []any{uint64(0)}
@@ -461,7 +462,9 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		m.ctx.outerReads, m.ctx.reads = append(m.ctx.outerReads, m.ctx.reads), false
 		return nil
 	case "memo.keepRead":
-		m.ctx.entryReads[entryOf(args[0])] = m.ctx.reads
+		if m.ctx.reads {
+			m.ctx.entryReads[entryOf(args[0])] = true
+		}
 		return nil
 	case "ctx.readsEnd":
 		n := len(m.ctx.outerReads) - 1
@@ -1090,6 +1093,36 @@ func TestMemoizedDocumentReads(t *testing.T) {
 		callAt(t, mod, m, f, r, 3)
 		if r.runs != 1 || m.ctx.reads != reads {
 			t.Errorf("reads=%v: after %d evaluations the reuse counts the read %v", reads, r.runs, m.ctx.reads)
+		}
+	}
+}
+
+// TestMemoizedDocumentReadsJoin checks that a store that keeps the entry stored before, computed outside
+// a lookahead, notes with it the read of an evaluation inside one, and that an evaluation that read
+// nothing leaves the note of the entry.
+func TestMemoizedDocumentReadsJoin(t *testing.T) {
+	mod := Build()
+	f := composition(t, mod, "memoized", exec.Document, exec.Observe, exec.Budget)
+	for _, reads := range [][2]bool{{false, true}, {true, false}, {false, false}} {
+		m := newMachine()
+		m.docActive = true
+		r := &trule{id: 1, memo: true}
+		r.body = func(m *machine) (any, bool) {
+			m.ctx.reads = reads[r.runs-1]
+			m.advance(2)
+			return "v", true
+		}
+		callAt(t, mod, m, f, r, 3)
+		first := m.lastEntry(t)
+		// The entry does not answer the second call, whose context denies it.
+		m.ctx.active, m.ctx.deny = true, true
+		m.regs[exec.Silent] = int64(1)
+		callAt(t, mod, m, f, r, 3)
+		if r.runs != 2 || m.lastEntry(t) != first {
+			t.Fatalf("reads=%v: %d evaluations; want a second one whose store keeps the entry of the first", reads, r.runs)
+		}
+		if got, want := m.ctx.entryReads[first], reads[0] || reads[1]; got != want {
+			t.Errorf("reads=%v: the entry is noted %v, want %v", reads, got, want)
 		}
 	}
 }

@@ -38,6 +38,9 @@ type Options struct {
 	Labels bool
 	// Inline applies N13. It changes which evaluations the memo answers.
 	Inline bool
+	// Strict makes every recovery inert, as the strict pass of a parse with recovery enabled runs
+	// it: the skip of the view matches nothing.
+	Strict bool
 	// Laws, if not nil, holds the only rules that apply, for comparing views that apply some rules
 	// only. N7 and N13 apply only if Labels and Inline select them, too.
 	Laws []Law

@@ -434,6 +434,44 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowStrict sets Dst[0] to whether the parse is a strict pass, in which every #recover is inert
+	// (flow.strict).
+	FlowStrict
+
+	// The operations of the checkpoints of a start rule with a #stream repetition, which the strict
+	// pass of a parse with recovery enabled records at each commit point and its recovery pass resumes
+	// from (spec/runtime/streaming.md#recovery-in-a-stream). They run in a stream body.
+
+	// FlowCheckpointOn sets Dst[0] to whether the call of the rule of the immediate records the
+	// checkpoint: it is the top call of the start rule of a strict pass that keeps checkpoints
+	// (flow.checkpointOn).
+	FlowCheckpointOn
+	// FlowResumeTop sets Dst[0] to whether the call of the rule of the immediate resumes from the
+	// checkpoint: it is the top call of the start rule of a recovery pass that resumes, before its
+	// #stream repetition has taken the state of the commit point (flow.resumeTop).
+	FlowResumeTop
+	// FlowCheckpointItem records in the checkpoint the value Args[0] of an item before the item on the
+	// path to the #stream repetition, and its end, the position (flow.checkpointItem).
+	FlowCheckpointItem
+	// FlowCheckpointSlot records in the checkpoint the value Args[0] of a capture that the item
+	// recorded last made (flow.checkpointSlot).
+	FlowCheckpointSlot
+	// FlowRestoreItem sets Dst[0] to the value of the next item that the resume replays, and moves the
+	// position to its end (flow.restoreItem).
+	FlowRestoreItem
+	// FlowRestoreSlot sets Dst[0] to the value of the next capture that the resume replays
+	// (flow.restoreSlot).
+	FlowRestoreSlot
+	// FlowCheckpoint records the checkpoint of the commit point at the position, the end of the
+	// element Args[2] of the #stream repetition, the int Args[0]-th, which matched the empty string if
+	// the bool Args[1] holds; a parse that does not deliver the elements keeps Args[2] if the bool
+	// Args[3] holds (flow.checkpoint).
+	FlowCheckpoint
+	// FlowResumeStream makes the #stream repetition take the state of the commit point of the
+	// checkpoint, the position and the variables, pushes the elements before it that the strict pass
+	// kept, and sets Dst[0] to their number and Dst[1] to whether the repetition ended there, at the
+	// int Args[0] elements (-1 for no bound) or after an empty element (flow.resumeStream).
+	FlowResumeStream
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -659,6 +697,15 @@ var FlowShapes = [...]FlowShape{
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
+	FlowStrict:            {Name: "STRICT", Dst: 1, DstTypes: []FlowType{tb}},
+	FlowCheckpointOn:      {Name: "CHECKPOINTON", Dst: 1, Imm: FlowImmRule, DstTypes: []FlowType{tb}},
+	FlowResumeTop:         {Name: "RESUMETOP", Dst: 1, Imm: FlowImmRule, DstTypes: []FlowType{tb}},
+	FlowCheckpointItem:    {Name: "CHECKPOINTITEM", Args: 1, ArgTypes: []FlowType{tn}},
+	FlowCheckpointSlot:    {Name: "CHECKPOINTSLOT", Args: 1, ArgTypes: []FlowType{tn}},
+	FlowRestoreItem:       {Name: "RESTOREITEM", Dst: 1, DstTypes: []FlowType{tn}},
+	FlowRestoreSlot:       {Name: "RESTORESLOT", Dst: 1, DstTypes: []FlowType{tn}},
+	FlowCheckpoint:        {Name: "CHECKPOINT", Args: 4, ArgTypes: []FlowType{ti, tb, tn, tb}},
+	FlowResumeStream:      {Name: "RESUMESTREAM", Dst: 2, Args: 1, DstTypes: []FlowType{ti, tb}, ArgTypes: []FlowType{ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.

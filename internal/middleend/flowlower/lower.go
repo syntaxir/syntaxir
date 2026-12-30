@@ -137,6 +137,9 @@ func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core
 		Traced: opts.Traced, Suspend: opts.Suspend, Binds: n.Attrs().Eff.Set&core.EffBind != 0})
 	l.frame = true
 	l.stream = stream
+	if stream && opts.Checkpoints {
+		l.path = core.StreamPath(n)
+	}
 	l.top = n
 	core.Walk(n, func(n core.Node) {
 		if _, ok := n.(*core.Cut); ok {
@@ -315,6 +318,10 @@ type lowerer struct {
 	stream bool
 	// streaming is the repetition of the Stream node being lowered in a stream parse (lowerdata.Func.Stream).
 	streaming *core.Repeat
+	// path is the path from the body to the Stream node in a function lowered with stream
+	// (core.StreamPath): the top call of the start rule records the checkpoint along it, and resumes
+	// from it (spec/runtime/streaming.md#recovery-in-a-stream).
+	path []core.Node
 	// carried holds the captured sequences being lowered whose values carry the captures made in
 	// them (carry), innermost last.
 	carried []*carry
@@ -1120,15 +1127,29 @@ func (l *lowerer) seq(n *core.Seq, s *scope, build bool, fail string) code.Expr 
 		l.set(start, pos())
 		l.set(kids, call(flow.OpNewVals, prim.Room(n.Attrs().Shape.K)))
 	}
+	// A sequence on the path to the #stream repetition records the items before the item on the path
+	// in the checkpoint, and replays them when it resumes (pathItem).
+	path := core.PathItem(n, l.path)
+	var resumes, records string
+	if path > 0 {
+		resumes, records = l.decl("x", prim.TypeBool), l.decl("x", prim.TypeBool)
+		l.set(resumes, call(flow.OpResumeTop, nil))
+		l.set(records, call(flow.OpCheckpointOn, nil))
+	}
 	// The value is the tuple node of the elements, flattened through nested sequences.
 	var seq *flow.SeqForm
-	if !build && !n.Attrs().Want {
+	if !build && !n.Attrs().Want && path < 0 {
 		seq = &flow.SeqForm{ID: int32(n.Attrs().ID), Items: make([]*flow.Form, len(n.Items)), Outer: l.outer()}
 	}
 	classes := 0
 	for i, it := range n.Items {
 		before := len(l.forms.Classes)
-		v := l.node(it, s, build, fail)
+		var v code.Expr
+		if i < path {
+			v = l.pathItem(it, s, build, fail, resumes, records)
+		} else {
+			v = l.node(it, s, build, fail)
+		}
 		if _, ok := it.(*core.ClassNode); ok && seq != nil && len(l.forms.Classes) == before+1 {
 			seq.Items[i] = l.forms.Classes[before]
 			classes++
@@ -1152,6 +1173,39 @@ func (l *lowerer) seq(n *core.Seq, s *scope, build bool, fail string) code.Expr 
 	v := l.decl("v", prim.TypeValue)
 	l.set(v, l.branch(false, n.Attrs().Own, use(start), use(kids)))
 	return use(v)
+}
+
+// pathItem lowers the item it of a sequence on the path to the #stream repetition, before the item on
+// the path, in the scope s: when the top call resumes (resumes), it replays the item from the
+// checkpoint, its value, its end and the captures it made; otherwise it matches it, and records it in
+// the checkpoint when the top call records (records).
+func (l *lowerer) pathItem(it core.Node, s *scope, build bool, fail, resumes, records string) code.Expr {
+	x := l.decl("v", prim.TypeValue)
+	done, skip := l.label(), l.label()
+	bd := l.open(done)
+	bs := l.open(skip)
+	l.failIf(nil, code.Not(use(resumes)), skip)
+	l.set(x, call(flow.OpRestoreItem, nil))
+	for _, slot := range it.Attrs().Eff.Slots {
+		k := l.decl("v", prim.TypeValue)
+		l.set(k, call(flow.OpRestoreSlot, nil))
+		l.emit(do(flow.OpSetCapture, prim.Slot(slot), use(k)))
+		l.setCarried(s, slot, use(k))
+	}
+	l.exit(done)
+	l.close(bs)
+	v := l.node(it, s, build, fail)
+	if !build {
+		v = null()
+	}
+	l.set(x, v)
+	record := []code.Stmt{do(flow.OpCheckpointItem, nil, use(x))}
+	for _, slot := range it.Attrs().Eff.Slots {
+		record = append(record, do(flow.OpCheckpointSlot, nil, call(flow.OpFrameVal, prim.Slot(slot), call(flow.OpFrame, nil))))
+	}
+	l.emit(&code.If{Cond: use(records), Then: &code.Block{Stmts: record}})
+	l.close(bd)
+	return use(x)
 }
 
 // leadingClass returns the class that begins the alternative body n.
@@ -1355,7 +1409,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	l.set(count, num(0))
 	l.countOf(n, count)
 	lp := l.newLoop(n.Max, func(lp *code.Loop) {
-		rr.next(l, count, build, lp)
+		rr.next(l, count, "", build, lp)
 		run.visit(l, count, lp)
 	})
 	m := l.mark(s, n.Body, !own)
@@ -1434,6 +1488,20 @@ type resumeRun struct {
 	on, r string
 }
 
+// ResumeMutation, when not zero, breaks how the top call of a start rule with a #stream repetition
+// keeps the run of a Document, for the mutation tests of the resume of its recovery pass; nothing
+// else sets it.
+var ResumeMutation int
+
+// The settings of ResumeMutation.
+const (
+	// ResumeReusedNoCheckpoint records no checkpoint at an element that the run reuses.
+	ResumeReusedNoCheckpoint = 1 + iota
+	// ResumeRunFromStart begins the run at the start of the repetition, not at the commit point where
+	// a recovery pass resumes.
+	ResumeRunFromStart
+)
+
 // resumeBegin begins the lowering of the repetition n at the position, before the walk of a run site
 // begins. It returns nil if the lowering does not resume n: a skip-run site keeps no run, as in the
 // engine. A projected repetition keeps the projected values of its elements in its run.
@@ -1467,8 +1535,10 @@ func (rr *resumeRun) unless(ss ...code.Stmt) []code.Stmt {
 
 // next emits the beginning of an iteration of the loop lp, before its charge: a resuming walk stops
 // when its run may take no more elements, and keeps the next element that the run reuses, gathered
-// on the stack if build, and counted in count.
-func (rr *resumeRun) next(l *lowerer, count string, build bool, lp *code.Loop) {
+// on the stack if build, and counted in count. If records names a variable, a walk of the top call of
+// the start rule that holds in it that it records its checkpoint records the commit point at the end
+// of the reused element too.
+func (rr *resumeRun) next(l *lowerer, count, records string, build bool, lp *code.Loop) {
 	if rr == nil {
 		return
 	}
@@ -1476,6 +1546,13 @@ func (rr *resumeRun) next(l *lowerer, count string, build bool, lp *code.Loop) {
 	keep := []code.Stmt{inc(count)}
 	if build {
 		keep = append(keep, do(flow.OpPushKid, nil, use(v)))
+	}
+	if records != "" && ResumeMutation != ResumeReusedNoCheckpoint {
+		at := l.decl("x", prim.TypeInt)
+		l.set(at, pos())
+		keep = append(keep, &code.If{Cond: use(records), Then: &code.Block{Stmts: []code.Stmt{
+			do(flow.OpCheckpoint, nil, use(count), code.Bin("==", pos(), use(at)), use(v), code.BoolC(build)),
+		}}})
 	}
 	keep = append(keep, &code.Continue{Label: lp.Label})
 	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{
@@ -1626,7 +1703,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	l.countOf(n, count)
 	threshold := l.scanThreshold(n, site)
 	rr := l.resumeBegin(n)
-	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, build, lp) })
+	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, "", build, lp) })
 	m := l.mark(s, n.Body, true)
 	rr.begin(l)
 	f := l.label()
@@ -1874,7 +1951,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: base}, {Name: count}}, Values: []code.Expr{pos(), call(flow.OpKidsLen, nil), num(0)}})
 	l.countOf(n, count)
 	rr := l.resumeBegin(n)
-	lp := l.newLoop(n.Max, func(lp *code.Loop) { rr.next(l, count, true, lp) })
+	lp := l.newLoop(n.Max, func(lp *code.Loop) { rr.next(l, count, "", true, lp) })
 	m := l.mark(es, n.Body, false)
 	l.clearScope(es, n.Body)
 	rr.begin(l)
@@ -2150,7 +2227,11 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		}
 	}
 	stream := n == l.streaming
-	rr := l.resumeBegin(n)
+	checkpoints := stream && l.opts.Checkpoints
+	var rr *resumeRun
+	if !checkpoints || ResumeMutation == ResumeRunFromStart {
+		rr = l.resumeBegin(n)
+	}
 	var run *runSite
 	if !stream {
 		run = l.runBegin(n, build && field == "", start, rr)
@@ -2158,11 +2239,38 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	count := l.decl("x", prim.TypeInt)
 	l.set(count, num(0))
 	l.countOf(n, count)
+	max := n.Max
+	var records, ended string
 	if stream {
 		l.emit(&code.If{Cond: call(flow.OpStreamOn, nil), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpStreamStart, nil)}}})
 	}
-	lp := l.newLoop(n.Max, func(lp *code.Loop) {
-		rr.next(l, count, build, lp)
+	if checkpoints {
+		// The top call of the start rule records the checkpoint of each commit point in a strict pass,
+		// and the recovery pass resumes after the elements before the last one: from the count of
+		// them, unless the repetition ended there (spec/runtime/streaming.md#recovery-in-a-stream).
+		records, ended = l.decl("x", prim.TypeBool), l.decl("x", prim.TypeBool)
+		l.set(records, call(flow.OpCheckpointOn, nil))
+		l.set(ended, code.BoolC(false))
+		l.emit(&code.If{Cond: call(flow.OpResumeTop, nil), Then: &code.Block{Stmts: []code.Stmt{
+			&code.Set{Dst: []code.Place{{Name: count}, {Name: ended}}, Values: []code.Expr{call(flow.OpResumeStream, nil, num(n.Max))}},
+		}}})
+		max = -1
+		// The run of a Document parse begins where the repetition continues, at the commit point of a
+		// recovery pass that resumes, so its record holds the elements of its own pass alone. Its
+		// count begins there too, so the loop checks the count of the repetition.
+		if rr == nil {
+			rr = l.resumeBegin(n)
+		}
+	}
+	lp := l.newLoop(max, func(lp *code.Loop) {
+		if checkpoints {
+			cond := use(ended)
+			if n.Max >= 0 {
+				cond = code.Bin("||", cond, code.Bin(">=", use(count), num(n.Max)))
+			}
+			l.emit(&code.If{Cond: cond, Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+		}
+		rr.next(l, count, records, build, lp)
 		run.visit(l, count, lp)
 	})
 	if field != "" {
@@ -2206,6 +2314,15 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	}
 	rr.end(l, true, v)
 	l.emit(inc(count))
+	if records != "" {
+		var x code.Expr = null()
+		if build {
+			x = v
+		}
+		l.emit(&code.If{Cond: use(records), Then: &code.Block{Stmts: []code.Stmt{
+			do(flow.OpCheckpoint, nil, use(count), code.Bin("==", pos(), m.at()), x, code.BoolC(build)),
+		}}})
+	}
 	if stream {
 		// The element is delivered and committed, not retained.
 		var x code.Expr = null()
@@ -2277,7 +2394,10 @@ func slotOf(slots []core.Slot, name string) int {
 
 // recover lowers #recover in a framed function. The expectations recorded inside are isolated;
 // when the body fails, the parser state goes back to the mark, the skip expression consumes at
-// least one character, and the error is recorded and is the value.
+// least one character, and the error is recorded and is the value. In a strict pass (flow.strict)
+// a body that fails fails the recovery, with the expectations it recorded. A recovery whose body the
+// facts prove always succeeds (lowerdata.Options.Sure) is lowered as that inert recovery alone, so that
+// the code of a rule tests for a strict pass only where its Recovers fact counts a recovery.
 func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) code.Expr {
 	l.emit(&code.Comment{Text: "Recovery inlined under the runtime-owned frame."})
 	m := l.mark(s, n, true)
@@ -2296,10 +2416,24 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 	}
 	l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
 	l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
-	if l.used[f] {
+	switch {
+	case l.used[f] && l.opts.Sure[n]:
+		// The facts prove that the body always succeeds, so the recovery never runs: a failure of
+		// the body's code, which no parse reaches, fails as an inert recovery does, without a test
+		// for a strict pass.
 		l.exit(done)
 		l.close(bf)
 		l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
+		l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
+		l.exit(fail)
+		l.close(bd)
+	case l.used[f]:
+		l.exit(done)
+		l.close(bf)
+		l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
+		// In a strict pass the recovery is inert: it fails with the body, whose expectations it
+		// merges as a failed expression without #recover does.
+		l.failIf(nil, call(flow.OpStrict, nil), fail, do(flow.OpMergeExpected, nil, use(far), use(exps)))
 		l.set(exps, call(flow.OpKeep, nil, use(exps)))
 		l.reset(m)
 		skipFail := l.label()
@@ -2322,7 +2456,7 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 		l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
 		l.exit(fail)
 		l.close(bd)
-	} else {
+	default:
 		l.close(bf)
 		l.close(bd)
 	}

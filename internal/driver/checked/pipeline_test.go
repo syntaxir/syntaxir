@@ -33,10 +33,16 @@ var update = flag.Bool("update-pipelines", false, "rewrite the golden pipeline t
 // without sites, say, cannot be reproduced from the text of its pipeline.
 var testOnlyOptions = map[string]bool{"NoRunSites": true, "NoScanSites": true}
 
+// roleOptions are the options of the check that the role of a program sets, which the program
+// header writes as Role: the strict and strict-recognizer roles derive their programs with
+// StrictPass (Source.Strict).
+var roleOptions = map[string]bool{"StrictPass": true}
+
 // TestProgramHeaderCoversTheCheckOptions is the reflection test of the options of the check over
 // the options header of a generation and the program header: the program header holds its fields to
-// ProgramLine, and each exported field of check.Options is written by exactly one of the two, and
-// the program header writes no field but the role that is not one of them.
+// ProgramLine, and each exported field of check.Options is written by exactly one of the two, or by
+// the role of the program (roleOptions), and the program header writes no field but the role that
+// is not one of them.
 func TestProgramHeaderCoversTheCheckOptions(t *testing.T) {
 	if err := ProgramHeader.Check(); err != nil {
 		t.Fatal(err)
@@ -51,6 +57,9 @@ func TestProgramHeaderCoversTheCheckOptions(t *testing.T) {
 	}
 	for _, f := range ProgramHeader.Words[0].Fields {
 		written[f.Field] = append(written[f.Field], "program")
+	}
+	for name := range roleOptions {
+		written[name] = append(written[name], "program role")
 	}
 	for _, f := range reflect.VisibleFields(reflect.TypeFor[check.Options]()) {
 		if testOnlyOptions[f.Name] {
@@ -253,7 +262,7 @@ func TestRunTimePipelineTextIsNoGeneration(t *testing.T) {
 	for _, c := range []struct{ name, from, to, want string }{
 		{"unknown word", "\nprogram ", "\nprogrammed ", "a run-time build has no header programmed"},
 		{"generation target", "target vm", "target go", `"go" is no target of a run-time build`},
-		{"unknown role", "role=parser", "role=lexer", `"lexer" is no role (parser, recognizer, insertion, insertion-recognizer)`},
+		{"unknown role", "role=parser", "role=lexer", `"lexer" is no role (parser, recognizer, insertion, insertion-recognizer, strict, strict-recognizer)`},
 		{"unknown recognition", "recognition=build-values", "recognition=none", `"none" is no recognition`},
 	} {
 		if !strings.Contains(text, c.from) {
