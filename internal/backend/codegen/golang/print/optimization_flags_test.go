@@ -86,6 +86,7 @@ var optimizationTests = map[string]string{
 	"inline-literals":        "",
 	"literal-misses":         "TestLiteralMisses",
 	"plain-calls":            "",
+	"rule-ends":              "TestRuleEnds",
 	"empty-scopes":           "",
 	"direct-left-calls":      "TestOptimizationDisabledUnits",
 	"operator-terminals":     "TestOperatorTerminalsUnits",
@@ -279,7 +280,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
 		"direct-left-calls", "empty-scopes", "operator-terminals", "plain-calls", "dispatch", "guards", "operator-dispatch", "outline", "reader-commits", "scans", "trivia-guards",
 		"concat-fusion", "field-compare", "go-list-fields", "text-dispatch",
-		"class-runs", "class-tables", "guarded-classes", "inline-literals", "literal-misses", "terminals",
+		"class-runs", "class-tables", "guarded-classes", "inline-literals", "literal-misses", "rule-ends", "terminals",
 		"ts-merged-records", "ts-tested-inits",
 		"class-forms", "fused-fields", "go-static-operators", "operator-line-state", "ordinary-modules", "returned-operators", "typed-direct-rules", "typed-lowering",
 		"direct-reads", "lazy-input-count", "literal-sharing", "method-sharing", "spanless-values", "ts-carry-fields", "ts-deep-calls", "ts-frame-reuse", "ts-growth-in-place", "ts-guarded-lengths", "ts-lazy-fields", "ts-literal-sharing", "ts-owned-conversion", "ts-packed-failures", "ts-pop-shrinks", "ts-settled-limit", "ts-shared-empty-fields", "used-features",

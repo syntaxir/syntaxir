@@ -358,6 +358,16 @@ func testGeneratedStreams(t *testing.T, goBin string, cases []codegentest.Case, 
 // testGeneratedStreamsWithLib is testGeneratedStreams with the parsers built against the copy of the
 // library in the module directory lib (codegentest.LibCopyWith).
 func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codegentest.Case, opts common.GenOptions) {
+	t.Helper()
+	for _, m := range generatedStreamMismatches(t, goBin, lib, cases, opts) {
+		t.Error(m)
+	}
+}
+
+// generatedStreamMismatches runs the generated streams of testGeneratedStreamsWithLib and describes
+// every result that differs from the engine's. A negative control changes the library and requires some.
+func generatedStreamMismatches(t *testing.T, goBin, lib string, cases []codegentest.Case, opts common.GenOptions) []string {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name, content string) {
 		path := filepath.Join(dir, name)
@@ -534,11 +544,13 @@ func main() {
 	if len(got) != len(want) {
 		t.Fatalf("got %d results, want %d\n%s", len(got), len(want), out)
 	}
+	var bad []string
 	for k := range want {
 		if got[k] != want[k] {
-			t.Errorf("%s\n generated %s\n engine    %s", names[k], got[k], want[k])
+			bad = append(bad, fmt.Sprintf("%s\n generated %s\n engine    %s", names[k], got[k], want[k]))
 		}
 	}
+	return bad
 }
 
 // engineStream runs v with the engine's ParseStream and formats the result as

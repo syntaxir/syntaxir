@@ -105,21 +105,37 @@ func TestGeneratedStreamMemoryWindow(t *testing.T) {
 	}
 }
 
-// streamWindowGo generates the streams of StreamWindowCases against the library with mutate applied,
-// runs them, and returns how each breaks the window or the count.
+// streamWindowGo runs the streams of StreamWindowCases against the library with mutate applied and
+// returns how each breaks the window or the count.
 func streamWindowGo(t *testing.T, mutate func(name, src string) string) []string {
 	t.Helper()
+	return streamWindowProblems(streamWindowCounts(t, codegentest.StreamWindowCases, common.GenOptions{}, mutate))
+}
+
+// streamWindowCount is what the shorter and the longer stream of the case of the name count at most
+// after a commit, and the first problem of their windows, if any.
+type streamWindowCount struct {
+	name        string
+	short, long uint64
+	problem     string
+}
+
+// streamWindowCounts generates the streams of the cases with the options opts against the library with
+// mutate applied and runs them.
+func streamWindowCounts(t *testing.T, windows []codegentest.StreamWindowCase, opts common.GenOptions, mutate func(name, src string) string) []streamWindowCount {
+	t.Helper()
+	opts.Start, opts.Stream = "main", true
 	goBin := skipRunsGoBin(t)
 	codegentest.NeedsBudgetControls(t)
 	dir := t.TempDir()
 	var imports, cases strings.Builder
-	for i, c := range codegentest.StreamWindowCases {
+	for i, c := range windows {
 		g, err := parseTest(c.Src)
 		if err != nil {
 			t.Fatal(err)
 		}
 		pkg := "g" + strconv.Itoa(i)
-		codegentest.GeneratePackageIn(t, dir, "window", pkg, g, common.GenOptions{Start: "main", Stream: true})
+		codegentest.GeneratePackageIn(t, dir, "window", pkg, g, opts)
 		fmt.Fprintf(&imports, "\t%s \"window/%s\"\n", pkg, pkg)
 		parse := fmt.Sprintf("func(r io.Reader, opts ...sxirruntime.ParseOption) error { return %s.ParseStream(r, func(%s.Node) error { return nil }, opts...) }", pkg, pkg)
 		fmt.Fprintf(&cases, "\t{\n\t\tparse := %s\n\t\tshort, p1 := most(parse, %q, %d, %d)\n\t\tlong, p2 := most(parse, %q, %d, %d)\n\t\tfmt.Printf(\"%%s\\t%%d\\t%%d\\t%%s\\n\", %q, short, long, p1+p2)\n\t}\n",
@@ -141,18 +157,11 @@ func streamWindowGo(t *testing.T, mutate func(name, src string) string) []string
 	if err != nil {
 		t.Fatalf("go run: %v\n%s", err, out)
 	}
-	return streamWindowProblems(t, string(out))
-}
-
-// streamWindowProblems reads the lines of the cases, name, the two largest counts and a problem, and
-// returns the problems and the counts that rise by more than the slack or fall.
-func streamWindowProblems(t *testing.T, out string) []string {
-	t.Helper()
-	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	if len(lines) != len(codegentest.StreamWindowCases) {
-		t.Fatalf("got %d results, want %d\n%s", len(lines), len(codegentest.StreamWindowCases), out)
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(lines) != len(windows) {
+		t.Fatalf("got %d results, want %d\n%s", len(lines), len(windows), out)
 	}
-	var bad []string
+	var counts []streamWindowCount
 	for _, line := range lines {
 		f := strings.Split(line, "\t")
 		if len(f) != 4 {
@@ -160,13 +169,24 @@ func streamWindowProblems(t *testing.T, out string) []string {
 		}
 		short, err1 := strconv.ParseUint(f[1], 10, 64)
 		long, err2 := strconv.ParseUint(f[2], 10, 64)
-		switch {
-		case err1 != nil || err2 != nil || short == 0:
+		if err1 != nil || err2 != nil || short == 0 {
 			t.Fatalf("result %q", line)
-		case f[3] != "":
-			bad = append(bad, f[0]+": "+f[3])
-		case long < short || long > short+codegentest.StreamCountSlack:
-			bad = append(bad, fmt.Sprintf("%s: the largest count is %d bytes for the shorter stream and %d for the longer", f[0], short, long))
+		}
+		counts = append(counts, streamWindowCount{name: f[0], short: short, long: long, problem: f[3]})
+	}
+	return counts
+}
+
+// streamWindowProblems returns the problems of the windows and the counts that rise by more than the
+// slack or fall.
+func streamWindowProblems(counts []streamWindowCount) []string {
+	var bad []string
+	for _, c := range counts {
+		switch {
+		case c.problem != "":
+			bad = append(bad, c.name+": "+c.problem)
+		case c.long < c.short || c.long > c.short+codegentest.StreamCountSlack:
+			bad = append(bad, fmt.Sprintf("%s: the largest count is %d bytes for the shorter stream and %d for the longer", c.name, c.short, c.long))
 		}
 	}
 	return bad

@@ -164,11 +164,11 @@ func TestParsePrintAfter(t *testing.T) {
 		t.Errorf("unknown: %v", err)
 	}
 	// The names follow the order the steps run in: the elaboration and the Core passes, the Action
-	// lowering, passes and finish, dispatch, outline and the plan of the program, then the Flow lowering, passes and finish, then the Exec lowering and passes and the Exec
+	// lowering, passes and finish, dispatch, the rule ends, outline and the plan of the program, then the Flow lowering, passes and finish, then the Exec lowering and passes and the Exec
 	// passes of the targets.
 	want := append([]string{"elaborate"}, corepass.Names()...)
 	want = append(want, "actionlower", "text-dispatch", "field-compare", "go-struct-call", "go-list-fields", "go-in-place", "typed-actions", "action-finish")
-	want = append(append(want, "dispatch", "outline", "plan", "flowlower"), flowpass.Names()...)
+	want = append(append(want, "dispatch", "rule-ends", "outline", "plan", "flowlower"), flowpass.Names()...)
 	want = append(append(want, "flow-finish", "execlower", "trivia-skips", "typed-rules"), codepass.Names()...)
 	for _, p := range append(slices.Clone(gopass.Passes), tspass.Passes...) {
 		want = append(want, p.Name())

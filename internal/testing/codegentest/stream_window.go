@@ -1,15 +1,18 @@
 package codegentest
 
+// StreamWindowCase is a grammar and a line of it that a stream repeats. Lines is the number of lines of
+// the shorter stream, Per the number of elements of a line, and Limit the diagnostic limit, 0 for none.
+type StreamWindowCase struct {
+	Name, Src, Line   string
+	Lines, Per, Limit int
+}
+
 // StreamWindowCases are streams of a repeated line whose memory count follows the window of the
 // memory theorem of the streaming proof (spec/proofs/streaming.md): the largest count after a commit
 // is the same, up to the sampling of where node chunks are split, for a stream four times as long.
 // They keep the records of skip-run, run and scan sites, and memo entries that hold recovered
-// errors, which a stream drops with its memo. Lines is the number of lines of the shorter stream,
-// Per the number of elements of a line, and Limit the diagnostic limit, 0 for none.
-var StreamWindowCases = []struct {
-	Name, Src, Line   string
-	Lines, Per, Limit int
-}{
+// errors, which a stream drops with its memo.
+var StreamWindowCases = []StreamWindowCase{
 	{"memo", `@start
 rule main = item* #stream !.
 rule item = a:word "," b:word "\n" / a:word "," b:word ";"

@@ -20,6 +20,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	"syntaxir.dev/sxir/internal/ir/code/flow"
 	"syntaxir.dev/sxir/internal/middleend/execlower"
+	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
@@ -217,6 +218,8 @@ rule main = xs:(x:item ";")* $$ => map($xs, (e) => e.$x)
 rule item = ("o" => Out{A: In{N: 1}, B: In{N: 2}, N: 3}) / ("i" => Out{A: In{N: 1}, B: In{N: 2}, N: 3}.B)
 `, opts: common.GenOptions{Types: true}, inputs: []string{"o;i;", "i;o", ""},
 		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
+	// The ends of rules, one for each form in which a rule makes its value.
+	{name: "ends", src: codegentest.RuleEnds, opts: common.GenOptions{Opt: map[string]int{flowplan.PassRuleEnds: 1}}, inputs: codegentest.RuleEndsInputs},
 	{name: "shapes", src: `@start
 rule main = item* opt one many many2 $$
 rule item = lk:!"q" alt:(x:"a" y:"b" / z:"c") ","?
@@ -394,7 +397,12 @@ var flowArgOps = []string{flow.OpRestore, flow.OpDropKids, flow.OpKids, flow.OpI
 	flow.OpExpect, flow.OpSetFrame, flow.OpSetEnv, flow.OpSetCapture, flow.OpFrameVal,
 	flow.OpScanReach, flow.OpScanKids, flow.OpCtxFinish, flow.OpFreshNode,
 	flow.OpDropCreated, flow.OpUnfresh, flow.OpShapeSingle, flow.OpShapeCapture, flow.OpScopeValue, flow.OpAttachCaptures,
-	flow.OpAttachFrame, flow.OpClearVals, flow.OpDropTrail, flow.OpFreeFrame, flow.OpEmitStream}
+	flow.OpAttachFrame, flow.OpClearVals, flow.OpDropTrail, flow.OpFreeFrame, flow.OpEmitStream,
+	flow.OpFinishMade, flow.OpFinishRead, flow.OpBox, flow.OpFinishScope}
+
+// flowEndOps are the operations that finish the value of a rule in a rule end. Their statement assigns
+// to a variable of the function also where it is a block that evaluates the action first.
+var flowEndOps = []string{flow.OpFinishMade, flow.OpFinishRead, flow.OpBox, flow.OpCtxFinish}
 
 func (pr *flowProbe) add(c *code.Call, tab *prim.Tables) int {
 	pr.mu.Lock()
@@ -498,7 +506,7 @@ func (pr *flowProbe) target(t *print.Target, tab *prim.Tables, pre *string) *pri
 		res := make([]string, len(dst))
 		for i, d := range dst {
 			res[i] = d
-			if d == "_" || strings.HasPrefix(s, "{") {
+			if d == "_" || strings.HasPrefix(s, "{") && !slices.Contains(flowEndOps, execlower.FlowOp(c.Callee)) {
 				res[i] = "nil"
 			}
 		}
@@ -1228,6 +1236,39 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 			fail("changed the span of the value from %d-%d to %d-%d, which does not end at the position %d", a.Start, a.End, r.Start, r.End, pos)
 		}
 	},
+	flow.OpFinishMade: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		checkOnlyAction(e, fail)
+		if a, r, ok := finishedNode(e, fail); ok {
+			checkSameValue(a, r, fail)
+			checkRuleRange(in, e, r, fail)
+		}
+		if e.CreatedAfter != e.Created {
+			fail("changed the made structs from %d to %d", e.Created, e.CreatedAfter)
+		}
+	},
+	flow.OpFinishRead: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		checkOnlyAction(e, fail)
+		if _, isNode := valOf(e.Args[0]); isNode {
+			if a, r, ok := finishedNode(e, fail); ok && a != r {
+				fail("returned %v for the node %v", r, a)
+			}
+			return
+		}
+		checkBoxed(in, e, fail)
+	},
+	flow.OpBox: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		checkOnlyAction(e, fail)
+		checkBoxed(in, e, fail)
+	},
+	flow.OpFinishScope: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		checkOnlyAction(e, fail)
+		if a, r, ok := finishedNode(e, fail); ok && (a.Start != r.Start || a.End != r.End || a.Kids != r.Kids || a.Text != r.Text) {
+			fail("returned %v for the node %v: it changes only the kind", r, a)
+		}
+		if e.Fresh != "" && e.FreshAfter != "false" {
+			fail("left the node owned by its maker (%s)", e.FreshAfter)
+		}
+	},
 	flow.OpFreshNode: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		checkOnlyAction(e, fail)
 		if res := firstResult(e); res != nil && fmt.Sprint(res) != fmt.Sprint(e.Args[0]) {
@@ -1817,6 +1858,52 @@ func checkAttached(e *flowEvent, fail failFunc, attached bool) {
 		fail("returned %v with no capture to attach, not %v itself", res, e.Args[0])
 	case attached && res == nil:
 		fail("returned no value with captures to attach")
+	}
+}
+
+// finishedNode returns the node that an operation of a rule end took and the one that it returned, and
+// whether there are both. It fails if only one is nil.
+func finishedNode(e *flowEvent, fail failFunc) (a, r flowVal, ok bool) {
+	arg, res := e.Args[0], firstResult(e)
+	if (arg == nil) != (res == nil) {
+		fail("returned %v for the value %v: nil only for nil", res, arg)
+		return a, r, false
+	}
+	a, ok1 := valOf(arg)
+	r, ok2 := valOf(res)
+	return a, r, ok1 && ok2
+}
+
+// checkSameValue checks that r is the value a but for its range.
+func checkSameValue(a, r flowVal, fail failFunc) {
+	if a.Type != r.Type || a.Kids != r.Kids || a.Text != r.Text {
+		fail("returned %v for the value %v: it changes only the range", r, a)
+	}
+}
+
+// checkRuleRange checks that the value r of a rule has the range from the start that the operation takes
+// as its second argument to the position.
+func checkRuleRange(in *ref.Input, e *flowEvent, r flowVal, fail failFunc) {
+	start, ok := argInt(e, 1)
+	if !ok {
+		fail("recorded no start")
+		return
+	}
+	if from, to := in.Position(start), in.Position(e.Pos); r.Start != from || r.End != to {
+		fail("gave the value the range %d to %d, not %d to %d", r.Start, r.End, from, to)
+	}
+}
+
+// checkBoxed checks that the operation boxed its first argument, a value that is no node, with the range of
+// the rule, and returned nil only for nil.
+func checkBoxed(in *ref.Input, e *flowEvent, fail failFunc) {
+	res := firstResult(e)
+	if (e.Args[0] == nil) != (res == nil) {
+		fail("returned %v for the value %v: nil only for nil", res, e.Args[0])
+		return
+	}
+	if r, ok := valOf(res); ok {
+		checkRuleRange(in, e, r, fail)
 	}
 }
 

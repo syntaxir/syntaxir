@@ -1,6 +1,7 @@
 package print_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/rand"
 	"os"
@@ -189,15 +190,15 @@ func staticInsertionCases(t *testing.T) []codegentest.Case {
 	return cases
 }
 
-// staticAgreeMain is the program of operatorFormsAgree: for each input of each case, in each
-// unit, it prints a line of the parse of each form (first, second) of the case's parser. The lines
+// formsMain is the program of eachForm: for each input of each case, in each
+// unit, it prints a line of the parse of each of the two forms of the case's parser. The lines
 // hold the Node result and its units; the typed result's error and units; the result of ParseReader
 // over a reader of one byte at a time; the smallest Compute, Memory and Depth limits under which the
 // parse ends as it does without limits, and the error at the limit below; the trace of the rule calls
 // of the observed parse; the result in the missing-token mode when the grammar has insertions; and the
 // results, units and statistics of a Document's parse of the input, of an edit that deletes its first
 // unit, and of the edit that puts it back.
-const staticAgreeMain = `package main
+const formsMain = `package main
 
 import (
 	"encoding/json"
@@ -288,21 +289,28 @@ func line(f form, s string, bytes bool) string {
 }
 
 func main() {
-	var inputs [][]string
-	data, _ := os.ReadFile(os.Args[1])
-	json.Unmarshal(data, &inputs)
+	var inputs [][][]byte // bytes, as an input may not be UTF-8
+	data, err := os.ReadFile(os.Args[1])
+	if err == nil {
+		err = json.Unmarshal(data, &inputs)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	for i, in := range inputs {
-		for _, s := range in {
+		for _, input := range in {
+			s := string(input)
 			for _, bytes := range []bool{false, true} {
-				fmt.Printf("%d %q %v\n first  %s\n second %s\n", i, s, bytes, line(forms[i][0], s, bytes), line(forms[i][1], s, bytes))
+				fmt.Printf("%d %q %v\n%s\n%s\n", i, s, bytes, line(forms[i][0], s, bytes), line(forms[i][1], s, bytes))
 			}
 		}
 	}
 }
 `
 
-// staticAgreeForm is the source of a form of a case's parser, the package PKG, in staticAgreeMain.
-const staticAgreeForm = `{
+// formSource is the source of a form of a case's parser, the package PKG, in formsMain.
+const formSource = `{
 		parse:  PKG.Parse,
 		value:  func(s string, opts ...sxirruntime.ParseOption) error { _, err := PKG.ParseValue(s, opts...); return err },
 		reader: func(s string, opts ...sxirruntime.ParseOption) (value.Node, error) { return PKG.ParseReader(iotest.OneByteReader(strings.NewReader(s)), opts...) },
@@ -338,10 +346,7 @@ const staticAgreeForm = `{
 	}`
 
 // TestStaticOperatorsAgree compares the parsers of staticCases generated with the Operators Rules
-// printed per rule and through the table interpreter, typed, with Documents and observability, on what
-// the comparisons with the engine leave out: reader parses, the smallest Compute, Memory and Depth
-// limits that a parse completes under and the error below them, the trace of an observed parse, the
-// missing-token mode, and a Document's parses and edits.
+// printed per rule and through the table interpreter (operatorFormsAgree).
 func TestStaticOperatorsAgree(t *testing.T) {
 	t.Parallel()
 	operatorFormsAgree(t, common.GenOptions{}, tableOperators, func(name, first, second string) {
@@ -351,12 +356,14 @@ func TestStaticOperatorsAgree(t *testing.T) {
 	})
 }
 
-// operatorFormsAgree compares the parsers of staticCases generated with the options first and second on
-// what staticAgreeMain prints. forms checks the sources of the two parsers of each case.
+// operatorFormsAgree compares the parsers of staticCases generated with the options first and second,
+// typed, with Documents and observability, on what the comparisons with the engine leave out: reader
+// parses, the smallest Compute, Memory and Depth limits that a parse completes under and the error
+// below them, the trace of an observed parse, the missing-token mode, and a Document's parses and
+// edits. forms checks the sources of the two parsers of each case.
 func operatorFormsAgree(t *testing.T, first, second common.GenOptions, forms func(name, first, second string)) {
 	t.Helper()
 	codegentest.NeedsBudgetControls(t)
-	goBin := "go"
 	cases := staticCases()
 	if !codegentest.Long() {
 		// Every case runs in the long tier; the default tier keeps the edges and every third case.
@@ -368,6 +375,27 @@ func operatorFormsAgree(t *testing.T, first, second common.GenOptions, forms fun
 		}
 		cases = some
 	}
+	var source string // of the first parser of the case
+	eachForm(t, cases, [2]common.GenOptions{first, second}, func(c codegentest.Case, k int, parser string) {
+		if k == 0 {
+			source = parser
+		} else {
+			forms(c.Name, source, parser)
+		}
+	}, func(input, a, b string) {
+		if a != b {
+			t.Errorf("%s: the forms differ\n first  %s\n second %s", input, codegentest.Clip(a, 2000), codegentest.Clip(b, 2000))
+		}
+	})
+}
+
+// eachForm generates two parsers of each case, one with each of opts, typed, with Documents and
+// observability, and calls compare for each input in each unit with the lines that formsMain prints of
+// their parses. check, called with the source of each parser and the index of its options, fails the
+// test if the parser does not have the form that the options ask for.
+func eachForm(t *testing.T, cases []codegentest.Case, opts [2]common.GenOptions, check func(c codegentest.Case, k int, parser string), compare func(input, a, b string)) {
+	t.Helper()
+	goBin := "go"
 	dir := t.TempDir()
 	write := func(name, content string) {
 		path := filepath.Join(dir, name)
@@ -379,34 +407,37 @@ func operatorFormsAgree(t *testing.T, first, second common.GenOptions, forms fun
 		}
 	}
 	write("go.mod", codegentest.GoMod("codegentest"))
-	var imports, table strings.Builder
-	var inputs []string
+	var imports, forms strings.Builder
+	var inputs [][][]byte
 	for i, c := range cases {
 		g, err := compiletest.Parse(c.Src)
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		missing := fmt.Sprint(strings.Contains(c.Src, "#missing"))
-		table.WriteString("\t{")
-		var sources [2]string
-		for k, o := range []common.GenOptions{first, second} {
-			pkg := fmt.Sprintf("p%d%c", i, "st"[k])
+		forms.WriteString("\t{")
+		for k, o := range opts {
+			pkg := fmt.Sprintf("p%d%c", i, "ab"[k])
 			o.Start, o.Types, o.Document, o.Observability = "main", true, true, true
-			sources[k] = codegentest.GeneratePackageIn(t, dir, "codegentest", pkg, g, o)
+			parser := codegentest.GeneratePackageIn(t, dir, "codegentest", pkg, g, o)
+			check(c, k, parser)
 			fmt.Fprintf(&imports, "\t%s \"codegentest/%s\"\n", pkg, pkg)
-			table.WriteString(strings.NewReplacer("PKG", pkg, "MISSING", missing).Replace(staticAgreeForm) + ", ")
+			forms.WriteString(strings.NewReplacer("PKG", pkg, "MISSING", missing).Replace(formSource) + ", ")
 		}
-		table.WriteString("},\n")
-		forms(c.Name, sources[0], sources[1])
-		data := make([]string, len(c.Inputs))
-		for k, in := range c.Inputs {
-			data[k] = fmt.Sprintf("%q", in)
+		forms.WriteString("},\n")
+		var data [][]byte
+		for _, in := range c.Inputs {
+			data = append(data, []byte(in))
 		}
-		inputs = append(inputs, "["+strings.Join(data, ",")+"]")
+		inputs = append(inputs, data)
 	}
-	write("main/main.go", strings.NewReplacer("IMPORTS", imports.String(), "FORMS", table.String(),
-		"CODEPOINTS", "p0s.CodePoints", "BYTES", "p0s.Bytes").Replace(staticAgreeMain))
-	write("inputs.json", "["+strings.Join(inputs, ",")+"]")
+	write("main/main.go", strings.NewReplacer("IMPORTS", imports.String(), "FORMS", forms.String(),
+		"CODEPOINTS", "p0a.CodePoints", "BYTES", "p0a.Bytes").Replace(formsMain))
+	data, err := json.Marshal(inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("inputs.json", string(data))
 	cmd := childexec.Command(goBin, "run", "./main", "inputs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
@@ -419,9 +450,6 @@ func operatorFormsAgree(t *testing.T, first, second common.GenOptions, forms fun
 		t.Fatalf("unexpected output:\n%s", codegentest.Clip(string(out), 4000))
 	}
 	for k := 0; k < len(lines); k += 3 {
-		head, a, b := lines[k], strings.TrimPrefix(lines[k+1], " first  "), strings.TrimPrefix(lines[k+2], " second ")
-		if a != b {
-			t.Errorf("%s: the forms differ\n first  %s\n second %s", head, codegentest.Clip(a, 2000), codegentest.Clip(b, 2000))
-		}
+		compare(lines[k], lines[k+1], lines[k+2])
 	}
 }

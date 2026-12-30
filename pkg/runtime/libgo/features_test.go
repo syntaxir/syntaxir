@@ -19,6 +19,7 @@ func TestFeaturesMatchAnalysis(t *testing.T) {
 		{featureRecovery, common.FeatureRecovery}, {featureOperators, common.FeatureOperators},
 		{featureVars, common.FeatureVars}, {featureSkipRuns, common.FeatureSkipRuns},
 		{featureScanSites, common.FeatureScanSites}, {featureMissing, common.FeatureMissing},
+		{featureRuleEnds, common.FeatureRuleEnds},
 	}
 	if len(pairs) != len(common.FeatureNames()) {
 		t.Fatalf("the library declares %d features, the analysis %d", len(pairs), len(common.FeatureNames()))

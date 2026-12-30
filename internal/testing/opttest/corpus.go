@@ -39,6 +39,7 @@ func Corpus() []codegentest.Case {
 		// Captures read only as text that call string rules: the typed parser holds the ranges of their matches.
 		codegentest.Case{Name: "text captures", Src: codegentest.TextCaptures, Inputs: codegentest.TextCaptureInputs},
 		codegentest.Case{Name: "capture actions", Src: captureActions, Inputs: []string{"", "ab;", "ab! cd;", "? ?cd", "=a+b", "abc; de; ?x =a+b+c", "ab", "a;\xff"}},
+		codegentest.Case{Name: "rule ends", Src: codegentest.RuleEnds, Inputs: codegentest.RuleEndsInputs},
 		codegentest.Case{Name: "struct literals", Src: structLiterals, Inputs: []string{"", "a=b;", "a=;", "a=b; c=; d=e;", "a=b", "=b;", "a=b;\xff"}},
 		// Nodes over long multi-byte text, past an ASCII prefix and around an invalid byte: the conversions
 		// of their offsets to positions in code points, at the frontier of the parse and past the blocks

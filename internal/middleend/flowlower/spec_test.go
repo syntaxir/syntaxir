@@ -35,9 +35,9 @@ const (
 )
 
 // The forms of a lowered function that the section Functions of the chapter describes (local,
-// framed and outlined), and the settings of Guards that its row in the table of options describes.
+// framed, outlined and rule end), and the settings of Guards that its row in the table of options describes.
 var (
-	chapterForms  = []string{"Flat", "Frame", "Outline"}
+	chapterForms  = []string{"Flat", "Frame", "Outline", "End"}
 	chapterGuards = []string{"GuardsExact", "GuardsEvent", "GuardsKeep", "GuardsNone"}
 )
 
