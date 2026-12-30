@@ -18,6 +18,7 @@ internal/backend/codegen/common/version_repo_test.go TestCommittedGeneratedFiles
 internal/backend/codegen/golang/print/action_exports_test.go TestActionExportsGolden: parser.ParseDir(dir) => -
 internal/backend/codegen/golang/print/core_typed_decisions_test.go read: filepath.Glob(filepath.Join(gd.dir, "*.golden")) => -
 internal/backend/codegen/golang/print/core_typed_decisions_test.go write: os.ReadDir(gd.dir) => -
+internal/backend/codegen/golang/print/document_mark_test.go TestDocumentNodesKeepNoMark: "./" => -
 internal/backend/codegen/golang/print/gengo_document_examined_test.go testGeneratedDocumentExaminedAfterFailure: "./" => -
 internal/backend/codegen/golang/print/gengo_engine_observe_long_test.go runSourceMutants: filepath.Join("..", "..", "..", "..", "..") => -
 internal/backend/codegen/golang/print/gengo_examined_test.go runExaminedProbes: filepath.WalkDir(filepath.Join(dir, pkg)) => -
