@@ -62,7 +62,27 @@ type StaticOperators struct {
 	// where it follows a right operand or the operand of a prefix operator. A rule without infix and
 	// postfix operators settles nothing, and must not set it.
 	Returned bool
+	// SkipLacks is the state that the trivia lacks, as StaticLine.Lacks is of a line.
+	SkipLacks LineState
 }
+
+// LineState is a set of the kinds of state, besides the position, that matching a line of an Operators
+// Rule can change.
+type LineState uint8
+
+const (
+	// StateCut is the cut flag of the scope of the line.
+	StateCut LineState = 1 << iota
+	// StateBind is the variable environment.
+	StateBind
+	// StateRecover is the record of recovered errors and of inserted tokens.
+	StateRecover
+	// StateCapture is the frame of the line, and the trail of the writes to frames.
+	StateCapture
+)
+
+// lacks reports whether every kind of state in x is in s.
+func (s LineState) lacks(x LineState) bool { return s&x == x }
 
 // StaticLine is a line of a StaticOperators: Line numbers it as the line number of opr.runLine
 // does, Slots is its number of capture slots (opr.scope) and Fresh is opr.freshFrame.
@@ -77,6 +97,14 @@ type StaticLine struct {
 	// elsewhere, whose start the functions read from it (OpValueStart). The value of any other line
 	// starts where the line does.
 	Passes bool
+	// Lacks is the state that no match of the line changes, with token insertion or without, whether it
+	// succeeds or fails, itself or through the rules that it calls. The functions neither save nor restore
+	// it around the line, and a match of an operator does not hold it. The zero value, a line that may
+	// change everything, gives the form of the library's compositions.
+	Lacks LineState
+	// NoValue reports that the line builds no value: a match of the operator does not hold one. It is
+	// read only for an operator, and only where the match is held field by field (Lacks).
+	NoValue bool
 }
 
 // StaticValues says how the typed functions of a StaticOperators hold the values of the rule in
@@ -107,6 +135,14 @@ const (
 	OpSettle = "opr.settle"
 	// OpSettleNone records that no operator applies.
 	OpSettleNone = "opr.settleNone"
+	// OpSettleMatch records a match that is held field by field (StaticLine.Lacks).
+	OpSettleMatch = "opr.settleMatch"
+	// OpMatchOf makes the match of such fields.
+	OpMatchOf = "opr.matchOf"
+	// OpStart, OpFrame and OpValue read the start, the frame and the value of a match.
+	OpStart = "opr.start"
+	OpFrame = "opr.frame"
+	OpValue = "opr.value"
 )
 
 // declareStatic adds the operations of static lines and values to the module m of the functions of
@@ -165,6 +201,24 @@ opr.settleNone followed it.`,
 	m.AddOp(&Op{Name: OpSettleNone, Component: exec.Opr, Writes: []string{exec.Opr},
 		Contract: `Records the null attempt as the settled outcome, and that no candidate failed after a cut, as
 opr.setCutFailed does.`})
+	op, frame := THandle(exec.Operator), THandle(exec.Frame)
+	fields := []Param{P("op", op), P("f", frame), P("v", value), P("start", TInt), P("end", TInt)}
+	m.AddOp(&Op{Name: OpSettleMatch, Component: exec.Opr, Params: fields, Writes: []string{exec.Opr},
+		Contract: `Records the match of the operator op from start to end, with the frame f and the value v, as
+the settled outcome of the iteration; a null op records the null attempt. A null constant for f or v
+leaves the field as it is, which the functions then do not read.`,
+		Requires: `The match passed no cut, bound no variable, and recovered and inserted nothing, and so did every
+match recorded since the last opr.settleNone.`})
+	m.AddOp(&Op{Name: OpMatchOf, Component: exec.Opr, Params: fields, Results: []Type{attempt},
+		Contract: `Returns the match of the operator op from start to end, with the frame f and the value v, which
+passed no cut and holds no environment, no errors and no insertions.`})
+	for _, x := range []struct {
+		name, doc string
+		t         Type
+	}{{OpStart, "the position where the match a starts", TInt}, {OpFrame, "the frame of the captures of the match a", frame}, {OpValue, "the value of the match a", value}} {
+		m.AddOp(&Op{Name: x.name, Component: exec.Opr, Params: []Param{P("a", attempt)}, Results: []Type{x.t}, Reads: []string{exec.Opr},
+			Contract: "Returns " + x.doc + "."})
+	}
 }
 
 // StaticRegister returns the type of the registers that hold the values of the static type named static
@@ -202,6 +256,9 @@ func (s *StaticOperators) Funcs() []string {
 		suffix = "Typed"
 	}
 	fs := []string{"operatorsParse" + suffix, "operatorsLevel" + suffix, "operatorsExpr" + suffix, "operatorsNud" + suffix, "longestLed", "longestPrefix"}
+	if s.noPrefix() {
+		fs = fs[:len(fs)-1]
+	}
 	if s.Skip {
 		fs = append(fs, "skipTrivia")
 	}
@@ -210,6 +267,17 @@ func (s *StaticOperators) Funcs() []string {
 	}
 	return fs
 }
+
+// lacksState reports whether some line of s, or its trivia, lacks some state (StaticLine.Lacks).
+func (s *StaticOperators) lacksState() bool {
+	lacks := func(op StaticOperator) bool { return op.Line.Lacks != 0 }
+	return s.SkipLacks != 0 || slices.ContainsFunc(s.Operands, func(l StaticLine) bool { return l.Lacks != 0 }) ||
+		slices.ContainsFunc(s.Prefix, lacks) || slices.ContainsFunc(s.Led, lacks)
+}
+
+// noPrefix reports whether the start of an expression of s tries no prefix operators: it has none, and
+// no line reads the cut failure that trying none clears.
+func (s *StaticOperators) noPrefix() bool { return s.lacksState() && len(s.Prefix) == 0 }
 
 // StaticOperatorsModule returns the module of the functions of the Operators Rules rules
 // (AddStaticOperators), verified: the operations of the runtime, the compositions reset and expect that
@@ -282,7 +350,7 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 	}
 	// longestOf returns the longest match of the operators l of r, which are led if led and the prefix
 	// operators otherwise: the static rule's own function for them.
-	longestOf := func(l Expr, led bool) Expr {
+	longestOf := func(l Expr, led bool) *Call {
 		switch {
 		case s == nil && led:
 			return C("longest", l, C("opr.ledTable", r))
@@ -315,14 +383,141 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 	check := func(b *Builder) {
 		b.If(F(exec.Units), func(b *Builder) { b.Do("units.check") })
 	}
+	// The state that the trivia, the lines of each list, and all of them lack: a list without lines lacks
+	// everything, and the compositions, which know no line, and a rule whose lines all have everything,
+	// nothing.
+	const allState = StateCut | StateBind | StateRecover | StateCapture
+	var skipLacks, ledLacks, prefixLacks, operandLacks LineState
+	if s != nil && s.lacksState() {
+		skipLacks, ledLacks, prefixLacks, operandLacks = allState, allState, allState, allState
+		if s.Skip {
+			skipLacks = s.SkipLacks
+		}
+		for _, l := range s.Operands {
+			operandLacks &= l.Lacks
+		}
+		for _, op := range s.Prefix {
+			prefixLacks &= op.Line.Lacks
+		}
+		for _, op := range s.Led {
+			ledLacks &= op.Line.Lacks
+		}
+	}
+	exprLacks := skipLacks & ledLacks & prefixLacks & operandLacks
+	// held is a list of operators whose matches the functions hold field by field, in locals, instead of
+	// as an attempt: their lines and what runs between the backtracking point and them change nothing
+	// that an attempt would hold besides the operator, the range and, if frames and values, the frame
+	// and the value.
+	type held struct{ fields, frames, values bool }
+	heldOf := func(ops []StaticOperator, lacks LineState) held {
+		h := held{fields: lacks.lacks(StateCut | StateBind | StateRecover)}
+		for _, op := range ops {
+			h.frames = h.frames || !op.Line.Lacks.lacks(StateCapture)
+			h.values = h.values || !op.Line.NoValue
+		}
+		return h
+	}
+	var ledHeld, prefixHeld held
+	if s != nil && s.Returned {
+		// The environment after the trivia is that of the match too.
+		ledHeld = heldOf(s.Led, ledLacks&(skipLacks|^StateBind))
+	}
+	if s != nil && len(s.Prefix) > 0 {
+		prefixHeld = heldOf(s.Prefix, prefixLacks)
+	}
+	// results returns the results of the longest match of operators held as h, and names the names of the
+	// locals that take them.
+	results := func(h held) []Type {
+		if !h.fields {
+			return []Type{attempt}
+		}
+		ts := []Type{THandle(exec.Operator), TInt, TInt}
+		if h.frames {
+			ts = append(ts, THandle(exec.Frame))
+		}
+		if h.values {
+			ts = append(ts, value)
+		}
+		return ts
+	}
+	names := func(h held) []string {
+		if !h.fields {
+			return []string{"a"}
+		}
+		ns := []string{"aop", "astart", "aend"}
+		if h.frames {
+			ns = append(ns, "aframe")
+		}
+		if h.values {
+			ns = append(ns, "av")
+		}
+		return ns
+	}
+	// frameless is the frame of a line that writes none.
+	frameless := func() Expr { return C("frame.open", Int(0), BoolC(false)) }
+	// matchOf is the match of the operators op held as h in the locals names(h).
+	matchOf := func(h held, op Expr) Expr {
+		f, v := frameless(), Expr(Null(value))
+		if h.frames {
+			f = L("aframe")
+		}
+		if h.values {
+			v = L("av")
+		}
+		return C(OpMatchOf, op, f, v, L("astart"), L("aend"))
+	}
+	// point is a backtracking point: start is its position, mark the whole point, nil where nothing that
+	// runs after it binds a variable, recovers or inserts, and trail then the length of the trail, nil
+	// where nothing writes a capture either.
+	type point struct{ start, mark, trail Expr }
+	whole := func(mark Expr) point { return point{start: C("frame.markPos", mark), mark: mark} }
+	// restore goes back to p from code that lacks the state lacks.
+	restore := func(b *Builder, p point, lacks LineState) {
+		if !lacks.lacks(StateBind | StateRecover) {
+			b.Do("reset", p.mark)
+			return
+		}
+		b.SetReg(exec.Pos, p.start)
+		if !lacks.lacks(StateCapture) {
+			trail := p.trail
+			if trail == nil {
+				trail = C("frame.markTrail", p.mark)
+			}
+			b.Do("frame.undo", trail)
+		}
+	}
+	// newPoint binds the point where code that lacks lacks begins to the local m0, or, where the whole
+	// point is not needed, its position to start.
+	newPoint := func(b *Builder, lacks LineState) point {
+		if !lacks.lacks(StateBind | StateRecover) {
+			return whole(b.Let("m0", C("frame.mark")))
+		}
+		p := point{start: b.Let("start", R(exec.Pos))}
+		if !lacks.lacks(StateCapture) {
+			p.trail = b.Let("trail", C("frame.trail"))
+		}
+		return p
+	}
 	// enterLine gives the line l a frame of its own and the cut flag of its own scope, and binds the
-	// frame to the local f and what it replaces to prevFrame and prevCut.
-	enterLine := func(b *Builder, l oprLine) {
-		b.Let("prevFrame", C("frame.current"))
-		b.Let("prevCut", R(exec.Cut))
-		b.Let("f", C("frame.open", l.scope(), l.fresh()))
-		b.Do("frame.use", L("f"))
-		b.SetReg(exec.Cut, BoolC(false))
+	// frame to the local f and what it replaces to prevFrame and prevCut. It returns the frame. A line
+	// that writes no capture, or sets no cut flag, leaves the frame or the flag as it is.
+	enterLine := func(b *Builder, l oprLine) Expr {
+		captures, cuts := !l.lacks(StateCapture), !l.lacks(StateCut)
+		f := frameless()
+		if captures {
+			b.Let("prevFrame", C("frame.current"))
+		}
+		if cuts {
+			b.Let("prevCut", R(exec.Cut))
+		}
+		if captures {
+			f = b.Let("f", C("frame.open", l.scope(), l.fresh()))
+			b.Do("frame.use", L("f"))
+		}
+		if cuts {
+			b.SetReg(exec.Cut, BoolC(false))
+		}
+		return f
 	}
 	// leaveLine binds the cut flag of the line that ran to the local cut and restores what enterLine
 	// replaced.
@@ -332,11 +527,23 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 		b.SetReg(exec.Cut, prevCut)
 	}
 	// framed runs the line l in a frame of its own, with the cut flag of its own scope, and binds
-	// its value, success, frame and cut flag to the locals v, ok, f and cut.
-	framed := func(b *Builder, l oprLine, ok string) {
-		enterLine(b, l)
+	// its value, success, frame and cut flag to the locals v, ok, f and cut, except the frame or the flag
+	// that the line lacks. It returns the frame and the flag.
+	framed := func(b *Builder, l oprLine, ok string) (f, cut Expr) {
+		f = enterLine(b, l)
 		b.LetN([]string{"v", ok}, l.match(r))
-		leaveLine(b, L("prevFrame"), L("prevCut"))
+		if !l.lacks(StateCut) {
+			cut = b.Let("cut", R(exec.Cut))
+		}
+		if !l.lacks(StateCapture) {
+			b.Do("frame.use", L("prevFrame"))
+		}
+		if !l.lacks(StateCut) {
+			b.SetReg(exec.Cut, L("prevCut"))
+		} else {
+			cut = BoolC(false)
+		}
+		return f, cut
 	}
 	// saveLine keeps what enterLine bound in the record st of a split form.
 	saveLine := func(b *Builder, rec string) {
@@ -345,10 +552,15 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 		b.Do(rec+".setF", st, L("f"))
 	}
 	// apply moves the parse to the end of the match a, with its environment and its recovered
-	// errors.
-	apply := func(b *Builder, a Expr) {
+	// errors, those of which the lines of a's list and the trivia before them lack left out.
+	apply := func(b *Builder, a Expr, lacks LineState) {
 		b.SetReg(exec.Pos, C("opr.end", a))
-		b.Do("env.restore", C("opr.env", a))
+		if !lacks.lacks(StateBind) {
+			b.Do("env.restore", C("opr.env", a))
+		}
+		if lacks.lacks(StateRecover) {
+			return
+		}
 		b.IfElse(F(exec.Missing), func(b *Builder) { b.Do("opr.replay", a) }, func(b *Builder) {
 			b.If(Not(C("rec.none", C("opr.errs", a))), func(b *Builder) { b.Do("rec.add", C("opr.errs", a)) })
 		})
@@ -377,11 +589,19 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 
 	// skipEnter and skipLeave go around the trivia expression.
 	skipEnter := func(b *Builder) {
-		b.Let("m", C("frame.mark"))
+		if skipLacks.lacks(StateBind | StateRecover | StateCapture) {
+			b.Let("start", R(exec.Pos))
+		} else {
+			b.Let("m", C("frame.mark"))
+		}
 		b.SetReg(exec.Silent, Add(R(exec.Silent), Int(1)))
 	}
 	skipLeave := func(b *Builder) {
 		b.SetReg(exec.Silent, Bin("-", R(exec.Silent), Int(1)))
+		if skipLacks.lacks(StateBind | StateRecover | StateCapture) {
+			b.If(Not(L("ok")), func(b *Builder) { b.SetReg(exec.Pos, L("start")) })
+			return
+		}
 		b.IfElse(Not(L("ok")), func(b *Builder) { b.Do("reset", L("m")) }, func(b *Builder) { drop(b, L("m")) })
 	}
 	if s == nil || s.Skip {
@@ -409,30 +629,51 @@ lookahead does.`
 	// candidate settles the operator op of a longest match after its line ran, with the value and
 	// success in the locals v and ok and the cut flag in cut.
 	longestFeats := []string{exec.Budget, exec.Missing, exec.Units}
-	candidate := func(b *Builder, op Expr, sop *StaticOperator, m0, start, f, best Expr, setBest func(*Builder, Expr), setFailed func(*Builder)) {
+	candidate := func(b *Builder, op Expr, sop *StaticOperator, p point, h held, f, cut, best Expr, setBest func(*Builder, Expr), setFailed func(*Builder)) {
+		m0, start := p.mark, p.start
 		infix := Expr(C("opr.infix", op))
+		var lacks LineState
 		if sop != nil {
-			infix = BoolC(sop.Infix)
+			infix, lacks = BoolC(sop.Infix), sop.Line.Lacks
 		}
 		// An empty prefix or postfix match could be applied forever.
 		b.Let("matched", And(L("ok"), Not(And(Eq(R(exec.Pos), start), Not(infix)))))
-		b.If(And(L("matched"), Bin("||", Not(C("opr.found", best)), Bin(">", R(exec.Pos), C("opr.end", best)))), func(b *Builder) {
-			b.If(F(exec.Units), func(b *Builder) { takeEntries(b, C("frame.markRec", m0)) })
+		longer := Bin("||", Not(C("opr.found", best)), Bin(">", R(exec.Pos), C("opr.end", best)))
+		if h.fields {
+			longer = Bin(">", R(exec.Pos), L("aend"))
+		}
+		b.If(And(L("matched"), longer), func(b *Builder) {
+			if h.fields {
+				b.Set("aop", op)
+				b.Set("aend", R(exec.Pos))
+				if h.frames {
+					b.Set("aframe", f)
+				}
+				if h.values {
+					b.Set("av", L("v"))
+				}
+				return
+			}
+			if !lacks.lacks(StateRecover) {
+				b.If(F(exec.Units), func(b *Builder) { takeEntries(b, C("frame.markRec", m0)) })
+			}
 			errs := C("rec.since", C("frame.markRec", m0))
 			b.IfElse(F(exec.Missing), func(b *Builder) {
-				setBest(b, C("opr.attemptMissing", op, f, L("v"), start, L("cut"), errs, C("frame.markMissing", m0)))
-			}, func(b *Builder) { setBest(b, C("opr.attempt", op, f, L("v"), start, L("cut"), errs)) })
+				setBest(b, C("opr.attemptMissing", op, f, L("v"), start, cut, errs, C("frame.markMissing", m0)))
+			}, func(b *Builder) { setBest(b, C("opr.attempt", op, f, L("v"), start, cut, errs)) })
 		})
-		b.If(And(Not(L("matched")), L("cut")), setFailed)
+		if !lacks.lacks(StateCut) {
+			b.If(And(Not(L("matched")), cut), setFailed)
+		}
 		slots := Expr(C("frame.slots", f))
 		if sop != nil {
 			slots = Int(int64(sop.Line.Slots))
 		}
-		b.IfElse(Eq(slots, Int(0)), func(b *Builder) { b.Do("reset", m0) }, func(b *Builder) {
+		b.IfElse(Eq(slots, Int(0)), func(b *Builder) { restore(b, p, lacks) }, func(b *Builder) {
 			// The reset undoes the captures of this candidate; they are restored. Nothing parses
 			// between saving and restoring them.
 			b.Do("frame.save", f)
-			b.Do("reset", m0)
+			restore(b, p, lacks)
 			b.Do("frame.restore", f)
 		})
 	}
@@ -445,19 +686,35 @@ lookahead does.`
 	// the row only for the operators that a row leaves out (ops). The form over a table of the rule
 	// reads t if it is not the null table, in a loop of its own, so that the loop of a list without a
 	// table tests nothing more.
-	longestBody := func(b *Builder, l, t Expr, ops []StaticOperator, dispatch bool) {
-		b.Let("m0", C("frame.mark"))
-		start := b.Let("start", C("frame.markPos", L("m0")))
-		b.Var("best", attempt)
-		b.Var("cutFailed", TBool)
+	longestBody := func(b *Builder, l, t Expr, ops []StaticOperator, dispatch bool, lacks LineState, h held) {
+		var p point
+		if h.fields {
+			p = newPoint(b, lacks)
+			b.Var("aop", THandle(exec.Operator))
+			b.Let("aend", Int(-1))
+			if h.frames {
+				b.Var("aframe", THandle(exec.Frame))
+			}
+			if h.values {
+				b.Var("av", value)
+			}
+		} else {
+			// An attempt holds the environment and what the line recovered since the whole point.
+			b.Let("m0", C("frame.mark"))
+			p = point{mark: L("m0"), start: b.Let("start", C("frame.markPos", L("m0")))}
+			b.Var("best", attempt)
+		}
+		if !lacks.lacks(StateCut) {
+			b.Var("cutFailed", TBool)
+		}
 		row := L("row")
 		if s == nil || dispatch {
 			b.Var("k", TInt)
 			b.Var("row", THandle(exec.Row))
 		}
 		run := func(b *Builder, op Expr, sop *StaticOperator) {
-			framed(b, lineOf(C("opr.line", op), sop), "ok")
-			candidate(b, op, sop, L("m0"), start, L("f"), L("best"), func(b *Builder, x Expr) { b.Set("best", x) },
+			f, cut := framed(b, lineOf(C("opr.line", op), sop), "ok")
+			candidate(b, op, sop, p, h, f, cut, L("best"), func(b *Builder, x Expr) { b.Set("best", x) },
 				func(b *Builder) { b.Set("cutFailed", BoolC(true)) })
 		}
 		// try runs the operator op, or passes over it if the condition of runs, when not nil, is
@@ -515,7 +772,20 @@ lookahead does.`
 				b.Block("", func(b *Builder) { try(b, C("opr.at", l, Int(int64(i))), &ops[i], runs) })
 			}
 		}
-		b.Do("opr.setCutFailed", L("cutFailed"))
+		if !lacks.lacks(StateCut) {
+			b.Do("opr.setCutFailed", L("cutFailed"))
+		}
+		if h.fields {
+			rs := []Expr{L("aop"), p.start, L("aend")}
+			if h.frames {
+				rs = append(rs, L("aframe"))
+			}
+			if h.values {
+				rs = append(rs, L("av"))
+			}
+			b.Return(rs...)
+			return
+		}
 		b.Return(L("best"))
 	}
 	const longestDoc = ` tries the operators of l from the position and returns the longest match, the first
@@ -527,17 +797,19 @@ terminals, recording the expectations that they record (opr.firsts). It reads th
 operator that a row can leave out, after the operators before it ran, where that operator demands the
 character: the match makes what the match of every operator makes, in the same order.`
 	if s == nil {
-		longest := m.AddFunc("longest", []Param{P("l", list), P("t", table)}, []Type{attempt}, longestFeats, func(b *Builder) { longestBody(b, L("l"), L("t"), nil, false) })
+		longest := m.AddFunc("longest", []Param{P("l", list), P("t", table)}, []Type{attempt}, longestFeats, func(b *Builder) { longestBody(b, L("l"), L("t"), nil, false, 0, held{}) })
 		longest.Doc = "longest" + strings.Replace(longestDoc, "With a dispatch table", "With a dispatch table t, of l,", 1)
 	} else {
-		led := m.AddFunc(name("longestLed"), []Param{P("r", rule)}, []Type{attempt}, longestFeats, func(b *Builder) {
-			longestBody(b, C("opr.led", r), C("opr.ledTable", r), s.Led, s.LedTable)
+		led := m.AddFunc(name("longestLed"), []Param{P("r", rule)}, results(ledHeld), longestFeats, func(b *Builder) {
+			longestBody(b, C("opr.led", r), C("opr.ledTable", r), s.Led, s.LedTable, ledLacks, ledHeld)
 		})
 		led.Doc = name("longestLed") + strings.Replace(longestDoc, "of l", "of opr.led(r)", 1)
-		prefix := m.AddFunc(name("longestPrefix"), []Param{P("r", rule)}, []Type{attempt}, longestFeats, func(b *Builder) {
-			longestBody(b, C("opr.prefix", r), C("opr.prefixTable", r), s.Prefix, s.PrefixTable)
-		})
-		prefix.Doc = name("longestPrefix") + strings.Replace(longestDoc, "of l", "of opr.prefix(r)", 1)
+		if !s.noPrefix() {
+			prefix := m.AddFunc(name("longestPrefix"), []Param{P("r", rule)}, results(prefixHeld), longestFeats, func(b *Builder) {
+				longestBody(b, C("opr.prefix", r), C("opr.prefixTable", r), s.Prefix, s.PrefixTable, prefixLacks, prefixHeld)
+			})
+			prefix.Doc = name("longestPrefix") + strings.Replace(longestDoc, "of l", "of opr.prefix(r)", 1)
+		}
 	}
 
 	// The steps of the Operators Rule loop that the recursive and the split forms share. An exit ends
@@ -550,11 +822,31 @@ character: the match makes what the match of every operator makes, in the same o
 	type loopState struct {
 		a, m0, start, min, lastNone, bound, guard Expr
 		setLastNone, setBound                     func(*Builder, Expr)
-		// hold, if not nil, binds the match that the step applies, which a stays only until a line runs.
+		// hold, if not nil, binds the match that the step applies, which a stays only until a line runs. It
+		// returns nil when it holds the match field by field, and then moves the parse to its end.
 		hold func(*Builder) Expr
 		// consumes reports that every line consumes input when it matches: an application always moves
 		// the position, so the step reads neither start nor guard.
 		consumes bool
+		// lacks is the state that the operators and the trivia lack. refuse, if not nil, goes back to m0
+		// from an iteration that applied nothing, and back from one whose right operand failed.
+		lacks        LineState
+		refuse, back func(*Builder)
+	}
+	// refused and failedBack are refuse and back of a step, or the reset to its point.
+	refused := func(b *Builder, s loopState) {
+		if s.refuse != nil {
+			s.refuse(b)
+			return
+		}
+		b.Do("reset", s.m0)
+	}
+	failedBack := func(b *Builder, s loopState) {
+		if s.back != nil {
+			s.back(b)
+			return
+		}
+		b.Do("reset", s.m0)
 	}
 	// ledStep settles the match a of the loop: it ends the loop, or applies the operator, and ends the
 	// step for a postfix operator or else binds the level of the right operand to the local rmin.
@@ -567,8 +859,10 @@ character: the match makes what the match of every operator makes, in the same o
 	// rhsFailed ends the step whose right operand failed: an operator that cut fails the expression,
 	// and otherwise the loop ends before the operator.
 	rhsFailed := func(b *Builder, s loopState, x exits) {
-		b.If(C("opr.cut", s.a), x.fail)
-		b.Do("reset", s.m0)
+		if !s.lacks.lacks(StateCut) {
+			b.If(C("opr.cut", s.a), x.fail)
+		}
+		failedBack(b, s)
 		x.brk(b)
 	}
 	// carriedFailure ends the step that takes a recorded failure of its right operand. It checks no
@@ -578,7 +872,7 @@ character: the match makes what the match of every operator makes, in the same o
 	// failure that such an operator recorded.
 	carriedFailure := func(b *Builder, s loopState, x exits) {
 		b.Comment("The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).")
-		b.Do("reset", s.m0)
+		refused(b, s)
 		x.brk(b)
 	}
 	// restoreFailed restores the carry saved before the right operand of op, which failed with the
@@ -590,15 +884,20 @@ character: the match makes what the match of every operator makes, in the same o
 	ledStep := func(b *Builder, s loopState, x exits, build func(b *Builder, lhs, rhs Expr), lhs Expr) {
 		a := s.a
 		b.If(Not(C("opr.found", a)), func(b *Builder) {
+			if s.lacks.lacks(StateCut) {
+				refused(b, s)
+				x.brk(b)
+				return
+			}
 			b.Let("failed", C("opr.cutFailed"))
-			b.Do("reset", s.m0)
+			refused(b, s)
 			b.If(L("failed"), x.fail)
 			x.brk(b)
 		})
 		op := b.Let("op", C("opr.op", a))
 		level := b.Let("level", C("opr.level", op))
 		b.If(Bin("||", Bin("||", Bin("<=", level, s.min), Bin(">", level, s.bound)), And(C("opr.nonAssoc", op), Eq(level, s.lastNone))), func(b *Builder) {
-			b.Do("reset", s.m0)
+			refused(b, s)
 			x.brk(b)
 		})
 		// The right operand of an infix operator applied without consuming input does not apply an
@@ -606,14 +905,16 @@ character: the match makes what the match of every operator makes, in the same o
 		// same position without end.
 		if !s.consumes {
 			b.If(And(Eq(s.start, s.guard), Eq(C("opr.end", a), s.start)), func(b *Builder) {
-				b.Do("reset", s.m0)
+				refused(b, s)
 				x.brk(b)
 			})
 		}
 		if s.hold != nil {
 			a = s.hold(b)
 		}
-		apply(b, a)
+		if a != nil {
+			apply(b, a, s.lacks)
+		}
 		b.If(C("opr.postfix", op), func(b *Builder) {
 			build(b, lhs, nil)
 			s.setLastNone(b, Int(-1))
@@ -664,22 +965,30 @@ character: the match makes what the match of every operator makes, in the same o
 	// prefixRhs ends the application of the prefix operator of a with its operand in the locals rhs
 	// and rok: done returns the application, failed fails the start, and otherwise the parse is back
 	// at m0.
-	prefixRhs := func(b *Builder, a, m0 Expr, done, failed func(*Builder)) {
+	prefixRhs := func(b *Builder, a Expr, p point, done, failed func(*Builder)) {
 		b.If(L("rok"), done)
-		b.If(C("opr.cut", a), failed)
-		b.Do("reset", m0)
+		if !prefixLacks.lacks(StateCut) {
+			b.If(C("opr.cut", a), failed)
+		}
+		restore(b, p, exprLacks)
 		if s != nil && s.Returned {
 			// No level takes the outcomes of the operand: the operand line that follows settles its own.
 			return
 		}
 		// The iterations of the operand ran after m0, where no iteration of the activation goes on.
-		b.Do("opr.backtrack", C("frame.markPos", m0))
+		if p.mark != nil {
+			b.Do("opr.backtrack", C("frame.markPos", p.mark))
+		} else {
+			b.Do("opr.backtrack", p.start)
+		}
 	}
 	// operandEnd ends the operand line that ran: matched returns its value, failed fails the start.
-	operandEnd := func(b *Builder, m0 Expr, matched, failed func(*Builder)) {
+	operandEnd := func(b *Builder, p point, lacks LineState, matched, failed func(*Builder)) {
 		b.If(L("ok"), matched)
-		b.Do("reset", m0)
-		b.If(L("cut"), failed)
+		restore(b, p, lacks)
+		if !lacks.lacks(StateCut) {
+			b.If(L("cut"), failed)
+		}
 	}
 
 	forms := []bool{false, true}
@@ -688,7 +997,7 @@ character: the match makes what the match of every operator makes, in the same o
 	}
 	for _, typed := range forms {
 		suffix, feats := "", []string{exec.Budget, exec.Missing, exec.Units}
-		results := []Type{value, TBool}
+		valResults := []Type{value, TBool}
 		if typed {
 			suffix, feats = "Typed", []string{exec.Budget, exec.Missing, exec.Typed, exec.Units}
 		}
@@ -701,7 +1010,7 @@ character: the match makes what the match of every operator makes, in the same o
 		val, none := value, Expr(Null(value))
 		if s != nil && typed && s.Values != nil {
 			vals, val, none = s.Values, s.Values.Type, L("none")
-			results = []Type{val, TBool}
+			valResults = []Type{val, TBool}
 		}
 		// declare declares what none reads in a function of the form.
 		declare := func(b *Builder) {
@@ -722,6 +1031,9 @@ character: the match makes what the match of every operator makes, in the same o
 			if rhs == nil {
 				rhs = none
 			}
+			if ledHeld.fields {
+				b.Let("a", matchOf(ledHeld, L("op")))
+			}
 			if vals != nil {
 				// An application that makes its value starts where its left operand does.
 				b.SetN([]Place{{Name: "lhs"}, {Name: "lstart"}}, CI(OpApplyValue, vals.Apply, L("a"), lhs, L("lstart"), rhs))
@@ -735,7 +1047,7 @@ character: the match makes what the match of every operator makes, in the same o
 		}
 
 		returned := s != nil && s.Returned
-		parse := m.AddFunc(parseName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
+		parse := m.AddFunc(parseName, []Param{P("r", rule), P("min", TInt)}, valResults, feats, func(b *Builder) {
 			// The carry of the caller, which the activation gives back when it ends. An activation that
 			// returns its outcomes leaves none, so that nothing keeps the match after it.
 			begin := func(b *Builder) {
@@ -773,7 +1085,7 @@ other, and which leaves none to its caller. In the missing-token mode the activa
 position for the #missing sites of the lines, and gives the activation of its caller back when it
 returns.`
 		}
-		level := m.AddFunc(levelName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
+		level := m.AddFunc(levelName, []Param{P("r", rule), P("min", TInt)}, valResults, feats, func(b *Builder) {
 			b.Do("depth.enter")
 			b.LetN([]string{"v", "ok"}, C(exprName, r, L("min")))
 			b.Do("depth.exit")
@@ -784,7 +1096,7 @@ min, as a level of the activation that calls it. Each level of its recursion (th
 operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a
 recursive rule.`
 
-		expr := m.AddFunc(exprName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
+		expr := m.AddFunc(exprName, []Param{P("r", rule), P("min", TInt)}, valResults, feats, func(b *Builder) {
 			declare(b)
 			if !returned {
 				guardAt(b, func(b *Builder, x Expr) { b.Let("guard", x) }, func(b *Builder, x Expr) { b.Set("guard", x) })
@@ -811,16 +1123,46 @@ recursive rule.`
 				b.Let("took", Bin("!=", L("bound"), Int(unbounded)))
 				b.Loop("loop", func(b *Builder) {
 					check(b)
-					b.Let("m0", C("frame.mark"))
+					p := newPoint(b, exprLacks)
 					b.If(Not(L("took")), func(b *Builder) {
 						skipTrivia(b)
-						b.Do(OpSettle, longestOf(nil, true))
+						if !ledHeld.fields {
+							b.Do(OpSettle, longestOf(nil, true))
+							return
+						}
+						b.LetN(names(ledHeld), longestOf(nil, true))
+						f, v := Expr(Null(THandle(exec.Frame))), Expr(Null(value))
+						if ledHeld.frames {
+							f = L("aframe")
+						}
+						if ledHeld.values {
+							v = L("av")
+						}
+						b.Do(OpSettleMatch, L("aop"), f, v, L("astart"), L("aend"))
 					})
-					s := loopState{a: C(OpSettled), m0: L("m0"), min: L("min"), lastNone: L("lastNone"), bound: L("bound"),
+					s := loopState{a: C(OpSettled), lacks: ledLacks & (skipLacks | ^StateBind),
+						// Only the trivia ran: the longest match goes back to its start.
+						refuse: func(b *Builder) { restore(b, p, skipLacks|StateRecover) },
+						back:   func(b *Builder) { restore(b, p, exprLacks) },
+						m0:     p.mark, min: L("min"), lastNone: L("lastNone"), bound: L("bound"),
 						setLastNone: func(b *Builder, x Expr) { b.Set("lastNone", x) },
 						setBound:    func(b *Builder, x Expr) { b.Set("bound", x) },
-						hold:        func(b *Builder) Expr { return b.Let("a", C(OpSettled)) },
-						consumes:    true}
+						hold: func(b *Builder) Expr {
+							if !ledHeld.fields {
+								return b.Let("a", C(OpSettled))
+							}
+							b.Let("astart", C(OpStart, C(OpSettled)))
+							b.Let("aend", C("opr.end", C(OpSettled)))
+							if ledHeld.frames {
+								b.Let("aframe", C(OpFrame, C(OpSettled)))
+							}
+							if ledHeld.values {
+								b.Let("av", C(OpValue, C(OpSettled)))
+							}
+							b.SetReg(exec.Pos, L("aend"))
+							return nil
+						},
+						consumes: true}
 					x := exits{fail: func(b *Builder) { b.Return(none, BoolC(false)) },
 						brk: func(b *Builder) { b.Break("loop") },
 						next: func(b *Builder) {
@@ -849,7 +1191,11 @@ recursive rule.`
 				start := b.Let("start", C("frame.markPos", L("m0")))
 				settle(b, L("m0"), L("led"))
 				a := L("a")
-				s := loopState{a: a, m0: L("m0"), start: start, min: L("min"), lastNone: L("lastNone"), bound: L("bound"), guard: L("guard"),
+				p := point{mark: L("m0"), start: start}
+				s := loopState{a: a, m0: L("m0"), lacks: ledLacks & (skipLacks | ^StateBind),
+					refuse: func(b *Builder) { restore(b, p, skipLacks|StateRecover) },
+					back:   func(b *Builder) { restore(b, p, exprLacks) },
+					start:  start, min: L("min"), lastNone: L("lastNone"), bound: L("bound"), guard: L("guard"),
 					setLastNone: func(b *Builder, x Expr) { b.Set("lastNone", x) },
 					setBound:    func(b *Builder, x Expr) { b.Set("bound", x) }}
 				x := exits{fail: func(b *Builder) { b.Return(none, BoolC(false)) },
@@ -871,52 +1217,79 @@ one level less, and a failed right operand ends the loop before the operator unl
 An operator that binds tighter than the last one applied, or than the prefix operator of the start,
 ends the loop: its right operand refused it, so it cannot apply to the operator as a whole.`
 
-		nudResults := results
+		nudResults := valResults
 		if typed {
 			nudResults = []Type{val, TInt, TBool}
 		}
 		nud := m.AddFunc(nudName, []Param{P("r", rule)}, nudResults, feats, func(b *Builder) {
 			declare(b)
 			skipTrivia(b)
-			b.Let("m0", C("frame.mark"))
-			start := b.Let("start", C("frame.markPos", L("m0")))
-			a := b.Let("a", longestOf(C("opr.prefix", r), false))
-			b.IfElse(C("opr.found", a), func(b *Builder) {
-				apply(b, a)
-				b.LetN([]string{"rhs", "rok"}, C(levelName, r, C("opr.level", C("opr.op", a))))
-				prefixRhs(b, a, L("m0"), func(b *Builder) {
-					b.Do("opr.setNudBound", C("opr.level", C("opr.op", a)))
-					if vals != nil {
-						// The application of a prefix operator starts where the operator does.
-						b.LetN([]string{"x", "xstart"}, CI(OpApplyValue, vals.Apply, a, none, C(OpPosition, start), L("rhs")))
-						b.Return(L("x"), L("xstart"), BoolC(true))
-						return
+			nudLacks := operandLacks
+			if s != nil && len(s.Prefix) > 0 {
+				// The operand of a prefix operator is an expression of the rule.
+				nudLacks = exprLacks
+			}
+			p := newPoint(b, nudLacks)
+			if p.mark != nil {
+				p.start = b.Let("start", p.start)
+			}
+			start := p.start
+			if s == nil || !s.noPrefix() {
+				b.LetN(names(prefixHeld), longestOf(C("opr.prefix", r), false))
+				a, op, found := L("a"), Expr(C("opr.op", L("a"))), Expr(C("opr.found", L("a")))
+				if prefixHeld.fields {
+					op, found = L("aop"), Bin(">=", L("aend"), Int(0))
+				}
+				b.IfElse(found, func(b *Builder) {
+					if prefixHeld.fields {
+						b.SetReg(exec.Pos, L("aend"))
+					} else {
+						apply(b, a, prefixLacks)
 					}
-					if typed {
-						b.LetN([]string{"x", "xstart"}, C("opr.buildTyped", r, a, Null(value), Int(0), L("rhs")))
-						b.Return(L("x"), L("xstart"), BoolC(true))
-						return
+					b.LetN([]string{"rhs", "rok"}, C(levelName, r, C("opr.level", op)))
+					prefixRhs(b, a, p, func(b *Builder) {
+						b.Do("opr.setNudBound", C("opr.level", op))
+						if prefixHeld.fields {
+							b.Let("a", matchOf(prefixHeld, op))
+						}
+						if vals != nil {
+							// The application of a prefix operator starts where the operator does.
+							b.LetN([]string{"x", "xstart"}, CI(OpApplyValue, vals.Apply, a, none, C(OpPosition, start), L("rhs")))
+							b.Return(L("x"), L("xstart"), BoolC(true))
+							return
+						}
+						if typed {
+							b.LetN([]string{"x", "xstart"}, C("opr.buildTyped", r, a, Null(value), Int(0), L("rhs")))
+							b.Return(L("x"), L("xstart"), BoolC(true))
+							return
+						}
+						b.Return(C("opr.build", r, a, Null(value), L("rhs")), BoolC(true))
+					}, func(b *Builder) { fail(b, typed) })
+				}, func(b *Builder) {
+					if !prefixLacks.lacks(StateCut) {
+						b.If(C("opr.cutFailed"), func(b *Builder) { fail(b, typed) })
 					}
-					b.Return(C("opr.build", r, a, Null(value), L("rhs")), BoolC(true))
-				}, func(b *Builder) { fail(b, typed) })
-			}, func(b *Builder) {
-				b.If(C("opr.cutFailed"), func(b *Builder) { fail(b, typed) })
-			})
+				})
+			}
 			operand := func(b *Builder, i Expr, sl *StaticLine) {
 				charge(b)
 				check(b)
 				if sl != nil && sl.Value {
 					// The line keeps its captures itself: it has the cut flag of its own scope, and no frame.
-					b.Let("prevCut", R(exec.Cut))
-					b.SetReg(exec.Cut, BoolC(false))
+					if !sl.Lacks.lacks(StateCut) {
+						b.Let("prevCut", R(exec.Cut))
+						b.SetReg(exec.Cut, BoolC(false))
+					}
 					run := StaticRun{Line: sl.Line}
 					if vals != nil {
 						run.Type = val
 					}
 					b.LetN([]string{"v", "ok"}, CI(OpRunValue, run, r))
-					b.Let("cut", R(exec.Cut))
-					b.SetReg(exec.Cut, L("prevCut"))
-					operandEnd(b, L("m0"), func(b *Builder) {
+					if !sl.Lacks.lacks(StateCut) {
+						b.Let("cut", R(exec.Cut))
+						b.SetReg(exec.Cut, L("prevCut"))
+					}
+					operandEnd(b, p, sl.Lacks, func(b *Builder) {
 						b.Do("opr.setNudBound", Int(unbounded))
 						switch {
 						case vals != nil && sl.Passes:
@@ -932,14 +1305,19 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 					return
 				}
 				o := b.Let("o", C("opr.operand", r, i))
-				framed(b, oprLine{x: o, s: sl}, "ok")
-				operandEnd(b, L("m0"), func(b *Builder) {
+				l := oprLine{x: o, s: sl}
+				f, _ := framed(b, l, "ok")
+				var lacks LineState
+				if sl != nil {
+					lacks = sl.Lacks
+				}
+				operandEnd(b, p, lacks, func(b *Builder) {
 					b.Do("opr.setNudBound", Int(unbounded))
 					if typed {
-						b.Return(C("opr.lineValue", r, o, L("f"), L("v"), start), start, BoolC(true))
+						b.Return(C("opr.lineValue", r, o, f, L("v"), start), start, BoolC(true))
 						return
 					}
-					b.Return(C("opr.lineValue", r, o, L("f"), L("v"), start), BoolC(true))
+					b.Return(C("opr.lineValue", r, o, f, L("v"), start), BoolC(true))
 				}, func(b *Builder) { fail(b, typed) })
 			}
 			if s == nil {
@@ -1034,7 +1412,7 @@ match and the parser whether a candidate failed after a cut. It is one step, not
 pays for a call at every line of every match.`, func(b *Builder) {
 		op := b.Let("op", C("opr.at", lg("l"), lg("i")))
 		leaveLine(b, lg("prevFrame"), lg("prevCut"))
-		candidate(b, op, nil, lg("m0"), C("frame.markPos", lg("m0")), lg("f"), lg("best"),
+		candidate(b, op, nil, whole(lg("m0")), held{}, lg("f"), L("cut"), lg("best"),
 			func(b *Builder, x Expr) { b.Do("oprLongest.setBest", st, x) },
 			func(b *Builder) { b.Do("oprLongest.setCutFailed", st, BoolC(true)) })
 		b.Do("oprLongest.setI", st, Add(lg("i"), Int(1)))
@@ -1050,7 +1428,7 @@ operators in st: it applies the operator and returns the binding level of its op
 no operator, with false when the start fails.`, func(b *Builder) {
 		a := nd("a")
 		b.IfElse(C("opr.found", a), func(b *Builder) {
-			apply(b, a)
+			apply(b, a, 0)
 			b.Return(C("opr.level", C("opr.op", a)), BoolC(true))
 		}, func(b *Builder) {
 			b.If(C("opr.cutFailed"), func(b *Builder) { b.Return(Int(0), BoolC(false)) })
@@ -1061,7 +1439,7 @@ no operator, with false when the start fails.`, func(b *Builder) {
 application of a prefix operator to its operand rhs, whose parse reported rok: with done set it
 returns the result of the start, and otherwise the parse goes on with the operand lines.`, func(b *Builder) {
 		a := nd("a")
-		prefixRhs(b, a, nd("m0"), func(b *Builder) {
+		prefixRhs(b, a, whole(nd("m0")), func(b *Builder) {
 			b.Do("opr.setNudBound", C("opr.level", C("opr.op", a)))
 			b.Return(C("opr.build", r, a, Null(value), L("rhs")), BoolC(true), BoolC(true))
 		}, func(b *Builder) { b.Return(Null(value), BoolC(false), BoolC(true)) })
@@ -1082,7 +1460,7 @@ operand line that nudNext returned, with its value v and success ok: with done s
 result of the start, and otherwise the next line is tried.`, func(b *Builder) {
 		o := b.Let("o", C("opr.operand", r, nd("i")))
 		leaveLine(b, nd("prevFrame"), nd("prevCut"))
-		operandEnd(b, nd("m0"), func(b *Builder) {
+		operandEnd(b, whole(nd("m0")), 0, func(b *Builder) {
 			b.Do("opr.setNudBound", Int(unbounded))
 			b.Return(C("opr.lineValue", r, o, nd("f"), L("v"), C("frame.markPos", nd("m0"))), BoolC(true), BoolC(true))
 		}, func(b *Builder) { b.Return(Null(value), BoolC(false), BoolC(true)) })
@@ -1204,6 +1582,9 @@ func (l oprLine) fresh() Expr {
 	}
 	return BoolC(l.s.Fresh)
 }
+
+// lacks reports whether no match of the line changes the state x (StaticLine.Lacks).
+func (l oprLine) lacks(x LineState) bool { return l.s != nil && l.s.Lacks.lacks(x) }
 
 // match runs the line of the Operators Rule r: through its table, or by a direct call of the static
 // line's expression.

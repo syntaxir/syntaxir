@@ -46,7 +46,12 @@ const StaticOperators = "go-static-operators"
 // every Operators Rule share a carry.
 const ReturnedOperators = "returned-operators"
 
-// OperatorsSite is a site of ReturnedOperators: the name of an Operators Rule in the table of a label.
+// OperatorLineState is the setting of the functions that save, restore and pass on only the state that
+// the lines of an Operators Rule can change (compose.StaticLine.Lacks, mechanism G710): off, they treat
+// every line as one that can change all of it.
+const OperatorLineState = "operator-line-state"
+
+// OperatorsSite is a site of ReturnedOperators and of OperatorLineState: the name of an Operators Rule in the table of a label.
 type OperatorsSite struct{ Table, Rule string }
 
 // SiteLabel names the site by its table and rule.
@@ -74,7 +79,7 @@ var Operators = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 	Decl: pipe.Decl{Name: "go-operators", Required: true,
 		Obligation: "The library of the tables holds the functions of the Operators Rules of the Go parser that print-go prints.",
 		Features:   []pipe.FeatureID{codegen.TargetFeature.ID()},
-		Params:     []string{ReturnedOperators}, Patterns: []string{ReturnedOperators}},
+		Params:     []string{ReturnedOperators, OperatorLineState}, Patterns: []string{ReturnedOperators, OperatorLineState}},
 	In: execdata.TablesIR, Out: execdata.TablesIR,
 	Run: func(c *pipe.Ctx[*execdata.Tables], t *execdata.Tables) (*execdata.Tables, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
@@ -89,10 +94,10 @@ var Operators = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 		var files []string
 		if d.StaticOperators {
 			for i, label := range t.Names {
-				returned := func(rule string) bool {
-					return c.Value(ReturnedOperators) != 0 && c.Allow(ReturnedOperators, OperatorsSite{Table: label, Rule: rule})
+				allowed := func(setting, rule string) bool {
+					return c.Value(setting) != 0 && c.Allow(setting, OperatorsSite{Table: label, Rule: rule})
 				}
-				for _, s := range staticOperators(label, typedTable(d.tableOf(label)), t.Tables[i], returned) {
+				for _, s := range staticOperators(label, typedTable(d.tableOf(label)), t.Tables[i], allowed) {
 					rules = append(rules, s)
 					files = append(files, label)
 				}
@@ -147,9 +152,10 @@ func StaticSuffix(label string, rule int) string {
 // typed if typed: each rule of its Core IR that is an Operators Rule whose every line the plan holds.
 // A line's slots are the distinct names of its planned scope, as the printer counts them, and an
 // operand line that the plan lowers as a flat function returns its value (compose.StaticLine.Value).
-// The levels of a rule that can return their outcomes (returnsOutcomes) do so if returned allows the
-// rule.
-func staticOperators(label string, typed bool, t *plandata.Table[code.Exec], returned func(rule string) bool) []compose.StaticOperators {
+// The levels of a rule that can return their outcomes (returnsOutcomes) do so if allowed allows the
+// setting ReturnedOperators at the rule, and its lines have the state they lack (lineLacks) if it allows
+// OperatorLineState.
+func staticOperators(label string, typed bool, t *plandata.Table[code.Exec], allowed func(setting, rule string) bool) []compose.StaticOperators {
 	if t == nil || t.Plan == nil || t.IR == nil {
 		return nil
 	}
@@ -213,7 +219,10 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec], ret
 			if facts == nil {
 				facts = corepass.Compute(t.IR.M, nil)
 			}
-			s.Returned = returnsOutcomes(facts, o) && returned(r.Name)
+			s.Returned = returnsOutcomes(facts, o) && allowed(ReturnedOperators, r.Name)
+			if slices.ContainsFunc(o.Lines(), func(l *core.OpLine) bool { return lineLacks(l) != 0 }) && allowed(OperatorLineState, r.Name) {
+				setLineState(&s, o)
+			}
 			out = append(out, s)
 		}
 	}
@@ -233,6 +242,55 @@ func returnsOutcomes(facts *corepass.Facts, o *core.OperatorsRule) bool {
 		}
 	}
 	return led && !slices.ContainsFunc(o.Operands, func(l *core.OpLine) bool { return facts.NullableIns(l.Body) })
+}
+
+// setLineState sets the state that the lines of the Operators Rule o lack in its static table s.
+func setLineState(s *compose.StaticOperators, o *core.OperatorsRule) {
+	if o.Skip != nil {
+		s.SkipLacks = lineLacks(o.Skip)
+	}
+	for i, l := range o.Operands {
+		s.Operands[i].Lacks = lineLacks(l)
+	}
+	prefix, led := s.Prefix, s.Led
+	for _, op := range o.Ops {
+		ops := &led
+		if op.Kind == ast.Prefix {
+			ops = &prefix
+		}
+		(*ops)[0].Line.Lacks, (*ops)[0].Line.NoValue = lineLacks(op.Line), !op.Line.Want
+		*ops = (*ops)[1:]
+	}
+}
+
+// lineLacks is judgeLine; the tests replace it to print functions of a wrong judgement.
+var lineLacks = judgeLine
+
+// judgeLine returns the state that no match of the line l changes, by the effects of its body
+// (core.Attrs.Eff), which include those of the rules it calls that outlast a call: the recovered errors
+// and the inserted tokens. A line that opens a frame, of its own or for the elements of a repetition,
+// writes the trail of the captures.
+func judgeLine(l *core.OpLine) compose.LineState {
+	var lacks compose.LineState
+	eff := l.Body.Attrs().Eff.Set
+	for _, x := range []struct {
+		eff   core.Effect
+		state compose.LineState
+	}{{core.EffCut, compose.StateCut}, {core.EffBind, compose.StateBind}, {core.EffRecover, compose.StateRecover}} {
+		if eff&x.eff == 0 {
+			lacks |= x.state
+		}
+	}
+	captures := len(l.Scope) > 0 || l.FreshFrame || eff&core.EffCapture != 0
+	core.Walk(l.Body, func(n core.Node) {
+		if r, ok := n.(*core.Repeat); ok && r.Scope != nil {
+			captures = true
+		}
+	})
+	if !captures {
+		lacks |= compose.StateCapture
+	}
+	return lacks
 }
 
 // lineFunc returns the function of the operand line n of the Operators Rule rule in the table t, or nil if
@@ -327,10 +385,10 @@ func staticPrinter(l *library.Library) func(table string, rule int, lines map[in
 
 // checkSlots reports an error if the function f runs a line (opr.runLine) in a frame opened with
 // another number of slots than slots holds for the line: the frame that f opens for each line is the
-// last one before the line runs.
+// last one before the line runs, and a line that runs in no frame of its own has no slots.
 func checkSlots(f *code.Func, slots map[int]int) error {
 	var err error
-	last := -1
+	last := 0
 	code.Walk(f.Body, nil, func(x code.Expr) {
 		c, ok := x.(*code.Call)
 		if !ok || err != nil {
@@ -347,6 +405,7 @@ func checkSlots(f *code.Func, slots map[int]int) error {
 			if want, ok := slots[n]; !ok || want != last {
 				err = fmt.Errorf("internal error: %s runs the line %d in a frame of %d slots, and the table gives it %d", f.Name, n, last, want)
 			}
+			last = 0
 		}
 	})
 	return err

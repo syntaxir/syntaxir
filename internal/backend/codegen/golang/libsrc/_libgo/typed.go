@@ -1392,6 +1392,12 @@ func (p *TParser) Mark() Mark {
 	return Mark{Pos: p.Pos, env: p.Env, Trail: len(p.Trail), Recovered: len(p.Recovered), Missing: p.MissingLen()}
 }
 
+// UndoCaptures is UndoCaptures of Parser for the typed functions.
+func (p *TParser) UndoCaptures(trail int) {
+	p.undoCaptures(trail)
+	p.DropTrail(trail)
+}
+
 // DropTrail discards undo history whose effects are already restored or whose
 // frame is returning. Clear its references before truncating the backing slice.
 func (p *TParser) DropTrail(base int) {

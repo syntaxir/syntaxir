@@ -2660,6 +2660,16 @@ func (p *Parser) Mark() Mark {
 	return Mark{Pos: p.Pos, env: p.Env, Trail: len(p.Trail), Recovered: len(p.Recovered), Missing: p.MissingLen()}
 }
 
+// UndoCaptures undoes the captures set since the trail had the length trail, and drops them from it: the
+// part of Reset that captures need, for a backtracking point after which nothing else but the position
+// changed.
+//
+// UndoCaptures is for generated parsers; not a stable API.
+func (p *Parser) UndoCaptures(trail int) {
+	p.undoCaptures(trail)
+	p.Trail = p.Trail[:trail]
+}
+
 func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
 	p.liveFrame(p.Frame)
 	p.Trail = append(p.Trail, undo{f: p.Frame, slot: slot, old: p.Frame.Vals[slot]})

@@ -120,6 +120,8 @@ var mechanisms = []Mechanism{
 		Scope: "Operators Rules of generated Go parsers", Full: GeneratedGo},
 	{ID: "G700", Title: "Returned Operator Outcomes", Page: "G700-returned-operator-outcomes.md",
 		Scope: "Operators Rules of generated Go parsers whose operands and operators always consume input", Partial: GeneratedGo},
+	{ID: "G710", Title: "Operator Line State", Page: "G710-operator-line-state.md",
+		Scope: "Operators Rules of generated Go parsers with a line that sets no cut, binds no variable, recovers nothing or captures nothing", Partial: GeneratedGo},
 	{ID: "G560", Title: "In-Place Literal Misses", Page: "G560-in-place-literal-misses.md",
 		Scope: "Literals compared in place by generated Go parsers, without U+FFFD", Partial: GeneratedGo},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",

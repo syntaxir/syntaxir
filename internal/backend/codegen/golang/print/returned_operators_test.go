@@ -193,28 +193,36 @@ func TestReturnedOperatorsRules(t *testing.T) {
 	}
 }
 
-// TestReturnedOperatorsGrammars compares the parsers of the grammars of testdata/grammars and examples
-// that have Operators Rules, generated with levels that return their outcomes, with the engine on their
-// inputs: results, errors and compute units. The default tier takes the two smallest.
+// TestReturnedOperatorsGrammars compares the parsers of the grammars of operatorGrammarsAgree generated
+// with levels that return their outcomes with the engine.
 func TestReturnedOperatorsGrammars(t *testing.T) {
 	t.Parallel()
+	want := map[string]int{"cel": 2, "cue": 1, "golang": 4, "python": 3, "duckdb": 7, "typescript": 6}
+	operatorGrammarsAgree(t, returnedOperators, func(t *testing.T, grammar, code string) {
+		if got := strings.Count(code, returnedForm); got != want[grammar] {
+			t.Errorf("%d Operators Rules return their outcomes, want %d", got, want[grammar])
+		}
+	})
+}
+
+// operatorGrammarsAgree compares the parsers of the grammars of testdata/grammars that have Operators
+// Rules, generated with opts, with the engine on their inputs: results, errors and compute units. The
+// default tier takes the two smallest. check checks the code of the parser of a grammar.
+func operatorGrammarsAgree(t *testing.T, opts common.GenOptions, check func(t *testing.T, grammar, code string)) {
 	codegentest.NeedsBudgetControls(t)
 	root := codegentest.ModuleRoot()
-	for _, g := range []struct {
-		name string
-		want int
-	}{{"cel", 2}, {"cue", 1}, {"golang", 4}, {"python", 3}, {"duckdb", 7}, {"typescript", 6}} {
-		t.Run(g.name, func(t *testing.T) {
-			if !codegentest.Long() && g.name != "cel" && g.name != "cue" {
+	for _, name := range []string{"cel", "cue", "golang", "python", "duckdb", "typescript"} {
+		t.Run(name, func(t *testing.T) {
+			if !codegentest.Long() && name != "cel" && name != "cue" {
 				t.Skip("long tier only: a larger grammar")
 			}
 			t.Parallel()
-			dir := filepath.Join(root, "testdata", "grammars", g.name)
-			src, err := os.ReadFile(filepath.Join(dir, g.name+".sxir"))
+			dir := filepath.Join(root, "testdata", "grammars", name)
+			src, err := os.ReadFile(filepath.Join(dir, name+".sxir"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			c := codegentest.Case{Name: g.name, Src: string(src)}
+			c := codegentest.Case{Name: name, Src: string(src)}
 			files, err := filepath.Glob(filepath.Join(dir, "*.txt"))
 			if err != nil || len(files) == 0 {
 				t.Fatalf("%d inputs, %v", len(files), err)
@@ -231,16 +239,14 @@ func TestReturnedOperatorsGrammars(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			opts := returnedOperators
-			opts.Package, opts.Start = "p", "main"
-			code, err := codegentest.GenerateCode(t, ast, opts)
+			o := opts
+			o.Package, o.Start = "p", "main"
+			code, err := codegentest.GenerateCode(t, ast, o)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := strings.Count(string(code), returnedForm); got != g.want {
-				t.Errorf("%d Operators Rules return their outcomes, want %d", got, g.want)
-			}
-			for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, "go", []codegentest.Case{c}, returnedOperators, nil) {
+			check(t, name, string(code))
+			for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, "go", []codegentest.Case{c}, opts, nil) {
 				t.Error(codegentest.Clip(m, 3000))
 			}
 		})

@@ -18,7 +18,7 @@ import (
 // staticProtocol are the names of the library that protocol 70 exported for the Operators Rules printed
 // per rule (go-static-operators), by the type that declares them ("" for the package): the library's
 // own until then, which only the printed functions reference outside the library; and the settled outcomes
-// of protocol 93, which the setting returned-operators uses.
+// and UndoCaptures of protocol 93, which the settings returned-operators and operator-line-state use.
 var staticProtocol = map[string][]string{
 	"":                      {"OperatorsRuleAttempt", "OperatorsRuleCarry", "TOperatorsRuleAttempt", "TOperatorsRuleCarry"},
 	"OperatorsRuleAttempt":  {"Op", "Frame", "V", "Start", "End", "Env", "Cut", "Errs", "Ins"},
@@ -28,8 +28,8 @@ var staticProtocol = map[string][]string{
 	"Mark":                  {"Recovered", "Missing"},
 	"Parser": {"CutFailed", "NudBound", "AfterEmpty", "Carry", "Saved", "LineResult", "OperatorsRuleBuild", "TakeCarry",
 		"KeepCarry", "BacktrackCarry", "RecSince", "Inserting", "NewestMissing", "SetMissingActivation", "ReplayMissing",
-		"MissingSince", "Settled"},
-	"TParser":  {"TCarry", "Saved", "LineResult", "OperatorsRuleBuild", "TakeCarry", "KeepCarry", "BacktrackCarry", "TSettled"},
+		"MissingSince", "Settled", "UndoCaptures"},
+	"TParser":  {"TCarry", "Saved", "LineResult", "OperatorsRuleBuild", "TakeCarry", "KeepCarry", "BacktrackCarry", "TSettled", "UndoCaptures"},
 	"core":     {"RecAdd"},
 	"recEntry": {"None"},
 }
@@ -125,7 +125,8 @@ func TestStaticOperatorsProtocol(t *testing.T) {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		for k, o := range []common.GenOptions{{Start: "main"}, {Start: "main", Types: true, Document: true, Observability: true},
-			{Start: "main", Types: true, Opt: returnedOperators.Opt}} {
+			{Start: "main", Types: true, Opt: returnedOperators.Opt},
+			{Start: "main", Types: true, Opt: lineStateOpts[1].opts.Opt}} {
 			pkg := "p" + string(rune('a'+i)) + string(rune('0'+k))
 			printed = append(printed, codegentest.GeneratePackageIn(t, dir, "codegentest", pkg, g, o))
 		}

@@ -73,6 +73,27 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 			return settled
 		case compose.OpSettle:
 			return settled + " = " + a[0]
+		case compose.OpSettleMatch:
+			// The frame and the value are null constants where no operator of the rule has them.
+			dst, src := []string{settled + ".Op", settled + ".Start", settled + ".End"}, []string{a[0], a[3], a[4]}
+			for i, field := range []string{".Frame", ".V"} {
+				if k, ok := c.Args[1+i].(*code.Const); !ok || k.Value != nil {
+					dst, src = append(dst, settled+field), append(src, a[1+i])
+				}
+			}
+			return strings.Join(dst, ", ") + " = " + strings.Join(src, ", ")
+		case compose.OpMatchOf:
+			return fmt.Sprintf("%s{Op: %s, Frame: %s, V: %s, Start: %s, End: %s}", attempt, a[0], a[1], a[2], a[3], a[4])
+		case compose.OpStart:
+			return a[0] + ".Start"
+		case compose.OpFrame:
+			return a[0] + ".Frame"
+		case compose.OpValue:
+			return a[0] + ".V"
+		case "frame.trail":
+			return "len(p.Trail)"
+		case "frame.undo":
+			return "p.UndoCaptures(" + a[0] + ")"
 		case compose.OpSettleNone:
 			return settled + ", p.CutFailed = " + attempt + "{}, false"
 		case compose.OpPosition:
