@@ -16,6 +16,7 @@ import (
 // commit point, and the recovery pass then spends more than the default budget of a pass on the
 // elements of the repetition. An element spends so little over the budget of one character that a
 // reader, whose budget grows with the input that it demands, stops after it has demanded all of it.
+// The input ends with a ".", where the lookaheads end, so that no pass demands the position after it.
 var defaultStopGrammar = "@start\nrule main = p* first c* #stream $$\nrule p = " + defaultStopLook("z", 200) + ` "z"
 rule first = "x" #recover(skip="!")
 rule c = ` + defaultStopLook("a", 1120) + ` "a"`
@@ -132,7 +133,7 @@ func compute(limit uint64) option { return sxirruntime.WithLimits(sxirruntime.Li
 
 func main() {
 	findings := []string{}
-	input := strings.Repeat("z", 1000) + "!" + strings.Repeat("a", 20000)
+	input := strings.Repeat("z", 1000) + "!" + strings.Repeat("a", 20000) + "."
 	budget := uint64(len(input)) * 1024
 	for _, f := range forms {
 		var strict, total uint64

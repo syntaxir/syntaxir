@@ -64,7 +64,7 @@ func TestStrictReadsReturnOneValue(t *testing.T) {
 
 	tp := &TParser{Parser: &Parser{g: &grammar{}, edits: log, gen: 1}, TypedDocument: &typedDocumentState{}}
 	tlist := func() *TSeq {
-		x := tp.newNodeAt("", 3, 3+kids, nil)
+		x := tp.newNodeAt("", 3, 3+kids, nil, false)
 		x.Kids = tp.NewVals(kids)
 		for i := range x.Kids {
 			x.Kids[i] = tp.NewMatch(3+i, 4+i, "a", true)

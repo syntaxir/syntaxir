@@ -119,8 +119,8 @@ type docPassReport struct {
 	// recovery pass (docLines).
 	Interrupted *int `json:",omitempty"`
 	// Released reports that some memory limit below what the Document retains releases the recovery
-	// memo alone: the strict pass reuses its root and the recovery pass evaluates, reading the strict
-	// memo (docLines).
+	// memo alone: the strict pass of a valid text reuses its memo, and the recovery memo is gone
+	// (docLines).
 	Released *bool `json:",omitempty"`
 	// MemoryStops counts the memory limits, over a scan, that stop the recovery pass after an edit
 	// inside a recovered line (docLines).
@@ -315,19 +315,22 @@ func linesChecks[D any](rep *report, newDoc func(string, ...sxirruntime.ParseOpt
 	}
 	live := cs.LiveMemoEntries
 	rep.Interrupted = &live
-	// Some memory limit below the estimate of what the Document retains releases the recovery memo
-	// alone: the strict pass reuses its root result and the recovery pass evaluates, reading the strict
-	// memo. The recovery pass builds again the memo that the release dropped, so the limit may stop it
-	// too; its statistics show the release either way.
+	// Some memory limit below what the Document retains releases the recovery memo alone: after an edit
+	// to valid text the strict pass completes and reuses its memo, and the recovery memo is gone. The scan
+	// starts below the estimate by more than the kept stacks of repetition values, which the estimate
+	// holds and the memory count does not (spec/runtime/parsing.md#memory-limit): room for twice the
+	// lines in each of the two. So each limit makes the parse release at its start.
 	released := false
 	d = newDoc(broken)
 	parse(d)
 	_, _, cs = parse(d)
-	for limit := cs.EstimatedBytes; limit > cs.EstimatedBytes/8 && !released; limit -= cs.EstimatedBytes / 64 {
+	const stacks = 2 * 2 * 8 * uint64(len(linesValid)/3)
+	for limit := cs.EstimatedBytes - stacks; limit > cs.EstimatedBytes/8 && !released; limit -= cs.EstimatedBytes / 64 {
 		d := newDoc(broken)
 		parse(d)
-		_, s, _ := parse(d, sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit}))
-		released = s.Strict.Evaluated == 0 && s.Recovery.Evaluated > 0 && s.Recovery.MemoHits > 0
+		edit(d, "a")
+		err, s, cs := parse(d, sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit}))
+		released = err == nil && s.Strict.Evaluated < 100 && cs.Strict.LiveMemoEntries > 0 && cs.Recovery.LiveMemoEntries == 0
 	}
 	rep.Released = &released
 	// The recovery pass after an edit inside a recovered line counts both memos under a memory limit.

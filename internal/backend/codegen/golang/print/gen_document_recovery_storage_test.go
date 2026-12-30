@@ -193,6 +193,7 @@ func main() {
 // The control, a Document whose passes with entries take their values from chunks too, passes both limits.
 func TestGeneratedDocumentRecoveryDropsGatherNothing(t *testing.T) {
 	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
@@ -225,7 +226,7 @@ func isRecovered(err error) bool {
 	return ok
 }
 
-func newDocument(text string) *g.Document {
+func newDocument(text string) sxirruntime.Document {
 	d, err := g.NewDocument(text, sxirruntime.WithMissingTokens(8))
 	if err != nil {
 		panic(err)
