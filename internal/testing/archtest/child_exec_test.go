@@ -26,7 +26,7 @@ var otherChildren = map[string]bool{
 	"prog":                              true, // a program that the memory guard's tests built
 	"bin":                               true, // a test binary or tool that a test built
 	"bin.(string)":                      true, // the triage tool that complexitytest built
-	"b.bins[p]":                         true, // a mutant's test binary, built by childexec
+	"b.bins[pkg]":                       true, // a mutant's test binary, built by childexec
 	"nvim":                              true, // the editor of the language server's test
 	`filepath.Join(dir, "depmemo.bin")`: true, // a generated parser, built by childexec
 	`filepath.Join(bin, "bash")`:        true, // bash of a test PATH

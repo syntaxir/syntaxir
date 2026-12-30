@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"syntaxir.dev/sxir/internal/testing/childexec"
 )
@@ -47,6 +48,9 @@ const schemaVar = "sxirMutantSchemaID"
 // function whose parameters cannot be forwarded) runs as before, with go test over an overlay of its own files, and
 // so does every mutant of a package whose schema build fails. Both ways run the same tests on the same code, so a
 // mutant that changes nothing still passes them and is still reported as surviving.
+//
+// A test that fails on the code as it is would fail with every mutant and prove nothing about any, so NewBatch
+// first runs the tests of all mutants without one, in the way each mutant runs, and fails where one of them fails.
 type Batch struct {
 	dir     string
 	env     []string
@@ -61,7 +65,8 @@ type Batch struct {
 
 // NewBatch prepares the mutants: dir is the working directory of the go commands (empty for the test's own), env
 // their environment, and base the overlay replacements (absolute path to replacement file) that every mutant
-// builds with. It builds the schema binaries, concurrently per package, before it returns.
+// builds with. It builds the schema binaries, and runs the tests without a mutant, concurrently per package, before
+// it returns, and ends the test t if a test fails without a mutant.
 func NewBatch(t testing.TB, dir string, env []string, base map[string]string, mutants []Mutant) *Batch {
 	t.Helper()
 	b := &Batch{dir: dir, env: env, base: base, mutants: mutants, tmp: t.TempDir(),
@@ -173,7 +178,74 @@ func NewBatch(t testing.TB, dir string, env []string, base map[string]string, mu
 			}
 		}
 	}
+	start := time.Now()
+	if err := b.baseline(); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("the tests pass without a mutant in %v", time.Since(start).Round(time.Millisecond))
 	return b
+}
+
+// baselineTimeout is the limit of the run of all tests of a package without a mutant, which can take as long as
+// the runs of several mutants together.
+const baselineTimeout = "30m"
+
+// baseline runs the tests that the mutants run on the code as it is: per package, those of the mutants of the
+// schema from its binary with no mutant selected, and those of the others with go test. It returns the failures.
+func (b *Batch) baseline() error {
+	type run struct {
+		pkg    string
+		schema bool
+	}
+	patterns := map[run][]string{}
+	var runs []run
+	for i, m := range b.mutants {
+		for _, p := range m.Pkgs {
+			r := run{p, b.schema[i]}
+			if patterns[r] == nil {
+				runs = append(runs, r)
+			}
+			if !slices.Contains(patterns[r], m.Run) {
+				patterns[r] = append(patterns[r], m.Run)
+			}
+		}
+	}
+	ov := filepath.Join(b.tmp, "baseline.json")
+	if err := writeOverlay(ov, b.base); err != nil {
+		return err
+	}
+	errs := make([]error, len(runs))
+	var wg sync.WaitGroup
+	for j, r := range runs {
+		wg.Go(func() {
+			// A pattern is a list of alternatives, each of which go test matches by itself. An empty one
+			// matches every test.
+			pattern := strings.Join(patterns[r], "|")
+			if slices.Contains(patterns[r], "") {
+				pattern = ""
+			}
+			var out []byte
+			var err error
+			if r.schema {
+				out, err = b.runBinary(r.pkg, 0, pattern, baselineTimeout)
+			} else {
+				out, err = b.goCmd("test", "-count=1", "-vet=off", "-timeout="+baselineTimeout, "-overlay", ov, "-run", pattern, r.pkg).CombinedOutput()
+			}
+			if err != nil {
+				errs[j] = fmt.Errorf("the test fails without a mutant: %s, -run %s: %w\n%s", r.pkg, pattern, err, out)
+			}
+		})
+	}
+	wg.Wait()
+	return errors.Join(errs...)
+}
+
+// runBinary runs the schema binary of the package pkg with mutant k selected, 0 for none, as go test would run it.
+func (b *Batch) runBinary(pkg string, k int, pattern, timeout string) ([]byte, error) {
+	cmd := exec.Command(b.bins[pkg], "-test.paniconexit0", "-test.timeout="+timeout, "-test.count=1", "-test.run="+pattern)
+	cmd.Dir = b.pkgDirs[pkg]
+	cmd.Env = append(slices.Clip(b.environ()), SchemaEnv+"="+strconv.Itoa(k))
+	return cmd.CombinedOutput()
 }
 
 // Schema reports whether mutant i runs from the schema binaries.
@@ -204,11 +276,7 @@ func (b *Batch) Test(i int) ([]byte, error) {
 	var all bytes.Buffer
 	var errs []error
 	for _, p := range m.Pkgs {
-		// The flags that go test passes to a test binary, with its default timeout.
-		cmd := exec.Command(b.bins[p], "-test.paniconexit0", "-test.timeout=10m0s", "-test.count=1", "-test.run="+m.Run)
-		cmd.Dir = b.pkgDirs[p]
-		cmd.Env = append(slices.Clip(b.environ()), SchemaEnv+"="+strconv.Itoa(i+1))
-		out, err := cmd.CombinedOutput()
+		out, err := b.runBinary(p, i+1, m.Run, "10m0s") // the default timeout of go test
 		all.Write(out)
 		if err != nil {
 			fmt.Fprintf(&all, "FAIL\t%s\n", p)

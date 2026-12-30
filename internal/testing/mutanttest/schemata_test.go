@@ -1,8 +1,10 @@
 package mutanttest
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -134,6 +136,79 @@ func TestBatch(t *testing.T) {
 				t.Errorf("the mutant that changes nothing fails: %v\n%s", err, out)
 			case c.killed != "" && (err == nil || !strings.Contains(string(out), "--- FAIL: "+c.killed)):
 				t.Errorf("the mutant is not reported killed by %s: %v\n%s", c.killed, err, out)
+			}
+		})
+	}
+}
+
+// fatalTB is a testing.TB that keeps the message of a Fatal and ends the goroutine that calls it.
+type fatalTB struct {
+	testing.TB
+	msg string
+}
+
+func (f *fatalTB) Fatal(args ...any) {
+	f.msg = fmt.Sprint(args...)
+	runtime.Goexit()
+}
+
+// TestBatchFailsWhenATestFailsWithoutAMutant gives a Batch a test that fails on the code as it is, which every
+// mutant would seem to break: NewBatch must fail and name the test, whether the mutant runs from the schema or by
+// itself, and among tests that pass. Without that test the batch goes on.
+func TestBatchFailsWhenATestFailsWithoutAMutant(t *testing.T) {
+	t.Parallel()
+	dir := scratchDir(t)
+	broken := schemaLibTest + "\nfunc TestBroken(t *testing.T) { t.Fatal(\"broken\", Sum(), Limit) }\n"
+	for name, text := range map[string]string{"go.mod": "module example.com/lib\n\ngo 1.24\n", "lib.go": schemaLib, "lib_test.go": broken} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mutate := func(old, new string) map[string]string {
+		return map[string]string{filepath.Join(dir, "lib.go"): strings.Replace(schemaLib, old, new, 1)}
+	}
+	env := append(os.Environ(), "GOFLAGS=", "GOWORK=off")
+	body, constant := mutate("s += x", "s += x * 0"), mutate("const Limit = 3", "const Limit = 4")
+	for _, c := range []struct {
+		name    string
+		mutants []Mutant
+		schema  bool
+		fails   bool
+	}{
+		{"schema", []Mutant{{Replace: body, Pkgs: []string{"."}, Run: "^TestSum$"}, {Replace: body, Pkgs: []string{"."}, Run: "^TestBroken$"}}, true, true},
+		{"one by one", []Mutant{{Replace: constant, Pkgs: []string{"."}, Run: "^TestUnnamed$"}, {Replace: constant, Pkgs: []string{"."}, Run: "^TestBroken$"}}, false, true},
+		{"every test", []Mutant{{Replace: body, Pkgs: []string{"."}, Run: "^TestSum$"}, {Replace: body, Pkgs: []string{"."}}}, true, true},
+		{"passing tests", []Mutant{{Replace: body, Pkgs: []string{"."}, Run: "^TestSum$"}, {Replace: constant, Pkgs: []string{"."}, Run: "^TestUnnamed$"}}, true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			tb := &fatalTB{TB: t}
+			var b *Batch
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				b = NewBatch(tb, dir, env, nil, c.mutants)
+			}()
+			<-done
+			if !c.fails {
+				if b == nil {
+					t.Fatalf("NewBatch fails: %s", tb.msg)
+				}
+				if b.Schema(0) != c.schema {
+					t.Errorf("Schema = %v, want %v", b.Schema(0), c.schema)
+				}
+				return
+			}
+			if b != nil {
+				t.Fatal("NewBatch goes on with a test that fails without a mutant")
+			}
+			for _, want := range []string{"the test fails without a mutant", "--- FAIL: TestBroken"} {
+				if !strings.Contains(tb.msg, want) {
+					t.Errorf("the failure has no %q:\n%s", want, tb.msg)
+				}
+			}
+			if strings.Contains(tb.msg, "--- FAIL: TestSum") {
+				t.Errorf("a test that passes is reported:\n%s", tb.msg)
 			}
 		})
 	}
