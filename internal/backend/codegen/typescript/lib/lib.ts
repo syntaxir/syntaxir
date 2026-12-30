@@ -1223,6 +1223,13 @@ function insertionCount(seed: MissingToken[]): number {
   return n;
 }
 
+// missingSinceIndex returns the index in the path of s of the first entry at or after the mark n.
+function missingSinceIndex(s: MissingState, n: number): number {
+  let i = s.path.length;
+  while (i > 0 && s.indices[i - 1]! >= n) i--;
+  return i;
+}
+
 // MissingState is the state of a parse in the missing-token mode (Parser.missing).
 export interface MissingState {
   readonly limit: number;
@@ -1233,9 +1240,14 @@ export interface MissingState {
   // repetition runs again inside the growth. A Document keeps no run of the repetition elements in
   // which it changed (DocumentParser.runClean).
   reached: number;
-  // path is the insertions on the current path, in order; installed holds the keys of their sites
-  // (missingSiteKey).
+  // path is the entries on the current path that no commit dropped, in order (commitMissing);
+  // installed holds the keys of the sites of its insertions (missingSiteKey). indices holds, in the
+  // order of path, the number of entries on the path before each, those that a commit dropped included,
+  // and length the number of entries on the path, which marks count (missingLen): a reset to a mark drops
+  // those at or after it, whichever commits dropped before.
   readonly path: MissingToken[];
+  readonly indices: number[];
+  length: number;
   readonly installed: Set<string>;
   // ids identifies the recording of each insertion on the path (newestMissing), in the order of path:
   // installMissing gives each recording a new one, also of an insertion that a match or a seed records
@@ -3742,6 +3754,10 @@ export class Parser {
   // inDocument is flow.inDocument: whether the parse is a Document's (DocumentParser), whose memo a
   // dispatch guard must not skip past.
   readonly inDocument: boolean = false;
+  // strict is flow.strict: whether the parse is the strict pass of a parse with recovery enabled, in
+  // which every #recover is inert (spec/runtime/parsing.md#strict-first-recovery). A generated parser
+  // runs each parse as one pass, with strict false, so a #recover whose expression fails recovers.
+  strict: boolean = false;
   // deferMemo is seen.defers: whether the parse defers the memoization of a rule at a position to the
   // rule's second call there (firstCall). The parse of a whole input does; a stream (StreamParser) and
   // a Document parse (DocumentParser) memoize on the first call.
@@ -3988,7 +4004,7 @@ export class Parser {
       // The insertions on the path with their ids, the sites they installed and the insertions that
       // seeds hold.
       k.path = Math.max(k.path, m.path.length);
-      n += k.path * (missingTokenBytes + 8) + m.installed.size * mapEntryBytes + m.seedBytes;
+      n += k.path * (missingTokenBytes + 16) + m.installed.size * mapEntryBytes + m.seedBytes;
     }
     return n;
   }
@@ -5756,7 +5772,7 @@ export class Parser {
   // startMissing sets up the missing-token mode of a parse with the limit limit.
   startMissing(limit: number): void {
     if ((usedFeatures & featureMissing) !== 0 && limit > 0 && this.g.hasMissing) {
-      this.missing = { limit, attempts: 0, reached: 0, path: [], installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
+      this.missing = { limit, attempts: 0, reached: 0, path: [], indices: [], length: 0, installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
     }
     void limit;
   }
@@ -5772,24 +5788,58 @@ export class Parser {
   // (missing.mark).
   missingLen(): number {
     const s = this.missing;
-    return s === null ? 0 : s.path.length;
+    return s === null ? 0 : s.length;
   }
 
   // resetMissing drops the insertions on the current path after the first n, so that their sites may
   // insert at their positions again (missing.reset). It does nothing outside the missing-token mode.
   resetMissing(n: number): void {
     const s = this.missing;
-    if (s === null || n >= s.path.length) {
+    if (s === null || n >= s.length) {
       return;
     }
-    for (let i = n; i < s.path.length; i++) {
+    const from = missingSinceIndex(s, n);
+    for (let i = from; i < s.path.length; i++) {
       const t = s.path[i]!;
       if (t !== repeatedToken) {
         s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
       }
     }
-    this.pk.path = truncatePeak(s.path, n, this.pk.path);
-    truncate(s.ids, n);
+    this.pk.path = truncatePeak(s.path, from, this.pk.path);
+    truncate(s.ids, from);
+    truncate(s.indices, from);
+    s.length = n;
+  }
+
+  // commitMissing drops, at a commit at pos of a stream (missing.commit), the insertions on the path
+  // before pos with the records by which their sites insert at most once for an activation at a
+  // position: no evaluation reads below pos again, so no site asks for them. The entries that record no
+  // insertion go too: they speak to the calls in progress when they were recorded, and none of those
+  // asks for the path across a commit. The attempts stay counted, and the inserted values and the
+  // recovered errors stay in the result. The marks stay valid (MissingState.length).
+  commitMissing(pos: number): void {
+    const s = this.missing;
+    if (s === null) {
+      return;
+    }
+    let k = 0;
+    for (let i = 0; i < s.path.length; i++) {
+      const t = s.path[i]!;
+      if (t === repeatedToken) {
+        continue;
+      }
+      if (t.pos >= pos) {
+        s.path[k] = t;
+        s.ids[k] = s.ids[i]!;
+        s.indices[k] = s.indices[i]!;
+        k++;
+      } else {
+        s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
+      }
+    }
+    this.pk.path = truncatePeak(s.path, k, this.pk.path);
+    truncate(s.ids, k);
+    truncate(s.indices, k);
   }
 
   // newestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside
@@ -5833,6 +5883,7 @@ export class Parser {
     s.installed.add(k);
     s.path.push(t);
     s.ids.push(++s.events);
+    s.indices.push(s.length++);
     return true;
   }
 
@@ -5904,10 +5955,10 @@ export class Parser {
   // (spec/runtime/parsing.md, Compute Units).
   missingSince(n: number): MissingToken[] | null {
     const s = this.missing;
-    if (s === null || n >= s.path.length) {
+    if (s === null || n >= s.length) {
       return null;
     }
-    const seed = s.path.slice(n);
+    const seed = s.path.slice(missingSinceIndex(s, n));
     const k = insertionCount(seed);
     if (k > 0) {
       this.unitsSized(k);
@@ -5963,6 +6014,7 @@ export class Parser {
       // id of the newest insertion, since the insertions on the path are as before.
       s.ids.push(this.newestMissing());
       s.path.push(repeatedToken);
+      s.indices.push(s.length++);
     }
     if (dup === null) {
       this.recAdd(errs);

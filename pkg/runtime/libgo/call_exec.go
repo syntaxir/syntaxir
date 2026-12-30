@@ -1088,13 +1088,19 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
 		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
+		if p.track {
+			if p.Document != nil {
+				if p.readSeed {
+					entry.setReadSeed(true)
+				}
+			}
+		}
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, kept)
 			if p.track {
 				if p.Document != nil {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
-					entry.setReadSeed(p.readSeed)
 					if r.Positional {
 						entry.pinned = true
 					}

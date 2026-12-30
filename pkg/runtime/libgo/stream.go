@@ -187,8 +187,9 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	p.Stream.tail.limit = o.diagnosticLimit
 	p.Stream.maxInput = o.maxInput
 	p.setDeferMemo()
-	// One limit for the whole stream: the insertions before a delivered element stay on the path, as
-	// no backtracking reaches them, so the stream inserts what the batch parse does.
+	// One limit for the whole stream, whose attempts its commits keep counted; a commit drops the
+	// insertions before it (commitMissing), which no backtracking reaches, so the stream inserts what
+	// the batch parse does.
 	p.startMissing(o)
 	o.control.attachMemory(p)
 	p.Control.Check()
@@ -235,6 +236,14 @@ func (p *Parser) StreamStart() {
 	// since.
 	p.memKept += p.takenBytes()
 	p.memUsed, p.nodeChunks = 0, 0
+	if c := p.Control; c != nil && c.values != 0 {
+		// So do the texts, strings and environments counted apart from the chunks, which the first
+		// commit would return as values of the elements (streamRelease). The text snapshot in use is
+		// among them: the elements take one of their own, so that none is counted twice.
+		p.memKept += c.values
+		c.values = 0
+		p.Stream.text = streamTextSnapshot{}
+	}
 }
 
 // streamReport delivers the recovered errors committed since the last report; an error of the
@@ -334,6 +343,11 @@ func (p *Parser) streamSettleErrors() {
 		p.Recovered = nil
 	}
 	p.diagnosed, p.diagnosedSkip, p.diagnosedList = 0, 0, nil
+	if p.strictSkipped {
+		// The recovered error that the parse leaves out as equal to the strict pass's error is among
+		// the forgotten ones: the lists of the later errors leave out none (dropStrict).
+		p.StrictError = nil
+	}
 	if p.countsMemory() {
 		// With a diagnostic limit, the tail counts the errors it keeps, and only memo entries
 		// may still hold the originals, until the next prune recounts them (recountMemoHeld);
@@ -355,7 +369,8 @@ func (p *Parser) reportRecovered() error {
 }
 
 // reportError delivers the recovered error original to the diagnostic callback, as a copy that the
-// callback owns, and to the retained tail.
+// callback owns, and to the retained tail, which keeps the strict pass's error (StrictError) apart:
+// the recovery pass reports it before any other.
 func (p *Parser) reportError(original *sxirvalue.SyntaxError) error {
 	s := p.Stream
 	p.Control.Check()
@@ -367,7 +382,11 @@ func (p *Parser) reportError(original *sxirvalue.SyntaxError) error {
 			return err
 		}
 	}
-	if s.tail.limit > 0 {
+	switch {
+	case s.tail.limit == 0:
+	case original == p.StrictError:
+		s.tail.addStrict(original)
+	default:
 		s.tail.add(original)
 	}
 	p.Control.Check()
@@ -381,25 +400,51 @@ const streamRecoveryScratchMax = 16
 // streamDiagnosticTail is populated only at stream boundaries. The ring
 // avoids shifting a large tail for each committed recovery.
 type streamDiagnosticTail struct {
-	limit           int
+	limit int
+	// strict is the strict pass's error once the stream has reported it (addStrict). It counts as one
+	// of the limit errors and is never dropped, so that the parse reports it first.
+	strict *sxirvalue.SyntaxError
+	// errors is the ring of the latest other errors, at most room of them.
 	errors          sxirvalue.SyntaxErrors
 	head            int
 	total           uint64
 	dropped         uint64
 	truncated       bool
 	countsSaturated bool
-	// bytes counts the errors in errors (syntaxErrorSize), for the memory limit.
+	// bytes counts the retained errors (syntaxErrorSize), for the memory limit.
 	bytes uint64
 }
 
-func (t *streamDiagnosticTail) add(e *sxirvalue.SyntaxError) {
+// addStrict adds the error e of the strict pass, the first diagnostic of the recovery pass of a stream,
+// before any other error. The tail retains it whatever follows.
+func (t *streamDiagnosticTail) addStrict(e *sxirvalue.SyntaxError) {
+	t.strict = e
 	t.bytes += syntaxErrorSize(e)
+	t.count()
+}
+
+// room returns the number of errors that the ring holds: limit, less the strict pass's error.
+func (t *streamDiagnosticTail) room() int {
+	if t.strict != nil {
+		return t.limit - 1
+	}
+	return t.limit
+}
+
+// count counts an error of the stream in total.
+func (t *streamDiagnosticTail) count() {
 	if t.total == math.MaxUint64 {
 		t.countsSaturated = true
 	} else {
 		t.total++
 	}
-	if len(t.errors) < t.limit {
+}
+
+func (t *streamDiagnosticTail) add(e *sxirvalue.SyntaxError) {
+	t.count()
+	room := t.room()
+	if len(t.errors) < room {
+		t.bytes += syntaxErrorSize(e)
 		t.errors = append(t.errors, e)
 		return
 	}
@@ -409,27 +454,34 @@ func (t *streamDiagnosticTail) add(e *sxirvalue.SyntaxError) {
 	} else {
 		t.dropped++
 	}
-	t.bytes -= syntaxErrorSize(t.errors[t.head])
+	if room == 0 {
+		return // the strict pass's error takes the only place
+	}
+	t.bytes += syntaxErrorSize(e) - syntaxErrorSize(t.errors[t.head])
 	t.errors[t.head] = e
 	t.head++
-	if t.head == t.limit {
+	if t.head == room {
 		t.head = 0
 	}
 }
 
 func (t *streamDiagnosticTail) result(p *Parser) error {
 	p.Control.Check()
-	if len(t.errors) == 0 {
+	if t.strict == nil && len(t.errors) == 0 {
 		return nil
 	}
-	if !t.truncated {
-		return t.errors
-	}
 	ordered := t.errors
-	if t.head != 0 {
-		ordered = append(append(make(sxirvalue.SyntaxErrors, 0, len(t.errors)), t.errors[t.head:]...), t.errors[:t.head]...)
+	if t.strict != nil || t.head != 0 {
+		ordered = make(sxirvalue.SyntaxErrors, 0, len(t.errors)+1)
+		if t.strict != nil {
+			ordered = append(ordered, t.strict)
+		}
+		ordered = append(append(ordered, t.errors[t.head:]...), t.errors[:t.head]...)
+		p.Control.Check()
 	}
-	p.Control.Check()
+	if !t.truncated {
+		return ordered
+	}
 	return &sxirvalue.TruncatedSyntaxErrors{Errors: ordered, Total: t.total, Dropped: t.dropped, CountsSaturated: t.countsSaturated}
 }
 
