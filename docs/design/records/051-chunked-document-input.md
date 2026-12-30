@@ -43,12 +43,13 @@ flat storage.
 Inserted text is stored in chunks, and the logical document is an ordered
 sequence of ranges into those chunks. Byte mode retains exact bytes;
 code-point mode retains decoded runes and normalized text. Edits split and
-replace ranges. The indexed sequence supports lookup by absolute logical
-position; adjacent ranges are not assumed to coalesce.
+replace ranges, and copy the short ranges next to an edit into one chunk with
+the inserted text. The indexed sequence supports lookup by absolute logical
+position.
 
 Keep `input`'s contiguous representation for `Parser.Parse` and `ParseStream`. Do not route those paths through piece lookup or introduce an interface call per matched character. `Document` may use an internal source abstraction for decoding, byte access, text extraction, newline tests, line and column lookup, and loaded-range queries; choose the narrowest adaptation that preserves the contiguous fast path. A parser cursor may cache the current piece for sequential reads, but absolute positions remain authoritative for memo entries, edits, diagnostics, and random lookups.
 
-When the piece count exceeds 512, compact the logical text into one piece while retaining piece-based storage; this is not a fallback to the old flat input path. Compaction preserves current text and positions and may discard old chunk references only when no returned Node or other supported owner depends on them. The 4,096-position promotion threshold and 512-piece compaction bound are implementation details, not user-visible semantics.
+An edit leaves no piece shorter than 2,048 positions unless the text has only one: it merges a shorter remainder, and as much of the text beside it as it needs, with the inserted text. The number of pieces is therefore at most the length of the text divided by 2,048, plus one, after any edits, and no edit copies or decodes the whole text. Before this rule, a Document whose pieces passed 512 joined and decoded its whole text into one piece, which made every few hundredth edit cost the length of the text. An edit makes pieces of at most 32,768 positions, unless it replaces the whole text, so that a remainder holds removed text of at most a constant factor of its own length. Merging copies text and discards no storage that a returned Node or other supported owner depends on. The 4,096-position promotion threshold and the sizes of the pieces are implementation details, not user-visible semantics.
 
 ### Text and Position Semantics
 
@@ -85,7 +86,7 @@ current flat-input semantics in each unit.
 
 The Document is the sole mutable owner of its piece table, index, and generation-local text/position caches. Parsing remains single-owner and non-concurrent as today. Parser reads use a stable view of the current piece index for the duration of one `Parse`; mutation during parsing is unsupported. Nodes returned by a parse own or reference only immutable text, never mutable index buffers. Releasing or flattening Document storage must not invalidate returned Node text.
 
-Small Documents continue to use flat storage until promoted at the 4,096-position threshold. Piece-table compaction above 512 pieces consolidates the current text into a single piece but keeps the piece-based representation. These transitions must not alter memo dependency ranges or parse outcomes. Do not silently retain every historical chunk or version: after edits, chunks unreachable from current input and supported returned Nodes should be collectable.
+Small Documents continue to use flat storage until promoted at the 4,096-position threshold. An edit merges the short pieces beside it, which bounds their number. These transitions must not alter memo dependency ranges or parse outcomes. Do not silently retain every historical chunk or version: after edits, chunks unreachable from current input and supported returned Nodes should be collectable.
 
 ## Alternatives Considered
 
@@ -123,4 +124,4 @@ An isolated edit-only `CodePoints` microbenchmark over 1–4 MiB inputs measured
 
 ## Limitations and Open Questions
 
-Piece lookup may add cost to every Document input read, and a highly fragmented document may erase edit savings. Text returned across chunks may allocate more often than the current substring path. The 4,096-position promotion threshold and 512-piece compaction bound are current implementation choices and may need reevaluation if representative workloads change. If future work requires a public callback or changes `Node.Text` lifetime, prepare a separate API/ownership design first.
+Piece lookup may add cost to every Document input read, and a highly fragmented document may erase edit savings. Text returned across chunks may allocate more often than the current substring path. The 4,096-position promotion threshold and the least length of a piece are current implementation choices and may need reevaluation if representative workloads change. If future work requires a public callback or changes `Node.Text` lifetime, prepare a separate API/ownership design first.
