@@ -73,5 +73,9 @@ func init() {
 			Tradeoff:  "No pass over the input before the parse, against one count of it when a parse spends more than 256 units per byte; the decision and the limit error are those of the exact count",
 			Mechanism: "G230", Record: 175, Backends: pass.GeneratedGo,
 			Witnesses: []string{"guards"}},
+		pass.Flag{Name: print.RowSharing, Kind: pass.KindPrinter, Default: 1, Doc: "make each row of a table of the insertion or the strict program whose code is that of the program's row at its position that row, and print its code once (Go)",
+			Tradeoff:  "A smaller file at no cost to a parse: a row that is shared runs the code of the program's row, which is the same",
+			Mechanism: "G610", Record: 237, Backends: pass.GeneratedGo,
+			Witnesses: []string{"strict rows"}},
 	)
 }

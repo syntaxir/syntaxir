@@ -22,7 +22,13 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 // two values moved by one shift share is copied once, and one that two shifts reach is copied for each.
 func (t *TypedGen) documentMove(b *strings.Builder) {
 	t.documentCopy(b, types.TyTop, true)
-	b.WriteString(`func (c *typedDocumentMove) TMoveStruct(m *TMove, v TVal) TVal {
+	// Where the parse counts the copies (MemoryBytes), otherTables follows the tables that a turn puts
+	// aside and takes back, so that a count reads no table of another shift.
+	var forget, aside, back string
+	if t.G.chunksInLib {
+		forget, aside, back = " c.otherTables = 0\n", " c.otherTables += c.tableBytes()\n", " c.otherTables -= c.tableBytes()\n"
+	}
+	fmt.Fprintf(b, `func (c *typedDocumentMove) TMoveStruct(m *TMove, v TVal) TVal {
  c.M = m
  c.turn(m.Shift)
  out, _ := c.toOpen(v).(TVal)
@@ -31,9 +37,9 @@ func (t *TypedGen) documentMove(b *strings.Builder) {
 }
 func (c *typedDocumentMove) TMoveForget() {
  c.M, c.shift, c.others = nil, 0, nil
- clear(c.Values)
+%s clear(c.Values)
  clear(c.Slices)
-`)
+`, forget)
 	for _, name := range t.structs {
 		fmt.Fprintf(b, " clear(c.seen%s)\n", name)
 	}
@@ -54,12 +60,12 @@ type typedDocumentMoveCopies struct {
 func (c *typedDocumentMove) turn(shift int) {
  if c.shift != 0 && c.shift != shift {
  if c.others == nil { c.others = make(map[int]typedDocumentMoveCopies) }
- c.others[c.shift] = typedDocumentMoveCopies{%s}
+%s c.others[c.shift] = typedDocumentMoveCopies{%s}
  copies := c.others[shift]
-%s }
+%s%s }
  c.shift = shift
 }
-`, save, load)
+`, aside, save, load, back)
 }
 
 // documentCopy emits the copy of the values of a typed Document that documentClone (move false) or
@@ -365,6 +371,9 @@ type typedDocumentMove struct {
  shift int
  others map[int]typedDocumentMoveCopies
 `)
+		if t.G.chunksInLib {
+			b.WriteString(" // otherTables is the bytes of the tables of the other shifts, which the memory count holds.\n otherTables uint64\n")
+		}
 	} else {
 		b.WriteString(`// typedDocumentClone publishes independent values without exposing cached nodes.
 type typedDocumentClone struct {
@@ -396,17 +405,16 @@ type typedDocumentClone struct {
 		fmt.Fprintf(b, " %sChunk astChunk[%s]\n", list.name, t.goType(list.elem))
 	}
 	if move && t.G.chunksInLib {
-		// MemoryBytes counts the copies for the memory limit of the parse (tslabs.MemoryBytes); the
-		// local chunk helpers of the measurement references do not count.
-		var chunks []string
+		// MemoryBytes counts the copies and the tables of them, at every shift, for the memory limit of
+		// the parse (tslabs.MemoryBytes); the local chunk helpers of the measurement references do not
+		// count.
+		chunks, tables := []string{"c.tableBytes()", "c.otherTables"}, []string{"c.TableBytes()"}
 		for _, name := range t.structs {
 			chunks = append(chunks, "c.t"+name+".MemoryBytes()")
+			tables = append(tables, "TCopyTableBytes(c.seen"+name+")")
 		}
 		for _, list := range lists {
 			chunks = append(chunks, "c."+list.name+"Chunk.MemoryBytes()")
-		}
-		if len(chunks) == 0 {
-			chunks = []string{"0"}
 		}
 		b.WriteString("}\nfunc (c *typedDocumentMove) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n")
 		b.WriteString("// OwnValues makes the copies that follow each have storage of their own.\nfunc (c *typedDocumentMove) OwnValues() {\n")
@@ -417,6 +425,7 @@ type typedDocumentClone struct {
 			fmt.Fprintf(b, "\tc.%sChunk.OwnValues()\n", list.name)
 		}
 		b.WriteString("}\n")
+		b.WriteString("// tableBytes returns the bytes of the tables of the copies at the shift c.shift.\nfunc (c *typedDocumentMove) tableBytes() uint64 { return " + strings.Join(tables, " + ") + " }\n")
 	} else {
 		b.WriteString("}\n")
 	}
