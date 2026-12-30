@@ -413,7 +413,7 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 	oldExamined := st.examined
 	oldLow := st.low
 	if !ok {
-		p.Recovered = p.Recovered[:rec]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 		p.Pos = start
 	}
 	far, inner := p.UnisolateFrom(m)

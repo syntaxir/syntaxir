@@ -30,7 +30,16 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol108 is declared because the library implements protocol version 108. In version 108 the memory count
+// Protocol112 is declared because the library implements protocol version 112. Version 112 adds
+// the threshold policy of the rules that call no rule: the flags RuleThreshold and RuleStoreAll of a
+// RuleSpec, Parser.ThresholdRule, ThresholdCall, which calls a threshold rule in place of Call, and
+// the parts of that call that a generated call runs around its own evaluation of the rule
+// (ThresholdMarked, ThresholdHit, ThresholdEnter, ThresholdLong, ThresholdStore and
+// ThresholdLeave), and Parser.ThrReach, which the bodies of threshold rules call where a repetition
+// without an upper bound and the skip of a #recover end. Generated code of version 112 uses them, so
+// it does not build against the library of an earlier version, and a parser of an earlier version
+// would keep no threshold entries.
+// In version 108 the memory count
 // holds the working stacks of the typed values of a generated parser and TParser.KidStack at the most bytes that they
 // have held together: the storage of the typed values reports what its stacks hold now (THolder), generated code that has
 // budget controls cuts a scratch stack with Stack.CutHeld, and Stack.MemoryBytes returns what
@@ -180,7 +189,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol108 = 108
+const Protocol112 = 112
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

@@ -562,42 +562,6 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-func r2(p *rt.Parser) (*rt.StoredNode, bool) {
-	p.Units++
-	var thrMark rt.ExpMark
-	thrStart, thrRec := p.Pos, len(p.Recovered)
-	thr := p.ThresholdRule(rules[2])
-	if thr {
-		if p.ThresholdMarked(thrStart) {
-			if v, ok, hit := p.ThresholdHit(rules[2]); hit {
-				return v, ok
-			}
-		}
-		thrMark = p.ThresholdEnter(rules[2], thrStart)
-	}
-	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
-	p.Cut = false
-	v, ok := e10(p, 0)
-	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
-	if ok {
-		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
-	} else {
-		p.Pos = start
-	}
-	p.Env = prevEnv
-	p.RewindFrames(frames)
-	if thr {
-		if p.ThresholdLong() {
-			p.ThresholdStore(rules[2], thrStart, thrRec, thrMark, v, ok)
-		} else if !thrMark.Shared() {
-			p.ThresholdLeave(thrStart, thrRec, thrMark, ok)
-		}
-	}
-	return v, ok
-}
-
 func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	var start, x1, x8 int
@@ -735,4 +699,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol108
+const _ = rt.Protocol112

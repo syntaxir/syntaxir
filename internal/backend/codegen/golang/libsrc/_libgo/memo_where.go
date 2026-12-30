@@ -24,27 +24,25 @@ type memoWhere struct {
 const whereBytes = 8
 
 // pastSlots is the gap of a table kept by entry (memoGap): from position 0 on, it moves the slot of every
-// position past the slots of the table. So a lookup or a store tests for the form of the table only where
-// the table by position has no slot, which a lookup without an entry and a store that grows the slots
-// find anyway; the other lookups and stores do what they do without the form. A table kept by entry is
-// never that of a Document, which alone has a gap of its own.
+// position past the slots of the table. So a lookup of a memoized rule finds nothing in a table kept by
+// entry, which holds no entry of such a rule, and does not test for the form; only the lookup of a threshold
+// rule does (Parser.thrGet). A store tests for it only where the table by position has no slot, which a store
+// that grows the slots finds anyway. A table kept by entry is never that of a Document, which alone has a gap
+// of its own.
 const pastSlots = math.MaxInt / 2
 
-// entrySlot returns the slot of the position pos, which has none by position: the slot of its entry in
-// a table kept by entry, and -1 without one.
-func (w *memoWhere) entrySlot(pos int) int {
-	if !w.byEntry {
-		return -1
-	}
-	return w.find(pos)
-}
+// places reports whether a store at a position that has no slot chooses the form of a table with n slots:
+// the table is kept by entry, or has no slots yet. Any other table is dense and stays so, and its slots grow.
+// A parse grows them at each position that it stores at first, so the store tests this in place.
+func (w *memoWhere) places(n int) bool { return w.byEntry || n == 0 }
 
-// find returns the slot of the position pos of a table kept by entry, or -1 if the table has none for it.
-func (w *memoWhere) find(pos int) int {
+// entrySlot returns the slot of the position pos of a table kept by entry, or pastSlots, which is past the
+// slots of every table, if the table has none for it.
+func (w *memoWhere) entrySlot(pos int) int {
 	if k, ok := w.where[int32(pos)]; ok {
 		return int(k)
 	}
-	return -1
+	return pastSlots
 }
 
 // place returns the slot of the position pos of a table kept by entry with n slots, and whether it is a new
