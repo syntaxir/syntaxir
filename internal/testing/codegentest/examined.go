@@ -6,7 +6,8 @@ import "strings"
 // independent reference (package examinedref), besides the generated corpus: growths of left
 // recursion, Operators Rules, recovery, token insertion, predicates and variables, values of actions,
 // #ignorecase, inline actions, input that is not valid UTF-8, the bytes that literals and anchors
-// examine, walks of hot scan sites, and calls answered by the failure of a call that a guard skipped. Each mutant of the reference must fail one of them.
+// examine, walks of hot scan sites, and calls answered by the failure of a call that a guard skipped.
+// Each mutant of the reference must fail one of them.
 func ExaminedShapes() []Case {
 	const ops = "rule e = #operators {\n skip \" \"*\n operand [0-9]+ #atomic\n operand \"(\" e \" \"* \")\"\n" +
 		" level add { infix left \"+\" / \"-\" }\n level cmp { infix none \"<\" }\n level neg { prefix \"-\" }\n" +

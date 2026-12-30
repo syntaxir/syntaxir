@@ -4243,12 +4243,41 @@ export class Parser {
     this.skipCallsFrom(rules, 0, exp);
   }
 
-  // skipCallsObserved is skipCalls in the functions of a parser with observability. want is the first
-  // character of the terminal if it is a literal, and -1 if it is a class: in a parse that records the
-  // examined input, the entries stored hold the end that the calls examine (trackedLayer).
+  // skipCallsObserved is skipCalls in the functions of a parser with observability. In a parse that
+  // records the examined input, the entries stored hold the end that the calls examine. want is the
+  // first character of the terminal if it is a literal, and -1 if it is a class. The calls are all at
+  // the position, and each examines only what the terminal examines to fail (failEnd), so one end is
+  // that of every call. The guard examined that input at the position, so the enclosing call has
+  // recorded it.
   skipCallsObserved(rules: (Rule | boolean)[], exp: number, want: number): void {
-    void want;
+    if (!this.track) {
+      this.skipCallsFrom(rules, 0, exp);
+      return;
+    }
+    const enclosing = this.docExamined;
+    this.docExamined = this.failEnd(want);
     this.skipCallsFrom(rules, 0, exp);
+    this.docExamined = enclosing;
+  }
+
+  // failEnd returns the end of the input that a terminal which fails at its first character at the
+  // position examined: a literal that begins with want, or a class if want is -1. A class decodes the
+  // character. A literal compares it (matchChar): in code points it examines the character, and in
+  // bytes the bytes up to the first that differs, except for U+FFFD, which it decodes. The end of the
+  // input counts as the unit at its position. The guard that rejected the character has read this
+  // input, so failEnd reads the buffer and demands nothing of a stream.
+  failEnd(want: number): number {
+    if (this.unit !== Bytes || this.pos >= this.n) return this.pos + 1;
+    const i = this.pos - this.base;
+    const n = this.n - this.base;
+    if (want < 0 || want === 0xfffd) {
+      decodeRune(this.bs, i, n);
+      return this.base + decodedEnd(this.bs, i, n, decodedSize);
+    }
+    const size = want < 0x80 ? 1 : want < 0x800 ? 2 : want < 0x10000 ? 3 : 4;
+    let k = 0;
+    while (k < size - 1 && i + k < n && this.bs[i + k] === utf8Byte(want, size, k)) k++;
+    return this.pos + k + 1;
   }
 
   skipCallsFrom(rules: (Rule | boolean)[], i: number, exp: number): void {
@@ -4291,7 +4320,9 @@ export class Parser {
     if (!(this.silent > 0) || entry.silent) {
       entry.far = far;
       entry.expected = kept;
-      if ((usedFeatures & featureObserve) !== 0 && this.track) entry.examined = this.docExamined;
+      if ((usedFeatures & featureObserve) !== 0 && this.track) {
+        entry.examined = this.docExamined;
+      }
     }
     this.mergeExpected(far, from, to);
   }
@@ -8669,36 +8700,6 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
 
     override documentTouch(end: number): void {
       if (end > this.docExamined) this.docExamined = end;
-    }
-
-    // The calls are all at the position, and each examines only what the terminal examines to fail
-    // (failEnd), so one end is that of every call. The guard examined that input at the position, so
-    // the enclosing call has recorded it.
-    override skipCallsObserved(rules: (Rule | boolean)[], exp: number, want: number): void {
-      const enclosing = this.docExamined;
-      this.docExamined = this.failEnd(want);
-      this.skipCallsFrom(rules, 0, exp);
-      this.docExamined = enclosing;
-    }
-
-    // failEnd returns the end of the input that a terminal which fails at its first character at the
-    // position examined: a literal that begins with want, or a class if want is -1. A class decodes
-    // the character. A literal compares it (matchChar): in code points it examines the character, and
-    // in bytes the bytes up to the first that differs, except for U+FFFD, which it decodes. The end of
-    // the input counts as the unit at its position. The guard that rejected the character has read
-    // this input, so failEnd reads the buffer and demands nothing of a stream.
-    failEnd(want: number): number {
-      if (this.unit !== Bytes || this.pos >= this.n) return this.pos + 1;
-      const i = this.pos - this.base;
-      const n = this.n - this.base;
-      if (want < 0 || want === 0xfffd) {
-        decodeRune(this.bs, i, n);
-        return this.base + decodedEnd(this.bs, i, n, decodedSize);
-      }
-      const size = want < 0x80 ? 1 : want < 0x800 ? 2 : want < 0x10000 ? 3 : 4;
-      let k = 0;
-      while (k < size - 1 && i + k < n && this.bs[i + k] === utf8Byte(want, size, k)) k++;
-      return this.pos + k + 1;
     }
 
     // docExaminedBegin starts measuring how far an observed call examines the input: the call's examined

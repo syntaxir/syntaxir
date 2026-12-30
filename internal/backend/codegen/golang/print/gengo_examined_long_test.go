@@ -145,7 +145,8 @@ var examinedMutantShapes = regexp.MustCompile(`(?i)leader|recurs|look|recover|me
 
 // examinedMutantCases are the cases the mutants run on: those of the generated corpus that
 // examinedMutantShapes selects, the shapes of the observation tests, examinedExtras,
-// the shapes of skipped calls and the stream grammars, fewer than the exactness test runs, as each mutant builds every case again.
+// the shapes of skipped calls and the stream grammars, fewer than the exactness test runs, as each
+// mutant builds every case again.
 func examinedMutantCases(t *testing.T) []codegentest.Case {
 	t.Helper()
 	var cases []codegentest.Case

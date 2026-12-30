@@ -74,6 +74,14 @@ func (t *text) char(pos int) (c rune, next, h int, ok bool) {
 	return r, pos + size, pos + size, true
 }
 
+// FirstCharEnd returns the examined end of a call that only decodes the character at pos of the input s
+// in the unit, or tests for the end of the input there: the furthest that a call which first-character
+// dispatch can skip examines (spec/runtime/observability.md, Reported Calls).
+func FirstCharEnd(s string, pos int, unit input.PositionUnit) int {
+	_, _, h, _ := newText(s, unit).char(pos)
+	return h
+}
+
 // leading returns the length of the sequence that a leading byte begins and the range of its second
 // byte (RFC 3629), or size 0 for a byte that begins no sequence.
 func leading(b byte) (size int, lo, hi byte) {

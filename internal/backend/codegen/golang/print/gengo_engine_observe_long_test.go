@@ -129,7 +129,7 @@ var engineObservationMutants = []engineObservationMutant{
 		Old: "\t\t\t\tb.Do(\"doc.touch\", C(\"memo.examined\", e))\n", New: ""},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
 	{name: "typescript skipped call stores no examined end", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
-		Old: "if ((usedFeatures & featureObserve) !== 0 && this.track) entry.examined = this.docExamined;", New: ""},
+		Old: "        entry.examined = this.docExamined;\n", New: ""},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
 	{name: "typescript context replay records nothing", edit: mutanttest.Edit{File: "internal/ir/code/exec/compose/core.go",
 		Old: "\t\t\tb.Do(\"doc.touch\", C(\"ctx.examined\", s))\n", New: ""},
