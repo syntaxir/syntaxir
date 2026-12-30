@@ -529,11 +529,9 @@ func TestDocMoveChargesOneStep(t *testing.T) {
 			}
 		})
 	}
-	t.Run("an entry with no value charges nothing", func(t *testing.T) {
-		p := edited(1)
-		e := docEntry(0, CtxResult{Ok: true}, 0, 1)
-		if got := moved(p, e); got != 0 || e.shift() != 0 {
-			t.Fatalf("charged %d, shift %d left", got, e.shift())
+	t.Run("an entry with no value takes no shift", func(t *testing.T) {
+		if e := docEntry(0, CtxResult{Ok: true}, 0, 1); e.shift() != 0 {
+			t.Fatalf("shift %d, which a call would place and charge", e.shift())
 		}
 	})
 }

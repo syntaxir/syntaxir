@@ -644,8 +644,8 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"budget: one edit short", form(budgeted, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1; i > int(e.vgen()); i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: last edit skipped", form(budgeted, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1 - 1; i >= int(e.vgen()); i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: before lt", form(budgeted, "if at+reach > log[i].Start {", "if at+reach >= log[i].Start {"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"budget: before never", form(budgeted, "if at+reach > log[i].Start {", "if true {"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"budget: before always", form(budgeted, "if at+reach > log[i].Start {", "if false {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"budget: before never", form(budgeted, "if at+reach > log[i].Start {", "if at+reach > log[i].Start || true {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"budget: before always", form(budgeted, "if at+reach > log[i].Start {", "if at+reach > log[i].Start && false {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: before off by one", form(budgeted, "if at+reach > log[i].Start {", "if at+reach > log[i].Start+1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: side ignores the edit's length", form(budgeted, "if at <= log[i].End+delta {", "if at <= log[i].End {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"budget: after always", form(budgeted, "if at <= log[i].End+delta {", "if false {"), "^TestAdvanceEntryMatchesItsContract$", state},
@@ -663,8 +663,8 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"plain: one edit short", form(plain, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1; i > int(e.vgen()); i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: last edit skipped", form(plain, "for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {", "for i = len(log) + -1 - 1; i >= int(e.vgen()); i = i + -1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: before lt", form(plain, "if at+reach > log[i].Start {", "if at+reach >= log[i].Start {"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"plain: before never", form(plain, "if at+reach > log[i].Start {", "if true {"), "^TestAdvanceEntryMatchesItsContract$", state},
-		{"plain: before always", form(plain, "if at+reach > log[i].Start {", "if false {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"plain: before never", form(plain, "if at+reach > log[i].Start {", "if at+reach > log[i].Start || true {"), "^TestAdvanceEntryMatchesItsContract$", state},
+		{"plain: before always", form(plain, "if at+reach > log[i].Start {", "if at+reach > log[i].Start && false {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: before off by one", form(plain, "if at+reach > log[i].Start {", "if at+reach > log[i].Start+1 {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: side ignores the edit's length", form(plain, "if at <= log[i].End+delta {", "if at <= log[i].End {"), "^TestAdvanceEntryMatchesItsContract$", state},
 		{"plain: after always", form(plain, "if at <= log[i].End+delta {", "if false {"), "^TestAdvanceEntryMatchesItsContract$", state},
@@ -680,8 +680,8 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 	// The table applies the edit to the entries at the positions it replaces (memoTable.splice), and an entry
 	// keeps the shift of its value until it is placed (memoTable.place).
 	runPrintedMutants(t, "internal/runtime/state/memo_table.go", []printedMutant{
-		{"edit splice skips its start", []printedEdit{{"for pos := ed.start; pos <= ed.end; pos++ {", "for pos := ed.start + 1; pos <= ed.end; pos++ {"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"edit splice wrong end", []printedEdit{{"for pos := ed.start; pos <= ed.end; pos++ {", "for pos := ed.start; pos <= ed.start; pos++ {"}}, "^TestMemoChargesMatchTheModel$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"edit splice skips its start", []printedEdit{{"for pos := ed.start; pos <= min(ed.end, t.doc.n-1); pos++ {", "for pos := ed.start + 1; pos <= min(ed.end, t.doc.n-1); pos++ {"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"edit splice wrong end", []printedEdit{{"for pos := ed.start; pos <= min(ed.end, t.doc.n-1); pos++ {", "for pos := ed.start; pos <= min(ed.start, t.doc.n-1); pos++ {"}}, "^TestMemoChargesMatchTheModel$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit decides none", []printedEdit{{"case e.examined() <= ed.start:", "case false:"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit keeps all", []printedEdit{{"case e.examined() <= ed.start:", "case true:"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"kept entry not moved", []printedEdit{{"\t\t\t\te.pos += ed.delta\n", ""}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -693,7 +693,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"edit not logged", []printedEdit{{"edits = append(edits, ed)\n\tt.Splice(edits)\n", "t.Splice(append(edits, ed))\n"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
 		{"shift not charged", []printedEdit{{"\tp.Spend()\n\treturn p.placeAt(x, d)", "\treturn p.placeAt(x, d)"}}, "^TestDocMoveChargesOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"shift outside the Document's work", []printedEdit{{"\tdefer p.FreeEnd(p.FreeBegin(true))\n\tp.Spend()", "\tp.Spend()"}}, "^TestBudgetDocumentShiftIsOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"shifted result not kept", []printedEdit{{"\t\te.place(p.shiftStep(e.value(), d))\n", "\t\tp.shiftStep(e.value(), d)\n"}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"shifted result not kept", []printedEdit{{"\te.place(p.shiftStep(e.value(), e.shift()))\n", "\tp.shiftStep(e.value(), e.shift())\n"}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"run value not shifted", []printedEdit{{"\treturn p.shiftStep(v, int32(shift))", "\treturn v"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"empty run value charged", []printedEdit{{"\tif v == nil {\n\t\treturn nil\n\t}\n\treturn p.shiftStep", "\treturn p.shiftStep"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})

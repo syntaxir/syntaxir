@@ -23,12 +23,10 @@ func EditMemo(t *MemoTable, edits []DocEdit, ed DocEdit) []DocEdit {
 // to date: it places the node under the entry's shift (record 082), and the entry keeps the shifted
 // value, so that a later lookup in the same parse returns the same one. It visits no node of the
 // result, so reusing a result after an edit costs one shift object whatever the size of the result.
-// Placing the shift is one step of the Document's work, which a parse from scratch does not do; an
-// entry without a value has nothing to place.
+// Placing the shift is one step of the Document's work, which a parse from scratch does not do. The
+// entry has a shift, which the printed call asks before; one without a value never has any (advance).
 func (p *Parser) shiftResult(e memoHit[*valueimpl.Node]) {
-	if d := e.shift(); d != 0 {
-		e.place(p.shiftStep(e.value(), d))
-	}
+	e.place(p.shiftStep(e.value(), e.shift()))
 }
 
 // shiftValue places the value v of a run element under shift, as shiftResult places the result of

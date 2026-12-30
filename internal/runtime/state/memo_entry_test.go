@@ -10,12 +10,10 @@ import (
 )
 
 // docEntry returns a new entry of a table of its own at pos with the result x, which accounts for vgen
-// edits and whose value still has to move by shift.
+// edits, which moved its value, if it has one, by shift.
 func docEntry(pos int, x CtxResult, vgen uint32, shift int32) memoHit[*valueimpl.Node] {
 	e := NewDocumentMemo().newStored(pos, &x, 0, vgen)
-	if shift != 0 && x.Node != nil {
-		e.extend().shift = shift
-	}
+	e.advance(int(vgen), shift)
 	return e
 }
 
@@ -41,7 +39,10 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 						for ki, k := range keys {
 							v, gen := node, uint32(0)
 							if ki%2 == 1 {
-								v, gen = nil, memoGenMask>>memoGenShift
+								v = nil
+							}
+							if ki/2%2 == 1 {
+								gen = memoGenMask >> memoGenShift
 							}
 							e := tab.newEntry(pos, v, true, pos+dist, ki%3 == 0, gen)
 							if !e.pinned() || e.examined() < 1<<31 {
