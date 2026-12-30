@@ -52,7 +52,7 @@ func (e *lineEnds) operand(l *core.OpLine) (plandata.LineEnd, bool) {
 	if l.Action != nil {
 		return e.action(l)
 	}
-	return plandata.LineEnd{Form: plandata.LinePass}, len(l.Scope) == 0 && passes(l.Shape)
+	return plandata.LineEnd{Form: plandata.LinePass}, len(l.Scope) == 0 && l.Shape.ScopePasses()
 }
 
 // operator returns the end of its own of the application of an operator whose line is l, or false if it has

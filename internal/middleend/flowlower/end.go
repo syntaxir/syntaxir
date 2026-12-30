@@ -77,10 +77,7 @@ func (l *lowerer) finishRule(r *core.Rule) {
 // general value of a scope, which reads the elements of the body's node.
 func (l *lowerer) scopeEnd(sh core.Shape) code.Expr {
 	f := l.at
-	switch {
-	case passes(sh):
-		return use(f.Body)
-	case sh.Tuple && !sh.Elems:
+	if sh.Tuple && !sh.Elems {
 		kids := l.decl("k", prim.TypeVals)
 		if sh.K != 1 {
 			l.set(kids, call(flow.OpNewVals, prim.Room(0)))
@@ -90,12 +87,16 @@ func (l *lowerer) scopeEnd(sh core.Shape) code.Expr {
 		}
 		return l.branch(false, true, use(f.Start), use(kids))
 	}
-	return call(flow.OpScopeValue, shape(sh, true), use(f.Body), use(f.Start))
+	return scopeValue(sh, true, use(f.Body), use(f.Start))
 }
 
-// passes reports whether the value of a scope whose body has the shape sh is the value of the body.
-func passes(sh core.Shape) bool {
-	return sh.Tuple && sh.Elems && !sh.Shared || !sh.Tuple && !sh.Elems
+// scopeValue returns the value of a scope whose body has the shape sh and the value body, matched from start:
+// body itself where the shape needs nothing else, so that no backend evaluates the shape at run time.
+func scopeValue(sh core.Shape, own bool, body, start code.Expr) code.Expr {
+	if sh.ScopePasses() {
+		return body
+	}
+	return call(flow.OpScopeValue, shape(sh, own), body, start)
 }
 
 // finishAction evaluates the action of the rule r in a rule end and makes its result the value of the

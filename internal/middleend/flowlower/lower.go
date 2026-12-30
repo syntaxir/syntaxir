@@ -1348,7 +1348,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	v, cut := l.cutNode(n.Body, es, build, f)
 	if build {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, use(m.pos)))
+		l.set(sv, scopeValue(n.Body.Attrs().Shape, false, v, use(m.pos)))
 		v = use(sv)
 	}
 	if own && build {
@@ -1614,7 +1614,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	v, cut := l.cutNode(n.Body, s, build, f)
 	if build {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, m.at()))
+		l.set(sv, scopeValue(n.Body.Attrs().Shape, false, v, m.at()))
 		rr.end(l, true, use(sv))
 		l.emit(do(flow.OpPushKid, nil, use(sv)))
 	} else {
@@ -2019,7 +2019,7 @@ func (l *lowerer) finish(r *core.Rule, s *scope, body code.Expr) {
 	case core.FinishSplice:
 		l.set(f.Result, body)
 	case core.FinishScope:
-		l.set(f.Result, call(flow.OpScopeValue, shape(r.Finish.Shape, true), body, use(f.Start)))
+		l.set(f.Result, scopeValue(r.Finish.Shape, true, body, use(f.Start)))
 		if len(s.slots) > 0 {
 			l.set(f.Result, attach(use(f.Result), use(f.Start), &prim.Names{List: core.SlotNames(s.slots)}, l.scopeVals(s), true))
 		}
@@ -2163,7 +2163,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	v, cut := l.cutNode(n.Body, es, build && field == "", f)
 	if build && field == "" {
 		sv := l.decl("v", prim.TypeValue)
-		l.set(sv, call(flow.OpScopeValue, shape(n.Body.Attrs().Shape, false), v, m.at()))
+		l.set(sv, scopeValue(n.Body.Attrs().Shape, false, v, m.at()))
 		v = use(sv)
 	}
 	if own {

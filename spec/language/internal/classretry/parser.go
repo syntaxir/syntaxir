@@ -50,13 +50,12 @@ func ParseRule(name, input string, opts ...sxirruntime.ParseOption) (sxirvalue.N
 	return rt.RunParseResolved(r, input, o)
 }
 
-var sh1 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: false}
-var lit3 = []rune("[")
-var lit4 = []rune("\\")
-var sh5 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: false}
-var lit6 = []rune("]")
-var sh8 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
-var sh9 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
+var lit2 = []rune("[")
+var lit3 = []rune("\\")
+var sh4 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: false}
+var lit5 = []rune("]")
+var sh7 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
+var sh8 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
 
 type ruleSpec struct {
 	Name  string
@@ -76,8 +75,8 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh8, 0, 0, 0, 0},
-	{"c", &sh9, 0, 0, 0, 0},
+	{"main", &sh7, 0, 0, 0, 0},
+	{"c", &sh8, 0, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -89,12 +88,12 @@ var rulesExtras = [...]ruleExtra{}
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 0)
-	rules[0].Body = e2
+	rules[0].Body = e1
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 }
 
-func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x2, size, x13 int
 	var x4, x6 rt.Mark
 	var v7, v11, v14, v15, v16 *rt.StoredNode
@@ -138,7 +137,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Reset(x6)
 		goto L5
 	L8:
-		v15 = p.ScopeValue(sh1, v7, x4.Pos)
+		v15 = v7
 		p.KidStack = append(p.KidStack, v15)
 		if p.Pos == x4.Pos {
 			break
@@ -152,7 +151,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	return v16, true
 }
 
-func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x3, x5, x6, x8, x35, x16, x18, size, x20, x28, x32 int
 	var x2, x17 []*rt.StoredNode
 	var ok, x25 bool
@@ -168,7 +167,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 5)
 		goto fail
-	} else if _, ok = p.MatchLiteralLogical(lit3, "[", 5, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit2, "[", 5, false); !ok {
 		goto fail
 	}
 	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "[", rt.FlagTerminal)
@@ -193,7 +192,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 6)
 			goto L15
-		} else if _, ok = p.MatchLiteralLogical(lit4, "\\", 6, false); !ok {
+		} else if _, ok = p.MatchLiteralLogical(lit3, "\\", 6, false); !ok {
 			goto L15
 		}
 		v19 = p.NewTerminalOrdinary(p.At(x18), p.At(p.Pos), "\\", rt.FlagTerminal)
@@ -213,7 +212,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v21 = p.NewTerminalOrdinary(p.At(x20), p.At(p.Pos), p.Text(x20, p.Pos), rt.FlagTerminal)
 		x17 = append(x17, v21)
 		v22 = p.NewBranchOrdinary(rt.SeqKind, p.At(x16), p.At(p.Pos), x17, 0)
-		v23, _ = p.ShapeSingle(sh5, v22, x11.Pos)
+		v23, _ = p.ShapeSingle(sh4, v22, x11.Pos)
 		v12 = v23
 		goto L13
 	L15:
@@ -237,7 +236,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L26:
 		goto L10
 	L13:
-		v30 = p.ScopeValue(sh1, v12, x9.Pos)
+		v30 = v12
 		p.KidStack = append(p.KidStack, v30)
 		if p.Pos == x9.Pos {
 			break
@@ -256,7 +255,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 8)
 		goto fail
-	} else if _, ok = p.MatchLiteralLogical(lit6, "]", 8, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit5, "]", 8, false); !ok {
 		goto fail
 	}
 	v33 = p.NewTerminalOrdinary(p.At(x32), p.At(p.Pos), "]", rt.FlagTerminal)
@@ -272,7 +271,7 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	start, trail := p.Pos, len(p.Trail)
 	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
-	v, ok := e7(p, 0)
+	v, ok := e6(p, 0)
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
