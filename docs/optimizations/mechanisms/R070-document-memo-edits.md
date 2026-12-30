@@ -7,13 +7,21 @@
 - **Controls**: none yet; a release needs a control on every backend the mechanism acts on
 <!-- /generated:facts -->
 
-An edit should not walk and reposition every memo entry. A gap-buffer position
-index moves the nearby slot region, and lazy entry advancement defers
-unaffected-entry checks until lookup.
+An edit should not walk and reposition every memo entry. The memo keeps the slots
+of the positions in chunks, so an edit moves only slots of the chunks that it
+touches and the starts of the chunks behind it, and lazy entry advancement
+defers unaffected-entry checks until lookup.
 
 ## Mechanism and Invariants
 
-The memo table splice updates the edited positions and gap. Entries record the edit
+The memo table splice decides on the entries at the edited positions, as far as an
+earlier parse reached them, and updates the chunks. A new chunk holds 2,048
+positions, and edits keep each at 4,096 or fewer and all but the first and the last
+at 512 or more. An edit costs its positions and their entries, the slots of a
+constant number of chunks, and one step for each chunk behind it. That last part
+still grows with the text, by one step for 512 positions or more. Between parses
+a chunk in which at most a quarter of the positions have entries is packed: it
+holds only their slots, with a mark for each position. Entries record the edit
 generation they account for; the Exec IR composition `memoAdvance` replays later edits in order when
 looked up, invalidating examined-overlap results or shifting eligible positions.
 Positional results, recovered errors and unfinished seed dependencies retain
@@ -32,7 +40,9 @@ comparisons are the available evidence.
 
 ## Evidence and Implementation
 
-Records 020/056 trace in-place splice and later lazy advancement. Record 056
+Records 020/056 trace in-place splice and later lazy advancement. They describe the
+gap buffer that held the slots before the chunks did, and an edit then moved the slots
+between the previous edit and it. Record 056
 reports Minilang edit-plus-reparse 0.73 to 0.17 ms in closure and smaller costs
 across VMs. Added entry-generation storage and lookup comparisons are part of
 the historical change; current chunked input and other improvements must not be
