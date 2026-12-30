@@ -108,7 +108,8 @@ type Classification struct {
 // position units of the input costs at most PerUnit * n + Fixed units, where n counts bytes for
 // the position unit Bytes and code points for CodePoints. The units are the logical events of
 // the compute limit. The constants wait for the proof of linear cost to confirm them, so the
-// bound is a report and is not the default of Limits.Compute.
+// bound is a report and is not the default of Limits.Compute. They leave out the walks of at most 64 position units
+// that nested calls of one leaf rule repeat at one position, so a parse that makes many of them can cost more.
 type Budget struct {
 	PerUnit, Fixed uint64
 }
