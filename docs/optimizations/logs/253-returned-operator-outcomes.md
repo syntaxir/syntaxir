@@ -33,7 +33,21 @@ Baseline: the default. Candidate: `-opt returned-operators`, at the same revisio
 
 ## Results
 
-Not yet counted.
+Instructions retired per parse, with the collector off: the difference of a run of 40 parses and one of none, divided by 40,
+twice, on an Apple M5 Max. The two runs of each arm differ by at most 0.2%. They are counts, not times.
+
+The setting alone, on a revision without operator dispatch, in millions:
+
+| Operation | Off | On | Change |
+|:--|--:|--:|--:|
+| Calculator, `Parse` | 95.3 | 91.1 | -4.4% |
+| Calculator, typed `ParseValue` | 91.9 | 87.7 | -4.6% |
+| Calculator, typed `ParseValue` with `typed-lowering` | 70.9 | 66.5 | -6.2% |
+| Calculator, `Recognize` | 52.9 | 48.6 | -8.1% |
+| Minilang, `Parse` | 116.6 | 115.1 | -1.3% |
+
+With [`operator-line-state`](254-operator-line-state.md), which this setting lets hold the match of an operator field by
+field, record 254 has the counts of both together.
 
 ## Limitations
 

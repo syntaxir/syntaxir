@@ -194,7 +194,7 @@ source information a rule's named kind is a second constant, chosen by one test 
 | With captures | The non-nil captures attached by the scope's static names; the tests of the value (nil, fresh, itself a capture) stay |
 | Named node type, body a terminal that the rule builds | The String constructor with the node type's kind, instead of a terminal converted in place |
 | Named node type, other bodies | The conversion of today |
-| Operators Rule | The general end, until record 092's Operators Rule stage lowers it |
+| Operators Rule | The general end, until record 092's Operators Rule stage lowers it. (Amendment proposed 2026-12-29, not yet accepted: see [Operator Lines](#operator-lines)) |
 
 The units of an action are its function's own: its sized events, the elements that `hull` and `map` count, the items
 of a concatenation. A rule end adds none and drops none, since building a value counts nothing
@@ -243,9 +243,31 @@ into compositions like the others, and the Go and TypeScript printers print them
 functions of typed Go, whose actions it prints in place. Extending it to framed functions keeps one definition of the
 end of a rule; an Exec-stage alternative is under [Alternatives Considered](#alternatives-considered).
 
+### Operator Lines
+
+- **Status**: Proposed (2026-12-29)
+
+An Operators Rule makes a value at each application of an operator and at each operand line with an action. The library
+makes each through a closure of the line, a context and a deferred release of the values made, so on arithmetic this
+path runs more often than the end of any other rule. The proposal extends `rule-ends` to it:
+
+- one function for each Operators Rule applies its operators. It has a case for each line, which evaluates the line's
+  action in place over the operands, the captures and the range of the application;
+- an operand line whose action or value has a form of the table above has a function of its own;
+- the form of an action's result decides how it becomes the value, by the rows of the table above and with the same
+  operations. A node type of the rule converts each application after that.
+
+The range, the values, the units, the errors and the order of the releases are those of the library's application. The
+library keeps a line without an action, an action that reads an operator whose value is not its text, and a result that
+only the run time can classify.
+
+It needs no setting of its own: the choice is the same one, made from the same facts, and no use is known for one half
+without the other. Rejected: waiting for the Operators Rule stage of record 092, which covers the fast tier only, while
+the general tier runs these lines in every parse that the fast tier does not take.
+
 ### What the General End Keeps
 
-- The Operators Rule's end, which receives the folded value.
+- The Operators Rule's end, which receives the folded value, and the lines that [Operator Lines](#operator-lines) names.
 - Values whose form only the run time knows: chunked lists of Documents
   ([record 081](081-incremental-list-actions.md)), shifted values
   ([record 082](082-relative-positions-of-reused-values.md)), and the tuple that a shared splice result copies.

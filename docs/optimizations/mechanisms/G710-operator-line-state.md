@@ -39,8 +39,8 @@ trivia lacks a kind of state.
 
 ## Controls and Measurements
 
-With `operator-line-state` off, the functions treat every line as one that can change all state. Instructions and time
-are not yet measured.
+With `operator-line-state` off, the functions treat every line as one that can change all state. Record 254
+counts instructions; no time is measured.
 
 ## Evidence and Implementation
 

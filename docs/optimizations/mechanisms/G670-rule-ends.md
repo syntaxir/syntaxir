@@ -2,7 +2,7 @@
 # G670: Rule Ends
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Rules of generated Go Node parsers that make a value, except Operators Rules
+- **Path scope**: Rules of generated Go Node parsers that make a value
 - **An eligible subset, named under Scope, of**: Go Node
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
@@ -41,13 +41,15 @@ body charged last, and makes one node, which the body and the general end made a
 
 ## Scope
 
-Every rule of a Node table that makes a value, plain, memoized or left-recursive, except an Operators Rule: the runtime
-folds the value that its action takes. The top call of the start rule of a stream makes no value and does not run the
+Every rule of a Node table that makes a value, plain, memoized or left-recursive. An Operators Rule makes its values line by
+line: one function applies its operators, with a case for each line, and an operand line has a function of its own. The
+library still applies an operator whose line has no action, whose action reads an operator that is not text, or whose
+result only the run time can tell from a struct that the action made. The top call of the start rule of a stream makes no value and does not run the
 end. Typed Go prints the finish of its flat rules in place already.
 
 ## Controls and Measurements
 
-The setting `rule-ends` is off in every profile.
+The setting `rule-ends` is off in every profile. Record 247 counts instructions; no time is measured.
 
 ## Evidence and Implementation
 
@@ -61,6 +63,8 @@ method of a text rule, and `TestPlanTextRules` its plan.
 a Document. `TestRuleEndsMemory` compares the memory count, the storage of nodes and the memo; a parser whose ends drop
 nothing must hold more. `TestRuleEndsStreams` compares streams with the engine; a library that runs the end of the
 start rule at its top call must differ. `TestRuleEndsStreamMemory` compares the memory of streams.
+
+`TestLineEnds` compares the values, the ranges, the errors and the units of the lines of an Operators Rule with the engine.
 
 Evidence records:
 [247](../logs/247-rule-ends.md).

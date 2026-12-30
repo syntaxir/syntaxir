@@ -36,7 +36,8 @@ Captures, cuts, variables and recovery in the lines do not matter.
 
 ## Controls and Measurements
 
-With `returned-operators` off, the levels share the carry. Instructions and time are not yet measured.
+With `returned-operators` off, the levels share the carry. Record 253 counts instructions; no time is
+measured.
 
 ## Evidence and Implementation
 
