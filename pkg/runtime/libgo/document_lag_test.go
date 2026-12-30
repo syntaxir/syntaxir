@@ -33,9 +33,9 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 // checks which lookup finds and that the walks left the others.
 func lagging[V comparable](t *testing.T, name string, m *memoTable[V], seen []uint32, want []bool, lookup func(rule int) bool) {
 	for i, s := range seen {
-		e := m.newEntry(3, *new(V), false, 3, false, s)
+		e := draftAt(3, *new(V), false, 3, false)
 		e.examine(false, 3)
-		m.put(e, memoKey{rule: int32(i)}, s, 0, nil)
+		storeDraft(m, e, memoKey{rule: int32(i)}, s, 0)
 	}
 	for i, w := range want {
 		if got := lookup(i); got != w {
@@ -59,9 +59,9 @@ func TestSpliceDropsEntriesPastTheEditLimit(t *testing.T) {
 			if after {
 				pos, end = 5, 8
 			}
-			e := m.newEntry(pos, "v", true, end, false, 0)
+			e := draftAt[any](pos, "v", true, end, false)
 			e.examine(false, end)
-			m.put(e, memoKey{rule: 1}, 0, 9, nil)
+			storeDraft(m, e, memoKey{rule: 1}, 0, 9)
 			// The edits before the last lie away from the entry, which a splice does not visit.
 			var log []documentEdit
 			for range lag - 1 {
@@ -92,9 +92,9 @@ func TestSpliceEndsAtTheLastStore(t *testing.T) {
 	m := &memoTable[any]{doc: &docSlots[uint64]{}}
 	const text = 1 << 40
 	for pos := range 4 {
-		e := m.newEntry(pos, "v", true, pos, false, 0)
+		e := draftAt[any](pos, "v", true, pos, false)
 		e.examine(false, pos)
-		m.put(e, memoKey{rule: 1}, 0, text+1, nil)
+		storeDraft(m, e, memoKey{rule: 1}, 0, text+1)
 	}
 	m.splice(memoEdit{start: 2, end: text, delta: 2 - text}, 1, func(memoHit[any]) bool { return true })
 	var kept []int

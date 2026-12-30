@@ -57,7 +57,7 @@ node
 envValues
 bind
 trace
-memoPut
+memoStore
 memoGet
 longest
 undo
@@ -107,7 +107,11 @@ scratchKeepBytes
 newMatchAt
 memoTable
 memoHit
-newEntry
+memoDraft
+memoAttrs
+v
+ref
+pos
 tmemo
 found
 exts

@@ -295,6 +295,20 @@ type Entry struct {
 	expected *ExpKept
 }
 
+// Draft is a draft of an entry (memo.draft): the entry that memo.store stores under its key, of which it
+// has only the position before.
+type Draft struct {
+	e      *Entry
+	stored bool
+}
+
+// Pos returns the position of the draft.
+func (d *Draft) Pos() int64 { return d.e.key.pos }
+
+// Entry returns the entry that memo.store stores for the draft, unless it keeps the entry stored under the
+// key.
+func (d *Draft) Entry() *Entry { return d.e }
+
 // Pos returns the position of the entry's key.
 func (e *Entry) Pos() int64 { return e.key.pos }
 
@@ -367,8 +381,11 @@ func (m *Model) envPath() int64 {
 // Allows reports whether a call of o with args meets its precondition in the current state.
 func (m *Model) Allows(o *code.Op, args []any) bool {
 	switch o.Name {
+	case "memo.draft":
+		return args[2].(int64) >= args[0].(int64) && args[0].(int64) >= 0
 	case "memo.store":
-		return args[5].(int64) >= args[1].(int64) && args[1].(int64) >= 0
+		d := args[4].(*Draft)
+		return !d.stored && d.Pos() == args[1].(int64)
 	case "memo.prune":
 		return args[0].(int64) >= m.floor
 	case "memo.end":
@@ -378,10 +395,10 @@ func (m *Model) Allows(o *code.Op, args []any) bool {
 	case "memo.examined":
 		return !args[0].(*Entry).pruned && args[0].(*Entry).recorded
 	case "memo.examine":
-		e := args[0].(*Entry)
-		return !e.pruned && args[2].(int64) >= e.key.pos
+		d := args[0].(*Draft)
+		return !d.stored && args[2].(int64) >= d.Pos()
 	case "memo.pin":
-		return !args[0].(*Entry).pruned
+		return !args[0].(*Draft).stored
 	case "memo.splice":
 		start, end, delta := args[0].(int64), args[1].(int64), args[2].(int64)
 		return 0 <= start && start <= end && start <= end+delta
@@ -500,31 +517,39 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 			e.applied = m.edits
 		}
 		return []any{e, e != nil}
+	case "memo.draft":
+		return []any{&Draft{e: &Entry{key: memoKey{slotKey: slotKey{pos: args[0].(int64)}}, ok: args[1].(bool), end: args[2].(int64),
+			silent: args[3].(bool), value: args[4], errs: args[5]}}}
 	case "memo.store":
-		e := &Entry{key: m.key(args), ok: args[4].(bool), end: args[5].(int64), silent: args[6].(bool), value: args[7], errs: args[8], applied: m.edits}
+		d := args[4].(*Draft)
+		d.stored = true
+		e := d.e
+		e.key, e.applied = m.key(args), m.edits
 		// The store never narrows the calls that the current entry under the key answers.
 		if old := m.entries[e.key]; old != nil {
 			if !old.silent && e.silent {
-				return []any{old}
+				old.present |= e.present
+				return nil
 			}
-			e.present = old.present
+			e.present |= old.present
 		}
-		return []any{m.put(e)}
+		m.put(e)
+		return nil
 	case "memo.prune":
 		m.prune(args[0].(int64))
 		return nil
 	case "memo.floor":
 		return []any{m.floor}
 	case "memo.examine":
-		e := args[0].(*Entry)
-		e.recorded, e.before, e.examined, e.pinned = true, args[1].(bool), args[2].(int64), false
+		e := args[0].(*Draft).e
+		e.recorded, e.before, e.examined = true, args[1].(bool), args[2].(int64)
 		return nil
 	case "memo.examined":
 		return []any{args[0].(*Entry).examined}
 	case "memo.before":
 		return []any{args[0].(*Entry).before}
 	case "memo.pin":
-		args[0].(*Entry).pinned = true
+		args[0].(*Draft).e.pinned = true
 		return nil
 	case "memo.splice":
 		m.splice(args[0].(int64), args[1].(int64), args[2].(int64))
@@ -677,6 +702,8 @@ func (m *Model) Dead(h any) bool {
 		return x.gi >= len(gs) || gs[x.gi].serial != x.serial
 	case *Entry:
 		return x.pruned
+	case *Draft:
+		return x.stored
 	case *Frame:
 		return x.closed
 	case *CtxResult:
@@ -712,9 +739,9 @@ func (m *Model) charge(n uint64) {
 }
 
 // put stores e under its key, replacing the entry there; before the floor it keeps nothing.
-func (m *Model) put(e *Entry) *Entry {
+func (m *Model) put(e *Entry) {
 	if e.key.pos < m.floor {
-		return e
+		return
 	}
 	if old := m.entries[e.key]; old == nil {
 		m.at[e.key.pos]++
@@ -725,7 +752,6 @@ func (m *Model) put(e *Entry) *Entry {
 	delete(m.held, e.key)
 	m.entries[e.key] = e
 	m.covered = max(m.covered, e.key.pos+1)
-	return e
 }
 
 // prune removes the entries before pos and makes pos the floor.

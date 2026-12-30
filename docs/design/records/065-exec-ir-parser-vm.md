@@ -22,6 +22,10 @@ compositions as they stand; this record keeps the decision, the measurements and
 > its action site in the Action module of its table, lowered once per table in the pipeline and rewritten by the Action
 > passes of each target. The engine's term program is the action program that `vmlower` selects from that function,
 > for the bytecode VM and the closures alike; an operation of Flow or Exec IR names the site by its number.
+>
+> 2026-12-30: a call fills the *draft* of its memo entry (`memo.draft`, then `memo.setExpected`, `memo.setPresent`,
+> `memo.examine` and `memo.pin` on it) before `memo.store` stores it; these operations used to change the stored
+> entry. The store joins the draft with the entry under its key, so a target can write an entry once, complete.
 
 ## Summary
 
@@ -675,8 +679,8 @@ TypeScript printer's formatter.
   every contract change and every bug found in an implementation.
 - **Bindings of existing runtimes.** Before a backend prints an operation library, an existing runtime is checked
   through a test binding that calls its functions. Where an operation is inline code of a composition, the binding
-  does what that code does: in the generated Go runtime, `memo.store` allocates an entry and stores it with
-  the memo put as the call does.
+  does what that code does: in the generated Go runtime, `memo.draft` makes the draft that `memo.store`
+  writes into the table, as the call does.
 - **Mutation controls.** Each operation library has deliberately broken variants — an off-by-one prune, a lookup that
   ignores the binding level, a counter that wraps — that the suite must reject.
 - **Differential tests.** Within a stage the old and new paths run side by side behind a private switch, as record 062

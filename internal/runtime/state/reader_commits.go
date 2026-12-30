@@ -418,35 +418,29 @@ func (p *Parser) memoBelow(k MemoKey) (e memoHit[*valueimpl.Node], table bool) {
 	return memoHit[*valueimpl.Node]{t, c, memoRef(*link & memoRefMask), k.Pos}, false
 }
 
-// memoPutBelow is memoPut for a key below the commit point of a reader parse, as memoBelow: it
-// reports that the memo takes the store (table), or stores e in the anchor, unless the join with the
-// entry stored there keeps that entry (joinStored), and returns the entry it keeps.
-func (p *Parser) memoPutBelow(k MemoKey, e memoHit[*valueimpl.Node]) (kept memoHit[*valueimpl.Node], table bool) {
+// memoStoreBelow is memoStore for a key below the commit point of a reader parse, as memoBelow: it stores
+// d in the anchor, or reports false if the memo still holds the position and takes the store.
+func (p *Parser) memoStoreBelow(k MemoKey, d *memoDraft[*valueimpl.Node]) bool {
 	a := p.anchorAt(k.Pos)
 	if a == nil {
 		p.floorFail("a memo store at %d", k.Pos)
 	}
-	if k.Pos >= p.Memo.base {
-		return kept, true
+	i := k.Pos - p.Memo.base
+	if i >= 0 {
+		return false
 	}
-	t, key := &p.Memo.memoTable, k.key()
-	link, c := p.Memo.findIn(&a.memo, &key)
-	if c != nil {
-		r := memoRef(*link & memoRefMask)
-		if x := (memoHit[*valueimpl.Node]{t, c, r, k.Pos}); p.joinStored(x, e) {
-			t.retire(e.c, e.r)
-			return x, false
-		}
-		e.setKey(&key, key.packed())
-		setLink(&e.c.key, memoRef(c.key&memoRefMask))
-		setLink(link, e.r)
-		t.retire(c, r)
-		return e, false
+	key := k.key()
+	packed := key.packed()
+	// The chain of an anchor has no index, as no slot below the base does.
+	if _, c := p.Memo.findIn(&a.memo, &key); c != nil {
+		p.Memo.update(i, &a.memo, c, d, &key, packed, p.Gen, p.memoCurrent)
+		return true
 	}
-	e.setKey(&key, key.packed())
-	setLink(&e.c.key, memoRef(a.memo))
-	a.memo = uint64(e.r)
-	return e, false
+	r, c := p.Memo.newCell(d.v)
+	c.key = a.memo & memoRefMask
+	p.Memo.write(c, d, &key, packed, p.Gen)
+	setLink(&a.memo, r)
+	return true
 }
 
 // recordFloor ends the parse with the error of invalid bytecode for a lookup of a record or a slot

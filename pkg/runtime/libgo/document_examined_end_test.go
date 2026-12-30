@@ -70,7 +70,7 @@ func TestPrivateDocumentLiteralExaminedEnd(t *testing.T) {
 				if unit == sxirinput.CodePoints {
 					lo, want = offsetOfPosition(c.input, c.codePoints-1), offsetOfPosition(c.input, c.codePoints)
 				}
-				e := d.memo.get(at, memoKey{rule: int32(lit.Id)}, d.gen())
+				e := d.memo.get(at, &memoKey{rule: int32(lit.Id)}, d.gen())
 				if !e.found() || e.examined() <= lo || e.examined() > want {
 					t.Fatalf("entry = %+v, want examined in (%d, %d]", e, lo, want)
 				}

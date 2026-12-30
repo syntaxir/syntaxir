@@ -18,7 +18,7 @@ import (
 
 // The engine implements the memo table and deferred memoization of the parser VM (design 065)
 // in MemoTable and the Parser's memo functions. The binding calls them as the printed call protocol
-// does (call_exec.go): memo.store makes an entry and stores it with memoPut.
+// does (call_exec.go): memo.draft makes the draft that memo.store stores with memoStore.
 
 type engineMachine struct {
 	p    *Parser
@@ -195,12 +195,14 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		e := p.memoGet(m.key(args))
 		found := e.found() && (e.vgen() == p.Gen || p.AdvanceEntry(e, e.pos, p.Edits[:p.Gen]))
 		return m.lookedUp(e, found)
+	case "memo.draft":
+		// It has no record of the input that the call examined until memo.examine makes one.
+		return []any{&memoDraft[*valueimpl.Node]{ref: memoAttrs(args[1].(bool), args[3].(bool)), pos: int(args[0].(int64)), end: int(args[2].(int64)), recs: engineErrors(args[5])}}
 	case "memo.store":
-		k := m.key(args)
-		// The new entry has no record of the input it examined until memo.examine makes one.
-		e := p.Memo.newEntry(k.Pos, nil, args[4].(bool), int(args[5].(int64)), args[6].(bool), p.Gen)
-		e.setRecs(engineErrors(args[8]))
-		return []any{m.entries.box(p.memoPut(k, e))}
+		k, d := m.key(args), args[4].(*memoDraft[*valueimpl.Node])
+		p.memoStore(k, d)
+		m.entries.stored(d, p.memoGet(k))
+		return nil
 	case "memo.splice":
 		documentMemo(&p.Memo.memoTable)
 		p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))})
@@ -240,7 +242,7 @@ func (m *engineMachine) lookedUp(e memoHit[*valueimpl.Node], found bool) []any {
 }
 
 // engineErrors returns the errors that an entry of the engine holds for the recovered errors of an
-// argument of memo.store: none for nil, one error for the errors that conform.ErrsOp makes, and the
+// argument of memo.draft: none for nil, one error for the errors that conform.ErrsOp makes, and the
 // entry of a handle that rec.since returned.
 func engineErrors(arg any) RecEntry {
 	switch a := arg.(type) {
@@ -253,14 +255,14 @@ func engineErrors(arg any) RecEntry {
 }
 
 var (
-	engineMemoOps   = []string{"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first"}
+	engineMemoOps   = []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first"}
 	engineBudgetOps = []string{"budget.charge", "budget.used"}
 	// engineDocOps are the operations of a Document's memo. With only these, the entries a case
 	// examines survive its edits and are found again, as in the suites of the generated runtimes.
-	engineDocOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
+	engineDocOps = []string{"memo.lookup", "memo.draft", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
 	// engineEnvOps are the operations of the variable environment, with the memo operations that keys
 	// of the environment reach.
-	engineEnvOps = []string{"env.lookup", "env.bind", "env.scope", "env.restore", "env.key", "memo.lookup", "memo.store"}
+	engineEnvOps = []string{"env.lookup", "env.bind", "env.scope", "env.restore", "env.key", "memo.lookup", "memo.draft", "memo.store"}
 	// engineEnvFree are the environment operations that count no compute unit: the key of a call is
 	// counted where the call counts it (units.key).
 	engineEnvFree = []string{"env.lookup", "env.bind", "env.key"}
@@ -465,15 +467,16 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		// same key: lookups keep finding the old entry.
 		"store appends without replacing": {op: "memo.store", call: func(m *engineMachine, args []any) []any {
 			k := m.key(args)
-			t := &m.p.Memo.memoTable
-			e, key := t.newEntry(k.Pos, nil, args[4].(bool), int(args[5].(int64)), false, 0), k.key()
-			e.setKey(&key, key.packed())
+			t, d, key := &m.p.Memo.memoTable, args[4].(*memoDraft[*valueimpl.Node]), k.key()
+			r, c := t.newCell(d.v)
+			c.key = 0
+			t.write(c, d, &key, key.packed(), 0)
 			link := t.needSlot(k.Pos, 0)
 			for *link&memoRefMask != 0 {
 				link = &t.cellOf(*link).key
 			}
-			setLink(link, e.r)
-			return []any{m.entries.box(e)}
+			setLink(link, r)
+			return nil
 		}},
 		// A first-call record that drops the rule (every rule shares one record).
 		"seen ignores the rule": {op: "seen.first", call: func(m *engineMachine, args []any) []any {

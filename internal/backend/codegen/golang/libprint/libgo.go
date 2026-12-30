@@ -265,7 +265,7 @@ func goTarget(s goSpec) *print.Target {
 	typed := s.typed
 	t := &print.Target{Recv: "p *Parser", Source: "internal/ir/code/exec/compose"}
 	handles := map[string]string{
-		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "memoHit[*valueimpl.Node]", exec.Values: "[]any", exec.Errs: "recEntry",
+		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "memoHit[*valueimpl.Node]", exec.Draft: "memoDraft[*valueimpl.Node]", exec.Values: "[]any", exec.Errs: "recEntry",
 		exec.ExpID: "ExpID", exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.EditLog: "[]documentEdit",
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
 		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
@@ -283,7 +283,7 @@ func goTarget(s goSpec) *print.Target {
 		names[s.fn] = s.name
 	}
 	libGoActionNames(names)
-	valueField, table := "node", "p.memo"
+	valueField := "node"
 	attemptType := "OperatorsRuleAttempt"
 	// carry and carryType are the field of the carry of an Operators Rule activation and its type.
 	carry, carryType := "Carry", "OperatorsRuleCarry"
@@ -294,7 +294,8 @@ func goTarget(s goSpec) *print.Target {
 	step := func(v string) string { return v + ", nil" }
 	if typed {
 		t.Recv = "p *TParser"
-		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "memoHit[any]", "*TRunState"
+		handles[exec.Rule], handles[exec.Value], handles[exec.Run] = "*TRule", "any", "*TRunState"
+		handles[exec.Entry], handles[exec.Draft] = "memoHit[any]", "memoDraft[any]"
 		handles[exec.Body] = "func(*TParser) (any, bool)"
 		handles[exec.CallState] = "*TCallState"
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
@@ -309,7 +310,7 @@ func goTarget(s goSpec) *print.Target {
 			names[s.fn] = s.name
 		}
 		libGoActionNames(names)
-		valueField, table = "val", "p.tmemo"
+		valueField = "val"
 		attemptType, created = "TOperatorsRuleAttempt", "Created"
 		carry, carryType = "TCarry", "TOperatorsRuleCarry"
 		rule = func(r string) string { return r + ".Rule" }
@@ -333,7 +334,7 @@ func goTarget(s goSpec) *print.Target {
 		if s, ok := goRunOp(c.Callee, a, typed); ok {
 			return s
 		}
-		if s, ok := goEntryOp(c.Callee, a); ok {
+		if s, ok := goEntryOp(c.Callee, a, handles[exec.Draft]); ok {
 			return s
 		}
 		switch c.Callee {
@@ -695,7 +696,10 @@ func goTarget(s goSpec) *print.Target {
 		case "ctx.storeCtx":
 			return "storeCtx"
 		case "memo.setPresent":
-			return fmt.Sprintf("%[1]s.setPresent(%[1]s.present()|%[2]s.present)", a[0], a[1])
+			return a[0] + ".present = " + a[1] + ".present"
+		case "memo.store":
+			// The draft names its position.
+			return fmt.Sprintf("p.memoStore(%s, %s, %s, %s, &%s)", a[0], a[2], a[3], a[5], a[4])
 		case "ctx.keep":
 			return fmt.Sprintf("p.ctxKeep(&%s, %s.Id, %s, %s, %s, &ctxResult{%s: %s, ok: %s, end: %s, examined: p.examinedNow(), from: p.fromNow(), silent: %s, errs: %s, far: %s, expected: %s})",
 				a[0], a[1], a[2], a[3], a[4], valueField, a[8], a[5], a[6], a[7], a[9], a[10], a[11])
@@ -805,26 +809,23 @@ p.lastKept = p.arena[off:len(p.arena):len(p.arena)]
 %[2]s%[3]sp.lastKept`, a[0], dst[0], op), true
 		case "doc.enter":
 			return fmt.Sprintf("%s, %s%sp.docExamined, p.docLow\np.docExamined, p.docLow = %s, %s", dst[0], dst[1], op, a[0], a[0]), true
-		case "memo.store":
-			e := dst[0]
-			// The positions of the entry, and of the nodes of its value, are those of the current text
-			// (documentMove).
-			return fmt.Sprintf("%[1]s%[2]s%[3]s.newEntry(%[4]s, %[5]s, %[6]s, %[7]s, %[8]s, p.gen)\n%[1]s.setRecs(%[9]s)\n%[1]s = p.memoPut(%[10]s, %[11]s, %[1]s)",
-				e, op, table, a[1], a[7], a[4], a[5], a[6], a[8], key(), a[9]), true
 		}
 		return "", false
 	}
 	return t
 }
 
-// goEntryOp returns the Go form of an operation on a memo entry, given its printed arguments, or reports
-// false for another operation. The entry is a memoHit, the form of the table that the engine and both
-// libraries share.
-func goEntryOp(callee string, a []string) (string, bool) {
+// goEntryOp returns the Go form of an operation on a memo entry or its draft, given its printed arguments, or reports
+// false for another operation. The entry is a memoHit and its draft a memoDraft, of the Go type draft, the
+// forms of the table that the engine and both libraries share. The positions of a draft, and of the nodes of
+// its value, are those of the current text (documentMove).
+func goEntryOp(callee string, a []string, draft string) (string, bool) {
 	switch callee {
 	case "memo.ok", "memo.silent", "memo.far", "memo.end", "memo.value", "memo.examined", "memo.reach", "memo.before",
 		"memo.pinned", "memo.pin":
 		return a[0] + "." + strings.TrimPrefix(callee, "memo.") + "()", true
+	case "memo.draft":
+		return fmt.Sprintf("%s{v: %s, ref: memoAttrs(%s, %s), pos: %s, end: %s, recs: %s}", draft, a[4], a[1], a[3], a[0], a[2], a[5]), true
 	case "memo.expected":
 		return a[0] + ".exps()", true
 	case "memo.errs":
@@ -833,9 +834,6 @@ func goEntryOp(callee string, a []string) (string, bool) {
 		return fmt.Sprintf("%s.setExpected(%s, %s)", a[0], a[1], a[2]), true
 	case "memo.examine":
 		return fmt.Sprintf("%s.examine(%s, %s)", a[0], a[1], a[2]), true
-	case "memo.seed":
-		// The memo holds no seed of a growth.
-		return "false", true
 	case "memo.applied":
 		return "int(" + a[0] + ".vgen())", true
 	case "memo.advance":

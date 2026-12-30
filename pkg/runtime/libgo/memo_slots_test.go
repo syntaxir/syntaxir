@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"unsafe"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // slotForm is a form of the slots of a Document's memo: docSlots, and plainSlots, which holds a slot for
@@ -535,7 +537,7 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 					emptied++
 				}
 				if rng.Intn(2) == 0 {
-					m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
+					m.memoStore(1, 0, nil, false, draftAt[*valueimpl.Node](pos, nil, false, 0, false))
 				}
 			}
 		})
@@ -579,7 +581,7 @@ func TestDocumentParseStopsBetweenStores(t *testing.T) {
 					for turn := range turns {
 						for c := range 9 {
 							pos := (c+1)*docChunkSlots - 3*turn - 1
-							m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
+							m.memoStore(1, 0, nil, false, draftAt[*valueimpl.Node](pos, nil, false, 0, false))
 						}
 					}
 					open = len(m.memo.doc.opened)
