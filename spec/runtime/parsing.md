@@ -1576,11 +1576,13 @@ keep those of run sites ([Run Sites](#run-sites)).
 
 ### Rules Covered by Records
 
-A rule that calls no rule is **covered by records** when both of the following
+A rule that calls no rule is **covered by records** when all of the following
 hold, for the rule as the grammar writes it:
 
-- it reads and binds no variable, it has no action, inline action or predicate,
-  and its body contains no `#recover` and no `#stream` and is no Operators Rule;
+- it binds no variable, it has no action and no inline action, and its body
+  contains no `#recover` and no `#stream` and is no Operators Rule;
+- its predicates read a capture only as the operand of `len`, as in
+  `{len($s) == n}`. They may read variables;
 - every repetition without an upper bound in its body, at any depth, is a
   [scan site](#scan-sites) or a [run site](#run-sites), and each of the run
   sites has a minimum of 0 or is a repetition whose walks build no list.
@@ -1606,10 +1608,19 @@ iteration and no recursion reaches is no run site, unless its rule is a pure
 scan rule, so a rule with such a repetition is not covered unless the repetition
 is a scan site.
 
+`indent = s:" "* #atomic {len($s) == n}` is covered by records where its
+repetition is a run site, though its predicate reads a variable and a capture: a
+capture of a rule that calls no rule and has no action is a node, a list or
+`nil`, whose length costs a constant ([Cost](#cost)). The rule
+`w = x:[a-z]* {text($x) != "end"}` is not covered: in a stream, `text` costs the
+length of the capture at every evaluation. A rule that binds a variable is not covered either.
+
 Once the walks from a position are recorded, evaluating a rule that is covered
-by records there again costs a constant
-([Lemma 9](../proofs/run-sites.md#lemma-9-rules-covered-by-records) of the Run
-Sites proof), however far the rule matches and however its repetitions nest. An
+by records there again with the same values of the variables that it reads costs
+a constant, or a constant times L + 1 where it reads variables, with the L of
+[Classification](#classification) ([Lemma
+9](../proofs/run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites
+proof), however far the rule matches and however its repetitions nest. An
 implementation needs nothing for this but the records of the sites.
 
 ### Threshold Entries
@@ -3529,11 +3540,11 @@ promises do not cover it.
 A parse of a [Document](documents.md) keeps no threshold entry. It memoizes the
 rule at every call, but a lookup can miss an earlier result ([Reuse
 Model](documents.md#reuse-model)). So for a parse of a Document the promises
-hold as the table states them when the start rule calls no threshold rule but
-scan-only ones, directly or through other rules. When it calls another, the
-bounds of the table hold for the cost of the parse apart from the evaluations of
-the bodies of the threshold rules that are not scan-only, and no bound of the
-cost of those evaluations together is promised.
+hold as the table states them when the start rule calls, directly or through
+other rules, no threshold rule but scan-only ones and no rule that is covered by
+records and reads a variable. When it calls another, the bounds of the table
+hold for the cost of the parse apart from the evaluations of the bodies of these
+rules, and no bound of the cost of those evaluations together is promised.
 
 The constant c depends only on the grammar and on the backend. K is the greatest
 of three numbers, each the largest number of distinct combinations of the values
