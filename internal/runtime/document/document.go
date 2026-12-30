@@ -275,8 +275,11 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	// inert. A Document without recovery enabled runs its one pass as a parse from scratch would.
 	strict := o.NoRecovery || d.recovery != nil
 	strictActive := active
+	// The strict memo numbers the assignments of both passes. The recovery pass can go on with variables
+	// that the strict pass bound, so both take the count at the start of the parse (state.Parser.Reach).
+	reach := d.strict.memo.Assignments()
 	starting = true
-	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil)
+	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil, reach)
 	starting = false
 	if d.recovery != nil && o.Tune.PassMut != state.PassNoCheckpoints {
 		// The recovery pass of a start rule with a #stream repetition resumes at the last commit
@@ -348,8 +351,11 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		if o.Tune.DocPassMut == state.DocPassOneMemo {
 			pm, share = &d.strict, nil
 		}
+		if o.Tune.DocPassMut == state.DocPassReachPerPass {
+			reach = d.strict.memo.Assignments()
+		}
 		cur = pm
-		p = d.newPassParser(pm, active, o, c, lim, depth, false, share)
+		p = d.newPassParser(pm, active, o, c, lim, depth, false, share, reach)
 		if hand != nil {
 			hand.Recovery = c.MemoryUsed()
 		}
@@ -425,8 +431,8 @@ func (d *Document) fallsBack(p *state.Parser, err error) (*value.SyntaxError, er
 // newPassParser returns the parser of a pass of a parse with the options o on the memo pm, run by
 // active under the control c with the limits lim and the depth limit depth: strict reports a strict
 // pass, which inserts nothing and leaves #recover inert (state.Parser.Strict), and share is the
-// strict memo that a recovery pass reads, or nil.
-func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, c *state.BudgetControl, lim runtime.Limits, depth int, strict bool, share *state.MemoTable) *state.Parser {
+// strict memo that a recovery pass reads, or nil. reach is the reach of the parse (state.Parser.Reach).
+func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, c *state.BudgetControl, lim runtime.Limits, depth int, strict bool, share *state.MemoTable, reach uint64) *state.Parser {
 	runs, lastRuns := pm.runs, pm.runs
 	gen := uint32(len(d.edits))
 	if runs != nil && pm.runGen == gen {
@@ -440,7 +446,7 @@ func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, 
 		Runs: runs, LastRuns: lastRuns, KidStack: pm.kids}
 	p.Control = c
 	p.SetTuning(o.Tune)
-	p.Reach = p.AssignmentsMade()
+	p.Reach = reach
 	if (!pm.memo.Empty() || len(pm.runs) != 0) && !o.Tune.ShareChunks {
 		// Only a pass whose own memo and runs hold no results of an earlier parse builds its values in
 		// chunks, whatever it reads from the strict memo (spec/runtime/documents.md#retained-storage).

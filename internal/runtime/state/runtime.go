@@ -166,9 +166,10 @@ type Parser struct {
 	Created []*valueimpl.Node
 	// MemoAll requests memoizing transient rules (rule.transient) too (used by Document).
 	MemoAll bool
-	// Reach is the number of assignments that the Document had stamped when the pass started
-	// (AssignmentsMade), 0 outside a Document and in its first pass: an entry whose key holds one of
-	// them is out of reach (outOfReach).
+	// Reach is the number of assignments that the Document had stamped when the parse started, 0 outside
+	// a Document and in its first parse: an entry whose key holds one of them is out of reach
+	// (outOfReach). Both passes of a parse have the same: a recovery pass that resumes at a commit point
+	// goes on with the variables that the strict pass of its parse bound (BeginResume).
 	Reach uint64
 	// NoPlain keeps call sites from calling InvokePlain directly for plain rules, which the Core IR's
 	// Policy.Plain (bytecode RuleInfo.Plain) decides, so that every rule call goes through Call. It is set when MemoAll is (plain rules are then
@@ -400,10 +401,6 @@ func (p *Parser) assignTable() *MemoTable {
 	}
 	return p.Memo
 }
-
-// AssignmentsMade returns the number of assignments that the table which numbers those of the parse has
-// stamped, for Reach at the start of a pass.
-func (p *Parser) AssignmentsMade() uint64 { return p.assignTable().Assignments() }
 
 // Mark is the state restored on backtracking.
 type Mark struct {
