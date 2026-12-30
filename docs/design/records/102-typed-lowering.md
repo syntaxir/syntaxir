@@ -758,29 +758,32 @@ the parse has a finite `Memory` limit. Instructions of a whole parse against sta
 Counts depend on the generated artifact, as the specification already allows. They are expected to go down, since a
 cell (40 bytes per terminal) and the kid stack's interface words are larger than what replaces them. The count of a
 parse can also rise. The elements of a list wait on their stack until the action of the rule takes them, where the
-dynamic form has them already in a list in an arena chunk that is counted whole, or, for the first element of
-`list($f)` or `concat(list($f), ...)`, in a local that is not counted:
+dynamic form has them already in a list in an arena chunk that is counted whole, or, for a single element such as `$f`
+in `list($f)` or `concat(list($f), ...)`, in a local that is not counted:
 
 - In the first case the dynamic form has taken an arena slot of 16 bytes for each waiting element and gives none back.
   As far as the lowered form takes no more of any other counted storage, the rise is below one chunk if the elements
   take at most 16 bytes on their stack, and a wider element adds what it takes above 16 bytes. The test document of XML
-  and the string literals of Python count 16 bytes more each; XML elements nested up to 300 levels with one attribute
-  each never count more.
-- In the second case nothing offsets the element: it adds its whole size on the stack. One rule can keep several such
-  elements, so there is no bound for a level of nesting, and the sum grows with the nesting. Of nested list targets of
-  Python up to 199 levels, 63 depths count more, at most 2,160 bytes in 1,546,897 at 138 levels, and the others less,
-  down to 54,384 bytes less at 188.
+  counts 16 bytes more; XML elements nested up to 300 levels with one attribute each never count more.
+- In the second case a single element that no repetition or captured list follows in its list waits in a local here too,
+  and goes on the stack just before the action, so the rules nested in its rule never add theirs to it. A single element
+  that one follows goes on the stack at its match, since the elements of a list lie there in their order. Nothing offsets
+  such an element: it adds its whole size on the stack. One rule can keep several of them, so there is no bound for a
+  level of nesting, and the sum grows with the nesting. Of nested list targets of Python up to 199 levels, 63 depths
+  count more, at most 2,160 bytes in 1,546,897 at 138 levels, and the others less, down to 54,384 bytes less at 188.
 
 An element takes the size of its Go type: 8 bytes for a pointer to a struct, 16 for a union, 24 for a list, 16 for each
 string of a tuple. A string node takes 16, for its two offsets and its match cell. The lists of the ten measured
 grammars have only structs, unions and string nodes. Rules nested 5,000 levels deep that keep such elements, and fail
-before their actions, count:
+before their actions, count as follows; those with `concat` fail before their repetition begins:
 
 | Elements of each level | Element | Setting off | Setting on |
 |:--|:--|--:|--:|
-| first element of `list($f)` | pointer, 8 bytes | 95,225 | 124,985 |
-| first element of `list($f)` | tuple of two strings, 32 bytes | 586,857 | 736,585 |
-| first element of `list($f)` | empty list, 24 bytes | 422,985 | 532,745 |
+| the element of `list($f)` | pointer, 8 bytes | 95,225 | 84,985 |
+| the element of `list($f)` | tuple of two strings, 32 bytes | 586,857 | 576,617 |
+| the element of `list($f)` | empty list, 24 bytes | 422,985 | 412,745 |
+| first element of `concat(list($f), map($r, ...))` | pointer, 8 bytes | 95,225 | 124,985 |
+| first element of `concat(list($f), map($r, ...))` | tuple of two strings, 32 bytes | 586,857 | 736,585 |
 | 64 elements of a repetition | pointer, 8 bytes | 10,881,435 | 7,900,571 |
 | 64 elements of a repetition | tuple of two strings, 32 bytes | 41,472,123 | 46,171,243 |
 
@@ -962,7 +965,8 @@ value (shared job, no window) and in the window that follows its train.
    As built:
    - A flat rule whose action makes a struct gathers the lists of its fields on the scratch stack of each list type: the
      elements of a repetition, a capture that `list` or `concat` adds, the elements of a captured list, and a `map` whose
-     function only projects its element.
+     function only projects its element. A single element goes on the stack just before the action, or at its match if a
+     repetition or a captured list follows it in its list.
    - A **list rule** returns the range of its elements: a flat rule whose value is a list that a struct field has, or an
      unnamed node around such a list without captures, if every call of it gives a part to a rule that gathers. The set
      of list rules is the greatest one that satisfies this. The caller holds `null` as the empty range, and cuts the
@@ -1117,9 +1121,9 @@ value (shared job, no window) and in the window that follows its train.
    The test of the input at each match adds two conditions, and until both hold stage 3 is not accepted and the setting
    stays off in every profile:
    - not met: the least `Memory` and the retained heap of the witnesses on reader input do not rise. The least `Memory`
-     rises by 16 bytes (at most 0.014%) on 3 of 42 inputs of the ten grammars, on string and on reader input alike: the
-     test document of XML, the string literals of Python and a Python file of 5 KiB. The elements of a list wait on
-     their stack there until the action takes them ([Memory](#memory)). The retained heap does not rise: a string node
+     rises by 16 bytes (0.0145%) on 1 of 42 inputs of the ten grammars, on string and on reader input alike: the test
+     document of XML. The elements of a list wait on their stack there until the action takes them
+     ([Memory](#memory)). The retained heap does not rise: a string node
      pushed on a stack is made with the list, so a rule that fails after the push leaves none behind. The stack of a
      held join is the exception: it leaves the nodes of its pushes behind ([Memory](#memory)), which raises the heap of
      no input measured. The figures of stage 2, which show no rise, are of string input too, and only of CSV, JSON and
