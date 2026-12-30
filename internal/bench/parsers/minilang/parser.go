@@ -537,6 +537,8 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
+func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control} }
+
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -667,23 +669,23 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh39, 0, 0, 1, 0},
-	{"stmts", &sh47, rt.RuleMemo | rt.RuleRec, 1, 2, 0},
-	{"block", &sh48, rt.RuleMemo | rt.RuleRec, 2, 1, 0},
-	{"stmt", &sh47, rt.RuleRec, 0, 3, 0},
+	{"main", &sh39, rt.RuleRecovers, 0, 1, 0},
+	{"stmts", &sh47, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 1, 2, 0},
+	{"block", &sh48, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 2, 1, 0},
+	{"stmt", &sh47, rt.RuleRec | rt.RuleRecovers, 0, 3, 0},
 	{"let", &sh49, 0, 0, 4, 0},
 	{"assign", &sh50, 0, 0, 5, 0},
-	{"if", &sh51, rt.RuleMemo | rt.RuleRec, 3, 6, 0},
-	{"else", &sh48, rt.RuleRec, 0, 7, 0},
-	{"while", &sh48, rt.RuleRec, 0, 8, 0},
+	{"if", &sh51, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 3, 6, 0},
+	{"else", &sh48, rt.RuleRec | rt.RuleRecovers, 0, 7, 0},
+	{"while", &sh48, rt.RuleRec | rt.RuleRecovers, 0, 8, 0},
 	{"return", &sh48, 0, 0, 9, 0},
-	{"func", &sh52, rt.RuleRec, 0, 10, 0},
+	{"func", &sh52, rt.RuleRec | rt.RuleRecovers, 0, 10, 0},
 	{"params", &sh39, 0, 0, 11, 0},
 	{"exprStmt", &sh53, 0, 0, 7, 0},
 	{"expr", &sh47, rt.RuleMemo | rt.RuleRec, 4, 12, 0},
 	{"operation", nil, rt.RuleMemo | rt.RuleRec, 5, 0, 0},
 	{"args", &sh39, rt.RuleMemo | rt.RuleRec, 6, 11, 0},
-	{"ident", &sh54, rt.RuleMemo, 7, 0, 0},
+	{"ident", &sh54, rt.RuleMemo | rt.RuleAdoptableIns | rt.RuleAnswersDeferredIns, 7, 0, 0},
 	{"name", &sh47, rt.RuleMemo, 8, 13, 0},
 	{"keyword", &sh55, 0, 0, 0, 0},
 	{"idchar", &sh54, 0, 0, 0, 0},
@@ -807,23 +809,23 @@ var sh124 = rt.Shaper{Elems: true, K: 10, Mode: 2, Tuple: true, Shared: false, O
 var sh125 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
 
 var recRulesSpec = [...]ruleSpec{
-	{"main", &sh118, rt.RuleNovalue, 0, 0, 0},
-	{"stmts", &sh119, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 1, 0, 0},
-	{"block", &sh120, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 2, 0, 0},
-	{"stmt", &sh119, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"main", &sh118, rt.RuleNovalue | rt.RuleRecovers, 0, 0, 0},
+	{"stmts", &sh119, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 1, 0, 0},
+	{"block", &sh120, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 2, 0, 0},
+	{"stmt", &sh119, rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 0, 0, 0},
 	{"let", &sh121, rt.RuleNovalue, 0, 0, 0},
 	{"assign", &sh122, rt.RuleNovalue, 0, 0, 0},
-	{"if", &sh123, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 3, 0, 0},
-	{"else", &sh120, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"while", &sh120, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"if", &sh123, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 3, 0, 0},
+	{"else", &sh120, rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 0, 0, 0},
+	{"while", &sh120, rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 0, 0, 0},
 	{"return", &sh120, rt.RuleNovalue, 0, 0, 0},
-	{"func", &sh124, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"func", &sh124, rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 0, 0, 0},
 	{"params", &sh118, rt.RuleNovalue, 0, 0, 0},
 	{"exprStmt", &sh125, rt.RuleNovalue, 0, 0, 0},
 	{"expr", &sh119, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 4, 0, 0},
 	{"operation", nil, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 5, 0, 0},
 	{"args", &sh118, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 6, 0, 0},
-	{"ident", &sh54, rt.RuleMemo | rt.RuleNovalue, 7, 0, 0},
+	{"ident", &sh54, rt.RuleMemo | rt.RuleNovalue | rt.RuleAdoptableIns | rt.RuleAnswersDeferredIns, 7, 0, 0},
 	{"name", &sh119, rt.RuleMemo | rt.RuleNovalue, 8, 0, 0},
 	{"keyword", &sh55, rt.RuleNovalue, 0, 0, 0},
 	{"idchar", &sh54, rt.RuleNovalue, 0, 0, 0},
@@ -9337,6 +9339,11 @@ func u16(p *rt.TParser) (any, bool) {
 	p.Units++
 	if !p.FirstCall(rules[16]) {
 		return p.CallMemo(trules[16], inv16)
+	}
+	if p.AnswersDeferred(rules[16]) {
+		if v, ok, hit := p.DeferredAnswer(rules[16], 0); hit {
+			return v, ok
+		}
 	}
 	return inv16(p)
 }

@@ -548,6 +548,8 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
+func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control, move: a.move} }
+
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -1363,6 +1365,7 @@ type typedDocumentMove struct {
 	M            *rt.TMove
 	shift        int
 	others       map[int]typedDocumentMoveCopies
+	otherTables  uint64
 	tArrayLit    rt.Chunk[types.ArrayLit]
 	tAssign      rt.Chunk[types.Assign]
 	tBinary      rt.Chunk[types.Binary]
@@ -1401,7 +1404,7 @@ type typedDocumentMove struct {
 }
 
 func (c *typedDocumentMove) MemoryBytes() uint64 {
-	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
+	return c.tableBytes() + c.otherTables + c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
 }
 
 func (c *typedDocumentMove) OwnValues() {
@@ -1424,6 +1427,10 @@ func (c *typedDocumentMove) OwnValues() {
 	c.list0Chunk.OwnValues()
 	c.list1Chunk.OwnValues()
 	c.list2Chunk.OwnValues()
+}
+
+func (c *typedDocumentMove) tableBytes() uint64 {
+	return c.TableBytes() + rt.TCopyTableBytes(c.seenArrayLit) + rt.TCopyTableBytes(c.seenAssign) + rt.TCopyTableBytes(c.seenBinary) + rt.TCopyTableBytes(c.seenBlock) + rt.TCopyTableBytes(c.seenCall) + rt.TCopyTableBytes(c.seenCond) + rt.TCopyTableBytes(c.seenExprStmt) + rt.TCopyTableBytes(c.seenFunc) + rt.TCopyTableBytes(c.seenIf) + rt.TCopyTableBytes(c.seenIndex) + rt.TCopyTableBytes(c.seenLet) + rt.TCopyTableBytes(c.seenMember) + rt.TCopyTableBytes(c.seenProgram) + rt.TCopyTableBytes(c.seenReturn) + rt.TCopyTableBytes(c.seenUnary) + rt.TCopyTableBytes(c.seenWhile)
 }
 func (c *typedDocumentMove) Finish() {
 	for len(c.Tasks) > 0 {
@@ -2053,6 +2060,7 @@ func (c *typedDocumentMove) TMoveStruct(m *rt.TMove, v rt.TVal) rt.TVal {
 }
 func (c *typedDocumentMove) TMoveForget() {
 	c.M, c.shift, c.others = nil, 0, nil
+	c.otherTables = 0
 	clear(c.Values)
 	clear(c.Slices)
 	clear(c.seenArrayLit)
@@ -2099,6 +2107,7 @@ func (c *typedDocumentMove) turn(shift int) {
 		if c.others == nil {
 			c.others = make(map[int]typedDocumentMoveCopies)
 		}
+		c.otherTables += c.tableBytes()
 		c.others[c.shift] = typedDocumentMoveCopies{c.Values, c.Slices, c.seenArrayLit, c.seenAssign, c.seenBinary, c.seenBlock, c.seenCall, c.seenCond, c.seenExprStmt, c.seenFunc, c.seenIf, c.seenIndex, c.seenLet, c.seenMember, c.seenProgram, c.seenReturn, c.seenUnary, c.seenWhile}
 		copies := c.others[shift]
 		c.Values, c.Slices = copies.values, copies.slices
@@ -2118,6 +2127,7 @@ func (c *typedDocumentMove) turn(shift int) {
 		c.seenReturn = copies.seenReturn
 		c.seenUnary = copies.seenUnary
 		c.seenWhile = copies.seenWhile
+		c.otherTables -= c.tableBytes()
 	}
 	c.shift = shift
 }
@@ -2253,23 +2263,23 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh39, rt.RuleDocMemo, 0, 1, 0},
-	{"stmts", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 1, 2, 0},
-	{"block", &sh57, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 2, 1, 0},
-	{"stmt", &sh56, rt.RuleDocMemo | rt.RuleRec, 0, 3, 0},
+	{"main", &sh39, rt.RuleDocMemo | rt.RuleRecovers, 0, 1, 0},
+	{"stmts", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 1, 2, 0},
+	{"block", &sh57, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 2, 1, 0},
+	{"stmt", &sh56, rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 0, 3, 0},
 	{"let", &sh58, rt.RuleDocMemo, 0, 4, 0},
 	{"assign", &sh59, rt.RuleDocMemo, 0, 5, 0},
-	{"if", &sh60, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 3, 6, 0},
-	{"else", &sh57, rt.RuleDocMemo | rt.RuleRec, 0, 7, 0},
-	{"while", &sh57, rt.RuleDocMemo | rt.RuleRec, 0, 8, 0},
+	{"if", &sh60, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 3, 6, 0},
+	{"else", &sh57, rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 0, 7, 0},
+	{"while", &sh57, rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 0, 8, 0},
 	{"return", &sh57, rt.RuleDocMemo, 0, 9, 0},
-	{"func", &sh61, rt.RuleDocMemo | rt.RuleRec, 0, 10, 0},
+	{"func", &sh61, rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 0, 10, 0},
 	{"params", &sh39, rt.RuleDocMemo, 0, 11, 0},
 	{"exprStmt", &sh62, rt.RuleDocMemo, 0, 7, 0},
 	{"expr", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 4, 12, 0},
 	{"operation", nil, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 5, 0, 0},
 	{"args", &sh39, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 6, 11, 0},
-	{"ident", &sh63, rt.RuleMemo | rt.RuleDocMemo, 7, 0, 0},
+	{"ident", &sh63, rt.RuleMemo | rt.RuleDocMemo | rt.RuleAdoptableIns | rt.RuleAnswersDeferredIns, 7, 0, 0},
 	{"name", &sh56, rt.RuleMemo | rt.RuleDocMemo, 8, 13, 0},
 	{"keyword", &sh64, rt.RuleDocMemo, 0, 0, 0},
 	{"idchar", &sh63, rt.RuleDocMemo, 0, 0, 0},
@@ -8653,6 +8663,11 @@ func u16(p *rt.TParser) (any, bool) {
 	p.Units++
 	if !p.FirstCall(rules[16]) {
 		return p.CallMemo(trules[16], inv16)
+	}
+	if p.AnswersDeferred(rules[16]) {
+		if v, ok, hit := p.DeferredAnswer(rules[16], 0); hit {
+			return v, ok
+		}
 	}
 	return inv16(p)
 }

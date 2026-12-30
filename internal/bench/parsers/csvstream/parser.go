@@ -168,6 +168,7 @@ func init() {
 	*streamRule = *rules[0]
 	streamRule.Scope = []string{"rs"}
 	streamRule.Body = e18
+	rt.SetStreamBody(rules[0], streamRule)
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
