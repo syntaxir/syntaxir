@@ -968,11 +968,11 @@ func init() {
 	rules[11].Body = e21
 	rules[11].Action = func(c *rt.ActCtx) (any, any) {
 		tm1 := len(c.P.KidStack)
-		c.P.UnitsSized(1)
 		tf2 := c.P.ActionPush(c, "list", c.Cap(0))
 		if tf2 != nil {
 			return nil, tf2
 		}
+		c.P.UnitsSized(1)
 		c.P.UnitsOfItems(c.Cap(1), 2)
 		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
 		if tf3 != nil {
@@ -1175,11 +1175,11 @@ func init() {
 	rules[15].Body = e25
 	rules[15].Action = func(c *rt.ActCtx) (any, any) {
 		tm1 := len(c.P.KidStack)
-		c.P.UnitsSized(1)
 		tf2 := c.P.ActionPush(c, "list", c.Cap(0))
 		if tf2 != nil {
 			return nil, tf2
 		}
+		c.P.UnitsSized(1)
 		c.P.UnitsOfItems(c.Cap(1), 2)
 		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
 		if tf3 != nil {
@@ -7812,11 +7812,11 @@ func i11(p *rt.TParser) (any, bool) {
 		var tr39 any
 		{
 			tm1 := len(c.P.KidStack)
-			c.P.UnitsSized(1)
 			tf2 := c.P.ActionPush(c, "list", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
+			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k4, 2)
 			tf3 := c.P.ActionPushItems(c, "concat", k4)
 			if tf3 != nil {
@@ -9287,11 +9287,11 @@ func i15(p *rt.TParser) (any, bool) {
 		var tr42 any
 		{
 			tm1 := len(c.P.KidStack)
-			c.P.UnitsSized(1)
 			tf2 := c.P.ActionPush(c, "list", k1)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
+			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k4, 2)
 			tf3 := c.P.ActionPushItems(c, "concat", k4)
 			if tf3 != nil {

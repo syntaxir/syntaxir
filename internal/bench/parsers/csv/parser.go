@@ -364,11 +364,11 @@ func init() {
 	rules[1].Body = e6
 	rules[1].Action = func(c *rt.ActCtx) (any, any) {
 		tm1 := len(c.P.KidStack)
-		c.P.UnitsSized(1)
 		tf2 := c.P.ActionPush(c, "list", c.Cap(0))
 		if tf2 != nil {
 			return nil, tf2
 		}
+		c.P.UnitsSized(1)
 		c.P.UnitsOfItems(c.Cap(1), 2)
 		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
 		if tf3 != nil {
@@ -1451,11 +1451,11 @@ L2:
 		var tr3 any
 		{
 			tm1 := len(c.P.KidStack)
-			c.P.UnitsSized(1)
 			tf2 := c.P.ActionPush(c, "list", k3)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
+			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k6, 2)
 			tf3 := c.P.ActionPushItems(c, "concat", k6)
 			if tf3 != nil {
