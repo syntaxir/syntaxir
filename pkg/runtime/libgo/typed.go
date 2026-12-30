@@ -1528,15 +1528,26 @@ func (e *tmemoEntry) withExt(s *memoSides) *tmemoEntry {
 }
 
 func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEntry {
+	return p.memoGetAt(rule, p.memoGap.slot(pos), min, env, docOnly)
+}
+
+// thrGet is Parser.thrGet for the typed memo.
+func (p *TParser) thrGet(rule, pos, min int, env []any) *tmemoEntry {
+	i := p.memoGap.slot(pos)
+	if p.memoWhere.byEntry {
+		i = p.memoWhere.entrySlot(pos)
+	}
+	return p.memoGetAt(rule, i, min, env, false)
+}
+
+// memoGetAt is memoGet for the slot i of the position.
+func (p *TParser) memoGetAt(rule, i, min int, env []any, docOnly bool) *tmemoEntry {
 	p.use(featureMemo)
 	if p.memoControlled() {
-		return p.memoGetControlled(rule, pos, min, env, docOnly)
+		return p.memoGetControlled(rule, i, min, env, docOnly)
 	}
-	i := p.memoGap.slot(pos)
 	if i >= len(p.memoSlots) {
-		if i = p.memoWhere.entrySlot(pos); i < 0 {
-			return nil
-		}
+		return nil
 	}
 	e, n := p.memoSlots[i], 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
@@ -1562,17 +1573,14 @@ func (p *TParser) memoIndexAt(i int) memoIndex[tmemoEntry] {
 // tentryHash is keyHash for the key of e.
 func tentryHash(e *tmemoEntry) uint64 { return keyHash(e.rule, e.min, e.key()) }
 
-// memoGetControlled is memoGet under a memory limit. As in Parser.memoGetControlled, the lookup
-// charges nothing: the call paid for the lookup of its key (keySize).
-func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *tmemoEntry {
+// memoGetControlled is memoGet under a memory limit, for the slot i of the position. As in
+// Parser.memoGetControlled, the lookup charges nothing: the call paid for the lookup of its key (keySize).
+func (p *TParser) memoGetControlled(rule, i, min int, key []any, ident bool) *tmemoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual).
 	// The walk unlinks the stale entries (unlinkStale), as Parser.memoGetControlled does.
-	i := p.memoGap.slot(pos)
 	if i >= len(p.memoSlots) {
-		if i = p.memoWhere.entrySlot(pos); i < 0 {
-			return nil
-		}
+		return nil
 	}
 	link := p.unlinkStale(&p.memoSlots[i], memoScan)
 	for e := p.memoSlots[i]; e != nil && e != *link; e = e.next {

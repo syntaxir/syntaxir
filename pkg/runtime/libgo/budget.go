@@ -454,9 +454,28 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 		}
 	}
 	if p.memoControlled() {
-		return p.memoGetControlled(rule, pos, min, key, docOnly)
+		return p.memoGetControlled(rule, p.memo.slot(pos), min, key, docOnly)
 	}
 	return p.memo.get(rule, pos, min, key)
+}
+
+// thrGet is memoGet for a call of a threshold rule, the only one whose entry a table kept by entry can
+// hold: the other lookups find nothing there and do not ask for the form of the table.
+func (p *Parser) thrGet(rule, pos, min int, key []any) *memoEntry {
+	p.use(featureMemo)
+	if p.Stream != nil {
+		if pos -= p.Stream.memoBase; pos < 0 {
+			return nil
+		}
+	}
+	i := p.memo.slot(pos)
+	if p.memo.byEntry {
+		i = p.memo.entrySlot(pos)
+	}
+	if p.memoControlled() {
+		return p.memoGetControlled(rule, i, min, key, false)
+	}
+	return p.memo.getAt(rule, i, min, key)
 }
 
 // memoPlace returns the slot of a store at the position pos, an offset from the floor of the memo, in a
@@ -497,18 +516,15 @@ func (p *Parser) memoPlace(pos int) int {
 	return pos
 }
 
-// memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
-// the lookup of its key (keySize). The walk compares at most memoScan entries and then probes the
-// index of the position, so it costs at most a constant plus the size of the key.
-func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *memoEntry {
+// memoGetControlled is memoGet under a memory limit, for the slot i of the position. The lookup charges
+// nothing: the call paid for the lookup of its key (keySize). The walk compares at most memoScan entries
+// and then probes the index of the position, so it costs at most a constant plus the size of the key.
+func (p *Parser) memoGetControlled(rule, i, min int, key []any, ident bool) *memoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual).
 	t := &p.memo
-	i := t.slot(pos)
 	if i >= len(t.slots) {
-		if i = t.entrySlot(pos); i < 0 {
-			return nil
-		}
+		return nil
 	}
 	link := p.unlinkStale(&t.slots[i], memoScan)
 	for e := t.slots[i]; e != nil && e != *link; e = e.next {

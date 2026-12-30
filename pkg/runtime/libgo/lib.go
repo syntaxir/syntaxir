@@ -1031,11 +1031,6 @@ type Parser struct {
 	// position (seen.defers): a parse of a whole input from scratch, neither a stream nor a Document
 	// parse (setDeferMemo).
 	deferMemo bool
-	// thrStart is the offset at which the evaluation of the threshold rule in progress began, and
-	// thrLong whether the evaluation is long (threshold.go). starts is the start table.
-	thrStart int
-	thrLong  bool
-	starts   startTable
 	// Document is set only by the private incremental runner.
 	Document *documentState
 	// edits are the edits of the Document since its memo was last dropped, and gen is their number:
@@ -1216,6 +1211,11 @@ type Parser struct {
 	// They come last, away from the fields of every parse.
 	interned  map[string]uint64
 	internSeq uint64
+	// thrStart is the offset at which the evaluation of the threshold rule in progress began, and
+	// thrLong whether the evaluation is long (threshold.go). starts is the start table.
+	thrStart int
+	thrLong  bool
+	starts   startTable
 }
 
 // documentState owns reusable memo entries. The regular Parse path never sets
@@ -1822,13 +1822,16 @@ func (e *memoEntry) withExt(s *memoSides) *memoEntry {
 	return e
 }
 
-// get returns the entry for the rule, position, level and variable values.
+// get returns the entry for the rule, position, level and variable values, in a table that is not kept by
+// entry; in one that is, it finds none (pastSlots).
 func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
-	i := t.slot(pos)
+	return t.getAt(rule, t.slot(pos), min, env)
+}
+
+// getAt is get for the slot i of the position.
+func (t *memoTable) getAt(rule, i, min int, env []any) *memoEntry {
 	if i >= len(t.slots) {
-		if i = t.entrySlot(pos); i < 0 {
-			return nil
-		}
+		return nil
 	}
 	e, n := t.slots[i], 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
