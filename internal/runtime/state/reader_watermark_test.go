@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // readerWatermarkParser returns a reader parse of n units of "a" with its input read and its commit
@@ -77,12 +78,9 @@ func TestReaderAnchorStoresMemo(t *testing.T) {
 	p.MarkCommitPoint()
 	key := MemoKey{Rule: 3, Pos: 10}
 	for _, end := range []int{12, 14} { // the second store replaces the entry of the first
-		e := p.Memo.newEntry(10, nil, true, end, false, 0)
-		if kept := p.memoPut(key, e); kept != e {
-			t.Fatalf("the store at the anchor kept %+v, not the stored entry %+v", kept, e)
-		}
-		if got := p.memoGet(key); got != e || got.end() != end {
-			t.Errorf("the lookup at the anchor found %+v, want the stored entry %+v", got, e)
+		p.memoStore(key, draftAt[*valueimpl.Node](10, nil, true, end, false))
+		if got := p.memoGet(key); !got.found() || got.end() != end {
+			t.Errorf("the lookup at the anchor found %+v, want the entry that ends at %d", got, end)
 		}
 	}
 	err := floorPanic(func() { p.MemoPut(MemoKey{Rule: 3, Pos: 12}, MemoStored{}) })

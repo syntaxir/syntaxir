@@ -269,21 +269,18 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			p.SpendN(uint64(len(p.Recovered) - rec))
 			p.CheckUnits()
 		}
-		entry := p.Memo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.Gen)
-		entry.setRecs(p.RecSince(rec))
+		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft.setExpected(far, kept)
+		draft.present = uint32(c.present)
+		draft.examine(p.lw < start, p.Hw)
+		draft.setReadSeed(p.readSeed)
+		if r.Positional {
+			draft.pin()
+		}
 		if r.Leader {
 			p.releaseGrown(c.ctx)
 		}
-		entry = p.memoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
-		entry.setPresent(entry.present() | uint32(c.present))
-		if !(p.Silent > 0) || entry.silent() {
-			entry.setExpected(far, kept)
-			entry.examine(p.lw < start, p.Hw)
-			entry.setReadSeed(p.readSeed)
-			if r.Positional {
-				entry.pin()
-			}
-		}
+		p.memoStore(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, &draft)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.SpendN(uint64(len(p.Recovered) - rec))

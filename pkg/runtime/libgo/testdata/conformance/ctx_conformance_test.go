@@ -111,6 +111,11 @@ func (m *ctxMachine) Call(o *code.Op, args []any) []any {
 		return m.expMachine.Call(o, args)
 	}
 	defer interrupted()
+	if o.Name == "memo.setPresent" {
+		d, c := args[0].(*memoDraft[*valueimpl.Node]), args[1].(*ctxBox)
+		*d, c.c = p.confMemoSetPresent(*d, c.c)
+		return nil
+	}
 	res := m.binder.Call(o, args)
 	k := len(o.Results)
 	for i, prm := range o.Params {

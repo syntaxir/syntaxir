@@ -43,22 +43,6 @@ func NewDocumentMemo() *MemoTable {
 // Empty reports whether no store has reached the table since it was made: it has no slots.
 func (t *MemoTable) Empty() bool { return t.empty() }
 
-// joinStored reports whether a store of e under the key of x, the entry stored there, keeps x: the join
-// of the two, which answers every call that either answers (CallBegin). A store never narrows the calls
-// that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x stays if it was
-// computed outside a lookahead and e inside one; otherwise e replaces it and takes its present set, to
-// which the caller adds that of e's context (CallEnd). Both read no growing result, so each is the result
-// of the call outside every context: neither makes a call at the position that a growth of either present
-// set would answer, and the result holds in every context whose growths are in their union. An entry that
-// a lookup would not return, one that lags behind an edit it cannot be advanced past (AdvanceEntry), is
-// not current: e replaces it.
-func (p *Parser) joinStored(x, e memoHit[*valueimpl.Node]) bool {
-	if x.vgen() != p.Gen && !AdvanceEntry(x, x.pos, p.Edits[:p.Gen]) {
-		return false
-	}
-	return x.stays(e)
-}
-
 // memoPositions returns the slots of the memo table of p for the whole input, one for each position of
 // the input and one for its end, when the parse has the whole input; 0 for a stream and a reader parse.
 func (p *Parser) memoPositions() int {

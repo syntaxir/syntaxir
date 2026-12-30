@@ -168,7 +168,7 @@ func TestDocumentEntryExaminedPastMaxInput(t *testing.T) {
 	if _, err := d.parse(parseOptions{unit: sxirinput.Bytes, maxDepth: defaultMaxDepth}); err != nil {
 		t.Fatal(err)
 	}
-	e := d.memo.get(0, memoKey{rule: int32(scan.Id)}, d.gen())
+	e := d.memo.get(0, &memoKey{rule: int32(scan.Id)}, d.gen())
 	if !e.found() || e.before() || e.examined() != maxInputUnits+1 {
 		t.Fatalf("entry %+v, want the input [0, 2^31) examined", e)
 	}
