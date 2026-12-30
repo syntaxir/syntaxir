@@ -219,7 +219,7 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec], all
 			if facts == nil {
 				facts = corepass.Compute(t.IR.M, nil)
 			}
-			s.Returned = returnsOutcomes(facts, o) && allowed(ReturnedOperators, r.Name)
+			s.Returned = returnable(facts, o) && allowed(ReturnedOperators, r.Name)
 			if slices.ContainsFunc(o.Lines(), func(l *core.OpLine) bool { return lineLacks(l) != 0 }) && allowed(OperatorLineState, r.Name) {
 				setLineState(&s, o)
 			}
@@ -257,6 +257,9 @@ func returnsOutcomes(facts *corepass.Facts, o *core.OperatorsRule) bool {
 	}
 	return led && !slices.ContainsFunc(o.Operands, func(l *core.OpLine) bool { return facts.NullableIns(l.Body) })
 }
+
+// returnable is returnsOutcomes; the tests replace it to print the form for a rule that must not take it.
+var returnable = returnsOutcomes
 
 // setLineState sets the state that the lines of the Operators Rule o lack in its static table s.
 func setLineState(s *compose.StaticOperators, o *core.OperatorsRule) {
