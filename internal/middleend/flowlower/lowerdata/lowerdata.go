@@ -40,10 +40,12 @@ type Func struct {
 	Body  core.Node
 	Slots []core.Slot
 	Build bool
-	// Stream lowers the #stream repetition (core.Stream) of a framed Node function as the repetition that
-	// delivers its elements in a stream parse: it hands each committed element to the callback instead of
-	// gathering it, when the invocation streams (StreamOn), and gathers it otherwise. The function is the
-	// body of the start rule that ParseStream runs.
+	// Stream lowers the #stream repetition (core.Stream) of a framed function as the repetition of the
+	// body of the start rule that the top call of a parse runs, outside the run site of the
+	// repetition. In the Node table it delivers its elements in a stream
+	// parse: it hands each committed element to the callback instead of gathering it, when the
+	// invocation streams (StreamOn), and gathers it otherwise. The typed table delivers nothing: a typed
+	// stream parse converts the elements of the Node table.
 	Stream bool
 	// Fallback is, for a flat function, the function that the table runs in its place if the
 	// function is refused (Unit.Refuse), or nil if the rule has none.
@@ -136,8 +138,8 @@ type Options struct {
 	// input only for observed parses (Traced) sets Document without it, since those parses keep no runs.
 	Resume bool
 	// Checkpoints lowers the checkpoints of a #stream start rule in its stream body
-	// (flow.checkpointOn and the rest): set for the bytecode VMs only, until the generated libraries
-	// run them.
+	// (flow.checkpointOn and the rest): set for the bytecode VMs and the generated Go parsers, whose
+	// libraries run them.
 	Checkpoints bool
 	// Traced lowers the traced copy of a rule that an observed parse runs (flow.Attrs.Traced): every read of the
 	// input records how far the parse examined, and the Flow verifier rejects a read in place in the function.

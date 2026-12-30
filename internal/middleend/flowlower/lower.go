@@ -844,8 +844,8 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		return l.choice(n, s, build, fail)
 	case *core.Stream:
 		if l.stream {
-			if !l.frame || !l.opts.Node || n.Repeat.Project != "" {
-				panic("flow: a stream repetition is lowered in a framed Node function and is not projected")
+			if !l.frame || n.Repeat.Project != "" {
+				panic("flow: a stream repetition is lowered in a framed function and is not projected")
 			}
 			l.streaming = n.Repeat
 		}
@@ -2221,7 +2221,10 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	l.countOf(n, count)
 	max := n.Max
 	var records, ended string
-	if stream {
+	// Only the Node table delivers the elements of a stream; the stream body of the typed table records
+	// and replays the checkpoints alone.
+	delivers := stream && l.opts.Node
+	if delivers {
 		l.emit(&code.If{Cond: call(flow.OpStreamOn, nil), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpStreamStart, nil)}}})
 	}
 	if checkpoints {
@@ -2303,7 +2306,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 			do(flow.OpCheckpoint, nil, use(count), code.Bin("==", pos(), m.at()), x, code.BoolC(build)),
 		}}})
 	}
-	if stream {
+	if delivers {
 		// The element is delivered and committed, not retained.
 		var x code.Expr = null()
 		if build {
