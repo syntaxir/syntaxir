@@ -66,6 +66,11 @@ The printer follows reachability: a statement at an unreachable point is left ou
 declares none of the package variables it would name. A variable that no printed statement reads is not declared, and
 its assignments are left out.
 
+**Derived tables.** The typed tables of the strict and the insertion program have the rules of the program in its
+order. A row whose code is that of the program's row is the program's row, and the functions that only the derived
+tables reach are those of the program where they are equal, so the parser prints the code of such a rule once. See
+[G610](../../optimizations/mechanisms/G610-shared-rows-of-derived-tables.md).
+
 ## Scope
 
 Generated typed Go output. Generated Node parsers have [their own bodies](go-node-bodies.md), and TypeScript is
