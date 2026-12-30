@@ -30,6 +30,13 @@ type unitsState struct {
 	// adaptive is set for a stream under its default limit, which rises with the furthest position
 	// the parse demands (unitsDemand).
 	adaptive bool
+	// passDefault is set for a parse whose compute limit is the default, which caps each pass on its
+	// own (spec/runtime/parsing.md#default-limits): the limit is passBase, the units that the passes
+	// before the current one spent, plus the default of the current pass, and unitsDemand and the
+	// count of a lazy input keep that base. An explicit limit caps the sum of the passes, with
+	// passDefault clear.
+	passDefault bool
+	passBase    uint64
 	// lazy is the input whose code points the parse has not counted, under a default limit that is
 	// the budget of a lower bound of them (parseOptions.lazyCount).
 	lazy lazyCount
@@ -77,7 +84,7 @@ func (p *Parser) startUnits(o parseOptions) {
 		return
 	}
 	p.Units = 0
-	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.unitsAdaptive, lazy: o.lazyCount, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
+	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.unitsAdaptive, passDefault: o.unitsDefault, lazy: o.lazyCount, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
 	p.units.mem = p.Control.memoryControl()
 	if p.units.ctx != nil {
 		if p.units.ctx.Done() == nil {
@@ -87,6 +94,25 @@ func (p *Parser) startUnits(o parseOptions) {
 		}
 	}
 	p.setUnitsCheck()
+}
+
+// passBudget returns the default compute limit of the current pass for an input of n units: the units
+// of the passes before it (passBase) plus the default of n (defaultBudget), at most Unlimited - 1.
+func (u *unitsState) passBudget(n uint64) uint64 {
+	return min(saturatingAdd(u.passBase, defaultBudget(n)), math.MaxUint64-1)
+}
+
+// addPass starts the compute limit of a further pass, the recovery pass, which reads the same input,
+// after passes that spent the units spent: an explicit limit caps the sum of the passes and stays as
+// it is, and under the default the new pass has a limit of its own, the default of the input past
+// the units spent so far.
+func (u *unitsState) addPass(spent uint64) {
+	if !u.passDefault {
+		return
+	}
+	one := u.limit - u.passBase
+	u.passBase = spent
+	u.limit = min(saturatingAdd(spent, one), math.MaxUint64-1)
 }
 
 // setUnitsCheck sets the count above which a check looks at the limit, the context and the memory
@@ -121,17 +147,20 @@ func (p *Parser) observeUnits() {
 }
 
 // unitsExceeded stops the parse if the count exceeds the compute limit. A count past a limit of a
-// lower bound of the input's length first counts the input and sets the limit of its length.
+// lower bound of the input's length first counts the input and sets the limit of its length. The error
+// reports the limit and the count of what the limit caps: the sum of the passes under an explicit
+// limit, whose passBase is 0, and the pass that stops under the default, without the units of the
+// passes before it (spec/runtime/parsing.md#default-limits).
 func (p *Parser) unitsExceeded() {
 	if p.units.limit != 0 && p.Units > p.units.limit {
 		if p.units.lazy.pending() {
-			p.units.limit = defaultBudget(p.units.lazy.count(p.units.ctx))
+			p.units.limit = p.units.passBudget(p.units.lazy.count(p.units.ctx))
 			p.units.lazy = lazyCount{}
 			if p.Units <= p.units.limit {
 				return
 			}
 		}
-		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit, Used: p.Units, Hotspot: p.Observation.hotspot()}})
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit - p.units.passBase, Used: p.Units - p.units.passBase, Hotspot: p.Observation.hotspot()}})
 	}
 }
 
@@ -184,7 +213,9 @@ func (p *Parser) endUnits(failed bool) {
 	if !p.units.on {
 		return
 	}
-	if failed {
+	if failed && !p.recovery {
+		// The syntax error of a failed parse is an event of one unit. A recovery pass that fails builds
+		// none: the parse leaves the strict pass's error (passError).
 		p.Units++
 	}
 	p.observeUnits()
@@ -205,7 +236,7 @@ func (p *Parser) unitsDemand(n int) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if b := defaultBudget(uint64(n)); b > p.units.limit {
+	if b := p.units.passBudget(uint64(n)); b > p.units.limit {
 		p.units.limit = b
 		p.setUnitsCheck()
 	}
@@ -302,9 +333,12 @@ func (p *Parser) SkipCalls(exp ExpID, rules ...*Rule) {
 
 // skipCalls makes the effects that the calls of rules make when the first terminal of the last
 // fails at the position with the expectation exp, as the evaluation makes them (Call): each call counts its unit, and a call of a memoized rule the units of its key, checked
-// where the evaluation checks them. A memoized rule records its first call (FirstCall). Unless that
-// defers its memoization, an entry that answers the call ends it, merging the entry's expectations,
-// and the calls it would make are not made; otherwise the rest of the calls run in a record of
+// where the evaluation checks them. A memoized rule records its first call (FirstCall). An entry that
+// answers the call ends it, merging the entry's expectations, and the calls it would make are not
+// made: when the memoization of the call is deferred, an entry of the strict memo that a deferred call
+// may read (AnswersDeferred), which stores nothing, and otherwise an entry of the memo of the parse or
+// one that the call adopts from the strict memo (strictLookup). A deferred call without one stores
+// nothing and makes the calls after it; otherwise the rest of the calls run in a record of
 // their own, and the call stores the failure entry with that record's expectations, after those of
 // the calls inside it. The failing terminal records exp. The calls are outside every left-recursion
 // context, and outside Documents: a Document's guards skip no call of a rule that it memoizes.
@@ -324,12 +358,22 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	}
 	p.KeyUnits(r)
 	if p.FirstCall(r) {
+		if p.AnswersDeferred(r) {
+			if e := p.strictAnswer(r, p.Pos, 0, p.memoEnv(r)); e != nil {
+				p.MergeExpected(int(e.far), e.exps())
+				return
+			}
+		}
 		p.skipCalls(rules[1:], exp)
 		return
 	}
 	start := p.Pos
 	env := p.memoEnv(r)
-	if e := p.memoGet(r.Id, start, 0, env, false); e != nil && (!e.silent || p.Silent > 0) {
+	e := p.memoGet(r.Id, start, 0, env, false)
+	if e == nil && p.strictMemo != nil {
+		e, _ = p.strictLookup(r, nil, start, 0, env, false)
+	}
+	if e != nil && (!e.silent || p.Silent > 0) {
 		p.MergeExpected(int(e.far), e.exps())
 		return
 	}
@@ -377,12 +421,22 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	}
 	p.KeyUnits(r)
 	if p.FirstCall(r) {
+		if p.AnswersDeferred(r) {
+			if e := p.strictAnswer(r, p.Pos, 0, p.memoEnv(r)); e != nil {
+				p.MergeExpected(int(e.far), e.exps())
+				return
+			}
+		}
 		p.skipCalls(rules[1:], exp)
 		return
 	}
 	start := p.Pos
 	env := p.memoEnv(r)
-	if e := p.memoGet(r.Id, start, 0, env, false); e != nil && (!e.silent || p.Silent > 0) {
+	e := p.memoGet(r.Id, start, 0, env, false)
+	if e == nil && p.strictTyped != nil {
+		e, _ = p.strictLookup(r, nil, start, 0, env, false)
+	}
+	if e != nil && (!e.silent || p.Silent > 0) {
 		p.MergeExpected(int(e.far), e.exps())
 		return
 	}
