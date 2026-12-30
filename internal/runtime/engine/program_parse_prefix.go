@@ -37,21 +37,52 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	if err := prog.checkMode(o, false); err != nil {
 		return PrefixResult{}, err
 	}
-	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, textSource(input))
+	if err := prog.admitPasses(start, o); err != nil {
+		return PrefixResult{}, err
+	}
+	ps := prog.planPasses(start, o)
+	active, _, control, err := prog.admitFirst(start, o, ps, optionsFamily(o), false, textSource(input))
 	if err != nil {
 		return PrefixResult{}, err
 	}
 	defer reportCompute(o, control)
 	control.Check()
 	p := state.AcquirePooledParser(&active.sharedProgram)
-	defer p.ReleaseBatchScratch()
+	defer func() { p.ReleaseBatchScratch() }() // the parser of the last pass
 	p.Input = state.NewControlledTextInput(input, o.Unit, !o.Recognize, p.Scratch, control)
+	ps.keepCheckpoints(p)
+	result, err = active.runPrefixPass(p, o, start, input, control, ps.first())
+	strictErr, err := ps.fallsBack(p, err)
+	if strictErr == nil {
+		return result, err
+	}
+	strict := active
+	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
+		return PrefixResult{}, err
+	}
+	q, err := ps.startRecoveryPass(p, strictErr, strict, active, o.Backend, optionsFamily(o), control, false, nil)
+	if err != nil {
+		return PrefixResult{}, err
+	}
+	p = q
+	result, err = active.runPrefixPass(p, o, start, input, control, recoveryPass)
+	err, ok := ps.outcome(p, strictErr, err)
+	if !ok {
+		result = PrefixResult{}
+	}
+	return result, err
+}
+
+// runPrefixPass runs one pass of a prefix parse of input with the options o on p, whose input is
+// set, as runBatchPass runs one of a whole-input parse.
+func (active *Program) runPrefixPass(p *state.Parser, o ParseOptions, start, input string, control *state.BudgetControl, run passRun) (result PrefixResult, err error) {
 	control.AttachMemory(p)
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
 	p.DeferMemo = true
 	p.SetTuning(o.Tune)
-	if o.MissingTokens > 0 && active.HasMissing {
+	run.set(p)
+	if !run.strict && o.MissingTokens > 0 && active.HasMissing {
 		p.StartMissing(o.MissingTokens)
 	}
 	if o.Traced() {
@@ -62,6 +93,9 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	result, err = active.runPrefix(p, o.Backend, start)
 	if !p.Aborted {
 		control.Check()
+	}
+	if f := o.Tune.PassEnd; f != nil {
+		f(p, err)
 	}
 	if o.Recognize {
 		result.Node = value.Node{}
@@ -94,7 +128,7 @@ func (prog *Program) runPrefix(p *state.Parser, b Backend, start string) (result
 		}
 	}()
 	p.SeedVars()
-	v, ok := p.Call(r, 0)
+	v, ok := p.CallTop(r)
 	if !ok {
 		return PrefixResult{}, p.SyntaxError()
 	}

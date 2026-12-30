@@ -3,6 +3,7 @@ package state
 import (
 	"context"
 	"errors"
+	"math"
 	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/runtime/limits"
@@ -32,6 +33,16 @@ type BudgetControl struct {
 	// the default budget of the count and compares again, so that the decision and the LimitError are
 	// those of the exact budget (resolveLazy).
 	Lazy func() uint64
+	// PassDefault is set for a parse whose compute limit is the default, which caps each pass on its
+	// own (spec/runtime/parsing.md#strict-first-recovery): the limit is PassBase, the units that
+	// the passes before the current one spent, plus the default of the current pass, and Demand and
+	// resolveLazy keep that base. An explicit limit caps the sum of the passes, with PassDefault
+	// clear.
+	PassDefault bool
+	PassBase    uint64
+	// PassDoc is the part of Doc that the passes before the current one reserved: the Document units
+	// in PassBase, which raised the limit without leaving the current pass less room (AddPass).
+	PassDoc uint64
 
 	// Doc is the part of Used that only a Document parse reserves: its work on pending edits, entries,
 	// reused values and runs is not an event, so it is no part of the count against any Compute
@@ -48,7 +59,19 @@ type BudgetControl struct {
 	// retains outside its memo table when its parse starts (SetRetained). The memory check adds the
 	// counters of the parser attached by AttachMemory (MemoryUsed).
 	memoryCounts
-	memP *Parser
+	// shared is the memory of a strict pass that what the recovery pass takes from it keeps reachable,
+	// besides the table of its memo entries and the checkpoint itself, which are counted by their own
+	// sizes: in a batch parse and a stream the keys of the entries (Parser.TakeStrictEntries), and
+	// sharedValues, the storage of the values of the strict pass, when an entry or the checkpoint holds
+	// one (Parser.TakeCheckpoint); in a Document the keys and the values of its strict memo
+	// (HoldPassStorage).
+	shared, sharedValues uint64
+	// memSeen is the memory count at the previous memory check (memoryCheck).
+	memSeen uint64
+	// release, when not nil, releases cached storage that the parse may drop before it reports a
+	// memory stop (SetRelease): the recovery memo of a Document during its strict pass.
+	release func()
+	memP    *Parser
 	// hotP is the parser whose profile names the hotspot of an exceeded compute limit.
 	hotP *Parser
 }
@@ -96,7 +119,7 @@ func (c *BudgetControl) Demand(n int) {
 	if c == nil || !c.Adaptive || n <= 0 {
 		return
 	}
-	if b := limits.DefaultBudget(uint64(n)); b > c.Limits.Compute {
+	if b := c.passesBudget(limits.DefaultBudget(uint64(n))); b > c.Limits.Compute {
 		c.Limits.Compute = b
 	}
 }
@@ -261,11 +284,17 @@ func (c *BudgetControl) chargeSlow() {
 	}
 	if c.Limits.Compute != 0 && c.Used > c.Limits.Compute {
 		panic(Fatal{Err: &runtime.LimitError{
-			Kind: runtime.LimitCompute, Limit: c.Limits.Compute - c.Doc,
-			Used: c.Used - c.Doc, Hotspot: c.hotspot(),
+			Kind: runtime.LimitCompute, Limit: c.Limits.Compute - c.unreported(),
+			Used: c.Used - c.unreported(), Hotspot: c.hotspot(),
 		}})
 	}
 }
+
+// unreported returns the units of Used and Limits.Compute that a LimitError leaves out: the Document
+// units, and under the default limit, which is that of the pass, what the passes before it spent
+// (PassBase, which includes their Document units PassDoc). An explicit limit caps the sum of the
+// passes, and PassBase is 0.
+func (c *BudgetControl) unreported() uint64 { return c.Doc + (c.PassBase - c.PassDoc) }
 
 // resolveLazy counts the input of a parse whose default budget is that of a lower bound of its length
 // and sets the default budget of the count. The budget does not decrease with the length, so the
@@ -274,7 +303,36 @@ func (c *BudgetControl) chargeSlow() {
 func (c *BudgetControl) resolveLazy() {
 	count := c.Lazy
 	c.Lazy = nil
-	c.Limits.Compute = max(c.Limits.Compute, limits.DefaultBudget(count()))
+	c.Limits.Compute = max(c.Limits.Compute, c.passesBudget(limits.DefaultBudget(count())))
+}
+
+// passesBudget returns the default compute limit of the current pass when it has the default b: the
+// units of the passes before it (PassBase) plus b.
+func (c *BudgetControl) passesBudget(b uint64) uint64 {
+	if b > math.MaxUint64-1-c.PassBase {
+		return math.MaxUint64 - 1
+	}
+	return c.PassBase + b
+}
+
+// AddPass starts the compute limit of a further pass, the recovery pass, which reads the same input:
+// an explicit limit caps the sum of the passes and stays as it is, and under the default the new
+// pass has a cap of its own, the default of the input past the units spent so far. The Document
+// units of the earlier passes (Doc) raised their limit by what they reserved, so they are no part
+// of the default of a pass. With cumulative, the mutant of the tests, the new pass has instead what
+// the earlier passes left of their defaults as well. It is safe on a nil receiver.
+func (c *BudgetControl) AddPass(cumulative bool) {
+	if c == nil || !c.PassDefault {
+		return
+	}
+	one := c.Limits.Compute - c.PassBase - (c.Doc - c.PassDoc)
+	if cumulative {
+		c.PassBase = c.Limits.Compute
+	} else {
+		c.PassBase = c.Used
+	}
+	c.PassDoc = c.Doc
+	c.Limits.Compute = c.passesBudget(one)
 }
 
 // LazyBound returns a lower bound of the code points of an input of n bytes of UTF-8, ⌈n/4⌉ since a

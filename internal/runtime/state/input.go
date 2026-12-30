@@ -24,6 +24,9 @@ type ParseOptions struct {
 	// MissingTokens bounds attempted #missing insertions. Zero disables insertion.
 	// Prefix parsing rejects a positive limit.
 	MissingTokens int
+	// NoRecovery turns recovery off (runtime.WithoutRecovery): the parse runs its strict pass alone,
+	// without insertion whatever MissingTokens is, and with #recover inert (Parser.Strict).
+	NoRecovery bool
 	// Context cooperatively interrupts this invocation. Nil means no cancellation.
 	Context context.Context
 	// Limits bound the cost of the parse, the length of its input and the nesting of its recursive
@@ -141,6 +144,9 @@ type Input struct {
 	// ReaderCall distinguishes buffered reader execution from VM execution.
 	ReaderCall   bool
 	readerResult error // most recent caller Read result, before bufio defers its error
+	// observer is the reader of a controlled parse that records each Read result in readerResult,
+	// which SetMovedInput points at the input of the parser that takes the input over.
+	observer *StreamReaderObserver
 	// readerEnded records that the reader has returned io.EOF, which a Peek of the bufio.Reader
 	// consumes: the bytes it still holds are decided, and no read follows.
 	readerEnded bool
@@ -173,6 +179,36 @@ type Input struct {
 	// streamLines indexes the lines of a stream buffer for lineCol; it is made by the first error
 	// of a stream parse, and is nil for every other input.
 	streamLines *streamLines
+	// reread, when not nil, holds what the strict pass of a reader parse with recovery enabled lets
+	// go below its floor and its recovery pass needs (KeepForReread): the units from where that pass
+	// reads the input again, unless the source is read again, and the strict entries of adoptable
+	// rules. They count against the memory limit. Where keeping them would pass it, the parse
+	// releases the entries, without which the recovery pass still runs, and then, if it must, the
+	// units, and runs its strict pass alone (dropKept, recoveryStop).
+	reread *rereadUnits
+	// recoveryStop is the memory stop of the recovery pass of a parse that dropped what its strict
+	// pass kept for it.
+	recoveryStop *runtime.LimitError
+}
+
+// rereadUnits is what the strict pass of a reader parse keeps below its floor for its recovery pass
+// (Input.reread): the units [start, end), copied as its watermark passes them, before they are dropped
+// or poisoned, when units holds, none when start is at or after end, and the entries of the rules that
+// keep reports, which a prune of the memo or a store below the commit point would otherwise leave to
+// the anchors or drop. line and col are the line and column of start.
+type rereadUnits struct {
+	bs         []byte
+	rs         []rune
+	start, end int
+	line, col  int
+	units      bool
+	// keep reports, by rule ID of the strict program, the adoptable rules whose entries a recovery
+	// pass can read; nil keeps no entry.
+	keep []bool
+	// memo holds the kept entries below the base of the parse's memo, under their keys, and
+	// keyBytes the bytes of the keys that they alone hold.
+	memo     *MemoTable
+	keyBytes uint64
 }
 
 // streamLines holds the positions after each newline in [Base, scanned) of a stream buffer, in
@@ -476,11 +512,20 @@ func NewStreamParser(prog *SharedProgram, r io.Reader, unit input.PositionUnit) 
 }
 
 func NewControlledStreamParser(prog *SharedProgram, r io.Reader, unit input.PositionUnit, control *BudgetControl) *Parser {
-	p := &Parser{Prog: prog, Input: Input{Unit: unit, Control: control, BaseLine: 1, BaseCol: 1, Stream: true}, Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth}
+	p := NewStreamParserOf(prog, control)
+	p.Input = Input{Unit: unit, Control: control, BaseLine: 1, BaseCol: 1, Stream: true}
 	if BudgetControlsEnabled && control != nil {
-		r = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
+		p.observer = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
+		r = p.observer
 	}
 	p.Reader = bufio.NewReader(r)
+	return p
+}
+
+// NewStreamParserOf returns a parser of a stream of prog under control without input: the parser of
+// the recovery pass of a stream, which takes the input of its strict pass (Parser.TakeInput).
+func NewStreamParserOf(prog *SharedProgram, control *BudgetControl) *Parser {
+	p := &Parser{Prog: prog, Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth}
 	if StreamPrefixIsolation {
 		p.NodeChunks = -NodeChunk / 8 // Small prefixes use private exact-size storage.
 	}
@@ -497,7 +542,8 @@ func (p *Parser) SetReaderInput(r io.Reader, unit input.PositionUnit, control *B
 		p.In, p.Bs = sc.runes[:0], sc.bytes[:0]
 	}
 	if BudgetControlsEnabled && control != nil {
-		r = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
+		p.observer = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
+		r = p.observer
 	}
 	p.Reader = bufio.NewReader(r)
 }

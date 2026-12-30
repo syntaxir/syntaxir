@@ -1,6 +1,7 @@
 package state_test
 
 import (
+	"errors"
 	"fmt"
 	"runtime"
 	"slices"
@@ -322,15 +323,22 @@ func TestLeftRecursionDependencyMemoUnexamined(t *testing.T) {
 }
 
 // TestEndedByResourceLimit checks that the filter of depMemoDiffers skips only the errors of an
-// exhausted compute or memory limit, as the parser reports them, and not the missing-token
-// insertion limit: a store that keeps results of rules that insert tokens differs from the
-// reference exactly there.
+// exhausted compute or memory limit, as the parser reports them, and not a stop at the missing-token
+// insertion limit: a store that keeps results of rules that insert tokens differs from the reference
+// exactly there. A parse that stops at that limit returns the strict pass's syntax error
+// (spec/runtime/parsing.md#strict-first-recovery), and the stop itself, which the driver replaces, must
+// not count either.
 func TestEndedByResourceLimit(t *testing.T) {
 	prog := enginetest.MustCompile(t, "@start\nrule main = \"a\" #missing \"b\" #missing \"c\" #missing")
 	got, err := prog.ParseWith("", "", engine.ParseOptions{Backend: engine.Closure, MissingTokens: 1})
 	ins := codegentest.ResultJSON(got, err)
-	if !strings.Contains(ins, "insertion limit") || endedByResourceLimit(ins, "") || endedByResourceLimit("", ins) {
-		t.Errorf("the insertion limit error %s must not count as a resource limit", ins)
+	var se *value.SyntaxError
+	if !errors.As(err, &se) || se.Pos != 0 || endedByResourceLimit(ins, "") || endedByResourceLimit("", ins) {
+		t.Errorf("the stop at the insertion limit gave %s; want the strict syntax error at 1:1, not counted as a resource limit", ins)
+	}
+	stop := codegentest.ResultJSON(value.Node{}, &state.MissingLimitStop{Limit: 1, Position: 0})
+	if !strings.Contains(stop, "insertion limit") || endedByResourceLimit(stop, "") || endedByResourceLimit("", stop) {
+		t.Errorf("the insertion limit stop %s must not count as a resource limit", stop)
 	}
 	// The reference build without budget controls rejects a limit, so there the classifier reads
 	// the error that a parse ended by the compute limit returns.
