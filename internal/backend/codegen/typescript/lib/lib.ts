@@ -8168,6 +8168,14 @@ export class StreamParser extends Parser {
     super.skipSlot(pos, k, r);
   }
 
+  // scanStore records the walk as Parser.scanStore does. A record that holds elements, which a commit
+  // may let go of, is a holder, as a memo entry is, so a prune keeps them counted while it remains
+  // (memoHigh).
+  override scanStore(site: number, start: number, rec: ScanRecord): void {
+    if (rec.kids !== null && start > this.memoHigh) this.memoHigh = start;
+    super.scanStore(site, start, rec);
+  }
+
   // releaseRetired returns, at a prune that discards the memo entries and skip records before pos,
   // the values of the commits that no remaining holder can reference. A holder that remains starts at
   // pos or later, and the values that a commit let go of were built before it, so a remaining holder
