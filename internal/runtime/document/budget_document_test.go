@@ -303,3 +303,95 @@ func sameVMValues(a, b *vm.Registers) bool {
 	}
 	return a.Same(b)
 }
+
+// turnsGrammar parses a text with stores that go in turn through three or more chunks of the memo's slots, in
+// descending order in each: walk comes back from the end of the text, and at each step looks ahead to marks
+// that lie more than a chunk and more than two chunks further on, at positions that no other rule stores at.
+const turnsGrammar = `rule main = &walk .* #atomic $$
+rule walk = &(step walk) &(. #repeat(2101) mark) &(. #repeat(4202) mark) &(. #repeat(6305) mark) step / step / mark
+rule step = . #repeat(64) #atomic
+rule mark = m:"a"`
+
+// TestDocumentStopsBetweenStores checks that a parse that stops while its stores go through the chunks of the
+// slots, by a limit, a canceled context or a panic, leaves an empty memo that counts no bytes, and that the
+// next parse fills it as the first parse of another Document does.
+func TestDocumentStopsBetweenStores(t *testing.T) {
+	prog := mustCompile(t, turnsGrammar)
+	text := strings.Repeat("a", 12_000)
+	budgetDocumentVariants(t, func(t *testing.T, o ParseOptions) {
+		o.Limits = runtime.Limits{Depth: 100_000}
+		open := func() *document.Document {
+			d, err := prog.NewDocumentWith("main", text, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return d
+		}
+		var units uint64
+		counted := o
+		counted.ComputeReport = &units
+		fresh := open()
+		want := resultJSON(fresh.ParseWith(counted))
+		slots, entries := fresh.Memo().SlotStorage(), fresh.Memo().Len()
+		if fresh.Memo().Len() < 500 || units == 0 {
+			t.Fatalf("%d entries, %d units: the grammar does not store", fresh.Memo().Len(), units)
+		}
+		d := open()
+		after := func(when string) {
+			t.Helper()
+			if n, b := d.Memo().Len(), d.Memo().SlotStorage(); n != 0 || b != 0 {
+				t.Fatalf("%s: the memo keeps %d entries and %d bytes of slots", when, n, b)
+			}
+			if got := resultJSON(d.ParseWith(o)); got != want {
+				t.Fatalf("%s: the next parse gives another result", when)
+			}
+			if n, b := d.Memo().Len(), d.Memo().SlotStorage(); n != entries || b != slots {
+				t.Fatalf("%s: after the next parse %d entries and %d bytes of slots, want %d and %d", when, n, b, entries, slots)
+			}
+			d.ResetHistory()
+		}
+		for _, share := range []uint64{1, 3} {
+			limited := o
+			limited.Limits.Compute = units / 4 * share
+			if _, err := d.ParseWith(limited); err == nil {
+				t.Fatalf("a parse within %d of %d units did not stop", limited.Limits.Compute, units)
+			}
+			after(fmt.Sprintf("stopped after %d of 4 parts of the units", share))
+
+			// The parse stops at the return of a mark, with the slots of its stores in the memo.
+			stopAt := func(marks int, stop func()) func(TraceEvent) {
+				return func(e TraceEvent) {
+					if e.Kind != TraceExit || e.Rule != "mark" {
+						return
+					}
+					if marks--; marks == 0 {
+						if state.TraceParser(e).Memo.SlotStorage() == 0 {
+							t.Error("the parse stops before its stores")
+						}
+						stop()
+					}
+				}
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			canceled := o
+			canceled.Context, canceled.Trace = ctx, stopAt(100*int(share), cancel)
+			if _, err := d.ParseWith(canceled); !errors.Is(err, context.Canceled) {
+				t.Fatalf("canceled parse: %v", err)
+			}
+			cancel()
+			after(fmt.Sprintf("canceled at mark %d", 100*share))
+
+			panics := o
+			panics.Trace = stopAt(100*int(share), func() { panic("stop") })
+			func() {
+				defer func() {
+					if x := recover(); x != "stop" {
+						t.Fatalf("panic = %v", x)
+					}
+				}()
+				_, _ = d.ParseWith(panics)
+			}()
+			after(fmt.Sprintf("panic at mark %d", 100*share))
+		}
+	})
+}

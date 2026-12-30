@@ -281,6 +281,7 @@ func (d *Document) finishParse(p *state.Parser) {
 	} else {
 		state.KeepSeedResults(d.memo, p)
 		d.memo.DropIndexes()
+		d.memo.CloseSlots()
 		d.runs, d.resumed = p.Runs, p.Resumed
 		d.runGen = p.Gen
 	}
