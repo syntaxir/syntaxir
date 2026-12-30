@@ -1,0 +1,81 @@
+//go:build sxir_long
+
+package engine_test
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
+)
+
+// closureNodes is the file whose closures make the nodes of the closure backend.
+const closureNodes = "internal/backend/closure/builder.go"
+
+// nodeMarkMutants give the nodes of one kind that the closures make no mark, or a mark also where their rule does not
+// own them.
+var nodeMarkMutants = []struct {
+	name string
+	edit mutanttest.Edit
+}{
+	{"a literal has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "func (b *Builder) literal(val string, fold bool, desc state.ExpID, build, own bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own, ", New: "func (b *Builder) literal(val string, fold bool, desc state.ExpID, build, own bool) state.Matcher {\n\tflags := valueimpl.FlagIf(false, "}},
+	{"a literal always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "func (b *Builder) literal(val string, fold bool, desc state.ExpID, build, own bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own, ", New: "func (b *Builder) literal(val string, fold bool, desc state.ExpID, build, own bool) state.Matcher {\n\tflags := valueimpl.FlagIf(true, "}},
+	{"a character has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "func single(build, own bool, desc state.ExpID, accept func(*state.Parser, rune) bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own, ", New: "func single(build, own bool, desc state.ExpID, accept func(*state.Parser, rune) bool) state.Matcher {\n\tflags := valueimpl.FlagIf(false, "}},
+	{"a character always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "func single(build, own bool, desc state.ExpID, accept func(*state.Parser, rune) bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own, ", New: "func single(build, own bool, desc state.ExpID, accept func(*state.Parser, rune) bool) state.Matcher {\n\tflags := valueimpl.FlagIf(true, "}},
+	{"a text has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "func (b *Builder) atomic(m state.Matcher, build, own bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own, ", New: "func (b *Builder) atomic(m state.Matcher, build, own bool) state.Matcher {\n\tflags := valueimpl.FlagIf(false, "}},
+	{"a text always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "func (b *Builder) atomic(m state.Matcher, build, own bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own, ", New: "func (b *Builder) atomic(m state.Matcher, build, own bool) state.Matcher {\n\tflags := valueimpl.FlagIf(true, "}},
+	{"a tuple has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "\t// The value is the tuple node of the elements, flattened through nested sequences.\n\tflags := valueimpl.FlagIf(own, ", New: "\t// The value is the tuple node of the elements, flattened through nested sequences.\n\tflags := valueimpl.FlagIf(false, "}},
+	{"a tuple always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "\t// The value is the tuple node of the elements, flattened through nested sequences.\n\tflags := valueimpl.FlagIf(own, ", New: "\t// The value is the tuple node of the elements, flattened through nested sequences.\n\tflags := valueimpl.FlagIf(true, "}},
+	{"a list has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "\t\treturn b.scanSiteList(m, elemValue, rs, min, build, own, scan)\n\t}\n\tflags := valueimpl.FlagIf(own, ", New: "\t\treturn b.scanSiteList(m, elemValue, rs, min, build, own, scan)\n\t}\n\tflags := valueimpl.FlagIf(false, "}},
+	{"a list always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "\t\treturn b.scanSiteList(m, elemValue, rs, min, build, own, scan)\n\t}\n\tflags := valueimpl.FlagIf(own, ", New: "\t\treturn b.scanSiteList(m, elemValue, rs, min, build, own, scan)\n\t}\n\tflags := valueimpl.FlagIf(true, "}},
+	{"a list of a scan has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "min int, build, own bool, site int) state.Matcher {\n\tflags := valueimpl.FlagIf(own, ", New: "min int, build, own bool, site int) state.Matcher {\n\tflags := valueimpl.FlagIf(false, "}},
+	{"a list of a scan always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "min int, build, own bool, site int) state.Matcher {\n\tflags := valueimpl.FlagIf(own, ", New: "min int, build, own bool, site int) state.Matcher {\n\tflags := valueimpl.FlagIf(true, "}},
+	{"a recovered error has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own && !wrap, ", New: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(false, "}},
+	{"a recovered error always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own && !wrap, ", New: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(true, "}},
+}
+
+// TestNodeMarkMutantsFail is the negative control of TestNodeMarksAgree.
+func TestNodeMarkMutantsFail(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, closureNodes)
+	file := filepath.Join(codegentest.ModuleRoot(), filepath.FromSlash(closureNodes))
+	src, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch := make([]mutanttest.Mutant, len(nodeMarkMutants))
+	for i, m := range nodeMarkMutants {
+		out, err := m.edit.Apply(string(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		batch[i] = mutanttest.Mutant{Replace: map[string]string{file: out}, Pkgs: []string{"."}, Run: "^TestNodeMarksAgree$"}
+	}
+	b := mutanttest.NewBatch(t, "", append(os.Environ(), childexec.ModuleGoFlags()), nil, batch)
+	failed := regexp.MustCompile(`(?m)^--- FAIL: TestNodeMarksAgree `)
+	for i, m := range nodeMarkMutants {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+			if out, err := b.Test(i); err == nil || !failed.Match(out) {
+				t.Errorf("the test does not fail (%v):\n%s", err, out)
+			}
+		})
+	}
+}

@@ -53,8 +53,8 @@ func ResultJSON(n value.Node, err error) string {
 	return string(data)
 }
 
-// NodeViews renders a parse result through the Node API other than JSON: the fields, length and
-// text of every node Walk visits, and the String of the result. NodeViewsSource is the same
+// NodeViews renders a parse result through the Node API other than JSON: the rule, fields, length
+// and text of every node Walk visits, and the String of the result. NodeViewsSource is the same
 // function for a generated package, whose name replaces PKG.
 func NodeViews(n value.Node) string {
 	if !n.IsValid() {
@@ -86,6 +86,8 @@ func NodeViews(n value.Node) string {
 			return value.WalkSkip, nil
 		}
 		seen[v.Node] = true
+		// JSON has no rule name of an error value.
+		fmt.Fprintf(&b, "%q ", v.Node.Rule())
 		for name, x := range v.Node.Fields() {
 			fmt.Fprintf(&b, "%s=%s=%t,", name, scalar(x), v.Node.Field(name).IsValid())
 		}
@@ -138,6 +140,8 @@ const NodeViewsSource = `func() string {
 			return PKG.WalkSkip, nil
 		}
 		seen[v.Node] = true
+		// JSON has no rule name of an error value.
+		fmt.Fprintf(&b, "%q ", v.Node.Rule())
 		for name, x := range v.Node.Fields() {
 			fmt.Fprintf(&b, "%s=%s=%t,", name, scalar(x), v.Node.Field(name).IsValid())
 		}
