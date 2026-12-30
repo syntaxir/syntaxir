@@ -297,37 +297,41 @@ func TestDocumentMissingReuse(t *testing.T) {
 
 // TestDocumentRecoveryDropsTogether checks that whatever drops the strict memo of a Document drops the
 // recovery memo with it (spec/runtime/documents.md#recovery): a reset, a batch, the edit that finds the log
-// full, a memory limit that the strict memo alone passes, and an interruption. Each catches the mutant
-// that leaves the recovery memo in place. The memos are compared right after the drop, or after the parse
-// that made it.
+// full, a memory limit that the strict memo alone passes, and an interruption of the strict pass or right
+// after it. Each but the memory limit catches the mutant that leaves the recovery memo in place where the
+// strict memo goes. Under a memory limit the recovery memo has gone by itself before the strict memo
+// does, so the mutant changes nothing there, and only the drop is checked. The memos are compared right
+// after the drop, or after the parse that made it.
 func TestDocumentRecoveryDropsTogether(t *testing.T) {
 	needsControls(t)
 	t.Parallel()
 	const grammar = "rule main = line* $$\nrule line = (word \";\" #missing \"\\n\") #recover(skip=[^\\n]* \"\\n\")\nrule word = [a-z]+"
 	prog := mustCompile(t, grammar)
 	text := strings.Repeat("ab;\n", 50) + "1\n" + strings.Repeat("ab;\n", 50)
+	keeps := []int{state.DocPassDropKeepsRecovery}
 	for _, c := range []struct {
 		name string
+		muts []int // the mutants that the case tells from the rule
 		drop func(t *testing.T, d *document.Document, o ParseOptions)
 	}{
-		{"reset", func(t *testing.T, d *document.Document, o ParseOptions) { d.ResetHistory() }},
-		{"batch", func(t *testing.T, d *document.Document, o ParseOptions) {
+		{"reset", keeps, func(t *testing.T, d *document.Document, o ParseOptions) { d.ResetHistory() }},
+		{"batch", keeps, func(t *testing.T, d *document.Document, o ParseOptions) {
 			if err := d.EditBatch(d.Version(), input.TextEdit{Start: 0, End: 1, Text: "b"}, input.TextEdit{Start: 4, End: 5, Text: "b"}); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"full log", func(t *testing.T, d *document.Document, o ParseOptions) {
+		{"full log", keeps, func(t *testing.T, d *document.Document, o ParseOptions) {
 			for range 1<<16 + 1 {
 				if err := d.Edit(0, 1, "a"); err != nil {
 					t.Fatal(err)
 				}
 			}
 		}},
-		{"memory limit", func(t *testing.T, d *document.Document, o ParseOptions) {
+		{"memory limit", nil, func(t *testing.T, d *document.Document, o ParseOptions) {
 			o.Limits.Memory = d.RetainedBytes() / 4
 			d.ParseWith(o)
 		}},
-		{"interruption", func(t *testing.T, d *document.Document, o ParseOptions) {
+		{"interruption", keeps, func(t *testing.T, d *document.Document, o ParseOptions) {
 			if err := d.Edit(0, 1, "b"); err != nil {
 				t.Fatal(err)
 			}
@@ -336,11 +340,23 @@ func TestDocumentRecoveryDropsTogether(t *testing.T) {
 				t.Fatalf("got %v; want a compute limit", err)
 			}
 		}},
+		{"interruption before the recovery pass", keeps, func(t *testing.T, d *document.Document, o ParseOptions) {
+			if err := d.Edit(0, 1, "b"); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			o.Context = ctx
+			o.Tune.PassEnd = func(*state.Parser, error) { cancel() }
+			if _, err := d.ParseWith(o); !errors.Is(err, context.Canceled) {
+				t.Fatalf("got %v; want the cancellation", err)
+			}
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			for _, b := range docBackends {
-				for _, mut := range []int{0, state.DocPassDropKeepsRecovery} {
+				for _, mut := range append([]int{0}, c.muts...) {
 					o := docRecovering(b, state.Tuning{DocPassMut: mut})
 					d, err := prog.NewDocumentWith("main", text, o)
 					if err != nil {
