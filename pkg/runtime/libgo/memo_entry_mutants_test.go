@@ -11,7 +11,7 @@ import (
 // memoEntryMutants lose a part of a memo entry between its cell and its records (memo_table.go), or a
 // record itself, in one way each.
 var memoEntryMutants = []goMutant{
-	{"an entry with a value loses its edits", "memo_table.go", "write", "ref |= memoValued", "ref = ref&^memoGenMask | memoValued"},
+	{"an entry with a value loses its edits", "memo_table.go", "write", "key := next&memoRefMask", "if d.v != *new(V) {\n\t\tref &^= memoGenMask\n\t}\n\tkey := next&memoRefMask"},
 	{"an entry without a record of its examined input stays", "memo_table.go", "write", "ref |= memoPinned", ""},
 	{"an extension loses the examined end of the cell", "memo_table.go", "newExt", "reach: reach, ", "reach: 0 * reach, "},
 	{"an extension loses the expectation of the cell", "memo_table.go", "newExt", "form, x.exp = memoExpInline, unpackExp(n)", "_ = n"},
@@ -61,8 +61,8 @@ var memoTableMutants = []struct {
 	goMutant
 	test string
 }{
-	{goMutant{"every entry takes an extension", "memo_table.go", "write", "d.reach < memoFieldMax", "d.reach < 0"}, "TestMemoTableBytesPerEntry"},
-	{goMutant{"an expectation takes an extension", "memo_table.go", "write", "len(d.exps) <= 1 &&", "len(d.exps) < 1 &&"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"every entry takes an extension", "memo_table.go", "write", "fits := reach < memoFieldMax", "fits := reach < 0"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"an expectation takes an extension", "memo_table.go", "write", "one && len(d.exps) == 1", "one && len(d.exps) < 1"}, "TestMemoTableBytesPerEntry"},
 	{goMutant{"a present set takes an extension", "memo_table.go", "write", "d.present <= memoPresentMax &&", "d.present < 1 &&"}, "TestMemoTableBytesPerEntry"},
 	{goMutant{"an entry without a value keeps its shift", "memo_table.go", "advance", "shift != 0 && e.valRef() != 0", "shift != 0"}, "TestMemoTableBytesPerEntry"},
 	{goMutant{"an entry one edit past the limit stays", "memo_table.go", "splice", "memoLagged(e.c, uint32(gen))", "memoLagged(e.c, uint32(gen-1))"}, "TestSpliceDropsEntriesPastTheEditLimit"},
