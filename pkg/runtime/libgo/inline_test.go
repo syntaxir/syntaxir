@@ -23,6 +23,13 @@ var hotInline = []string{
 	"(*Parser).AtEndOrdinary",
 	"(*Parser).AtLineStartOrdinary",
 	"(*Parser).DropKids",
+	// The cuts at the end of every call and at every backtracking point, which mostly remove nothing.
+	"(*Parser).DropTrail",
+	"(*Parser).ResetMissing",
+	"(*Parser).RewindFrames",
+	"(*TParser).DropTrail",
+	"(*TParser).RewindFrames",
+	"(*core).CutRecovered",
 	"(*Parser).Enter",
 	"(*Parser).Expect",
 	"(*Parser).LiteralText",

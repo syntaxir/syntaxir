@@ -163,7 +163,11 @@ func (p *Parser) recSinceSlow(m int) recEntry {
 // high-water mark of the stack (stackPeaks) (rec.truncate).
 //
 // CutRecovered is for generated parsers; not a stable API.
-func (c *core) CutRecovered(n int) { c.Recovered = cutStack(&c.peaks.recovered, c.Recovered, n) }
+func (c *core) CutRecovered(n int) {
+	if n < len(c.Recovered) {
+		c.Recovered = cutStack(&c.peaks.recovered, c.Recovered, n)
+	}
+}
 
 // RecAdd records the errors of a result again, as one entry, at no cost (rec.add).
 func (c *core) RecAdd(e recEntry) {

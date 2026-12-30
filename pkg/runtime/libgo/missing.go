@@ -167,13 +167,17 @@ func (p *Parser) NewestMissing() int {
 //
 // ResetMissing is for generated parsers; not a stable API.
 func (p *Parser) ResetMissing(n int) {
-	if !p.Inserting() {
-		return
+	if p.Inserting() && n < len(p.missing.path) {
+		p.dropMissing(n)
 	}
+}
+
+// dropMissing is ResetMissing where it drops an insertion. It is not inlined, so that ResetMissing is: every
+// backtracking point calls it, and outside the missing-token mode it then costs one test.
+//
+//go:noinline
+func (p *Parser) dropMissing(n int) {
 	s := p.missing
-	if n >= len(s.path) {
-		return
-	}
 	for _, t := range s.path[n:] {
 		if t.err != nil {
 			delete(s.installed, t.key())

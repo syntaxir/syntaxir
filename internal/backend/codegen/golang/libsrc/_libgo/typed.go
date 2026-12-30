@@ -1522,8 +1522,10 @@ func (p *TParser) UndoCaptures(trail int) {
 // DropTrail discards undo history whose effects are already restored or whose
 // frame is returning. Clear its references before truncating the backing slice.
 func (p *TParser) DropTrail(base int) {
-	clear(p.Trail[base:])
-	p.Trail = cutStack(&p.tpeaks.trail, p.Trail, base)
+	if base < len(p.Trail) {
+		clear(p.Trail[base:])
+		p.Trail = cutStack(&p.tpeaks.trail, p.Trail, base)
+	}
 }
 
 // SetCapture stores v in the capture slot. v is a value of the grammar's value model, never a function
@@ -1935,7 +1937,7 @@ func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
 		v = p.Finish(r, EmptyTFrame, v, start)
 	} else {
 		p.Pos = start
-		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
+		p.CutRecovered(rec)
 		p.ResetMissing(mm)
 	}
 	p.Env = prevEnv

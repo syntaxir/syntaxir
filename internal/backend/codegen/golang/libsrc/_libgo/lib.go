@@ -2233,7 +2233,11 @@ func (p *Parser) Kids(base int) []*valueimpl.Node {
 // DropTrail drops the undo records from base on, whose captures are restored or whose frame returns.
 //
 // DropTrail is for generated parsers; not a stable API.
-func (p *Parser) DropTrail(base int) { p.Trail = cutStack(&p.peaks.trail, p.Trail, base) }
+func (p *Parser) DropTrail(base int) {
+	if base < len(p.Trail) {
+		p.Trail = cutStack(&p.peaks.trail, p.Trail, base)
+	}
+}
 
 // SaveFrame saves the values of the frame f, for a reset that restores them (frame.save), recording the
 // high-water mark of the stack of saved values (stackPeaks).
@@ -3191,7 +3195,7 @@ func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Depth--
 	}
 	p.Frame, p.Cut = prevFrame, prevCut
-	p.Trail = cutStack(&p.peaks.trail, p.Trail, trail)
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(r, f, v, start)
 	}
@@ -3227,12 +3231,12 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Depth--
 	}
 	p.Cut = prevCut
-	p.Trail = cutStack(&p.peaks.trail, p.Trail, trail)
+	p.DropTrail(trail)
 	if ok {
 		v = p.Finish(r, EmptyFrame, v, start)
 	} else {
 		p.Pos = start
-		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
+		p.CutRecovered(rec)
 		p.ResetMissing(mm)
 	}
 	p.Env = prevEnv
@@ -3276,7 +3280,7 @@ func (p *Parser) RestoreMissing(pos, rec, mm int) {
 
 func (p *Parser) Restore(pos, rec int) {
 	p.Pos = pos
-	p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
+	p.CutRecovered(rec)
 }
 
 // Finish makes the rule's value from the value of its body, except at the top call of the start rule
