@@ -1,6 +1,6 @@
 # Operator Carries
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-31
 
 This proof shows that the levels of an [Operators Rule](../language/operators-rule.md) that end at one position
 may share one evaluation there, as [Expressions That Repeat
@@ -357,3 +357,80 @@ So the levels that end at one position share one evaluation of the `skip` and th
 parse of the right operand of a refused part, and the parse gives the result, the errors and the insertions of the
 parse that evaluates them at every level. The [Linear Cost proof](linear-cost.md) counts the rounds that take a
 carry as rounds of constant cost.
+
+## Returned Outcomes
+
+A parser may do without a carry in some rules and pass the settled outcome from level to level instead. Let $R$ be an
+Operators Rule with an infix or a postfix operator in which no match of an operand line and no match of an infix part
+is empty, in a parse with insertion of `#missing` tokens too. A match of a prefix or a postfix part is never empty,
+since one that consumes no input is no match
+([Parsing Rules](../language/operators-rule.md#parsing-rules)). $\mathcal{Q}$ is the parse that does what
+$\mathcal{P}$ does, but whose levels of $R$ hold no carry and follow these rules:
+
+- A level that ends at a round **returns** the outcome with which it ends: the settled outcome of the round, or, where
+  the level ends because the right operand of the selected part failed, the outcome that selects no part and in which no
+  part failed after a cut.
+- A round that follows the application of an infix part, and the first round of a level that began with the application
+  of a prefix part, **takes** the outcome returned by the level that parsed the right operand or the operand. It
+  evaluates neither the `skip` nor a part, and makes its checks with that outcome.
+- Every other round, one that follows an operand line or the application of a postfix part, evaluates its settled
+  outcome.
+
+An evaluation of the expression returns no outcome to its caller. The returned outcome is taken before anything but the
+action of the application runs, so a nested evaluation of an Operators Rule expression, which a line or the `skip`
+makes, never meets one that is still to be taken.
+
+## Lemma 7 (Returned Outcomes)
+
+*Let $R$ be such a rule. Then an evaluation of its expression in $\mathcal{Q}$ evaluates what the evaluation in
+$\mathcal{P}$ from the same state evaluates, in the same order and in the same states, and gives the same outcome. It
+charges the same attempts and the same units.*
+
+*Proof.* Compare the steps of the two evaluations in order. They differ only where a round takes the carry in one and
+evaluates, or takes a returned outcome, in the other, and where a level takes a recorded failure. By induction on the
+steps, let the two agree before a round $r$ of a level $\Lambda$ at $q$.
+
+First, a level of $\mathcal{P}$ that succeeds and ends at $q$ ended at a round at $q$, and the carry is then at $q$. A
+level ends in success where a round applies no part, or after an application that consumed no input. The second does
+not occur: an infix, a prefix and a postfix part each consume input in $R$. The round evaluated its settled outcome,
+which made the carry, or took the carry at $q$; and where the right operand of its selected part failed, the level
+restored that carry with the failure recorded.
+
+1. *$r$ follows the application of an infix part, or is the first round after the application of a prefix part.* The
+   level that parsed the operand ended in success at $q$, so the carry is at $q$. Between the round $r_0$ at which it
+   ended and $r$ only the action of an application ran, which assigns no variable, records no event and moves no
+   position. The level ended without applying a part, or after a right operand that failed, which leaves the state in
+   which $r_0$ began. So the environment and the newest event at $r$ are those of the carry. The level of $r_0$ is
+   nested in $\Lambda$, and a round that took the carry was no deeper than the carried one, so $r$ is at a nesting no
+   deeper either. So $r$ takes the carry in $\mathcal{P}$, and it takes the returned outcome in $\mathcal{Q}$.
+
+   Where the right operand of the inner level did not fail, the two outcomes are the same settled outcome, and the
+   checks decide alike. Otherwise let the carried outcome select the infix part $P$, whose right operand failed with a
+   minimum $m$. The part passed no cut, by Lemma 4 for a failure taken from the carry, and otherwise because the inner
+   level would have failed. In $\mathcal{P}$, $\Lambda$ refuses $P$ by its checks and ends, or admits it and would
+   parse the right operand with the minimum that $P$ alone decides, its level or, for a `right` operator, the next
+   looser one, which is $m$; then it takes the recorded failure and ends before $P$. In $\mathcal{Q}$, $\Lambda$ takes
+   the outcome that selects no part and ends. Both end at the start of $r$ with the same value and the same state, and
+   record and charge nothing, by item 5 of Lemma 5 and Lemma 6. The level of $\mathcal{Q}$ returns the outcome that
+   selects no part again, and the same argument holds of the level around it.
+
+2. *$r$ follows an operand line or the application of a postfix part.* The line or the part matched input that ends at
+   $q$ and began at some $s < q$. Suppose that the carry of $\mathcal{P}$ is at $q$. It was made by a round of the
+   evaluation at $q$, before the match that began at $s$, so the evaluation went back from $q$ to a position at or
+   before $s$ after that round. It goes back in three ways.
+   - *To the start of a prefix part whose operand failed.* That clears the carry, since the part begins before $q$.
+   - *To the position before an infix part whose right operand failed, where the part passed no cut.* The level ends
+     there and succeeds. Every level around it whose operand it was then ends too: its next round is at that position
+     and, by item 1, ends the level. So the evaluation ends, and $r$ does not occur.
+   - *By the failure of a level.* The failure passes to the level around it until it meets one of the first two or
+     ends the evaluation.
+
+   So the carry is not at $q$, and $r$ evaluates its settled outcome in $\mathcal{P}$ as it does in $\mathcal{Q}$.
+
+So the rounds that evaluate are the same in both, and so are the operands and the parts that they evaluate, in the same
+states; the two apply the same parts, end each level at the same position, and record, append and charge the same.
+Taking an outcome counts no unit in either. $\square$
+
+So the theorem holds of a parse that returns the outcomes of the rules that meet the condition and keeps the carries of
+the others. Without the condition it does not follow: after an empty operand a round can begin where an earlier round
+set the carry, and $\mathcal{Q}$ would evaluate again what $\mathcal{P}$ takes, with other units.

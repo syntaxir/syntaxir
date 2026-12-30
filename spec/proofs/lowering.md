@@ -1,6 +1,6 @@
 # Lowering
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-31
 
 The other proofs of this directory are about the evaluation that the
 [Parser and Runtime Specification](../runtime/README.md) defines. A parser
@@ -15,13 +15,13 @@ and then the composition of the lemmas.
 
 The proof has three parts.
 
-- **To Core IR** ([Lemmas 1 to 5](#lemma-1-elaboration), [Theorem
-  1](#theorem-1-core-ir)). The Core module that a backend consumes denotes the
-  evaluation of the specification, at both values of every optimization
-  setting of this leg. This part is proved from the rules of the
-  specifications that it cites, and for the units of a Document parse given
-  the hypothesis of [item 4 of Lemma 1](#lemma-1-elaboration) on which
-  repetitions a Document resumes.
+- **To Core IR** ([Lemmas 1 to 5](#lemma-1-elaboration), [Operator
+  Dispatch](#operator-dispatch), [Theorem 1](#theorem-1-core-ir)). The Core
+  module that a backend consumes denotes the evaluation of the specification,
+  at both values of every optimization setting of this leg. This part is
+  proved from the rules of the specifications that it cites, and for the units
+  of a Document parse given the hypothesis of [item 4 of Lemma
+  1](#lemma-1-elaboration) on which repetitions a Document resumes.
 - **From Core IR to the Exec stage** ([Lemmas 6 to 17](#lemma-6-dispatch),
   [Theorem 2](#theorem-2-code-ir)). The functions of a table, run under the
   contracts of their operations, give the outcome and the units of the Core
@@ -45,9 +45,10 @@ then runs in every build, or is the pass of an **optimization setting**
 ([Optimization Settings](../runtime/optimization-settings.md)), and then runs
 when its setting is on and the step applies to the build. A required step may
 also read settings that decide parts of what it does. The steps below are the
-steps that the compiler registers, in the order in which a build runs them;
-the tests of the pipeline compare this order, as text, with the pipeline of
-each backend.
+steps that the compiler registers, in the order in which a build runs them,
+which is also the order of the steps that share a row; each backend runs those
+of its own. A test compares the names and the order with the pipeline of each
+backend.
 
 | Step | From, to | Required or settings | Lemma |
 |:--|:--|:--|:--|
@@ -55,16 +56,20 @@ each backend.
 | `guards` | Core IR | Setting `guards` | 3 |
 | `scans` | Core IR | Setting `scans` | 4 |
 | `trivia-guards` | Core IR | Setting `trivia-guards` | 5 |
-| `dispatch` | Core IR to the guards a table keeps | Setting `dispatch` | 6 |
-| `outline` | Core IR to the nodes a table outlines | Setting `outline` (TypeScript) | 7, [Routes and Outlined Nodes](#routes-and-outlined-nodes) |
-| `reader-commits` | Core IR to the commit points of a table | Setting `reader-commits` (bytecode machines) | 8 |
-| `plan` | Core IR to the plan of a table | Required | 7, [Routes and Outlined Nodes](#routes-and-outlined-nodes) |
+| `operator-dispatch` | Core IR | Setting `operator-dispatch` | [Operator Dispatch](#operator-dispatch) |
 | `actionlower` | Core IR to the Action module | Required; reads `concat-fusion` | 10 |
 | `text-dispatch` | Action module | Setting `text-dispatch` (generated parsers) | 11 |
-| `field-compare`, `go-list-fields` | Action module | Settings of the same names (typed Go) | 11 |
-| `go-struct-call`, `go-in-place` | Action module | Required (Go) | 11 |
+| `field-compare` | Action module | Setting `field-compare` (typed Go) | 11 |
+| `go-struct-call` | Action module | Required (Go) | 11 |
+| `go-list-fields` | Action module | Setting `go-list-fields` (typed Go) | 11 |
+| `go-in-place` | Action module | Required (Go) | 11 |
 | `typed-actions` | Action module | Required (typed Go); reads `typed-lowering` | 11, [Typed Lowering](#typed-lowering) |
 | `action-finish` | Action module | Required | 11 |
+| `dispatch` | Core IR to the guards a table keeps | Setting `dispatch` | 6 |
+| `outline` | Core IR to the nodes a table outlines | Setting `outline` (TypeScript) | 7, [Routes and Outlined Nodes](#routes-and-outlined-nodes) |
+| `rule-ends` | Core IR to the rules and the lines of a table that have an end of their own | Setting `rule-ends` (Go) | 7, 12, [Rule Ends](#rule-ends) |
+| `reader-commits` | Core IR to the commit points of a table | Setting `reader-commits` (bytecode machines) | 8 |
+| `plan` | Core IR to the plan of a table | Required | 7, [Routes and Outlined Nodes](#routes-and-outlined-nodes) |
 | `flowlower` | Plan to the Flow stage | Required | 12 |
 | `resumable` | Flow stage | Required (generated parsers) | 9 |
 | `terminals`, `guarded-classes`, `class-runs`, `class-tables`, `inline-literals`, `literal-misses` | Flow stage | Settings of the same names | 13 |
@@ -75,9 +80,11 @@ each backend.
 | `typed-rules` | Exec stage | Required (typed Go); reads `typed-lowering` | 17, [Typed Lowering](#typed-lowering) |
 | `canonicalize` | Exec stage | Required (generated parsers) | 17 |
 | `ts-merged-records`, `ts-tested-inits` | Exec stage | Settings of the same names (TypeScript) | 17 |
-| `go-operators` | Library of compositions | Required (Go); reads `go-static-operators` | 17 |
-| `specialize`, `ts-library`, `ts-printable` | Library of compositions | Required; `ts-library` reads `used-features` | 17 |
-| `specialize`, `go-cold-path` | The Go library, which `print-libgo` prints | Required | 17 |
+| `go-operators` | Library of compositions | Required (Go); reads `go-static-operators`, `returned-operators`, `operator-line-state` | 17 |
+| `ts-library` | Library of compositions | Required (TypeScript); reads `used-features` | 17 |
+| `specialize` | Library of compositions, and the library of Go or TypeScript that a build prints alone | Required | 17 |
+| `ts-printable` | Library of compositions | Required (TypeScript) | 17 |
+| `go-cold-path` | The Go library, which `print-libgo` prints | Required | 17 |
 | `print-go`, `print-libgo`, `print-ts`, `print-ts-lib` | Exec stage to source text | Required; read the printer and storage settings | Contract |
 | `vmlower` | Flow stage to bytecode | Required (bytecode machines); reads `fused-fields` | Contract |
 | `closure-core` | Core IR and Action module to closures | Required (closure backend); reads `class-forms`, `fused-fields` | Contract |
@@ -146,7 +153,14 @@ Three facts of this list shape the proof.
   as the evaluation would leave it, with or without limit controls, and with
   limit controls counts the units of the evaluation. It is taken only where
   the calls on the way stay within the nesting limit. A parser that cannot do
-  all of this evaluates the alternative.
+  all of this evaluates the alternative. A parser may also skip a line in the
+  longest match of an Operators Rule by the character at the position, under
+  the conditions that the section states for lines: every way into the line
+  begins with a terminal that cannot match there, with no call and no `#cut`
+  on the way, and the position is at an ASCII character or at the end of the
+  input. The skip records the expectations of these terminals in the order of
+  the line, counts nothing, and demands and examines the one unit at the
+  position, where the evaluation of the line would.
 - **(C) Core IR.** Each node stands for an expression of the language and
   has the meaning of that expression; the specification of Core IR states
   what a node adds: the expectation it records, the slots it writes and its
@@ -192,7 +206,10 @@ Three facts of this list shape the proof.
   - *Selection.* At the start and after each operand it selects the operator
     part that [Parsing Rules](../language/operators-rule.md#parsing-rules)
     selects: the longest match, the first declared among equals, a prefix or
-    postfix part that matches the empty string being no candidate.
+    postfix part that matches the empty string being no candidate. Where the
+    list of operators has a dispatch table, it passes over each line that
+    the table leaves out at the character at the position, as [Operator
+    Dispatch](#operator-dispatch) states, and runs the others.
   - *Admission.* It applies the selected operator exactly when the minimum
     level of the call or of the operand, the associativity and the bound of
     the operator that was applied last admit it, and the operator is not one
@@ -216,10 +233,14 @@ Three facts of this list shape the proof.
     operand of an infix operator count against the nesting limit, and with
     insertion each call of the rule is an activation of its own.
   - *Carries.* It takes a carried outcome or a recorded failure only where
-    [Operator Carries](operator-carries.md#setting) allows it, and no carry
-    passes into or out of a call. Taking one counts nothing, as
-    [Compute Units](../runtime/parsing.md#compute-units) defines.
-  - *Examined range.* It examines what the functions that it runs examine.
+    [Operator Carries](operator-carries.md#setting) allows it, or, in the form
+    whose levels return their outcomes, a returned outcome where the
+    [Returned Outcomes](operator-carries.md#returned-outcomes) of that proof
+    define it, and neither passes into or out of a call. Taking one counts
+    nothing, as [Compute Units](../runtime/parsing.md#compute-units) defines.
+  - *Examined range.* It examines what the functions that it runs examine and,
+    where it passes over a line by the character at the position, the one unit
+    there, which the evaluation of the line would examine.
 
   What the loop must compute is defined by those pages; that a loop computes
   it is not proved here.
@@ -537,27 +558,110 @@ trivia, one for one. The number of calls on the way that count against the
 nesting limit is recorded with the way, so that a step that uses the guard
 can keep within the limit. $\square$
 
+## Operator Dispatch
+
+*`operator-dispatch` preserves the module.*
+
+The pass gives the prefix operators of an Operators Rule, and its infix and
+postfix operators, each a **dispatch table**, and changes no node, no line and
+no attribute. The **first terminals** of a line are defined when every way into
+its body begins with a terminal, a non-empty literal other than one under a
+`#missing` or a character class, reached through the first items of sequences,
+captures, discards, `#atomic` expressions, terminal regions and every
+alternative of choices. They are the terminals of these ways, in the order of
+the line. A line that begins in any other way, with a call, a cut, a lookahead,
+a predicate, a repetition or a label for example, has none. The table has a row
+for each ASCII character, one for the end of the input, and one for every other
+character and for a byte that is no character. A row holds the operators that
+the longest match runs there. An operator is left out of the row of an ASCII
+character when its line has first terminals and none of them can match a text
+that begins with the character, and out of the row of the end of the input when
+its line has first terminals. Every other operator is in the row, and the last
+row holds every operator. A list in which no line has first terminals has no
+table, and neither has one of more than 64 operators.
+
+The longest match **passes over** the lines that the row leaves out. It takes
+the operators in their declared order, makes the check of the compute limit
+before each, and reads the row once, at the first operator that some row leaves
+out. For an operator that the row holds it runs the line, and for one that it
+leaves out it records the expectations of the line's first terminals, in their
+order.
+
+*Proof.* The nodes, the lines and the attributes are those of the module
+before the pass, so only the longest match differs, and only at the lines that
+it passes over. Let it pass over a line at a position $p$.
+
+- *The evaluation of the line.* Each node on the ways into the line fails at
+  $p$, having evaluated only nodes on the ways, and records the expectations of
+  the terminals below it in their order, by induction on the node. A literal is
+  not empty, and its first character, in either case for a case-insensitive
+  ASCII letter, is not the character at $p$; a class does not contain it; at
+  the end of the input both fail. Each records its expectation, consumes
+  nothing and counts nothing. A sequence fails with its first item, and a
+  capture, a discard, an `#atomic` and a terminal region with their bodies,
+  storing nothing. A choice tries its alternatives in order. Each fails without
+  having passed a cut, since no cut is on the ways, so the choice goes on to
+  the next and fails after the last. An alternative with a guard that the
+  choice skips records the expectation that its evaluation records, by (G).
+  So the evaluation of the line fails at $p$. It consumes no input, enters no
+  repetition, makes no call, evaluates no action, passes no cut, inserts
+  nothing, leaves no capture, binding or recovered error, stores nothing in the
+  memo and counts no unit, and what it records is the expectations of the first
+  terminals in their order.
+- *The outcome.* The longest match records the same expectations in the same
+  order between the same neighbours, so the record of the parse is the same
+  after the line. A line that fails without a cut is no candidate and has no
+  other effect on the selection, and the state after it is the one before it.
+  So the match selects the same operator, and the loop goes on in the same
+  state.
+- *Units and limits.* Neither counts a unit, and the check before the line is
+  made in both. The line makes no call, so the nesting limit is not involved.
+- *Demands.* Reading the row demands the unit at $p$, which can end the parse
+  with the error of its reader or with the limit on its input. It is read at a
+  line that some row leaves out, so at one with first terminals, after the
+  lines before it ran and after the check before it. The evaluation of this
+  line, whatever the character is, demands the unit at $p$ at that point, for
+  its first terminal. So the parse ends at the same step in the same way, and
+  the unit is there for every later line of the match. A stream that suspends
+  may wait for the length of a whole literal before it compares it, and waits
+  for one unit where the row leaves out the line of the literal, so it can go
+  on after an earlier part of its input arrived. When a stream waits is not
+  part of the outcome.
+- *The examined range.* Reading the row examines the one unit at $p$, or the
+  end of the input there. A terminal of the line that fails at an ASCII
+  character examines that unit and no other: a class decodes the character, and
+  a literal compares bytes up to the first that differs. At the end of the
+  input it examines the end. Where the row holds the line at which it is read,
+  the evaluation of that line examines the unit too.
+
+These are the conditions of (G) for a line, one for one. The argument reads
+nothing of the mode of the parse, so it holds in a Document parse, a stream, an
+observed parse and a parse that inserts missing tokens: a literal that may
+insert its text is no first terminal. $\square$
+
 ## Theorem 1 (Core IR)
 
 *For a grammar that the checker accepts, and any combination of the settings
 `plain-calls`, `empty-scopes`, `direct-left-calls`, `operator-terminals`,
-`guards`, `scans` and `trivia-guards`, the Core module that a backend
-consumes denotes the program: an evaluation of it by the meanings of its
-nodes gives the results, the errors and the compute units that the
-specification defines, the units of a Document parse given the hypothesis
+`guards`, `scans`, `trivia-guards` and `operator-dispatch`, the Core module
+that a backend consumes denotes the program: an evaluation of it by the
+meanings of its nodes gives the results, the errors and the compute units that
+the specification defines, the units of a Document parse given the hypothesis
 of item 4 of Lemma 1.*
 
-*Proof.* By Lemma 1 the module after `elaborate` with the four build
-settings off denotes the program, and by Lemma 2 it does with each of them
-on. The marks of Lemma 2 are independent: each is read only by the call or
-the line it is set on, and the conditions of each are stated on the module
-without the others' marks. The three passes run in a fixed order on that
-module, each only when its setting is on, and each preserves it (Lemmas 3,
-4, 5). A pass that does not run is the identity. `scans` runs after `guards`
-and replaces a repetition by a node with the same attributes, so the first
-terminals that `guards` read are those of the module after `scans`;
-`trivia-guards` reads only alternatives without a guard. So the composition
-preserves the module for each of the $2^7$ combinations. $\square$
+*Proof.* By Lemma 1 the module after `elaborate` with the four build settings
+off denotes the program, and by Lemma 2 it does with each of them on. The
+marks of Lemma 2 are independent: each is read only by the call or the line
+it is set on, and the conditions of each are stated on the module without the
+others' marks. The four passes run in a fixed order on that module, each only
+when its setting is on, and each preserves it (Lemmas 3, 4, 5 and [Operator
+Dispatch](#operator-dispatch)). A pass that does not run is the identity.
+`scans` runs after `guards` and replaces a repetition by a node with the same
+attributes, so the first terminals that `guards` read are those of the module
+after `scans`; `trivia-guards` reads only alternatives without a guard; and
+`operator-dispatch` runs last, on the lines as the others leave them, and
+changes nothing that they read or make. So the composition preserves the
+module for each of the $2^8$ combinations. $\square$
 
 ## Lemma 6 (Dispatch)
 
@@ -704,6 +808,11 @@ leaves out only rules outside $C$ ([Routes](../flow-ir/lowering.md#routes)).
   for a parser, and an Operators Rule is a whole Rule Definition
   ([Operators Rule](../language/operators-rule.md)), so no line holds one.
   Every line, and the skip where there is one, therefore has a function.
+- *Ends.* With `rule-ends`, the end of a rule or of a line is a function that
+  its rule or line has besides these. Every rule that makes a value and is no
+  Operators Rule has one, so every rule whose body leaves its value to the end
+  has one too. A line that has none makes its value in the general form. An end
+  calls no rule ([Rule Ends](#rule-ends)).
 - *Outlined nodes.* The functions of the outlined nodes are made from the
   calls: each distinct node that a function calls as an outlined node is
   lowered once for each frame layout and building of its calls
@@ -995,7 +1104,10 @@ value by the rule's finish: nil, the value of the action site, the value of
 the body, or the scope value with the captures attached, converted last to
 the node type of the rule
 ([Functions](../flow-ir/lowering.md#functions),
-[Finish](../core-ir/modules.md#finish)).
+[Finish](../core-ir/modules.md#finish)). A framed function returns the value of
+the body, and the runtime finishes the rule in the same way, or, with
+`rule-ends`, by the end of the rule, which makes the same value and the same
+events ([Rule Ends](#rule-ends)).
 
 *Local and framed functions.* The two lower the same node by the same rows
 and differ in where the captures are kept, variables or the slots of a
@@ -1043,6 +1155,89 @@ that the function cannot reach from its frame is involved. The call of an
 outlined node is no call of a rule: it counts nothing, and the function
 counts what its node counts. $\square$
 
+### Rule Ends
+
+*With `rule-ends`, every rule and every application of an operator gives the
+value, the failure and the units that it gives without the setting.*
+
+This part uses Lemmas 10 and 11 and the rows of Lemma 12, and not its
+conclusion. The setting acts on the Node and the recognizer table of a
+generated Go parser, traced copies included, and does three things.
+
+- A rule that makes a value and is no Operators Rule has a **rule end**: a
+  function that makes the value of the rule after its body matched, from the
+  value of the body, the frame of its captures and its range
+  ([Functions](../flow-ir/lowering.md#functions)).
+- The body of a **text rule**, a rule whose value is the scope value of an
+  `#atomic` body without captures, possibly below labels, and which is no
+  leader, builds no value, and the end of the rule makes it. The rule is then
+  planned as a value-free one is ([Routes](../flow-ir/lowering.md#routes)).
+- A line of an Operators Rule may have a **line end**: a function that makes
+  the value of an application of the line, or of an operand line.
+
+*Proof.* The general form finishes a rule by tests at run time. It evaluates
+the action. If the result is a struct that the action made, the struct takes
+the range of the rule; another node is final as it is; and any other value is
+boxed in a node with the range of the rule. The other structs that the action
+made are dropped. Without an action, the value is the value of the body for a
+splice, or the scope value, with the captures attached. The value is converted
+last to the node type of the rule. An end makes the same value, with those
+tests decided where the Core rule decides them.
+
+- *A struct literal as the action.* The result is a struct that the action
+  just made, so the general form gives it the range of the rule, and so does
+  the end.
+- *A number, a string or a boolean:* a constant, a length, a text, a comparison
+  or a logical operator. The result is no node, so both box it with the range.
+- *A list or a tuple that the action makes, or any result of an action that
+  makes no struct.* The result is no struct that the action made, so the
+  general form finds none. It is final as it is or boxed, by the same test of
+  the value in both.
+- *Any other action.* The end calls the general form for the result.
+- *No action.* Whether the scope value is the value of the body, that of its
+  one element or a new node, whether captures are attached and which type the
+  value is converted to are facts of the shape of the body, its scope and the
+  node type of the rule, which the module holds.
+
+An end evaluates the function of the action that the general form evaluates,
+with the captures of the same frame. So by Lemmas 10 and 11 the action gives
+the same value, fails at the same place, in which case both drop the structs
+made, and counts the same units. Finishing a value counts nothing. An end
+matches nothing, calls no rule and changes no part of the state but the value.
+Where the call of a start rule in a stream builds no value, no end runs, as no
+action runs without the setting.
+
+*Text rules.* The value of the rule is the string node of the input that the
+`#atomic` matched, converted to the node type of the rule, so it depends only
+on the range of the match; tokens that the parse inserted are not in that
+input. The `#atomic` matches its body without a value at both settings, so
+leaving out its node changes no call, expectation or variant. The labels
+around it act on the expectations and not on the value. The node is the last
+thing that the body makes, after which only the labels of a match merge their
+expectations, and its charge, that of a text of the length of the match, is
+made by the end instead, which runs exactly when the body matched. So the
+value and the units are the same. A local function of the rule and a framed
+one give the same match, since both follow the rows of Lemma 12, and a call
+whose body fails returns to the state before it in both.
+
+*Line ends.* The value of an application is that of the action of the line,
+over the captures of the line, the operands and the operator, finished with
+the range of the application: from the operator for a prefix line and from the
+left operand for the others, to the end of the right operand or, for a postfix
+line, of the operator; and converted to the node type of the operators ([Value
+Actions](../language/operators-rule.md#value-actions)). The value of an
+operand line is that of its action, or the value of its body. A line end
+evaluates the same action over the same values and finishes it by the cases
+above. A line keeps the general form where the module does not decide the
+case, and where the action reads the value of an operator that is not a text.
+So the premise of (L) on actions holds for the lines with an end as for the
+others. $\square$
+
+An end does not record the struct that is the result of its action, so the
+memory count of a parser with the setting can be lower. That count is
+specified for each artifact and is not part of the outcome ([Stated
+Gaps](#stated-gaps)).
+
 ### The Examined Range
 
 *In a table lowered for Documents, run in a Document parse under the
@@ -1053,10 +1248,11 @@ the evaluation of the specification examines
 The contract that this part assumes of the operations is the one that
 (F) assumes for the outcome, read for the input: an operation that reads the
 input examines the slots that the terminal, class, anchor or decoding it
-stands for examines, and in a Document parse records them with the open
-call; a call adds the range of its callee to that of its caller; the loop of
-an Operators Rule examines what the functions that it runs examine (L); and the
-operations of resumed runs and of the growth of a leader keep the examined
+stands for examines, and in a Document parse records them with the open call;
+a call adds the range of its callee to that of its caller; the loop of an
+Operators Rule examines what the functions that it runs examine and the unit
+at the position where it passes over a line, and records it likewise (L); and
+the operations of resumed runs and of the growth of a leader keep the examined
 input as their compositions state, the growth with the exception that the
 definition of the examined range makes for a kept result.
 
@@ -1090,6 +1286,13 @@ examines a slot is replaced by something that does not.
   on the way, which a skip does not open, would each have recorded that one
   slot, and a Document parse does not take a skip that passes a call whose
   entry it would keep, nor a skip through trivia.
+- *Lines passed over.* The loop reads the row of a dispatch table at the first
+  line that some row leaves out, and examines the one unit at the position, or
+  the end of the input there. The evaluation of that line examines the same
+  slot, whether or not the row leaves it out, and the evaluation of a line
+  that is passed over examines nothing else ([Operator
+  Dispatch](#operator-dispatch)). It makes no call, so the range belongs to
+  the call of the Operators Rule in both cases.
 - *Scans and runs.* A scan reads one character of its class at each
   iteration and one more where it stops, as the repetition does. A resumed
   element replays the examined input of its record, which is that of its
@@ -1104,10 +1307,12 @@ examines a slot is replaced by something that does not.
   read.
 - *Calls.* By the contract, a call that is evaluated adds the range of its
   body, and a call that an entry answers adds the range that the entry
-  records, which is the range of the evaluation that stored it. The body of
-  an Operators Rule adds the ranges of the skip and the lines that the loop
-  runs. What a carried outcome examined was added when the loop evaluated it,
-  in the same call.
+  records, which is the range of the evaluation that stored it. The body of an
+  Operators Rule adds the ranges of the skip and the lines that the loop runs,
+  and the unit that it reads for the lines that it passes over. What a carried
+  or a returned outcome examined was added when the loop evaluated it, in the
+  same call. The end of a rule or of a line reads no input that the parse
+  examines: the text of a match is input that the match advanced over.
 
 The steps after the lowering keep the effects and the order of the operations
 (Lemmas 13 to 17), though not every call of an operation, so the claim holds of
@@ -1303,8 +1508,43 @@ patterns.
   each function does, for its rule, what the composition does with the
   rule's table. That the constants are the values that the table holds is a
   fact of the step's code, which the tests that compare both forms check.
-  The step's request names the features of the parser, as
-  for any composition, and `specialize` below makes the functions for them.
+
+  Two settings change the form of these functions. Neither acts with
+  `go-static-operators` off.
+
+  With `returned-operators` on, the levels of an Operators Rule return their
+  outcomes in place of a carry, in a rule that has an infix or a postfix
+  operator and in which no operand line and no infix part is nullable, with
+  insertion in a parser that inserts. A nullable part is the only one that can
+  match without consuming input (A), so the rule meets the condition of
+  [Returned Outcomes](operator-carries.md#returned-outcomes), and by Lemma 7 of
+  that proof the levels then evaluate what the levels with a carry evaluate, in
+  the same states and order, and give the same outcome and units. Every other
+  rule keeps the carry.
+
+  With `operator-line-state` on, a function leaves out the saving, the
+  restoring and the passing on of a part of the state that nothing it runs,
+  a line or the skip, can change. There are four parts: the flag of a cut,
+  the variable environment, the recovered errors with the insertions, and
+  the captures. The effects of the body of a line say which parts it may
+  change ([Attributes and Effects](../core-ir/attributes.md)): that it
+  passes a cut, that it binds a variable, or that it, or a rule that it
+  calls, recovers an error or inserts a token; and it may change captures
+  where it has any, or runs a part of itself in a scope of its own. A call
+  restores the flag, the environment and the captures of its caller, so what
+  a called rule does to those does not outlast the call. Let a line be
+  unable to change one of the parts. Then after the line, matched or failed,
+  that part is what it was before, and restoring it to its value before the
+  line is the identity; a match that carries it to where the operator is
+  applied carries the value that is in place there; and a frame of a line
+  without captures holds nothing that anything reads. So the function
+  without these steps leaves the same state at every point where a line, an
+  action or a caller reads it. The steps count nothing, so the outcome and
+  the units are the same. Both settings together are covered, as the first
+  decides which rounds evaluate and the second what an evaluation saves.
+
+  The step's request names the features of the parser, as for any composition,
+  and `specialize` below makes the functions for them.
 - **`specialize`** copies a composition with each `Feature` expression
   replaced by the constant true or false of the build, and canonicalizes the
   copy. The copy does what the composition does in a build with those
@@ -1383,24 +1623,24 @@ resume a value-free repetition of one character outside a stream, against
 item 4 of Lemma 1, so its parses can count more units ([What the Proof Does
 Not Show](#what-the-proof-does-not-show)).
 
-*Proof.* By Theorem 1 the Core module of the table denotes the program.
-The decisions of `dispatch`, `outline`, `reader-commits`, `plan` and
+*Proof.* By Theorem 1 the Core module of the table denotes the program. The
+decisions of `dispatch`, `outline`, `rule-ends`, `reader-commits`, `plan` and
 `resumable` choose among evaluations with the same outcome and units (Lemmas
-6 to 9 and [Routes and Outlined Nodes](#routes-and-outlined-nodes)), for a
-string parse and for a reader parse given Reader Input. The
-Action module gives the value, the failure and the units of each action site
-(Lemmas 10 and 11). By Lemma 12 the lowered functions, and for an Operators
-Rule the loop that runs those of its skip and its lines, give the outcome and
-the units of the Core module under those decisions. Each later step keeps,
-for each function, its results, the effects and the units of its operations
-and its way of ending (Lemmas 13 to 17), though not the calls of operations
-themselves, which a form or a rewrite may replace by others of the same
-effect; the outcome and the units of a function are determined by these,
-given the contracts of the operations. Each setting
-turns one step, or one part of a step, on or off, and each lemma holds at
-both values, but for `typed-lowering`, whose steps are the identity when it
-is off ([Typed Lowering](#typed-lowering)); the steps are composed in a
-fixed order, so the theorem holds for every such combination.
+6 to 9, [Routes and Outlined Nodes](#routes-and-outlined-nodes) and [Rule
+Ends](#rule-ends)), for a string parse and for a reader parse given Reader
+Input. The Action module gives the value, the failure and the units of each
+action site (Lemmas 10 and 11). By Lemma 12 the lowered functions, and for an
+Operators Rule the loop that runs those of its skip and its lines, give the
+outcome and the units of the Core module under those decisions. Each later
+step keeps, for each function, its results, the effects and the units of its
+operations and its way of ending (Lemmas 13 to 17), though not the calls of
+operations themselves, which a form or a rewrite may replace by others of the
+same effect; the outcome and the units of a function are determined by these,
+given the contracts of the operations. Each setting turns one step, or one
+part of a step, on or off, and each lemma holds at both values, but for
+`typed-lowering`, whose steps are the identity when it is off ([Typed
+Lowering](#typed-lowering)); the steps are composed in a fixed order, so the
+theorem holds for every such combination.
 
 The total of each backend is the total of the specification: Theorem 2 gives
 it for the bytecode machines and the generated parsers with limit controls,
@@ -1498,11 +1738,15 @@ generated parsers with the engine. They are evidence, not proof.
 - **The loop of an Operators Rule.** That the loop selects, admits, backtracks
   and builds as the language chapter defines is the contract (L), which Lemma
   12 and Theorem 2 are given. The loop is a composition of the Exec stage, and
-  its statements are not proved against the chapter. That its carries keep the
-  outcome is proved in [Operator Carries](operator-carries.md).
-- **The constants of `go-operators`.** That each constant that the library
-  takes from a table is the value the table holds is a fact of the step's code.
-  It is not proved; the tests that compare both forms check it.
+  its statements are not proved against the chapter. That its carries and its
+  returned outcomes keep the outcome is proved in
+  [Operator Carries](operator-carries.md).
+- **The constants and the judgements of `go-operators`.** That each constant
+  that the library takes from a table is the value the table holds, and that
+  the step applies `returned-operators` and `operator-line-state` only to the
+  rules and lines that meet the conditions of Lemma 17, are facts of the
+  step's code. They are not proved; the tests that compare the forms check
+  them.
 - **The completeness of `used-features`.** The analysis that finds the features
   a parser needs is not proved complete. A feature that it misses would be left
   out of the copies that `specialize` makes, so the claim of Lemma 17 for such
@@ -1540,14 +1784,17 @@ generated parsers with the engine. They are evidence, not proof.
 | The elaborated module denotes the program | Lemma 1 | Proved; the units of Document parses given which repetitions resume (item 4) |
 | The four build settings keep the outcome and the units | Lemma 2 | Proved |
 | `guards`, `scans`, `trivia-guards` preserve the module | Lemmas 3, 4, 5 | Proved |
+| `operator-dispatch` preserves the module and the slots that a longest match examines | Operator Dispatch | Proved |
 | The Core module denotes the program at every setting | Theorem 1 | Proved; the units of Document parses given the hypothesis of Lemma 1, item 4 |
 | A kept guard skips only where the skip is the evaluation | Lemma 6 | Proved given the contracts of `flow.skippedCalls` and `flow.triviaSkips` |
 | Every function that a completed table calls is in the table | Lemma 7 | Proved |
+| `rule-ends` keeps the values, the failures and the units of rules and lines | Rule Ends | Proved given the contracts of the operations |
 | Outlining, routes, commit points and resumable functions decide no outcome | Routes and Outlined Nodes, Lemmas 8, 9 | Proved; reader parses given Reader Input |
 | Action sites have the value, failure and units of their expressions | Lemmas 10, 11 | Proved given the values of the compositions |
 | The lowered functions give the outcome and the units | Lemma 12 | Proved given the contracts of the operations and of the loop of an Operators Rule (L) |
 | In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations and (L) |
-| The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations; not proved: the constants of `go-operators` and the completeness of `used-features` |
+| The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations; not proved: the constants and the judgements of `go-operators` and the completeness of `used-features` |
+| `returned-operators` and `operator-line-state` keep the outcome and the units of an Operators Rule | Lemma 17, Lemma 7 of Operator Carries | Proved given (L) of the form with a carry, for the rules and lines that meet the conditions |
 | `typed-actions` and `typed-rules` with `typed-lowering` on keep the outcome and the units | Typed Lowering | Open, with evidence |
 | The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts of the operations and of the loop (L), and the hypothesis of Lemma 1, item 4, with `typed-lowering` off |
 | The printed parser does what its functions do | The Printing Contract | Stated, with evidence and gaps |

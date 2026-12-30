@@ -1,6 +1,6 @@
 # Backend Conformance
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-31
 
 The proofs of this directory are about the evaluation that the
 [Parser and Runtime Specification](../runtime/README.md) defines, and
@@ -149,7 +149,9 @@ of the contract.
 - The backends MAY skip different alternatives by the next character
   ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so
   their traces MAY differ in the calls that a skip passes, each of which
-  fails having examined at most its first character, and in nothing else.
+  fails having examined no more than decoding the character at its position
+  examines ([Reported Calls](../runtime/observability.md#reported-calls)), and
+  in nothing else.
 
 ### (B7) Settings and Reference Controls
 

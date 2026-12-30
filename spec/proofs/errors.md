@@ -1,6 +1,6 @@
 # Errors
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-31
 
 This proof shows that the errors of a parse are a function of the grammar, the
 start rule, the position unit, the input, whether the parse records
@@ -10,7 +10,8 @@ messages of [`@error`](../language/attributes.md#error), the errors that
 an action that ends a parse. They do not depend on memoization, on the records
 of run sites and skip runs, on the reuse of a [Document](../runtime/documents.md),
 on the alternatives that a parser skips by the next character or through
-leading trivia, on the calls that evaluate a value-free twin, or on the
+leading trivia, on the lines that the longest match of an Operators Rule passes
+over, on the calls that evaluate a value-free twin, or on the
 backend that runs the parse. The error of a parse that exceeds the nesting
 limit does depend on what the memo holds, and the proof shows that it is the
 same on every backend (*The Nesting Limit*). A parse that skips the actions whose values
@@ -226,7 +227,8 @@ twins, as above. $\square$
 
 ## Lemma 4 (Skipped Alternatives)
 
-*A parse that skips alternatives of choices by the next character, where
+*A parse that skips alternatives of choices, or lines of an Operators Rule, by
+the next character, where
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) allows it,
 reports the errors of a parse that evaluates them.*
 
@@ -265,7 +267,15 @@ the outcome of its choice, and by induction on the order of completion every
 outcome, as the evaluation of the alternative would. Where the parse also
 answers calls from a memo, the skip leaves the memo as the evaluation would
 leave it, so every later call is answered as after the evaluation.
-$\square$
+
+The same holds of a line that a longest match passes over. By the rule that
+allows this, its evaluation would fail at each of its first terminals at $p$ in
+turn, make no call, pass no cut and insert nothing, and would record the
+expectations of these terminals in the order of the line. The skip records them
+in that order, so it leaves the record that the evaluation leaves, which for
+several expectations $o_1, \dots, o_k$ at $p$ is
+$c \cdot o_1 \cdots o_k$. A line that fails without a cut is no candidate, so the
+match selects the same operator in the same state. $\square$
 
 ## Lemma 5 (Alternatives Skipped Through Trivia)
 
@@ -357,8 +367,9 @@ mode, with or without the insertion of `#missing` tokens, that no limit
 stops, that is not a stream parse and that is not a reader parse that drops
 input below commit points, reports the errors that $\mathcal{R}$ reports,
 whichever calls it answers from its memo, whichever records it reuses,
-whichever Document it parses, whichever calls evaluate a twin and whichever
-alternatives it skips by the next character or through leading trivia. These
+whichever Document it parses, whichever calls evaluate a twin, whichever
+alternatives it skips by the next character or through leading trivia and
+whichever lines of an Operators Rule it passes over. These
 errors are a function of the grammar, the start rule, the position unit, the
 input, the recording mode and whether the parse inserts missing tokens.
 
