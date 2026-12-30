@@ -53,6 +53,17 @@ rule e = #operators {
     level { infix right "^" }
     level { postfix "!" #cut "?" / "!!" }
 }`, Inputs: []string{"1", "1++2", "1+2", "1-2++3", "1*2-3", "1*", "1-2*", "1^2*", "-1^2*", "1*2^", "1-2^", "1^2-", "1!?", "1!", "1!!", "1^2!", "-1!+2", "(1++2)-3", "(1+2)", "(1*", "1-(2", "1!!?", ""}},
+		// An operator that a level in between refused because it does not associate, which the bound after the
+		// right operand keeps the outer level from applying; and a cut in a prefix operator that fails a right
+		// operand, whose failure ends no level but its own.
+		{Name: "outcomes of a failed or refused right operand", Src: `rule main = e [+*=\-0-9]* $$
+rule e = #operators {
+    operand [0-9]
+    level { infix left "+" }
+    level { infix left "*" }
+    level { infix none "=" }
+    level { prefix "-" #cut "-" }
+}`, Inputs: []string{"1", "1+2=3=4", "1*2=3=4", "1+2*3=4=5+6", "1+2*-3", "--1+2*-", "1+--2", "1*2+-3", "-", "1+", ""}},
 		{Name: "captures of a returned operator", Src: `package v
 type Num = node[string]
 type Bin = { L Expr; Op node[string]; N node[string]; R Expr }
@@ -146,7 +157,7 @@ func TestReturnedOperatorsAgree(t *testing.T) {
 // operator in which no operand and no infix operator can match without consuming input. The carry of
 // every other rule can be taken by an iteration that does not follow a right operand.
 func TestReturnedOperatorsRules(t *testing.T) {
-	t.Parallel()
+	codegentest.PinOrdinary(t)
 	rule := func(lines string) string { return "rule main = e $$\nrule e = #operators {\n" + lines + "\n}\n" }
 	for _, c := range []struct {
 		name, src string

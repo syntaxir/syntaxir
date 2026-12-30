@@ -84,7 +84,7 @@ pipeline program -> output {
           }
         }
       }
-      go-operators!
+      go-operators![returned-operators]
       within go-library {
         specialize!
       }

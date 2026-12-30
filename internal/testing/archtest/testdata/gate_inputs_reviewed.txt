@@ -31,6 +31,7 @@ internal/backend/codegen/golang/print/gengo_typed_observe_bench_test.go TestExpo
 internal/backend/codegen/golang/print/libprune_test.go TestImplicitMethodsCoverCore: goparser.ParseDir(dir) => -
 internal/backend/codegen/golang/print/optimization_flags_test.go testExists: filepath.Glob(filepath.Join(dir, "*_test.go")) => -
 internal/backend/codegen/golang/print/optimization_flags_test.go var: "../../../../.." => -
+internal/backend/codegen/golang/print/returned_operators_test.go operatorGrammarsAgree: filepath.Glob(filepath.Join(dir, "*.txt")) => -
 internal/backend/codegen/golang/print/static_operators_protocol_test.go libDeclared: os.ReadDir(dir) => -
 internal/backend/codegen/golang/print/typed_transfer_test.go sourceGrammarCase: filepath.Join("..", "..", "..", "..", "..", name) => -
 internal/backend/codegen/typescript/print/gents_observe_bench_test.go TestExportGeneratedTSTraceBenchmarks: filepath.Join("../../../../..", fixture.path) => -
