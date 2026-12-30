@@ -95,6 +95,7 @@ func TestPrintedOperatorMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
+	tests := checkedLibTests(t, "TestValue(Conformance|BoxedOperands|BoxedStringCharges|CompareStrings|MemberTable|BuiltinTable|LengthUnits|StructTable|HullTable|IterTable|PushTable|CastTable)")
 	for _, m := range goMutants {
 		// The compositions are printed for each runtime; the primitives are plain functions.
 		heads := []string{"func (p *Parser) ", "func (p *TParser) "}
@@ -116,8 +117,7 @@ func TestPrintedOperatorMutants(t *testing.T) {
 			t.Run(m.name+" "+strings.TrimSuffix(strings.TrimPrefix(head, "func "), " "), func(t *testing.T) {
 				t.Parallel()
 				overlay := mutatedLib(t, m.file, head, m.fn, m.old, m.new)
-				// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-				out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^TestValue(Conformance|BoxedOperands|BoxedStringCharges|CompareStrings|MemberTable|BuiltinTable|LengthUnits|StructTable|HullTable|IterTable|PushTable|CastTable)$").CombinedOutput()
+				out, err := tests.Mutated(t, overlay).CombinedOutput()
 				if err == nil {
 					t.Fatalf("the value tests pass with the mutant %q:\n%s", m.name, out)
 				}

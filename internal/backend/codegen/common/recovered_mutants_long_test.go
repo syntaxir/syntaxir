@@ -37,6 +37,8 @@ var recoveredMutants = []struct{ name, file, fn, old, new string }{
 func TestRecoveredValueMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	root := codegentest.ModuleRoot()
+	tests := &mutanttest.Tests{Dir: root, Env: append(os.Environ(), childexec.ModuleGoFlags()), Pkg: "./internal/backend/codegen/common", Names: []string{"TestActionFixedReference"}}
+	tests.Check(t)
 	for _, m := range recoveredMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
@@ -59,11 +61,7 @@ func TestRecoveredValueMutants(t *testing.T) {
 			if err := os.WriteFile(overlayFile, overlay, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", overlayFile, "-run", "^TestActionFixedReference$", "./internal/backend/codegen/common")
-			cmd.Dir = root
-			cmd.Env = append(os.Environ(), childexec.ModuleGoFlags())
-			out, err := cmd.CombinedOutput()
+			out, err := tests.Mutated(t, overlayFile).CombinedOutput()
 			if err == nil {
 				t.Fatalf("TestActionFixedReference passes with the mutant %q:\n%s", m.name, out)
 			}

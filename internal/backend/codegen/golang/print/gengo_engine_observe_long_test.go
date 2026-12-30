@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -229,12 +230,28 @@ func TestEngineObservationMutants(t *testing.T) {
 
 // runSourceMutants runs the tests of each mutant with its change: through the overlay of the go command
 // for the module's own packages, through codegentest.GoLibPatchEnv for the copy of pkg/runtime/libgo that
-// generated Go parsers import, and through codegentest.TSLibPatchEnv for the TypeScript library.
+// generated Go parsers import, and through codegentest.TSLibPatchEnv for the TypeScript library. It first runs every
+// test without a change.
 func runSourceMutants(t *testing.T, mutants []engineObservationMutant) {
 	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
+	}
+	tests := map[string]*mutanttest.Tests{} // by package
+	for _, m := range mutants {
+		for _, r := range m.runs {
+			if tests[r.pkg] == nil {
+				// The tests run in the module itself, as go test runs them here.
+				tests[r.pkg] = &mutanttest.Tests{Dir: root, Env: append(os.Environ(), "GOTOOLCHAIN=local", childexec.ModuleGoFlags()), Pkg: r.pkg}
+			}
+			if x := tests[r.pkg]; !slices.Contains(x.Names, r.test) {
+				x.Names = append(x.Names, r.test)
+			}
+		}
+	}
+	for _, x := range tests {
+		x.Check(t)
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
@@ -265,11 +282,7 @@ func runSourceMutants(t *testing.T, mutants []engineObservationMutant) {
 				t.Fatal(err)
 			}
 			for _, r := range m.runs {
-				// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-				cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay="+overlayFile, "-run", "^"+r.test+"$", r.pkg)
-				cmd.Dir = root
-				// The tests run in the module itself, as go test runs them here.
-				cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", childexec.ModuleGoFlags())
+				cmd := tests[r.pkg].Mutated(t, overlayFile, r.test)
 				if strings.HasPrefix(m.edit.File, "pkg/runtime/libgo/") {
 					patch, _ := json.Marshal(m.edit)
 					cmd.Env = append(cmd.Env, codegentest.GoLibPatchEnv+"="+string(patch))

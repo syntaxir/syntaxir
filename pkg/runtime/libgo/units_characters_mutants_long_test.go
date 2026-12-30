@@ -15,6 +15,7 @@ import (
 // and so never what a parse counts. Each mutant counts the bytes of a range instead of its characters.
 func TestUnitsCharactersMutantsFail(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	tests := checkedLibTests(t, "TestMatchAnyLogicalCountsCharacters", "TestWalksTurnHotInCharacters")
 	for _, m := range []struct{ name, file, fn, old, new string }{
 		{"MatchAnyLogical", "units.go", "MatchAnyLogical", "p.Units += p.unitsIn(start, p.Pos)", "p.Units += uint64(p.Pos - start)"},
 		{"scanWalked", "scan_sites.go", "scanWalked", "p.position(min(p.Pos, c.end))-p.position(start)", "min(p.Pos, c.end)-start"},
@@ -23,8 +24,7 @@ func TestUnitsCharactersMutantsFail(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			overlay := mutatedLib(t, m.file, "func (p *Parser) ", m.fn, m.old, m.new)
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestMatchAnyLogicalCountsCharacters|TestWalksTurnHotInCharacters)$").CombinedOutput()
+			out, err := tests.Mutated(t, overlay).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the tests pass with the mutant of %s:\n%s", m.name, out)
 			}

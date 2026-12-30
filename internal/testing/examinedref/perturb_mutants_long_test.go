@@ -132,6 +132,21 @@ var producerBackends = []string{"closure", "bytecode", "bytecode-iterative"}
 func TestEngineExaminedMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
+	tests := map[string]*mutanttest.Tests{} // by package
+	for _, m := range producerMutants {
+		p := cmp.Or(m.pkg, ".")
+		if tests[p] == nil {
+			tests[p] = &mutanttest.Tests{Env: append(os.Environ(), childexec.ModuleGoFlags()), Pkg: p, Args: []string{"-tags", "sxir_long"}}
+		}
+		for _, name := range m.tests {
+			if !slices.Contains(tests[p].Names, name) {
+				tests[p].Names = append(tests[p].Names, name)
+			}
+		}
+	}
+	for _, x := range tests {
+		x.Check(t)
+	}
 	for i, m := range producerMutants {
 		// One mutant at a time: each runs a go test of its own, which builds the package and runs the corpus.
 		t.Run(m.name, func(t *testing.T) {
@@ -165,10 +180,7 @@ func TestEngineExaminedMutants(t *testing.T) {
 			if err := os.WriteFile(ov, overlay, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-tags", "sxir_long", "-overlay", ov,
-				"-run", "^("+strings.Join(m.tests, "|")+")$", cmp.Or(m.pkg, "."))
-			cmd.Env = append(os.Environ(), childexec.ModuleGoFlags())
+			cmd := tests[cmp.Or(m.pkg, ".")].Mutated(t, ov, m.tests...)
 			if m.goLib != nil {
 				patch, err := json.Marshal(struct{ File, Old, New string }{m.goLib.file, m.goLib.old, m.goLib.new})
 				if err != nil {

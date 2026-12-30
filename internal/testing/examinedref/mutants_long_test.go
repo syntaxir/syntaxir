@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/childexec"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
 // referenceMutant breaks one rule of the reference or of its comparison: in file, it replaces the
@@ -112,11 +113,13 @@ func TestReferenceMutants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	baseOut, err := runMutantTests(dir, "", "^TestExaminedOracle$")
+	baseOut, err := runOracle(dir, "")
 	baseline := failedOracleCases(baseOut)
 	if err != nil && len(baseline) == 0 {
 		t.Fatalf("the oracle fails to run without a mutant:\n%s", mutantTail(baseOut))
 	}
+	compare := &mutanttest.Tests{Dir: dir, Env: shapesEnv(), Pkg: ".", Names: []string{"TestCompare(Calls|Parse)"}, Args: []string{"-tags", "sxir_long"}}
+	compare.Check(t)
 	for _, m := range referenceMutants {
 		t.Run(m.name, func(t *testing.T) {
 			src, err := os.ReadFile(filepath.Join(dir, m.file))
@@ -137,13 +140,13 @@ func TestReferenceMutants(t *testing.T) {
 				t.Fatal(err)
 			}
 			if m.run == "compare" {
-				out, err := runMutantTests(dir, overlayFile, "^TestCompare(Calls|Parse)$")
+				out, err := compare.Mutated(t, overlayFile).CombinedOutput()
 				if err == nil || !strings.Contains(string(out), "--- FAIL: TestCompare") {
 					t.Fatalf("the comparison's tests do not fail:\n%s", mutantTail(out))
 				}
 				return
 			}
-			out, _ := runMutantTests(dir, overlayFile, "^TestExaminedOracle$")
+			out, _ := runOracle(dir, overlayFile)
 			for name := range failedOracleCases(out) {
 				if !baseline[name] {
 					return
@@ -154,17 +157,22 @@ func TestReferenceMutants(t *testing.T) {
 	}
 }
 
-// runMutantTests runs the tests that match pattern on the shapes, with the overlay if it is not empty.
-func runMutantTests(dir, overlay, pattern string) ([]byte, error) {
-	args := []string{"test", "-count=1", "-tags", "sxir_long", "-run", pattern}
+// runOracle runs the oracle on the shapes, with the overlay if it is not empty. A producer may differ from the
+// reference on a shape without a mutant, so the oracle is no mutanttest.Tests, which must pass: the verdict takes the
+// shapes that fail with the mutant and not without it.
+func runOracle(dir, overlay string) ([]byte, error) {
+	args := []string{"test", "-count=1", "-tags", "sxir_long", "-run", "^TestExaminedOracle$"}
 	if overlay != "" {
 		args = append(args, "-overlay", overlay)
 	}
 	cmd := childexec.Command("go", append(args, ".")...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), shapesOnly+"=1", "GOTOOLCHAIN=local")
+	cmd.Env = shapesEnv()
 	return cmd.CombinedOutput()
 }
+
+// shapesEnv is the environment of the runs with a mutant, which take the shapes alone.
+func shapesEnv() []string { return append(os.Environ(), shapesOnly+"=1", "GOTOOLCHAIN=local") }
 
 // failedOracleCases are the shapes that a run of TestExaminedOracle reports as failing.
 func failedOracleCases(out []byte) map[string]bool {

@@ -12,6 +12,13 @@ import (
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
+// processActionTests returns the tests that TestProcessActionTestsKillArithmeticMutants runs with each mutant. Their run
+// without one takes as long as a mutant and is in the long tier; the default tier runs them in their own package.
+func processActionTests() *mutanttest.Tests {
+	return &mutanttest.Tests{Dir: codegentest.ModuleRoot(), Env: append(os.Environ(), childexec.ModuleGoFlags()), Pkg: "./internal/backend/codegen/common",
+		Names: []string{"TestActionReferenceEvaluator"}, CheckedBy: "TestProcessActionTestsPassWithoutMutant"}
+}
+
 // TestProcessActionTestsKillArithmeticMutants holds the tests that run in the process, with no generated
 // parser to build, to the arithmetic of the engine: with a source overlay that floors the remainder
 // or the quotient, the reference evaluator disagrees with the engine on a generated action expression of a default
@@ -20,7 +27,7 @@ func TestProcessActionTestsKillArithmeticMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
-	root := codegentest.ModuleRoot()
+	tests := processActionTests()
 	for _, m := range []struct{ name, old, new string }{
 		{"the remainder floors", "any(l.(int) % r.(int))", "any(func() int { m := l.(int) % r.(int); if m != 0 && (m < 0) != (r.(int) < 0) { m += r.(int) }; return m }())"},
 		{"the quotient floors", "any(l.(int) / r.(int))", "any(func() int { q := l.(int) / r.(int); if (l.(int)%r.(int) != 0) && ((l.(int) < 0) != (r.(int) < 0)) { q-- }; return q }())"},
@@ -42,11 +49,7 @@ func TestProcessActionTestsKillArithmeticMutants(t *testing.T) {
 			if err := os.WriteFile(overlayFile, overlay, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", overlayFile, "-run", "^TestActionReferenceEvaluator$", "./internal/backend/codegen/common")
-			cmd.Dir = root
-			cmd.Env = append(os.Environ(), childexec.ModuleGoFlags())
-			out, err := cmd.CombinedOutput()
+			out, err := tests.Mutated(t, overlayFile).CombinedOutput()
 			if err == nil || !strings.Contains(string(out), "--- FAIL: TestActionReferenceEvaluator") {
 				t.Fatalf("TestActionReferenceEvaluator does not fail with the mutant %q (%v):\n%.2000s", m.name, err, out)
 			}

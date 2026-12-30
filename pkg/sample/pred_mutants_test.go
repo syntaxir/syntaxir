@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
@@ -38,6 +37,8 @@ func TestPredicateMutants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	tests := &mutanttest.Tests{Dir: dir, Pkg: ".", Names: []string{"TestPredicateSemantics"}}
+	tests.Check(t)
 	for _, m := range predicateMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
@@ -59,10 +60,7 @@ func TestPredicateMutants(t *testing.T) {
 			if err := os.WriteFile(ov, overlay, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", ov, "-run", "^TestPredicateSemantics$", ".")
-			cmd.Dir = dir
-			out, err := cmd.CombinedOutput()
+			out, err := tests.Mutated(t, ov).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the test passes with the mutant:\n%s", out)
 			}

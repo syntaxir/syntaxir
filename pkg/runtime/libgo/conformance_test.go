@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/libprint"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
 func TestMain(m *testing.M) {
@@ -101,13 +102,24 @@ func libOverlay(t *testing.T, mutate func(name, src string) string) string {
 	return overlay
 }
 
-// goTestLib returns the command that runs go test with args on the library package under the
-// overlay of libOverlay.
-func goTestLib(overlay string, args ...string) *childexec.Cmd {
-	cmd := childexec.Command("go", append(append([]string{"test", "-overlay=" + overlay}, args...), "./pkg/runtime/libgo")...)
-	cmd.Dir = codegentest.ModuleRoot()
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", childexec.ModuleGoFlags())
-	return cmd
+// libEnv is the environment of the runs of go test on the library package under an overlay of libOverlay.
+func libEnv() []string {
+	return append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", childexec.ModuleGoFlags())
+}
+
+// checkedLibTests returns the tests of the library package, those of testdata/conformance among them, that match one of
+// names, for runs with mutants, after they have passed without one.
+func checkedLibTests(t *testing.T, names ...string) *mutanttest.Tests {
+	t.Helper()
+	tests := libTests(t, names...)
+	tests.Check(t)
+	return tests
+}
+
+// libTests returns the same tests before they have run.
+func libTests(t *testing.T, names ...string) *mutanttest.Tests {
+	t.Helper()
+	return &mutanttest.Tests{Dir: codegentest.ModuleRoot(), Env: libEnv(), Pkg: "./pkg/runtime/libgo", Names: names, Overlay: libOverlay(t, nil)}
 }
 
 // TestLibExecConformance runs testdata/conformance/exec_conformance_test.go, which binds the
@@ -118,7 +130,9 @@ func TestLibExecConformance(t *testing.T) {
 	if testing.Short() {
 		args = append(args, "-short")
 	}
-	out, err := goTestLib(libOverlay(t, nil), args...).CombinedOutput()
+	cmd := childexec.Command("go", append(append([]string{"test", "-overlay=" + libOverlay(t, nil)}, args...), "./pkg/runtime/libgo")...)
+	cmd.Dir, cmd.Env = codegentest.ModuleRoot(), libEnv()
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("go test: %v\n%s", err, out)
 	}

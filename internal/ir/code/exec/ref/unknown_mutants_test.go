@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
@@ -58,13 +57,13 @@ var errorMutants = []struct{ name, file, old, new string }{
 // TestPartialNodeNeverLeaks and TestPartialNodeResults for nodes of UnknownShape and aliases, hold the
 // handling of Unknown: each mutant, built over the package's sources with -overlay, fails one of them.
 func TestUnknownMutants(t *testing.T) {
-	runMutants(t, unknownMutants, "^Test(Unknown|PartialNode)(NeverLeaks|Results)$", "--- FAIL: TestUnknown", "--- FAIL: TestPartialNode")
+	runMutants(t, unknownMutants, "Test(Unknown|PartialNode)(NeverLeaks|Results)", "--- FAIL: TestUnknown", "--- FAIL: TestPartialNode")
 }
 
 // TestErrorValueMutants is the proof that TestErrorValueCast and TestErrorValueActions hold the types that
 // admit an error value and the action expressions that take one: each mutant fails one of them.
 func TestErrorValueMutants(t *testing.T) {
-	runMutants(t, errorMutants, "^TestErrorValue(Cast|Actions)$", "--- FAIL: TestErrorValue")
+	runMutants(t, errorMutants, "TestErrorValue(Cast|Actions)", "--- FAIL: TestErrorValue")
 }
 
 // runMutants builds each mutant over the package's sources with -overlay, runs the tests that match run, and
@@ -78,6 +77,8 @@ func runMutants(t *testing.T, mutants []struct{ name, file, old, new string }, r
 	if err != nil {
 		t.Fatal(err)
 	}
+	tests := &mutanttest.Tests{Dir: dir, Pkg: ".", Names: []string{run}}
+	tests.Check(t)
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
@@ -99,10 +100,7 @@ func runMutants(t *testing.T, mutants []struct{ name, file, old, new string }, r
 			if err := os.WriteFile(ov, overlay, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", ov, "-run", run, ".")
-			cmd.Dir = dir
-			out, err := cmd.CombinedOutput()
+			out, err := tests.Mutated(t, ov).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the tests pass with the mutant:\n%s", out)
 			}

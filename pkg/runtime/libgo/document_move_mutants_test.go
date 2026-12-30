@@ -22,6 +22,15 @@ var moveMutants = []moveMutant{
 	{"a shift takes two steps", "document.go", "func (p *Parser) ", "placeStep", "p.poll()\n", "p.poll()\n\tp.poll()\n"},
 }
 
+// moveTests returns the tests that TestMutantsOfDocumentMoves runs with each mutant. They take half a minute without one,
+// so that run is in the long tier; the default tier runs them in this package.
+func moveTests(t *testing.T) *mutanttest.Tests {
+	t.Helper()
+	tests := libTests(t, "TestDocumentMove.*", "TestDocumentShiftIsOneStep", "TestDocumentLimit.*EqualsFresh", "TestDocumentEarlierTreesKeepTheirPositions", "TestDocumentStepResultsHaveCurrentPositions", "TestPrivateDocument.*")
+	tests.CheckedBy = "TestMovesPassWithoutMutant"
+	return tests
+}
+
 // TestMutantsOfDocumentMoves is the proof that the shift and step tests of document_test.go,
 // document_move_chunked_test.go and document_step_positions_test.go hold how the Go library brings
 // reused values up to date: with the source of each mutant, one of them fails.
@@ -30,12 +39,12 @@ func TestMutantsOfDocumentMoves(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
+	tests := moveTests(t)
 	for _, m := range moveMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			overlay := mutatedLib(t, m.file, m.head, m.fn, m.old, m.new)
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestDocumentMove.*|TestDocumentShiftIsOneStep|TestDocumentLimit.*EqualsFresh|TestDocumentEarlierTreesKeepTheirPositions|TestDocumentStepResultsHaveCurrentPositions|TestPrivateDocument.*)$").CombinedOutput()
+			out, err := tests.Mutated(t, overlay).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the shift tests pass with the mutant %q:\n%s", m.name, out)
 			}

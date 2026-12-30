@@ -29,12 +29,12 @@ func TestDocumentRunMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
+	tests := checkedLibTests(t, "TestDocument(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep)")
 	for _, m := range runMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			overlay := mutatedLib(t, m.file, "func (p *Parser) ", m.fn, m.old, m.new)
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^TestDocument(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep)$").CombinedOutput()
+			out, err := tests.Mutated(t, overlay).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the run tests pass with the mutant %q:\n%s", m.name, out)
 			}

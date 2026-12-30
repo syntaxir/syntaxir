@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,6 +62,14 @@ func TestMemoStorePolicyMutantsFail(t *testing.T) {
 			},
 			"TestMemoStorePolicyDocument", "inside first", all},
 	}
+	// The tests run in this module, which resolves without -mod=mod (TestMain).
+	tests := &mutanttest.Tests{Env: append(os.Environ(), childexec.ModuleGoFlags()), Pkg: "."}
+	for _, m := range mutants {
+		if !slices.Contains(tests.Names, m.test) {
+			tests.Names = append(tests.Names, m.test)
+		}
+	}
+	tests.Check(t)
 	for i, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
@@ -94,11 +103,7 @@ func TestMemoStorePolicyMutantsFail(t *testing.T) {
 			if err := os.WriteFile(ov, overlay, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", ov, "-run", "^"+m.test+"$", ".")
-			// The tests run in this module, which resolves without -mod=mod (TestMain).
-			cmd.Env = append(os.Environ(), childexec.ModuleGoFlags())
-			out, err := cmd.CombinedOutput()
+			out, err := tests.Mutated(t, ov, m.test).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the tests passed with the mutant:\n%s", out)
 			}

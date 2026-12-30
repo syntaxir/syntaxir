@@ -214,6 +214,73 @@ func TestBatchFailsWhenATestFailsWithoutAMutant(t *testing.T) {
 	}
 }
 
+// TestTests checks that Tests.Check ends the test whose mutants run a test that fails without them, with the output of
+// that test, and goes on after tests that pass; and that Tests.Mutated runs the tests with a mutant only after that, and
+// only those that ran without it.
+func TestTests(t *testing.T) {
+	t.Parallel()
+	dir := scratchDir(t)
+	broken := schemaLibTest + "\nfunc TestBroken(t *testing.T) { t.Fatal(\"broken\") }\n"
+	for name, text := range map[string]string{"go.mod": "module example.com/lib\n\ngo 1.24\n", "lib.go": schemaLib, "lib_test.go": broken,
+		"mutant.go": strings.Replace(schemaLib, "s += x", "s -= x", 1)} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The mutant is no file of the package, only the replacement of one.
+	mutant := filepath.Join(dir, "mutant.txt")
+	if err := os.Rename(filepath.Join(dir, "mutant.go"), mutant); err != nil {
+		t.Fatal(err)
+	}
+	overlay := filepath.Join(dir, "overlay.json")
+	if err := writeOverlay(overlay, map[string]string{filepath.Join(dir, "lib.go"): mutant}); err != nil {
+		t.Fatal(err)
+	}
+	// ends reports whether f ends the test that it is given, and with what message.
+	ends := func(f func(testing.TB)) (bool, string) {
+		tb, passed := &fatalTB{TB: t}, false
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			f(tb)
+			passed = true
+		}()
+		<-done
+		return !passed, tb.msg
+	}
+	tests := func(names ...string) *Tests {
+		return &Tests{Dir: dir, Env: append(os.Environ(), "GOFLAGS=", "GOWORK=off"), Pkg: ".", Names: names}
+	}
+	x := tests("TestSum", "TestBroken")
+	if end, msg := ends(x.Check); !end || !strings.Contains(msg, "the test fails without a mutant") || !strings.Contains(msg, "--- FAIL: TestBroken") {
+		t.Errorf("a test that fails without a mutant: ends = %v\n%s", end, msg)
+	}
+	if end, _ := ends(func(tb testing.TB) { x.Mutated(tb, overlay) }); !end {
+		t.Error("tests that failed without a mutant run with one")
+	}
+	x = tests("TestSum", "TestMax")
+	if end, _ := ends(func(tb testing.TB) { x.Mutated(tb, overlay) }); !end {
+		t.Error("tests that did not run without a mutant run with one")
+	}
+	if end, msg := ends(x.Check); end {
+		t.Fatalf("tests that pass end the test:\n%s", msg)
+	}
+	if end, _ := ends(func(tb testing.TB) { x.Mutated(tb, overlay, "TestBroken") }); !end {
+		t.Error("a test that is not in Names runs with a mutant")
+	}
+	if out, err := x.Mutated(t, overlay).CombinedOutput(); err == nil || !strings.Contains(string(out), "--- FAIL: TestSum") {
+		t.Errorf("the mutant passes its test: %v\n%s", err, out)
+	}
+	if out, err := x.Mutated(t, overlay, "TestMax").CombinedOutput(); err != nil {
+		t.Errorf("the mutant fails the test of other code: %v\n%s", err, out)
+	}
+	x = tests("TestSum")
+	x.CheckedBy = "TestElsewhere"
+	if end, msg := ends(func(tb testing.TB) { x.Mutated(tb, overlay) }); end {
+		t.Errorf("tests that another test checks do not run with a mutant:\n%s", msg)
+	}
+}
+
 // TestBatchFallsBackWhenTheSchemaDoesNotBuild gives a Batch a mutant that does not compile: the schema build fails,
 // so every mutant runs one by one, the broken one fails to build and the other is still killed.
 func TestBatchFallsBackWhenTheSchemaDoesNotBuild(t *testing.T) {

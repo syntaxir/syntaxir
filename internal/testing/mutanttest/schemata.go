@@ -232,12 +232,16 @@ func (b *Batch) baseline() error {
 				out, err = b.goCmd("test", "-count=1", "-vet=off", "-timeout="+baselineTimeout, "-overlay", ov, "-run", pattern, r.pkg).CombinedOutput()
 			}
 			if err != nil {
-				errs[j] = fmt.Errorf("the test fails without a mutant: %s, -run %s: %w\n%s", r.pkg, pattern, err, out)
+				errs[j] = baselineError(r.pkg, pattern, out, err)
 			}
 		})
 	}
 	wg.Wait()
 	return errors.Join(errs...)
+}
+
+func baselineError(pkg, pattern string, out []byte, err error) error {
+	return fmt.Errorf("the test fails without a mutant: %s, -run %s: %w\n%s", pkg, pattern, err, out)
 }
 
 // runBinary runs the schema binary of the package pkg with mutant k selected, 0 for none, as go test would run it.

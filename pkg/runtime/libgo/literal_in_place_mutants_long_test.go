@@ -36,12 +36,12 @@ var literalInPlaceMutants = []struct {
 // literal matches.
 func TestLiteralInPlaceMutantsFail(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	tests := checkedLibTests(t, "TestLiteralMatchesInPlace")
 	for _, m := range literalInPlaceMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			overlay := editedLib(t, m.edit)
-			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^TestLiteralMatchesInPlace$").CombinedOutput()
+			out, err := tests.Mutated(t, overlay).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the tests pass with the mutant %s:\n%s", m.name, out)
 			}
