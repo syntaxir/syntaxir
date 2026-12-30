@@ -77,6 +77,10 @@ var memoTableMutants = []struct {
 	{goMutant{"a join drops a cell", "memo_table.go", "joinCopies", "t.retire(*drop, memoRef((*drop).key&memoRefMask))", ""}, "TestSpliceKeepsOneEntryOfEachKey"},
 	{goMutant{"an entry hashes its key again", "memo_table.go", "hash", "x.hash = k.hash()", "return k.hash()"}, "TestDeletionsKeepOneHashedEntryOfEachKey"},
 	{goMutant{"a Document leaves its chunks open", "memo_table.go", "endParse", "t.doc.close()", ""}, "TestDocumentKeepsNoIndex"},
+	{goMutant{"a store takes the slot of a lookup", "memo_table.go", "store", "head := t.heldSlot(i)", "head := t.slot(i)"}, "TestMemoTableMarksEveryStore"},
+	{goMutant{"a store does not mark its position", "memo_table.go", "heldSlot", "d.marks[w].mask |= 1 << (j & 63)", ""}, "TestMemoTableMarksEveryStore"},
+	{goMutant{"a lookup leaves the slot of a chain that it empties", "memo_table.go", "get", "t.dropSlot(i)", ""}, "TestMemoTableMarksEveryStore"},
+	{goMutant{"an entry that an edit moves takes the slot of a lookup", "memo_table.go", "splice", "head := t.doc.need(e.pos, t.doc.n)", "head := t.doc.at(e.pos)"}, "TestMemoTableMarksEveryStore"},
 }
 
 // TestMemoTableMutants is the proof that the tests of the table hold the size of an entry and the edits of a
@@ -98,7 +102,7 @@ func TestMemoTableMutants(t *testing.T) {
 			t.Parallel()
 			head := "func (e memoHit[V]) "
 			switch m.fn {
-			case "write", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash":
+			case "write", "store", "heldSlot", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash":
 				head = "func (t *memoTable[V]) "
 			case "take":
 				head = "func (d *docSlots[S]) "
