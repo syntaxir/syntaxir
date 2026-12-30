@@ -7,7 +7,7 @@
 #   code   each step through testslot.sh (GATE_STEP_WRAP), except those that hack/gate.sh runs itself (fmt)
 #   engine, full, all   each step through benchlock.sh under <tag>, in its shared class (GATE_STEP_WRAP): never
 #                  beside an exclusive (timed) run. Only a landing train runs them (train.sh sets SXIR_TRAIN to
-#                  its name); a lane gates at code plus the long-tier tests of the packages it changed.
+#                  its name); a lane gates at docs or code, and the long tier runs once per train, on GitHub Actions.
 # The gate itself holds no memory. Each step that goes through the queue is a guarded job of its own with its own reservation (the history of
 # its command, or the budget less the light jobs' memory reserve when it has none; hack/gate.sh run_step), so a targeted test or a docs gate runs
 # beside a gate's long step while their reservations fit. A step that memory stopped exits 76, and one that ran past
@@ -64,7 +64,7 @@ for l in "$@"; do
     docs) ;;
     code) [ "$class" = docs ] && class=code ;;
     engine | full | all)
-      [ -n "${SXIR_TRAIN:-}" ] || die "level $l runs only in a landing train (train.sh sets SXIR_TRAIN): gate a lane at code plus the long-tier tests of the packages it changed (testslot.sh go test -tags sxir_long ./<pkg>/...); the train runs the long tier once, on GitHub Actions (train.sh actions)"
+      [ -n "${SXIR_TRAIN:-}" ] || die "level $l runs only in a landing train (train.sh sets SXIR_TRAIN): gate a lane at docs or code; the long tier runs once per train, on GitHub Actions (train.sh gate and train.sh actions), and train.sh land requires it"
       class=heavy ;;
     *) die "unknown level $l (docs, code, engine, full, all)" ;;
   esac

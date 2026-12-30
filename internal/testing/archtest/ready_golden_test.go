@@ -193,7 +193,8 @@ func TestReadyOnAReviewVerdict(t *testing.T) {
 		land + "Recheck\n\n" + fix,
 		// The last verdict line decides in any written form.
 		land + "**Verdict: FIX " + short + "**\n", land + "## Verdict: FIX " + short + "\n", land + "**Verdict**: FIX\n",
-		land + "## Verdict\n\nFIX\n", land + "Final verdict: FIX\n", land + "- verdict: fix\n", land + "| Verdict | FIX |\n",
+		land + "## Verdict\n\nFIX\n",
+		land + "Verdict after recheck: FIX\n", land + "The final verdict is FIX.\n", land + "Final verdict: FIX\n", land + "- verdict: fix\n", land + "| Verdict | FIX |\n",
 		// A line inside a code block does not count, and an open block would hide what follows.
 		"```\nVerdict: LAND " + short + "\n```\n", "~~~~\nVerdict: LAND " + short + "\n~~~\n~~~~\n",
 		"Text.\n\n    Verdict: LAND " + short + "\n", land + "```\n" + fix,

@@ -11,7 +11,8 @@
 #   review  <review verdict file> is the record of an independent review. Its last verdict line outside code blocks
 #           decides: a line that starts with `Verdict` (plain, bold, a heading), which must read `Verdict: LAND <sha>`,
 #           <sha> being at least 9 digits of this tip; so a later recheck appended to the file replaces an earlier
-#           verdict. A file with no verdict line, one that cannot be read, or an unclosed code block is refused.
+#           verdict, as does a later line that names the verdict with another outcome (FIX, changes, reject, hold, ...).
+#           A file with no verdict line, one that cannot be read, or an unclosed code block is refused.
 #           <checks>, separated by `;`, then give the result of the branch's own checks at this tip: each ends in
 #           `exit 0` and names no other exit. A change of the golden paths (hack/gate-paths.sh), or one that can change
 #           generated text (hack/affected-tests.sh reports `# generate`, or cannot tell), also needs one check to be the
@@ -164,7 +165,10 @@ verdict_of() {
     {
       code = 0; blank = 0
       gsub(/[*_`]/, "", t); sub(/^[ \t#>|+-]*/, "", t); sub(/^[0-9]+\.[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
-      if (tolower(t) ~ /^([a-z-]+ )?([a-z-]+ )?verdict[ \t]*(:|\||=|\(| -|—|$)/) last = t
+      low = tolower(t)
+      if (low ~ /^([a-z-]+ )?([a-z-]+ )?verdict[ \t]*(:|\||=|\(| -|—|$)/) last = t
+      # Prose that gives another outcome after a verdict line, such as "The final verdict is FIX", takes it back.
+      else if (last != "" && low ~ /(^|[^a-z])verdict([^a-z]|$)/ && low ~ /(^|[^a-z])(fix|changes|reject|rejected|block|blocked|hold|fail|not land)([^a-z]|$)/) last = t
     }
     END { print (fence != "") ? "UNCLOSED" : last }
   ' "$1"

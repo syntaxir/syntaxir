@@ -19,7 +19,7 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   A **gate**: a pass that `run-gate.sh` recorded for this exact tip, at `code`, or `docs` for a change of
   documentation paths only. A **review**: the verdict file of an independent review. Its last verdict line outside code
   blocks (plain, bold or a heading) must read `Verdict: LAND <sha of the tip>`; a verdict line in another form is
-  refused. The checks are separated by `;`, and each ends in `exit 0`. For a change of golden paths or generated text,
+  refused, and so is a later line that names the verdict with another outcome. The checks are separated by `;`, and each ends in `exit 0`. For a change of golden paths or generated text,
   one of them is the command itself, `go test -run TestGeneratedOutputManifest ./internal/backend/codegen/common:
   exit 0` or `run-gate.sh code: exit 0` (or `engine`). A moved tip needs a new verdict or a gate. The script cannot
   tell whether the reviewer was independent; that is the submitter's and the leader's duty.

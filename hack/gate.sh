@@ -287,7 +287,7 @@ if [ "$dry" = 0 ] && [ -z "${SXIR_TRAIN:-}" ] && [ -z "${CI:-}" ]; then
 	for l in "${levels[@]}"; do
 		case $l in
 		engine | full | all)
-			echo "gate: level $l runs only in a landing train (train.sh sets SXIR_TRAIN): gate a lane at code plus the long-tier tests of the packages it changed (testslot.sh go test -tags sxir_long ./<pkg>/...); the train runs the long tier once, on GitHub Actions (train.sh actions)" >&2
+			echo "gate: level $l runs only in a landing train (train.sh sets SXIR_TRAIN): gate a lane at docs or code; the long tier runs once per train, on GitHub Actions (train.sh gate and train.sh actions), and train.sh land requires it" >&2
 			exit 2
 			;;
 		esac
