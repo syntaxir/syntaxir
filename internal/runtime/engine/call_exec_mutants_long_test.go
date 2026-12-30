@@ -508,7 +508,7 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		{"the element is not delivered",
 			[]printedEdit{{"\terr := p.Emit(v)\n", "\tvar err error\n"}}, boundary, here},
 		{"a delivered element is marked",
-			[]printedEdit{{"\terr := p.Emit(v)\n", "\tif v != nil {\n\t\t(*valueimpl.Data[valueimpl.Node])(v).SetFresh(true)\n\t}\n\terr := p.Emit(v)\n"}}, "^TestStreamCommitFreezesDeliveredElements$", inCore},
+			[]printedEdit{{"\terr := p.Emit(v)\n", "\tif v != nil {\n\t\tv.D().SetFresh(true)\n\t}\n\terr := p.Emit(v)\n"}}, "^TestStreamCommitFreezesDeliveredElements$", inCore},
 		{"the callback is not marked as the caller's",
 			[]printedEdit{{"\tp.EmitCall = true\n", ""}}, "^TestStreamCallerPanicIdentity$", here},
 		{"the mark of the callback stays",
