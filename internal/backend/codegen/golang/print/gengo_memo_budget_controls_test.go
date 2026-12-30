@@ -74,6 +74,8 @@ import("context";"errors";"fmt";"reflect";"strings";"testing")
 func catchMemoFatal(f func())(err error){defer func(){if x:=recover();x!=nil{v,ok:=x.(sxirrt.X_fatal);if !ok{panic(x)};err=v.X_err}}();f();return nil}
 // unitsParser returns p counting logical compute units under the compute limit limit.
 func unitsParser(p *sxirrt.Parser,limit uint64)*sxirrt.Parser{p.X_startUnits(sxirrt.X_parseOptions{X_controls:true,X_unitsLimit:limit});return p}
+// draftAt returns the draft of a result at pos.
+func draftAt[V comparable](pos int,v V,ok bool,end int)*sxirrt.X_memoDraft[V]{return &sxirrt.X_memoDraft[V]{X_v:v,X_ref:sxirrt.X_memoAttrs(ok,false),X_pos:pos,X_end:end}}
 func makeEnvParser(limit uint64)*sxirrt.Parser{
  p:=unitsParser(&sxirrt.Parser{},limit)
  vals:=make([]any,300);for i:=range vals{vals[i]=i}
@@ -101,8 +103,8 @@ func TestEnvironmentWalksAndAtomicBind(t *testing.T){
 // lookup of the first passes, and returns the value of the first.
 func nodeChain(p *sxirrt.Parser)*sxirrt.StoredNode{
  kept:=new(sxirrt.StoredNode);sxirrt.D(kept).SetText("kept")
- p.X_memoPut(7,0,0,nil,false,p.X_memo.X_newEntry(0,kept,true,0,false,0))
- for i:=0;i<300;i++{p.X_memoPut(8,0,i,nil,false,p.X_memo.X_newEntry(0,nil,false,0,false,0))}
+ p.X_memoStore(7,0,nil,false,draftAt[*sxirrt.StoredNode](0,kept,true,0))
+ for i:=0;i<300;i++{p.X_memoStore(8,i,nil,false,draftAt[*sxirrt.StoredNode](0,nil,false,0))}
  return kept
 }
 // A call that finds its entry behind 300 others counts its one unit and nothing for the walk.
@@ -119,11 +121,11 @@ func TestTypedMemoWalksAndAtomicReplacement(t *testing.T){
  for _,put:=range []bool{false,true}{
   // A walk over 300 entries counts nothing, for a lookup and for a store.
   p:=&sxirrt.TParser{Parser:unitsParser(&sxirrt.Parser{},1)}
-  p.X_memoPut(7,0,0,nil,false,p.X_tmemo.X_newEntry(0,"kept",true,0,false,0))
-  for i:=0;i<300;i++{p.X_memoPut(8,0,i,nil,false,p.X_tmemo.X_newEntry(0,nil,false,0,false,0))}
+  p.X_memoStore(7,0,nil,false,draftAt[any](0,"kept",true,0))
+  for i:=0;i<300;i++{p.X_memoStore(8,i,nil,false,draftAt[any](0,nil,false,0))}
   head:=p.X_tmemo.X_slots[0]
   var got sxirrt.X_memoHit[any]
-  err:=catchMemoFatal(func(){if put{p.X_memoPut(7,0,0,nil,false,p.X_tmemo.X_newEntry(0,"replacement",true,0,false,0))}else{got=p.X_memoGet(7,0,0,nil,false)}})
+  err:=catchMemoFatal(func(){if put{p.X_memoStore(7,0,nil,false,draftAt[any](0,"replacement",true,0))}else{got=p.X_memoGet(7,0,0,nil,false)}})
   if err!=nil||p.Units!=0{t.Fatalf("typed memo put=%v counted %d units: %v",put,p.Units,err)}
   if put{if got=p.X_memoGet(7,0,0,nil,false);!got.X_found()||got.X_value()!="replacement"{t.Fatal("typed put lost its entry")}}else{if !got.X_found()||got.X_value()!="kept" || p.X_tmemo.X_slots[0]!=head{t.Fatal("typed read changed the table")}}
  }
@@ -134,7 +136,7 @@ func TestMemoKeysAndStorage(t *testing.T){
   // get and put name an entry by the end of its match, which put makes a new one; get returns -1 for none.
   ends:=0
   get:=func(key []any)int{if typed{if e:=tp.X_memoGet(7,0,0,key,false);e.X_found(){return e.X_end()};return -1};if e:=p.X_memoGet(7,0,0,key,false);e.X_found(){return e.X_end()};return -1}
-  put:=func(key []any)int{ends++;if typed{tp.X_memoPut(7,0,0,key,false,tp.X_tmemo.X_newEntry(0,nil,true,ends,false,0))}else{p.X_memoPut(7,0,0,key,false,p.X_memo.X_newEntry(0,nil,true,ends,false,0))};return ends}
+  put:=func(key []any)int{ends++;if typed{tp.X_memoStore(7,0,key,false,draftAt[any](0,nil,true,ends))}else{p.X_memoStore(7,0,key,false,draftAt[*sxirrt.StoredNode](0,nil,true,ends))};return ends}
   var typedNil *sxirrt.StoredNode
   entry:=put([]any{typedNil})
   if get([]any{nil})!= -1 || get([]any{typedNil})!=entry{t.Fatal("typed nil key equality changed")}
@@ -156,8 +158,8 @@ func TestMemoKeysAndStorage(t *testing.T){
    tp:=&sxirrt.TParser{Parser:p}
    p.X_memo.X_slots=make([]uint64,slots);tp.X_tmemo.X_slots=make([]uint64,slots)
    original:=new(sxirrt.StoredNode)
-   p.X_memoPut(3,0,0,nil,false,p.X_memo.X_newEntry(0,original,true,0,false,0));tp.X_memoPut(3,0,0,nil,false,tp.X_tmemo.X_newEntry(0,"original",true,0,false,0))
-   put:=func(end int)func(){return func(){if typed{tp.X_memoPut(7,600,0,nil,false,tp.X_tmemo.X_newEntry(600,nil,true,end,false,0))}else{p.X_memoPut(7,600,0,nil,false,p.X_memo.X_newEntry(600,nil,true,end,false,0))}}}
+   p.X_memoStore(3,0,nil,false,draftAt[*sxirrt.StoredNode](0,original,true,0));tp.X_memoStore(3,0,nil,false,draftAt[any](0,"original",true,0))
+   put:=func(end int)func(){return func(){if typed{tp.X_memoStore(7,0,nil,false,draftAt[any](600,nil,true,end))}else{p.X_memoStore(7,0,nil,false,draftAt[*sxirrt.StoredNode](600,nil,true,end))}}}
    if err:=catchMemoFatal(put(601));err!=nil{return 0,err}
    used:=p.Units
    if p.X_memoGet(3,0,0,nil,false).X_value()!=original || tp.X_memoGet(3,0,0,nil,false).X_value()!="original"{t.Fatal("slot growth lost an entry")}

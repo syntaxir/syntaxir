@@ -244,7 +244,7 @@ func printEngineSpecs(u file, specs []goSpec) (string, error) {
 func engineTarget() *print.Target {
 	t := &print.Target{Recv: "p *Parser", Source: "internal/ir/code/exec/compose"}
 	handles := map[string]string{
-		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "memoHit[*valueimpl.Node]", exec.Values: "KeyVals", exec.Errs: "RecEntry",
+		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "memoHit[*valueimpl.Node]", exec.Draft: "memoDraft[*valueimpl.Node]", exec.Values: "KeyVals", exec.Errs: "RecEntry",
 		exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.ExpID: "ExpID",
 		exec.Ctx: "CtxState", exec.Res: "*CtxResult", exec.Grow: "GrowState", exec.CallState: "*CallState",
 		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
@@ -290,7 +290,7 @@ func engineTarget() *print.Target {
 		if s, ok := engineRunOp(c.Callee, a); ok {
 			return s
 		}
-		if s, ok := goEntryOp(c.Callee, a); ok {
+		if s, ok := goEntryOp(c.Callee, a, handles[exec.Draft]); ok {
 			return s
 		}
 		switch c.Callee {
@@ -591,7 +591,7 @@ func engineTarget() *print.Target {
 		case "exp.last":
 			return "p.LastKept"
 		case "memo.setPresent":
-			return fmt.Sprintf("%[1]s.setPresent(%[1]s.present()|uint32(%[2]s.present))", a[0], a[1])
+			return fmt.Sprintf("%s.present = uint32(%s.present)", a[0], a[1])
 		case "edit.count":
 			return "len(" + a[0] + ")"
 		case "edit.start":
@@ -730,12 +730,7 @@ func engineTarget() *print.Target {
 		case "ctx.pop":
 			return fmt.Sprintf("%s%sstoreMemo\nif %s.ctx {\n%[1]s = p.ctxPop(&%[3]s)\n}", dst[0], op, a[0]), true
 		case "memo.store":
-			return fmt.Sprintf(`%[1]s%[2]sp.Memo.newEntry(%[3]s, %[4]s, %[5]s, %[6]s, %[7]s, p.Gen)
-%[1]s.setRecs(%[8]s)
-if r.Leader {
-p.releaseGrown(c.ctx)
-}
-%[1]s = p.memoPut(%[9]s, %[1]s)`, dst[0], op, a[1], a[7], a[4], a[5], a[6], a[8], key(a, a[9])), true
+			return fmt.Sprintf("if r.Leader {\np.releaseGrown(c.ctx)\n}\np.memoStore(%s, &%s)", key(a, a[5]), a[4]), true
 		case "exp.copy":
 			// The kept sets fill append-only chunks of the arena.
 			return fmt.Sprintf(`if cap(p.Arena)-len(p.Arena) < len(%[1]s) {

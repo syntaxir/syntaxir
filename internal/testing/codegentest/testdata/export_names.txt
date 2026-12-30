@@ -6,7 +6,7 @@ maxDepth nseen newBudgetControl memoryControl vals envDepth newEnv envDepthOf va
 slots top frames bitPages offs
 expBits expBase farthest exp
 rule ok node envValues bind trace
-memoPut memoGet longest undo
+memoStore memoGet longest undo
 seen calls stride op listNode seenCalls
 seenRulePages repeats pages last at sparse deferMemo
 frame end
@@ -39,7 +39,11 @@ scratchKeepBytes
 newMatchAt
 memoTable
 memoHit
-newEntry
+memoDraft
+memoAttrs
+v
+ref
+pos
 tmemo
 found
 exts

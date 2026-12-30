@@ -21,9 +21,9 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 	p := &Parser{edits: log, gen: epoch}
 	m := &p.memo.memoTable
 	for i, g := range seen {
-		e := m.newEntry(3, nil, false, 3, false, g)
+		e := draftAt[*valueimpl.Node](3, nil, false, 3, false)
 		e.examine(false, 3)
-		m.put(e, memoKey{rule: int32(i)}, g, 0, nil)
+		storeDraft(m, e, memoKey{rule: int32(i)}, g, 0)
 	}
 	for i, w := range want {
 		e := p.memoGet(i, 3, 0, nil, false)
@@ -48,9 +48,9 @@ func TestSpliceDropsEntriesPastTheEditLimit(t *testing.T) {
 			if after {
 				pos, end = 5, 8
 			}
-			e := m.newEntry(pos, &valueimpl.Node{}, true, end, false, 0)
+			e := draftAt(pos, &valueimpl.Node{}, true, end, false)
 			e.examine(false, end)
-			m.put(e, memoKey{rule: 1}, 0, 9, nil)
+			storeDraft(m, e, memoKey{rule: 1}, 0, 9)
 			// The edits before the last lie away from the entry, which a splice does not visit.
 			var log []documentEdit
 			for range lag - 1 {

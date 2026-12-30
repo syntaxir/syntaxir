@@ -13,22 +13,22 @@ func addDocument(m *Module) {
 	e, pos, log := L("e"), L("pos"), L("log")
 	entry, edits := THandle(exec.Entry), THandle(exec.EditLog)
 	advance := m.AddFunc("memoAdvance", []Param{P("e", entry), P("pos", TInt), P("log", edits)}, []Type{TBool}, []string{exec.Document, exec.Budget}, func(b *Builder) {
-		// A guard for memo.seed: a seed lives within one parse, when no edit is pending, so a lookup never
-		// applies edits to one.
-		b.If(C("memo.seed", e), func(b *Builder) { b.Return(BoolC(false)) })
 		// An entry that lags behind more edits than the limit is not applied them: the call evaluates
 		// again what it would reuse, which costs less than the edits do.
-		b.If(Bin(">", Bin("-", C("edit.count", log), C("memo.applied", e)), Int(exec.PendingEditLimit)), func(b *Builder) { b.Return(BoolC(false)) })
+		b.Let("applied", C("memo.applied", e))
+		b.If(Bin(">", Bin("-", C("edit.count", log), L("applied")), Int(exec.PendingEditLimit)), func(b *Builder) { b.Return(BoolC(false)) })
 		// The edits of a Document are work that a parse from scratch does not do.
 		b.Var("fm", TU64)
 		b.If(And(F(exec.Document), F(exec.Budget)), func(b *Builder) { b.Set("fm", C("budget.freeBegin", BoolC(true))) })
 		b.Let("at", pos)
 		b.Let("reach", C("memo.reach", e))
+		// The positions of recovered errors and of a pinned result do not move with the input.
+		b.Let("movable", And(Not(C("memo.pinned", e)), C("rec.none", C("memo.errs", e))))
 		b.Let("vshift", Int(0))
 		b.Var("i", TInt)
 		at, reach, i := L("at"), L("reach"), L("i")
 		// From the last edit to the first: at is the position of the entry after edit i.
-		b.For("edits", Assign("i", Add(C("edit.count", log), Int(-1))), Bin(">=", i, C("memo.applied", e)), Assign("i", Add(i, Int(-1))), func(b *Builder) {
+		b.For("edits", Assign("i", Add(C("edit.count", log), Int(-1))), Bin(">=", i, L("applied")), Assign("i", Add(i, Int(-1))), func(b *Builder) {
 			b.If(F(exec.Budget), func(b *Builder) { b.Do("budget.charge", U64(1)) })
 			b.Let("delta", C("edit.delta", log, i))
 			// memo.splice decided the entries at the positions of the edit at once, so the entry stood before
@@ -40,8 +40,7 @@ func addDocument(m *Module) {
 				})
 				b.Continue("edits")
 			})
-			// The positions of recovered errors and of a pinned result do not move with the input.
-			b.If(Not(And(Not(C("memo.pinned", e)), C("rec.none", C("memo.errs", e)))), func(b *Builder) {
+			b.If(Not(L("movable")), func(b *Builder) {
 				b.If(And(F(exec.Document), F(exec.Budget)), func(b *Builder) { b.Do("budget.freeEnd", L("fm")) })
 				b.Return(BoolC(false))
 			})
@@ -62,7 +61,5 @@ walk goes from the last edit back, since the position that it knows is the one a
 entry that lags behind more than PendingEditLimit edits is invalid. A form specialized for budget charges
 one unit for each edit it applies, as work of the Document that a parse from scratch does not do. The
 entry changes only if it is still valid, and after every charge: one that is not valid stays in its slot
-until a store replaces it, and a lookup before that applies the same edits again. The first test, of
-memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse, when
-no edit is pending, and a lookup applies edits only to an entry of an earlier parse.`
+until a store replaces it, and a lookup before that applies the same edits again.`
 }

@@ -33,17 +33,20 @@ const documentJoinsTypeScriptTest = `
 
 // JoinMemo moves an entry as the printed memoAdvance does an entry that examined no input.
 class JoinMemo extends DocumentMemo {
-  override advanceEntry(e: MemoEntry, log: DocumentEdit[]): boolean {
-    for (; e.vgen < log.length; e.vgen++) {
-      const { start, end, delta } = log[e.vgen]!;
-      if (e.examined <= start) continue;
-      if (e.from < end) return false;
-      e.pos += delta;
-      e.end += delta;
-      e.from += delta;
-      e.examined += delta;
-      e.far += delta;
+  override advanceEntry(e: MemoEntry, pos: number, log: DocumentEdit[]): boolean {
+    let at = pos;
+    for (let i = log.length - 1; i >= e.vgen; i--) {
+      const { start, end, delta } = log[i]!;
+      if (at > end + delta) at -= delta;
+      else if (at > start) return false;
     }
+    const moved = pos - at;
+    e.pos += moved;
+    e.end += moved;
+    e.from += moved;
+    e.examined += moved;
+    e.far += moved;
+    e.vgen = log.length;
     return true;
   }
 }
