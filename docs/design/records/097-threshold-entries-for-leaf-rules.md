@@ -672,7 +672,10 @@ the starts of both kinds of rule alike.
 **Compute units.** A covered rule counts the units that it counts without the policy, on every backend alike, since
 the records and their units are part of the language. Compared with entries for the same rule the units can be
 higher, where a call would have taken an entry: at most `N` evaluations from each start walk again, and each other
-evaluation there counts at most a constant.
+evaluation there counts at most a constant. The derived budget of [record 079](079-derived-compute-budget.md) does not
+bound them: its constants leave out the walks below the hot span that the later calls from one start repeat, for the
+covered rules as for the rules with entries, whose short evaluations leave none. The class and its bound with some
+constant hold.
 
 **Memory.** A covered rule has no entry and marks no start. A grammar with no threshold rule has no start table, so
 the `Memory` count and the allocations of its parses are those without the policy. The CSV grammar is one: figures

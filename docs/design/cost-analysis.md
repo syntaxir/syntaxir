@@ -75,7 +75,9 @@ does not tell the two cases apart. [Classification](../../spec/runtime/parsing.m
 backend, and a [compute limit](../../spec/runtime/parsing.md#cancellation-and-compute-limits) counts the same events. A
 grammar of the class linear also gets a **budget**, the bound with constants that the classifier derives from the
 grammar. The proof gives the form of the bound; the constants themselves are checked by tests, and
-[record 079](records/079-derived-compute-budget.md) has their derivation. The budget is reported and never applied.
+[record 079](records/079-derived-compute-budget.md) has their derivation. The constants are too small for one kind of
+parse: they do not count the walks below the hot span that later calls of a leaf rule at one position repeat. The bound
+on the class holds there, and the budget does not. The budget is reported and never applied.
 
 **Kinds of parses.**
 
@@ -324,8 +326,8 @@ Cost](../cookbook/linear-rewrites.md) has a grammar for each cause, its rewrite,
   grammar of the class unknown can be linear.
 - **Two linear cases in one class.** The report does not say whether a grammar reaches a threshold rule, or a covered
   rule that reads a variable, on which the promise for a Document depends.
-- **Predicted, not measured.** The constants are not part of the class. A budget is an upper bound that a parse usually
-  stays far below.
+- **Predicted, not measured.** The constants are not part of the class. A parse usually stays far below its budget,
+  but one that repeats short walks of a leaf rule can pass it (see [Compute units](#what-is-proved)).
 
 The [compute limit](../../spec/runtime/parsing.md#default-limits), on by default, bounds a parse whatever its class.
 
