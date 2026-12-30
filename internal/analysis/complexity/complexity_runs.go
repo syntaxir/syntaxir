@@ -50,5 +50,5 @@ func (k *classifier) thresholdRules() []bool {
 	for i, r := range m.Rules {
 		action[i] = r.Finish.Action != nil
 	}
-	return corepass.ThresholdRules(m, k.compilerSites(), k.siteRules(), action, k.control)
+	return corepass.ThresholdRules(m, k.compilerSites(), action, k.control)
 }

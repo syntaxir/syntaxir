@@ -102,5 +102,5 @@ func (Source) Sites(am *pass.AnalysisManager[*core.Module], m *core.Module, prog
 	}
 	return check.Sites{Skip: key(s.Skip), Run: key(s.Run), Scan: key(s.Scan),
 		NumSkip: s.NumSkip, NumRun: s.NumRun, NumScan: s.NumScan, EnvFree: s.EnvFreeSites(), RunKeys: runKeys, Seeded: seeded,
-		Threshold: corepass.ThresholdRules(m, s, rules, action, control)}
+		Threshold: corepass.ThresholdRules(m, s, action, control)}
 }

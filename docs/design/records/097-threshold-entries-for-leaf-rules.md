@@ -536,7 +536,7 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 
 2026-12-28. This amendment changes which rules are threshold rules. The text above is kept as it was accepted; where
 it says which rules are threshold rules, or gives figures for a grammar whose rules are now covered, this section
-decides. It makes three changes:
+decides. It makes four changes, the last of 2026-12-30:
 
 1. **Nested run sites and minimums without a list.** A rule whose repetitions are all scan sites and run sites is
    covered also when they nest, and with a minimum above 0 where the walks build no list. This narrows the set, for
@@ -548,6 +548,9 @@ decides. It makes three changes:
 3. **`#stream` in a leaf rule.** The accepted text excepts a rule with `#stream` in its body. It is a threshold rule,
    by the decision of 2026-12-19, which is no part of the narrowing: outside the top call of a stream, `#stream` is an
    ordinary repetition. The start rule of a stream keeps no entry of its top call.
+4. **Predicates that read variables, and lengths of captures.** A rule is covered also with predicates, as long as
+   they read a capture only as the operand of `len`. This narrows the set further, for the reason given under
+   *Predicates and variables* below.
 
 **Reason for the first change.** The record gave entries to every rule that calls no rule and has a repetition inside
 the element of another, since the proof of the records asked of the element of a run site that it has no repetition
@@ -563,8 +566,9 @@ points and limits.
 `#recover` or is an Operators Rule, and that is not covered by records. A value-free twin of a threshold rule is a
 threshold rule of its own. A rule is **covered by records** when
 
-- it reads and binds no variable, it has no action, inline action or predicate, and its body has no `#recover` and no
-  `#stream` and is no Operators Rule; and
+- it binds no variable, it has no action or inline action, and its body has no `#recover` and no `#stream` and is no
+  Operators Rule;
+- its predicates read a capture only as the operand of `len`, and may read variables; and
 - each repetition without an upper bound in its body, at any depth, is a scan site or a run site, and each of the run
   sites has a minimum of 0 or stands in the expression of an `#atomic`, a discard, a negative lookahead or a
   value-free positive lookahead, with no capture between, so that its walks build no list. A positive lookahead is
@@ -580,21 +584,34 @@ is stated in [Rules Covered by Records](../../../spec/runtime/parsing.md#rules-c
 no iteration and no recursion reaches is no run site unless its rule is a pure scan rule, so a rule that has one is a
 threshold rule still, unless the repetition is a scan site.
 
+**Predicates and variables.** The rules that a grammar calls most are its white space and its indentation, and there
+the policy costs work at every call: the call is isolated and not inlined, the start is noted and the end is tested. In
+Python, `ws` alone caused almost all of the 0.6% that the policy added, and nothing was gained, since the records of its
+sites answer the later walks already. A variable does not stand in the way of the records: a rule that binds none keeps
+its values during an evaluation, and the records of a run site whose element reads a variable are kept by those values.
+So all but a constant number of the evaluations from one start with one combination of values are cheap, which is the
+property that the entries gave, with the same number of combinations. The length of a capture costs a constant, since
+a capture of a rule without calls and actions is a node, a list or `nil`. Its text does not: it costs its length in a
+stream, and an expression that builds a string from it costs that length anywhere, at every evaluation. A rule with
+such a predicate stays a threshold rule. So does a rule that binds a variable, since the proof reads the values as
+fixed during an evaluation; no example is known in which the records of such a rule fail.
+
+A Document keys a string variable by its assignment, so it can evaluate a rule that reads one again for equal strings.
+This holds of a covered rule as of a threshold rule, and the promises for a Document leave out both.
+
 **Threshold rules of the corpus grammars under this definition.**
 
 | Grammar | Threshold rules | Why |
 |:--|:--|:--|
-| JSON, CSV, XML, TypeScript, CEL | None | |
-| Go | `ws`, `sp`, `dirNum`, `dirUint` | Predicates |
-| Python | `ws` | Reads a variable |
+| JSON, CSV, XML, YAML, TypeScript, CEL, CUE | None | |
+| Go | `ws`, `sp`, `dirNum`, `dirUint` | Predicates that read the text of a capture |
 | Python | `hex_lit`, `oct_lit`, `bin_lit` | A minimum of 1 and a list |
-| YAML | `s_indent`, `s_flow_line_prefix` | Read a variable |
-| CUE | `g_interp_open`, `gs_quote` | Read a variable |
 | DuckDB | `quoted_ident` | A minimum of 1 and a list |
 
 No longer threshold rules are the `field` of CSV, `char_data`, `comment_text`, `cdata` and `pi_data` of XML, `ws`,
-`sp` and `rawTemplateCharacters` of TypeScript, `ws` of CEL, `raw_str_body` and `raw_bytes_body` of Python,
-`nb_single_one_line` of YAML, and `sq_cont` and `u_string` of DuckDB.
+`sp` and `rawTemplateCharacters` of TypeScript, `ws` of CEL, `ws`, `raw_str_body` and `raw_bytes_body` of Python,
+`nb_single_one_line`, `s_indent` and `s_flow_line_prefix` of YAML, `g_interp_open` and `gs_quote` of CUE, and
+`sq_cont` and `u_string` of DuckDB.
 
 The second change adds two of these rules, `dirNum` and `dirUint` of Go: the classifier finds them scan-only, and their
 predicates keep them from being covered. Every other scan-only rule of these grammars that has a repetition without an
@@ -624,7 +641,7 @@ rules are memoized at every call, as before. The policy itself, the test for lon
 unchanged for the rules that remain.
 
 **Measured.** In `e = "(" e? (r ")")?` on `(` k times and 4k characters that `r` matches, every level of the nest
-calls `r` at one start. The least `Compute` limit under which the parse completes, for each character, without the
+calls `r` at one start. Walking to a record and taking it count no unit here. The least `Compute` limit under which the parse completes, for each character, without the
 policy:
 
 | `r` | k = 100 | k = 200 | k = 400 |
@@ -642,13 +659,15 @@ does not call that grammar Linear today.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
-repetition from being a run site, and rules with predicates or variables keep their entries, so the wider class is
-taken for the rules that it does cover. The scan-only rules of the classifier are not widened. Two others were
+repetition from being a run site, and neither do variables or most predicates keep a rule from being covered, so the
+wider class is taken for the rules that it does cover. The scan-only rules of the classifier are not widened. Two others were
 considered:
 
 - *Rules that are called a bounded number of times from one start.* They need no entry either. The test follows the
   callers, the repetitions and the end of the input, and depends on which calls the memo answers, and on the corpus it
   adds no rule that the definition above does not cover.
-- *Predicates and actions that copy nothing.* `len($d) < 4` costs a constant, so a rule with it could be covered. The
-  proof for covered rules uses that nothing but the position decides what an evaluation does; a capture that a
-  predicate reads needs its own argument, which is left open.
+- *Any predicate that copies nothing.* A comparison of a capture with `nil`, or of its start with a number, costs a
+  constant too. No corpus grammar has such a rule, and the test would have to list what each operation costs, where
+  one form, `len`, is enough.
+- *Actions that copy nothing.* An action makes a value for the caller at every evaluation, and the argument for lists
+  without a copy would have to be made for each constructor. This is left open.
