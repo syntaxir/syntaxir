@@ -133,6 +133,8 @@ type docPassReport struct {
 	// Failure describes a parse of the checks of docLines that did not end as they require, which ends
 	// them.
 	Failure string `json:",omitempty"`
+	// Drops describes the checks of the drops of the memos that failed (docDrops).
+	Drops []string `json:",omitempty"`
 }
 
 // docPassModes are the modes of the Documents: node parses, node parses of a strict-only Document,
