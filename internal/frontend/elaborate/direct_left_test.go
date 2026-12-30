@@ -43,15 +43,21 @@ func TestDecideSteps(t *testing.T) {
 		// cycle rule that is called from several places.
 		"growth in a context": nil,
 		// A threshold rule calls no rule, so it is on no cycle.
-		"threshold rule, repetition":            nil,
-		"threshold rule, empty iteration":       nil,
-		"threshold rule, lookahead and failure": nil,
-		"threshold rule, recovery":              nil,
-		"threshold rule, Operators Rule":        nil,
-		"threshold rule, variable":              nil,
-		"threshold rule, stream start":          nil,
-		"threshold rule, stream elements":       nil,
-		"stream of scan elements":               nil,
+		"threshold rule, repetition":                            nil,
+		"threshold rule, empty iteration":                       nil,
+		"threshold rule, text":                                  nil,
+		"threshold rule, lookahead and failure":                 nil,
+		"threshold rule, recovery":                              nil,
+		"threshold rule, recovery with a nullable skip":         nil,
+		"threshold rule, Operators Rule":                        nil,
+		"threshold rule, trivia with an action":                 nil,
+		"threshold rule, below the minimum of a scan site":      nil,
+		"threshold rule, past a walk below the minimum":         nil,
+		"threshold rule, stream start with a repetition inside": nil,
+		"threshold rule, variable":                              nil,
+		"threshold rule, stream start":                          nil,
+		"threshold rule, stream elements":                       nil,
+		"stream of scan elements":                               nil,
 	}
 	for _, c := range codegentest.EqualUnitsCases() {
 		w, ok := want[c.Name]

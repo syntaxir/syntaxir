@@ -19,6 +19,8 @@ func TestThresholdCorpusHasThresholdRules(t *testing.T) {
 	want := map[string]string{
 		"threshold rule, repetition":                            "w",
 		"threshold rule, empty iteration":                       "w",
+		"threshold rule, text":                                  "w v",
+		"threshold rule, recovery with a nullable skip":         "w",
 		"threshold rule, lookahead and failure":                 "w v",
 		"threshold rule, recovery":                              "w",
 		"threshold rule, Operators Rule":                        "e",
