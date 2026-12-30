@@ -284,8 +284,8 @@ op memo.prune(pos int)
   cost <= 0 + 1*pruned + 3*covered
   contract:
     // Removes the entries stored at positions before pos and raises the floor of the memo to pos.
-    // Below the floor the memo keeps nothing: a lookup there finds no entry, and a store there has no effect. The removed entries are no longer valid; entries at or after pos are
-    // unchanged.
+    // Below the floor the memo keeps nothing: a lookup there finds no entry, and a store there has no effect.
+    // The removed entries are no longer valid; entries at or after pos are unchanged.
   requires:
     // pos is at least the floor (memo.floor). The handles of the removed entries are not used
     // after the prune: an implementation may reuse them for later entries.
