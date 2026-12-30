@@ -7,7 +7,8 @@ import "testing"
 // TestVMUnitsMutantsFail is the negative control of TestChargeAgreementEngine for the bytecode
 // machines, which run Flow bodies: each mutant makes a machine count a unit that is no event, miss
 // one that is, or skip an alternative whose calls the closure engine counts, so that its total
-// differs from the closure engine's on a charge case.
+// differs from the closure engine's on a charge case, or, for a machine that tells a run site of its short
+// walks, in TestRunSiteShortWalkUnits.
 func TestVMUnitsMutantsFail(t *testing.T) {
 	const test = "^TestChargeAgreementEngine$"
 	runPrintedMutants(t, "internal/runtime/vm/ivm.go", []printedMutant{
@@ -19,6 +20,9 @@ func TestVMUnitsMutantsFail(t *testing.T) {
 		{"a Flow loop step counts a unit",
 			[]printedEdit{{"\t\tcase bytecode.FlowStep:\n", "\t\tcase bytecode.FlowStep:\n\t\t\tp.Spend()\n"}},
 			test, []string{"."}},
+		{"a short walk moves the furthest position of a run site",
+			[]printedEdit{{"p.Pos-start >= p.Tuning().RunHotSpan()", "p.Pos >= start"}},
+			"^TestRunSiteShortWalkUnits$", []string{"."}},
 		{"a Flow advance does not count its input",
 			[]printedEdit{{"\t\t\tp.Advance(*at(w, r[0]))\n", "\t\t\tp.Pos += *at(w, r[0])\n"}},
 			test, []string{"."}},
