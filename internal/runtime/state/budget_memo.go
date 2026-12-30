@@ -186,18 +186,18 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 		defer p.FreeEnd(p.FreeBegin(true))
 	}
 	t := p.Memo
-	i := t.slot(k.Pos - t.Base)
-	if i < 0 || i >= len(t.Slots) {
+	head := t.at(k.Pos - t.Base)
+	if head == nil {
 		return nil, false
 	}
-	link := p.unlinkStale(&t.Slots[i], memoScan)
-	for e := t.Slots[i]; e != nil && e != *link; e = e.Next {
+	link := p.unlinkStale(head, memoScan)
+	for e := *head; e != nil && e != *link; e = e.Next {
 		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.EnvKey(), k.Env, ident) {
 			e.setSeen(t, p.Gen)
 			return e, true
 		}
 	}
-	ix := p.memoChainIndex(k.Pos, t.Slots[i], link)
+	ix := p.memoChainIndex(k.Pos, *head, link)
 	if ix == nil {
 		return nil, false
 	}
@@ -241,14 +241,10 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	if i < 0 {
 		return e
 	}
-	i = t.slot(i)
-	slots := t.Slots
-	if i >= len(slots) {
-		// Growing the slot array charges no unit (it grows to positions of counted calls, by
-		// doubling up to the whole input).
-		slots = t.grow(slots, i, p.memoPositions())
-	}
-	link := &slots[i]
+	// Taking slots charges no unit: the table takes them for positions of counted calls, up to those of
+	// the whole input, and once.
+	head := t.need(i, p.memoPositions())
+	link := head
 	var replaced *MemoEntry
 	same := func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && p.keyMatches(x.EnvKey(), k.Env, ident)
@@ -264,14 +260,14 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	var ix memoIndex[MemoEntry]
 	if replaced == nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
-		ix = p.memoChainIndex(k.Pos, slots[i], link)
+		ix = p.memoChainIndex(k.Pos, *head, link)
 	}
 	if ix != nil {
 		h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 		ixSlot, replaced = ix.probe(h, same)
 		if replaced != nil {
 			// Walk to the link of the entry.
-			link = &slots[i]
+			link = head
 			for *link != replaced {
 				link = &(*link).Next
 			}
@@ -288,8 +284,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 		return replaced
 	}
 	// No checkpoint may separate the link swap from retiring its old entry.
-	// In particular, do not publish a partially copied slot array or key.
-	t.Slots = slots
+	// In particular, do not publish a partially copied key.
 	e.Rule, e.Min = int32(k.Rule), int32(k.Min)
 	e.SetEnvKey(k.Env)
 	e.setSeen(t, p.Gen)
@@ -307,8 +302,8 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 		}
 		return e
 	}
-	e.Next = slots[i]
-	slots[i] = e
+	e.Next = *head
+	*head = e
 	return e
 }
 

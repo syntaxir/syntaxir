@@ -11,7 +11,7 @@ import (
 // the cost of hashing entries and growing the table, and it can be pruned in position order.
 type MemoTable struct {
 	Base  int
-	Slots []*MemoEntry // list of entries at position base+i (memoGap.slot)
+	Slots []*MemoEntry // list of entries at position base+i (at)
 	slab  []MemoEntry  // area for allocating entries in bulk
 	// Chunks are the areas slab came from, kept by reset for later parses; used counts those in use.
 	Chunks [][]MemoEntry
@@ -31,12 +31,12 @@ type MemoTable struct {
 	// seedBytes counts the bytes of the insertions that seeds holds, for the memory limit: a record
 	// that is dropped or replaced no longer counts.
 	seedBytes uint64
-	// Document edits splice positions in and out at the gap (in Document tables, where base is 0):
-	// moving it costs only the distance to the next edit.
-	memoGap
+	// Doc holds the slots instead of Slots in the table of a Document, whose edits move them (Splice)
+	// and whose Base is 0 (NewDocumentMemo).
+	Doc *docSlots[*MemoEntry]
 	// firstCalls records the calls whose memoization a whole-input parse defers (seen.first).
 	firstCalls
-	// MemBytes counts the bytes of the slots the table has taken into use (budget_memory.go,
+	// MemBytes counts the bytes of Slots that the table has taken into use (budget_memory.go,
 	// ChargedBytes). Reset clears it.
 	MemBytes uint64
 	// Index holds the hash index of each position whose chain has more entries
@@ -70,13 +70,35 @@ const sparseMemo = SparseMemo
 
 func NewMemoTable() *MemoTable { return &MemoTable{} }
 
+// NewDocumentMemo returns an empty table for the parses of a Document, which its edits splice.
+func NewDocumentMemo() *MemoTable { return &MemoTable{Doc: &docSlots[*MemoEntry]{}} }
+
+// at returns the slot of the position at the distance i from Base, or nil if the table has none there.
+func (t *MemoTable) at(i int) **MemoEntry { return slotAt(t.Slots, t.Doc, i) }
+
+// need returns the slot of the position at the distance i from Base, i >= 0, for a store, growing the
+// table to hold it, up to positions (grow).
+func (t *MemoTable) need(i, positions int) **MemoEntry {
+	if s := t.at(i); s != nil {
+		return s
+	}
+	if t.Doc != nil {
+		return t.Doc.need(i, positions)
+	}
+	t.Slots = t.grow(t.Slots, i, positions)
+	return &t.Slots[i]
+}
+
+// Empty reports whether no store has reached the table since it was made: it has no slots.
+func (t *MemoTable) Empty() bool { return len(t.Slots) == 0 && (t.Doc == nil || t.Doc.n == 0) }
+
 // Get returns the entry for key k.
 func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
-	i := t.slot(k.Pos - t.Base)
-	if i < 0 || i >= len(t.Slots) {
+	head := t.at(k.Pos - t.Base)
+	if head == nil {
 		return nil, false
 	}
-	e, n := t.Slots[i], 0
+	e, n := *head, 0
 	for ; e != nil && n < memoScan; e, n = e.Next, n+1 {
 		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && slices.Equal(e.EnvKey(), k.Env) {
 			return e, true
@@ -85,7 +107,7 @@ func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 	if e == nil {
 		return nil, false
 	}
-	ix := t.indexAt(k.Pos, t.Slots[i])
+	ix := t.indexAt(k.Pos, *head)
 	h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 	_, x := ix.probe(h, func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && slices.Equal(x.EnvKey(), k.Env)
@@ -156,11 +178,8 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	if i < 0 {
 		return e // discarded position
 	}
-	i = t.slot(i)
-	if i >= len(t.Slots) {
-		t.Slots = t.grow(t.Slots, i, p.memoPositions())
-	}
-	link := &t.Slots[i]
+	head := t.need(i, p.memoPositions())
+	link := head
 	same := func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && slices.Equal(x.EnvKey(), k.Env)
 	}
@@ -183,7 +202,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	}
 	if *link != nil {
 		// A long chain: the index finds the entry to replace, and a walk finds its link.
-		ix := t.indexAt(k.Pos, t.Slots[i])
+		ix := t.indexAt(k.Pos, *head)
 		h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 		slot, x := ix.probe(h, same)
 		if x != nil && p != nil && p.joinStored(x, e) == x {
@@ -195,7 +214,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 			t.IndexBytes += memoIndexEntryBytes
 		}
 		if x != nil {
-			link = &t.Slots[i]
+			link = head
 			for *link != x {
 				link = &(*link).Next
 			}
@@ -208,8 +227,8 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 		}
 	}
 	setKey(e, k)
-	e.Next = t.Slots[i]
-	t.Slots[i] = e
+	e.Next = *head
+	*head = e
 	return e
 }
 
@@ -298,12 +317,15 @@ func (t *MemoTable) Alloc() *MemoEntry {
 
 // ChargedBytes returns the memory count of the table: the chunks in use, whether kept from an
 // earlier parse or new, so that the count does not depend on what an earlier parse left, the slots
-// it has taken (MemBytes), the record of first calls, and the hash indexes of long chains
+// it has taken (MemBytes, Doc), the record of first calls, and the hash indexes of long chains
 // (IndexBytes). The chunks are counted from the state that Alloc already keeps, so that it stays
 // inlinable.
 func (t *MemoTable) ChargedBytes() uint64 {
-	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
+	return t.MemBytes + t.Doc.bytes() + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
 }
+
+// SlotStorage returns the bytes of the slots that the table holds, by capacity.
+func (t *MemoTable) SlotStorage() uint64 { return uint64(cap(t.Slots))*memoSlotBytes + t.Doc.bytes() }
 
 // Retire releases all result references and makes an unlinked entry reusable.
 // It must not be called on a seed still held by an active GrowState.
@@ -383,8 +405,8 @@ func (t *MemoTable) Prune(pos int) {
 // it examined only input before the edit, and moved by delta if it examined only input after it.
 // The edits before the last are applied first, so that the entry's examined end is in the positions
 // that the last edit names; an entry that lags behind more than PendingEditLimit edits is invalid,
-// as it is when AdvanceEntry applies all of them at once. Only tables without pruning (base 0) are
-// spliced.
+// as it is when AdvanceEntry applies all of them at once. Only the tables of Documents
+// (NewDocumentMemo) are spliced.
 func (t *MemoTable) Splice(edits []DocEdit) {
 	ed := edits[len(edits)-1]
 	t.DropIndexes() // entries move to other positions
@@ -395,11 +417,11 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 	}
 	var stay []kept
 	for pos := ed.Start; pos <= ed.End; pos++ {
-		i := t.slot(pos)
-		if i >= len(t.Slots) {
-			break
+		head := t.Doc.at(pos)
+		if head == nil {
+			continue
 		}
-		for e := t.Slots[i]; e != nil; {
+		for e := *head; e != nil; {
 			next := e.Next
 			if len(edits)-int(e.Vgen()) <= PendingEditLimit && AdvanceEntry(e.withExt(t), edits[:len(edits)-1]) {
 				to := pos
@@ -415,43 +437,31 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 			t.Retire(e)
 			e = next
 		}
-		t.Slots[i] = nil
+		*head = nil
 	}
-	var added int
-	t.Slots, added = moveGap(&t.memoGap, t.Slots, ed.Start, ed.End, ed.Delta)
-	t.MemBytes += uint64(added) * memoSlotBytes
+	t.Doc.edit(ed.Start, ed.End, ed.Delta)
 	for _, k := range stay {
-		i := t.slot(k.pos)
-		k.e.Next = t.Slots[i]
-		t.Slots[i] = k.e
+		head := t.Doc.need(k.pos, 0)
+		k.e.Next = *head
+		*head = k.e
 	}
 }
 
 // EachAt passes every entry and its position to f in position order. The position of an entry is
 // that of its slot: an entry keeps none of its own.
 func (t *MemoTable) EachAt(f func(pos int, e *MemoEntry)) {
-	for i, head := range t.Slots {
-		pos := i
-		if i >= t.gap+t.gapLen {
-			pos -= t.gapLen
-		}
-		for e := head; e != nil; {
+	eachSlot(t.Slots, t.Doc, func(pos int, e *MemoEntry) {
+		for e != nil {
 			next := e.Next
 			f(t.Base+pos, e)
 			e = next
 		}
-	}
+	})
 }
 
 // Each passes every entry to f in position order.
 func (t *MemoTable) Each(f func(e *MemoEntry)) {
-	for _, head := range t.Slots {
-		for e := head; e != nil; {
-			next := e.Next
-			f(e)
-			e = next
-		}
-	}
+	t.EachAt(func(_ int, e *MemoEntry) { f(e) })
 }
 
 // dropSeed drops the insertions recorded for the seed e (Parser.RecordMissingSeed), if any, and

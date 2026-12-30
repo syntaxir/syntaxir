@@ -176,15 +176,15 @@ func (d *documentState) historyBytes() uint64 {
 func (d *Document) CacheStats() sxirruntime.CacheStats {
 	var s sxirruntime.CacheStats
 	t := &d.State.memo
-	for _, head := range t.slots {
-		for e := head; e != nil; e = e.next {
+	eachSlot(t.slots, t.doc, func(_ int, e *memoEntry) {
+		for ; e != nil; e = e.next {
 			s.LiveMemoEntries++
 		}
-	}
+	})
 	for e := t.free; e != nil; e = e.next {
 		s.RetiredMemoEntries++
 	}
-	s.EstimatedBytes += uint64(cap(t.slots)) * uint64(unsafe.Sizeof((*memoEntry)(nil)))
+	s.EstimatedBytes += uint64(cap(t.slots))*ptrBytes + t.doc.bytes()
 	s.EstimatedBytes += uint64(cap(t.chunks)) * uint64(unsafe.Sizeof([]memoEntry(nil)))
 	for _, chunk := range t.chunks {
 		s.EstimatedBytes += uint64(cap(chunk)) * uint64(unsafe.Sizeof(memoEntry{}))
@@ -297,22 +297,25 @@ var maxDocumentEdits = 1 << 16
 // splice applies the last edit of log to the memo (memo.splice): the entries at the positions it
 // replaced, from its start to its end, both included, are applied the edits they do not account for
 // at once (advanceEntry) and stay, move by its delta or go; the slots of the positions after it follow
-// them through the gap (moveGap), and every other entry is applied the edit when a lookup finds it.
-// The hash indexes of the chains are dropped, since slots move.
+// them (docSlots.edit), and every other entry is applied the edit when a lookup finds it.
+// The hash indexes of the chains are dropped, since positions move.
 func (t *memoTable) splice(log []documentEdit) {
 	ed := log[len(log)-1]
 	t.dropIndexes()
+	if t.doc == nil {
+		return // no parse has stored an entry
+	}
 	type kept struct {
 		e   *memoEntry
 		pos int
 	}
 	var stay []kept
 	for pos := int(ed.start); pos <= int(ed.end); pos++ {
-		i := t.slot(pos)
-		if i >= len(t.slots) {
-			break
+		head := t.doc.at(pos)
+		if head == nil {
+			continue
 		}
-		for e := t.slots[i]; e != nil; {
+		for e := *head; e != nil; {
 			next := e.next
 			// The entry accounts for the edits before this one first, at its slot; this one then keeps
 			// it at its position or moves it by the delta. The record of the edits comes from the table.
@@ -330,15 +333,13 @@ func (t *memoTable) splice(log []documentEdit) {
 			t.retire(e)
 			e = next
 		}
-		t.slots[i] = nil
+		*head = nil
 	}
-	var added int
-	t.slots, added = moveGap(&t.memoGap, t.slots, int(ed.start), int(ed.end), int(ed.delta))
-	t.memBytes += uint64(added) * ptrBytes
+	t.doc.edit(int(ed.start), int(ed.end), int(ed.delta))
 	for _, k := range stay {
-		i := t.slot(k.pos)
-		k.e.next = t.slots[i]
-		t.slots[i] = k.e
+		head := t.doc.need(k.pos, 0)
+		k.e.next = *head
+		*head = k.e
 	}
 }
 
@@ -432,6 +433,9 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	p.Observation = newObservation(&o.observe, p, &d.stats.Resumed)
 	defer p.releaseObservation()
 	p.useDocumentInput(d)
+	if d.memo.doc == nil {
+		d.memo.doc = &docSlots[*memoEntry]{}
+	}
 	p.Document, p.memo = d, d.memo
 	p.edits, p.gen = d.edits, uint32(len(d.edits))
 	p.reach = d.assignments
@@ -443,7 +447,7 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	} else {
 		p.runs = map[runKey]*runRecord{}
 	}
-	if len(d.memo.slots) != 0 || len(d.runs) != 0 {
+	if !d.memo.empty() || len(d.runs) != 0 {
 		p.startOwnValues()
 	}
 	p.setTracking()

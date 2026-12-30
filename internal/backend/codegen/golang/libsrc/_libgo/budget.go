@@ -466,17 +466,17 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual).
 	t := &p.memo
-	i := t.slot(pos)
-	if i >= len(t.slots) {
+	head := t.at(pos)
+	if head == nil {
 		return nil
 	}
-	link := p.unlinkStale(&t.slots[i], memoScan)
-	for e := t.slots[i]; e != nil && e != *link; e = e.next {
+	link := p.unlinkStale(head, memoScan)
+	for e := *head; e != nil && e != *link; e = e.next {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
 			return e
 		}
 	}
-	ix := p.memoChainIndex(i, link)
+	ix := p.memoChainIndex(pos, *head, link)
 	if ix == nil {
 		return nil
 	}
@@ -486,23 +486,23 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	return x
 }
 
-// memoChainIndex returns the index of the chain at the slot i, for a walk that passed the first memoScan
-// entries and stopped at link, or nil if no entry stands behind them. The walk that builds the index
-// removes the stale entries of the rest of the chain first, so that the index holds none. An index
-// belongs to one parse (memoTable.dropIndexes), during which no entry becomes stale: while the
+// memoChainIndex returns the index of the chain at pos that starts at head, for a walk that passed the
+// first memoScan entries and stopped at link, or nil if no entry stands behind them. The walk that builds
+// the index removes the stale entries of the rest of the chain first, so that the index holds none. An
+// index belongs to one parse (memoTable.dropIndexes), during which no entry becomes stale: while the
 // position has one, nothing is left to remove.
-func (p *Parser) memoChainIndex(i int, link **memoEntry) memoIndex[memoEntry] {
+func (p *Parser) memoChainIndex(pos int, head *memoEntry, link **memoEntry) memoIndex[memoEntry] {
 	t := &p.memo
 	if *link == nil {
 		return nil
 	}
-	if ix := t.index[i]; ix != nil {
+	if ix := t.index[pos]; ix != nil {
 		return ix
 	}
 	if p.unlinkStale(link, -1); *link == nil {
 		return nil
 	}
-	return t.indexAt(i)
+	return t.indexAt(pos, head)
 }
 
 // lagged reports whether a lookup treats e as a miss because it lags behind more than pendingEditLimit
@@ -622,16 +622,10 @@ func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
 // evaluation of a body that counted, and its walk costs what memoGetControlled's does.
 func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *memoEntry) *memoEntry {
 	t := &p.memo
-	i := t.slot(pos)
-	slots := t.slots
-	if i >= len(slots) {
-		// Growing the slot array charges no unit (it grows to positions of counted calls, by
-		// doubling up to the whole input).
-		var added int
-		slots, added = growSlots(slots, i, p.memoPositions())
-		t.memBytes += uint64(added) * ptrBytes
-	}
-	link := &slots[i]
+	// Taking slots charges no unit: the table takes them for positions of counted calls, up to those of
+	// the whole input, and once.
+	head := t.need(pos, p.memoPositions())
+	link := head
 	var replaced *memoEntry
 	same := func(x *memoEntry) bool {
 		return x == e || x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
@@ -647,28 +641,27 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	var ixSlot uint64
 	if replaced == nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
-		ix = p.memoChainIndex(i, link)
+		ix = p.memoChainIndex(pos, *head, link)
 	}
 	if ix != nil {
 		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)
 		if replaced != nil {
-			link = &slots[i]
+			link = head
 			for *link != replaced {
 				link = &(*link).next
 			}
 		}
 	} else if replaced != nil {
 		// The entry replaced among the first of a long chain is indexed too.
-		if ix = t.index[i]; ix != nil {
+		if ix = t.index[pos]; ix != nil {
 			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *memoEntry) bool { return y == replaced })
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {
 		return replaced
 	}
-	// Commit the completed key/slot array and link together, with no further
+	// Commit the completed key and link together, with no further
 	// checkpoint between mutations. A resident self-entry retains its successor.
-	t.slots = slots
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(key)
 	if ix != nil {
@@ -684,8 +677,8 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 		}
 		return e
 	}
-	e.next = slots[i]
-	slots[i] = e
+	e.next = *head
+	*head = e
 	return e
 }
 

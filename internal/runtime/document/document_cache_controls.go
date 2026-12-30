@@ -24,7 +24,7 @@ func (d *Document) ResetHistory() {
 // previousRoot stays: it decides the units of the next capture, which do not depend on what is shared
 // (shareWithPrevious).
 func (d *Document) dropHistory() {
-	d.memo = state.NewMemoTable()
+	d.memo = state.NewDocumentMemo()
 	d.edits, d.runs, d.kids, d.machine = nil, nil, nil, nil
 	d.runGen, d.resumed = 0, 0
 	d.previousSnapshot = weak.Pointer[snapshotGraph]{}
@@ -60,15 +60,11 @@ func (d *Document) CacheStats() runtime.CacheStats {
 	var s runtime.CacheStats
 	t := d.memo
 	if t != nil {
-		for _, head := range t.Slots {
-			for e := head; e != nil; e = e.Next {
-				s.LiveMemoEntries++
-			}
-		}
+		s.LiveMemoEntries = t.Len()
 		for e := t.Free; e != nil; e = e.Next {
 			s.RetiredMemoEntries++
 		}
-		s.EstimatedBytes += uint64(cap(t.Slots)) * uint64(unsafe.Sizeof((*state.MemoEntry)(nil)))
+		s.EstimatedBytes += t.SlotStorage()
 		s.EstimatedBytes += uint64(cap(t.Chunks)) * uint64(unsafe.Sizeof([]state.MemoEntry(nil)))
 		for _, chunk := range t.Chunks {
 			s.EstimatedBytes += uint64(cap(chunk)) * uint64(unsafe.Sizeof(state.MemoEntry{}))

@@ -31,12 +31,12 @@ func nodeReachMemo(p *Parser) reachMemo {
 			return nil
 		},
 		func() (n int) {
-			for e := p.memo.slots[p.memo.slot(0)]; e != nil; e = e.next {
+			for e := *p.memo.at(0); e != nil; e = e.next {
 				n++
 			}
 			return n
 		},
-		func() int { return len(p.memo.index[p.memo.slot(0)]) },
+		func() int { return len(p.memo.index[0]) },
 	}
 }
 
