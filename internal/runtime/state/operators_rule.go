@@ -258,7 +258,7 @@ func (p *Parser) LineResult(r *Rule, l *OperatorsRuleLine, f *Frame, v *valueimp
 	} else {
 		v = l.Value(p, v, start)
 		if len(l.Scope.Names) > 0 {
-			v = p.AttachCaptures(v, l.Scope, f, start, p.Pos)
+			v = p.AttachCaptures(v, l.Scope, f, start, p.Pos, true)
 		}
 		if v != nil && nodes.D(v).Fresh() {
 			if p.Prog.RecordsSourceInfo && nodes.D(v).Kind().Rule == "" {
@@ -310,7 +310,7 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 		opv = p.NewNode(valueimpl.NewData(valueimpl.SeqKind, int32(a.Start), int32(a.End), 0))
 	}
 	if l.Single == program.SingleTuple && len(l.Scope.Names) > 0 {
-		opv = p.AttachCaptures(opv, l.Scope, a.Frame, a.Start, a.End)
+		opv = p.AttachCaptures(opv, l.Scope, a.Frame, a.Start, a.End, false)
 	}
 	if l.Act != nil {
 		// The locals live in the parser, like the evaluation context (see UseCtx).

@@ -99,7 +99,7 @@ func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 	retained := value.Ptr(valueimpl.NewString(nil, 0, 0, "base", 0).WithFields(valueimpl.Fields{{Name: "existing", Value: "kept"}}))
 	allNil := &state.Frame{Vals: make([]*valueimpl.Node, 320)}
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
-	got := p.AttachCaptures(retained, &program.Scope{Names: make([]string, len(allNil.Vals))}, allNil, 2, 9)
+	got := p.AttachCaptures(retained, &program.Scope{Names: make([]string, len(allNil.Vals))}, allNil, 2, 9, false)
 	if got != retained || value.D(retained).NumFields() != 1 || value.D(retained).FieldAt(0).Value != "kept" {
 		t.Fatal("all-nil capture frame changed the base node")
 	}
@@ -109,7 +109,7 @@ func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 		value.Ptr(valueimpl.NewString(nil, 0, 0, "first-value", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "old-duplicate", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "third-value", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "new-duplicate", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "late-value", 0)),
 	}
 	base := value.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
-	result := p.AttachCaptures(base, &program.Scope{Names: fields}, &state.Frame{Vals: values}, 0, 5)
+	result := p.AttachCaptures(base, &program.Scope{Names: fields}, &state.Frame{Vals: values}, 0, 5, false)
 	if result != base {
 		t.Fatal("the tuple of the scope was unexpectedly wrapped")
 	}
@@ -133,7 +133,7 @@ func TestBudgetAttachCapturesWrapsOtherNodesAndSelfCapture(t *testing.T) {
 	prior := valueimpl.Fields{{Name: "prior", Value: "unchanged"}}
 	shared := value.Ptr(valueimpl.NewString(nil, 0, 0, "shared", 0).WithFields(append(valueimpl.Fields(nil), prior...)))
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
-	wrapped := p.AttachCaptures(shared, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*valueimpl.Node{child}}, 4, 7)
+	wrapped := p.AttachCaptures(shared, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*valueimpl.Node{child}}, 4, 7, false)
 	if wrapped == shared || value.D(wrapped).Len() != 1 || valuetest.At(value.D(wrapped).Elem(0)) != shared {
 		t.Fatal("a node that is not a plain tuple was not wrapped before capture attachment")
 	}
@@ -145,12 +145,24 @@ func TestBudgetAttachCapturesWrapsOtherNodesAndSelfCapture(t *testing.T) {
 	}
 
 	self := value.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
-	got := p.AttachCaptures(self, &program.Scope{Names: []string{"self"}}, &state.Frame{Vals: []*valueimpl.Node{self}}, 1, 2)
+	got := p.AttachCaptures(self, &program.Scope{Names: []string{"self"}}, &state.Frame{Vals: []*valueimpl.Node{self}}, 1, 2, false)
 	if got == self || value.D(got).Len() != 1 || valuetest.At(value.D(got).Elem(0)) != self {
 		t.Fatal("self-capture did not wrap the body node")
 	}
 	if val, ok := value.D(got).FieldValue("self"); !ok || val != self || value.D(self).NumFields() != 0 {
 		t.Fatal("self-capture fields or source node changed")
+	}
+
+	// At the end of a rule, only a tuple with the mark is the rule's own. Any other tuple can be one that a
+	// memo entry holds, and the node that wraps it is the one that the rule names.
+	marked := value.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, valueimpl.FlagFresh))
+	if got := p.AttachCaptures(marked, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*valueimpl.Node{child}}, 0, 1, true); got != marked {
+		t.Fatal("the tuple that a rule made was wrapped")
+	}
+	held := value.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
+	got = p.AttachCaptures(held, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*valueimpl.Node{child}}, 0, 1, true)
+	if got == held || value.D(held).NumFields() != 0 || valuetest.At(value.D(got).Elem(0)) != held || !value.D(got).Fresh() {
+		t.Fatal("a tuple without the mark was not wrapped in a marked node at the end of a rule")
 	}
 }
 
@@ -163,7 +175,7 @@ func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	base := value.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithFields(valueimpl.Fields{{Name: "prior", Value: "kept"}}))
 	wide := &state.Frame{Vals: make([]*valueimpl.Node, 320)}
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 128})
-	if err := statetest.CatchFatal(t, func() { _ = p.AttachCaptures(base, &program.Scope{Names: make([]string, 320)}, wide, 0, 1) }); err != nil {
+	if err := statetest.CatchFatal(t, func() { _ = p.AttachCaptures(base, &program.Scope{Names: make([]string, 320)}, wide, 0, 1, false) }); err != nil {
 		t.Fatalf("all-nil scan = %v, want no error", err)
 	}
 	if p.Control.Used != 0 {
@@ -183,7 +195,9 @@ func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	retained := value.Ptr(valueimpl.NewString(nil, 0, 0, "shared-retained", 0).WithFields(valueimpl.Fields{{Name: "existing", Value: "stable"}}))
 	p = statetest.NewBudgetParser(runtime.Limits{Compute: 32})
 	var got *valueimpl.Node
-	if err := statetest.CatchFatal(t, func() { got = p.AttachCaptures(retained, &program.Scope{Names: names}, &state.Frame{Vals: vals}, 3, 9) }); err != nil {
+	if err := statetest.CatchFatal(t, func() {
+		got = p.AttachCaptures(retained, &program.Scope{Names: names}, &state.Frame{Vals: vals}, 3, 9, false)
+	}); err != nil {
 		t.Fatalf("capture field walk = %v, want no error", err)
 	}
 	if p.Control.Used != 0 {

@@ -3342,7 +3342,7 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 	}
 	v = p.ScopeValue(r.Value, v, start)
 	if len(r.Scope) > 0 {
-		v = p.AttachCaptures(v, r.Scope, f, start, p.Pos)
+		v = p.AttachCaptures(v, r.Scope, f, start, p.Pos, true)
 	}
 	if v == nil {
 		return nil, false
@@ -3359,16 +3359,18 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 	return v, owned
 }
 
-// AttachCaptures attaches the non-nil captures as fields of the node v. v is the tuple of the scope that
-// holds the captures, which the caller made and nothing else holds, so the write reaches no node of a memo
-// entry or of an earlier tree. Any other value is first wrapped in a tuple node: nil, a node that is
-// itself captured, and one that is not a plain tuple. It charges nothing: captures and the
-// nodes that the parse builds are not an item of the cost (spec/runtime/parsing.md#cost), and the
-// slots and names of a scope, and so the fields that it looks at, are a constant of the grammar.
-func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFrame, start, end int) *valueimpl.Node {
+// AttachCaptures attaches the non-nil captures as fields of the node v. The captures go in place to a tuple that was made for the scope
+// and that nothing else holds. At the end of a rule or an operand line (own), that is a tuple with the
+// mark of its rule. For a repetition's element, a captured sequence or an operator, it is the tuple that
+// the caller shaped for it, as the generated code does. Any other
+// value is first wrapped in a tuple node, marked if own: nil, a node that is itself captured, and one
+// that a rule has named or a memo entry can hold. It charges nothing: captures and the nodes that the
+// parse builds are not an item of the cost (spec/runtime/parsing.md#cost), and the slots and names of a
+// scope, and so the fields that it looks at, are a constant of the grammar.
+func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFrame, start, end int, own bool) *valueimpl.Node {
 	p.liveFrame(f)
 	found := false
-	wrap := v == nil || D(v).Kind() != valueimpl.SeqKind
+	wrap := v == nil || D(v).Kind() != valueimpl.SeqKind || own && !D(v).Fresh()
 	for _, c := range f.Vals {
 		if c != nil {
 			found = true
@@ -3381,7 +3383,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFra
 		return v
 	}
 	if wrap {
-		v = p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(end), 0), append(p.Nodes(1)[:0], v))
+		v = p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(end), valueimpl.FlagIf(own, valueimpl.FlagFresh)), append(p.Nodes(1)[:0], v))
 	}
 	d := D(v)
 	var room valueimpl.Fields
@@ -4321,7 +4323,7 @@ func (p *Parser) lineValue(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *va
 	}
 	v = p.ScopeValue(l.Value, v, start)
 	if len(l.Scope) > 0 {
-		v = p.AttachCaptures(v, l.Scope, f, start, p.Pos)
+		v = p.AttachCaptures(v, l.Scope, f, start, p.Pos, true)
 	}
 	if v != nil && D(v).Fresh() {
 		if p.sourceInfo && D(v).Kind().Rule == "" {
@@ -4373,7 +4375,7 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 		opv = p.buildNode(valueimpl.NewData(valueimpl.SeqKind, p.At(a.Start), p.At(a.End), 0))
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
-		opv = p.AttachCaptures(opv, l.Scope, a.Frame, a.Start, a.End)
+		opv = p.AttachCaptures(opv, l.Scope, a.Frame, a.Start, a.End, false)
 	}
 	if l.Action != nil {
 		c := p.useCtxAt(ActCtx{P: p, f: a.Frame, start: start, end: end, cbase: len(p.created),

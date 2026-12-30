@@ -271,15 +271,17 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpScopeValue:
 		return fmt.Sprintf("p.ScopeValue(%s, %s, %s)", p.shaper(c.Imm.(prim.Shape)), args[0], args[1])
 	case prim.OpAttachFrame:
-		names := p.scopeNames(c.Imm.(prim.Attach).Names)
+		x := c.Imm.(prim.Attach)
+		names := p.scopeNames(x.Names)
 		if p.untyped() {
 			// The Node library's AttachCaptures takes the frame.
-			return fmt.Sprintf("p.AttachCaptures(%s, %s, %s, %s, p.Pos)", args[0], names, args[2], args[1])
+			return fmt.Sprintf("p.AttachCaptures(%s, %s, %s, %s, p.Pos, %t)", args[0], names, args[2], args[1], x.Own)
 		}
-		return fmt.Sprintf("p.AttachCaptures(%s, %s, %s.Vals, %s, p.Pos)", args[0], names, args[2], args[1])
+		return fmt.Sprintf("p.AttachCaptures(%s, %s, %s.Vals, %s, p.Pos, %t)", args[0], names, args[2], args[1], x.Own)
 	case prim.OpAttachCaptures:
-		names := p.scopeNames(c.Imm.(prim.Attach).Names)
-		return fmt.Sprintf("p.AttachCaptures(%s, %s, []any{%s}, %s, p.Pos)", args[0], names, strings.Join(args[2:], ", "), args[1])
+		x := c.Imm.(prim.Attach)
+		names := p.scopeNames(x.Names)
+		return fmt.Sprintf("p.AttachCaptures(%s, %s, []any{%s}, %s, p.Pos, %t)", args[0], names, strings.Join(args[2:], ", "), args[1], x.Own)
 	case prim.OpMarkState:
 		return "p.Mark()"
 	case prim.OpMarkPos:

@@ -53,8 +53,16 @@ compiler alone, since a choice between a sequence and a call gives a body value 
 next.
 
 Where no clearing write is left because no node with the mark can arrive, a check holds that fact: the
-Core verifier recomputes the attribute, and the validation of a bytecode module rejects a value shape or a line whose
-tuple has the wrong mark.
+Core verifier recomputes the attribute, and the validation of a bytecode module follows the nodes that each body makes:
+it rejects a node that is stored with the mark, and one that reaches the end of its rule without it.
+
+Captures follow the same rule. They become fields of a node in place only if the node is a tuple that was made for their
+scope and that nothing else holds: a marked tuple at the end of a rule or an operand line, and in any other scope the
+tuple that the scope has just made, which the same checks require. Any other value is wrapped in a new tuple.
+
+The tuple of a hidden rule is shared by every use of its result, so the end of a rule takes a copy of it. Where a Document
+reuses the result at another position, the copy holds its elements, each with the distance in a shift node of its own,
+since a shift node can take neither a name nor captures. Memory then counts one shift node for each such element.
 
 Typed Go results are not stored nodes, but the same rule serves them: each match, tuple and list of the typed library has
 a mark of its own, which the generated code sets and the end of the rule clears in the same places.

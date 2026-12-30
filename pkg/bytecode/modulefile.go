@@ -1234,7 +1234,8 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 // end; and every cycle of the body is bounded (Flow.UnboundedCycle), so that a run of it ends under a
 // finite compute limit. It also checks that no reachable instruction reads a register before the
 // body writes it (Flow.Unassigned) and that the body is well typed (Flow.Types), so that every
-// instruction reads each register as a type that the register holds there. A runtime relies on these
+// instruction reads each register as a type that the register holds there, and that the marks of the nodes
+// agree with what takes them (Flow.checkMarks). A runtime relies on these
 // checks: the VMs give a register a slot of each type it holds and index the slots without checking
 // them when the body runs.
 func validateFlows(m *Module) error {
@@ -1246,15 +1247,16 @@ func validateFlows(m *Module) error {
 			if rule < 0 || rule >= len(m.Rules) {
 				return fmt.Errorf("%s of rule %d out of range", fs.what, rule)
 			}
-			if err := validateFlow(m, len(m.Rules[rule].Scope), fs.m[rule]); err != nil {
-				return fmt.Errorf("%s of rule %s: %w", fs.what, m.Strings[m.Rules[rule].Name], err)
+			r := &m.Rules[rule]
+			if err := validateFlow(m, len(r.Scope), fs.m[rule], markEnd{shape: r.Value, own: r.Value != nil}); err != nil {
+				return fmt.Errorf("%s of rule %s: %w", fs.what, m.Strings[r.Name], err)
 			}
 		}
 	}
 	// A line runs in the frame of its scope, and a skip in a frame without slots.
 	for i, p := range m.OperatorsRules {
 		if p.SkipFlow != nil {
-			if err := validateFlow(m, 0, p.SkipFlow); err != nil {
+			if err := validateFlow(m, 0, p.SkipFlow, markEnd{}); err != nil {
 				return fmt.Errorf("flow body of the skip of Operators Rule %d: %w", i, err)
 			}
 		}
@@ -1266,27 +1268,35 @@ func validateFlows(m *Module) error {
 			if l.Flow == nil {
 				continue
 			}
-			if err := validateFlow(m, len(l.Scope), l.Flow); err != nil {
-				return fmt.Errorf("flow body of line %d of Operators Rule %d: %w", j, i, err)
-			}
 			if err := validateFlowImm(m, 0, FlowImmShape, l.Shape); err != nil {
 				return fmt.Errorf("line %d of Operators Rule %d: %w", j, i, err)
 			}
-			// The end of an operand line without an action does what the end of a rule does.
+			// The end of an operand line without an action does what the end of a rule does. An operator
+			// takes the captures of its line if it is the tuple of the line's elements.
 			named := j < len(p.Operands) && l.Action < 0
+			end := markEnd{own: named}
+			if named {
+				end.shape = &l.Shape
+			} else if j >= len(p.Operands) && l.Shape.Mode == 2 && len(l.Scope) > 0 {
+				end.shape, end.attach = &l.Shape, true
+			}
 			if l.Shape.Own != named {
 				return fmt.Errorf("line %d of Operators Rule %d: own=%t of its tuple", j, i, l.Shape.Own)
 			}
 			if named && len(l.Scope) > 0 && !l.Shape.Tuple {
 				return fmt.Errorf("line %d of Operators Rule %d: the value of a scope with captures is not a tuple", j, i)
 			}
+			if err := validateFlow(m, len(l.Scope), l.Flow, end); err != nil {
+				return fmt.Errorf("flow body of line %d of Operators Rule %d: %w", j, i, err)
+			}
 		}
 	}
 	return nil
 }
 
-// validateFlow checks the Flow body f, which runs in a frame of the number of slots slots.
-func validateFlow(m *Module, slots int, f *Flow) error {
+// validateFlow checks the Flow body f, which runs in a frame of the number of slots slots and whose value
+// end takes.
+func validateFlow(m *Module, slots int, f *Flow, end markEnd) error {
 	if f == nil || f.Regs < 0 {
 		return fmt.Errorf("invalid frame")
 	}
@@ -1349,7 +1359,7 @@ func validateFlow(m *Module, slots int, f *Flow) error {
 	if pc, ok := f.UnboundedCycle(); ok {
 		return fmt.Errorf("%v at %d is on a cycle that no step bounds", f.Code[pc].Op, pc)
 	}
-	return nil
+	return f.checkMarks(end)
 }
 
 // validateFlowImm checks the immediate v of kind k of an instruction of a body whose largest frame

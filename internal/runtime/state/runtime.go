@@ -877,7 +877,7 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *valueimpl.Node, start int) *valuei
 		return v
 	}
 	if len(r.Scope.Names) > 0 {
-		v = p.AttachCaptures(v, r.Scope, f, start, p.Pos)
+		v = p.AttachCaptures(v, r.Scope, f, start, p.Pos, true)
 	}
 	// Only a node that the body of this call made as its value is marked. No other node is written: a
 	// memo entry or an earlier tree, which another goroutine may read, can hold it.
@@ -923,17 +923,18 @@ func (p *Parser) convertResult(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 }
 
 // AttachCaptures attaches captures to the node as fields. Captures that did not match (nil) are
-// not attached. In a compiled program v is the tuple of the scope or of the captured sequence that
-// holds the captures, which the caller made and nothing else holds (core.Verify), so the write reaches
-// no node of a memo entry or of an earlier tree. Any other value is wrapped in a tuple node first:
-// nil, a node that is itself captured, and one that is not a plain tuple. It charges
-// nothing: captures and the nodes that the parse builds are not an item of the cost
-// (spec/runtime/parsing.md#cost), and the slots and names of a scope, and so the fields
-// that it looks at, are a constant of the grammar.
-func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, start, end int) *valueimpl.Node {
+// not attached. The captures go in place to a tuple that was made for the scope
+// and that nothing else holds. At the end of a rule or an operand line (own), that is a tuple with the
+// mark of its rule. For a repetition's element, a captured sequence or an operator, it is the tuple that
+// the caller shaped for it, which the Core verifier and the check of a module's marks require. Any other
+// value is first wrapped in a tuple node, marked if own: nil, a node that is itself captured, and one
+// that a rule has named or a memo entry can hold. It charges nothing: captures and the nodes that the
+// parse builds are not an item of the cost (spec/runtime/parsing.md#cost), and the slots and names of a
+// scope, and so the fields that it looks at, are a constant of the grammar.
+func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, start, end int, own bool) *valueimpl.Node {
 	LiveFrame(f)
 	found := false
-	wrap := v == nil || nodes.D(v).Kind() != valueimpl.SeqKind
+	wrap := v == nil || nodes.D(v).Kind() != valueimpl.SeqKind || own && !nodes.D(v).Fresh()
 	for _, c := range f.Vals {
 		if c != nil {
 			found = true
@@ -947,7 +948,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, s
 		return v
 	}
 	if wrap {
-		nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(end), 0)
+		nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(end), valueimpl.FlagIf(own, valueimpl.FlagFresh))
 		nd.InitElems(append(p.Nodes(1)[:0], v))
 		v = p.NewNode(nd)
 	}

@@ -594,7 +594,7 @@ func attachMade(p *state.Parser, v *valueimpl.Node, f *state.Frame, trail int, s
 			made.Vals[i] = f.Vals[u.Slot]
 		}
 	}
-	v = p.AttachCaptures(v, s, made, start, p.Pos)
+	v = p.AttachCaptures(v, s, made, start, p.Pos, false)
 	p.RewindFrames(top)
 	return v
 }
@@ -846,7 +846,7 @@ func (b *Builder) runRepeat(min int, m state.Matcher, elemValue func(*state.Pars
 			if build {
 				v = elemValue(p, v, m0.Pos)
 				if ownScope {
-					v = p.AttachCaptures(v, elemScope, f, m0.Pos, p.Pos)
+					v = p.AttachCaptures(v, elemScope, f, m0.Pos, p.Pos, false)
 				}
 				p.SkipValue(v)
 			}
@@ -929,7 +929,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 			if build {
 				v = elemValue(p, v, m0.Pos)
 				if ownScope {
-					v = p.AttachCaptures(v, elemScope, f, m0.Pos, p.Pos)
+					v = p.AttachCaptures(v, elemScope, f, m0.Pos, p.Pos, false)
 				}
 			}
 			count++

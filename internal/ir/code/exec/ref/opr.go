@@ -417,6 +417,12 @@ func (m *Model) allowsOpr(o *code.Op, args []any) bool {
 		if !slices.Contains(r.prefix.ops, a.op) && !slices.Contains(r.led.ops, a.op) || !oprFrameOf(a.frame, a.op.line) {
 			return false
 		}
+		if l := a.op.line.spec; !m.cfg.Oprs[args[0].(RuleRef).Index].Novalue && l.Shape == OprTuple && l.Scope > 0 {
+			// The captures become fields of the tuple of the match, which nothing else may have taken.
+			if n, ok := a.v.(*OprValue); !ok || n == nil || !n.fresh {
+				return false
+			}
+		}
 		rhs := args[len(args)-1]
 		return (a.op.op.Kind != "prefix" || args[2] == nil) && (a.op.op.Kind != "postfix" || rhs == nil)
 	case OprValueStartOp, OprValueEndOp, OprValueKidsOp, OprValueRuleOp, OprValueTypeOp:
@@ -835,13 +841,13 @@ func sharedCopy(v any) any {
 }
 
 // withCaptures makes the captures in the slots of f fields of the value v of the range [start, end),
-// by the names of the slots; none if every slot is empty. The fields go to v itself, which nothing else
-// holds in a compiled module (spec/core-ir/invariants.md). A value that is not a tuple, or that is itself
-// a capture, is first wrapped in a node of the range whose one element is v. No rule names that node.
+// by the names of the slots; none if every slot is empty. A value that is not fresh, the null value
+// and one that is itself a capture are first wrapped in a fresh node of the range whose one element
+// is v.
 func withCaptures(v any, f *Frame, start, end int64) any {
 	found := false
 	n, _ := v.(*OprValue)
-	wrap := n == nil || n.opType != 0
+	wrap := n == nil || !n.fresh
 	for _, c := range f.vals {
 		if c != nil {
 			found = true
@@ -854,7 +860,7 @@ func withCaptures(v any, f *Frame, start, end int64) any {
 		return v
 	}
 	if wrap {
-		n = &OprValue{start: start, end: end, kids: []any{v}, rule: -1}
+		n = &OprValue{start: start, end: end, kids: []any{v}, rule: -1, fresh: true}
 	}
 	for k, c := range f.vals {
 		if c != nil {

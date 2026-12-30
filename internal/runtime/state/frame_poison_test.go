@@ -53,7 +53,7 @@ func TestFramePoisonCatchesUseAfterRewind(t *testing.T) {
 	})
 	t.Run("an attachment", func(t *testing.T) {
 		p, f := given()
-		expect(t, dead, func() { p.AttachCaptures(nil, program.ScopeOf([]string{"a", "b"}), f, 0, 0) })
+		expect(t, dead, func() { p.AttachCaptures(nil, program.ScopeOf([]string{"a", "b"}), f, 0, 0, false) })
 	})
 	t.Run("an action", func(t *testing.T) {
 		p, f := given()

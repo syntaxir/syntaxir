@@ -2099,7 +2099,7 @@ func (p *TParser) finishValue(r *TRule, f *TCaptureFrame, v any, start int) any 
 	}
 	v = p.ScopeValue(r.Value, v, start)
 	if len(r.Scope) > 0 {
-		v = p.AttachCaptures(v, r.Scope, f.Vals, start, p.Pos)
+		v = p.AttachCaptures(v, r.Scope, f.Vals, start, p.Pos, true)
 	}
 	n := AsTval(v)
 	if n == nil {
@@ -2112,14 +2112,13 @@ func (p *TParser) finishValue(r *TRule, f *TCaptureFrame, v any, start int) any 
 	return n
 }
 
-// AttachCaptures attaches the non-nil captures vals (named names) as fields of the value v, the tuple of
-// the scope that holds the captures, which the caller made and nothing else holds. Any other value is
-// first wrapped in a tuple node, as Parser.AttachCaptures does.
-func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end int) any {
+// AttachCaptures attaches the non-nil captures vals (named names) as fields of the value v by the rule of
+// Parser.AttachCaptures: in place to the tuple of the scope, and to a new tuple around any other value.
+func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end int, own bool) any {
 	n := AsTval(v)
 	found := false
 	t, isTuple := n.(*TSeq)
-	wrap := !isTuple || t.Typ != "tuple" || t.nt != 0
+	wrap := !isTuple || t.Typ != "tuple" || t.nt != 0 || own && !t.TFresh()
 	for _, c := range vals {
 		if c != nil {
 			found = true
@@ -2134,7 +2133,7 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 	if wrap {
 		kids := p.NewVals(1)
 		kids[0] = v
-		t = p.NewNode("tuple", start, end, kids, false)
+		t = p.NewNode("tuple", start, end, kids, own)
 	}
 	if t.fields == nil {
 		t.fields = p.tfields(len(names))
@@ -2695,7 +2694,7 @@ func (p *TParser) lineValue(r *TRule, l *TOperatorsRuleLine, f *TCaptureFrame, v
 	}
 	v = p.ScopeValue(l.Value, v, start)
 	if len(l.Scope) > 0 {
-		v = p.AttachCaptures(v, l.Scope, f.Vals, start, p.Pos)
+		v = p.AttachCaptures(v, l.Scope, f.Vals, start, p.Pos, true)
 	}
 	if n := AsTval(v); n != nil {
 		n.TSetFresh(false)
@@ -2742,7 +2741,7 @@ func (p *TParser) OperatorsRuleBuild(r *TRule, a *TOperatorsRuleAttempt, lhs any
 		opv = p.NewNode("tuple", a.Start, a.End, nil, false)
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
-		opv = p.AttachCaptures(opv, l.Scope, a.Frame.Vals, a.Start, a.End)
+		opv = p.AttachCaptures(opv, l.Scope, a.Frame.Vals, a.Start, a.End, false)
 	}
 	if l.Action != nil {
 		c := p.useCtxAt(TActCtx{P: p, F: a.Frame, Start: start, End: end, Cbase: len(p.Created),

@@ -3660,7 +3660,7 @@ func e68(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v14 = p.NewBranchOrdinary(rt.SeqKind, p.At(x10), p.At(p.Pos), x11, 0)
 		v15 = p.ScopeValue(sh65, v14, x8.Pos)
 		p.Frame = x5
-		v16 = p.AttachCaptures(v15, scope63, x4, x8.Pos, p.Pos)
+		v16 = p.AttachCaptures(v15, scope63, x4, x8.Pos, p.Pos, false)
 		if x6 {
 			p.SkipValue(v16)
 		} else {
@@ -9457,7 +9457,7 @@ func i32(p *rt.TParser) (any, bool) {
 		x11 = append(x11, v13)
 		v14 = p.NewNodeOrdinary("tuple", x10, p.Pos, x11, false)
 		v15 = p.ScopeValue(sh65, v14, x7)
-		v16 = p.AttachCaptures(v15, scope174, []any{k8}, x7, p.Pos)
+		v16 = p.AttachCaptures(v15, scope174, []any{k8}, x7, p.Pos, false)
 		if x5 {
 			p.SkipValue(v16)
 		} else {

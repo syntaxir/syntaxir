@@ -107,8 +107,8 @@ or a suffix copy, and nothing else.
 | `flow.shapeSingle` | x value, start int | value, bool | `shape` | Returns the value of x, matched from start by an expression of the shape, where it takes one element, and whether it is a single element (not used). |
 | `flow.shapeCapture` | x value, start int | value | `shape` | Returns the value of x, matched from start by an expression of the shape, where it is captured. |
 | `flow.scopeValue` | x value, start int | value | `shape` | Returns the value of a scope whose body, of the shape, matched x from start, building a tuple for it if the shape needs one. |
-| `flow.attachCaptures` | x value, start int, caps value (variadic) | value | `attach` | Returns x, matched from start, with the captures of the scope attached: the values caps of the scope's slots. |
-| `flow.attachFrame` | x value, start int, f frame | value | `attach` | Returns x, matched from start, with the captures of the scope attached: the values of the frame f. |
+| `flow.attachCaptures` | x value, start int, caps value (variadic) | value | `attach` | Returns x, matched from start, with the captures of the scope attached: the values caps of the scope's slots. The captures become fields of x itself if x is a tuple that was made for the scope and that nothing else holds: at the end of a rule (Own), a tuple with the mark `own`, and in any other scope the tuple that the scope or the captured sequence shaped, which the caller passes. Any other x, one that is itself a capture among them, is first wrapped in a new tuple, with the mark `own` if Own. |
+| `flow.attachFrame` | x value, start int, f frame | value | `attach` | Returns x, matched from start, with the captures of the scope attached: the values of the frame f. The captures become fields of x itself if x is a tuple that was made for the scope and that nothing else holds: at the end of a rule (Own), a tuple with the mark `own`, and in any other scope the tuple that the scope or the captured sequence shaped, which the caller passes. Any other x, one that is itself a capture among them, is first wrapped in a new tuple, with the mark `own` if Own. |
 | `flow.markState` |  | mark | `statemark` | Returns a mark of the parser state, which flow.reset returns to: the position, and the variable environment, the capture trail, the recovered errors and the insertions on the current path as the immediate names them. |
 | `flow.markPos` | m mark | int |  | Returns the position of the mark m. |
 | `flow.newFrame` |  | frame | `names` | Returns a new frame for the scope of the names. |
@@ -172,7 +172,8 @@ name without the package. The immediates are the following; a listing prints eac
 - `branch`: whether a node is a list, rather than a tuple, and `own` for it.
 - `insertion`: a `#missing` site and the literal that it inserts, and `own` for its node.
 - `room`: the room of a new list of values.
-- `attach`: the slot names of a scope, and whether the captures are the values of a frame instead of variables.
+- `attach`: the slot names of a scope, whether the captures are the values of a frame instead of variables, and `own` for
+  the value of a rule.
 - `statemark`: which parts of the state besides the position the code between a mark and its reset may change: the
   environment, the trail of capture writes and the recovered errors.
 - `conversion`: the rule of a result conversion, and whether the fresh node of the body is passed in place.

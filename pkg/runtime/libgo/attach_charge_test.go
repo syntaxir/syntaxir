@@ -72,7 +72,7 @@ func engineAttachCharge(c attachCase) uint64 {
 		f.Vals[0] = v
 	}
 	before := p.Input.Control.Used
-	p.AttachCaptures(v, &program.Scope{Names: names(len(c.slots))}, f, 0, 0)
+	p.AttachCaptures(v, &program.Scope{Names: names(len(c.slots))}, f, 0, 0, false)
 	return p.Input.Control.Used - before
 }
 
@@ -105,7 +105,7 @@ func libgoLeastLimit(t *testing.T, c *attachCase) uint64 {
 		if c.self {
 			f.Vals[0] = v
 		}
-		p.AttachCaptures(v, names(len(c.slots)), f, 0, 0)
+		p.AttachCaptures(v, names(len(c.slots)), f, 0, 0, false)
 		return nil, true
 	}}
 	g.SetRules([]*libgo.Rule{r}, 0)

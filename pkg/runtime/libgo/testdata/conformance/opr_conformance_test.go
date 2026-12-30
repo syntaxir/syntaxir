@@ -380,6 +380,23 @@ func (m *oprMachine) Handle(name string) any {
 	panic("library binding: no handle " + name)
 }
 
+// takeOperator clears the mark of the operator's value of the match a if an application of the rule r
+// takes the value itself: the scripts mark the tuple of every match, and a compiled operator line marks
+// none (core.Attrs.Own).
+func takeOperator(r, a any) {
+	taken := func(s Shaper) bool { return s.Mode == singlePass || s.Elems && !s.Shared }
+	switch a := a.(type) {
+	case OperatorsRuleAttempt:
+		if !r.(*Rule).Novalue && a.V != nil && taken(a.Op.Line.Value) {
+			D(a.V).SetFresh(false)
+		}
+	case TOperatorsRuleAttempt:
+		if n := AsTval(a.V); !r.(*TRule).Novalue && n != nil && taken(a.Op.Line.Value) {
+			n.TSetFresh(false)
+		}
+	}
+}
+
 func (m *oprMachine) Call(o *code.Op, args []any) []any {
 	if slices.Contains(ref.OprValueOps, o.Name) {
 		return []any{m.valueOp(o.Name, args)}
@@ -418,6 +435,9 @@ func (m *oprMachine) Call(o *code.Op, args []any) []any {
 	}
 	if silent, ok := m.regs[exec.Silent].(int64); ok {
 		m.p.Silent = int(silent)
+	}
+	if o.Name == "opr.build" || o.Name == "opr.buildTyped" {
+		takeOperator(args[0], args[1].(*oprAttemptBox).a)
 	}
 	res := m.binder.Call(o, args)
 	// The operations that run grammar code write the registers.

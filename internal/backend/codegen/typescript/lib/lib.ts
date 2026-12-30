@@ -6932,9 +6932,10 @@ export class Parser {
     return v;
   }
 
-  // attachCaptures attaches the non-null captures as fields of the node. A node of another rule, or
-  // one that is itself captured, is first wrapped in a tuple node. It counts no units: captures and the
-  // nodes that the parse builds are no event (spec/runtime/parsing.md#compute-units).
+  // attachCaptures attaches the non-null captures as fields of the node. They go in place to a fresh
+  // tuple, which was made for the scope and which nothing else holds. Any other value, one that a rule
+  // has taken or that is itself captured, is first wrapped in a tuple node. It counts no units:
+  // captures and the nodes that the parse builds are no event (spec/runtime/parsing.md#compute-units).
   // The shape of a scope with captures (Shaper) makes its value a tuple node of the body, or a copy of
   // that of a splice rule, so v is fresh or null today; the test of isFresh keeps this method from
   // writing to another node whatever the shapes say.

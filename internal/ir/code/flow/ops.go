@@ -620,12 +620,12 @@ it returns. Any other call runs the callee in a frame that is not committed.`,
 		"the shape (prim.Shape)", immOf[prim.Shape]())
 	withImm(op(&code.Op{Name: OpAttachCaptures, Params: []code.Param{P("x", value), P("start", i), P("caps", value)}, Variadic: true,
 		Results: []code.Type{value}, Reads: pos, Writes: []string{State},
-		Contract: "Returns x, matched from start, with the captures of the scope attached: the values caps of the scope's slots."}),
-		"the names and the source of the captures (Attach)", immOf[prim.Attach]())
+		Contract: "Returns x, matched from start, with the captures of the scope attached: the values caps of the scope's slots. " + attachRule}),
+		"the names and the source of the captures, and Own (Attach)", immOf[prim.Attach]())
 	withImm(op(&code.Op{Name: OpAttachFrame, Params: []code.Param{P("x", value), P("start", i), P("f", frame)},
 		Results: []code.Type{value}, Reads: pos, Writes: []string{State},
-		Contract: "Returns x, matched from start, with the captures of the scope attached: the values of the frame f."}),
-		"the names, with Frame set (Attach)", immOf[prim.Attach]())
+		Contract: "Returns x, matched from start, with the captures of the scope attached: the values of the frame f. " + attachRule}),
+		"the names, with Frame set, and Own (Attach)", immOf[prim.Attach]())
 	withImm(op(&code.Op{Name: OpMarkState, Results: []code.Type{mark}, Reads: all, Writes: []string{State},
 		Contract: "Returns a mark of the parser state, which flow.reset returns to: the position, and the variable environment, the capture trail, the recovered errors and the insertions on the current path as the immediate names them."}),
 		"the parts the mark restores (StateMark)", immOf[prim.StateMark]())
@@ -794,3 +794,6 @@ func VarsOf(f *code.Func) []code.Param {
 	}
 	return out
 }
+
+// attachRule is the rule of the two operations that attach captures.
+const attachRule = "The captures become fields of x itself if x is a tuple that was made for the scope and that nothing else holds: at the end of a rule (Own), a tuple with the mark `own`, and in any other scope the tuple that the scope or the captured sequence shaped, which the caller passes. Any other x, one that is itself a capture among them, is first wrapped in a new tuple, with the mark `own` if Own."

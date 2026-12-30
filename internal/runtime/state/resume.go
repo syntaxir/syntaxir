@@ -253,7 +253,7 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 		case ok && rs.Build:
 			v = rs.Value(p, v, m0.Pos)
 			if rs.OwnScope {
-				v = p.AttachCaptures(v, rs.Scope, f, m0.Pos, p.Pos)
+				v = p.AttachCaptures(v, rs.Scope, f, m0.Pos, p.Pos, false)
 			}
 		}
 		p.RunEnd(&r, ok, v)

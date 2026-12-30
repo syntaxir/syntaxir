@@ -128,10 +128,12 @@ type Branch struct{ List, Own bool }
 type Room int
 
 // Attach is the immediate of attachCaptures and attachFrame: the slot names of the scope,
-// and whether the captures are the values of a frame (attachFrame) instead of variables.
+// whether the captures are the values of a frame (attachFrame) instead of variables, and whether the value
+// is that of its rule (Own), which the end of the rule names.
 type Attach struct {
 	Names *Names
 	Frame bool
+	Own   bool
 }
 
 // StateMark is the immediate of markState: which parts of the state besides the position the

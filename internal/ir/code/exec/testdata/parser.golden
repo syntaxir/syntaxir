@@ -2908,7 +2908,10 @@ op opr.lineValue(r Rule, l Line, f Frame, v Value, start int) Value
   cost <= 0 + 1*body
   contract:
     // Returns the value of the operand line l of the rule r that matched from start to the position
-    // with the value v and the captures of f: the line's action, or its shaped value with its captures.
+    // with the value v and the captures of f: the line's action, or its shaped value with its captures. The captures become fields of the value
+    // itself if it is a tuple that was made for the line and that nothing else has taken. Any other value, such
+    // as one that a rule or an operator has taken or one that is itself a capture, is first wrapped in a new
+    // tuple. The line then takes the value.
   requires:
     // l is an operand line of r, and f a frame of opr.scope(l) slots.
 
@@ -2929,7 +2932,8 @@ op opr.build(r Rule, a Attempt, lhs Value, rhs Value) Value
     // (the failure not convertible of the Exec IR values): one that is not a string, tuple or list node ends
     // the parse with the error "cannot convert <type> to <type> in result of rule <name>".
   requires:
-    // The operator of a is one of r, and the frame of a has the slots of its line.
+    // The operator of a is one of r, and the frame of a has the slots of its line. If the operator is the tuple
+    // of the elements of its line, which takes the captures, the match of a made it and nothing else has taken it.
 
 op opr.buildTyped(r Rule, a Attempt, lhs Value, lstart int, rhs Value) (Value, int)
   component host

@@ -291,6 +291,13 @@ func (m *oprMachine) Call(o *code.Op, args []any) []any {
 		if silent, ok := m.regs[exec.Silent].(int64); ok {
 			m.p.Silent = int(silent)
 		}
+		if o.Name == "opr.build" {
+			// The scripts mark the tuple of every match. A compiled operator line marks none (core.Attrs.Own).
+			a := &args[1].(*attemptBox).a
+			if l := a.Op.Line; !args[0].(*Rule).Novalue && a.V != nil && (l.Single == program.SinglePass || l.Shape.Elems && !l.Shape.Shared) {
+				nodes.D(a.V).SetFresh(false)
+			}
+		}
 		res := m.binder.Call(o, args)
 		switch o.Name {
 		case "opr.attempt", "opr.attemptMissing":

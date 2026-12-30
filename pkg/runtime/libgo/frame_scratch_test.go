@@ -70,7 +70,7 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	f := p.NewFrame(2)
 	captured := p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 1, 2, "é", valueimpl.FlagTerminal))
 	f.Vals[0] = captured
-	result := p.AttachCaptures(nil, []string{"x", "missing"}, f, 0, 2)
+	result := p.AttachCaptures(nil, []string{"x", "missing"}, f, 0, 2, false)
 	before, err := json.Marshal(sxirvalue.NodeOf(result))
 	if err != nil {
 		t.Fatal(err)

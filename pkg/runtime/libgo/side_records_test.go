@@ -50,7 +50,7 @@ func TestNodeStorageCounted(t *testing.T) {
 	capture := p.NewNode(valueimpl.NewData(valueimpl.MatchKind, 0, 0, 0))
 	frame := &CaptureFrame{Vals: []*valueimpl.Node{capture, capture}}
 	tight := p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "a", Value: 1}}))
-	p.AttachCaptures(tight, names, frame, 0, 0)
+	p.AttachCaptures(tight, names, frame, 0, 0, false)
 	// Go's append grows a list of one to two, and then two to four: two reallocations, each new
 	// list counted in Memory by its capacity.
 	if want := grownPairs(1) + grownPairs(1) + grownPairs(2); p.fieldGrowth != 3 || D(tight).NumFields() != 3 || p.fieldMemory != want {
@@ -60,7 +60,7 @@ func TestNodeStorageCounted(t *testing.T) {
 		t.Fatalf("attaching two captures to a full list of one: %d field growths, %d fields; want 3 and 3", p.fieldGrowth, D(tight).NumFields())
 	}
 	bare := p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
-	p.AttachCaptures(bare, names, frame, 0, 0)
+	p.AttachCaptures(bare, names, frame, 0, 0, false)
 	if want := grownPairs(1) + grownPairs(1) + grownPairs(2); p.fieldGrowth != 3 || D(bare).NumFields() != 2 || p.fieldMemory != want {
 		t.Fatalf("attaching captures to a node without fields: %d field growths, %d fields; want 3 and 2", p.fieldGrowth, D(bare).NumFields())
 	}

@@ -1247,7 +1247,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		default:
 			fmt.Fprintf(m, "\t\tv = p.ScopeValue(%s[%d].Value, v, start)\n", g.Table, r.ID)
 			if len(s.Names) > 0 {
-				fmt.Fprintf(m, "\t\tv = p.AttachCaptures(v, %s[%d].Scope, %s.Vals, start, p.Pos)\n", g.Table, r.ID, frame)
+				fmt.Fprintf(m, "\t\tv = p.AttachCaptures(v, %s[%d].Scope, %s.Vals, start, p.Pos, true)\n", g.Table, r.ID, frame)
 			}
 			m.WriteString("\t\tif n := AsTval(v); n != nil {\n\t\t\tn.TSetFresh(false)\n\t\t}\n")
 		}

@@ -379,7 +379,7 @@ func (l *lowerer) carryEnd(c *carry, v, start code.Expr) code.Expr {
 	}
 	attached := l.decl("v", prim.TypeValue)
 	if !l.opts.Node {
-		l.set(attached, attach(v, start, &prim.Names{List: names}, vals))
+		l.set(attached, attach(v, start, &prim.Names{List: names}, vals, false))
 		return use(attached)
 	}
 	// The Node runtime attaches the captures of a frame: a frame of their own takes the values.
@@ -1348,7 +1348,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	}
 	if own && build {
 		attached := l.decl("v", prim.TypeValue)
-		l.set(attached, attach(v, use(m.pos), &prim.Names{List: core.SlotNames(es.slots)}, l.scopeVals(es)))
+		l.set(attached, attach(v, use(m.pos), &prim.Names{List: core.SlotNames(es.slots)}, l.scopeVals(es), false))
 		v = use(attached)
 	}
 	rr.end(l, true, v)
@@ -2016,7 +2016,7 @@ func (l *lowerer) finish(r *core.Rule, s *scope, body code.Expr) {
 	case core.FinishScope:
 		l.set(f.Result, call(flow.OpScopeValue, shape(r.Finish.Shape, true), body, use(f.Start)))
 		if len(s.slots) > 0 {
-			l.set(f.Result, attach(use(f.Result), use(f.Start), &prim.Names{List: core.SlotNames(s.slots)}, l.scopeVals(s)))
+			l.set(f.Result, attach(use(f.Result), use(f.Start), &prim.Names{List: core.SlotNames(s.slots)}, l.scopeVals(s), true))
 		}
 		l.emit(do(flow.OpUnfresh, nil, use(f.Result)))
 	}
@@ -2432,13 +2432,13 @@ func (l *lowerer) outlined(n core.Node, s *scope, build bool, fail string) code.
 }
 
 // attach returns x, matched from start, with the captures of the scope whose slots are names
-// attached: the values of the variables vals.
-func attach(x, start code.Expr, names *prim.Names, vals []string) code.Expr {
+// attached: the values of the variables vals. own reports that x is the value of its rule.
+func attach(x, start code.Expr, names *prim.Names, vals []string, own bool) code.Expr {
 	args := []code.Expr{x, start}
 	for _, v := range vals {
 		args = append(args, use(v))
 	}
-	return call(flow.OpAttachCaptures, prim.Attach{Names: names}, args...)
+	return call(flow.OpAttachCaptures, prim.Attach{Names: names, Own: own}, args...)
 }
 
 // openForm begins a form of the node n in the current statement list, which leaves fail

@@ -4555,7 +4555,7 @@ L13:
 		}
 		k22 = v25
 		v26 = p.ScopeValue(sh4, v25, x20)
-		v27 = p.AttachCaptures(v26, scope430, []any{k22}, x20, p.Pos)
+		v27 = p.AttachCaptures(v26, scope430, []any{k22}, x20, p.Pos, false)
 		p.PushKid(v27)
 		if p.Pos == x20 {
 			break
@@ -4811,7 +4811,7 @@ func i6(p *rt.TParser) (any, bool) {
 		x13 = append(x13, v17)
 		v18 = p.NewNodeOrdinary("tuple", x12, p.Pos, x13, false)
 		v19 = p.ScopeValue(sh10, v18, x6)
-		v20 = p.AttachCaptures(v19, scope432, []any{k8, k9}, x6, p.Pos)
+		v20 = p.AttachCaptures(v19, scope432, []any{k8, k9}, x6, p.Pos, false)
 		p.PushKid(v20)
 		if p.Pos == x6 {
 			break
@@ -8085,7 +8085,7 @@ func i79(p *rt.TParser) (any, bool) {
 		x13 = append(x13, v17)
 		v18 = p.NewNodeOrdinary("tuple", x12, p.Pos, x13, false)
 		v19 = p.ScopeValue(sh10, v18, x6)
-		v20 = p.AttachCaptures(v19, scope437, []any{k8, k9}, x6, p.Pos)
+		v20 = p.AttachCaptures(v19, scope437, []any{k8, k9}, x6, p.Pos, false)
 		p.PushKid(v20)
 		if p.Pos == x6 {
 			break
@@ -12121,7 +12121,7 @@ func i117(p *rt.TParser) (any, bool) {
 		x14 = append(x14, v18)
 		v19 = p.NewNodeOrdinary("tuple", x13, p.Pos, x14, false)
 		v20 = p.ScopeValue(sh10, v19, x9)
-		v21 = p.AttachCaptures(v20, scope438, []any{k11}, x9, p.Pos)
+		v21 = p.AttachCaptures(v20, scope438, []any{k11}, x9, p.Pos, false)
 		p.PushKid(v21)
 		if p.Pos == x9 {
 			break
@@ -13008,7 +13008,7 @@ L9:
 		}
 		k20 = v24
 		v25 = p.ScopeValue(sh4, v24, x18)
-		v26 = p.AttachCaptures(v25, scope440, []any{k20}, x18, p.Pos)
+		v26 = p.AttachCaptures(v25, scope440, []any{k20}, x18, p.Pos, false)
 		p.PushKid(v26)
 		if p.Pos == x18 {
 			break
@@ -13578,7 +13578,7 @@ L17:
 		}
 		k28 = v32
 		v33 = p.ScopeValue(sh4, v32, x26)
-		v34 = p.AttachCaptures(v33, scope442, []any{k28}, x26, p.Pos)
+		v34 = p.AttachCaptures(v33, scope442, []any{k28}, x26, p.Pos, false)
 		p.PushKid(v34)
 		if p.Pos == x26 {
 			break
@@ -20765,7 +20765,7 @@ func i225(p *rt.TParser) (any, bool) {
 		x12 = append(x12, v14)
 		v15 = p.NewNodeOrdinary("tuple", x11, p.Pos, x12, false)
 		v16 = p.ScopeValue(sh9, v15, x7)
-		v17 = p.AttachCaptures(v16, scope446, []any{k9}, x7, p.Pos)
+		v17 = p.AttachCaptures(v16, scope446, []any{k9}, x7, p.Pos, false)
 		x6++
 		if x5 {
 			p.SkipValue(v17)
@@ -22023,7 +22023,7 @@ func i242(p *rt.TParser) (any, bool) {
 		}
 		v27 = p.NewNodeOrdinary("tuple", x17, p.Pos, x18, false)
 		v28 = p.ScopeValue(sh9, v27, x13)
-		v29 = p.AttachCaptures(v28, scope447, []any{k15}, x13, p.Pos)
+		v29 = p.AttachCaptures(v28, scope447, []any{k15}, x13, p.Pos, false)
 		if x11 {
 			p.SkipValue(v29)
 		} else {
@@ -22468,7 +22468,7 @@ func i252(p *rt.TParser) (any, bool) {
 		x15 = append(x15, v17)
 		v18 = p.NewNodeOrdinary("tuple", x14, p.Pos, x15, false)
 		v19 = p.ScopeValue(sh9, v18, x10)
-		v20 = p.AttachCaptures(v19, scope448, []any{k12}, x10, p.Pos)
+		v20 = p.AttachCaptures(v19, scope448, []any{k12}, x10, p.Pos, false)
 		if x8 {
 			p.SkipValue(v20)
 		} else {
@@ -22716,7 +22716,7 @@ func i254(p *rt.TParser) (any, bool) {
 		x16 = append(x16, v24)
 		v25 = p.NewNodeOrdinary("tuple", x15, p.Pos, x16, false)
 		v26 = p.ScopeValue(sh10, v25, x10)
-		v27 = p.AttachCaptures(v26, scope449, []any{k12, k13}, x10, p.Pos)
+		v27 = p.AttachCaptures(v26, scope449, []any{k12, k13}, x10, p.Pos, false)
 		if x8 {
 			p.SkipValue(v27)
 		} else {
@@ -22853,7 +22853,7 @@ func i256(p *rt.TParser) (any, bool) {
 		}
 		k9 = v12
 		v13 = p.ScopeValue(sh4, v12, x7)
-		v14 = p.AttachCaptures(v13, scope450, []any{k9}, x7, p.Pos)
+		v14 = p.AttachCaptures(v13, scope450, []any{k9}, x7, p.Pos, false)
 		if x5 {
 			p.SkipValue(v14)
 		} else {
@@ -23307,7 +23307,7 @@ L7:
 		}
 		v51 = p.NewNodeOrdinary("tuple", x22, p.Pos, x23, false)
 		v52 = p.ScopeValue(sh9, v51, x18)
-		v53 = p.AttachCaptures(v52, scope451, []any{k20}, x18, p.Pos)
+		v53 = p.AttachCaptures(v52, scope451, []any{k20}, x18, p.Pos, false)
 		p.PushKid(v53)
 		if p.Pos == x18 {
 			break

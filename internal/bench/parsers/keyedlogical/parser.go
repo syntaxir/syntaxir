@@ -1121,7 +1121,7 @@ func i1(p *rt.TParser) (any, bool) {
 	x2 = append(x2, v26)
 	v27 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, true)
 	v = p.ScopeValue(sh19, v27, start)
-	v = p.AttachCaptures(v, scope21, []any{k5}, start, p.Pos)
+	v = p.AttachCaptures(v, scope21, []any{k5}, start, p.Pos, true)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}

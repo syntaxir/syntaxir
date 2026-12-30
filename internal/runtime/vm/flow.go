@@ -592,7 +592,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			if len(sc.Names) != len(fv.Vals) {
 				p.Fail("vm: a scope of %d names attached from a frame of %d slots", len(sc.Names), len(fv.Vals))
 			}
-			*at(n, r[0]) = p.AttachCaptures(*at(n, r[1]), sc, fv, *at(w, r[2]), p.Pos)
+			*at(n, r[0]) = p.AttachCaptures(*at(n, r[1]), sc, fv, *at(w, r[2]), p.Pos, false)
 		case bytecode.FlowShapeCapture:
 			// As the Go library's ShapeCapture: ShapeSingle, or the unit node of the range, which
 			// charges a unit for the value (spec/runtime/parsing.md#cost).

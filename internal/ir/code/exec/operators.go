@@ -234,7 +234,10 @@ after the operand lines. A printer that knows the table of r runs the line's exp
 		code.P("v", value), code.P("start", code.TInt)), Results: []code.Type{value}, Reads: []string{Frames},
 		Writes: []string{Host}, NoReturn: true, Cost: body,
 		Contract: `Returns the value of the operand line l of the rule r that matched from start to the position
-with the value v and the captures of f: the line's action, or its shaped value with its captures.`,
+with the value v and the captures of f: the line's action, or its shaped value with its captures. The captures become fields of the value
+itself if it is a tuple that was made for the line and that nothing else has taken. Any other value, such
+as one that a rule or an operator has taken or one that is itself a capture, is first wrapped in a new
+tuple. The line then takes the value.`,
 		Requires: `l is an operand line of r, and f a frame of opr.scope(l) slots.`})
 	m.AddOp(&code.Op{Name: "opr.build", Component: Host, Params: append(r, code.P("a", attempt), code.P("lhs", value), code.P("rhs", value)),
 		Results: []code.Type{value}, Reads: []string{Opr, Frames}, Writes: []string{Host}, NoReturn: true, Cost: body,
@@ -247,7 +250,8 @@ node of the text of its match, or nothing where the line's action does not read 
 that type and carries no rule name, and the value of the action is converted to it as an action expression converts
 (the failure not convertible of the Exec IR values): one that is not a string, tuple or list node ends
 the parse with the error "cannot convert <type> to <type> in result of rule <name>".`,
-		Requires: `The operator of a is one of r, and the frame of a has the slots of its line.`})
+		Requires: `The operator of a is one of r, and the frame of a has the slots of its line. If the operator is the tuple
+of the elements of its line, which takes the captures, the match of a made it and nothing else has taken it.`})
 	m.AddOp(&code.Op{Name: "opr.buildTyped", Component: Host, Params: append(r, code.P("a", attempt), code.P("lhs", value),
 		code.P("lstart", code.TInt), code.P("rhs", value)), Results: []code.Type{value, code.TInt}, Reads: []string{Opr, Frames},
 		Writes: []string{Host}, NoReturn: true, Cost: body, Features: []string{Typed},

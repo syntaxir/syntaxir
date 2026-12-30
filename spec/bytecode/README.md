@@ -163,7 +163,7 @@ The value of the rule is built from the body value v and the start position:
 
 When the rule's node type is a named node type, the value built above is then converted to the named node type, whose underlying node type the type table gives, as `convert` converts it ([Action Code](#action-code)); a value that is not a string, tuple or list node fails the parse with `cannot convert <value type> to <type> in result of rule <name>`.
 
-**Attaching captures:** if no capture is non-nil, do nothing. If v is not a tuple node, or is itself one of the captures, wrap v in a tuple node whose only child is v, whose range runs from the start position to the current position. Then add each non-nil capture as a field under its name.
+**Attaching captures:** if no capture is non-nil, do nothing. The captures become fields of v itself only if v is a tuple node that was made for the scope and that nothing else holds. At the end of a rule or of an operand line, that is a tuple node marked own. The element of a repetition, a captured sequence and an operator are the tuple that the body made for them, which `ATTACHFRAME` and the shape of an operator line require of a [valid module](#load-time-validation). Wrap any other v, and one that is itself one of the captures, in a tuple node whose only child is v and whose range runs from the start position to the current position; it is marked own at the end of a rule or of an operand line. Then add each non-nil capture as a field of the tuple under its name.
 
 ### Own Nodes
 
@@ -173,6 +173,19 @@ and other goroutines may read. The two are told apart by a mark: an instruction 
 immediate says so, which the compiler sets only where the node can become the value of the rule or the line whose body
 makes it ([Own Values](../core-ir/attributes.md#own-values)), and the end clears the mark. So no node that a result, a
 memo entry or a record holds is marked, and a node without the mark is only read.
+
+A runtime relies on the marks, so a module is valid only if they are right on every path through each body, the bodies
+of the lines among them:
+
+- A node marked own is not stored: not in a list, a capture, a frame or a record, and not in another node. It leaves a
+  body only as the value of a rule with a value shape or of an operand line without an action.
+- The value of such a rule or line is not a node that its body made without the mark.
+- The value that `ATTACHFRAME` reads, and the value of an operator line that takes captures as a tuple, is a tuple that
+  the body made and did not store.
+- `INSERTMISSING`, which makes no node, is not marked own.
+
+The mark of a shape has no effect where the shape makes no tuple, and neither has the mark of a node that no instruction
+after it reads.
 
 ## Operators Rule
 
@@ -631,7 +644,7 @@ On load, a runtime checks the following and rejects the file if any check fails:
 - Each variable is named once, has a valid type, and has an initial value that matches its type.
 - Every reference in the tables and instructions (strings, character classes, scopes, rules, Operators Rule tables, action expressions) is in range.
 - There is at least one start rule. The start rules are in increasing order and have distinct names, and the default start rule is one of them.
-- Every rule has a Flow body or an Operators Rule, and every line has a Flow body. A rule with a value shape has no action, is not a splice, has no Operators Rule and is not a value-free twin. The shape is own, and has a tuple if the scope of the rule is not empty. The shape of a line is own exactly for an operand line without an action, and then has a tuple if the scope of the line is not empty.
+- Every rule has a Flow body or an Operators Rule, and every line has a Flow body. A rule with a value shape has no action, is not a splice, has no Operators Rule and is not a value-free twin. The shape is own, and has a tuple if the scope of the rule is not empty. The shape of a line is own exactly for an operand line without an action, and then has a tuple if the scope of the line is not empty. The marks of the bodies agree with these ends ([Own Nodes](#own-nodes)).
 - A plain rule is not a leader, is not memoized unless it is transient, and has an empty scope. A rule with a fresh frame is not plain and has an empty scope, a line with a fresh frame has an empty scope, and the fresh scopes of the scope table are empty and in increasing order. A rule marked step is not a leader, is not memoized unless it is transient, and is not plain. The immediate of a `CALL`, `CALLJUMP`, `CALLIF` or `CALLJUMPIF` is marked left only for a call of a leader at binding level 0, and that of a `CALLIF` or `CALLJUMPIF` is marked committed.
 - Every run site that a `RUNBEGIN` keys by the variables has an entry in the run key table. The entries are in increasing order of run site, every site is positive, every variable of an entry is declared, and the variables an entry binds are among its variables.
 - The node type of a rule names a named node type, or a declared type with a field `Text`. The node type of a rule with an Operators Rule names a named node type.

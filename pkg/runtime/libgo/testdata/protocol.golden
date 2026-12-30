@@ -183,7 +183,7 @@ method (*Parser) AtLineEndOrdinary() bool
 method (*Parser) AtLineEndTraced() bool
 method (*Parser) AtLineStart() bool
 method (*Parser) AtLineStartOrdinary() bool
-method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []string, *CaptureFrame, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []string, *CaptureFrame, int, int, bool) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) BacktrackCarry(int)
 method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
 method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
@@ -402,7 +402,7 @@ method (*TParser) ActionPushItems(*TActCtx, string, any) any
 method (*TParser) ActionText(any) (string, any)
 method (*TParser) ActionUnary(int, any) (any, any)
 method (*TParser) Anchor(bool, ExpID) (any, bool)
-method (*TParser) AttachCaptures(any, []string, []any, int, int) any
+method (*TParser) AttachCaptures(any, []string, []any, int, int, bool) any
 method (*TParser) BacktrackCarry(int)
 method (*TParser) Bind(int, func(*TActCtx) (any, any)) bool
 method (*TParser) Call(*TRule, int) (any, bool)
