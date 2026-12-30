@@ -278,16 +278,16 @@ func (p *Parser) pruneBelow(w int) {
 		if a.Pos < t.Base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.CommitMut == CommitDropAnchorMemo {
 			continue
 		}
-		j := t.slot(a.Pos - t.Base)
-		if j >= len(t.Slots) || t.Slots[j] == nil {
+		head := t.at(a.Pos - t.Base)
+		if head == nil || *head == nil {
 			continue
 		}
-		last := t.Slots[j]
+		last := *head
 		for last.Next != nil {
 			last = last.Next
 		}
-		last.Next, a.memo = a.memo, t.Slots[j]
-		t.Slots[j] = nil
+		last.Next, a.memo = a.memo, *head
+		*head = nil
 		t.dropIndex(a.Pos)
 	}
 	t.Prune(w)

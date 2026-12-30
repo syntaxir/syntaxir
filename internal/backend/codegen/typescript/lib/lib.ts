@@ -1814,9 +1814,7 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
       if (control !== null && !control.retain(() => document.retainedBytes())) document.clear();
       const d = new DocumentParser(g, input, u, seen, maxDepth, control);
       d.memoState = document;
-      d.slots = document.slots;
-      d.gap = document.gap;
-      d.gapLen = document.gapLen;
+      d.docSlots = document.slots;
       d.memoEntries = document.entries;
       // The runs of the last parse: the records of the same text, which this parse takes over, or
       // those of the text before the edits since, which it may resume once.
@@ -1842,7 +1840,6 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
     if ((usedFeatures & featureDocument) !== 0 && document !== null) {
       const d = p as DocumentParser;
       const res = publishDocumentResult(result(d, d.call(r, 0)));
-      document.slots = d.slots;
       document.entries = d.memoEntries;
       document.runs = d.runs;
       document.runGen = d.gen;
@@ -1967,34 +1964,248 @@ interface DocumentEdit {
   delta: number;
 }
 
-// moveSlots moves the n slots of a memo from from to to, ranges that may overlap. It is
-// slots.copyWithin(to, from, from + n) without the generic path that V8 takes for an array of
+// moveSlots moves the n slots of src from from on to dst from to on: dst may be src, and the ranges may
+// then overlap. Within one array it is copyWithin without the generic path that V8 takes for an array of
 // objects, which costs about twenty times this loop per slot.
-function moveSlots(slots: (MemoEntry | null | undefined)[], to: number, from: number, n: number): void {
+function moveSlots(dst: MemoSlots, to: number, src: MemoSlots, from: number, n: number): void {
   if (to < from) {
-    for (let k = 0; k < n; k++) slots[to + k] = slots[from + k];
+    for (let k = 0; k < n; k++) dst[to + k] = src[from + k]!;
   } else {
-    for (let k = n - 1; k >= 0; k--) slots[to + k] = slots[from + k];
+    for (let k = n - 1; k >= 0; k--) dst[to + k] = src[from + k]!;
   }
+}
+
+// MemoSlots is a run of the slots of a memo: the first entry of the chain of each position, or null.
+type MemoSlots = (MemoEntry | null)[];
+
+// emptySlots returns n slots without entries.
+function emptySlots(n: number): MemoSlots {
+  return new Array<MemoEntry | null>(n).fill(null);
+}
+
+// DocSlotChunk is the slots of the positions [start, start + n): s, of length n, or null while no entry
+// was stored at any of them.
+interface DocSlotChunk {
+  start: number;
+  n: number;
+  s: MemoSlots | null;
+}
+
+// docChunkSlots is the number of positions of a new chunk of DocSlots, and docSlotMin the number below
+// which an edit joins a chunk with one beside it, so that the number of chunks stays in proportion to
+// the positions.
+const docChunkSlots = 2048;
+const docSlotMin = docChunkSlots / 4;
+
+/**
+ * DocSlots is the slots of a Document's memo: the first entry of the chain of each position of the text
+ * and of its end. It keeps them in chunks of at most 2 * docChunkSlots slots, so that an edit moves only
+ * the slots of the chunk that holds it and the starts of the chunks after it, wherever the edit before
+ * it was, and one that keeps the length of the text moves nothing. A chunk takes its slots when the
+ * first entry is stored in it. A parse of a text from scratch keeps its slots in one array.
+ */
+export class DocSlots {
+  // list holds the chunks in the order of their positions, which cover [0, n) without gaps: the
+  // positions up to the last one that a store reached, and no more than the text and its end. Every
+  // chunk but the first and the last holds at least docSlotMin positions.
+  list: DocSlotChunk[] = [];
+  n = 0;
+  // cur is the slots of the chunk found last, whose first position is lo.
+  cur: MemoSlots = [];
+  lo = 0;
+
+  // at returns the first entry at the position pos, or null.
+  at(pos: number): MemoEntry | null {
+    const i = pos - this.lo;
+    if (i >= 0 && i < this.cur.length) return this.cur[i]!;
+    return this.find(pos) ? this.cur[pos - this.lo]! : null;
+  }
+
+  // set makes e the first entry at the position pos, whose chunk has slots (need).
+  set(pos: number, e: MemoEntry | null): void {
+    const i = pos - this.lo;
+    if (i >= 0 && i < this.cur.length) {
+      this.cur[i] = e;
+    } else if (this.find(pos)) {
+      this.cur[pos - this.lo] = e;
+    } else {
+      throw new Error("internal error: no slot at position " + pos);
+    }
+  }
+
+  // find makes the chunk of the position pos the one found last and reports whether it has slots.
+  find(pos: number): boolean {
+    if (pos < 0 || pos >= this.n) return false;
+    const c = this.list[this.chunkOf(pos)]!;
+    if (c.s === null) return false;
+    this.cur = c.s;
+    this.lo = c.start;
+    return true;
+  }
+
+  // chunkOf returns the index of the chunk of the position pos, 0 <= pos < n.
+  chunkOf(pos: number): number {
+    return lastChunkAt(this.list, pos);
+  }
+
+  // need makes the slot of the position pos for a store, taking the slots of its chunk if it has none,
+  // and returns the bytes that it took. positions is the number of positions of the text and its end,
+  // which no chunk passes. The chunks come to cover the positions up to the one of the store only, so
+  // that a parse pays for the part of the text that it reaches.
+  need(pos: number, positions: number): number {
+    const i = pos - this.lo;
+    if (i >= 0 && i < this.cur.length || this.find(pos)) return 0;
+    let bytes = 0;
+    while (this.n <= pos) {
+      const n = Math.min(docChunkSlots, Math.max(positions, pos + 1) - this.n);
+      const had = this.list.length;
+      bytes += arrayBytes(had + 1) - (had === 0 ? 0 : arrayBytes(had)) + objectBytes(3);
+      this.list.push({ start: this.n, n, s: null });
+      this.n += n;
+    }
+    const c = this.list[this.chunkOf(pos)]!;
+    if (c.s === null) {
+      c.s = emptySlots(c.n);
+      bytes += arrayBytes(c.n);
+    }
+    this.cur = c.s;
+    this.lo = c.start;
+    return bytes;
+  }
+
+  // edit applies an edit to the positions: end - start + delta positions without entries replace the
+  // positions [start, end), and the positions from end on, with their slots, follow them. The caller has
+  // emptied the slots of [start, end], so an edit that reaches the end of the covered positions leaves no
+  // entry to move: one that shortens the text only ends the cover at its start, which an entry may keep.
+  edit(start: number, end: number, delta: number): void {
+    if (end >= this.n) {
+      if (delta < 0 && start < this.n) this.cut(start + 1);
+      return;
+    }
+    if (delta === 0) return;
+    const i = this.chunkOf(start);
+    const c = this.list[i]!;
+    const j = end < c.start + c.n ? i : this.chunkOf(end);
+    this.cur = [];
+    this.lo = 0;
+    let next = j + 1;
+    if (i !== j || !this.resize(c, start - c.start, end - c.start, delta)) next = this.rebuild(i, j, start, end, delta);
+    for (let k = next; k < this.list.length; k++) this.list[k]!.start += delta;
+    this.n += delta;
+  }
+
+  // cut ends the cover at the position n, 0 < n <= this.n. The slots from n on hold no entry.
+  cut(n: number): void {
+    const i = this.chunkOf(n - 1);
+    this.list.length = i + 1;
+    const c = this.list[i]!;
+    c.n = n - c.start;
+    if (c.s !== null) c.s.length = c.n;
+    this.cur = [];
+    this.lo = 0;
+    this.n = n;
+    // Without this each cut could leave a chunk of one position behind.
+    if (i > 0 && c.n < docSlotMin) this.rebuild(i - 1, i, n, n, 0);
+  }
+
+  // resize applies an edit of the slots [from, to) within the chunk c, whose slots it moves in place. It
+  // returns false, having done nothing, when the chunk would leave the sizes of a chunk.
+  resize(c: DocSlotChunk, from: number, to: number, delta: number): boolean {
+    const n = c.n + delta;
+    if (n > 2 * docChunkSlots || (n < docSlotMin && this.list.length > 1)) return false;
+    const s = c.s;
+    if (s !== null) {
+      for (let k = c.n; k < n; k++) s.push(null);
+      moveSlots(s, to + delta, s, to, c.n - to);
+      if (delta > 0) s.fill(null, from, to + delta);
+      else s.length = n;
+    }
+    c.n = n;
+    return true;
+  }
+
+  // rebuild makes the chunks from i to j, which hold the start and the end of an edit, anew, together
+  // with a neighbor if they come out short, and returns the index of the first chunk after them, whose
+  // start the caller moves. The new chunks are whole but for the edges, so a run of edits at one place
+  // rebuilds a chunk once for the slots that it inserts or removes.
+  rebuild(i: number, j: number, start: number, end: number, delta: number): number {
+    const list = this.list;
+    let lo = list[i]!.start;
+    let hi = list[j]!.start + list[j]!.n;
+    if (hi - lo + delta < docSlotMin) {
+      if (j + 1 < list.length) {
+        j++;
+        hi += list[j]!.n;
+      } else if (i > 0) {
+        i--;
+        lo = list[i]!.start;
+      }
+    }
+    const total = hi - lo + delta;
+    const pieces = Math.max(1, Math.floor(total / docChunkSlots));
+    const made: DocSlotChunk[] = [];
+    for (let k = 0, at = lo; k < pieces; k++) {
+      const n = Math.floor(total / pieces) + (k < total % pieces ? 1 : 0);
+      made.push({ start: at, n, s: null });
+      at += n;
+    }
+    // put copies the slots of src from from to to, which come to the positions from pos on, into the new
+    // chunks.
+    const put = (pos: number, src: MemoSlots, from: number, to: number): void => {
+      for (let k = lastChunkAt(made, pos); from < to; k++) {
+        const c = made[k]!;
+        const m = Math.min(to - from, c.start + c.n - pos);
+        c.s ??= emptySlots(c.n);
+        moveSlots(c.s, pos - c.start, src, from, m);
+        pos += m;
+        from += m;
+      }
+    };
+    for (let k = i; k <= j; k++) {
+      const c = list[k]!;
+      if (c.s === null) continue;
+      const to = Math.min(c.n, start - c.start);
+      if (to > 0) put(c.start, c.s, 0, to);
+      const from = Math.max(0, end - c.start);
+      if (from < c.n) put(c.start + from + delta, c.s, from, c.n);
+    }
+    list.splice(i, j - i + 1, ...made);
+    return i + pieces;
+  }
+
+  // bytes returns the bytes of the slots and of the chunks by the size model of need: 0 without a chunk.
+  bytes(): number {
+    if (this.list.length === 0) return 0;
+    let n = arrayBytes(this.list.length) + this.list.length * objectBytes(3);
+    for (const c of this.list) if (c.s !== null) n += arrayBytes(c.s.length);
+    return n;
+  }
+}
+
+// lastChunkAt returns the index of the last chunk of list that starts at the position pos or before it.
+function lastChunkAt(list: DocSlotChunk[], pos: number): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (list[mid]!.start > pos) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo - 1;
 }
 
 /**
  * DocumentMemo is the memo that a Document keeps from one parse to the next, with the log of the edits
- * since it was last dropped. Its slots are a gap buffer: an edit moves the gap to the edited positions,
- * takes them into it and gives the new positions from it, so that it costs the distance to the gap,
- * and decides at once only the entries at the edited positions. Every other entry takes the edits of
+ * since it was last dropped. An edit moves the slots of the chunks that it touches (DocSlots.edit) and
+ * decides at once only the entries at the edited positions. Every other entry takes the edits of
  * the log when a lookup finds it (DocumentParser.memoAdvance): an entry that examined only input before
  * an edit stays, one that examined only input after it moves by the edit's change of length, unless it
  * is pinned or holds recovered errors, and any other is invalid. A parse that ends with an exception
  * leaves it empty.
  */
 export class DocumentMemo {
-  // slots holds the entries at the positions: position i is at slot i before the gap and at slot
-  // i + gapLen from it on. It is empty until a parse stores an entry, and then has a slot for every
-  // position of the text.
-  slots: (MemoEntry | null | undefined)[] = [];
-  gap = 0;
-  gapLen = 0;
+  // slots holds the entries at the positions. The parses of the Document store into it.
+  slots = new DocSlots();
   // entries is the number of entries in the slots.
   entries = 0;
   // edits is the log of the edits since the memo was last dropped; an entry accounts for the first
@@ -2024,9 +2235,7 @@ export class DocumentMemo {
   // clear drops everything that the Document keeps of its earlier parses.
   clear(): void {
     this.text?.release();
-    this.slots = [];
-    this.gap = 0;
-    this.gapLen = 0;
+    this.slots = new DocSlots();
     this.entries = 0;
     this.edits = [];
     this.runs = null;
@@ -2035,11 +2244,11 @@ export class DocumentMemo {
 
   // retainedBytes returns the bytes that the memory limit counts for what the memo keeps for the next
   // parse (spec/runtime/documents.md), by the size model of the sites that make them (Parser.memoPut,
-  // DocumentParser.runAdd and runRecord): its slots, which edits may have added to, its entries, the
+  // DocumentParser.runAdd and runRecord): its slots, its entries, the
   // records of the runs and their elements, and the log of the edits. It walks the runs, so a parse
   // reads it only under a memory limit (BudgetControl.retain).
   retainedBytes(): number {
-    let n = (this.slots.length === 0 ? 0 : arrayBytes(this.slots.length)) + this.entries * entryBytes;
+    let n = this.slots.bytes() + this.entries * entryBytes;
     if (this.runs !== null) {
       for (const t of this.runs.values()) {
         for (const r of t.values()) n += objectBytes(2) + arrayBytes(r.elems.length) + r.elems.length * objectBytes(7);
@@ -2056,10 +2265,10 @@ export class DocumentMemo {
       return;
     }
     this.edits.push(ed);
-    if (this.slots.length !== 0) this.splice(ed);
+    if (this.slots.n !== 0) this.splice(ed);
   }
 
-  // splice moves the gap to the edit: the entries at the positions [start, end] take the edits now
+  // splice applies the edit to the slots: the entries at the positions [start, end] take the edits now
   // (advanceEntry), those that stay valid are kept at their new positions and the others removed;
   // the entries elsewhere move with their slots.
   splice(ed: DocumentEdit): void {
@@ -2068,10 +2277,10 @@ export class DocumentMemo {
     // Detach the entries at [start, end] and keep the valid ones.
     let stay: MemoEntry | null = null;
     for (let pos = start; pos <= end; pos++) {
-      const i = pos < this.gap ? pos : pos + this.gapLen;
-      if (i >= slots.length) break;
-      for (let e = slots[i] || null; e !== null;) {
-        const next = e.next;
+      const head = slots.at(pos);
+      if (head === null) continue;
+      for (let e: MemoEntry | null = head; e !== null;) {
+        const next: MemoEntry | null = e.next;
         if (this.advanceEntry(e, this.edits)) {
           e.next = stay;
           stay = e;
@@ -2080,41 +2289,14 @@ export class DocumentMemo {
         }
         e = next;
       }
-      slots[i] = null;
+      slots.set(pos, null);
     }
-    // Move the gap to start, take [start, end) into it, and give the new positions from it.
-    if (end + this.gapLen >= slots.length) {
-      // Room for position end, where an entry kept at start may go.
-      for (let k = slots.length; k <= end + this.gapLen; k++) slots.push(null);
-    }
-    // An empty gap is at every position already: moving it moves no slot.
-    if (this.gapLen !== 0 && this.gap > start) {
-      moveSlots(slots, start + this.gapLen, start, this.gap - start);
-      slots.fill(null, start, Math.min(this.gap, start + this.gapLen));
-    } else if (this.gapLen !== 0 && this.gap < start) {
-      moveSlots(slots, this.gap, this.gap + this.gapLen, start - this.gap);
-      slots.fill(null, Math.max(start, this.gap + this.gapLen), start + this.gapLen);
-    }
-    this.gap = start;
-    this.gapLen += end - start;
-    const n = end - start + delta;
-    if (n > this.gapLen) {
-      // Widen the gap, with room for later insertions.
-      const more = n - this.gapLen + Math.max(1024, slots.length >> 4);
-      const tail = slots.length - (this.gap + this.gapLen);
-      const grown: (MemoEntry | null | undefined)[] = new Array(slots.length + more).fill(null);
-      for (let k = 0; k < this.gap; k++) grown[k] = slots[k];
-      for (let k = 0; k < tail; k++) grown[grown.length - tail + k] = slots[this.gap + this.gapLen + k];
-      this.slots = grown;
-      this.gapLen += more;
-    }
-    this.gap += n;
-    this.gapLen -= n;
+    slots.edit(start, end, delta);
     for (let e = stay; e !== null;) {
-      const next = e.next;
-      const i = e.pos < this.gap ? e.pos : e.pos + this.gapLen;
-      e.next = this.slots[i] || null;
-      this.slots[i] = e;
+      const next: MemoEntry | null = e.next;
+      slots.need(e.pos, 0);
+      e.next = slots.at(e.pos);
+      slots.set(e.pos, e);
       e = next;
     }
   }
@@ -3591,12 +3773,13 @@ export class Parser {
   trail: { f: Frame; slot: number; old: Node | null }[] = [];
   cut = false;
 
-  // The memo: entries per position, chained. Position i is at slot i before the gap and at slot
-  // i + gapLen from it on: a Document's memo (DocumentMemo) keeps a gap where its edits were; the memo
-  // of any other parse has none.
-  slots: (MemoEntry | null | undefined)[] = [];
-  gap = 0;
-  gapLen = 0;
+  // The memo: entries per position, chained (memoHead). slots holds the first entry of the chain of each
+  // position from memoFloor on, up to the last position that a store reached at least; a Document parse
+  // keeps them in the slots of its Document (DocumentParser.docSlots) and leaves these empty.
+  slots: MemoSlots = [];
+  // memoFloor is the floor of the memo (memo.floor), the position of the first slot: the memo keeps
+  // nothing before it. Only a stream raises it (StreamParser.memoPrune).
+  memoFloor = 0;
   // seen is a bit set of the (position, rule) pairs called once (firstCall), with stride bits per
   // position.
   seen: Int32Array = new Int32Array(0);
@@ -4019,13 +4202,41 @@ export class Parser {
     return false;
   }
 
+  // memoHead returns the first entry of the chain at pos, or null.
+  memoHead(pos: number): MemoEntry | null {
+    return this.slots[pos - this.memoFloor] || null;
+  }
+
+  // memoSetHead makes e the first entry of the chain at pos, making the slots up to it. Making them
+  // counts no units: the memo is no event of the parse.
+  memoSetHead(pos: number, e: MemoEntry | null): void {
+    const i = pos - this.memoFloor;
+    const slots = this.slots;
+    const had = slots.length;
+    if (i >= had) {
+      const size = this.memoSlotCount(i, had);
+      if (this.memControl !== null) this.alloc(had === 0 ? arrayBytes(size) : arrayBytes(size) - arrayBytes(had));
+      // Writes far beyond the end of an array would make it a slow dictionary.
+      if (had === 0) this.slots = emptySlots(size);
+      else while (slots.length < size) slots.push(null);
+    }
+    this.slots[i] = e;
+  }
+
+  // memoSlotCount returns the number of slots to make for a store at slot i, when there are had. The
+  // number doubles, but does not pass the positions of the input. It does not start there: a parse that
+  // memoizes only near the start of a long input would hold a slot for every position of it.
+  memoSlotCount(i: number, had: number): number {
+    return Math.max(i + 1, Math.min(Math.max(2 * had, 64), this.n + 1));
+  }
+
   // memoGet returns the entry for the rule, position, level and variable values. A lookup walks the
   // first memoScan entries of the position's chain and then asks the position's hash index, so
   // it costs the size of its key and not the length of the chain. It counts no units: the call counted
   // its key (keyUnits). The key of a rule that only a Document memoizes holds the assignments of its
   // strings (memoKey), which are compared and hashed at a constant cost each.
   memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
-    let e = this.slots[pos < this.gap ? pos : pos + this.gapLen] || null;
+    let e = this.memoHead(pos);
     for (let n = 0; e && n < memoScan; e = e.next, n++) {
       if (e.rule === rule && e.min === min && sameValues(e.env, env)) {
         return e;
@@ -4070,7 +4281,7 @@ export class Parser {
     if (ix === undefined) {
       ix = new Map();
       this.alloc(2 * mapEntryBytes + mapBytes);
-      for (let e = this.slots[pos < this.gap ? pos : pos + this.gapLen] || null; e; e = e.next) {
+      for (let e = this.memoHead(pos); e; e = e.next) {
         this.memoProbe(ix, memoKeyHash(e.rule, e.min, e.env), () => false);
         ix.set(this.memoSlot, e);
         this.alloc(mapEntryBytes);
@@ -4083,18 +4294,11 @@ export class Parser {
   // memoPut stores e under the key, replacing an entry with the same key unless the join of the two
   // keeps that entry (joinStored), and returns the entry it keeps. The store counts no units: it
   // follows the evaluation of a body that counted, and its walk costs what memoGet's does.
-  // memoSlotCount returns the number of slots that the first store makes: one for each position of the
-  // input.
-  memoSlotCount(): number {
-    return this.n + 1;
-  }
-
   memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
     this.alloc(entryBytes);
     const same = (x: MemoEntry): boolean => x === e || (x.rule === rule && x.min === min && sameValues(x.env, env));
-    const i = pos < this.gap ? pos : pos + this.gapLen;
     let prev: MemoEntry | null = null;
-    let x = this.slots[i] || null;
+    let x = this.memoHead(pos);
     let replaced: MemoEntry | null = null;
     for (let n = 0; x && n < memoScan; prev = x, x = x.next, n++) {
       if (same(x)) {
@@ -4113,7 +4317,7 @@ export class Parser {
       ixSlot = this.memoSlot;
       if (replaced !== null) {
         prev = null;
-        for (let y = this.slots[i] || null; y !== replaced; prev = y, y = y!.next) {
+        for (let y = this.memoHead(pos); y !== replaced; prev = y, y = y!.next) {
           // (the walk finds the link of the entry)
         }
       }
@@ -4138,23 +4342,14 @@ export class Parser {
     if (replaced !== null) {
       e.next = replaced.next;
       if (prev === null) {
-        this.slots[i] = e;
+        this.memoSetHead(pos, e);
       } else {
         prev.next = e;
       }
       return e;
     }
-    if (this.slots.length === 0) {
-      // One slot per position, allocated at once: writes far beyond the end of an array would
-      // make it a slow dictionary. Filling them counts no units: the memo is no event of the parse.
-      const slots: (MemoEntry | null)[] = new Array(this.memoSlotCount()).fill(null);
-      if (this.memControl !== null) {
-        this.alloc(arrayBytes(slots.length));
-      }
-      this.slots = slots;
-    }
-    e.next = this.slots[i] || null;
-    this.slots[i] = e;
+    e.next = this.memoHead(pos);
+    this.memoSetHead(pos, e);
     this.memoEntries++;
     return e;
   }
@@ -7694,9 +7889,6 @@ export class StreamParser extends Parser {
   // pending holds the bytes at the end of the input fed so far that do not complete a character yet
   // (CodePoints): the next chunk or the end of the input decides how they decode.
   pending: Uint8Array = new Uint8Array(0);
-  // memoFloor is the floor of the memo (memo.floor): the memo keeps nothing before it. The memo's slot
-  // of a position is its distance from the floor (gapLen is -memoFloor, with no gap).
-  memoFloor = 0;
   // textFloor is the last commit point (stream.cutText): no text of a node begins before it
   // (rangeText), and text cuts every range at it, whatever input before it the buffer still holds,
   // so a text never depends on how the input arrives.
@@ -8024,10 +8216,11 @@ export class StreamParser extends Parser {
     return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env);
   }
 
-  // memoSlotCount is the number of slots of the positions of the window: from the memo floor to the end
-  // of the input held.
-  override memoSlotCount(): number {
-    return this.n + 1 + this.gapLen;
+  // memoSlotCount is the number of slots of the positions of the window, from the memo floor to the end of
+  // the input held, for the first store; from then on they grow to the positions that the input has
+  // reached since.
+  override memoSlotCount(i: number, had: number): number {
+    return had === 0 ? this.n + 1 - this.memoFloor : i + 1;
   }
 
   // memoPut stores e as Parser.memoPut does, at a position from the floor on; below it, it stores nothing.
@@ -8037,14 +8230,6 @@ export class StreamParser extends Parser {
   override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
     if (pos < this.memoFloor) return e;
     if (pos > this.memoHigh) this.memoHigh = pos;
-    // The slots hold the positions from the memo floor on (the gap is at 0, gapLen is -memoFloor), and
-    // grow to the positions that the input has reached since they were made.
-    const slots = this.slots;
-    const need = pos + this.gapLen + 1;
-    if (slots.length > 0 && need > slots.length) {
-      this.alloc(8 * (need - slots.length));
-      while (slots.length < need) slots.push(null);
-    }
     const entries = this.memoEntries;
     const kept = super.memoPut(rule, pos, min, env, e);
     if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;
@@ -8075,7 +8260,6 @@ export class StreamParser extends Parser {
       }
     }
     this.memoFloor = pos;
-    this.gapLen = -pos;
     if (c !== null) {
       this.releaseRetired(pos);
       this.recountMemoHeld();
@@ -8908,6 +9092,8 @@ export class DocumentParser extends TrackedParser {
   override readonly deferMemo: boolean = false;
   // memoState is the memo that the Document keeps between parses, with what edits did to it.
   memoState: DocumentMemo = new DocumentMemo();
+  // docSlots is the slots of the memo, those of the Document (DocumentMemo.slots).
+  docSlots = new DocSlots();
   // evaluated and reused count the rule evaluations and the reused results of the parse, and resumed
   // the elements of repetitions among the reused results.
   evaluated = 0;
@@ -9013,6 +9199,16 @@ export class DocumentParser extends TrackedParser {
     throw new Error("the printed method replaces this one");
   }
 
+  override memoHead(pos: number): MemoEntry | null {
+    return this.docSlots.at(pos);
+  }
+
+  override memoSetHead(pos: number, e: MemoEntry | null): void {
+    const bytes = this.docSlots.need(pos, this.n + 1);
+    if (bytes !== 0 && this.memControl !== null) this.alloc(bytes);
+    this.docSlots.set(pos, e);
+  }
+
   // lagged reports whether a lookup treats e as absent: it lags behind more than pendingEditLimit edits
   // of the log (memoAdvance).
   lagged(e: MemoEntry): boolean {
@@ -9037,16 +9233,15 @@ export class DocumentParser extends TrackedParser {
   // limit is negative, and returns the number of entries it passed that stay. The count of the memory
   // returns the bytes of those it removes. No index holds one of them (memoIndexAt).
   unlinkStale(pos: number, limit: number): number {
-    const i = pos < this.gap ? pos : pos + this.gapLen;
     let prev: MemoEntry | null = null;
     let kept = 0;
-    for (let e = this.slots[i] || null; e !== null && kept !== limit; e = e.next) {
+    for (let e = this.memoHead(pos); e !== null && kept !== limit; e = e.next) {
       if (!this.lagged(e) && !this.outOfReach(e)) {
         prev = e;
         kept++;
         continue;
       }
-      if (prev === null) this.slots[i] = e.next;
+      if (prev === null) this.memoSetHead(pos, e.next);
       else prev.next = e.next;
       this.memoEntries--;
       if (this.memControl !== null) this.memControl.mem -= entryBytes;

@@ -169,12 +169,13 @@ func TestTypedDocumentMemoryLimitCountsEditLog(t *testing.T) {
 	fresh := least("a first typed parse", func(mem uint64) bool { return parse(newDoc(), mem) == nil })
 	d := parsed(int(fresh/editBytes) + 1)
 	// A Node memo with a slot, which keeps the log when only the typed memo is dropped.
-	d.State.memo.slots = make([]*memoEntry, 1)
+	d.State.memo.doc = &docSlots[*memoEntry]{}
+	d.State.memo.need(0, 1)
 	if err := parse(d, fresh); err != nil {
 		t.Fatalf("a Document whose log alone passes the limit of a first typed parse: %v", err)
 	}
-	if d.State.stats.Reused != 0 || cap(d.State.edits) != 0 || len(d.State.memo.slots) != 0 {
-		t.Fatalf("the typed parse kept the history: stats %+v, room for %d edits, %d Node memo slots", d.State.stats, cap(d.State.edits), len(d.State.memo.slots))
+	if d.State.stats.Reused != 0 || cap(d.State.edits) != 0 || !d.State.memo.empty() {
+		t.Fatalf("the typed parse kept the history: stats %+v, room for %d edits, Node memo empty %t", d.State.stats, cap(d.State.edits), d.State.memo.empty())
 	}
 }
 
@@ -286,14 +287,14 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 		if err := parses[form](d, fresh); err != nil {
 			t.Fatalf("%s parse of a Document whose other memo alone passes the limit of a first parse: %v", form, err)
 		}
-		nodeSlots, typed := len(d.State.memo.slots), d.State.typedMemo
+		nodeEmpty, typed := d.State.memo.empty(), d.State.typedMemo
 		if form == "Node" {
-			nodeSlots = 0
+			nodeEmpty = true
 		} else {
 			typed = nil
 		}
-		if d.State.stats.Reused != 0 || nodeSlots != 0 || typed != nil {
-			t.Fatalf("%s parse kept the history: stats %+v, %d Node memo slots, typed memo %v", form, d.State.stats, nodeSlots, typed)
+		if d.State.stats.Reused != 0 || !nodeEmpty || typed != nil {
+			t.Fatalf("%s parse kept the history: stats %+v, Node memo empty %t, typed memo %v", form, d.State.stats, nodeEmpty, typed)
 		}
 	}
 }

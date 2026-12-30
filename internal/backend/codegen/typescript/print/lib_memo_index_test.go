@@ -141,14 +141,14 @@ function documentParser(memo: DocumentMemo): DocumentParser {
   const control = new BudgetControl({ signal: null, budget: 0, memory: 2 ** 40, profiles: [] } as any);
   const p = new DocumentParser(mkGrammar(100_000, true, false), "abcde", CodePoints, 1, 100, control);
   p.memoState = memo;
-  p.slots = memo.slots;
+  p.docSlots = memo.slots;
   p.memoEntries = memo.entries;
   p.reach = memo.assignments;
   return p;
 }
 function chain(p: Parser): number {
   let n = 0;
-  for (let e = p.slots[0] || null; e; e = e.next) n++;
+  for (let e = p.memoHead(0); e; e = e.next) n++;
   return n;
 }
 function check(ok: boolean, what: string): void {
@@ -184,7 +184,6 @@ for (const kept of [40, 10]) {
     if (i < kept - 1) stay.set(i, before.memoPut(1, 0, 0, [i], entry()));
   }
   stay.set("x", before.memoPut(1, 0, 0, ["x"], entry()));
-  memo.slots = before.slots;
   memo.entries = before.memoEntries;
 
   const p = documentParser(memo);

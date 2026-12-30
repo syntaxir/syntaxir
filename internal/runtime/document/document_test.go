@@ -56,24 +56,15 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 			// Entries are brought up to date when they are looked up: do it for every entry.
 			got := map[*state.MemoEntry]int{}
 			m := doc.Memo()
-			gap, gapLen := m.Gap()
-			for idx, head := range m.Slots {
-				at := idx
-				if idx >= gap+gapLen {
-					at -= gapLen
-				} else if idx >= gap && head != nil {
-					t.Fatalf("edit %d: entry in the gap", i)
+			m.EachAt(func(at int, e *state.MemoEntry) {
+				if !state.AdvanceEntry(e, doc.Edits()) {
+					return
 				}
-				for e := head; e != nil; e = e.Next {
-					if !state.AdvanceEntry(e, doc.Edits()) {
-						continue
-					}
-					if int(e.From) != at && int(e.From) != at-1 {
-						t.Fatalf("edit %d: entry examined from %d is listed at %d", i, e.From, at)
-					}
-					got[e] = at
+				if int(e.From) != at && int(e.From) != at-1 {
+					t.Fatalf("edit %d: entry examined from %d is listed at %d", i, e.From, at)
 				}
-			}
+				got[e] = at
+			})
 			if len(got) != len(want) {
 				t.Fatalf("edit %d: [%d,%d) -> %q: %d entries, want %d", i, start, end, ins, len(got), len(want))
 			}

@@ -72,7 +72,7 @@ type Runner interface {
 // New returns a Document that parses the text in from the rule start
 // with runner on backend back. o holds the construction options.
 func New(runner Runner, start string, back state.Backend, o state.ParseOptions, in state.Input) *Document {
-	return &Document{identity: new(documentIdentity), sequence: 1, runner: runner, start: start, back: back, defaults: o, in: in, memo: state.NewMemoTable()}
+	return &Document{identity: new(documentIdentity), sequence: 1, runner: runner, start: start, back: back, defaults: o, in: in, memo: state.NewDocumentMemo()}
 }
 
 // maxEdits bounds the edit log: when it is full, the memo is dropped and the log restarts. It is a
@@ -185,7 +185,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	}
 	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, Reach: d.memo.Assignments(), NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
 		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
-	if (len(d.memo.Slots) != 0 || len(d.runs) != 0) && !o.Tune.ShareChunks {
+	if (!d.memo.Empty() || len(d.runs) != 0) && !o.Tune.ShareChunks {
 		p.OwnValues()
 	}
 	p.Control = c
