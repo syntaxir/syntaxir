@@ -75,7 +75,7 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 		return
 	}
 	c.memP = p
-	p.MemUsed, p.MemKept = 0, 0
+	p.MemUsed, p.MemKept, p.FrameBytes = 0, 0, 0
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 	p.peaks, p.actionExprs.peaks = stackPeaks{}, actionPeaks{}
 	if p.Scratch != nil {
@@ -122,7 +122,7 @@ func (c *BudgetControl) memoryCheck() (used, rise uint64) {
 func (c *BudgetControl) MemoryUsed() uint64 {
 	used := limits.SaturatingAdd(c.counted(), c.shared)
 	if p := c.memP; p != nil {
-		used = limits.SaturatingAdd(used, p.MemUsed+p.MemKept)
+		used = limits.SaturatingAdd(used, p.MemUsed+p.MemKept+p.FrameBytes)
 		used = limits.SaturatingAdd(used, p.nodeMemory())
 		if p.Memo != nil {
 			used = limits.SaturatingAdd(used, p.Memo.ChargedBytes())

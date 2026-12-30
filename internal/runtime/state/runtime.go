@@ -271,8 +271,9 @@ type Parser struct {
 	// MemUsed counts the bytes of the chunks the parse has taken (budget_memory.go), apart from
 	// node chunks, which NodeChunks counts. A stream returns those of the elements it has
 	// delivered when it splits its chunks. MemKept counts what a stream keeps across its commits:
-	// the node chunks of its prefix and the iterative VM's frames.
-	MemUsed, MemKept uint64
+	// the node chunks of its prefix. FrameBytes counts the frames of the iterative VM, which no
+	// value refers to and which the VM drops when it runs again, as for a recovery pass.
+	MemUsed, MemKept, FrameBytes uint64
 	// SideRecords counts the side records the parse has taken (NewSide): one per node that holds
 	// both a payload and fields, such as a captured node, whether the result reaches it or not.
 	SideRecords int

@@ -204,7 +204,7 @@ func (mc *ivmMachine) plainCallFrame(r *state.Rule, min int) iframe {
 		ff.plain.begin(p, r)
 		return ff
 	}
-	f := reuse(&p.MemKept, &mc.pool.operatorsRuleCalls)
+	f := reuse(&p.FrameBytes, &mc.pool.operatorsRuleCalls)
 	*f = operatorsRuleCallFrame{r: r, min: min}
 	f.plain.begin(p, r)
 	return f
@@ -249,7 +249,7 @@ func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
 // as the calls of the recursive model do, so the frame returns the stack to its mark when it is
 // popped (releaseFrame), and the memory count holds the registers as it does for the recursive model.
 func (mc *ivmMachine) flowFrame(r *state.Rule, xf *xflow) *flowFrame {
-	ff := reuse(&mc.p.MemKept, &mc.pool.flows)
+	ff := reuse(&mc.p.FrameBytes, &mc.pool.flows)
 	if frameResetByUse {
 		// A frame of the pool is zero (releaseFrame), so the run sets only what it starts with.
 		ff.r, ff.run.xf, ff.run.committed = r, xf, mc.p.TakeCommitCall()
@@ -347,20 +347,20 @@ func reuse[T any](mem *uint64, list *[]*T) *T {
 }
 
 func (mc *ivmMachine) skipFrame(pr *state.OperatorsRule) *skipFrame {
-	f := reuse(&mc.p.MemKept, &mc.pool.skips)
+	f := reuse(&mc.p.FrameBytes, &mc.pool.skips)
 	*f = skipFrame{pr: pr}
 	return f
 }
 
 func (mc *ivmMachine) longestFrame(ops []*state.OperatorsRuleOp, t *state.OperatorsRuleTable) *longestFrame {
-	f := reuse(&mc.p.MemKept, &mc.pool.longests)
+	f := reuse(&mc.p.FrameBytes, &mc.pool.longests)
 	*f = longestFrame{}
 	mc.p.LongestBegin(&f.st, ops, t)
 	return f
 }
 
 func (mc *ivmMachine) nudFrame(r *state.Rule) *nudFrame {
-	f := reuse(&mc.p.MemKept, &mc.pool.nuds)
+	f := reuse(&mc.p.FrameBytes, &mc.pool.nuds)
 	*f = nudFrame{r: r}
 	return f
 }
@@ -370,7 +370,7 @@ func (mc *ivmMachine) nudFrame(r *state.Rule) *nudFrame {
 func (mc *ivmMachine) operatorsRuleFrame(r *state.Rule, min int) *operatorsRuleFrame {
 	p := mc.p
 	p.Enter()
-	f := reuse(&mc.p.MemKept, &mc.pool.operatorsRules)
+	f := reuse(&mc.p.FrameBytes, &mc.pool.operatorsRules)
 	*f = operatorsRuleFrame{r: r, st: state.ExprState{Min: min}}
 	return f
 }
@@ -393,7 +393,7 @@ func (mc *ivmMachine) callFrame(r *state.Rule, min int, memoized bool) *callFram
 		mc.pool.calls = mc.pool.calls[:n-1]
 	} else {
 		f = &callFrame{}
-		mc.p.MemKept += uint64(unsafe.Sizeof(callFrame{})) + 2*uint64(unsafe.Sizeof(iframe(nil)))
+		mc.p.FrameBytes += uint64(unsafe.Sizeof(callFrame{})) + 2*uint64(unsafe.Sizeof(iframe(nil)))
 	}
 	*f = callFrame{r: r, min: min, memoized: memoized}
 	return f
