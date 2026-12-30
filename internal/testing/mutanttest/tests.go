@@ -22,7 +22,7 @@ type Tests struct {
 	// Pkg is the package, and Names the tests: patterns that each match the whole name of a test.
 	Pkg   string
 	Names []string
-	// Args are further flags of go test.
+	// Args are further flags of go test. A -timeout among them replaces the limits of Check and Mutated.
 	Args []string
 	// Overlay is the overlay file of the code as it is, for tests that are not in the sources; Mutated takes one that
 	// holds them and the mutant.
@@ -33,6 +33,12 @@ type Tests struct {
 
 	passed bool
 }
+
+// mutantTimeout is the limit of a run with one mutant. The default of go test, 10 minutes, is too short: the longest
+// runs take 7 to 8 minutes, and a machine can be half as fast as another. A mutant that makes its tests hang costs
+// the whole limit, so it stays far below that of the package whose test runs the mutants (150 minutes in the long
+// tier): three such mutants leave more than half of that for the other runs.
+const mutantTimeout = "20m"
 
 // Check runs the tests on the code as it is, logs how long they take, and ends t if one fails.
 func (x *Tests) Check(t testing.TB) {
@@ -59,7 +65,7 @@ func (x *Tests) Mutated(t testing.TB, overlay string, names ...string) *childexe
 	if len(names) == 0 {
 		names = x.Names
 	}
-	return x.command([]string{"-overlay=" + overlay}, names)
+	return x.command([]string{"-timeout=" + mutantTimeout, "-overlay=" + overlay}, names)
 }
 
 // mutable returns why the tests names may not run with a mutant, or nil.
@@ -77,8 +83,8 @@ func (x *Tests) mutable(names []string) error {
 
 func (x *Tests) pattern(names []string) string { return "^(" + strings.Join(names, "|") + ")$" }
 
-// command returns the go test command with args and x.Args. -vet=off: the verdict reads what the tests report, and
-// vet would only analyze the code again.
+// command returns the go test command with args and x.Args, which come last, since go test takes the last value of a
+// flag. -vet=off: the verdict reads what the tests report, and vet would only analyze the code again.
 func (x *Tests) command(args, names []string) *childexec.Cmd {
 	args = slices.Concat([]string{"test", "-count=1", "-vet=off"}, args, x.Args, []string{"-run", x.pattern(names), x.Pkg})
 	cmd := childexec.Command("go", args...)

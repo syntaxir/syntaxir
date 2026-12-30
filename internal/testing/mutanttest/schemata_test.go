@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -278,6 +279,19 @@ func TestTests(t *testing.T) {
 	x.CheckedBy = "TestElsewhere"
 	if end, msg := ends(func(tb testing.TB) { x.Mutated(tb, overlay) }); end {
 		t.Errorf("tests that another test checks do not run with a mutant:\n%s", msg)
+	}
+	// go test takes the last -timeout: that of the run with a mutant, or the one in Args.
+	for _, args := range [][]string{nil, {"-timeout=1h"}} {
+		x.Args = args
+		var limits []string
+		for _, a := range x.Mutated(t, overlay).Args {
+			if strings.HasPrefix(a, "-timeout=") {
+				limits = append(limits, a)
+			}
+		}
+		if want := append([]string{"-timeout=" + mutantTimeout}, args...); !slices.Equal(limits, want) {
+			t.Errorf("Args %q: the limits of the run with a mutant are %q, want %q", args, limits, want)
+		}
 	}
 }
 
