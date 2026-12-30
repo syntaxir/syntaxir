@@ -16,8 +16,9 @@ const longWord = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"
 // call takes the entry of a long evaluation: a rule of a string node type, whose value is held as offsets, a rule
 // of a struct type, a rule of a join held in the offsets form, an Operators Rule over a join of struct types, and
 // a rule of a list, whose elements no entry could keep on a scratch stack. The string rule binds a variable, since
-// records would cover it otherwise. The elements are captures of the rule itself, the only ones that a rule that calls none could leave there: a scratch stack takes no struct that the
-// action makes, and an action inside the repetition would be a rule of its own.
+// records would cover it otherwise. The elements are captures of the rule itself, the only ones that a rule
+// that calls none could leave there: a scratch stack takes no struct that the action makes, and an action
+// inside the repetition would be a rule of its own.
 var thresholdHits = codegentest.Case{Name: "threshold entries of lowered rules", Src: `type W = node[string]
 type P = { Name node[string] }
 type J ~ W | P

@@ -1805,7 +1805,8 @@ func (g *Generator) foldsThreshold(r *common.Rule) bool { return g.Direct(r) }
 // left. A parse that keeps no threshold entries runs past both parts, as the call of a rule that is
 // not memoized. d describes the value of a rule whose body is inlined, and is nil for any other: a value
 // that is not in the type of the runtime is converted at a hit and at a store as the memo door does it
-// (heldValue, heldCell), so only a store makes the match cell of offsets; with evaluated the statements report the evaluation to an observed parse.
+// (heldValue, heldCell), so only a store makes the match cell of offsets; with evaluated the statements
+// report the evaluation to an observed parse.
 func (g *Generator) thresholdFolded(r *common.Rule, d *flatRule, evaluated bool) *thresholdFold {
 	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
 	rule := row

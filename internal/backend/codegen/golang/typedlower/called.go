@@ -10,9 +10,10 @@ import (
 
 // Lists between rules. A rule whose value is a list that its callers read only for its elements (a list
 // rule) leaves the elements on the scratch stack and returns their range. It can if it is a flat rule
-// without a memo and without threshold entries, which would outlive the elements, if the end of its body gives the list in the form of a part or of an action that has a
-// function of lists, and if each of its calls gives a part of a rule that gathers. Any other rule of such
-// a type returns the list of the runtime.
+// without a memo and without threshold entries, which would outlive the elements, if the end of its body
+// gives the list in the form of a part or of an action that has a function of lists, and if each of its
+// calls gives a part of a rule that gathers. Any other rule of such a type returns the list of the
+// runtime.
 
 // listRule returns the list rule that the flat rule f of the ID id may be, or nil if its form excludes it.
 func (l *lowering) listRule(id int, f *code.Func) *typedRule {

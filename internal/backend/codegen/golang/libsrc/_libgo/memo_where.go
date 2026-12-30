@@ -60,8 +60,8 @@ func (w *memoWhere) place(pos, n int) (int, bool) {
 
 // densify makes a table kept by entry dense and returns its slots, each at its position, in an array
 // with the capacity that a dense table has when it first reaches them (at least 64 slots, and no more
-// than positions, the slots of the whole input, if that is known), and the positions by slot before the change, for the caller to
-// move what it keeps by slot. The map is dropped.
+// than positions, the slots of the whole input, if that is known), and the positions by slot before the
+// change, for the caller to move what it keeps by slot. The map is dropped.
 func densify[E any](w *memoWhere, slots []*E, positions int) ([]*E, []int32) {
 	at := make([]int32, len(slots))
 	top := -1
@@ -84,9 +84,9 @@ func densify[E any](w *memoWhere, slots []*E, positions int) ([]*E, []int32) {
 	return dense, at
 }
 
-// prune drops the positions before k of a table kept by entry and moves the others down by k, as a stream
-// does when it makes k the floor of its memo. It calls drop with the head of the chain of each dropped
-// position and returns the slots, compacted in their order.
+// pruneSparse drops the positions before k of a table kept by entry and moves the others down by k, as
+// a stream does when it makes k the floor of its memo. It calls drop with the head of the chain of each
+// dropped position and returns the slots, compacted in their order.
 func pruneSparse[E any](w *memoWhere, slots []*E, k int, drop func(head *E)) ([]*E, []int32) {
 	moved := make([]int32, len(slots)) // the new slot of each slot, -1 for a dropped one
 	at := make([]int32, len(slots))
