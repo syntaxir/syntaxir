@@ -2138,14 +2138,15 @@ func (a *astConv) toNode(n *rt.StoredNode) *types.TNode[any] {
 	if n == nil || n.Type() == "error" {
 		return nil
 	}
-	if v, ok := a.values[rt.RefOf(n)]; ok {
-		if v, ok := v.(*types.TNode[any]); ok {
-			return v
-		}
+	if v, ok := a.nodes[rt.RefOf(n)]; ok {
+		return v
 	}
 	v := &types.TNode[any]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
 	if !rt.KindOfNode(n).IsNodeType() {
-		a.remember(n, v)
+		if a.nodes == nil {
+			a.nodes = make(map[rt.NodeRef]*types.TNode[any])
+		}
+		a.nodes[rt.RefOf(n)] = v
 	}
 	if n.IsTerminal() {
 		v.Value = n.Text()
@@ -2918,6 +2919,7 @@ type astConv struct {
 	control    *rt.BudgetControl
 	steps      uint64
 	values     map[rt.NodeRef]any
+	nodes      map[rt.NodeRef]*types.TNode[any]
 	match      rt.Chunk[types.TNode[string]]
 	error      rt.Chunk[types.Error]
 	tArrayLit  rt.Chunk[types.ArrayLit]

@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/viewcheck"
 )
 
 // TestGeneratedTypedDocumentMaterialize checks MaterializeValue and Materialize on the views of a
@@ -91,6 +92,106 @@ func TestViewsOfCollidingNames(t *testing.T) {
 		t.Fatalf("typed Document materialization: %v\n%s", err, output)
 	}
 }
+
+// TestGeneratedTypedDocumentMaterializeEqualsParseValue compares MaterializeValue and the view of a Document
+// with ParseValue in full where the fields of one result differ in how they hold a value: one node held by its
+// type, as node[_] and as a value without a static type, in either order and also nested deeper than the
+// converter goes on the stack; optional scalars, lists and tuples behind aliases; and types whose names look
+// like those of views.
+func TestGeneratedTypedDocumentMaterializeEqualsParseValue(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds standalone generated parsers")
+	}
+	dir := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", codegentest.GoMod("codegentest"))
+	write("viewcheck/viewcheck.go", viewcheck.Source("viewcheck"))
+	for _, c := range []struct{ name, src, texts, more string }{
+		{"general", `type R = { A node[_]; B node[string]; C _; D node[_]; E node[string]; Next *R }
+rule main R = t:"a" n:main? => R{A: $t, B: $t, C: $t, D: $t, E: $t, Next: $n}`, heldTexts, heldAliases},
+		{"specific", `type R = { B node[string]; A node[_]; E node[string]; D node[_]; C _; Next *R }
+rule main R = t:"a" n:main? => R{B: $t, A: $t, E: $t, D: $t, C: $t, Next: $n}`, heldTexts, heldAliases},
+		{"sequences", `type R = { A node[_]; B node[[]node[string]]; C _; D node[_] }
+rule main R = t:"a"* $$ => R{A: $t, B: $t, C: $t, D: $t}`, `"", "a", "aaa"`, ""},
+		{"aliases", `type M ~ *int
+type S ~ *string
+type L ~ []int
+type P ~ (int, string)
+type R = { A M; B S; C L; D *P; E []*int; F []P; G *int; H M }
+rule main R = "a" $$ => R{A: 1, C: []int{1,2}, D: (1, "x"), E: []*int{nil, 3}, F: []P{(2, "y")}, G: 0}`, `"a", "b"`, ""},
+		{"names", `type Item = { X string }
+type ItemView = { X Item }
+type Error1 = { X string }
+type Scalar = { X string }
+type J ~ Item | ItemView | Node
+type Node = { Kind J; Value string; N int }
+rule main Node = "a" $$ => Node{Kind: ItemView{X: Item{X: "q"}}, Value: "v", N: 3}`, `"a", "b"`, ""},
+	} {
+		g, err := parseTest(c.src)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		codegentest.GeneratePackage(t, dir, c.name, g, common.GenOptions{Start: "main", Types: true, Document: true})
+		write(c.name+"/parser_test.go", strings.NewReplacer("PACKAGE", c.name, "TEXTS", c.texts).Replace(materializeEqualsParseValue)+c.more)
+	}
+	cmd := childexec.Command("go", "test", "./...")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("MaterializeValue against ParseValue: %v\n%s", err, output)
+	}
+}
+
+const heldTexts = `"a", "aa", strings.Repeat("a", 255), strings.Repeat("a", 256), strings.Repeat("a", 257), strings.Repeat("a", 600)`
+
+// heldAliases checks that the fields that hold one node in one Go type hold one value.
+const heldAliases = `
+func TestAliasesByType(t *testing.T) {
+ d, err := NewDocument(strings.Repeat("a", 600))
+ if err != nil { t.Fatal(err) }
+ v, err := d.ParseValue()
+ if err != nil { t.Fatal(err) }
+ n := 0
+ for r := MaterializeValue(v); r != nil; r = r.Next {
+  if r.A != r.D || r.B != r.E || r.C != any(r.B) || r.A.Value != "a" || r.B.Value != "a" { t.Fatalf("level %d: %p %p, %p %p %p", n, r.A, r.D, r.B, r.E, r.C) }
+  n++
+ }
+ if n != 600 { t.Fatalf("%d levels", n) }
+}
+`
+
+const materializeEqualsParseValue = `package PACKAGE
+import (
+ "codegentest/viewcheck"
+ "fmt"
+ "reflect"
+ "strings"
+ "testing"
+)
+var _ = strings.Repeat
+func TestEqualsParseValue(t *testing.T) {
+ for _, text := range []string{TEXTS} {
+  want, wantErr := ParseValue(text)
+  d, err := NewDocument(text)
+  if err != nil { t.Fatal(err) }
+  v, err := d.ParseValue()
+  if fmt.Sprint(err) != fmt.Sprint(wantErr) { t.Errorf("%.9q: error %v, want %v", text, err, wantErr) }
+  if m := MaterializeValue(v); !reflect.DeepEqual(m, want) { t.Errorf("%.9q (%d bytes): MaterializeValue %#v, want %#v", text, len(text), m, want) }
+  if err := viewcheck.Check(v, want); err != nil { t.Errorf("%.9q (%d bytes): %v", text, len(text), err) }
+ }
+}
+`
 
 // TestGeneratedTypedDocumentMaterializeDeep checks MaterializeValue on values nested deep, on a stack too
 // small for a conversion that recurses over them. A right-recursive value reaches the default nesting limit

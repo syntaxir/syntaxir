@@ -1049,12 +1049,11 @@ func (a *astConv) toNode(n *StoredNode) *TNode[any] {
 	if n == nil || n.Type() == "error"%[2]s {
 		return nil
 	}
-	if v, ok := a.values[RefOf(n)]; ok {
-		if v, ok := v.(*TNode[any]); ok { return v }
-	}
+	if v, ok := a.nodes[RefOf(n)]; ok { return v }
 	v := &TNode[any]{%[3]s}
-	if !KindOfNode(n).IsNodeType() {
-		a.remember(n, v) // as toMatch
+	if !KindOfNode(n).IsNodeType() { // as toMatch
+		if a.nodes == nil { a.nodes = make(map[NodeRef]*TNode[any]) }
+		a.nodes[RefOf(n)] = v
 	}
 	if n.IsTerminal() {
 		v.Value = n.Text()
@@ -1194,7 +1193,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	t.astRangeFuncs(b, span)
 	// The converter, written last because the list converters are known only now: a chunk of
 	// values per type and of elements per list type.
-	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
+	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists: the typed value of a node by its type\n\tnodes map[NodeRef]*TNode[any] // as values, for a node held as node[_], which may be held by its type as well\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
 	if t.missing() {
 		b.WriteString("\tmissing astChunk[Missing]\n")
 	}
