@@ -133,6 +133,32 @@ func TestBudgetThresholdKeyWitness(t *testing.T) {
 	t.Logf("measured %d units; budget %d*n+%d, mutant %d*n+%d", units, b.PerUnit, b.Fixed, mb.PerUnit, mb.Fixed)
 }
 
+// TestBudgetCoveredRuleWitness checks the budget of a grammar whose rule is covered by records and reads a
+// variable (Rules Covered by Records in spec/runtime/parsing.md), so that it keeps no entry of its long
+// evaluations. Every level of the nest e sets v after the level inside it has ended, so ws is called once
+// for each level at the end of the nest, with 16 values of v. The class Linear shares no call of a rule
+// that reads a variable, so what follows ws cannot fail and make a level walk the spaces again.
+func TestBudgetCoveredRuleWitness(t *testing.T) {
+	const values, nests = 16, 125
+	var alts []string
+	var letters strings.Builder
+	for i := range values {
+		alts = append(alts, fmt.Sprintf("\"%c\" e? {v := %d} ws", 'a'+i, i))
+		letters.WriteByte(byte('a' + i))
+	}
+	src := "var v int\n@start\nrule main = e $$\nrule e = " + strings.Join(alts, " / ") +
+		"\nrule ws = x:({v == 0} [ ])* {len($x) >= 0}\n"
+	in := strings.Repeat(letters.String(), nests) + strings.Repeat(" ", 4000)
+	b, units := budgetWitness(t, src, in)
+	if b.Combinations < values {
+		t.Errorf("the budget counts %d combinations, want the %d values of v at least", b.Combinations, values)
+	}
+	if units > bound(b, len(in)) {
+		t.Errorf("measured %d units over the budget %d*n+%d = %d", units, b.PerUnit, b.Fixed, bound(b, len(in)))
+	}
+	t.Logf("measured %d units; budget %d*n+%d", units, b.PerUnit, b.Fixed)
+}
+
 // TestBudgetMeasuredConstructs checks the budget of a Linear grammar with an action for each
 // construct whose evaluations or values the derivation counts in a way of its own: left recursion,
 // a rule with a value-free twin whose value an action reads, a capture in a lookahead, a #stream
