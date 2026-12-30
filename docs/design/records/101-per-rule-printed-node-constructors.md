@@ -257,9 +257,11 @@ path runs more often than the end of any other rule. The proposal extends `rule-
 - the form of an action's result decides how it becomes the value, by the rows of the table above and with the same
   operations. A node type of the rule converts each application after that.
 
-The range, the values, the units, the errors and the order of the releases are those of the library's application. The
-library keeps a line without an action, an action that reads an operator whose value is not its text, and a result that
-only the run time can classify.
+The range, the values, the units, the errors and the order of the releases are those of the library's application.
+`Memory` is at most that of the library's application, and lower where the action does not read an operator that has
+captures: the library attaches the captures to the tuple of the operator, which takes a side record, and the line's
+function, which reads them from the frame, takes none. The library keeps a line without an action, an action that
+reads an operator whose value is not its text, and a result that only the run time can classify.
 
 It needs no setting of its own: the choice is the same one, made from the same facts, and no use is known for one half
 without the other. Rejected: waiting for the Operators Rule stage of record 092, which covers the fast tier only, while

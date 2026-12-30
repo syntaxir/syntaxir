@@ -12,8 +12,11 @@ import (
 // Operators Rule return their outcomes (design record 087, Returned Outcomes): in a rule whose operand can
 // match without input, an iteration that follows an operand can begin where an earlier one settled the outcome,
 // so the form evaluates again what the carry gives. Parsers whose rules all take the form must differ from the
-// engine, and those that the condition judges must agree. It replaces the condition, so it does not run beside
-// another test.
+// engine, and those that the condition judges must agree. The control covers rules whose operand can be empty,
+// with an infix operator that can and with one that binds a variable; for a rule that only an infix operator or
+// an insertion (#missing) makes nullable, TestReturnedOperatorsRules checks the refusal alone. The controls
+// compare values, errors and units, not limits, traces or Documents. The test replaces the condition, so it does
+// not run beside another test.
 func TestReturnedOperatorsCondition(t *testing.T) {
 	codegentest.NeedsBudgetControls(t)
 	opts := common.GenOptions{Opt: map[string]int{golang.ReturnedOperators: 1}}

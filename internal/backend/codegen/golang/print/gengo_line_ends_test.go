@@ -20,9 +20,10 @@ var (
 // rule-ends: every line of LineEnds with an action, except those whose operator is a tuple that the action
 // reads and those of which only the run time knows whether the value is a struct that the action made, and
 // each operand line that passes its value on. Its negative controls are parsers in which a function loses the
-// range of a struct, the start of the left operand, the conversion of an operator's value or the mark that a
-// value is final, which must not agree with the engine; TestRuleEnds and TestRuleEndsAgree compare the
-// parsers that lose nothing.
+// range of a struct, the start of the left operand, the conversion of an operator's value or the name of the
+// rule of an operand, which must not agree with the engine; TestRuleEnds and TestRuleEndsAgree compare the
+// parsers that lose nothing. The mark that a value is final has no control: the end of the Operators Rule
+// marks its value again, so no parse shows whether the line did.
 func TestLineEnds(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testLineEnds)

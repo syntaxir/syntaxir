@@ -46,6 +46,7 @@ pipeline program -> []output {
             }
           }
           dispatch
+          rule-ends
           plan!
           each planned-tables {
             with table-config {
@@ -87,7 +88,7 @@ pipeline program -> []output {
               }
             }
           }
-          go-operators![returned-operators]
+          go-operators![returned-operators,operator-line-state]
           within go-library {
             specialize!
           }

@@ -528,6 +528,7 @@ type flowEvent struct {
 	ArgFrameSet         bool
 	ArgFrameSetAfter    bool
 	ResultFrameSet      bool
+	ResultMade          bool
 	ArgFrameLen         int
 	Trail, TrailAfter   int
 	Streaming           bool
@@ -1242,8 +1243,9 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 			checkSameValue(a, r, fail)
 			checkRuleRange(in, e, r, fail)
 		}
-		if e.CreatedAfter != e.Created {
-			fail("changed the made structs from %d to %d", e.Created, e.CreatedAfter)
+		// The evaluation of the action, the operand, records the structs that it makes besides the result.
+		if e.ResultMade {
+			fail("returned %v, which is recorded among the made structs", firstResult(e))
 		}
 	},
 	flow.OpFinishRead: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {

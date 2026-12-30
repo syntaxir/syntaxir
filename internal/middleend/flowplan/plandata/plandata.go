@@ -6,6 +6,8 @@
 package plandata
 
 import (
+	"strconv"
+
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
@@ -115,6 +117,21 @@ type LineEnd struct {
 	Records bool
 	// Operator reports that the action of an operator reads the value of the operator ($op).
 	Operator bool
+}
+
+// String writes the end as its form and the facts that hold of it (printCores).
+func (e LineEnd) String() string {
+	s := strconv.Itoa(int(e.Form))
+	if names := [...]string{LinePass: "pass", LineMade: "made", LineRead: "read", LineScalar: "scalar"}; int(e.Form) < len(names) {
+		s = names[e.Form]
+	}
+	if e.Records {
+		s += " records"
+	}
+	if e.Operator {
+		s += " operator"
+	}
+	return s
 }
 
 // LineForm is the form of the result of a line's action, which decides how the result becomes the value.

@@ -7,6 +7,7 @@ package libgo
 import (
 	"fmt"
 	"reflect"
+	"slices"
 
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -49,9 +50,11 @@ type ConfEvent struct {
 	MemUsed, MemUsedAfter   uint64
 	// ArgFrameLen is the number of slots of the frame argument, and ArgFrameSetAfter whether one is
 	// set after the call; ResultFrameSet whether a frame the call returns has a slot set.
-	ArgFrameLen           int
-	ArgFrameSetAfter      bool
-	ResultFrameSet        bool
+	ArgFrameLen      int
+	ArgFrameSetAfter bool
+	ResultFrameSet   bool
+	// ResultMade is whether a result of the call is in the parser's list of the structs made.
+	ResultMade            bool
 	Created, CreatedAfter int
 	Fresh, FreshAfter     string
 	Args                  map[int]any
@@ -261,6 +264,11 @@ func ConfPost(xs ...any) {
 		if set, _, ok := confFrame(x); ok && set {
 			e.ResultFrameSet = true
 		}
+		if q, ok := e.p.(*Parser); ok {
+			if v, ok := x.(*valueimpl.Node); ok && v != nil && slices.Contains(q.created, v) {
+				e.ResultMade = true
+			}
+		}
 	}
 	e.Done = true
 	if n > 0 {
@@ -375,11 +383,8 @@ func confVal(x any) any {
 			return nil
 		}
 		kids := v.Len()
-		text := ""
-		if typ := v.Type(); typ == "string" || typ == "error" {
-			text = v.Text()
-		}
-		return fmt.Sprintf("val:%s:%d:%d:%d:%s", v.Type(), v.Start(), v.End(), kids, text)
+		// A string node keeps its text in a named node type, so the text does not depend on the type.
+		return fmt.Sprintf("val:%s:%d:%d:%d:%s", v.Type(), v.Start(), v.End(), kids, v.Text())
 	case interface {
 		TSpan() (int, int)
 		TName() string

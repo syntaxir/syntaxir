@@ -64,7 +64,11 @@ a Document. `TestRuleEndsMemory` compares the memory count, the storage of nodes
 nothing must hold more. `TestRuleEndsStreams` compares streams with the engine; a library that runs the end of the
 start rule at its top call must differ. `TestRuleEndsStreamMemory` compares the memory of streams.
 
-`TestLineEnds` compares the values, the ranges, the errors and the units of the lines of an Operators Rule with the engine.
+`TestLineEnds` checks which lines of an Operators Rule have a function of their own; parsers whose lines lose a range,
+a conversion or a rule name must differ from the engine. `TestRuleEnds` and `TestRuleEndsAgree` compare
+the values, the ranges, the errors and the units of the lines, and `TestRuleEndsInsertion` those of parses that insert
+missing tokens. `TestNodeSettingsTogether` compares parsers with this setting, `returned-operators` and
+`operator-line-state` with the engine.
 
 Evidence records:
 [247](../logs/247-rule-ends.md).

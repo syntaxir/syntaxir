@@ -237,7 +237,8 @@ after the operand lines. A printer that knows the table of r runs the line's exp
 with the value v and the captures of f: the line's action, or its shaped value with its captures. The captures become fields of the value
 itself if it is a tuple that was made for the line and that nothing else has taken. Any other value, such
 as one that a rule or an operator has taken or one that is itself a capture, is first wrapped in a new
-tuple. The line then takes the value.`,
+tuple. The line then takes the value. The runtime may run the line's own end, where the line has one,
+which returns the same value and charges the same.`,
 		Requires: `l is an operand line of r, and f a frame of opr.scope(l) slots.`})
 	m.AddOp(&code.Op{Name: "opr.build", Component: Host, Params: append(r, code.P("a", attempt), code.P("lhs", value), code.P("rhs", value)),
 		Results: []code.Type{value}, Reads: []string{Opr, Frames}, Writes: []string{Host}, NoReturn: true, Cost: body,
@@ -249,7 +250,9 @@ if the line has no value; the operator of a span-valued line, whose match builds
 node of the text of its match, or nothing where the line's action does not read the operator. When the operators of r have a named node type, the node of the tuple is of
 that type and carries no rule name, and the value of the action is converted to it as an action expression converts
 (the failure not convertible of the Exec IR values): one that is not a string, tuple or list node ends
-the parse with the error "cannot convert <type> to <type> in result of rule <name>".`,
+the parse with the error "cannot convert <type> to <type> in result of rule <name>". The runtime may
+run the own end of the operator's line, where the line has one, which returns the same value and charges
+the same.`,
 		Requires: `The operator of a is one of r, and the frame of a has the slots of its line. If the operator is the tuple
 of the elements of its line, which takes the captures, the match of a made it and nothing else has taken it.`})
 	m.AddOp(&code.Op{Name: "opr.buildTyped", Component: Host, Params: append(r, code.P("a", attempt), code.P("lhs", value),

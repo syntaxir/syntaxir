@@ -29,7 +29,9 @@ var lineStates = []struct {
 
 // TestOperatorLineStateMisjudged is the negative control of the judgement of each kind of state
 // (StaticLine.Lacks): a parser whose lines are all judged to lack a cut, a binding or a recovery differs
-// from the engine, and one whose lines with captures are judged to lack them is not generated. It replaces
+// from the engine, and one whose lines with captures of their own are judged to lack them is not generated.
+// A line without slots that writes the capture trail, as a repetition with a frame for each element does, has
+// no control. The controls compare values, errors and units, not limits, traces or Documents. The test replaces
 // the judgement, so it does not run beside another test.
 func TestOperatorLineStateMisjudged(t *testing.T) {
 	codegentest.NeedsBudgetControls(t)

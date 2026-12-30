@@ -111,6 +111,78 @@ func endOfText(p *rt.Parser, _ *rt.Rule, start, end int32, text string) *rt.Stor
 	}
 }
 
+// ruleEndInsertionCases are the cases of the ends of rules in the missing-token mode: staticInsertionCases,
+// text rules that fail after an insertion, which the parse undoes (one whose failure another rule follows that
+// inserts at the same site and position), and lines whose actions read an operator that was inserted.
+func ruleEndInsertionCases(t *testing.T) []codegentest.Case {
+	t.Helper()
+	return append(staticInsertionCases(t),
+		codegentest.Case{Name: "an insertion in a text rule that fails", Src: `rule main = (t / [a-z]+) $$
+rule t = ("a" "b" #missing "c") #atomic`, Inputs: []string{"ad", "ac", "abc", "abd", "a", ""}},
+		codegentest.Case{Name: "an insertion again after a text rule that fails", Src: `rule main = (t / u) $$
+rule t = ("a" b "c") #atomic
+rule u = "a" b "d"
+rule b = "b" #missing`, Inputs: []string{"ad", "ac", "abc", "abd", "a", ""}},
+		codegentest.Case{Name: "an inserted operator that an action reads", Src: `type Bin = { L _; Op _; R _ }
+rule main = e $$
+rule e = #operators {
+    operand x:[0-9] y:"," #missing => ($x, $y)
+    operand "(" e ")" #missing
+    level { infix left "+" #missing => Bin{L: $lhs, Op: $op, R: $rhs} }
+    level { infix left o:"*" ";" #missing => Bin{L: $lhs, Op: $o, R: $rhs} }
+    level { prefix "-" ":" #missing => list($rhs, $op) }
+    level { postfix "!" "?" #missing => len(list($lhs)) }
+}`, Inputs: []string{"1,", "1", "1,+2,", "1,2,", "12", "1*2", "1*;2,", "-1", "-:1", "1!", "1!?", "(1", "(1)", "-(1!", ""}},
+	)
+}
+
+// TestRuleEndsInsertion compares the parsers with rule-ends with the engine in the missing-token mode: the
+// values, the errors and the units.
+func TestRuleEndsInsertion(t *testing.T) {
+	t.Parallel()
+	cases := ruleEndInsertionCases(t)
+	codegentest.EachMode(t, func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("builds generated code")
+		}
+		for _, opts := range []common.GenOptions{{}, {SourceInfo: true}} {
+			for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, "go", cases, ruleEndOptions(opts), 8, nil) {
+				t.Errorf("source information %v: %s", opts.SourceInfo, m)
+			}
+		}
+	})
+}
+
+// TestTextRulesUndoInsertions checks that the method of a text rule that runs flat with rule-ends restores the
+// insertions on the path where its match fails, as the call of a rule that builds its value does. Every caller
+// that goes on after a failed call restores them too, so a method that kept them would give the same results,
+// and TestRuleEndsInsertion could not tell.
+func TestTextRulesUndoInsertions(t *testing.T) {
+	codegentest.PinOrdinary(t)
+	cases := ruleEndInsertionCases(t)
+	g, err := parseTest(cases[len(cases)-2].Src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := codegentest.GenerateCode(t, g, ruleEndOptions(common.GenOptions{Package: "g", Start: "main"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const save, restore = "start, rec, mm = p.Pos, len(p.Recovered), p.MissingLen()", "\n\tp.RestoreMissing(start, rec, mm)\n"
+	// The method of the table of the parses without insertion records none.
+	inserting := 0
+	for _, f := range regexp.MustCompile(`(?s)\n// t, [^\n]*\(body inlined\)\nfunc .*?\n\}\n`).FindAllString(string(code), -1) {
+		if saves := strings.Contains(f, save); saves != strings.Contains(f, restore) {
+			t.Errorf("the method saves the insertions: %v, and does not restore what it saves\n%s", saves, f)
+		} else if saves {
+			inserting++
+		}
+	}
+	if inserting != 1 {
+		t.Errorf("%d flat methods of the text rule restore the insertions, want the one of the insertion table", inserting)
+	}
+}
+
 // TestTextRulesRunFlat checks the printed text rules (core.TextRule): with rule-ends the method of a plain
 // one holds its body and calls its end without a value of the body, in the table and in its traced copy,
 // and no function of its own body saves a mark; without it the method calls a body that does.
@@ -189,7 +261,13 @@ func TestRuleEndsAgree(t *testing.T) {
 		if ends := strings.Contains(parser, "].End = "); ends != (k == 0) {
 			t.Fatalf("%s: the parser of form %d has rule ends: %v", c.Name, k, ends)
 		}
-	}, func(input, on, off string) {
+	}, sameButMemory(t))
+}
+
+// sameButMemory returns the comparison of the lines of a form with rule-ends and of one without it (eachForm):
+// they are equal but for the smallest Memory limit, which is at most that of the form without it.
+func sameButMemory(t *testing.T) func(input, on, off string) {
+	return func(input, on, off string) {
 		a, b := memoryOfForm.FindStringSubmatch(on), memoryOfForm.FindStringSubmatch(off)
 		if a == nil || b == nil {
 			t.Errorf("%s: no memory limit\n with    %s\n without %s", input, codegentest.Clip(on, 2000), codegentest.Clip(off, 2000))
@@ -203,7 +281,7 @@ func TestRuleEndsAgree(t *testing.T) {
 		if on, off := memoryOfForm.ReplaceAllString(on, ""), memoryOfForm.ReplaceAllString(off, ""); on != off {
 			t.Errorf("%s: the forms differ\n with    %s\n without %s", input, codegentest.Clip(on, 2000), codegentest.Clip(off, 2000))
 		}
-	})
+	}
 }
 
 // TestRuleEndsVerifyEveryPass generates parsers of RuleEnds with rule-ends in the option sets of

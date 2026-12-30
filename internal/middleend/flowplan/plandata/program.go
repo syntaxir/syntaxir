@@ -173,8 +173,8 @@ func parseReach(s string) (map[Entry]bool, error) {
 
 // CoresIR is the kind of the input of the planning of a program, and ProgramIR that of its plan. The
 // Core IR of the input is dumped as it is built and changed; the input itself is dumped as printCores
-// writes it, with the guarded alternatives and the outlined nodes of its tables, and the plan as printProgram writes it, with its
-// entry points and routes.
+// writes it, with the guarded alternatives, the outlined nodes and the ends of lines of its tables, and
+// the plan as printProgram writes it, with its entry points and routes.
 var (
 	CoresIR = pipe.RegisterIR(&pipe.IR[*Cores]{Name: "cores", Verify: verifyCores, Print: printCores})
 	// ProgramIR is the kind of the plan of a program.
@@ -187,18 +187,22 @@ var (
 // it, and the nodes of the table that run as functions of their own (lowerdata.Options.Outlined). A
 // node, and an alternative by its body, is written as its path, the indices of the children from the
 // body of the rule (the lines of an Operators Rule are its children); an outlined node also with the
-// first line of its form as core.Print writes it.
+// first line of its form as core.Print writes it. A line of an Operators Rule that has an end of its own
+// (TableIR.LineEnds) is written with that end.
 //
 //	unit rules table=rules
 //	  rule 2 item
 //	    guard 0.0
 //	    guard 0.1 calls=3,4 outside
 //	    outline 0.3 choice
+//	  rule 5 expr
+//	    end 1 pass
+//	    end 2 made records operator
 //	unit recRules table=recRules
 func printCores(w io.Writer, c *Cores) {
 	for _, u := range c.Units {
 		fmt.Fprintf(w, "unit %s table=%s\n", u.Label, u.Table)
-		if len(u.IR.Opts.Outlined) == 0 && len(u.IR.Opts.Guarded) == 0 {
+		if len(u.IR.Opts.Outlined) == 0 && len(u.IR.Opts.Guarded) == 0 && len(u.IR.LineEnds) == 0 {
 			continue
 		}
 		m := u.IR.M
@@ -235,8 +239,11 @@ func printCores(w io.Writer, c *Cores) {
 				}
 				var kids []core.Node
 				if o, ok := n.(*core.OperatorsRule); ok {
-					for _, l := range o.Lines() {
+					for i, l := range o.Lines() {
 						kids = append(kids, l.Body)
+						if end, ok := u.IR.LineEnds[l]; ok {
+							lines = append(lines, fmt.Sprintf("    end %s %s\n", childPath(path, i), end))
+						}
 					}
 				} else {
 					kids = core.Children(n)
@@ -316,8 +323,8 @@ func (p *Program) name(table string, rule int) string {
 	return strconv.Itoa(rule)
 }
 
-// verifyCores checks that every table has the call facts of each of its rules and that every entry
-// point names a rule of a table.
+// verifyCores checks that every table has the call facts of each of its rules, that every entry
+// point names a rule of a table and that the ends of lines of every unit fit the lines (verifyLineEnds).
 func verifyCores(c *Cores) error {
 	rules := map[string]int{}
 	for _, t := range c.Tables {
@@ -333,6 +340,63 @@ func verifyCores(c *Cores) error {
 		if n, ok := rules[e.Table]; !ok || e.ID < 0 || e.ID >= n {
 			return fmt.Errorf("the entry point %s[%d] names no rule of a table", e.Table, e.ID)
 		}
+	}
+	for _, u := range c.Units {
+		if err := verifyLineEnds(u.IR); err != nil {
+			return fmt.Errorf("the unit %s: %w", u.Label, err)
+		}
+	}
+	return nil
+}
+
+// verifyLineEnds checks the ends of lines of the table t (TableIR.LineEnds): each is the end of an operand
+// line or of an operator's line of an Operators Rule of the table; the end that passes the value of the
+// expression on is that of an operand line without an action, and any other that of a line with one; and only
+// the action of an operator whose value is the text of its match (core.OpLine.Span) reads the operator.
+func verifyLineEnds(t *TableIR) error {
+	if t == nil || len(t.LineEnds) == 0 {
+		return nil
+	}
+	found := 0
+	check := func(r *core.Rule, l *core.OpLine, operator bool) error {
+		end, ok := t.LineEnds[l]
+		if !ok {
+			return nil
+		}
+		found++
+		switch {
+		case end.Form > LineScalar:
+			return fmt.Errorf("the end of a line of the rule %s has no form (%d)", r.Name, end.Form)
+		case end.Form == LinePass && (operator || l.Action != nil || end.Records):
+			return fmt.Errorf("the end %s of a line of the rule %s passes on a value that the line does not have", end, r.Name)
+		case end.Form != LinePass && l.Action == nil:
+			return fmt.Errorf("the end %s of a line of the rule %s ends an action that the line does not have", end, r.Name)
+		case end.Operator && !(operator && l.Span):
+			return fmt.Errorf("the end %s of a line of the rule %s reads an operator whose value is not the text of its match", end, r.Name)
+		}
+		return nil
+	}
+	for _, r := range t.M.Rules {
+		if r == nil {
+			continue
+		}
+		o, ok := r.Body.(*core.OperatorsRule)
+		if !ok {
+			continue
+		}
+		for _, l := range o.Operands {
+			if err := check(r, l, false); err != nil {
+				return err
+			}
+		}
+		for _, op := range o.Ops {
+			if err := check(r, op.Line, true); err != nil {
+				return err
+			}
+		}
+	}
+	if found != len(t.LineEnds) {
+		return fmt.Errorf("%d ends of lines are of no line of the table", len(t.LineEnds)-found)
 	}
 	return nil
 }
