@@ -259,6 +259,9 @@ type primPrinter struct {
 	// returned is the operation that makes the function's result of the offsets of a match in the last statement of
 	// its body, if the function returns the result right after it, and nil otherwise (TypedGen.strReturn).
 	returned *code.Call
+	// sizedCells holds the calls of newMatch whose cells keep the width of their range, once traced is set (sized).
+	sizedCells map[*code.Call]bool
+	traced     bool
 }
 
 // newPrimPrinter returns a printer of the lowered function l, a matcher of a frame if frame, with the

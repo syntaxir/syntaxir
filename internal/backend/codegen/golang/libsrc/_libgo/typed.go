@@ -126,13 +126,16 @@ func (m *TMatch) span() sxirinput.Span { return sxirinput.Span{Start: m.start, E
 // TMatchV is TMatch without a range: the match cell of a parser whose values have none and whose
 // actions never read the range of a string node (spanless-values). Its range reads as empty. Its
 // published node is a TValue[string], or, for a parser with Ranged hooks, the view of a TNode[string]
-// with an empty range.
+// with an empty range. A cell that an action takes the len of (NewMatchSizedV) keeps the width of its range,
+// so that the len does not count the characters of the text.
 //
 // TMatchV is for generated parsers; not a stable API.
 type TMatchV struct {
 	TValue[string]
-	fresh bool
+	width int32 // the width of the range in the position unit, if sized
 	Nt    uint16
+	fresh bool
+	sized bool // the cell knows its width (NewMatchSizedV)
 	pub   *TValue[string]
 }
 
@@ -1424,6 +1427,14 @@ func (p *TParser) NewMatchV(start, end int, text string, fresh bool) *TMatchV {
 	return m
 }
 
+// NewMatchSizedV is NewMatchV for a match whose len an action reads: the cell keeps the width of its range.
+func (p *TParser) NewMatchSizedV(start, end int, text string, fresh bool) *TMatchV {
+	s, e := p.position(start), p.position(end)
+	m := p.matchesV.one()
+	*m = TMatchV{TValue: TValue[string]{text}, width: int32(e - s), sized: true, fresh: fresh}
+	return m
+}
+
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq {
 	n := p.nodes.one()
@@ -2093,7 +2104,7 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 		if x.Nt == nt {
 			return x
 		}
-		return &TMatchV{TValue: x.TValue, Nt: nt}
+		return &TMatchV{TValue: x.TValue, width: x.width, sized: x.sized, Nt: nt}
 	}
 	x := n.(*TSeq)
 	if x.nt == nt {

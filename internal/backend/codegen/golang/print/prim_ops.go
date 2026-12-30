@@ -235,6 +235,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpStr:
 		return strconv.Quote(string(c.Imm.(prim.Chars)))
 	case prim.OpNewMatch:
+		if p.sized(c) {
+			return fmt.Sprintf("p.NewMatchSizedV(%s, p.Pos, %s, true)", args[0], args[1])
+		}
 		return fmt.Sprintf("p.%s(%s, p.Pos, %s, true)", g.helper("NewMatch"), args[0], args[1])
 	case prim.OpNewTerminalNode:
 		// The node holds positions: At converts the offsets here, where it inlines (Parser.NewTerminal).
