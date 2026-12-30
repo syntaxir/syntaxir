@@ -468,7 +468,7 @@ rule word = [a-z]+ #atomic
 		t.Fatal(err)
 	}
 	ends := map[string]string{}
-	for _, m := range regexp.MustCompile(`(?s)\nfunc (\w+)\(p \*(?:rt\.)?Parser, \w+ \*(?:rt\.)?CaptureFrame, [^\n]*\{\n(.*?)\n\}\n`).FindAllSubmatch(code, -1) {
+	for _, m := range regexp.MustCompile(`(?s)\nfunc (\w+)\(p \*(?:rt\.)?Parser, \w+ \*(?:rt\.)?Rule, \w+ \*(?:rt\.)?CaptureFrame, [^\n]*\{\n(.*?)\n\}\n`).FindAllSubmatch(code, -1) {
 		if name, ok := ends[string(m[2])]; ok {
 			t.Errorf("the ends %s and %s have the same text", name, m[1])
 		}
