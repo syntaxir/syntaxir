@@ -319,8 +319,8 @@ func (d *Decision) module(mods []*core.Module, table string) *core.Module {
 // recognizer tables with every rule. With operandValues, the typed table of the ordinary parse also
 // plans the operand lines of its Operators Rules as functions that return their values
 // (plandata.Unit.OperandValues), which the functions of each rule's own call; not in a parser with
-// Documents, whose typed table the typed lowering leaves as it is.
-func (d *Decision) Cores(mods []*core.Module, operandValues bool) *plandata.Cores {
+// Documents, whose typed table the typed lowering leaves as it is. It polls control, which may be nil.
+func (d *Decision) Cores(mods []*core.Module, operandValues bool, control *cancel.Control) *plandata.Cores {
 	c := &plandata.Cores{}
 	for _, name := range d.Prog.StartRules {
 		c.Roots = append(c.Roots, plandata.Entry{Table: "rules", ID: d.Prog.ByName[name].ID})
@@ -369,7 +369,7 @@ func (d *Decision) Cores(mods []*core.Module, operandValues bool) *plandata.Core
 	nodes := print.NoNodeRules(d.Opts)
 	for i, s := range d.specs {
 		all := append(append([]*common.Rule(nil), s.prog.RuleList...), s.prog.Twins...)
-		u := plandata.Unit{Label: s.name, Table: s.table, IR: d.tableIR(s, mods[i]), Rules: make([]*plandata.Rule, len(all)),
+		u := plandata.Unit{Label: s.name, Table: s.table, IR: d.tableIR(s, mods[i], control), Rules: make([]*plandata.Rule, len(all)),
 			Prune:       !d.Opts.KeepUnreachable && !(nodes && s.table == "rules"),
 			NoOperators: nodes && s.table == "rules",
 			Typed:       typedTable(s.table), Frames: framesOf(s.table),
@@ -396,21 +396,22 @@ func (d *Decision) Cores(mods []*core.Module, operandValues bool) *plandata.Core
 }
 
 // tableIR returns the table whose Core IR after the Core passes is m, with the lowering options of the
-// table s: a typed table holds its text slots as ranges (lowerdata.Options.TextRanges).
-func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
+// table s: a typed table holds its text slots as ranges (lowerdata.Options.TextRanges). It polls
+// control, which may be nil.
+func (d *Decision) tableIR(s tableSpec, m *core.Module, control *cancel.Control) *plandata.TableIR {
 	o := d.Opts
 	examined := o.Document || s.traced
 	if s.table == "trules" {
 		// Node is false: a function lowered with the options of one runtime is never printed for the other.
 		// A typed Document parse resumes the runs of its repetitions, as a Node one does.
-		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: d.guards, Recovers: flowlower.Recovers(m), Observe: s.traced, Document: examined,
+		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: d.guards, Recovers: flowlower.Recovers(m), Sure: flowplan.SureRecoveries(m, false, control), Observe: s.traced, Document: examined,
 			Resume: o.Document, Traced: s.traced, TextRanges: true}}
 	}
 	if s.table == "insTrules" {
 		// The typed table of the insertion program lowers the #missing sites with their insertions and
 		// keeps no guard, as the Node table of the program does (insRules).
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Recovers: flowlower.Recovers(m),
-			Inserts: flowlower.Inserts(m), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true}}
+			Inserts: flowlower.Inserts(m), Sure: flowplan.SureRecoveries(m, flowlower.Inserts(m), control), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true}}
 	}
 	if s.table == "insRules" || s.table == "insRecRules" {
 		// The tables of the insertion program, which only parses inserting missing tokens run: they
@@ -418,13 +419,13 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 		// the insertion modules of the VMs do. A Document with a missing-token limit runs them, so with
 		// Documents they resume runs as the other tables do; an observed parse records the examined input.
 		return flowplan.TableOf(m, plandata.TableConfig{Values: s.table == "insRules", Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, Inserts: true})
+			Resume: o.Document, Traced: s.traced, Inserts: true}, control)
 	}
 	return flowplan.TableOf(m, plandata.TableConfig{Values: s.table != "recRules", Logical: o.LogicalUnits(), Guards: d.guards, Observe: s.traced, Document: examined,
 		// A parser with Documents resumes the runs of its repetitions; an observed parse records the
 		// examined input (Document) but keeps no runs (lowerdata.Options.Resume). Its #missing sites
 		// lower as their literals, so that the parses without insertion pay nothing for them.
-		Resume: o.Document, Traced: s.traced})
+		Resume: o.Document, Traced: s.traced}, control)
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.

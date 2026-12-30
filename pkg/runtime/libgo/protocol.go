@@ -41,6 +41,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // value is the text of its match; and those that the functions of the lines of an Operators Rule call:
 // LineCtx, OperatorNode, OperatorStart, FinishOperator and FinishLine of Parser. Generated code of
 // version 117 uses them, so it does not build against the library of an earlier version.
+// Version 117 also adds the field Parser.Strict, flow.strict: whether the parse is the strict pass of a parse
+// with recovery enabled, in which every #recover is inert. Generated code of version 117 reads it at each
+// #recover whose recovery the analysis does not prove sure.
 // Version 112 marks as fresh
 // only the nodes that are the value of their rule or operand line, which the generated code decides: it
 // passes the mark to NewNode, NewTerminal, NewBranch, NewErrorNode, NewMissingNode, NewTError and
