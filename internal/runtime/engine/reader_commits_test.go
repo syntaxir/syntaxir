@@ -227,28 +227,14 @@ func TestReaderCommitPoints(t *testing.T) {
 // number of anchors it held at its end, with the error of the parse.
 func commitState(t *testing.T, prog *Program, in string, o ParseOptions, reader bool) (point, anchors int, err error) {
 	t.Helper()
-	src := source{text: in}
-	if reader {
-		src = chunkSource()
-	}
-	active, _, control, err := prog.admitParse(prog.ResolveStart("main"), o, optionsFamily(o), false, src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := state.AcquirePooledParser(&active.sharedProgram)
-	defer p.ReleaseBatchScratch()
-	if reader {
-		p.SetReaderInput(&budgetStreamReader{chunks: chunks(in, 3)}, o.Unit, control, int(state.ResolveInput(o.Limits.Input)))
-	} else {
-		p.Input = state.NewControlledTextInput(in, o.Unit, true, p.Scratch, control)
-	}
-	control.AttachMemory(p)
-	p.MaxDepth, _ = state.DepthLimit(o, o.Backend)
-	p.DeferMemo = true
 	o.Tune.PoisonDropped = true
-	p.SetTuning(o.Tune)
-	_, err = active.Run(p, o.Backend, prog.ResolveStart("main"))
-	return p.CommitPoint, len(p.Anchors), err
+	o.Tune.PassEnd = func(p *state.Parser, _ error) { point, anchors = p.CommitPoint, len(p.Anchors) } // the last pass's
+	if reader {
+		_, err = prog.ParseReaderWith("main", &budgetStreamReader{chunks: chunks(in, 3)}, o)
+	} else {
+		_, err = prog.ParseWith("main", in, o)
+	}
+	return point, anchors, err
 }
 
 // readerCommitPointCases are inputs with the exact commit point that a reader parse on a VM marks:

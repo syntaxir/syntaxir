@@ -100,42 +100,43 @@ func (p *Parser) outOfReach(key []any) bool {
 	return false
 }
 
-// unlinkStale removes from the chain, starting at the link, the stale entries, those that lag behind
-// (lagged) or are out of reach (outOfReach), among the next limit entries that are neither, or among all
-// of them if limit is negative, and reports where the walk ends: the link before the first entry it did
-// not visit. Removing an entry charges nothing, as the walk does not (memo.lookup): each entry is removed
-// once, after the counted call that stored it. No index holds an entry that it removes
-// (memoChainIndex). A Document drops such entries where a walk meets them, so the entries of earlier texts
-// and parses that it retains, and the work of a walk that compares them, stay bounded.
-func (p *Parser) unlinkStale(link **MemoEntry, limit int) **MemoEntry {
+// unlinkStale removes from a chain of the table t, starting at the link, the stale entries among the
+// next limit entries that are not stale, or among all of them if limit is negative, and reports where the
+// walk ends: the link before the first entry it did not visit. An entry is stale if it lags behind
+// (lagged) or is out of reach (outOfReach). When a recovery pass reads the strict memo (strict), only an
+// entry that lags is. Removing an entry charges nothing, as the walk does not (memo.lookup): each entry is
+// removed once, after the counted call that stored it. No index holds an entry that it removes
+// (memoChainIndex). A Document drops such entries where a walk meets them, so the entries of earlier
+// texts and parses that it retains, and the work of a walk that compares them, stay bounded.
+func (p *Parser) unlinkStale(t *MemoTable, link **MemoEntry, limit int, strict bool) **MemoEntry {
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
-		if !p.lagged(e) && !p.outOfReach(e.EnvKey()) {
+		if !p.lagged(e) && (strict || !p.outOfReach(e.EnvKey())) {
 			link, kept = &e.Next, kept+1
 			continue
 		}
 		*link = e.Next
-		p.Memo.Retire(e)
+		t.Retire(e)
 	}
 	return link
 }
 
-// memoChainIndex returns the index of the chain at pos that starts at head, for a walk that passed the
-// first memoScan entries and stopped at link, or nil if no entry stands behind them. The walk that builds
-// the index removes the stale entries of the rest of the chain first, so that the index holds none. An
-// index belongs to one parse (MemoTable.DropIndexes), during which no entry becomes stale: while the
-// position has one, nothing is left to remove.
-func (p *Parser) memoChainIndex(pos int, head *MemoEntry, link **MemoEntry) memoIndex[MemoEntry] {
+// memoChainIndex returns the index of the chain at pos of the table t that starts at head, for a walk
+// that passed the first memoScan entries and stopped at link, or nil if no entry stands behind them. The
+// walk that builds the index removes the stale entries of the rest of the chain first (unlinkStale), so
+// that the index holds none. An index belongs to one parse (MemoTable.DropIndexes), during which no entry
+// becomes stale: while the position has one, nothing is left to remove.
+func (p *Parser) memoChainIndex(t *MemoTable, pos int, head *MemoEntry, link **MemoEntry, strict bool) memoIndex[MemoEntry] {
 	if *link == nil {
 		return nil
 	}
-	if ix := p.Memo.Index[pos]; ix != nil {
+	if ix := t.Index[pos]; ix != nil {
 		return ix
 	}
-	if p.unlinkStale(link, -1); *link == nil {
+	if p.unlinkStale(t, link, -1, strict); *link == nil {
 		return nil
 	}
-	return p.Memo.indexAt(pos, head)
+	return t.indexAt(pos, head)
 }
 
 func (p *Parser) memoKeyEqual(l, r []any) bool {
@@ -178,26 +179,42 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 			return e, found
 		}
 	}
+	return p.memoGetIn(p.Memo, k, false)
+}
+
+// memoGetIn is MemoGet in the table t, at a position that no commit point has passed. A read of
+// the strict memo by a recovery pass (strict) changes no entry: it stamps none as seen. In a
+// Document (MemoAll) it also compares at most memoScan entries that do not lag and then misses,
+// using and building no index (spec/runtime/documents.md#recovery). Like any lookup it may unlink
+// the lagging entries that it passes, which no lookup finds.
+func (p *Parser) memoGetIn(t *MemoTable, k MemoKey, strict bool) (*MemoEntry, bool) {
+	if strict && p.tune.DocPassMut == DocPassStrictReadWrites {
+		strict = false
+	}
 	if !p.walksMemo() {
-		return p.Memo.Get(k)
+		return t.Get(k)
 	}
 	ident := k.DocOnly // see MemoKey.DocOnly
 	if p.MemoAll {
 		defer p.FreeEnd(p.FreeBegin(true))
 	}
-	t := p.Memo
 	i := t.slot(k.Pos - t.Base)
 	if i < 0 || i >= len(t.Slots) {
 		return nil, false
 	}
-	link := p.unlinkStale(&t.Slots[i], memoScan)
+	link := p.unlinkStale(t, &t.Slots[i], memoScan, strict)
 	for e := t.Slots[i]; e != nil && e != *link; e = e.Next {
 		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.EnvKey(), k.Env, ident) {
-			e.setSeen(t, p.Gen)
+			if !strict || p.tune.DocPassMut == DocPassStrictStamps {
+				e.setSeen(t, p.Gen)
+			}
 			return e, true
 		}
 	}
-	ix := p.memoChainIndex(k.Pos, t.Slots[i], link)
+	if strict && (p.MemoAll && p.tune.DocPassMut != DocPassStrictIndex || p.tune.ShareMut == ShareScanBound) {
+		return nil, false
+	}
+	ix := p.memoChainIndex(t, k.Pos, t.Slots[i], link, strict)
 	if ix == nil {
 		return nil, false
 	}
@@ -205,7 +222,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	_, x := ix.probe(h, func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && p.keyMatches(x.EnvKey(), k.Env, ident)
 	})
-	if x != nil {
+	if x != nil && !strict {
 		x.setSeen(t, p.Gen)
 	}
 	return x, x != nil
@@ -253,7 +270,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	same := func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && p.keyMatches(x.EnvKey(), k.Env, ident)
 	}
-	end := p.unlinkStale(link, memoScan)
+	end := p.unlinkStale(t, link, memoScan, false)
 	for x := *link; x != nil && link != end; link, x = &x.Next, x.Next {
 		if same(x) {
 			replaced = x
@@ -264,7 +281,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	var ix memoIndex[MemoEntry]
 	if replaced == nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
-		ix = p.memoChainIndex(k.Pos, slots[i], link)
+		ix = p.memoChainIndex(t, k.Pos, slots[i], link, false)
 	}
 	if ix != nil {
 		h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)

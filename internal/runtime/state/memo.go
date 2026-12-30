@@ -45,7 +45,8 @@ type MemoTable struct {
 	// IndexBytes counts the bytes of the indexes in Index, for the memory limit (ChargedBytes).
 	IndexBytes uint64
 	// assignments counts the assignments of string variables that the Document parses of the table
-	// made (assign); Reset, which drops every entry, clears it.
+	// made (assign), those of the recovery passes that read the table as their strict memo included
+	// (Parser.assignTable); Reset, which drops every entry, clears it.
 	assignments uint64
 }
 
@@ -93,23 +94,26 @@ func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 	return x, x != nil
 }
 
-// joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
-// the join of the two, which answers every call that either answers (CallBegin). A store never
-// narrows the calls that a current entry answers (see "Evaluations of Rules" in
-// spec/runtime/parsing.md). x stays if it was computed outside a lookahead and e inside one;
-// otherwise e replaces it and takes its present set, to which the caller adds that of e's context
-// (CallEnd). Both read no growing result, so each is the result of the call outside every context:
-// neither makes a call at the position that a growth of either present set would answer, and the
-// result holds in every context whose growths are in their union. An entry that a lookup would not return, one that lags
-// behind an edit it cannot be advanced past (AdvanceEntry), is not current: e replaces it as before.
+// joinStored returns the entry that a store of e keeps under the key of x, the entry stored there: the
+// join of the two, which answers every call that either answers (CallBegin). A store never narrows the
+// calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x stays
+// if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes its
+// present set, to which the caller adds that of e's context (CallEnd). The entry kept notes a read of
+// a seed if the evaluation of either read one (readSeed). Both read no growing result, so each is the
+// result of the call outside every context: neither makes a call at the position that a growth of
+// either present set would answer, and the result holds in every context whose growths are in their
+// union. An entry that a lookup would not return, one that lags behind an edit it cannot be advanced
+// past (AdvanceEntry), is not current: e replaces it as before.
 func (p *Parser) joinStored(x, e *MemoEntry) *MemoEntry {
 	if x == e || x.Vgen() != p.Gen && !AdvanceEntry(x.withExt(p.Memo), p.Edits[:p.Gen]) {
 		return e
 	}
 	if !x.silent && e.silent {
+		x.setReadSeed(x.readSeed() || e.readSeed())
 		return x
 	}
 	e.setPresent(p.Memo, x.Present())
+	e.setReadSeed(e.readSeed() || x.readSeed())
 	return e
 }
 
@@ -294,6 +298,26 @@ func (t *MemoTable) Alloc() *MemoEntry {
 	e := &t.slab[0]
 	t.slab = t.slab[1:]
 	return e
+}
+
+// memoStorage describes where a memo table takes its next entries from: the first of its freed entries
+// and their number, and what it has taken of its chunks.
+type memoStorage struct {
+	free                *MemoEntry
+	freed, chunks, left int
+}
+
+// storage returns the storage of the table. Every store takes an entry (Alloc), and one that replaces
+// an entry then frees that one (Retire). So the storage changes with the number of entries and with a
+// single replacement. Only stores that replace entries more than once can leave it equal: the second
+// replacement of a key takes the entry that the first freed and frees the one that the first took.
+// It walks the freed entries, not those of the table, as Len does.
+func (t *MemoTable) storage() memoStorage {
+	s := memoStorage{t.Free, 0, t.used, len(t.slab)}
+	for e := t.Free; e != nil; e = e.Next {
+		s.freed++
+	}
+	return s
 }
 
 // ChargedBytes returns the memory count of the table: the chunks in use, whether kept from an

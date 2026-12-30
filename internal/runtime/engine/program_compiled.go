@@ -15,24 +15,25 @@ import (
 
 // The compiled grammar format (.sxirc), specified in the File format section of
 // spec/bytecode/README.md. A file holds one execution-only compile result: the module of one mode,
-// and for a grammar with #missing the module of that mode that the parses inserting missing tokens
-// run (insertionProgram).
+// for a grammar with #missing the module of that mode that the parses inserting missing tokens run
+// (insertionProgram), and for a grammar whose strict passes have rule flags of their own the module
+// of that mode that those passes run (strictProgram).
 //
 //	magic    "SXC\x00"
 //	version  1 byte (compiledVersion)
 //	mode     1 byte (CompiledMode)
-//	payload  instruction set version, string table, start rule, module, insertion part
+//	payload  instruction set version, string table, start rule, module, insertion part, strict part
 //	crc32    CRC-32 of magic through payload (IEEE, 4 bytes little-endian)
 //
-// The insertion part is a boolean, then, if it is true, a string table of its own and the
-// insertion module. Integers are variable-length (signed ones zigzag-encoded), and strings are
+// The insertion part and the strict part are each a boolean, then, if it is true, a string table of
+// its own and the module. Integers are variable-length (signed ones zigzag-encoded), and strings are
 // referenced by their index in the string table that precedes them, which begins with the string
 // table of the module that follows it. Loading skips parsing, static analysis, type checking, and
 // compilation to bytecode.
 
 const (
 	compiledMagic   = bytecode.FileMagic
-	compiledVersion = 10
+	compiledVersion = 11
 )
 
 // CompiledMode is the mode of a compiled grammar file: the one kind of parse its module serves.
@@ -152,7 +153,7 @@ func (prog *Program) Marshal(start string, mode CompiledMode) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var ins *bytecode.Module
+	var ins, strict *bytecode.Module
 	if prog.HasMissing {
 		p, err := prog.insertionProgram()
 		if err != nil {
@@ -162,20 +163,31 @@ func (prog *Program) Marshal(start string, mode CompiledMode) ([]byte, error) {
 			return nil, err
 		}
 	}
-	return encodeCompiled(start, mode, m, ins), nil
+	sp, err := prog.strictProgram()
+	if err != nil {
+		return nil, err
+	}
+	if sp != prog {
+		if strict, err = sp.modeModule(mode); err != nil {
+			return nil, err
+		}
+	}
+	return encodeCompiled(start, mode, m, ins, strict), nil
 }
 
-// encodeCompiled returns the compiled grammar of mode with the start rule start, the module m and
-// the insertion module ins, or none if ins is nil.
-func encodeCompiled(start string, mode CompiledMode, m, ins *bytecode.Module) []byte {
+// encodeCompiled returns the compiled grammar of mode with the start rule start, the module m, the
+// insertion module ins and the strict module strict, each of the last two left out if nil.
+func encodeCompiled(start string, mode CompiledMode, m, ins, strict *bytecode.Module) []byte {
 	w := moduleEncoder(m)
 	w.Str(start)
 	w.WriteModule(m)
-	w.Bool(ins != nil)
-	if ins != nil {
-		iw := moduleEncoder(ins)
-		iw.WriteModule(ins)
-		w.Part(iw)
+	for _, part := range []*bytecode.Module{ins, strict} {
+		w.Bool(part != nil)
+		if part != nil {
+			pw := moduleEncoder(part)
+			pw.WriteModule(part)
+			w.Part(pw)
+		}
 	}
 	var out bytes.Buffer
 	out.WriteString(compiledMagic)
@@ -249,14 +261,19 @@ func LoadProgram(data []byte) (*Program, string, error) {
 	if n := len(m.Strings); r.Err == nil && len(r.Strs) != n && (len(r.Strs) != n+1 || r.Strs[n] != start) {
 		r.Fail("the string table holds strings that the file does not refer to")
 	}
-	var ins *bytecode.Module
-	if r.Bool() {
-		r.Part(func(p *bytecode.Decoder) {
-			if ins = p.ReadModule(); p.Err == nil && len(p.Strs) != len(ins.Strings) {
-				p.Fail("the string table of the insertion part holds strings that it does not refer to")
-			}
-		})
+	// part reads the insertion or the strict part, which holds a module or none.
+	part := func(what string) (pm *bytecode.Module) {
+		if r.Bool() {
+			r.Part(func(p *bytecode.Decoder) {
+				if pm = p.ReadModule(); p.Err == nil && len(p.Strs) != len(pm.Strings) {
+					p.Fail("the string table of the %s part holds strings that it does not refer to", what)
+				}
+			})
+		}
+		return pm
 	}
+	ins := part("insertion")
+	strict := part("strict")
 	if r.Err == nil && r.Pos != len(r.Data) {
 		r.Fail("%d trailing bytes", len(r.Data)-r.Pos)
 	}
@@ -279,12 +296,30 @@ func LoadProgram(data []byte) (*Program, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		if moduleInserts(ins) != moduleInserts(m) || !sameStarts(m, ins) {
+		if moduleInserts(ins) != moduleInserts(m) || !sameStarts(m, ins) || !sameRecoveryMarks(m, ins, false) {
 			return nil, "", errors.New("invalid compiled grammar: the insertion module does not match the module of the grammar")
 		}
 		p.insertion, p.HasMissing = true, true
-		prog.HasMissing = true
+		prog.HasMissing, prog.InsertionBytecode = true, ins
 		prog.insOnce.Do(func() { prog.ins = p })
+	}
+	// The file holds a strict module only for a grammar with a #recover that can recover, with
+	// insertion or without, whose strict passes may have rule flags of their own; it has the rules
+	// of the module, so it inserts where the module does.
+	if strict != nil {
+		recovers := func(r bytecode.RuleInfo) bool { return r.Recovers }
+		if !slices.ContainsFunc(m.Rules, recovers) && (ins == nil || !slices.ContainsFunc(ins.Rules, recovers)) {
+			return nil, "", errors.New("invalid compiled grammar: a grammar without a #recover that can recover has a strict module")
+		}
+		p, err := loadModule(strict, mode)
+		if err != nil {
+			return nil, "", err
+		}
+		if moduleInserts(strict) != moduleInserts(m) || !sameStarts(m, strict) || !sameRecoveryMarks(m, strict, true) || !strictMemoCovers(m, strict) {
+			return nil, "", errors.New("invalid compiled grammar: the strict module does not match the module of the grammar")
+		}
+		p.HasMissing = prog.HasMissing
+		prog.strictOnce.Do(func() { prog.strict = p })
 	}
 	if start != "" {
 		if err := prog.CheckStart(start); err != nil {
@@ -324,6 +359,78 @@ func moduleInserts(m *bytecode.Module) bool {
 		}
 	}
 	return false
+}
+
+// sameRecoveryMarks reports whether every rule of the validated module part that the validated module
+// m has too, by name and by being a value-free twin, carries the same Missing mark and, if recovers
+// holds, the same Recovers mark. A parse decides whether recovery is enabled and which rules are
+// pass-independent from the marks of whichever module its pass runs. The strict module is lowered
+// without insertion as m is, so it agrees with m on both; what the recovery analysis proves of the
+// insertion module differs (insertion can put a rule on a left-recursion cycle of its own, on which
+// an expression can read a failing seed), so only its Missing marks are m's, and its
+// Recovers marks are checked against its own code (bytecode.Validate).
+func sameRecoveryMarks(m, part *bytecode.Module, recovers bool) bool {
+	type key struct {
+		name string
+		twin bool
+	}
+	marks := make(map[key][2]bool, len(m.Rules))
+	for i := range m.Rules {
+		r := &m.Rules[i]
+		marks[key{m.Strings[r.Name], r.ValueFreeTwin}] = [2]bool{r.Missing, r.Recovers && recovers}
+	}
+	for i := range part.Rules {
+		r := &part.Rules[i]
+		if mk, ok := marks[key{part.Strings[r.Name], r.ValueFreeTwin}]; ok && mk != [2]bool{r.Missing, r.Recovers && recovers} {
+			return false
+		}
+	}
+	return true
+}
+
+// strictMemoCovers reports whether the validated strict module strict memoizes every call that the
+// validated module m memoizes: the memo decisions of the strict program come from the call sites of
+// the grammar with recovery, the calls of skips included, so that a strict pass memoizes a rule that
+// a skip calls a second time (spec/proofs/strict-first.md#cost). A rule of the same name and kind
+// (value-free twin or not) that m memoizes, or grows as a leader, ordinary parses or Documents, is
+// memoized or grown as a leader in strict too, except that a leader of m that strict does not
+// grow is memoized only when the grammar memoizes at all: the compiler memoizes every rule that is
+// not a leader exactly when memoization is on (check.Options.DisableMemo), which the rules that are
+// not leaders show, and is never transient, as ordinary parses would then evaluate it at each call. A
+// rule that only one of the modules has is not compared.
+func strictMemoCovers(m, strict *bytecode.Module) bool {
+	memoizes := func(x *bytecode.Module) (on, known bool) {
+		for i := range x.Rules {
+			if r := &x.Rules[i]; !r.Leader {
+				return r.Memo, true
+			}
+		}
+		return false, false
+	}
+	memoOn, known := memoizes(m)
+	if !known {
+		memoOn, _ = memoizes(strict)
+	}
+	type key struct {
+		name string
+		twin bool
+	}
+	rules := make(map[key]*bytecode.RuleInfo, len(strict.Rules))
+	for i := range strict.Rules {
+		r := &strict.Rules[i]
+		rules[key{strict.Strings[r.Name], r.ValueFreeTwin}] = r
+	}
+	for i := range m.Rules {
+		r := &m.Rules[i]
+		s := rules[key{m.Strings[r.Name], r.ValueFreeTwin}]
+		if s == nil {
+			continue
+		}
+		if r.Leader && !s.Leader && (s.Memo != memoOn || s.Transient) || r.Memo && !s.Leader && !s.Memo || r.Memo && !r.Transient && !s.Leader && s.Transient {
+			return false
+		}
+	}
+	return true
 }
 
 // sameStarts reports whether the validated modules a and b have the same start rules and default

@@ -93,6 +93,8 @@ func resultWith(prog *Program, input string, o ParseOptions) string {
 
 type parseCase struct {
 	input, want string
+	// tree, if not empty, is the tree of a recovered result, whose error want is.
+	tree string
 }
 
 // check checks pairs of inputs and expected results against the grammar src. It also checks
@@ -107,6 +109,11 @@ func check(t *testing.T, src string, cases ...parseCase) {
 		if got != c.want && !(strings.HasPrefix(c.want, "error: ") && strings.Contains(got, c.want[len("error: "):]) && strings.HasPrefix(got, "error: ")) {
 			t.Errorf("input %q\n got  %s\n want %s", c.input, got, c.want)
 		}
+		if c.tree != "" {
+			if n, _ := prog.ParseWith("main", c.input, ParseOptions{Expectations: true}); n.String() != c.tree {
+				t.Errorf("input %q: recovered tree\n got  %s\n want %s", c.input, n.String(), c.tree)
+			}
+		}
 		if got2 := result(noMemo, c.input); got2 != got {
 			t.Errorf("input %q: result differs without memoization\n memo    %s\n no memo %s", c.input, got, got2)
 		}
@@ -120,11 +127,17 @@ func check(t *testing.T, src string, cases ...parseCase) {
 	}
 }
 
-func ok(input, want string) parseCase { return parseCase{input, want} }
+func ok(input, want string) parseCase { return parseCase{input: input, want: want} }
 
 // fails expects a syntax error. want is a string contained in the error message.
 func fails(input, want string) parseCase {
-	return parseCase{input, "error: " + want}
+	return parseCase{input: input, want: "error: " + want}
+}
+
+// recovers expects a recovered result: the tree tree with the errors errs, whose message contains
+// errs.
+func recovers(input, tree, errs string) parseCase {
+	return parseCase{input: input, want: "error: " + errs, tree: tree}
 }
 
 func TestMain(m *testing.M) {
