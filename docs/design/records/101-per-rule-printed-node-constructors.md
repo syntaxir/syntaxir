@@ -427,7 +427,7 @@ Neither mechanism is a representation, so each has a control under
 | Expected values | On in `speed` and `memory`; `size` from the measured code size | On in every profile |
 | Objective | Speed of `Parse` | Bytes and allocations of `Parse`, and its speed |
 | Axes | Instructions retired, time, allocations, bytes, code size, compile time | Allocations, bytes, `Memory`, time |
-| Backends | Generated Go Node parsers, then generated TypeScript | Closure, recursive VM, iterative VM, generated Go Node, generated TypeScript |
+| Backends | The Node and recognizer tables of generated Go parsers, then generated TypeScript | Closure, recursive VM, iterative VM, generated Go Node, generated TypeScript |
 | Witnesses | The corpus grammars and the rule-end matrix of [Testing](#testing) | The corpus grammars whose actions concatenate repetitions |
 | Acts with | None | `concat-fusion`: the segment form applies only to a repetition that a fused concat reads, which the registry entry and the setting's documentation declare |
 
@@ -447,7 +447,8 @@ general end of its own. The expected values are expectations; the record of each
 - **Generated code.** Grows by one rule end per valued rule; the action closures of the rule table become direct
   functions. The window measures the net size.
 - **VM and closure engine.** Unchanged by `rule-ends`. They take `direct-lists` in their parser state.
-- **Typed Go.** Unchanged: its lists are typed slices that the generated code builds.
+- **Typed Go.** The typed table is unchanged: its lists are typed slices that the generated code builds. The Node
+  table that a typed parser also has takes both mechanisms.
 - **TypeScript.** Rule ends from the same lowering in their own stage; `direct-lists` in its library.
 - **Specification.** The values, the units and the rule that `Memory` counts storage stay. The normative text of the
   representations changes with each stage: the [Flow IR lowering](../../../spec/flow-ir/lowering.md) gives every rule

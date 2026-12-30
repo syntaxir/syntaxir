@@ -48,8 +48,8 @@ const (
 	// FeatureMissing is the missing-token mode: a reached rule of a table of the insertion program
 	// contains #missing.
 	FeatureMissing
-	// FeatureRuleEnds is the ends of rules of their own (the optimization rule-ends): a table of the
-	// plan has them.
+	// FeatureRuleEnds is the ends of rules of their own (the optimization rule-ends): a table that the
+	// parser prints has the end of a rule.
 	FeatureRuleEnds
 
 	// AllFeatures is every feature: the set of a parser that the analysis does not narrow.
@@ -117,7 +117,7 @@ func Analyze(tables []RuleTable, opts GenOptions, plan *plandata.Program) (Featu
 		f |= FeatureBudget
 	}
 	for _, u := range plan.Units {
-		if u.IR != nil && u.IR.Opts.RuleEnds {
+		if u.Printed && u.Plan != nil && slices.ContainsFunc(u.Plan.Funcs, func(s *plandata.FuncSpec) bool { return s.Key.Use == plandata.RuleEnd }) {
 			f |= FeatureRuleEnds
 		}
 	}

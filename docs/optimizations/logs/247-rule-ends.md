@@ -31,8 +31,8 @@ kind. The fields of CSV, the strings and numbers of JSON and the names and chara
 | Execution profile | Status | Reason |
 |:--|:--|:--|
 | Go Node | Partial | Every rule that makes a value. In an Operators Rule, 187 of the 192 operator lines of the bundled grammars; the other five read an operator whose value is not its text |
-| Go recognizer | Not applied | Its rules make no value |
-| Typed Go | Not applied | Its flat rules hold their finish, and the others use the typed library |
+| Go recognizer | Partial | The rules whose values the parse itself reads, as a predicate does. The other rules make no value, and a recognizer without such a rule is the same text with and without the setting |
+| Typed Go | Partial | The Node table that a parser has beside its typed table, for `Parse` and for the typed values converted from nodes. The typed table does not change: its flat rules hold their finish, and the others use the typed library. A typed-only parser without Node rules is the same text with and without the setting |
 | TypeScript | Not applied | The stage of its printer follows |
 | Closure engine, VMs | Not applied | They run the end of a rule from their programs |
 
@@ -55,8 +55,8 @@ millions. `go/parser` takes 37.1 on the calculator's input.
 | Calculator, `Parse` | 72.9 | 56.8 | -22.0% |
 | Minilang, `Parse` | 92.0 | 84.0 | -8.7% |
 
-`Recognize` makes no value and does not change. The allocated bytes are equal on the calculator and 6.1% fewer on
-minilang. The values and the compute units are equal.
+`Recognize` makes no value on these grammars and does not change. The allocated bytes are equal on the calculator and
+6.1% fewer on minilang. The values and the compute units are equal.
 
 ## Correctness and Tradeoffs
 

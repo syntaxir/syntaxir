@@ -2,17 +2,18 @@
 # G670: Rule Ends
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Rules of generated Go Node parsers that make a value
-- **An eligible subset, named under Scope, of**: Go Node
+- **Path scope**: Rules of the Node and recognizer tables of generated Go parsers that make a value
+- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `rule-ends` | setting (flow pass) | off | speed off, memory off, size off | opt-in | Go Node | [247](../logs/247-rule-ends.md) |
+| `rule-ends` | setting (flow pass) | off | speed off, memory off, size off | opt-in | Go Node, Go recognizer, typed Go | [247](../logs/247-rule-ends.md) |
 <!-- /generated:facts -->
 
 A rule whose body matched makes its value: from an action, a splice, a tuple or its one element, with its captures and
 its node type. The library's general end tests the entry of the rule in the rule table for each of these at every call.
-With `rule-ends`, a generated Go Node parser ends each rule in a function of its own, in which those facts are fixed.
+With `rule-ends`, a generated Go parser ends each rule that makes a node in a function of its own, in which those facts
+are fixed.
 
 ## Mechanism and Invariants
 
@@ -41,11 +42,16 @@ body charged last, and makes one node, which the body and the general end made a
 
 ## Scope
 
-Every rule of a Node table that makes a value, plain, memoized or left-recursive. An Operators Rule makes its values line by
-line: one function applies its operators, with a case for each line, and an operand line has a function of its own. The
-library still applies an operator whose line has no action, whose action reads an operator that is not text, or whose
-result only the run time can tell from a struct that the action made. The top call of the start rule of a stream makes no value and does not run the
-end. Typed Go prints the finish of its flat rules in place already.
+Every rule of a Node or recognizer table that makes a value, plain, memoized or left-recursive. An Operators Rule
+makes its values line by line: one function applies its operators, with a case for each line, and an operand line has
+a function of its own. The library still applies an operator whose line has no action, whose action reads an operator
+that is not text, or whose result only the run time can tell from a struct that the action made. The top call of the
+start rule of a stream makes no value and does not run the end.
+
+A recognizer makes values only where the parse itself reads them, as a predicate over a captured text does, and those
+rules have ends; the lines of its Operators Rules keep the library's. A parser with typed values has them in its Node
+table; its typed table prints the finish of its flat rules in place already. A recognizer or a typed-only parser in
+which no node rule makes a value is unchanged, library included.
 
 ## Controls and Measurements
 
@@ -57,7 +63,9 @@ The setting `rule-ends` is off in every profile. Record 247 counts instructions;
 information, for a Document and with observability, and compares the compute units. Parsers whose ends lose the range of a
 struct or of a text, or the node type of a scope or of a text, must differ. `TestTextRulesRunFlat` checks the printed
 method of a text rule, and `TestPlanTextRules` its plan.
-`TestRuleEndsCorpus` compares the parsers of the corpus with the engine.
+`TestRuleEndsCorpus` compares the parsers of the corpus with the engine, and `TestRuleEndsRecognizers` recognizers whose
+rules have ends; a recognizer whose end takes a wrong text must differ. `TestRuleEndsOnlyWhereMade` checks that a parser
+without ends does not change.
 
 `TestRuleEndsAgree` compares the parsers with and without the setting on the smallest limits, the trace and the edits of
 a Document. `TestRuleEndsMemory` compares the memory count, the storage of nodes and the memo; a parser whose ends drop

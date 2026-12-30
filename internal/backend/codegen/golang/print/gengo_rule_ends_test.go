@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/bench/textcompare"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
@@ -151,6 +152,93 @@ func TestRuleEndsInsertion(t *testing.T) {
 			}
 		}
 	})
+}
+
+// recognizerEndCases are cases whose recognizers have rules that make a value, which the parse reads.
+func recognizerEndCases() []codegentest.Case {
+	return []codegentest.Case{
+		{Name: "text captures", Src: codegentest.TextCaptures, Inputs: codegentest.TextCaptureInputs},
+		{Name: "typed text fields", Src: textcompare.Grammar, Inputs: textcompare.Inputs},
+	}
+}
+
+// TestRuleEndsRecognizers checks the ends of the rules of a recognizer whose values the parse reads: with
+// rule-ends the recognizers have them, and return the errors of the engine and count its units. Its negative
+// control is recognizers whose text ends make an empty text, which must not agree.
+func TestRuleEndsRecognizers(t *testing.T) {
+	t.Parallel()
+	codegentest.EachMode(t, func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("builds generated code")
+		}
+		cases := recognizerEndCases()
+		ends := 0
+		for _, opts := range []common.GenOptions{{}, {SourceInfo: true}, {NoLimitControls: true}} {
+			for _, m := range codegentest.GeneratedRecognizersMismatches(t, "go", cases, ruleEndOptions(opts), 0, func(code []byte) []byte {
+				if bytes.Contains(code, []byte("recRules[")) && bytes.Contains(code, []byte("].End = ")) {
+					ends++
+				}
+				return code
+			}) {
+				t.Errorf("%+v: %s", opts, m)
+			}
+		}
+		if want := 3 * len(cases); ends != want {
+			t.Errorf("%d recognizers have rule ends, want %d", ends, want)
+		}
+		const text = "p.Text(start, p.Pos))\n\treturn v\n"
+		changed := false
+		empty := codegentest.GeneratedRecognizersMismatches(t, "go", cases[:1], ruleEndOptions(common.GenOptions{}), 0, func(code []byte) []byte {
+			changed = bytes.Contains(code, []byte(text))
+			return bytes.ReplaceAll(code, []byte(text), []byte("p.Text(start, start))\n\treturn v\n"))
+		})
+		if !changed || len(empty) == 0 {
+			t.Errorf("recognizers whose text ends make an empty text (changed: %v) agree with the engine", changed)
+		}
+	})
+}
+
+// TestRuleEndsOnlyWhereMade checks that rule-ends changes no recognizer and no typed-only parser that runs
+// no end, the library that it carries included, and changes those that do.
+func TestRuleEndsOnlyWhereMade(t *testing.T) {
+	codegentest.PinOrdinary(t)
+	calculator, texts := codegentest.EqualUnitsCases()[1].Src, codegentest.TextCaptures
+	recognizer := common.GenOptions{RecognizeOnly: true}
+	typedOnly := common.GenOptions{Types: true, TypedOnly: true}
+	for _, c := range []struct {
+		name, src string
+		opts      common.GenOptions
+		ends      bool
+	}{
+		{"recognizer of the calculator", calculator, recognizer, false},
+		{"recognizer of the rule ends", codegentest.RuleEnds, recognizer, false},
+		{"recognizer of the text captures", texts, recognizer, true},
+		{"typed-only calculator", calculator, typedOnly, false},
+		{"typed-only rule ends", codegentest.RuleEnds, typedOnly, false},
+		{"typed calculator with nodes", calculator, common.GenOptions{Types: true}, true},
+	} {
+		g, err := parseTest(c.src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out [2]string
+		for i, opts := range []common.GenOptions{c.opts, ruleEndOptions(c.opts)} {
+			opts.Package, opts.Module, opts.Start = "p", "example.com/p", "main"
+			files, err := codegentest.GenerateRaw(t, g, opts)
+			if err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+			for _, f := range files {
+				out[i] += f.Path + "\n" + string(f.Content)
+			}
+		}
+		if ends := strings.Contains(out[1], "].End = "); ends != c.ends {
+			t.Errorf("%s: the parser has rule ends: %v, want %v", c.name, ends, c.ends)
+		}
+		if changed := out[0] != out[1]; changed != c.ends {
+			t.Errorf("%s: rule-ends changes the parser: %v, want %v", c.name, changed, c.ends)
+		}
+	}
 }
 
 // TestTextRulesUndoInsertions checks that the method of a text rule that runs flat with rule-ends restores the

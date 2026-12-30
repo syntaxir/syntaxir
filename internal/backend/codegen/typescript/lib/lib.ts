@@ -109,7 +109,9 @@ export const featureVars = 1 << 8;
 export const featureSkipRuns = 1 << 9;
 export const featureScanSites = 1 << 10;
 export const featureMissing = 1 << 11;
-export const allFeatures = (1 << 12) - 1;
+// No TypeScript parser has rule ends, and nothing here is guarded by the feature: the bit is the analysis's.
+export const featureRuleEnds = 1 << 12;
+export const allFeatures = (1 << 13) - 1;
 // usedFeatures is the features of this copy of the library.
 export const usedFeatures: number = allFeatures;
 

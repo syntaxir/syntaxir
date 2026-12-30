@@ -341,10 +341,10 @@ in a table that builds values, a structure that occurs more than once where it w
 wants small functions and its printer shares outlined functions whose text is equal; `-no-opt outline` lowers every
 node in place. The Go pipeline does not run it.
 
-Rule-ends gives each rule of a Node table that makes a value, except an Operators Rule, an end of its own: the function
-that makes the value of the rule from the value of its body and its captures. The plan lists it and the lowering writes
-it from the facts of the Core rule that the general end of the library reads at every call. The Go pipeline has it, off
-by default; `-opt rule-ends=1` turns it on.
+Rule-ends gives each rule of a Node or recognizer table that makes a value, except an Operators Rule, an end of its
+own: the function that makes the value of the rule from the value of its body and its captures. The plan lists it and
+the lowering writes it from the facts of the Core rule that the general end of the library reads at every call. The Go
+pipeline has it, off by default; `-opt rule-ends=1` turns it on.
 
 Save-elide narrows each mark to the parts that a failure path reads. A mark that no failure path reads at all is a dead
 store, and save-elide removes it through dead-store removal, so dead state has one mechanism.
