@@ -148,11 +148,11 @@ func expMutants() map[string]mutant {
 			}
 			return expCall(m, "exp.keptAt", a...)
 		}},
-		"setExpected keeps the first record": {op: "memo.setExpected", edit: func(m *ref.Model, a []any) []any {
-			if !m.Allows(expModule.Op("memo.far"), a[:1]) {
-				return expCall(m, "memo.setExpected", a...)
+		"a store under a stored key keeps the expectations there": {op: "memo.store", edit: func(m *ref.Model, a []any) []any {
+			if old := expCall(m, "memo.lookup", a[0], a[1], a[2], a[3], false); old[1].(bool) {
+				expCall(m, "memo.setExpected", a[4], expCall(m, "memo.far", old[0])[0], expCall(m, "memo.expected", old[0])[0])
 			}
-			return nil
+			return expCall(m, "memo.store", a...)
 		}},
 		"far is one past the recorded position": {op: "memo.far", edit: func(m *ref.Model, a []any) []any {
 			return []any{expCall(m, "memo.far", a...)[0].(int64) + 1}

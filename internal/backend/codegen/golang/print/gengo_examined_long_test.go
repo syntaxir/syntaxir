@@ -63,7 +63,7 @@ var examinedMutants = []examinedMutant{
 	{name: "a context replay of the split door records nothing", file: "call_exec.go", fn: splitDoorBegin, copies: 1,
 		old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)", entries: []string{"value"}},
 	{name: "the split door stores a memo entry without its examined end", file: "call_exec.go", fn: splitDoorEnd, copies: 1,
-		old: "entry.examine(false, p.docExamined)", new: "entry.examine(false, start)", entries: []string{"value"}},
+		old: "draft.examine(false, p.docExamined)", new: "draft.examine(false, start)", entries: []string{"value"}},
 	{name: "the split door keeps a result in the context without its examined end", file: "call_exec.go", fn: splitDoorEnd, copies: 1,
 		old: "examined: p.examinedNow()", new: "examined: 0", entries: []string{"value"}},
 	// examinedExtras reaches the last step of a growth taken from the context; the known case that

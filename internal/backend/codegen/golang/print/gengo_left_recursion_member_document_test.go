@@ -188,20 +188,18 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 	// The results that a call keeps in its context are also put in the memo when the parse ends:
 	// before each ctxKeep of a call, in the compositions of the Exec IR (call_exec.go).
 	// The entry records what the evaluation examined now, since the parse goes on.
-	keep := func(doc, table, minExpr string) string {
+	keep := func(doc, value, minExpr string) string {
 		return "if " + doc + " != nil {\n" +
 			"\t\t\trule, pos, silent, examined, low, errs := r.Id, p.Pos, p.Silent > 0, p.docExamined, p.docLow, p.RecSince(rec)\n" +
 			"\t\t\tkeptSeedResults = append(keptSeedResults, func() {\n" +
-			"\t\t\t\te := " + table + ".newEntry(start, v, ok, pos, silent, p.gen)\n" +
-			"\t\t\t\te.setRecs(errs)\n" +
-			"\t\t\t\te.setExpected(far, kept)\n" +
-			"\t\t\t\te.setPresent(^uint32(0))\n" +
-			"\t\t\t\te.examine(low < start, examined)\n" +
-			"\t\t\t\tp.memoPut(rule, start, " + minExpr + ", env, false, e)\n" +
+			"\t\t\t\td := memoDraft[" + value + "]{v: v, ref: memoAttrs(ok, silent), pos: start, end: pos, present: ^uint32(0), recs: errs}\n" +
+			"\t\t\t\td.setExpected(far, kept)\n" +
+			"\t\t\t\td.examine(low < start, examined)\n" +
+			"\t\t\t\tp.memoStore(rule, " + minExpr + ", env, false, &d)\n" +
 			"\t\t\t})\n\t\t}\n\t\t"
 	}
-	nodeKeep := keep("p.Document", "p.memo", "min")
-	typedKeep := func(minExpr string) string { return keep("p.TypedDocument", "p.tmemo", minExpr) }
+	nodeKeep := keep("p.Document", "*valueimpl.Node", "min")
+	typedKeep := func(minExpr string) string { return keep("p.TypedDocument", "any", minExpr) }
 	// Each anchor is the ctxKeep of a call, which the mutation prefixes, and the number of times it
 	// occurs in the file.
 	anchors := map[string][]struct {

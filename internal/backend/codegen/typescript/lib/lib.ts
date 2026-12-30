@@ -2243,7 +2243,7 @@ export class DocumentMemo {
   }
 
   // retainedBytes returns the bytes that the memory limit counts for what the memo keeps for the next
-  // parse (spec/runtime/documents.md), by the size model of the sites that make them (Parser.memoPut,
+  // parse (spec/runtime/documents.md), by the size model of the sites that make them (Parser.memoStore,
   // DocumentParser.runAdd and runRecord): its slots, its entries, the
   // records of the runs and their elements, and the log of the edits. It walks the runs, so a parse
   // reads it only under a memory limit (BudgetControl.retain).
@@ -3037,6 +3037,8 @@ export interface MemoEntry {
   shift: number;
 }
 
+// newEntry returns the result of a call as an entry that no table holds yet: the call fills it before it
+// stores it (Parser.memoStore).
 export function newEntry(node: R, ok: boolean, end: number, silent: boolean, errs: Errs): MemoEntry {
   return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, readSeed: false, pos: 0, vgen: 0, shift: 0 };
 }
@@ -4313,12 +4315,12 @@ export class Parser {
     return ix;
   }
 
-  // memoPut stores e under the key, replacing an entry with the same key unless the join of the two
-  // keeps that entry (joinStored), and returns the entry it keeps. The store counts no units: it
-  // follows the evaluation of a body that counted, and its walk costs what memoGet's does.
-  memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
+  // memoStore stores e, which its call filled (newEntry), under the key, replacing an entry with the same key
+  // unless the join of the two keeps that entry (joinStored). The store counts no units: it follows the
+  // evaluation of a body that counted, and its walk costs what memoGet's does.
+  memoStore(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): void {
     this.alloc(entryBytes);
-    const same = (x: MemoEntry): boolean => x === e || (x.rule === rule && x.min === min && sameValues(x.env, env));
+    const same = (x: MemoEntry): boolean => x.rule === rule && x.min === min && sameValues(x.env, env);
     let prev: MemoEntry | null = null;
     let x = this.memoHead(pos);
     let replaced: MemoEntry | null = null;
@@ -4352,7 +4354,7 @@ export class Parser {
         ixSlot = this.memoSlot;
       }
     }
-    if (replaced !== null && this.joinStored(pos, replaced, e) === replaced) return replaced;
+    if (replaced !== null && !this.joinStored(pos, replaced, e)) return;
     e.rule = rule;
     e.min = min;
     e.env = env;
@@ -4368,28 +4370,26 @@ export class Parser {
       } else {
         prev.next = e;
       }
-      return e;
+      return;
     }
     e.next = this.memoHead(pos);
     this.memoSetHead(pos, e);
     this.memoEntries++;
-    return e;
   }
 
-  // joinStored returns the entry that a store of e at pos keeps under the key of x, the entry stored there:
-  // the join of the two, which answers every call that either answers. A store never narrows the
-  // calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x
-  // stays if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes
-  // its present set, to which the caller adds that of e's context. Both read no growing result, so
+  // joinStored joins e with x, the entry stored under its key at pos, and reports whether e replaces x. The
+  // join answers every call that either answers: a store never narrows the calls that a current entry
+  // answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x stays if it was computed outside a
+  // lookahead and e inside one. The entry kept has the present sets of both. Both read no growing result, so
   // each is the result of the call outside every context: neither makes a call at the position that
   // a growth of either present set would answer, and the result holds in every context whose growths
   // are in their union.
   // Every entry in the table answers a lookup: an edit removes those it does not keep.
-  joinStored(_pos: number, x: MemoEntry, e: MemoEntry): MemoEntry {
-    if (x === e) return e;
-    if (!x.silent && e.silent) return x;
-    e.present = x.present;
-    return e;
+  joinStored(_pos: number, x: MemoEntry, e: MemoEntry): boolean {
+    const replaces = x.silent || !e.silent;
+    if (replaces) e.present |= x.present;
+    else x.present |= e.present;
+    return replaces;
   }
 
   // memoKey returns the memo key of a call of r (env.key): the values of the variables r reads
@@ -4500,12 +4500,11 @@ export class Parser {
     this.expBase = base0;
     this.farthest = far0;
     const kept = this.keep(from, to);
-    const entry = this.memoPut(r.id, start, 0, env, newEntry(undefined, false, start, this.silent > 0, null));
-    if (!(this.silent > 0) || entry.silent) {
-      entry.far = far;
-      entry.expected = kept;
-      if (this.track) entry.examined = this.docExamined;
-    }
+    const entry = newEntry(undefined, false, start, this.silent > 0, null);
+    entry.far = far;
+    entry.expected = kept;
+    if (this.track) entry.examined = this.docExamined;
+    this.memoStore(r.id, start, 0, env, entry);
     this.mergeExpected(far, from, to);
   }
 
@@ -8250,17 +8249,16 @@ export class StreamParser extends Parser {
     return had === 0 ? this.n + 1 - this.memoFloor : i + 1;
   }
 
-  // memoPut stores e as Parser.memoPut does, at a position from the floor on; below it, it stores nothing.
+  // memoStore stores e as Parser.memoStore does, at a position from the floor on; below it, it stores nothing.
   // A store that adds no entry to the memo replaced the entry under its key or kept it, so the memo
   // holds one entry for the key: the count returns the bytes of the one it no longer holds, which
   // memoPrune would never find (spec/runtime/streaming.md, Memory).
-  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
-    if (pos < this.memoFloor) return e;
+  override memoStore(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): void {
+    if (pos < this.memoFloor) return;
     if (pos > this.memoHigh) this.memoHigh = pos;
     const entries = this.memoEntries;
-    const kept = super.memoPut(rule, pos, min, env, e);
+    super.memoStore(rule, pos, min, env, e);
     if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;
-    return kept;
   }
 
   // memoPrune is memo.prune: it drops the entries before pos and raises the floor to pos.
@@ -8276,7 +8274,7 @@ export class StreamParser extends Parser {
     this.memoEntries -= entries;
     // The count returns the entries and the slots the prune releases (spec/runtime/streaming.md, Memory).
     // Slots that it empties are counted as none, as before the first store, since that store makes
-    // the slots anew and counts them whole (Parser.memoPut).
+    // the slots anew and counts them whole (Parser.memoStore).
     const c = this.memControl;
     if (c !== null && drop > 0) c.mem -= entries * entryBytes + arrayBytes(slots.length) - (drop === slots.length ? 0 : arrayBytes(slots.length - drop));
     slots.copyWithin(0, drop);
@@ -9305,11 +9303,11 @@ export class DocumentParser extends TrackedParser {
   }
 
   // A store records that the entry accounts for every edit of the log.
-  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
+  override memoStore(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): void {
     e.vgen = this.memoState.edits.length;
     e.shift = 0;
     this.unlinkStale(pos, memoScan);
-    return super.memoPut(rule, pos, min, env, e);
+    super.memoStore(rule, pos, min, env, e);
   }
 
   // An assignment of a string binds it with a stamp of its own (Assigned).
@@ -9331,9 +9329,9 @@ export class DocumentParser extends TrackedParser {
   }
 
   // An entry of an earlier parse that cannot take the edits since is not current: e replaces it.
-  override joinStored(pos: number, x: MemoEntry, e: MemoEntry): MemoEntry {
+  override joinStored(pos: number, x: MemoEntry, e: MemoEntry): boolean {
     const log = this.memoState.edits;
-    if (x !== e && x.vgen !== log.length && !this.memoState.advanceEntry(x, pos, log)) return e;
+    if (x.vgen !== log.length && !this.memoState.advanceEntry(x, pos, log)) return true;
     return super.joinStored(pos, x, e);
   }
 

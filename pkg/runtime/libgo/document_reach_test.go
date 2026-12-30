@@ -15,6 +15,8 @@ type reachMemo struct {
 	*Parser
 	put     func(key any) any
 	get     func(key any) any
+	// replace stores another result under key and reports whether a lookup finds that one then.
+	replace func(key any) bool
 	entries func() int
 	// indexed returns the number of entries in the index of the position, 0 when it has none.
 	indexed func() int
@@ -24,29 +26,35 @@ type reachMemo struct {
 
 func nodeReachMemo(p *Parser) reachMemo {
 	m := reachMemoOf(&p.memo.memoTable, func(key []any) memoHit[*valueimpl.Node] { return p.memoGet(1, 0, 0, key, true) },
-		func(key []any, e memoHit[*valueimpl.Node]) memoHit[*valueimpl.Node] {
-			return p.memoPut(1, 0, 0, key, true, e)
-		})
+		func(key []any, d *memoDraft[*valueimpl.Node]) { p.memoStore(1, 0, key, true, d) })
 	m.Parser = p
 	return m
 }
 
 func typedReachMemo(p *TParser) reachMemo {
 	m := reachMemoOf(&p.tmemo, func(key []any) memoHit[any] { return p.memoGet(1, 0, 0, key, true) },
-		func(key []any, e memoHit[any]) memoHit[any] { return p.memoPut(1, 0, 0, key, true, e) })
+		func(key []any, d *memoDraft[any]) { p.memoStore(1, 0, key, true, d) })
 	m.Parser = p.Parser
 	return m
 }
 
-func reachMemoOf[V comparable](t *memoTable[V], get func(key []any) memoHit[V], put func(key []any, e memoHit[V]) memoHit[V]) reachMemo {
+func reachMemoOf[V comparable](t *memoTable[V], get func(key []any) memoHit[V], put func(key []any, d *memoDraft[V])) reachMemo {
 	return reachMemo{
 		// An entry is known by its cell.
-		put: func(key any) any { return put([]any{key}, t.newEntry(0, *new(V), true, 0, false, 0)).c },
+		put: func(key any) any {
+			put([]any{key}, draftAt(0, *new(V), true, 0, false))
+			return get([]any{key}).c
+		},
 		get: func(key any) any {
 			if e := get([]any{key}); e.found() {
 				return e.c
 			}
 			return nil
+		},
+		replace: func(key any) bool {
+			put([]any{key}, draftAt(0, *new(V), true, 1, false))
+			e := get([]any{key})
+			return e.found() && e.end() == 1
 		},
 		entries: func() int { live, _ := t.counts(); return live },
 		indexed: func() int { return len(t.index[0]) },
@@ -111,8 +119,7 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 				if m.get(m.binding("x")) != nil {
 					t.Error("another assignment of the string: found an entry")
 				}
-				e := m.put(keys[0])
-				if e == stored[0] || m.get(keys[0]) != e {
+				if !m.replace(keys[0]) {
 					t.Error("the store under the oldest key did not replace its entry")
 				}
 				if got, indexed := m.entries(), m.indexed(); got != n || indexed != n {

@@ -79,16 +79,16 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 				if pos > 0 && rng.Intn(3) == 0 {
 					r.from--
 				}
-				e := d.memo.newEntry(pos, "v", true, r.end, false, 0)
+				e := draftAt[any](pos, "v", true, r.end, false)
 				e.examine(r.from < pos, r.examined)
 				if rng.Intn(6) == 0 {
 					e.pin()
 				}
 				if rng.Intn(8) == 0 {
-					e.setRecs(recEntry{err: &sxirvalue.SyntaxError{}})
+					e.recs = recEntry{err: &sxirvalue.SyntaxError{}}
 				}
-				pinned[id], errs[id] = e.pinned(), !e.recs().None()
-				d.memo.put(e, memoKey{rule: int32(id)}, 0, n, nil)
+				pinned[id], errs[id] = e.ref&memoPinned != 0, !e.recs.None()
+				storeDraft(&d.memo, e, memoKey{rule: int32(id)}, 0, n)
 				want = append(want, r)
 				id++
 			}
@@ -124,9 +124,9 @@ func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
 	// has a record.
 	d := &typedDocumentState{memo: memoTable[any]{doc: &docSlots[uint64]{}}}
 	for pos := range 4 {
-		e := d.memo.newEntry(pos, "v", true, pos+1, false, 0)
+		e := draftAt[any](pos, "v", true, pos+1, false)
 		e.examine(false, pos+1)
-		d.memo.put(e, memoKey{rule: int32(pos)}, 0, 4, nil)
+		storeDraft(&d.memo, e, memoKey{rule: int32(pos)}, 0, 4)
 	}
 	// The slots, whose bytes the tests of docSlots hold, and the first chunks of 8 cells and values.
 	const records8 = 8*24 + 8*16
@@ -160,9 +160,9 @@ func TestTypedSpliceReleasesTheEntriesItDrops(t *testing.T) {
 	d := &typedDocumentState{memo: memoTable[any]{doc: &docSlots[uint64]{}}}
 	var slots []memoRef
 	store := func(pos, rule int) {
-		e := d.memo.newEntry(pos, "value", true, pos+1, false, 0)
+		e := draftAt[any](pos, "value", true, pos+1, false)
 		e.examine(false, pos+1)
-		slots = append(slots, d.memo.put(e, memoKey{rule: int32(rule)}, 0, 4, nil).valRef())
+		slots = append(slots, storeDraft(&d.memo, e, memoKey{rule: int32(rule)}, 0, 4).valRef())
 	}
 	for pos := range 4 {
 		store(pos, pos)

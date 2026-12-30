@@ -56,7 +56,8 @@ type machine struct {
 	saved []record
 	// lastKept is the set that exp.copy made last.
 	lastKept []string
-	// exps holds the expectations of each entry (memo.setExpected).
+	// exps holds the expectations of each entry (memo.setExpected). What a draft records is held for the
+	// entry that it becomes (ref.Draft.Entry).
 	exps                   map[*ref.Entry]record
 	spends, steps, memoHit int
 	// units counts the compute units that units.count and units.key counted, and checks the checks
@@ -180,6 +181,9 @@ func (m *machine) merge(far int64, exps []string) {
 }
 
 func entryOf(x any) *ref.Entry {
+	if d, ok := x.(*ref.Draft); ok {
+		return d.Entry()
+	}
 	e, _ := x.(*ref.Entry)
 	if e == nil {
 		panic(code.Interrupt{Reason: "the null entry is used"})
@@ -545,7 +549,7 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	}
 	res := m.Model.Call(o, args)
 	if o.Name == "memo.store" {
-		m.last = res[0].(*ref.Entry)
+		m.last = args[4].(*ref.Draft).Entry()
 		// A target that keeps records beside the entries drops those of the entry the store replaced,
 		// which the model no longer allows to be read.
 		for e, end := range m.examined {

@@ -74,7 +74,7 @@ func TestTypedMoveSharing(t *testing.T) {
 	const shift = 5
 	var entries []memoHit[any]
 	for _, v := range []any{pair, list, m, list} {
-		e := p.tmemo.newEntry(0, v, true, 1, false, 0)
+		e := storeDraft(new(memoTable[any]), draftAt(0, v, true, 1, false), memoKey{}, 0, 0)
 		e.advance(0, shift)
 		entries = append(entries, e)
 	}

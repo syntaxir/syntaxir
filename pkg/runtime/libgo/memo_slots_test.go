@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"unsafe"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // slotForm is a form of the slots of a Document's memo: docSlots, and plainSlots, which holds a slot for
@@ -478,7 +480,7 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 					emptied++
 				}
 				if rng.Intn(2) == 0 {
-					m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
+					m.memoStore(1, 0, nil, false, draftAt[*valueimpl.Node](pos, nil, false, 0, false))
 				}
 			}
 		})

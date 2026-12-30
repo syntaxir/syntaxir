@@ -29,15 +29,15 @@ type expMachine struct {
 // keptSets are the kept sets by identity: the start of their memory and their length.
 type keptSets map[keptID][]ExpID
 
-// setsGiven are the kept sets that memo.setExpected gave each entry last. An entry keeps a set of one
+// setsGiven are the kept sets that memo.setExpected gave each draft last. The entry of a draft keeps a set of one
 // expectation in place (memoExt.exp), so the set it returns is that set by its contents, not by its
 // memory.
 type setsGiven map[any]keptID
 
-// expected returns the handle of the set s that the entry e returns: the set it was given if s is that
-// set of one expectation.
-func (g setsGiven) expected(ks keptSets, e any, s []ExpID) keptID {
-	if id, ok := g[e]; ok && len(s) == 1 && slices.Equal(s, ks[id]) {
+// expected returns the handle of the set s that the entry of the draft d returns: the set d was given if s
+// is that set of one expectation.
+func (g setsGiven) expected(ks keptSets, d any, s []ExpID) keptID {
+	if id, ok := g[d]; ok && len(s) == 1 && slices.Equal(s, ks[id]) {
 		return id
 	}
 	return ks.handle(s)
@@ -102,9 +102,10 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.far":
 		return []any{int64(p.confMemoFar(args[0].(*memoBox[*valueimpl.Node]).e))}
 	case "memo.expected":
-		return []any{m.setWith.expected(m.kept, args[0], p.confMemoExpected(args[0].(*memoBox[*valueimpl.Node]).e))}
+		return []any{m.setWith.expected(m.kept, args[0].(*memoBox[*valueimpl.Node]).from, p.confMemoExpected(args[0].(*memoBox[*valueimpl.Node]).e))}
 	case "memo.setExpected":
-		p.confMemoSetExpected(args[0].(*memoBox[*valueimpl.Node]).e, int(args[1].(int64)), m.kept[args[2].(keptID)])
+		d := args[0].(*memoDraft[*valueimpl.Node])
+		*d = p.confMemoSetExpected(*d, int(args[1].(int64)), m.kept[args[2].(keptID)])
 		m.setWith[args[0]] = args[2].(keptID)
 		return nil
 	}
@@ -231,9 +232,10 @@ func (m *texpMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.far":
 		return []any{int64(p.confMemoFar(args[0].(*memoBox[any]).e))}
 	case "memo.expected":
-		return []any{m.setWith.expected(m.kept, args[0], p.confMemoExpected(args[0].(*memoBox[any]).e))}
+		return []any{m.setWith.expected(m.kept, args[0].(*memoBox[any]).from, p.confMemoExpected(args[0].(*memoBox[any]).e))}
 	case "memo.setExpected":
-		p.confMemoSetExpected(args[0].(*memoBox[any]).e, int(args[1].(int64)), m.kept[args[2].(keptID)])
+		d := args[0].(*memoDraft[any])
+		*d = p.confMemoSetExpected(*d, int(args[1].(int64)), m.kept[args[2].(keptID)])
 		m.setWith[args[0]] = args[2].(keptID)
 		return nil
 	}
@@ -314,8 +316,7 @@ func TestExecConformanceExpDetectsBrokenLib(t *testing.T) {
 			return []any{m.keptHandle(m.p.lastKept)}
 		},
 		"memo.setExpected keeps the far position": func(m *expMachine, args []any) []any {
-			e := args[0].(*memoBox[*valueimpl.Node]).e
-			e.setExpected(e.far(), m.kept[args[2].(keptID)])
+			args[0].(*memoDraft[*valueimpl.Node]).exps = m.kept[args[2].(keptID)]
 			return nil
 		},
 	}
@@ -344,8 +345,7 @@ func TestExecConformanceTypedExpDetectsBrokenLib(t *testing.T) {
 			return []any{m.kept.handle(m.p.lastKept)}
 		},
 		"memo.setExpected keeps the far position": func(m *texpMachine, args []any) []any {
-			e := args[0].(*memoBox[any]).e
-			e.setExpected(e.far(), m.kept[args[2].(keptID)])
+			args[0].(*memoDraft[any]).exps = m.kept[args[2].(keptID)]
 			return nil
 		},
 	}

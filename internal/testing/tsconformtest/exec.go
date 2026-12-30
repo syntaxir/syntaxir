@@ -9,7 +9,7 @@ import (
 // environment and the recovered errors that the TypeScript library implements: the library has no
 // streams and no Document memo here (a Document parse is checked with the Document family).
 var ExecOps = []string{
-	"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first",
+	"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first",
 	"env.lookup", "env.bind", "env.scope", "env.restore", "env.key",
 	"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none",
 }

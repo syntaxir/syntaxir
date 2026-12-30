@@ -10,13 +10,13 @@ import (
 // memoEntryMutants lose a part of a memo entry between its cell and its records (memo_table.go), or a
 // record itself, in one way each.
 var memoEntryMutants = []goMutant{
-	{"an entry with a value loses its edits", "memo_table.go", "newEntry", "list, ref = 1, ref|memoValued", "list, ref = 1, memoValued|memoPinned"},
-	{"an entry without a record of its examined input stays", "memo_table.go", "newEntry", "uint64(gen)<<memoGenShift|memoPinned", "uint64(gen)<<memoGenShift"},
+	{"an entry with a value loses its edits", "memo_table.go", "write", "ref |= memoValued", "ref = ref&^memoGenMask | memoValued"},
+	{"an entry without a record of its examined input stays", "memo_table.go", "write", "ref |= memoPinned", ""},
 	{"an extension loses the examined end of the cell", "memo_table.go", "newExt", "reach: reach, ", "reach: 0 * reach, "},
 	{"an extension loses the expectation of the cell", "memo_table.go", "newExt", "form, x.exp = memoExpInline, unpackExp(n)", "_ = n"},
 	{"an extension loses the present set of the cell", "memo_table.go", "newExt", "present: uint32(c.ref >> memoPresentShift),", ""},
-	{"the errors of an entry are lost", "memo_table.go", "setRecsRare", "r.errp = unsafe.Pointer(rs.err)", "_ = rs.err"},
-	{"a list of errors reads as one", "memo_table.go", "setRecsRare", "r.expN |= sideErrList", ""},
+	{"the errors of an entry are lost", "memo_table.go", "setRecs", "r.errp = unsafe.Pointer(rs.err)", "_ = rs.err"},
+	{"a list of errors reads as one", "memo_table.go", "setRecs", "r.expN |= sideErrList", ""},
 	{"a set of several expectations is lost", "memo_table.go", "setExpectedExt", "form = memoExpRare", ""},
 	{"an expectation past the packed ones is lost", "memo_table.go", "setExpectedExt", "form, x.exp = memoExpInline, exps[0]", "form = memoExpInline"},
 	{"a wide present set is lost", "memo_table.go", "setPresent", "e.extend().present = s", "e.extend()"},
@@ -33,7 +33,7 @@ func TestMemoEntryMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
-	heads := map[string]string{"newEntry": "func (t *memoTable[V]) ", "retire": "func (t *memoTable[V]) "}
+	heads := map[string]string{"write": "func (t *memoTable[V]) ", "retire": "func (t *memoTable[V]) "}
 	for _, m := range memoEntryMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
@@ -60,9 +60,9 @@ var memoTableMutants = []struct {
 	goMutant
 	test string
 }{
-	{goMutant{"every entry takes an extension", "memo_table.go", "examine", "if d < memoFieldMax &&", "if d < 0 &&"}, "TestMemoTableBytesPerEntry"},
-	{goMutant{"an expectation takes an extension", "memo_table.go", "setExpected", "len(exps) <= 1 &&", "len(exps) < 1 &&"}, "TestMemoTableBytesPerEntry"},
-	{goMutant{"a present set takes an extension", "memo_table.go", "setPresent", "s <= memoPresentMax &&", "s < 1 &&"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"every entry takes an extension", "memo_table.go", "write", "d.reach < memoFieldMax", "d.reach < 0"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"an expectation takes an extension", "memo_table.go", "write", "len(d.exps) <= 1 &&", "len(d.exps) < 1 &&"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"a present set takes an extension", "memo_table.go", "write", "d.present <= memoPresentMax &&", "d.present < 1 &&"}, "TestMemoTableBytesPerEntry"},
 	{goMutant{"an entry without a value keeps its shift", "memo_table.go", "advance", "shift != 0 && e.valRef() != 0", "shift != 0"}, "TestMemoTableBytesPerEntry"},
 	{goMutant{"an entry one edit past the limit stays", "memo_table.go", "splice", "memoLagged(e.c, uint32(gen))", "memoLagged(e.c, uint32(gen-1))"}, "TestSpliceDropsEntriesPastTheEditLimit"},
 	{goMutant{"an edit leaves the entries at its end", "memo_table.go", "splice", "pos <= min(ed.end,", "pos < min(ed.end,"}, "TestMemoTableFollowsEdits"},
@@ -84,7 +84,7 @@ func TestMemoTableMutants(t *testing.T) {
 			t.Parallel()
 			head := "func (e memoHit[V]) "
 			switch m.fn {
-			case "splice", "outOfReach", "dropIndexes":
+			case "write", "splice", "outOfReach", "dropIndexes":
 				head = "func (t *memoTable[V]) "
 			}
 			overlay := mutatedLib(t, m.file, head, m.fn, m.old, m.new)

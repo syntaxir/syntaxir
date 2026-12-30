@@ -1499,21 +1499,18 @@ func (p *TParser) slotFrame(n int) *TCaptureFrame { return p.cframes.open(n) }
 // memoGet is Parser.memoGet for the memo of typed results.
 func (p *TParser) memoGet(rule, pos, min int, key []any, ident bool) memoHit[any] {
 	p.use(featureMemo)
-	return p.tmemo.get(pos, memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
+	return p.tmemo.get(pos, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
 }
 
-// memoPut is Parser.memoPut for the memo of typed results.
-func (p *TParser) memoPut(rule, pos, min int, key []any, ident bool, e memoHit[any]) memoHit[any] {
-	return p.tmemo.put(e, memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.joinStored)
+// memoStore is Parser.memoStore for the memo of typed results.
+func (p *TParser) memoStore(rule, min int, key []any, ident bool, d *memoDraft[any]) {
+	p.tmemo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.memoCurrent)
 }
 
-// joinStored is Parser.joinStored for a typed parse. The kept entry x takes the moved copy of its
-// value if edits moved it (typedMove).
-func (p *TParser) joinStored(x, e memoHit[any]) bool {
-	if x.vgen() != p.gen && !advanceTEntry(x, x.pos, p.edits) || !p.typedMove(x) {
-		return false
-	}
-	return x.stays(e)
+// memoCurrent is Parser.memoCurrent for a typed parse. The entry x takes the moved copy of its value if
+// edits moved it (typedMove).
+func (p *TParser) memoCurrent(x memoHit[any]) bool {
+	return (x.vgen() == p.gen || advanceTEntry(x, x.pos, p.edits)) && p.typedMove(x)
 }
 
 // --- Typed Document memo ---
