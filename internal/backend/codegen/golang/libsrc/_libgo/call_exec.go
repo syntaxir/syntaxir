@@ -260,7 +260,7 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 	if p.thrMarked(start) {
 		p.KeyUnits(r)
 		env := p.memoEnv(r)
-		e := p.memoGet(r.Id, start, min, env, false)
+		e := p.thrGet(r.Id, start, min, env)
 		found := e != nil
 		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 			found = false
@@ -284,7 +284,7 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.thrEnter(r, start)
 	v, ok = p.invoke(r, min)
 	if !ok {
-		p.Recovered = p.Recovered[:rec]
+		p.CutRecovered(rec)
 		p.Pos = start
 	}
 	far, inner := p.UnisolateFrom(m)
@@ -329,7 +329,7 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 	if p.thrMarked(start) {
 		p.KeyUnits(r.Rule)
 		env := p.memoEnv(r.Rule)
-		e := p.memoGet(r.Id, start, min, env, false)
+		e := p.thrGet(r.Id, start, min, env)
 		found := e != nil
 		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 			found = false
@@ -353,7 +353,7 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 	p.thrEnter(r.Rule, start)
 	v, ok = p.invoke(r, min)
 	if !ok {
-		p.Recovered = p.Recovered[:rec]
+		p.CutRecovered(rec)
 		p.Pos = start
 	}
 	far, inner := p.UnisolateFrom(m)
@@ -395,7 +395,7 @@ func (p *Parser) ThresholdHit(r *Rule) (*valueimpl.Node, bool, bool) {
 	if p.thrMarked(start) {
 		p.KeyUnits(r)
 		env := p.memoEnv(r)
-		e := p.memoGet(r.Id, start, 0, env, false)
+		e := p.thrGet(r.Id, start, 0, env)
 		found := e != nil
 		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 			found = false
@@ -425,7 +425,7 @@ func (p *Parser) ThresholdHit(r *Rule) (*valueimpl.Node, bool, bool) {
 // Printed from Exec IR function thresholdStore of internal/ir/code/exec/compose, specialized for document, observe, units.
 func (p *Parser) ThresholdStore(r *Rule, start int, rec int, m ExpMark, v *valueimpl.Node, ok bool) {
 	if !ok {
-		p.Recovered = p.Recovered[:rec]
+		p.CutRecovered(rec)
 		p.Pos = start
 	}
 	far, inner := p.UnisolateFrom(m)
@@ -462,7 +462,7 @@ func (p *Parser) ThresholdStore(r *Rule, start int, rec int, m ExpMark, v *value
 // Printed from Exec IR function thresholdLeave of internal/ir/code/exec/compose, specialized for document, observe, units.
 func (p *Parser) ThresholdLeave(start int, rec int, m ExpMark, ok bool) {
 	if !ok {
-		p.Recovered = p.Recovered[:rec]
+		p.CutRecovered(rec)
 		p.Pos = start
 	}
 	far, inner := p.UnisolateFrom(m)
@@ -479,7 +479,7 @@ func (p *TParser) ThresholdHit(r *TRule) (any, bool, bool) {
 	if p.thrMarked(start) {
 		p.KeyUnits(r.Rule)
 		env := p.memoEnv(r.Rule)
-		e := p.memoGet(r.Id, start, 0, env, false)
+		e := p.thrGet(r.Id, start, 0, env)
 		found := e != nil
 		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 			found = false
@@ -509,7 +509,7 @@ func (p *TParser) ThresholdHit(r *TRule) (any, bool, bool) {
 // Printed from Exec IR function thresholdStore of internal/ir/code/exec/compose, specialized for document, observe, typed, units.
 func (p *TParser) ThresholdStore(r *TRule, start int, rec int, m ExpMark, v any, ok bool) {
 	if !ok {
-		p.Recovered = p.Recovered[:rec]
+		p.CutRecovered(rec)
 		p.Pos = start
 	}
 	far, inner := p.UnisolateFrom(m)

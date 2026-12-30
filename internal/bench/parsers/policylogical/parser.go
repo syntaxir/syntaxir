@@ -236,15 +236,14 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	}
 }
 
-var sh1 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: false}
+var sh1 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false}
 var lit3 = []rune("!")
-var sh4 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh4 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false}
 var lit5 = []rune("c")
 var lit7 = []rune(".")
 var lit8 = []rune("b")
 var lit10 = []rune("a")
-var sh13 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: true}
-var sh14 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
+var sh13 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false}
 
 type ruleSpec struct {
 	Name  string
@@ -265,10 +264,10 @@ type ruleExtra struct {
 
 var rulesSpec = [...]ruleSpec{
 	{"doc", &sh13, 0, 0, 0, 0},
-	{"u", &sh14, 0, 0, 0, 0},
-	{"item", &sh14, 0, 0, 0, 0},
+	{"u", &sh1, 0, 0, 0, 0},
+	{"item", &sh1, 0, 0, 0, 0},
 	{"word", &sh4, rt.RuleMemo, 1, 0, 0},
-	{"tail", &sh14, 0, 0, 0, 0},
+	{"tail", &sh1, 0, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -330,13 +329,13 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Reset(x6)
 		break
 	}
-	v16 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4), 0)
+	v16 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	x2 = append(x2, v16)
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	v17 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, rt.FlagOwn)
+	v17 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v17, true
 fail:
 	return nil, false
@@ -370,9 +369,9 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit3, "!", 6, false); !ok {
 		goto L5
 	}
-	v10 = p.NewTerminalOrdinary(p.At(x9), p.At(p.Pos), "!", rt.FlagTerminal)
+	v10 = p.NewTerminalOrdinary(p.At(x9), p.At(p.Pos), "!")
 	x7 = append(x7, v10)
-	v11 = p.NewBranchOrdinary(rt.SeqKind, p.At(x6), p.At(p.Pos), x7, rt.FlagOwn)
+	v11 = p.NewBranchOrdinary(rt.SeqKind, p.At(x6), p.At(p.Pos), x7)
 	v12, _ = p.ShapeSingle(sh4, v11, x1.Pos)
 	v2 = v12
 	goto L3
@@ -393,7 +392,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit5, "c", 7, false); !ok {
 		goto L14
 	}
-	v16 = p.NewTerminalOrdinary(p.At(x15), p.At(p.Pos), "c", rt.FlagTerminal|rt.FlagOwn)
+	v16 = p.NewTerminalOrdinary(p.At(x15), p.At(p.Pos), "c")
 	v2 = v16
 	goto L3
 L14:
@@ -434,9 +433,9 @@ func e9(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit7, ".", 8, false); !ok {
 		goto L5
 	}
-	v10 = p.NewTerminalOrdinary(p.At(x9), p.At(p.Pos), ".", rt.FlagTerminal)
+	v10 = p.NewTerminalOrdinary(p.At(x9), p.At(p.Pos), ".")
 	x7 = append(x7, v10)
-	v11 = p.NewBranchOrdinary(rt.SeqKind, p.At(x6), p.At(p.Pos), x7, rt.FlagOwn)
+	v11 = p.NewBranchOrdinary(rt.SeqKind, p.At(x6), p.At(p.Pos), x7)
 	v12, _ = p.ShapeSingle(sh4, v11, x1.Pos)
 	v2 = v12
 	goto L3
@@ -457,7 +456,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit8, "b", 9, false); !ok {
 		goto L14
 	}
-	v16 = p.NewTerminalOrdinary(p.At(x15), p.At(p.Pos), "b", rt.FlagTerminal|rt.FlagOwn)
+	v16 = p.NewTerminalOrdinary(p.At(x15), p.At(p.Pos), "b")
 	v2 = v16
 	goto L3
 L14:
@@ -487,13 +486,13 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit10, "a", 5, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "a", rt.FlagTerminal)
+	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "a")
 	x2 = append(x2, v4)
 	if v5, ok = r4(p); !ok {
 		goto fail
 	}
 	x2 = append(x2, v5)
-	v6 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, rt.FlagOwn)
+	v6 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v6, true
 fail:
 	return nil, false
@@ -523,7 +522,7 @@ func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x6 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), p.Text(x6, p.Pos), rt.FlagTerminal)
+		v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), p.Text(x6, p.Pos))
 		v8 = p.ScopeValue(sh1, v7, x4.Pos)
 		p.KidStack = append(p.KidStack, v8)
 		x2++
@@ -535,7 +534,7 @@ func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Reset(x4)
 		break
 	}
-	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(2, x1, x3, x2), rt.FlagOwn)
+	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(2, x1, x3, x2))
 	return v9, true
 }
 
@@ -634,13 +633,13 @@ func s0(p *rt.TParser) (any, bool) {
 		p.Pos = x6
 		break
 	}
-	v16 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4), false)
+	v16 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4))
 	x2 = append(x2, v16)
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	v17 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, true)
+	v17 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2)
 	v = p.ScopeValue(sh13, v17, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
@@ -680,9 +679,9 @@ func s1(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit3, "!", 6, false); !ok {
 		goto L5
 	}
-	v10 = p.NewMatchOrdinary(x9, p.Pos, "!", false)
+	v10 = p.NewMatchOrdinary(x9, p.Pos, "!", true)
 	x7 = append(x7, v10)
-	v11 = p.NewNodeOrdinary("tuple", x6, p.Pos, x7, true)
+	v11 = p.NewNodeOrdinary("tuple", x6, p.Pos, x7)
 	v12, _ = p.ShapeSingle(sh4, v11, x1)
 	v2 = v12
 	goto L3
@@ -711,7 +710,7 @@ L14:
 L13:
 	goto fail
 L3:
-	v = p.ScopeValue(sh14, v2, start)
+	v = p.ScopeValue(sh1, v2, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -750,9 +749,9 @@ func s2(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ".", 8, false); !ok {
 		goto L5
 	}
-	v10 = p.NewMatchOrdinary(x9, p.Pos, ".", false)
+	v10 = p.NewMatchOrdinary(x9, p.Pos, ".", true)
 	x7 = append(x7, v10)
-	v11 = p.NewNodeOrdinary("tuple", x6, p.Pos, x7, true)
+	v11 = p.NewNodeOrdinary("tuple", x6, p.Pos, x7)
 	v12, _ = p.ShapeSingle(sh4, v11, x1)
 	v2 = v12
 	goto L3
@@ -781,7 +780,7 @@ L14:
 L13:
 	goto fail
 L3:
-	v = p.ScopeValue(sh14, v2, start)
+	v = p.ScopeValue(sh1, v2, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -818,13 +817,13 @@ func inv3(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "a", 5, false); !ok {
 		goto fail
 	}
-	v4 = p.NewMatchOrdinary(x3, p.Pos, "a", false)
+	v4 = p.NewMatchOrdinary(x3, p.Pos, "a", true)
 	x2 = append(x2, v4)
 	if v5, ok = s4(p); !ok {
 		goto fail
 	}
 	x2 = append(x2, v5)
-	v6 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, true)
+	v6 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2)
 	v = p.ScopeValue(sh4, v6, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
@@ -860,7 +859,7 @@ func s4(p *rt.TParser) (any, bool) {
 		x6 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v7 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), false)
+		v7 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), true)
 		v8 = p.ScopeValue(sh1, v7, x4)
 		p.PushKid(v8)
 		x2++
@@ -872,8 +871,8 @@ func s4(p *rt.TParser) (any, bool) {
 		p.Pos = x4
 		break
 	}
-	v9 = p.NewNodeOrdinary("list", x1, p.Pos, p.ScanKids(2, x1, x3, x2), true)
-	v = p.ScopeValue(sh14, v9, start)
+	v9 = p.NewNodeOrdinary("list", x1, p.Pos, p.ScanKids(2, x1, x3, x2))
+	v = p.ScopeValue(sh1, v9, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -882,4 +881,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol117
+const _ = rt.Protocol112

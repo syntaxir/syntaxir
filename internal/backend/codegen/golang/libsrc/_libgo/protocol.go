@@ -30,31 +30,15 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol117 is declared because the library implements protocol version 117. Version 117 adds the
-// fields Parser.Settled and TParser.TSettled, in which a level of an Operators Rule leaves the outcome
-// that ended it to the level that called it, and UndoCaptures of Parser and TParser, which generated
-// code calls where a line of an Operators Rule changed nothing but the position and captures. It also
-// adds the field End of Rule, the function that makes the value of its rule after the body matched,
-// which Finish runs in place of the general end; and the operations that such a function calls: RuleCtx,
-// FinishMade, FinishRead, FinishBox, FinishScope and FinishConvert of Parser, and Finish, DropCreated and
-// RuleFailed of ActCtx; and FinishText of Parser, which makes the value of a rule whose
-// value is the text of its match; and those that the functions of the lines of an Operators Rule call:
-// LineCtx, OperatorNode, OperatorStart, FinishOperator and FinishLine of Parser. Generated code of
-// version 117 uses them, so it does not build against the library of an earlier version.
-// Version 112 marks as fresh
-// only the nodes that are the value of their rule or operand line, which the generated code decides: it
-// passes the mark to NewNode, NewTerminal, NewBranch, NewErrorNode, NewMissingNode, NewTError and
-// NewTMissing, and Shaper has the field Own. The library clears no other node's mark, so it would leave
-// the nodes of code of an earlier version marked.
-// Version 111 adds Stack.From, through
-// which the typed table of a generated parser reads the elements of string nodes that its scratch stacks hold as
-// offsets, to make their nodes with the list. Generated code of version 111 uses it, so it does not build against the
-// library of an earlier version.
-// Version 110 adds
-// SkipCallsTraced, which the traced bodies of generated code call for the calls that a guard skips, with
-// the first character of their first terminal, so that the failures stored for them hold the input
-// they examine. Generated code of version 110 with observability uses it, so it does not build against
-// the library of an earlier version.
+// Protocol112 is declared because the library implements protocol version 112. Version 112 adds
+// the threshold policy of the rules that call no rule: the flags RuleThreshold and RuleStoreAll of a
+// RuleSpec, Parser.ThresholdRule, ThresholdCall, which calls a threshold rule in place of Call, and
+// the parts of that call that a generated call runs around its own evaluation of the rule
+// (ThresholdMarked, ThresholdHit, ThresholdEnter, ThresholdLong, ThresholdStore and
+// ThresholdLeave), and Parser.ThrReach, which the bodies of threshold rules call where a repetition
+// without an upper bound and the skip of a #recover end. Generated code of version 112 uses them, so
+// it does not build against the library of an earlier version, and a parser of an earlier version
+// would keep no threshold entries.
 // In version 108 the memory count
 // holds the working stacks of the typed values of a generated parser and TParser.KidStack at the most bytes that they
 // have held together: the storage of the typed values reports what its stacks hold now (THolder), generated code that has
@@ -205,7 +189,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol117 = 117
+const Protocol112 = 112
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

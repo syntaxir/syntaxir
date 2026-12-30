@@ -66,7 +66,7 @@ func ParseRule(name, input string, opts ...sxirruntime.ParseOption) (sxirvalue.N
 }
 
 var lit1 = []rune("\ufeff")
-var sh2 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: false}
+var sh2 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false}
 var lit5 = []rune(",")
 var scope4 = []string{"f"}
 var lit7 = []rune("\"")
@@ -74,9 +74,8 @@ var lit8 = []rune("\"\"")
 var lit9 = []rune("\r")
 var lit11 = []rune("\r\n")
 var lit12 = []rune("\n")
-var sh13 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh14 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh15 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
+var sh13 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false}
+var sh14 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false}
 
 type ruleSpec struct {
 	Name  string
@@ -98,9 +97,9 @@ type ruleExtra struct {
 var rulesSpec = [...]ruleSpec{
 	{"main", &sh13, 0, 0, 1, 0},
 	{"record", &sh14, 0, 0, 2, 0},
-	{"field", &sh15, 0, 0, 0, 0},
-	{"eol", &sh15, 0, 0, 0, 0},
-	{"eol", &sh15, rt.RuleNovalue, 0, 0, 0},
+	{"field", &sh2, 0, 0, 0, 0},
+	{"eol", &sh2, 0, 0, 0, 0},
+	{"eol", &sh2, rt.RuleNovalue, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -113,8 +112,8 @@ var rulesExtras = [...]ruleExtra{
 	{2, "", "Field", "", 0},
 }
 
-var structKind16 = rt.StructKind("File", "Records")
-var structKind17 = rt.StructKind("Record", "Fields")
+var structKind15 = rt.StructKind("File", "Records")
+var structKind16 = rt.StructKind("Record", "Fields")
 
 var sxirStructs = [][]string{
 	{"File", "Records", "l"},
@@ -134,7 +133,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct(structKind16, 1)
+		tn2 := c.ActionStruct(structKind15, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "Records", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
@@ -157,7 +156,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct(structKind17, 1)
+		tn7 := c.ActionStruct(structKind16, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Fields", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -167,7 +166,7 @@ func init() {
 	streamRule = new(rt.Rule)
 	*streamRule = *rules[0]
 	streamRule.Scope = []string{"rs"}
-	streamRule.Body = e18
+	streamRule.Body = e17
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
@@ -220,14 +219,14 @@ L5:
 		p.Reset(x10)
 		break
 	}
-	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8), 0)
+	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
 	p.SetCapture(0, v14)
 	x2 = append(x2, v14)
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	v15 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, 0)
+	v15 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v15, true
 fail:
 	return nil, false
@@ -292,7 +291,7 @@ L2:
 		p.Reset(x10)
 		break
 	}
-	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6), 0)
+	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6))
 	p.SetCapture(1, v14)
 	if _, ok = r4(p); !ok {
 		goto fail
@@ -542,7 +541,7 @@ L4:
 	}
 	goto L3
 L3:
-	v28 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v28 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v28, true
 }
 
@@ -560,42 +559,6 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
-	return v, ok
-}
-
-func r2(p *rt.Parser) (*rt.StoredNode, bool) {
-	p.Units++
-	var thrMark rt.ExpMark
-	thrStart, thrRec := p.Pos, len(p.Recovered)
-	thr := p.ThresholdRule(rules[2])
-	if thr {
-		if p.ThresholdMarked(thrStart) {
-			if v, ok, hit := p.ThresholdHit(rules[2]); hit {
-				return v, ok
-			}
-		}
-		thrMark = p.ThresholdEnter(rules[2], thrStart)
-	}
-	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
-	p.Cut = false
-	v, ok := e10(p, 0)
-	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
-	if ok {
-		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
-	} else {
-		p.Pos = start
-	}
-	p.Env = prevEnv
-	p.RewindFrames(frames)
-	if thr {
-		if p.ThresholdLong() {
-			p.ThresholdStore(rules[2], thrStart, thrRec, thrMark, v, ok)
-		} else if !thrMark.Shared() {
-			p.ThresholdLeave(thrStart, thrRec, thrMark, ok)
-		}
-	}
 	return v, ok
 }
 
@@ -670,7 +633,7 @@ fail:
 	return nil, false
 }
 
-func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x7, x8 int
 	var x2 []*rt.StoredNode
 	var x3, x10 rt.Mark
@@ -721,14 +684,14 @@ L5:
 		p.Reset(x10)
 		break
 	}
-	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8), 0)
+	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
 	p.SetCapture(0, v14)
 	x2 = append(x2, v14)
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	v15 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2, 0)
+	v15 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v15, true
 fail:
 	return nil, false
@@ -736,4 +699,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol117
+const _ = rt.Protocol112

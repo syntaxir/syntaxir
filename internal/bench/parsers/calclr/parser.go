@@ -250,10 +250,10 @@ var lit14 = []rune("^")
 var lit17 = []rune("(")
 var lit18 = []rune(")")
 var lit20 = []rune(".")
-var sh22 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh23 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
-var sh24 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh25 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh22 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false}
+var sh23 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false}
+var sh24 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false}
+var sh25 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false}
 
 type ruleSpec struct {
 	Name  string
@@ -317,22 +317,18 @@ var sxirNodeTypeNames = [][2]string{
 	{"Number", "Number"},
 }
 
-var sh33 = rt.Shaper{Elems: true, K: 2, Mode: 2, Tuple: true, Shared: false, Own: true}
-var sh34 = rt.Shaper{Elems: true, K: 4, Mode: 2, Tuple: true, Shared: false, Own: true}
-var sh35 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
-
 var recRulesSpec = [...]ruleSpec{
-	{"main", &sh33, rt.RuleNovalue, 0, 0, 0},
+	{"main", &sh22, rt.RuleNovalue, 0, 0, 0},
 	{"expr", &sh23, rt.RuleLeader | rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"add", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"add", &sh24, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
 	{"term", &sh23, rt.RuleLeader | rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"mul", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"mul", &sh24, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
 	{"unary", &sh23, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 1, 0, 0},
-	{"neg", &sh35, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"neg", &sh25, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
 	{"power", &sh23, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"pow", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"primary", &sh33, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 2, 0, 0},
-	{"group", &sh34, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"pow", &sh24, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"primary", &sh22, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 2, 0, 0},
+	{"group", &sh24, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
 	{"number", &sh23, rt.RuleNovalue, 0, 0, 0},
 	{"ws", &sh23, rt.RuleNovalue, 0, 0, 0},
 }
@@ -447,8 +443,8 @@ func init() {
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = u0
-	trules[1].Body = e36
-	trules[3].Body = e37
+	trules[1].Body = e33
+	trules[3].Body = e34
 }
 
 func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -546,7 +542,7 @@ L10:
 L9:
 	goto fail
 L6:
-	v11 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), p.Text(x4, p.Pos), rt.FlagTerminal)
+	v11 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), p.Text(x4, p.Pos))
 	p.SetCapture(1, v11)
 	if v13, ok = p.Call(rules[3], 0); !ok {
 		goto fail
@@ -650,7 +646,7 @@ L12:
 L11:
 	goto fail
 L6:
-	v13 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), p.Text(x4, p.Pos), rt.FlagTerminal)
+	v13 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), p.Text(x4, p.Pos))
 	p.SetCapture(1, v13)
 	if v15, ok = p.Call(rules[5], 0); !ok {
 		goto fail
@@ -795,7 +791,7 @@ L8:
 L7:
 	goto fail
 L4:
-	v9 = p.NewTerminalOrdinary(p.At(x2), p.At(p.Pos), p.Text(x2, p.Pos), rt.FlagTerminal)
+	v9 = p.NewTerminalOrdinary(p.At(x2), p.At(p.Pos), p.Text(x2, p.Pos))
 	p.SetCapture(0, v9)
 	if v11, ok = p.Call(rules[5], 0); !ok {
 		goto fail
@@ -853,7 +849,7 @@ func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit14, "^", 11, false); !ok {
 		goto fail
 	}
-	v5 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), "^", rt.FlagTerminal)
+	v5 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), "^")
 	p.SetCapture(1, v5)
 	if v7, ok = p.Call(rules[5], 0); !ok {
 		goto fail
@@ -1010,7 +1006,7 @@ func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L5:
 	p.Reset(x4)
 L6:
-	v9 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos), rt.FlagTerminal|rt.FlagOwn)
+	v9 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v9, true
 fail:
 	return nil, false
@@ -1714,7 +1710,7 @@ func q12(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, true
 }
 
-func e36(p *rt.TParser, _ int) (any, bool) {
+func e33(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var v2, v5, v7 any
 	var ok bool
@@ -1740,7 +1736,7 @@ fail:
 	return nil, false
 }
 
-func e37(p *rt.TParser, _ int) (any, bool) {
+func e34(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var v2, v5, v7 any
 	var ok bool
@@ -1877,7 +1873,7 @@ L12:
 L11:
 	goto fail
 L8:
-	v13 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), false)
+	v13 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), true)
 	k4 = v13
 	if v16, ok = p.Call(trules[3], 0); !ok {
 		goto fail
@@ -1983,7 +1979,7 @@ L14:
 L13:
 	goto fail
 L8:
-	v15 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), false)
+	v15 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), true)
 	k4 = v15
 	if v18, ok = u5(p); !ok {
 		goto fail
@@ -2176,7 +2172,7 @@ L9:
 L8:
 	goto fail
 L5:
-	v10 = p.NewMatchOrdinary(x3, p.Pos, p.Text(x3, p.Pos), false)
+	v10 = p.NewMatchOrdinary(x3, p.Pos, p.Text(x3, p.Pos), true)
 	k1 = v10
 	if v13, ok = u5(p); !ok {
 		goto fail
@@ -2276,7 +2272,7 @@ func i8(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit14, "^", 11, false); !ok {
 		goto fail
 	}
-	v7 = p.NewMatchOrdinary(x6, p.Pos, "^", false)
+	v7 = p.NewMatchOrdinary(x6, p.Pos, "^", true)
 	k4 = v7
 	if v10, ok = u5(p); !ok {
 		goto fail
@@ -2558,4 +2554,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_15122a5dba5822a8
 
-const _ = rt.Protocol117
+const _ = rt.Protocol112

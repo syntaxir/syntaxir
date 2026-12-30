@@ -58,9 +58,9 @@ func (p *Parser) ThresholdLong() bool { return p.thrLong }
 func (p *Parser) ThresholdMarked(pos int) bool { return p.starts.marked(pos) }
 
 // ThrReach is thr.reach: a repetition without an upper bound stopped at the position after it consumed
-// n units of the input, or with n = 1 the skip of a #recover, an operand or the application of an operator part
-// ended there. The evaluation of the threshold rule in progress is long if n > 0 and the position is
-// the threshold or more position units past its start.
+// n units of the input, or with n = 1 the skip of a #recover, an operand or the application of an
+// operator part ended there. The evaluation of the threshold rule in progress is long if n > 0 and
+// the position is the threshold or more position units past its start.
 //
 // ThrReach is for generated parsers; not a stable API.
 func (p *Parser) ThrReach(n int) {
@@ -74,11 +74,18 @@ func (p *Parser) ThrReach(n int) {
 // a position. In code points a character is at most four offsets, so only a distance below four times
 // the threshold is counted: the units of fewer than that many bytes, each invalid byte one unit, as
 // the parse reads them.
+//
+// A body also asks where the parse keeps no entry of its rule, with the start of an earlier evaluation
+// or none (thr.reach). In a stream the window may have dropped the input from there on, which it never
+// does within an evaluation that thrEnter began, so the answer for such a start is not read.
 func (p *Parser) thrFar() bool {
 	if p.WideMask != 0 || p.Pos-p.thrStart >= utf8.UTFMax*thresholdUnits {
 		return true
 	}
 	if s := p.Stream; s != nil {
+		if p.thrStart < s.base {
+			return true
+		}
 		return utf8.RuneCount(s.bs[p.thrStart-s.base:p.Pos-s.base]) >= thresholdUnits
 	}
 	return utf8.RuneCountInString(p.Src[p.thrStart:p.Pos]) >= thresholdUnits
