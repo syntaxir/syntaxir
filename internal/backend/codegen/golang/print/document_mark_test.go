@@ -20,9 +20,9 @@ var markCases = []struct {
 }{
 	{"action", `rule main = stmt* $$
 rule stmt = mark / semi
-rule mark = w:word "!" => $w
-rule semi = w:word ";" => $w
-rule word = [a-z]+`, "ab;cd!ef;", `{2, 3, "!"}, {5, 6, ";"}, {0, 0, "q;"}`},
+rule mark = w:word [0-9]* "!" => $w
+rule semi = w:word [0-9]* ";" => $w
+rule word = [a-z]+`, "ab12;cd34!ef;", `{3, 4, "7"}, {4, 5, "!"}, {0, 0, "q;"}`},
 	{"element", `rule main = stmt* $$
 rule stmt = mark / semi
 rule mark = w:pair "!" => $w[1]
@@ -48,7 +48,7 @@ rule num = [0-9]+`, "1+ 2;3+ 4;", `{3, 4, "8"}, {0, 0, "9;"}, {10, 11, "2"}`},
 	{"choices", `rule main = item* $$
 rule item = a:(x:word "," / "(" word* ")")? ";" / (word / "." / -"#") "!" / [0-9]+
 rule word = [a-z]+`, "ab,;(cdef);gh!.!#!12;", `{0, 1, "z"}, {4, 5, "("}, {13, 14, "!"}, {0, 0, ";"}`},
-	{"recover", `rule main = (stmt #recover(skip=";"))* $$
+	{"recover", `rule main = (stmt #recover(skip=[^;]* ";"))* $$
 rule stmt = word "=" word ";"
 rule word = [a-z]+`, "a=b;c=;d=e;", `{0, 1, "z"}, {6, 6, "f"}, {0, 0, "q;"}`},
 	{"typed", `type Name = node[string]
@@ -198,7 +198,6 @@ func Session(t *testing.T, route int, open func(string) Document, text string, e
 	}
 	d := open(text)
 	first, _ := parse(d)
-	same, _ := parse(open(text))
 	want, err := json.Marshal(first)
 	if err != nil {
 		t.Fatal(err)
@@ -211,7 +210,8 @@ func Session(t *testing.T, route int, open func(string) Document, text string, e
 				t.Errorf("route %d: the first tree changed: %v\n%s\n%s", route, err, got, want)
 				return
 			}
-			reflect.DeepEqual(first, same) // reads the unexported fields too
+			w := walker{t: t, seen: map[seen]bool{}}
+			w.walk(reflect.ValueOf(first), "first result") // reads the marks too
 		}
 	})
 	defer wg.Wait()
@@ -228,15 +228,17 @@ func Session(t *testing.T, route int, open func(string) Document, text string, e
 		if string(got) != string(want) || errs != wantErrs {
 			t.Errorf("route %d, edit %d: tree\n%s\n%s\nfrom scratch\n%s\n%s", route, i, got, errs, want, wantErrs)
 		}
-		w := walker{t: t, seen: map[seen]bool{}}
-		w.walk(reflect.ValueOf(v), "result")
-		if w.nodes == 0 {
-			t.Fatalf("route %d: no node in the result", route)
+		if len(got) < 10 {
+			t.Fatalf("route %d, edit %d: no tree: %s, %s", route, i, got, errs)
 		}
-		results := w.nodes
-		w.walk(reflect.ValueOf(d.State), "document")
-		if w.nodes == results {
-			t.Fatalf("route %d: no node in the Document besides the result", route)
+		// The values that ParseValue returns have no marks of their own; the Document holds the nodes they
+		// were made from.
+		walker := walker{t: t, seen: map[seen]bool{}}
+		walker.walk(reflect.ValueOf(v), "result")
+		walker.seen, walker.nodes = map[seen]bool{}, 0
+		walker.walk(reflect.ValueOf(d.State), "document")
+		if walker.nodes == 0 {
+			t.Fatalf("route %d, edit %d: found no node in the Document", route, i)
 		}
 	}
 }

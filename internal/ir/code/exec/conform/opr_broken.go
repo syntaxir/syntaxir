@@ -219,9 +219,9 @@ func OprValueBrokenOps() []OprBroken {
 	add("opr.build has no value", "opr.build", func(call func(string, ...any) []any, a []any) []any {
 		return []any{nil}
 	})
-	add("opr.build builds twice", "opr.build", func(call func(string, ...any) []any, a []any) []any {
-		call("opr.build", a...)
-		return call("opr.build", a...)
+	add("opr.build applies the operator twice", "opr.build", func(call func(string, ...any) []any, a []any) []any {
+		n := call("opr.build", a...)[0]
+		return call("opr.build", a[0], a[1], n, a[3])
 	})
 	return bs
 }
