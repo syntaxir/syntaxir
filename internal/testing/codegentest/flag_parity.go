@@ -54,9 +54,10 @@ rule item = [a-z]*
 // fails the action after the elements before it. The letter that the input begins with selects the action:
 // the function of a map that is all of a concat (M), that follows a list (L) and that is inside a nested
 // concat (N), which makes a list for each element (E) or maps the list again (I), the function of a filter
-// whose list a map reads (F), and an element of a list after a map that has succeeded (T).
+// whose list a map reads (F), and an element of a list after a map that has succeeded (T) and after a map of
+// a projected capture (P).
 const ConcatFailures = `@start
-rule main = "M" m / "L" l / "N" n / "E" e / "I" i / "F" f / "T" t
+rule main = "M" m / "L" l / "N" n / "E" e / "I" i / "F" f / "T" t / "P" p
 rule m = xs:(w:word -",")* $$ => concat(map($xs, (x) => 1 / len(x.$w)))
 rule l = xs:(w:word -",")* $$ => concat(list(1, 2), map($xs, (x) => 1 / len(x.$w)), list(3))
 rule n = xs:(w:word -",")* $$ => concat(list(0), concat(list(1, 2), map($xs, (x) => 1 / len(x.$w))), list(3))
@@ -64,6 +65,7 @@ rule e = xs:(w:word -",")* $$ => concat(map($xs, (x) => concat(list(1), list(1 /
 rule i = xs:(w:word -",")* $$ => concat(map($xs, (x) => concat(map($xs, (y) => len(x.$w) / len(y.$w)))))
 rule f = xs:(w:word -",")* $$ => concat(map(filter($xs, (x) => 1 / len(x.$w) < 2), (x) => len(x.$w)))
 rule t = xs:(w:word -",")* y:word $$ => concat(map($xs, (x) => len(x.$w)), list(1, 1 / len($y)))
+rule p = xs:(w:word -",")* y:word $$ => concat(list(1), map($xs, (x) => x.$w), list(1 / len($y)))
 rule word = [a-z]*
 `
 
@@ -71,7 +73,7 @@ rule word = [a-z]*
 // lists whose first, middle or last word is empty.
 func ConcatFailureInputs() []string {
 	var out []string
-	for _, action := range strings.Split("MLNEIFT", "") {
+	for _, action := range strings.Split("MLNEIFTP", "") {
 		for _, words := range []string{"", "a,", "a,b,", ",", "a,,", "a,b,,", "a,,b,", ",a,b,", "a,b,c,,dd,e,", "a,b,c"} {
 			out = append(out, action+words)
 		}

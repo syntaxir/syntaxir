@@ -120,9 +120,10 @@ mark with `action.elemsAbove` and make the tuple or list value of them with `hul
 elements of each argument with `pushItems`; when every argument is a call of `list`
 or such a call of `concat`, the elements of the arguments are pushed as `list` pushes them, without making the lists
 of the arguments; a call of `map` among them pushes its elements as `map` pushes them, below. A target that counts
-compute units counts the elements of such a list too, after it has pushed them all: `units.add` counts those of a
-`list`, and `units.since` those of a `map` or an inner `concat` from a mark taken before the first. An evaluation
-that fails among them counts none, as where the list is made. A struct literal evaluates its field values in the order written. The lowering makes
+compute units counts the elements of such a list too. Except for a `map` of a projected capture (below), it does so
+after it has pushed them all: `units.add` counts those of a `list`, and `units.since` those of another `map` or an
+inner `concat` from a mark taken before the first. An evaluation that fails among them counts none, as where the list
+is made. A struct literal evaluates its field values in the order written. The lowering makes
 an empty struct with `action.struct` and, for each field in that order, sets the field with
 `action.setField` and widens the range of the struct with `cover`; `made` then records
 the struct. The typed table of a Go parser has a constructor for each struct type: its step `go-struct-call` makes
@@ -144,7 +145,9 @@ accumulator, their first argument, in a local, bind it and the element to the pa
 body to it; `foldr` takes the elements from the last. A call `map($x, (e) => e.$f)` of a projected capture `x`, a
 capture whose elements the target keeps as the captures `f` of the elements, makes a list value of the elements of
 `x` as they are with `action.copyList`; when it is an argument of a `concat` whose arguments are pushed as they are
-made, its elements are pushed with `pushItems`, as those of an argument of `concat`.
+made, its elements are pushed with `pushItems`, as those of an argument of `concat`. A target that counts compute
+units then calls `units.items(x, 2)` before `pushItems`: it counts two units for each element of `x`, the visit of
+`map` and the element of the list that `map` would build.
 
 A target can take a list as it is for a call `concat(x)` that has the value of its argument
 ([Direct Lists](../core-ir/actions.md#direct-lists)): the call makes the empty list if `items` finds no element in `x`, and
