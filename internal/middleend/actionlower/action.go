@@ -500,11 +500,13 @@ func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
 		switch call.Func {
 		case "list":
 			vals := l.values(b, call.Args)
+			l.pushes(b, "list", vals)
 			if l.visits {
-				// Logical units: the list that list would build, which the fusion does not build.
+				// Logical units: the list that list would build, which the fusion does not build. It counts
+				// after the pushes, as unbuilt does: the check of the count may observe the memory count,
+				// which has the storage of the pushed values.
 				b.Do("units.add", code.Int(int64(len(vals))))
 			}
-			l.pushes(b, "list", vals)
 		case "map":
 			if x, ok := l.projected(call); ok {
 				// The elements of the projected capture are pushed as concat pushes those of an argument.
@@ -516,17 +518,10 @@ func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
 				l.check(b, code.C("pushItems", code.L(CtxParam), imm(action.OpActionName, "concat"), v))
 				break
 			}
-			l.mapPushFused(b, l.value(b, call.Args[0]), call.Args[1].(*ir.Lambda), true)
+			list := l.value(b, call.Args[0])
+			l.unbuilt(b, func() { l.mapPush(b, list, call.Args[1].(*ir.Lambda)) })
 		case "concat":
-			var base code.Expr
-			if l.visits {
-				base = b.Let(l.local("tm"), code.C(action.OpActionKids))
-			}
-			l.concatParts(b, call)
-			if l.visits {
-				// Logical units: the list that the inner concat would build.
-				b.Do("units.since", base)
-			}
+			l.unbuilt(b, func() { l.concatParts(b, call) })
 		default:
 			panic("lower: concat part " + call.Func)
 		}
@@ -555,6 +550,19 @@ func (l *actionLowerer) oneList(b *code.Builder, t *ir.Builtin) (x, items code.E
 	return x, items
 }
 
+// unbuilt appends push, which pushes the elements of a list that the plain evaluation builds and the
+// fusion does not. Under logical units, the list counts a unit for each element once push has pushed them
+// all, as hull counts those of a list that it makes: a failure in push ends the evaluation before that.
+func (l *actionLowerer) unbuilt(b *code.Builder, push func()) {
+	if !l.visits {
+		push()
+		return
+	}
+	base := b.Let(l.local("tm"), code.C(action.OpActionKids))
+	push()
+	b.Do("units.since", base)
+}
+
 // fused reports whether the lowering fuses the concat call t: whether t can be fused
 // (core.FusableConcat) and Options.Fuse fuses it.
 func (l *actionLowerer) fused(t *ir.Builtin) bool {
@@ -569,19 +577,10 @@ func (l *actionLowerer) fused(t *ir.Builtin) bool {
 // mapPush pushes the values that the lambda f returns for the elements of list as the elements of the
 // list that map makes.
 func (l *actionLowerer) mapPush(b *code.Builder, list code.Expr, f *ir.Lambda) {
-	l.mapPushFused(b, list, f, false)
-}
-
-// mapPushFused is mapPush, for the part of a fused concat if fused: under logical units, each element
-// also counts the element of the list that map would build.
-func (l *actionLowerer) mapPushFused(b *code.Builder, list code.Expr, f *ir.Lambda, fused bool) {
 	items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "map"), list))
 	l.loop(b, items, func(b *code.Builder, i code.Expr) {
 		l.element(b, items, i, func() {
 			v := l.call(b, f, code.C("itemAt", items, i, code.BoolC(false)))
-			if fused && l.visits {
-				b.Do("seq.step")
-			}
 			l.check(b, code.C("push", code.L(CtxParam), imm(action.OpActionName, "map"), v))
 		})
 	})

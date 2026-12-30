@@ -25,6 +25,7 @@ func FlagParityCases() []Case {
 		{Name: "twins of lines", Src: TwinLines, Inputs: TwinInputs},
 		{Name: "twins of projections", Src: TwinProjections, Inputs: TwinInputs},
 		{Name: "concat fusion", Src: ConcatFusion, Inputs: []string{"", ";;", "a;b;c", "a,b;a,bb;xy", "a;a,;x", "a,b,c;ab,c,d;xyz", "a;b;", "a,b;a;\xff"}},
+		{Name: "failing parts of a fused concat", Src: ConcatFailures, Inputs: ConcatFailureInputs()},
 	}
 	rng := rand.New(rand.NewSource(5))
 	for i := range cases {
@@ -48,6 +49,43 @@ rule calc = first:item rest:(-"," r:item)* => concat(concat(list(len($first)), m
 rule pred = xs:(c:[a-z])* {len(concat(list(1), map($xs, (e) => e.$c))) > 1} => concat(list(0), $xs)
 rule item = [a-z]*
 `
+
+// ConcatFailures is a grammar whose actions divide by the length of each word of a list, so that an empty word
+// fails the action after the elements before it. The letter that the input begins with selects the action:
+// the function of a map that is all of a concat (M), that follows a list (L) and that is inside a nested
+// concat (N), which makes a list for each element (E) or maps the list again (I), the function of a filter
+// whose list a map reads (F), and an element of a list after a map that has succeeded (T).
+const ConcatFailures = `@start
+rule main = "M" m / "L" l / "N" n / "E" e / "I" i / "F" f / "T" t
+rule m = xs:(w:word -",")* $$ => concat(map($xs, (x) => 1 / len(x.$w)))
+rule l = xs:(w:word -",")* $$ => concat(list(1, 2), map($xs, (x) => 1 / len(x.$w)), list(3))
+rule n = xs:(w:word -",")* $$ => concat(list(0), concat(list(1, 2), map($xs, (x) => 1 / len(x.$w))), list(3))
+rule e = xs:(w:word -",")* $$ => concat(map($xs, (x) => concat(list(1), list(1 / len(x.$w)))))
+rule i = xs:(w:word -",")* $$ => concat(map($xs, (x) => concat(map($xs, (y) => len(x.$w) / len(y.$w)))))
+rule f = xs:(w:word -",")* $$ => concat(map(filter($xs, (x) => 1 / len(x.$w) < 2), (x) => len(x.$w)))
+rule t = xs:(w:word -",")* y:word $$ => concat(map($xs, (x) => len(x.$w)), list(1, 1 / len($y)))
+rule word = [a-z]*
+`
+
+// ConcatFailureInputs returns the inputs of ConcatFailures: for each action, lists without an empty word and
+// lists whose first, middle or last word is empty.
+func ConcatFailureInputs() []string {
+	var out []string
+	for _, action := range strings.Split("MLNEIFT", "") {
+		for _, words := range []string{"", "a,", "a,b,", ",", "a,,", "a,b,,", "a,,b,", ",a,b,", "a,b,c,,dd,e,", "a,b,c"} {
+			out = append(out, action+words)
+		}
+	}
+	return out
+}
+
+// ConcatStops are grammars whose action is a fused concat, for parses that a Memory limit ends while the action
+// gathers the elements: a list of a hundred numbers, and a map whose function makes a list for each letter.
+// The letters that the first captures take the chunk of pointers that the lists of its action use.
+var ConcatStops = struct{ List, Map string }{
+	List: "@start\nrule main = xs:(w:[a-z])* $$ => concat(list(len($xs)" + strings.Repeat(", 7", 99) + "))\n",
+	Map:  "@start\nrule main = xs:(w:[a-z])* $$ => concat(map($xs, (x) => list(1, x.$w)))\n",
+}
 
 // TwinBodies, TwinLines and TwinProjections are grammars whose rule n, memoized, is called at one
 // position for its value by two alternatives that fail after it, and then, by the third, from the
