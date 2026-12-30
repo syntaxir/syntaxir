@@ -1422,7 +1422,7 @@ func (t *memoTable) need(pos, positions int) **memoEntry {
 }
 
 // dropSlot lets go of the slot of the position pos, whose chain a lookup has emptied, in the table of a
-// Document, which holds slots only for positions with entries.
+// Document, which holds no slot for most positions without entries.
 func (t *memoTable) dropSlot(pos int) {
 	if t.doc != nil {
 		t.doc.drop(pos)

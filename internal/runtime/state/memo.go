@@ -90,12 +90,15 @@ func (t *MemoTable) need(i, positions int) **MemoEntry {
 }
 
 // dropSlot lets go of the slot of the position at the distance i from Base, whose chain a lookup has
-// emptied, in the table of a Document, which holds slots only for positions with entries.
+// emptied, in the table of a Document, which holds no slot for most positions without entries.
 func (t *MemoTable) dropSlot(i int) {
 	if t.Doc != nil {
 		t.Doc.drop(i)
 	}
 }
+
+// CloseSlots ends the stores of a parse of a Document: its slots take the form that they keep until the next.
+func (t *MemoTable) CloseSlots() { t.Doc.close() }
 
 // Empty reports whether no store has reached the table since it was made: it has no slots.
 func (t *MemoTable) Empty() bool { return len(t.Slots) == 0 && (t.Doc == nil || t.Doc.n == 0) }
