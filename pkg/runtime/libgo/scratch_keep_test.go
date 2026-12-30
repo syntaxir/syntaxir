@@ -56,16 +56,14 @@ func memoTableOf(n int) (*memoTable[*valueimpl.Node], *valueimpl.Node) {
 // record that fit the budget, clears the kept chunks that the parse used, and drops the others
 // uncleared.
 func TestMemoTableKeepBudget(t *testing.T) {
-	const entries = 200 // six chunks, of 8, 8, 16, 32, 64 and 128 records
+	const entries = 1600 // six chunks, of 64, 64, 128, 256, 512 and 1,024 records
 	m, node := memoTableOf(entries)
 	chunks := slices.Clone(m.vals.chunks)
 	if len(chunks) != 6 || len(m.cells.chunks) != 6 {
 		t.Fatalf("%d chunks of values and %d of cells, want 6 of each", len(chunks), len(m.cells.chunks))
 	}
-	dir := uint64(cap(m.cells.chunks)) * uint64(unsafe.Sizeof(m.cells.chunks))
-	cells := uint64(entries+1+55) * uint64(unsafe.Sizeof(memoCell{}))
-	valueDir := uint64(cap(m.vals.chunks)) * uint64(unsafe.Sizeof(m.vals.chunks))
-	b := keepBudget{left: uint64(cap(m.slots))*memoSlotBytes + dir + cells + valueDir + 128*ptrBytes}
+	cells := uint64(64+64+128+256+512+1024) * uint64(unsafe.Sizeof(memoCell{}))
+	b := keepBudget{left: uint64(cap(m.slots))*memoSlotBytes + m.cells.directory() + cells + m.vals.directory() + 1024*ptrBytes}
 	kept := m.keep(&b)
 	m = &kept
 	if len(m.cells.chunks) != 6 || len(m.vals.chunks) != 5 || m.slots == nil || len(m.slots) != 0 {
