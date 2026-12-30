@@ -88,12 +88,13 @@ func sequencePeaks() []sequencePeak {
 // sequenceStacks are the stacks that the edited library prints, in order.
 var sequenceStacks = []string{"trail", "saved", "created", "recovered", "exp", "gamma", "frames", "deps", "looks", "obsGuard", "ctxs", "path", sequenceCaptureFrames}
 
-// The edits that make the library print the peaks of a parse as it gives its parser up.
+// The edits that make the library print the peaks of a parse as it gives its parser up: at a place that
+// the build that pools no parsers (sxir_reference_scratch_pools) runs too.
 var (
 	sequenceNodeNote = [2]string{"func (p *Parser) release() {\n", "func (p *Parser) release() {\n\tk := p.peaks\n" +
 		"\tprintln(\"peaks\", k.trail, k.saved, k.created, k.recovered, k.exp, k.gamma, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path, 0)\n"}
-	sequenceTypedNote = [2]string{"func (p *TParser) recycle() {\n", "func (p *TParser) recycle() {\n\tk, t := p.peaks, p.tpeaks\n" +
-		"\tprintln(\"peaks\", t.trail, t.saved, t.created, k.recovered, k.exp, k.gamma, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path, p.cframes.bytes())\n"}
+	sequenceTypedNote = [2]string{"\tdefer func() {\n\t\tif !scratchPools {\n", "\tdefer func() {\n\t\tk, t := p.peaks, p.tpeaks\n" +
+		"\t\tprintln(\"peaks\", t.trail, t.saved, t.created, k.recovered, k.exp, k.gamma, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path, p.cframes.bytes())\n\t\tif !scratchPools {\n"}
 )
 
 // The negative controls: a library that cuts its stacks without a record, and one whose typed parser does
