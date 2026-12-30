@@ -264,16 +264,17 @@ that exp.copy made last and returns it. The copy costs what the target's copies 
 the memory it takes is accounted as the target accounts it.`})
 
 	entryArg := []code.Param{code.P("e", entry)}
+	draft := code.P("d", code.THandle(Draft))
 	m.AddOp(&code.Op{Name: "memo.far", Component: Memo, Params: entryArg, Results: []code.Type{code.TInt}, Reads: []string{Memo},
-		Requires: `memo.setExpected recorded expectations with e.`,
+		Requires: `memo.setExpected recorded expectations with the draft of e.`,
 		Contract: `Returns the farthest position of the expectations of entry e.`})
 	m.AddOp(&code.Op{Name: "memo.expected", Component: Memo, Params: entryArg, Results: []code.Type{kept}, Reads: []string{Memo},
-		Requires: `memo.setExpected recorded expectations with e.`,
+		Requires: `memo.setExpected recorded expectations with the draft of e.`,
 		Contract: `Returns the expectations of entry e.`})
-	m.AddOp(&code.Op{Name: "memo.setExpected", Component: Memo, Params: append(entryArg, code.P("far", code.TInt), code.P("k", kept)),
+	m.AddOp(&code.Op{Name: "memo.setExpected", Component: Memo, Params: []code.Param{draft, code.P("far", code.TInt), code.P("k", kept)},
 		Writes: []string{Memo},
-		Contract: `Records the expectations k at far of the call that computed entry e. When memo.splice moves e,
-far moves with it, by the same amount as its end.`})
+		Contract: `Records with the draft d the expectations k at far of the call that computed it. When memo.splice
+moves its entry, far moves with it, by the same amount as its end.`})
 	ctxArg := code.P("c", ctx)
 	resArg := []code.Param{code.P("s", res)}
 	m.AddOp(&code.Op{Name: "ctx.enter", Component: Growth, Params: call, Results: []code.Type{ctx, res},
@@ -338,11 +339,10 @@ a bit in a word of bits), ctx.storeCtx for the table of the context, or another 
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Growth, Results: []code.Type{code.TInt}, Contract: a.doc})
 	}
-	m.AddOp(&code.Op{Name: "memo.setPresent", Component: Memo, Params: append(entryArg, ctxArg), Reads: []string{Growth},
+	m.AddOp(&code.Op{Name: "memo.setPresent", Component: Memo, Params: []code.Param{draft, ctxArg}, Reads: []string{Growth},
 		Writes: []string{Memo},
-		Contract: `Adds to the present set of the entry e that of the context state c, for ctx.allows: the
-entry answers the calls in contexts whose growths are all in the union, since a result stored in the
-memo read no growing result and is the same in each of them.`,
+		Contract: `Records with the draft d the present set of the context state c, for ctx.allows. A draft without
+one has the empty set.`,
 		Requires: `The present set of c fits in a word of bits, which a call whose result ctx.pop sends to the memo meets.`})
 	m.AddOp(&code.Op{Name: "ctx.keep", Component: Growth, Params: []code.Param{ctxArg, code.P("r", rule), code.P("pos", code.TInt),
 		code.P("min", code.TInt), code.P("key", values), code.P("ok", code.TBool), code.P("end", code.TInt), code.P("silent", code.TBool),

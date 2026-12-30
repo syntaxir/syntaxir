@@ -133,9 +133,9 @@ func (p *Parser) confCtxStoreCtx() int {
 
 // confMemoSetPresent runs memo.setPresent for the conformance suite.
 // Printed from Exec IR function confMemoSetPresent of internal/ir/code/exec/compose.
-func (p *Parser) confMemoSetPresent(e memoHit[*valueimpl.Node], c CtxState) CtxState {
-	e.setPresent(e.present() | uint32(c.present))
-	return c
+func (p *Parser) confMemoSetPresent(d memoDraft[*valueimpl.Node], c CtxState) (memoDraft[*valueimpl.Node], CtxState) {
+	d.present = uint32(c.present)
+	return d, c
 }
 
 // confCtxKeep runs ctx.keep for the conformance suite.

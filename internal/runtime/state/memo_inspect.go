@@ -73,23 +73,21 @@ func (t *MemoTable) Load(k MemoKey) (x MemoStored, ok bool) {
 // Store stores x under its key, in place of the entry with that key.
 func (t *MemoTable) Store(x MemoStored) { t.storeResult(x.Key, &x.CtxResult, x.Present, x.Applied) }
 
-// newStored returns a new entry at pos with the result x, of no chain and no key, that accounts for gen
-// edits.
-func (t *MemoTable) newStored(pos int, x *CtxResult, present, gen uint32) memoHit[*valueimpl.Node] {
-	e := t.newEntry(pos, x.Node, x.Ok, int(x.End), x.silent, gen)
-	e.setRecs(x.Errs)
-	e.setExpected(int(x.Far), x.Exps)
-	e.examine(int(x.From) < pos, int(x.Examined))
+// draftOf returns the draft of the result x at pos with the present set given.
+func draftOf(pos int, x *CtxResult, present uint32) *memoDraft[*valueimpl.Node] {
+	d := &memoDraft[*valueimpl.Node]{v: x.Node, ref: memoAttrs(x.Ok, x.silent), pos: pos, end: int(x.End), recs: x.Errs, present: present}
+	d.setExpected(int(x.Far), x.Exps)
+	d.examine(int(x.From) < pos, int(x.Examined))
 	if x.Positional {
-		e.pin()
+		d.pin()
 	}
-	e.setPresent(present)
-	return e
+	return d
 }
 
 // storeResult stores the result x under k in place of the entry with that key.
 func (t *MemoTable) storeResult(k MemoKey, x *CtxResult, present, gen uint32) {
-	t.put(t.newStored(k.Pos, x, present, gen), k.key(), gen, 0, nil)
+	key := k.key()
+	t.store(draftOf(k.Pos, x, present), &key, gen, 0, func(memoHit[*valueimpl.Node]) bool { return false })
 }
 
 // Floor returns the first position that the table holds entries for: Prune raises it.

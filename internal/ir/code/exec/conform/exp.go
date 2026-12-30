@@ -32,7 +32,7 @@ var ExpOps = []string{
 	"exp.placeholder", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
 	"exp.keptCount", "exp.keptAt", "exp.empty", "exp.last", "exp.copy",
 	"memo.far", "memo.expected", "memo.setExpected",
-	"memo.lookup", "memo.store", "memo.examine", "memo.splice",
+	"memo.lookup", "memo.draft", "memo.store", "memo.examine", "memo.splice",
 }
 
 // RecordOps are the operations of the expectation record alone, which randomized cases draw from.
@@ -221,11 +221,17 @@ func ExpCases() []Case {
 		b.Do("exp.add", id(1))
 		b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
 		b.Let("kept", code.C("exp.copy", code.L("s")))
-		e := b.Let("e", code.C("memo.store", append(append([]code.Expr{}, k...), code.BoolC(true), code.Int(7), code.BoolC(false), noValue, noErrs, noDocOnly)...))
-		b.Do("memo.setExpected", e, code.Int(9), code.L("kept"))
+		// store stores a match with the expectations k at far.
+		store := func(name string, far int64, kept code.Expr) code.Expr {
+			d := b.Let(name+"Draft", code.C("memo.draft", code.Int(5), code.BoolC(true), code.Int(7), code.BoolC(false), noValue, noErrs))
+			b.Do("memo.setExpected", d, code.Int(far), kept)
+			b.Do("memo.store", append(append([]code.Expr{}, k...), d, noDocOnly)...)
+			return b.LetN([]string{name, name + "Found"}, code.C("memo.lookup", append(append([]code.Expr{}, k...), noDocOnly)...))[0]
+		}
+		e := store("e", 9, code.L("kept"))
 		b.Assert(code.And(code.Eq(code.C("memo.far", e), code.Int(9)), code.Eq(code.C("memo.expected", e), code.L("kept"))), "an entry keeps its expectations")
-		b.Do("memo.setExpected", e, code.Int(8), code.C("exp.empty"))
-		b.Assert(code.And(code.Eq(code.C("memo.far", e), code.Int(8)), code.Eq(code.C("memo.expected", e), code.C("exp.empty"))), "a later record replaces them")
+		e = store("e2", 8, code.C("exp.empty"))
+		b.Assert(code.And(code.Eq(code.C("memo.far", e), code.Int(8)), code.Eq(code.C("memo.expected", e), code.C("exp.empty"))), "a later store replaces them")
 	})
 
 	add("exp_memo_entry_moved", ref.Config{}, func(b *code.Builder) {
@@ -234,10 +240,11 @@ func ExpCases() []Case {
 		b.Do("exp.add", id(1))
 		b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
 		b.Let("kept", code.C("exp.copy", code.L("s")))
-		e := b.Let("e", code.C("memo.store", append(append([]code.Expr{}, k...), code.BoolC(true), code.Int(7), code.BoolC(false), noValue, noErrs, noDocOnly)...))
-		b.Do("memo.setExpected", e, code.Int(9), code.L("kept"))
+		d := b.Let("d", code.C("memo.draft", code.Int(5), code.BoolC(true), code.Int(7), code.BoolC(false), noValue, noErrs))
+		b.Do("memo.setExpected", d, code.Int(9), code.L("kept"))
+		b.Do("memo.examine", d, code.BoolC(false), code.Int(10))
+		b.Do("memo.store", append(append([]code.Expr{}, k...), d, noDocOnly)...)
 		// An edit before the entry moves it, and the far position of its expectations with it.
-		b.Do("memo.examine", e, code.BoolC(false), code.Int(10))
 		b.Do("memo.splice", code.Int(1), code.Int(2), code.Int(3))
 		r := b.LetN([]string{"moved", "found"}, code.C("memo.lookup", code.Int(0), code.Int(8), code.Int(0), code.C(ValuesOp, code.Int(0)), noDocOnly))
 		b.Assert(r[1], "the edit moves the entry")

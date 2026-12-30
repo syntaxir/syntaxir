@@ -184,6 +184,7 @@ func (p *Parser) confMemoExpected(e memoHit[*valueimpl.Node]) []ExpID {
 
 // confMemoSetExpected runs memo.setExpected for the conformance suite.
 // Printed from Exec IR function confMemoSetExpected of internal/ir/code/exec/compose.
-func (p *Parser) confMemoSetExpected(e memoHit[*valueimpl.Node], far int, k []ExpID) {
-	e.setExpected(far, k)
+func (p *Parser) confMemoSetExpected(d memoDraft[*valueimpl.Node], far int, k []ExpID) memoDraft[*valueimpl.Node] {
+	d.setExpected(far, k)
+	return d
 }

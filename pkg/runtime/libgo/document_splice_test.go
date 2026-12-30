@@ -21,9 +21,9 @@ func spliceTable() (*memoTable[*valueimpl.Node], []memoHit[*valueimpl.Node]) {
 
 // storeSpliced stores such an entry of the rule at pos in a table of the given number of positions.
 func storeSpliced(t *memoTable[*valueimpl.Node], rule, pos, positions int) memoHit[*valueimpl.Node] {
-	e := t.newEntry(pos, new(valueimpl.Node), true, pos+1, false, 0)
-	e.examine(false, pos+1)
-	return t.put(e, memoKey{rule: int32(rule)}, 0, positions, nil)
+	d := draftAt(pos, new(valueimpl.Node), true, pos+1, false)
+	d.examine(false, pos+1)
+	return storeDraft(t, d, memoKey{rule: int32(rule)}, 0, positions)
 }
 
 // TestSpliceCountsTheRecordsItCreates pins what a Document retains after an edit gives extensions to

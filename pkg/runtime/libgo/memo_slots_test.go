@@ -731,7 +731,7 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 					emptied++
 				}
 				if rng.Intn(2) == 0 {
-					m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
+					m.memoStore(1, 0, nil, false, draftAt[*valueimpl.Node](pos, nil, false, 0, false))
 				}
 			}
 		})
@@ -777,7 +777,7 @@ func TestDocumentParseStopsBetweenStores(t *testing.T) {
 					for turn := range turns {
 						for c := range 9 {
 							pos := (c+1)*docChunkSlots - 3*turn - 1
-							m.memoPut(1, pos, 0, nil, false, m.memo.newEntry(pos, nil, false, 0, false, m.gen))
+							m.memoStore(1, 0, nil, false, draftAt[*valueimpl.Node](pos, nil, false, 0, false))
 						}
 					}
 					open = len(m.memo.doc.opened)
@@ -808,7 +808,7 @@ func TestDocumentParseStopsBetweenStores(t *testing.T) {
 							t.Fatalf("%s: an entry of the stopped parse is left at %d", name, pos)
 						}
 					}
-					m.memoPut(1, 3*docChunkSlots, 0, nil, false, m.memo.newEntry(3*docChunkSlots, nil, false, 0, false, m.gen))
+					m.memoStore(1, 0, nil, false, draftAt[*valueimpl.Node](3*docChunkSlots, nil, false, 0, false))
 					stored = m.memoGet(1, 3*docChunkSlots, 0, nil, false).c
 				})
 				d.State.memo.doc.check(t, text+2)

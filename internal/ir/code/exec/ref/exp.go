@@ -109,7 +109,7 @@ func (m *Model) allowsExp(o *code.Op, args []any) bool {
 		e := args[0].(*Entry)
 		return !e.pruned && e.expected != nil
 	case "memo.setExpected":
-		return !args[0].(*Entry).pruned
+		return !args[0].(*Draft).stored
 	}
 	return true
 }
@@ -190,7 +190,7 @@ func (m *Model) callExp(o *code.Op, args []any) ([]any, bool) {
 	case "memo.expected":
 		return []any{args[0].(*Entry).expected}, true
 	case "memo.setExpected":
-		e := args[0].(*Entry)
+		e := args[0].(*Draft).e
 		e.far, e.expected = args[1].(int64), args[2].(*ExpKept)
 		return nil, true
 	}
