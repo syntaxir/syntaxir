@@ -197,23 +197,42 @@ func TestEntriesOutOfReach(t *testing.T) {
 	}
 }
 
-// TestDocumentKeepsNoIndex checks that a parse of a Document leaves no hash index and counts no byte for
-// one.
+// TestDocumentKeepsNoIndex checks that a parse of a Document, of either form, leaves no hash index, counts no
+// byte for one, and leaves no chunk of slots open.
 func TestDocumentKeepsNoIndex(t *testing.T) {
-	d := newReachDocument()
-	err := d.run(t, "Node", func(m reachMemo) {
-		for i := range 2 * memoScan {
-			m.put(i)
-		}
-		if m.indexed() == 0 || m.memo.indexBytes == 0 {
-			t.Fatal("the parse built no index")
-		}
-	})
-	if err != nil {
-		t.Fatal(err)
+	for _, form := range []string{"Node", "typed"} {
+		t.Run(form, func(t *testing.T) {
+			d := newReachDocument()
+			err := d.run(t, form, func(m reachMemo) {
+				for i := range 2 * memoScan {
+					m.put(i)
+				}
+				if m.indexed() == 0 {
+					t.Fatal("the parse built no index")
+				}
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if form == "typed" {
+				checkEndedParse(t, &d.State.typedMemo.(*typedDocumentState).memo)
+			} else {
+				checkEndedParse(t, &d.State.memo.memoTable)
+			}
+		})
 	}
-	if n, bytes := len(d.State.memo.index), d.State.memo.indexBytes; n != 0 || bytes != 0 {
-		t.Errorf("the Document keeps %d indexes and counts %d bytes for them", n, bytes)
+}
+
+func checkEndedParse[V comparable](t *testing.T, m *memoTable[V]) {
+	t.Helper()
+	if m.empty() {
+		t.Fatal("the Document keeps no slots")
+	}
+	if n := len(m.index); n != 0 || m.indexBytes != 0 {
+		t.Errorf("the Document keeps %d indexes and counts %d bytes for them", n, m.indexBytes)
+	}
+	if n := len(m.doc.opened); n != 0 {
+		t.Errorf("the Document keeps %d chunks open", n)
 	}
 }
 

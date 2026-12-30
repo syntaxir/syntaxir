@@ -71,6 +71,7 @@ var memoTableMutants = []struct {
 	{goMutant{"an entry with errors moves", "memo_table.go", "movable", "&& e.recs().None()", ""}, "TestMemoTableFollowsEdits"},
 	{goMutant{"an entry of an assignment of an earlier parse stays", "memo_table.go", "outOfReach", "a.stamp <= t.reach", "a.stamp < 0"}, "TestEntriesOutOfReach"},
 	{goMutant{"a Document keeps its indexes", "memo_table.go", "dropIndexes", "t.index, t.indexBytes = nil, 0", ""}, "TestDocumentKeepsNoIndex"},
+	{goMutant{"a Document leaves its chunks open", "memo_table.go", "endParse", "t.doc.close()", ""}, "TestDocumentKeepsNoIndex"},
 }
 
 // TestMemoTableMutants is the proof that the tests of the table hold the size of an entry and the edits of a
@@ -92,7 +93,7 @@ func TestMemoTableMutants(t *testing.T) {
 			t.Parallel()
 			head := "func (e memoHit[V]) "
 			switch m.fn {
-			case "write", "splice", "outOfReach", "dropIndexes":
+			case "write", "splice", "outOfReach", "dropIndexes", "endParse":
 				head = "func (t *memoTable[V]) "
 			}
 			overlay := mutatedLib(t, m.file, head, m.fn, m.old, m.new)
