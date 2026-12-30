@@ -421,6 +421,12 @@ They are tested together as one tier against the exact tier.
 - **Scan loops on locals.** Repetitions of classes, and rules that only scan, are loops over local copies of the
   input and position with one class table per grammar. They write the position once, and they check per chunk of
   at most B units.
+- **Empty scans.** A rule whose body is one scan loop from zero, with no minimum, never fails. Where it is neither
+  memoized nor on a cycle of calls, a call at an ASCII character that is no member of its class has two events, the unit
+  of the call and the check at the start of the loop: a walk shorter than the hot span leaves nothing in the records of
+  its scan site. The caller tests the first byte in a table and makes these events in place. It enters the rule at a
+  member, at a byte past ASCII, whose class only the decoded character decides, and at the end of the input. The caller
+  prints nothing for a failure of the call.
 - **Calls.** A rule called from one site is inlined. Every other rule is one function, with no wrapper and body pair.
   Each exit of its body ends the call there: it leaves the nesting count that the call entered, stores the result if the
   call stores one, and returns the end of the match, or the position of the call for a failure. Only a left-recursion

@@ -61,6 +61,9 @@ import (
 //   - doorSync off looks up the memo without storing the position in p.Pos first.
 //   - failBegin off returns the position where a call failed instead of the position of the call.
 //   - failDepth off does not leave the nesting count at the end of a call that fails.
+//   - emptyUnit off counts no unit at a call of a scan rule that its first byte answers.
+//   - emptyPoll off does not check the counter at such a call.
+//   - emptyWide off answers such a call at a byte past ASCII too.
 //   - skipFirst off records no first call of a memoized rule that a skipped alternative would call.
 //   - skipMemo off leaves the memo out of such a call that is not the first at its position.
 //   - storeEnd off stores the start of a call in the memo instead of the position its body ended at.
@@ -98,7 +101,7 @@ import (
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
 	"doorPoll": true, "doorIndex": true, "doorSync": true, "skipFirst": true, "skipMemo": true,
-	"failBegin": true, "failDepth": true,
+	"failBegin": true, "failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
 	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
@@ -179,7 +182,10 @@ type fastPrinter struct {
 	// leaders of the module, by ID.
 	leader bool
 	steps  map[int]int
-	tmp    int
+	// scans holds the class of each scan rule, by ID, whose calls are answered at the first byte
+	// (fast_tier_scans.go).
+	scans map[int]prim.ClassID
+	tmp   int
 }
 
 // fastTier prints the fast tier of the recognizer table, whose rules g.rules has printed, and
@@ -228,13 +234,19 @@ func (g *Generator) fastTier() {
 		})
 	}
 	sort.Ints(order)
+	scans := map[int]prim.ClassID{}
+	for id, fn := range funcs {
+		if class, ok := scanRule(g.RuleOf(id), fn); ok && leavesOutASCII(grammarClass(g.Tables().Class(class))) {
+			scans[id] = class
+		}
+	}
 	if !fastLowerings["growBase"] {
 		g.Methods.WriteString(fastFirstCall)
 	}
 	for _, id := range order {
 		r := g.RuleOf(id)
 		g.Cur = r
-		g.fastRule(r, funcs[id], sub)
+		g.fastRule(r, funcs[id], sub, scans)
 	}
 	g.fastStart = fastRuleFunc(start.ID)
 }
@@ -458,10 +470,14 @@ func readsLocal(b *code.Block, name string) bool {
 // the body the end of the call (fastExits). The functions of a step rule also take the end of the
 // leader's current result (fastGrown). The body of an eligible leader is a function of its own,
 // fastBodyK, which takes that end too, since the call of a leader evaluates it repeatedly (fastGrowth).
-func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysis) {
+func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysis, scans map[int]prim.ClassID) {
 	l := fn.l
 	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
-		leader: fn.leader, steps: sub.Steps}
+		leader: fn.leader, steps: sub.Steps, scans: scans}
+	scanCalls(l.Func, func(c *code.Call) bool {
+		_, _, ok := fp.scanOf(c)
+		return ok
+	})
 	a := prim.AttrsOf(l.Func)
 	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
 	// A step rule is neither memoized nor a leader, so its call has the events of a plain rule's, also
@@ -850,6 +866,9 @@ func (fp *fastPrinter) target() *Target {
 				op = " := "
 			}
 			return strings.Join(dst, ", ") + op + s
+		}
+		if r, class, ok := fp.scanOf(c); ok && !define && len(dst) == 2 {
+			return fp.scanCall(c, r, class, dst), true
 		}
 		switch {
 		case c.Callee == prim.OpPeek:
