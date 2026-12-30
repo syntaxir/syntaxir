@@ -503,6 +503,12 @@ type TypedGen struct {
 	common.ValueResolver
 	tupleSizes map[int]bool // the sizes of the tuple types used
 	unitUsed   bool
+	// ruleTypes holds the Go types of the values of rules (ruleGoType).
+	ruleTypes map[ruleTypeKey]*ruleType
+	// ruleValues holds the rules decided by decideRules, and whether the typed library can build their values;
+	// ruleLooks counts the rules it looked into, for the tests.
+	ruleValues map[string]bool
+	ruleLooks  int
 	// nhelpers and dhelpers are the helpers converting value-model values from nodes and from
 	// values of the typed library; bhelpers convert them back into values of the typed library (back).
 	nhelpers, dhelpers, bhelpers vhelpers
@@ -687,6 +693,7 @@ func (t *TypedGen) Name() error {
 		}
 		t.fieldNames[name] = goName
 	}
+	t.ruleTypes = nil // the names of the joins, which are complete now, are part of the types
 	return nil
 }
 
@@ -736,7 +743,7 @@ func (t *TypedGen) goType(x types.Ty) string {
 		}
 		return "any"
 	case common.Vrule:
-		return t.goType(t.Vres[x.Name])
+		return t.ruleGoType(x.Name)
 	case types.TupleTy:
 		return t.tupleType(x)
 	case types.NodeTy:
@@ -1520,55 +1527,6 @@ func (t *TypedGen) actionExprs() []ast.ActionExpr {
 		}
 	}
 	return actionExprs
-}
-
-// representable reports whether the typed library can build values of type x and read them back
-// from a field (back): every type of a value, but not a function.
-func (t *TypedGen) representable(x types.Ty) bool {
-	switch x := x.(type) {
-	case types.BasicTy:
-		switch x {
-		case types.TyInt, types.TyString, types.TyBool, types.TyNode, types.TyAny, types.TyErr, types.TyTop:
-			return true
-		}
-		return false
-	case types.NamedTy, types.RecordTy:
-		// libOK looks into the struct types and the named node types, and a record is read as a node.
-		return true
-	case common.Vrule:
-		return t.representable(t.Vres[x.Name])
-	case types.TupleTy:
-		for _, e := range x.Elems {
-			if !t.representable(e) {
-				return false
-			}
-		}
-		return true
-	case types.NodeTy:
-		if x.Name != "" {
-			return t.representable(x.Underlying())
-		}
-		// The value of a node is its text, a tuple or a list.
-		switch v := x.Value.(type) {
-		case types.BasicTy:
-			return v == types.TyString || v == types.TyTop || v == types.TyAny
-		case types.TupleTy, types.ListTy:
-			return t.representable(v)
-		}
-		return false
-	case types.ListTy:
-		return t.representable(x.Elem)
-	case types.OptTy:
-		return t.representable(x.Elem)
-	case types.JoinTy:
-		for _, a := range x.Alts {
-			if !t.representable(a) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
 }
 
 // valueMethods writes the methods that make the struct types values of the typed

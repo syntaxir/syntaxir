@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -69,6 +70,41 @@ func (t *TypedGen) tupleType(x types.TupleTy) string {
 		elems[i] = t.goType(e)
 	}
 	return fmt.Sprintf("Tuple%d[%s]", len(x.Elems), strings.Join(elems, ", "))
+}
+
+// ruleTypeKey is a rule and the package in whose source its Go type is written (TypedGen.inTypes).
+type ruleTypeKey struct {
+	rule    string
+	inTypes bool
+}
+
+// ruleType is the Go type of the value of a rule, with the sizes of the tuple types that it names and whether it
+// names Unit.
+type ruleType struct {
+	text  string
+	sizes map[int]bool
+	unit  bool
+}
+
+// ruleGoType returns the Go type of the value of the rule name, and declares the tuple types it names. The type is
+// written once for each rule, however many paths lead to it.
+func (t *TypedGen) ruleGoType(name string) string {
+	key := ruleTypeKey{name, t.inTypes}
+	r := t.ruleTypes[key]
+	if r == nil {
+		sizes, unit := t.tupleSizes, t.unitUsed
+		t.tupleSizes, t.unitUsed = map[int]bool{}, false
+		r = &ruleType{text: t.goType(t.Vres[name])}
+		r.sizes, r.unit = t.tupleSizes, t.unitUsed
+		t.tupleSizes, t.unitUsed = sizes, unit
+		if t.ruleTypes == nil {
+			t.ruleTypes = map[ruleTypeKey]*ruleType{}
+		}
+		t.ruleTypes[key] = r
+	}
+	maps.Copy(t.tupleSizes, r.sizes)
+	t.unitUsed = t.unitUsed || r.unit
+	return r.text
 }
 
 // joinGoType returns the Go type shared by the arguments of a join, if they have one.

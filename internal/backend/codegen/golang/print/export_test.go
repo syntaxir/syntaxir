@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/frontend/types"
 	"syntaxir.dev/sxir/internal/ir/code/exec/stores"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 )
@@ -24,6 +25,17 @@ type (
 )
 
 const LibImportPath = libImportPath
+
+// RepresentableRules returns for each rule of values, a rule and the resolved type of its value, whether the typed
+// library can build its value, and the number of rules looked into for all of them.
+func RepresentableRules(values map[string]types.Ty) (map[string]bool, int) {
+	t := &TypedGen{ValueResolver: common.ValueResolver{Vres: values}}
+	built := map[string]bool{}
+	for r := range values {
+		built[r] = t.representable(common.Vrule{Name: r})
+	}
+	return built, t.ruleLooks
+}
 
 // ClassReject is the condition that a character is not in a class.
 var ClassReject = classReject
