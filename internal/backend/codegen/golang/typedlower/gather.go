@@ -373,8 +373,7 @@ func (w *gatherer) cut(mark string) code.Stmt {
 }
 
 // source returns the value of which x is a copy after the statements before: that of the local that the
-// last of them assigns to x, directly or as the value of a scope that is the value itself
-// (prim.OpScopeValue).
+// last of them assigns to x.
 func source(before []code.Stmt, x code.Expr) code.Expr {
 	for {
 		v, ok := x.(*code.Local)
@@ -389,7 +388,7 @@ func source(before []code.Stmt, x code.Expr) code.Expr {
 				return x
 			}
 			if len(set.Dst) == 1 && !set.Dst[0].Reg && set.Dst[0].Name == v.Name {
-				if from, ok = copied(set.Values[0]).(*code.Local); !ok || later[from.Name] {
+				if from, ok = set.Values[0].(*code.Local); !ok || later[from.Name] {
 					return x
 				}
 				break
@@ -406,21 +405,6 @@ func source(before []code.Stmt, x code.Expr) code.Expr {
 		}
 		x, before = code.L(from.Name), before[:i]
 	}
-}
-
-// copied returns the value that x gives as it is: the argument of the value of a scope of one element,
-// otherwise x.
-func copied(x code.Expr) code.Expr {
-	if c, ok := x.(*code.Call); ok && isCopy(c) {
-		return c.Args[0]
-	}
-	return x
-}
-
-// isCopy reports whether the call c gives its first argument as it is.
-func isCopy(c *code.Call) bool {
-	s, ok := c.Imm.(prim.Shape)
-	return ok && c.Callee == prim.OpScopeValue && !s.Tuple && !s.Elems && s.K == 1 && s.Mode == prim.SinglePass
 }
 
 // body returns the statements before the end of the body with the changes of the parts, and with a cut of
@@ -557,7 +541,7 @@ func effectless(e code.Expr) bool {
 			switch e.Callee {
 			case prim.OpNewVals, prim.OpAppend, prim.OpNewNode, prim.OpKidsLen, tval.OpMark:
 			default:
-				ok = ok && isCopy(e)
+				ok = false
 			}
 		default:
 			ok = false

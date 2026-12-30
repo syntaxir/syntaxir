@@ -362,11 +362,21 @@ func endOf(f *code.Func, a *prim.Attrs, variants map[int]*code.Func) (ending, bo
 		}
 	}, nil)
 	for at := len(stmts) - 1; at >= 0 && at >= len(stmts)-4; at-- {
+		rest := stmts[at+1:]
+		if x := assignedLocal(stmts[at], a.Result); x != nil {
+			// The value of the rule is that of its body.
+			if len(rest) != 1 || assigned != 1 {
+				return ending{}, false
+			}
+			if d := doneCall(rest[0]); d == nil || d.Callee != prim.OpUnfresh {
+				return ending{}, false
+			}
+			return ending{at: at, pass: x.Name}, true
+		}
 		c := assignedCall(stmts[at], a.Result)
 		if c == nil {
 			continue
 		}
-		rest := stmts[at+1:]
 		switch c.Callee {
 		case prim.OpEval:
 			end := ending{at: at, eval: c, action: variants[c.Imm.(prim.Action).Action]}
@@ -393,16 +403,6 @@ func endOf(f *code.Func, a *prim.Attrs, variants map[int]*code.Func) (ending, bo
 			}
 			end.at = at - 2
 			return end, assigned == want
-		case prim.OpScopeValue:
-			shape := c.Imm.(prim.Shape)
-			x, ok := c.Args[0].(*code.Local)
-			if !ok || shape.Tuple || shape.Elems || shape.K != 1 || shape.Mode != prim.SinglePass || len(rest) != 1 || assigned != 1 {
-				return ending{}, false
-			}
-			if d := doneCall(rest[0]); d == nil || d.Callee != prim.OpUnfresh {
-				return ending{}, false
-			}
-			return ending{at: at, pass: x.Name}, true
 		}
 	}
 	return ending{}, false
@@ -410,12 +410,23 @@ func endOf(f *code.Func, a *prim.Attrs, variants map[int]*code.Func) (ending, bo
 
 // assignedCall returns the call whose one result the statement s assigns to the local name, or nil.
 func assignedCall(s code.Stmt, name string) *code.Call {
+	c, _ := assignedValue(s, name).(*code.Call)
+	return c
+}
+
+// assignedLocal returns the local whose value the statement s assigns to the local name, or nil.
+func assignedLocal(s code.Stmt, name string) *code.Local {
+	x, _ := assignedValue(s, name).(*code.Local)
+	return x
+}
+
+// assignedValue returns the one value that the statement s assigns to the local name alone, or nil.
+func assignedValue(s code.Stmt, name string) code.Expr {
 	set, ok := s.(*code.Set)
 	if !ok || len(set.Dst) != 1 || len(set.Values) != 1 || set.Dst[0].Reg || set.Dst[0].Name != name {
 		return nil
 	}
-	c, _ := set.Values[0].(*code.Call)
-	return c
+	return set.Values[0]
 }
 
 // doneCall returns the call that the statement s makes for its effects, or nil.

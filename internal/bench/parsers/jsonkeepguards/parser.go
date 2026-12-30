@@ -1603,7 +1603,7 @@ L18:
 L17:
 	goto fail
 L3:
-	v = p.ScopeValue(sh31, v2, start)
+	v = v2
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -2082,11 +2082,10 @@ fail:
 
 func s8(p *rt.TParser) (any, bool) {
 	p.Units++
-	var start, x1, x3, x5, x7, size, x10 int
 	var v, v13, bv any
+	var x1, x3, x5, x7, size, x10 int
 	var x2, ok bool
 	var ch rune
-	start = p.Pos
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(3)
@@ -2159,7 +2158,7 @@ func s8(p *rt.TParser) (any, bool) {
 	}
 	v13 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v13)
-	v = p.ScopeValue(sh31, v13, start)
+	v = v13
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -2209,7 +2208,7 @@ L9:
 L10:
 	v11 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v11)
-	v = p.ScopeValue(sh31, v11, start)
+	v = v11
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -2260,7 +2259,7 @@ L6:
 L3:
 	v8 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v8)
-	v = p.ScopeValue(sh31, v8, start)
+	v = v8
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -2289,7 +2288,7 @@ func s16(p *rt.TParser) (any, bool) {
 	}
 	v2 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v2)
-	v = p.ScopeValue(sh31, v2, start)
+	v = v2
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}

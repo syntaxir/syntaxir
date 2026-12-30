@@ -2462,7 +2462,7 @@ L5:
 L6:
 	v9 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v9)
-	v = p.ScopeValue(sh5, v9, start)
+	v = v9
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}

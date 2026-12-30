@@ -192,6 +192,13 @@ body, sets no flag: the body of a lookahead starts with none, and a negative loo
 | `ClassRun` | Not lowered: the Core module of a table holds no class run. Consecutive classes are matched as one by a form of the Flow stage ([Forms](passes.md#forms)) |
 | `Terminal` | Not lowered: the Core module of a table holds no terminal node. The terminal regions of a local function are forms of the Flow stage, which a pass may match as one program ([Forms](passes.md#forms)) |
 
+### Scope Values
+
+The value of a rule, of an operand line and of a repetition's element is the scope value of its body. Where the shape of
+the body makes the scope value the value of the body, a body that is one element, or a tuple of its elements that is not
+the shared result of a hidden rule, the lowering takes that value as it is. Any other shape takes `flow.scopeValue`, or in
+a rule end the tuple that the shape asks for.
+
 ### Repetitions
 
 A repetition is a loop of at most its maximum of iterations, unbounded when it has none. Each iteration first makes the

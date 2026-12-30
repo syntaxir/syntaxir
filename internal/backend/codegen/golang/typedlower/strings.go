@@ -131,7 +131,7 @@ func passed(f *code.Func) (string, bool) {
 //
 //	m = runtime.newMatch(x, runtime.text(x))
 //	b = runtime.freshNode(m)
-//	v = runtime.scopeValue([one value], m, start)
+//	v = m
 //	runtime.unfresh(v)
 //	v = runtime.convertResult([rule id owned], v, b)
 //
@@ -149,19 +149,15 @@ func matchEnd(f *code.Func, a *prim.Attrs, id int) (ending, bool) {
 		return ending{}, false
 	}
 	match, fresh := callOf(m), callOf(b)
-	scope, unfresh, conv := assignedCall(stmts[at+2], a.Result), doneCall(stmts[at+3]), assignedCall(stmts[at+4], a.Result)
+	value, unfresh, conv := assignedLocal(stmts[at+2], a.Result), doneCall(stmts[at+3]), assignedCall(stmts[at+4], a.Result)
 	if match == nil || match.Callee != prim.OpNewMatch || fresh == nil || fresh.Callee != prim.OpFreshNode ||
-		scope == nil || scope.Callee != prim.OpScopeValue || unfresh == nil || unfresh.Callee != prim.OpUnfresh ||
+		value == nil || value.Name != m.Dst[0].Name || unfresh == nil || unfresh.Callee != prim.OpUnfresh ||
 		conv == nil || conv.Callee != prim.OpConvertResult {
 		return ending{}, false
 	}
 	x, ok := match.Args[0].(*code.Local)
 	text, isCall := match.Args[1].(*code.Call)
 	if !ok || !isCall || text.Callee != prim.OpText || !isLocal(text.Args[0], x.Name) {
-		return ending{}, false
-	}
-	shape := scope.Imm.(prim.Shape)
-	if shape.Tuple || shape.Elems || shape.K != 1 || shape.Mode != prim.SinglePass || !isLocal(scope.Args[0], m.Dst[0].Name) {
 		return ending{}, false
 	}
 	if !isLocal(fresh.Args[0], m.Dst[0].Name) || !isLocal(unfresh.Args[0], a.Result) {
