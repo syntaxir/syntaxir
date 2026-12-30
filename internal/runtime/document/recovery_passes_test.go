@@ -476,11 +476,13 @@ func TestDocumentRecoveryDropsAlone(t *testing.T) {
 // values in chunks from an empty memo and from results of the strict memo. Once each line has been changed,
 // the live heap stays where it is over as many rounds again, but for the edit log, which grows by 24 bytes an
 // edit up to its bound. By then the Document also holds at most a few times what a new Document of its text
-// holds after one parse, which a text or a chunk kept for each changed line passes. The control, a Document
-// whose passes with entries take their values from chunks too, holds more.
+// holds after one parse. A whole text kept for each changed line, about 2 MB in all, passes that limit: the
+// text stays shorter than state.DocumentPieceMinSize, so the text of a word is a part of the whole text and
+// not of a piece. The control, a Document whose passes with entries take their values from chunks too, passes
+// both limits.
 func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
 	const lines, rounds = 500, 1000
-	const line = "abcdefghijklmn;\n"
+	const line = "abcdef;\n"
 	prog := mustCompile(t, "rule main = line* $$\nrule line = word \";\" #missing \"\\n\"\nrule word = [a-z]+ #atomic")
 	live := func() uint64 {
 		goruntime.GC()
@@ -497,6 +499,9 @@ func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 			end := len(line) * lines // of the valid lines
+			if n := end + 30; n >= state.DocumentPieceMinSize {
+				t.Fatalf("the text has up to %d positions; want a text that is not held in pieces", n)
+			}
 			edit := func(start, end int, text string) {
 				if err := d.Edit(start, end, text); err != nil {
 					t.Fatal(err)
@@ -549,8 +554,8 @@ func TestDocumentRecoveryDropsGatherNothing(t *testing.T) {
 		}
 		_, control, _ := run(true)
 		t.Logf("%s, control: %d KB after %d rounds", b, control>>10, rounds)
-		if control <= last+slack {
-			t.Errorf("%s: the control holds %d KB after %d rounds, the Document %d KB; want more", b, control>>10, rounds, last>>10)
+		if control <= last+slack || control <= 3*fresh+slack {
+			t.Errorf("%s: the control holds %d KB after %d rounds, the Document %d KB, a new Document %d KB; want more than both limits", b, control>>10, rounds, last>>10, fresh>>10)
 		}
 	}
 }
