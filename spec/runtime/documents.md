@@ -634,7 +634,7 @@ compares. The work of a lookup stays bounded by that payment:
 lookup does to find the entry it replaces, and links the new entry. When the
 entry it replaces lies beyond the first 32, it walks the chain up to it; when
 it lies among them and the position has an index, it hashes the key it
-replaces. A store of a rule that only a Document memoizes does the same, with
+replaces, unless the entry keeps the hash. A store of a rule that only a Document memoizes does the same, with
 the comparison and the hash of its lookup, so it replaces the entry of its key
 wherever that stands, and adds an entry only for a key that the chain does not
 hold. A store never narrows the calls that the entry it finds answers
@@ -850,7 +850,9 @@ the text and to the graph that they capture, which includes the values that the
 parse reused ([Snapshots](#snapshots)). An edit does its own work outside every
 parse: in proportion to its text, to the positions that it replaces, as far as an
 earlier parse reached them, and to their entries and to the chunks of the memo's
-slots behind it ([Reuse](#reuse)), and,
+slots behind it ([Reuse](#reuse)), for a deletion that joins two positions with entries that it
+keeps, a hash of the key of each of these entries that keeps none yet, and a comparison of
+those of the one position with those of the other, which finds them by their hashes, and,
 once the text is held in pieces, a walk over the pieces, a copy of the rest of the
 initial text or of an inserted one when edits have removed more than three quarters
 of it and, when the number of the pieces passes a bound, a copy of the whole text

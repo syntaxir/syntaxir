@@ -3521,9 +3521,9 @@ reason:
 
 - **Memo table.** It holds at most one entry per memoized rule, position,
   binding level and combination of variable values, and a lookup finds one. The
-  table of a [Document](documents.md) keeps the entries of earlier parses, and
-  a deletion can bring entries of one key to a position, at most one more for
-  each edit since the table was last dropped. While growths are in
+  table of a [Document](documents.md) keeps the entries of earlier parses, still
+  at most one of each key: of two that a deletion brings to one position it
+  keeps [one](documents.md#reuse-model). While growths are in
   progress at a position, the results there that read their growing results
   are kept apart, one for each combination of the growing results and
   lookahead outcomes that they read, and dropped when the first of those
