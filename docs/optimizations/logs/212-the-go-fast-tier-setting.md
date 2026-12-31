@@ -20,6 +20,10 @@ nesting limit it calls, so the counter is exact at every check and every host ca
 reports success and the interruptions by the compute limit, the depth limit or the context. Any other
 outcome ends the fast parse, and the exact tier parses the input again and reports it.
 
+The same setting gives a typed ParseValue a fast tier, printed from the typed table by the same printer.
+Its functions return the values of the rules beside the position, and build them by the operations of
+the exact tier.
+
 This stage counts each event where it occurs and keeps the ordered evaluation of the exact tier, with
 one body and one call function per rule. The dispatch, the inlined calls and the block units of the
 record's later steps are not part of it.
@@ -27,8 +31,8 @@ record's later steps are not part of it.
 ## Reproduction
 
 ```sh
-go test -run 'TestStartFast|TestFast' ./pkg/runtime/libgo
-go test -run 'TestFastTierParity$|TestFastTierMutants' ./internal/backend/codegen/golang/print
+go test -run 'TestStartFast|TestFast|TestTypedFast' ./pkg/runtime/libgo
+go test -run 'TestFastTierParity$|TestFastTierMutants|TestTypedFastTier' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestFastTierParityCases' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestBackendClaims$/go-fast-tier' ./internal/testing/opttest
 ```
@@ -47,6 +51,11 @@ below it. The fast tier reports those interruptions itself. Under a finite Memor
 does not run, and both parsers decide alike. The mutant test prints the recognizer without each
 lowering of the fast tier in turn and checks that the parity checks fail.
 
+The parity tests of ParseValue make the same checks and compare the values with their ranges. They run
+on a typed form of the first grammar, on a grammar with actions that fail at run time, joins, lists,
+predicates over captures and line anchors, on JSON and CSV, and on the grammars of the static typed
+values, each with and without `typed-lowering`.
+
 ## Axes Measured
 
 | Axis | Workloads | Result |
@@ -57,6 +66,8 @@ lowering of the fast tier in turn and checks that the parity checks fail.
 | Time of Recognize, doors, calls and whitespace runs printed by the generator | JSON 256 KiB, CSV 5,000 rows, XML 256 KiB, against the first form of the tier; an exclusive run, 12 shuffled layouts, 4 rounds each, GOMAXPROCS=1, Apple M5 Max | JSON 0.967 → 0.679 ms (0.703×, 0.697 to 0.712), XML 1.075 → 0.891 ms (0.832×, 0.823 to 0.839), CSV 0.397 → 0.381 ms (0.961×, 0.936 to 0.973). The same binary against itself: 0.998×, 0.993×, 1.003×, each interval holding 1 |
 | Time of Recognize, characters compared as bytes, rules called once printed in their caller, runs of ASCII characters taken at once | The same inputs, against the row above (the form without these three); a later exclusive run set up in the same way | JSON 0.680 → 0.584 ms (0.851×, 0.843 to 0.859), XML 0.895 → 0.717 ms (0.803×, 0.791 to 0.808), CSV 0.383 → 0.310 ms (0.808×, 0.802 to 0.810). The same binary against itself: 1.005×, 1.000×, 0.998×, each interval holding 1. Against the first form of the tier: JSON 0.609×, XML 0.672×, CSV 0.778× |
 | Time of Recognize against the standard library, before and after the row above | The same run: `json.Valid`, `csv.Reader`, `xml.Decoder.RawToken` | JSON 3.02× (3.00 to 3.06) → 2.58× (2.55 to 2.63), CSV 0.754× (0.747 to 0.763) → 0.609× (0.603 to 0.616), XML 0.327× (0.322 to 0.329) → 0.260× (0.258 to 0.263) |
+| Values, errors, units, compute and depth limit decisions of ParseValue | The typed parity grammars, both position units | Compared by the tests above |
+| Time and instructions of ParseValue | None | Not measured |
 | Size of the generated code | JSON, CSV recognizers | `parser.go` 19.5 → 36.9 KB (JSON), 10.3 → 17.8 KB (CSV) |
 
 ## Code Layout
@@ -79,5 +90,5 @@ between runs.
 ## Decision
 
 An experiment, off in every profile. The shared run above shows the gain on the grammars inside the
-subset. Moving it into a profile waits for an exclusive timed window on the scoreboard workloads,
+subset for Recognize. Moving it into a profile waits for an exclusive timed window on the scoreboard workloads,
 and for the record's later steps.

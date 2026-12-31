@@ -810,7 +810,7 @@ and stage 3 accepts no retention regression on record 090's witnesses.
   interaction except the library protocol number.
 - **[Record 092](092-two-tier-generated-go-parsers.md).** Its step 4, typed `ParseValue` in the fast tier, becomes:
   print the lowered typed table with the fast-tier target. The fast tier's subset grows by the `tval` operations, which
-  read no diagnostic state. Its open point "typed adapters" is answered by the boundary operations.
+  read no diagnostic state. Its actions and predicates cross by the boundary operations.
 - **Record 098.**
   - Predicates in place use the offset captures of this record.
   - F2 (growth as a loop) for a typed leader needs a typed local for the seed, which this record provides. F2 is the
@@ -1137,8 +1137,9 @@ value (shared job, no window) and in the window that follows its train.
      the elements of a list waited on their stack it was the same, 102.13. It holds because a rule that does nothing
      between its value and its return returns the cell from the test itself; with one exit for both inputs, CSV took
      142.3 and 103.0, above it.
-4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
-   it.
+4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target, as its section
+   [Typed `ParseValue`](092-two-tier-generated-go-parsers.md#typed-parsevalue) states. It covers rules whose bodies
+   have no frame.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage
    control.
 6. **Operators Rules and framed bodies**, in two parts that land apart.

@@ -84,12 +84,13 @@ type Target struct {
 	// leave the function on every path.
 	Return func(vals []string) string
 	// Inline, if not nil, prints the call c as statements in place of the call. An If without an Else makes the
-	// call in its Init and tests it for its failure, or a Set of its own makes a call that has one outcome. Inline
+	// call in its Init and tests it for its failure, or a Set of its own makes a call that has one outcome. dst
+	// holds the places that the call sets, with "_" for a discarded result. Inline
 	// returns the statements with done, the label that they jump to where the call succeeds, if they do, and
 	// whether their end is reached where the call fails, and else where it succeeds. label returns a label that
 	// the function has nowhere else. The printer prints the Then of the If after the statements, for the failure,
 	// and the label after it.
-	Inline func(c *code.Call, label func(string) string) (text, done string, fails, ok bool)
+	Inline func(c *code.Call, dst []string, label func(string) string) (text, done string, fails, ok bool)
 	// Scan, if not nil, reports whether the scan loop that is printed takes its ASCII stretch before
 	// its body (scan_stretch.go). It is called once for each scan loop, and a call may be a site of a
 	// setting; the stretch reads the bytes in place and leaves the other characters to the body.
@@ -693,7 +694,7 @@ func (p *execPrinter) inline(s *code.Set, fail *code.Block) bool {
 	if !ok {
 		return false
 	}
-	text, done, fails, ok := p.t.Inline(c, p.label)
+	text, done, fails, ok := p.t.Inline(c, p.places(s), p.label)
 	if !ok {
 		return false
 	}

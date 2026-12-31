@@ -200,5 +200,18 @@ func SetFastLowering(name string, on bool) func() {
 	panic("no lowering " + name)
 }
 
+// SetTypedFastLowering is SetFastLowering for a lowering of the typed fast tier's printer, which it shares with
+// that of the recognizer or makes alone (fastTypedLowerings).
+func SetTypedFastLowering(name string, on bool) func() {
+	if _, ok := fastTypedLowerings[name]; !ok {
+		return SetFastLowering(name, on)
+	}
+	fastTypedLowerings[name] = on
+	return func() { fastTypedLowerings[name] = true }
+}
+
+// TypedFastLowerings returns the names of the lowerings that only the typed fast tier's printer makes.
+func TypedFastLowerings() []string { return slices.Sorted(maps.Keys(fastTypedLowerings)) }
+
 // FastLowerings returns the names of the fast tier's lowerings (fastLowerings).
 func FastLowerings() []string { return slices.Sorted(maps.Keys(fastLowerings)) }

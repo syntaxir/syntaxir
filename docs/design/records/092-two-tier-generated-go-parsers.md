@@ -135,8 +135,8 @@ comes last.
 An entry point that has a fast tier resolves its options as today, and checks the `Input` limit before any work, as
 today. It runs the fast tier only when all of these hold:
 
-- the entry point is `Recognize`, `Parse` or `ParseValue` on a string input (the first stage prints `Recognize`
-  only);
+- the entry point is `Recognize`, `Parse` or `ParseValue` on a string input (`Recognize` and `ParseValue` are
+  printed; see [Typed `ParseValue`](#typed-parsevalue));
 - no `WithMissingTokens` limit is set;
 - no expectations, trace, profile or other observation is requested;
 - `Memory` resolves to `Unlimited`;
@@ -502,6 +502,38 @@ The Operators Rule will be lowered as precedence climbing:
 - the loop records the failure;
 - any line whose operator parts are not literals falls back, per Operators Rule, to the general evaluation.
 
+### Typed `ParseValue`
+
+The fast tier of `ParseValue` is printed from the lowered typed table of
+[record 102](102-typed-lowering.md), whose values are locals of static types. A function
+`fastTypedK(p, pos)` returns the value of rule K in the representation of the exact tier's function, the end of the
+match and the outcome. The printer is that of `Recognize`, with its calls printed in place, scan rules, byte reads and
+stretches; the points below are the differences.
+
+- **Values.** The operations that build values are the exact tier's, in the same order: a struct is built at its
+  rule's end, a string node stays offsets until a store, and lists gather on the scratch stacks. Their storage, their
+  charges and the units of actions therefore need no second statement.
+- **Position.** It is a local. A statement with an operation of the library that reads the position of the parser is
+  preceded by a store into the host, and one that moves it is followed by a load. A value ends at the local position.
+- **Diagnostics.** The operations of expectations are left out. A function that uses the result of one has no fast
+  tier.
+- **Predicates and actions** are evaluated as the exact tier evaluates them, over the same values. No in-place
+  fragment is needed, so any predicate is within the subset.
+- **Calls printed in place.** The value of a rule that is printed in its caller reaches the caller through a local of
+  its own, assigned at the end of the body.
+- **Memo.** A memoized rule uses the memo door of `Recognize` in a form whose entries hold values. A failure stores
+  the position that the exact tier's body leaves: the start for a rule without captures. The entries live in the host
+  and end with it: no entry of a fast parse reaches the exact tier.
+- **Bail-outs.** A syntax failure, input after the match, an action that fails at run time and a conversion to a node
+  type that fails end the fast parse without an outcome. The exact tier starts from offset 0 with its own host and its
+  own storage of values.
+- **Subset.** Every rule reachable from the start rule has a body without a frame, and is no left-recursion leader and
+  no Operators Rule. Variables, bindings, recovery, `#missing`, `#cut` and the operations of streams and Documents are
+  outside. The generated `ParseValue` states the first construct outside.
+- **Entry.** `TStartFast` applies the selection above and starts a typed host, and `TFinishFast` runs the parse and
+  converts its value as the exact tier does, with the checks before and after the conversion. The entry points that
+  read a stream, and Documents, run the exact tier.
+
 ### Consumed analysis
 
 The fast tier takes from the analysis of record 095, which the exact tier's guards share:
@@ -568,7 +600,8 @@ The differential tests run every corpus grammar both with and without limit cont
   within the overshoot. [Optimization settings](../../../spec/runtime/optimization-settings.md) states this
   exception.
 - **Library.** The library interface grows by `rt.StartFast`, `rt.FinishFast`, `FastFirst`, `FastLookup`,
-  `FastStore` and `FastSkip`, under a new protocol version.
+  `FastStore` and `FastSkip`, under a new protocol version, and for typed parses by `TStartFast`, `TFinishFast` and
+  the forms of the memo doors on `TParser`, whose entries hold values, under another one.
 - **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. The setting
   `go-fast-tier` turned off prints the exact tier only and keeps today's size.
 - **Serialized formats, the VM and generated TypeScript.** No change.
@@ -585,7 +618,7 @@ The differential tests run every corpus grammar both with and without limit cont
      context, nesting peak and the UTF-8 bail-out;
    - the differential tests;
    - a timed window for JSON, calculator, minilang and golang `Recognize`.
-4. **Typed `ParseValue`.**
+4. **Typed `ParseValue`**, as [Typed `ParseValue`](#typed-parsevalue) states.
 5. **Operators Rule** precedence climbing.
 6. **Positions and nodes** for `Parse`.
 7. **The default limit discharged** for Linear grammars, after record 079's proof.
@@ -669,8 +702,6 @@ timed window and records log 212 with the G480 page.
 
 ## Limitations and Open Questions
 
-- **Typed adapters.** How the fast tier calls the general evaluator for predicates and actions outside the compiled
-  subset is left to the typed stage.
 - **Two parses of a failing input.** A failing input costs two parses. Callers that mostly parse invalid input use a
   Document, or generate with `go-fast-tier` off.
 - **Unverified so far.**

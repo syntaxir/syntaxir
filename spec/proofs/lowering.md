@@ -1710,11 +1710,12 @@ have to show.
   states, and changes no other result.
 
   `go-fast-tier`, an experiment, adds a second printing of the recognizer's
-  functions to a Go parser, the fast tier, which leaves out and joins
-  statements, so (P1) does not hold of it. It runs first in a batch
-  `Recognize` of a string, and never under a finite memory limit. Its
-  contract is the following. It completes only a parse that succeeds, with
-  the outcome and the units of the first printing. An error of the compute
+  functions and one of the typed functions to a Go parser, the fast tier,
+  which leaves out and joins statements, so (P1) does not hold of it. It runs
+  first in a batch `Recognize` or `ParseValue` of a string, and never under a
+  finite memory limit. Its contract is the following. It completes only a
+  parse that succeeds, with the outcome, the value and the units of the first
+  printing. An error of the compute
   limit, the nesting limit or the context may end the parse in it. The
   decision of the compute limit and of the nesting limit is that of the first
   printing; the units that an error of the compute limit reports as used may
@@ -1788,8 +1789,8 @@ generated parsers with the engine. They are evidence, not proof.
   ([Typed Lowering](#typed-lowering)).
 - **The fast tier of a Go parser.** With the experiment `go-fast-tier` on, that
   the second printing meets its contract in (P4) is not proved. The tests
-  compare its outcomes, units and limit decisions with those of the first
-  printing.
+  compare its outcomes, values, units and limit decisions with those of the
+  first printing.
 - **Printing, bytecode and closures.** The steps `print-go`, `print-ts`,
   `print-libgo`, `print-ts-lib`, `vmlower` and `closure-core` are contracts
   with evidence, here and in Backend Conformance.
