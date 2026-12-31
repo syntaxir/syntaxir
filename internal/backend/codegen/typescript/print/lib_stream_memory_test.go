@@ -27,7 +27,11 @@ func runStreamLib(t *testing.T, node, script string, mutate func(string) string)
 	if err != nil {
 		t.Fatal(err)
 	}
-	lib := string(helpers) + string(source)
+	profile, err := os.ReadFile(filepath.Join(libDir, "profile.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lib := string(helpers) + string(source) + string(profile)
 	if mutate != nil {
 		changed := mutate(lib)
 		if changed == lib {
@@ -74,7 +78,7 @@ func TestStreamMemoryHeldMutants(t *testing.T) {
 		{"record beside one with values", "values records it, and never after.\n      return made;", "values records it, and never after.\n      return made + skipRecordBytes();", "skip:"},
 		{"table of a key", "    if (t.at.size === 0) {\n      free(mapBytes);\n", "    if (t.at.size === 0) {\n", "skip:"},
 		{"tables by hash", "      made = mapBytes;\n", "      made = t.next === null ? mapBytes : 0;\n", "shared:"},
-		{"empty table kept", "    last.next = t.next;\n", "", "shared:"},
+		{"empty table kept", "    if (t.prev !== null) t.prev.next = t.next;\n", "    if (t.prev !== null) void 0;\n", "shared:"},
 		{"emptied slots", "(stay === 0 ? 0 : arrayBytes(stay))", "arrayBytes(stay)", "slots:"},
 	}
 	for _, m := range mutants {

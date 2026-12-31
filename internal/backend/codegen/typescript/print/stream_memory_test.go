@@ -240,7 +240,7 @@ func TestStreamMemoryWindowMutants(t *testing.T) {
 		// A memo prune returns the entries and slots it drops.
 		{"memo prune", "if (c !== null && drop > 0) c.mem -=", "if (c === null && drop > 0) c.mem -=", nil},
 		// The memo's slots cover the window, not the stream from its start.
-		{"memo slots", "return had === 0 ? this.n + 1 - this.memoFloor : i + 1;", "return had === 0 ? this.n + 1 : i + 1;", nil},
+		{"memo slots", "    return i + 1;\n", "    return this.slotBase + i + 1;\n", nil},
 		// A store that replaces an entry holds one entry for its key.
 		{"memo replace", "if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;", "", nil},
 		// An error that the diagnostic tail drops is no longer held by it.

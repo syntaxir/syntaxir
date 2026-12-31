@@ -3232,13 +3232,14 @@ const noKey: WalkKey = { vals: null, h: 0 };
 function skipRecordBytes(): number { return objectBytes(10) + mapEntryBytes; }
 
 // KeyRecords holds the records of a site whose walks started with the values vals of the variables of
-// the key (null for a site not keyed by them), whose hash is h, by position. next is the table of the next key
-// that shares the hash.
+// the key (null for a site not keyed by them), whose hash is h, by position. next and prev are the tables of the
+// keys after and before it that share the hash, so that taking a table out costs the same however many do.
 interface KeyRecords {
   vals: Value[] | null;
   h: number;
   at: Map<number, SkipRecord>;
   next: KeyRecords | null;
+  prev: KeyRecords | null;
 }
 
 // SkipSlots holds the slots of a site: a bit for each position from base on in the 32-bit words
@@ -3335,15 +3336,10 @@ class SkipSlots {
 
   // dropTable removes the table t from those of its hash.
   private dropTable(t: KeyRecords): void {
-    const first = this.recs.get(t.h)!;
-    if (first === t) {
-      if (t.next === null) this.recs.delete(t.h);
-      else this.recs.set(t.h, t.next);
-      return;
-    }
-    let last = first;
-    while (last.next !== t) last = last.next!;
-    last.next = t.next;
+    if (t.next !== null) t.next.prev = t.prev;
+    if (t.prev !== null) t.prev.next = t.next;
+    else if (t.next !== null) this.recs.set(t.h, t.next);
+    else this.recs.delete(t.h);
   }
 
   // list lists the table t, which has a record at pos, for the position, and returns the bytes that it adds.
@@ -3402,7 +3398,8 @@ class SkipSlots {
     let made = 0;
     let t = this.table(k);
     if (t === null) {
-      t = { vals: k.vals, h: k.h, at: new Map(), next: this.recs.get(k.h) ?? null };
+      t = { vals: k.vals, h: k.h, at: new Map(), next: this.recs.get(k.h) ?? null, prev: null };
+      if (t.next !== null) t.next.prev = t;
       this.recs.set(k.h, t);
       if (k.vals !== null) this.keyed = true;
       made = mapBytes;
@@ -8668,11 +8665,11 @@ export class StreamParser extends Parser {
     return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env);
   }
 
-  // memoSlotCount is the number of slots of the positions of the window, from the memo floor to the end of
-  // the input held, for the first store; from then on they grow to the positions that the input has
-  // reached since.
-  override memoSlotCount(i: number, had: number): number {
-    return had === 0 ? this.n + 1 - this.memoFloor : i + 1;
+  // memoSlotCount is the number of slots up to the position that a store reaches. A stream makes none ahead of
+  // it: the input received can be the whole stream, so a slot for every unit of it would cost each prune that
+  // empties the slots as much again.
+  override memoSlotCount(i: number, _had: number): number {
+    return i + 1;
   }
 
   // memoStore stores e as Parser.memoStore does, at a position from the floor on; below it, it stores nothing.
@@ -8725,7 +8722,7 @@ export class StreamParser extends Parser {
     // each slot dropped pays for the move of at most one.
     if (end >= stay) {
       for (let i = 0; i < stay; i++) slots[i] = slots[end + i]!;
-      slots.length = stay;
+      truncate(slots, stay);
       this.slotBase = pos;
       steps += stay;
     }

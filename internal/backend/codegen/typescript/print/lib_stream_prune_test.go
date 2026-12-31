@@ -9,7 +9,8 @@ import (
 
 // TestStreamPrune checks the prunes of a TypeScript stream: a prune counts what a walk over every holder of a
 // key, a list of errors or an error counts, and all prunes take steps for the input committed and what they drop,
-// none for what stays.
+// none for what stays. The steps are those that the prunes return, and the parts of the library that they run, as
+// node counts them, so that a walk which returns no steps fails too.
 func TestStreamPrune(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	if out, failed := runStreamLib(t, node, streamPruneLibTest, nil); failed {
@@ -31,6 +32,12 @@ func TestStreamPruneMutants(t *testing.T) {
 		{"the marks move at each prune", "if (2 * k >= marks.length) {", "if (true) {", "steps:"},
 		{"the commits move at each prune", "if (2 * n >= this.retired.length) {", "if (true) {", "steps:"},
 		{"the scan records are walked", "if (size < pos - floor) {", "if (true) {", "steps:"},
+		{"the profile is walked", "if (floor !== null && pos - floor <= this.seen.size) {", "if (false) {", "steps:"},
+		{"a new store makes the slots received", "    return i + 1;\n", "    return Math.max(i + 1, this.n + 1 - this.memoFloor);\n", "steps:"},
+		{"the keys of a hash are walked", "    if (t.next !== null) t.next.prev = t.prev;\n",
+			"    for (let x = this.recs.get(t.h) ?? null; x !== null && x !== t; x = x.next) if (x.h < 0) return;\n    if (t.next !== null) t.next.prev = t.prev;\n", "visits:"},
+		{"a walk that returns no steps", "    if (c !== null) c.mem -= freed;\n",
+			"    if (c !== null) c.mem -= freed;\n    for (const x of this.slots) if (x === undefined) return 0;\n", "visits:"},
 		{"the slots never move", "if (end >= stay) {", "if (stay === 0) {", "storage:"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
@@ -184,23 +191,65 @@ const cases: { name: string; most: number; fill: (p: StreamParser, n: number) =>
     }
     return (pos) => p.memoPrune(pos);
   } },
+  // Each key costs a walk of the chain when it is stored, so there is one each 16 positions.
+  { name: "keys of one hash", most: 5, fill: (p, n) => {
+    for (let pos = 0; pos < n; pos += 16) skip(p, 0, pos, { vals: [pos], h: 7 }, null);
+    return (pos) => p.streamDropRecords(pos);
+  } },
+  { name: "slots of a stream received ahead", most: 2, fill: (p) => {
+    return (pos) => {
+      put(p, pos - 1, null, 0);
+      return p.memoPrune(pos);
+    };
+  } },
+  { name: "profile", most: 4, fill: (_, n) => {
+    const r = new ProfileRecorder(new Profile(), () => 0, {});
+    for (let pos = 0; pos < n; pos++) {
+      const e = { rule: "a", depth: 1, pos, end: pos, level: 0, matched: true, memo: false, evals: 1, examined: pos };
+      r.record({ ...e, kind: "enter" } as any);
+      r.record({ ...e, kind: "exit" } as any);
+    }
+    return (pos) => r.discard(pos);
+  } },
 ];
+const inspector = await import("node:inspector" as string);
+const session = new inspector.Session();
+session.connect();
+session.post("Profiler.enable");
+session.post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
+// visited returns how often the functions and blocks of this module ran since it was last called.
+function visited(): number {
+  let sum = 0;
+  session.post("Profiler.takePreciseCoverage", (err: unknown, r: any) => {
+    if (err) throw err;
+    for (const s of r.result) {
+      if (s.url !== import.meta.url) continue;
+      for (const f of s.functions) for (const x of f.ranges) sum += x.count;
+    }
+  });
+  return sum;
+}
 for (const c of cases) {
+  let ran = 0;
   const run = (n: number): [number, number] => {
     const p = stream(0);
     p.n = n;
     p.streamStart();
     const prune = c.fill(p, n);
     let all = 0, one = 0;
+    visited();
     for (let pos = 1024; pos <= n; pos += 1024) {
       const steps = prune(pos);
       all += steps;
       if (pos > 1024 && pos < n / 4) one = Math.max(one, steps);
     }
+    ran = visited();
     return [all, one];
   };
   const n = 32 * 1024;
-  const [all, one] = run(n), [twice, oneOfTwice] = run(2 * n);
+  const [all, one] = run(n), once = ran;
+  const [twice, oneOfTwice] = run(2 * n);
+  if (once < n / 1024 || ran > 2.2 * once) fail("visits", c.name + ": the prunes of " + n + " and " + 2 * n + " positions run " + once + " and " + ran + " blocks");
   if (all > c.most * n || twice > c.most * 2 * n) fail("steps", c.name + ": the prunes of " + n + " and " + 2 * n + " positions take " + all + " and " + twice + " steps");
   if (oneOfTwice > one) fail("steps", c.name + ": a prune takes " + one + " steps, and " + oneOfTwice + " with twice the records");
   if (all < n / 1024) fail("steps", c.name + ": the prunes count " + all + " steps");
