@@ -73,7 +73,10 @@ var (
 	// action in place, and the conversion of the rule's value.
 	opsEnd = map[string]bool{OpConvertResult: true, OpUseCtx: true, OpCtxFinish: true, OpEval: true}
 	// opsNode are the operations of the Node runtime: a typed function has none.
-	opsNode = map[string]string{OpNewTerminalNode: "terminal", OpTextValue: "text value", OpNewBranchNode: "branch", OpNewErrorNode: "error node", OpNewMissingNode: "missing node"}
+	opsNode = map[string]string{OpNewTerminalNode: "terminal", OpTextValue: "text value", OpNewBranchNode: "branch", OpNewErrorNode: "error node", OpNewMissingNode: "missing node",
+		// Only a Node table resumes runs: the list of a run shares the nodes of the run that it takes over.
+		OpResumeOn: "resumed run", OpResumeStart: "resumed run", OpResumeMore: "resumed run", OpResumeTake: "resumed run", OpResumeList: "resumed run",
+		OpResumeBegin: "resumed run", OpResumeEnd: "resumed run", OpResumeFinish: "resumed run"}
 	// opsInPlace read the input in place: a traced function has none.
 	opsInPlace = map[string]string{OpHasLit: "an in-place literal read", OpUntrackedInPlace: "an in-place literal miss", OpMatchClass: "a class table read",
 		OpSkipTerminal: "a terminal program", OpSkipClasses: "a class run"}
@@ -221,7 +224,7 @@ func (v *flowVerifier) call(c *code.Call) {
 		if w, _ := c.Imm.(prim.RunWalk); w.Site <= 0 {
 			v.fail("%s site %d", c.Callee, w.Site)
 		}
-	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeNext, OpResumeBegin, OpResumeEnd, OpResumeFinish:
+	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeTake, OpResumeList, OpResumeBegin, OpResumeEnd, OpResumeFinish:
 		if !a.Document {
 			v.fail("%s outside a function lowered for Documents", c.Callee)
 		}

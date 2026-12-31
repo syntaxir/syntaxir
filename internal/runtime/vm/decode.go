@@ -255,7 +255,7 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		x.op = opLtW
 	case bytecode.FlowLe:
 		x.op = opLeW
-	case bytecode.FlowNewTerminal, bytecode.FlowNewSeq, bytecode.FlowNewList, bytecode.FlowNewErrorNode:
+	case bytecode.FlowNewTerminal, bytecode.FlowNewSeq, bytecode.FlowNewList, bytecode.FlowNewErrorNode, bytecode.FlowResumeList:
 		x.k = ownFlag(in.Imm.(bool))
 	case bytecode.FlowMatchClassNode:
 		t := in.Imm.(bytecode.FlowClassNodeOf)

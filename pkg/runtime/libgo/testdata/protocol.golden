@@ -1,4 +1,4 @@
-protocol 127
+protocol 135
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const FastFailed untyped int = 2
@@ -314,10 +314,11 @@ method (*Parser) RestoreMissing(int, int, int)
 method (*Parser) ResumeBegin(*RunState)
 method (*Parser) ResumeEnd(*RunState, bool, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
 method (*Parser) ResumeFinish(*RunState)
+method (*Parser) ResumeList(*RunState, int32, int32, syntaxir.dev/sxir/pkg/runtime/value/impl.Flags) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ResumeMore(*RunState) bool
-method (*Parser) ResumeNext(*RunState) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ResumeOn() bool
-method (*Parser) ResumeStart(int, int, int, bool, bool) *RunState
+method (*Parser) ResumeStart(int, int, int, bool, bool, bool) *RunState
+method (*Parser) ResumeTake(*RunState) (int, bool)
 method (*Parser) RewindFrames(FrameMark)
 method (*Parser) RuleCtx(int, int) *ActCtx
 method (*Parser) RunBegin(int, bool, bool)
@@ -539,9 +540,11 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) All() iter.Seq2[int, 
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) AppendTo([]*N, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) AppendToAt([]*N, int32, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Backward() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Before(int, []*N, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Cursor() syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Each(func(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]) bool) bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Elem(int) (*N, int32)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) From(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Len() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Shifted(int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Split(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N])

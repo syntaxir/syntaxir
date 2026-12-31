@@ -29,13 +29,13 @@ type RunWalk struct {
 }
 
 // Resume is the immediate of resumeStart: the repetition that a Document parse resumes
-// (core.Repeat.Resume), its bounds (Max < 0 is unbounded), and whether the values of its elements
+// (core.Repeat.Resume), its bounds (Max < 0 is unbounded), whether the values of its elements
 // contain no position values, so that reused elements may move with an edit (core.Repeat.Shiftable),
-// and whether an element may read the current result of a growth that is open where it starts
-// (core.Repeat.Seeded).
+// whether an element may read the current result of a growth that is open where it starts
+// (core.Repeat.Seeded), and whether the walk builds the list of its values (resumeList).
 type Resume struct {
-	Site, Min, Max    int
-	Shiftable, Seeded bool
+	Site, Min, Max           int
+	Shiftable, Seeded, Build bool
 }
 
 // Slot is the immediate of frameVal: a capture slot of a frame.
@@ -132,9 +132,9 @@ type ObservedSkip struct {
 // Chars is the immediate of literalText, str and setWhere: a string.
 type Chars string
 
-// Own is the immediate of newMatch, newTerminalNode, newErrorNode and errorValue: whether the node is the
-// value of its rule or operand line (core.Attrs.Own), which the end of the rule or line names or converts
-// in place. The Go runtimes mark such a node and no other.
+// Own is the immediate of newMatch, newTerminalNode, newErrorNode, errorValue and resumeList: whether the
+// node is the value of its rule or operand line (core.Attrs.Own), which the end of the rule or line names
+// or converts in place. The Go runtimes mark such a node and no other.
 type Own bool
 
 // Branch is the immediate of newNode and newBranchNode: whether the node is a list, and whether it is the
@@ -230,6 +230,9 @@ func ImmString(imm any) string {
 		}
 		if x.Seeded {
 			s += " seeded"
+		}
+		if x.Build {
+			s += " build"
 		}
 		return s
 	case RunWalk:
