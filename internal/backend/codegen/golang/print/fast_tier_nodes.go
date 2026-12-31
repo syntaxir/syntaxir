@@ -58,10 +58,11 @@ const (
 //   - runSpan off lets a byte run pass the hot span of its scan site, runUnits off does not count its units, and
 //     runCheck off lets it pass the next check of the counter.
 //   - runEmpty off leaves out a walk whose first literal is not there also at a hot run site.
+//   - actPlain off takes every capture for a plain value, and actUnits off makes a direct list without its units.
 var fastNodeLowerings = map[string]bool{
 	"nodeSync": true, "nodeMoved": true, "nodeValid": true, "nodeCaptures": true, "nodeFrame": true,
 	"nodeStart": true, "nodeReset": true, "runSpan": true, "runUnits": true, "runCheck": true,
-	"runEmpty": true,
+	"runEmpty": true, "actPlain": true, "actUnits": true,
 }
 
 // fastNodeDrops are the operations that the fast tier of Parse leaves out: those of the expectations, and those
@@ -130,8 +131,10 @@ func (g *Generator) fastNodes(start string) {
 		}
 	}
 	slices.SortFunc(fns, func(a, b *fastNode) int { return a.r.ID - b.r.ID })
+	g.plainValues(fns)
 	for _, fn := range fns {
 		g.Cur = fn.r
+		fn.directEnd()
 		fn.print()
 	}
 	g.fastNodeStart = fastNodeFunc(first.ID)
@@ -155,7 +158,11 @@ type fastNode struct {
 	// made are the locals that hold a frame that the function makes (newFrame).
 	made  map[string]bool
 	hosts int // the locals made for the conditions that call the host
-	why   string
+	// plain are the locals that hold plain values only (plainValues), and direct is the action of the rule's end in
+	// its direct form, or nil if it has none (directEnd).
+	plain  map[string]bool
+	direct *directAction
+	why    string
 }
 
 // memoized reports whether the calls of the rule go through the memo in an ordinary parse.
@@ -1118,12 +1125,23 @@ func (np *fastNodePrinter) op(c *code.Call, args []string) string {
 		// The only action of the function is that of the rule's end, whose result keeps its type.
 		x := c.Imm.(prim.Action)
 		defer np.exact.caps(x.Names, args[1:])()
+		if d := np.n.direct; d != nil {
+			stmts, res := np.directStmts(d)
+			np.exact.pre += stmts
+			return res
+		}
 		stmts, res := g.actionStmts(x.Action, check.NewScope(), nil, true)
 		np.exact.pre += stmts
 		return res
 	case prim.OpFinishMade:
+		if d := np.n.direct; d != nil && d.final {
+			return args[0]
+		}
 		return fmt.Sprintf("p.FinishMade(%s, %s, %s)", args[0], from, fastEnd)
 	case prim.OpFinishRead, prim.OpBox:
+		if d := np.n.direct; d != nil && d.final {
+			return args[0]
+		}
 		name := "FinishRead"
 		if c.Callee == prim.OpBox {
 			name = "FinishBox"

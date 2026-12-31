@@ -266,6 +266,48 @@ func (p *Parser) FastLiteralText(start, end int, text string) string {
 	return text
 }
 
+// FastElems returns the elements of n, which is nil or a node that is no box, no shift stands for and whose elements
+// are one slice. An action of the fast tier of Parse takes the elements of such a capture with it.
+//
+// FastElems is for generated parsers; not a stable API.
+func FastElems(n *valueimpl.Node) []*valueimpl.Node {
+	if n == nil {
+		return nil
+	}
+	return D(n).MaterializeElems(nil)
+}
+
+// FastList is ActionHull for a list whose elements no shift stands for, made by an action of a rule with the range
+// [start, end) in positions.
+//
+// FastList is for generated parsers; not a stable API.
+func (p *Parser) FastList(start, end int32, kids []*valueimpl.Node) *valueimpl.Node {
+	lo, hi, first := start, start, true
+	for _, k := range kids {
+		if k == nil {
+			continue
+		}
+		s, e := D(k).Start, D(k).End
+		if D(k).Kind() == valueimpl.BoxKind {
+			s, e = start, end
+		}
+		if first {
+			lo, hi, first = s, e, false
+			continue
+		}
+		lo, hi = min(lo, s), max(hi, e)
+	}
+	return p.buildNodeElems(valueimpl.NewData(valueimpl.ListValueKind, lo, hi, 0), kids)
+}
+
+// FastStruct returns the struct of the kind k, whose layout names each of the values vals once, that the action of a
+// rule makes as its value, with the range [start, end) of the rule in positions.
+//
+// FastStruct is for generated parsers; not a stable API.
+func (p *Parser) FastStruct(k *valueimpl.Kind, start, end int32, vals ...any) *valueimpl.Node {
+	return p.buildNode(valueimpl.NewData(k, start, end, 0).WithValues(append(p.values(len(vals)), vals...)))
+}
+
 // FastAttach is AttachCaptures for the captures vals, which the fast tier holds in locals, and a range in
 // positions.
 //

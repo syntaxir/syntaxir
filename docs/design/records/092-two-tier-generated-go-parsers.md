@@ -517,8 +517,23 @@ value.
 - **Captures.** They are locals, one for each slot of each frame that the function opens. The frame current at a capture
   is known from the control flow. A mark that restores the captures saves them in locals.
 - **Actions** run in place over the locals. An action that fails ends the fast parse without an outcome.
+  Parts of an action have a direct form, which makes the same value with the same events of units in the same order. A
+  value is plain if it is nil or a node that is no box, whose elements are one slice, and that no shift stands for.
+  The generator proves it for a local from every assignment of the local, over all rules at once: terminals, the
+  nodes of repetitions and sequences, structs and the lists that an action makes are plain, a capture or a call of a
+  rule is plain if all that it can hold is, and any other value counts as not plain.
+  - A list of elements and of the elements of lists takes them directly if each comes from a plain capture. Such a
+    value never fails as an element or a list and is no scalar to box, so there is no failure to check. The elements
+    are copied once, into the slice of the list. The range of the list still covers its elements, and an element
+    that is a box still adds the range of the rule.
+  - The struct that is the result takes its values and the range of the rule in one step if its literal gives each
+    name of the layout once, in order.
+  - A result that is a plain capture is returned as it is: a captured node is final.
+  - An action whose remaining operations do not read the action context opens none.
+
+  An action outside these conditions keeps the code of the exact tier.
 - **Invalid UTF-8** ends the fast parse. The text of a match is therefore its bytes in the input.
-- **Memo.** `FastDoorNode` and `FastStoreNode` are `FastDoor` and `FastStore` with a value.
+- **Memo.** `FastLookupNode` and `FastStoreNode` are `FastLookup` and `FastStore` with a value.
 - **Runs of ASCII.** A scan loop that builds no value reads a stretch of ASCII members of its class in one inner loop.
   The stretch ends before the character at which its site looks for a record, and before the next check of the counter.
 - **Empty walks.** A run site whose element begins with a literal leaves out the walk where the literal does not match
