@@ -2389,6 +2389,8 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
+func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control} }
+
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -2581,18 +2583,18 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh4, 0, 0, 1, 2},
-	{"file", &sh9, 0, 0, 3, 2},
-	{"file_contents", &sh136, 0, 0, 4, 2},
-	{"package_entry", &sh9, 0, 0, 5, 2},
+	{"main", &sh4, rt.RuleRecovers, 0, 1, 2},
+	{"file", &sh9, rt.RuleRecovers, 0, 3, 2},
+	{"file_contents", &sh136, rt.RuleRecovers, 0, 4, 2},
+	{"package_entry", &sh9, rt.RuleRecovers, 0, 5, 2},
 	{"package_attrs", &sh422, 0, 0, 0, 0},
-	{"package_stmt", &sh136, 0, 0, 6, 2},
-	{"package_body", &sh136, 0, 0, 7, 8},
-	{"decl", &sh9, 0, 0, 9, 2},
-	{"junk_decl", &sh9, 0, 0, 9, 2},
-	{"stmt_end", &sh10, rt.RuleMemo, 1, 10, 11},
-	{"stmt_skip", &sh9, 0, 0, 12, 0},
-	{"stmt_junk", &sh9, 0, 0, 12, 11},
+	{"package_stmt", &sh136, rt.RuleRecovers, 0, 6, 2},
+	{"package_body", &sh136, rt.RuleRecovers, 0, 7, 8},
+	{"decl", &sh9, rt.RuleRecovers, 0, 9, 2},
+	{"junk_decl", &sh9, rt.RuleRecovers, 0, 9, 2},
+	{"stmt_end", &sh10, rt.RuleMemo | rt.RuleRecovers, 1, 10, 11},
+	{"stmt_skip", &sh9, rt.RuleRecovers, 0, 12, 0},
+	{"stmt_junk", &sh9, rt.RuleRecovers, 0, 12, 11},
 	{"item_end", &sh10, rt.RuleMemo, 2, 10, 0},
 	{"field_end", &sh10, 0, 0, 10, 0},
 	{"stmt_sep", &sh423, rt.RuleMemo, 3, 0, 0},
@@ -2637,44 +2639,44 @@ var rulesSpec = [...]ruleSpec{
 	{"sync_ml", &sh423, rt.RuleMemo | rt.RuleRec, 22, 0, 0},
 	{"sync_ml_paren", &sh425, rt.RuleRec, 0, 0, 0},
 	{"sync_ml_brace", &sh425, rt.RuleRec, 0, 0, 0},
-	{"type_decl", &sh423, rt.RuleMemo, 23, 0, 2},
+	{"type_decl", &sh423, rt.RuleMemo | rt.RuleRecovers, 23, 0, 2},
 	{"type_alias_head", &sh424, 0, 0, 0, 8},
-	{"type_alias", &sh136, 0, 0, 14, 2},
-	{"type_def", &sh136, 0, 0, 14, 2},
-	{"type_alias_body", &sh426, 0, 0, 15, 8},
-	{"type_def_body", &sh136, 0, 0, 15, 8},
+	{"type_alias", &sh136, rt.RuleRecovers, 0, 14, 2},
+	{"type_def", &sh136, rt.RuleRecovers, 0, 14, 2},
+	{"type_alias_body", &sh426, rt.RuleRecovers, 0, 15, 8},
+	{"type_def_body", &sh136, rt.RuleRecovers, 0, 15, 8},
 	{"type_def_spelling", &sh347, 0, 0, 0, 0},
-	{"node_type", &sh426, 0, 0, 16, 8},
-	{"field_spec", &sh9, rt.RuleRec, 0, 1, 8},
-	{"field", &sh136, rt.RuleRec, 0, 14, 8},
-	{"field_body", &sh10, rt.RuleRec, 0, 15, 8},
-	{"type_expr", nil, rt.RuleMemo | rt.RuleRec, 24, 0, 8},
-	{"struct_type", &sh136, rt.RuleMemo | rt.RuleRec, 25, 17, 8},
-	{"type_args", &sh137, rt.RuleRec, 0, 18, 8},
-	{"type_group", &sh423, rt.RuleRec, 0, 0, 8},
-	{"type_paren", &sh136, rt.RuleRec, 0, 19, 8},
-	{"type_tuple", &sh426, rt.RuleRec, 0, 20, 8},
-	{"var_decl", &sh136, rt.RuleMemo, 26, 14, 2},
-	{"var_def_body", &sh137, 0, 0, 21, 2},
+	{"node_type", &sh426, rt.RuleRecovers, 0, 16, 8},
+	{"field_spec", &sh9, rt.RuleRec | rt.RuleRecovers, 0, 1, 8},
+	{"field", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 14, 8},
+	{"field_body", &sh10, rt.RuleRec | rt.RuleRecovers, 0, 15, 8},
+	{"type_expr", nil, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 24, 0, 8},
+	{"struct_type", &sh136, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 25, 17, 8},
+	{"type_args", &sh137, rt.RuleRec | rt.RuleRecovers, 0, 18, 8},
+	{"type_group", &sh423, rt.RuleRec | rt.RuleRecovers, 0, 0, 8},
+	{"type_paren", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 19, 8},
+	{"type_tuple", &sh426, rt.RuleRec | rt.RuleRecovers, 0, 20, 8},
+	{"var_decl", &sh136, rt.RuleMemo | rt.RuleRecovers, 26, 14, 2},
+	{"var_def_body", &sh137, rt.RuleRecovers, 0, 21, 2},
 	{"var_junk_end", &sh347, 0, 0, 0, 11},
-	{"var_type", &sh9, 0, 0, 19, 8},
-	{"var_value", &sh10, 0, 0, 22, 8},
-	{"rule_decl", &sh136, rt.RuleMemo, 27, 14, 2},
-	{"rule_def_body", &sh427, 0, 0, 23, 8},
+	{"var_type", &sh9, rt.RuleRecovers, 0, 19, 8},
+	{"var_value", &sh10, rt.RuleRecovers, 0, 22, 8},
+	{"rule_decl", &sh136, rt.RuleMemo | rt.RuleRecovers, 27, 14, 2},
+	{"rule_def_body", &sh427, rt.RuleRecovers, 0, 23, 8},
 	{"decl_attr_gap", &sh423, rt.RuleMemo, 28, 0, 0},
 	{"decl_attr_same_line", &sh9, 0, 0, 24, 0},
 	{"decl_attr_line_end", &sh10, 0, 0, 25, 0},
 	{"decl_attr_trivia", &sh9, rt.RuleMemo, 29, 26, 0},
-	{"whole_action", &sh10, 0, 0, 22, 8},
-	{"trailing_action", &sh9, rt.RuleMemo, 30, 22, 8},
-	{"rule_expr", nil, rt.RuleMemo | rt.RuleRec, 31, 0, 8},
+	{"whole_action", &sh10, rt.RuleRecovers, 0, 22, 8},
+	{"trailing_action", &sh9, rt.RuleMemo | rt.RuleRecovers, 30, 22, 8},
+	{"rule_expr", nil, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 31, 0, 8},
 	{"unknown_pragma", &sh43, 0, 0, 0, 0},
-	{"rule_body_expr", &sh9, 0, 0, 12, 8},
+	{"rule_body_expr", &sh9, rt.RuleRecovers, 0, 12, 8},
 	{"operators_spelling", &sh347, 0, 0, 0, 0},
 	{"legacy_operators_start", &sh422, rt.RuleMemo, 32, 0, 0},
 	{"known_pragma", &sh423, 0, 0, 0, 0},
-	{"rule_group", &sh10, rt.RuleRec, 0, 12, 8},
-	{"inline_action", &sh136, rt.RuleRec, 0, 27, 8},
+	{"rule_group", &sh10, rt.RuleRec | rt.RuleRecovers, 0, 12, 8},
+	{"inline_action", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 27, 8},
 	{"rule_ref", &sh9, 0, 0, 28, 0},
 	{"level_call", &sh136, 0, 0, 29, 8},
 	{"top", &sh423, 0, 0, 0, 0},
@@ -2686,76 +2688,76 @@ var rulesSpec = [...]ruleSpec{
 	{"any", &sh423, 0, 0, 0, 0},
 	{"cut", &sh423, 0, 0, 0, 0},
 	{"cut_spelling", &sh428, 0, 0, 0, 0},
-	{"predicate", &sh4, 0, 0, 30, 8},
+	{"predicate", &sh4, rt.RuleRecovers, 0, 30, 8},
 	{"repeat_args", &sh10, 0, 0, 30, 8},
 	{"repeat_range", &sh423, 0, 0, 0, 8},
 	{"repeat_from", &sh136, 0, 0, 31, 8},
 	{"repeat_to", &sh10, 0, 0, 32, 8},
 	{"repeat_count", &sh4, 0, 0, 33, 8},
 	{"repeat_int", &sh423, rt.RuleMemo, 33, 0, 8},
-	{"recover_args", &sh10, rt.RuleRec, 0, 12, 8},
+	{"recover_args", &sh10, rt.RuleRec | rt.RuleRecovers, 0, 12, 8},
 	{"empty_args", &sh43, rt.RuleMemo, 34, 0, 8},
-	{"attr", &sh136, rt.RuleMemo | rt.RuleRec, 35, 34, 8},
-	{"attr_args", &sh10, rt.RuleRec, 0, 22, 8},
-	{"attr_named_args", &sh136, rt.RuleMemo | rt.RuleRec, 36, 18, 8},
-	{"attr_mixed_args", &sh136, rt.RuleRec, 0, 35, 8},
+	{"attr", &sh136, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 35, 34, 8},
+	{"attr_args", &sh10, rt.RuleRec | rt.RuleRecovers, 0, 22, 8},
+	{"attr_named_args", &sh136, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 36, 18, 8},
+	{"attr_mixed_args", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 35, 8},
 	{"attr_no_args", &sh34, 0, 0, 0, 0},
 	{"attr_no_values", &sh34, 0, 0, 0, 0},
 	{"attr_trailing_comma", &sh11, 0, 0, 0, 8},
-	{"attr_named_tail", &sh10, rt.RuleRec, 0, 33, 8},
-	{"attr_slot", &sh9, rt.RuleMemo | rt.RuleRec, 37, 36, 8},
-	{"attr_named", &sh136, rt.RuleMemo | rt.RuleRec, 38, 37, 8},
-	{"attr_value", &sh423, rt.RuleMemo | rt.RuleRec, 39, 0, 8},
+	{"attr_named_tail", &sh10, rt.RuleRec | rt.RuleRecovers, 0, 33, 8},
+	{"attr_slot", &sh9, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 37, 36, 8},
+	{"attr_named", &sh136, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 38, 37, 8},
+	{"attr_value", &sh423, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 39, 0, 8},
 	{"signed_int", &sh423, 0, 0, 0, 8},
-	{"ops_rule_body", &sh423, 0, 0, 0, 8},
-	{"ops_rule_ignorecase", &sh10, rt.RuleLeader | rt.RuleRec, 0, 38, 8},
-	{"ops_rule_plain", &sh9, 0, 0, 38, 8},
-	{"ops_rule_expr", &sh426, rt.RuleMemo, 40, 39, 8},
-	{"ops_stmt", &sh9, 0, 0, 40, 8},
-	{"ops_skip_stmt", &sh136, 0, 0, 14, 8},
-	{"ops_skip_body", &sh10, 0, 0, 12, 8},
-	{"ops_operand_stmt", &sh136, 0, 0, 14, 8},
-	{"ops_operand_body", &sh136, 0, 0, 27, 8},
-	{"ops_level_stmt", &sh136, 0, 0, 41, 8},
-	{"ops_level_body", &sh426, 0, 0, 42, 8},
-	{"ops_operator", &sh9, 0, 0, 40, 8},
-	{"ops_prefix", &sh136, 0, 0, 14, 8},
-	{"ops_prefix_body", &sh136, 0, 0, 27, 8},
-	{"ops_postfix", &sh136, 0, 0, 14, 8},
-	{"ops_postfix_body", &sh136, 0, 0, 27, 8},
-	{"ops_infix", &sh136, 0, 0, 14, 8},
-	{"ops_infix_body", &sh426, 0, 0, 43, 8},
-	{"action", &sh423, rt.RuleMemo, 41, 0, 8},
+	{"ops_rule_body", &sh423, rt.RuleRecovers, 0, 0, 8},
+	{"ops_rule_ignorecase", &sh10, rt.RuleLeader | rt.RuleRec | rt.RuleRecovers, 0, 38, 8},
+	{"ops_rule_plain", &sh9, rt.RuleRecovers, 0, 38, 8},
+	{"ops_rule_expr", &sh426, rt.RuleMemo | rt.RuleRecovers, 40, 39, 8},
+	{"ops_stmt", &sh9, rt.RuleRecovers, 0, 40, 8},
+	{"ops_skip_stmt", &sh136, rt.RuleRecovers, 0, 14, 8},
+	{"ops_skip_body", &sh10, rt.RuleRecovers, 0, 12, 8},
+	{"ops_operand_stmt", &sh136, rt.RuleRecovers, 0, 14, 8},
+	{"ops_operand_body", &sh136, rt.RuleRecovers, 0, 27, 8},
+	{"ops_level_stmt", &sh136, rt.RuleRecovers, 0, 41, 8},
+	{"ops_level_body", &sh426, rt.RuleRecovers, 0, 42, 8},
+	{"ops_operator", &sh9, rt.RuleRecovers, 0, 40, 8},
+	{"ops_prefix", &sh136, rt.RuleRecovers, 0, 14, 8},
+	{"ops_prefix_body", &sh136, rt.RuleRecovers, 0, 27, 8},
+	{"ops_postfix", &sh136, rt.RuleRecovers, 0, 14, 8},
+	{"ops_postfix_body", &sh136, rt.RuleRecovers, 0, 27, 8},
+	{"ops_infix", &sh136, rt.RuleRecovers, 0, 14, 8},
+	{"ops_infix_body", &sh426, rt.RuleRecovers, 0, 43, 8},
+	{"action", &sh423, rt.RuleMemo | rt.RuleRecovers, 41, 0, 8},
 	{"default_action", &sh423, 0, 0, 0, 0},
-	{"action_block", &sh136, rt.RuleMemo, 42, 44, 8},
-	{"action_block_stmt", &sh9, 0, 0, 12, 8},
-	{"action_block_value", &sh9, 0, 0, 12, 8},
-	{"action_stmt", &sh423, 0, 0, 0, 8},
-	{"action_bind_stmt", &sh136, 0, 0, 45, 8},
-	{"action_expr", &sh423, rt.RuleMemo | rt.RuleRec, 43, 0, 8},
-	{"action_ops", nil, rt.RuleRec, 0, 0, 8},
+	{"action_block", &sh136, rt.RuleMemo | rt.RuleRecovers, 42, 44, 8},
+	{"action_block_stmt", &sh9, rt.RuleRecovers, 0, 12, 8},
+	{"action_block_value", &sh9, rt.RuleRecovers, 0, 12, 8},
+	{"action_stmt", &sh423, rt.RuleRecovers, 0, 0, 8},
+	{"action_bind_stmt", &sh136, rt.RuleRecovers, 0, 45, 8},
+	{"action_expr", &sh423, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 43, 0, 8},
+	{"action_ops", nil, rt.RuleRec | rt.RuleRecovers, 0, 0, 8},
 	{"member_spelling", &sh347, 0, 0, 0, 0},
-	{"index_suffix", &sh136, rt.RuleRec, 0, 46, 8},
-	{"cast_type", &sh136, 0, 0, 19, 8},
-	{"lambda", &sh136, rt.RuleRec, 0, 47, 8},
+	{"index_suffix", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 46, 8},
+	{"cast_type", &sh136, rt.RuleRecovers, 0, 19, 8},
+	{"lambda", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 47, 8},
 	{"lambda_head", &sh136, 0, 0, 48, 8},
 	{"lambda_params", &sh136, 0, 0, 18, 8},
 	{"lambda_param", &sh9, rt.RuleMemo, 44, 46, 8},
-	{"action_tuple", &sh423, rt.RuleRec, 0, 0, 8},
+	{"action_tuple", &sh423, rt.RuleRec | rt.RuleRecovers, 0, 0, 8},
 	{"action_unit", &sh10, 0, 0, 0, 8},
-	{"action_elems", &sh136, rt.RuleRec, 0, 49, 8},
-	{"action_group", &sh10, rt.RuleRec, 0, 12, 8},
-	{"call", &sh136, rt.RuleRec, 0, 34, 8},
-	{"action_args", &sh136, rt.RuleMemo | rt.RuleRec, 45, 18, 8},
-	{"list_constructor", &sh426, rt.RuleRec, 0, 50, 8},
-	{"constructor", &sh426, rt.RuleRec, 0, 51, 8},
-	{"constructor_fields", &sh136, rt.RuleRec, 0, 18, 8},
-	{"init_field", &sh10, rt.RuleMemo | rt.RuleRec, 46, 52, 8},
-	{"init_field_body", &sh10, rt.RuleRec, 0, 45, 8},
+	{"action_elems", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 49, 8},
+	{"action_group", &sh10, rt.RuleRec | rt.RuleRecovers, 0, 12, 8},
+	{"call", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 34, 8},
+	{"action_args", &sh136, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 45, 18, 8},
+	{"list_constructor", &sh426, rt.RuleRec | rt.RuleRecovers, 0, 50, 8},
+	{"constructor", &sh426, rt.RuleRec | rt.RuleRecovers, 0, 51, 8},
+	{"constructor_fields", &sh136, rt.RuleRec | rt.RuleRecovers, 0, 18, 8},
+	{"init_field", &sh10, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 46, 52, 8},
+	{"init_field_body", &sh10, rt.RuleRec | rt.RuleRecovers, 0, 45, 8},
 	{"int", &sh423, 0, 0, 0, 0},
-	{"true_lit", &sh423, rt.RuleMemo, 47, 0, 0},
-	{"false_lit", &sh423, rt.RuleMemo, 48, 0, 0},
-	{"nil_lit", &sh423, rt.RuleMemo, 49, 0, 0},
+	{"true_lit", &sh423, rt.RuleMemo | rt.RuleAdoptable | rt.RuleAdoptableIns, 47, 0, 0},
+	{"false_lit", &sh423, rt.RuleMemo | rt.RuleAdoptable | rt.RuleAdoptableIns, 48, 0, 0},
+	{"nil_lit", &sh423, rt.RuleMemo | rt.RuleAdoptable | rt.RuleAdoptableIns, 49, 0, 0},
 	{"capture_ref", &sh423, rt.RuleMemo, 50, 0, 0},
 	{"index_capture", &sh428, 0, 0, 0, 0},
 	{"var_name", &sh423, rt.RuleMemo, 51, 0, 0},
@@ -2764,7 +2766,7 @@ var rulesSpec = [...]ruleSpec{
 	{"comments", &sh9, rt.RuleMemo, 53, 26, 0},
 	{"horizontal", &sh9, rt.RuleMemo, 54, 26, 0},
 	{"word_end", &sh428, rt.RuleMemo, 55, 0, 8},
-	{"space_no_line", &sh36, rt.RuleMemo, 56, 0, 0},
+	{"space_no_line", &sh36, rt.RuleMemo | rt.RuleAdoptable | rt.RuleAdoptableIns, 56, 0, 0},
 	{"nl", &sh423, 0, 0, 0, 0},
 	{"space", &sh423, 0, 0, 0, 0},
 	{"source_comments", &sh9, 0, 0, 26, 0},
@@ -2785,7 +2787,7 @@ var rulesSpec = [...]ruleSpec{
 	{"ident_char", &sh423, 0, 0, 0, 0},
 	{"digit", &sh423, 0, 0, 0, 0},
 	{"string", &sh423, rt.RuleMemo, 65, 0, 0},
-	{"string_open", &sh423, 0, 0, 0, 0},
+	{"string_open", &sh423, rt.RuleRecovers, 0, 0, 0},
 	{"string_open_text", &sh43, 0, 0, 0, 0},
 	{"action_string", &sh423, 0, 0, 0, 0},
 	{"char_class", &sh136, rt.RuleMemo, 66, 54, 0},
@@ -2844,13 +2846,13 @@ var rulesSpec = [...]ruleSpec{
 	{"source_nl", &sh423, 0, 0, 0, 0},
 	{"source_horizontal", &sh423, rt.RuleMemo, 89, 0, 0},
 	{"source_horizontal_char", &sh423, 0, 0, 0, 0},
-	{"source_space", &sh423, rt.RuleMemo, 90, 0, 0},
+	{"source_space", &sh423, rt.RuleMemo | rt.RuleAdoptable | rt.RuleAdoptableIns, 90, 0, 0},
 	{"source_gaps", &sh10, 0, 0, 62, 0},
 	{"source_gap_skip", &sh36, rt.RuleMemo, 91, 0, 0},
 	{"source_gap_opens", &sh36, 0, 0, 0, 0},
 	{"source_open_char", &sh423, 0, 0, 0, 0},
 	{"source_delimiter_char", &sh423, 0, 0, 0, 0},
-	{"source_bracket", &sh43, rt.RuleMemo, 92, 0, 0},
+	{"source_bracket", &sh43, rt.RuleMemo | rt.RuleAdoptable | rt.RuleAdoptableIns, 92, 0, 0},
 	{"source_gap_run", &sh43, rt.RuleMemo, 93, 0, 0},
 	{"source_gap_head", &sh429, 0, 0, 30, 0},
 	{"source_gap", &sh9, 0, 0, 63, 0},
@@ -2875,16 +2877,16 @@ var rulesSpec = [...]ruleSpec{
 	{"field_sync", &sh43, rt.RuleNovalue, 0, 0, 0},
 	{"var_junk_end", &sh347, rt.RuleNovalue, 0, 0, 11},
 	{"operators_spelling", &sh347, rt.RuleNovalue, 0, 0, 0},
-	{"space_no_line", &sh36, rt.RuleMemo | rt.RuleNovalue, 101, 0, 0},
+	{"space_no_line", &sh36, rt.RuleMemo | rt.RuleNovalue | rt.RuleAdoptable | rt.RuleAdoptableIns | rt.RuleAnswersDeferred | rt.RuleAnswersDeferredIns, 101, 0, 0},
 	{"known_pragma", &sh423, rt.RuleNovalue, 0, 0, 0},
 	{"legacy_operators_start", &sh422, rt.RuleMemo | rt.RuleNovalue, 102, 0, 0},
 	{"ident_start", &sh423, rt.RuleNovalue, 0, 0, 0},
 	{"ident", &sh423, rt.RuleMemo | rt.RuleNovalue, 103, 0, 0},
 	{"item_sync", &sh43, rt.RuleMemo | rt.RuleNovalue, 104, 0, 0},
 	{"member_spelling", &sh347, rt.RuleNovalue, 0, 0, 0},
-	{"true_lit", &sh423, rt.RuleMemo | rt.RuleNovalue, 105, 0, 0},
-	{"false_lit", &sh423, rt.RuleMemo | rt.RuleNovalue, 106, 0, 0},
-	{"nil_lit", &sh423, rt.RuleMemo | rt.RuleNovalue, 107, 0, 0},
+	{"true_lit", &sh423, rt.RuleMemo | rt.RuleNovalue | rt.RuleAdoptable | rt.RuleAdoptableIns | rt.RuleAnswersDeferred | rt.RuleAnswersDeferredIns, 105, 0, 0},
+	{"false_lit", &sh423, rt.RuleMemo | rt.RuleNovalue | rt.RuleAdoptable | rt.RuleAdoptableIns | rt.RuleAnswersDeferred | rt.RuleAnswersDeferredIns, 106, 0, 0},
+	{"nil_lit", &sh423, rt.RuleMemo | rt.RuleNovalue | rt.RuleAdoptable | rt.RuleAdoptableIns | rt.RuleAnswersDeferred | rt.RuleAnswersDeferredIns, 107, 0, 0},
 	{"bottom", &sh423, rt.RuleNovalue, 0, 0, 0},
 	{"space", &sh423, rt.RuleNovalue, 0, 0, 0},
 	{"source_non_comment", &sh423, rt.RuleMemo | rt.RuleNovalue, 108, 0, 0},
@@ -2898,7 +2900,7 @@ var rulesSpec = [...]ruleSpec{
 	{"source_comment_start", &sh423, rt.RuleNovalue, 0, 0, 0},
 	{"source_next_token", &sh36, rt.RuleMemo | rt.RuleNovalue, 112, 0, 0},
 	{"source_scope_run", &sh43, rt.RuleNovalue, 0, 0, 0},
-	{"source_space", &sh423, rt.RuleMemo | rt.RuleNovalue, 113, 0, 0},
+	{"source_space", &sh423, rt.RuleMemo | rt.RuleNovalue | rt.RuleAdoptable | rt.RuleAdoptableIns | rt.RuleAnswersDeferred | rt.RuleAnswersDeferredIns, 113, 0, 0},
 	{"source_line_flush", &sh43, rt.RuleMemo | rt.RuleNovalue, 114, 0, 0},
 	{"source_block_flush", &sh43, rt.RuleMemo | rt.RuleNovalue, 115, 0, 0},
 	{"source_block_star", &sh36, rt.RuleNovalue, 0, 0, 0},
@@ -2922,7 +2924,7 @@ var rulesSpec = [...]ruleSpec{
 	{"source_remaining", &sh423, rt.RuleMemo | rt.RuleNovalue, 125, 0, 0},
 	{"source_horizontal_char", &sh423, rt.RuleNovalue, 0, 0, 0},
 	{"source_comment", &sh423, rt.RuleMemo | rt.RuleNovalue, 126, 0, 0},
-	{"source_bracket", &sh43, rt.RuleMemo | rt.RuleNovalue, 127, 0, 0},
+	{"source_bracket", &sh43, rt.RuleMemo | rt.RuleNovalue | rt.RuleAdoptable | rt.RuleAdoptableIns | rt.RuleAnswersDeferred | rt.RuleAnswersDeferredIns, 127, 0, 0},
 	{"source_open_char", &sh423, rt.RuleNovalue, 0, 0, 0},
 	{"comment_line", &sh423, rt.RuleNovalue, 0, 0, 0},
 	{"attr_paren", &sh425, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 128, 0, 0},
@@ -3196,6 +3198,8 @@ func init() {
 	}
 	sxirGrammar.Starts = []string{"main", "file"}
 	sxirGrammar.DefaultStart = "main"
+	sxirGrammar.Descs = []string{"any character", "beginning of input", "end of input", "beginning of line", "end of line", "\"@\"", "\"package\"", "expected package name", "expected type, var or rule declaration", "[)\\]}]", "expected semicolon, newline, or end of file", "\"=\"", "[=>]", "\"/*\"", "expected semicolon, newline, or closing brace", "\";\"", "\"}\"", "\"[\"", "\"(\"", "\"{\"", "\")\"", "\"]\"", "\"\\\\\"", "[^\\]\\\\\\n]", "\"rule\"", "\"type\"", "\"var\"", "\":\"", "\"/\"", "\"\\\"\"", "\"//\"", "\"~\"", "[:!<>=+*/%&|\\^\\-]", "\"=>\"", "[a-zA-Z0-9_]", "expected type", "expected type name", "\"node[\"", "expected '= {', '= node[' or '~'", "\"struct\"", "\"terminal\"", "a struct type is defined as type Name = { ... }", "a terminal type is the struct type Name = { Text string }", "expected '{' or 'node[' after '='; write type Name ~ Type for an alias", "\",\"", "a node type takes one type argument", "expected field name", "expected field type", "expected closing brace for struct", "expected variable name", "expected the initial value", "expected rule name", "expected '=' after rule header", "\"#\"", "unknown pragma", "an Operators Rule is written #operators { ... }", "\"operators\"", "\"skip\"", "\"operand\"", "\"level\"", "\"prefix\"", "\"postfix\"", "\"infix\"", "[a-zA-Z_]", "\"atomic\"", "\"stream\"", "\"missing\"", "\"ignorecase\"", "\"repeat\"", "\"recover\"", "\"cut\"", "expected closing parenthesis for rule group", "\"level(\"", "expected target rule in level call", "expected comma in level call", "expected level name", "expected closing parenthesis for level call", "\"_\"", "\"_|_\"", "\"^^\"", "\"^\"", "\"$$\"", "\"$\"", "[0-9]", "\".\"", "\"..\"", "\"#cut\"", "\"--\"", "the cut is written #cut", "#repeat requires a count", "expected closing parenthesis for #repeat", "\"-\"", "\"0\"", "expected skip= in #recover", "expected '=' after skip", "expected closing parenthesis for #recover", "expected attribute name", "expected closing parenthesis for attribute arguments", "expected attribute argument value", "\"true\"", "\"false\"", "\"nil\"", "\"#ignorecase\"", "only #ignorecase may follow an Operators Rule", "\"#operators\"", "expected closing brace for operators", "expected skip, operand, or level", "expected skip expression", "expected operand expression", "expected opening brace for level", "expected closing brace for level", "expected prefix, postfix, or infix", "expected prefix expression", "expected postfix expression", "\"left\"", "\"right\"", "\"none\"", "expected left, right, or none associativity", "expected infix expression", "\"...\"", "expected closing brace for action block", "\":=\"", "expected binding value", "\"startPos\"", "\"endPos\"", "\"children\"", "\"expected\"", "\"message\"", "[a-z_]", "a capture is read with .$", "expected closing parenthesis for tuple", "expected closing parenthesis for action expression", "expected closing parenthesis for function call", "\"[]\"", "expected opening brace for list constructor", "expected closing brace for list constructor", "expected closing brace for constructor", "expected initializer field name", "expected initializer value", "a capture is read by name: label the element (x:...) and write $x", "\"\\r\\n\"", "[\\r\\n]", "newline", "[ \\t\\n\\v\\f\\r\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]", "whitespace", "[^\"\\\\\\n]", "comment", "[^\\n\\r]", "\"*/\"", "\"i\"", "unterminated string", "expected closing bracket for character class", "[^\\r\\n]", "\"*\"", "[ \\t\\v\\f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]", "[({,]", "[({]", "\"|\"", "\"&\"", "an expression", "\"!\"", "\"?\"", "\"+\"", "\"#atomic\"", "\"#stream\"", "\"#missing\"", "\"#repeat\"", "\"#recover\"", "a value", "\"||\"", "\"&&\"", "\"==\"", "\"!=\"", "\"<=\"", "\">=\"", "\"<\"", "\">\"", "\"%\"", "identifier"}
+	sxirGrammar.Expectations = true
 	sxirGrammar.SetVars([]string{"ml", "junk"}, []any{false, false})
 	trules = rt.NewTRules(rules)
 	defer tinit()
@@ -3420,8 +3424,6 @@ func init() {
 	}
 	trules[152].Body = func(p *rt.TParser, min int) (any, bool) { return operatorsParseTypedOfTyped152(p, trules[152], min) }
 	trules[204].Body = e445
-	sxirGrammar.Descs = []string{"any character", "beginning of input", "end of input", "beginning of line", "end of line", "\"@\"", "\"package\"", "expected package name", "expected type, var or rule declaration", "[)\\]}]", "expected semicolon, newline, or end of file", "\"=\"", "[=>]", "\"/*\"", "expected semicolon, newline, or closing brace", "\";\"", "\"}\"", "\"[\"", "\"(\"", "\"{\"", "\")\"", "\"]\"", "\"\\\\\"", "[^\\]\\\\\\n]", "\"rule\"", "\"type\"", "\"var\"", "\":\"", "\"/\"", "\"\\\"\"", "\"//\"", "\"~\"", "[:!<>=+*/%&|\\^\\-]", "\"=>\"", "[a-zA-Z0-9_]", "expected type", "expected type name", "\"node[\"", "expected '= {', '= node[' or '~'", "\"struct\"", "\"terminal\"", "a struct type is defined as type Name = { ... }", "a terminal type is the struct type Name = { Text string }", "expected '{' or 'node[' after '='; write type Name ~ Type for an alias", "\",\"", "a node type takes one type argument", "expected field name", "expected field type", "expected closing brace for struct", "expected variable name", "expected the initial value", "expected rule name", "expected '=' after rule header", "\"#\"", "unknown pragma", "an Operators Rule is written #operators { ... }", "\"operators\"", "\"skip\"", "\"operand\"", "\"level\"", "\"prefix\"", "\"postfix\"", "\"infix\"", "[a-zA-Z_]", "\"atomic\"", "\"stream\"", "\"missing\"", "\"ignorecase\"", "\"repeat\"", "\"recover\"", "\"cut\"", "expected closing parenthesis for rule group", "\"level(\"", "expected target rule in level call", "expected comma in level call", "expected level name", "expected closing parenthesis for level call", "\"_\"", "\"_|_\"", "\"^^\"", "\"^\"", "\"$$\"", "\"$\"", "[0-9]", "\".\"", "\"..\"", "\"#cut\"", "\"--\"", "the cut is written #cut", "#repeat requires a count", "expected closing parenthesis for #repeat", "\"-\"", "\"0\"", "expected skip= in #recover", "expected '=' after skip", "expected closing parenthesis for #recover", "expected attribute name", "expected closing parenthesis for attribute arguments", "expected attribute argument value", "\"true\"", "\"false\"", "\"nil\"", "\"#ignorecase\"", "only #ignorecase may follow an Operators Rule", "\"#operators\"", "expected closing brace for operators", "expected skip, operand, or level", "expected skip expression", "expected operand expression", "expected opening brace for level", "expected closing brace for level", "expected prefix, postfix, or infix", "expected prefix expression", "expected postfix expression", "\"left\"", "\"right\"", "\"none\"", "expected left, right, or none associativity", "expected infix expression", "\"...\"", "expected closing brace for action block", "\":=\"", "expected binding value", "\"startPos\"", "\"endPos\"", "\"children\"", "\"expected\"", "\"message\"", "[a-z_]", "a capture is read with .$", "expected closing parenthesis for tuple", "expected closing parenthesis for action expression", "expected closing parenthesis for function call", "\"[]\"", "expected opening brace for list constructor", "expected closing brace for list constructor", "expected closing brace for constructor", "expected initializer field name", "expected initializer value", "a capture is read by name: label the element (x:...) and write $x", "\"\\r\\n\"", "[\\r\\n]", "newline", "[ \\t\\n\\v\\f\\r\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]", "whitespace", "[^\"\\\\\\n]", "comment", "[^\\n\\r]", "\"*/\"", "\"i\"", "unterminated string", "expected closing bracket for character class", "[^\\r\\n]", "\"*\"", "[ \\t\\v\\f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]", "[({,]", "[({]", "\"|\"", "\"&\"", "an expression", "\"!\"", "\"?\"", "\"+\"", "\"#atomic\"", "\"#stream\"", "\"#missing\"", "\"#repeat\"", "\"#recover\"", "a value", "\"||\"", "\"&&\"", "\"==\"", "\"!=\"", "\"<=\"", "\">=\"", "\"<\"", "\">\"", "\"%\"", "identifier"}
-	sxirGrammar.Expectations = true
 }
 
 func e431(p *rt.TParser, _ int) (any, bool) {
@@ -25505,6 +25507,11 @@ func u294(p *rt.TParser) (any, bool) {
 	if !p.FirstCall(rules[294]) {
 		return p.CallMemo(trules[294], inv294)
 	}
+	if p.AnswersDeferred(rules[294]) {
+		if v, ok, hit := p.DeferredAnswer(rules[294], 0); hit {
+			return v, ok
+		}
+	}
 	return inv294(p)
 }
 
@@ -26400,6 +26407,11 @@ func u301(p *rt.TParser) (any, bool) {
 	if !p.FirstCall(rules[301]) {
 		return p.CallMemo(trules[301], inv301)
 	}
+	if p.AnswersDeferred(rules[301]) {
+		if v, ok, hit := p.DeferredAnswer(rules[301], 0); hit {
+			return v, ok
+		}
+	}
 	return inv301(p)
 }
 
@@ -26444,6 +26456,11 @@ func u302(p *rt.TParser) (any, bool) {
 	if !p.FirstCall(rules[302]) {
 		return p.CallMemo(trules[302], inv302)
 	}
+	if p.AnswersDeferred(rules[302]) {
+		if v, ok, hit := p.DeferredAnswer(rules[302], 0); hit {
+			return v, ok
+		}
+	}
 	return inv302(p)
 }
 
@@ -26481,6 +26498,11 @@ func u303(p *rt.TParser) (any, bool) {
 	p.Units++
 	if !p.FirstCall(rules[303]) {
 		return p.CallMemo(trules[303], inv303)
+	}
+	if p.AnswersDeferred(rules[303]) {
+		if v, ok, hit := p.DeferredAnswer(rules[303], 0); hit {
+			return v, ok
+		}
 	}
 	return inv303(p)
 }
@@ -27428,6 +27450,11 @@ func u317(p *rt.TParser) (any, bool) {
 	p.Units++
 	if !p.FirstCall(rules[317]) {
 		return p.CallMemo(trules[317], inv317)
+	}
+	if p.AnswersDeferred(rules[317]) {
+		if v, ok, hit := p.DeferredAnswer(rules[317], 0); hit {
+			return v, ok
+		}
 	}
 	return inv317(p)
 }
@@ -29481,6 +29508,11 @@ func u341(p *rt.TParser) (any, bool) {
 	p.Units++
 	if !p.FirstCall(rules[341]) {
 		return p.CallMemo(trules[341], inv341)
+	}
+	if p.AnswersDeferred(rules[341]) {
+		if v, ok, hit := p.DeferredAnswer(rules[341], 0); hit {
+			return v, ok
+		}
 	}
 	return inv341(p)
 }

@@ -30,11 +30,27 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol140 is declared because the library implements protocol version 140. Version 140 adds the field
-// Parser.Strict, flow.strict: whether the parse is the strict pass of a parse with recovery enabled, in which
-// every #recover is inert (spec/runtime/parsing.md#strict-first-recovery). Generated code of version 140 reads
-// it at each #recover whose recovery the analysis does not prove sure, so it does not build against the library
-// of an earlier version.
+// Protocol140 is declared because the library implements protocol version 140. Version 140 adds the
+// passes of a parse with recovery enabled
+// (spec/runtime/parsing.md#strict-first-recovery): the field Parser.Strict, which generated code reads
+// at each #recover whose recovery the analysis does not prove sure, as a strict pass runs it inert; the rule flag
+// RuleRecovers, which sets Rule.Recovers, at the end of the flags of a RuleSpec; SetStrict and
+// SetTStrict, which link the rules to those of the tables of the strict program; and the method
+// ReleasePass of the storage of the typed values, which drops the values of a strict pass that
+// failed. A rule table of version 140 sets RuleRecovers where a parse runs a strict pass first, so the
+// library of an earlier version would run its #recover sites recovering in every parse.
+// It also adds the checkpoints of a start rule with a #stream repetition
+// (spec/runtime/streaming.md#recovery-in-a-stream): SetStreamBody, which links a start rule of each rule
+// table to its stream body, and the methods of Parser that the stream body calls to record and resume
+// them: CheckpointsIn, ResumesIn, CheckpointItem, CheckpointSlot, RestoreItem, RestoreSlot, Checkpoint
+// and ResumeStream. The top call of a parse runs the stream body, in a batch parse too, so the library
+// of an earlier version would restart the recovery pass of a stream from the start of the input it no
+// longer holds.
+// It also lets the recovery pass of a batch or stream parse take from its strict pass
+// (spec/runtime/parsing.md#pass-independent-rules) the results of the rules with the flags
+// RuleAdoptable, in a pass that inserts no missing token, and RuleAdoptableIns, in one that does, and
+// adds AnswersDeferred and DeferredAnswer, through which the entry of a rule that generated code
+// prints answers a deferred call without storing its result.
 // Version 123 bounds the goroutine stack
 // that the conversions between the typed values and their public forms take. It adds TWalk, the walk that the
 // converters of a parser whose nodes of a named type nest share with the library through TPubHooks.Walk, and TNest,

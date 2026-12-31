@@ -153,6 +153,8 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
+func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control} }
+
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -260,8 +262,8 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"doc", &sh13, 0, 0, 0, 0},
-	{"line", &sh14, rt.RuleMemo, 1, 0, 0},
+	{"doc", &sh13, rt.RuleRecovers, 0, 0, 0},
+	{"line", &sh14, rt.RuleMemo | rt.RuleRecovers, 1, 0, 0},
 	{"item", &sh15, 0, 0, 0, 0},
 	{"word", &sh14, 0, 0, 0, 0},
 	{"ws", &sh14, 0, 0, 0, 0},

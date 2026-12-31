@@ -701,6 +701,9 @@ func (p *TParser) CallMemoBegin(r *TRule, st *TCallState) (any, bool, bool) {
 	}
 	e := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
+	if !found && p.strictTyped != nil {
+		e, found = p.strictLookup(r.Rule, e, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
