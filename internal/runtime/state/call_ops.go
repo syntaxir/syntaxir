@@ -190,7 +190,7 @@ func (p *Parser) growthRead(gp int, r *Rule, min int) int {
 // ctxEnter begins the memoized call of rule r, a rule of a left-recursive cycle, at binding level
 // min at the position, in a parse where leaders grow: it fills c and returns the seed of r if r is
 // a leader that grows here, recording the read of the seed.
-func (p *Parser) ctxEnter(c *CtxState, r *Rule, min int) *MemoEntry {
+func (p *Parser) ctxEnter(c *CtxState, r *Rule, min int) *CtxResult {
 	gp := p.gammaAt(p.Pos, int32(r.Cycle))
 	c.gp = gp
 	if gp == len(p.gamma) {
@@ -213,14 +213,14 @@ func (p *Parser) ctxEnter(c *CtxState, r *Rule, min int) *MemoEntry {
 // when every growth in progress here, a leader at a binding level, was in progress when e was
 // evaluated, and did not matter to it. No entry
 // answers a call in a context whose present set has no word of bits (presentWide).
-func (p *Parser) ctxAllows(c *CtxState, e *MemoEntry) bool {
-	return p.tune.MemoMut == CtxIgnorePresent || !p.strictCtx() && uint64(c.present)&^uint64(e.Present()) == 0
+func (p *Parser) ctxAllows(c *CtxState, e memoHit[*valueimpl.Node]) bool {
+	return p.tune.MemoMut == CtxIgnorePresent || !p.strictCtx() && uint64(c.present)&^uint64(e.present()) == 0
 }
 
 // ctxLookup returns the result kept in the context of the call of rule r at binding level min with
 // the key values kv at the position, which the call may reuse, and records what it depends on for
 // the enclosing call; otherwise none.
-func (p *Parser) ctxLookup(c *CtxState, r *Rule, min int, kv KeyVals) *MemoEntry {
+func (p *Parser) ctxLookup(c *CtxState, r *Rule, min int, kv KeyVals) *CtxResult {
 	if !c.framed {
 		return nil
 	}
@@ -255,9 +255,9 @@ func (p *Parser) ctxPop(c *CtxState) int {
 	return storeCtx
 }
 
-// ctxKeep keeps the entry e of the call of rule r at pos, binding level min and key values kv in
+// ctxKeep keeps the result e of the call of rule r at pos, binding level min and key values kv in
 // the table of its context, with the dependencies that ctxPop ended.
-func (p *Parser) ctxKeep(c *CtxState, r *Rule, pos, min int, kv KeyVals, e *MemoEntry) {
+func (p *Parser) ctxKeep(c *CtxState, r *Rule, pos, min int, kv KeyVals, e *CtxResult) {
 	p.ctxStore(pos, c.gp, ctxHeadKey{kind: ctxCall, id: int32(r.ID), min: int32(min), ms: kv.Missing, present: c.present},
 		c.sd, &ctxSlot{e: e, env: kv.Env})
 	if p.tune.MemoMut == CtxKeepSeedResults {
@@ -265,9 +265,9 @@ func (p *Parser) ctxKeep(c *CtxState, r *Rule, pos, min int, kv KeyVals, e *Memo
 	}
 }
 
-// leaderEntry returns the entry that the keep of a leader's result in a context stores: a copy of the result
-// that GrowEnd made (Parser.grown), as a result does not change.
-func (p *Parser) leaderEntry() *MemoEntry {
+// leaderResult returns the result that the keep of a leader's result in a context stores: a copy of the
+// one that GrowEnd made (Parser.grown), as a result does not change.
+func (p *Parser) leaderResult() *CtxResult {
 	e := p.grown
 	p.grown = nil
 	if p.tune.MemoMut == CtxKeepInPlace {
@@ -278,7 +278,7 @@ func (p *Parser) leaderEntry() *MemoEntry {
 }
 
 // growEnd ends the growth g of leader r and returns its last result, which CallEnd stores.
-func (p *Parser) growEnd(r *Rule, g *GrowState) *MemoEntry {
+func (p *Parser) growEnd(r *Rule, g *GrowState) *CtxResult {
 	p.GrowEnd(r, g)
 	return p.grown
 }

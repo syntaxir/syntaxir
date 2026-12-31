@@ -3,6 +3,8 @@ package libgo
 import (
 	"testing"
 	"unsafe"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // sparseMemoRecord records a call in the sparse form for more than 64 rules and in the dense form
@@ -87,7 +89,7 @@ func fullKeep() *keepBudget {
 func TestSparseMemoPoolReuse(t *testing.T) {
 	needsScratchPools(t)
 	for _, typed := range []bool{false, true} {
-		p := &Parser{memo: memoTable{firstCalls: firstCalls{stride: 65, sparse: true}}, deferMemo: true}
+		p := &Parser{memo: nodeMemo{firstCalls: firstCalls{stride: 65, sparse: true}}, deferMemo: true}
 		r := &Rule{Seen: 64}
 		p.Pos = 1024
 		if !p.FirstCall(r) || p.FirstCall(r) {
@@ -124,7 +126,7 @@ func TestSparseMemoPoolReuse(t *testing.T) {
 
 func TestSparseMemoScratchBounds(t *testing.T) {
 	const words = scratchKeepBytes / 8
-	dense := &TParser{Parser: &Parser{n: 4 << 20, memo: memoTable{firstCalls: firstCalls{seen: make([]uint64, 0, words+1)}}}}
+	dense := &TParser{Parser: &Parser{n: 4 << 20, memo: nodeMemo{firstCalls: firstCalls{seen: make([]uint64, 0, words+1)}}}}
 	dense.recycle()
 	if dense.memo.seen != nil {
 		t.Fatal("typed pool retained oversized dense seen scratch")
@@ -183,7 +185,7 @@ func TestSparseMemoTypedRetention(t *testing.T) {
 		if dir.last != nil || dir.at != 0 || len(dir.pages) != 0 || dir.pages[:1][0] != nil || chunk[0][0] != 0 || memo.bitPages.n != 0 || memo.calls[:1][0] != (seenCalls{}) {
 			t.Fatal("retained sparse scratch preserved first-call state")
 		}
-		p := &Parser{memo: memoTable{firstCalls: memo}, n: 1 << 20}
+		p := &Parser{memo: nodeMemo{firstCalls: memo}, n: 1 << 20}
 		p.memo.stride, p.memo.sparse, p.Pos, p.deferMemo = 65, true, 0, true
 		if !p.FirstCall(&Rule{Seen: 0}) || p.FirstCall(&Rule{Seen: 0}) {
 			t.Fatal("retained sparse scratch changed first/repeated decisions")
@@ -195,7 +197,7 @@ func TestSparseMemoTypedRetention(t *testing.T) {
 }
 
 func TestSparseMemoTypedAbsoluteRetentionBound(t *testing.T) {
-	p := &TParser{Parser: &Parser{n: int(^uint(0) >> 1), memo: memoTable{firstCalls: firstCalls{
+	p := &TParser{Parser: &Parser{n: int(^uint(0) >> 1), memo: nodeMemo{firstCalls: firstCalls{
 		pages: []seenRulePages{{pages: make([]*[16]uint64, 0, scratchKeepBytes/ptrBytes)}},
 	}}}}
 	p.recycle()
@@ -208,14 +210,13 @@ func TestSparseMemoTypedAbsoluteRetentionBound(t *testing.T) {
 // the small slot table beside it is kept, cleared.
 func TestSparseMemoDenseReleasePolicy(t *testing.T) {
 	needsScratchPools(t)
-	slots := make([]*memoEntry, 1)
-	slots[0] = &memoEntry{}
-	p := &Parser{memo: memoTable{slots: slots, firstCalls: firstCalls{seen: make([]uint64, 0, scratchKeepBytes/8+1)}}}
+	slots := []uint64{1}
+	p := &Parser{memo: nodeMemo{memoTable: memoTable[*valueimpl.Node]{slots: slots}, firstCalls: firstCalls{seen: make([]uint64, 0, scratchKeepBytes/8+1)}}}
 	p.release()
 	if p.memo.seen != nil {
 		t.Fatal("oversized dense bit set retained")
 	}
-	if cap(p.memo.slots) != 1 || slots[0] != nil {
+	if cap(p.memo.slots) != 1 || slots[0] != 0 {
 		t.Fatal("small slot table not kept cleared beside a dropped bit set")
 	}
 }

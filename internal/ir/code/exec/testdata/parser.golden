@@ -309,8 +309,9 @@ op memo.examined(e Entry) int
   features document
   cost <= 0
   contract:
-    // Returns the end of the input that memo.examine recorded with entry e, or 0 if none was
-    // recorded.
+    // Returns the end of the input that memo.examine recorded with entry e.
+  requires:
+    // memo.examine recorded the input that entry e examined.
 
 op memo.before(e Entry) bool
   component memo
@@ -368,7 +369,10 @@ op memo.end(e Entry) int
   reads memo
   cost <= 0
   contract:
-    // Returns the end of the match of entry e; for a failure, the position of the call.
+    // Returns the end of the match of entry e.
+  requires:
+    // memo.ok(e): a failure has no end, and an
+    // entry need not keep the one that memo.store took.
 
 op memo.silent(e Entry) bool
   component memo
@@ -1663,13 +1667,14 @@ host op memo.seed(e Entry) bool
     // lives within one parse, when no edit is pending, so the guard is not reached in a parse; only a case of
     // conformance, which stores seeds without a parse, reaches it.
 
-host op memo.from(e Entry) int
+host op memo.reach(e Entry) int
   component memo
   reads memo
   features document
   cost <= 0
   contract:
-    // Returns the start of the input that entry e examined, as of the edits it accounts for.
+    // Returns how far past its position entry e examined the input: memo.examined less the position, which
+    // no edit that keeps the entry changes.
 
 host op memo.pinned(e Entry) bool
   component memo
@@ -1687,15 +1692,15 @@ host op memo.applied(e Entry) int
   contract:
     // Returns the number of edits that entry e accounts for.
 
-host op memo.advance(e Entry, from int, examined int, shift int, applied int, valueShift int)
+host op memo.advance(e Entry, pos int, applied int, valueShift int)
   component memo
   writes memo
   features document
   cost <= 0
   contract:
-    // Records that entry e accounts for the first applied edits: its examined input is [from, examined),
-    // its position, its end and the far position of its expectations move by shift offsets, and the shift of
-    // its value grows by valueShift positions.
+    // Records that entry e accounts for the first applied edits, after which its position is pos: its end, its
+    // examined input and the far position of its expectations moved with it, and the shift of its value grows by
+    // valueShift positions. A target that keeps those as distances from the position changes none of them.
 
 host op edit.count(log EditLog) int
   component memo
@@ -2523,21 +2528,6 @@ op missing.reset(mark int)
   requires:
     // mark is a result of missing.mark at or before every later mark that is still in use.
 
-op missing.replay(e Entry)
-  component recovered
-  writes recovered
-  features missing
-  noreturn
-  cost <= 0 + 1*tokens + 1*errs
-  contract:
-    // Records again the tokens that the call of entry e inserted and the errors it recovered, as
-    // rec.add does for the errors outside the missing-token mode. When the call inserted a token and none of its
-    // tokens is recorded anew, each being present already, it records on the path an entry that holds no token, so
-    // that the path grows: missing.newest is unchanged, missing.reset removes the entry as it removes a token, a
-    // copy of the entries after a mark keeps it, and it costs nothing.
-  requires:
-    // The parse runs in the missing-token mode.
-
 op missing.replayResult(s CtxResult)
   component recovered
   writes recovered
@@ -2545,8 +2535,15 @@ op missing.replayResult(s CtxResult)
   noreturn
   cost <= 0 + 1*tokens + 1*errs
   contract:
-    // Records again the tokens that the call of the result s that a context kept inserted and the
-    // errors it recovered, as missing.replay does for a memo entry.
+    // Records again the tokens that the call of the result s, the seed of a growth or a result that a
+    // context kept, inserted and the errors it recovered, as rec.add does for the errors outside the missing-token
+    // mode. It charges one unit for each token; when one of the tokens is already present, it records the errors
+    // one by one without that token's, for one unit each, and otherwise it shares them as rec.add does. When the
+    // call inserted a token and none of its tokens is recorded anew, each being present already, it records on the
+    // path an entry that holds no token, so that the path grows: missing.newest is unchanged, missing.reset
+    // removes the entry as it removes a token, a copy of the entries after a mark keeps it, and it costs nothing.
+    // No memo entry is replayed: a call of a rule that can insert a token is evaluated again (missing.recompute),
+    // and the entry of any other rule holds none.
   requires:
     // The parse runs in the missing-token mode.
 
@@ -2979,8 +2976,8 @@ op opr.replay(a Attempt)
   noreturn
   cost <= 0 + 1*tokens + 1*errs
   contract:
-    // Records again the tokens that the match a inserted and the errors it recovered, as missing.replay
-    // does for the call of a memo entry and at the same cost; outside the missing-token mode, where a holds no
+    // Records again the tokens that the match a inserted and the errors it recovered, as
+    // missing.replayResult does and at the same cost; outside the missing-token mode, where a holds no
     // token, it records the errors as rec.add does.
   requires:
     // opr.found(a).

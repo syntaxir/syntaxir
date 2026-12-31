@@ -67,15 +67,15 @@ func documentEdits(m *code.Module) {
 	attribute("memo.seed", code.TBool, `Reports whether entry e is the seed of a growth, which no edit keeps. It guards memoAdvance: a seed
 lives within one parse, when no edit is pending, so the guard is not reached in a parse; only a case of
 conformance, which stores seeds without a parse, reaches it.`)
-	attribute("memo.from", code.TInt, `Returns the start of the input that entry e examined, as of the edits it accounts for.`)
+	attribute("memo.reach", code.TInt, `Returns how far past its position entry e examined the input: memo.examined less the position, which
+no edit that keeps the entry changes.`)
 	attribute("memo.pinned", code.TBool, `Reports whether a call pinned entry e (memo.pin).`)
 	attribute("memo.applied", code.TInt, `Returns the number of edits that entry e accounts for.`)
 	host(&code.Op{Name: "memo.advance", Component: Memo, Writes: []string{Memo},
-		Params: []code.Param{code.P("e", entry), code.P("from", code.TInt), code.P("examined", code.TInt), code.P("shift", code.TInt),
-			code.P("applied", code.TInt), code.P("valueShift", code.TInt)},
-		Contract: `Records that entry e accounts for the first applied edits: its examined input is [from, examined),
-its position, its end and the far position of its expectations move by shift offsets, and the shift of
-its value grows by valueShift positions.`})
+		Params: []code.Param{code.P("e", entry), code.P("pos", code.TInt), code.P("applied", code.TInt), code.P("valueShift", code.TInt)},
+		Contract: `Records that entry e accounts for the first applied edits, after which its position is pos: its end, its
+examined input and the far position of its expectations moved with it, and the shift of its value grows by
+valueShift positions. A target that keeps those as distances from the position changes none of them.`})
 	count := []code.Param{code.P("log", log)}
 	at := []code.Param{code.P("log", log), code.P("i", code.TInt)}
 	host(&code.Op{Name: "edit.count", Component: Memo, Params: count, Results: []code.Type{code.TInt}, Reads: []string{Memo},

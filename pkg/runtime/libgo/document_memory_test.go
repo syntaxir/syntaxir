@@ -123,7 +123,7 @@ func TestDocumentMemoryLimitCountsWhatItRetains(t *testing.T) {
 		grow  func(d *Document)
 	}{
 		{"nothing", 0, func(*Document) {}},
-		{"the memo table", 10_000, func(d *Document) { d.State.memo.memBytes += 10_000 }},
+		{"the memo table", 10_000, func(d *Document) { d.State.memo.slotBytes += 10_000 }},
 		{"the edit log", 1000 * 4 * 4, func(d *Document) { d.State.edits = make([]documentEdit, 0, 1000) }},
 		{"a larger kept child stack", 0, func(d *Document) { d.State.kids = make([]*valueimpl.Node, 0, 1000) }},
 	}
@@ -155,7 +155,7 @@ func TestDocumentMemoryLimitCountsWhatItRetains(t *testing.T) {
 
 	// What the Document keeps alone passes the limit of a first parse: the parse resets it all.
 	fresh := least("a first parse", func(mem uint64) bool { return parse(newDoc(), mem) == nil })
-	d = parsed(func(d *Document) { d.State.memo.memBytes += fresh })
+	d = parsed(func(d *Document) { d.State.memo.slotBytes += fresh })
 	if err := parse(d, fresh); err != nil {
 		t.Fatalf("a parse of a Document whose memo alone passes the limit of a first parse: %v", err)
 	}

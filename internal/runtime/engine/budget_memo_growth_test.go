@@ -27,7 +27,11 @@ rule expr = expr "a" / "a"`)
 	g := p.GrowBegin(key, inlinedRules(t, prog)[prog.ByName["expr"].ID])
 	oldSeed := g.Best
 	statetest.MemoPrefix(p.Memo, retained)
-	oldHead := p.Memo.Slots[0]
+	entries := func() (n int) {
+		p.Memo.Each(func(state.MemoStored) { n++ })
+		return n
+	}
+	stored := entries()
 	p.Pos, p.Hw = 1, 1
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 64})
 	p.Control.Used = 64
@@ -36,19 +40,22 @@ rule expr = expr "a" / "a"`)
 	if err := statetest.CatchFatal(t, func() { p.GrowNextVM(&g) }); !errors.Is(err, runtime.ErrLimit) {
 		t.Fatalf("LR step interruption=%v", err)
 	}
-	if p.Memo.Slots[0] != oldHead {
-		t.Fatal("interrupted growth changed memo chain")
+	if n := entries(); n != stored {
+		t.Fatalf("the interrupted growth left %d entries in the memo, %d before", n, stored)
 	}
-	if seed, ok := p.GrowingSeed(key); !ok || seed != oldSeed || g.Best != oldSeed || !oldSeed.Growing {
+	if seed, ok := p.GrowingSeed(key); !ok || seed != oldSeed || g.Best != oldSeed {
 		t.Fatal("interruption replaced the old seed")
 	}
-	chunks := append([][]state.MemoEntry(nil), p.Memo.Chunks...)
+	holders := p.Memo.Holders(retained)
+	if holders() == 0 {
+		t.Fatal("the memo holds no value to release")
+	}
 	p.ReleaseScratch()
 	if p.Control != nil || p.Scratch != nil {
 		t.Fatal("cleanup retained control/scratch")
 	}
 	if state.ScratchPools { // the reference build keeps no buffers, so it clears none
-		statetest.RequireMemoCleared(t, chunks)
+		statetest.RequireMemoCleared(t, holders)
 	}
 	after, _ := json.Marshal(sxirvalue.NodeOf(retained))
 	if string(after) != string(before) {

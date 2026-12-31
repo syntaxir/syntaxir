@@ -60,16 +60,8 @@ func (d *Document) CacheStats() runtime.CacheStats {
 	var s runtime.CacheStats
 	t := d.memo
 	if t != nil {
-		s.LiveMemoEntries = t.Len()
-		for e := t.Free; e != nil; e = e.Next {
-			s.RetiredMemoEntries++
-		}
-		s.EstimatedBytes += t.SlotStorage()
-		s.EstimatedBytes += uint64(cap(t.Chunks)) * uint64(unsafe.Sizeof([]state.MemoEntry(nil)))
-		for _, chunk := range t.Chunks {
-			s.EstimatedBytes += uint64(cap(chunk)) * uint64(unsafe.Sizeof(state.MemoEntry{}))
-		}
-		s.EstimatedBytes += t.FirstCallStorage()
+		s.LiveMemoEntries, s.RetiredMemoEntries = t.Counts()
+		s.EstimatedBytes = t.StorageBytes()
 	}
 	for _, run := range d.runs {
 		s.RepetitionElements += len(run.Elems)

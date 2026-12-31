@@ -22814,8 +22814,9 @@ already in the form above.
   times, and each build passes the at most $Q_j$ entries of its chain and hashes at most their keys,
   each at most $\Lambda_j$ units, in place of the $W$ of Lemma 12. So the parse places at most
   $A_j Q_j$ entries. Placing them passes in expectation at most $\Psi_j$ places for each, in the sum
-  over them, so at most a constant times $\Psi_j A_j Q_j$. An entry keeps the hash of its key, so
-  the parses hash the key of an entry at most once in all. The sum above does not use that: each
+  over them, so at most a constant times $\Psi_j A_j Q_j$. An entry whose key holds values
+  keeps its hash, so the parses hash the values of a key at most once in all for each entry, and
+  any other key at a constant for each time that its entry is passed. The sum above does not use that: each
   build still passes every entry of the chain.
 - *Records.* A record that a parse searches or scans is a record of the previous
   parse, resumed across one edit; a record resumed whole needs no search, and

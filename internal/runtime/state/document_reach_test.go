@@ -6,15 +6,18 @@ import "testing"
 // with the binding v.
 func docOnlyKey(v any) MemoKey { return MemoKey{Rule: 1, Env: []any{v}, DocOnly: true} }
 
-// storeDocOnly stores a new entry under docOnlyKey(v) and returns it.
-func storeDocOnly(p *Parser, v any) *MemoEntry { return p.MemoPut(docOnlyKey(v), p.Memo.Alloc()) }
+// storeDocOnly stores a new entry under docOnlyKey(v) and returns its cell, by which the tests know it.
+func storeDocOnly(p *Parser, v any) *memoCell {
+	return p.memoPut(docOnlyKey(v), p.Memo.newEntry(0, nil, true, 0, false, 0)).c
+}
 
-// chainLen returns the number of entries at position 0.
-func chainLen(p *Parser) (n int) {
-	for e := *p.Memo.at(0); e != nil; e = e.Next {
-		n++
-	}
-	return n
+// getDocOnly returns the cell of the entry that a lookup of docOnlyKey(v) finds, or nil.
+func getDocOnly(p *Parser, v any) *memoCell { return p.memoGet(docOnlyKey(v)).c }
+
+// chainLen returns the number of entries of the memo, all at position 0.
+func chainLen(p *Parser) int {
+	live, _ := p.Memo.Counts()
+	return live
 }
 
 // TestDocOnlyLookupPastTheFirstEntries checks that a lookup and a store of a rule that only a Document
@@ -23,30 +26,30 @@ func chainLen(p *Parser) (n int) {
 func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 	defer SetHashSecret(1<<40+7, 11, 13, 17)()
 	const n = 3 * memoScan
-	p := &Parser{Memo: NewMemoTable(), MemoAll: true}
-	keys, stored := make([]any, n), make([]*MemoEntry, n)
+	p := &Parser{Memo: NewDocumentMemo(), MemoAll: true}
+	keys, stored := make([]any, n), make([]*memoCell, n)
 	hashes := map[uint32]bool{}
 	for i := range keys {
 		keys[i] = p.binding("x")
 		stored[i] = storeDocOnly(p, keys[i])
-		hashes[p.Memo.entryHash(stored[i])] = true
+		hashes[p.Memo.hash(stored[i])] = true
 	}
 	if len(hashes) != n {
 		t.Errorf("%d hashes of %d assignments", len(hashes), n)
 	}
 	for i, key := range keys {
-		if got, ok := p.MemoGet(docOnlyKey(key)); !ok || got != stored[i] {
-			t.Fatalf("key %d of %d: found %v, want the entry stored under it", i, n, ok)
+		if got := getDocOnly(p, key); got != stored[i] {
+			t.Fatalf("key %d of %d: found %v, want the entry stored under it", i, n, got != nil)
 		}
 	}
-	if _, ok := p.MemoGet(docOnlyKey(p.binding("x"))); ok {
+	if getDocOnly(p, p.binding("x")) != nil {
 		t.Error("another assignment of the string: found an entry")
 	}
 	e := storeDocOnly(p, keys[0])
-	if got, _ := p.MemoGet(docOnlyKey(keys[0])); got != e {
+	if getDocOnly(p, keys[0]) != e {
 		t.Error("the store under the oldest key did not replace its entry")
 	}
-	if got, indexed := chainLen(p), len(p.Memo.Index[0]); got != n || indexed != n {
+	if got, indexed := chainLen(p), len(p.Memo.index[0]); got != n || indexed != n {
 		t.Errorf("%d entries and %d in the index, want %d", got, indexed, n)
 	}
 }
@@ -56,8 +59,8 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 // under initial values and values of other types.
 func TestEntriesOutOfReach(t *testing.T) {
 	const stale, kept = 2 * memoScan, memoScan + 8
-	p := &Parser{Memo: NewMemoTable(), MemoAll: true}
-	entries := map[any]*MemoEntry{}
+	p := &Parser{Memo: NewDocumentMemo(), MemoAll: true}
+	entries := map[any]*memoCell{}
 	for i := range stale {
 		storeDocOnly(p, p.binding("x"))
 		if i < kept-1 {
@@ -65,26 +68,27 @@ func TestEntriesOutOfReach(t *testing.T) {
 		}
 	}
 	entries["x"] = storeDocOnly(p, "x")
-	p.Memo.DropIndexes()
-	if p.Memo.Index != nil || p.Memo.IndexBytes != 0 {
-		t.Fatalf("%d indexes and %d bytes after they were dropped", len(p.Memo.Index), p.Memo.IndexBytes)
+	p.Memo.EndParse()
+	if p.Memo.index != nil || p.Memo.indexBytes != 0 {
+		t.Fatalf("%d indexes and %d bytes after they were dropped", len(p.Memo.index), p.Memo.indexBytes)
 	}
 
-	p = &Parser{Memo: p.Memo, MemoAll: true, Reach: p.Memo.Assignments()}
+	p.Memo.BeginParse()
+	p = &Parser{Memo: p.Memo, MemoAll: true}
 	own := p.binding("x")
-	if _, ok := p.MemoGet(docOnlyKey(own)); ok {
+	if getDocOnly(p, own) != nil {
 		t.Fatal("found an entry under an assignment of this parse before a store")
 	}
-	if got, indexed := chainLen(p), len(p.Memo.Index[0]); got != kept || indexed != kept {
+	if got, indexed := chainLen(p), len(p.Memo.index[0]); got != kept || indexed != kept {
 		t.Fatalf("%d entries and %d in the index after a lookup, want %d", got, indexed, kept)
 	}
 	for key, e := range entries {
-		if got, _ := p.MemoGet(docOnlyKey(key)); got != e {
+		if getDocOnly(p, key) != e {
 			t.Errorf("the entry under %v is lost", key)
 		}
 	}
 	e := storeDocOnly(p, own)
-	if got, _ := p.MemoGet(docOnlyKey(own)); got != e {
+	if getDocOnly(p, own) != e {
 		t.Error("the entry of this parse is not found")
 	}
 }

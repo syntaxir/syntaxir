@@ -198,10 +198,11 @@ func (p *Parser) seedRead(int) {
 	p.readSeed = true
 }
 
-// replayRead counts the reuse of the memo entry of m as a read of a seed if its evaluation read one.
-// The growth of that seed ended within the evaluation, so the reuse reads the seed of none in progress.
-func (p *Parser) replayRead(m *memoSide) {
-	if m.readSeed() {
+// replayRead counts the reuse of a memo entry as a read of a seed if read, which says that its
+// evaluation read one (memoHit.readSeed). The growth of that seed ended within the evaluation, so the
+// reuse reads the seed of none in progress.
+func (p *Parser) replayRead(read bool) {
+	if read {
 		p.seedRead(len(p.gamma))
 	}
 }

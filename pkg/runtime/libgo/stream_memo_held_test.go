@@ -30,14 +30,10 @@ func TestStreamMemoHeldAcrossCommit(t *testing.T) {
 		}
 		// put stores a memo entry whose key holds n values, charged as memoEnv charges a key.
 		put := func(pos int, e recEntry, n int) {
-			for len(p.memo.slots) <= pos {
-				p.memo.slots = append(p.memo.slots, nil)
-			}
 			p.chargeMemoHeld(uint64(n) * anyBytes)
-			x := &memoEntry{}
-			x.setRecs(nil, e)
-			x.setKey(make([]any, n))
-			p.memo.slots[pos] = x
+			x := p.memo.newEntry(pos, nil, true, pos, false, 0)
+			x.setRecs(e)
+			p.memo.put(x, memoKey{env: make([]any, n)}, 0, 0, nil)
 		}
 		listBytes := func(l recEntry) uint64 { return errListBytes + uint64(cap(l.list.entries))*recEntryBytes }
 		commit := func(pos int, prune bool) {
@@ -110,8 +106,7 @@ func TestStreamKeepsChunksMemoReferences(t *testing.T) {
 	c := p.Control
 	// An entry stored at 1500, by a lookahead of the element that ends at 500, before its commit.
 	c.noteStored(1500)
-	p.memo.slots = make([]*memoEntry, 1501)
-	p.memo.slots[1500] = &memoEntry{}
+	p.memo.put(p.memo.newEntry(1500, nil, true, 1500, false, 0), memoKey{}, 0, 0, nil)
 	c.values = 640 // what the element built: copied text and strings
 	p.streamRelease()
 	if c.values != 0 || c.pending != 640 {

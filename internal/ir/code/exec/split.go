@@ -85,19 +85,17 @@ records it again, so two equal identities mark the same tokens on the path.`})
 		Writes: []string{Rec}, Features: miss, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}}},
 		Contract: `Removes the tokens inserted after mark, in the missing-token mode; does nothing outside it.`,
 		Requires: `mark is a result of missing.mark at or before every later mark that is still in use.`})
-	m.AddOp(&code.Op{Name: "missing.replay", Component: Rec, Params: []code.Param{code.P("e", entry)},
-		Writes: []string{Rec}, Features: miss, NoReturn: true,
-		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},
-		Contract: `Records again the tokens that the call of entry e inserted and the errors it recovered, as
-rec.add does for the errors outside the missing-token mode. When the call inserted a token and none of its
-tokens is recorded anew, each being present already, it records on the path an entry that holds no token, so
-that the path grows: missing.newest is unchanged, missing.reset removes the entry as it removes a token, a
-copy of the entries after a mark keeps it, and it costs nothing.`,
-		Requires: `The parse runs in the missing-token mode.`})
 	m.AddOp(&code.Op{Name: "missing.replayResult", Component: Rec, Params: []code.Param{code.P("s", code.THandle(Res))},
 		Writes: []string{Rec}, Features: miss, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},
-		Contract: `Records again the tokens that the call of the result s that a context kept inserted and the
-errors it recovered, as missing.replay does for a memo entry.`,
+		Contract: `Records again the tokens that the call of the result s, the seed of a growth or a result that a
+context kept, inserted and the errors it recovered, as rec.add does for the errors outside the missing-token
+mode. It charges one unit for each token; when one of the tokens is already present, it records the errors
+one by one without that token's, for one unit each, and otherwise it shares them as rec.add does. When the
+call inserted a token and none of its tokens is recorded anew, each being present already, it records on the
+path an entry that holds no token, so that the path grows: missing.newest is unchanged, missing.reset
+removes the entry as it removes a token, a copy of the entries after a mark keeps it, and it costs nothing.
+No memo entry is replayed: a call of a rule that can insert a token is evaluated again (missing.recompute),
+and the entry of any other rule holds none.`,
 		Requires: `The parse runs in the missing-token mode.`})
 }

@@ -72,18 +72,18 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		return seed.node, true
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
-	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+	found := e.found()
+	if found && e.vgen() != p.gen && !p.advanceEntry(e, start, p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
-		p.MergeExpected(int(e.far), e.exps())
-		if !e.ok {
+	if found && c.memoAllows(e.present()) && (!e.silent() || p.Silent > 0) && !p.insertsRule(r) {
+		p.MergeExpected(e.far(), e.exps())
+		if !e.ok() {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Pos = e.end()
 		p.RecAdd(e.recs())
-		return e.node, true
+		return e.value(), true
 	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r.Id, min, env)
@@ -126,16 +126,12 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 				p.PollUnits()
 			}
 		}
-		entry := p.memo.alloc()
-		entry.node, entry.next = v, nil
-		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
-		entry.setVgen(&p.memo.sides, p.gen)
-		entry.setRecs(&p.memo.sides, p.RecSince(rec))
+		entry := p.memo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
+		entry.setRecs(p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
-		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
-		if !(p.Silent > 0) || entry.silent {
-			entry.far = int32(far)
-			entry.setExps(&p.memo.sides, kept)
+		entry.setPresent(entry.present() | c.present)
+		if !(p.Silent > 0) || entry.silent() {
+			entry.setExpected(far, kept)
 		}
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
@@ -436,19 +432,19 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		return seed.val, true
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
-	found := e != nil
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+	found := e.found()
+	if found && c.memoAllows(e.present()) && (!e.silent() || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
-			p.documentTouch(int(e.examined))
+			p.documentTouch(e.examined())
 		}
-		p.MergeExpected(int(e.far), e.exps())
-		if !e.ok {
+		p.MergeExpected(e.far(), e.exps())
+		if !e.ok() {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Pos = e.end()
 		p.RecAdd(e.recs())
-		return e.val, true
+		return e.value(), true
 	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r.Id, min, env)
@@ -495,18 +491,14 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 				p.PollUnits()
 			}
 		}
-		entry := p.memoSlab.one()
-		entry.val, entry.next = v, nil
-		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
-		entry.setVgen(&p.memoSides, p.gen)
-		entry.setRecs(&p.memoSides, p.RecSince(rec))
+		entry := p.tmemo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
+		entry.setRecs(p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
-		if !(p.Silent > 0) || entry.silent {
-			entry.far = int32(far)
-			entry.setExps(&p.memoSides, kept)
+		entry.setPresent(entry.present() | c.present)
+		if !(p.Silent > 0) || entry.silent() {
+			entry.setExpected(far, kept)
 			if p.track {
-				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+				entry.examine(false, p.docExamined)
 			}
 		}
 	} else if store == storeCtx {
@@ -557,19 +549,19 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		return seed.val, true
 	}
 	e := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
-	found := e != nil
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+	found := e.found()
+	if found && c.memoAllows(e.present()) && (!e.silent() || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
-			p.documentTouch(int(e.examined))
+			p.documentTouch(e.examined())
 		}
-		p.MergeExpected(int(e.far), e.exps())
-		if !e.ok {
+		p.MergeExpected(e.far(), e.exps())
+		if !e.ok() {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Pos = e.end()
 		p.RecAdd(e.recs())
-		return e.val, true
+		return e.value(), true
 	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r.Id, 0, env)
@@ -616,18 +608,14 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 				p.PollUnits()
 			}
 		}
-		entry := p.memoSlab.one()
-		entry.val, entry.next = v, nil
-		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
-		entry.setVgen(&p.memoSides, p.gen)
-		entry.setRecs(&p.memoSides, p.RecSince(rec))
+		entry := p.tmemo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
+		entry.setRecs(p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
-		if !(p.Silent > 0) || entry.silent {
-			entry.far = int32(far)
-			entry.setExps(&p.memoSides, kept)
+		entry.setPresent(entry.present() | c.present)
+		if !(p.Silent > 0) || entry.silent() {
+			entry.setExpected(far, kept)
 			if p.track {
-				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+				entry.examine(false, p.docExamined)
 			}
 		}
 	} else if store == storeCtx {
@@ -677,19 +665,19 @@ func (p *TParser) CallMemoBegin(r *TRule, st *TCallState) (any, bool, bool) {
 		return seed.val, true, true
 	}
 	e := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
-	found := e != nil
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+	found := e.found()
+	if found && c.memoAllows(e.present()) && (!e.silent() || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
-			p.documentTouch(int(e.examined))
+			p.documentTouch(e.examined())
 		}
-		p.MergeExpected(int(e.far), e.exps())
-		if !e.ok {
+		p.MergeExpected(e.far(), e.exps())
+		if !e.ok() {
 			return nil, false, true
 		}
-		p.Pos = int(e.end)
+		p.Pos = e.end()
 		p.RecAdd(e.recs())
-		return e.val, true, true
+		return e.value(), true, true
 	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r.Id, 0, env)
@@ -744,18 +732,14 @@ func (p *TParser) CallMemoEnd(r *TRule, st *TCallState, v any, ok bool) (any, bo
 				p.PollUnits()
 			}
 		}
-		entry := p.memoSlab.one()
-		entry.val, entry.next = v, nil
-		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
-		entry.setVgen(&p.memoSides, p.gen)
-		entry.setRecs(&p.memoSides, p.RecSince(rec))
+		entry := p.tmemo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
+		entry.setRecs(p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
-		if !(p.Silent > 0) || entry.silent {
-			entry.far = int32(far)
-			entry.setExps(&p.memoSides, kept)
+		entry.setPresent(entry.present() | c.present)
+		if !(p.Silent > 0) || entry.silent() {
+			entry.setExpected(far, kept)
 			if p.track {
-				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+				entry.examine(false, p.docExamined)
 			}
 		}
 	} else if store == storeCtx {
@@ -785,15 +769,15 @@ func (p *Parser) FastLookup(r *Rule) int {
 	start := p.Pos
 	env := p.memoEnv(r)
 	e := p.memoGet(r.Id, start, 0, env, false)
-	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+	found := e.found()
+	if found && e.vgen() != p.gen && !p.advanceEntry(e, start, p.edits) {
 		found = false
 	}
-	if found && (!e.silent || p.Silent > 0) {
-		if !e.ok {
+	if found && (!e.silent() || p.Silent > 0) {
+		if !e.ok() {
 			return 2
 		}
-		p.Pos = int(e.end)
+		p.Pos = e.end()
 		return 1
 	}
 	return 0
@@ -806,11 +790,8 @@ func (p *Parser) FastLookup(r *Rule) int {
 // Printed from Exec IR function fastStore of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) FastStore(r *Rule, start int, ok bool) {
 	env := p.memoEnv(r)
-	entry := p.memo.alloc()
-	entry.node, entry.next = nil, nil
-	entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
-	entry.setVgen(&p.memo.sides, p.gen)
-	entry.setRecs(&p.memo.sides, p.RecSince(len(p.Recovered)))
+	entry := p.memo.newEntry(start, nil, ok, p.Pos, p.Silent > 0, p.gen)
+	entry.setRecs(p.RecSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
 }
 
@@ -822,16 +803,16 @@ func (p *Parser) FastLookupNode(r *Rule) (*valueimpl.Node, int) {
 	start := p.Pos
 	env := p.memoEnv(r)
 	e := p.memoGet(r.Id, start, 0, env, false)
-	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+	found := e.found()
+	if found && e.vgen() != p.gen && !p.advanceEntry(e, start, p.edits) {
 		found = false
 	}
-	if found && (!e.silent || p.Silent > 0) {
-		if !e.ok {
+	if found && (!e.silent() || p.Silent > 0) {
+		if !e.ok() {
 			return nil, 2
 		}
-		p.Pos = int(e.end)
-		return e.node, 1
+		p.Pos = e.end()
+		return e.value(), 1
 	}
 	return nil, 0
 }
@@ -840,11 +821,8 @@ func (p *Parser) FastLookupNode(r *Rule) (*valueimpl.Node, int) {
 // Printed from Exec IR function fastStoreValue of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) FastStoreNode(r *Rule, start int, v *valueimpl.Node, ok bool) {
 	env := p.memoEnv(r)
-	entry := p.memo.alloc()
-	entry.node, entry.next = v, nil
-	entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
-	entry.setVgen(&p.memo.sides, p.gen)
-	entry.setRecs(&p.memo.sides, p.RecSince(len(p.Recovered)))
+	entry := p.memo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
+	entry.setRecs(p.RecSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
 }
 
@@ -1076,29 +1054,29 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		return seed.node, true
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
-	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+	found := e.found()
+	if found && e.vgen() != p.gen && !p.advanceEntry(e, start, p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
+	if found && c.memoAllows(e.present()) && (!e.silent() || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
 		p.Observation.memoHit()
 		if p.track {
-			p.documentTouch(int(e.examined))
+			p.documentTouch(e.examined())
 			if p.Document != nil {
-				if int(e.from) < start {
+				if e.before() {
 					p.documentTouchFrom(start + -1)
 				}
 				p.Document.stats.Reused++
-				p.replayRead(&e.memoSide)
+				p.replayRead(e.readSeed())
 			}
 		}
-		p.MergeExpected(int(e.far), e.exps())
-		if !e.ok {
+		p.MergeExpected(e.far(), e.exps())
+		if !e.ok() {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Pos = e.end()
 		p.RecAdd(e.recs())
-		return e.node, true
+		return e.value(), true
 	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r.Id, min, env)
@@ -1154,25 +1132,21 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 				}
 			}
 		}
-		entry := p.memo.alloc()
-		entry.node, entry.next = v, nil
-		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
-		entry.setVgen(&p.memo.sides, p.gen)
-		entry.setRecs(&p.memo.sides, p.RecSince(rec))
+		entry := p.memo.newEntry(start, v, ok, p.Pos, p.Silent > 0, p.gen)
+		entry.setRecs(p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
-		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
-		if !(p.Silent > 0) || entry.silent {
-			entry.far = int32(far)
-			entry.setExps(&p.memo.sides, kept)
+		entry.setPresent(entry.present() | c.present)
+		if !(p.Silent > 0) || entry.silent() {
+			entry.setExpected(far, kept)
 			if p.track {
 				if p.Document != nil {
-					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+					entry.examine(p.docLow < start, p.docExamined)
 					entry.setReadSeed(p.readSeed)
 					if r.Positional {
-						entry.pinned = true
+						entry.pin()
 					}
 				} else {
-					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+					entry.examine(false, p.docExamined)
 				}
 			}
 		}
@@ -1236,19 +1210,20 @@ func (p *Parser) callTracked(r *Rule, min int) (*valueimpl.Node, bool) {
 	return v, ok
 }
 
-// advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
-// whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
-// stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
-// first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
-// when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// advanceEntry applies to the memo entry e, found at the position pos of the current text, the edits of log
+// it does not account for yet, and reports whether it is still valid. An entry that examined only input
+// before an edit stays, one that examined only input after it moves by the edit's change in length (in offsets,
+// and its value in positions), unless it is pinned or holds recovered errors, and any other is invalid. The
+// walk goes from the last edit back, since the position that it knows is the one after all of them. An
+// entry that lags behind more than PendingEditLimit edits is invalid. A form specialized for budget charges
+// one unit for each edit it applies, as work of the Document that a parse from scratch does not do. The
+// entry changes only if it is still valid, and after every charge: one that is not valid stays in its slot
+// until a store replaces it, and a lookup before that applies the same edits again. The first test, of
+// memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse, when
+// no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
+func (p *Parser) advanceEntry(e memoHit[*valueimpl.Node], pos int, log []documentEdit) bool {
 	var fm uint64
 	_ = fm
 	var i int
@@ -1258,45 +1233,42 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 	if len(log)-int(e.vgen()) > 128 {
 		return false
 	}
-	from := int(e.from)
-	examined := int(e.examined)
-	shift := 0
+	at := pos
+	reach := e.reach()
 	vshift := 0
-	for i = int(e.vgen()); i < len(log); i++ {
-		if examined <= int(log[i].start) {
+	for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {
+		delta := int(log[i].delta)
+		if at <= int(log[i].end)+delta {
+			if at+reach > int(log[i].start) {
+				return false
+			}
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().None()) {
+		if !(!e.pinned() && e.recs().None()) {
 			return false
 		}
-		delta := int(log[i].delta)
-		from = from + delta
-		examined = examined + delta
-		shift = shift + delta
+		at = at - delta
 		vdelta := int(log[i].shift)
 		vshift = vshift + vdelta
 	}
-	e.end += int32(shift)
-	e.from, e.examined = int32(from), uint32(examined)
-	e.far += int32(shift)
-	e.ext(nil).shift += int32(vshift)
-	e.x.vgen = uint32(len(log))
+	e.advance(len(log), int32(vshift))
 	return true
 }
 
-// advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
-// whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
-// stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
-// first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
-// when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// advanceEntry applies to the memo entry e, found at the position pos of the current text, the edits of log
+// it does not account for yet, and reports whether it is still valid. An entry that examined only input
+// before an edit stays, one that examined only input after it moves by the edit's change in length (in offsets,
+// and its value in positions), unless it is pinned or holds recovered errors, and any other is invalid. The
+// walk goes from the last edit back, since the position that it knows is the one after all of them. An
+// entry that lags behind more than PendingEditLimit edits is invalid. A form specialized for budget charges
+// one unit for each edit it applies, as work of the Document that a parse from scratch does not do. The
+// entry changes only if it is still valid, and after every charge: one that is not valid stays in its slot
+// until a store replaces it, and a lookup before that applies the same edits again. The first test, of
+// memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse, when
+// no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document.
-func advanceEntry(e *memoEntry, log []documentEdit) bool {
+func advanceEntry(e memoHit[*valueimpl.Node], pos int, log []documentEdit) bool {
 	var fm uint64
 	_ = fm
 	var i int
@@ -1306,29 +1278,25 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 	if len(log)-int(e.vgen()) > 128 {
 		return false
 	}
-	from := int(e.from)
-	examined := int(e.examined)
-	shift := 0
+	at := pos
+	reach := e.reach()
 	vshift := 0
-	for i = int(e.vgen()); i < len(log); i++ {
-		if examined <= int(log[i].start) {
+	for i = len(log) + -1; i >= int(e.vgen()); i = i + -1 {
+		delta := int(log[i].delta)
+		if at <= int(log[i].end)+delta {
+			if at+reach > int(log[i].start) {
+				return false
+			}
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().None()) {
+		if !(!e.pinned() && e.recs().None()) {
 			return false
 		}
-		delta := int(log[i].delta)
-		from = from + delta
-		examined = examined + delta
-		shift = shift + delta
+		at = at - delta
 		vdelta := int(log[i].shift)
 		vshift = vshift + vdelta
 	}
-	e.end += int32(shift)
-	e.from, e.examined = int32(from), uint32(examined)
-	e.far += int32(shift)
-	e.ext(nil).shift += int32(vshift)
-	e.x.vgen = uint32(len(log))
+	e.advance(len(log), int32(vshift))
 	return true
 }
 

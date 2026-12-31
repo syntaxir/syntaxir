@@ -89,10 +89,30 @@ for (const unit of [CodePoints, Bytes]) {
   if (d.edit(runLen + 1, runLen + 2, "x") !== null) throw new Error("edit failed");
   // The entry stays in its slot until a lookup or a store finds it, and is not valid then.
   const stale = dsEntry(d, 2);
-  if (stale !== null && d.memo.advanceEntry(stale, d.memo.edits)) throw new Error("unit " + unit + ": the entry is valid after an edit inside its examined range");
+  if (stale !== null && d.memo.advanceEntry(stale, 0, d.memo.edits)) throw new Error("unit " + unit + ": the entry is valid after an edit inside its examined range");
   const again = d.parse();
   const fresh = new DocumentBase(g, dsMain, 0, encodeUTF8(d.text()), { unit }, o).parse();
   if (marshal(again.node) !== marshal(fresh.node) || String(again.error) !== String(fresh.error)) throw new Error("unit " + unit + ": the edited parse differs from a fresh one");
+}
+
+// An edit decides the entries at the positions it replaces at once. It counts among the edits that such
+// an entry lags behind, so one that lags behind more than 128 with it goes, as a lookup after it would
+// miss the entry.
+for (const behind of [1, 128, 129]) {
+  const g = mkGrammar(1000, false, false, false);
+  const bytes = encodeUTF8("a".repeat(runLen) + "bcd");
+  const o = resolveOptions(g, { unit: Bytes }, bytes);
+  if (o instanceof Error) throw o;
+  const d = new DocumentBase(g, dsMain, 0, bytes, { unit: Bytes }, o) as any;
+  if (d.parse().error !== null) throw new Error("the text does not parse");
+  // Edits behind what the entry examined, which it takes only when an edit or a lookup finds it.
+  for (let i = 1; i < behind; i++) if (d.edit(runLen + 3, runLen + 3, "z") !== null) throw new Error("edit failed");
+  if (d.edit(0, 0, "x") !== null) throw new Error("edit failed");
+  let moved = false;
+  for (let e = d.memo.slots.at(1); e; e = e.next) {
+    if (e.rule === 2) moved = e.pos === 1 && e.examined === runLen + 3 && e.vgen === behind;
+  }
+  if (moved !== (behind <= 128)) throw new Error("an entry " + behind + " edits behind moved with an edit at its position: " + moved);
 }
 
 // The end that decoding a character examined (decodedEnd), and the end that comparing a literal
@@ -141,8 +161,9 @@ console.log("ok");
 
 // TestTSDocumentExaminedEnds checks that, in a Document parse, a scan walk that takes the
 // record of an earlier walk of its start examines what the record's walk examined. The test code is
-// appended to a generated parser, whose library it drives. As a negative control, the library whose
-// hit does not touch the record's end must fail.
+// appended to a generated parser, whose library it drives. It also checks which entries at an edited
+// position are too many edits behind to stay. As negative controls, the library whose hit does not touch
+// the record's end must fail, and so must the one whose edit does not count itself.
 func TestTSDocumentExaminedEnds(t *testing.T) {
 	g, err := parseTest(`rule main = "a"*`)
 	if err != nil {
@@ -175,14 +196,18 @@ func TestTSDocumentExaminedEnds(t *testing.T) {
 	if out, ok := run(nil); !ok || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("got %q, want ok", codegentest.Clip(out, 0))
 	}
-	const touch = "    this.documentTouch(rec.examined);\n"
-	if out, ok := run(func(src string) string {
-		if strings.Count(src, touch) != 1 {
-			t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, touch), touch)
+	for _, m := range []struct{ name, old, new, want string }{
+		{"whose scan hit does not touch the record's end", "    this.documentTouch(rec.examined);\n", "", "the entry examined"},
+		{"that keeps an entry at an edit one edit past the limit", "if (n + 1 - e.vgen > pendingEditLimit", "if (n - e.vgen > pendingEditLimit", "an entry 129 edits behind moved"},
+	} {
+		if out, ok := run(func(src string) string {
+			if strings.Count(src, m.old) != 1 {
+				t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, m.old), m.old)
+			}
+			return strings.Replace(src, m.old, m.new, 1)
+		}); ok || !strings.Contains(out, m.want) {
+			t.Errorf("the library %s must fail with %q: ok=%v\n%s", m.name, m.want, ok, codegentest.Clip(out, 0))
 		}
-		return strings.Replace(src, touch, "", 1)
-	}); ok || !strings.Contains(out, "the entry examined") {
-		t.Errorf("the library whose scan hit does not touch the record's end must fail by the recorded end: ok=%v\n%s", ok, codegentest.Clip(out, 0))
 	}
 }
 

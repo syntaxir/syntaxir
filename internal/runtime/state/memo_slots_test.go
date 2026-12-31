@@ -18,13 +18,13 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 	packed := false
 	check := func(when string) {
 		t.Helper()
-		for k := range p.Memo.Doc.list {
-			c := &p.Memo.Doc.list[k]
+		for k := range p.Memo.doc.list {
+			c := &p.Memo.doc.list[k]
 			if !c.packed {
 				continue
 			}
 			entries := 0
-			c.each(func(int, *MemoEntry) { entries++ })
+			c.each(func(int, uint64) { entries++ })
 			if len(c.s) != entries {
 				t.Fatalf("%s: chunk %d has %d slots for %d positions with entries", when, k, len(c.s), entries)
 			}
@@ -35,21 +35,19 @@ func TestDocumentMemoHoldsSlotsForEntriesOnly(t *testing.T) {
 	for range 40 {
 		for range 200 {
 			k := MemoKey{Pos: rng.IntN(reach)}
-			head := p.Memo.at(k.Pos)
-			if had := head != nil && *head != nil; had {
-				if _, ok := p.MemoGet(k); !ok && p.Memo.at(k.Pos) == nil {
+			head := p.Memo.slot(k.Pos)
+			if had := head != nil && *head != 0; had {
+				if _, ok := p.MemoGet(k); !ok && p.Memo.slot(k.Pos) == nil {
 					emptied++
 				}
 			}
 			check("after a lookup")
 			if rng.IntN(2) == 0 {
-				e := p.Memo.Alloc()
-				*e = docEntry(MemoEntry{Ok: true, End: int32(k.Pos)}, p.Gen, 0)
-				p.MemoPut(k, e)
+				p.MemoPut(k, MemoStored{CtxResult: CtxResult{Ok: true, End: int32(k.Pos)}, Applied: p.Gen})
 				check("after a store")
 			}
 		}
-		p.Memo.CloseSlots()
+		p.Memo.EndParse()
 		check("after a parse")
 		for range rng.IntN(100) {
 			start, n := rng.IntN(reach), rng.IntN(3)
@@ -71,19 +69,17 @@ func TestDeletionAfterAnEarlyErrorLooksAtCoveredPositions(t *testing.T) {
 	const text = 1 << 20
 	p := docParser()
 	p.In = make([]rune, text)
-	e := p.Memo.Alloc()
-	*e = docEntry(MemoEntry{Ok: true, End: 5}, p.Gen, 0)
-	p.MemoPut(MemoKey{Pos: 5}, e)
-	p.Memo.CloseSlots()
-	if n := p.Memo.Doc.n; n != docChunkSlots {
+	p.MemoPut(MemoKey{Pos: 5}, MemoStored{CtxResult: CtxResult{Ok: true, End: 5, From: 5, Examined: 5, Far: 5}, Applied: p.Gen})
+	p.Memo.EndParse()
+	if n := p.Memo.doc.n; n != docChunkSlots {
 		t.Fatalf("the slots cover %d positions, want %d", n, docChunkSlots)
 	}
-	had := p.Memo.Doc.passed
+	had := p.Memo.doc.passed
 	p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: 10, End: text, Delta: 10 - text})
-	if passed := p.Memo.Doc.passed - had; passed != docChunkSlots-10 {
+	if passed := p.Memo.doc.passed - had; passed != docChunkSlots-10 {
 		t.Errorf("the deletion of %d positions looked at %d of them, want %d", text-10, passed, docChunkSlots-10)
 	}
-	if head := p.Memo.at(5); head == nil || *head != e {
+	if live, _ := p.Memo.Counts(); live != 1 {
 		t.Error("the entry before the deletion is gone")
 	}
 }

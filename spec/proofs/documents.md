@@ -1141,9 +1141,10 @@ a Document: each is paid by the parse that stored the entry or recorded the
 iteration. The term $X_{\text{index}}$ is zero in a parse in which no chain comes to hold
 more than 32 entries that stay, those that the parse stores included. Otherwise it is not paid in this way, since
 an index belongs to one parse, and each parse that needs it passes the same entries again to
-build it. The hashes of their keys are paid: an entry keeps the hash of its key once an index or
-an edit has read it, so the keys of entries are hashed at most once for each entry that a parse
-stored. A store that walks a long chain is not paid in this way either.
+build it. The hashes of their keys are paid: an entry whose key holds the values of variables keeps
+its hash once an index or an edit has read it, so such a key is hashed at most once for each entry
+that a parse stored, and the hash of a key without values takes a constant number of steps, which
+the pass over the entry includes. A store that walks a long chain is not paid in this way either.
 
 No bound of one parse follows: one parse can do all of the work that the sum
 allows, as the same example shows.
@@ -1329,7 +1330,8 @@ counts 7 units, reuses 2 results, puts 4,001 entries into the index and hashes 3
 $n = 1000$ it puts 1,001 entries there and hashes 971 keys, with the same units and reuse.
 
 An index belongs to one parse, so each later parse that needs one passes the same
-entries again to build it. It does not hash their keys again, since each entry keeps its hash.
+entries again to build it. It does not hash their keys again, since each of these entries, whose key
+holds the value of `v`, keeps its hash.
 After the parse above, insert a letter `x` before the `.` and parse,
 then delete it and parse, 300 times. At $n = 4000$ each of these 600 parses counts 7 or 12
 units, puts 4,000 entries into its index and hashes at most 4 keys. All 602 parses together,
