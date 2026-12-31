@@ -13,6 +13,12 @@ import (
 // its source changed by mutate if not nil, and returns the output of node and whether it failed.
 func runStreamMemoryLib(t *testing.T, node string, mutate func(string) string) (string, bool) {
 	t.Helper()
+	return runStreamLib(t, node, streamMemoryLibTest, mutate)
+}
+
+// runStreamLib runs the checks script, which streamLibHelpers precedes, as runStreamMemoryLib does.
+func runStreamLib(t *testing.T, node, script string, mutate func(string) string) (string, bool) {
+	t.Helper()
 	source, err := os.ReadFile(filepath.Join(libDir, tsLibFileName))
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +36,7 @@ func runStreamMemoryLib(t *testing.T, node string, mutate func(string) string) (
 		lib = changed
 	}
 	path := filepath.Join(t.TempDir(), "stream_memory.ts")
-	if err := os.WriteFile(path, []byte(lib+streamMemoryLibTest), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(lib+streamLibHelpers+script+streamLibEnd), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, err := tooltest.NodeCombinedOutput(t, node, filepath.Dir(path), filepath.Base(path))
@@ -61,15 +67,15 @@ func TestStreamMemoryHeldMutants(t *testing.T) {
 		{"release past holders", "this.retired[n]!.high < pos", "true", "retire:"},
 		{"skip record holders", "if (r !== null && pos > this.memoHigh) this.memoHigh = pos;", "", "retire:"},
 		{"settle", "    this.memoHeld += this.errs;\n    this.errs = 0;\n", "    this.control!.mem -= this.errs;\n    this.errs = 0;\n", "held:"},
-		{"recount memo", "        add(e.errs);\n", "", "held:"},
+		{"recount memo", "return 1 + this.hold(e.errs);", "return 1;", "held:"},
 		{"tail", "if (c !== null) c.mem += syntaxErrorBytes(e) - (dropped === null ? 0 : syntaxErrorBytes(dropped));",
 			"if (c !== null && dropped !== null) c.mem -= syntaxErrorBytes(dropped);", "tail:"},
 		{"record over a record", "return made + (old === undefined ? skipRecordBytes() : 0);", "return made + skipRecordBytes();", "skip:"},
 		{"record beside one with values", "values records it, and never after.\n      return made;", "values records it, and never after.\n      return made + skipRecordBytes();", "skip:"},
-		{"table of a key", "        if (t.at.size === 0) {\n          freed += mapBytes;\n", "        if (t.at.size === 0) {\n", "skip:"},
+		{"table of a key", "    if (t.at.size === 0) {\n      free(mapBytes);\n", "    if (t.at.size === 0) {\n", "skip:"},
 		{"tables by hash", "      made = mapBytes;\n", "      made = t.next === null ? mapBytes : 0;\n", "shared:"},
-		{"empty table kept", "        else last.next = t;\n", "", "shared:"},
-		{"emptied slots", "(drop === slots.length ? 0 : arrayBytes(slots.length - drop))", "arrayBytes(slots.length - drop)", "slots:"},
+		{"empty table kept", "    last.next = t.next;\n", "", "shared:"},
+		{"emptied slots", "(stay === 0 ? 0 : arrayBytes(stay))", "arrayBytes(stay)", "slots:"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
@@ -85,7 +91,8 @@ func TestStreamMemoryHeldMutants(t *testing.T) {
 	}
 }
 
-const streamMemoryLibTest = `
+// streamLibHelpers make streams, store in them and commit, for the checks of the library.
+const streamLibHelpers = `
 
 const limited = { signal: null, budget: 0, memory: 2 ** 40, profiles: [] } as any;
 function stream(limit: number): StreamParser {
@@ -108,7 +115,7 @@ function put(p: StreamParser, pos: number, errs: Errs, n: number): void {
 }
 // slotsFreed returns the bytes of the memo slots that a prune at pos releases.
 function slotsFreed(p: StreamParser, pos: number): number {
-  const len = p.slots.length;
+  const len = p.slots.length - (p.memoFloor - p.slotBase);
   const drop = Math.min(pos - p.memoFloor, len);
   return drop <= 0 ? 0 : arrayBytes(len) - (drop === len ? 0 : arrayBytes(len - drop));
 }
@@ -122,6 +129,9 @@ function commit(p: StreamParser, pos: number, prune: boolean): void {
   if (p.streamTail()) p.streamSettleErrors();
 }
 
+`
+
+const streamMemoryLibTest = `
 // prefix: the values built before the #stream repetition stay counted.
 {
   const p = stream(0);
@@ -257,7 +267,7 @@ for (const limit of [0, 4]) {
   p.skipN--;
   if (c.mem !== made) fail("skip", "storing over a record moves the count by " + (c.mem - made));
   p.streamDropRecords(2000);
-  const table = objectBytes(3) + arrayBytes(0) + mapBytes;
+  const table = objectBytes(7) + arrayBytes(0) + mapBytes;
   if (c.mem !== before + table) fail("skip", "dropping the records leaves " + (c.mem - before) + " bytes counted, want the " + table + " of the table");
 }
 
@@ -297,7 +307,7 @@ for (const limit of [0, 4]) {
     }
     if (s.recs.size !== 0) fail("shared", "hashes " + hashes + ": tables stay without records");
     p.skipN--;
-    const table = objectBytes(3) + arrayBytes(0) + mapBytes;
+    const table = objectBytes(7) + arrayBytes(0) + mapBytes;
     const want = table + 8 + 4 * (mapBytes + skipRecordBytes());
     if (seen[4]! - seen[0]! !== want) fail("shared", "hashes " + hashes + ": four records of four keys add " + (seen[4]! - seen[0]!) + " bytes, want " + want);
     return seen.join();
@@ -318,7 +328,10 @@ for (const limit of [0, 4]) {
     if (c.mem !== before) fail("slots", "after the prune at " + pos + " that empties the slots, " + (c.mem - before) + " bytes stay counted");
   }
 }
+`
 
+// streamLibEnd reports the failures of the checks.
+const streamLibEnd = `
 if (failures.length > 0) {
   console.log(failures.join("\n"));
   process.exit(1);

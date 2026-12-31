@@ -228,7 +228,7 @@ func TestStreamMemoryWindowMutants(t *testing.T) {
 		// A prune returns the values of the elements that no remaining holder references.
 		{"values", "c.mem -= this.retired[n]!.bytes;", "", nil},
 		// A prune returns the recovered errors and lists that no remaining holder references.
-		{"memo held", "c.mem += bytes - this.memoHeld;", "", nil},
+		{"memo held", "c.mem += holds.bytes - this.memoHeld;", "", nil},
 		// The visits of a walk are held only while the walk is in progress.
 		{"skip visits", "    w.visits.push(", "    this.alloc(objectBytes(9));\n    w.visits.push(", nil},
 		// The seeds of a growth are held only while the growth is in progress.

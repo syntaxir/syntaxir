@@ -3232,10 +3232,11 @@ const noKey: WalkKey = { vals: null, h: 0 };
 function skipRecordBytes(): number { return objectBytes(10) + mapEntryBytes; }
 
 // KeyRecords holds the records of a site whose walks started with the values vals of the variables of
-// the key (null for a site not keyed by them), by position. next is the table of the next key that
-// shares the hash.
+// the key (null for a site not keyed by them), whose hash is h, by position. next is the table of the next key
+// that shares the hash.
 interface KeyRecords {
   vals: Value[] | null;
+  h: number;
   at: Map<number, SkipRecord>;
   next: KeyRecords | null;
 }
@@ -3248,42 +3249,112 @@ class SkipSlots {
   base = 0;
   marks: number[] = [];
   recs = new Map<number, KeyRecords>();
+  // front is the number of the words at the start of marks that drops emptied.
+  front = 0;
+  // keyed reports that a key has values. tables then lists the tables that have a record at each position, from
+  // the first drop on, which finds the records of a position by it: a parse that drops nothing makes no list.
+  keyed = false;
+  tables: Map<number, KeyRecords[]> | null = null;
+  // holds are the holdings of the parse, null before a prune makes them.
+  holds: Holdings | null = null;
 
   // drop drops the words of marks wholly before pos and the records before it, which no later walk
-  // reads, and returns the bytes of the storage dropped: those of put.
-  drop(pos: number): number {
-    let freed = 0;
-    const k = Math.min(Math.floor((pos - this.base) / 32), this.marks.length);
-    if (k > 0) {
-      this.marks.splice(0, k);
-      this.base += 32 * k;
-      freed += 8 * k;
-    }
-    for (const [h, first] of this.recs) {
-      let head: KeyRecords | null = null, last: KeyRecords | null = null;
-      for (let t: KeyRecords | null = first; t !== null; t = t.next) {
-        for (const at of t.at.keys()) {
-          if (at < pos) {
-            t.at.delete(at);
-            freed += skipRecordBytes();
+  // reads, and passes the bytes of the storage dropped, those of put, to free. It returns its steps: one for each
+  // word up to pos, and one for each slot and record dropped, however many stay. The first drop of a site keyed
+  // by the variables walks the records once besides, to list them by position; their stores pay for it.
+  drop(pos: number, free: (bytes: number) => void): number {
+    let steps = 0;
+    if (this.keyed && this.tables === null) {
+      this.tables = new Map();
+      for (const first of this.recs.values()) {
+        for (let t: KeyRecords | null = first; t !== null; t = t.next) {
+          for (const at of t.at.keys()) {
+            steps++;
+            free(-this.list(at, t));
           }
         }
-        if (t.at.size === 0) {
-          freed += mapBytes;
-          continue;
-        }
-        if (last === null) head = t;
-        else last.next = t;
-        last = t;
-      }
-      if (head === null || last === null) {
-        this.recs.delete(h);
-      } else {
-        last.next = null;
-        this.recs.set(h, head);
       }
     }
-    return freed;
+    const marks = this.marks;
+    const end = Math.min(pos - this.base, 32 * marks.length);
+    for (let w = this.front; 32 * w < end; w++) {
+      steps++;
+      const n = end - 32 * w;
+      const all = marks[w]!;
+      let word = n < 32 ? all & ((1 << n) - 1) : all;
+      marks[w] = all & ~word;
+      while (word !== 0) {
+        const bit = 31 - Math.clz32(word & -word);
+        word &= word - 1;
+        steps += 1 + this.dropAt(this.base + 32 * w + bit, free);
+      }
+    }
+    const k = Math.min(Math.floor((pos - this.base) / 32), marks.length);
+    if (k > this.front) {
+      free(8 * (k - this.front));
+      this.front = k;
+      // The words that stay move to the start once at least as many empty ones are before them.
+      if (2 * k >= marks.length) {
+        steps += marks.length - k;
+        marks.splice(0, k);
+        this.base += 32 * k;
+        this.front = 0;
+      }
+    }
+    return steps;
+  }
+
+  // dropAt drops the records of the position pos and returns their number.
+  private dropAt(pos: number, free: (bytes: number) => void): number {
+    if (this.tables === null) {
+      const t = this.recs.get(0);
+      return t === undefined ? 0 : this.dropRecord(pos, t, free);
+    }
+    const ts = this.tables.get(pos);
+    if (ts === undefined) return 0;
+    for (const t of ts) this.dropRecord(pos, t, free);
+    this.tables.delete(pos);
+    free(mapEntryBytes + arrayBytes(ts.length));
+    return ts.length;
+  }
+
+  // dropRecord drops the record of the position pos in the table t, and t with its last one, and returns the
+  // number of records dropped.
+  private dropRecord(pos: number, t: KeyRecords, free: (bytes: number) => void): number {
+    const r = t.at.get(pos);
+    if (r === undefined) return 0;
+    if (this.holds !== null) this.holds.drop(r.errs);
+    t.at.delete(pos);
+    free(skipRecordBytes());
+    if (t.at.size === 0) {
+      free(mapBytes);
+      this.dropTable(t);
+    }
+    return 1;
+  }
+
+  // dropTable removes the table t from those of its hash.
+  private dropTable(t: KeyRecords): void {
+    const first = this.recs.get(t.h)!;
+    if (first === t) {
+      if (t.next === null) this.recs.delete(t.h);
+      else this.recs.set(t.h, t.next);
+      return;
+    }
+    let last = first;
+    while (last.next !== t) last = last.next!;
+    last.next = t.next;
+  }
+
+  // list lists the table t, which has a record at pos, for the position, and returns the bytes that it adds.
+  private list(pos: number, t: KeyRecords): number {
+    const ts = this.tables!.get(pos);
+    if (ts === undefined) {
+      this.tables!.set(pos, [t]);
+      return mapEntryBytes + arrayBytes(1);
+    }
+    ts.push(t);
+    return arrayBytes(ts.length) - arrayBytes(ts.length - 1);
   }
 
   // marked reports whether the slot of pos is not fresh.
@@ -3312,6 +3383,7 @@ class SkipSlots {
   put(pos: number, k: WalkKey, r: SkipRecord | null): number {
     if (this.marks.length === 0) {
       this.base = pos - (pos & 31);
+      this.front = 0;
     } else if (pos < this.base) {
       let base = Math.max(0, Math.min(pos, this.base - 32 * this.marks.length));
       base -= base & 31;
@@ -3330,8 +3402,9 @@ class SkipSlots {
     let made = 0;
     let t = this.table(k);
     if (t === null) {
-      t = { vals: k.vals, at: new Map(), next: this.recs.get(k.h) ?? null };
+      t = { vals: k.vals, h: k.h, at: new Map(), next: this.recs.get(k.h) ?? null };
       this.recs.set(k.h, t);
+      if (k.vals !== null) this.keyed = true;
       made = mapBytes;
     }
     const old = t.at.get(pos);
@@ -3341,6 +3414,11 @@ class SkipSlots {
       // values records it, and never after.
       return made;
     }
+    if (this.holds !== null) {
+      this.holds.hold(r.errs);
+      if (old !== undefined) this.holds.drop(old.errs);
+    }
+    if (old === undefined && this.tables !== null) made += this.list(pos, t);
     t.at.set(pos, r);
     return made + (old === undefined ? skipRecordBytes() : 0);
   }
@@ -3445,6 +3523,120 @@ export type RecEntry = SyntaxError | ErrList;
 // Errs is the errors recovered in a call: none (null), the single entry they took, or a list.
 export type Errs = RecEntry | null;
 export const noErrs: Errs = null;
+
+// Holdings counts, in a stream with a memory limit, the holders of each shared object that memo entries, skip
+// records and the record of recovered errors hold, and the bytes of the objects that have one: the keys of the
+// memo entries, the lists of recovered errors and, with withErrors, the errors themselves. The first prune that
+// finds something charged walks the holders (StreamParser.recountMemoHeld), and from then on each store and each
+// drop of a holder tells it, so a later prune walks none of the holders that stay. Its own storage is working space
+// of the count and is not counted.
+export class Holdings {
+  bytes = 0;
+  private readonly withErrors: boolean;
+  // refs holds the number of the holders of each object. The lists that it holds are holders themselves.
+  private readonly refs = new Map<object, number>();
+  // loose are the objects whose last holder went since the last prune. They stay in refs until the next one
+  // (settle), so that a store that replaces a holder with another of the same list, or of a list that holds
+  // it, as each step of a growth does, does not walk the list again.
+  private loose: object[] = [];
+  // record holds the entries of the record of recovered errors that count as holders.
+  private readonly record: RecEntry[] = [];
+  private readonly stack: RecEntry[] = [];
+
+  constructor(withErrors: boolean) {
+    this.withErrors = withErrors;
+  }
+
+  private size(o: object): number {
+    if (o instanceof ErrList) return errListBytes(o);
+    if (Array.isArray(o)) return arrayBytes(o.length);
+    return syntaxErrorBytes(o as SyntaxError);
+  }
+
+  // add adds a holder of o and reports whether o had none.
+  private add(o: object): boolean {
+    const n = this.refs.get(o);
+    this.refs.set(o, (n ?? 0) + 1);
+    if (n !== undefined) return false;
+    this.bytes += this.size(o);
+    return true;
+  }
+
+  private remove(o: object): void {
+    const n = this.refs.get(o)! - 1;
+    this.refs.set(o, n);
+    if (n === 0) this.loose.push(o);
+  }
+
+  // hold adds a holder of the errors x. It walks the lists that had none in refs and returns its steps: a list
+  // without a holder at a prune is out of reach of the parse, so each list is walked once, and once more when
+  // settle removes it.
+  hold(x: Errs): number {
+    if (x === null) return 0;
+    let steps = 0;
+    this.stack.push(x);
+    while (this.stack.length !== 0) {
+      const y = this.stack.pop()!;
+      steps++;
+      if (y instanceof ErrList) {
+        if (this.add(y)) for (const z of y.entries) this.stack.push(z);
+      } else if (this.withErrors) {
+        this.add(y);
+      }
+    }
+    return steps;
+  }
+
+  // drop removes a holder of the errors x.
+  drop(x: Errs): void {
+    if (x !== null && (this.withErrors || x instanceof ErrList)) this.remove(x);
+  }
+
+  // holdEntry adds the memo entry e and returns its steps, and dropEntry removes it.
+  holdEntry(e: MemoEntry): number {
+    if (e.env !== null && e.env.length > 0) this.add(e.env);
+    return 1 + this.hold(e.errs);
+  }
+
+  dropEntry(e: MemoEntry): void {
+    if (e.env !== null && e.env.length > 0) this.remove(e.env);
+    this.drop(e.errs);
+  }
+
+  // holdRecord makes the entries of the record of recovered errors holders in place of those of the last prune,
+  // and returns its steps. No parse backtracks before a commit, so the record keeps the entries that it had at
+  // the last prune, unless the commit emptied it.
+  holdRecord(record: readonly RecEntry[]): number {
+    let steps = 0;
+    while (this.record.length > record.length) {
+      this.drop(this.record.pop()!);
+      steps++;
+    }
+    for (let i = this.record.length; i < record.length; i++) {
+      steps += this.hold(record[i]!);
+      this.record.push(record[i]!);
+    }
+    return steps;
+  }
+
+  // settle removes the objects that have no holder, with what only they hold, and returns its steps: one for each
+  // holder that went, and one for each entry of a list removed.
+  settle(): number {
+    let steps = 0;
+    while (this.loose.length !== 0) {
+      const o = this.loose.pop()!;
+      steps++;
+      if (this.refs.get(o) !== 0) continue; // it was removed already, or has a holder again
+      this.refs.delete(o);
+      this.bytes -= this.size(o);
+      if (o instanceof ErrList) {
+        steps += o.entries.length;
+        for (const x of o.entries) this.drop(x);
+      }
+    }
+    return steps;
+  }
+}
 
 // recoveredErrors returns the errors of the record entries in order, unrolling the lists without
 // recursion (lists nest as deep as the growths of a leader go). The visits are at most twice the
@@ -3977,12 +4169,13 @@ export class Parser {
   cut = false;
 
   // The memo: entries per position, chained (memoHead). slots holds the first entry of the chain of each
-  // position from memoFloor on, up to the last position that a store reached at least; a Document parse
+  // position from slotBase on, up to the last position that a store reached at least; a Document parse
   // keeps them in the slots of its Document (DocumentParser.docSlots) and leaves these empty.
   slots: MemoSlots = [];
-  // memoFloor is the floor of the memo (memo.floor), the position of the first slot: the memo keeps
-  // nothing before it. Only a stream raises it (StreamParser.memoPrune).
+  // memoFloor is the floor of the memo (memo.floor): the memo keeps nothing before it. Only a stream raises it
+  // (StreamParser.memoPrune). slotBase is the position of slots[0]; the slots from it to memoFloor are empty.
   memoFloor = 0;
+  slotBase = 0;
   // seen is a bit set of the (position, rule) pairs called once (firstCall), with stride bits per
   // position.
   seen: Int32Array = new Int32Array(0);
@@ -4052,6 +4245,8 @@ export class Parser {
   // (heldBytes).
   pk = new StackPeaks();
 
+  // holds count what the holders of the memo hold, from the first prune of a stream with a memory limit on.
+  holds: Holdings | null = null;
   // skipTables are the slots of the walks of skip-run sites and run sites, indexed by 2*site, plus
   // 1 in a lookahead. skips[:skipN] are the walks in progress, the innermost last (see SkipWalk);
   // runCold tells, by the same index, whether each run site is hot.
@@ -4407,13 +4602,13 @@ export class Parser {
 
   // memoHead returns the first entry of the chain at pos, or null.
   memoHead(pos: number): MemoEntry | null {
-    return this.slots[pos - this.memoFloor] || null;
+    return this.slots[pos - this.slotBase] || null;
   }
 
   // memoSetHead makes e the first entry of the chain at pos, making the slots up to it. Making them
   // counts no units: the memo is no event of the parse.
   memoSetHead(pos: number, e: MemoEntry | null): void {
-    const i = pos - this.memoFloor;
+    const i = pos - this.slotBase;
     const slots = this.slots;
     const had = slots.length;
     if (i >= had) {
@@ -5525,9 +5720,10 @@ export class Parser {
     let s = w.slots;
     if (s === undefined) {
       s = new SkipSlots();
+      s.holds = this.holds;
       w.slots = s;
       this.skipTables[w.table] = s;
-      this.alloc(objectBytes(3) + arrayBytes(0) + mapBytes);
+      this.alloc(objectBytes(7) + arrayBytes(0) + mapBytes);
     }
     const words = s.marks.length;
     const added = s.put(pos, k, r);
@@ -8184,6 +8380,8 @@ export class StreamParser extends Parser {
   memoHeld = 0;
   memoHigh = 0;
   retired: { bytes: number; high: number }[] = [];
+  // released is the number of the commits at the front of retired whose bytes a prune returned.
+  released = 0;
 
   constructor(g: Grammar, unit: Unit, stride: number, maxDepth: number, control: BudgetControl | null, start: number) {
     super(g, new Uint8Array(0), unit, stride, maxDepth, control);
@@ -8485,38 +8683,62 @@ export class StreamParser extends Parser {
     if (pos < this.memoFloor) return;
     if (pos > this.memoHigh) this.memoHigh = pos;
     const entries = this.memoEntries;
+    if (this.holds !== null) {
+      e.env = env;
+      this.holds.holdEntry(e);
+    }
     super.memoStore(rule, pos, min, env, e);
     if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;
   }
 
-  // memoPrune is memo.prune: it drops the entries before pos and raises the floor to pos.
-  memoPrune(pos: number): void {
+  // memoPrune is memo.prune: it drops the entries before pos and raises the floor to pos. It returns its
+  // steps: those for the slots and entries that it drops, for the moves that they pay for, and for what lost its
+  // last holder; what stays costs nothing.
+  memoPrune(pos: number): number {
     const k = pos - this.memoFloor;
-    if (k <= 0) return;
+    if (k <= 0) return 0;
     const slots = this.slots;
-    const drop = Math.min(k, slots.length);
+    const from = this.memoFloor - this.slotBase;
+    const held = slots.length - from;
+    const drop = Math.min(k, held);
+    const end = from + drop;
+    const holds = this.holds;
+    const index = this.memoIndex;
     let entries = 0;
-    for (let i = 0; i < drop; i++) {
-      for (let e = slots[i] || null; e; e = e.next) entries++;
+    for (let i = from; i < end; i++) {
+      for (let e = slots[i] || null; e; e = e.next) {
+        entries++;
+        if (holds !== null) holds.dropEntry(e);
+      }
+      slots[i] = null;
+      if (index !== null && index.size !== 0) index.delete(this.slotBase + i);
     }
+    let steps = drop + entries;
     this.memoEntries -= entries;
     // The count returns the entries and the slots the prune releases (spec/runtime/streaming.md, Memory).
     // Slots that it empties are counted as none, as before the first store, since that store makes
     // the slots anew and counts them whole (Parser.memoStore).
     const c = this.memControl;
-    if (c !== null && drop > 0) c.mem -= entries * entryBytes + arrayBytes(slots.length) - (drop === slots.length ? 0 : arrayBytes(slots.length - drop));
-    slots.copyWithin(0, drop);
-    slots.length -= drop;
-    if (this.memoIndex !== null) {
-      for (const at of this.memoIndex.keys()) {
-        if (at < pos) this.memoIndex.delete(at);
-      }
+    const stay = held - drop;
+    if (c !== null && drop > 0) c.mem -= entries * entryBytes + arrayBytes(held) - (stay === 0 ? 0 : arrayBytes(stay));
+    // The slots that stay move to the start of the array once at least as many empty ones are before them, so
+    // each slot dropped pays for the move of at most one.
+    if (end >= stay) {
+      for (let i = 0; i < stay; i++) slots[i] = slots[end + i]!;
+      slots.length = stay;
+      this.slotBase = pos;
+      steps += stay;
     }
     this.memoFloor = pos;
-    if (c !== null) {
-      this.releaseRetired(pos);
-      this.recountMemoHeld();
-    }
+    if (c !== null) steps += this.releaseRetired(pos) + this.recountMemoHeld();
+    return steps;
+  }
+
+  // joinStored tells the holdings which of the two entries of the key the memo keeps.
+  override joinStored(pos: number, x: MemoEntry, e: MemoEntry): boolean {
+    const replaces = super.joinStored(pos, x, e);
+    if (this.holds !== null) this.holds.dropEntry(replaces ? x : e);
+    return replaces;
   }
 
   // skipSlot records the position of a skip record for the values it may reference (memoHigh).
@@ -8531,64 +8753,60 @@ export class StreamParser extends Parser {
   // reaches them only if it was stored by then, which no holder was if the highest position stored by
   // then is below pos. Commits are in order and the highest position never falls, so the commits to
   // return are the oldest ones.
-  releaseRetired(pos: number): void {
+  //
+  // The commits returned stay in front of the list until at least as many of them wait there as commits are
+  // left, which then move to its start, so each commit returned pays for the move of at most one. It returns
+  // its steps.
+  releaseRetired(pos: number): number {
     const c = this.control!;
-    let n = 0;
+    let n = this.released;
     while (n < this.retired.length && this.retired[n]!.high < pos) {
       c.mem -= this.retired[n]!.bytes;
       n++;
     }
-    this.retired.splice(0, n);
+    let steps = n - this.released;
+    if (2 * n >= this.retired.length) {
+      steps += this.retired.length - n;
+      this.retired.splice(0, n);
+      n = 0;
+    }
+    this.released = n;
+    return steps;
   }
 
   // recountMemoHeld replaces memoHeld, at a memo prune, with the bytes that the holders that remain
   // reach: the keys of the memo entries, and the lists of recovered errors of the entries, the skip
   // records and the record, with, under a diagnostic limit, the errors themselves, which errs counts
   // otherwise. Each shared key, list and error counts once. It runs only under a memory limit and only
-  // if something was charged.
-  recountMemoHeld(): void {
+  // if something was charged. It returns its steps. The first call that finds something charged walks every
+  // holder, which the stores of the holders pay for; a later one takes the entries that the record has new,
+  // and what lost its last holder.
+  recountMemoHeld(): number {
     const c = this.control!;
-    if (!c.memoryLimited() || this.memoHeld === 0) return;
-    const withErrors = this.tail !== null;
-    const met = new Set<object>();
-    const stack: RecEntry[] = [];
-    let bytes = 0;
-    const add = (x: Errs): void => {
-      if (x === null) return;
-      stack.push(x);
-      while (stack.length !== 0) {
-        const y = stack.pop()!;
-        if (met.has(y)) continue;
-        if (y instanceof ErrList) {
-          met.add(y);
-          bytes += errListBytes(y);
-          for (const z of y.entries) stack.push(z);
-        } else if (withErrors) {
-          met.add(y);
-          bytes += syntaxErrorBytes(y);
-        }
+    if (!c.memoryLimited() || this.memoHeld === 0) return 0;
+    let steps = 0;
+    let holds = this.holds;
+    if (holds === null) {
+      holds = this.holds = new Holdings(this.tail !== null);
+      for (const head of this.slots) {
+        for (let e = head || null; e; e = e.next) steps += holds.holdEntry(e);
       }
-    };
-    for (const head of this.slots) {
-      for (let e = head || null; e; e = e.next) {
-        add(e.errs);
-        if (e.env !== null && e.env.length > 0 && !met.has(e.env)) {
-          met.add(e.env);
-          bytes += arrayBytes(e.env.length);
+      for (const s of this.skipTables) {
+        if (s === undefined) continue;
+        s.holds = holds;
+        for (const first of s.recs.values()) {
+          for (let t: KeyRecords | null = first; t !== null; t = t.next) {
+            for (const r of t.at.values()) steps += holds.hold(r.errs);
+          }
         }
       }
     }
-    for (const s of this.skipTables) {
-      if (s === undefined) continue;
-      for (const first of s.recs.values()) {
-        for (let t: KeyRecords | null = first; t !== null; t = t.next) {
-          for (const r of t.at.values()) add(r.errs);
-        }
-      }
-    }
-    for (const x of this.recovered) add(x);
-    c.mem += bytes - this.memoHeld;
-    this.memoHeld = bytes;
+    steps += holds.holdRecord(this.recovered) + holds.settle();
+    c.mem += holds.bytes - this.memoHeld;
+    this.memoHeld = holds.bytes;
+    // The commit settles the errors, which empties the record (streamSettleErrors).
+    if (this.tail !== null) steps += holds.holdRecord([]);
+    return steps;
   }
 
   // chargeHeld counts n bytes in memoHeld as well, which a memo prune recounts.
@@ -8724,24 +8942,35 @@ export class StreamParser extends Parser {
   // scan sites that start before pos, which no later call reads, and the marks of the skip slots
   // before it, and returns their bytes to the memory count (spec/runtime/streaming.md, Memory). The
   // profiles of an observed stream forget the positions before pos as well.
-  streamDropRecords(pos: number): void {
+  // It returns its steps: at most those for the input committed since the last prune and for the records
+  // dropped, for each site, however many records stay.
+  streamDropRecords(pos: number): number {
     let freed = 0;
+    let steps = 0;
+    const free = (bytes: number): void => { freed += bytes; };
+    const floor = this.memoFloor;
     for (const t of this.scanTables) {
       if (t === undefined) continue;
-      for (const at of t.keys()) {
-        if (at < pos) {
-          t.delete(at);
-          freed += objectBytes(3) + mapEntryBytes;
+      const size = t.size;
+      if (size < pos - floor) {
+        steps += size;
+        for (const at of t.keys()) {
+          if (at < pos) t.delete(at);
         }
+      } else {
+        steps += pos - floor;
+        for (let at = floor; at < pos; at++) t.delete(at);
       }
+      free((size - t.size) * (objectBytes(3) + mapEntryBytes));
     }
     for (const s of this.skipTables) {
       if (s === undefined) continue;
-      freed += s.drop(pos);
+      steps += s.drop(pos, free);
     }
     const c = this.memControl;
     if (c !== null) c.mem -= freed;
     this.observation?.discard(pos);
+    return steps;
   }
 
   // streamTail is stream.tail: whether the stream retains the tail of its recovered errors (a positive
