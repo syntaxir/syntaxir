@@ -7,10 +7,11 @@ Retirement clears those references and makes the storage of the entry reusable.
 
 ## Design and Invariants
 
-When an entry is replaced, pruned or invalidated, retirement clears what it owns: the Node, the environment, the
-recovered errors and the expectations. Pruning a stream keeps a seed that an active left-recursion frame still owns;
-replacing a seed retires the old entry only after the frame has installed its next result. A free entry is reused
-without changing any result already handed out. This bounds the storage of obsolete entries, not what results keep.
+When an entry is replaced, pruned or invalidated, retirement clears what it owns: the value, the environment, the
+recovered errors and the expectations, and frees its extension for another entry. A free entry with a slot for a value
+goes to the next result with a value, and one without to the next result without. The seed of a growth belongs to the
+growth's frame and not to the memo, so neither pruning nor a replacement reaches it. A free entry is reused without
+changing any result already handed out. This bounds the storage of obsolete entries, not what results keep.
 
 ## Storage of the Values That Entries Keep
 
@@ -86,8 +87,8 @@ the entries refer to, so it reports less than is kept.
 
 ## Scope
 
-The memo storage of the engine, shared by the closure engine and both VMs, in streams and Documents in particular. The
-stream runtimes of generated Go and TypeScript keep their own account of the storage that each commit lets go of.
+The memo table of the engine, shared by the closure engine and both VMs, and of generated Go, which is the same table, in
+streams and Documents in particular. The runtime of generated TypeScript leaves dropped entries to its garbage collector.
 
 ## Why It Is a Design
 

@@ -44,7 +44,7 @@ func CopyStreamPrefix[T any](dst, src []T) int { return copy(dst, src) }
 // PruneStreamMemo drops the memo entries before pos, which a stream has committed, and settles what
 // the memo holds under controls (releaseAtPrune). Pruning is no event: it counts nothing.
 func (p *Parser) PruneStreamMemo(pos int) {
-	if pos <= p.Memo.Base {
+	if pos <= p.Memo.base {
 		return
 	}
 	p.Memo.Prune(pos)

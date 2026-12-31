@@ -14,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The generated Go library is the first implementation of the parser VM's operations under
@@ -28,6 +29,7 @@ type rtMachine struct {
 	metered bool
 	env     rtEnv
 	lists   recHandles
+	entries memoBoxes[*valueimpl.Node]
 }
 
 // rtEnv binds the variable environment of a parser, which the node and the typed library share.
@@ -179,7 +181,7 @@ func newRTMachine(cfg ref.Config, controlled, sparse, stream bool) conform.Impl 
 		p.Stream = &streamInput{}
 	}
 	p.memo.stride, p.memo.sparse = cfg.Rules, sparse
-	m := &rtMachine{p: p, vals: map[int64][]any{}, metered: controlled, lists: recHandles{}}
+	m := &rtMachine{p: p, vals: map[int64][]any{}, metered: controlled, lists: recHandles{}, entries: memoBoxes[*valueimpl.Node]{}}
 	m.env.setUp(p, cfg)
 	if controlled {
 		limit := cfg.Limit
@@ -267,52 +269,14 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.lookup":
 		rule, pos, level, env := key()
 		e := p.memoGet(rule, pos, level, env, false)
-		found := e != nil
-		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
-			found = false
-		}
-		return []any{e, found}
+		found := e.found() && (e.vgen() == p.gen || p.advanceEntry(e, e.pos, p.edits))
+		return []any{m.entries.box(e), found}
 	case "memo.store":
 		rule, pos, level, env := key()
-		e := p.memo.alloc()
-		// Every entry the call protocol stores has a record of the input it examined. An entry here
-		// stands for one without a record until memo.examine: it examined everything (unrecorded), so
-		// every edit drops it.
-		e.node, e.next = nil, nil
-		e.reset(memoSide{ok: args[4].(bool), end: int32(i(5)), silent: args[6].(bool)})
-		if p.gen != 0 {
-			e.ext(&p.memo.sides).vgen = p.gen
-		}
-		e.setRecs(&p.memo.sides, recoveredErrors(args[8]))
-		e.from, e.examined = unrecorded()
-		return []any{p.memoPut(rule, pos, level, env, false, e)}
-	case "memo.ok":
-		return []any{args[0].(*memoEntry).ok}
-	case "memo.end":
-		return []any{int64(args[0].(*memoEntry).end)}
-	case "memo.silent":
-		return []any{args[0].(*memoEntry).silent}
-	case "memo.examine":
-		// The call records the low end of its examined input (memo.examine in the library): its position,
-		// or the unit before it.
-		e := args[0].(*memoEntry)
-		e.from, e.examined, e.pinned = int32(m.posOf(e)), uint32(i(2)), false
-		if args[1].(bool) {
-			e.from--
-		}
-		return nil
-	case "memo.examined":
-		e := args[0].(*memoEntry)
-		if isUnrecorded(e) {
-			return []any{int64(0)}
-		}
-		return []any{int64(e.examined)}
-	case "memo.before":
-		e := args[0].(*memoEntry)
-		return []any{!isUnrecorded(e) && int(e.from) < m.posOf(e)}
-	case "memo.pin":
-		args[0].(*memoEntry).pinned = true
-		return nil
+		// The new entry has no record of the input it examined until memo.examine makes one.
+		e := p.memo.newEntry(pos, nil, args[4].(bool), i(5), args[6].(bool), p.gen)
+		e.setRecs(recoveredErrors(args[8]))
+		return []any{m.entries.box(p.memoPut(rule, pos, level, env, false, e))}
 	case "memo.splice":
 		// A Document edit: the Document's memo is the table of its next parse.
 		confEdit(p, byteEdit(i(0), i(1), i(2)))
@@ -321,7 +285,7 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		p.pruneStreamMemo(i(0))
 		return nil
 	case "memo.floor":
-		return []any{int64(p.Stream.memoBase)}
+		return []any{int64(p.memo.base)}
 	case "seen.first":
 		return []any{p.confSeenFirst(i(0), i(1))}
 	case "budget.charge":
@@ -330,60 +294,24 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 	case "budget.used":
 		return []any{p.Units}
 	}
+	if res, ok := memoEntryOp[*valueimpl.Node](o, args); ok {
+		return res
+	}
 	panic("library binding: no operation " + o.Name)
 }
 
-// unrecorded returns the examined input of an entry without a record of memo.examine: all of it, so
-// that every edit drops the entry, as the reference does.
-func unrecorded() (from int32, examined uint32) { return -1, math.MaxUint32 }
-
-// isUnrecorded reports whether e has no record of memo.examine (unrecorded).
-func isUnrecorded(e *memoEntry) bool { return e.examined == math.MaxUint32 }
-
-// posOf returns the position of the entry e in the memo: the position of the slot that holds it.
-func (m *rtMachine) posOf(e *memoEntry) int {
-	at := -1
-	eachSlot(m.p.memo.slots, m.p.memo.doc, func(pos int, x *memoEntry) {
-		for ; x != nil; x = x.next {
-			if x == e {
-				at = pos
-			}
-		}
-	})
-	if at >= 0 {
-		return at
-	}
-	panic("library binding: entry not in the memo")
-}
-
-// documentSlots moves the slots of a memo to the table of a Document (docSlots), as a parse of a Document
-// has them from its start: a case that edits the text becomes a Document at its first edit, and the others
-// run on the slots of a parse from scratch.
-func documentSlots(t *memoTable) {
-	if t.doc != nil {
-		return
-	}
-	d := &docSlots[*memoEntry]{}
-	for pos, e := range t.slots {
-		if e != nil {
-			*d.need(pos, len(t.slots)) = e
-		}
-	}
-	t.slots, t.doc, t.memBytes = nil, d, 0
-}
-
-// confEdit applies a Document edit to the memo of p as an edit of a Document does (documentState.editReuse):
-// it logs the edit and splices it in, and the parse that follows reads the log.
 // byteEdit is the edit of the operation memo.splice: the input [start, end) replaced with input delta
 // units longer, in a parse whose offsets are its positions.
 func byteEdit(start, end, delta int) documentEdit {
 	return newDocumentEdit(start, end, delta, delta)
 }
 
+// confEdit applies a Document edit to the memo of p as an edit of a Document does (documentState.editReuse):
+// it logs the edit and splices it in, and the parse that follows reads the log.
 func confEdit(p *Parser, ed documentEdit) {
 	p.edits = append(p.edits, ed)
-	documentSlots(&p.memo)
-	p.memo.splice(p.edits)
+	documentMemo(&p.memo.memoTable)
+	spliceMemo(&p.memo.memoTable, p.edits)
 	p.gen = uint32(len(p.edits))
 }
 
@@ -507,15 +435,16 @@ func recoveredErrors(arg any) recEntry {
 
 // typedMachine binds the memo operations of the typed library, which parses from scratch only.
 type typedMachine struct {
-	p     *TParser
-	vals  map[int64][]any
-	env   rtEnv
-	lists recHandles
+	p       *TParser
+	vals    map[int64][]any
+	env     rtEnv
+	lists   recHandles
+	entries memoBoxes[any]
 }
 
 func newTypedMachine(cfg ref.Config, controlled bool) conform.Impl {
 	p := &TParser{Parser: &Parser{MaxDepth: int(cfg.MaxDepth)}}
-	m := &typedMachine{p: p, vals: map[int64][]any{}, lists: recHandles{}}
+	m := &typedMachine{p: p, vals: map[int64][]any{}, lists: recHandles{}, entries: memoBoxes[any]{}}
 	m.env.setUp(p.Parser, cfg)
 	if controlled {
 		limit := cfg.Limit
@@ -564,26 +493,20 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	switch o.Name {
 	case "memo.lookup":
 		e := p.memoGet(i(0), i(1), i(2), m.vals[args[3].(int64)], false)
-		return []any{e, e != nil}
+		return []any{m.entries.box(e), e.found()}
 	case "memo.store":
-		e := p.memoSlab.one()
 		// As in the node binding, the entry holds no record of the input it examined.
-		e.val, e.next = nil, nil
-		e.reset(memoSide{ok: args[4].(bool), end: int32(i(5)), silent: args[6].(bool)})
-		e.setRecs(&p.memoSides, recoveredErrors(args[8]))
-		e.from, e.examined = unrecorded()
-		return []any{p.memoPut(i(0), i(1), i(2), m.vals[args[3].(int64)], false, e)}
-	case "memo.ok":
-		return []any{args[0].(*tmemoEntry).ok}
-	case "memo.end":
-		return []any{int64(args[0].(*tmemoEntry).end)}
-	case "memo.silent":
-		return []any{args[0].(*tmemoEntry).silent}
+		e := p.tmemo.newEntry(i(1), nil, args[4].(bool), i(5), args[6].(bool), p.gen)
+		e.setRecs(recoveredErrors(args[8]))
+		return []any{m.entries.box(p.memoPut(i(0), i(1), i(2), m.vals[args[3].(int64)], false, e))}
 	case "budget.charge":
 		p.unitsSized(int(args[0].(uint64)))
 		return nil
 	case "budget.used":
 		return []any{p.Units}
+	}
+	if res, ok := memoEntryOp[any](o, args); ok {
+		return res
 	}
 	panic("typed library binding: no operation " + o.Name)
 }
@@ -783,17 +706,16 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		// memoTable.put that links a new entry behind the chain instead of replacing the entry under
 		// the same key: lookups keep finding the old entry.
 		"store appends without replacing": {op: "memo.store", call: func(m *rtMachine, args []any) []any {
-			t := &m.p.memo
-			pos := int(args[1].(int64))
-			e := t.alloc()
-			*e = memoEntry{ok: args[4].(bool), end: int32(args[5].(int64)), rule: int32(args[0].(int64)), min: int32(args[2].(int64))}
-			e.setKey(m.vals[args[3].(int64)])
-			link := t.need(pos, 0)
-			for *link != nil {
-				link = &(*link).next
+			rule, pos, level, env := int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)]
+			t := &m.p.memo.memoTable
+			e, key := t.newEntry(pos, nil, args[4].(bool), int(args[5].(int64)), false, 0), memoKey{rule: int32(rule), min: int32(level), env: env}
+			e.setKey(&key, key.packed())
+			link := t.needSlot(pos, 0)
+			for *link&memoRefMask != 0 {
+				link = &t.cellOf(*link).key
 			}
-			*link = e
-			return []any{e}
+			setLink(link, e.r)
+			return []any{m.entries.box(e)}
 		}},
 		// A first-call record that drops the rule from the bit index (every rule shares one bit).
 		"seen ignores the rule": {op: "seen.first", call: func(m *rtMachine, args []any) []any {
@@ -802,18 +724,18 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		// A lookup that forgets the level, as a key without Min would.
 		"lookup ignores the level": {op: "memo.lookup", call: func(m *rtMachine, args []any) []any {
 			e := m.p.memoGet(int(args[0].(int64)), int(args[1].(int64)), 0, m.vals[args[3].(int64)], false)
-			return []any{e, e != nil}
+			return []any{m.entries.box(e), e.found()}
 		}},
 		// A prune that shifts the slots by one position too many: the entries at the floor are lost.
 		"prune drops the floor's entries": {op: "memo.prune", stream: true, call: func(m *rtMachine, args []any) []any {
 			pos := int(args[0].(int64))
 			m.p.pruneStreamMemo(pos + 1)
-			m.p.Stream.memoBase = pos
+			m.p.memo.base = pos
 			return nil
 		}},
 		// A prune that keeps the memo and moves only the floor: entries shift to the wrong positions.
 		"prune moves only the floor": {op: "memo.prune", stream: true, call: func(m *rtMachine, args []any) []any {
-			m.p.Stream.memoBase = int(args[0].(int64))
+			m.p.memo.base = int(args[0].(int64))
 			return nil
 		}},
 		// A prune that frees nothing: the floor stays and every entry is kept.
@@ -832,18 +754,17 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		// the model returns a new entry, #8.
 		"store below the floor is kept": {op: "memo.store", stream: true, want: "result 0 is handle #8 on the model and #4 on the implementation", call: func(m *rtMachine, args []any) []any {
 			rule, pos, level, env := int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)]
-			e := m.p.memo.alloc()
-			*e = memoEntry{ok: args[4].(bool), end: int32(args[5].(int64)), silent: args[6].(bool)}
-			return []any{m.p.memoPut(rule, max(pos, m.p.Stream.memoBase), level, env, false, e)}
+			pos = max(pos, m.p.memo.base)
+			e := m.p.memo.newEntry(pos, nil, args[4].(bool), int(args[5].(int64)), args[6].(bool), 0)
+			return []any{m.entries.box(m.p.memoPut(rule, pos, level, env, false, e))}
 		}},
 		// A splice that reads an empty examined input as no record: it drops an entry that examined no
 		// input.
 		"splice drops an entry that examined nothing": {op: "memo.splice", document: true, call: func(m *rtMachine, args []any) []any {
-			eachSlot(m.p.memo.slots, m.p.memo.doc, func(_ int, e *memoEntry) {
-				for ; e != nil; e = e.next {
-					if pos := m.posOf(e); e.vgen() == m.p.gen && int(e.from) == pos && int(e.examined) == pos {
-						e.from, e.examined = unrecorded()
-					}
+			m.p.memo.each(func(e memoHit[*valueimpl.Node]) {
+				if e.vgen() == m.p.gen && !e.before() && e.reach() == 0 {
+					e.extend().reach = math.MaxUint32
+					e.pin()
 				}
 			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
@@ -857,11 +778,9 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		}},
 		// A splice that moves the entries that examined the unit before them at the edit's end.
 		"splice moves an entry that examined the unit before the edit's end": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
-			eachSlot(m.p.memo.slots, m.p.memo.doc, func(_ int, e *memoEntry) {
-				for ; e != nil; e = e.next {
-					if e.vgen() == m.p.gen && !isUnrecorded(e) {
-						e.from = max(e.from, int32(m.posOf(e)))
-					}
+			m.p.memo.each(func(e memoHit[*valueimpl.Node]) {
+				if e.vgen() == m.p.gen {
+					e.c.ref &^= memoBefore
 				}
 			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
@@ -869,21 +788,13 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		}},
 		// A splice that moves the entries with recovered errors.
 		"splice moves an entry with recovered errors": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
-			eachSlot(m.p.memo.slots, m.p.memo.doc, func(_ int, e *memoEntry) {
-				for ; e != nil; e = e.next {
-					e.setRecs(nil, recEntry{})
-				}
-			})
+			m.p.memo.each(dropRecs)
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
 		// A splice that moves pinned entries.
 		"splice moves a pinned entry": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
-			eachSlot(m.p.memo.slots, m.p.memo.doc, func(_ int, e *memoEntry) {
-				for ; e != nil; e = e.next {
-					e.pinned = false
-				}
-			})
+			m.p.memo.each(unpin)
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
@@ -891,28 +802,26 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		// after the edit invalidated it.
 		"lookup skips the edits": {op: "memo.lookup", document: true, call: func(m *rtMachine, args []any) []any {
 			e := m.p.memoGet(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)], false)
-			return []any{e, e != nil}
+			return []any{m.entries.box(e), e.found()}
 		}},
 		// An edit that forgets its log moves the slots, and no entry learns how far.
 		"splice keeps no log": {op: "memo.splice", document: true, call: func(m *rtMachine, args []any) []any {
-			documentSlots(&m.p.memo)
-			m.p.memo.splice([]documentEdit{byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)))})
+			documentMemo(&m.p.memo.memoTable)
+			spliceMemo(&m.p.memo.memoTable, []documentEdit{byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)))})
 			return nil
 		}},
 		// A lookup that counts two units for each entry it passes: within the results, beyond the bound.
 		"lookup charges twice": {op: "memo.lookup", controlled: true, want: "more than the bound", call: func(m *rtMachine, args []any) []any {
-			if head := m.p.memo.at(int(args[1].(int64))); head != nil {
-				for e := *head; e != nil; e = e.next {
+			t := &m.p.memo.memoTable
+			if head := t.slot(int(args[1].(int64)) - t.base); head != nil {
+				for c := t.cellOf(*head); c != nil; c = t.cellOf(c.key) {
 					m.p.unitsSized(1)
 					m.p.unitsSized(1)
 				}
 			}
 			e := m.p.memoGet(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)], false)
-			found := e != nil
-			if found && e.vgen() != m.p.gen && !m.p.advanceEntry(e.withExt(&m.p.memo.sides), m.p.edits) {
-				found = false
-			}
-			return []any{e, found}
+			found := e.found() && (e.vgen() == m.p.gen || m.p.advanceEntry(e, e.pos, m.p.edits))
+			return []any{m.entries.box(e), found}
 		}},
 	}
 	for name, b := range variants {
@@ -952,6 +861,21 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			}
 			t.Logf("detected:\n%v", fails[0])
 		})
+	}
+}
+
+// dropRecs takes the recovered errors from the entry e.
+func dropRecs[V comparable](e memoHit[V]) {
+	if x := e.ext(); x != nil && x.rare != 0 {
+		e.t.rareOf(x).errp = nil
+	}
+}
+
+// unpin lets the entry e move, if it has a record of its examined input; one without, which no edit
+// keeps either, stays pinned.
+func unpin[V comparable](e memoHit[V]) {
+	if e.reach() != math.MaxUint32 {
+		e.c.ref &^= memoPinned
 	}
 }
 

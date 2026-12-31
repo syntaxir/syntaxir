@@ -39,7 +39,7 @@ func (p *Parser) Commit(pos int) {
 	p.Discard(pos - 1)
 	p.TextFloor = pos
 	p.streamRelease()
-	if pos-p.Memo.Base >= 1024 {
+	if pos-p.Memo.base >= 1024 {
 		p.streamDropRecords(pos)
 		p.PruneStreamMemo(pos)
 	}

@@ -263,7 +263,7 @@ func observedLib(t *testing.T) string {
 			// The node store records the examined input in a Document and in an observed parse from
 			// scratch alike; the hook keeps the Document's. A typed Document parses Nodes, so the node
 			// calls are the only ones a Document runs.
-			stores := []string{"if p.Document != nil {\n\t\t\t\t\tentry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false\n"}
+			stores := []string{"if p.Document != nil {\n\t\t\t\t\tentry.examine(p.docLow < start, p.docExamined)\n"}
 			// The hit is the one that moves the entry in a Document (documentMove).
 			hits := []string{"p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\t"}
 			keep := "ExaminedHook(r.Name, p.position(start), min, p.position(p.docExamined), false); "
@@ -272,8 +272,8 @@ func observedLib(t *testing.T) string {
 				src = replace(src, old, old[:at]+keep+old[at:], 1)
 			}
 			for _, before := range hits {
-				old := before + "p.documentTouch(int(e.examined))\n"
-				src = replace(src, old, old+"ExaminedHook(r.Name, p.position(start), min, p.position(int(e.examined)), true)\n", 1)
+				old := before + "p.documentTouch(e.examined())\n"
+				src = replace(src, old, old+"ExaminedHook(r.Name, p.position(start), min, p.position(e.examined()), true)\n", 1)
 			}
 		}
 		return src

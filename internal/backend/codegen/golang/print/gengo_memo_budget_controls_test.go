@@ -97,63 +97,72 @@ func TestEnvironmentWalksAndAtomicBind(t *testing.T){
   if run.name=="bind" {if (&sxirrt.ActCtx{P:p}).Var(0)!=777 || saved.X_variable(0)!=0{t.Fatal("binding changed saved environment")}} else {if p.Env!=head || (&sxirrt.ActCtx{P:p}).Var(0)!=0{t.Fatal("lookup changed the environment")}}
  }
 }
+// nodeChain stores in p, at the start of the input, an entry of rule 7 and then 300 more, which a
+// lookup of the first passes, and returns the value of the first.
+func nodeChain(p *sxirrt.Parser)*sxirrt.StoredNode{
+ kept:=new(sxirrt.StoredNode);sxirrt.D(kept).SetText("kept")
+ p.X_memoPut(7,0,0,nil,false,p.X_memo.X_newEntry(0,kept,true,0,false,0))
+ for i:=0;i<300;i++{p.X_memoPut(8,0,i,nil,false,p.X_memo.X_newEntry(0,nil,false,0,false,0))}
+ return kept
+}
 // A call that finds its entry behind 300 others counts its one unit and nothing for the walk.
 func TestNodeMemoLookupWalk(t *testing.T){
- tail:=&sxirrt.X_memoEntry{X_rule:7,X_node:func()*sxirrt.StoredNode{n:=new(sxirrt.StoredNode);sxirrt.D(n).SetText("kept");return n}(),X_ok:true}
- head:=tail;for i:=0;i<300;i++{head=&sxirrt.X_memoEntry{X_rule:8,X_next:head}}
- p:=unitsParser(&sxirrt.Parser{},1);p.X_memo.X_slots=[]*sxirrt.X_memoEntry{head}
+ p:=unitsParser(&sxirrt.Parser{},1);kept:=nodeChain(p);head:=p.X_memo.X_slots[0]
  r:=&sxirrt.Rule{Id:7,Seen:-1,Memo:true}
  var got *sxirrt.StoredNode
  var ok bool
- if err:=catchMemoFatal(func(){got,ok=p.Call(r,0)});err!=nil||!ok||got!=tail.X_node{t.Fatalf("Node memo walk counted: value=%T error=%v",got,err)}
+ if err:=catchMemoFatal(func(){got,ok=p.Call(r,0)});err!=nil||!ok||got!=kept{t.Fatalf("Node memo walk counted: value=%T error=%v",got,err)}
  if p.Units!=1{t.Fatalf("the call counts %d units, want 1",p.Units)}
- if p.X_memo.X_slots[0]!=head || tail.X_next!=nil{t.Fatal("lookup changed table")}
+ if p.X_memo.X_slots[0]!=head{t.Fatal("lookup changed table")}
 }
 func TestTypedMemoWalksAndAtomicReplacement(t *testing.T){
- tail:=&sxirrt.X_tmemoEntry{X_rule:7,X_val:"kept",X_ok:true}
- head:=tail;for i:=0;i<300;i++{head=&sxirrt.X_tmemoEntry{X_rule:8,X_next:head}}
  for _,put:=range []bool{false,true}{
   // A walk over 300 entries counts nothing, for a lookup and for a store.
-  p:=&sxirrt.TParser{Parser:unitsParser(&sxirrt.Parser{},1),X_memoSlots:[]*sxirrt.X_tmemoEntry{head}}
-  replacement:=&sxirrt.X_tmemoEntry{X_rule:-1,X_val:"replacement",X_ok:true}
-  var got *sxirrt.X_tmemoEntry
-  err:=catchMemoFatal(func(){if put{p.X_memoPut(7,0,0,nil,false,replacement)}else{got=p.X_memoGet(7,0,0,nil,false)}})
+  p:=&sxirrt.TParser{Parser:unitsParser(&sxirrt.Parser{},1)}
+  p.X_memoPut(7,0,0,nil,false,p.X_tmemo.X_newEntry(0,"kept",true,0,false,0))
+  for i:=0;i<300;i++{p.X_memoPut(8,0,i,nil,false,p.X_tmemo.X_newEntry(0,nil,false,0,false,0))}
+  head:=p.X_tmemo.X_slots[0]
+  var got sxirrt.X_memoHit[any]
+  err:=catchMemoFatal(func(){if put{p.X_memoPut(7,0,0,nil,false,p.X_tmemo.X_newEntry(0,"replacement",true,0,false,0))}else{got=p.X_memoGet(7,0,0,nil,false)}})
   if err!=nil||p.Units!=0{t.Fatalf("typed memo put=%v counted %d units: %v",put,p.Units,err)}
-  if put{if p.X_memoGet(7,0,0,nil,false)!=replacement{t.Fatal("typed put lost its entry")}}else{if got!=tail || p.X_memoSlots[0]!=head || tail.X_next!=nil{t.Fatal("typed read changed the table")}}
+  if put{if got=p.X_memoGet(7,0,0,nil,false);!got.X_found()||got.X_value()!="replacement"{t.Fatal("typed put lost its entry")}}else{if !got.X_found()||got.X_value()!="kept" || p.X_tmemo.X_slots[0]!=head{t.Fatal("typed read changed the table")}}
  }
 }
 func TestMemoKeysAndStorage(t *testing.T){
  for _,typed:=range []bool{false,true}{
   p:=unitsParser(&sxirrt.Parser{},1);tp:=&sxirrt.TParser{Parser:p}
-  get:=func(key []any)any{if typed{return tp.X_memoGet(7,0,0,key,false)};return p.X_memoGet(7,0,0,key,false)}
-  put:=func(key []any)any{if typed{e:=&sxirrt.X_tmemoEntry{};tp.X_memoPut(7,0,0,key,false,e);return e};e:=&sxirrt.X_memoEntry{};p.X_memoPut(7,0,0,key,false,e);return e}
+  // get and put name an entry by the end of its match, which put makes a new one; get returns -1 for none.
+  ends:=0
+  get:=func(key []any)int{if typed{if e:=tp.X_memoGet(7,0,0,key,false);e.X_found(){return e.X_end()};return -1};if e:=p.X_memoGet(7,0,0,key,false);e.X_found(){return e.X_end()};return -1}
+  put:=func(key []any)int{ends++;if typed{tp.X_memoPut(7,0,0,key,false,tp.X_tmemo.X_newEntry(0,nil,true,ends,false,0))}else{p.X_memoPut(7,0,0,key,false,p.X_memo.X_newEntry(0,nil,true,ends,false,0))};return ends}
   var typedNil *sxirrt.StoredNode
   entry:=put([]any{typedNil})
-  if !reflect.ValueOf(get([]any{nil})).IsNil() || get([]any{typedNil})!=entry{t.Fatal("typed nil key equality changed")}
+  if get([]any{nil})!= -1 || get([]any{typedNil})!=entry{t.Fatal("typed nil key equality changed")}
   empty:=put([]any{})
   if get(nil)!=empty{t.Fatal("nil/empty key equality changed")}
   key:=make([]any,400);for i:=range key{key[i]=i}
   // Comparing a long key, and a long string in a key, counts nothing: the call counted its key.
   entry=put(key)
-  var got any
+  var got int
   if err:=catchMemoFatal(func(){got=get(key)});err!=nil||got!=entry||p.Units!=0{t.Fatal("long key comparison counted",err,p.Units)}
   long:=strings.Repeat("prefix",600);put([]any{long+"x"})
-  if err:=catchMemoFatal(func(){got=get([]any{long+"y"})});err!=nil||!reflect.ValueOf(got).IsNil()||p.Units!=0{t.Fatal("string key comparison counted",err,p.Units)}
+  if err:=catchMemoFatal(func(){got=get([]any{long+"y"})});err!=nil||got!= -1||p.Units!=0{t.Fatal("string key comparison counted",err,p.Units)}
  }
  // A store counts nothing, also where it grows the slot array to a far position (growing the
  // storage of a parse is no event), so a limit of one unit does not stop it.
  for _,typed:=range []bool{false,true}{
   store:=func(slots int)(uint64,error){
    p:=unitsParser(&sxirrt.Parser{},1)
-   nodeOriginal:=&sxirrt.X_memoEntry{X_rule:3};nodeReplacement:=&sxirrt.X_memoEntry{X_rule:-1}
-   p.X_memo.X_slots=make([]*sxirrt.X_memoEntry,slots);p.X_memo.X_slots[0]=nodeOriginal
-   typedOriginal:=&sxirrt.X_tmemoEntry{X_rule:3};typedReplacement:=&sxirrt.X_tmemoEntry{X_rule:-1}
-   tp:=&sxirrt.TParser{Parser:p,X_memoSlots:make([]*sxirrt.X_tmemoEntry,slots)};tp.X_memoSlots[0]=typedOriginal
-   put:=func(){if typed{tp.X_memoPut(7,600,0,nil,false,typedReplacement)}else{p.X_memoPut(7,600,0,nil,false,nodeReplacement)}}
-   if err:=catchMemoFatal(put);err!=nil{return 0,err}
+   tp:=&sxirrt.TParser{Parser:p}
+   p.X_memo.X_slots=make([]uint64,slots);tp.X_tmemo.X_slots=make([]uint64,slots)
+   original:=new(sxirrt.StoredNode)
+   p.X_memoPut(3,0,0,nil,false,p.X_memo.X_newEntry(0,original,true,0,false,0));tp.X_memoPut(3,0,0,nil,false,tp.X_tmemo.X_newEntry(0,"original",true,0,false,0))
+   put:=func(end int)func(){return func(){if typed{tp.X_memoPut(7,600,0,nil,false,tp.X_tmemo.X_newEntry(600,nil,true,end,false,0))}else{p.X_memoPut(7,600,0,nil,false,p.X_memo.X_newEntry(600,nil,true,end,false,0))}}}
+   if err:=catchMemoFatal(put(601));err!=nil{return 0,err}
    used:=p.Units
-   if p.X_memo.X_slots[0]!=nodeOriginal || tp.X_memoSlots[0]!=typedOriginal{t.Fatal("slot growth lost an entry")}
-   if typed{if len(tp.X_memoSlots)<601{t.Fatal("typed slots did not grow")};tp.X_memoPut(7,600,0,nil,false,typedReplacement);if tp.X_memoGet(7,600,0,nil,false)!=typedReplacement || typedReplacement.X_next!=nil{t.Fatal("typed self replacement changed")}}else{if len(p.X_memo.X_slots)<601{t.Fatal("Node slots did not grow")};p.X_memoPut(7,600,0,nil,false,nodeReplacement);if p.X_memoGet(7,600,0,nil,false)!=nodeReplacement || nodeReplacement.X_next!=nil{t.Fatal("Node self replacement changed")}}
+   if p.X_memoGet(3,0,0,nil,false).X_value()!=original || tp.X_memoGet(3,0,0,nil,false).X_value()!="original"{t.Fatal("slot growth lost an entry")}
+   put(602)()
+   if typed{if len(tp.X_tmemo.X_slots)<601{t.Fatal("typed slots did not grow")};if e:=tp.X_memoGet(7,600,0,nil,false);!e.X_found()||e.X_end()!=602{t.Fatal("typed replacement is not the entry")}}else{if len(p.X_memo.X_slots)<601{t.Fatal("Node slots did not grow")};if e:=p.X_memoGet(7,600,0,nil,false);!e.X_found()||e.X_end()!=602{t.Fatal("Node replacement is not the entry")}}
    return used,nil
   }
   grown,err:=store(300);if err!=nil{t.Fatalf("typed=%v: slot growth stopped at a limit of one unit: %v",typed,err)}
@@ -187,10 +196,9 @@ func TestMemoCancellation(t *testing.T){
  if err:=catchMemoFatal(func(){p.X_bind(0,999)});err!=nil || (&sxirrt.ActCtx{P:p}).Var(0)!=999{t.Fatal("bind observed the context",err)}
  saved:=&sxirrt.Parser{Env:before,X_envDepth:p.X_envDepth}
  if saved.X_variable(0)!=0{t.Fatal("bind changed the saved environment")}
- tail:=&sxirrt.X_memoEntry{X_rule:7};head:=tail;for i:=0;i<600;i++{head=&sxirrt.X_memoEntry{X_rule:8,X_next:head}}
- p.X_memo.X_slots=[]*sxirrt.X_memoEntry{head}
- var got *sxirrt.X_memoEntry
- if err:=catchMemoFatal(func(){got=p.X_memoGet(7,0,0,nil,false)});err!=nil||got!=tail{t.Fatal("memo lookup observed the context",err)}
+ kept:=nodeChain(p);head:=p.X_memo.X_slots[0]
+ var got sxirrt.X_memoHit[*sxirrt.StoredNode]
+ if err:=catchMemoFatal(func(){got=p.X_memoGet(7,0,0,nil,false)});err!=nil||!got.X_found()||got.X_value()!=kept{t.Fatal("memo lookup observed the context",err)}
  if p.X_memo.X_slots[0]!=head{t.Fatal("lookup mutated table")}
  if err:=catchMemoFatal(func(){p.X_unitsObserve()});!errors.Is(err,context.Canceled){t.Fatal("the next observation missed the cancellation",err)}
 }

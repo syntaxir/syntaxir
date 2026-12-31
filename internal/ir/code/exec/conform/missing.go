@@ -15,15 +15,19 @@ import (
 // new. It is not an operation of the parser VM.
 const MissingInsertOp = ref.MissingInsertOp
 
-// MissingSeedOp records the tokens inserted after a mark as those that the call of an entry inserted,
+// MissingResultOp makes the result of a call that recovered errors, as the growth of a leader makes its
+// seed. It is not an operation of the parser VM.
+const MissingResultOp = ref.MissingResultOp
+
+// MissingSeedOp records the tokens inserted after a mark as those that the call of a result inserted,
 // as the end of a call does. It is not an operation of the parser VM.
 const MissingSeedOp = ref.MissingSeedOp
 
 // MissingOps are the operations of the missing-token mode, with those its cases need to make the tokens
-// and the entries of calls and the errors they recovered.
-var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay",
+// and the results of calls and the errors they recovered.
+var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replayResult",
 	"missing.activation", "missing.setActivation",
-	MissingInsertOp, MissingSeedOp, "rec.mark", "rec.push", "rec.truncate", "rec.since", "memo.store"}
+	MissingInsertOp, MissingResultOp, MissingSeedOp, "rec.mark", "rec.push", "rec.truncate", "rec.since"}
 
 // MissingRules is the number of rules that the cases of the missing-token mode name.
 const MissingRules = 3
@@ -35,27 +39,30 @@ func MissingConfig(missing bool) ref.Config {
 		Missing: missing, MissingRules: []bool{true, false, true}}
 }
 
-// MissingModule returns the declarations of Module with MissingInsertOp and MissingSeedOp.
+// MissingModule returns the declarations of Module with MissingInsertOp, MissingResultOp and
+// MissingSeedOp.
 func MissingModule() *code.Module {
 	m := Module()
 	m.AddOp(&code.Op{Name: MissingInsertOp, Component: exec.Rec,
 		Params:  []code.Param{code.P("site", code.TInt), code.P("act", code.TInt), code.P("pos", code.TInt), code.P("e", code.THandle(exec.Err))},
 		Results: []code.Type{code.TBool}, Writes: []string{exec.Rec}, Features: []string{exec.Missing},
 		Contract: "Inserts a missing token at the site, for the activation that began at act, and at the position with the error e, unless one is there."})
-	m.AddOp(&code.Op{Name: MissingSeedOp, Component: exec.Rec,
-		Params: []code.Param{code.P("e", code.THandle(exec.Entry)), code.P("mark", code.TInt)}, Writes: []string{exec.Rec},
+	m.AddOp(&code.Op{Name: MissingResultOp, Component: exec.Rec,
+		Params: []code.Param{code.P("errs", code.THandle(exec.Errs))}, Results: []code.Type{code.THandle(exec.Res)},
 		Features: []string{exec.Missing},
-		Contract: "Records the tokens inserted after the mark as those of the call of the entry e."})
+		Contract: "Returns the result of a call that matched and recovered the errors errs."})
+	m.AddOp(&code.Op{Name: MissingSeedOp, Component: exec.Rec,
+		Params: []code.Param{code.P("s", code.THandle(exec.Res)), code.P("mark", code.TInt)}, Writes: []string{exec.Rec},
+		Features: []string{exec.Missing},
+		Contract: "Records the tokens inserted after the mark as those of the call of the result s."})
 	return m
 }
 
 var missingFeatures = []string{"budget", "stream", "document", "missing"}
 
-// missingStore stores an entry whose call recovered the errors since the mark of rec.mark, at a position
-// that no other entry of the case has.
-func missingStore(b *code.Builder, name string, pos int64, errs code.Expr) code.Expr {
-	return b.Let(name, code.C("memo.store", code.Int(0), code.Int(pos), code.Int(0), code.C(ValuesOp, code.Int(0)),
-		code.BoolC(true), code.Int(pos+1), code.BoolC(false), noValue, errs, noDocOnly))
+// missingResult makes the result of a call that recovered the errors errs.
+func missingResult(b *code.Builder, name string, errs code.Expr) code.Expr {
+	return b.Let(name, code.C(MissingResultOp, errs))
 }
 
 // MissingCases returns the handwritten conformance cases of the missing-token mode, in one module. As
@@ -153,36 +160,36 @@ func MissingCases() []Case {
 		b.Assert(insert(b, 1, 2, 51), "a call inserts a token")
 		b.Let("n1", code.C("missing.newest"))
 		b.Let("errs", code.C("rec.since", code.L("rm")))
-		missingStore(b, "e", 2, code.L("errs"))
+		missingResult(b, "e", code.L("errs"))
 		b.Do(MissingSeedOp, code.L("e"), code.L("mm"))
 		b.Do("missing.reset", code.L("mm"))
 		b.Do("rec.truncate", code.L("rm"))
-		b.Do("missing.replay", code.L("e"))
-		b.Assert(code.Eq(mark, code.Int(1)), "replaying the entry inserts its token again")
+		b.Do("missing.replayResult", code.L("e"))
+		b.Assert(code.Eq(mark, code.Int(1)), "replaying the result inserts its token again")
 		b.Assert(code.Not(code.Eq(code.C("missing.newest"), code.L("n1"))), "as a new event")
 	})
 
 	add("missing_replay", true, func(b *code.Builder) {
-		// The end of a call that inserted two tokens: its entry keeps them with the errors it recovered.
+		// The end of a call that inserted two tokens: its result keeps them with the errors it recovered.
 		b.Let("mm", mark)
 		b.Let("rm", code.C("rec.mark"))
 		b.Assert(insert(b, 1, 2, 21), "a call inserts a token")
 		b.Assert(insert(b, 2, 3, 22), "and another")
 		b.Let("errs", code.C("rec.since", code.L("rm")))
-		missingStore(b, "e", 2, code.L("errs"))
+		missingResult(b, "e", code.L("errs"))
 		b.Do(MissingSeedOp, code.L("e"), code.L("mm"))
-		// The call fails and its tokens go; a later call finds the entry and replays it.
+		// The call fails and its tokens go; a later call finds the result and replays it.
 		b.Do("missing.reset", code.L("mm"))
 		b.Do("rec.truncate", code.L("rm"))
 		b.Assert(code.Eq(mark, code.Int(0)), "the failed call leaves no token")
-		b.Do("missing.replay", code.L("e"))
-		b.Assert(code.Eq(mark, code.Int(2)), "replaying the entry inserts its tokens again")
+		b.Do("missing.replayResult", code.L("e"))
+		b.Assert(code.Eq(mark, code.Int(2)), "replaying the result inserts its tokens again")
 		b.Assert(code.Not(insert(b, 1, 2, 23)), "so that they are there")
 		// A second replay finds the tokens present: none is inserted or recorded twice, and the path
 		// grows by an entry that holds no token.
 		b.Let("n", code.C("missing.newest"))
-		b.Do("missing.replay", code.L("e"))
-		b.Assert(code.Eq(mark, code.Int(3)), "a replay of an entry whose tokens are present grows the path once")
+		b.Do("missing.replayResult", code.L("e"))
+		b.Assert(code.Eq(mark, code.Int(3)), "a replay of a result whose tokens are present grows the path once")
 		b.Assert(code.Eq(code.C("missing.newest"), code.L("n")), "and records no new event")
 		// The entry without a token goes as a token does, and leaves the tokens installed.
 		b.Do("missing.reset", code.Int(2))
@@ -190,23 +197,23 @@ func MissingCases() []Case {
 		b.Assert(code.Not(insert(b, 2, 3, 24)), "and no token with it")
 		// Only the second token is gone: its error returns, the first token's does not.
 		b.Do("missing.reset", code.Int(1))
-		b.Do("missing.replay", code.L("e"))
+		b.Do("missing.replayResult", code.L("e"))
 		b.Assert(code.Eq(mark, code.Int(2)), "a replay inserts the tokens that are missing")
 	})
 
 	add("missing_replay_no_tokens", true, func(b *code.Builder) {
-		// An entry whose call inserted no token, with errors that another recovery made, and one with
+		// A result whose call inserted no token, with errors that another recovery made, and one with
 		// neither.
 		b.Let("mm", mark)
 		b.Let("rm", code.C("rec.mark"))
 		b.Do("rec.push", code.C(ErrOp, code.Int(31)))
 		b.Let("errs", code.C("rec.since", code.L("rm")))
-		missingStore(b, "e", 1, code.L("errs"))
+		missingResult(b, "e", code.L("errs"))
 		b.Do(MissingSeedOp, code.L("e"), code.L("mm"))
-		missingStore(b, "f", 2, noErrs)
+		missingResult(b, "f", noErrs)
 		b.Do(MissingSeedOp, code.L("f"), code.L("mm"))
-		b.Do("missing.replay", code.L("e"))
-		b.Do("missing.replay", code.L("f"))
+		b.Do("missing.replayResult", code.L("e"))
+		b.Do("missing.replayResult", code.L("f"))
 		b.Assert(code.Eq(mark, code.Int(0)), "no token comes back")
 	})
 	return cs
@@ -214,19 +221,18 @@ func MissingCases() []Case {
 
 // RandomMissing returns a randomized case of n calls of the operations of the missing-token mode,
 // drawn with rng, that meets every precondition. Sites and positions come from small domains, so that
-// tokens repeat and entries replay tokens that are present. A parse outside the mode draws the same
+// tokens repeat and results replay tokens that are present. A parse outside the mode draws the same
 // operations; the model refuses those that need the mode.
 func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 	m := MissingModule()
 	cfg := MissingConfig(missing)
 	mirror := ref.New(cfg)
-	type entry struct {
+	type result struct {
 		name string
-		ref  *ref.Entry
+		ref  *ref.CtxResult
 	}
-	var entries []entry
+	var results []result
 	f := m.AddFunc(name, nil, nil, missingFeatures, func(b *code.Builder) {
-		pos := int64(0)
 		marks := func() int64 { return mirror.Call(m.Op("missing.mark"), nil)[0].(int64) }
 		for calls, tries := 0, 0; calls < n && tries < 50*n; tries++ {
 			var o *code.Op
@@ -257,24 +263,22 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 				e := rng.Int64N(50)
 				args, exprs = append(args, &ref.Err{ID: e}), append(exprs, code.C(ErrOp, code.Int(e)))
 			case 6:
-				// An entry of a call that recovered the errors since a mark, possibly with tokens.
+				// The result of a call that recovered the errors since a mark, possibly with tokens.
 				rm := rng.Int64N(mirror.Entries() + 1)
 				errs := mirror.Call(m.Op("rec.since"), []any{rm})[0]
 				b.Let(v+"s", code.C("rec.since", code.Int(rm)))
-				pos++
-				e := mirror.Call(m.Op("memo.store"), []any{int64(0), pos, int64(0), int64(0), true, pos + 1, false, nil, errs, false})[0].(*ref.Entry)
-				b.Let(v, code.C("memo.store", code.Int(0), code.Int(pos), code.Int(0), code.C(ValuesOp, code.Int(0)),
-					code.BoolC(true), code.Int(pos+1), code.BoolC(false), noValue, code.L(v+"s"), noDocOnly))
-				entries = append(entries, entry{v, e})
+				r := mirror.Call(m.Op(MissingResultOp), []any{errs})[0].(*ref.CtxResult)
+				b.Let(v, code.C(MissingResultOp, code.L(v+"s")))
+				results = append(results, result{v, r})
 				calls++
 				continue
 			case 7, 8:
-				if len(entries) == 0 {
+				if len(results) == 0 {
 					continue
 				}
-				e := entries[rng.IntN(len(entries))]
+				e := results[rng.IntN(len(results))]
 				args, exprs = append(args, e.ref), append(exprs, code.L(e.name))
-				o = m.Op("missing.replay")
+				o = m.Op("missing.replayResult")
 				if rng.IntN(2) == 0 {
 					o = m.Op(MissingSeedOp)
 					intArg(rng.Int64N(marks() + 1))

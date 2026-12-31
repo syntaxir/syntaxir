@@ -32,21 +32,25 @@ func interruptAt(c *state.BudgetControl, k uint64) {
 func TestBudgetDocumentMemoReplayAtomicReservation(t *testing.T) {
 	t.Parallel()
 	edits := []state.DocEdit{{Start: 0, End: 1, Delta: 2}, {Start: 0, End: 1, Delta: 3}, {Start: 0, End: 1, Delta: 4}}
-	before := state.MemoEntry{End: 12, From: 10, Examined: 13, Far: 12}
-	e := before
+	// An entry that the three edits moved from 10 to 19.
+	const at = 19
+	entry := func() state.Entry {
+		return state.NewEntry(at, state.CtxResult{Ok: true, End: 21, From: 19, Examined: 22, Far: 21})
+	}
+	e := entry()
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1 << 40})
 	interruptAt(p.Control, 3) // a poll within three units would observe the cancellation
 	// Replaying edits on an entry is no event: it counts nothing and reaches no poll.
-	if err := statetest.CatchFatal(t, func() { p.AdvanceEntry(&e, edits) }); err != nil {
+	if err := statetest.CatchFatal(t, func() { p.AdvanceEntry(e, at, edits) }); err != nil {
 		t.Fatalf("replay under a canceled context = %v", err)
 	}
 	if p.Control.Used != 0 {
 		t.Fatalf("edit replay counted %d units", p.Control.Used)
 	}
-	e = before
+	e = entry()
 	p = statetest.NewBudgetParser(runtime.Limits{Compute: 3})
-	want := before
-	if !state.AdvanceEntry(&want, edits) || !p.AdvanceEntry(&e, edits) || !reflect.DeepEqual(e, want) {
+	want := entry()
+	if !state.AdvanceEntry(want, at, edits) || !p.AdvanceEntry(e, at, edits) || !reflect.DeepEqual(state.EntryStored(e), state.EntryStored(want)) {
 		t.Fatal("completed replay differs from ordinary edit replay")
 	}
 }
@@ -117,11 +121,11 @@ func TestBudgetDocumentShiftIsOneStep(t *testing.T) {
 	root := nodes.Ptr(valueimpl.NewData(nil, 1, 6, 0).WithFields(valueimpl.Fields{{Name: "field", Value: field}}).WithElems(kids))
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
 	interruptAt(p.Control, 1)
-	e := &state.MemoEntry{Node: root}
+	e := state.NewEntry(1, state.CtxResult{Node: root, Ok: true, End: 1, From: 1, Examined: 1, Far: 1})
 	if err := statetest.CatchFatal(t, func() { state.ShiftResult(p, e, 10) }); !errors.Is(err, context.Canceled) {
 		t.Fatalf("shift interruption = %v", err)
 	}
-	if e.Node != root || state.EntryShift(e) != 10 || nodes.D(root).Start != 1 || nodes.D(child).Start != 2 {
+	if state.EntryStored(e).Node != root || state.EntryStored(e).Shift != 10 || nodes.D(root).Start != 1 || nodes.D(child).Start != 2 {
 		t.Fatal("an interrupted shift changed the entry or a node")
 	}
 	p = statetest.NewBudgetParser(runtime.Limits{Compute: 1})
@@ -129,8 +133,8 @@ func TestBudgetDocumentShiftIsOneStep(t *testing.T) {
 	if err := statetest.CatchFatal(t, func() { state.ShiftResult(p, e, 10) }); err != nil {
 		t.Fatalf("a shift took more than one step: %v", err)
 	}
-	if p.Control.Used != 1 || p.Control.Doc != 1 || e.Node.Start() != 11 || nodes.D(root).Start != 1 || nodes.D(child).Start != 2 || nodes.D(field).Start != 4 {
-		t.Fatalf("the shift counted %d units, %d of the Document, and reads at %d", p.Control.Used, p.Control.Doc, e.Node.Start())
+	if p.Control.Used != 1 || p.Control.Doc != 1 || state.EntryStored(e).Node.Start() != 11 || nodes.D(root).Start != 1 || nodes.D(child).Start != 2 || nodes.D(field).Start != 4 {
+		t.Fatalf("the shift counted %d units, %d of the Document, and reads at %d", p.Control.Used, p.Control.Doc, state.EntryStored(e).Node.Start())
 	}
 }
 
@@ -193,13 +197,13 @@ func TestBudgetDocumentShiftSharedEmptyGraph(t *testing.T) {
 	clone := value.NodeOf(root).Clone()
 	history := codegentest.ResultJSON(clone, nil)
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 32})
-	e := &state.MemoEntry{Node: root}
+	e := state.NewEntry(1, state.CtxResult{Node: root, Ok: true, End: 1, From: 1, Examined: 1, Far: 1})
 	state.ShiftResult(p, e, 2)
 	// ref returns the reference that the edge i of the shifted value reaches: an element, or a field.
 	ref := func(elem int, field string) (*valueimpl.Node, int32) {
-		t, d := valueimpl.Follow(e.Node, 0)
+		t, d := valueimpl.Follow(state.EntryStored(e).Node, 0)
 		if field != "" {
-			v, _ := nodes.FieldOf(e.Node, field)
+			v, _ := nodes.FieldOf(state.EntryStored(e).Node, field)
 			return valueimpl.Follow(v.(*valueimpl.Node), 0)
 		}
 		x, dx := nodes.D(t).Elem(elem)
@@ -212,8 +216,8 @@ func TestBudgetDocumentShiftSharedEmptyGraph(t *testing.T) {
 			t.Fatalf("%s: the element and the field reach (%p, %d) and (%p, %d), want one reference at distance 2", name, et, ed, ft, fd)
 		}
 	}
-	if e.Node.Start() != 2 {
-		t.Fatalf("the shifted value reads at %d, want 2", e.Node.Start())
+	if state.EntryStored(e).Node.Start() != 2 {
+		t.Fatalf("the shifted value reads at %d, want 2", state.EntryStored(e).Node.Start())
 	}
 	if nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || nodes.D(leaf).Start != 3 || valuetest.At(nodes.D(root).Elem(0)) != empty {
 		t.Fatal("the shift changed a node")
@@ -227,25 +231,31 @@ func TestBudgetDocumentStaleMemoCallReplayIsBounded(t *testing.T) {
 	t.Parallel()
 	p := &state.Parser{Memo: state.NewMemoTable(), Pos: 19, Gen: 3, Edits: []state.DocEdit{{Start: 0, End: 1, Delta: 2}, {Start: 0, End: 1, Delta: 3}, {Start: 0, End: 1, Delta: 4}}}
 	r := &state.Rule{ID: 1}
-	e := &state.MemoEntry{Ok: true, End: 12, From: 10, Examined: 13, Far: 12}
-	p.Memo.Put(state.MemoKey{Rule: 1, Pos: 19}, e)
-	before := *e
+	key := state.MemoKey{Rule: 1, Pos: 19}
+	// The edits moved the entry from 10 to 19, where it stands.
+	before := state.MemoStored{Key: key, CtxResult: state.CtxResult{Ok: true, End: 21, From: 19, Examined: 22, Far: 21}}
+	p.Memo.Store(before)
 	// The replay of the three edits is no event, and the call composition counts the call before
 	// CallBegin (CallCharge), so the hit counts nothing here and reaches no poll.
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 40})
 	interruptAt(p.Control, 3)
+	advanced := func() bool {
+		e, found := p.Memo.Load(key)
+		return found && e.Applied == 3 && e.Shift == 0
+	}
 	var ok, hit bool
 	if err := statetest.CatchFatal(t, func() { _, ok, hit = p.CallBegin(r, 0, &state.CallState{}) }); err != nil || p.Control.Used != 0 {
 		t.Fatalf("stale hit under a canceled context = %v, counted %d units", err, p.Control.Used)
 	}
-	if !ok || !hit || p.Pos != 21 || e.Vgen() != 3 || state.EntryShift(e) != 0 {
-		t.Fatalf("stale hit: ok=%v hit=%v pos=%d entry=%+v", ok, hit, p.Pos, e)
+	if !ok || !hit || p.Pos != 21 || !advanced() {
+		t.Fatalf("stale hit: ok=%v hit=%v pos=%d", ok, hit, p.Pos)
 	}
-	*e, p.Pos = before, 19
+	p.Memo.Store(before)
+	p.Pos = 19
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1})
 	_, ok, hit = p.CallBegin(r, 0, &state.CallState{})
-	if !ok || !hit || p.Pos != 21 || e.Vgen() != 3 || state.EntryShift(e) != 0 {
-		t.Fatalf("completed stale hit: ok=%v hit=%v pos=%d entry=%+v", ok, hit, p.Pos, e)
+	if !ok || !hit || p.Pos != 21 || !advanced() {
+		t.Fatalf("completed stale hit: ok=%v hit=%v pos=%d", ok, hit, p.Pos)
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The engine's expectation record under conformance: every operation of the record runs through its
@@ -24,9 +25,9 @@ type expMachine struct {
 	// kept are the kept sets by identity: the start of their memory and their length.
 	kept map[keptID][]ExpID
 	// setWith is the kept set that memo.setExpected gave each entry last. An entry keeps a set of one
-	// expectation in place (MemoEntry.exp), so the set it returns is that set by its contents, not by
+	// expectation in place (memoExt.exp), so the set it returns is that set by its contents, not by
 	// its memory.
-	setWith map[*MemoEntry]keptID
+	setWith map[*memoBox[*valueimpl.Node]]keptID
 }
 
 // keptID is the identity of a kept set of the engine, a slice: equal identities are one set.
@@ -54,7 +55,7 @@ func newExpMachine(cfg ref.Config, controlled bool) conform.Impl {
 		em = x.engineMachine
 	}
 	em.p.Expectations = !cfg.NoExpectations
-	m := &expMachine{engineMachine: em, metered: controlled, kept: map[keptID][]ExpID{}, setWith: map[*MemoEntry]keptID{}}
+	m := &expMachine{engineMachine: em, metered: controlled, kept: map[keptID][]ExpID{}, setWith: map[*memoBox[*valueimpl.Node]]keptID{}}
 	if controlled {
 		return meteredExp{m}
 	}
@@ -125,17 +126,17 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	case "exp.copy":
 		return []any{m.keptHandle(p.confExpCopy(args[0].(*setHandle).s))}
 	case "memo.far":
-		return []any{int64(p.confMemoFar(args[0].(*MemoEntry)))}
+		return []any{int64(p.confMemoFar(args[0].(*memoBox[*valueimpl.Node]).e))}
 	case "memo.expected":
-		e := args[0].(*MemoEntry)
-		s := p.confMemoExpected(e)
+		e := args[0].(*memoBox[*valueimpl.Node])
+		s := p.confMemoExpected(e.e)
 		if id, ok := m.setWith[e]; ok && len(s) == 1 && slices.Equal(s, m.kept[id]) {
 			return []any{id}
 		}
 		return []any{m.keptHandle(s)}
 	case "memo.setExpected":
-		e := args[0].(*MemoEntry)
-		p.confMemoSetExpected(e, int(args[1].(int64)), m.kept[args[2].(keptID)])
+		e := args[0].(*memoBox[*valueimpl.Node])
+		p.confMemoSetExpected(e.e, int(args[1].(int64)), m.kept[args[2].(keptID)])
 		m.setWith[e] = args[2].(keptID)
 		return nil
 	}
@@ -229,13 +230,14 @@ func TestEngineExpConformanceDetectsBrokenEngine(t *testing.T) {
 			return []any{&markHandle{m.p.Isolate(m.p.Farthest)}}
 		},
 		"memo.far reads the end of the entry": func(m *expMachine, args []any) []any {
-			return []any{int64(args[0].(*MemoEntry).End)}
+			return []any{int64(args[0].(*memoBox[*valueimpl.Node]).e.end())}
 		},
 		"memo.expected returns the set kept last": func(m *expMachine, args []any) []any {
 			return []any{m.keptHandle(m.p.LastKept)}
 		},
 		"memo.setExpected keeps the far position": func(m *expMachine, args []any) []any {
-			args[0].(*MemoEntry).SetExps(nil, m.kept[args[2].(keptID)])
+			e := args[0].(*memoBox[*valueimpl.Node]).e
+			e.setExpected(e.far(), m.kept[args[2].(keptID)])
 			return nil
 		},
 	}

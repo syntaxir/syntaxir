@@ -40,10 +40,10 @@ func missingMutants() map[string]mutant {
 			missingCall(m, MissingInsertOp, a...)
 			return []any{true}
 		}},
-		"replay inserts nothing": {op: "missing.replay", edit: func(m *ref.Model, a []any) []any { return nil }},
-		"replay forgets the errors": {op: "missing.replay", edit: func(m *ref.Model, a []any) []any {
+		"replay inserts nothing": {op: "missing.replayResult", edit: func(m *ref.Model, a []any) []any { return nil }},
+		"replay forgets the errors": {op: "missing.replayResult", edit: func(m *ref.Model, a []any) []any {
 			n := m.Entries()
-			missingCall(m, "missing.replay", a...)
+			missingCall(m, "missing.replayResult", a...)
 			return missingCall(m, "rec.truncate", n)
 		}},
 	}

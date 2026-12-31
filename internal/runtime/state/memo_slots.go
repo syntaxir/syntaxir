@@ -146,7 +146,7 @@ func (d *docSlots[S]) chunkOf(pos int) int {
 // positions of the text and its end, which no chunk passes. The chunks come to cover the positions up to
 // the one of the store only, so that a parse pays for the part of the text that it reaches.
 //
-// Every store takes its slot from need, or from the memo's held, which marks the position too: close goes by
+// Every store takes its slot from need, or from the table's heldSlot, which marks the position too: close goes by
 // the marks.
 func (d *docSlots[S]) need(pos, positions int) *S {
 	for d.n <= pos {

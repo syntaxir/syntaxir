@@ -177,6 +177,8 @@ func (c ctxConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 		return reflect.ValueOf(a.g), true
 	case *errorList:
 		return reflect.ValueOf(a.e), true
+	case *memoBox[*valueimpl.Node]:
+		return reflect.ValueOf(a.e), true
 	case keptID:
 		return reflect.ValueOf(c.m.kept[a]), true
 	case int64:

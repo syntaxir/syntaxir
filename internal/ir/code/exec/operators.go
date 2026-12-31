@@ -279,8 +279,8 @@ inserted after mark, none outside the missing-token mode. It costs one step for 
 later mark that is still in use.`})
 	m.AddOp(&code.Op{Name: "opr.replay", Component: Rec, Params: a, Reads: []string{Opr}, Writes: []string{Rec}, Features: []string{Missing}, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},
-		Contract: `Records again the tokens that the match a inserted and the errors it recovered, as missing.replay
-does for the call of a memo entry and at the same cost; outside the missing-token mode, where a holds no
+		Contract: `Records again the tokens that the match a inserted and the errors it recovered, as
+missing.replayResult does and at the same cost; outside the missing-token mode, where a holds no
 token, it records the errors as rec.add does.`,
 		Requires: `opr.found(a).`})
 	m.AddOp(&code.Op{Name: "opr.found", Component: Opr, Params: a, Results: []code.Type{code.TBool},

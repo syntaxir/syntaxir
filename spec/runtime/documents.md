@@ -361,8 +361,8 @@ store past the last chunk adds chunks of 2,048 positions, the last of which is s
 ends, and an edit that makes chunks anew gives them up to 4,095. After edits a chunk has at most 4,096
 positions and, but for the first and the last, at least 512. So an edit takes time in proportion to its text, to the positions that it replaces, as far as
 an earlier parse reached them, and to their entries; it moves the slots of a constant number of
-chunks besides, and takes one step for each chunk behind it, to move the start of the chunk. The
-number 128 is where reuse stops paying when the edits are
+chunks besides, and takes one step for each chunk behind it, to move the start of the chunk.
+The number 128 is where reuse stops paying when the edits are
 spread over the whole text; it is one constant shared by every backend, and every backend counts
 the lag of each entry from the parse that stored it or last found it.
 
@@ -622,8 +622,8 @@ of a lookup has bounds of its own:
 - where the position has no index, a lookup that goes past 32 entries makes
   the **full walk** first: it removes every other entry of the chain that lags
   or is out of reach and, if more than 32 entries stay, builds the index,
-  which hashes the key of each of them, or reads the hash that the entry keeps
-  from an earlier index or edit, and places each of them by its hash. An index
+  which hashes the key of each of them, or reads the hash that an entry whose key
+  holds values keeps from an earlier index or edit, and places each of them by its hash. An index
   thus tells that the full walk is done. No entry starts to lag or goes out of
   reach during a parse, and no edit is made during one, so nothing is removed
   from the chain after that, nothing drops the index before the parse ends, and
@@ -863,18 +863,19 @@ comparison of change notifications follow the outcome and are proportional to
 the text and to the graph that they capture, which includes the values that
 the parse reused ([Snapshots](#snapshots)). An edit does its own work outside
 every parse: in proportion to its text, to the positions that it replaces, as
-far as an earlier parse reached them, and to their entries and to the chunks
-of the memo's slots behind it ([Reuse](#reuse)), for a deletion that joins two
-positions with entries that it keeps, a hash of the key of each of these
-entries that keeps none yet, and a comparison of those of the one position
-with those of the other, which finds them by their hashes, in expectation at a
-constant times the [search factor](parsing.md#searches-by-hash) for each
-entry, a walk over the pieces that hold the text, each of at least a fixed
-number of positions but for the ends of the text, and a copy of the rest of
-the initial text or of an inserted one when edits have removed more than three
-quarters of it. A drop of the history can copy the text once, to let go of the
-storage of a longer one. A backend meets the bounds without moving work of a
-parse into the edits beyond that.
+far as an earlier parse reached them, and to their entries ([Reuse](#reuse)),
+for a deletion that joins two positions with entries that it keeps, a hash of
+the key of each of these entries that keeps none yet, and a comparison of
+those of the one position with those of the other, which finds them by their
+hashes, in expectation at a constant times the
+[search factor](parsing.md#searches-by-hash) for each entry, a walk over the
+descriptors of the chunks that hold the text and the memo, each of at least a
+fixed number of positions but for the ends of the text, and a copy of the rest
+of the initial text or of an inserted one when edits have removed more than
+three quarters of it. It does not depend on where the previous edit was. A
+drop of the history can copy the text once, to let go of the storage of a
+longer one. A backend meets the bounds without moving work of a parse into the
+edits beyond that.
 
 In generated TypeScript a Document can hold hashes made while the host refused
 random numbers ([Searches by Hash](parsing.md#searches-by-hash)). The next
