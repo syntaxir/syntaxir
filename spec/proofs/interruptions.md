@@ -619,7 +619,10 @@ of a Document. The walks over [entries below a commit
 point](../runtime/parsing.md#entries-below-a-commit-point) are within the bound
 in the sum over the parse ([Work Under a Compute
 Limit](termination.md#corollary-work-under-a-compute-limit)), although not, as
-the text after Lemma 7 says, for the units past the limit alone.
+the text after Lemma 7 says, for the units past the limit alone. So are the
+[drops of a stream](../runtime/parsing.md#drops-of-a-stream), and none of them
+falls past the limit: a check comes before each commit (K), and stops a parse
+whose counter is above the limit.
 
 ## Lemma 9 (Observing the Context and the Memory)
 

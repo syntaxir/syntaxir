@@ -822,8 +822,8 @@ of them, apart from the walks and searches that it names. Neither the memory
 limit nor an interruption changes it: it holds up to every step of a stream.
 
 Let $N$ be the units that a stream has counted up to a step of its parse. The
-drops that it has made by then cost at most a constant of the grammar times $N +
-1$ in all.
+drops that it has made by then cost at most a constant of the grammar times
+$N + 1$ in all.
 
 *Proof.* **Committed positions.** Let $c$ be the last commit point. Every unit
 of the input before $c$ was advanced over by a terminal of this parse, which
@@ -839,8 +839,8 @@ between the start and the end. A commit makes its position final, and the units
 before two commits are counted once in this sum: the commits divide $[0, c)$
 into disjoint parts.
 
-**Number of drops.** Two drops of the entries and records lie at least $W =
-1024$ units apart, and the first at least $W$ units past position $0$ (P). So
+**Number of drops.** Two drops of the entries and records lie at least
+$W = 1024$ units apart, and the first at least $W$ units past position $0$ (P). So
 there are at most $c / W \le N$ of them, and the constant of the grammar that
 each may cost besides adds up to at most a constant times $N$. A commit delivers
 an element, and only the last one can be empty
@@ -852,12 +852,14 @@ errors is work of the parse outside its drops, by one step at least for each,
 and a walk or a search that the guarantee excepts stores nothing. So the number
 of all that the parse has stored is at most a constant times $N + 1$. It
 includes what a list of errors holds, since a unit is counted for each entry
-taken into a list, and the values of a key, whose size is counted with it.
+taken into a list, the values of a key, whose size is counted with it, and the
+places of the working stacks that evaluations took.
 
 **The sum.** The parts of the work of a drop are now bounded in turn. The units
-committed since the last drop add up to at most $c$, and the commits since then
-to at most $c + 1$. Each thing stored is dropped at most once, and lies between
-two drops at most once. The passes over everything that the stream holds are at
+committed since the last drop add up to at most $c$. Each commit is made between
+two drops at most once, and what the parse keeps about it is dropped at most
+once, at that drop or a later one. The same holds of each thing stored and of
+each place that an evaluation took on a working stack. The passes over everything that the stream holds are at
 most a constant number, each at most as long as what was stored. A move of what
 stays in a structure costs at most a constant times the elements dropped from
 the structure since its storage was made or last moved; no element dropped pays

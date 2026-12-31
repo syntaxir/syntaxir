@@ -592,9 +592,10 @@ sites and scan sites, and the counts that a profile keeps for the positions
 ([Memory](streaming.md#memory)). A drop does the following work, and at most a
 constant of the grammar besides:
 
-- at most a constant for each position unit committed since the last drop, for
-  each commit since then, and for each entry, slot, record, count and list of
-  recovered errors that it drops or that was stored since the last drop;
+- at most a constant for each position unit committed since the last drop, and
+  for each entry, slot, record, count, list of recovered errors, entry of such a
+  list, commit and place of a working stack that it drops or that was stored,
+  made or used since the last drop;
 - moving what stays in a structure to other storage, only if the elements
   dropped from the structure since its storage was made or last moved are at
   least a constant share of those that it moves;
@@ -3852,13 +3853,12 @@ error.
   constant of the grammar times the [search factor](#searches-by-hash) for
   each of them, apart from the walks to [replaced entries](#replaced-entries),
   the walks over [entries below a commit point](#entries-below-a-commit-point),
-  each of which can pass all the entries of its position, the [drops of a
-  stream](#drops-of-a-stream), one of which can cost as much as the parse
-  before it, and the work of a
+  each of which can pass all the entries of its position, and the work of a
   `Document` itself ([Work of a Document
   Parse](documents.md#work-of-a-document-parse)). The work that a sized event
   covers is not done when the check after it stops the parse, although its
-  units are counted.
+  units are counted. No [drop of a stream](#drops-of-a-stream) follows either,
+  since a check comes before each commit (4).
 - **Observing the context.** A check observes the context, and then the
   memory count of a finite [memory limit](#memory-limit), when at least 256
   units have been counted since they were last observed, and the check at the
