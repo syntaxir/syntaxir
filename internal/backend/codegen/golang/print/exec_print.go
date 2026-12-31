@@ -83,11 +83,12 @@ type Target struct {
 	// Return, if not nil, returns the Go statements of a Return of the printed values vals, which must
 	// leave the function on every path.
 	Return func(vals []string) string
-	// Inline, if not nil, prints the call c, which an If without an Else makes in its Init and tests for its
-	// failure, as statements in place of the call. It returns them with done, the label that they jump to where
-	// the call succeeds, if they do, and whether their end is reached where the call fails, and else where it
-	// succeeds. label returns a label that the function has nowhere else. The printer prints the Then of the
-	// If after the statements, for the failure, and the label after it.
+	// Inline, if not nil, prints the call c as statements in place of the call. An If without an Else makes the
+	// call in its Init and tests it for its failure, or a Set of its own makes a call that has one outcome. Inline
+	// returns the statements with done, the label that they jump to where the call succeeds, if they do, and
+	// whether their end is reached where the call fails, and else where it succeeds. label returns a label that
+	// the function has nowhere else. The printer prints the Then of the If after the statements, for the failure,
+	// and the label after it.
 	Inline func(c *code.Call, label func(string) string) (text, done string, fails, ok bool)
 	// Scan, if not nil, reports whether the scan loop that is printed takes its ASCII stretch before
 	// its body (scan_stretch.go). It is called once for each scan loop, and a call may be a site of a
@@ -529,6 +530,9 @@ func (p *execPrinter) stmt(st code.Stmt) {
 		p.w("}()\n")
 		p.body(s.Body)
 	case *code.Set:
+		if p.inline(s, nil) {
+			return
+		}
 		dead := p.dead
 		if p.stores != nil && p.stores.Removed[s] {
 			// The assignment is left out; its values are still formed.
@@ -653,7 +657,7 @@ func (p *execPrinter) loop(s *code.Loop) {
 }
 
 func (p *execPrinter) ifStmt(s *code.If, kw string) {
-	if kw == "if " && p.inline(s) {
+	if kw == "if " && s.Init != nil && s.Else == nil && p.inline(s.Init, s.Then) {
 		return
 	}
 	head := ""
@@ -678,13 +682,14 @@ func (p *execPrinter) ifStmt(s *code.If, kw string) {
 	p.w("}\n")
 }
 
-// inline prints s with the statements of the call in its Init in place of the call (Target.Inline), if the target
-// has them, and reports whether it did.
-func (p *execPrinter) inline(s *code.If) bool {
-	if p.t.Inline == nil || p.dead || s.Init == nil || s.Else != nil || len(s.Init.Values) != 1 {
+// inline prints the statements of the call that s assigns the results of in place of the call (Target.Inline), if
+// the target has them, and reports whether it did. fail is what follows where the call fails; it is nil for a call
+// with one outcome, whose statements the next statement follows in either case.
+func (p *execPrinter) inline(s *code.Set, fail *code.Block) bool {
+	if p.t.Inline == nil || p.dead || len(s.Values) != 1 {
 		return false
 	}
-	c, ok := s.Init.Values[0].(*code.Call)
+	c, ok := s.Values[0].(*code.Call)
 	if !ok {
 		return false
 	}
@@ -693,8 +698,13 @@ func (p *execPrinter) inline(s *code.If) bool {
 		return false
 	}
 	p.w("%s", text)
-	if fails {
-		p.block(s.Then)
+	if fail != nil {
+		if !fails {
+			panic("gogen: a call that never fails has code for a failure")
+		}
+		p.block(fail)
+	} else if fails && done != "" {
+		panic("gogen: a call that is a statement of its own has two outcomes")
 	}
 	if done != "" {
 		p.dead = false
