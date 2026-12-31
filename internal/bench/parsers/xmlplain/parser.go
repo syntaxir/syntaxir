@@ -1745,6 +1745,7 @@ type tslabs struct {
 	control        *rt.BudgetControl
 	result         bool
 	steps          uint64
+	extra          uint64
 	tAttDef        rt.Chunk[types.AttDef]
 	tAttlistDecl   rt.Chunk[types.AttlistDecl]
 	tAttribute     rt.Chunk[types.Attribute]
@@ -1816,6 +1817,13 @@ func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
 var _ rt.TPubStore = (*tslabs)(nil)
 
+func (a *tslabs) TCount(n uint64) {
+	if a != nil {
+		a.extra += n
+		a.observe(1 + n/16)
+	}
+}
+
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
 	if a == nil {
 		return new(rt.TNode[string])
@@ -1831,17 +1839,24 @@ func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
 }
 
 func (a *tslabs) spend() {
-	if a.control == nil || !a.result {
+	if a.result {
+		a.observe(1)
+	}
+}
+
+func (a *tslabs) observe(n uint64) {
+	if a.control == nil {
 		return
 	}
-	a.steps++
-	if a.steps%256 == 0 {
-		a.control.Check()
+	a.steps += n
+	if a.steps >= 256 {
+		a.steps = 0
+		a.control.Observe()
 	}
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tAttDef.MemoryBytes() + a.tAttlistDecl.MemoryBytes() + a.tAttribute.MemoryBytes() + a.tChoice.MemoryBytes() + a.tDoctype.MemoryBytes() + a.tDocument.MemoryBytes() + a.tElement.MemoryBytes() + a.tElementDecl.MemoryBytes() + a.tEntityDecl.MemoryBytes() + a.tEnumeration.MemoryBytes() + a.tExternalID.MemoryBytes() + a.tMixed.MemoryBytes() + a.tNameParticle.MemoryBytes() + a.tNotationDecl.MemoryBytes() + a.tNotationType.MemoryBytes() + a.tPI.MemoryBytes() + a.tSequence.MemoryBytes() + a.tXMLDecl.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes() + a.convList3Chunk.MemoryBytes() + a.convList4Chunk.MemoryBytes() + a.convList5Chunk.MemoryBytes() + a.convList6Chunk.MemoryBytes() + a.convList7Chunk.MemoryBytes()
+	return a.extra + a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tAttDef.MemoryBytes() + a.tAttlistDecl.MemoryBytes() + a.tAttribute.MemoryBytes() + a.tChoice.MemoryBytes() + a.tDoctype.MemoryBytes() + a.tDocument.MemoryBytes() + a.tElement.MemoryBytes() + a.tElementDecl.MemoryBytes() + a.tEntityDecl.MemoryBytes() + a.tEnumeration.MemoryBytes() + a.tExternalID.MemoryBytes() + a.tMixed.MemoryBytes() + a.tNameParticle.MemoryBytes() + a.tNotationDecl.MemoryBytes() + a.tNotationType.MemoryBytes() + a.tPI.MemoryBytes() + a.tSequence.MemoryBytes() + a.tXMLDecl.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes() + a.convList3Chunk.MemoryBytes() + a.convList4Chunk.MemoryBytes() + a.convList5Chunk.MemoryBytes() + a.convList6Chunk.MemoryBytes() + a.convList7Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -8463,7 +8478,7 @@ func i13(p *rt.TParser) (*types.PI, bool) {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2, tf2 := c.P.ActionBinary(rt.OpNe, any(ts1), any("xml"))
+		tv2, tf2 := c.P.ActionBinary(rt.OpNe, rt.TBoxed(c.P, ts1), any("xml"))
 		if tf2 != nil {
 			return nil, tf2
 		}
@@ -8477,7 +8492,7 @@ func i13(p *rt.TParser) (*types.PI, bool) {
 			if tf5 != nil {
 				return nil, tf5
 			}
-			tv6, tf6 := c.P.ActionBinary(rt.OpNe, any(ts5), any("xmL"))
+			tv6, tf6 := c.P.ActionBinary(rt.OpNe, rt.TBoxed(c.P, ts5), any("xmL"))
 			if tf6 != nil {
 				return nil, tf6
 			}
@@ -8497,7 +8512,7 @@ func i13(p *rt.TParser) (*types.PI, bool) {
 			if tf10 != nil {
 				return nil, tf10
 			}
-			tv11, tf11 := c.P.ActionBinary(rt.OpNe, any(ts10), any("xMl"))
+			tv11, tf11 := c.P.ActionBinary(rt.OpNe, rt.TBoxed(c.P, ts10), any("xMl"))
 			if tf11 != nil {
 				return nil, tf11
 			}
@@ -8517,7 +8532,7 @@ func i13(p *rt.TParser) (*types.PI, bool) {
 			if tf15 != nil {
 				return nil, tf15
 			}
-			tv16, tf16 := c.P.ActionBinary(rt.OpNe, any(ts15), any("xML"))
+			tv16, tf16 := c.P.ActionBinary(rt.OpNe, rt.TBoxed(c.P, ts15), any("xML"))
 			if tf16 != nil {
 				return nil, tf16
 			}
@@ -8537,7 +8552,7 @@ func i13(p *rt.TParser) (*types.PI, bool) {
 			if tf20 != nil {
 				return nil, tf20
 			}
-			tv21, tf21 := c.P.ActionBinary(rt.OpNe, any(ts20), any("Xml"))
+			tv21, tf21 := c.P.ActionBinary(rt.OpNe, rt.TBoxed(c.P, ts20), any("Xml"))
 			if tf21 != nil {
 				return nil, tf21
 			}
@@ -8557,7 +8572,7 @@ func i13(p *rt.TParser) (*types.PI, bool) {
 			if tf25 != nil {
 				return nil, tf25
 			}
-			tv26, tf26 := c.P.ActionBinary(rt.OpNe, any(ts25), any("XmL"))
+			tv26, tf26 := c.P.ActionBinary(rt.OpNe, rt.TBoxed(c.P, ts25), any("XmL"))
 			if tf26 != nil {
 				return nil, tf26
 			}
@@ -8577,7 +8592,7 @@ func i13(p *rt.TParser) (*types.PI, bool) {
 			if tf30 != nil {
 				return nil, tf30
 			}
-			tv31, tf31 := c.P.ActionBinary(rt.OpNe, any(ts30), any("XMl"))
+			tv31, tf31 := c.P.ActionBinary(rt.OpNe, rt.TBoxed(c.P, ts30), any("XMl"))
 			if tf31 != nil {
 				return nil, tf31
 			}
@@ -8597,7 +8612,7 @@ func i13(p *rt.TParser) (*types.PI, bool) {
 			if tf35 != nil {
 				return nil, tf35
 			}
-			tv36, tf36 := c.P.ActionBinary(rt.OpNe, any(ts35), any("XML"))
+			tv36, tf36 := c.P.ActionBinary(rt.OpNe, rt.TBoxed(c.P, ts35), any("XML"))
 			if tf36 != nil {
 				return nil, tf36
 			}
@@ -13159,6 +13174,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_2ae2493bf6fece9a
+const _ = types.SXIRSchema_3cecc05ab978f1a2
 
-const _ = rt.Protocol135
+const _ = rt.Protocol141

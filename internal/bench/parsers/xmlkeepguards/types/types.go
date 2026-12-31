@@ -509,7 +509,7 @@ func (v *Document) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Prolog":
 		return c.NewList(nil), true
 	case "Root":
-		return c.MadeOf(new(Element)), true
+		return c.MadeOf(rt.TNewZero[Element](c)), true
 	case "Epilog":
 		return c.NewList(nil), true
 	}
@@ -768,7 +768,7 @@ func (v *NotationDecl) TField(name string) (any, bool) {
 func (v *NotationDecl) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "ExternalID":
-		return c.MadeOf(new(ExternalID)), true
+		return c.MadeOf(rt.TNewZero[ExternalID](c)), true
 	}
 	return nil, false
 }
@@ -1072,7 +1072,7 @@ func back17(v *PERef) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_2ae2493bf6fece9a ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_3cecc05ab978f1a2 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_2ae2493bf6fece9a = 0
+const SXIRSchema_3cecc05ab978f1a2 = 0

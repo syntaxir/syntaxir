@@ -815,6 +815,7 @@ type tslabs struct {
 	control        *rt.BudgetControl
 	result         bool
 	steps          uint64
+	extra          uint64
 	tArrayLit      rt.Chunk[types.ArrayLit]
 	tAssign        rt.Chunk[types.Assign]
 	tBinary        rt.Chunk[types.Binary]
@@ -867,6 +868,13 @@ func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
 var _ rt.TPubStore = (*tslabs)(nil)
 
+func (a *tslabs) TCount(n uint64) {
+	if a != nil {
+		a.extra += n
+		a.observe(1 + n/16)
+	}
+}
+
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
 	if a == nil {
 		return new(rt.TNode[string])
@@ -882,19 +890,26 @@ func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
 }
 
 func (a *tslabs) spend() {
-	if a.control == nil || !a.result {
+	if a.result {
+		a.observe(1)
+	}
+}
+
+func (a *tslabs) observe(n uint64) {
+	if a.control == nil {
 		return
 	}
-	a.steps++
-	if a.steps%256 == 0 {
-		a.control.Check()
+	a.steps += n
+	if a.steps >= 256 {
+		a.steps = 0
+		a.control.Observe()
 	}
 }
 
 func (a *tslabs) HeldBytes() uint64 { return a.convList0Stack.MemoryBytes() }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes()
+	return a.extra + a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -10340,6 +10355,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_0aceccb5ad4f4d0c
+const _ = types.SXIRSchema_26c03275b335fde9
 
-const _ = rt.Protocol135
+const _ = rt.Protocol141

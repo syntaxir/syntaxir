@@ -108,8 +108,9 @@ rule item = t:"a" => Item{Text: text($t)}`)
 	}
 }
 
-// A parser that allocates every value and every list on its own holds no storage for them: its chunk type is
-// empty. With either of the two in chunks it has the fields of a chunk.
+// A parser that allocates every value and every list on its own holds no storage for them: its chunk type
+// holds only the count of the values, which the memory count takes. With either of the two in chunks it has the
+// fields of a chunk.
 func TestIndividualValuesHoldNoChunks(t *testing.T) {
 	codegentest.EachMode(t, testIndividualValuesHoldNoChunks)
 }
@@ -136,8 +137,8 @@ rule item = t:"a" => Item{Text: text($t)}`)
 			t.Fatal(err)
 		}
 		s := string(code)
-		if got := strings.Contains(s, "type astChunk[T any] struct{}"); got != c.empty {
-			t.Errorf("without %v: an empty chunk type %v, want %v", c.off, got, c.empty)
+		if got := strings.Contains(s, "type astChunk[T any] struct{ allocated int }"); got != c.empty {
+			t.Errorf("without %v: a chunk type with the count only %v, want %v", c.off, got, c.empty)
 		}
 		if got := strings.Contains(s, "func (s *astChunk[T]) grow("); got == c.empty {
 			t.Errorf("without %v: a chunk that grows %v, want %v", c.off, got, !c.empty)

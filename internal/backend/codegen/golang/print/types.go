@@ -194,7 +194,7 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 		result := t.conv(st, "n")
 		newConv := ""
 		if strings.Contains(result, "a.") {
-			newConv = "\t\ta := &astConv{control: c}\n"
+			newConv = t.newConv("\t\t")
 		}
 		returnResult := t.returnConverted("\t\t", "return %s", result)
 		fmt.Fprintf(&entries, `%sfunc ParseValue(input string, opts ...ParseOption) (%s, error) {
@@ -231,7 +231,8 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 		result := t.conv(et, "n")
 		newConv := ""
 		if strings.Contains(result, "a.") {
-			newConv = "\t\t\ta := &astConv{control: c}\n"
+			// The element's values are counted until they are handed over.
+			newConv = t.newConv("\t\t\t")
 		}
 		fmt.Fprintf(&entries, `// StreamValue is the typed value of an element of the #stream repetition of the rule %[1]s.
 type StreamValue = %[2]s
@@ -275,7 +276,7 @@ func (it *StreamValueIterator) Next() (StreamValue, bool, error) { return it.pul
 // Close abandons unfinished parsing, like StreamIterator.Close.
 func (it *StreamValueIterator) Close() { it.pull.Close() }
 
-`, r.Name, t.goType(et), newConv, t.returnConverted("\t\t\t", "return emit(%s)", result))
+`, r.Name, t.goType(et), newConv, t.handOver("\t\t\t", result))
 	}
 	// Only start rules are entries, so only they need a case and its converters.
 	starts := make([]*common.Rule, len(g.Prog.StartRules))
@@ -310,7 +311,7 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 			fmt.Fprintf(&named, "\t\treturn RunParseConverted(rules[%d], input, o, func(n *StoredNode, c *BudgetControl, err error) %s {\n", r.ID, t.goType(x))
 			fmt.Fprintf(&named, "\t\t\tif n == nil { var zero %s; return zero }\n", t.goType(x))
 			if strings.Contains(result, "a.") {
-				named.WriteString("\t\t\ta := &astConv{control: c}\n")
+				named.WriteString(t.newConv("\t\t\t"))
 			}
 			fmt.Fprintf(&named, "%s\t\t})\n", t.returnConverted("\t\t\t", "return %s", result))
 		}
@@ -321,7 +322,7 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 	// The default form of the chunk helpers is the library's (Chunk, Alloc, AllocSlice); only the
 	// measurement references (separate allocation, no bootstrap, plain slabs, fixed slabs) print local
 	// helpers.
-	if bootstrap && g.params.TypedObjectSlabs && g.params.TypedListSlabs && g.params.TypedChunkGrowth {
+	if g.chunksFromLib() {
 		g.chunksInLib = true
 		units = units[:0:0]
 		for _, u := range astHelperUnits {
@@ -804,6 +805,20 @@ func (t *TypedGen) returnConverted(indent, ret, conv string) string {
 	return indent + fmt.Sprintf(ret, conv) + "\n"
 }
 
+// handOver returns the statements, indented by indent, that pass the element converted by conv to emit. The
+// memory limit is checked with the element's values counted, and they are counted no longer once emit has
+// them.
+func (t *TypedGen) handOver(indent, conv string) string {
+	if !readsConverter.MatchString(conv) {
+		return t.returnConverted(indent, "return emit(%s)", conv)
+	}
+	s := indent + "out := " + conv + "\n"
+	if t.boundedConv() {
+		s += indent + "a.finish()\n"
+	}
+	return s + indent + "c.Check()\n" + indent + "c.CountStorage(nil)\n" + indent + "return emit(out)\n"
+}
+
 // boundedConv reports whether the converter needs a bounded stack: whether the grammar has types whose values nest
 // without a bound (nestingTypes). A converter that recursed over such a value would overflow the goroutine stack,
 // which ends the process. Past astConvDepth of these values, the converter returns one allocated and empty, and
@@ -818,9 +833,53 @@ func (t *TypedGen) fill(kind, name, v, typ, fields string) (end, method string) 
 	if !t.nestingTypes()[kind] || !readsConverter.MatchString(fields) {
 		return fields + "\treturn " + v + "\n", ""
 	}
-	end = fmt.Sprintf("\tif a.depth == astConvDepth {\n\t\ta.later = append(a.later, func() { a.%[1]s(n, %[2]s) })\n\t\treturn %[2]s\n\t}\n\ta.%[1]s(n, %[2]s)\n\treturn %[2]s\n", name, v)
+	end = fmt.Sprintf("\tif a.depth == astConvDepth {\n\t\ta.later = append(a.later, func() { a.%[1]s(n, %[2]s) })\n\t\ta.laterPeak = max(a.laterPeak, len(a.later))\n\t\treturn %[2]s\n\t}\n\ta.%[1]s(n, %[2]s)\n\treturn %[2]s\n", name, v)
 	method = fmt.Sprintf("func (a *astConv) %s(n *StoredNode, %s %s) {\n\ta.depth++\n%s\ta.depth--\n}\n\n", name, v, typ, fields)
 	return end, method
+}
+
+// chunksFromLib reports whether the typed values take their storage from the library's chunks rather than
+// from local helpers, which the parser prints where an optimization of the chunks is off. Both count it
+// (MemoryBytes).
+func (g *Generator) chunksFromLib() bool {
+	return g.params.TypedOutputBootstrap && g.params.TypedObjectSlabs && g.params.TypedListSlabs && g.params.TypedChunkGrowth
+}
+
+// newConv returns the statements, indented by indent, that make the converter a of a parse with the control
+// c and let the memory limit count its storage.
+func (t *TypedGen) newConv(indent string) string {
+	return indent + "a := &astConv{control: c}\n" + indent + "c.CountStorage(a)\n"
+}
+
+// converterMemory writes the MemoryBytes method of the converter, whose storage the memory limit counts:
+// the chunks, the values allocated on their own, the maps from nodes to values by their keys and values,
+// and the pending fills at the most held at once.
+func (t *TypedGen) converterMemory(b *strings.Builder) {
+	terms := []string{"a.extra", "a.match.MemoryBytes()", "a.error.MemoryBytes()"}
+	if t.missing() {
+		terms = append(terms, "a.missing.MemoryBytes()")
+	}
+	for _, name := range t.structs {
+		terms = append(terms, "a.t"+name+".MemoryBytes()")
+	}
+	for _, l := range t.listOrder {
+		terms = append(terms, "a."+l.name+"Chunk.MemoryBytes()")
+	}
+	entries := func(name, value string) {
+		terms = append(terms, fmt.Sprintf("uint64(len(a.%s))*uint64(unsafe.Sizeof(NodeRef{})+unsafe.Sizeof(%s))", name, value))
+	}
+	entries("values", "any(nil)")
+	entries("texts", "(*TNode[string])(nil)")
+	entries("nodes", "(*TNode[any])(nil)")
+	for _, h := range t.nhelpers.order {
+		if _, ok := h.x.(types.NodeTy); ok {
+			entries(h.name+"Nodes", "("+t.goType(h.x)+")(nil)")
+		}
+	}
+	if t.boundedConv() {
+		terms = append(terms, "uint64(a.laterPeak)*uint64(unsafe.Sizeof(func() {}))")
+	}
+	fmt.Fprintf(b, "// MemoryBytes returns the bytes of the storage of the conversion, for the memory limit.\nfunc (a *astConv) MemoryBytes() uint64 {\n\treturn %s\n}\n\n", strings.Join(terms, " +\n\t\t"))
 }
 
 // conv returns a Go expression of type goType(x) converting the value v (an expression of
@@ -880,7 +939,7 @@ func (t *TypedGen) conv(x types.Ty, v string) string {
 		case "tuple":
 			return "a." + t.vconvHelper(x) + "(" + v + ")"
 		default:
-			return ptrHelper(k) + "(" + v + ")"
+			return ptrHelper(k) + "(&a.extra, " + v + ")"
 		}
 		return t.conv(x.Elem, v)
 	case types.JoinTy:
@@ -1054,11 +1113,14 @@ func (a *astConv) toNode(n *StoredNode) *TNode[any] {
 	}
 	if v, ok := a.nodes[RefOf(n)]; ok { return v }
 	v := &TNode[any]{%[3]s}
+	a.extra += uint64(unsafe.Sizeof(*v))
 	if a.nodes == nil { a.nodes = make(map[NodeRef]*TNode[any]) }
 	a.nodes[RefOf(n)] = v
 	if n.IsTerminal() {
+		a.extra += uint64(unsafe.Sizeof(""))
 		v.Value = n.Text()
 	} else {
+		a.extra += uint64(unsafe.Sizeof([]any(nil)))
 		v.Value = a.elems(n)
 	}
 	return v
@@ -1067,6 +1129,7 @@ func (a *astConv) toNode(n *StoredNode) *TNode[any] {
 // elems converts the elements of a tuple or list.
 func (a *astConv) elems(n *StoredNode) []any {
 	out := make([]any, n.Len())
+	a.extra += uint64(len(out)) * uint64(unsafe.Sizeof(any(nil)))
 %[4]s}
 
 %[5]sfunc (a *astConv) toError(n *StoredNode) *Error {
@@ -1112,7 +1175,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 `, span)
 	}
 	b.WriteString("// anyValue converts a value of a statically unknown type into the typed value of its type (tuple\n// and list nodes become TNode[any], and tuple and list values []any).\nfunc (a *astConv) anyValue(v any) any {\n\ta.step()\n\tn, ok := v.(*StoredNode)\n\tif !ok {\n\t\treturn v\n\t}\n\tif n == nil {\n\t\treturn nil\n\t}\n\tswitch n.Type() {\n")
-	b.WriteString("\tcase \"string\":\n\t\treturn a.toMatch(n)\n\tcase \"error\":\n\t\treturn a.toError(n)\n\tcase \"tuple\", \"list\":\n\t\treturn a.toNode(n)\n\tcase \"(box)\":\n\t\treturn a.anyValue(UnboxNode(n))\n\tcase \"(tuple)\", \"(list)\":\n\t\treturn a.elems(n)\n")
+	b.WriteString("\tcase \"string\":\n\t\treturn a.toMatch(n)\n\tcase \"error\":\n\t\treturn a.toError(n)\n\tcase \"tuple\", \"list\":\n\t\treturn a.toNode(n)\n\tcase \"(box)\":\n\t\treturn a.anyValue(UnboxNode(n))\n\tcase \"(tuple)\", \"(list)\":\n\t\ta.extra += uint64(unsafe.Sizeof([]any(nil)))\n\t\treturn a.elems(n)\n")
 	if t.missing() {
 		b.WriteString("\tcase \"missing\":\n\t\treturn a.toMissing(n)\n")
 	}
@@ -1128,7 +1191,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 		embedded := embeddedName(goType)
 		fields := fmt.Sprintf("\tv.%[1]s = %[2]s{%[3]s}\n\tv.%[1]s.Value = %[4]s\n", embedded, goType[1:], t.rangeLit("Span{Start: int32(n.Start()), End: int32(n.End())}"), t.nodeValueConv(n))
 		end, method := t.fill(name, "fillType"+name, "v", "*"+t.ref(name), fields)
-		fmt.Fprintf(b, "func (a *astConv) %[3]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tv := &%[1]s{}\n\ta.remember(n, v)\n%[4]s}\n\n%[5]s", t.ref(name), name, convName(name), end, method)
+		fmt.Fprintf(b, "func (a *astConv) %[3]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tv := &%[1]s{}\n\ta.extra += uint64(unsafe.Sizeof(*v))\n\ta.remember(n, v)\n%[4]s}\n\n%[5]s", t.ref(name), name, convName(name), end, method)
 	}
 	for _, name := range t.structs {
 		structSpan := fmt.Sprintf("\tv.%[1]s = %[1]s{Start: int32(n.Start()), End: int32(n.End())}\n", span)
@@ -1174,7 +1237,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	}
 	// List converters and the helpers of value-model types (more may be added while writing them,
 	// for lists of lists).
-	b.WriteString("// nodeValue returns the Value of node n: its text, or its converted elements.\nfunc (a *astConv) nodeValue(n *StoredNode) any {\n\tif n.IsTerminal() {\n\t\treturn n.Text()\n\t}\n\treturn a.elems(n)\n}\n\n")
+	b.WriteString("// nodeValue returns the Value of node n: its text, or its converted elements.\nfunc (a *astConv) nodeValue(n *StoredNode) any {\n\tif n.IsTerminal() {\n\t\ta.extra += uint64(unsafe.Sizeof(\"\"))\n\t\treturn n.Text()\n\t}\n\ta.extra += uint64(unsafe.Sizeof([]any(nil)))\n\treturn a.elems(n)\n}\n\n")
 	helpers := 0
 	for i := 0; ; {
 		for ; i < len(t.listOrder); i++ {
@@ -1190,7 +1253,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	t.astRangeFuncs(b, span)
 	// The converter, written last because the list converters are known only now: a chunk of
 	// values per type and of elements per list type.
-	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists: the typed value of a node by its type\n\ttexts map[NodeRef]*TNode[string] // as values, for a node held as node[string]; a node may be held in several ways\n\tnodes map[NodeRef]*TNode[any] // as values, for a node held as node[_]\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
+	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists: the typed value of a node by its type\n\ttexts map[NodeRef]*TNode[string] // as values, for a node held as node[string]; a node may be held in several ways\n\tnodes map[NodeRef]*TNode[any] // as values, for a node held as node[_]\n\textra uint64 // the bytes of the values allocated each on its own (MemoryBytes)\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
 	if t.missing() {
 		b.WriteString("\tmissing astChunk[Missing]\n")
 	}
@@ -1206,9 +1269,10 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 		}
 	}
 	if t.boundedConv() {
-		b.WriteString("\tdepth int // the values being filled around the one being converted\n\tlater []func() // the fills of the values nested deeper than astConvDepth, which finish runs\n")
+		b.WriteString("\tdepth int // the values being filled around the one being converted\n\tlater []func() // the fills of the values nested deeper than astConvDepth, which finish runs\n\tlaterPeak int // the most fills that later has held at once\n")
 	}
 	b.WriteString("}\n\n")
+	t.converterMemory(b)
 	if t.boundedConv() {
 		b.WriteString(`// astConvDepth is the number of values that the converter nests on the stack.
 const astConvDepth = 256
@@ -1573,7 +1637,7 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 			case "list":
 				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.NewList(nil), true\n", f.Name)
 			case "struct":
-				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.MadeOf(new(%s)), true\n", f.Name, t.ref(f.T.(types.NamedTy).Name))
+				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.MadeOf(%s.TNewZero[%s](c)), true\n", f.Name, libAlias, t.ref(f.T.(types.NamedTy).Name))
 			}
 		}
 		b.WriteString("\t}\n\treturn nil, false\n}\n\n")
@@ -1763,7 +1827,7 @@ func (t *TypedGen) dconv(x types.Ty, v, a string) string {
 		case "tuple":
 			return t.vdconvHelper(x) + "(" + a + ", " + v + ")"
 		default:
-			return ptrHelper(k) + "(" + v + ")"
+			return ptrHelper(k) + "(&" + a + ".extra, " + v + ")"
 		}
 		return t.dconv(x.Elem, v, a)
 	case types.ListTy:
@@ -1876,7 +1940,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	b.WriteString("// tinit sets up the typed rules (called at the end of init, after the rule tables).\nfunc tinit() {\n" + reg.String() + "}\n\n")
 	b.WriteString(cons.String())
 	b.WriteString(convs.String())
-	b.WriteString("// tslabs holds the chunks the typed values of a parse are allocated from.\ntype tslabs struct {\n\tcontrol *BudgetControl\n\t// result is set when the parse is over and its result is converted, which charges no compute\n\t// units (the values a parse builds charge nothing); steps counts the steps of that conversion.\n\tresult bool\n\tsteps  uint64\n")
+	b.WriteString("// tslabs holds the chunks the typed values of a parse are allocated from.\ntype tslabs struct {\n\tcontrol *BudgetControl\n\t// result is set when the parse is over and its result is converted, which charges no compute\n\t// units (the values a parse builds charge nothing); steps counts the steps of that conversion.\n\tresult bool\n\tsteps  uint64\n\t// extra counts the bytes of the values allocated each on its own, and of the lists and nodes of\n\t// values without a static type (MemoryBytes).\n\textra uint64\n")
 	for _, name := range t.structs {
 		fmt.Fprintf(b, "\tt%s astChunk[%s]\n", name, t.ref(name))
 	}
@@ -1916,19 +1980,19 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		fmt.Fprintf(b, "// The library shares the walk of the converters.\nfunc init() {\n\t%s.Walk = func(a any) *TWalk { return &a.(*tslabs).walk }\n}\n\n", hooksName)
 	}
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
-	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself.\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
-	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
+	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself. TCount counts what publication allocates for values without a static type, a step for each\n// element that the bytes are enough for, also during the parse.\nfunc (a *tslabs) TCount(n uint64) {\n\tif a != nil {\n\t\ta.extra += n\n\t\ta.observe(1 + n/16) // an element of a list takes 16 bytes\n\t}\n}\n\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
+	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit (observe).\nfunc (a *tslabs) spend() {\n\tif a.result {\n\t\ta.observe(1)\n\t}\n}\n\n// observe adds n steps, and observes the memory limit once for every 256 of them or more.\nfunc (a *tslabs) observe(n uint64) {\n\tif a.control == nil {\n\t\treturn\n\t}\n\ta.steps += n\n\tif a.steps >= 256 {\n\t\ta.steps = 0\n\t\ta.control.Observe()\n\t}\n}\n\n")
 	// HeldBytes sums the working stacks for the memory limit: the scratch stacks, which are the library's
 	// with every form of the chunks.
 	if held := t.heldStacks(); t.G.countsMemory && len(held) > 0 {
 		b.WriteString("// HeldBytes returns the bytes that the working stacks hold now.\nfunc (a *tslabs) HeldBytes() uint64 { return " + strings.Join(held, " + ") + " }\n\n")
 	}
-	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local
-	// chunk helpers of the measurement references do not count, and their values are not charged.
-	if !t.G.chunksInLib {
-		return
+	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks.
+	chunks := []string{"a.extra", "a.pubMatch.MemoryBytes()", "a.pubMatchV.MemoryBytes()"}
+	if nests {
+		// The pending work of the conversion of nodes nested too deep for the stack.
+		chunks = append(chunks, "a.walk.MemoryBytes()")
 	}
-	chunks := []string{"a.pubMatch.MemoryBytes()", "a.pubMatchV.MemoryBytes()"}
 	for _, name := range t.structs {
 		chunks = append(chunks, "a.t"+name+".MemoryBytes()")
 	}
@@ -2005,24 +2069,30 @@ func astString(v any) string { s, _ := UnboxValue(v).(string); return s }
 func astBool(v any) bool     { x, _ := UnboxValue(v).(bool); return x }
 
 `},
-	{"astPtrInt", `func astPtrInt(v any) *int {
+	{"astPtrInt", `// astPtrInt returns the int that v holds behind a pointer, counting it in n.
+func astPtrInt(n *uint64, v any) *int {
 	if i, ok := UnboxValue(v).(int); ok {
+		*n += uint64(unsafe.Sizeof(i))
 		return &i
 	}
 	return nil
 }
 
 `},
-	{"astPtrString", `func astPtrString(v any) *string {
+	{"astPtrString", `// astPtrString returns the string that v holds behind a pointer, counting it in n.
+func astPtrString(n *uint64, v any) *string {
 	if s, ok := UnboxValue(v).(string); ok {
+		*n += uint64(unsafe.Sizeof(s))
 		return &s
 	}
 	return nil
 }
 
 `},
-	{"astPtrBool", `func astPtrBool(v any) *bool {
+	{"astPtrBool", `// astPtrBool returns the bool that v holds behind a pointer, counting it in n.
+func astPtrBool(n *uint64, v any) *bool {
 	if x, ok := UnboxValue(v).(bool); ok {
+		*n += uint64(unsafe.Sizeof(x))
 		return &x
 	}
 	return nil
@@ -2035,6 +2105,11 @@ type astChunk[T any] struct {
 	free []T
 	next int
 	allocated int // the values allocated so far
+}
+
+// MemoryBytes returns the bytes of the values s has allocated.
+func (s *astChunk[T]) MemoryBytes() uint64 {
+	return uint64(s.allocated) * uint64(unsafe.Sizeof(*new(T)))
 }
 
 // astChunkRatio bounds a chunk by what its allocator has handed out: a chunk is at most the larger of its
@@ -2070,6 +2145,11 @@ type astChunk[T any] struct {
 	allocated int // the values allocated so far
 }
 
+// MemoryBytes returns the bytes of the values s has allocated.
+func (s *astChunk[T]) MemoryBytes() uint64 {
+	return uint64(s.allocated) * uint64(unsafe.Sizeof(*new(T)))
+}
+
 // grow starts small and doubles up to limit. The request is always satisfied.
 func (s *astChunk[T]) grow(n, initial, limit int) {
 	size := s.next
@@ -2087,9 +2167,14 @@ func (s *astChunk[T]) grow(n, initial, limit int) {
 `
 
 // astNoChunkHelper is astChunk where every value and every list is allocated on its own: the storage of a parse
-// then holds nothing for a type.
-const astNoChunkHelper = `// astChunk stands for the storage of the values of one type, each of which is allocated on its own.
-type astChunk[T any] struct{}
+// then holds only their number for a type.
+const astNoChunkHelper = `// astChunk counts the values of one type, each of which is allocated on its own.
+type astChunk[T any] struct{ allocated int }
+
+// MemoryBytes returns the bytes of the values s has allocated.
+func (s *astChunk[T]) MemoryBytes() uint64 {
+	return uint64(s.allocated) * uint64(unsafe.Sizeof(*new(T)))
+}
 
 `
 
@@ -2171,14 +2256,16 @@ func astSlice[T any](s *astChunk[T], n int) []T {
 // Separate allocation is a same-generator reference for retained-heap and
 // throughput measurements. Selecting it adds no generated library selector.
 const astIndividualObjectHelper = `// astNew returns an independently allocated zero value.
-func astNew[T any](_ *astChunk[T]) *T {
+func astNew[T any](s *astChunk[T]) *T {
+	s.allocated += 1
 	return new(T)
 }
 
 `
 
 const astIndividualListHelper = `// astSlice returns an independent list with capacity n, including non-nil empties.
-func astSlice[T any](_ *astChunk[T], n int) []T {
+func astSlice[T any](s *astChunk[T], n int) []T {
+	s.allocated += n
 	return make([]T, n)
 }
 

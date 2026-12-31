@@ -161,6 +161,7 @@ type tslabs struct {
 	control        *rt.BudgetControl
 	result         bool
 	steps          uint64
+	extra          uint64
 	tDoc           rt.Chunk[types.Doc]
 	tLine          rt.Chunk[types.Line]
 	pubMatch       rt.Chunk[rt.TNode[string]]
@@ -197,6 +198,13 @@ func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
 var _ rt.TPubStore = (*tslabs)(nil)
 
+func (a *tslabs) TCount(n uint64) {
+	if a != nil {
+		a.extra += n
+		a.observe(1 + n/16)
+	}
+}
+
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
 	if a == nil {
 		return new(rt.TNode[string])
@@ -212,19 +220,26 @@ func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
 }
 
 func (a *tslabs) spend() {
-	if a.control == nil || !a.result {
+	if a.result {
+		a.observe(1)
+	}
+}
+
+func (a *tslabs) observe(n uint64) {
+	if a.control == nil {
 		return
 	}
-	a.steps++
-	if a.steps%256 == 0 {
-		a.control.Check()
+	a.steps += n
+	if a.steps >= 256 {
+		a.steps = 0
+		a.control.Observe()
 	}
 }
 
 func (a *tslabs) HeldBytes() uint64 { return a.convList0Stack.MemoryBytes() }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.convList0Chunk.MemoryBytes()
+	return a.extra + a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.convList0Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -1154,7 +1169,7 @@ func i1(p *rt.TParser) (*types.Line, bool) {
 				if tf10 != nil {
 					c.ActionRaise(tf10)
 				}
-				tv11, tf11 := c.P.ActionLength(any(ts10))
+				tv11, tf11 := c.P.ActionLength(rt.TBoxed(c.P, ts10))
 				if tf11 != nil {
 					c.ActionRaise(tf11)
 				}
@@ -1203,7 +1218,7 @@ func i1(p *rt.TParser) (*types.Line, bool) {
 				if tf32 != nil {
 					c.ActionRaise(tf32)
 				}
-				tv33, tf33 := c.P.ActionLength(any(ts32))
+				tv33, tf33 := c.P.ActionLength(rt.TBoxed(c.P, ts32))
 				if tf33 != nil {
 					c.ActionRaise(tf33)
 				}
@@ -1266,7 +1281,7 @@ func i1(p *rt.TParser) (*types.Line, bool) {
 				if tf59 != nil {
 					c.ActionRaise(tf59)
 				}
-				tv60 := any(ts59)
+				tv60 := rt.TBoxed(c.P, ts59)
 				tf61 := c.P.ActionPush(c, "map", tv60)
 				if tf61 != nil {
 					c.ActionRaise(tf61)
@@ -1311,7 +1326,7 @@ func i1(p *rt.TParser) (*types.Line, bool) {
 				if tf80 != nil {
 					c.ActionRaise(tf80)
 				}
-				tv81, tf81 := c.P.ActionLength(any(ts80))
+				tv81, tf81 := c.P.ActionLength(rt.TBoxed(c.P, ts80))
 				if tf81 != nil {
 					c.ActionRaise(tf81)
 				}
@@ -1436,4 +1451,4 @@ fail:
 
 const _ = types.SXIRSchema_1725152233c3da6d
 
-const _ = rt.Protocol135
+const _ = rt.Protocol141

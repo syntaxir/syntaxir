@@ -4286,7 +4286,7 @@ counts differently has a defect, not a permitted variation.
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
 field and capture-frame storage, memo entries, slots, first-call sets and hash
-indexes, typed values, the input a parser decodes or the index that converts
+indexes, typed values (below), the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, the read buffer of a stream
 or a reader parse at its fixed size and the window of its input (below), the
 held anchors of a reader parse (below), the working stacks at the most elements
@@ -4306,7 +4306,8 @@ stack, if a constant that depends on neither the grammar nor the input bounds
 it, as for the closed capture frames of a TypeScript parser; the object with
 which an action walks the elements of a list that a `Document` moved or holds
 in parts, of which an action holds at most one for each list that it is
-reading, each of a constant size plus one step for each level of the parts;
+reading, each of a constant size plus one step for each level of the parts; the
+boxes of the ints that actions compute, each of at most 8 bytes;
 and what the allocator adds beyond the logical size, such as size-class rounding and map
 overhead. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
@@ -4320,6 +4321,30 @@ the count of a stream
 unit and the generated artifact, and for a given artifact, input and options
 they are the same on every run, whatever an earlier parse left in a reused
 parser.
+
+Generated Go counts the typed values of a result whether it builds them while it
+parses or converts them from the nodes of that result: their structs and lists,
+the strings behind pointers, the boxes of the strings and lists that an
+interface holds, and the lists and nodes of the values that have no static type,
+with every setting of the optimizations. A string that an action makes counts
+its box once, where it is made. Where the parser builds the values itself, each
+read of a struct field by an action is counted too: the lists, tuples and nodes
+that the read makes of the field's value, with the boxes in them, the box of the
+value of an `int` or `string` field (8 or 16 bytes), wherever the read is, the
+operand of a comparison included, and the zero struct of an unset struct field.
+Such a parser also observes the context and then the limit while it publishes
+values without a static type and while its actions make strings and read struct
+fields, after each 4 KiB of what they make. Where the parser converts, its
+actions read the fields of nodes, which hold the values, so that a read of a set
+field makes and counts nothing, and a read of an unset one counts the nodes of
+the zero value that it makes, if any; its maps from nodes to the values made of them are counted,
+by their keys and values, as are the storage of the parse, which stays counted
+during the conversion, and, as working stacks, the lists of the conversions left
+pending where values nest deeply. A stream that converts its elements counts the
+typed value of an element while it converts it and no longer once it has handed
+the element over. Generated TypeScript does not count the storage of its typed
+conversion ([Generated Parsers](generated-parsers.md#generated-typescript-api));
+its conversion observes the limit on the storage of the parse.
 
 The input of a stream and of a [reader parse](#reader-input) is counted by its
 window, not by what the reads delivered, so that no count depends on how the

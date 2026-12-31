@@ -6,6 +6,7 @@ package minilangtdoc
 import (
 	"io"
 	"iter"
+	"unsafe"
 
 	types "syntaxir.dev/sxir/internal/bench/parsers/minilangtdoc/types"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -828,6 +829,7 @@ type tslabs struct {
 	control        *rt.BudgetControl
 	result         bool
 	steps          uint64
+	extra          uint64
 	tArrayLit      rt.Chunk[types.ArrayLit]
 	tAssign        rt.Chunk[types.Assign]
 	tBinary        rt.Chunk[types.Binary]
@@ -880,6 +882,13 @@ func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
 var _ rt.TPubStore = (*tslabs)(nil)
 
+func (a *tslabs) TCount(n uint64) {
+	if a != nil {
+		a.extra += n
+		a.observe(1 + n/16)
+	}
+}
+
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
 	if a == nil {
 		return new(rt.TNode[string])
@@ -895,19 +904,26 @@ func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
 }
 
 func (a *tslabs) spend() {
-	if a.control == nil || !a.result {
+	if a.result {
+		a.observe(1)
+	}
+}
+
+func (a *tslabs) observe(n uint64) {
+	if a.control == nil {
 		return
 	}
-	a.steps++
-	if a.steps%256 == 0 {
-		a.control.Check()
+	a.steps += n
+	if a.steps >= 256 {
+		a.steps = 0
+		a.control.Observe()
 	}
 }
 
 func (a *tslabs) HeldBytes() uint64 { return a.convList0Stack.MemoryBytes() }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes()
+	return a.extra + a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes()
 }
 
 // ArrayLitView is a read-only view of a value of the struct type ArrayLit in a parse result. The zero
@@ -2470,13 +2486,16 @@ func (a *astConv) toNode(n *rt.StoredNode) *types.TNode[any] {
 		return v
 	}
 	v := &types.TNode[any]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
+	a.extra += uint64(unsafe.Sizeof(*v))
 	if a.nodes == nil {
 		a.nodes = make(map[rt.NodeRef]*types.TNode[any])
 	}
 	a.nodes[rt.RefOf(n)] = v
 	if n.IsTerminal() {
+		a.extra += uint64(unsafe.Sizeof(""))
 		v.Value = n.Text()
 	} else {
+		a.extra += uint64(unsafe.Sizeof([]any(nil)))
 		v.Value = a.elems(n)
 	}
 	return v
@@ -2484,6 +2503,7 @@ func (a *astConv) toNode(n *rt.StoredNode) *types.TNode[any] {
 
 func (a *astConv) elems(n *rt.StoredNode) []any {
 	out := make([]any, n.Len())
+	a.extra += uint64(len(out)) * uint64(unsafe.Sizeof(any(nil)))
 	for i, c := range rt.NodeElems(n) {
 		a.step()
 		out[i] = a.anyValue(c)
@@ -2525,6 +2545,7 @@ func (a *astConv) anyValue(v any) any {
 	case "(box)":
 		return a.anyValue(rt.UnboxNode(n))
 	case "(tuple)", "(list)":
+		a.extra += uint64(unsafe.Sizeof([]any(nil)))
 		return a.elems(n)
 	case "ArrayLit":
 		return a.toTypeArrayLit(n)
@@ -2579,6 +2600,7 @@ func (a *astConv) toTypeBool(n *rt.StoredNode) *types.Bool {
 		return v.(*types.Bool)
 	}
 	v := &types.Bool{}
+	a.extra += uint64(unsafe.Sizeof(*v))
 	a.remember(n, v)
 	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
 	v.TNode.Value = n.Text()
@@ -2594,6 +2616,7 @@ func (a *astConv) toTypeIdent(n *rt.StoredNode) *types.Ident {
 		return v.(*types.Ident)
 	}
 	v := &types.Ident{}
+	a.extra += uint64(unsafe.Sizeof(*v))
 	a.remember(n, v)
 	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
 	v.TNode.Value = n.Text()
@@ -2609,6 +2632,7 @@ func (a *astConv) toTypeNumber(n *rt.StoredNode) *types.Number {
 		return v.(*types.Number)
 	}
 	v := &types.Number{}
+	a.extra += uint64(unsafe.Sizeof(*v))
 	a.remember(n, v)
 	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
 	v.TNode.Value = n.Text()
@@ -2624,6 +2648,7 @@ func (a *astConv) toTypeString(n *rt.StoredNode) *types.String {
 		return v.(*types.String)
 	}
 	v := &types.String{}
+	a.extra += uint64(unsafe.Sizeof(*v))
 	a.remember(n, v)
 	v.TNode = types.TNode[string]{Span: sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}}
 	v.TNode.Value = n.Text()
@@ -2643,6 +2668,7 @@ func (a *astConv) toTypeArrayLit(n *rt.StoredNode) *types.ArrayLit {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeArrayLit(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeArrayLit(n, v)
@@ -2684,6 +2710,7 @@ func (a *astConv) toTypeBinary(n *rt.StoredNode) *types.Binary {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeBinary(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeBinary(n, v)
@@ -2711,6 +2738,7 @@ func (a *astConv) toTypeBlock(n *rt.StoredNode) *types.Block {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeBlock(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeBlock(n, v)
@@ -2736,6 +2764,7 @@ func (a *astConv) toTypeCall(n *rt.StoredNode) *types.Call {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeCall(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeCall(n, v)
@@ -2762,6 +2791,7 @@ func (a *astConv) toTypeCond(n *rt.StoredNode) *types.Cond {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeCond(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeCond(n, v)
@@ -2804,6 +2834,7 @@ func (a *astConv) toTypeFunc(n *rt.StoredNode) *types.Func {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeFunc(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeFunc(n, v)
@@ -2831,6 +2862,7 @@ func (a *astConv) toTypeIf(n *rt.StoredNode) *types.If {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeIf(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeIf(n, v)
@@ -2858,6 +2890,7 @@ func (a *astConv) toTypeIndex(n *rt.StoredNode) *types.Index {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeIndex(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeIndex(n, v)
@@ -2900,6 +2933,7 @@ func (a *astConv) toTypeMember(n *rt.StoredNode) *types.Member {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeMember(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeMember(n, v)
@@ -2956,6 +2990,7 @@ func (a *astConv) toTypeUnary(n *rt.StoredNode) *types.Unary {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeUnary(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeUnary(n, v)
@@ -2982,6 +3017,7 @@ func (a *astConv) toTypeWhile(n *rt.StoredNode) *types.While {
 	v.Span = sxirinput.Span{Start: int32(n.Start()), End: int32(n.End())}
 	if a.depth == astConvDepth {
 		a.later = append(a.later, func() { a.fillTypeWhile(n, v) })
+		a.laterPeak = max(a.laterPeak, len(a.later))
 		return v
 	}
 	a.fillTypeWhile(n, v)
@@ -3093,8 +3129,10 @@ func (a *astConv) toTypeIfOrBlock(n *rt.StoredNode) types.IfOrBlock {
 
 func (a *astConv) nodeValue(n *rt.StoredNode) any {
 	if n.IsTerminal() {
+		a.extra += uint64(unsafe.Sizeof(""))
 		return n.Text()
 	}
+	a.extra += uint64(unsafe.Sizeof([]any(nil)))
 	return a.elems(n)
 }
 
@@ -3143,6 +3181,7 @@ type astConv struct {
 	values     map[rt.NodeRef]any
 	texts      map[rt.NodeRef]*types.TNode[string]
 	nodes      map[rt.NodeRef]*types.TNode[any]
+	extra      uint64
 	match      rt.Chunk[types.TNode[string]]
 	error      rt.Chunk[types.Error]
 	tArrayLit  rt.Chunk[types.ArrayLit]
@@ -3166,6 +3205,36 @@ type astConv struct {
 	list2Chunk rt.Chunk[*types.Ident]
 	depth      int
 	later      []func()
+	laterPeak  int
+}
+
+func (a *astConv) MemoryBytes() uint64 {
+	return a.extra +
+		a.match.MemoryBytes() +
+		a.error.MemoryBytes() +
+		a.tArrayLit.MemoryBytes() +
+		a.tAssign.MemoryBytes() +
+		a.tBinary.MemoryBytes() +
+		a.tBlock.MemoryBytes() +
+		a.tCall.MemoryBytes() +
+		a.tCond.MemoryBytes() +
+		a.tExprStmt.MemoryBytes() +
+		a.tFunc.MemoryBytes() +
+		a.tIf.MemoryBytes() +
+		a.tIndex.MemoryBytes() +
+		a.tLet.MemoryBytes() +
+		a.tMember.MemoryBytes() +
+		a.tProgram.MemoryBytes() +
+		a.tReturn.MemoryBytes() +
+		a.tUnary.MemoryBytes() +
+		a.tWhile.MemoryBytes() +
+		a.list0Chunk.MemoryBytes() +
+		a.list1Chunk.MemoryBytes() +
+		a.list2Chunk.MemoryBytes() +
+		uint64(len(a.values))*uint64(unsafe.Sizeof(rt.NodeRef{})+unsafe.Sizeof(any(nil))) +
+		uint64(len(a.texts))*uint64(unsafe.Sizeof(rt.NodeRef{})+unsafe.Sizeof((*types.TNode[string])(nil))) +
+		uint64(len(a.nodes))*uint64(unsafe.Sizeof(rt.NodeRef{})+unsafe.Sizeof((*types.TNode[any])(nil))) +
+		uint64(a.laterPeak)*uint64(unsafe.Sizeof(func() {}))
 }
 
 const astConvDepth = 256
@@ -10593,6 +10662,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_0aceccb5ad4f4d0c
+const _ = types.SXIRSchema_26c03275b335fde9
 
-const _ = rt.Protocol135
+const _ = rt.Protocol141

@@ -102,6 +102,17 @@ func (c *BudgetControl) detachMemory(p *Parser) {
 	c.parsed, c.memP = p.countedBytes(), nil
 }
 
+// CountStorage adds the storage of s, the converter of a result into typed values, to the memory
+// count that the checks of c observe, in place of that of an earlier converter; nil ends it, when
+// the values have been handed to the caller. It is safe on a nil receiver.
+//
+// CountStorage is for generated parsers; not a stable API.
+func (c *BudgetControl) CountStorage(s interface{ MemoryBytes() uint64 }) {
+	if c != nil {
+		c.memExt = s
+	}
+}
+
 // checkMemory fails the parse when the memory count exceeds the limit.
 func (c *BudgetControl) checkMemory() {
 	if used := c.memoryUsed(); used > c.limits.Memory {

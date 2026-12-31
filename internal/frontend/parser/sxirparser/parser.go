@@ -3703,6 +3703,7 @@ type tslabs struct {
 	control                *rt.BudgetControl
 	result                 bool
 	steps                  uint64
+	extra                  uint64
 	tActionBind            rt.Chunk[types.ActionBind]
 	tActionBlock           rt.Chunk[types.ActionBlock]
 	tActionGroup           rt.Chunk[types.ActionGroup]
@@ -3840,6 +3841,13 @@ func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
 var _ rt.TPubStore = (*tslabs)(nil)
 
+func (a *tslabs) TCount(n uint64) {
+	if a != nil {
+		a.extra += n
+		a.observe(1 + n/16)
+	}
+}
+
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
 	if a == nil {
 		return new(rt.TNode[string])
@@ -3855,12 +3863,19 @@ func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
 }
 
 func (a *tslabs) spend() {
-	if a.control == nil || !a.result {
+	if a.result {
+		a.observe(1)
+	}
+}
+
+func (a *tslabs) observe(n uint64) {
+	if a.control == nil {
 		return
 	}
-	a.steps++
-	if a.steps%256 == 0 {
-		a.control.Check()
+	a.steps += n
+	if a.steps >= 256 {
+		a.steps = 0
+		a.control.Observe()
 	}
 }
 
@@ -3869,7 +3884,7 @@ func (a *tslabs) HeldBytes() uint64 {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tActionBind.MemoryBytes() + a.tActionBlock.MemoryBytes() + a.tActionGroup.MemoryBytes() + a.tActionTuple.MemoryBytes() + a.tAtomic.MemoryBytes() + a.tAttr.MemoryBytes() + a.tAttrArgs.MemoryBytes() + a.tAttrNamed.MemoryBytes() + a.tAttrSlot.MemoryBytes() + a.tAttributed.MemoryBytes() + a.tBinaryOp.MemoryBytes() + a.tCall.MemoryBytes() + a.tCapture.MemoryBytes() + a.tCaptureAccess.MemoryBytes() + a.tCast.MemoryBytes() + a.tCharClass.MemoryBytes() + a.tCharRng.MemoryBytes() + a.tChoice.MemoryBytes() + a.tCommentGap.MemoryBytes() + a.tCommentGroup.MemoryBytes() + a.tConstructor.MemoryBytes() + a.tDiscard.MemoryBytes() + a.tField.MemoryBytes() + a.tFieldAccess.MemoryBytes() + a.tFieldBody.MemoryBytes() + a.tFile.MemoryBytes() + a.tGapFlag.MemoryBytes() + a.tIgnoreCase.MemoryBytes() + a.tInfix.MemoryBytes() + a.tInitField.MemoryBytes() + a.tInitFieldBody.MemoryBytes() + a.tInlineAction.MemoryBytes() + a.tInlineComment.MemoryBytes() + a.tJoinType.MemoryBytes() + a.tLambda.MemoryBytes() + a.tLevelCall.MemoryBytes() + a.tListConstructor.MemoryBytes() + a.tListType.MemoryBytes() + a.tLookahead.MemoryBytes() + a.tMeetType.MemoryBytes() + a.tMissingPragma.MemoryBytes() + a.tOneOrMore.MemoryBytes() + a.tOperatorsLevel.MemoryBytes() + a.tOperatorsLevelBody.MemoryBytes() + a.tOperatorsOperand.MemoryBytes() + a.tOperatorsOperandBody.MemoryBytes() + a.tOperatorsOperatorBody.MemoryBytes() + a.tOperatorsRule.MemoryBytes() + a.tOperatorsSkip.MemoryBytes() + a.tOperatorsSkipBody.MemoryBytes() + a.tOptional.MemoryBytes() + a.tOptionalType.MemoryBytes() + a.tPkg.MemoryBytes() + a.tPkgBody.MemoryBytes() + a.tPostfix.MemoryBytes() + a.tPredicate.MemoryBytes() + a.tPrefix.MemoryBytes() + a.tRecover.MemoryBytes() + a.tRepeat.MemoryBytes() + a.tRepeatBounds.MemoryBytes() + a.tRuleDef.MemoryBytes() + a.tRuleDefBody.MemoryBytes() + a.tRuleGroup.MemoryBytes() + a.tRuleRef.MemoryBytes() + a.tSequence.MemoryBytes() + a.tSourceBoundary.MemoryBytes() + a.tSourceComment.MemoryBytes() + a.tSourceItem.MemoryBytes() + a.tSourceLead.MemoryBytes() + a.tSourceMetadata.MemoryBytes() + a.tStream.MemoryBytes() + a.tStructType.MemoryBytes() + a.tTupleType.MemoryBytes() + a.tTypeAlias.MemoryBytes() + a.tTypeAliasBody.MemoryBytes() + a.tTypeApp.MemoryBytes() + a.tTypeDef.MemoryBytes() + a.tTypeDefBody.MemoryBytes() + a.tTypeGroup.MemoryBytes() + a.tTypeRef.MemoryBytes() + a.tUnaryOp.MemoryBytes() + a.tVarDef.MemoryBytes() + a.tVarDefBody.MemoryBytes() + a.tZeroOrMore.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes() + a.convList3Chunk.MemoryBytes() + a.convList4Chunk.MemoryBytes() + a.convList5Chunk.MemoryBytes() + a.convList6Chunk.MemoryBytes() + a.convList7Chunk.MemoryBytes() + a.convList8Chunk.MemoryBytes() + a.convList9Chunk.MemoryBytes() + a.convList10Chunk.MemoryBytes() + a.convList11Chunk.MemoryBytes() + a.convList12Chunk.MemoryBytes() + a.convList13Chunk.MemoryBytes() + a.convList14Chunk.MemoryBytes() + a.convList15Chunk.MemoryBytes() + a.convList16Chunk.MemoryBytes() + a.convList17Chunk.MemoryBytes()
+	return a.extra + a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tActionBind.MemoryBytes() + a.tActionBlock.MemoryBytes() + a.tActionGroup.MemoryBytes() + a.tActionTuple.MemoryBytes() + a.tAtomic.MemoryBytes() + a.tAttr.MemoryBytes() + a.tAttrArgs.MemoryBytes() + a.tAttrNamed.MemoryBytes() + a.tAttrSlot.MemoryBytes() + a.tAttributed.MemoryBytes() + a.tBinaryOp.MemoryBytes() + a.tCall.MemoryBytes() + a.tCapture.MemoryBytes() + a.tCaptureAccess.MemoryBytes() + a.tCast.MemoryBytes() + a.tCharClass.MemoryBytes() + a.tCharRng.MemoryBytes() + a.tChoice.MemoryBytes() + a.tCommentGap.MemoryBytes() + a.tCommentGroup.MemoryBytes() + a.tConstructor.MemoryBytes() + a.tDiscard.MemoryBytes() + a.tField.MemoryBytes() + a.tFieldAccess.MemoryBytes() + a.tFieldBody.MemoryBytes() + a.tFile.MemoryBytes() + a.tGapFlag.MemoryBytes() + a.tIgnoreCase.MemoryBytes() + a.tInfix.MemoryBytes() + a.tInitField.MemoryBytes() + a.tInitFieldBody.MemoryBytes() + a.tInlineAction.MemoryBytes() + a.tInlineComment.MemoryBytes() + a.tJoinType.MemoryBytes() + a.tLambda.MemoryBytes() + a.tLevelCall.MemoryBytes() + a.tListConstructor.MemoryBytes() + a.tListType.MemoryBytes() + a.tLookahead.MemoryBytes() + a.tMeetType.MemoryBytes() + a.tMissingPragma.MemoryBytes() + a.tOneOrMore.MemoryBytes() + a.tOperatorsLevel.MemoryBytes() + a.tOperatorsLevelBody.MemoryBytes() + a.tOperatorsOperand.MemoryBytes() + a.tOperatorsOperandBody.MemoryBytes() + a.tOperatorsOperatorBody.MemoryBytes() + a.tOperatorsRule.MemoryBytes() + a.tOperatorsSkip.MemoryBytes() + a.tOperatorsSkipBody.MemoryBytes() + a.tOptional.MemoryBytes() + a.tOptionalType.MemoryBytes() + a.tPkg.MemoryBytes() + a.tPkgBody.MemoryBytes() + a.tPostfix.MemoryBytes() + a.tPredicate.MemoryBytes() + a.tPrefix.MemoryBytes() + a.tRecover.MemoryBytes() + a.tRepeat.MemoryBytes() + a.tRepeatBounds.MemoryBytes() + a.tRuleDef.MemoryBytes() + a.tRuleDefBody.MemoryBytes() + a.tRuleGroup.MemoryBytes() + a.tRuleRef.MemoryBytes() + a.tSequence.MemoryBytes() + a.tSourceBoundary.MemoryBytes() + a.tSourceComment.MemoryBytes() + a.tSourceItem.MemoryBytes() + a.tSourceLead.MemoryBytes() + a.tSourceMetadata.MemoryBytes() + a.tStream.MemoryBytes() + a.tStructType.MemoryBytes() + a.tTupleType.MemoryBytes() + a.tTypeAlias.MemoryBytes() + a.tTypeAliasBody.MemoryBytes() + a.tTypeApp.MemoryBytes() + a.tTypeDef.MemoryBytes() + a.tTypeDefBody.MemoryBytes() + a.tTypeGroup.MemoryBytes() + a.tTypeRef.MemoryBytes() + a.tUnaryOp.MemoryBytes() + a.tVarDef.MemoryBytes() + a.tVarDefBody.MemoryBytes() + a.tZeroOrMore.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes() + a.convList3Chunk.MemoryBytes() + a.convList4Chunk.MemoryBytes() + a.convList5Chunk.MemoryBytes() + a.convList6Chunk.MemoryBytes() + a.convList7Chunk.MemoryBytes() + a.convList8Chunk.MemoryBytes() + a.convList9Chunk.MemoryBytes() + a.convList10Chunk.MemoryBytes() + a.convList11Chunk.MemoryBytes() + a.convList12Chunk.MemoryBytes() + a.convList13Chunk.MemoryBytes() + a.convList14Chunk.MemoryBytes() + a.convList15Chunk.MemoryBytes() + a.convList16Chunk.MemoryBytes() + a.convList17Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -4707,7 +4722,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_Lookahead(c, true, any(ts1), (c.Rhs))
+				tv2 := tmk_Lookahead(c, true, rt.TBoxed(c.P, ts1), (c.Rhs))
 				return tv2, nil
 			}, Value: sh423}, Skip: []rt.ExpID{158, 160}},
 			{Id: 4, Kind: "prefix", Assoc: "", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e470, Action: func(c *rt.TActCtx) (any, any) {
@@ -4799,7 +4814,7 @@ func init() {
 			if tf1 != nil {
 				return nil, tf1
 			}
-			tv2 := tmk_UnaryOp(c, true, any(ts1), (c.Rhs))
+			tv2 := tmk_UnaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Rhs))
 			return tv2, nil
 		}, Value: sh423}, Skip: []rt.ExpID{91, 160}}},
 		Led: []*rt.TOperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "left", Level: 1, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e491, Action: func(c *rt.TActCtx) (any, any) {
@@ -4807,7 +4822,7 @@ func init() {
 			if tf1 != nil {
 				return nil, tf1
 			}
-			tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+			tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 			return tv2, nil
 		}, Value: sh423}, Skip: []rt.ExpID{169}},
 			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e493, Action: func(c *rt.TActCtx) (any, any) {
@@ -4815,7 +4830,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+				tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 				return tv2, nil
 			}, Value: sh423}, Skip: []rt.ExpID{170}},
 			{Id: 2, Kind: "infix", Assoc: "none", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e500, Action: func(c *rt.TActCtx) (any, any) {
@@ -4823,7 +4838,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+				tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 				return tv2, nil
 			}, Value: sh423}, Skip: []rt.ExpID{171, 172, 173, 174, 175, 176}},
 			{Id: 3, Kind: "infix", Assoc: "left", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e501, Action: func(c *rt.TActCtx) (any, any) {
@@ -4831,7 +4846,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+				tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 				return tv2, nil
 			}, Value: sh423}, Skip: []rt.ExpID{162, 91}},
 			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e503, Action: func(c *rt.TActCtx) (any, any) {
@@ -4839,7 +4854,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+				tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 				return tv2, nil
 			}, Value: sh423}, Skip: []rt.ExpID{153, 28, 177}},
 			{Id: 6, Kind: "postfix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{"c"}, M: e505, Action: func(c *rt.TActCtx) (any, any) {
@@ -5949,7 +5964,7 @@ L9:
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tr30 = tnewc_File(c, tv1, tv2, k4, tv3, any(ts4), tv5, k10)
+			tr30 = tnewc_File(c, tv1, tv2, k4, tv3, rt.TBoxed(c.P, ts4), tv5, k10)
 		}
 		v = tr30
 	}
@@ -15464,7 +15479,7 @@ L41:
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tr114 = tnewc_OperatorsOperatorBody(c, any(ts1), k27, k35)
+			tr114 = tnewc_OperatorsOperatorBody(c, rt.TBoxed(c.P, ts1), k27, k35)
 		}
 		v = tr114
 	}
@@ -24040,7 +24055,7 @@ L19:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionBinary(rt.OpAdd, any(ts1), any(ts2))
+			tv3, tf3 := c.P.ActionBinary(rt.OpAdd, rt.TBoxed(c.P, ts1), rt.TBoxed(c.P, ts2))
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -24206,7 +24221,7 @@ func i254(p *rt.TParser) (*types.SourceComment, bool) {
 				if tf9 != nil {
 					c.ActionRaise(tf9)
 				}
-				tv10, tf10 := c.P.ActionBinary(rt.OpAdd, (tp6), any(ts9))
+				tv10, tf10 := c.P.ActionBinary(rt.OpAdd, (tp6), rt.TBoxed(c.P, ts9))
 				if tf10 != nil {
 					c.ActionRaise(tf10)
 				}
@@ -24549,7 +24564,7 @@ L6:
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tr185 = tnewc_SourceComment(c, any(ts1))
+			tr185 = tnewc_SourceComment(c, rt.TBoxed(c.P, ts1))
 		}
 		v = tr185
 	}
@@ -33264,6 +33279,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_9a4c60e92c0da7f5
+const _ = types.SXIRSchema_4a69c306f371ab8d
 
-const _ = rt.Protocol135
+const _ = rt.Protocol141

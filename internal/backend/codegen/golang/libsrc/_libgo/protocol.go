@@ -30,7 +30,13 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol135 is declared because the library implements protocol version 135. Version 135 takes the elements that a
+// Protocol141 is declared because the library implements protocol version 141. Version 141 counts the
+// typed values that a generated parser converts from nodes toward the memory limit, the lists and
+// nodes that publication makes for values without a static type, and what an action makes when it reads
+// a field of a struct: BudgetControl gained CountStorage, through which a converter's storage is counted,
+// TPubStore gained TCount, TWalk gained MemoryBytes, BudgetControl gained Observe, and generated code
+// calls TBoxed, TNewZero and TExact.
+// Version 135 takes the elements that a
 // resumed repetition of a Document parse reuses by spans: generated code calls ResumeTake, which returns how many
 // elements the run took, in place of ResumeNext, which handed out their values one at a time, and builds the list of
 // a resumed repetition with ResumeList, whose list shares the spans with the record of the run (record 081).
@@ -252,7 +258,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol135 = 135
+const Protocol141 = 141
 
 // The node representation of protocol version 135, which value/impl must serve.
 const _ = valueimpl.Protocol135

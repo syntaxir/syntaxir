@@ -1446,7 +1446,7 @@ func (v *Attributed) TField(name string) (any, bool) {
 func (v *Attributed) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Attr":
-		return c.MadeOf(new(Attr)), true
+		return c.MadeOf(rt.TNewZero[Attr](c)), true
 	}
 	return nil, false
 }
@@ -1904,7 +1904,7 @@ func (v *Constructor) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "Head":
-		return c.MadeOf(new(SourceLead)), true
+		return c.MadeOf(rt.TNewZero[SourceLead](c)), true
 	}
 	return nil, false
 }
@@ -1998,9 +1998,9 @@ func (v *Field) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(FieldBody)), true
+		return c.MadeOf(rt.TNewZero[FieldBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -2174,7 +2174,7 @@ func (v *File) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "TrailingComments":
 		return c.NewList(nil), true
 	case "Head":
-		return c.MadeOf(new(SourceLead)), true
+		return c.MadeOf(rt.TNewZero[SourceLead](c)), true
 	case "Gaps":
 		return c.NewList(nil), true
 	}
@@ -2303,9 +2303,9 @@ func (v *Infix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(OperatorsOperatorBody)), true
+		return c.MadeOf(rt.TNewZero[OperatorsOperatorBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -2374,9 +2374,9 @@ func (v *InitField) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(InitFieldBody)), true
+		return c.MadeOf(rt.TNewZero[InitFieldBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -2821,11 +2821,11 @@ func (v *OperatorsLevel) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "Head":
-		return c.MadeOf(new(SourceLead)), true
+		return c.MadeOf(rt.TNewZero[SourceLead](c)), true
 	case "SourceSpan":
-		return c.MadeOf(new(OperatorsLevelBody)), true
+		return c.MadeOf(rt.TNewZero[OperatorsLevelBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -2908,7 +2908,7 @@ func (v *OperatorsLevelBody) TZeroField(c *rt.TActCtx, name string) (any, bool) 
 	case "Operators":
 		return c.NewList(nil), true
 	case "Head":
-		return c.MadeOf(new(SourceLead)), true
+		return c.MadeOf(rt.TNewZero[SourceLead](c)), true
 	case "Comments":
 		return c.NewList(nil), true
 	}
@@ -2982,9 +2982,9 @@ func (v *OperatorsOperand) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(OperatorsOperandBody)), true
+		return c.MadeOf(rt.TNewZero[OperatorsOperandBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -3118,7 +3118,7 @@ func (v *OperatorsRule) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "Head":
-		return c.MadeOf(new(SourceLead)), true
+		return c.MadeOf(rt.TNewZero[SourceLead](c)), true
 	}
 	return nil, false
 }
@@ -3185,9 +3185,9 @@ func (v *OperatorsSkip) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(OperatorsSkipBody)), true
+		return c.MadeOf(rt.TNewZero[OperatorsSkipBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -3335,7 +3335,7 @@ func (v *Pkg) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "Source":
-		return c.MadeOf(new(SourceMetadata)), true
+		return c.MadeOf(rt.TNewZero[SourceMetadata](c)), true
 	}
 	return nil, false
 }
@@ -3485,9 +3485,9 @@ func (v *Postfix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(OperatorsOperatorBody)), true
+		return c.MadeOf(rt.TNewZero[OperatorsOperatorBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -3632,9 +3632,9 @@ func (v *Prefix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(OperatorsOperatorBody)), true
+		return c.MadeOf(rt.TNewZero[OperatorsOperatorBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -3805,9 +3805,9 @@ func (v *RuleDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(RuleDefBody)), true
+		return c.MadeOf(rt.TNewZero[RuleDefBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -4140,7 +4140,7 @@ func (v *SourceItem) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Trailing":
 		return c.NewList(nil), true
 	case "Next":
-		return c.MadeOf(new(SourceLead)), true
+		return c.MadeOf(rt.TNewZero[SourceLead](c)), true
 	}
 	return nil, false
 }
@@ -4297,7 +4297,7 @@ func (v *SourceMetadata) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Detached":
 		return c.NewList(nil), true
 	case "Next":
-		return c.MadeOf(new(SourceLead)), true
+		return c.MadeOf(rt.TNewZero[SourceLead](c)), true
 	}
 	return nil, false
 }
@@ -4398,7 +4398,7 @@ func (v *StructType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "Head":
-		return c.MadeOf(new(SourceLead)), true
+		return c.MadeOf(rt.TNewZero[SourceLead](c)), true
 	}
 	return nil, false
 }
@@ -4503,9 +4503,9 @@ func (v *TypeAlias) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(TypeAliasBody)), true
+		return c.MadeOf(rt.TNewZero[TypeAliasBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -4653,9 +4653,9 @@ func (v *TypeDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(TypeDefBody)), true
+		return c.MadeOf(rt.TNewZero[TypeDefBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -4826,9 +4826,9 @@ func (v *VarDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Comments":
 		return c.NewList(nil), true
 	case "SourceSpan":
-		return c.MadeOf(new(VarDefBody)), true
+		return c.MadeOf(rt.TNewZero[VarDefBody](c)), true
 	case "Source":
-		return c.MadeOf(new(SourceItem)), true
+		return c.MadeOf(rt.TNewZero[SourceItem](c)), true
 	}
 	return nil, false
 }
@@ -5069,7 +5069,7 @@ func back17(v *VarRef) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_9a4c60e92c0da7f5 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_4a69c306f371ab8d ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_9a4c60e92c0da7f5 = 0
+const SXIRSchema_4a69c306f371ab8d = 0

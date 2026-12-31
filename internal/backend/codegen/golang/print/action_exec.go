@@ -179,7 +179,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 			case tval.OpUp:
 				return g.staticUp(g.Exec.IR.Actions.Module(), c, a[0])
 			case tval.OpBox:
-				return "any(" + a[0] + ")"
+				return g.runtimeValue(a[0])
 			case tval.OpPart:
 				return g.caps[c.Imm.(tval.Part).Name]
 			case tval.OpLen:
@@ -241,7 +241,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return fmt.Sprintf("c.%s(%s, %s, %d, %d)", rtActionCastFailed, a[0], g.castTypeVar(x), x.Line, x.Col)
 			case action.OpActionTextEqual:
 				return "c.P." + g.pickLogical("TextEqual") + "(" + a[0] + ", " + a[1] + ")"
-			case action.OpActionFromStr, action.OpActionFromObj, "val.fromBool":
+			case action.OpActionFromStr:
+				return g.runtimeValue(a[0])
+			case action.OpActionFromObj, "val.fromBool":
 				return "any(" + a[0] + ")"
 			case "action.kids":
 				return "len(c.P.KidStack)"
@@ -406,4 +408,16 @@ func actionConstName(callee string, arg int, v int64) (string, bool) {
 		return "", false
 	}
 	return libAlias + "." + action.Ident(names[v]), true
+}
+
+// runtimeValue returns a Go expression of v, a value of a static type, as a value of the runtime. The typed
+// library counts the box of a string that it makes there (TBoxed).
+func (g *Generator) runtimeValue(v string) string {
+	switch {
+	case !g.typed():
+		return "any(" + v + ")"
+	case g.scratch != "":
+		return "TBoxed(p, " + v + ")" // the function opens no context
+	}
+	return "TBoxed(c.P, " + v + ")"
 }

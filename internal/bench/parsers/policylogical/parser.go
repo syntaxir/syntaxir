@@ -5,6 +5,7 @@ package policylogical
 
 import (
 	"io"
+	"unsafe"
 
 	types "syntaxir.dev/sxir/internal/bench/parsers/policylogical/types"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -68,6 +69,7 @@ func conv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
 			return nil
 		}
 		out := &types.TNode[types.Tuple1[*types.TNode[[]any]]]{Span: x.Span}
+		a.extra += uint64(unsafe.Sizeof(*out))
 		out.Value = conv2(a, x)
 		return out
 	case *rt.TError:
@@ -81,6 +83,7 @@ func conv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[types.Tuple1[*types.TNode[[]any]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
+		a.extra += uint64(unsafe.Sizeof(*out))
 		out.Value = conv2(a, text)
 		return out
 	}
@@ -106,6 +109,7 @@ func conv3(a *tslabs, v any) *types.TNode[[]any] {
 			return nil
 		}
 		out := &types.TNode[[]any]{Span: x.Span}
+		a.extra += uint64(unsafe.Sizeof(*out))
 		out.Value = convList0(a, x)
 		return out
 	case *rt.TError:
@@ -119,6 +123,7 @@ func conv3(a *tslabs, v any) *types.TNode[[]any] {
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[[]any]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
+		a.extra += uint64(unsafe.Sizeof(*out))
 		out.Value = convList0(a, text)
 		return out
 	}
@@ -151,6 +156,7 @@ type tslabs struct {
 	control        *rt.BudgetControl
 	result         bool
 	steps          uint64
+	extra          uint64
 	pubMatch       rt.Chunk[rt.TNode[string]]
 	pubMatchV      rt.Chunk[rt.TValue[string]]
 	convList0Chunk rt.Chunk[any]
@@ -159,6 +165,13 @@ type tslabs struct {
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
 var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TCount(n uint64) {
+	if a != nil {
+		a.extra += n
+		a.observe(1 + n/16)
+	}
+}
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
 	if a == nil {
@@ -175,17 +188,24 @@ func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
 }
 
 func (a *tslabs) spend() {
-	if a.control == nil || !a.result {
+	if a.result {
+		a.observe(1)
+	}
+}
+
+func (a *tslabs) observe(n uint64) {
+	if a.control == nil {
 		return
 	}
-	a.steps++
-	if a.steps%256 == 0 {
-		a.control.Check()
+	a.steps += n
+	if a.steps >= 256 {
+		a.steps = 0
+		a.control.Observe()
 	}
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.convList0Chunk.MemoryBytes()
+	return a.extra + a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.convList0Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -892,4 +912,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol135
+const _ = rt.Protocol141

@@ -325,6 +325,36 @@ match allocators of the ordinary form (`NewNodeOrdinary`, `NewMatchOrdinary`) ca
 benchmarked; the argument that the cost is negligible rests on the base and `head` comparison, which executes the
 same additions.
 
+*Amendment (2026-12-31):* a parser that converts its typed values from nodes counts the converter's storage too: its
+chunks, the values it allocates each on its own, its maps from nodes to values by their keys and values, and its
+pending fills at the most held at once. The storage of the parse stays counted during the conversion. A stream counts
+the typed value of an element until it hands the element over. The direct path also counts the lists and nodes of
+values without a static type, and observes the limit while it publishes them, one step for each element, since one
+list of the parse is copied at each place that the result holds it. Every form of the chunks counts, the forms of an
+optimization turned off included. The boxes of strings and lists that an interface holds are counted.
+
+Publication and the values that actions make observe the context and then the limit after each 4 KiB of them: the
+loop of `map`, `filter` or a fold is no check of its own. A string that an action makes counts its box where it is
+made.
+
+A read of a struct field by an action makes the field's value anew, and the list that it makes may be the value of the
+action, so each read is counted, with the zero struct that a read of an unset struct field makes. Keeping one such
+value for each field was rejected: it would add a slot to every typed value and keep the library form alive in the
+result, and two reads would give the result one object where they give two.
+
+The count of `ParseValue`, in bytes per byte of input at about 1 MiB of input, with `typed-direct-rules` off for the
+converting parsers, before and after the converter's storage was counted.
+The inputs are `JSONInput(1<<20)`, and `CSVInput` and `MinilangInput` without filler at the first size from 1 MiB,
+of `internal/bench/inputs` (1048659, 1054669 and 1075718 bytes), with the grammars
+`testdata/grammars/json/json.sxir`, `testdata/grammars/csv/csv.sxir` and `examples/minilang/minilang.sxir`; a count
+is the smallest `Memory` under which the parse succeeds.
+
+| Grammar | Converting, before | Converting, after | Factor | Direct, before and after |
+|:--|--:|--:|--:|--:|
+| JSON | 13.0 | 25.6 | 1.97 | 7.0 |
+| CSV | 9.6 | 20.2 | 2.1 | 5.7 |
+| Minilang | 56.7 | 73.9 | 1.30 | 68.4 |
+
 ### TypeScript
 
 The options mirror the Go configuration in one nested object, because a flat `input` option would read as the parse
