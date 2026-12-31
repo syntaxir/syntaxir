@@ -31,8 +31,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // that version, and the library refers to the new constant.
 
 // Protocol124 is declared because the library implements protocol version 124. Version 124 counts the
-// bytes of a string that Bind binds to a variable, whatever the variable holds, so a parser of an
-// earlier version, whose units leave them out, does not count what its engine does.
+// bytes of a string that Bind binds to a variable, whatever the variable holds, and no longer counts
+// the comparison of the keys of stored results, so a parser of an earlier version does not count what
+// its engine does.
 // Version 123 bounds the goroutine stack
 // that the conversions between the typed values and their public forms take. It adds TWalk, the walk that the
 // converters of a parser whose nodes of a named type nest share with the library through TPubHooks.Walk, and TNest,

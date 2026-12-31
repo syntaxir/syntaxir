@@ -45,9 +45,10 @@ func TestBindingUnitsAgree(t *testing.T) {
 }
 
 // TestRunSiteBindingUnitsAgree checks that generated Go and TypeScript parsers count the units of the
-// engine's parse where walks of a run site take records that set a string variable, which counts
-// nothing. The negative control builds the Go parsers against a library that counts the variables that
-// a record sets, and expects a difference, so the inputs reach such records.
+// engine's parse where walks of a run site take records that set a string variable, and where a lookup
+// compares the string that the key of a stored result holds, neither of which counts anything. The
+// negative controls build the Go parsers against a library that counts the variables that a record
+// sets, or the comparison of keys, and expect a difference, so the inputs reach both.
 func TestRunSiteBindingUnitsAgree(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -60,8 +61,30 @@ func TestRunSiteBindingUnitsAgree(t *testing.T) {
 rule main = (r "!" / "x")* $$
 rule r = ("x" {v := "a string that a record holds"})*`,
 		Inputs: []string{"x", "xx!", strings.Repeat("x", 200), strings.Repeat("x", 200) + "!" + strings.Repeat("x", 90)},
+	}, {
+		Name: "a string that the key of a memoized call holds",
+		Src: `var v string
+rule main = {v := "a string that a memo key holds"} (r "!" / r "?") $$
+rule r = &{v != ""} "x"`,
+		Inputs: []string{"x!", "x?"},
 	}}
 	const goBin = "go"
+	// differs checks that the parsers built against a library with old replaced by changed in file
+	// count units other than the engine's.
+	differs := func(t *testing.T, file, old, changed string) {
+		lib := codegentest.LibCopyWith(t, func(name, src string) string {
+			if name != file {
+				return src
+			}
+			if !strings.Contains(src, old) {
+				t.Fatalf("libgo/%s has no %q", file, old)
+			}
+			return strings.Replace(src, old, changed, 1)
+		}, nil)
+		if ms := codegentest.GeneratedParsersUnitsMismatchesWithLib(t, goBin, lib, cases, common.GenOptions{}, nil); len(ms) == 0 {
+			t.Error("the library agrees with the engine")
+		}
+	}
 	t.Run("go", func(t *testing.T) {
 		t.Parallel()
 		for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {
@@ -70,19 +93,12 @@ rule r = ("x" {v := "a string that a record holds"})*`,
 	})
 	t.Run("go counting what a record sets", func(t *testing.T) {
 		t.Parallel()
-		const set = "func (p *Parser) bindVar(slot int, val any) { p.bind(slot, val) }"
-		lib := codegentest.LibCopyWith(t, func(name, src string) string {
-			if name != "skip_runs_lib.go" {
-				return src
-			}
-			if !strings.Contains(src, set) {
-				t.Fatalf("libgo/skip_runs_lib.go has no %q", set)
-			}
-			return strings.Replace(src, set, "func (p *Parser) bindVar(slot int, val any) { p.bindUnits(val); p.bind(slot, val) }", 1)
-		}, nil)
-		if ms := codegentest.GeneratedParsersUnitsMismatchesWithLib(t, goBin, lib, cases, common.GenOptions{}, nil); len(ms) == 0 {
-			t.Error("a library that counts the variables that a record sets agrees with the engine")
-		}
+		differs(t, "skip_runs_lib.go", "func (p *Parser) bindVar(slot int, val any) { p.bind(slot, val) }",
+			"func (p *Parser) bindVar(slot int, val any) { p.bindUnits(val); p.bind(slot, val) }")
+	})
+	t.Run("go counting the comparison of keys", func(t *testing.T) {
+		t.Parallel()
+		differs(t, "budget.go", "return ok && s == t\n", "return ok && len(s) == len(t) && p.compareText(s, t) == 0\n")
 	})
 	t.Run("typescript", func(t *testing.T) {
 		node := tooltest.RequireNode(t)
