@@ -77,7 +77,8 @@ Results, units and reuse statistics are the same as before in 57,600 parses
 after random edits of Settings, CSV, Minilang and JSON texts, on closures,
 bytecode and generated Go.
 
-Instructions of one operation, before and after, with the collector off and
+Instructions of one operation, before and after on the compact memo table of
+[record 242](242-compact-memo-table.md), with the collector off and
 one processor, the least of three counts. The texts have 80,000 to 155,000
 characters. An edit replaces, inserts or deletes one digit and parses. The
 first edit is the first parse and the replacement of a digit after it,
@@ -85,24 +86,26 @@ together:
 
 | Document | Parser | First parse | First edit | Digit replaced | Change | Inserted | Change | Deleted | Change |
 |:--|:--|--:|--:|--:|--:|--:|--:|--:|--:|
-| Settings | generated Go | −0.5% | −3.9% | 1,170 k → 113 k | −90.3% | 1,918 k → 145 k | −92.4% | 1,921 k → 131 k | −93.2% |
-| Settings | closures | −0.1% | −2.5% | 1,584 k → 331 k | −79.1% | 2,477 k → 353 k | −85.8% | 2,485 k → 353 k | −85.8% |
-| Settings | bytecode | −0.5% | −3.7% | 2,383 k → 343 k | −85.6% | 3,275 k → 366 k | −88.8% | 3,287 k → 365 k | −88.9% |
-| CSV | generated Go | −0.8% | −1.7% | 1,417 k → 360 k | −74.6% | 2,160 k → 401 k | −81.4% | 2,164 k → 398 k | −81.6% |
-| CSV | closures | −0.7% | −1.4% | 1,667 k → 422 k | −74.7% | 2,547 k → 444 k | −82.6% | 2,538 k → 434 k | −82.9% |
-| CSV | bytecode | −0.7% | −1.4% | 2,485 k → 445 k | −82.1% | 3,370 k → 475 k | −85.9% | 3,358 k → 460 k | −86.3% |
-| Minilang | generated Go | −0.3% | −0.4% | 1,456 k → 1,392 k | −4.4% | 1,213 k → 1,207 k | −0.5% | 1,350 k → 1,353 k | +0.3% |
-| Minilang | closures | −0.4% | −0.4% | 2,226 k → 2,144 k | −3.7% | 1,767 k → 1,734 k | −1.9% | 2,016 k → 1,980 k | −1.8% |
-| Minilang | bytecode | −0.4% | −0.4% | 2,993 k → 2,828 k | −5.5% | 2,313 k → 2,195 k | −5.1% | 2,645 k → 2,534 k | −4.2% |
-| JSON | generated Go | −0.3% | −0.2% | 799 k → 679 k | −15.1% | 909 k → 921 k | +1.4% | 916 k → 923 k | +0.7% |
-| JSON | closures | −0.3% | −0.2% | 1,067 k → 914 k | −14.3% | 1,175 k → 1,125 k | −4.3% | 1,176 k → 1,128 k | −4.1% |
-| JSON | bytecode | −0.1% | −0.4% | 1,319 k → 1,030 k | −21.9% | 1,415 k → 1,231 k | −13.0% | 1,417 k → 1,231 k | −13.1% |
+| Settings | generated Go | −0.4% | −4.1% | 1,165 k → 124 k | −89.3% | 1,916 k → 143 k | −92.5% | 1,923 k → 136 k | −92.9% |
+| Settings | closures | −0.3% | −2.8% | 1,433 k → 187 k | −87.0% | 2,321 k → 204 k | −91.2% | 2,330 k → 200 k | −91.4% |
+| Settings | bytecode | −0.2% | −3.8% | 2,232 k → 196 k | −91.2% | 3,125 k → 217 k | −93.0% | 3,133 k → 211 k | −93.3% |
+| CSV | generated Go | −0.9% | −1.7% | 1,413 k → 362 k | −74.3% | 2,157 k → 402 k | −81.3% | 2,161 k → 404 k | −81.3% |
+| CSV | closures | −0.7% | −1.3% | 1,495 k → 248 k | −83.4% | 2,377 k → 272 k | −88.5% | 2,389 k → 288 k | −88.0% |
+| CSV | bytecode | −0.6% | −1.4% | 2,310 k → 273 k | −88.2% | 3,191 k → 305 k | −90.4% | 3,206 k → 313 k | −90.2% |
+| Minilang | generated Go | −0.4% | −0.4% | 1,454 k → 1,392 k | −4.3% | 1,206 k → 1,209 k | +0.2% | 1,348 k → 1,351 k | +0.2% |
+| Minilang | closures | −0.4% | −0.4% | 1,872 k → 1,788 k | −4.5% | 1,478 k → 1,445 k | −2.3% | 1,673 k → 1,643 k | −1.8% |
+| Minilang | bytecode | −0.4% | −0.4% | 2,579 k → 2,411 k | −6.5% | 1,983 k → 1,873 k | −5.5% | 2,261 k → 2,151 k | −4.9% |
+| JSON | generated Go | −0.3% | −0.3% | 800 k → 684 k | −14.6% | 910 k → 922 k | +1.2% | 915 k → 925 k | +1.1% |
+| JSON | closures | −0.2% | −0.3% | 856 k → 701 k | −18.1% | 972 k → 924 k | −4.9% | 971 k → 927 k | −4.6% |
+| JSON | bytecode | −0.2% | −0.3% | 1,112 k → 829 k | −25.5% | 1,209 k → 1,030 k | −14.8% | 1,213 k → 1,033 k | −14.8% |
 
 No action reads the list of the lines of Settings or the rows of CSV, so the
 run and its list take work logarithmic in its length. The members of a JSON object or array and
 the functions of a Minilang program are the arguments of an action that writes
 their values out as a slice, which stays linear in the run and hides most of
-the gain.
+the gain. In generated Go an insertion or a deletion takes about 1% more in JSON
+and less than 1% more in Minilang: the paths of the trees cost more there than
+the copies that they replace.
 
 A first parse cuts the leaves of its runs and takes no more instructions than with
 flat arrays. The first edit after it finds the trees made. A form that gathered the flat array and made the tree in
@@ -115,27 +118,27 @@ with its parse, the means of 256 seeded edits:
 
 | Document | Edits | Parser | Before | After |
 |:--|:--|:--|--:|--:|
-| CSV | same length | closures | 1,231,453 B, 83 | 460,314 B, 209 |
-| CSV | same length | bytecode | 1,233,016 B, 88 | 462,074 B, 214 |
-| CSV | same length | generated Go | 850,225 B, 54 | 79,204 B, 180 |
-| CSV | length-changing | closures | 1,618,770 B, 23,552 | 90,491 B, 171 |
-| CSV | length-changing | bytecode | 1,619,985 B, 23,556 | 91,840 B, 175 |
-| CSV | length-changing | generated Go | 1,601,846 B, 23,531 | 73,663 B, 150 |
-| Minilang | same length | closures | 368,807 B, 261 | 389,331 B, 353 |
-| Minilang | same length | bytecode | 381,617 B, 306 | 403,565 B, 398 |
-| Minilang | same length | generated Go | 180,929 B, 192 | 203,028 B, 284 |
-| Minilang | length-changing | closures | 274,157 B, 1,991 | 292,007 B, 2,065 |
-| Minilang | length-changing | bytecode | 280,997 B, 2,015 | 299,607 B, 2,089 |
-| Minilang | length-changing | generated Go | 242,208 B, 1,948 | 260,895 B, 2,022 |
+| CSV | same length | closures | 840,233 B, 56 | 77,012 B, 189 |
+| CSV | same length | bytecode | 841,817 B, 61 | 78,772 B, 195 |
+| CSV | same length | generated Go | 850,460 B, 54 | 87,334 B, 187 |
+| CSV | length-changing | closures | 1,581,987 B, 23,531 | 58,682 B, 154 |
+| CSV | length-changing | bytecode | 1,583,201 B, 23,535 | 60,031 B, 159 |
+| CSV | length-changing | generated Go | 1,602,157 B, 23,531 | 78,948 B, 155 |
+| Minilang | same length | closures | 185,351 B, 234 | 210,201 B, 330 |
+| Minilang | same length | bytecode | 198,162 B, 279 | 224,435 B, 375 |
+| Minilang | same length | generated Go | 176,075 B, 191 | 202,500 B, 287 |
+| Minilang | length-changing | closures | 234,052 B, 1,970 | 255,046 B, 2,047 |
+| Minilang | length-changing | bytecode | 240,892 B, 1,994 | 262,646 B, 2,071 |
+| Minilang | length-changing | generated Go | 239,900 B, 1,948 | 261,730 B, 2,025 |
 
 The flat copies of the CSV run are gone; what remains is the paths of the trees
 that an edit rebuilds. In Minilang the copy of the list moves from the run to
 the action, and the paths are added.
 
 A Document of 100,000 lines keeps slightly more after its first parse, the inner
-nodes, the summaries and the chunked lists of the runs: 73.2 MB in place of 71.4 for
-Settings on closures, and in generated Go 123.6 in place of 121.9 for CSV and
-367.2 in place of 367.1 for Minilang.
+nodes, the summaries and the chunked lists of the runs: 61.4 MB in place of 59.6 for
+Settings on closures, and in generated Go 89.0 in place of 87.2 for CSV and
+175.1 in place of 175.0 for Minilang.
 
 Timing waits for a measurement window.
 
@@ -153,7 +156,16 @@ Tests in the library and the engine hold what the leaves are for: a second run
 that takes the same record over makes nothing, a parse canceled after it took a
 record over keeps no record, and the work between two observations of the context
 does not grow with the run in a first parse, at the end of a run or in the first
-parse that resumes it. A mutant that cuts no leaf fails the last.
+parse that resumes it, and for a run with a list in the parse that resumes it;
+its first parse copies the values at once at the end of the run, as every parse
+does. A mutant that cuts no leaf fails the last, and so do mutants that make the
+list of a long run at a take over.
+
+A part of a tree keeps nothing of what a cut leaves out: every element and node
+outside it is garbage when the whole is dropped. Pasting a large element into a
+long list and deleting it, at 60 places, leaves the live heap as it was. A mutant
+that lets a node refer to a part of a longer array fails the first, for each
+place that makes nodes from a part of one.
 
 Flow opcode 89 changed its meaning from `RESUMENEXT` to `RESUMETAKE`, and
 `RESUMELIST` was added, under instruction-set version 59, which refuses

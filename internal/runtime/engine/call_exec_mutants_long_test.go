@@ -700,15 +700,58 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"shift outside the Document's work", []printedEdit{{"\tdefer p.FreeEnd(p.FreeBegin(true))\n\tp.Spend()", "\tp.Spend()"}}, "^TestBudgetDocumentShiftIsOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"shifted result not kept", []printedEdit{{"\te.place(p.shiftStep(e.value(), e.shift()))\n", "\tp.shiftStep(e.value(), e.shift())\n"}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
-	// The leaves that a run cuts while it gathers its elements.
+	// The leaves that a run cuts while it gathers its elements, and the form that its record keeps.
 	runPrintedMutants(t, "internal/runtime/state/resume.go", []printedMutant{
 		{"run cuts no leaf", []printedEdit{{"if len(to.Last) == valueimpl.PartsFull {", "if false {"}}, "^TestDocumentRunWorkBetweenObservations$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
+		{"first take over makes the list of a long run, held by TestRunRecordTakenOverOnce", []printedEdit{
+			{"\t\tr.Spans.List = newRunList(vals)\n", "\t\tr.Vals = vals\n"},
+			{"\t\treturn runListLen(r.Spans.List)\n", "\t\treturn max(runListLen(r.Spans.List), len(r.Vals))\n"},
+			{"\tif r.Spans == nil {\n\t\tr.Spans = &RunSpans", "\tif r.Spans != nil && r.Vals != nil {\n\t\tr.Spans.List, r.Vals = newRunList(r.Vals), nil\n\t}\n\tif r.Spans == nil {\n\t\tr.Spans = &RunSpans"},
+		}, "^TestRunRecordTakenOverOnce$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"first take over makes the list of a long run, held by TestDocumentRunWorkBetweenObservations", []printedEdit{
+			{"\t\tr.Spans.List = newRunList(vals)\n", "\t\tr.Vals = vals\n"},
+			{"\t\treturn runListLen(r.Spans.List)\n", "\t\treturn max(runListLen(r.Spans.List), len(r.Vals))\n"},
+			{"\tif r.Spans == nil {\n\t\tr.Spans = &RunSpans", "\tif r.Spans != nil && r.Vals != nil {\n\t\tr.Spans.List, r.Vals = newRunList(r.Vals), nil\n\t}\n\tif r.Spans == nil {\n\t\tr.Spans = &RunSpans"},
+		}, "^TestDocumentRunWorkBetweenObservations$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
+		{"each take over makes the list of a long run, held by TestRunRecordTakenOverOnce", []printedEdit{
+			{"\t\tr.Spans.List = newRunList(vals)\n", "\t\tr.Vals = vals\n"},
+			{"\t\treturn runListLen(r.Spans.List)\n", "\t\treturn max(runListLen(r.Spans.List), len(r.Vals))\n"},
+			{"\treturn r.Spans\n", "\tif r.Vals != nil {\n\t\treturn &RunSpans{Parts: r.Spans.Parts, List: newRunList(r.Vals)}\n\t}\n\treturn r.Spans\n"},
+		}, "^TestRunRecordTakenOverOnce$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"each take over makes the list of a long run, held by TestDocumentRunWorkBetweenObservations", []printedEdit{
+			{"\t\tr.Spans.List = newRunList(vals)\n", "\t\tr.Vals = vals\n"},
+			{"\t\treturn runListLen(r.Spans.List)\n", "\t\treturn max(runListLen(r.Spans.List), len(r.Vals))\n"},
+			{"\treturn r.Spans\n", "\tif r.Vals != nil {\n\t\treturn &RunSpans{Parts: r.Spans.Parts, List: newRunList(r.Vals)}\n\t}\n\treturn r.Spans\n"},
+		}, "^TestDocumentRunWorkBetweenObservations$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
+		{"span summary ignores the start", []printedEdit{{"o.sumN != n || o.sumAt != i", "o.sumN != n"}}, "^TestRunSpanSummary$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	// The list of a resumed run, which shares the spans of the old run's list (runListOf).
 	runPrintedMutants(t, "internal/runtime/state/run_list.go", []printedMutant{
 		{"span after the edit dropped", []printedEdit{{"\t\tl = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)\n", "\t\t_ = tail\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"distance of the span dropped", []printedEdit{{"\t\treturn l.Shifted(int32(d))\n", "\t\treturn l\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"prefix span dropped", []printedEdit{{"old.Before(r.K, kids", "old.Before(0, kids"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"list of a resumed run not counted", []printedEdit{{"\t\tp.chargeNodes(c.Len())\n", ""}}, "^TestRunListCountsAsFlatList$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"values that the record keeps counted", []printedEdit{{"\t\t\tr.rec.setValues(vals)\n", "\t\t\tp.chargeNodes(len(vals))\n\t\t\tr.rec.setValues(vals)\n"}}, "^TestRunListCountsAsFlatList$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+	})
+	// The nodes of the lists and of the records own their arrays: each row lets one refer to a part of a longer one.
+	owned := func(name, old, new string) printedMutant {
+		return printedMutant{name, []printedEdit{{old, new}}, "^TestTreePartsKeepOnlyTheirOwn$", []string{"syntaxir.dev/sxir/pkg/runtime/value/impl"}}
+	}
+	runPrintedMutants(t, "pkg/runtime/value/impl/chunked.go", []printedMutant{
+		owned("leaf of a cut shares", "if joined && len(elems) < chunkMin {", "if true {"),
+		owned("long leaf of a cut shares", "if joined && len(elems) < chunkMin {", "if joined {"),
+		owned("short leaf that is the result shares", "if joined && len(elems) < chunkMin {", "if len(elems) < chunkMin {"),
+		owned("first leaf of a merge shares", "slices.Clone(elems[:h])", "elems[:h:h]"),
+		owned("second leaf of a merge shares", "slices.Clone(elems[h:])", "elems[h:]"),
+	})
+	runPrintedMutants(t, "pkg/runtime/value/impl/parts.go", []printedMutant{
+		owned("record node of a cut shares", "if beside.Len() == 0 || beside.height > height {", "if false {"),
+		owned("record node beside none shares", "if beside.Len() == 0 || beside.height > height {", "if beside.height > height {"),
+		owned("record node beside a taller tree shares", "if beside.Len() == 0 || beside.height > height {", "if beside.Len() == 0 {"),
+		owned("first record leaf of a merge shares", "slices.Clone(elems[:h])", "elems[:h:h]"),
+		owned("second record leaf of a merge shares", "slices.Clone(elems[h:])", "elems[h:]"),
+		owned("first record node of a split shares", "slices.Clone(kids[:h])", "kids[:h:h]"),
+		owned("second record node of a split shares", "slices.Clone(kids[h:])", "kids[h:]"),
 	})
 	// The model of a lazy memo and the declared cost of memo.lookup and memo.store, which TestMemoChargesMatchTheModel
 	// holds to what the engine charges.

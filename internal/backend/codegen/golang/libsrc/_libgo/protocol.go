@@ -34,9 +34,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // resumed repetition of a Document parse reuses by spans: generated code calls ResumeTake, which returns how many
 // elements the run took, in place of ResumeNext, which handed out their values one at a time, and builds the list of
 // a resumed repetition with ResumeList, whose list shares the spans with the record of the run (record 081).
-// ResumeStart takes whether the repetition builds a list. The node representation gains the element sequences of the
-// records (Parts) and ChunkedBuilder. Generated code of version 135 uses them, so it does not build against the
-// library of an earlier version.
+// ResumeStart takes whether the repetition builds a list. Generated code of version 135 uses these, so it does not
+// build against the library of an earlier version. The node representation gains the elements of the records (Parts
+// and PartsBuilder), which the library uses and generated code does not.
 // Version 127 adds the
 // operations of the fast tier of Parse, which hold the position with the number of continuation bytes before it:
 // FinishFastNode, which runs the tier's start function; the memo doors with a value, FastLookupNode and

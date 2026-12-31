@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,6 +39,11 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 		}
 		return nil, false
 	}
+	return runTestRulesFor(started, item, max)
+}
+
+// runTestRulesFor is runTestRulesOf with the rule item.
+func runTestRulesFor(started func(), item *Rule, max int) *Rule {
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
 	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		if started != nil {
@@ -314,35 +320,110 @@ func TestRunElemsSummary(t *testing.T) {
 	}
 }
 
-// A record takes the form that a run searches once: a run of more elements than a leaf holds is recorded in
-// it, and that of a shorter run gets it at the first search, not at the start of the run that takes it
-// over. Another run that takes the same record over makes nothing.
+// A record takes the form that a run searches once, with the list of the values if the run built one: a run of more
+// elements than a leaf holds is recorded in it, and that of a shorter run gets it at the first search, not at the
+// start of the run that takes it over. Another run that takes the same record over makes nothing.
 func TestDocumentRecordTakenOverOnce(t *testing.T) {
-	for _, n := range []int{8, 32, 33, 64, 65, 5000} {
-		p := &Parser{runs: map[runKey]*runRecord{}}
-		first := &RunState{J: -1, Count: n, key: runKey{1, 0}}
-		for i := range n {
-			p.runAdd(first, false, 2*i, 2*i+2, 2*i, 2*i+2, 0, nil, nil)
-		}
-		p.runRecord(first)
-		rec := p.runs[first.key]
-		if inTree := rec.spans != nil; inTree != (n > 32) || rec.len() != n {
-			t.Fatalf("%d elements: recorded %d, in a tree %v", n, rec.len(), inTree)
-		}
-		take := func() *runSpans {
-			r := &RunState{J: -1, key: first.key, spare: new(runOld)}
-			before := rec.spans
-			if started := testing.AllocsPerRun(1, func() { p.runTakeHere(r) }); started != 0 || rec.spans != before || r.oldLen() != n {
-				t.Fatalf("%d elements: taking the record over made %v objects", n, started)
+	for _, list := range []bool{false, true} {
+		for _, n := range []int{8, 32, 33, 64, 65, 5000} {
+			p := &Parser{runs: map[runKey]*runRecord{}}
+			first := &RunState{J: -1, Count: n, key: runKey{1, 0}}
+			for i := range n {
+				p.runAdd(first, false, 2*i, 2*i+2, 2*i, 2*i+2, 0, nil, nil)
 			}
-			if at := r.oldSeek(0, 2*(n-1)); at != n-1 {
-				t.Fatalf("%d elements: the last is found at %d", n, at)
+			p.runRecord(first)
+			rec, values := p.runs[first.key], 0
+			if list {
+				rec.setValues(make([]*valueimpl.Node, n))
+				values = n
 			}
-			return rec.spans
+			if inTree := rec.spans != nil; inTree != (n > 32) || rec.len() != n || rec.listLen() != values {
+				t.Fatalf("%d elements: recorded %d and %d values, in a tree %v", n, rec.len(), rec.listLen(), inTree)
+			}
+			if rec.spans != nil && (rec.vals != nil || runListLen(rec.spans.list) != values) {
+				t.Fatalf("%d elements: the record keeps %d values outside the form that a run searches", n, len(rec.vals))
+			}
+			take := func() *runSpans {
+				r := &RunState{J: -1, key: first.key, spare: new(runOld)}
+				before := rec.spans
+				if started := testing.AllocsPerRun(1, func() { p.runTakeHere(r) }); started != 0 || rec.spans != before || r.oldLen() != n {
+					t.Fatalf("%d elements: taking the record over made %v objects", n, started)
+				}
+				if at := r.oldSeek(0, 2*(n-1)); at != n-1 {
+					t.Fatalf("%d elements: the last is found at %d", n, at)
+				}
+				if got := runListLen(rec.taken().list); got != values || rec.vals != nil {
+					t.Fatalf("%d elements: the form that a run searches has %d values, want %d", n, got, values)
+				}
+				return rec.spans
+			}
+			spans := take()
+			if made := testing.AllocsPerRun(1, func() { rec.taken() }); take() != spans || made != 0 {
+				t.Fatalf("%d elements: another run that takes the record over makes %v objects", n, made)
+			}
 		}
-		spans := take()
-		if made := testing.AllocsPerRun(1, func() { rec.taken() }); take() != spans || made != 0 {
-			t.Fatalf("%d elements: another run that takes the record over makes %v objects", n, made)
+	}
+}
+
+// The memory count of a parse counts the list of a run once, as the flat list of its length, both when the run
+// evaluated every element and when it reused them: the values that its record keeps in nodes of its own, and the
+// spans that it shares, count nothing there.
+func TestRunListCountsAsFlatList(t *testing.T) {
+	for _, own := range []bool{false, true} {
+		for _, n := range []int{1, 8, 32, 33, 400, 5000} {
+			parser := func() *Parser {
+				p := &Parser{runs: map[runKey]*runRecord{}}
+				if own {
+					p.own = &ownValues{}
+				}
+				return p
+			}
+			p := parser()
+			vals := make([]*valueimpl.Node, n)
+			for i := range vals {
+				vals[i] = new(valueimpl.Node)
+			}
+			flat := parser()
+			flat.Nodes(n)
+
+			first := &RunState{J: -1, Count: n, key: runKey{1, 0}}
+			for i := range n {
+				p.runAdd(first, false, 2*i, 2*i+2, 2*i, 2*i+2, 0, nil, nil)
+			}
+			p.runRecord(first)
+			rec := p.runs[first.key]
+			p.KidStack = append(p.KidStack, vals...)
+			p.ResumeList(first, 0, 0, 0)
+			if p.memUsed != flat.memUsed {
+				t.Fatalf("%d values, own %v: the list of a run that evaluated them counts %d bytes, a flat list %d", n, own, p.memUsed, flat.memUsed)
+			}
+
+			p = parser()
+			again := &RunState{K: n, J: -1, Count: n, key: first.key}
+			again.takeOver(rec)
+			p.ResumeList(again, 0, 0, 0)
+			if p.memUsed != flat.memUsed {
+				t.Fatalf("%d values, own %v: the list of a run that reused them counts %d bytes, a flat list %d", n, own, p.memUsed, flat.memUsed)
+			}
+		}
+	}
+}
+
+// Two spans of the same length in one run, as the elements before an edit and those after it can be, have each its
+// own summary, in either order and when asked for again.
+func TestRunSpanSummary(t *testing.T) {
+	const n = 100
+	elems := make([]runElem, n)
+	for i := range elems {
+		elems[i] = runElem{start: 2 * i, end: 2*i + 2, from: 2 * i, examined: 2*i + 3, far: 2*i + 2, exp: []ExpID{ExpID(i % 7)}}
+	}
+	r := &RunState{J: -1}
+	r.takeOver(&runRecord{spans: &runSpans{parts: valueimpl.NewParts[runElem, ExpID](elems)}})
+	for _, i := range []int{0, n / 2, 0, 0, n/2 - 1, n / 2} {
+		want := elems[0].SummarizeAll(elems[i : i+n/2])
+		if got := *r.spanSummary(i, n/2); got.Count != want.Count || got.Start != want.Start || got.From != want.From ||
+			got.Examined != want.Examined || got.Far != want.Far || !slices.Equal(got.Exp, want.Exp) {
+			t.Fatalf("the summary of %d elements from %d is %+v, want %+v", n/2, i, got, want)
 		}
 	}
 }
@@ -407,62 +488,159 @@ func (c *stretchContext) observe() {
 // The work on the record of a run between two observations of the context does not grow with the run: not while
 // a first parse gathers its elements, not at the end of the run, and not when the next parse takes the
 // record over. The bytes that the parse allocates show it, since each such step copies what it reads: a copy of
-// the run takes 64 bytes for each element, 3.5 MB more for the longer text, and one more level of the tree a few KB. The repetition
-// builds no list, since the end of a repetition that builds one copies its values at once, as in every parse.
+// the run takes 64 bytes for each element, 3.5 MB more for the longer text, and one more level of the tree a few KB.
+// The end of a repetition that builds a list copies its values at once in a first parse, as in every parse, so
+// that only the next parse is held to the bound then, in which a copy of the values takes 8 bytes for each.
 func TestDocumentRunWorkBetweenObservations(t *testing.T) {
 	if flatDocumentRuns {
 		t.Skip("the reference build copies the array of the elements")
 	}
+	for _, list := range []bool{false, true} {
+		first, next := runStretches(t, list, 8000)
+		longFirst, longNext := runStretches(t, list, 64000)
+		t.Logf("list %v: bytes between two observations: %d and %d in a first parse, %d and %d in the next", list, first, longFirst, next, longNext)
+		const level = 64 << 10
+		if !list && longFirst > first+level || longNext > next+level {
+			t.Fatalf("list %v: bytes between two observations grow with the run: %d to %d in a first parse, %d to %d in the next",
+				list, first, longFirst, next, longNext)
+		}
+	}
+}
+
+// runStretches returns the most bytes that a first parse of n elements allocates between two observations of
+// its context, and the most that the parse after an edit in their middle does, for a repetition that builds a list
+// or none.
+func runStretches(t *testing.T, list bool, n int) (first, next uint64) {
+	t.Helper()
 	item := &Rule{Id: 1, Name: "item", Seen: -1}
 	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		p.unitsSized(1)
-		_, ok := p.MatchLiteral([]rune("a;"), "a;", IdAny, true)
-		return nil, ok
+		start := p.Pos
+		if _, ok := p.MatchLiteral([]rune("a;"), "a;", IdAny, true); !ok || !list {
+			return nil, ok
+		}
+		return p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), 0)), true
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
 	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		start := p.Pos
-		for r := p.ResumeStart(1, 0, -1, true, false, false); ; {
+		r := p.ResumeStart(1, 0, -1, true, false, list)
+		for {
 			if _, ok := p.ResumeTake(r); ok {
 				continue
 			}
 			m := p.Mark()
 			p.ResumeBegin(r)
-			_, ok := p.Call(item, 0)
-			p.ResumeEnd(r, ok, nil)
+			v, ok := p.Call(item, 0)
+			p.ResumeEnd(r, ok, v)
 			if !ok {
 				p.Reset(m)
 				p.ResumeFinish(r)
 				break
 			}
+			if list {
+				p.KidStack = append(p.KidStack, v)
+			}
+		}
+		if list {
+			return p.ResumeList(r, p.At(start), p.At(p.Pos), 0), p.AtEnd()
 		}
 		return p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), 0)), p.AtEnd()
 	}
-	measure := func(n int) (first, next uint64) {
-		d := testDocumentState(main, strings.Repeat("a;", n), sxirinput.CodePoints)
-		parse := func() uint64 {
-			ctx := &stretchContext{Context: context.Background()}
-			if _, err := d.parse(parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth, context: ctx, controls: true}); err != nil {
-				t.Fatal(err)
-			}
-			ctx.observe()
-			return ctx.most
-		}
-		first = parse()
-		if err := d.edit(n, n+2, "a;"); err != nil {
+	d := testDocumentState(main, strings.Repeat("a;", n), sxirinput.CodePoints)
+	parse := func() uint64 {
+		ctx := &stretchContext{Context: context.Background()}
+		if _, err := d.parse(parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth, context: ctx, controls: true}); err != nil {
 			t.Fatal(err)
 		}
-		next = parse()
-		if d.stats.Resumed < n-3 {
-			t.Fatalf("resumed %d of %d elements", d.stats.Resumed, n)
+		ctx.observe()
+		return ctx.most
+	}
+	first = parse()
+	if err := d.edit(n, n+2, "a;"); err != nil {
+		t.Fatal(err)
+	}
+	next = parse()
+	if d.stats.Resumed < n-3 {
+		t.Fatalf("resumed %d of %d elements", d.stats.Resumed, n)
+	}
+	return first, next
+}
+
+// A Document keeps nothing of what edits removed: pasting a large element into a long list and deleting it again, at
+// many places, leaves the heap as it was.
+func TestDocumentKeepsNoRemovedValues(t *testing.T) {
+	const n, big, rounds = 8000, 4000, 60
+	x := &Rule{Id: 2, Name: "x", Seen: -1}
+	x.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
+		start := p.Pos
+		_, ok := p.MatchLiteral([]rune("x"), "x", IdAny, true)
+		return p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), 0)), ok
+	}
+	// item = "a;" / "(" x* ")"
+	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
+	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
+		start, base := p.Pos, len(p.KidStack)
+		if _, ok := p.MatchLiteral([]rune("a;"), "a;", IdAny, true); ok {
+			return p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), 0)), true
 		}
-		return first, next
+		if _, ok := p.MatchLiteral([]rune("("), "(", IdAny, true); !ok {
+			return nil, false
+		}
+		for {
+			m := p.Mark()
+			v, ok := p.Call(x, 0)
+			if !ok {
+				p.Reset(m)
+				break
+			}
+			p.KidStack = append(p.KidStack, v)
+		}
+		_, ok := p.MatchLiteral([]rune(")"), ")", IdAny, true)
+		return p.NewBranch(ListKind, p.At(start), p.At(p.Pos), p.Kids(base), 0), ok
 	}
-	first, next := measure(8000)
-	longFirst, longNext := measure(64000)
-	t.Logf("bytes between two observations: %d and %d in a first parse, %d and %d in the next", first, longFirst, next, longNext)
-	const level = 64 << 10
-	if longFirst > first+level || longNext > next+level {
-		t.Fatalf("bytes between two observations grow with the run: %d to %d in a first parse, %d to %d in the next", first, longFirst, next, longNext)
+	d := testDocumentState(runTestRulesFor(nil, item, -1), strings.Repeat("a;", n), sxirinput.CodePoints)
+	parse := func() {
+		if _, err := d.parse(parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth}); err != nil {
+			t.Fatal(err)
+		}
 	}
+	heap := func() uint64 {
+		var m runtime.MemStats
+		runtime.GC()
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	parse()
+	pasted := "(" + strings.Repeat("x", big) + ")"
+	var with, before uint64
+	for round := range rounds {
+		at := 2 * ((round*37%(n/32))*32 + 16)
+		for _, ed := range []struct {
+			end  int
+			text string
+		}{{at, pasted}, {at + len(pasted), ""}} {
+			if err := d.edit(at, ed.end, ed.text); err != nil {
+				t.Fatal(err)
+			}
+			parse()
+			if d.stats.Resumed < n-3 {
+				t.Fatalf("resumed %d of %d elements", d.stats.Resumed, n)
+			}
+			if round == 0 && ed.text != "" {
+				with = heap()
+			}
+		}
+		if round == 0 {
+			before = heap()
+		}
+	}
+	after := heap()
+	t.Logf("live heap: %d bytes with the element, %d after the first deletion, %d after the last", with, before, after)
+	// The bound is far from what a pasted element takes each time: two of them for all the rounds.
+	if with <= before || after > before+2*(with-before) {
+		t.Fatalf("the live heap grows from %d to %d bytes over %d pastes and deletions of an element of %d", before, after, rounds, with-before)
+	}
+	runtime.KeepAlive(d)
 }
