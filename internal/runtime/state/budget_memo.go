@@ -218,8 +218,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 // hashMemoKey hashes the key of a record of a skip run for the index of its records. Hashing is
 // no event: the walk counts the key of the site (walkKeyUnits).
 func (p *Parser) hashMemoKey(rule, min int32, silent bool, env []any) uint64 {
-	h, _ := memoKeyHash(rule, min, silent, env)
-	return h
+	return uint64(keyHash(rule, min, silent, env))
 }
 
 // MemoPut stores e for k, unless the join with the entry stored there keeps that entry (joinStored),

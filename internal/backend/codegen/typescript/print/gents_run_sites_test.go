@@ -77,8 +77,8 @@ var tsRunSiteMutations = map[string][][2]string{
 	// The key holds the environment as an object besides the values: walks under equal values
 	// built apart share no record.
 	"key by object": {{
-		"    return { vals, h: memoKeyHash(0, 0, vals) };\n",
-		"    return { vals: [...vals!, this.env as unknown as Value], h: memoKeyHash(0, 0, vals) };\n",
+		"    return { vals, h: this.secret().key(0, 0, vals) };\n",
+		"    return { vals: [...vals!, this.env as unknown as Value], h: this.secret().key(0, 0, vals) };\n",
 	}},
 	// A lookup steps through every record of the site before it takes the one of its key.
 	"scan keys": {{
