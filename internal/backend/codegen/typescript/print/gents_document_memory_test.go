@@ -41,14 +41,15 @@ const first = least("a first parse", memory => doc(small).parse({ limits: { memo
 
 // retained reads the bytes that a Document keeps, which the library does not export.
 const retained = (d: p.Document): number => (d as unknown as { memo: { retainedBytes(): number } }).memo.retainedBytes();
-// kept recounts what a Document keeps by the size model of the library, walking its slots and runs:
-// a slot array of n slots is 48 + 8n bytes (32 when empty), an object of k fields 24 + 8k, a memo
-// entry 120, and each record of a run and each of its elements an object, the elements in an array.
-type Memo = { slots: ({ next: unknown } | null | undefined)[]; edits: unknown[]; runs: Map<number, Map<number, { elems: unknown[] }>> | null };
+// kept recounts what a Document keeps by the size model of the library, walking the slots and runs
+// of its strict memo and its recovery memo: a slot array of n slots is 48 + 8n bytes (32 when
+// empty), an object of k fields 24 + 8k, a memo entry 120, and each record of a run and each of its
+// elements an object, the elements in an array.
+type Slots = { slots: ({ next: unknown } | null | undefined)[]; runs: Map<number, Map<number, { elems: unknown[] }>> | null };
+type Memo = { strict: Slots; recovery: Slots; edits: unknown[] };
 const arrayBytes = (n: number): number => n === 0 ? 32 : 48 + 8 * n;
 const objectBytes = (k: number): number => 24 + 8 * k;
-const kept = (d: p.Document): number => {
-  const m = (d as unknown as { memo: Memo }).memo;
+const slotsBytes = (m: Slots): number => {
   let n = m.slots.length === 0 ? 0 : arrayBytes(m.slots.length);
   for (const head of m.slots) {
     for (let e = head; e; e = e.next as typeof head) n += 120;
@@ -56,6 +57,11 @@ const kept = (d: p.Document): number => {
   for (const t of m.runs?.values() ?? []) {
     for (const r of t.values()) n += objectBytes(2) + arrayBytes(r.elems.length) + r.elems.length * objectBytes(7);
   }
+  return n;
+};
+const kept = (d: p.Document): number => {
+  const m = (d as unknown as { memo: Memo }).memo;
+  const n = slotsBytes(m.strict) + slotsBytes(m.recovery);
   return n + (m.edits.length === 0 ? 0 : arrayBytes(m.edits.length) + m.edits.length * objectBytes(3));
 };
 const check = (what: string, d: p.Document): void => {
@@ -67,7 +73,7 @@ const check = (what: string, d: p.Document): void => {
   const d = doc(small);
   check("a new Document", d);
   if (d.parse().error !== null) fail("the first parse fails");
-  if ((d as unknown as { memo: Memo }).memo.runs === null) fail("the parse recorded no run");
+  if ((d as unknown as { memo: Memo }).memo.strict.runs === null) fail("the parse recorded no run");
   check("after the first parse", d);
   // A parse counts the storage it takes into use, not only the peak of its working stacks: the least
   // limit of a first parse is at least what the parse stored in the Document, which the count of a

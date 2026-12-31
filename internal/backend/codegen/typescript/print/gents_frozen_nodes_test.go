@@ -466,9 +466,9 @@ rule word = "k" ([a-z] [a-z]) / "<" word ">"
 // frozenStreamMutants take from the library, one each, what keeps the eras of a stream.
 var frozenStreamMutants = []frozenMutant{
 	{name: "a delivery goes on with the era before it", old: "    era = {};\n    this.delivered", new: "    this.delivered"},
-	{name: "a feed begins a new era", old: "    const outer = era;\n    era = p.era;\n", new: "    const outer = era;\n    era = {};\n"},
-	{name: "a feed goes on with the era around it", old: "    const outer = era;\n    era = p.era;\n", new: "    const outer = era;\n"},
-	{name: "a feed forgets the era that it ends in", old: "      p.era = era;\n", new: ""},
+	{name: "a feed begins a new era", old: "    const outer = era;\n    era = this.p.era;\n", new: "    const outer = era;\n    era = {};\n"},
+	{name: "a feed goes on with the era around it", old: "    const outer = era;\n    era = this.p.era;\n", new: "    const outer = era;\n"},
+	{name: "a feed forgets the era that it ends in", old: "      this.p.era = era;\n", new: ""},
 }
 
 // TestTSFrozenStreamElements checks that a host may freeze the elements that a stream delivers while the
@@ -546,7 +546,7 @@ func TestTSParseInsideParse(t *testing.T) {
 		mutant     frozenMutant
 	}{
 		{"parse", `P.parse("kab;")`, frozenMutant{old: "    era = outer;\n    p?.observation", new: "    p?.observation"}},
-		{"feed", `stream.feed(new TextEncoder().encode("kab;"), false)`, frozenMutant{old: "      p.era = era;\n      era = outer;\n", new: "      p.era = era;\n"}},
+		{"feed", `stream.feed(new TextEncoder().encode("kab;"), false)`, frozenMutant{old: "      this.p.era = era;\n      era = outer;\n", new: "      this.p.era = era;\n"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

@@ -39,7 +39,7 @@ rule item = k:[0-9]+ ";" {text($k) != ""}
 // commit) that the memory count returns nothing still referenced: a delivery after which the memo
 // floor is where it was, so that no memo entry or skip record was discarded, does not lower the count,
 // and the count never falls below the values built before the #stream repetition (streamStart). It
-// prints the problems, or "ok".
+// prints the problems, or "ok". The passes of a stream each have a parser, and it checks both.
 const tsStreamMemoryHeld = `
 import { createStream } from "./parser.ts";
 
@@ -47,21 +47,25 @@ const input = new TextEncoder().encode(INPUT);
 const size = SIZE;
 const { stream, error } = createStream({ limits: { memory: 1 << 30 }, diagnosticLimit: LIMIT });
 if (stream === null) throw error;
-const p = (stream as any).p;
-const c = p.control;
 const problems: string[] = [];
-let prefix = 0;
-const start = p.streamStart.bind(p);
-p.streamStart = () => { prefix = p.values; start(); };
-const emit = p.streamEmit.bind(p);
-let emits = 0;
-p.streamEmit = (v: any, end: number) => {
-  const mem = c.mem, floor = p.memoFloor;
-  emit(v, end);
-  emits++;
-  if (p.memoFloor === floor && c.mem < mem && problems.length < 5) problems.push("the delivery of the element ending at " + end + " lowers the count by " + (mem - c.mem) + " without a prune");
-  if (c.mem < prefix && problems.length < 5) problems.push("after the element ending at " + end + " the count is " + c.mem + ", below the " + prefix + " bytes built before the stream");
+let prefix = 0, emits = 0;
+const watch = (p: any) => {
+  const c = p.control;
+  const start = p.streamStart.bind(p);
+  p.streamStart = () => { prefix = p.values; start(); };
+  const emit = p.streamEmit.bind(p);
+  p.streamEmit = (v: any, end: number) => {
+    const mem = c.mem, floor = p.memoFloor;
+    emit(v, end);
+    emits++;
+    if (p.memoFloor === floor && c.mem < mem && problems.length < 5) problems.push("the delivery of the element ending at " + end + " lowers the count by " + (mem - c.mem) + " without a prune");
+    if (c.mem < prefix && problems.length < 5) problems.push("after the element ending at " + end + " the count is " + c.mem + ", below the " + prefix + " bytes built before the stream");
+  };
+  return p;
 };
+// The recovery pass has a parser of its own.
+let parser = watch((stream as any).p);
+Object.defineProperty(stream, "p", { get: () => parser, set: (p) => { parser = watch(p); } });
 for (let i = 0; ; i += size) {
   const end = Math.min(i + size, input.length);
   const r = stream.feed(input.subarray(i, end), end === input.length);
@@ -138,7 +142,7 @@ func TestStreamMemoryHeldStreamsMutants(t *testing.T) {
 		name, old, new string
 		c              int
 	}{
-		{"prefix", "  streamStart(): void {\n    this.values = 0;\n    this.trailFloor = this.trail.length;\n    this.frameFloor = this.frameTop;\n  }", "  streamStart(): void {}", 0},
+		{"prefix", "  streamStart(): void {\n    this.prefix = this.values;\n    this.values = 0;\n    this.trailFloor = this.trail.length;\n    this.frameFloor = this.frameTop;\n  }", "  streamStart(): void {}", 0},
 		{"release at commit", "if (this.values > 0) this.retired.push({ bytes: this.values, high: this.memoHigh });",
 			"if (this.control !== null) this.control.mem -= this.values;", 1},
 		{"tail", "if (c !== null) c.mem += syntaxErrorBytes(e) - (dropped === null ? 0 : syntaxErrorBytes(dropped));",

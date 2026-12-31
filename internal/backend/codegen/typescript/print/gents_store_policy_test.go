@@ -80,12 +80,13 @@ func TestGeneratedTSStorePolicyMutantsFail(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	const dense = "this.markSeen(pos, s);"
 	const sparse = "this.markSparseSeen(pos, s)\n"
-	const document = "      if (!r.docMemo) {\n        const v = this.callUnmemoized(r, min);"
+	// The Document call of a batch parse, not its resumable form.
+	const document = "      if (!r.docMemo) {\n        const v = this.callUnmemoized(r, min);\n"
 	mutants := []struct{ name, old, new, failing string }{
 		{"a first call per lookahead state", dense, "this.markSeen(pos + (this.silent > 0 ? 4096 : 0), s);", "inside first"},
 		{"a second call deferred as well, dense", dense, "this.markSeen(pos, s) || this.markSeen(pos + 4096, s);", "outside only"},
 		{"a second call deferred as well, sparse", sparse, "(this.markSparseSeen(pos, s) || this.markSparseSeen(pos + 4096, s))\n", "inside first, sparse"},
-		{"a Document stores no result computed inside a lookahead", document, "      if (!r.docMemo || this.silent > 0) {\n        const v = this.callUnmemoized(r, min);", "alternating"},
+		{"a Document stores no result computed inside a lookahead", document, "      if (!r.docMemo || this.silent > 0) {\n        const v = this.callUnmemoized(r, min);\n", "alternating"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

@@ -17,7 +17,7 @@ const documentReachScript = `
 {
   const { document } = createDocument("a xxxx");
   const d = document!;
-  const memo = (d as unknown as { memo: { entries: number } }).memo;
+  const memo = (d as unknown as { memo: { strict: { entries: number } } }).memo.strict;
   let live = 0;
   let out = "steady";
   for (let i = 0; i < 40; i++) {
@@ -68,7 +68,7 @@ rule name = [a-y] #atomic`)
 	if got := run(string(code)); got != "steady" {
 		t.Error(got)
 	}
-	const reach = "d.reach = document.assignments;"
+	const reach = "this.reach = this.assignments;"
 	if n := strings.Count(string(code), reach); n != 1 {
 		t.Fatalf("the parser has %q %d times, want once", reach, n)
 	}
