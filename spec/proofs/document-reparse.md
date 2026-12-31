@@ -66,13 +66,13 @@ Each assumption names the place where it is stated or argued, and what the repos
     ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
-- **A3, two terms of Lemma 6 (not shown).** The terms $X_{\text{chain}}$ and $X_{\text{search}}$
+- **A3, two terms of Lemma 6 (false for some parses).** The terms $X_{\text{chain}}$ and $X_{\text{search}}$
   are each at most a constant times $U + R$. The
   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes these two terms
   of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
   its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of the
-  two is bounded by what the Document retains, and neither is shown bounded by the units of the
-  parse:
+  two is bounded by what the Document retains, and neither by a constant times $U + R$ in every parse,
+  by an [example in Documents](documents.md#example-work-for-earlier-texts):
   - $X_{\text{chain}}$: by the part *Long chains* of
     [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals
     of the entries that lag or are out of reach are at most the retained size $W_r$ of that lemma, since each entry is removed once,
@@ -94,8 +94,10 @@ Each assumption names the place where it is stated or argued, and what the repos
   [Open Parts of Documents](documents.md#open-parts).
 
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
-  proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
-  bound of the two terms of A3 in one parse is known.
+  proof; it bounds the sum over the parses of a Document, not one parse.
+  [Lemma 8 of Documents](documents.md#lemma-8-retained-work-over-a-sequence-of-parses) bounds the
+  removals and the searches over a sequence of parses by a constant times its $U + R$, and leaves out the
+  indexes. A3 stays an assumption on the one parse of the theorem.
 - **A4, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. It is an
   assumption on the grammar and the texts, not a property of every parse. The bound fails without
   A2: the [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
