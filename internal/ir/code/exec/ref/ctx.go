@@ -55,8 +55,9 @@ type CtxResult struct {
 	silent         bool
 	far            int64
 	kept           *ExpKept
-	// seed is the tokens that the steps of a growth inserted in the missing-token mode (grow.adopt). A
-	// result kept in a context has none, since a context keeps no result of a rule that can insert.
+	// seed is the tokens that the steps of a growth inserted in the missing-token mode (grow.adopt), or
+	// those that a case of the mode records (MissingSeedOp). A result kept in a context has none, since a
+	// context keeps no result of a rule that can insert.
 	seed []missingToken
 	// dead marks a seed that grow.adopt replaced: an implementation may reuse its storage.
 	dead bool

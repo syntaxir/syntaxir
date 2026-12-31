@@ -17,7 +17,7 @@ const (
 	// splitDoorFind is where CallMemoBegin looks for an entry, up to the conditions of its reuse.
 	splitDoorFind = "\t\treturn seed.val, true, true\n\t}\n" +
 		"\te := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))\n" +
-		"\tfound := e != nil\n" +
+		"\tfound := e.found()\n" +
 		"\tif found && "
 	// splitDoorStore is where CallMemoEnd decides how to store the result.
 	splitDoorStore = "\t\tp.ResetMissing(st.missing)\n\t}\n" +
@@ -32,13 +32,13 @@ var splitDoorMutants = []struct {
 	c    codegentest.Case
 }{
 	{"a memo hit drops the recovered errors", mutanttest.Edit{File: "pkg/runtime/libgo/call_exec.go",
-		Old: "\t\tp.RecAdd(e.recs())\n\t\treturn e.val, true, true\n", New: "\t\treturn e.val, true, true\n"}, splitMemoErrors},
+		Old: "\t\tp.RecAdd(e.recs())\n\t\treturn e.value(), true, true\n", New: "\t\treturn e.value(), true, true\n"}, splitMemoErrors},
 	{"a context hit drops the recovered errors", mutanttest.Edit{File: "pkg/runtime/libgo/call_exec.go",
 		Old: "\t\t\t\tp.RecAdd(held.errs)\n\t\t\t}\n\t\t\treturn held.val, true, true\n", New: "\t\t\t}\n\t\t\treturn held.val, true, true\n"}, splitContextErrors},
 	{"a call reuses a result evaluated in a lookahead", mutanttest.Edit{File: "pkg/runtime/libgo/call_exec.go",
-		Old: splitDoorFind + "c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0)", New: splitDoorFind + "c.memoAllows(e.presentSet())"}, splitLookahead},
+		Old: splitDoorFind + "c.memoAllows(e.present()) && (!e.silent() || p.Silent > 0)", New: splitDoorFind + "c.memoAllows(e.present())"}, splitLookahead},
 	{"a call in a context ignores the growths present", mutanttest.Edit{File: "pkg/runtime/libgo/call_exec.go",
-		Old: splitDoorFind + "c.memoAllows(e.presentSet()) && ", New: splitDoorFind}, splitGrowths},
+		Old: splitDoorFind + "c.memoAllows(e.present()) && ", New: splitDoorFind}, splitGrowths},
 	{"an entry of the memo counts no unit for the recovered errors it takes", mutanttest.Edit{File: "pkg/runtime/libgo/call_exec.go",
 		Old: splitDoorStore, New: splitDoorStore + "\tif store == storeMemo {\n\t\tp.Units -= uint64(len(p.Recovered) - rec)\n\t}\n"}, splitMemoErrors},
 	{"a result kept in a context counts no unit for the recovered errors it takes", mutanttest.Edit{File: "pkg/runtime/libgo/call_exec.go",

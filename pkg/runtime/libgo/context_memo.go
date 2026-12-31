@@ -29,7 +29,7 @@ import (
 //   - which growths were in progress at p (the present set), each a leader at a binding level.
 //
 // A result that read no seed and made no observation is stored in the memo with its present set
-// (memoEntry.present) and is reused in any context whose growths it includes. Any other result is
+// (memoHit.present) and is reused in any context whose growths it includes. Any other result is
 // kept in the table of the context (ctxTable), which exists while its first growth lasts, and is
 // reused in a context with the same present set where the seeds it read have the same identities
 // and the lookaheads it observed have the same outcomes there. An observation is checked against

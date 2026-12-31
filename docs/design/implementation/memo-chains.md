@@ -13,6 +13,19 @@ rule reads, in an order fixed at compile time. Entries and the expectations they
 variable is defined, a shared empty key replaces a fresh one; it is never written. A missing variable stays distinct
 from a defined value under the key comparison. A Document can splice the index of positions without changing a key.
 
+In Go, one table serves the engine and the Node and typed parsers of generated Go. A Document keeps several
+entries for each node of its tree, many of them without a value, so an entry takes storage only for what it holds:
+
+- A cell of 24 bytes holds the rule, the binding level, the outcome, the number of edits the entry accounts for, the
+  end, the examined end and the farthest failure as distances from the position, and one expectation. A cell and the
+  links of a chain name records by number and hold no pointer, so the garbage collector scans neither them nor the slots.
+- An entry with a value takes one more slot, of the size of a value.
+- What does not fit goes to an extension of 48 bytes: the variables of the key and the hash of such a key, the shift of a value
+  that edits moved, long distances, large expectation numbers. The errors recovered in the call and a set of several
+  expectations go to a part of 32 bytes behind it.
+
+Because the distances count from the position, an edit that moves an entry changes none of them.
+
 ## Scope
 
 The closure engine, both VMs, generated Go Node and typed Go, and TypeScript. TypeScript indexes chains by position and

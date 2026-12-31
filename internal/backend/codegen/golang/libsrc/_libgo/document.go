@@ -144,7 +144,7 @@ func (d *Document) ResetHistory() { d.State.resetHistory() }
 // resetHistory drops everything that the Document keeps of its earlier parses, for ResetHistory, for the
 // edit that finds the log full and for a parse whose memory limit it alone passes.
 func (d *documentState) resetHistory() {
-	d.memo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil
+	d.memo, d.runs, d.edits, d.kids = nodeMemo{}, nil, nil, nil
 	d.releaseText()
 }
 
@@ -176,19 +176,8 @@ func (d *documentState) historyBytes() uint64 {
 func (d *Document) CacheStats() sxirruntime.CacheStats {
 	var s sxirruntime.CacheStats
 	t := &d.State.memo
-	eachSlot(t.slots, t.doc, func(_ int, e *memoEntry) {
-		for ; e != nil; e = e.next {
-			s.LiveMemoEntries++
-		}
-	})
-	for e := t.free; e != nil; e = e.next {
-		s.RetiredMemoEntries++
-	}
-	s.EstimatedBytes += uint64(cap(t.slots))*ptrBytes + t.doc.bytes()
-	s.EstimatedBytes += uint64(cap(t.chunks)) * uint64(unsafe.Sizeof([]memoEntry(nil)))
-	for _, chunk := range t.chunks {
-		s.EstimatedBytes += uint64(cap(chunk)) * uint64(unsafe.Sizeof(memoEntry{}))
-	}
+	s.LiveMemoEntries, s.RetiredMemoEntries = t.counts()
+	s.EstimatedBytes = t.reserved()
 	s.EstimatedBytes += uint64(cap(t.seen)) * uint64(unsafe.Sizeof(uint64(0)))
 	s.EstimatedBytes += uint64(cap(t.calls)) * uint64(unsafe.Sizeof(seenCalls{}))
 	s.EstimatedBytes += uint64(cap(t.pages)) * uint64(unsafe.Sizeof(seenRulePages{}))
@@ -279,14 +268,14 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 		d.resetHistory()
 	} else {
 		d.edits = append(d.edits, ed)
-		d.memo.splice(d.edits)
+		spliceMemo(&d.memo.memoTable, d.edits)
 	}
 	return ed, nil
 }
 
 // dropMemo drops the memo of Node parses, the runs that they recorded and the edit log.
 func (d *documentState) dropMemo() {
-	d.memo, d.runs, d.edits = memoTable{}, nil, nil
+	d.memo, d.runs, d.edits = nodeMemo{}, nil, nil
 	d.releaseText()
 }
 
@@ -294,83 +283,16 @@ func (d *documentState) dropMemo() {
 // full drops the memo and empties the log instead of adding to it.
 var maxDocumentEdits = 1 << 16
 
-// splice applies the last edit of log to the memo (memo.splice): the entries at the positions it
-// replaced, from its start to its end, both included, are applied the edits they do not account for
-// at once (advanceEntry) and stay, move by its delta or go; the slots of the positions after it follow
-// them (docSlots.edit), and every other entry is applied the edit when a lookup finds it.
-// The hash indexes of the chains are dropped, since positions move.
-func (t *memoTable) splice(log []documentEdit) {
-	ed := log[len(log)-1]
-	t.dropIndexes()
+// spliceMemo applies the last edit of log to the memo table t of a Document (memoTable.splice). A table
+// that no parse has filled has no entry to move.
+func spliceMemo(t *memoTable[*valueimpl.Node], log []documentEdit) {
 	if t.doc == nil {
-		return // no parse has stored an entry
+		return
 	}
-	// The entries that stay at the start, and those that follow the replaced input.
-	var stay, moved []*memoEntry
-	t.doc.take(int(ed.start), int(ed.end), func(_ int, e *memoEntry) {
-		for e != nil {
-			next := e.next
-			// The entry accounts for the edits before this one first, at its slot; this one then keeps
-			// it at its position or moves it by the delta. The record of the edits comes from the table.
-			// The lag counts this edit too, as it does for the entries elsewhere.
-			if len(log)-int(e.vgen()) <= pendingEditLimit && advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
-				to := &stay
-				if int(e.examined) > int(ed.start) {
-					to = &moved
-				}
-				if advanceEntry(e, log) {
-					*to = append(*to, e)
-					e = next
-					continue
-				}
-			}
-			t.retire(e)
-			e = next
-		}
-	})
-	if ed.start < ed.end && ed.end+ed.delta == ed.start {
-		t.joinCopies(stay, moved)
-	}
-	t.doc.edit(int(ed.start), int(ed.end), int(ed.delta))
-	link := func(pos int32, entries []*memoEntry) {
-		for _, e := range entries {
-			if e != nil {
-				head := t.doc.need(int(pos), 0)
-				e.next = *head
-				*head = e
-			}
-		}
-	}
-	link(ed.start, stay)
-	link(ed.end+ed.delta, moved)
-}
-
-// joinCopies leaves one of each two entries of one key that a deletion brings to one position, one of
-// stay, from before the deleted input, and one of moved, from after it, and sets the element of the other
-// to nil (memo.splice). Neither examined any input, so both hold the same result, which no growth in
-// progress is part of, and the one that stays answers every call that either answers: the one that was
-// computed outside a lookahead if only one was, and otherwise the one of moved, with the union of the
-// present sets, as when a store joins with the entry of its key (Parser.joinStored).
-func (t *memoTable) joinCopies(stay, moved []*memoEntry) {
-	same := func(x, y *memoEntry) bool {
-		return x.rule == y.rule && x.min == y.min && memoKeyIdentical(x.key(), y.key())
-	}
-	joinPairs(stay, moved, t.entryHash, same, func(i, j int) {
-		keep, drop := moved[j], &stay[i]
-		if keep.silent && !(*drop).silent {
-			keep, drop = stay[i], &moved[j]
-		}
-		keep.setPresentSet(&t.sides, keep.presentSet()|(*drop).presentSet())
-		t.retire(*drop)
-		*drop = nil
-	})
-}
-
-// retire returns e to the free list of the table, dropping what it refers to.
-func (t *memoTable) retire(e *memoEntry) {
-	e.node = nil
-	e.clear()
-	e.next, t.free = t.free, e
+	n := len(log)
+	ed := log[n-1]
+	t.splice(memoEdit{start: int(ed.start), end: int(ed.end), delta: int(ed.delta), shift: ed.shift}, n,
+		func(e memoHit[*valueimpl.Node]) bool { return advanceEntry(e, e.pos, log[:n-1]) })
 }
 
 // documentMove brings the positions of the value of the memo entry e, which edits have shifted
@@ -381,12 +303,9 @@ func (t *memoTable) retire(e *memoEntry) {
 // Parse are nodes and basic values, whose positions every backend brings up to date
 // (spec/runtime/documents.md#reuse-model). Placing the shift is one step of the Document's work,
 // which a parse from scratch does not do (placeStep); an entry without a value has nothing to place.
-func (p *Parser) documentMove(e *memoEntry) bool {
-	if x := e.x; x != nil && x.shift != 0 {
-		if e.node != nil {
-			e.node = p.placeStep(e.node, x.shift)
-		}
-		x.shift = 0
+func (p *Parser) documentMove(e memoHit[*valueimpl.Node]) bool {
+	if d := e.shift(); d != 0 {
+		e.place(p.placeStep(e.value(), d))
 	}
 	return true
 }
@@ -457,11 +376,11 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	defer p.releaseObservation()
 	p.useDocumentInput(d)
 	if d.memo.doc == nil {
-		d.memo.doc = &docSlots[*memoEntry]{}
+		d.memo.doc = &docSlots[uint64]{}
 	}
 	p.Document, p.memo = d, d.memo
 	p.edits, p.gen = d.edits, uint32(len(d.edits))
-	p.reach = d.assignments
+	p.memo.reach = d.assignments
 	// The runs of the last parse: the records of the same text, which this parse takes over, or those
 	// of the text before the edits since, which it may resume once.
 	p.runs, p.lastRuns = d.runs, d.runs
@@ -495,8 +414,7 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 			d.dropMemo()
 			panic(x)
 		}
-		p.memo.dropIndexes()
-		p.memo.doc.close()
+		p.memo.endParse()
 		d.memo, d.runs, d.runGen = p.memo, p.runs, p.gen
 		// Every pop clears what it takes off, so only what the parse left on the stack holds values.
 		clear(p.KidStack)

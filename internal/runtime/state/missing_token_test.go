@@ -372,13 +372,13 @@ func TestMissingTokensMemoSeedContextAndRecycledPointers(t *testing.T) {
 	p := &state.Parser{Missing: &state.MissingTokenState{Limit: 8}, Memo: state.NewMemoTable()}
 	err := &value.SyntaxError{Pos: 0}
 	p.InsertMissing(state.MissingTokenEvent{Site: state.MissingTokenSite{ID: 1, Pos: 0}, Err: err})
-	e := &state.MemoEntry{}
+	e := &state.CtxResult{}
 	p.RecordMissingSeed(e, 0)
 	if len(p.MissingSeedEvents(e)) != 1 {
 		t.Fatal("seed did not retain insertion")
 	}
 	p.ResetMissing(0)
-	// A pointer retired by the memo slab can become a seed with no insertions.
+	// A result that a growth gave back can become a seed with no insertions.
 	p.RecordMissingSeed(e, 0)
 	if len(p.MissingSeedEvents(e)) != 0 {
 		t.Fatal("recycled pointer inherited an insertion")
@@ -390,8 +390,8 @@ func TestMissingTokensMemoSeedContextAndRecycledPointers(t *testing.T) {
 		}
 		ordinary := state.MemoKey{Rule: 1}
 		lookahead := state.MemoKey{Rule: 1, MissingSilent: true}
-		p.MemoPut(ordinary, &state.MemoEntry{Ok: true, End: 7})
-		p.MemoPut(lookahead, &state.MemoEntry{Ok: false})
+		p.MemoPut(ordinary, state.MemoStored{CtxResult: state.CtxResult{Ok: true, End: 7}})
+		p.MemoPut(lookahead, state.MemoStored{})
 		if e, ok := p.MemoGet(ordinary); !ok || !e.Ok || e.End != 7 {
 			t.Fatal("lookahead replaced insertion-enabled seed")
 		}

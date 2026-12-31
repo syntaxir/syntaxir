@@ -72,16 +72,16 @@ func TestDocumentMoveChunkedList(t *testing.T) {
 				t.Run(fmt.Sprintf("n=%d/emptyRoot=%v/chunked=%v", n, emptyRoot, chunked), func(t *testing.T) {
 					m := newMovedList(n, chunked, emptyRoot)
 					p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-					e := &memoEntry{node: m.root, memoSide: docSide(1)}
+					e := movedEntry(m.root, 1)
 					if !p.documentMove(e) {
 						t.Fatal("the move refused the value")
 					}
-					got := e.node
+					got := e.value()
 					if !got.IsShift() || valueimpl.Target(got) != m.root || e.shift() != 0 {
 						t.Fatalf("the entry holds a shift %v of the root %v, shift %d left: want the root under one shift", got.IsShift(), valueimpl.Target(got) == m.root, e.shift())
 					}
 					p.documentMove(e)
-					if e.node != got {
+					if e.value() != got {
 						t.Fatal("a second hit in the parse returned another value")
 					}
 					if (D(m.root).Chunked() != nil) != chunked || got.Len() != n {
@@ -132,9 +132,9 @@ func TestDocumentMoveLeafWithFields(t *testing.T) {
 	g := nodeOfData(new(valueimpl.NewData(valueimpl.SeqKind, 1, 2, 0).WithFields(valueimpl.Fields{{Name: "f", Value: f}})))
 	root := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-	e := &memoEntry{node: root, memoSide: docSide(1)}
+	e := movedEntry(root, 1)
 	p.documentMove(e)
-	sg := p.nodeElems(e.node)[0]
+	sg := p.nodeElems(e.value())[0]
 	v, _ := p.nodeField(sg, "f")
 	sf, _ := v.(*valueimpl.Node)
 	if sg.Start() != 2 || sf == nil || sf.Start() != 2 || sf.End() != 3 || D(g).Start != 1 || D(f).Start != 1 {
@@ -152,9 +152,9 @@ func TestDocumentMoveNodeWithElements(t *testing.T) {
 	g := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{leaf})))
 	root := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-	e := &memoEntry{node: root, memoSide: docSide(1)}
+	e := movedEntry(root, 1)
 	p.documentMove(e)
-	sg := p.nodeElems(e.node)[0]
+	sg := p.nodeElems(e.value())[0]
 	sl := p.nodeElems(sg)[0]
 	if sg.Start() != 2 || sl.Start() != 2 || sl.End() != 3 || valueimpl.Target(sl) != leaf || D(leaf).Start != 1 || D(g).Start != 1 {
 		t.Fatalf("the node reads at %d and its element at [%d,%d); stored at %d and %d", sg.Start(), sl.Start(), sl.End(), D(g).Start, D(leaf).Start)

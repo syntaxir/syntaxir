@@ -97,37 +97,36 @@ func TestBudgetMemoBindPreservesSnapshotsOnInterruption(t *testing.T) {
 
 func TestBudgetMemoKeyEqualityAndLongChains(t *testing.T) {
 	t.Parallel()
-	table := &state.MemoTable{Slots: make([]*state.MemoEntry, 1)}
+	table := state.NewMemoTable()
 	p := &state.Parser{Memo: table}
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
 	long := strings.Repeat("common-prefix-", 96)
-	var head *state.MemoEntry
-	for i := 0; i < 320; i++ {
-		env := []any{i, long + fmt.Sprint(i)}
-		e := &state.MemoEntry{Rule: int32(i), Min: int32(i % 3), Next: head}
-		e.SetEnvKey(env)
-		head = e
+	store := func(table *state.MemoTable, rule, min int, env []any) {
+		table.Store(state.MemoStored{Key: state.MemoKey{Rule: rule, Min: min, Env: env}})
 	}
-	table.Slots[0] = head
+	for i := 0; i < 320; i++ {
+		store(table, i, i%3, []any{i, long + fmt.Sprint(i)})
+	}
 
 	key := state.MemoKey{Rule: 0, Pos: 0, Min: 0, Env: []any{0, long + "0"}}
-	if got, ok := p.MemoGet(key); !ok || got.Rule != 0 {
+	if got, ok := p.MemoGet(key); !ok || got.Key.Rule != 0 {
 		t.Fatalf("late memo hit = %v, %t", got, ok)
 	}
 	key.Env = []any{0, long + "different"}
-	if got, ok := p.MemoGet(key); ok || got != nil {
+	if got, ok := p.MemoGet(key); ok {
 		t.Fatalf("memo miss = %v, %t; want nil, false", got, ok)
 	}
 
 	// slices.Equal semantics distinguish a typed nil from a nil interface and equate nil/empty slices.
 	var typedNil value.Node
-	table.Slots[0] = &state.MemoEntry{Rule: 9}
-	table.Slots[0].SetEnvKey([]any{typedNil})
-	if got, ok := p.MemoGet(state.MemoKey{Rule: 9, Pos: 0, Env: []any{nil}}); ok || got != nil {
+	p.Memo = state.NewMemoTable()
+	store(p.Memo, 9, 0, []any{typedNil})
+	if got, ok := p.MemoGet(state.MemoKey{Rule: 9, Pos: 0, Env: []any{nil}}); ok {
 		t.Fatalf("typed-nil key matched nil interface: %v, %t", got, ok)
 	}
-	table.Slots[0] = &state.MemoEntry{Rule: 9}
-	if got, ok := p.MemoGet(state.MemoKey{Rule: 9, Pos: 0, Env: []any{}}); !ok || got == nil {
+	p.Memo = state.NewMemoTable()
+	store(p.Memo, 9, 0, nil)
+	if got, ok := p.MemoGet(state.MemoKey{Rule: 9, Pos: 0, Env: []any{}}); !ok {
 		t.Fatalf("nil/empty key equality = %v, %t; want a hit", got, ok)
 	}
 }
@@ -253,11 +252,11 @@ func TestBudgetMemoBindCopyAndCancellation(t *testing.T) {
 // the entry it replaces without changing its public graph.
 func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 	t.Parallel()
-	table := &state.MemoTable{Slots: make([]*state.MemoEntry, 1)}
+	table := state.NewMemoTable()
 	for i := 0; i < 320; i++ {
-		table.Slots[0] = &state.MemoEntry{Rule: int32(i), Next: table.Slots[0]}
+		table.Store(state.MemoStored{Key: state.MemoKey{Rule: i}})
 	}
-	replacement := &state.MemoEntry{Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "replacement", 0))}
+	replacement := state.MemoStored{CtxResult: state.CtxResult{Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "replacement", 0))}}
 	p := &state.Parser{Memo: table}
 	free := func(what string, run func()) {
 		t.Helper()
@@ -276,13 +275,13 @@ func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 	}
 	free("chain get", func() { p.MemoGet(state.MemoKey{Rule: 0}) })
 	free("chain put", func() { p.MemoPut(state.MemoKey{Rule: 0}, replacement) })
-	if got, ok := p.MemoGet(state.MemoKey{Rule: 0}); !ok || got != replacement {
+	if got, ok := p.MemoGet(state.MemoKey{Rule: 0}); !ok || got.Node != replacement.Node {
 		t.Fatal("replacement failed")
 	}
 	// Retiring bookkeeping must not clear the old public node or its descendants.
 	retained := nodes.Ptr(valueimpl.NewElems(nil, 0, 0, []*valueimpl.Node{nodes.Ptr(valueimpl.NewString(nil, 0, 0, "child", 0))}, 0).WithFields(valueimpl.Fields{{Name: "value", Value: "unchanged"}, {Name: "text", Value: "retained"}}))
-	table.Slots[0] = &state.MemoEntry{Rule: 1, Node: retained}
-	table.Slots[0].SetEnvKey([]any{strings.Repeat("x", 1024)})
+	p.Memo = state.NewMemoTable()
+	p.Memo.Store(state.MemoStored{Key: state.MemoKey{Rule: 1, Env: []any{strings.Repeat("x", 1024)}}, CtxResult: state.CtxResult{Node: retained}})
 	before, _ := json.Marshal(value.NodeOf(retained))
 	key := state.MemoKey{Rule: 1, Env: []any{strings.Repeat("x", 1024)}}
 	free("string key comparison", func() {
@@ -291,19 +290,19 @@ func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 		}
 	})
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
-	p.MemoPut(key, &state.MemoEntry{})
+	p.MemoPut(key, state.MemoStored{})
 	after, _ := json.Marshal(value.NodeOf(retained))
 	if string(before) != string(after) {
 		t.Fatal("entry retirement changed public graph")
 	}
 	// Unequal string lengths and key lengths remain rejections.
 	free("key length mismatch", func() {
-		if got, ok := p.MemoGet(state.MemoKey{Rule: 1, Env: nil}); ok || got != nil {
+		if _, ok := p.MemoGet(state.MemoKey{Rule: 1, Env: nil}); ok {
 			t.Fatal("key length mismatch matched")
 		}
 	})
 	free("string length mismatch", func() {
-		if got, ok := p.MemoGet(state.MemoKey{Rule: 1, Env: []any{"short"}}); ok || got != nil {
+		if _, ok := p.MemoGet(state.MemoKey{Rule: 1, Env: []any{"short"}}); ok {
 			t.Fatal("string length mismatch matched")
 		}
 	})
@@ -323,7 +322,7 @@ rule atom = "a"`)
 					retained := nodes.Ptr(valueimpl.NewElems(nil, 0, 0, []*valueimpl.Node{nodes.Ptr(valueimpl.NewString(nil, 0, 0, "child", 0))}, 0).WithFields(valueimpl.Fields{{Name: "text", Value: "retained"}}))
 					before, _ := json.Marshal(value.NodeOf(retained))
 					var observed *state.Parser
-					var chunks [][]state.MemoEntry
+					var holders func() int
 					armed := false
 					exprExits := 0
 					opts := engine.ParseOptions{Backend: backend, Unit: unit, Recognize: recognize, Limits: runtime.Limits{Compute: 1 << 40}, Trace: func(e engine.TraceEvent) {
@@ -334,7 +333,7 @@ rule atom = "a"`)
 							armed = true
 							observed = state.TraceParser(e)
 							statetest.MemoPrefix(state.TraceParser(e).Memo, retained)
-							chunks = append([][]state.MemoEntry(nil), state.TraceParser(e).Memo.Chunks...)
+							holders = state.TraceParser(e).Memo.Holders(retained)
 							if cancel {
 								state.TraceParser(e).Control.Ctx = statetest.NewPollingContext(2)
 							} else {
@@ -360,7 +359,7 @@ rule atom = "a"`)
 					if state.ScratchPools {
 						// The reference build (sxir_reference_scratch_pools) drops the memo with the
 						// parser instead of clearing it for a later parse.
-						statetest.RequireMemoCleared(t, chunks)
+						statetest.RequireMemoCleared(t, holders)
 					}
 					after, _ := json.Marshal(value.NodeOf(retained))
 					if string(after) != string(before) {

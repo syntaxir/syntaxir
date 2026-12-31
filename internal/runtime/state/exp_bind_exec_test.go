@@ -2,6 +2,8 @@
 
 package state
 
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+
 // confExpIsolate runs exp.isolate for the conformance suite.
 // Printed from Exec IR function confExpIsolate of internal/ir/code/exec/compose.
 func (p *Parser) confExpIsolate(pos int) ExpMark {
@@ -166,23 +168,22 @@ func (p *Parser) confExpCopy(s []ExpID) []ExpID {
 
 // confMemoFar runs memo.far for the conformance suite.
 // Printed from Exec IR function confMemoFar of internal/ir/code/exec/compose.
-func (p *Parser) confMemoFar(e *MemoEntry) int {
+func (p *Parser) confMemoFar(e memoHit[*valueimpl.Node]) int {
 	var r int
-	r = int(e.Far)
+	r = e.far()
 	return r
 }
 
 // confMemoExpected runs memo.expected for the conformance suite.
 // Printed from Exec IR function confMemoExpected of internal/ir/code/exec/compose.
-func (p *Parser) confMemoExpected(e *MemoEntry) []ExpID {
+func (p *Parser) confMemoExpected(e memoHit[*valueimpl.Node]) []ExpID {
 	var r []ExpID
-	r = e.Exps()
+	r = e.exps()
 	return r
 }
 
 // confMemoSetExpected runs memo.setExpected for the conformance suite.
 // Printed from Exec IR function confMemoSetExpected of internal/ir/code/exec/compose.
-func (p *Parser) confMemoSetExpected(e *MemoEntry, far int, k []ExpID) {
-	e.Far = int32(far)
-	e.SetExps(p.Memo, k)
+func (p *Parser) confMemoSetExpected(e memoHit[*valueimpl.Node], far int, k []ExpID) {
+	e.setExpected(far, k)
 }

@@ -316,6 +316,8 @@ type scratch struct {
 	memo  MemoTable
 	kids  []*valueimpl.Node
 	cold  []runCold
+	// results are the results of growths that the parser gave back (Parser.result).
+	results []*CtxResult
 	// frames is the capture-frame stack, with no frame taken.
 	frames frameStack
 }
@@ -340,7 +342,7 @@ func AcquirePooledParser(prog *SharedProgram) *Parser {
 	if sc == nil {
 		sc = &scratch{}
 	}
-	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], runCold: sc.cold, frameStack: sc.frames}
+	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], results: sc.results, runCold: sc.cold, frameStack: sc.frames}
 	p.Scratch = sc
 	return p
 }
@@ -361,6 +363,10 @@ func (p *Parser) ReleaseScratch() {
 	b := newKeepBudget()
 	sc.memo.Reset(&b)
 	sc.kids = keepStack(&b, p.KidStack, ptrBytes)
+	sc.results = nil
+	if b.keep(uint64(cap(p.results))*ptrBytes + uint64(len(p.results))*resultBytes) {
+		sc.results = p.results
+	}
 	sc.cold = nil
 	if b.keep(uint64(cap(p.runCold)) * uint64(unsafe.Sizeof(runCold{}))) {
 		clear(p.runCold) // a table by site, which keeps its length
