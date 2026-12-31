@@ -117,6 +117,25 @@ func TestReaderPrunesPassAnchorsOnce(t *testing.T) {
 	}
 }
 
+// TestAnchorOrder checks what Tuning.AnchorOrder counts: a commit point that meets anchors at two positions, and
+// one that meets an anchor before an earlier one.
+func TestAnchorOrder(t *testing.T) {
+	p := readerWatermarkParser(4096, input.Bytes, 0)
+	var o AnchorOrder
+	p.tune.AnchorOrder = &o
+	for _, c := range []struct {
+		anchor, commit int
+		want           AnchorOrder
+	}{{0, 5, AnchorOrder{}}, {20, 30, AnchorOrder{Moves: 1}}, {20, 40, AnchorOrder{Moves: 2}}, {60, 50, AnchorOrder{Moves: 3}}, {55, 70, AnchorOrder{Moves: 4, Falls: 1}}} {
+		p.Anchor(c.anchor, 0)
+		p.Pos = c.commit
+		p.MarkCommitPoint()
+		if o != c.want {
+			t.Fatalf("after the anchor at %d and the commit point at %d: %+v, want %+v", c.anchor, c.commit, o, c.want)
+		}
+	}
+}
+
 // TestReaderPruneKeepsAnyAnchorsMemo checks that the prunes move the memo entries at the position of an anchor
 // into the first anchor there and drop the others, for anchors recorded and released in any order of positions, as
 // invalid bytecode can.

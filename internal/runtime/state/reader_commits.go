@@ -91,6 +91,25 @@ type readerCommits struct {
 // MaxAnchors returns the most anchors that the parse has held at once.
 func (p *Parser) MaxAnchors() int { return p.maxAnchors }
 
+// AnchorOrder counts, in the parses that carry it (Tuning.AnchorOrder), the moves of the watermark that meet
+// anchors at more than one position (Moves), and those of them where the position of an anchor lies before that
+// of one recorded earlier (Falls), which no parser compiled from a grammar makes (pruneBelow).
+type AnchorOrder struct{ Moves, Falls int }
+
+func (o *AnchorOrder) count(anchors []Anchor) {
+	differ, fall := false, false
+	for i := 1; i < len(anchors); i++ {
+		differ = differ || anchors[i].Pos != anchors[i-1].Pos
+		fall = fall || anchors[i].Pos < anchors[i-1].Pos
+	}
+	if differ {
+		o.Moves++
+	}
+	if fall {
+		o.Falls++
+	}
+}
+
 // The mutants of the watermark (Tuning.CommitMut).
 const (
 	CommitDropBefore = 1 + iota
@@ -136,6 +155,9 @@ func (p *Parser) MarkCommitPoint() {
 		return
 	}
 	p.CommitPoint = p.Pos
+	if o := p.tune.AnchorOrder; o != nil {
+		o.count(p.Anchors)
+	}
 	if p.anchored != nil {
 		p.dropBelow(p.Pos)
 	}

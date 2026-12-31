@@ -60,6 +60,9 @@ type Tuning struct {
 	// Commits, when not nil, receives the position of each commit point that the parse marks, in
 	// order, for tests of the exact commit points. Nothing in a parse reads it.
 	Commits *[]int
+	// AnchorOrder, when not nil, counts the moves of the watermark of a reader parse by the order of the
+	// anchors that it meets. Nothing in a parse reads it.
+	AnchorOrder *AnchorOrder
 	// CommitMut, when not 0, breaks the watermark of a reader parse: it drops the unit before the
 	// commit point too (CommitDropBefore), keeps none of the units of the anchors of choices
 	// (CommitDropKept), or drops the memo entries at the anchors' positions (CommitDropAnchorMemo).
