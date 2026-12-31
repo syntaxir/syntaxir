@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,7 +27,7 @@ import (
 // StartFast started, which holds the counter, the nesting count, the lookahead depth (Silent), the
 // memo and the records of sites. The functions count units into p.Units as the exact tier's do, at
 // the same events, so the count is exact at every check and at every host call; the memo doors
-// (FastDoor, FastStore), the walks of sites and the bookkeeping of skipped alternatives are the
+// (FastFirst, FastLookup, FastStore), the walks of sites and the bookkeeping of skipped alternatives are the
 // host calls, before which the position is stored in p.Pos and after which a position that the call
 // moves is read back. Expectations are left out: a parse that the fast tier does not complete bails
 // out, and the exact tier parses again.
@@ -55,6 +56,11 @@ import (
 //   - poll off does not check the counter at the call of a rule on a cycle of calls.
 //   - nesting off enters no nesting level at the call of a rule on a cycle of calls.
 //   - door off calls a memoized rule as a plain one, without the memo.
+//   - doorPoll off does not check the counter at the call of a memoized rule on a cycle of calls.
+//   - doorIndex off records the first calls of every memoized rule as those of one rule.
+//   - doorSync off looks up the memo without storing the position in p.Pos first.
+//   - skipFirst off records no first call of a memoized rule that a skipped alternative would call.
+//   - skipMemo off leaves the memo out of such a call that is not the first at its position.
 //   - storeEnd off stores the start of a call in the memo instead of the position its body ended at.
 //   - silent off keeps the lookahead depth out of the host.
 //   - wideRead off reads every character in place as one byte, multi-byte and invalid ones too.
@@ -89,6 +95,7 @@ import (
 //   - growStore off leaves the result of a growth out of the memo.
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
+	"doorPoll": true, "doorIndex": true, "doorSync": true, "skipFirst": true, "skipMemo": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
 	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
@@ -444,7 +451,7 @@ func readsLocal(b *code.Block, name string) bool {
 
 // fastRule prints the fast tier's functions of rule r from the rewritten lowered function l: the
 // body, fastBodyK, and the call, fastK, which makes the call's events (one unit, checked on a cycle
-// of calls, for a plain rule; the memo doors otherwise), the entry against the nesting limit for a
+// of calls, for a plain rule; the memo door otherwise, fastDoor), the entry against the nesting limit for a
 // rule on a cycle, and the restore of the position on failure. The body of an eligible leader and the
 // functions of a step rule also take the end of the leader's current result (fastGrown), and the call of
 // a leader grows it (fastGrowth).
@@ -527,11 +534,11 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 	fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastRuleFunc(r.ID), params)
 	// A step rule is neither memoized nor a leader, so its call has the events of a plain rule's, also
 	// where the rule has captures.
-	plain := g.Plain(r) || fn.step || !fastLowerings["door"]
-	if plain {
-		m.WriteString(g.fastUnit(r, "units", "poll"))
+	memo := memoizes(r) && !fn.step && fastLowerings["door"]
+	if memo {
+		m.WriteString(g.fastDoor(r, row, "store"))
 	} else {
-		fmt.Fprintf(m, "\tp.Pos = pos\n\tdoor := p.FastDoor(%s)\n\tswitch door {\n\tcase FastMatched:\n\t\treturn p.Pos, true\n\tcase FastFailed:\n\t\treturn pos, false\n\t}\n", row)
+		m.WriteString(g.fastUnit(r, "units", "poll"))
 	}
 	if fastLowerings["nesting"] {
 		m.WriteString(enterRec(r))
@@ -540,7 +547,7 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 	if fastLowerings["nesting"] {
 		m.WriteString(leaveRec(r))
 	}
-	if !plain {
+	if memo {
 		// The memo stores the position where the body ended, as the exact tier's call stores it: the
 		// end of a match, and for a failure the position that the body left, which the body's own
 		// restores set as the exact tier's do.
@@ -548,9 +555,100 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 		if !fastLowerings["storeEnd"] {
 			end = "pos"
 		}
-		fmt.Fprintf(m, "\tif door == FastStore {\n\t\tp.Pos = %s\n\t\tp.FastStore(%s, pos, ok)\n\t}\n", end, row)
+		fmt.Fprintf(m, "\tif store {\n\t\tp.Pos = %s\n\t\tp.FastStore(%s, pos, ok)\n\t}\n", end, row)
 	}
 	m.WriteString("\tif !ok {\n\t\treturn pos, false\n\t}\n\treturn end, true\n}\n\n")
+}
+
+// memoizes reports whether a parse from scratch memoizes the calls of r. A transient rule is memoized
+// only by a Document, so its call has the events of a plain rule's.
+func memoizes(r *common.Rule) bool { return r.Leader || r.Memo && !r.Transient }
+
+// skipMemoizes reports whether a skipped call of r has the effects of the memo: r's row in the table
+// has the flag that the library's skipCalls reads.
+func skipMemoizes(r *common.Rule) bool { return r.Memo && !r.Transient }
+
+// fastDoor returns the statements of the memo door of a call of the memoized rule r, whose row in the
+// rule table is row. They make the events of the exact tier's call (compose.Core, call) that r's flags
+// select, which are all known here: the unit of the call, checked if r is on a cycle of calls; no unit
+// for the key, since the subset has no rule that reads a variable (fastsubset.Variable); the record of
+// the first call, if r has an index among the rules whose memoization the parse defers, which a host
+// always does (StartFast); and the lookup, if the memoization is not deferred. The lookup is the only
+// part that reads the host's position. If store is not empty, it names the local that says whether the
+// call stores its result: not where its memoization is deferred. A leader's growth stores its result
+// always, since no leader's memoization is deferred.
+func (g *Generator) fastDoor(r *common.Rule, row, store string) string {
+	var b strings.Builder
+	b.WriteString(g.fastUnit(r, "units", "doorPoll"))
+	deferred := r.Seen >= 0
+	if deferred && store == "" {
+		panic("a deferred rule whose result is always stored: " + r.Name)
+	}
+	if store != "" {
+		fmt.Fprintf(&b, "%s := %t\n", store, !deferred)
+	}
+	if deferred {
+		fmt.Fprintf(&b, "if !%s {\n", g.fastFirst(r))
+	}
+	if fastLowerings["doorSync"] {
+		b.WriteString("p.Pos = pos\n")
+	}
+	fmt.Fprintf(&b, "switch p.FastLookup(%s) {\ncase FastMatched:\nreturn p.Pos, true\ncase FastFailed:\nreturn pos, false\n}\n", row)
+	if deferred {
+		fmt.Fprintf(&b, "%s = true\n}\n", store)
+	}
+	return b.String()
+}
+
+// fastFirst returns the call that records a call of r, whose memoization the parse defers, and reports
+// whether it is deferred for this call.
+func (g *Generator) fastFirst(r *common.Rule) string {
+	seen := r.Seen
+	if !fastLowerings["doorIndex"] {
+		seen = 0
+	}
+	return fmt.Sprintf("p.FastFirst(pos, %d)", seen)
+}
+
+// fastSkipped returns the statements of the effects of the calls that an alternative which a guard skips
+// would make (primPrinter.skippedCalls), where one of the rules is memoized: each rule calls the next
+// before its first terminal, and the last fails at it. They are the events of fastDoor for each rule;
+// the library makes the lookup and the store, with the calls inside (FastSkip).
+func (fp *fastPrinter) fastSkipped(x prim.SkippedCalls) string {
+	g := fp.g
+	rules := make([]*common.Rule, len(x.Rules))
+	rows := make([]string, len(x.Rules))
+	for i, k := range x.Rules {
+		rules[i] = g.RuleOf(k)
+		rows[i] = fmt.Sprintf("%s[%d]", g.tableVar(), rules[i].ID)
+	}
+	var calls func(i int) string
+	calls = func(i int) string {
+		if i == len(rules) {
+			return ""
+		}
+		r := rules[i]
+		s := g.fastUnit(r, "units", "doorPoll")
+		if !skipMemoizes(r) {
+			return s + calls(i+1)
+		}
+		lookup := fmt.Sprintf("p.Pos = pos\np.FastSkip(%s, %s)\n", fp.exact.exp(x.Exp), strings.Join(rows[i:], ", "))
+		if !fastLowerings["skipMemo"] {
+			lookup = ""
+		}
+		if r.Seen < 0 {
+			return s + lookup
+		}
+		inner := calls(i + 1)
+		switch {
+		case !fastLowerings["skipFirst"]:
+			return s + inner
+		case inner == "":
+			return s + fmt.Sprintf("if !%s {\n%s}\n", g.fastFirst(r), lookup)
+		}
+		return s + fmt.Sprintf("if %s {\n%s} else {\n%s}\n", g.fastFirst(r), inner, lookup)
+	}
+	return calls(0)
 }
 
 // fastUnit returns the statements that count the unit of a call of r, checked if r is on a cycle of
@@ -578,7 +676,7 @@ func (g *Generator) fastGrowth(r *common.Rule, row string) {
 	fmt.Fprintf(m, "// %s, a left-recursion leader, called in the fast tier: its growth (design record 098).\nfunc %s(p *Parser, pos int) (int, bool) {\n", r.Name, fastRuleFunc(r.ID))
 	door := fastLowerings["door"]
 	if door {
-		fmt.Fprintf(m, "\tp.Pos = pos\n\tswitch p.FastDoor(%s) {\n\tcase FastMatched:\n\t\treturn p.Pos, true\n\tcase FastFailed:\n\t\treturn pos, false\n\t}\n", row)
+		m.WriteString(g.fastDoor(r, row, ""))
 	} else {
 		m.WriteString(g.fastUnit(r, "units", "poll"))
 	}
@@ -707,6 +805,8 @@ func (fp *fastPrinter) target() *Target {
 				return "p.Pos = pos\np.SkipKids()", true
 			}
 			return "p.Pos = pos\n" + assign("len(p.SkipKids())"), true
+		case c.Callee == prim.OpSkippedCalls && fp.skipsMemoized(c.Imm.(prim.SkippedCalls)):
+			return fp.fastSkipped(c.Imm.(prim.SkippedCalls)), true
 		case fastHostCalls[c.Callee]:
 			s := "p.Pos = pos\n" + assign(fp.exact.op(c, args))
 			if !fastLowerings["sync"] {
@@ -782,6 +882,11 @@ func (fp *fastPrinter) op(c *code.Call, args []string) string {
 		return fp.predExpr(fp.preds[c])
 	}
 	return fp.exact.op(c, args)
+}
+
+// skipsMemoized reports whether one of the calls x is of a memoized rule.
+func (fp *fastPrinter) skipsMemoized(x prim.SkippedCalls) bool {
+	return slices.ContainsFunc(x.Rules, func(k int) bool { return skipMemoizes(fp.g.RuleOf(k)) })
 }
 
 // leftCall returns the statements of the left call c of an eligible leader, which assign its end and its

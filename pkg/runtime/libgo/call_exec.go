@@ -775,27 +775,14 @@ func (p *TParser) CallMemoEnd(r *TRule, st *TCallState, v any, ok bool) (any, bo
 	return v, ok
 }
 
-// FastDoor enters a call of rule r at binding level 0 in the fast tier of a generated parser:
-// it counts the call's unit and those of its key as call does, and returns FastEvaluate if the call
-// evaluates the body unmemoized (the rule is not memoized or its memoization is deferred), FastStore if
-// it evaluates the body and stores the result with fastStore, and FastMatched or FastFailed if the
-// memo answers it, with the position at the end of a match.
+// FastLookup looks up a call of the memoized rule r at binding level 0 in the fast tier of a
+// generated parser, which has counted the call and whose memoization is not deferred: it returns
+// FastMatched or FastFailed if the memo answers the call, with the position at the end of a match, and
+// FastStore if the call evaluates the body and stores the result with fastStore.
 //
-// Printed from Exec IR function fastDoor of internal/ir/code/exec/compose, specialized for units.
-func (p *Parser) FastDoor(r *Rule) int {
-	p.Units++
-	if r.Rec {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
-		}
-	}
-	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
-		p.KeyUnits(r)
-	}
+// Printed from Exec IR function fastLookup of internal/ir/code/exec/compose, specialized for units.
+func (p *Parser) FastLookup(r *Rule) int {
 	start := p.Pos
-	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
-		return 0
-	}
 	env := p.memoEnv(r)
 	e := p.memoGet(r.Id, start, 0, env, false)
 	found := e != nil
@@ -804,16 +791,16 @@ func (p *Parser) FastDoor(r *Rule) int {
 	}
 	if found && (!e.silent || p.Silent > 0) {
 		if !e.ok {
-			return 3
+			return 2
 		}
 		p.Pos = int(e.end)
-		return 2
+		return 1
 	}
-	return 1
+	return 0
 }
 
 // FastStore stores the outcome ok of the evaluation of the body of rule r from start, which
-// fastDoor returned FastStore for, with the position as its end (the end of a match, and for a
+// fastLookup returned FastStore for, with the position as its end (the end of a match, and for a
 // failure the position before the restore), as call stores it.
 //
 // Printed from Exec IR function fastStore of internal/ir/code/exec/compose, specialized for units.
