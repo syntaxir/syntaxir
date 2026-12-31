@@ -50,9 +50,10 @@ const (
 	QN = "n"
 	// QPruned is the number of memo entries stored before the call's position argument.
 	QPruned = "pruned"
-	// QCovered is the number of positions the memo covers from its floor: the slots that a target
-	// keeps per position pays for when it prunes them, moves the rest and drops the indexes of
-	// crowded positions.
+	// QCovered is the number of positions the memo covers from its floor: what a target that keeps
+	// slots per position pays for at most when it prunes them, moves the rest and drops the indexes of
+	// crowded positions. It bounds one call; the rest moves only when at least as many slots were
+	// dropped since it last did.
 	QCovered = "covered"
 	// QVars is the number of variables of the rule's memo key.
 	QVars = "vars"
@@ -192,7 +193,9 @@ not used after it: an implementation may reuse it for a later entry.`})
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QPruned}, {Coef: 3, Quantity: QCovered}}},
 		Contract: `Removes the entries stored at positions before pos and raises the floor of the memo to pos.
 Below the floor the memo keeps nothing: a lookup there finds no entry, and a store there has no effect.
-The removed entries are no longer valid; entries at or after pos are unchanged.`,
+The removed entries are no longer valid; entries at or after pos are unchanged. The cost bounds one prune:
+a target that keeps slots per position moves those at or after pos only when at least as many were dropped
+before, so that all prunes of a parse together do not pay for the entries that stay at each.`,
 		Requires: `pos is at least the floor (memo.floor). The handles of the removed entries are not used
 after the prune: an implementation may reuse them for later entries.`})
 	m.AddOp(&code.Op{Name: "memo.floor", Component: Memo, Results: []code.Type{code.TInt}, Reads: []string{Memo},
