@@ -58,11 +58,12 @@ const (
 //   - runSpan off lets a byte run pass the hot span of its scan site, runUnits off does not count its units, and
 //     runCheck off lets it pass the next check of the counter.
 //   - runEmpty off leaves out a walk whose first literal is not there also at a hot run site.
-//   - actPlain off takes every capture for a plain value, and actUnits off makes a direct list without its units.
+//   - actPlain off takes every capture for a plain value, actUnits off makes a direct list without its units, and
+//     actCtx off opens no context also for an action that reads it.
 var fastNodeLowerings = map[string]bool{
 	"nodeSync": true, "nodeMoved": true, "nodeValid": true, "nodeCaptures": true, "nodeFrame": true,
 	"nodeStart": true, "nodeReset": true, "runSpan": true, "runUnits": true, "runCheck": true,
-	"runEmpty": true, "actPlain": true, "actUnits": true,
+	"runEmpty": true, "actPlain": true, "actUnits": true, "actCtx": true,
 }
 
 // fastNodeDrops are the operations that the fast tier of Parse leaves out: those of the expectations, and those

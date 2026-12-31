@@ -271,7 +271,7 @@ func (n *fastNode) directEnd() {
 	own.Ops = append(slices.Clip(m.Ops), &code.Op{Name: opDirectList}, &code.Op{Name: opDirectStruct})
 	d.m = &own
 	n.direct = d
-	if !created && !readsContext(f) {
+	if !created && (!readsContext(f) || !fastNodeLowerings["actCtx"]) {
 		n.dropContext()
 	}
 }
