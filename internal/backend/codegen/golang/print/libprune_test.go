@@ -9,7 +9,6 @@ import (
 	"go/token"
 	"io/fs"
 	"maps"
-	"os/exec"
 	"path"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/libsrc"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // pruneSrc is a library in miniature: guards of each form, a user type, an implicit method, a type
@@ -325,7 +325,7 @@ func TestImportNamesCoverTheLibrary(t *testing.T) {
 	for p := range imports {
 		args = append(args, p)
 	}
-	out, err := exec.Command("go", args...).Output()
+	out, err := childexec.Command("go", args...).Output()
 	if err != nil {
 		t.Fatalf("go list: %v", err)
 	}
