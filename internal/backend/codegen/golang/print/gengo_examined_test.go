@@ -383,7 +383,7 @@ var splitDoorReplays = []struct {
 	route, touch string
 	reached      bool
 }{
-	{"memo", "p.documentTouch(int(e.examined))\n", true},
+	{"memo", "p.documentTouch(e.examined())\n", true},
 	{"context", "p.documentTouch(held.examined)\n", true},
 	{"seed", "p.documentTouch(seed.examined)\n", false},
 }

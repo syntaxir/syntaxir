@@ -49,8 +49,8 @@ func TestDocumentFindsEntriesOfACrowdedPosition(t *testing.T) {
 				if got := d.Stats().ResumedElements; got > n || i > 0 && got == 0 {
 					t.Errorf("n = %d, parse %d: resumed %d elements, want some and at most %d", n, i, got, n)
 				}
-				if m := d.Memo(); len(m.Index) != 0 || m.IndexBytes != 0 {
-					t.Errorf("n = %d, parse %d: the Document keeps %d indexes of %d bytes", n, i, len(m.Index), m.IndexBytes)
+				if indexes, bytes := d.Memo().Indexes(); indexes != 0 || bytes != 0 {
+					t.Errorf("n = %d, parse %d: the Document keeps %d indexes of %d bytes", n, i, indexes, bytes)
 				}
 			}
 		}

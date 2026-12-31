@@ -53,7 +53,7 @@ func TestDocumentMemoryLimitRetainedMemo(t *testing.T) {
 	}
 
 	// Retained bytes beyond the limit are dropped, and the parse counts as a fresh one.
-	d.memo.memBytes += m
+	d.memo.slotBytes += m
 	if _, err := d.parse(opts(m)); err != nil || d.stats.Reused != 0 {
 		t.Fatalf("retained beyond the limit: %v, stats %+v", err, d.stats)
 	}
@@ -62,7 +62,7 @@ func TestDocumentMemoryLimitRetainedMemo(t *testing.T) {
 	if _, err := d.parse(opts(0)); err != nil {
 		t.Fatal(err)
 	}
-	d.memo.memBytes += m - d.memo.chargedBytes()
+	d.memo.slotBytes += m - d.memo.chargedBytes()
 	if _, err := d.parse(opts(m)); !errors.As(err, &le) || le.Kind != sxirruntime.LimitMemory {
 		t.Fatalf("retained at the limit: %v", err)
 	}

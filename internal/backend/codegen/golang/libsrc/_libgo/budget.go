@@ -202,17 +202,6 @@ func conversionControl(ctx context.Context, c *BudgetControl) (_ *BudgetControl,
 // finite memory limit (memoryLimited), whose control holds the count.
 func (p *Parser) countsMemory() bool { return usedFeatures&featureBudget != 0 && p.memoryLimited }
 
-// memoControlled reports whether the memo of the parse takes the lookups and stores of a parse with
-// controls (memoGetControlled, memoPutControlled), as the engine's memo does whenever the parse has
-// a control: one with a memory limit, or one that counts logical compute units. A rule that only a
-// Document memoizes is then looked up by the assignments of the strings of its key at a constant cost
-// (identEqual), so that its hits, and with them the units the parse counts, are those of the engine. A
-// Document parse takes them without a control too: the walk drops the stale entries (unlinkStale), which
-// bounds the history the Document retains, and that bound does not depend on a limit.
-func (p *Parser) memoControlled() bool {
-	return p.Document != nil || p.countsMemory() || usedFeatures&featureBudget != 0 && p.units.on
-}
-
 // The members of the shared mechanisms (core.go) that charge their steps: in the library, as in the
 // engine, the work they step through is no event of logical units (spec/runtime/parsing.md#compute-units),
 // so they count nothing. A parse with limit controls counts the events of that work itself.
@@ -372,66 +361,6 @@ func (p *Parser) rawValueEqual(l, r any) bool {
 	return l == r
 }
 
-// identEqual compares two key values for a lookup of a rule that only a Document parse memoizes
-// (memoBindings): two strings are equal if the same assignment bound them, the stamps of the
-// assignments being equal, which costs a constant, or if no assignment bound either and they are equal,
-// as the initial values of a variable are, which the grammar bounds. A string that another assignment
-// bound, even an equal one, is a miss, and a miss is sound, since the rule is then evaluated and that
-// work counts.
-func identEqual(l, r any) bool {
-	switch l := l.(type) {
-	case assigned:
-		m, ok := r.(assigned)
-		return ok && l.stamp == m.stamp
-	case string:
-		m, ok := r.(string)
-		return ok && l == m
-	}
-	return l == r
-}
-
-// memoKeyIdentical is keysEqual under identEqual.
-func memoKeyIdentical(l, r []any) bool {
-	if len(l) != len(r) {
-		return false
-	}
-	for i, v := range l {
-		if !identEqual(v, r[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-// keyMatches compares a memo key under the lookup that ident selects. The comparison charges nothing:
-// the call paid for the lookup of its key (keySize), which the size of the key bounds. A lookup of a
-// rule that only a Document memoizes compares the assignments of strings (identEqual), which costs a
-// constant per variable.
-func (p *Parser) keyMatches(l, r []any, ident bool) bool {
-	if ident {
-		return memoKeyIdentical(l, r)
-	}
-	return keysEqual(l, r)
-}
-
-// keysEqual reports whether two memo keys are equal under the interface equality of rawValueEqual,
-// without charges.
-func keysEqual(l, r []any) bool {
-	if len(l) != len(r) {
-		return false
-	}
-	for i, v := range l {
-		if s, ok := v.(string); ok {
-			if t, ok := r[i].(string); !ok || s != t {
-				return false
-			}
-		} else if v != r[i] {
-			return false
-		}
-	}
-	return true
-}
-
 func (p *Parser) memoKeyEqual(l, r []any) bool {
 	if len(l) != len(r) {
 		return false
@@ -444,129 +373,12 @@ func (p *Parser) memoKeyEqual(l, r []any) bool {
 	return true
 }
 
-func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry {
+// memoGet returns the memo entry of the rule at pos, or none. ident is set for a rule that only a
+// Document parse memoizes: the lookup compares the assignments of the strings of keys (keysIdentical).
+// The lookup charges nothing: the call paid for the lookup of its key (keySize).
+func (p *Parser) memoGet(rule, pos, min int, key []any, ident bool) memoHit[*valueimpl.Node] {
 	p.use(featureMemo)
-	if p.Stream != nil {
-		// A call at a position before the pruned memo needs no entry (a
-		// start rule called at 0).
-		if pos -= p.Stream.memoBase; pos < 0 {
-			return nil
-		}
-	}
-	if p.memoControlled() {
-		return p.memoGetControlled(rule, pos, min, key, docOnly)
-	}
-	return p.memo.get(rule, pos, min, key)
-}
-
-// memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
-// the lookup of its key (keySize). The walk compares at most memoScan entries and then probes the
-// index of the position, so it costs at most a constant plus the size of the key, times the search factor in
-// expectation (Searches by Hash in spec/runtime/parsing.md). The first lookup to need the index builds it,
-// at one step more for each entry of the chain and its hash.
-func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *memoEntry {
-	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
-	// the strings of keys (identEqual).
-	t := &p.memo
-	head := t.at(pos)
-	if head == nil || *head == nil {
-		return nil
-	}
-	link := p.unlinkStale(head, memoScan)
-	for e := *head; e != nil && e != *link; e = e.next {
-		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
-			return e
-		}
-	}
-	ix := p.memoChainIndex(pos, *head, link)
-	if ix == nil {
-		if *head == nil {
-			t.dropSlot(pos)
-		}
-		return nil
-	}
-	_, x := ix.probe(keyHash(int32(rule), int32(min), false, key), func(x *memoEntry) bool {
-		return x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
-	})
-	return x
-}
-
-// memoChainIndex returns the index of the chain at pos that starts at head, for a walk that passed the
-// first memoScan entries and stopped at link, or nil if no entry stands behind them. The walk that builds
-// the index removes the stale entries of the rest of the chain first, so that the index holds none. An
-// index belongs to one parse (memoTable.dropIndexes), during which no entry becomes stale: while the
-// position has one, nothing is left to remove.
-func (p *Parser) memoChainIndex(pos int, head *memoEntry, link **memoEntry) memoIndex[memoEntry] {
-	t := &p.memo
-	if *link == nil {
-		return nil
-	}
-	if ix := t.index[pos]; ix != nil {
-		return ix
-	}
-	if p.unlinkStale(link, -1); *link == nil {
-		return nil
-	}
-	return t.indexAt(pos, head)
-}
-
-// lagged reports whether a lookup treats e as a miss because it lags behind more than pendingEditLimit
-// edits (advanceEntry).
-func (p *Parser) lagged(e *memoEntry) bool {
-	return p.gen-e.vgen() > pendingEditLimit
-}
-
-// outOfReach reports whether no lookup of this parse or of a later one finds an entry under the key: it
-// holds the value of an assignment of an earlier parse (assigned), whose stamp the Document's counter
-// had passed when this parse started (Parser.reach). A parse starts with the initial values of the
-// variables and stamps every assignment anew, so no variable holds that value again. An initial value is
-// a plain string, which keeps no entry out of reach.
-func (p *Parser) outOfReach(key []any) bool {
-	if p.reach == 0 {
-		return false
-	}
-	for _, v := range key {
-		if a, ok := v.(assigned); ok && a.stamp <= p.reach {
-			return true
-		}
-	}
-	return false
-}
-
-// unlinkStale removes from the chain, starting at the link, the stale entries, those that lag behind
-// (lagged) or are out of reach (outOfReach), among the next limit entries that are neither, or among all
-// of them if limit is negative, and reports where the walk ends: the link before the first entry it did
-// not visit. Removing an entry charges nothing, as the walk does not (memo.lookup): each entry is removed
-// once, after the counted call that stored it. No index holds an entry that it removes
-// (memoChainIndex). A Document drops such entries where a walk meets them, so the entries of earlier texts
-// and parses that it retains, and the work of a walk that compares them, stay bounded.
-func (p *Parser) unlinkStale(link **memoEntry, limit int) **memoEntry {
-	for kept := 0; *link != nil && kept != limit; {
-		e := *link
-		if !p.lagged(e) && !p.outOfReach(e.key()) {
-			link, kept = &e.next, kept+1
-			continue
-		}
-		*link = e.next
-		p.memo.retire(e)
-	}
-	return link
-}
-
-// entryHash returns the hash of the key of the entry e of t (keyHash). An entry of a Document, whose
-// chains outlive a parse and whose edits join them (splice), keeps it in its record of edits, so its key is
-// hashed once, however many indexes and edits read it.
-func (t *memoTable) entryHash(e *memoEntry) uint32 {
-	if t.doc != nil {
-		e.ext(&t.sides)
-	}
-	if e.x == nil {
-		return keyHash(e.rule, e.min, false, e.key())
-	}
-	if e.x.hash == 0 {
-		e.x.hash = keyHash(e.rule, e.min, false, e.key())
-	}
-	return e.x.hash
+	return p.memo.get(pos, memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
 }
 
 // keySize returns the units of the memo key of a call of r (keySize).
@@ -591,109 +403,30 @@ func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
 	return uint64(keyHash(rule, min, false, env))
 }
 
-// memoPut stores e under the key, unless the join with the entry stored there keeps that entry
-// (joinStored), and returns the entry it keeps.
-func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEntry) *memoEntry {
-	if p.Stream != nil {
-		if p.countsMemory() {
-			p.Control.noteStored(pos)
-		}
-		if pos -= p.Stream.memoBase; pos < 0 {
-			return e
-		}
+// memoPut stores the new entry e under the key, unless the join with the entry stored there keeps that
+// entry (joinStored), and returns the entry it keeps. The store charges nothing: it follows the
+// evaluation of a body that counted.
+func (p *Parser) memoPut(rule, pos, min int, key []any, ident bool, e memoHit[*valueimpl.Node]) memoHit[*valueimpl.Node] {
+	if p.Stream != nil && p.countsMemory() {
+		p.Control.noteStored(pos)
 	}
-	if p.memoControlled() {
-		return p.memoPutControlled(rule, pos, min, key, docOnly, e)
-	}
-	return p.memo.put(rule, pos, min, key, e, p.joinStored, p.memoPositions())
+	return p.memo.put(e, memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.joinStored)
 }
 
-// joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
-// the join of the two, which answers every call that either answers. A store never narrows the
-// calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x
-// stays if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes
-// its present set, to which the caller adds that of e's context. Both read no growing result, so
-// each is the result of the call outside every context: neither makes a call at the position that
-// a growth of either present set would answer, and the result holds in every context whose growths
-// are in their union.
-// An entry that a lookup would not return, one that lags behind an edit it cannot be advanced past
-// (advanceEntry), is not current: e replaces it as before.
-func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
-	if x == e || x.vgen() != p.gen && !advanceEntry(x.withExt(&p.memo.sides), p.edits) {
-		return e
+// joinStored reports whether a store of e under the key of x, the entry stored there, keeps x: the join
+// of the two, which answers every call that either answers. A store never narrows the calls that a
+// current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x stays if it was
+// computed outside a lookahead and e inside one; otherwise e replaces it and takes its present set, to
+// which the caller adds that of e's context. Both read no growing result, so each is the result of the
+// call outside every context: neither makes a call at the position that a growth of either present set
+// would answer, and the result holds in every context whose growths are in their union. An entry that
+// a lookup would not return, one that lags behind an edit it cannot be advanced past (advanceEntry),
+// is not current: e replaces it.
+func (p *Parser) joinStored(x, e memoHit[*valueimpl.Node]) bool {
+	if x.vgen() != p.gen && !advanceEntry(x, x.pos, p.edits) {
+		return false
 	}
-	if !x.silent && e.silent {
-		return x
-	}
-	e.setPresentSet(&p.memo.sides, x.presentSet())
-	return e
-}
-
-// memoPutControlled is memoPut under a memory limit. The store charges nothing: it follows the
-// evaluation of a body that counted, and its walk costs what memoGetControlled's does.
-func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *memoEntry) *memoEntry {
-	t := &p.memo
-	// Taking slots charges no unit: the table takes them for positions of counted calls, up to those of
-	// the whole input, and once.
-	head := t.held(pos)
-	if head == nil {
-		head = t.need(pos, p.memoPositions())
-	}
-	link := head
-	var replaced *memoEntry
-	same := func(x *memoEntry) bool {
-		return x == e || x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
-	}
-	end := p.unlinkStale(link, memoScan)
-	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
-		if same(x) {
-			replaced = x
-			break
-		}
-	}
-	var ix memoIndex[memoEntry]
-	var ixSlot uint32
-	if replaced == nil {
-		// Past the first entries of a long chain, the index finds the entry to replace.
-		ix = p.memoChainIndex(pos, *head, link)
-	}
-	if ix != nil {
-		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), false, key), same)
-		if replaced != nil {
-			link = head
-			for *link != replaced {
-				link = &(*link).next
-			}
-		}
-	} else if replaced != nil {
-		// The entry replaced among the first of a long chain is indexed too.
-		if ix = t.index[pos]; ix != nil {
-			ixSlot, _ = ix.probe(t.entryHash(replaced), func(y *memoEntry) bool { return y == replaced })
-		}
-	}
-	if replaced != nil && p.joinStored(replaced, e) == replaced {
-		return replaced
-	}
-	// Commit the completed key and link together, with no further
-	// checkpoint between mutations. A resident self-entry retains its successor.
-	e.rule, e.min = int32(rule), int32(min)
-	e.setKey(key)
-	if ix != nil {
-		n := len(ix)
-		ix[ixSlot] = e
-		t.indexBytes += uint64(len(ix)-n) * memoIndexEntryBytes
-	}
-	if replaced != nil {
-		e.next = replaced.next
-		*link = e
-		if replaced != e {
-			t.retire(replaced)
-		}
-		return e
-	}
-	e.next = *head
-	*head = e
-	return e
+	return x.stays(e)
 }
 
 // Graph helpers account for normal construction and capture restoration.

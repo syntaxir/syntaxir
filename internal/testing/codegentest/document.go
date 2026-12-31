@@ -47,3 +47,31 @@ var GrowthValuesEdits = []struct {
 	Start, End int
 	Text       string
 }{{4, 5, "a"}, {0, 1, "ab"}, {5, 5, "bb"}, {2, 3, "cb"}}
+
+// EditLagGrammar is a list of items that a Document keeps from one parse to the next, and EditLagText a
+// text of it.
+const EditLagGrammar = `rule main = item* !.
+rule item = word ";"
+rule word = [a-z]+`
+
+const EditLagText = "aaa;bbb;ccc;ddd;eee;"
+
+// EditLagEdits returns n edits of EditLagText for a Document that parses only before and after them all.
+// The last inserts an item at the start of another, whose results it moves: they examined none of the
+// text that the edits changed, and they account for no edit since the parse, so they are results for the
+// next parse exactly as long as n is no more than the edits that a result may lag behind. The edits
+// before it change the last word.
+func EditLagEdits(n int) []struct {
+	Start, End int
+	Text       string
+} {
+	edits := make([]struct {
+		Start, End int
+		Text       string
+	}, n)
+	for i := range edits {
+		edits[i].Start, edits[i].End, edits[i].Text = 16, 17, string(rune('f'+i%2))
+	}
+	edits[n-1].Start, edits[n-1].End, edits[n-1].Text = 8, 8, "z;"
+	return edits
+}

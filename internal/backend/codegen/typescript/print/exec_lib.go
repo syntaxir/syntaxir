@@ -1349,14 +1349,20 @@ var tsDocTarget = func() *Target {
 		case "memo.seed":
 			// The memo of a Document holds no seed: a growth keeps its seed in its own state.
 			return "false"
-		case "memo.from", "memo.pinned", "memo.errs":
+		case "memo.reach":
+			return "(" + a[0] + "!.examined - " + a[0] + "!.pos)"
+		case "memo.pinned", "memo.errs":
 			// The functions that take an entry as a parameter (memoAdvance) read it without a test.
 			return a[0] + "!." + strings.TrimPrefix(c.Callee, "memo.")
 		case "memo.applied":
 			return a[0] + "!.vgen"
 		case "memo.advance":
-			return fmt.Sprintf("%[1]s!.pos += %[4]s;\n%[1]s!.end += %[4]s;\n%[1]s!.from = %[2]s;\n%[1]s!.examined = %[3]s;\n%[1]s!.far += %[4]s;\n%[1]s!.shift += %[6]s;\n%[1]s!.vgen = %[5]s",
-				a[0], a[1], a[2], a[3], a[4], a[5])
+			// The entry stands at pos after the edits: what it keeps by position moves as far as it did.
+			var b strings.Builder
+			for _, f := range []string{"end", "from", "examined", "far"} {
+				fmt.Fprintf(&b, "%[1]s!.%[2]s += %[3]s - %[1]s!.pos;\n", a[0], f, a[1])
+			}
+			return b.String() + fmt.Sprintf("%[1]s!.pos = %[2]s;\n%[1]s!.shift += %[4]s;\n%[1]s!.vgen = %[3]s", a[0], a[1], a[2], a[3])
 		case "edit.count":
 			return a[0] + ".length"
 		case "edit.start", "edit.end", "edit.delta":
@@ -1388,7 +1394,7 @@ var tsDocTarget = func() *Target {
 			if decl != "" {
 				lhs = decl + " " + found
 			}
-			return s + fmt.Sprintf("\n%s = %s !== null && (%[2]s.vgen === this.memoState.edits.length || this.memoAdvance(%[2]s, this.memoState.edits));", lhs, e), true
+			return s + fmt.Sprintf("\n%s = %s !== null && (%[2]s.vgen === this.memoState.edits.length || this.memoAdvance(%[2]s, %[3]s, this.memoState.edits));", lhs, e, a[1]), true
 		}
 		return tsTarget.Stmt(c, a, dst, decl)
 	}
@@ -1407,7 +1413,7 @@ var tsObsTarget = func() *Target {
 			return fmt.Sprintf("%s.examined = %s", a[0], a[2])
 		case "doc.touchFrom", "doc.low", "doc.reused", "doc.move", "memo.before", "memo.pin",
 			"memo.keepRead", "ctx.replayRead",
-			"memo.seed", "memo.from", "memo.pinned", "memo.applied", "memo.advance",
+			"memo.seed", "memo.reach", "memo.pinned", "memo.applied", "memo.advance",
 			"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift":
 			panic("tsgen: the Document operation " + c.Callee + " in a method of an observed parse")
 		}

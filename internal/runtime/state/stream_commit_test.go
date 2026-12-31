@@ -19,7 +19,7 @@ func TestStreamCommitWindow(t *testing.T) {
 		return ok
 	}
 	for _, pos := range []int{1023, 1024, 2047, 2048} {
-		p.MemoPut(MemoKey{Rule: 1, Pos: pos}, p.Memo.Alloc())
+		p.MemoPut(MemoKey{Rule: 1, Pos: pos}, MemoStored{})
 	}
 	for _, step := range []struct {
 		pos, floor int
@@ -31,8 +31,8 @@ func TestStreamCommitWindow(t *testing.T) {
 		{2048, 2048, []int{1024, 2047}, []int{2048}},
 	} {
 		p.Commit(step.pos)
-		if p.Memo.Base != step.floor {
-			t.Errorf("after a commit at %d the floor is %d, not %d", step.pos, p.Memo.Base, step.floor)
+		if p.Memo.base != step.floor {
+			t.Errorf("after a commit at %d the floor is %d, not %d", step.pos, p.Memo.base, step.floor)
 		}
 		for _, pos := range step.gone {
 			if at(pos) {
@@ -125,8 +125,7 @@ func TestStreamCommitCountsWhatMemoHolds(t *testing.T) {
 		}
 		// put stores a memo entry whose key holds n values, charged as memoEnv charges a key.
 		put := func(pos int, e RecEntry, n int) {
-			x := p.Memo.Alloc()
-			x.SetRecs(nil, e)
+			x := MemoStored{CtxResult: CtxResult{Errs: e}}
 			p.chargeMemoHeld(uint64(n) * anyBytes)
 			p.MemoPut(MemoKey{Rule: 1, Pos: pos, Env: make([]any, n)}, x)
 		}
@@ -198,7 +197,7 @@ func TestStreamCommitKeepsChunksMemoReferences(t *testing.T) {
 	p.Fill(4096)
 	c := p.Control
 	// An entry stored at 1500, by a lookahead of the element that ends at 500, before its commit.
-	p.MemoPut(MemoKey{Rule: 1, Pos: 1500}, p.Memo.Alloc())
+	p.MemoPut(MemoKey{Rule: 1, Pos: 1500}, MemoStored{})
 	c.values = 640 // what the element built: copied text and strings
 	p.Commit(500)
 	if c.values != 0 || c.pending != 640 {

@@ -2294,17 +2294,17 @@ export class DocumentMemo {
       this.clear();
       return;
     }
-    this.edits.push(ed);
     if (this.slots.n !== 0) this.splice(ed);
+    this.edits.push(ed);
   }
 
-  // splice applies the edit to the slots: the entries at the positions [start, end] take the edits now
-  // (advanceEntry), those that stay valid are kept at their new positions and the others removed;
-  // the entries elsewhere move with their slots.
+  // splice applies ed, the edit after those of the log, to the slots: the entries at the positions
+  // [start, end] take the edits now (editEntry), those that stay valid are kept at their new positions
+  // and the others removed; the entries elsewhere move with their slots.
   splice(ed: DocumentEdit): void {
     const slots = this.slots;
     const { start, end, delta } = ed;
-    // Detach the entries at [start, end] and keep the valid ones, which advanceEntry gives their new
+    // Detach the entries at [start, end] and keep the valid ones, which editEntry gives their new
     // positions: those at the start, and those behind it, of which only entries at the end stay valid.
     const stay: MemoEntry[] = [], moved: MemoEntry[] = [];
     // No entry is behind the covered positions, however long the text is that the edit deletes there.
@@ -2312,7 +2312,7 @@ export class DocumentMemo {
       const head = slots.at(pos);
       if (head === null) continue;
       for (let e: MemoEntry | null = head; e !== null; e = e.next) {
-        if (this.advanceEntry(e, this.edits)) {
+        if (this.editEntry(e, pos, ed)) {
           (pos === start ? stay : moved).push(e);
         } else {
           this.entries--;
@@ -2393,9 +2393,29 @@ export class DocumentMemo {
     }
   }
 
+  // editEntry applies the edits of the log and then ed, which follows them, to the entry e at the position
+  // pos, one of [start, end] of ed, and reports whether e stays. Deciding these entries at the edit lets a
+  // lookup tell from the position of an entry after an edit on which side of it the entry stood
+  // (advanceEntry): only an entry at end whose input lies after the edit moves.
+  editEntry(e: MemoEntry, pos: number, ed: DocumentEdit): boolean {
+    const n = this.edits.length;
+    if (n + 1 - e.vgen > pendingEditLimit || e.vgen !== n && !this.advanceEntry(e, pos, this.edits)) return false;
+    if (e.examined > ed.start) {
+      if (pos !== ed.end || e.from < pos || e.pinned || e.errs !== null) return false;
+      e.pos += ed.delta;
+      e.end += ed.delta;
+      e.from += ed.delta;
+      e.examined += ed.delta;
+      e.far += ed.delta;
+      e.shift += ed.delta;
+    }
+    e.vgen = n + 1;
+    return true;
+  }
+
   // advanceEntry is DocumentParser.memoAdvance, for an edit and for a store that joins with an entry
   // of an earlier parse.
-  advanceEntry(e: MemoEntry, log: DocumentEdit[]): boolean {
+  advanceEntry(e: MemoEntry, pos: number, log: DocumentEdit[]): boolean {
     throw new Error("the printed method replaces this one");
   }
 }
@@ -4524,7 +4544,7 @@ export class Parser {
         ixSlot = this.memoSlot;
       }
     }
-    if (replaced !== null && this.joinStored(replaced, e) === replaced) return replaced;
+    if (replaced !== null && this.joinStored(pos, replaced, e) === replaced) return replaced;
     e.rule = rule;
     e.min = min;
     e.env = env;
@@ -4548,7 +4568,7 @@ export class Parser {
     return e;
   }
 
-  // joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
+  // joinStored returns the entry that a store of e at pos keeps under the key of x, the entry stored there:
   // the join of the two, which answers every call that either answers. A store never narrows the
   // calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x
   // stays if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes
@@ -4557,7 +4577,7 @@ export class Parser {
   // a growth of either present set would answer, and the result holds in every context whose growths
   // are in their union.
   // Every entry in the table answers a lookup: an edit removes those it does not keep.
-  joinStored(x: MemoEntry, e: MemoEntry): MemoEntry {
+  joinStored(_pos: number, x: MemoEntry, e: MemoEntry): MemoEntry {
     if (x === e) return e;
     if (!x.silent && e.silent) return x;
     e.present = x.present;
@@ -9398,8 +9418,9 @@ export class DocumentParser extends TrackedParser {
     if (from < this.docLow) this.docLow = from;
   }
 
-  // memoAdvance applies to the entry e the edits of log that it does not account for yet and reports whether e is still valid (DocumentMemo).
-  memoAdvance(e: MemoEntry, log: DocumentEdit[]): boolean {
+  // memoAdvance applies to the entry e, found at the position pos, the edits of log that it does not
+  // account for yet and reports whether e is still valid (DocumentMemo).
+  memoAdvance(e: MemoEntry, pos: number, log: DocumentEdit[]): boolean {
     throw new Error("the printed method replaces this one");
   }
 
@@ -9499,10 +9520,10 @@ export class DocumentParser extends TrackedParser {
   }
 
   // An entry of an earlier parse that cannot take the edits since is not current: e replaces it.
-  override joinStored(x: MemoEntry, e: MemoEntry): MemoEntry {
+  override joinStored(pos: number, x: MemoEntry, e: MemoEntry): MemoEntry {
     const log = this.memoState.edits;
-    if (x !== e && x.vgen !== log.length && !this.memoState.advanceEntry(x, log)) return e;
-    return super.joinStored(x, e);
+    if (x !== e && x.vgen !== log.length && !this.memoState.advanceEntry(x, pos, log)) return e;
+    return super.joinStored(pos, x, e);
   }
 
   // documentMove moves the nodes of the value of e by the shift that edits gave e (memoAdvance), in

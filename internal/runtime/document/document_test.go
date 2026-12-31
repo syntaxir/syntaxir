@@ -10,6 +10,7 @@ import (
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestDocumentEditKeepsMemo checks that an edit keeps exactly the memo entries the rules in
@@ -39,70 +40,73 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 				ins += pieces[rng.Intn(len(pieces))]
 			}
 			delta := len([]rune(ins)) - (end - start)
-			want := map[*state.MemoEntry]int{}
-			doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
-				if !state.AdvanceEntry(e, doc.Edits()) {
-					return // invalidated by an earlier edit, and not looked up since
-				}
-				switch {
-				case e.Growing:
-				case int(e.Examined) <= start:
-					want[e] = pos
-				case int(e.From) >= end && !e.Positional && e.Recs().None():
-					want[e] = pos + delta
-				}
-			})
+			// An entry keeps its key, its value and its length, and stands at one position. Two entries can
+			// agree in all of them: the edit can move one to the position of another.
+			type kept struct {
+				rule, min, pos, length int
+				silent                 bool
+				value                  *valueimpl.Node
+			}
+			keptAt := func(e state.MemoStored, pos int) kept {
+				return kept{e.Key.Rule, e.Key.Min, pos, int(e.End) - e.Key.Pos, e.Key.MissingSilent, e.Node}
+			}
+			want, wantN := map[kept]int{}, 0
 			// Of two entries of one key that a deletion brings to its start, one stays (memo.splice).
 			type key struct {
-				rule, min int32
+				rule, min int
 				env       string
 			}
-			pairs := map[key][]*state.MemoEntry{}
-			if start < end && end+delta == start {
-				for e, pos := range want {
-					if pos == start {
-						k := key{e.Rule, e.Min, fmt.Sprint(e.EnvKey())}
-						pairs[k] = append(pairs[k], e)
-					}
+			pairs := map[key][]kept{}
+			doc.Memo().EachCurrent(doc.Edits(), func(e state.MemoStored) {
+				pos := e.Key.Pos
+				switch {
+				case int(e.Examined) <= start:
+				case int(e.From) >= end && !e.Positional && e.Errs.None():
+					pos += delta
+				default:
+					return
 				}
-			}
+				want[keptAt(e, pos)]++
+				wantN++
+				if start < end && end+delta == start && pos == start {
+					k := key{e.Key.Rule, e.Key.Min, fmt.Sprint(e.Key.Env)}
+					pairs[k] = append(pairs[k], keptAt(e, pos))
+				}
+			})
 			if err := doc.Edit(start, end, ins); err != nil {
 				t.Fatal(err)
 			}
 			// Entries are brought up to date when they are looked up: do it for every entry.
-			got := map[*state.MemoEntry]int{}
-			m := doc.Memo()
-			m.EachAt(func(at int, e *state.MemoEntry) {
-				if !state.AdvanceEntry(e, doc.Edits()) {
-					return
-				}
+			got, gotN := map[kept]int{}, 0
+			doc.Memo().EachCurrent(doc.Edits(), func(e state.MemoStored) {
+				at := e.Key.Pos
 				if int(e.From) != at && int(e.From) != at-1 {
 					t.Fatalf("edit %d: entry examined from %d is listed at %d", i, e.From, at)
 				}
-				got[e] = at
+				got[keptAt(e, at)]++
+				gotN++
 			})
 			for _, pair := range pairs {
 				if len(pair) == 1 {
 					continue
 				}
-				_, first := got[pair[0]]
-				_, second := got[pair[1]]
-				if len(pair) != 2 || first == second {
-					t.Fatalf("edit %d: [%d,%d): of %d entries of one key at %d, kept %v and %v, want one", i, start, end, len(pair), start, first, second)
+				if len(pair) != 2 {
+					t.Fatalf("edit %d: [%d,%d): %d entries of one key at %d", i, start, end, len(pair), start)
 				}
 				joined++
-				if first {
-					delete(want, pair[1])
-				} else {
-					delete(want, pair[0])
+				gone := pair[1]
+				if got[pair[0]] < want[pair[0]] {
+					gone = pair[0]
 				}
+				want[gone]-- // the comparison below fails if the edit kept both or neither
+				wantN--
 			}
-			if len(got) != len(want) {
-				t.Fatalf("edit %d: [%d,%d) -> %q: %d entries, want %d", i, start, end, ins, len(got), len(want))
+			if gotN != wantN {
+				t.Fatalf("edit %d: [%d,%d) -> %q: %d entries, want %d", i, start, end, ins, gotN, wantN)
 			}
-			for e, at := range want {
-				if p, ok := got[e]; !ok || p != at {
-					t.Fatalf("edit %d: [%d,%d) -> %q: entry at %d (kept %v), want %d", i, start, end, ins, p, ok, at)
+			for e, n := range want {
+				if got[e] != n {
+					t.Fatalf("edit %d: [%d,%d) -> %q: %d entries %+v, want %d", i, start, end, ins, got[e], e, n)
 				}
 			}
 			doc.Parse()

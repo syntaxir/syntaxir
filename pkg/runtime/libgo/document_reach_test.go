@@ -19,24 +19,27 @@ type reachMemo struct {
 	entries func() int
 	// indexed returns the number of entries in the index of the position, 0 when it has none.
 	indexed func() int
+	// reach returns the number of assignments that the parse has out of reach.
+	reach func() uint64
 }
 
 func nodeReachMemo(p *Parser) reachMemo {
-	return reachMemo{p,
-		func(key any) any { return p.memoPut(1, 0, 0, []any{key}, true, p.memo.alloc()) },
-		func(key any) any {
-			if e := p.memoGet(1, 0, 0, []any{key}, true); e != nil {
-				return e
+	t := &p.memo.memoTable
+	return reachMemo{
+		Parser: p,
+		// An entry is known by its cell.
+		put: func(key any) any {
+			return p.memoPut(1, 0, 0, []any{key}, true, t.newEntry(0, nil, true, 0, false, 0)).c
+		},
+		get: func(key any) any {
+			if e := p.memoGet(1, 0, 0, []any{key}, true); e.found() {
+				return e.c
 			}
 			return nil
 		},
-		func() (n int) {
-			for e := firstEntry(&p.memo, 0); e != nil; e = e.next {
-				n++
-			}
-			return n
-		},
-		func() int { return len(p.memo.index[0]) },
+		entries: func() int { live, _ := t.counts(); return live },
+		indexed: func() int { return len(t.index[0]) },
+		reach:   func() uint64 { return t.reach },
 	}
 }
 
@@ -94,7 +97,7 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 		}
 		hashes := map[uint32]bool{}
 		for _, key := range keys {
-			hashes[fixedSecret(1<<40+7).key(1, 0, false, []any{key})] = true
+			hashes[(&memoKey{rule: 1, env: []any{key}}).hash()] = true
 		}
 		if len(hashes) != n {
 			t.Errorf("%d hashes of %d assignments", len(hashes), n)
@@ -206,8 +209,8 @@ func TestReachAfterStoppedParse(t *testing.T) {
 		t.Fatalf("%d assignments stamped, %d in the stopped parse", before, stamped)
 	}
 	if err := d.run(t, func(m reachMemo) {
-		if m.reach != before {
-			t.Errorf("%d assignments out of reach, want %d", m.reach, before)
+		if m.reach() != before {
+			t.Errorf("%d assignments out of reach, want %d", m.reach(), before)
 		}
 		own := m.binding("x")
 		m.put("x") // the memo of the stopped parse is empty

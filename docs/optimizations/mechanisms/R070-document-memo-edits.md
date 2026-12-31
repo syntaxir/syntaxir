@@ -22,9 +22,12 @@ constant number of chunks, and one step for each chunk behind it. That last part
 still grows with the text, by one step for 512 positions or more. The end of a parse
 packs each chunk that took its slots in that parse if at most a quarter of its positions
 have entries: it then holds only their slots, with a mark for each position. A chunk
-that stayed plain and loses its entries later stays plain until an edit makes it anew. Entries record the edit
-generation they account for; the Exec IR composition `memoAdvance` replays later edits in order when
-looked up, invalidating examined-overlap results or shifting eligible positions.
+that stayed plain and loses its entries later stays plain until an edit makes it anew. Every
+entry records the number of
+edits it accounts for; the Exec IR composition `memoAdvance` applies the later ones when a
+lookup finds the entry, from the last back to the first, since the lookup knows the entry's
+position after all of them. An edit whose text the entry examined invalidates it. An entry
+holds distances from its position, so an edit that moves it changes only the count.
 Positional results, recovered errors and unfinished seed dependencies retain
 conservative invalidation. Unused entries need no immediate result-tree walk.
 
@@ -32,17 +35,20 @@ A deletion that inserts nothing makes the positions at its two ends one. The spl
 compares the entries that stay at its start with those that move there from its end,
 by the hash of the key that each entry keeps, and of two entries of one key it retires
 one, by the rule of the `memo.splice` operation. So edits at one position do not make its
-chain grow. An entry in a chain that no edit and no index read has no hash yet.
+chain grow. An entry in a chain that no edit and no index read has no hash yet. In Go only
+an entry with an extension keeps its hash, and every entry whose key holds the values of
+variables has one. The hash of any other key costs a constant, and each edit and each index
+that reads it computes it again where the entry has no extension.
 
 This costs the edit one hash for each entry that it brings together and that has none yet, and at most 32 comparisons
 of hashes for each entry where one side has at most 32. Longer sides meet through a map by their hashes, in
 expectation at a constant times the [search factor](../../../spec/runtime/parsing.md#searches-by-hash) for each entry.
 An edit that joins nothing pays nothing. With `main = (r "x")* r "."`, where `r` calls a rule `s` and both match
 without reading, an insertion and a deletion at position 1 with a parse after each hash about two keys for each such
-pair of edits, those of the new entries of `r` and `s`. Without the join they hash none, but the chain gains two
-entries with each pair.
+pair of edits, those of the new entries of `r` and `s`, where every entry keeps its hash, and in Go the short keys of the
+two entries on each side. Without the join they hash none, but the chain gains two entries with each pair.
 
-An entry keeps 32 bits of the hash of its key. The index of a chain uses the same 32 bits, where the engine and the
+The hash of a key has 32 bits. The index of a chain uses the same 32 bits, where the engine and the
 generated Go parsers used 64 before the join. The hash depends on a secret of the process, so nobody can choose a text
 for keys that collide.
 

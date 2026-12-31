@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // joinKey is a key of the entries of TestSpliceKeepsOneEntryOfEachKey: a rule and the value of its
@@ -24,9 +26,22 @@ type joinCopy struct {
 	present uint32
 }
 
+// storeJoinCopy stores the entry c under the key k at pos, where it examined no input.
+func storeJoinCopy(m *MemoTable, pos int, k joinKey, c joinCopy) memoHit[*valueimpl.Node] {
+	var v any = k.s
+	if k.stamp != 0 {
+		v = assigned{k.s, k.stamp}
+	}
+	e := m.newEntry(pos, nil, true, pos, c.silent, 0)
+	e.examine(false, pos)
+	e.setExpected(int(c.far), nil)
+	e.setPresent(c.present)
+	return m.put(e, memoKey{rule: k.rule, missing: k.inserting, env: []any{v}}, 0, 0, nil)
+}
+
 // TestSpliceKeepsOneEntryOfEachKey checks the chain that a deletion makes of the entries at its start and
 // at its end against the rule of memo.splice, with few and many entries on each side, keys of both kinds of
-// strings, different keys of one hash, and present sets that an entry keeps in place and in its rare part.
+// strings, different keys of one hash, and present sets that an entry keeps in its cell and in its extension.
 func TestSpliceKeepsOneEntryOfEachKey(t *testing.T) {
 	t.Parallel()
 	const start, end = 3, 8
@@ -37,7 +52,6 @@ func TestSpliceKeepsOneEntryOfEachKey(t *testing.T) {
 		m := NewDocumentMemo()
 		sides := [2]map[joinKey]joinCopy{{}, {}}
 		for side, pos := range []int32{start, end} {
-			head := m.need(int(pos), 10)
 			for n := sizes[rng.IntN(len(sizes))]; len(sides[side]) < n; {
 				text := rng.IntN(20)
 				k := joinKey{rule: int32(rng.IntN(4)), s: strings.Repeat("a", 40) + fmt.Sprint(text), inserting: rng.IntN(4) == 0}
@@ -49,19 +63,10 @@ func TestSpliceKeepsOneEntryOfEachKey(t *testing.T) {
 				}
 				c := joinCopy{far: int32(100 * (side + 1)), silent: rng.IntN(2) == 0, present: uint32(rng.IntN(4)) << (15 * rng.IntN(2))}
 				sides[side][k] = c
-				e := m.Alloc()
-				var v any = k.s
-				if k.stamp != 0 {
-					v = assigned{k.s, k.stamp}
-				}
-				setKey(e, MemoKey{Rule: int(k.rule), MissingSilent: k.inserting, Env: []any{v}})
-				e.End, e.From, e.Examined, e.Far = pos, pos, uint32(pos), c.far
-				e.silent = c.silent
-				e.setPresent(m, c.present)
+				e := storeJoinCopy(m, int(pos), k, c)
 				if step%3 == 0 {
-					e.ext(m).hash = 1 // as if every key had this hash
+					e.ext().hash = 1 // as if every key had this hash
 				}
-				e.Next, *head = *head, e
 			}
 		}
 		want := map[joinKey]joinCopy{}
@@ -80,24 +85,29 @@ func TestSpliceKeepsOneEntryOfEachKey(t *testing.T) {
 			}
 			want[k] = b
 		}
+		live, retired := m.counts()
+		cells := live + retired
 		m.Splice([]DocEdit{{Start: start, End: end, Delta: start - end}})
 		got := 0
-		for e := *m.need(start, 10); e != nil; e = e.Next {
+		m.each(func(e memoHit[*valueimpl.Node]) {
 			got++
-			k := joinKey{rule: e.Rule}
-			switch v := e.EnvKey()[0].(type) {
+			key := e.key()
+			k := joinKey{rule: key.rule, inserting: key.missing}
+			switch v := key.env[0].(type) {
 			case string:
 				k.s = v
 			case assigned:
 				k.s, k.stamp = v.s, v.stamp
 			}
-			k.inserting = e.missingSilent
-			if c := (joinCopy{e.Far, e.silent, e.Present()}); c != want[k] || e.End != start || e.Vgen() != 1 {
-				t.Fatalf("step %d: %v is %+v, ends at %d and accounts for %d edits; want %+v, %d and 1", step, k, c, e.End, e.Vgen(), want[k], start)
+			if c := (joinCopy{int32(e.far()), e.silent(), e.present()}); c != want[k] || e.pos != start || e.end() != start || e.vgen() != 1 {
+				t.Fatalf("step %d: %v at %d is %+v, ends at %d and accounts for %d edits; want %+v, %d and 1", step, k, e.pos, c, e.end(), e.vgen(), want[k], start)
 			}
-		}
+		})
 		if got != len(want) {
 			t.Fatalf("step %d: %d entries of %d keys", step, got, len(want))
+		}
+		if live, retired := m.counts(); live+retired != cells {
+			t.Fatalf("step %d: %d entries and %d retired cells of %d", step, live, retired, cells)
 		}
 	}
 	if joined < 1000 {
@@ -112,14 +122,8 @@ func TestDeletionsKeepOneHashedEntryOfEachKey(t *testing.T) {
 	const text, rules = 200, 3
 	m := NewDocumentMemo()
 	for pos := range int32(text) {
-		head := m.need(int(pos), text)
 		for rule := range int32(rules) {
-			k := joinKey{rule: rule}
-			e := m.Alloc()
-			var v any = "a"
-			setKey(e, MemoKey{Rule: int(k.rule), MissingSilent: k.inserting, Env: []any{v}})
-			e.End, e.From, e.Examined = pos, pos, uint32(pos)
-			e.Next, *head = *head, e
+			storeJoinCopy(m, int(pos), joinKey{rule: rule, s: "a"}, joinCopy{far: pos})
 		}
 	}
 	var log []DocEdit
@@ -127,13 +131,76 @@ func TestDeletionsKeepOneHashedEntryOfEachKey(t *testing.T) {
 		log = append(log, DocEdit{Start: 0, End: 1, Delta: -1})
 		m.Splice(log)
 		n := 0
-		for e := *m.need(0, text); e != nil; e = e.Next {
-			if n++; e.x == nil || e.x.hash != keyHash(e.Rule, e.Min, false, e.EnvKey()) {
+		m.each(func(e memoHit[*valueimpl.Node]) {
+			if e.pos != 0 {
+				return
+			}
+			k := e.key()
+			if n++; e.ext() == nil || e.ext().hash != k.hash() {
 				t.Fatalf("deletion %d: an entry that a join compared does not keep the hash of its key", step)
 			}
-		}
+		})
 		if n != rules {
 			t.Fatalf("deletion %d: %d entries of %d rules", step, n, rules)
+		}
+	}
+}
+
+// TestTableDoesNotShowTheHashSecret checks that a table whose chains are indexed and joined is the same
+// under three secrets, of which the last gives every key one hash: the cells of the chains in their order,
+// the retired cells in the order in which stores take them, and the bytes that the table counts and
+// reserves. It is not parallel, since it sets the secret of the process.
+func TestTableDoesNotShowTheHashSecret(t *testing.T) {
+	const start, end, keys = 3, 8, 3 * memoScan
+	run := func(s *hashSecret) (seen []string) {
+		defer SetHashSecret(s.point, s.a, s.b, s.c)()
+		m := NewDocumentMemo()
+		see := func() {
+			chains := fmt.Sprint(m.doc.n, m.tableBytes(), m.reserved())
+			m.each(func(e memoHit[*valueimpl.Node]) {
+				k := e.key()
+				chains += fmt.Sprintf(" %d:%d(%d %v %v %d)", e.pos, e.r, k.rule, k.env, e.silent(), e.present())
+			})
+			for _, r := range m.free {
+				for chains += " free"; r != 0; r = memoRef(m.cells.at(r).key & memoRefMask) {
+					chains += fmt.Sprint(" ", r)
+				}
+			}
+			seen = append(seen, chains)
+		}
+		key := func(i, side int) joinKey {
+			k := joinKey{rule: int32(i % 3), s: fmt.Sprint(i + side*keys/2)} // half of the keys at both positions
+			if i%2 == 0 {
+				k.stamp = uint64(i + side*keys/2 + 1)
+			}
+			return k
+		}
+		for side, pos := range []int{start, end} {
+			for i := range keys {
+				storeJoinCopy(m, pos, key(i, side), joinCopy{far: 10, silent: (i+side)%3 == 0, present: 1 << (i % 20)})
+			}
+			for i := range keys / 2 { // stores that find their keys through the index
+				storeJoinCopy(m, pos, key(2*i, side), joinCopy{far: 10})
+			}
+			see()
+		}
+		m.Splice([]DocEdit{{Start: start, End: end, Delta: start - end}})
+		see()
+		if live, _ := m.counts(); live != keys+keys/2 {
+			t.Fatalf("%d entries of %d keys after the join", live, keys+keys/2)
+		}
+		for i := range keys {
+			storeJoinCopy(m, start, key(i, 1), joinCopy{far: 10})
+		}
+		see()
+		return seen
+	}
+	want := run(fixedSecret(1<<40 + 7))
+	for _, s := range []*hashSecret{fixedSecret(1<<60 + 12345), {}} {
+		for i, got := range run(s) {
+			if got != want[i] {
+				t.Errorf("the secret %v, table %d:\n%s\nwant\n%s", *s, i, got, want[i])
+			}
 		}
 	}
 }

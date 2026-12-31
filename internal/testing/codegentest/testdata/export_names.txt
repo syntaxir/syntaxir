@@ -3,19 +3,24 @@ captureScratch created memo bound slot old fields run
 f n name val next unit src ctx bs err msg value
 fatal evalError contextPanic tracePanic observation tfield parseOptions tundo
 maxDepth nseen newBudgetControl memoryControl vals envDepth newEnv envDepthOf variable
-slots top frames bitPages offs memoEntry tmemoEntry
+slots top frames bitPages offs
 expBits expBase farthest exp
 rule ok node envValues bind trace
-memoPut memoGet memoSlots memoSide longest undo
+memoPut memoGet longest undo
 seen calls stride op listNode seenCalls
 seenRulePages repeats pages last at sparse deferMemo
 frame end
 push
 chunks
-profile rules stack
-errs expected env
+profile
+rules
+stack
+errs
+expected
+env
 limits
-unitLen recoverParse
+unitLen
+recoverParse
 expectations
 profiles
 startUnits
@@ -25,5 +30,17 @@ conversionControl
 sortExpectedEntries
 unitsCtx
 unitsObserve
-idx dec decInv counts flags scratchKeepBytes
+idx
+dec
+decInv
+counts
+flags
+scratchKeepBytes
 newMatchAt
+memoTable
+memoHit
+newEntry
+tmemo
+found
+exts
+rares

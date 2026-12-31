@@ -47,7 +47,7 @@ func TestShiftResultCharge(t *testing.T) {
 				if controlled {
 					used = p.Control.Used
 				}
-				e := ptr(docEntry(MemoEntry{Node: n}, 0, 1))
+				e := docEntry(nodeStart(n), CtxResult{Node: n, Ok: true}, 0, 1)
 				p.shiftResult(e)
 				if controlled {
 					want := uint64(0)
@@ -58,8 +58,8 @@ func TestShiftResultCharge(t *testing.T) {
 						t.Fatalf("charged %d, want %d", got, want)
 					}
 				}
-				if e.Node.Start() != 3 || e.Node.End() != 6 || nodes.D(n).Start != 2 || e.shift() != 0 {
-					t.Fatalf("the root reads [%d,%d), stored at %d, shift %d left", e.Node.Start(), e.Node.End(), nodes.D(n).Start, e.shift())
+				if e.value().Start() != 3 || e.value().End() != 6 || nodes.D(n).Start != 2 || e.shift() != 0 {
+					t.Fatalf("the root reads [%d,%d), stored at %d, shift %d left", e.value().Start(), e.value().End(), nodes.D(n).Start, e.shift())
 				}
 			})
 		}
@@ -89,12 +89,12 @@ func TestDocumentMoveWithoutControl(t *testing.T) {
 			children = append(children, c)
 		}
 		n := nodes.Ptr(nodes.Data{Start: 2, End: 5}.WithElems(children))
-		e := ptr(docEntry(MemoEntry{Node: n}, 0, 1))
+		e := docEntry(nodeStart(n), CtxResult{Node: n, Ok: true}, 0, 1)
 		p.shiftResult(e)
-		if e.Node.Start() != 3 || e.Node.End() != 6 || nodes.D(n).Start != 2 || nodes.D(n).End != 5 {
-			t.Fatalf("%d empty children: the root reads [%d,%d), stored [%d,%d)", empty, e.Node.Start(), e.Node.End(), nodes.D(n).Start, nodes.D(n).End)
+		if e.value().Start() != 3 || e.value().End() != 6 || nodes.D(n).Start != 2 || nodes.D(n).End != 5 {
+			t.Fatalf("%d empty children: the root reads [%d,%d), stored [%d,%d)", empty, e.value().Start(), e.value().End(), nodes.D(n).Start, nodes.D(n).End)
 		}
-		elems := resolvedElems(e.Node)
+		elems := resolvedElems(e.value())
 		if c := elems[0]; c.Start() != 4 || c.End() != 5 || nodes.D(late).Start != 3 {
 			t.Fatalf("%d empty children: the first child reads [%d,%d), stored at %d", empty, c.Start(), c.End(), nodes.D(late).Start)
 		}
