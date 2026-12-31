@@ -1243,10 +1243,12 @@ whose shaped value is not that of its body, and a line whose action has no
 such function or leaves the case to the run time. So the premise of (L) on
 actions holds for the lines with an end as for the others. $\square$
 
-An end does not record the struct that is the result of its action, so the
-memory count of a parser with the setting can be lower. That count is
-specified for each artifact and is not part of the outcome ([Stated
-Gaps](#stated-gaps)).
+An end does not record the struct that is the result of its action. The end of
+an operator line also does not build the value of an operator that its action
+does not read, nor attach the captures of the operator to it; no other step
+reads that value, and building it counts no unit. So the memory count of a
+parser with the setting can be lower. That count is specified for each artifact
+and is not part of the outcome ([Stated Gaps](#stated-gaps)).
 
 ### The Examined Range
 

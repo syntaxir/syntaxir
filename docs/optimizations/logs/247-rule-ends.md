@@ -136,7 +136,9 @@ Avoiding the test would take a second `Finish` or an indirect call for every rul
 
 The end evaluates the function of the action that the closure of the rule table evaluated, with the same units. It
 leaves out the record of a struct that is the result, so `Memory` may count a lower peak of that
-record and never a higher one. A parser has a function for each different end, and no closure for the action of a rule
+record and never a higher one. The function of an operator line also builds no value for an operator that its action does
+not read. The library builds one unless it is the text of the operator, and attaches the captures of the operator to it, so
+`Memory` counts fewer nodes, fields and side records there, and never more. A parser has a function for each different end, and no closure for the action of a rule
 that has one.
 
 ## Decision and Limits

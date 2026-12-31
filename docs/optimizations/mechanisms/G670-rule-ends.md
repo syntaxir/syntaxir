@@ -40,7 +40,9 @@ value-free rule's does: it saves positions in place of marks of the parse, and n
 keeps its framed body, without the value.
 
 The value, the errors and the compute units are those of the general end. Building a value counts nothing, and the units
-of an action are those of its function, which is the same in both. The end of a text rule charges its text, which its
+of an action are those of its function, which is the same in both. The memory count is at most that of the general end:
+the record of the values made leaves out a struct that is the result, and the end of an operator line builds no value for
+an operator that its action does not read, which takes a list of fields and a side record where the operator has captures. The end of a text rule charges its text, which its
 body charged last, and makes one node, which the body and the general end made and changed.
 
 ## Scope
@@ -81,7 +83,8 @@ start rule at its top call must differ. `TestRuleEndsStreamMemory` compares the 
 a conversion or a rule name must differ from the engine. `TestRuleEnds` and `TestRuleEndsAgree` compare
 the values, the ranges, the errors and the units of the lines, and `TestRuleEndsInsertion` those of parses that insert
 missing tokens. `TestNodeSettingsTogether` compares parsers with this setting, `returned-operators` and
-`operator-line-state` with the engine.
+`operator-line-state` with the engine. `TestStorageCountsCorpus` compares the storage that nodes take in the parsers of
+the corpus with the engine: equal without the setting, and with it at most as many side records.
 
 Evidence records:
 [247](../logs/247-rule-ends.md).
