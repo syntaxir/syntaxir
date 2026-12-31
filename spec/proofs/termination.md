@@ -521,25 +521,26 @@ if each of those calls returns.
 
 ## Corollary (Work Under a Compute Limit)
 
-A parse under a finite compute limit $B$ whose keys are
-[spread](../runtime/parsing.md#spread-keys) does at most $c\,(B + 1)$ work
-before it ends, apart from the walks to
+A parse under a finite compute limit $B$ does in expectation at most
+$c\,\Psi\,(B + 1)$ work before it ends, with $\Psi$ its [search
+factor](../runtime/parsing.md#searches-by-hash), apart from the walks to
 [replaced entries](../runtime/parsing.md#replaced-entries), for a constant $c$
-of the grammar and the backend, whether or not the grammar passes the checks of
-the left calls.
+of the grammar and the backend, whether or not the grammar passes the checks
+of the left calls.
 
 *Proof.* Every unit of a parse is reserved before the work it covers, and the
-parse is interrupted when a reservation would exceed $B$
-([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)).
-Every other piece of work, apart from those walks, is at most a constant of the
-grammar for each event, since the keys are spread
-([Compute Units](../runtime/parsing.md#compute-units)): every call is an event,
-so a recursion that never consumes input is stopped by the limit like any other
-work. The parse ends after at most $B + 1$ events, and the sum of the work for
-each of them is at most a constant times their number. A Document parse adds the
-work of the Document, which
-[Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
-bounds separately. $\square$
+parse is interrupted when a reservation would exceed $B$ ([Checks and
+Interruptions](../runtime/parsing.md#checks-and-interruptions)). Every other
+piece of work, apart from those walks, is at most a constant of the grammar
+for each event, and what the searches by hash pass is in expectation at most
+$\Psi$ for each of them, a constant number for each event, in the sum over
+them ([Compute Units](../runtime/parsing.md#compute-units)): every call is an
+event, so a recursion that never consumes input is stopped by the limit like
+any other work. The parse ends after at most $B + 1$ events, and the sum of
+the work for each of them is at most a constant times their number. A Document
+parse adds the work of the Document, which [Work of a Document
+Parse](../runtime/documents.md#work-of-a-document-parse) bounds separately.
+$\square$
 
 The corollary rests on the guarantee of
 [Compute Units](../runtime/parsing.md#compute-units) that the work between two

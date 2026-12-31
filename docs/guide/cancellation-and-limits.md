@@ -65,6 +65,13 @@ cost per element is higher than 1024 on average, such as a grammar that backtrac
 node, err := p.Parse(input, runtime.WithLimits(runtime.Limits{Compute: runtime.Unlimited}))
 ```
 
+The budget counts events, and the time of each event is bounded, with one part that is bounded in expectation. The
+parser finds memoized results by hashes of their keys, and results whose hashes lie close together cost it extra steps
+that no unit counts. The hashes depend on random numbers that each process draws, so nobody can choose an input whose
+results lie close together. The [specification](../../spec/runtime/parsing.md#searches-by-hash) states the expected
+extra steps, which stay small up to about a million results at one position. A generated TypeScript parser has [a case
+of its own](typescript.md#random-numbers) while a module loads.
+
 A parse with `Unlimited` and no context runs without any control, which is the fastest form. A stream does not know
 its length in advance: its default is `max(2^20, 1024 * d)`, where `d` is the furthest position the parser has asked the stream for, so it does not
 depend on how your reader splits the input. A `Document` resolves the

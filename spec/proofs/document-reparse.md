@@ -3,24 +3,25 @@
 Arata Furukawa · Last revised 2026-12-31
 
 This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
-after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
-[Corollary of Documents](documents.md#corollary-work-of-a-document-parse), which bounds the work of
-a Document parse by a constant times the units of the parse from scratch and the length of the text, under four assumptions.
-The second is the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), which bounds the cost
-of a parse from scratch. The theorem is conditional. Item 1 of the
-[bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is one
-of its assumptions, and this proof does not show it.
+after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the [Corollary
+of Documents](documents.md#corollary-work-of-a-document-parse), which bounds the work of a Document
+parse by a constant times the search factor and the sum of the units of the parse from scratch and
+the length of the text, under four assumptions. The second is the [Linear Cost
+theorem](linear-cost.md#theorem-linear-cost), which bounds the cost of a parse from scratch. The
+theorem is conditional. Item 1 of the [bound of a Document
+parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is one of its assumptions,
+and this proof does not show it.
 
 ## Setting
 
 $P$ is a parse of a [Document](../runtime/documents.md) of the engine as built for release, on any
 of its backends, whose actions read neither the elements of a shifted list nor the children of a
-shifted node, after any sequence of edits. The keys of $P$ are **spread**
-([Spread Keys](../runtime/parsing.md#spread-keys)), which both proofs that this one composes assume
-for the work of a parse. Its current text is $t$, of length $n$, and $\hat{n} = n + 1$. The
-Document has no missing-token insertion, and $P$ runs with no change notifications. The
-[Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses is stated
-for parses without them, so both restrictions are part of the setting.
+shifted node, after any sequence of edits. Work is meant in expectation over the secret of the hash,
+as in both proofs that this one composes, and $\Psi$ is the search factor of $P$ ([Searches by
+Hash](../runtime/parsing.md#searches-by-hash)). Its current text is $t$, of length $n$, and
+$\hat{n} = n + 1$. The Document has no missing-token insertion, and $P$ runs with no change
+notifications. The [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units) that the
+theorem uses is stated for parses without them, so both restrictions are part of the setting.
 
 Write $U$ for the compute units of $P$, $W$ for its work, $R$ and $J$ for the quantities of the
 bound, and $D_P$ for the number of recovered errors that $P$ publishes. Write $U_0$ for the compute
@@ -68,22 +69,23 @@ Each assumption names the place where it is stated or argued, and what the repos
     ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
-- **A3, two terms of Lemma 6 (false for some parses).** The terms $X_{\text{chain}}$ and $X_{\text{search}}$
-  are each at most a constant times $U + R$. The
-  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes these two terms
-  of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
-  its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of the
-  two is bounded by what the Document retains, and neither by a constant times $U + R$ in every parse,
-  by an [example in Documents](documents.md#example-work-for-earlier-texts):
-  - $X_{\text{chain}}$: by the part *Long chains* of
-    [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals
-    of the entries that lag or are out of reach are at most the retained size $W_r$ of that lemma, since each entry is removed once,
+- **A3, two terms of Lemma 6 (false for some parses).** The terms $X_{\text{chain}}$ and
+  $X_{\text{search}}$ are each at most a constant times $\Psi \cdot (U + R)$. The [Corollary of
+  Documents](documents.md#corollary-work-of-a-document-parse) takes these two terms of [Lemma
+  6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $\Psi \cdot (U + R)$
+  as its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of
+  the two is bounded by what the Document retains, and neither by a constant times
+  $\Psi \cdot (U + R)$ in every parse, by an [example in
+  Documents](documents.md#example-work-for-earlier-texts):
+  - $X_{\text{chain}}$: by the part *Long chains* of [Lemma 12 of Linear
+    Cost](linear-cost.md#lemma-12-document-units), the removals of the entries that lag or are out
+    of reach are at most the retained size $W_r$ of that lemma, since each entry is removed once,
     after the counted call that stored it; the probes past the first 32 entries of a chain are at
     most a constant times $A (L_s + 1)(Q + 1)$, where $A$ counts the calls, body evaluations and
-    activations of the parse and $Q$ is the length of the longest chain past 32; and the indexes
-    are at most a constant times $W_r + A$, plus a constant times $L_s + 1$ for each entry that the
-    parse stores, since the keys of $P$ are spread. $W_r$
-    and $Q$ grow with the entries that earlier texts left at a position.
+    activations of the parse and $Q$ is the length of the longest chain past 32; and the indexes are
+    at most a constant times $\Psi \cdot (W_r + A)$, plus a constant times $L_s + 1$ for each entry
+    that the parse stores. $W_r$ and $Q$ grow with the entries that earlier texts left at a
+    position.
   - $X_{\text{search}}$: by the operations of runs in
     [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), the search and
     the check after it pass each recorded iteration of the previous parse at most twice in a parse,
@@ -182,15 +184,16 @@ own, not that the theorem fails.
 Let $P$ be a Document parse as in the setting, and assume A1 to A5. Then, for a constant $c$ that
 depends only on the grammar and the backend,
 
-$$W \le c \cdot K_s \cdot (L_s + 1) \cdot \hat{n},$$
+$$W \le c \cdot \Psi \cdot K_s \cdot (L_s + 1) \cdot \hat{n},$$
 
-the form that the Linear Cost theorem gives for a parse from scratch of the text of $P$.
+the form that the Linear Cost theorem gives for a parse from scratch of the text of $P$, times the
+search factor.
 
 *Proof.* The argument has three steps.
 
-1. **Work of $P$ in units of the parse from scratch.** By A1, A3, A4 and A5, the
-   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
-   bound with a term for the slots of the memo: $W \le c_1 \cdot (U_0 + J + \hat{n} / 512)$.
+1. **Work of $P$ in units of the parse from scratch.** By A1, A3, A4 and A5, the [Corollary of
+   Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the bound with a term
+   for the slots of the memo: $W \le c_1 \cdot \Psi \cdot (U_0 + J + \hat{n} / 512)$.
 
 2. **Units of the parse from scratch.** By Lemma 1, which applies under every
    premise of A2 and not under conditions 1 to 5 and (R1) alone,
@@ -198,8 +201,9 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
 
 3. **Copies.** By the definition of the bound, $J \le c_3 \cdot n \le c_3 \cdot \hat{n}$.
 
-Substituting steps 2 and 3 into step 1 gives $W \le c_1 (c_2 K_s (L_s + 1) \hat{n} + c_3 \hat{n} + \hat{n} / 512)$,
-which is at most $c \cdot K_s (L_s + 1) \cdot \hat{n}$ for a constant $c$, since $K_s \ge 1$ and
+Substituting steps 2 and 3 into step 1 gives
+$W \le c_1 \Psi (c_2 K_s (L_s + 1) \hat{n} + c_3 \hat{n} + \hat{n} / 512)$, which is at most
+$c \cdot \Psi \cdot K_s (L_s + 1) \cdot \hat{n}$ for a constant $c$, since $K_s \ge 1$ and
 $L_s \ge 0$. $\square$
 
 The contribution of this chapter is the composition: item 2 of the bound with the term $\hat{n} / 512$, which the Corollary of

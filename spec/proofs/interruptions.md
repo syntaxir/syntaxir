@@ -582,17 +582,20 @@ performed (K), and no event follows, so it is the total of the invocation.
 Two backends that stop at different checks, because one checks more often,
 report counters that both lie in the interval. $\square$
 
-The bound is the one that
-[Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
-states for the overshoot and
-[Cancellation and Compute Limits](../runtime/parsing.md#cancellation-and-compute-limits)
-for `Used`: within $K + B$ of the limit, plus the units of the sized event
-that the stopping check follows. Where the keys of the parse are
-[spread](../runtime/parsing.md#spread-keys), the work that counts no unit is at
-most a constant of the grammar for each unit, apart from the walks to [replaced
-entries](../runtime/parsing.md#replaced-entries) and the work of a Document
-([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)), so
-the work past the limit is bounded with the units past it.
+The bound is the one that [Checks and
+Interruptions](../runtime/parsing.md#checks-and-interruptions) states for the
+overshoot and [Cancellation and Compute
+Limits](../runtime/parsing.md#cancellation-and-compute-limits) for `Used`:
+within $K + B$ of the limit, plus the units of the sized event that the
+stopping check follows. The work that counts no unit is in expectation at most
+a constant of the grammar times the [search
+factor](../runtime/parsing.md#searches-by-hash) for each unit, apart from the
+walks to [replaced entries](../runtime/parsing.md#replaced-entries), the walks
+over [entries below a commit
+point](../runtime/parsing.md#entries-below-a-commit-point), each of which can
+pass all the entries of its position, and the work of a Document ([Checks and
+Interruptions](../runtime/parsing.md#checks-and-interruptions)). Apart from
+these, the work past the limit is bounded with the units past it.
 
 ## Lemma 8 (Sized Events)
 
@@ -609,11 +612,12 @@ reports (E), holds the $n$ units. $\square$
 So a limit bounds the units of a parse although it counts after the fact: the
 only events whose units no constant bounds are the sized ones, and each of
 them is checked before it is done. A sized event that the limit admits is
-done whole. With the units, the limit bounds the work under the condition and
-apart from the exceptions that the text after Lemma 7 names: the keys of the
-parse are [spread](../runtime/parsing.md#spread-keys), and the walks to
-[replaced entries](../runtime/parsing.md#replaced-entries) and the work of a
-Document stay outside the bound.
+done whole. With the units, the limit bounds the work, in expectation and with
+the [search factor](../runtime/parsing.md#searches-by-hash), apart from the
+exceptions that the text after Lemma 7 names: the walks to [replaced
+entries](../runtime/parsing.md#replaced-entries), those over [entries below a
+commit point](../runtime/parsing.md#entries-below-a-commit-point) and the work
+of a Document stay outside the bound.
 
 ## Lemma 9 (Observing the Context and the Memory)
 

@@ -461,8 +461,8 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 
 // memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
 // the lookup of its key (keySize). The walk compares at most memoScan entries and then probes the
-// index of the position, so it costs at most a constant plus the size of the key where the keys of the
-// parse are spread (Spread Keys in spec/runtime/parsing.md). The first lookup to need the index builds it,
+// index of the position, so it costs at most a constant plus the size of the key, times the search factor in
+// expectation (Searches by Hash in spec/runtime/parsing.md). The first lookup to need the index builds it,
 // at one step more for each entry of the chain and its hash.
 func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *memoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
@@ -585,8 +585,8 @@ func (p *Parser) keySize(r *Rule) uint64 {
 
 // hashMemoKey hashes the key of a record of a skip run for the index of its records. The hash costs
 // one step plus one per variable of the key, and the bytes of string values as a value comparison
-// would, so a lookup through the index costs the size of the key, not the number of records, where the
-// keys of the parse are spread (Spread Keys in spec/runtime/parsing.md).
+// would, so a lookup through the index costs the size of the key, times the search factor
+// in expectation, not the number of records (Searches by Hash in spec/runtime/parsing.md).
 func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
 	return uint64(keyHash(rule, min, false, env))
 }

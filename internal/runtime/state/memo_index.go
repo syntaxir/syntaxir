@@ -14,8 +14,8 @@ import (
 // one per memoized rule, and up to a few dozen in large grammars), so the common
 // lookup is a short walk with no hashing; a position that holds more (a rule that
 // reads a variable with many distinct values) is indexed, and a lookup costs the
-// size of its key instead of the length of the chain, where the keys of the parse are spread
-// (Spread Keys in spec/runtime/parsing.md). Measured on the Python and
+// size of its key times the search factor in expectation, instead of the length of the
+// chain (Searches by Hash in spec/runtime/parsing.md). Measured on the Python and
 // DuckDB grammars, a threshold of 8 slowed parsing by 4-10% (building maps for
 // positions that a short walk serves), 32 and above by less than the noise. Replacing an
 // entry of a long chain still walks the chain to the entry to relink it, which costs its
@@ -33,8 +33,8 @@ const hashPrime = 1<<61 - 1
 
 // hashSecret holds the numbers below hashPrime that the hash of a key depends on: the point at which
 // the words of the key, as the coefficients of a polynomial, are evaluated, and the coefficients of the
-// polynomial that ends the hash of a memo key. They are drawn at random, so that no text can be written
-// whose keys collide.
+// polynomial that ends the hash of a memo key. They are drawn at random, so that nobody can choose
+// a text for keys that collide.
 type hashSecret struct {
 	point   uint64
 	a, b, c uint64
