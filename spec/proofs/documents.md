@@ -1166,7 +1166,7 @@ that needs it.
   work grows with the length of the value, not with the units; Lemma 6 excludes
   these reads until they take constant work.
 
-### Example (A Lookahead Before a Call)
+### Example (a Lookahead Before a Call)
 
 A Document parse after edits can count more units than a parse of its text from
 scratch. Let `T` stand for one string literal of $W$ letters `t` in
