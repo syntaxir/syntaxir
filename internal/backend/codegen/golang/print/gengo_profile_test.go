@@ -4,12 +4,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/enginetest"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
+	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 func TestGeneratedGoProfile(t *testing.T) {
@@ -152,3 +159,102 @@ func checkProfile(t *testing.T,s ProfileSnapshot,events []TraceEvent){
  for i,r:=range s.Rules{if i>0&&s.Rules[i-1].Rule>=r.Rule{t.Fatal("ordering",s)};n,m,f,c,ev,mm,sk:=0,0,0,0,0,0,0;for _,e:=range rows[r.Rule]{switch e.Kind{case TraceEnter:n++;case TraceSkipped:sk++;case TraceExit:c++;ev+=e.Evals;if e.Memo{mm++};if e.Matched{m++;f+=e.End-e.Pos}}};if r.Entered!=n||r.Calls!=c||r.Matched!=m||r.Failed!=c-m||r.Consumed!=f||r.Evals!=ev||r.MemoHits!=mm||r.Skipped!=sk{t.Fatal("row counters",r,rows[r.Rule])};x,w:=0,0;for _,e:=range rows[r.Rule]{if e.Kind!=TraceExit{continue};if e.Examined<e.Pos||e.Matched&&e.Examined<e.End{t.Fatal("examined end before the call or its match",e)};x+=e.Examined-e.Pos;if !e.Matched&&!e.Memo{w+=e.Examined-e.Pos}};if r.Examined!=x||r.Wasted!=w{t.Fatal("examined range",r,x,w)};if r.Time<0||r.SelfTime<0||r.Time<r.SelfTime{t.Fatal("time accounting",r)}}
 }
 `
+
+// streamProfileConsumer parses the stream of each case in both units and prints the evaluations and the repeats of
+// each rule.
+const streamProfileConsumer = `package main
+
+import (
+	"fmt"
+	"strings"
+
+	"streamprofile/p"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
+)
+
+func main() {
+	for _, in := range []string{INPUTS} {
+		for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
+			var prof sxirinstrument.Profile
+			if err := p.ParseStream(strings.NewReader(in), func(p.Node) error { return nil }, sxirruntime.WithUnit(unit), sxirruntime.WithProfile(&prof)); err != nil {
+				panic(err)
+			}
+			for _, r := range prof.Snapshot().Rules {
+				fmt.Print(r.Rule, " ", r.Evals, "/", r.Repeats, " ")
+			}
+			fmt.Println()
+		}
+	}
+}
+`
+
+// TestGeneratedStreamProfileMatchesEngine checks that the profile of a generated Go stream counts the repeats that
+// the engine counts, also where a position in code points is not a byte offset: a lookahead evaluates rules past the
+// commit point, whose counts must stay when the stream forgets those before it.
+func TestGeneratedStreamProfileMatchesEngine(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	const src = `@start
+rule main = item* #stream $$
+rule item = &(e+ "$") x / "a" / "$" / "あ"
+rule x = e
+rule e = "a" / "あ"
+`
+	g, err := parseTest(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog, err := enginetest.Compile(g, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs := []string{strings.Repeat("a", 3000) + "$", strings.Repeat("あ", 3000) + "$", strings.Repeat("aあ", 1500) + "$"}
+	var want, quoted []string
+	for _, in := range inputs {
+		quoted = append(quoted, strconv.Quote(in))
+		for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
+			var lines []string
+			for _, b := range []engine.Backend{engine.Closure, engine.Bytecode} {
+				var prof instrument.Profile
+				if err := prog.ParseStream(strings.NewReader(in), func(value.Node) error { return nil }, engine.WithBackend(b), engine.WithUnit(unit), engine.WithProfile(&prof)); err != nil {
+					t.Fatal(err)
+				}
+				line := ""
+				for _, r := range prof.Snapshot().Rules {
+					line += fmt.Sprint(r.Rule, " ", r.Evals, "/", r.Repeats, " ")
+				}
+				lines = append(lines, line)
+			}
+			if lines[0] != lines[1] {
+				t.Errorf("the closures count %s and the bytecode %s", lines[0], lines[1])
+			}
+			want = append(want, lines[0])
+		}
+	}
+	dir := t.TempDir()
+	codegentest.GeneratePackageIn(t, dir, "streamprofile", "p", g, common.GenOptions{Start: "main", Stream: true, Observability: true})
+	for name, content := range map[string]string{
+		"go.mod":  codegentest.GoMod("streamprofile"),
+		"main.go": strings.Replace(streamProfileConsumer, "INPUTS", strings.Join(quoted, ", "), 1),
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := childexec.Command("go", "run", ".")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go run: %v\n%s", err, out)
+	}
+	got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if !slices.Equal(got, want) {
+		t.Errorf("rule evaluations/repeats of the generated streams:\n%s\nof the engine:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if !strings.Contains(want[0], "e 17996/14994 ") {
+		t.Errorf("the lookahead repeats fewer evaluations than the test needs: %s", want[0])
+	}
+}

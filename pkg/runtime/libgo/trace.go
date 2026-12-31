@@ -104,11 +104,12 @@ func (o *observation) hotspot() string {
 	return o.profiles[0].Hotspot()
 }
 
-// dropDiscarded forgets the profile's evaluation counts before pos, which a
-// stream discarded: no rule is evaluated there again.
+// dropDiscarded forgets the profile's evaluation counts before the offset pos, which a
+// stream discarded: no rule is evaluated there again. The profile counts by position, and
+// the stream still holds the input at pos.
 func (o *observation) dropDiscarded(pos int) {
 	if o != nil {
-		o.discard(pos)
+		o.discard(o.p.position(pos))
 	}
 }
 

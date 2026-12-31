@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -29,6 +30,7 @@ func TestStreamVisitsWorkload(t *testing.T) {
 	}
 	p := newPruneParser(0)
 	p.unit = sxirinput.Bytes
+	p.setFast(math.MaxInt)
 	p.Stream.bs, p.Stream.eof = []byte(strings.Repeat("a", n)), true
 	var profile sxirinstrument.Profile
 	p.Observation = &observation{p: p}
