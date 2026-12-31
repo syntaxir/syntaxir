@@ -395,6 +395,8 @@ func (r *ProfileRecorder) discard(pos int) (steps int) {
 		if r.at == nil {
 			r.at = map[int]rowLevel{}
 		}
+		// The map keeps the room that an earlier, larger parse of the same Profile gave it, within the bound
+		// of Close (spareSeenRatio), so that this walk can pass more room than the parse has counts.
 		for k, s := range r.seen {
 			steps++
 			if k.pos < pos {

@@ -1,7 +1,8 @@
 // Package visitcount counts the statements of a package that a test runs, for the tests of a bound on work that
 // must not rest on the steps the code itself returns: a walk that returns none runs its body as often as any
 // other. A loop inside one call of the runtime or of another package, such as clear, copy or a function of slices,
-// is one statement however long it runs, and needs a check of its own.
+// is one statement however long it runs, and a loop with an empty body counts nothing for its rounds: both need a
+// check of their own.
 package visitcount
 
 import (

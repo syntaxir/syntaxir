@@ -64,7 +64,8 @@ difference.`})
 		Reads: []string{Win, Memo}, Features: stream,
 		Contract: `Reports whether the floor of the memo (memo.floor) lies at least n units before pos, in the
 position unit of the parse: a target whose positions are byte offsets counts the characters between them in
-a parse in code points.`,
+a parse in code points. Counting them can decode what the target has not converted yet, each character
+once, so all calls together add a constant for each unit of the input.`,
 		Requires: `pos is at or after the floor, and the last commit point (stream.cutText).`})
 	host(&code.Op{Name: "stream.tail", Component: Win, Results: []code.Type{code.TBool}, Reads: []string{Win},
 		Features: stream,
