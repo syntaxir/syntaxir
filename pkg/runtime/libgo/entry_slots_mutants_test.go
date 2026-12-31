@@ -31,6 +31,8 @@ var memoFormMutants = []struct {
 	{"func (f *entrySlots[S]) ", goMutant{"a prune does not move the positions", "entry_slots.go", "prune", "f.where[pos-int32(k)]", "f.where[pos]"}},
 	{"func (f *entrySlots[S]) ", goMutant{"a prune leaves entries past the slots", "entry_slots.go", "prune", "clear(f.heads[n:])", ""}},
 	{"func (f *entrySlots[S]) ", goMutant{"the report follows the stores", "entry_slots.go", "each", "slices.Sort(at)", "_ = slices.Sort[[]int32]"}},
+	{"func (f *entrySlots[S]) ", goMutant{"a prune keeps the map that a long element grew", "entry_slots.go", "prune", "if anew {", "if false && anew {"}},
+	{"func (f *entrySlots[S]) ", goMutant{"every prune makes a map", "entry_slots.go", "prune", "if anew {", "if anew = true; anew {"}},
 	{"func (t *memoTable) ", goMutant{"Memory leaves out the slots by entry", "budget_memory.go", "chargedBytes", "t.few.bytes() + ", ""}},
 	{"func (p *TParser) ", goMutant{"Memory leaves out the typed slots by entry", "budget_memory.go", "heldBytes", " + p.memoFew.bytes()", ""}},
 	{"func (f *entrySlots[S]) ", goMutant{"Memory counts the room of the slots by entry", "entry_slots.go", "bytes", "uint64(len(f.heads))", "uint64(cap(f.heads))"}},
@@ -43,7 +45,7 @@ func TestMemoFormMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
-	tests := checkedLibTests(t, "TestMemoTurnsDense", "TestMemoFormAcrossParses")
+	tests := checkedLibTests(t, "TestMemoTurnsDense", "TestMemoFormAcrossParses", "TestMemoPruneSteps")
 	for _, m := range memoFormMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()

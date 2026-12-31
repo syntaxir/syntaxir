@@ -23,6 +23,28 @@ type entrySlots[S comparable] struct {
 	// where holds the index in heads of the slot of each position; it is nil while the part is not in use.
 	where map[int32]int32
 	heads []S
+	// room is the largest number of entries that where had at a prune since it was made (roomAtPrune).
+	room int
+}
+
+// mapRoomKept is the number of entries for which a map that a prune empties keeps its room in any case
+// (roomAtPrune): the number of position units that a parse commits, at the least, between two prunes.
+const mapRoomKept = 1024
+
+// roomAtPrune bounds what a prune does on a map from positions, which holds held entries before it. A map keeps
+// the room of the most entries that it ever held, and ranging over it and clearing it walk all of that
+// room. room is the largest number of entries that the map had at the prunes since it was made; roomAtPrune
+// returns that number with this prune, and whether the prune is to go on with a new map instead.
+//
+// It is to do so if the room is more than four times what the map holds and more than mapRoomKept. The prune
+// that finds this walks the room a last time, and more than mapRoomKept stores made it. Every
+// other prune walks at most four times the entries that the map holds or mapRoomKept, which is no more than
+// the input committed since the last prune. So the prunes of a parse walk no more than a constant times its
+// stores and its input, and a stream allocates no map in them unless an element stored more than mapRoomKept
+// entries.
+func roomAtPrune(room, held int) (int, bool) {
+	room = max(room, held)
+	return room, room > mapRoomKept && room > 4*held
 }
 
 // entryWhereBytes is the size of an entry of entrySlots.where: a position and an index, 4 bytes each.
@@ -79,7 +101,7 @@ func (f *entrySlots[S]) move(slots []S) {
 		slots[pos] = f.heads[i]
 	}
 	clear(f.heads)
-	f.where, f.heads = nil, f.heads[:0]
+	f.where, f.heads, f.room = nil, f.heads[:0], 0
 }
 
 // prune drops the slots of the positions before k and moves the others down by k, as a stream does when
@@ -87,7 +109,13 @@ func (f *entrySlots[S]) move(slots []S) {
 // first stores. The part stays in use.
 func (f *entrySlots[S]) prune(k int, drop func(head S)) {
 	at := f.positions()
-	clear(f.where)
+	room, anew := roomAtPrune(f.room, len(f.where))
+	if anew {
+		f.where, room = map[int32]int32{}, 0
+	} else {
+		clear(f.where)
+	}
+	f.room = room
 	n := 0
 	for i, pos := range at {
 		if int(pos) < k {

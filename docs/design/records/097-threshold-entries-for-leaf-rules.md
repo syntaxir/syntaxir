@@ -233,11 +233,14 @@ in most cases, and a store, which has to make a slot anyway. The slots by positi
 what the memo keeps of a position beside its slot, the hash index of a long chain, is found by the position in both
 forms, so it stays where it is when the memo becomes dense.
 
-`Memory` counts the slots by their number and the map by its keys and values, sixteen bytes for each position with
-an entry in the engine and in the parsers generated as Go; the parsers generated as TypeScript count the map as
-their other maps. A memo that becomes dense, and a prune, return those bytes in the same step. The form changes no
-lookup, no entry and no unit. A Document and a parse that inserts missing tokens store no threshold entry, so their
-memos have slots by position from their first store.
+`Memory` counts the slots by their number and the map by its keys and values, sixteen bytes for each position with an
+entry in the engine and in the parsers generated as Go; the parsers generated as TypeScript count the map as their
+other maps. A memo that becomes dense, and a prune, return those bytes in the same step. A Go map keeps the room of
+the most entries that it held, and a prune walks that room. So a prune goes on with a new map if the room is more than
+1,024 entries and more than four times what the map holds. The prunes of a stream then take work in proportion to its
+stores and its input, however long one of its elements was. The form changes no lookup, no entry and no unit. A
+Document and a parse that inserts missing tokens store no threshold entry, so their memos have slots by position from
+their first store.
 
 ### Compute Units
 

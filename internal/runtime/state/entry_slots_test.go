@@ -5,6 +5,7 @@ package state
 import (
 	"fmt"
 	"math/rand"
+	"reflect"
 	"testing"
 
 	"syntaxir.dev/sxir/pkg/runtime"
@@ -120,5 +121,56 @@ func TestMemoKeptByEntry(t *testing.T) {
 			}
 			check("dense")
 		})
+	}
+}
+
+// TestMemoPruneSteps counts the steps that the prunes of the engine's memo take in its maps: the map of the
+// slots by entry and that of the hash indexes of the long chains. A walk over a map takes a step for each entry
+// that it has room for, the most that it held since it was made. After one element with many of them the
+// prunes of the rest walk no more than its stores and its input ask for.
+func TestMemoPruneSteps(t *testing.T) {
+	const window, prunes, long = 1024, 1000, 5000
+	table := NewMemoTable()
+	p := memoStorageParser(table, runtime.Limits{Compute: 1 << 40})
+	maps := map[string]func() reflect.Value{
+		"slots by entry": func() reflect.Value { return reflect.ValueOf(table.few.where) },
+		"hash indexes":   func() reflect.Value { return reflect.ValueOf(table.Index) },
+	}
+	made, room, steps := map[string]uintptr{}, map[string]int{}, map[string]int{}
+	look := func(prune bool) {
+		for name, m := range maps {
+			v := m()
+			if v.Pointer() != made[name] {
+				made[name], room[name] = v.Pointer(), 0
+			}
+			room[name] = max(room[name], v.Len())
+			if prune {
+				steps[name] += room[name]
+			}
+		}
+	}
+	stored := 0
+	element := func(n int) {
+		for i := range n {
+			for rule := range memoScan + 2 { // long enough for an index
+				p.MemoPut(MemoKey{Rule: rule, Pos: table.Base + i, Threshold: true}, table.Alloc())
+			}
+			stored++
+		}
+		look(true)
+		table.Prune(table.Base + max(n, window))
+		look(false)
+	}
+	element(long)
+	if len(made) != 2 || made["slots by entry"] == 0 || made["hash indexes"] == 0 || steps["hash indexes"] != long {
+		t.Fatalf("the long element takes the maps %v with the steps %v, want both, with an index at each of %d positions", made, steps, long)
+	}
+	for range prunes {
+		element(2)
+	}
+	for name, n := range steps {
+		if limit := 4*stored + window*prunes; n > limit {
+			t.Errorf("%s: %d prunes take %d steps for %d positions with entries, want at most %d", name, prunes+1, n, stored, limit)
+		}
 	}
 }

@@ -44,6 +44,8 @@ type MemoTable struct {
 	// Index holds the hash index of each position whose chain has more entries
 	// than a lookup walks (memoScan), by position. Splice and the end of a Document parse drop all of them (DropIndexes).
 	Index map[int]memoIndex[MemoEntry]
+	// indexRoom is the largest number of indexes that Index had at a prune since it was made (roomAtPrune).
+	indexRoom int
 	// IndexBytes counts the bytes of the indexes in Index, for the memory limit (ChargedBytes).
 	IndexBytes uint64
 	// assignments counts the assignments of string variables that the Document parses of the table
@@ -64,7 +66,7 @@ func (t *MemoTable) Assignments() uint64 { return t.assignments }
 // DropIndexes drops the hash indexes of the table: a Document parse that ends drops its own, so that the
 // index of a position tells that this parse removed the stale entries of the chain (memoChainIndex), and a
 // Document holds none between parses.
-func (t *MemoTable) DropIndexes() { t.Index, t.IndexBytes = nil, 0 }
+func (t *MemoTable) DropIndexes() { t.Index, t.IndexBytes, t.indexRoom = nil, 0, 0 }
 
 // sparseMemo enables the sparse first-call record (firstCalls.sparse); the reference build
 // sxir_reference_sparse_memo disables it.
@@ -470,11 +472,7 @@ func (t *MemoTable) Prune(pos int) {
 		clear(t.Slots[n:])
 		t.Slots = t.Slots[:n]
 	}
-	for p := range t.Index {
-		if p < pos {
-			t.dropIndex(p)
-		}
-	}
+	t.pruneIndexes(pos)
 	t.Base = pos
 }
 

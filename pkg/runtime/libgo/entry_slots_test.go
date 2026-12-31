@@ -3,6 +3,7 @@ package libgo
 import (
 	"fmt"
 	"math/rand"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -346,5 +347,61 @@ func TestStartTableSizedOnce(t *testing.T) {
 	s.thrMark(4000)
 	if !s.thrMarked(3) || !s.thrMarked(4000) || s.thrMarked(3999) {
 		t.Fatal("the table of a stream lost or invented a mark when it grew")
+	}
+}
+
+// mapWalk follows the steps that a walk over a map takes: one for each entry that the map has room for,
+// which is the largest number that it held since it was made.
+type mapWalk struct {
+	made uintptr // the identity of the map
+	room int
+	news int // the maps made after the first
+}
+
+// steps returns the steps of a walk over m, a map, now.
+func (w *mapWalk) steps(m any) int {
+	v := reflect.ValueOf(m)
+	if v.Pointer() != w.made {
+		if w.made != 0 {
+			w.news++
+		}
+		w.made, w.room = v.Pointer(), 0
+	}
+	w.room = max(w.room, v.Len())
+	return w.room
+}
+
+// TestMemoPruneSteps counts the steps that the prunes of a stream take in the map of the slots by entry. After
+// one element with many entries the rest of the stream walks no more than its own stores and input ask for, and
+// not the room that the long element took. A stream whose elements are short, of whatever length, keeps the
+// map that it has.
+func TestMemoPruneSteps(t *testing.T) {
+	const window, prunes = 1024, 2000
+	run := func(first int, stores func(i int) int) (steps, stored int, w mapWalk) {
+		var f entrySlots[int]
+		element := func(n, units int) {
+			for i := range n {
+				*f.need(i) = i + 1
+			}
+			stored += n
+			steps += w.steps(f.where)
+			f.prune(units, func(int) {})
+			w.steps(f.where)
+		}
+		element(first, max(first, window))
+		for i := range prunes {
+			element(stores(i), window)
+		}
+		return steps, stored, w
+	}
+	few := func(int) int { return 3 }
+	if steps, stored, w := run(200_000, few); steps > 4*stored+window*prunes || w.news != 1 {
+		t.Errorf("%d prunes after an element of 200000 entries take %d steps for %d stores, want at most four for each store and %d for each prune; %d maps made after the first, want 1", prunes, steps, stored, window, w.news)
+	}
+	if _, _, w := run(window, func(i int) int { return i * 7 % (window + 1) }); w.news != 0 {
+		t.Errorf("the prunes of a stream of short elements make %d maps, want none", w.news)
+	}
+	if steps, stored, w := run(5000, func(int) int { return 5000 }); steps != stored || w.news != 0 {
+		t.Errorf("the prunes of equal elements take %d steps for %d stores and make %d maps, want a step for each store and none", steps, stored, w.news)
 	}
 }
