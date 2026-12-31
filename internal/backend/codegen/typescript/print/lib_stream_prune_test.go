@@ -52,6 +52,16 @@ func TestStreamPruneMutants(t *testing.T) {
 }
 
 const streamPruneLibTest = `
+// The counts of what runs start before the first function of the library is compiled, as V8 counts the blocks of
+// functions compiled after that only, and without its optimizing compilers, whose code leaves out the calls that it
+// inlines from a moment that differs between runs.
+const v8 = await import("node:v8" as string);
+for (const flag of ["--no-opt", "--no-maglev"]) v8.setFlagsFromString(flag);
+const inspector = await import("node:inspector" as string);
+const session = new inspector.Session();
+session.connect();
+session.post("Profiler.enable");
+session.post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
 const noRecord = { end: 0, far: 0, exp: [], from: 0, examined: 0, list: false, bind: null, kids: null, ki: 0 };
 // skip stores a skip record at pos in the table of the site n.
 function skip(p: StreamParser, n: number, pos: number, k: WalkKey, errs: Errs): void {
@@ -213,12 +223,8 @@ const cases: { name: string; most: number; fill: (p: StreamParser, n: number) =>
     return (pos) => r.discard(pos);
   } },
 ];
-const inspector = await import("node:inspector" as string);
-const session = new inspector.Session();
-session.connect();
-session.post("Profiler.enable");
-session.post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
-// visited returns how often the functions and blocks of this module ran since it was last called.
+// visited returns how often the functions and blocks of this module ran since it was last called, where a block that
+// ran as often as the one around it counts once with it.
 function visited(): number {
   let sum = 0;
   session.post("Profiler.takePreciseCoverage", (err: unknown, r: any) => {
@@ -250,7 +256,7 @@ for (const c of cases) {
   const n = 32 * 1024;
   const [all, one] = run(n), once = ran;
   const [twice, oneOfTwice] = run(2 * n);
-  if (once < n / 1024 || ran > 2.2 * once) fail("visits", c.name + ": the prunes of " + n + " and " + 2 * n + " positions run " + once + " and " + ran + " blocks");
+  if (once < n / 2 || ran > 2.2 * once) fail("visits", c.name + ": the prunes of " + n + " and " + 2 * n + " positions run " + once + " and " + ran + " blocks");
   if (all > c.most * n || twice > c.most * 2 * n) fail("steps", c.name + ": the prunes of " + n + " and " + 2 * n + " positions take " + all + " and " + twice + " steps");
   if (oneOfTwice > one) fail("steps", c.name + ": a prune takes " + one + " steps, and " + oneOfTwice + " with twice the records");
   if (all < n / 1024) fail("steps", c.name + ": the prunes count " + all + " steps");
