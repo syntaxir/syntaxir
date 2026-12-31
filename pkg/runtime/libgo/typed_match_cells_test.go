@@ -11,6 +11,7 @@ import (
 // (TPubStore), counting the nodes it hands out.
 type pubStore struct{ nodes, values int }
 
+func (s *pubStore) TCount(uint64)                     {}
 func (s *pubStore) TAllocMatch() *TNode[string]       { s.nodes++; return new(TNode[string]) }
 func (s *pubStore) TAllocMatchValue() *TValue[string] { s.values++; return new(TValue[string]) }
 

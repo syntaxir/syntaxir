@@ -325,6 +325,26 @@ match allocators of the ordinary form (`NewNodeOrdinary`, `NewMatchOrdinary`) ca
 benchmarked; the argument that the cost is negligible rests on the base and `head` comparison, which executes the
 same additions.
 
+*Amendment (2026-12-31):* a parser that converts its typed values from nodes counts the converter's storage too: its
+chunks, the values it allocates each on its own, its maps from nodes to values by their keys and values, and its
+pending fills at the most held at once. The storage of the parse stays counted during the conversion. A stream counts
+the typed value of an element until it hands the element over. The direct path also counts the lists and nodes of
+values without a static type.
+
+One thing stays uncounted. Where a direct parser's action reads a list field of a typed value back, the library form
+of the list is made for that read: a 16-byte slot for each element and, for an element that is a string node, a
+wrapper of about 48 bytes, so up to about 64 bytes for each element of the field, for each read. An element matches
+at least one byte of input, and fields read at several levels of nesting add up.
+
+The count of `ParseValue`, in bytes per byte of input at about 1 MiB of input, with `typed-direct-rules` off for the
+converting parsers, before and after the converter's storage was counted:
+
+| Grammar | Converting, before | Converting, after | Factor | Direct, before and after |
+|:--|--:|--:|--:|--:|
+| JSON | 13.0 | 25.6 | 1.97 | 18.2 |
+| CSV | 9.6 | 20.2 | 2.1 | 17.8 |
+| Minilang | 62.8 | 80.0 | 1.27 | 74.7 |
+
 ### TypeScript
 
 The options mirror the Go configuration in one nested object, because a flat `input` option would read as the parse

@@ -4128,7 +4128,7 @@ counts differently has a defect, not a permitted variation.
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
 field and capture-frame storage, memo entries, slots, first-call sets and hash
-indexes, typed values, the input a parser decodes or the index that converts
+indexes, typed values (below), the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, the read buffer of a stream
 or a reader parse at its fixed size and the window of its input (below), the
 held anchors of a reader parse (below), the working stacks at the most elements
@@ -4163,6 +4163,16 @@ the count of a stream
 unit and the generated artifact, and for a given artifact, input and options
 they are the same on every run, whatever an earlier parse left in a reused
 parser.
+
+The typed values of a result are counted whether a generated parser builds them
+while it parses or converts them from the nodes of that result: their structs,
+lists and strings boxed or behind pointers, and the lists and nodes of the values
+that have no static type. Where the parser converts, its maps from nodes to the
+values made of them are counted too, by their keys and values, as are the storage
+of the parse, which stays counted during the conversion, and, as working stacks,
+the lists of the conversions left pending where values nest deeply. A stream that
+converts its elements counts the typed value of an element while it converts it
+and no longer once it has handed the element over.
 
 The input of a stream and of a [reader parse](#reader-input) is counted by its
 window, not by what the reads delivered, so that no count depends on how the

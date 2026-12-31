@@ -141,6 +141,9 @@ type TMatchV struct {
 //
 // TPubStore is for generated parsers; not a stable API.
 type TPubStore interface {
+	// TCount adds n bytes to the memory count of the storage: what publication takes for lists and
+	// nodes of values without a static type, which it does not take from the storage.
+	TCount(n uint64)
 	TAllocMatch() *TNode[string]
 	TAllocMatchValue() *TValue[string]
 }
@@ -311,8 +314,9 @@ func tpubIn(h *TPubHooks, a any, v any, depth int) any {
 			return elems
 		}
 		if h.NodeV != nil {
-			return tpubNodeV(h, x, elems)
+			return tpubNodeV(h, a, x, elems)
 		}
+		tcountNode(a)
 		return h.Node(&TNode[any]{elems, x.Span})
 	}
 	return v
@@ -365,15 +369,29 @@ func (h *TPubHooks) depth(a any) int {
 }
 
 // tpubNodeV returns the node with the elements elems for x in a parser whose nodes have no range.
-func tpubNodeV(h *TPubHooks, x *TSeq, elems []any) any {
+func tpubNodeV(h *TPubHooks, a any, x *TSeq, elems []any) any {
 	if h.Ranged {
+		tcountNode(a)
 		return h.NodeV(TView(&TNode[any]{elems, x.Span}))
 	}
+	tcount(a, uint64(unsafe.Sizeof(TValue[any]{})))
 	return h.NodeV(&TValue[any]{elems})
 }
 
+// tcount adds n bytes of the lists and nodes made for values without a static type to the memory
+// count of the storage a of the parser, if it is one (TPubStore).
+func tcount(a any, n uint64) {
+	if s, ok := a.(TPubStore); ok {
+		s.TCount(n)
+	}
+}
+
+// tcountNode is tcount for a TNode[any].
+func tcountNode(a any) { tcount(a, uint64(unsafe.Sizeof(TNode[any]{}))) }
+
 // tpubKids returns the public forms of the elements of x, which has depth values around it on the stack.
 func tpubKids(h *TPubHooks, a any, x *TSeq, depth int) []any {
+	tcount(a, uint64(len(x.Kids))*uint64(unsafe.Sizeof(any(nil))))
 	elems := make([]any, len(x.Kids))
 	if depth >= twalkDepth {
 		tpubDeep(h, a, x.Kids, elems)
@@ -390,9 +408,13 @@ func tpubDeep(h *TPubHooks, a any, kids, elems []any) {
 	w := h.deep
 	if h.Walk != nil {
 		w = h.Walk(a)
-	} else if w == nil {
-		h = h.deepen()
-		w = h.deep
+	} else {
+		if w == nil {
+			h = h.deepen()
+			w = h.deep
+		}
+		// This walk is not the storage's, which counts its own (TWalk.MemoryBytes).
+		tcount(a, uint64(unsafe.Sizeof(func() {})))
 	}
 	w.Later(func() {
 		for i, k := range kids {
@@ -419,7 +441,13 @@ type TWalk struct {
 	depth   int
 	running bool // whether a value goes through later
 	later   []func()
+	peak    int // the most fills that later has held at once
 }
+
+// MemoryBytes returns the bytes of the pending work of w, at the most that it has held at once.
+//
+// MemoryBytes is for generated parsers; not a stable API.
+func (w *TWalk) MemoryBytes() uint64 { return uint64(w.peak) * uint64(unsafe.Sizeof(func() {})) }
 
 // Enter starts the conversion of what a node contains. It returns false where the node is nested too deep for the
 // stack: the caller then leaves it to Later.
@@ -445,6 +473,7 @@ func (w *TWalk) Leave() { w.depth-- }
 // Later is for generated parsers; not a stable API.
 func (w *TWalk) Later(fill func()) {
 	w.later = append(w.later, fill)
+	w.peak = max(w.peak, len(w.later))
 	if w.running {
 		return
 	}
@@ -476,11 +505,14 @@ func (h *TPubHooks) deepen() *TPubHooks {
 func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 	switch x := v.(type) {
 	case *TMatch:
+		tcountNode(a)
 		return &TNode[any]{x.Value, x.span()}
 	case *TMatchV:
+		tcountNode(a)
 		return &TNode[any]{Value: x.Value}
 	case *TSeq:
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
+			tcountNode(a)
 			return &TNode[any]{tpubKids(h, a, x, h.depth(a)), x.Span}
 		}
 	}
@@ -495,8 +527,10 @@ func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
 	// keeps the range, in a parser whose actions may read the range of a node (TPubHooks.Ranged).
 	node := func(value any, sp sxirinput.Span) *TValue[any] {
 		if h.Ranged {
+			tcountNode(a)
 			return TView(&TNode[any]{value, sp})
 		}
+		tcount(a, uint64(unsafe.Sizeof(TValue[any]{})))
 		return &TValue[any]{value}
 	}
 	switch x := v.(type) {

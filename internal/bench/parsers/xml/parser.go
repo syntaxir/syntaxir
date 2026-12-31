@@ -922,6 +922,7 @@ type tslabs struct {
 	control        *rt.BudgetControl
 	result         bool
 	steps          uint64
+	extra          uint64
 	tAttDef        rt.Chunk[types.AttDef]
 	tAttlistDecl   rt.Chunk[types.AttlistDecl]
 	tAttribute     rt.Chunk[types.Attribute]
@@ -956,6 +957,12 @@ func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
 var _ rt.TPubStore = (*tslabs)(nil)
 
+func (a *tslabs) TCount(n uint64) {
+	if a != nil {
+		a.extra += n
+	}
+}
+
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
 	if a == nil {
 		return new(rt.TNode[string])
@@ -981,7 +988,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tAttDef.MemoryBytes() + a.tAttlistDecl.MemoryBytes() + a.tAttribute.MemoryBytes() + a.tChoice.MemoryBytes() + a.tDoctype.MemoryBytes() + a.tDocument.MemoryBytes() + a.tElement.MemoryBytes() + a.tElementDecl.MemoryBytes() + a.tEntityDecl.MemoryBytes() + a.tEnumeration.MemoryBytes() + a.tExternalID.MemoryBytes() + a.tMixed.MemoryBytes() + a.tNameParticle.MemoryBytes() + a.tNotationDecl.MemoryBytes() + a.tNotationType.MemoryBytes() + a.tPI.MemoryBytes() + a.tSequence.MemoryBytes() + a.tXMLDecl.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes() + a.convList3Chunk.MemoryBytes() + a.convList4Chunk.MemoryBytes() + a.convList5Chunk.MemoryBytes() + a.convList6Chunk.MemoryBytes() + a.convList7Chunk.MemoryBytes()
+	return a.extra + a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tAttDef.MemoryBytes() + a.tAttlistDecl.MemoryBytes() + a.tAttribute.MemoryBytes() + a.tChoice.MemoryBytes() + a.tDoctype.MemoryBytes() + a.tDocument.MemoryBytes() + a.tElement.MemoryBytes() + a.tElementDecl.MemoryBytes() + a.tEntityDecl.MemoryBytes() + a.tEnumeration.MemoryBytes() + a.tExternalID.MemoryBytes() + a.tMixed.MemoryBytes() + a.tNameParticle.MemoryBytes() + a.tNotationDecl.MemoryBytes() + a.tNotationType.MemoryBytes() + a.tPI.MemoryBytes() + a.tSequence.MemoryBytes() + a.tXMLDecl.MemoryBytes() + a.convList0Chunk.MemoryBytes() + a.convList1Chunk.MemoryBytes() + a.convList2Chunk.MemoryBytes() + a.convList3Chunk.MemoryBytes() + a.convList4Chunk.MemoryBytes() + a.convList5Chunk.MemoryBytes() + a.convList6Chunk.MemoryBytes() + a.convList7Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -17693,4 +17700,4 @@ fail:
 
 const _ = types.SXIRSchema_2ae2493bf6fece9a
 
-const _ = rt.Protocol124
+const _ = rt.Protocol125

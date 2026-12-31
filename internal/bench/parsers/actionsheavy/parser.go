@@ -140,6 +140,7 @@ type tslabs struct {
 	control        *rt.BudgetControl
 	result         bool
 	steps          uint64
+	extra          uint64
 	tDoc           rt.Chunk[types.Doc]
 	tLine          rt.Chunk[types.Line]
 	pubMatch       rt.Chunk[rt.TNode[string]]
@@ -150,6 +151,12 @@ type tslabs struct {
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
 var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TCount(n uint64) {
+	if a != nil {
+		a.extra += n
+	}
+}
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
 	if a == nil {
@@ -176,7 +183,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.convList0Chunk.MemoryBytes()
+	return a.extra + a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.convList0Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -1346,4 +1353,4 @@ fail:
 
 const _ = types.SXIRSchema_1725152233c3da6d
 
-const _ = rt.Protocol124
+const _ = rt.Protocol125

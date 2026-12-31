@@ -178,7 +178,7 @@ func (t *TypedGen) nodeHelpers(b *strings.Builder, done *int) bool {
 		case common.Vrule:
 			fmt.Fprintf(b, "\treturn %s\n", t.conv(t.Vres[x.Name], "v"))
 		case types.OptTy:
-			fmt.Fprintf(b, "\tif astIsNil(v) {\n\t\treturn nil\n\t}\n\tx := %s\n\treturn &x\n", t.conv(x.Elem, "v"))
+			fmt.Fprintf(b, "\tif astIsNil(v) {\n\t\treturn nil\n\t}\n\tx := %s\n\ta.extra += uint64(unsafe.Sizeof(x))\n\treturn &x\n", t.conv(x.Elem, "v"))
 		case types.TupleTy:
 			fmt.Fprintf(b, "\tvar out %s\n\tn := astNode(v)\n\tif n == nil {\n\t\treturn out\n\t}\n", g)
 			for i, e := range x.Elems {
@@ -186,7 +186,7 @@ func (t *TypedGen) nodeHelpers(b *strings.Builder, done *int) bool {
 			}
 			b.WriteString("\treturn out\n")
 		case types.NodeTy:
-			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tif v, ok := a.%[3]sNodes[RefOf(n)]; ok {\n\t\treturn v\n\t}\n\tout := &%[1]s{%[2]s}\n\tif a.%[3]sNodes == nil {\n\t\ta.%[3]sNodes = make(map[NodeRef]%[4]s)\n\t}\n\ta.%[3]sNodes[RefOf(n)] = out\n", g[1:], t.rangeLit("Span{Start: int32(n.Start()), End: int32(n.End())}"), h.name, g)
+			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tif v, ok := a.%[3]sNodes[RefOf(n)]; ok {\n\t\treturn v\n\t}\n\tout := &%[1]s{%[2]s}\n\ta.extra += uint64(unsafe.Sizeof(*out))\n\tif a.%[3]sNodes == nil {\n\t\ta.%[3]sNodes = make(map[NodeRef]%[4]s)\n\t}\n\ta.%[3]sNodes[RefOf(n)] = out\n", g[1:], t.rangeLit("Span{Start: int32(n.Start()), End: int32(n.End())}"), h.name, g)
 			fmt.Fprintf(b, "\tout.Value = %s\n", t.nodeValueConv(x))
 			b.WriteString("\treturn out\n")
 		}
@@ -250,7 +250,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 		case common.Vrule:
 			fmt.Fprintf(b, "\treturn %s\n", t.dconv(t.Vres[x.Name], "v", "a"))
 		case types.OptTy:
-			fmt.Fprintf(b, "\tif v == nil {\n\t\treturn nil\n\t}\n\tx := %s\n\treturn &x\n", t.dconv(x.Elem, "v", "a"))
+			fmt.Fprintf(b, "\tif v == nil {\n\t\treturn nil\n\t}\n\tx := %s\n\ta.extra += uint64(unsafe.Sizeof(x))\n\treturn &x\n", t.dconv(x.Elem, "v", "a"))
 		case types.TupleTy:
 			fmt.Fprintf(b, "\tvar out %s\n\tx, _ := v.(*TSeq)\n\tif x == nil {\n\t\treturn out\n\t}\n", g)
 			for i, e := range x.Elems {
@@ -309,7 +309,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 				fmt.Fprintf(b, "\tout.TNode.Value = %s\n\treturn out\n", value)
 				break
 			}
-			fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TSeq:\n\t\tif x.Typ == TypeTupleValue || x.Typ == TypeListValue {\n\t\t\treturn nil\n\t\t}\n\t\tout := &%s{%s}\n", g[1:], t.rangeLit("x.Span"))
+			fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TSeq:\n\t\tif x.Typ == TypeTupleValue || x.Typ == TypeListValue {\n\t\t\treturn nil\n\t\t}\n\t\tout := &%s{%s}\n\t\ta.extra += uint64(unsafe.Sizeof(*out))\n", g[1:], t.rangeLit("x.Span"))
 			if holdsElems(x) {
 				fmt.Fprintf(b, "\t\tout.Value = %s\n", t.dconv(x.Value, "x", "a"))
 			} else if x.Value != types.TyString {
@@ -320,7 +320,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			if t.missing() {
 				recovered = "*TError, *TMissing"
 			}
-			fmt.Fprintf(b, "\t\treturn out\n\tcase %s:\n\t\treturn nil\n\tcase TVal:\n\t\tif x.TStruct() {\n\t\t\treturn nil\n\t\t}\n\t\ts, e := x.TSpan()\n\t\t_, _ = s, e\n\t\ttext, _ := x.TText()\n\t\t_ = text\n\t\tout := &%s{%s}\n", recovered, g[1:], t.rangeLit("Span{Start: int32(s), End: int32(e)}"))
+			fmt.Fprintf(b, "\t\treturn out\n\tcase %s:\n\t\treturn nil\n\tcase TVal:\n\t\tif x.TStruct() {\n\t\t\treturn nil\n\t\t}\n\t\ts, e := x.TSpan()\n\t\t_, _ = s, e\n\t\ttext, _ := x.TText()\n\t\t_ = text\n\t\tout := &%s{%s}\n\t\ta.extra += uint64(unsafe.Sizeof(*out))\n", recovered, g[1:], t.rangeLit("Span{Start: int32(s), End: int32(e)}"))
 			fmt.Fprintf(b, "\t\tout.Value = %s\n\t\treturn out\n\t}\n\treturn nil\n", t.dconv(x.Value, "text", "a"))
 		}
 		b.WriteString("}\n\n")

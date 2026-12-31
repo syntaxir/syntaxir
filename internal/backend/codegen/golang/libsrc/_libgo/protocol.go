@@ -30,7 +30,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol124 is declared because the library implements protocol version 124. Version 124 changes
+// Protocol125 is declared because the library implements protocol version 125. Version 125 counts the
+// typed values that a generated parser converts from nodes toward the memory limit, and the lists and
+// nodes that publication makes for values without a static type: BudgetControl gained CountStorage,
+// through which a converter's storage is counted, TPubStore gained TCount, and TWalk gained MemoryBytes.
+// Version 124 changes
 // the node representation: Copies, the copies of the reference build of relative positions, gains
 // Bytes, through which the library counts the map of the copies toward the memory limit, so the
 // library refers to valueimpl.Protocol124.
@@ -225,7 +229,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol124 = 124
+const Protocol125 = 125
 
 // The node representation of protocol version 124, which value/impl must serve.
 const _ = valueimpl.Protocol124
