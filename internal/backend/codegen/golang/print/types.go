@@ -150,6 +150,7 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 	}
 	ruleType := t.ruleType
 	var b, tb, entries, named strings.Builder
+	parseValue := func() string { return "" }
 	// A parser that runs the typed library keeps the ranges of the lists and tuples that its structs hold in the
 	// fields that actions read, which the declarations of the structs need to know.
 	t.direct = e.direct
@@ -174,13 +175,14 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 	st := ruleType(start)
 	if e.direct {
 		result := t.dconv(st, "v", "a")
-		fmt.Fprintf(&entries, `%s// It builds the values directly, without the nodes Parse returns.
-func ParseValue(input string, opts ...ParseOption) (%s, error) {
-	a := &tslabs{}
-		return TParse(trules[%d], input, opts, a, func(v any) %s { a.result = true; return %s })
-}
-
-`, doc, t.goType(st), start.ID, t.goType(st), result)
+		if g.params.FastTier {
+			if g.fastEntries == nil {
+				g.fastEntries = map[string]*fastEntry{}
+			}
+			g.fastEntries["trules"] = &fastEntry{start: start}
+		}
+		// The text names the function of the fast tier, which the typed table prints below.
+		parseValue = func() string { return doc + g.parseValueText(start, t.goType(st), result) }
 		for _, f := range valueReaderForms {
 			entries.WriteString(f.doc)
 			fmt.Fprintf(&entries, `func %s(%s, opts ...ParseOption) (%s, error) {
@@ -429,6 +431,7 @@ func MaterializeValue(v %s) %s {
 		fmt.Fprintf(&tb, "// %[1]s holds the registered indexes of the named node types by their generated index; index 0\n// is no named node type. It is for generated parsers.\nvar %[1]s [%[2]d]uint16\n\n", nodeTypesName, len(t.NodeTypes)+1)
 	}
 	t.tupleDecls(&tb)
+	b.WriteString(parseValue())
 	b.WriteString(entries.String())
 	b.WriteString(named.String())
 	if err := t.checkTypesNames(); err != nil {

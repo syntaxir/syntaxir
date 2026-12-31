@@ -9,11 +9,11 @@ import (
 // names no other rule sets apart from locals: a name is the family and a number.
 //
 // A local shadows a declaration of the package with its name, so the two never share a family. The
-// numbered locals are x, v, k, cut and act (the lowerings to Exec IR), names that start with t (tv,
-// tfirst; Action IR, action.LocalName, the registers of typed-lowering and the results of actions), lm,
-// lr and ls (the lists that typed-lowering gathers), and f and a (parameters that the printer numbers).
-// A family of this table is therefore a word of three or more letters that starts with neither t nor l
-// and is neither cut nor act.
+// numbered locals are x, v, k, cut and act (the lowerings to Exec IR), from (fastFn.takeValue), names
+// that start with t (tv, tfirst; Action IR, action.LocalName, the registers of typed-lowering and the
+// results of actions), lm, lr and ls (the lists that typed-lowering gathers), and f and a (parameters
+// that the printer numbers). A family of this table is therefore a word of three or more letters that
+// starts with neither t nor l and is none of cut, act and from.
 //
 // The helpers of plain string nodes are the numbered functions outside this table that start with t:
 // strHelper names them tstr0, tlit0, tread0, tcell0, toff0 and tbox0, and no local has one of these
@@ -39,10 +39,12 @@ const (
 	invokeFuncs = "inv"
 	actionFuncs = "action"
 	// fastRuleFuncs are the functions of the fast tier that call a rule, and fastBodyFuncs those of its body
-	// (fastRuleFunc and fastBodyFunc). fastSkipFuncs are those of skipped calls (fastSkipFunc).
-	fastRuleFuncs = "fast"
-	fastBodyFuncs = "fastBody"
-	fastSkipFuncs = "fastSkip"
+	// (fastRuleFunc and fastBodyFunc). fastTypedFuncs are those of the fast tier of the typed table that call a
+	// rule. fastSkipFuncs are those of skipped calls (fastSkipFunc).
+	fastRuleFuncs  = "fast"
+	fastBodyFuncs  = "fastBody"
+	fastSkipFuncs  = "fastSkip"
+	fastTypedFuncs = "fastTyped"
 )
 
 // ordinaryHelperName reports whether the library has an Ordinary form of the method name, which

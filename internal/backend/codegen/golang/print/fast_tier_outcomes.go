@@ -70,11 +70,20 @@ func splitCalls(f *code.Func, of func(*code.Call) outcomes) {
 	})
 }
 
+// outcomeOf returns the place that the statement s of a call of a rule or of a literal assigns the outcome to, the
+// last of its places after the end and, in the typed table, the value; or nil if s has not these places.
+func outcomeOf(s *code.Set) *code.Place {
+	if n := len(s.Dst); n == 2 || n == 3 {
+		return &s.Dst[n-1]
+	}
+	return nil
+}
+
 // split returns the call that st makes in its Init and the block that runs after it, if any, if st is an If of a
 // call with one outcome.
 func split(st code.Stmt, of func(*code.Call) outcomes) (call *code.Set, then *code.Block, ok bool) {
 	s, ok := st.(*code.If)
-	if !ok || s.Init == nil || len(s.Init.Values) != 1 || len(s.Init.Dst) != 2 || s.Init.Dst[1].Reg {
+	if !ok || s.Init == nil || len(s.Init.Values) != 1 || outcomeOf(s.Init) == nil || outcomeOf(s.Init).Reg {
 		return nil, nil, false
 	}
 	c, ok := s.Init.Values[0].(*code.Call)
@@ -86,7 +95,7 @@ func split(st code.Stmt, of func(*code.Call) outcomes) (call *code.Set, then *co
 		return nil, nil, false
 	}
 	holds := o.matches
-	switch matched := s.Init.Dst[1].Name; {
+	switch matched := outcomeOf(s.Init).Name; {
 	case isLocal(s.Cond, matched):
 	case isLocal(negated(s.Cond), matched):
 		holds = !holds

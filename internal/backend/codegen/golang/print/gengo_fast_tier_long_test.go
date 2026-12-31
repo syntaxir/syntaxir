@@ -239,3 +239,20 @@ func randomFastInputs(rnd *rand.Rand) []string {
 	}
 	return inputs
 }
+
+// TestTypedFastTierSampled runs the checks of TestTypedFastTierParity on the grammars of TestTypedLowering with
+// sampled and edited inputs, for a fixed seed.
+func TestTypedFastTierSampled(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	const seed = 92
+	all := append(append([]codegentest.Case{}, typedLoweringCases...), codegentest.GeneratedTypesCases(t)...)
+	sampled, _ := sampledCases(t, all, seed)
+	var cases []fastTierCase
+	for _, c := range sampled {
+		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs})
+	}
+	if failed := parseValueEntry(typedLoweringOn).run(t, cases, codegentest.LibCopy()); len(failed) > 0 {
+		t.Fatalf("typed fast tier fixture, seed %d: %v failed", seed, failed)
+	}
+}

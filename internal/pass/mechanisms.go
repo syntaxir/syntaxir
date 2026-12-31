@@ -127,7 +127,7 @@ var mechanisms = []Mechanism{
 	{ID: "G670", Title: "Rule Ends", Page: "G670-rule-ends.md",
 		Scope: "Rules of the Node and recognizer tables of generated Go parsers that make a value", Partial: GeneratedGo},
 	{ID: "G480", Title: "Two-Tier Go Parsing", Page: "G480-two-tier-go-recognize.md",
-		Scope: "Batch Recognize and Parse of a string by generated Go parsers, without diagnostics, traces or a finite Memory limit", Partial: On(BackendGoRecognizer, BackendGoNode)},
+		Scope: "Batch Recognize, Parse and ParseValue of a string by generated Go parsers, without diagnostics, traces or a finite Memory limit", Partial: On(BackendGoRecognizer, BackendGoNode, BackendTypedGo)},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",
