@@ -2318,8 +2318,10 @@ export class DocumentMemo {
   // list (memo.splice). Neither examined any input, so both hold the same result, which no growth in
   // progress is part of, and the one that stays answers every call that either answers: the one that was
   // computed outside a lookahead if only one was, and otherwise the one of moved, with the union of the
-  // present sets, as when a store joins with the entry of its key (Parser.joinStored). It costs at most
-  // memoScan steps for each entry.
+  // present sets, as when a store joins with the entry of its key (Parser.joinStored). Where one side has at
+  // most memoScan entries, it compares at most memoScan hashes for each entry of the other. Longer sides meet by
+  // their hashes in a map, at a few steps for each entry where the keys of the edit are spread (Spread Keys in
+  // spec/runtime/parsing.md).
   private joinCopies(stay: MemoEntry[], moved: MemoEntry[]): void {
     const small = stay.length <= moved.length ? stay : moved;
     const large = small === stay ? moved : stay;
@@ -4307,9 +4309,11 @@ export class Parser {
 
   // memoGet returns the entry for the rule, position, level and variable values. A lookup walks the
   // first memoScan entries of the position's chain and then asks the position's hash index, so
-  // it costs the size of its key and not the length of the chain. It counts no units: the call counted
-  // its key (keyUnits). The key of a rule that only a Document memoizes holds the assignments of its
-  // strings (memoKey), which are compared and hashed at a constant cost each.
+  // it costs the size of its key and not the length of the chain where the keys of the parse are
+  // spread (Spread Keys in spec/runtime/parsing.md); the first one to need the index builds it. It
+  // counts no units: the call counted its key (keyUnits). The key of a rule that only a Document
+  // memoizes holds the assignments of its strings (memoKey), which are compared and hashed at a
+  // constant cost each.
   memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
     let e = this.memoHead(pos);
     for (let n = 0; e && n < memoScan; e = e.next, n++) {

@@ -78,8 +78,9 @@ and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
 terms of what the Document retains, for a parse whose actions read neither the
-elements of a shifted list nor the children of a shifted node; over a sequence
-of parses, the total that it retains drops out, and the lengths of its chains
+elements of a shifted list nor the children of a shifted node and whose keys are
+[spread](#setting); over a sequence of parses, the total that it retains drops
+out, and the lengths of its chains
 and the sizes of their keys remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. The units
 which a Compute limit counts for a Document parse can exceed those of a
 parse of the same text from scratch, as the text after Lemma 12 says; the bound of Lemma 19 does not
@@ -306,14 +307,22 @@ of the conditions and of the class: a fold or a cast that repeats over one list 
 of a recursion does more than linear work. A conversion `N{x}` to a named node type copies
 nothing and passes the value `x` on, so an operation on its result is one on `x`. A step of a
 rule body includes the calls it makes, so $C_{\mathrm{body}}$ counts each call: a constant,
-and the lookup of its key, which costs in proportion to the size of the key ([Evaluations of
-Rules](../runtime/parsing.md#evaluations-of-rules)). The call pays for its key whatever the
+and the lookup of its key, which counts the size of the key. The call pays for its key whatever the
 lookup compares, and walking, comparing, hashing and storing in the memo charge no further
 unit ([Cost](../runtime/parsing.md#cost)). In every parse $C$ counts these and nothing else of
 a lookup. What a [Document](../runtime/documents.md) parse does beyond them, at a lookup or
 elsewhere, is no part of $C$: Lemma 12 counts it as **Document units**, apart from the reads of the
 elements of a shifted list and of the children of a shifted node, which it leaves out, and the extra
 units of decoding the characters of its text, which the corollary of Lemma 12 counts with $C$.
+
+**Spread keys.** The keys of a parse are **spread** when they are so by
+[Spread Keys](../runtime/parsing.md#spread-keys): each of its searches by hash passes
+at most a constant number of entries and records of other keys. It is a condition on the
+work of a parse. $C$ counts the key of each call, and of each lookup and store of a walk, at its
+size, whatever is compared for it, so no bound on $C$, on a part of it or on the compute units of a
+parse assumes that the keys are spread. The statements of this proof about work say so where they
+assume it: Lemma 12, what follows it over a sequence of parses, and the second bound of its
+corollary.
 
 **Pending edits of a Document.** A lookup in the memo of a Document parse of
 the engine also applies to the entry it finds the edits of the log that the
@@ -971,12 +980,10 @@ unresumed walks of a recorded site are its **recorded walks**:
 - (R3) outside the iterations that it evaluates, an unresumed walk of
   $\sigma$ makes at
   most $c_R$ steps, and at most $c_R$ more for each iteration that it
-  evaluates, counting the hash and each comparison of a value of the key of
-  a site that is not free of the environment at most $L + 1$, with a
-  lookup or a store comparing the values of a constant number of records at
-  a position, not one for each combination of the values of the key that
-  the position holds, as a memo lookup does
-  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and
+  evaluates, counting the key of each lookup and store of a site that is not
+  free of the environment at its size, at most $L + 1$ for each of its
+  variables, whatever the lookup or the store compares, as
+  [Cost](../runtime/parsing.md#cost) counts the key of a call, and
   apart from its **suffix copies**, the elements of a record that
   a walk whose iterations build values copies behind its own when it takes
   the record, and apart from the recovered errors that it takes over with a
@@ -1017,7 +1024,7 @@ of one walk:
 
 (R3′) says nothing of the number of the walks or of the iterations that they
 evaluate, so it makes no site a recorded site. It is a requirement on the
-implementation and no consequence of (R1): a store that passed every record
+implementation and no consequence of (R1): a walk that looked up every slot
 of the site would keep exact records and cost more. Every implementation
 meets it:
 
@@ -1036,7 +1043,7 @@ meets it:
   [Run Sites](../runtime/parsing.md#run-sites)). A record holds a number of
   variables and of expectations that the grammar bounds, beside the elements
   and the recovered errors that (R3) leaves out, and the values of the key
-  are hashed and compared as (R3) counts them.
+  count as (R3) says.
 - *Walks that resume a run.* Outside the iterations that such a walk reuses, it
   makes no step for a record when it neither looks one up nor makes one. When it
   does, its steps are those above, for the iterations that it evaluates and for
@@ -1108,12 +1115,9 @@ site of a parse depends on the records that the implementation keeps:
   from its [run key table](../bytecode/README.md#run-key-table). For such a
   site that proof shows (R2), with $K_\sigma$ the number of combinations of
   the values of the key that it counts, and the lookups and stores of (R3)
-  in [Lemmas 2 and 3](run-sites.md#lemma-2-cost-once-hot). A lookup or a
-  store hashes and compares the values of the key as a memo lookup does, at a
-  cost in proportion to the size of the key and not to the number of
-  combinations at the position, which the memo assumes as well, and
-  a walk that takes a record binds the variables that the site binds, a
-  constant number of steps. So, with $c_R$ at least the constants of those
+  in [Lemmas 2 and 3](run-sites.md#lemma-2-cost-once-hot). Each of these
+  counts the size of its key. A walk that takes a record binds the variables that
+  the site binds, a constant number of steps. So, with $c_R$ at least the constants of those
   lemmas, such a site is a recorded site of every such parse.
 - *Repetitions of a single character.* In a rule that calls no rule, such a
   repetition is a [scan site](../runtime/parsing.md#scan-sites), and the
@@ -1373,8 +1377,8 @@ $\Phi = K_R \hat{n} + B + A_u + 1$. Then, for a constant $c_{17}$:
    $c_{17} \Phi$;
 2. the steps that the recorded walks make outside the iterations that they
    evaluate, apart from their suffix copies, number at most
-   $c_{17} (L + 1) \Phi$, counting a hash or a comparison of a value of a key
-   at most $L + 1$ steps as (R3) does;
+   $c_{17} (L + 1) \Phi$, counting the key of a lookup or a store as (R3)
+   does;
 3. the steps that the other walks of the candidate sites that keep records
    make outside the iterations that they evaluate, apart from their suffix
    copies and their work on the iterations that they reuse from a run, and
@@ -21882,9 +21886,9 @@ succeed* in Lemma 4). So the activations are at most a constant times $K \hat{n}
 body evaluations of the other rules are at most a constant times those two
 counts plus one. By Lemma 2 the calls are at most a constant times the body
 evaluations plus the activations. By Lemma 1 each body evaluation has a local
-cost of at most $c_0 (L + 1)$. A call costs a constant and its memo lookup,
-which by [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)
-costs in proportion to the size of its key: the number of variables that the
+cost of at most $c_0 (L + 1)$. A call costs a constant and its key, which by
+[Cost](../runtime/parsing.md#cost) counts its size whatever the lookup
+compares: the number of variables that the
 rule reads, a constant, and the lengths of their string values, each at most
 $L$ by its definition. A call in a context of growths also looks for a result
 kept in its context and keeps its own, which costs at most a constant times
@@ -22576,20 +22580,17 @@ the text after Lemma 12 says.
 ## Lemma 12 (Document Units)
 
 Let a [Document](../runtime/documents.md) parse of the engine as built for
-release, on any of its backends, satisfy the setting, and let its actions read
-neither the elements of a shifted list nor the children of a shifted node. Its
-**Document units** are the units of the work that
-[Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
-bounds and that $C$ does not count, apart from the decoding of characters, which
-the corollary counts with $C$. No compute unit counts them. They are the edits
-that lookups apply; the steps along
-a chain beyond the entries that the lookup of $C$ compares, the removal of
-entries that lag or are out of reach, and the hashing and probing of the indexes of
-chains; the shifts
-of reused values; the operations of the runs; and the work on the slots of the
-memo. The lemma counts each step of the walks along chains, of the removals, of the
-hashing and probing and of the work on the slots as one Document unit too, so its
-bound covers the time of all of that work.
+release, on any of its backends, satisfy the setting, let its keys be
+[spread](#setting), and let its actions read neither the elements of a shifted list nor the children
+of a shifted node. Its **Document units** are the units of the work that
+[Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse) bounds and that $C$
+does not count, apart from the decoding of characters, which the corollary counts with $C$. No
+compute unit counts them. They are the edits that lookups apply; the steps along a chain beyond the
+entries that the lookup of $C$ compares, the removal of entries that lag or are out of reach, and
+the hashing and probing of the indexes of chains; the shifts of reused values; the operations of the
+runs; and the work on the slots of the memo. The lemma counts each step of the walks along chains,
+of the removals, of the hashing and probing and of the work on the slots as one Document unit too,
+so its bound covers the time of all of that work.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus
 the size of the key of each memo entry and the number of iterations of the run
@@ -22639,7 +22640,12 @@ these come to at most a constant times $A (L + 1) (Q + 1)$. A parse builds the
 index of a position at most once, passing each entry of the chain and hashing its key unless the
 entry keeps the hash from an earlier index or edit: at most $W$ for
 the entries that the parse retained, and a constant times $L + 1$ for each of the
-at most $A$ entries that it stored.
+at most $A$ entries that it stored. Building an index also places each of these entries by its
+hash, which compares no key and takes one step for each place that it passes. The searches by hash
+of the parse are at most a constant number for each lookup and store of an entry or a record, so at
+most a constant times $A$, and one for each entry placed, at most $W + A$. The keys are
+spread, so each of the searches passes at most a constant number of places, and the sum over them is
+at most a constant times $W + A$.
 
 *Shifts.* A lookup that finds an entry whose value an edit shifted places the
 value under one shift, at one unit, after which the entry accounts for every
@@ -22816,8 +22822,10 @@ already in the form above.
 - *Indexes.* A parse builds an index in a lookup or a store, at most one for
   each, so at most $A_j$ times, and each build passes the at most $Q_j$ entries of
   its chain and hashes at most their keys, each at most $\Lambda_j$ units, in place of the $W$ of
-  Lemma 12. An entry keeps the hash of its key, so the parses hash the key of an entry at most
-  once in all. The sum above does not use that: each build still passes every entry of the chain.
+  Lemma 12. So the parse places at most $A_j Q_j$ entries. Its keys are spread, so placing each of
+  them passes at most a constant number of places, and the sum over them is at most a constant times
+  $A_j Q_j$. An entry keeps the hash of its key, so the parses hash the key of an entry at most once in all. The sum above does not use
+  that: each build still passes every entry of the chain.
 - *Records.* A record that a parse searches or scans is a record of the previous
   parse, resumed across one edit; a record resumed whole needs no search, and
   each iteration that it reuses is an activation. The records of $P_{j-1}$ hold
@@ -22950,15 +22958,14 @@ compute units and does at most
 $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W \big)$$
 
 units of work, the compute units included, for a constant $c$, whether or not it recovers errors. The
-second bound is for a parse whose actions read neither the elements of a shifted list nor the
-children of a shifted node, as in Lemma 12; the first holds with such reads too, since placing an
-element counts no unit.
-Here a parse is the run of the grammar over the text, up to its outcome. The first bound has no term
-for the edits or for what the Document retains. Of the work, the calls and their lookups, with the
-edits that the lookups apply, take at most $c \cdot K (L + T + 1) \hat{n}$ when no chain exceeds 32
-entries. That part is linear in $n$ whatever the log; the other terms of the work
-depend on what the Document retains, so the bound of the work has the form of a
-constant times $K \hat{n}$ for a given retained state.
+second bound is for a parse whose keys are [spread](#setting) and whose actions read neither the
+elements of a shifted list nor the children of a shifted node, as in Lemma 12; the first holds with
+such reads too, since placing an element counts no unit. Here a parse is the run of the grammar over
+the text, up to its outcome. The first bound has no term for the edits or for what the Document
+retains. Of the work, the calls and their lookups, with the edits that the lookups apply, take at
+most $c \cdot K (L + T + 1) \hat{n}$ when no chain exceeds 32 entries. That part is linear in $n$
+whatever the log; the other terms of the work depend on what the Document retains, so the bound of
+the work has the form of a constant times $K \hat{n}$ for a given retained state.
 
 *What the limit on the edits of a lookup bounds.* The edits that lookups apply come to at most
 $A\,T$ units, where $A$ counts the calls, the body evaluations and the activations of the
@@ -22976,7 +22983,9 @@ times the units of a parse from scratch on each backend, and 2.2 at 6,000 edits 
 entries lag behind by more than $T$ edits; the test enforces 6, and fails when a lookup applies the edits
 without the limit.
 
-*Proof.* The first bound is Lemma 19. The work of a parse is that of the steps that $C$ counts, that
+*Proof.* The first bound is Lemma 19. The work of a parse is that of the steps that $C$ counts,
+with what the searches by hash of these steps pass, in sum at most a constant times $C$ since the
+keys are spread, that
 of the recovered errors, which $C$ does not count, the extra work of
 decoding the characters of the text, and the Document units. The theorem bounds
 the first by a constant times $K (L + 1) \hat{n}$. The work of the iterations that runs reuse,
@@ -23001,7 +23010,8 @@ That these four are all the work of a parse is a reading of the engine, not a
 derivation: no lemma relates a step of an implementation to $C$ in general. The first
 bound does not rest on it, since it counts the events that the specification defines.
 A store of a key that a chain holds walks the chain to relink it. Here $Q$ counts
-that walk; outside a Document no bound of this proof does, and it has not been
+that walk; outside a Document no bound of this proof does ([Replaced
+Entries](../runtime/parsing.md#replaced-entries)), and it has not been
 measured. It matters only where $K$ grows with the input, since otherwise a chain
 has a constant number of keys.
 

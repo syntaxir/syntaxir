@@ -166,9 +166,10 @@ in `at most 30 * n + 32 compute units`. The proof covers the form of the bound; 
 budget is usually far above what a parse spends, and it changes no limit.
 
 **Steps, time and memory.** The promises count steps that the specification defines, and hold for compute units, which
-are the same on every backend. Outside a `Document`, a backend is required to take time in proportion to the steps, and
-the memory that a parse allocates is at most in proportion to the steps plus the input. No class promises a number of
-seconds or bytes.
+are the same on every backend. Outside a `Document`, a backend is required to take time in proportion to the steps
+where the keys of the parse are [spread](../../spec/runtime/parsing.md#spread-keys), apart from the walks to
+[replaced entries](../../spec/runtime/parsing.md#replaced-entries), and the memory that a parse allocates is at most in
+proportion to the steps plus the input. No class promises a number of seconds or bytes.
 
 **Kinds of parses.**
 

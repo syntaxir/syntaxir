@@ -7,7 +7,8 @@ import "math"
 // one per memoized rule, and up to a few dozen in large grammars), so the common
 // lookup is a short walk with no hashing; a position that holds more (a rule that
 // reads a variable with many distinct values) is indexed, and a lookup costs the
-// size of its key instead of the length of the chain. Measured on the Python and
+// size of its key instead of the length of the chain, where the keys of the parse are spread
+// (Spread Keys in spec/runtime/parsing.md). Measured on the Python and
 // DuckDB grammars, a threshold of 8 slowed parsing by 4-10% (building maps for
 // positions that a short walk serves), 32 and above by less than the noise. Replacing an
 // entry of a long chain still walks the chain to the entry to relink it, which costs its
