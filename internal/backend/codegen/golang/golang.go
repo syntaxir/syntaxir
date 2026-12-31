@@ -460,7 +460,7 @@ var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 		params.TypedOutputBootstrap, params.TypedChunkGrowth = storage(TypedOutputBootstrap), storage(TypedChunkGrowth)
 		// The count of the input is decided once for the parser.
 		params.LazyInputCount = c.Value(print.LazyInputCount) != 0 && c.Allow(print.LazyInputCount, nil)
-		// So is the fast tier of Recognize.
+		// So is the fast tier of Recognize and ParseValue.
 		params.FastTier = c.Value(print.FastTier) != 0 && c.Allow(print.FastTier, nil)
 		params.StaticOperators = staticPrinter(t.Library)
 		files, err := print.Print(&d.Parser, params, t, h)

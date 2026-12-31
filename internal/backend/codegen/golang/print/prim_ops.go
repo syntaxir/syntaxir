@@ -232,7 +232,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpUnisolate:
 		return fmt.Sprintf("p.Unisolate(%s)", args[0])
 	case prim.OpText:
-		return fmt.Sprintf("p.Text(%s, p.Pos)", args[0])
+		return fmt.Sprintf("p.Text(%s, %s)", args[0], p.pos())
 	case prim.OpTextOf:
 		return fmt.Sprintf("p.Text(%s, %s)", args[0], args[1])
 	case prim.OpLiteralText:
@@ -240,7 +240,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpStr:
 		return strconv.Quote(string(c.Imm.(prim.Chars)))
 	case prim.OpNewMatch:
-		return fmt.Sprintf("p.%s(%s, p.Pos, %s, %v)", g.helper("NewMatch"), args[0], args[1], bool(c.Imm.(prim.Own)))
+		return fmt.Sprintf("p.%s(%s, %s, %s, %v)", g.helper("NewMatch"), args[0], p.pos(), args[1], bool(c.Imm.(prim.Own)))
 	case prim.OpNewTerminalNode:
 		// The node holds positions: At converts the offsets here, where it inlines (Parser.NewTerminal).
 		return fmt.Sprintf("p.%s(p.At(%s), p.At(p.Pos), %s, %s)", g.helper("NewTerminal"), args[0], args[1], terminalFlags(bool(c.Imm.(prim.Own))))
@@ -264,7 +264,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		if imm.List {
 			typ = valueimpl.TypeList
 		}
-		return fmt.Sprintf("p.%s(%q, %s, p.Pos, %s, %v)", g.helper("NewNode"), typ, args[0], args[1], imm.Own)
+		return fmt.Sprintf("p.%s(%q, %s, %s, %s, %v)", g.helper("NewNode"), typ, args[0], p.pos(), args[1], imm.Own)
 	case prim.OpNewVals:
 		if p.untyped() {
 			return fmt.Sprintf("p.Nodes(%d)[:0]", c.Imm.(prim.Room))
@@ -289,7 +289,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpAttachCaptures:
 		x := c.Imm.(prim.Attach)
 		names := p.scopeNames(x.Names)
-		return fmt.Sprintf("p.AttachCaptures(%s, %s, []any{%s}, %s, p.Pos, %t)", args[0], names, strings.Join(args[2:], ", "), args[1], x.Own)
+		return fmt.Sprintf("p.AttachCaptures(%s, %s, []any{%s}, %s, %s, %t)", args[0], names, strings.Join(args[2:], ", "), args[1], p.pos(), x.Own)
 	case prim.OpMarkState:
 		return "p.Mark()"
 	case prim.OpMarkPos:
@@ -352,7 +352,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		if p.untyped() {
 			return fmt.Sprintf("p.RuleCtx(%s, p.Pos)", args[0])
 		}
-		return fmt.Sprintf("p.UseCtx(TActCtx{P: p, Start: %s, End: p.Pos, Cbase: len(p.Created)})", args[0])
+		return fmt.Sprintf("p.UseCtx(TActCtx{P: p, Start: %s, End: %s, Cbase: len(p.Created)})", args[0], p.pos())
 	case prim.OpEval:
 		x := c.Imm.(prim.Action)
 		defer p.caps(x.Names, args[1:])()
@@ -365,6 +365,11 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		scratch := ""
 		if len(x.Lists) > 0 {
 			scratch = args[len(args)-1]
+		}
+		if p.at != "" {
+			prev := g.staticAt
+			g.staticAt = [2]string{"p.At(" + args[1] + ")", "p.At(" + p.at + ")"}
+			defer func() { g.staticAt = prev }()
 		}
 		stmts, res := g.typedActionStmts(x.Action.Action, args[1], scratch)
 		p.pre += stmts

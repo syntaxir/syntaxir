@@ -30,6 +30,9 @@ func scanRule(r *common.Rule, fn *fastFn) (class prim.ClassID, ok bool) {
 	if memoizes(r) || r.Rec || fn.leader || fn.step {
 		return class, false
 	}
+	// A rule of the typed table has a value, which must be nil: the caller sets it for a call that the first byte
+	// answers.
+	result, valued := prim.AttrsOf(fn.l.Func).Result, fn.flat != nil
 	var list []code.Stmt
 	var flat func(b *code.Block) bool
 	flat = func(b *code.Block) bool {
@@ -43,11 +46,15 @@ func scanRule(r *common.Rule, fn *fastFn) (class prim.ClassID, ok bool) {
 			if doOf(st, prim.OpExpect, "") {
 				continue // the fast tier keeps no expectations
 			}
+			if s, ok := st.(*code.Set); ok && valued && len(s.Dst) == 1 && s.Dst[0].Name == result && isNil(s.Values[0]) {
+				valued = false
+				continue
+			}
 			list = append(list, st)
 		}
 		return true
 	}
-	if !flat(fn.l.Func.Body) {
+	if !flat(fn.l.Func.Body) || valued {
 		return class, false
 	}
 	zero := map[string]bool{} // the locals that are 0 where the loop starts
@@ -61,7 +68,7 @@ func scanRule(r *common.Rule, fn *fastFn) (class prim.ClassID, ok bool) {
 			return class, false
 		}
 		for j, d := range s.Dst {
-			if d.Reg {
+			if d.Reg || fn.flat != nil && d.Name == result {
 				return class, false
 			}
 			zero[d.Name] = isInt(s.Values[j], 0)
@@ -148,7 +155,14 @@ func classLoop(s *code.Loop) (count string, class prim.ClassID, ok bool) {
 // span: the end of the walk of a scan site.
 func endsHot(st code.Stmt, count string) bool {
 	s, ok := st.(*code.If)
-	if !ok || s.Init != nil || s.Else != nil || len(s.Then.Stmts) != 1 || !doOf(s.Then.Stmts[0], prim.OpScanEnd, "") {
+	if !ok || s.Init != nil || s.Else != nil {
+		return false
+	}
+	end := s.Then.Stmts
+	if len(end) == 2 && isStore(end[0]) {
+		end = end[1:]
+	}
+	if len(end) != 1 || !doOf(end[0], prim.OpScanEnd, "") {
 		return false
 	}
 	c, ok := s.Cond.(*code.Binary)
@@ -170,10 +184,22 @@ func negated(x code.Expr) code.Expr {
 	return nil
 }
 
-// isLocal reports whether x is the local name, and isInt whether it is the constant v.
+// isStore reports whether st stores the position in the host, as the typed fast tier does before a call of the
+// library that reads it (fastTypedRewrite).
+func isStore(st code.Stmt) bool {
+	s, ok := st.(*code.Set)
+	return ok && len(s.Dst) == 1 && s.Dst[0].Reg && s.Dst[0].Name == hostPos
+}
+
+// isLocal reports whether x is the local name, isNil whether it is nil and isInt whether it is the constant v.
 func isLocal(x code.Expr, name string) bool {
 	l, ok := x.(*code.Local)
 	return ok && l.Name == name
+}
+
+func isNil(x code.Expr) bool {
+	c, ok := x.(*code.Const)
+	return ok && c.Type.Kind == code.KHandle
 }
 
 func isInt(x code.Expr, v int64) bool {
@@ -223,8 +249,11 @@ func (g *Generator) scanOf(c *code.Call, scans map[int]prim.ClassID) (*common.Ru
 // unit and the check at the start of the loop.
 func (fp *fastPrinter) scanCall(c *code.Call, r *common.Rule, class prim.ClassID, dst []string) string {
 	empty := ""
-	if dst[1] != "_" {
-		empty = dst[1] + " = true\n"
+	if matched := dst[len(dst)-1]; matched != "_" {
+		empty = matched + " = true\n"
+	}
+	if len(dst) == 3 && dst[0] != "_" {
+		empty += dst[0] + " = nil\n"
 	}
 	empty += fp.g.fastUnit(r, "emptyUnit", "poll")
 	if fp.g.Logical && fastLowerings["emptyPoll"] {
