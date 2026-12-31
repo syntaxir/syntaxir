@@ -4348,9 +4348,10 @@ window, is copied alone. `reach`, the commit points and so `base` depend on
 the input and the grammar only. Of a window's line starts, those are counted
 that the parse has found and not dropped with the input before `base`: it
 looks for them up to a position when it needs the line of that position, and
-up to the new `base` when it discards input, never up to `loaded`. A table
-whose size could follow the reads is counted by its elements, not by its
-capacity.
+up to the new `base` when it discards input, never up to `loaded`. A backend may
+leave out the starts at or before the last commit point, which it may still
+hold before `base` catches up. A table whose size could follow the reads is
+counted by its elements, not by its capacity.
 
 A reader parse with commit points also counts its held
 [anchors](#anchors): their stack by the most anchors that it has held at
