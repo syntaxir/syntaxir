@@ -1711,17 +1711,20 @@ have to show.
   output: it removes the positions from typed values, as its definition
   states, and changes no other result.
 
-  `go-fast-tier`, an experiment, adds a second printing of the recognizer's
-  functions to a Go parser, the fast tier, which leaves out and joins
-  statements, so (P1) does not hold of it. It runs first in a batch
-  `Recognize` of a string, and never under a finite memory limit. Its
-  contract is the following. It completes only a parse that succeeds, with
-  the outcome and the units of the first printing. An error of the compute
-  limit, the nesting limit or the context may end the parse in it. The
-  decision of the compute limit and of the nesting limit is that of the first
-  printing; the units that an error of the compute limit reports as used may
-  differ within the overshoot of the checks. In any other case it ends
-  without a result, and the first printing parses the input from its start.
+  `go-fast-tier`, an experiment, adds a second printing of the functions of
+  the recognizer and of the rules that build nodes to a Go parser, the fast
+  tier, which leaves out and joins statements, so (P1) does not hold of it. It
+  runs first in a batch `Recognize` or `Parse` of a string, and never under a
+  finite memory limit. Its contract is the following. It completes only a
+  parse that succeeds, with the outcome and the units of the first printing;
+  the outcome of `Parse` includes the value with its ranges and captures. An
+  error of the compute limit, the nesting limit or the context may end the
+  parse in it. The decision of the compute limit and of the nesting limit is
+  that of the first printing; the units that an error of the compute limit
+  reports as used may differ within the overshoot of the checks. In any other
+  case, an action that fails included, it ends without a result, and the first
+  printing parses the input from its start. An action may therefore be
+  evaluated in both printings.
 - **(P5) Limits.** A parser generated with limit controls checks the compute
   limit, the memory limit and the context as
   [Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
