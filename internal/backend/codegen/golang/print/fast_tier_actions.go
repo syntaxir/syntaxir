@@ -22,8 +22,8 @@ import (
 //   - A list of elements and of the elements of lists (gathered), if every value that it takes is a plain capture:
 //     such a value never fails to be an element or a list, and is no scalar to box. The elements go once, into the
 //     slice of the list. The units are counted by the same events in the same order.
-//   - The struct that is the result (built), if its literal gives each name of its layout once, in order. Its values
-//     go into the node with the range of the rule.
+//   - The struct that is the result (built). Its values go into the node with the range of the rule. They are in the
+//     order of its layout, which is the order of the names in its literal, and a literal names no field twice.
 //   - A result that is a plain capture or a list made directly, which the end of the rule returns as it is.
 //
 // An action that needs its context for nothing else opens none. An action outside these conditions is printed as in
@@ -464,7 +464,8 @@ func raises(st code.Stmt, failure string) bool {
 }
 
 // built replaces the struct that f ends with, and the assignments of its fields, with one direct construction, and reports
-// whether its literal gives each name of its layout once, in the order of the layout.
+// whether f has that form. The assignments give each name of the layout once, in order: the layout of a struct is made
+// of the names of its literal as written, and the checker rejects a literal that names a field twice.
 func built(f *code.Func) bool {
 	list := f.Body.Stmts
 	last := lastSet(f)
@@ -482,13 +483,13 @@ func built(f *code.Func) bool {
 	_, made := letOf(list[at], action.OpActionStruct)
 	t := made.Imm.(action.New)
 	fields := list[at+1 : len(list)-1]
-	if len(fields) == 0 || len(fields) != len(t.Layout) {
+	if len(fields) == 0 {
 		return false
 	}
 	var values []code.Expr
-	for i, st := range fields {
+	for _, st := range fields {
 		do, ok := st.(*code.Do)
-		if !ok || do.Call.Callee != action.OpActionSetField || do.Call.Imm.(string) != t.Layout[i] {
+		if !ok || do.Call.Callee != action.OpActionSetField {
 			return false
 		}
 		if n, ok := do.Call.Args[0].(*code.Local); !ok || n.Name != l.Name {
