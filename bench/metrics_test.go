@@ -340,7 +340,9 @@ func controlMetrics(t *testing.T) []metrics.Metric {
 		small, large := c.Input(c.Sizes[1]), c.Input(c.Sizes[2])
 		parse := func(input string, o ...sxirruntime.ParseOption) {
 			o = append(o, sxirruntime.WithLimits(sxirruntime.Limits{Compute: complexitytest.Cap}))
-			if _, err := p.Parse(input, engine.WithBackend(engine.Closure), engine.Use(o...)); err != nil {
+			// The parse of an input of an Invalid control fails with a syntax error.
+			_, err := p.Parse(input, engine.WithBackend(engine.Closure), engine.Use(o...))
+			if err := c.ParseOutcome(err); err != nil {
 				t.Fatalf("%s: %v", c.Name, err)
 			}
 		}

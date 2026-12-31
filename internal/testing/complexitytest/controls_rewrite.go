@@ -65,9 +65,10 @@ func rewriteControls() []Control {
 			Sizes:  double(1000), ShortSizes: double(250), Order: Linear, Class: ClassLinear,
 		},
 		{
-			Name: "Recovery skip walked in a called rule", Family: "E8 variant",
+			// Invalid as the E8 controls are, so that the recovery pass walks the skips.
+			Name: "Recovery skip walked in a called rule", Family: "E8 variant", Invalid: true,
 			Source: "rule main = (x / \"a\")* $$\nrule x = (y #recover(skip=s)) \"c\"\nrule y = \"b\"\nrule s = [a]+\n",
-			Input:  func(n int) string { return rep("a", n) },
+			Input:  func(n int) string { return rep("a", n) + "." },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassPoly,
 		},
 		{
