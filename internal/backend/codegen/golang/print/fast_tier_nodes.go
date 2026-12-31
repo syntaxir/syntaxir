@@ -60,10 +60,11 @@ const (
 //   - runEmpty off leaves out a walk whose first literal is not there also at a hot run site.
 //   - actPlain off takes every capture for a plain value, actUnits off makes a direct list without its units, and
 //     actCtx off opens no context also for an action that reads it.
+//   - failPos off leaves the position where the body of a rule failed after a call that is not memoized.
 var fastNodeLowerings = map[string]bool{
 	"nodeSync": true, "nodeMoved": true, "nodeValid": true, "nodeCaptures": true, "nodeFrame": true,
 	"nodeStart": true, "nodeReset": true, "runSpan": true, "runUnits": true, "runCheck": true,
-	"runEmpty": true, "actPlain": true, "actUnits": true, "actCtx": true,
+	"runEmpty": true, "actPlain": true, "actUnits": true, "actCtx": true, "failPos": true,
 }
 
 // fastNodeDrops are the operations that the fast tier of Parse leaves out: those of the expectations, and those
@@ -260,6 +261,9 @@ func (n *fastNode) end() {
 	// failed, which the memo stores as the exact tier stores it (print).
 	failed := func() []code.Stmt {
 		if n.memoized() {
+			return append(level(), leave(null(), false))
+		}
+		if !fastNodeLowerings["failPos"] {
 			return append(level(), leave(null(), false))
 		}
 		return append(level(), setPos(local(start)), leave(null(), false))

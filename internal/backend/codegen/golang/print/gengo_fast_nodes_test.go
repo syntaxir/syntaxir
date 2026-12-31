@@ -41,7 +41,7 @@ func fastNodesCases(t *testing.T) []fastTierCase {
 	}
 	cases := []fastTierCase{fastNodesCaptures("captures"), fastNodesSites("sites"), {name: "sites with a literal U+FFFD", src: fastTierGrammar}}
 	cases = append(cases, fastNodesNested()...)
-	cases = append(cases, fastNodesRuns("runs"), fastNodesActions("actions"))
+	cases = append(cases, fastNodesRuns("runs"), fastNodesActions("actions"), fastNodesFailed("failed calls"))
 	for _, c := range codegentest.FastTierCases() {
 		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs})
 	}
@@ -53,6 +53,13 @@ func fastNodesCases(t *testing.T) []fastTierCase {
 		in := large[name]
 		c.inputs = append(c.inputs, in, in[:len(in)-1], in+"\"")
 		cases = append(cases, c)
+	}
+	// Each case that Parse has a fast tier for, also as a parser without limit controls.
+	for _, c := range cases[:len(cases):len(cases)] {
+		if c.fast {
+			c.name, c.noLimits = c.name+" without limit controls", true
+			cases = append(cases, c)
+		}
 	}
 	return cases
 }
@@ -122,6 +129,18 @@ rule word = [a-zé日]+
 		"f" + strings.Repeat("aé,", 700) + "a.", "fa", "fa,.", "la.", "lé=+-.", "l.", "x"}}
 }
 
+// fastNodesFailed returns the case name of a grammar whose memoized rule m fails where the rule p, which is not memoized,
+// fails after it advanced. The memo keeps the end of m, which is the position before p, and the last alternative
+// accepts the input, so the memo of the fast tier is the one that is compared.
+func fastNodesFailed(name string) fastTierCase {
+	return fastTierCase{name: name, fast: true, src: `@start
+rule main = (m "1" / m "2" / m "3" / n / p "c")* $$
+rule m = "é"? p
+rule n = "é"? "a" [a-z]*
+rule p = "a" "b"
+`, inputs: []string{"", "éax", "ax", "éab1", "ab2éab3", "éab4", "éaxéab2éay", "abc", "é"}}
+}
+
 // fastNodesNested returns the grammars whose captures lie in a captured choice or optional operand, which an action of
 // the rule or a caller reads through the node of the capture.
 func fastNodesNested() []fastTierCase {
@@ -144,7 +163,7 @@ rule plain = x:"b" "c" / x:"c" "b"
 }
 
 // TestFastNodesMutants checks that the comparison of TestFastNodes detects each lowering of the fast tier of Parse left
-// out (print.FastNodeLowerings): the parser of one of four grammars, printed without it, fails the checks.
+// out (print.FastNodeLowerings): the parser of one of the grammars, printed without it, fails the checks.
 func TestFastNodesMutants(t *testing.T) {
 	// The lowerings are switched for the whole package while a mutant is printed, as in TestFastTierMutants.
 	codegentest.NeedsBudgetControls(t)
@@ -157,6 +176,12 @@ func TestFastNodesMutants(t *testing.T) {
 		runs, actions := fastNodesRuns(name), fastNodesActions(name)
 		sites.mutant, captures.mutant, runs.mutant, actions.mutant = name, name, name, name
 		cases = append(cases, sites, captures, runs, actions)
+		if name == "failPos" {
+			// Only the memo shows it: a caller restores the position itself.
+			failed := fastNodesFailed(name)
+			failed.mutant = name
+			cases = append(cases, failed)
+		}
 	}
 	failed := runFastNodes(t, cases)
 	for _, name := range print.FastNodeLowerings() {
@@ -239,7 +264,7 @@ func runFastNodes(t *testing.T, cases []fastTierCase) []string {
 		if c.mutant != "" {
 			restore = print.SetFastNodeLowering(c.mutant, false)
 		}
-		files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: pkg, Start: start, Lib: common.LibImport, KeepComments: true, Opt: map[string]int{print.FastTier: 1, flowplan.PassRuleEnds: 1}})
+		files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: pkg, Start: start, Lib: common.LibImport, KeepComments: true, NoLimitControls: c.noLimits, Opt: map[string]int{print.FastTier: 1, flowplan.PassRuleEnds: 1}})
 		restore()
 		if err != nil {
 			t.Fatal(err)
@@ -268,7 +293,7 @@ func runFastNodes(t *testing.T, cases []fastTierCase) []string {
 		if c.mutant != "" {
 			most = "1"
 		}
-		write(pkg+"/fast_test.go", strings.NewReplacer("MOST", most, "PKG", pkg, "START", string(m[1]), "RUN", string(m[2]), "INPUTS", inputs.String()).Replace(fixtureFastNodes))
+		write(pkg+"/fast_test.go", strings.NewReplacer("MOST", most, "CONTROLS", fmt.Sprint(!c.noLimits), "PKG", pkg, "START", string(m[1]), "RUN", string(m[2]), "INPUTS", inputs.String()).Replace(fixtureFastNodes))
 	}
 	write("go.mod", codegentest.GoMod("fixture"))
 	cmd := childexec.Command("go", "test", "-count=1", "./...")
@@ -295,17 +320,22 @@ func runFastNodes(t *testing.T, cases []fastTierCase) []string {
 
 // fixtureFastNodes checks Parse, which runs the fast tier first, against ParseRule, which runs the exact tier, on
 // each input in both position units:
-//   - both return the same error, count the same units and return equal nodes with the same ranges;
+//   - both return the same error, count the same units, return equal nodes with the same ranges and leave the same memo
+//     (SetMemoReport), less the diagnostics of the entries (memo);
 //   - the fast tier itself completes every input that the exact tier accepts and whose bytes are valid UTF-8, and
 //     none that has a syntax error or whose action fails;
 //   - under each Compute limit up to the units of the input (the units and one less past 4096 units), and under the
 //     Depth limit of its deepest nesting and one less, both return the same error or equal nodes.
+//
+// A parser without limit controls (CONTROLS) takes no compute limit, no compute report and no memo report, so the
+// checks of the units, the memo and the compute limits are left out for it.
 //
 // It stops at the difference number MOST.
 const fixtureFastNodes = `package PKG
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -357,6 +387,12 @@ func short(s string) string {
 	return s
 }
 
+// diagnostics are the farthest failure and the expectations of a memo entry, which the fast tier does not record.
+var diagnostics = regexp.MustCompile(" far \\d+ expected \\[[^\\]]*\\]")
+
+// memo returns a memo report without the diagnostics of its entries.
+func memo(report string) string { return diagnostics.ReplaceAllString(report, "") }
+
 func TestFastNodes(t *testing.T) {
 	completed, differences := 0, 0
 	for _, in := range inputs {
@@ -365,8 +401,22 @@ func TestFastNodes(t *testing.T) {
 			// compare compares the tiers under the options opts and returns the units and the error.
 			compare := func(name string, opts ...sxirruntime.ParseOption) (uint64, error) {
 				var fu, eu uint64
-				fn, ferr := Parse(in, append(opts, u, sxirruntime.WithComputeReport(&fu))...)
-				en, eerr := ParseRule("", in, append(opts, u, sxirruntime.WithComputeReport(&eu))...)
+				var fm, em string
+				fo, eo := append(opts[:len(opts):len(opts)], u), append(opts[:len(opts):len(opts)], u)
+				if CONTROLS {
+					fo, eo = append(fo, sxirruntime.WithComputeReport(&fu)), append(eo, sxirruntime.WithComputeReport(&eu))
+				}
+				libgo.SetMemoReport(&fm)
+				fn, ferr := Parse(in, fo...)
+				libgo.SetMemoReport(&em)
+				en, eerr := ParseRule("", in, eo...)
+				libgo.SetMemoReport(nil)
+				if len(opts) == 0 && memo(fm) != memo(em) {
+					t.Errorf("%q %v: the memo of the fast tier\n%s\nthe memo of the exact tier\n%s", short(in), unit, short(memo(fm)), short(memo(em)))
+					if differences++; differences == MOST {
+						t.FailNow()
+					}
+				}
 				if f, e := outcome(fn, ferr), outcome(en, eerr); f != e || fu != eu || !sxirvalue.Equal(fn, en) {
 					t.Errorf("%q %v%s:\nfast  %d units %s\nexact %d units %s", short(in), unit, name, fu, short(f), eu, short(e))
 					if differences++; differences == MOST {
@@ -391,7 +441,7 @@ func TestFastNodes(t *testing.T) {
 			if units > 4096 {
 				first = units - 1
 			}
-			for l := first; l <= units; l++ {
+			for l := first; CONTROLS && l <= units; l++ {
 				compare(fmt.Sprintf(", compute limit %d of %d", l, units), sxirruntime.WithLimits(sxirruntime.Limits{Compute: l}))
 			}
 			if err != nil {

@@ -259,6 +259,8 @@ type fastTierCase struct {
 	skipShare float64
 	// depths are the Depth limits under which both parsers also decide each input, accepted or not.
 	depths []int
+	// noLimits generates the parser without limit controls.
+	noLimits bool
 }
 
 // corpusFastTierCase returns the case of the corpus grammar name of testdata/grammars, with its
