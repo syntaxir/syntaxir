@@ -18,7 +18,7 @@ func TestGeneratedValueTypesDetectWrongValues(t *testing.T) {
 	codegentest.PinOrdinary(t)
 	goBin := "go"
 	for _, m := range []struct{ name, from, to string }{
-		{"a struct field is set from the capture of an int", `c.ActionSetField(tn3, "A", tf1)`, `c.ActionSetField(tn3, "A", tf2)`},
+		{"a struct field is set from the capture of an int", `c.ActionSetField(tn3, "A", tf1)`, `_ = tf1; c.ActionSetField(tn3, "A", tf2)`},
 		{"a rule of a named node type returns a node without the name", `{1, "", "Id", "", 0}`, `{1, "", "", "", 0}`},
 	} {
 		t.Run(m.name, func(t *testing.T) {
