@@ -178,22 +178,27 @@ func TestGeneratedReaderEndsObserveMemory(t *testing.T) {
 		t.Skip("builds generated parsers")
 	}
 	least := leastReaderEnds(t, codegentest.LibCopy())
-	edits := map[string]mutanttest.Edit{
-		"units.go":  {File: "units.go", Old: "p.units.mem.checkMemory()\n\t}\n\tp.unitsExceeded()\n", New: "}\n\tp.unitsExceeded()\n"},
-		"stream.go": {File: "stream.go", Old: "\t\t\ts.demanded = before\n\t\t\tp.demandCheck()\n", New: "\t\t\ts.demanded = before\n"},
+	// The check before the end is the one of a demand that read (units.go), of a demand that met an error
+	// that the buffer held, and of the demand past the Input limit (stream.go).
+	edits := []mutanttest.Edit{
+		{File: "units.go", Old: "p.units.mem.checkMemory()\n\t}\n\tp.unitsExceeded()\n", New: "}\n\tp.unitsExceeded()\n"},
+		{File: "stream.go", Old: "} else {\n\t\tp.demandCheck()\n\t}\n\tpanic(fatal{err})", New: "} else {\n\t\tp.unitsExceeded()\n\t}\n\tpanic(fatal{err})"},
+		{File: "stream.go", Old: "\t\t\ts.demanded = before\n\t\t\tp.demandCheck()\n", New: "\t\t\ts.demanded = before\n"},
 	}
 	applied := 0
 	mutant := leastReaderEnds(t, codegentest.LibCopyWith(t, func(name, src string) string {
-		e, ok := edits[name]
-		if !ok {
-			return src
+		for _, e := range edits {
+			if e.File != name {
+				continue
+			}
+			out, err := e.Apply(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src = out
+			applied++
 		}
-		out, err := e.Apply(src)
-		if err != nil {
-			t.Fatal(err)
-		}
-		applied++
-		return out
+		return src
 	}, nil))
 	if applied != len(edits) || len(least) != 8 || len(mutant) != len(least) {
 		t.Fatalf("%d edits applied, %d and %d ends measured", applied, len(least), len(mutant))
