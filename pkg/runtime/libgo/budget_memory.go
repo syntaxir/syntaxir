@@ -161,7 +161,7 @@ func (p *Parser) heldBytes() uint64 {
 	}
 	// The stack of walks never shrinks: its length is the most walks in progress at once.
 	n += uint64(len(p.skipTables))*ptrBytes + uint64(len(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
-	n += p.skipBytes + p.noteWalks() + p.openWalkBytes()
+	n += p.skipBytes + p.noteWalks() + p.openWalkBytes() + p.holds.heldBytes()
 	n += p.scanBytes()
 	for _, s := range p.skipTables {
 		if s != nil {

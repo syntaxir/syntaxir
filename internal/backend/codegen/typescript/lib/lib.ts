@@ -3539,9 +3539,21 @@ export class Holdings {
   // record holds the entries of the record of recovered errors that count as holders.
   private readonly record: RecEntry[] = [];
   private readonly stack: RecEntry[] = [];
+  // The most entries that loose, record and stack have held at once.
+  private loosePeak = 0;
+  private recordPeak = 0;
+  private stackPeak = 0;
 
   constructor(withErrors: boolean) {
     this.withErrors = withErrors;
+  }
+
+  // heldBytes returns the bytes of the holdings themselves: the entries of refs, and the lists at the most that
+  // each has held at once, as the working stacks of the parse count (Parser.heldBytes).
+  heldBytes(): number {
+    this.loosePeak = Math.max(this.loosePeak, this.loose.length);
+    this.recordPeak = Math.max(this.recordPeak, this.record.length);
+    return this.refs.size * mapEntryBytes + 8 * (this.loosePeak + this.recordPeak + this.stackPeak);
   }
 
   private size(o: object): number {
@@ -3573,6 +3585,7 @@ export class Holdings {
     let steps = 0;
     this.stack.push(x);
     while (this.stack.length !== 0) {
+      this.stackPeak = Math.max(this.stackPeak, this.stack.length);
       const y = this.stack.pop()!;
       steps++;
       if (y instanceof ErrList) {
@@ -3605,6 +3618,7 @@ export class Holdings {
   // the last prune, unless the commit emptied it.
   holdRecord(record: readonly RecEntry[]): number {
     let steps = 0;
+    this.recordPeak = Math.max(this.recordPeak, this.record.length);
     while (this.record.length > record.length) {
       this.drop(this.record.pop()!);
       steps++;
@@ -3621,6 +3635,7 @@ export class Holdings {
   settle(): number {
     let steps = 0;
     while (this.loose.length !== 0) {
+      this.loosePeak = Math.max(this.loosePeak, this.loose.length);
       const o = this.loose.pop()!;
       steps++;
       if (this.refs.get(o) !== 0) continue; // it was removed already, or has a holder again
@@ -8657,6 +8672,11 @@ export class StreamParser extends Parser {
     }
     this.errorCol = pos - this.nlStarts[k - 1]! + 1;
     return this.baseLine + k;
+  }
+
+  // heldBytes adds the holdings, which count what the memo holds, to the storage of the parse.
+  override heldBytes(): number {
+    return super.heldBytes() + (this.holds === null ? 0 : this.holds.heldBytes());
   }
 
   // --- The memo below the floor ---

@@ -239,6 +239,9 @@ lookahead past the element, can still reach them: the count returns them when
 the stream prunes its memo past every such entry and record. A prune also
 returns the memo entries, slots and skip records it discards, and recounts the
 memo keys and the lists of recovered errors that the remaining entries hold.
+What the parse keeps for that recount counts too: from the first prune on, an
+entry for each such key and list and, without a diagnostic limit, one for each
+recovered error.
 What the start rule built before its `#stream` repetition stays counted for the
 whole stream. The count keeps the input buffer, the memo entries and the working
 stacks the stream holds. A finite `Memory` therefore bounds the largest window, not the length of

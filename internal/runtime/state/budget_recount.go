@@ -15,7 +15,7 @@ import "unsafe"
 // tells holdings, so a later prune walks none of the holders that stay.
 
 // holdings counts, in a parse with a memory limit that prunes, the holders of each shared object and the
-// bytes of the objects that have one. Its own storage is working space of the check and is not counted.
+// bytes of the objects that have one. Its own storage lasts as long as the parse and counts too (heldBytes).
 type holdings struct {
 	// skips and memo report that the skip records count in skipBytes, and that the memo entries and the errors
 	// of the skip records count in bytes.
@@ -37,6 +37,23 @@ type holdings struct {
 	// record holds the entries of the record of recovered errors that count as holders.
 	record []recEntry
 	stack  []recEntry
+	// loosePeak, recordPeak and stackPeak are the most that loose, record and stack have held at once.
+	loosePeak, recordPeak, stackPeak int
+}
+
+const (
+	holderBytes = ptrBytes + uint64(unsafe.Sizeof(uint32(0)))
+	looseBytes  = uint64(unsafe.Sizeof(looseObject{}))
+)
+
+// heldBytes returns the bytes of the holdings themselves: the entries of refs, and the lists at the most that
+// each has held at once, as the working stacks of the parse count.
+func (h *holdings) heldBytes() uint64 {
+	if h == nil {
+		return 0
+	}
+	n := uint64(len(h.refs))*holderBytes + notePeak(&h.loosePeak, h.loose)*looseBytes
+	return n + (notePeak(&h.recordPeak, h.record)+notePeak(&h.stackPeak, h.stack))*recEntryBytes
 }
 
 // looseObject is an object without a holder: errors, or a key of a memo entry.
@@ -63,7 +80,7 @@ func (h *holdings) hold(e recEntry) (steps int) {
 	h.stack = append(h.stack, e)
 	for len(h.stack) > 0 {
 		x := h.stack[len(h.stack)-1]
-		h.stack = h.stack[:len(h.stack)-1]
+		h.stack = cutStack(&h.stackPeak, h.stack, len(h.stack)-1)
 		steps++
 		o, bytes := h.object(x)
 		if o == nil {
@@ -120,7 +137,7 @@ func (h *holdings) settle() (steps int) {
 	for len(h.loose) > 0 {
 		x := h.loose[len(h.loose)-1]
 		h.loose[len(h.loose)-1] = looseObject{}
-		h.loose = h.loose[:len(h.loose)-1]
+		h.loose = cutStack(&h.loosePeak, h.loose, len(h.loose)-1)
 		steps++
 		var o unsafe.Pointer
 		var bytes uint64
@@ -150,7 +167,7 @@ func (h *holdings) settle() (steps int) {
 func (h *holdings) holdRecord(record []recEntry) (steps int) {
 	for n := len(h.record); n > len(record); n-- {
 		h.drop(h.record[n-1])
-		h.record = h.record[:n-1]
+		h.record = cutStack(&h.recordPeak, h.record, n-1)
 		steps++
 	}
 	for _, e := range record[len(h.record):] {

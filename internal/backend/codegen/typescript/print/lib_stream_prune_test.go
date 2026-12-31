@@ -38,6 +38,7 @@ func TestStreamPruneMutants(t *testing.T) {
 			"    for (let x = this.recs.get(t.h) ?? null; x !== null && x !== t; x = x.next) if (x.h < 0) return;\n    if (t.next !== null) t.next.prev = t.prev;\n", "visits:"},
 		{"a walk that returns no steps", "    if (c !== null) c.mem -= freed;\n",
 			"    if (c !== null) c.mem -= freed;\n    for (const x of this.slots) if (x === undefined) return 0;\n", "visits:"},
+		{"the holdings count nothing", "return super.heldBytes() + (this.holds === null ? 0 : this.holds.heldBytes());", "return super.heldBytes();", "own:"},
 		{"the slots never move", "if (end >= stay) {", "if (stay === 0) {", "storage:"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
@@ -253,6 +254,21 @@ for (const c of cases) {
   if (all > c.most * n || twice > c.most * 2 * n) fail("steps", c.name + ": the prunes of " + n + " and " + 2 * n + " positions take " + all + " and " + twice + " steps");
   if (oneOfTwice > one) fail("steps", c.name + ": a prune takes " + one + " steps, and " + oneOfTwice + " with twice the records");
   if (all < n / 1024) fail("steps", c.name + ": the prunes count " + all + " steps");
+}
+
+// own: the memory count holds the holdings themselves, from the first prune on.
+{
+  const p = stream(0);
+  p.streamStart();
+  for (let pos = 0; pos < 2000; pos++) {
+    put(p, pos, new ErrList([p.makeError(pos, [], true)]), 1);
+    p.recovered.push(p.makeError(pos, [], true));
+  }
+  const before = p.heldBytes();
+  p.memoPrune(1000);
+  // 1000 lists and as many keys, the 2000 errors of the record and what the walk of a list held.
+  const own = p.heldBytes() - before, least = 2000 * mapEntryBytes + 8 * 2000;
+  if (own < least || own > least + 8 * 4000) fail("own", "the holdings add " + own + " bytes, want " + least + " and some for the working lists");
 }
 
 // storage: the slots that prunes drop are used again.
