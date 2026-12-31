@@ -37,8 +37,10 @@ These are the only parameters the theorem uses.
 
 Each assumption names the place where it is stated or argued, and what the repository shows of it.
 
-- **A1, item 1 (open).** $U \le U_0$. [Open Parts of Documents](documents.md#open-parts) lists it,
-  and no lemma of the repository's proofs shows it.
+- **A1, item 1 (false for some grammars).** $U \le U_0$. It is an assumption on the grammar, the text
+  and the edits: an [example in Documents](documents.md#example-a-lookahead-before-a-call) counts nearly
+  twice $U_0$. For which grammars it holds is open
+  ([Open Parts of Documents](documents.md#open-parts)).
 - **A2, the premises of Linear Cost (assumed, with premises that no implementation meets).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
@@ -203,8 +205,10 @@ counterexample shows that A4 does not hold without A2.
 ## What the Proof Does Not Show
 
 - **Item 1.** $U \le U_0$ is A1. Without it the corollary's base $U_0$ is not an upper bound on the
-  units that $P$ counts, so the theorem does not follow. Proving A1 is the open part of the cost of a
-  Document parse, which [Open Parts of Documents](documents.md#open-parts) describes.
+  units that $P$ counts, so the theorem does not follow. A1 is false for some grammars, by an
+  [example in Documents](documents.md#example-a-lookahead-before-a-call), and the theorem says nothing of
+  a parse for which it fails. For which grammars it holds is open
+  ([Open Parts of Documents](documents.md#open-parts)).
 - **(R4′) without threshold entries.** It is not shown that conditions 1 to 5 exclude every
   grammar for which (R4′) fails in the parse from scratch that the engine makes today, without
   threshold entries. The grammars concerned are those in which that parse evaluates, at one start and
@@ -228,7 +232,7 @@ counterexample shows that A4 does not hold without A2.
   or of the children of a shifted node are outside Lemma 6, as
   [Open Parts of Documents](documents.md#open-parts) says. The theorem is stated for the engine as
   built for release, for a parse whose actions make no such read.
-- **The implementation.** The specification marks items 2 and 3 of the bound as not implemented.
+- **The implementation.** The specification marks the items of the bound as not implemented.
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
   measures the units of work of a Document parse, its pending edits included,
   against those of a parse from scratch: at most 4.3 times on the test grammar. That measurement does
