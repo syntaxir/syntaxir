@@ -57,6 +57,7 @@ import (
 //   - nesting off enters no nesting level at the call of a rule on a cycle of calls.
 //   - door off calls a memoized rule as a plain one, without the memo.
 //   - doorPoll off does not check the counter at the call of a memoized rule on a cycle of calls.
+//   - skipPoll off does not check the counter at a skipped call of a rule on a cycle of calls.
 //   - doorIndex off records the first calls of every memoized rule as those of one rule.
 //   - doorSync off looks up the memo without storing the position in p.Pos first.
 //   - failBegin off returns the position where a call failed instead of the position of the call.
@@ -118,7 +119,7 @@ import (
 //   - stretchEnd off ends a loop where a run ends, although a character past ASCII may be a member.
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
-	"doorPoll": true, "doorIndex": true, "doorSync": true, "skipFirst": true, "skipMemo": true,
+	"doorPoll": true, "doorIndex": true, "doorSync": true, "skipPoll": true, "skipFirst": true, "skipMemo": true,
 	"failBegin": true, "failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
@@ -831,7 +832,7 @@ func (fp *fastPrinter) fastSkipped(x prim.SkippedCalls) string {
 // the library makes around the calls inside (FastSkip).
 func (g *Generator) fastSkipCall(rules []int) string {
 	r := g.RuleOf(rules[0])
-	s := g.fastUnit(r, "units", "doorPoll")
+	s := g.fastUnit(r, "units", "skipPoll")
 	inner, arg := "", "nil"
 	if len(rules) > 1 {
 		arg = g.fastSkipFunc(rules[1:])

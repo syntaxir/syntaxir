@@ -517,6 +517,7 @@ var fastTierMutantCases = map[string]string{
 	"stretchAll":           "stretches of scan loops",
 	"stretchSite":          "stretches of scan loops",
 	"stretchEnd":           "stretches of scan loops",
+	"skipPoll":             "rules called once",
 	"skipFirst":            "skipped calls of memoized rules",
 	"skipMemo":             "skipped calls of memoized rules",
 }
