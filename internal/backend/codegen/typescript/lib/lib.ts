@@ -2344,8 +2344,8 @@ export class DocumentMemo {
   // computed outside a lookahead if only one was, and otherwise the one of moved, with the union of the
   // present sets, as when a store joins with the entry of its key (Parser.joinStored). Where one side has at
   // most memoScan entries, it compares at most memoScan hashes for each entry of the other. Longer sides meet by
-  // their hashes in a map, at a few steps for each entry where the keys of the edit are spread (Spread Keys in
-  // spec/runtime/parsing.md).
+  // their hashes in a map, in expectation at a constant times the search factor for each entry (Searches by
+  // Hash in spec/runtime/parsing.md).
   private joinCopies(stay: MemoEntry[], moved: MemoEntry[]): void {
     const small = stay.length <= moved.length ? stay : moved;
     const large = small === stay ? moved : stay;
@@ -3477,8 +3477,8 @@ const hashAssigned = 2 ** 30 + 3;
 /**
  * HashSecret holds the numbers below hashPrime that the hash of a key depends on: the two points at which
  * the words of the key, as the coefficients of a polynomial, are evaluated, and the coefficients of the
- * polynomials that map the two values to the hash. They are drawn at random, so that no text can be
- * written whose keys collide.
+ * polynomials that map the two values to the hash. They are drawn at random, so that nobody can choose a
+ * text for keys that collide.
  */
 class HashSecret {
   // known says that the numbers are the same in every process (processSecret).
@@ -4413,8 +4413,8 @@ export class Parser {
 
   // memoGet returns the entry for the rule, position, level and variable values. A lookup walks the
   // first memoScan entries of the position's chain and then asks the position's hash index, so
-  // it costs the size of its key and not the length of the chain where the keys of the parse are
-  // spread (Spread Keys in spec/runtime/parsing.md); the first one to need the index builds it. It
+  // it costs the size of its key, times the search factor in expectation, and not the length of the
+  // chain (Searches by Hash in spec/runtime/parsing.md); the first one to need the index builds it. It
   // counts no units: the call counted its key (keyUnits). The key of a rule that only a Document
   // memoizes holds the assignments of its strings (memoKey), which are compared and hashed at a
   // constant cost each.

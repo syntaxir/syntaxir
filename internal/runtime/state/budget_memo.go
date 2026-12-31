@@ -169,8 +169,8 @@ func (p *Parser) walksMemo() bool { return BudgetControlsEnabled && p.Control !=
 
 // MemoGet looks up the entry for k. The lookup charges nothing: the call paid for the lookup of its key
 // (ChargeKey). The walk of the chain at the position compares at most memoScan entries and then probes the
-// index of the position, so it costs at most a constant plus the size of the key where the keys of the
-// parse are spread (Spread Keys in spec/runtime/parsing.md). The first lookup to need the index builds it,
+// index of the position, so it costs at most a constant plus the size of the key, times the search
+// factor in expectation (Searches by Hash in spec/runtime/parsing.md). The first lookup to need the index builds it,
 // which hashes and places entries that counted calls stored. The walk drops the stale entries (unlinkStale) before it
 // compares anything with them.
 func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
