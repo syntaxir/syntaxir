@@ -759,11 +759,15 @@ Let:
 
 Then, for a constant c:
 
-1. **Units.** U is at most U₀. P counts the events that it performs: a result
+1. **Units.** U is at most U₀ (not implemented). P counts the events that it performs: a result
    that it reuses counts its call, and its key if an ordinary parse memoizes
    the rule, which the parse from scratch counts at that call too, and a
    result that it evaluates again counts its evaluation ([Reuse](#reuse)).
-   This is argued and checked by the tests on random edits, not proved: which
+   The tests check the item on random edits of their grammars, but it is false
+   for some grammars: in an
+   [example](../proofs/documents.md#example-a-lookahead-before-a-call) P counts
+   nearly twice U₀, since a result that P computes inside a lookahead answers no
+   call outside one. Which
    calls a parse evaluates also depends on the state of that parse, the memo
    entries that it stores, the evaluations of a key that it keeps and the
    records of its run sites with the walks that make a site keep them

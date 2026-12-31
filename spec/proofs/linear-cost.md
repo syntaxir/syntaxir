@@ -22716,20 +22716,20 @@ stands. Under the threshold entries that the [Setting](#setting) assumes, a pars
 stores entries of the threshold rules, and a Document compares string variables by interned
 value and stores the entries of the value-less lexical threshold rules only for long
 evaluations; the argument below is not repeated for those rules, as step 9 of
-[Open Steps](#open-steps) says, while Lemma 19 covers them. So the counted units of a
-Document parse depend on the grammar and the text, not on what the Document retains: the
+[Open Steps](#open-steps) says, while Lemma 19 covers them. The counted units of a
+Document parse depend on what the Document retains only through the calls that its entries and runs
+answer: the
 comparisons with the entries of earlier texts charge nothing, and their work is bounded by the
 window of 128 edits (step 6 of [Open Steps](#open-steps)). Lemma 19 bounds them by a constant
-times $K (L + 1) \hat{n}$. The claim that the counted units of a
-Document parse are at most the units that a parse of the same text from scratch reserves is
-argued here, not proved by a lemma, and the tests of the repository check it on random edits.
-The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
+times $K (L + 1) \hat{n}$. The counted units of a
+Document parse can exceed the units that a parse of the same text from scratch reserves: an
+[example](documents.md#example-a-lookahead-before-a-call) counts nearly twice as many. The tests of
+the repository compare the two on random edits of their grammars. Each counted unit belongs to a call, to the key of a call, to a body evaluation, to
 an examination of the input, to a value that the parse builds, or to the recovered errors of an
-entry. The Document parse makes each of these for the text at most as often as the parse from
-scratch does: it evaluates the same bodies on the same input in the same order, except that a
-memo entry answers a call and the body is not evaluated; the call costs its unit and its key, as
+entry. A call that a memo entry answers costs its unit and its key, as
 in the parse from scratch, and the entry costs the replay of its recovered errors, which the
-evaluation it replaces would have built at a unit each. A call pays its key whether or not it
+evaluation it replaces would have built at a unit each. But a kept entry can also leave out the call
+whose result would have answered later calls, and the Document parse then evaluates those. A call pays its key whether or not it
 looks the key up. A first parse of a Document counts at most the total of the parse from scratch,
 since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
 and not by the work that an implementation does, and it can count less: a Document stores the
@@ -22737,10 +22737,11 @@ result of every first evaluation of a memoized rule, where the parse from scratc
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so a repeated call that the
 parse from scratch evaluates again is answered by the memo, a call and its key. Its work beyond
 its units is the Document work. A parse after edits
-evaluates a call again where an entry lagged behind by more than 128 edits. This holds for the
+evaluates a call again where an entry lagged behind by more than 128 edits. All of this holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
-the default budget is argued not to fail where the parse from scratch of its text does not. Its
+the default budget can fail where the parse from scratch of its text comes near the budget and does
+not. Its
 default budget counts none of the Document units, whose bound above depends on the retained state
 through $W$ and $Q$, as step 6 leaves open. A grammar whose counted units alone pass the default is
 stopped by it, whatever the Document retains: the operations on the recovered errors count
