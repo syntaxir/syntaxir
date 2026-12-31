@@ -28,6 +28,10 @@ only, so the setting changes that package too. ParseValue itself has no fast tie
 A list or a capture that an action makes of values whose form the generator proves, and the struct that
 is the result of an action, take a direct form, which counts the same units.
 
+The same setting gives a typed ParseValue a fast tier, printed from the typed table by the same printer.
+Its functions return the values of the rules beside the position, and build them by the operations of
+the exact tier.
+
 This stage counts each event where it occurs and keeps the ordered evaluation of the exact tier, with
 one body and one call function per rule. The dispatch, the inlined calls and the block units of the
 record's later steps are not part of it.
@@ -35,8 +39,8 @@ record's later steps are not part of it.
 ## Reproduction
 
 ```sh
-go test -run 'TestStartFast|TestFast' ./pkg/runtime/libgo
-go test -tags sxir_long -run 'TestFastTierParity$|TestFastTierMutants|TestFastNodes' ./internal/backend/codegen/golang/print
+go test -run 'TestStartFast|TestFast|TestTypedFast' ./pkg/runtime/libgo
+go test -tags sxir_long -run 'TestFastTierParity$|TestFastTierMutants|TestFastNodes|TestTypedFastTier' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestFastTierParityCases' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestBackendClaims$/go-fast-tier' ./internal/testing/opttest
 ```
@@ -66,6 +70,11 @@ library test compares the list and the struct made directly with those of the ge
 leave out the lowerings of Parse in turn. For the direct forms they take every capture for a proven value,
 leave out the units of a list, and open no context for an action that reads it.
 
+The parity tests of ParseValue make the same checks and compare the values with their ranges. They run
+on a typed form of the first grammar, on a grammar with actions that fail at run time, joins, lists,
+predicates over captures and line anchors, on JSON and CSV, and on the grammars of the static typed
+values, each with and without `typed-lowering`.
+
 ## Axes Measured
 
 | Axis | Workloads | Result |
@@ -79,6 +88,8 @@ leave out the units of a list, and open no context for an action that reads it.
 | Time of Parse, before the direct forms of actions | CSV 211 KB, against a parser generated with the default settings, whose exact tier has no `rule-ends`, and `csv.Reader`; an exclusive run, 12 shuffled layouts, 8 rounds each, GOMAXPROCS=14, GOGC=100, Apple M5 Max | 2.34 → 0.95 ms (0.406×). Against `csv.Reader`: 3.75× (3.71 to 3.76) → 1.52× (1.51 to 1.52). The same binary against itself: 1.001×. The ratio also holds the gain of `rule-ends`, which the tier of Parse needs |
 | Instructions of Parse, before and after the direct forms of actions | CSV 211 KB, JSON 256 KiB, XML 256 KiB, default limits, one P, the collector off; not timed | CSV 19.2 → 15.2 million an operation, JSON 53.5 → 40.7, XML 56.1 → 46.0. The exact tier with default settings: 51.9, 113.7, 119.2 |
 | Size of the generated code with Parse | CSV, JSON, XML, against the default settings; `rule-ends`, which the tier of Parse needs, is on | `parser.go` with its types 34.7 → 59.9 KB (CSV), 57.4 → 105.4 KB (JSON), 251.7 → 516.5 KB (XML) |
+| Values, errors, units, compute and depth limit decisions of ParseValue | The typed parity grammars, both position units | Compared by the tests above |
+| Time and instructions of ParseValue | None | Not measured |
 | Size of the generated code | JSON, CSV recognizers | `parser.go` 19.5 → 36.9 KB (JSON), 10.3 → 17.8 KB (CSV) |
 
 ## Code Layout
@@ -101,5 +112,5 @@ between runs.
 ## Decision
 
 An experiment, off in every profile. The shared run above shows the gain on the grammars inside the
-subset. Moving it into a profile waits for an exclusive timed window on the scoreboard workloads,
+subset for Recognize. Moving it into a profile waits for an exclusive timed window on the scoreboard workloads,
 and for the record's later steps.

@@ -3,6 +3,7 @@ package print_test
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -358,19 +359,74 @@ func oracleVerdicts(t *testing.T, c fastTierCase, g *ast.Grammar) string {
 // and fails the test if a recognizer does not build.
 func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 	t.Helper()
-	return runFastTierFixtureAt(t, cases, codegentest.LibCopy())
+	return recognizeEntry.run(t, cases, codegentest.LibCopy())
 }
 
-// runFastTierFixtureAt is runFastTierFixture with the library in the module copy lib.
-func runFastTierFixtureAt(t *testing.T, cases []fastTierCase, lib string) []string {
+// fastTierEntry is an entry point whose fast tier the fixtures check.
+type fastTierEntry struct {
+	// opts are the options of the parsers of both tiers, without the setting of the fast tier.
+	opts common.GenOptions
+	// entry matches the entry point of a parser that has the fast tier, with the row of its start rule and the
+	// function of the fast tier that runs it, and off begins the comment of one that has none.
+	entry *regexp.Regexp
+	off   string
+	// calls is the file of a fixture that calls the entry point of both parsers: fast and exact parse with each
+	// of them and return the error, and values returns the values of the last parse of each. tier is the file that
+	// calls the fast tier alone: starts reports whether it starts, and fastOnly runs it.
+	calls, tier string
+	// mutate leaves a lowering out of the printer (print.SetFastLowering).
+	mutate func(name string, on bool) func()
+}
+
+// recognizeEntry is Recognize.
+var recognizeEntry = fastTierEntry{
+	opts:   common.GenOptions{RecognizeOnly: true},
+	entry:  regexp.MustCompile(`StartFast\(recRules\[(\d+)\], input, opts\); ok \{\n\t*if err, done := (?:rt\.)?FinishFast\(p, (fast\d+)\)`),
+	off:    "Recognize has no fast tier: ",
+	mutate: print.SetFastLowering,
+	calls: `package PKG
+
+import (
+	"fixture/EXACT"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+)
+
+func fast(in string, opts ...sxirruntime.ParseOption) error  { return Recognize(in, opts...) }
+func exact(in string, opts ...sxirruntime.ParseOption) error { return EXACT.Recognize(in, opts...) }
+func values() (string, string)                               { return "", "" }
+`,
+	tier: `package PKG
+
+import (
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/libgo"
+)
+
+func starts(in string, opts ...sxirruntime.ParseOption) bool {
+	_, ok := libgo.StartFast(recRules[START], in, opts)
+	return ok
+}
+
+func fastOnly(in string, opts ...sxirruntime.ParseOption) (error, bool) {
+	p, ok := libgo.StartFast(recRules[START], in, opts)
+	if !ok {
+		return nil, false
+	}
+	return libgo.FinishFast(p, RUN)
+}
+`,
+}
+
+// run is runFastTierFixture for the entry point e, with the library in the module copy lib.
+func (e fastTierEntry) run(t *testing.T, cases []fastTierCase, lib string) []string {
 	t.Helper()
-	dir := writeFastTierFixture(t, cases, lib)
+	dir := e.writeFastTierFixture(t, cases, lib)
 	return testFastTierFixture(t, dir, cases, lib)
 }
 
-// writeFastTierFixture writes the module of runFastTierFixtureAt to a temporary directory and returns
+// writeFastTierFixture writes the module of run for the entry point e to a temporary directory and returns
 // it.
-func writeFastTierFixture(t *testing.T, cases []fastTierCase, lib string) string {
+func (e fastTierEntry) writeFastTierFixture(t *testing.T, cases []fastTierCase, lib string) string {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name, source string) {
@@ -382,7 +438,6 @@ func writeFastTierFixture(t *testing.T, cases []fastTierCase, lib string) string
 			t.Fatal(err)
 		}
 	}
-	fastEntry := regexp.MustCompile(`StartFast\(recRules\[(\d+)\], input, opts\); ok \{\n\t*if err, done := (?:rt\.)?FinishFast\(p, (fast\d+)\)`)
 	for i, c := range cases {
 		g, err := parseTest(c.src)
 		if err != nil {
@@ -414,13 +469,22 @@ func writeFastTierFixture(t *testing.T, cases []fastTierCase, lib string) string
 				fast, exact = "ord"+fast, "ord"+exact
 			}
 			start, run := "", ""
-			for pkg, opt := range map[string]map[string]int{fast: {print.FastTier: 1}, exact: nil} {
+			for _, pkg := range []string{fast, exact} {
 				restore := func() {}
 				if pkg == fast && c.mutant != "" {
-					restore = print.SetFastLowering(c.mutant, false)
+					restore = e.mutate(c.mutant, false)
 				}
 				// GenerateRaw, not GenerateCode: a parser that asks for expectations runs the exact tier only.
-				files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: pkg, Start: startRule, RecognizeOnly: true, Lib: common.LibImport, KeepComments: true, Opt: opt, NoLimitControls: ordinary})
+				opts := e.opts
+				opts.Package, opts.Start, opts.Lib, opts.KeepComments, opts.NoLimitControls = pkg, startRule, common.LibImport, true, ordinary
+				opts.Opt = maps.Clone(e.opts.Opt)
+				if opts.Opt == nil {
+					opts.Opt = map[string]int{}
+				}
+				if pkg == fast {
+					opts.Opt[print.FastTier] = 1
+				}
+				files, err := codegentest.GenerateRaw(t, g, opts)
 				restore()
 				if err != nil {
 					t.Fatal(err)
@@ -430,16 +494,17 @@ func writeFastTierFixture(t *testing.T, cases []fastTierCase, lib string) string
 				case pkg == exact && strings.Contains(string(code), "StartFast"):
 					t.Fatalf("%s: the parser without go-fast-tier runs the fast tier", c.name)
 				case pkg == exact:
-				case fastEntry.Match(code) && len(c.off) > 0:
+				case e.entry.Match(code) && len(c.off) > 0:
 					t.Fatalf("%s: the parser with go-fast-tier has a fast tier, though its grammar has the constructs %q", c.name, c.off)
-				case fastEntry.Match(code):
-					m := fastEntry.FindSubmatch(code)
+				case e.entry.Match(code):
+					m := e.entry.FindSubmatch(code)
 					start, run = string(m[1]), string(m[2])
 				case c.fast:
-					t.Fatalf("%s: the parser with go-fast-tier has no fast tier", c.name)
-				case !strings.Contains(string(code), "Recognize has no fast tier: "):
+					why := regexp.MustCompile(regexp.QuoteMeta(e.off) + `.*`).Find(code)
+					t.Fatalf("%s: the parser with go-fast-tier has no fast tier: %q", c.name, why)
+				case !strings.Contains(string(code), e.off):
 					t.Fatalf("%s: the parser with go-fast-tier has no fast tier and does not say why", c.name)
-				case len(c.off) > 0 && !slices.ContainsFunc(c.off, func(o string) bool { return strings.Contains(string(code), "Recognize has no fast tier: "+o) }):
+				case len(c.off) > 0 && !slices.ContainsFunc(c.off, func(o string) bool { return strings.Contains(string(code), e.off+o) }):
 					t.Fatalf("%s: the parser with go-fast-tier has no fast tier and names none of %q", c.name, c.off)
 				}
 				write(pkg+"/parser.go", string(code))
@@ -453,9 +518,14 @@ func writeFastTierFixture(t *testing.T, cases []fastTierCase, lib string) string
 			case ordinary:
 				fixture = fixtureFastTierOrdinary
 			}
-			write(fast+"/fast_test.go", strings.NewReplacer("PKG", fast, "EXACT", exact, "START", start, "RUN", run, "ACCEPTS", fmt.Sprint(c.fast), "INPUTS", inputs.String(), "DEPTHS", depths.String()).Replace(fixture))
+			fill := strings.NewReplacer("PKG", fast, "EXACT", exact, "START", start, "RUN", run, "ACCEPTS", fmt.Sprint(c.fast), "INPUTS", inputs.String(), "DEPTHS", depths.String())
+			write(fast+"/fast_test.go", fill.Replace(fixture))
+			write(fast+"/calls_test.go", fill.Replace(e.calls))
 			if c.oracle {
 				write(fast+"/oracle_test.go", strings.NewReplacer("PKG", fast, "ACCEPTED", accepted).Replace(fixtureOracle))
+			}
+			if run != "" {
+				write(fast+"/tier_test.go", fill.Replace(e.tier))
 			}
 		}
 	}
@@ -572,7 +642,7 @@ func checkFastTierMutants(t *testing.T, names []string) {
 		}
 		cases = append(cases, c)
 	}
-	dir := writeFastTierFixture(t, cases, codegentest.LibCopy())
+	dir := recognizeEntry.writeFastTierFixture(t, cases, codegentest.LibCopy())
 	t.Parallel()
 	failed := testFastTierFixture(t, dir, cases, codegentest.LibCopy())
 	for _, c := range cases {
@@ -601,7 +671,7 @@ func TestFastLookupLookaheadMutant(t *testing.T) {
 	lib := codegentest.LibCopyWith(t, codegentest.LibEditsPatch(t, map[string][][2]string{
 		"call_exec.go": {{"if found && (!e.silent() || p.Silent > 0) {", "if found {"}},
 	}), nil)
-	if failed := runFastTierFixtureAt(t, []fastTierCase{{name: name, src: all[i].Src, inputs: all[i].Inputs, fast: true}}, lib); len(failed) == 0 {
+	if failed := recognizeEntry.run(t, []fastTierCase{{name: name, src: all[i].Src, inputs: all[i].Inputs, fast: true}}, lib); len(failed) == 0 {
 		t.Error("a lookup that takes an entry of a lookahead outside one passes the parity checks")
 	}
 }
@@ -770,8 +840,9 @@ func TestFastSkipSize(t *testing.T) {
 	}
 }
 
-// fixtureFastTier checks a recognizer with a fast tier against the exact one, on each input in both
-// position units:
+// fixtureFastTier checks an entry point with a fast tier (fastTierEntry), here Recognize, against the exact one,
+// on each input in both position units:
+//   - ParseValue returns the value of the exact tier, with its ranges;
 //   - Recognize returns the error of the exact tier, reports its compute units and leaves its memo
 //     (SetMemoReport), less the diagnostics of the entries (memo);
 //   - without a compute limit, a report or a context, where the parse has no limit control,
@@ -800,7 +871,6 @@ import (
 	"regexp"
 	"testing"
 
-	"fixture/EXACT"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/libgo"
@@ -810,15 +880,6 @@ var inputs = []string{
 INPUTS}
 
 var depths = []uint64{DEPTHS}
-
-// fastOnly runs the fast tier alone.
-func fastOnly(in string, opts ...sxirruntime.ParseOption) (error, bool) {
-	p, ok := libgo.StartFast(recRules[START], in, opts)
-	if !ok {
-		return nil, false
-	}
-	return libgo.FinishFast(p, RUN)
-}
 
 func same(a, b error) bool { return fmt.Sprint(a) == fmt.Sprint(b) }
 
@@ -838,12 +899,15 @@ func TestFastTier(t *testing.T) {
 			var fu, eu uint64
 			var fm, em string
 			libgo.SetMemoReport(&fm)
-			ferr := Recognize(in, u, sxirruntime.WithComputeReport(&fu))
+			ferr := fast(in, u, sxirruntime.WithComputeReport(&fu))
 			libgo.SetMemoReport(&em)
-			eerr := EXACT.Recognize(in, u, sxirruntime.WithComputeReport(&eu))
+			eerr := exact(in, u, sxirruntime.WithComputeReport(&eu))
 			libgo.SetMemoReport(nil)
 			if !same(ferr, eerr) || fu != eu {
 				t.Errorf("%q %v: fast %v (%d units), exact %v (%d units)", in, unit, ferr, fu, eerr, eu)
+			}
+			if fv, ev := values(); fv != ev {
+				t.Errorf("%q %v: the value of the fast tier\n%s\nthe value of the exact tier\n%s", in, unit, fv, ev)
 			}
 			if memo(fm) != memo(em) {
 				t.Errorf("%q %v: the memo of the fast tier\n%s\nthe memo of the exact tier\n%s", in, unit, fm, em)
@@ -851,8 +915,8 @@ func TestFastTier(t *testing.T) {
 			for _, depth := range depths {
 				l := sxirruntime.WithLimits(sxirruntime.Limits{Depth: depth})
 				var fu, eu uint64
-				ferr := Recognize(in, u, l, sxirruntime.WithComputeReport(&fu))
-				eerr := EXACT.Recognize(in, u, l, sxirruntime.WithComputeReport(&eu))
+				ferr := fast(in, u, l, sxirruntime.WithComputeReport(&fu))
+				eerr := exact(in, u, l, sxirruntime.WithComputeReport(&eu))
 				if !same(ferr, eerr) || fu != eu {
 					t.Errorf("%q %v, depth limit %d: fast %v (%d units), exact %v (%d units)", in, unit, depth, ferr, fu, eerr, eu)
 				}
@@ -870,12 +934,15 @@ func TestFastTier(t *testing.T) {
 			unlimited := sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited})
 			fm, em = "", ""
 			libgo.SetMemoReport(&fm)
-			ferrU := Recognize(in, u, unlimited)
+			ferrU := fast(in, u, unlimited)
 			libgo.SetMemoReport(&em)
-			eerrU := EXACT.Recognize(in, u, unlimited)
+			eerrU := exact(in, u, unlimited)
 			libgo.SetMemoReport(nil)
 			if !same(ferrU, eerrU) || !same(eerrU, eerr) || memo(fm) != memo(em) {
 				t.Errorf("%q %v, no limit control: fast %v, exact %v, with controls %v\nthe memo of the fast tier\n%s\nthe memo of the exact tier\n%s", in, unit, ferrU, eerrU, eerr, fm, em)
+			}
+			if fv, ev := values(); fv != ev {
+				t.Errorf("%q %v, no limit control: the value of the fast tier\n%s\nthe value of the exact tier\n%s", in, unit, fv, ev)
 			}
 			if err, done := fastOnly(in, u, unlimited); eerr == nil != (done && err == nil) {
 				t.Errorf("%q %v, no limit control: the fast tier reported %v, done %v, for %v of the exact tier", in, unit, err, done, eerr)
@@ -892,7 +959,7 @@ func TestFastTier(t *testing.T) {
 				// at its units and one below them alike.
 				for _, limit := range []uint64{eu, eu - 1} {
 					l := sxirruntime.WithLimits(sxirruntime.Limits{Compute: limit})
-					if ferr, eerr := Recognize(in, u, l), EXACT.Recognize(in, u, l); !same(ferr, eerr) {
+					if ferr, eerr := fast(in, u, l), exact(in, u, l); !same(ferr, eerr) {
 						t.Errorf("%q %v, compute limit %d of %d units: fast %v, exact %v", in, unit, limit, eu, ferr, eerr)
 					}
 				}
@@ -910,7 +977,7 @@ func TestFastTier(t *testing.T) {
 			}
 			for _, limit := range limits {
 				l := sxirruntime.WithLimits(sxirruntime.Limits{Compute: limit})
-				ferr, eerr := Recognize(in, u, l), EXACT.Recognize(in, u, l)
+				ferr, eerr := fast(in, u, l), exact(in, u, l)
 				if !same(ferr, eerr) || (limit < eu) != errors.Is(ferr, sxirruntime.ErrLimit) {
 					t.Errorf("%q %v, compute limit %d of %d units: fast %v, exact %v", in, unit, limit, eu, ferr, eerr)
 				}
@@ -921,7 +988,7 @@ func TestFastTier(t *testing.T) {
 			// The deepest nesting: the least Depth limit that the exact tier accepts the input under
 			// (a zero limit selects the default).
 			peak := uint64(1)
-			for EXACT.Recognize(in, u, sxirruntime.WithLimits(sxirruntime.Limits{Depth: peak})) != nil {
+			for exact(in, u, sxirruntime.WithLimits(sxirruntime.Limits{Depth: peak})) != nil {
 				peak++
 			}
 			for _, depth := range []uint64{peak, peak - 1} {
@@ -929,7 +996,7 @@ func TestFastTier(t *testing.T) {
 					continue
 				}
 				l := sxirruntime.WithLimits(sxirruntime.Limits{Depth: depth})
-				ferr, eerr := Recognize(in, u, l), EXACT.Recognize(in, u, l)
+				ferr, eerr := fast(in, u, l), exact(in, u, l)
 				if !same(ferr, eerr) || (depth < peak) != errors.Is(ferr, sxirruntime.ErrLimit) {
 					t.Errorf("%q %v, depth limit %d of %d: fast %v, exact %v", in, unit, depth, peak, ferr, eerr)
 				}
@@ -939,10 +1006,10 @@ func TestFastTier(t *testing.T) {
 			}
 			for _, memory := range []uint64{1, 1 << 30} {
 				l := sxirruntime.WithLimits(sxirruntime.Limits{Memory: memory})
-				if _, ok := libgo.StartFast(recRules[START], in, []sxirruntime.ParseOption{u, l}); ok {
+				if starts(in, u, l) {
 					t.Errorf("%q %v: the fast tier ran under the Memory limit %d", in, unit, memory)
 				}
-				if ferr, eerr := Recognize(in, u, l), EXACT.Recognize(in, u, l); !same(ferr, eerr) {
+				if ferr, eerr := fast(in, u, l), exact(in, u, l); !same(ferr, eerr) {
 					t.Errorf("%q %v, Memory limit %d: fast %v, exact %v", in, unit, memory, ferr, eerr)
 				}
 			}
@@ -968,10 +1035,8 @@ import (
 	"fmt"
 	"testing"
 
-	"fixture/EXACT"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/libgo"
 )
 
 var inputs = []string{
@@ -984,15 +1049,14 @@ func TestFastTierOrdinary(t *testing.T) {
 	for _, in := range inputs {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			u := sxirruntime.WithUnit(unit)
-			ferr, eerr := Recognize(in, u), EXACT.Recognize(in, u)
+			ferr, eerr := fast(in, u), exact(in, u)
 			if fmt.Sprint(ferr) != fmt.Sprint(eerr) {
 				t.Errorf("%q %v: fast %v, exact %v", in, unit, ferr, eerr)
 			}
-			var err error
-			done := false
-			if p, ok := libgo.StartFast(recRules[START], in, []sxirruntime.ParseOption{u}); ok {
-				err, done = libgo.FinishFast(p, RUN)
+			if fv, ev := values(); fv != ev {
+				t.Errorf("%q %v: the value of the fast tier\n%s\nthe value of the exact tier\n%s", in, unit, fv, ev)
 			}
+			err, done := fastOnly(in, u)
 			if eerr == nil != (done && err == nil) {
 				t.Errorf("%q %v: the fast tier reported %v, done %v, for %v of the exact tier", in, unit, err, done, eerr)
 			}
@@ -1001,7 +1065,7 @@ func TestFastTierOrdinary(t *testing.T) {
 			}
 			for _, depth := range depths {
 				l := sxirruntime.WithLimits(sxirruntime.Limits{Depth: depth})
-				ferr, eerr := Recognize(in, u, l), EXACT.Recognize(in, u, l)
+				ferr, eerr := fast(in, u, l), exact(in, u, l)
 				if fmt.Sprint(ferr) != fmt.Sprint(eerr) {
 					t.Errorf("%q %v, depth limit %d: fast %v, exact %v", in, unit, depth, ferr, eerr)
 				}
@@ -1009,11 +1073,7 @@ func TestFastTierOrdinary(t *testing.T) {
 				if interrupted {
 					limited++
 				}
-				var err error
-				done := false
-				if p, ok := libgo.StartFast(recRules[START], in, []sxirruntime.ParseOption{u, l}); ok {
-					err, done = libgo.FinishFast(p, RUN)
-				}
+				err, done := fastOnly(in, u, l)
 				if done != (eerr == nil || interrupted) || done && fmt.Sprint(err) != fmt.Sprint(eerr) {
 					t.Errorf("%q %v, depth limit %d: the fast tier reported %v, done %v, for %v of the exact tier", in, unit, depth, err, done, eerr)
 				}
@@ -1058,7 +1118,6 @@ import (
 	"fmt"
 	"testing"
 
-	"fixture/EXACT"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
@@ -1068,10 +1127,13 @@ INPUTS}
 func TestExactOnly(t *testing.T) {
 	for _, in := range inputs {
 		var fu, eu uint64
-		ferr := Recognize(in, sxirruntime.WithComputeReport(&fu))
-		eerr := EXACT.Recognize(in, sxirruntime.WithComputeReport(&eu))
+		ferr := fast(in, sxirruntime.WithComputeReport(&fu))
+		eerr := exact(in, sxirruntime.WithComputeReport(&eu))
 		if fmt.Sprint(ferr) != fmt.Sprint(eerr) || fu != eu {
 			t.Errorf("%q: %v (%d units), exact %v (%d units)", in, ferr, fu, eerr, eu)
+		}
+		if fv, ev := values(); fv != ev {
+			t.Errorf("%q: the value %s, exact %s", in, fv, ev)
 		}
 	}
 }
@@ -1085,7 +1147,6 @@ import (
 	"fmt"
 	"testing"
 
-	"fixture/EXACT"
 )
 
 var inputs = []string{
@@ -1093,8 +1154,11 @@ INPUTS}
 
 func TestExactOnly(t *testing.T) {
 	for _, in := range inputs {
-		if ferr, eerr := Recognize(in), EXACT.Recognize(in); fmt.Sprint(ferr) != fmt.Sprint(eerr) {
+		if ferr, eerr := fast(in), exact(in); fmt.Sprint(ferr) != fmt.Sprint(eerr) {
 			t.Errorf("%q: %v, exact %v", in, ferr, eerr)
+		}
+		if fv, ev := values(); fv != ev {
+			t.Errorf("%q: the value %s, exact %s", in, fv, ev)
 		}
 	}
 }

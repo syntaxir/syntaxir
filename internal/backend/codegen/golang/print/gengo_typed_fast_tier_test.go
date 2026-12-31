@@ -1,0 +1,252 @@
+package print_test
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+)
+
+// parseValueEntry is ParseValue of a parser with the settings opt, whose values the fixtures compare as JSON,
+// which holds the text and the range of every node and struct.
+func parseValueEntry(opt map[string]int) fastTierEntry {
+	return fastTierEntry{
+		opts:   common.GenOptions{Types: true, Module: "example.com/generated", Opt: opt},
+		entry:  regexp.MustCompile(`TStartFast\(trules\[(\d+)\], input, opts\); ok \{\n\t*a := &tslabs\{\}\n\t*if v, err, done := (?:rt\.)?TFinishFast\(p, a, (fastTyped\d+(?:Boxed)?), `),
+		off:    "ParseValue has no fast tier: ",
+		mutate: print.SetTypedFastLowering,
+		calls: `package PKG
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"fixture/EXACT"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+)
+
+var fastValue, exactValue string
+
+func show(v any) string {
+	b, err := json.Marshal(v)
+	return fmt.Sprint(string(b), " ", err)
+}
+
+func fast(in string, opts ...sxirruntime.ParseOption) error {
+	v, err := ParseValue(in, opts...)
+	fastValue = show(v)
+	return err
+}
+
+func exact(in string, opts ...sxirruntime.ParseOption) error {
+	v, err := EXACT.ParseValue(in, opts...)
+	exactValue = show(v)
+	return err
+}
+
+func values() (string, string) { return fastValue, exactValue }
+`,
+		tier: `package PKG
+
+import (
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/libgo"
+)
+
+func starts(in string, opts ...sxirruntime.ParseOption) bool {
+	_, ok := libgo.TStartFast(trules[START], in, opts)
+	return ok
+}
+
+func fastOnly(in string, opts ...sxirruntime.ParseOption) (error, bool) {
+	p, ok := libgo.TStartFast(trules[START], in, opts)
+	if !ok {
+		return nil, false
+	}
+	_, err, done := libgo.TFinishFast(p, &tslabs{}, RUN, func(v any) any { return v })
+	return err, done
+}
+`,
+	}
+}
+
+// typedFastSites is fastTierGrammar with typed values: hot scan and run sites whose walks build values, memoized
+// calls, a lookahead of a memoized rule, recursion through the memo and a plain rule on a cycle of calls.
+const typedFastSites = `type W = node[string]
+type R = { Xs []W }
+type N = { In *N }
+type Item ~ R | N | W
+type Out = { Items []Item }
+@start
+rule main Out = is:(i:item)* $$ => Out{Items: map($is, (e) => e.$i)}
+rule item Item = (v:a "y" / "q" v:a / v:w "!" / v:w "?" / v:w "." / &n v:n / v:o / v:k) => $v
+rule a R = xs:(v:x)+ => R{Xs: map($xs, (e) => e.$v)}
+rule x W = ("x") #atomic
+rule w W = ([ab]+) #atomic
+rule n N = ("(" v:n? ")" / "(" v:n? "]") => N{In: $v}
+rule o W = ("<" (o / "-")* ">") #atomic
+rule k W = ("select"i "!" / "\uFFFD" ";" / "é" / "~" [^\n] / [xz ]) #atomic
+`
+
+// typedFastValues is a grammar of the values that a typed fast parse makes: string nodes held as offsets, structs,
+// lists on the scratch stack, a join, an option, an integer of an action that fails at run time (a value of
+// three characters), a predicate over two captures, a memoized rule that three alternatives call, an anchor of a
+// line, and expected names, which a fast parse leaves out.
+const typedFastValues = `type W = node[string]
+type P = { K W; V W }
+type Q = { N int }
+type L = { Items []I }
+type T = { Name W; In *L }
+type I ~ P | Q | L | T | W
+type Out = { Items []I; Tail node[string] }
+@start
+rule main Out = is:(-ws i:item -";")* ws t:("." / "é!" / "end"i) $$ => Out{Items: map($is, (e) => e.$i), Tail: $t}
+rule item I = pair / size / tag / list / word
+rule pair P = k:word "=" v:word => P{K: $k, V: $v}
+rule size Q = "%" v:word => Q{N: 100 / (len($v) - 3)}
+rule tag T = "<" n:word ">" i:list? "</" e:word {text($e) == text($n)} ">" => T{Name: $n, In: $i}
+rule list L = "(" is:(i:item -",")* ")" => L{Items: map($is, (e) => e.$i)}
+rule word W = ([a-zé😁]+) #atomic @error("a word")
+rule ws = (^ "#" [^\n]* "\n" / [ \n])*
+`
+
+// typedFastCases are the cases of the typed fast tier that TestTypedFastTierMutants prints without a lowering.
+func typedFastCases() map[string]fastTierCase {
+	sites := []string{"", "x", "xy", "qx", "q", "ab!", "ab?ab!z x", "()", "(()]", "((()])", "(", "<>", "<<>>", "<-<->->",
+		"SELECT!", "SeLeCt!", "selec!", "\xff;", "\uFFFD;", "é", "\xc3", "~é", "~\xff", "~\U0001F600x", "~",
+		strings.Repeat("<", 40) + strings.Repeat("-", 10) + strings.Repeat(">", 40)}
+	for _, n := range []int{15, 16, 17, 40, 150} {
+		xs, ab := strings.Repeat("x", n), strings.Repeat("ab", n)
+		sites = append(sites, xs+"y", "q"+xs, xs, xs+"y"+xs+"y", ab+"!", ab+"?", ab+".", ab+"?"+ab+".", ab, ab+"?"+ab+"!"+xs+"y q"+xs, ab+"c",
+			strings.Repeat("(", n)+strings.Repeat(")", n), strings.Repeat("(", n)+strings.Repeat("]", n), strings.Repeat("<", n)+strings.Repeat(">", n-1))
+	}
+	values := []string{"", ".", "é!", "END", "a;.", "a=b;.", "é=😁é;.", "a=abc;.", "%ab;%abcde;.", "%abc;.", "a=ab;%é😁é;.", "%é😁;.", "(a,%abc", "(a,%abc;.", "%", "a=é😁;(a,b=c,(),);end",
+		"<a>(b)</a>;.", "<é></é>;<a>(<b>(c=d,)</b>,e)</a>;.", "<a>(b)</b>;.", "<a>(%abc)</b>;.", "<a>(%ab)</b>;.", "<a>(%ab)</a>;.", "<a>(b)</a", "(a,b;.", "(a,(b,(c,),),);.",
+		"# é\na;\n#x\n b=c;\n.", "a; #x\n.", "a", "a;", "=;.", "a=;.", "a=b\xff;.", "é;😁;é😁=😁é;é!",
+		strings.Repeat("(", 30) + "a," + strings.Repeat("),", 29) + ");.", strings.Repeat("a=b;", 50) + "."}
+	return map[string]fastTierCase{
+		"sites":  {name: "typed sites", src: typedFastSites, inputs: sites, fast: true},
+		"values": {name: "typed values", src: typedFastValues, inputs: values, fast: true},
+	}
+}
+
+// typedFastModes are the settings of the typed parsers whose fast tiers are checked: with the registers of static
+// types, with the values of the library, and with registers of values without ranges.
+var typedFastModes = []struct {
+	name string
+	opt  map[string]int
+}{
+	{"lowered", typedLoweringOn},
+	{"library values", nil},
+	{"without ranges", map[string]int{typedlower.TypedLowering: 1, "spanless-values": 1}},
+}
+
+// TestTypedFastTierParity checks the fast tier of ParseValue against the exact tier (fixtureFastTier): the values
+// with their ranges, the errors, the units, the memo and the limits, on the cases of typedFastCases, on JSON and
+// CSV, on the grammars of the recognizer's fast tier (codegentest.FastTierCases), and on those of typedLoweringCases
+// and of spanlessCases, whose actions read the ranges of nodes or only move them. Those outside the subset say why.
+func TestTypedFastTierParity(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds and runs generated parsers")
+	}
+	own := typedFastCases()
+	cases := []fastTierCase{own["sites"], own["values"], corpusFastTierCase(t, "json", true), corpusFastTierCase(t, "csv", false)}
+	for _, c := range typedLoweringCases {
+		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs})
+	}
+	for _, c := range codegentest.FastTierCases() {
+		cases = append(cases, fastTierCase{name: "recognizer: " + c.Name, src: c.Src, inputs: c.Inputs})
+	}
+	for _, c := range spanlessCases {
+		if c.cells != "none" { // a parser that converts the Node tree has no typed table
+			cases = append(cases, fastTierCase{name: "spanless: " + c.name, src: c.grammar, inputs: c.inputs})
+		}
+	}
+	for _, m := range typedFastModes {
+		t.Run(m.name, func(t *testing.T) {
+			if failed := parseValueEntry(m.opt).run(t, cases, codegentest.LibCopy()); len(failed) > 0 {
+				t.Fatalf("typed fast tier fixture: %v failed", failed)
+			}
+		})
+	}
+}
+
+// typedFastMutants are the lowerings whose absence TestTypedFastTierMutants detects, each with the case that
+// shows it, of typedFastCases or of codegentest.FastTierCases: those that the typed printer shares with that of the
+// recognizer and those that it makes alone. The lowerings of the captures and predicates and of the growth of a
+// leader (fastLowerings) are the recognizer's only.
+var typedFastMutants = map[string]string{
+	"sync": "sites", "readBack": "sites", "units": "sites", "nesting": "sites", "door": "sites",
+	"doorPoll": "sites", "doorIndex": "sites", "doorSync": "sites",
+	"storeEnd": "sites", "storeBegin": "sites", "silent": "sites", "wideRead": "sites", "fold": "sites",
+	"valueEnd":  "values",
+	"poll":      fastTierMutantCases["poll"],
+	"failBegin": fastTierMutantCases["failBegin"], "failDepth": fastTierMutantCases["failDepth"],
+	"emptyUnit": fastTierMutantCases["emptyUnit"], "emptyPoll": fastTierMutantCases["emptyPoll"], "emptyWide": fastTierMutantCases["emptyWide"],
+	"skipFirst": fastTierMutantCases["skipFirst"], "skipMemo": fastTierMutantCases["skipMemo"],
+	"byteMembers": fastTierMutantCases["byteMembers"],
+	"inlineUnit":  fastTierMutantCases["inlineUnit"], "inlinePoll": fastTierMutantCases["inlinePoll"], "inlineMemo": fastTierMutantCases["inlineMemo"],
+	"stretchPoll": fastTierMutantCases["stretchPoll"], "stretchSpan": fastTierMutantCases["stretchSpan"], "stretchWide": fastTierMutantCases["stretchWide"],
+	"stretchLate": fastTierMutantCases["stretchLate"], "stretchAll": fastTierMutantCases["stretchAll"], "stretchSite": fastTierMutantCases["stretchSite"],
+	"stretchEnd": fastTierMutantCases["stretchEnd"],
+}
+
+// TestTypedFastTierMutants checks that the fixture of TestTypedFastTierParity detects each lowering of
+// typedFastMutants left out.
+func TestTypedFastTierMutants(t *testing.T) {
+	// The lowerings are switched for the whole package while a mutant is printed (TestFastTierMutants).
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds and runs generated parsers")
+	}
+	for _, name := range print.TypedFastLowerings() {
+		if typedFastMutants[name] == "" {
+			t.Errorf("the lowering %s has no case", name)
+		}
+	}
+	own := typedFastCases()
+	for _, c := range codegentest.FastTierCases() {
+		own[c.Name] = fastTierCase{src: c.Src, inputs: c.Inputs, fast: true}
+	}
+	var cases []fastTierCase
+	for name, of := range typedFastMutants {
+		c, ok := own[of]
+		if !ok {
+			t.Fatalf("the case %q of the mutant %s does not exist", of, name)
+		}
+		c.name, c.mutant = name, name
+		cases = append(cases, c)
+	}
+	failed := parseValueEntry(typedLoweringOn).run(t, cases, codegentest.LibCopy())
+	for _, c := range cases {
+		if !slices.Contains(failed, c.name) {
+			t.Errorf("ParseValue without the lowering %s passes the parity checks", c.name)
+		}
+	}
+}
+
+// TestTypedFastTierOff checks that a parser without go-fast-tier has no trace of the typed fast tier.
+func TestTypedFastTierOff(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	g, err := parseTest(typedFastValues)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Types: true, Opt: typedLoweringOn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"fastTyped", "TStartFast", "fast tier"} {
+		if strings.Contains(string(code), s) {
+			t.Errorf("the parser without go-fast-tier holds %q", s)
+		}
+	}
+}
