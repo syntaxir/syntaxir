@@ -104,7 +104,7 @@ var fastLowerings = map[string]bool{
 	"failBegin": true, "failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
-	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
+	"byteMembers": true, "dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
 	"restoreMark": true, "scanEnd": true, "scanThreshold": true, "hitCount": true,
 	"growUnit": true, "growPoll": true, "leftUnit": true, "leftPoll": true, "growBase": true,
 	"growEnd": true, "growStore": true,
@@ -121,6 +121,8 @@ type fastFn struct {
 	failing map[*code.Call]bool
 	preds   map[*code.Call]*fastPred
 	lens    map[fastSlot]fastsubset.LenKind
+	// bytes are the reads and tests of characters that compare a byte (byteReads).
+	bytes map[*code.Call]bool
 }
 
 // fastRuleFunc names the function of the fast tier that calls rule id, and fastBodyFunc the one of
@@ -185,6 +187,9 @@ type fastPrinter struct {
 	// scans holds the class of each scan rule, by ID, whose calls are answered at the first byte
 	// (fast_tier_scans.go).
 	scans map[int]prim.ClassID
+	// bytes are the reads and tests of characters that the printer answers with a byte
+	// (fast_tier_bytes.go).
+	bytes map[*code.Call]bool
 	tmp   int
 }
 
@@ -229,6 +234,7 @@ func (g *Generator) fastTier() {
 			return ok
 		})
 		dropUnreachable(fn.l.Func)
+		fn.bytes = g.byteReads(fn.l.Func)
 	}
 	// A rule that only code which no path reaches calls has no function.
 	order := []int{}
@@ -497,7 +503,7 @@ func readsLocal(b *code.Block, name string) bool {
 func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysis, scans map[int]prim.ClassID) {
 	l := fn.l
 	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
-		leader: fn.leader, steps: sub.Steps, scans: scans}
+		leader: fn.leader, steps: sub.Steps, scans: scans, bytes: fn.bytes}
 	a := prim.AttrsOf(l.Func)
 	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
 	// A step rule is neither memoized nor a leader, so its call has the events of a plain rule's, also
@@ -906,6 +912,8 @@ func (fp *fastPrinter) target() *Target {
 			return fp.scanCall(c, r, class, dst), true
 		}
 		switch {
+		case c.Callee == prim.OpPeek && fp.bytes[c]:
+			return fmt.Sprintf("if %[2]s = pos < len(src); %[2]s {\n%[1]s = rune(src[pos])\n}", dst[0], dst[2]), true
 		case c.Callee == prim.OpPeek:
 			ascii := " && src[pos] < 0x80"
 			if !fastLowerings["wideRead"] {
@@ -980,6 +988,15 @@ func (fp *fastPrinter) op(c *code.Call, args []string) string {
 			text = string(common.FoldedRunes([]rune(text)))
 		}
 		return fmt.Sprintf("p.FastLiteral(%s, pos, %t)", g.literal(text), lit.Fold && fastLowerings["fold"])
+	case prim.OpInClass:
+		if fp.bytes[c] {
+			return "!(" + fp.byteFails(c.Imm.(prim.ClassID)) + ")"
+		}
+	case prim.OpGuardFails:
+		if fp.bytes[c] {
+			guard := c.Imm.(prim.Guard)
+			return "(" + fp.byteFails(guard.Class) + ") && " + depthLimit(guard.Depth)
+		}
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
 		if !guard.Fold && guard.Rune < utf8.RuneSelf {
@@ -1024,6 +1041,9 @@ func (fp *fastPrinter) negate(c *code.Call, args []string) string {
 		}
 		return "pos != len(src)"
 	case prim.OpInClass:
+		if fp.bytes[c] {
+			return fp.byteFails(c.Imm.(prim.ClassID))
+		}
 		return fp.exact.negate(c, args)
 	}
 	s := fp.op(c, args)

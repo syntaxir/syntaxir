@@ -430,6 +430,15 @@ They are tested together as one tier against the exact tier.
   member, at a byte past ASCII, whose class only the decoded character decides, and at the end of the input. The caller
   prints nothing for a failure of the call, and nothing that only such a failure reaches: the alternatives after a
   call that is one by itself, their locals, and the functions that only they call.
+- **Characters as bytes.** Where all members of a class are ASCII, the test of a character compares the byte at the
+  position, without decoding it. The outcome is the same. A byte below 0x80 is a character of one byte. For a byte from
+  0x80 up, the decoder gives a character past ASCII or U+FFFD, and neither is a member. The end of the input is no
+  member either. A character that matched is one byte long and one unit wide in both position units, so the advance adds
+  1 to the position and to the counter. The read of the character is left out only where nothing but such a test and
+  its advance uses the character, its size, or whether there is one. It has no other effect that a later step could
+  see: the tier serves a string that is read in place and not tracked, and the host position is stored before every
+  host call that reads it. The guards of a choice share one read. That read stays, but gives the byte for the
+  character, where only guards of such classes use it.
 - **Calls.** A rule called from one site is inlined. Every other rule is one function, with no wrapper and body pair.
   Each exit of its body ends the call there: it leaves the nesting count that the call entered, stores the result if the
   call stores one, and returns the end of the match, or the position of the call for a failure. Only a left-recursion
