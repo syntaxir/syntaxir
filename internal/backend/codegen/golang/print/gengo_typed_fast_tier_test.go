@@ -136,7 +136,8 @@ func typedFastCases() map[string]fastTierCase {
 }
 
 // typedFastModes are the settings of the typed parsers whose fast tiers are checked: with the registers of static
-// types, with the values of the library, and with registers of values without ranges.
+// types, with the values of the library, with registers of values without ranges, and the first two with rule-ends and
+// the settings of the Operators Rules, which change the bodies and the calls that the tier is printed from.
 var typedFastModes = []struct {
 	name string
 	opt  map[string]int
@@ -144,6 +145,8 @@ var typedFastModes = []struct {
 	{"lowered", typedLoweringOn},
 	{"library values", nil},
 	{"without ranges", map[string]int{typedlower.TypedLowering: 1, "spanless-values": 1}},
+	{"lowered, rule ends and operators", map[string]int{typedlower.TypedLowering: 1, "rule-ends": 1, "operator-line-state": 1, "returned-operators": 1}},
+	{"library values, rule ends and operators", map[string]int{"rule-ends": 1, "operator-line-state": 1, "returned-operators": 1}},
 }
 
 // TestTypedFastTierParity checks the fast tier of ParseValue against the exact tier (fixtureFastTier): the values
