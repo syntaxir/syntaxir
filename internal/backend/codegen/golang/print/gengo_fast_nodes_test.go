@@ -41,7 +41,7 @@ func fastNodesCases(t *testing.T) []fastTierCase {
 	}
 	cases := []fastTierCase{fastNodesCaptures("captures"), fastNodesSites("sites"), {name: "sites with a literal U+FFFD", src: fastTierGrammar}}
 	cases = append(cases, fastNodesNested()...)
-	cases = append(cases, fastNodesRuns("runs"))
+	cases = append(cases, fastNodesRuns("runs"), fastNodesActions("actions"))
 	for _, c := range codegentest.FastTierCases() {
 		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs})
 	}
@@ -91,6 +91,36 @@ rule d = [0-9é日]+ #atomic
 `, inputs: append(in, strings.Repeat("0", 5000)+";", strings.Repeat("aé", 40)+"0;")}
 }
 
+// fastNodesActions returns the case name of a grammar of actions that make lists and structs of captures: of plain values
+// and lists, of scalars, whose boxes the action makes anew, of lists of boxes, of captures that are not set, and of
+// values of either kind; and of a list that a rule returns as it is, which its caller converts
+// to a node type while the memo holds it.
+func fastNodesActions(name string) fastTierCase {
+	return fastTierCase{name: name, fast: true, src: `@start
+rule main = v:(flat / opt / nums / boxes / mixed / either / pass / shared / marked "!" / marked "?" / signs ":")* $$ => $v
+type Row = { Items []_ }
+type Pair = { A _; B _; L _ }
+type Marks = node[[]node[string]]
+rule flat = "f" a:word rest:("," f:word)* "." => Row{Items: concat(list($a), map($rest, (r) => r.$f))}
+rule opt = "o" a:word? rest:("," f:word)* b:signs? "." => concat(map($rest, (r) => r.$f), list($a), $b, list($a))
+rule nums = " n" a:num rest:("," f:num)* " ." => concat(list($a), map($rest, (r) => r.$f))
+rule boxes = "b" a:word? ns:item* b:signs? "." => Pair{B: $a, A: $ns, L: concat($ns, list($a), $b)}
+rule mixed = "m" a:num b:word? rest:("," f:num)* "." => Pair{A: $a, B: $b, L: concat(list($b), map($rest, (r) => r.$f))}
+rule either = "y" a:dyn "." => list($a, $a)
+rule dyn _ = v:(num / word) => $v
+rule pass = "p" t:("é" / "b" word) => $t
+rule shared = "s" r:flat t:pass "." => Pair{A: $r, B: $t, L: list($r, $t)}
+rule marked Marks = signs
+rule signs = "=" s:(sign)* => $s
+rule sign = "+" / "-"
+rule item int = ";" t:[0-9]+ => len($t)
+rule num int = t:[0-9]+ => len($t)
+rule word = [a-zé日]+
+`, inputs: []string{"", "fa.", "fé,日,a.", "o.", "oé.", "o,a,é=+-.", "o=.", " n1 .", " n12,3,456 .", "b.", "bé.", "bé;1;22;333.", "b;1;22=+-.",
+		"m1.", "m1é,2,33.", "ya.", "y12.", "pé", "pba", "sfé,a.pé.", "sfa.pbé.", "=!", "=+-!", "=+-?=+:", "=+-:", "fa.m1é,2.oé,a=-. n1,2 .=+:pé",
+		"f" + strings.Repeat("aé,", 700) + "a.", "fa", "fa,.", "x"}}
+}
+
 // fastNodesNested returns the grammars whose captures lie in a captured choice or optional operand, which an action of
 // the rule or a caller reads through the node of the capture.
 func fastNodesNested() []fastTierCase {
@@ -113,7 +143,7 @@ rule plain = x:"b" "c" / x:"c" "b"
 }
 
 // TestFastNodesMutants checks that the comparison of TestFastNodes detects each lowering of the fast tier of Parse left
-// out (print.FastNodeLowerings): the parser of one of three grammars, printed without it, fails the checks.
+// out (print.FastNodeLowerings): the parser of one of four grammars, printed without it, fails the checks.
 func TestFastNodesMutants(t *testing.T) {
 	// The lowerings are switched for the whole package while a mutant is printed, as in TestFastTierMutants.
 	codegentest.NeedsBudgetControls(t)
@@ -123,9 +153,9 @@ func TestFastNodesMutants(t *testing.T) {
 	var cases []fastTierCase
 	for _, name := range print.FastNodeLowerings() {
 		sites, captures := fastNodesSites(name), fastNodesCaptures(name)
-		runs := fastNodesRuns(name)
-		sites.mutant, captures.mutant, runs.mutant = name, name, name
-		cases = append(cases, sites, captures, runs)
+		runs, actions := fastNodesRuns(name), fastNodesActions(name)
+		sites.mutant, captures.mutant, runs.mutant, actions.mutant = name, name, name, name
+		cases = append(cases, sites, captures, runs, actions)
 	}
 	failed := runFastNodes(t, cases)
 	for _, name := range print.FastNodeLowerings() {

@@ -50,11 +50,19 @@ func (g *Generator) actionStmts(i int, s *check.Scope, locals map[string]string,
 		res = fmt.Sprintf("tr%d", g.LoweredActions)
 		action.Rename(f, map[string]string{action.SiteOf(f).Result: res})
 	}
+	return g.actionText(m, f, res, g.actionTarget(s, locals)), res
+}
+
+// actionText returns the statements of actionStmts for the function f of the module m, which assigns its value to
+// res, printed with the target t.
+func (g *Generator) actionText(m *code.Module, f *code.Func, res string, t *Target) string {
 	typ := "any"
 	if action.MakesResult(f) {
 		typ = "*StoredNode"
 	}
-	return fmt.Sprintf("var %s %s\n{\n%s}\n", res, typ, g.siteBody(m, f, s, locals)), res
+	body := Body(m, f, t, nil)
+	g.LoweredActions++
+	return fmt.Sprintf("var %s %s\n{\n%s}\n", res, typ, body.Text)
 }
 
 // typedActionStmts is actionStmts for the typed function of the action at the site i (action.Site.Typed), in a

@@ -60,6 +60,7 @@ func AsTval(any) TVal
 func D(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *Data
 func ElemNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 func FastBail()
+func FastElems(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 func FinishFast(*Parser, func(*Parser, int) (int, bool)) (error, bool)
 func FinishFastNode(*Parser, func(*Parser, int, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int, int, bool)) (syntaxir.dev/sxir/pkg/runtime/value.Node, error, bool)
 func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
@@ -207,6 +208,7 @@ method (*Parser) Expect(int, ExpID)
 method (*Parser) FastAttach(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []string, int32, int32, bool, ...*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FastFirst(int, int) bool
 method (*Parser) FastHasChar(int, rune, bool) bool
+method (*Parser) FastList(int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FastLiteral([]rune, int, bool) (int, bool)
 method (*Parser) FastLiteralAt([]rune, int, int, bool) (int, int, bool)
 method (*Parser) FastLiteralText(int, int, string) string
@@ -218,6 +220,7 @@ method (*Parser) FastPeekValid(int) (rune, int, bool)
 method (*Parser) FastSkip(*Rule, int, func(*Parser, int))
 method (*Parser) FastStore(*Rule, int, bool)
 method (*Parser) FastStoreNode(*Rule, int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) FastStruct(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, ...any) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishBox(any, int32, int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishConvert(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node

@@ -33,8 +33,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol131 is declared because the library implements protocol version 131. Version 131 adds the
 // operations of the fast tier of Parse, which hold the position with the number of continuation bytes before it:
 // FinishFastNode, which runs the tier's start function; the memo doors with a value, FastLookupNode and
-// FastStoreNode; FastPeekValid, FastLiteralAt, FastLiteralText and FastMoved; and FastAttach, which attaches captures
-// over a range in positions.
+// FastStoreNode; FastPeekValid, FastLiteralAt, FastLiteralText and FastMoved; FastAttach, which attaches captures
+// over a range in positions; and FastElems, FastList and FastStruct, which make the value of an action directly.
 // Version 126 splits the memo
 // door of the fast tier, so that generated code makes the events that it knows a call to have: FastDoor
 // and FastEvaluate are gone, the generated code counts the call, FastFirst records a first call, and
