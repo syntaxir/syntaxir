@@ -97,7 +97,7 @@ Each assumption names the place where it is stated or argued, and what the repos
   proof; it bounds the sum over the parses of a Document, not one parse.
   [Lemma 8 of Documents](documents.md#lemma-8-retained-work-over-a-sequence-of-parses) bounds the
   removals and the searches over a sequence of parses by a constant times its $U + R$, and leaves out the
-  indexes. A3 stays an assumption on the one parse of the theorem.
+  indexes and the walks of stores along long chains. A3 stays an assumption on the one parse of the theorem.
 - **A4, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. It is an
   assumption on the grammar and the texts, not a property of every parse. The bound fails without
   A2: the [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
