@@ -104,7 +104,7 @@ var fastLowerings = map[string]bool{
 	"failBegin": true, "failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
-	"byteMembers": true, "inlineUnit": true, "inlinePoll": true, "stretchPoll": true, "stretchSpan": true, "stretchWide": true, "stretchLate": true, "stretchAll": true, "stretchSite": true, "dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
+	"byteMembers": true, "inlineUnit": true, "inlinePoll": true, "stretchPoll": true, "stretchSpan": true, "stretchWide": true, "stretchLate": true, "stretchAll": true, "stretchSite": true, "stretchEnd": true, "dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
 	"restoreMark": true, "scanEnd": true, "scanThreshold": true, "hitCount": true,
 	"growUnit": true, "growPoll": true, "leftUnit": true, "leftPoll": true, "growBase": true,
 	"growEnd": true, "growStore": true,

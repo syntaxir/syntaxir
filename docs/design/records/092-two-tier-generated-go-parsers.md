@@ -447,7 +447,8 @@ They are tested together as one tier against the exact tier.
   that the run passes over would have done anything, and the next one that does happens in the loop at the same count.
   At a scan site the loop looks at the records when its count reaches the hot span. A run that starts below the span
   ends one character before it, so the loop takes the character that reaches it. Nothing else happens between two
-  characters of a run. Where every character past ASCII is a member, such a character needs its size but no test.
+  characters of a run. Where all members are ASCII, a character that ends the run before these bounds ends the loop: it
+  is no member, and the check before its test would have nothing to do. Where every character past ASCII is a member, such a character needs its size but no test.
   Which loops have a stretch from the first character is a matter of speed alone: those of a class with at least 26
   ASCII members. The runs of a smaller class, such as digits, are mostly short, so its loop has one only from the hot
   span on.
