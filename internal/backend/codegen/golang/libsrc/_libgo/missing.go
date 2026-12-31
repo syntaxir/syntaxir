@@ -178,7 +178,9 @@ func (p *Parser) NewestMissing() int {
 //
 // ResetMissing is for generated parsers; not a stable API.
 func (p *Parser) ResetMissing(n int) {
-	if p.Inserting() && n-p.missing.dropped < len(p.missing.path) {
+	// The first two conditions are Inserting, written out: a call of it would make ResetMissing too large to
+	// be inlined.
+	if usedFeatures&featureMissing != 0 && p.missing != nil && n-p.missing.dropped < len(p.missing.path) {
 		p.dropMissing(n)
 	}
 }
