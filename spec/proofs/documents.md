@@ -681,9 +681,10 @@ units $U_0$ of a parse of its text from scratch (item 1), its work is at most
 $c \cdot (U_0 + J)$ (item 2), and its work is at most
 $c \cdot (U + R + D + J)$ (item 3), where $J$, $R$ and $D$ are the
 copied text, the reused recorded iterations and the published
-recovered errors defined there. That section marks items 2 and 3 as not
-implemented and lists the work by which the implementation exceeds them, and it
-marks item 1 as argued, not proved. The lemmas below prove what the
+recovered errors defined there. That section marks all three as not
+implemented and lists the work by which the implementation exceeds items 2 and
+3. Item 1 is false for some grammars
+([Example](#example-a-lookahead-before-a-call)). The lemmas below prove what the
 specification and the implementation of the engine support today:
 
 - which calls $P$ evaluates again, in terms of the edits and the examined
@@ -696,7 +697,7 @@ specification and the implementation of the engine support today:
   the bound on $R$ that item 3 sets as
   targets, and a bound on the other terms of Lemma 6 (Corollary).
 
-[Open Parts](#open-parts) lists what remains: item 1, the bound on $R$,
+[Open Parts](#open-parts) lists what remains: for which grammars item 1 holds, the bound on $R$,
 and the terms of Lemma 6 that grow with what the Document retains or that the units do not bound.
 
 ## Setting of the Cost
@@ -1104,8 +1105,10 @@ named by the item of
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 that needs it.
 
-- **Item 1, $U \le U_0$.** No lemma shows it. Lemma 5 shows which calls $P$
-  evaluates again, and each call that a kept entry answers counts at most what
+- **Item 1, $U \le U_0$.** It is false for some grammars: in the
+  [example below](#example-a-lookahead-before-a-call) $U$ is nearly twice $U_0$.
+  It is open for which grammars it holds, and no bound on $U / U_0$ is shown
+  here. Lemma 5 shows which calls $P$ evaluates again, and each call that a kept entry answers counts at most what
   its evaluation counts. But how often $P$ evaluates a call also depends on
   state that $P$ builds during the parse and that differs from that of the
   parse from scratch: the entries that it stores, the records of run sites and
@@ -1117,10 +1120,11 @@ that needs it.
   turning its site hot, so a later walk of that site may be evaluated in $P$
   where the parse from scratch takes a record, though the walk that $P$ skipped
   counted at least as much in the parse from scratch where the two walks start
-  at one position. No example is known in which $U$ exceeds $U_0$. A proof needs
-  a simulation of the parse from scratch by $P$ that bounds these effects, or a
-  rule of the specification that excludes them. This holds of the first parse
-  of a Document too. It stores every evaluation and memoizes the transient
+  at one position. A result that $P$ makes inside a lookahead answers no call
+  outside one, which is what the example uses. A proof needs
+  a simulation of the parse from scratch by $P$ that bounds these effects, or
+  rules of the specification that exclude them. So does one for the first parse
+  of a Document. It stores every evaluation and memoizes the transient
   rules, where the ordinary parse defers the first memoization of a rule at a
   position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
   which makes it count less, but it also compares the growing results of left
@@ -1159,3 +1163,51 @@ that needs it.
   the children of a shifted node builds every element at its distance, so its
   work grows with the length of the value, not with the units; Lemma 6 excludes
   these reads until they take constant work.
+
+### Example (A Lookahead Before a Call)
+
+A Document parse after edits can count more units than a parse of its text from
+scratch. Let `T` stand for one string literal of $W$ letters `t` in
+
+```text
+@start
+rule main = s* $$
+rule s = "A" "." o ";" / "B" "." (o "!" / &x:k k ";")
+rule o = k
+rule k = T e
+rule e = "q"?
+```
+
+Take a Document whose text is 100 segments `B.T;`, with the letters of the
+literal for `T`. Parse it, replace each `B` by `A` in an edit of its own, parse,
+replace each `A` by `B` in an edit of its own, and parse again. That third parse
+is $P$.
+
+The second parse calls `o` in each segment. The entry of `o` answers, so that
+parse finds it and makes no call of `k`. At the third parse the entry of `o` lags
+behind by 100 edits and answers. The entry of `k` lags behind by 200, more than
+the 128 of the rule on lag ([Reuse](../runtime/documents.md#reuse)), and is
+absent. In each segment `k` is then called twice at the start of `T`:
+
+| Call of `k` in the second alternative of `s` | Parse from scratch | $P$ |
+|:--|:--|:--|
+| within `o` | evaluated | not made, the entry of `o` answers |
+| in the lookahead | answered | evaluated |
+| after the lookahead | answered | evaluated |
+
+$P$ evaluates `k` after the lookahead again, since a result computed inside a
+lookahead answers only the calls inside one
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The result
+that the parse from scratch computes within `o` is computed outside every
+lookahead and answers both. The capture `x` makes the lookahead call `k` itself:
+in `&k` the value is not used, so the call evaluates the value-free twin of `k`,
+which has an entry of its own in both parses.
+
+The second evaluation of `k` in each segment is what exceeds $U_0$. The three
+backends of the engine, generated Go and generated TypeScript all count 20,902
+units for $P$ at $W = 100$ and 80,902 at $W = 400$. The three backends of the
+engine count 11,104 and 41,704 for the parse from scratch. For each letter of
+`T` that is 200 units against 102. The table holds of the parse from scratch in
+every segment but the first. There the evaluation of `k` within `o` leaves no
+result, as the first of a rule at a position can, and that parse evaluates all
+three calls. So the ratio tends to $200/102$ as $W$ grows.
