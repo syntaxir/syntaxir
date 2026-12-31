@@ -20,7 +20,7 @@ const memoScan = 32
 // addressing over a Go map: the entry for a key lives at its hash or at the next
 // free hash above, and entries are never removed (a position is dropped as a
 // whole). It only accelerates lookups; the chain stays the list of entries.
-type memoIndex[E any] map[uint64]*E
+type memoIndex[E any] map[uint32]*E
 
 // memoKeyHash hashes a memo key deterministically, so that budgeted costs do not
 // vary between runs. Values of types other than the common scalars all hash
@@ -72,9 +72,17 @@ func memoKeyHash(rule, min int32, silent bool, env []any) (h uint64, bytes int) 
 	return h, bytes
 }
 
+// keyHash returns the hash of a memo key by which an index and a join of two chains (joinPairs) find its
+// entry: 32 bits of memoKeyHash, which an entry of a Document keeps, and never 0, which says there that
+// the hash is not computed yet. It charges nothing: the call paid for the lookup of its key.
+func keyHash(rule, min int32, silent bool, env []any) uint32 {
+	h, _ := memoKeyHash(rule, min, silent, env)
+	return max(uint32(h^h>>32), 1)
+}
+
 // probe returns the slot where an entry with hash h is or would be stored, and
 // the entry that match accepts there, if any.
-func (ix memoIndex[E]) probe(h uint64, match func(*E) bool) (slot uint64, e *E) {
+func (ix memoIndex[E]) probe(h uint32, match func(*E) bool) (slot uint32, e *E) {
 	for slot = h; ; slot++ {
 		e = ix[slot]
 		if e == nil || match(e) {
@@ -84,15 +92,14 @@ func (ix memoIndex[E]) probe(h uint64, match func(*E) bool) (slot uint64, e *E) 
 }
 
 // indexAt returns the index of the chain at pos that starts at head, building it
-// when the position has none yet. key returns the hash of an entry, and may
-// charge for it.
-func indexAt[E any](all *map[int]memoIndex[E], bytes *uint64, pos int, head *E, next func(*E) *E, key func(*E) uint64) memoIndex[E] {
+// when the position has none yet. hash returns the hash of the key of an entry.
+func indexAt[E any](all *map[int]memoIndex[E], bytes *uint64, pos int, head *E, next func(*E) *E, hash func(*E) uint32) memoIndex[E] {
 	if ix := (*all)[pos]; ix != nil {
 		return ix
 	}
 	ix := make(memoIndex[E])
 	for e := head; e != nil; e = next(e) {
-		slot, _ := ix.probe(key(e), func(*E) bool { return false })
+		slot, _ := ix.probe(hash(e), func(*E) bool { return false })
 		ix[slot] = e
 	}
 	if *all == nil {

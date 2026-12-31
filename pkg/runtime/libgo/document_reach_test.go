@@ -92,9 +92,9 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 		if got, indexed := m.entries(), m.indexed(); got != n || indexed != n {
 			t.Errorf("%d entries and %d in the index, want %d", got, indexed, n)
 		}
-		hashes := map[uint64]bool{}
+		hashes := map[uint32]bool{}
 		for _, key := range keys {
-			hashes[keyHash(1, 0, []any{key})] = true
+			hashes[keyHash(1, 0, false, []any{key})] = true
 		}
 		if len(hashes) != n {
 			t.Errorf("%d hashes of %d assignments", len(hashes), n)

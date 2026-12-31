@@ -1686,7 +1686,7 @@ func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEnt
 	if e == nil {
 		return nil
 	}
-	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
+	h := keyHash(int32(rule), int32(min), false, env)
 	_, x := p.memoIndexAt(pos).probe(h, func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	})
@@ -1699,7 +1699,7 @@ func (p *TParser) memoIndexAt(i int) memoIndex[tmemoEntry] {
 }
 
 // tentryHash is keyHash for the key of e.
-func tentryHash(e *tmemoEntry) uint64 { return keyHash(e.rule, e.min, e.key()) }
+func tentryHash(e *tmemoEntry) uint32 { return keyHash(e.rule, e.min, false, e.key()) }
 
 // memoGetControlled is memoGet under a memory limit. As in Parser.memoGetControlled, the lookup
 // charges nothing: the call paid for the lookup of its key (keySize).
@@ -1719,7 +1719,7 @@ func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *
 	if e == nil {
 		return nil
 	}
-	_, x := p.memoIndexAt(i).probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
+	_, x := p.memoIndexAt(i).probe(keyHash(int32(rule), int32(min), false, key), func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
 	})
 	return x
@@ -1752,7 +1752,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 			e.rule, e.min = int32(rule), int32(min)
 			e.setKey(env)
 			if ix := p.memoIndexes[i]; ix != nil {
-				h, _ := memoKeyHash(x.rule, x.min, false, x.key())
+				h := tentryHash(x)
 				slot, _ := ix.probe(h, func(y *tmemoEntry) bool { return y == x })
 				ix[slot] = e
 			}
@@ -1767,7 +1767,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	if *link != nil {
 		// A long chain: the index finds the entry to replace, and a walk finds its link.
 		ix := p.memoIndexAt(i)
-		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
+		h := keyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && p.joinStored(x, e) == x {
 			return x
@@ -1834,11 +1834,11 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 		}
 	}
 	var ix memoIndex[tmemoEntry]
-	var ixSlot uint64
+	var ixSlot uint32
 	if replaced == nil && *link != nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
 		ix = p.memoIndexAt(i)
-		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)
+		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), false, key), same)
 		if replaced != nil {
 			link = &slots[i]
 			for *link != replaced {
@@ -1848,7 +1848,7 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	} else if replaced != nil {
 		// The entry replaced among the first of a long chain is indexed too.
 		if ix = p.memoIndexes[i]; ix != nil {
-			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *tmemoEntry) bool { return y == replaced })
+			ixSlot, _ = ix.probe(tentryHash(replaced), func(y *tmemoEntry) bool { return y == replaced })
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {

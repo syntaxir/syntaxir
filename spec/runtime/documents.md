@@ -425,6 +425,19 @@ length of the text by δ, a memo entry with recorded range [l, h) is:
   and its evaluation was position-free;
 - dropped otherwise.
 
+An edit that deletes [a, b), a < b, and inserts nothing brings the entries that
+it keeps at a and those that it shifts from b to one position. Two of them can
+have one key: the same rule, level and values of its variables. Neither then
+examined a slot, since the evaluations of one key take the same steps until
+they examine different slots, so both hold the same outcome. The memo keeps one
+of the two: the one computed outside a lookahead when the other was computed
+inside one, and the one from b otherwise. It then answers every call that either
+of them would have answered
+([Evaluations of Rules](parsing.md#evaluations-of-rules)), as after a store
+under the key of an entry. So a position holds at most one entry of each key that
+a lookup can find, however many edits joined positions there, and every backend
+reuses the same results after such an edit.
+
 The values of `Parse` are nodes and basic values, and every backend brings their
 positions up to date, by placing the reused value under a shift or by copying it
 ([Work of a Document Parse](#work-of-a-document-parse)).
@@ -599,7 +612,8 @@ compares. The work of a lookup stays bounded by that payment:
 - where the position has no index, a lookup that goes past 32 entries makes
   the **full walk** first: it removes every other entry of the chain that lags
   or is out of reach and, if more than 32 entries stay, builds the index,
-  which hashes the key of each of them. An index thus tells that the full walk
+  which hashes the key of each of them, or reads the hash that the entry keeps
+  from an earlier index or edit. An index thus tells that the full walk
   is done. No entry starts to lag or goes out of reach during a parse, and no
   edit is made during one, so nothing is removed from the chain after that,
   nothing drops the index before the parse ends, and the stores of the parse
@@ -638,15 +652,15 @@ holds, which are of these kinds:
   next parse, for which they are out of reach.
 - *Entries of earlier parses.* Those that lag and those that are out of reach are
   removed where a walk meets them, before a comparison or a hash. What stays was
-  stored, or last found, at most 128 edits ago, under a key without an
-  assignment. A chain holds one such entry under one key, and one more for each
-  edit that joined the entries of two positions.
+  stored, last found, or kept by an edit at its position at most 128 edits ago,
+  under a key without an assignment. A chain holds at most one such entry under
+  one key, since an edit that joins the entries of two positions keeps one of
+  each key ([Reuse Model](#reuse-model)).
 
 So an assignment of an earlier parse adds nothing to the chain that an index is
 built from, and the entries under it are not hashed again in each parse. A probe compares
-the entries whose keys have the hash of its own, the copies of one key that edits
-joined among them, and those that stand in its way because their hashes lie just
-below.
+the entries whose keys have the hash of its own, and those that stand in its way
+because their hashes lie just below.
 
 **Shifts.** A lookup that finds an entry whose value an edit shifted
 ([Reuse Model](#reuse-model)) places the value under one shift, at one unit of
