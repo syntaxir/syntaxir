@@ -35,9 +35,12 @@ type holdings struct {
 	// record is the number of the entries of the record of recovered errors that count as holders: the
 	// first ones, as no parse backtracks before a commit.
 	record int
-	stack  []recEntry
-	// loosePeak and stackPeak are the most that loose and stack have held at once.
-	loosePeak, stackPeak int
+	// lists are the lists that got their first holder and whose entries are still to be counted (walk).
+	lists []*errList
+	// loosePeak and listsPeak are the most that loose and lists have held at once. Neither depends on the order in
+	// which a prune comes upon the holders, which for the skip records is that of a Go map: the walks go level by
+	// level, and what is in a level does not depend on the order within the one before.
+	loosePeak, listsPeak int
 }
 
 const (
@@ -51,7 +54,7 @@ func (h *holdings) heldBytes() uint64 {
 	if h == nil {
 		return 0
 	}
-	return uint64(len(h.refs))*holderBytes + notePeak(&h.loosePeak, h.loose)*looseBytes + notePeak(&h.stackPeak, h.stack)*recEntryBytes
+	return uint64(len(h.refs))*holderBytes + notePeak(&h.loosePeak, h.loose)*looseBytes + notePeak(&h.listsPeak, h.lists)*ptrBytes
 }
 
 // looseObject is an object without a holder: errors, or a key of a memo entry.
@@ -75,26 +78,50 @@ func (h *holdings) object(e recEntry) (unsafe.Pointer, uint64) {
 // without a holder at a prune is out of reach of the parse, so each list is walked once, and once more when
 // settle removes it.
 func (h *holdings) hold(e recEntry) (steps int) {
-	h.stack = append(h.stack, e)
-	for len(h.stack) > 0 {
-		x := h.stack[len(h.stack)-1]
-		h.stack = cutStack(&h.stackPeak, h.stack, len(h.stack)-1)
-		steps++
-		o, bytes := h.object(x)
-		if o == nil {
-			continue
+	h.meet(e)
+	return 1 + h.walk()
+}
+
+// meet is hold without the walk: a list that had no holder waits in lists for it.
+func (h *holdings) meet(e recEntry) {
+	o, bytes := h.object(e)
+	if o == nil {
+		return
+	}
+	n, met := h.refs[o]
+	h.refs[o] = n + 1
+	if met {
+		return
+	}
+	h.bytes += bytes
+	if e.list != nil {
+		h.lists = append(h.lists, e.list)
+	}
+}
+
+// walk adds the lists that wait in lists as holders of their entries, and returns its steps, one for each entry.
+// It takes the lists that wait as one level and those that they add as the next one.
+func (h *holdings) walk() (steps int) {
+	for len(h.lists) > 0 {
+		level := h.lists
+		for _, l := range level {
+			steps += len(l.entries)
+			for _, e := range l.entries {
+				h.meet(e)
+			}
 		}
-		n, met := h.refs[o]
-		h.refs[o] = n + 1
-		if met {
-			continue
-		}
-		h.bytes += bytes
-		if x.list != nil {
-			h.stack = append(h.stack, x.list.entries...)
-		}
+		h.lists = cutLevel(&h.listsPeak, h.lists, len(level))
 	}
 	return steps
+}
+
+// cutLevel removes the first n elements of s, a level that was processed, after recording the length of s in
+// the high-water mark *peak. Those that stay, the next level, move to the start.
+func cutLevel[T any](peak *int, s []T, n int) []T {
+	*peak = max(*peak, len(s))
+	stay := copy(s, s[n:])
+	clear(s[stay:])
+	return s[:stay]
 }
 
 // drop removes a holder of the errors e.
@@ -131,32 +158,54 @@ func (h *holdings) dropKey(env []any) {
 
 // settle removes the objects that have no holder, with what only they hold, and returns its steps: one for
 // each holder that went, and one for each entry of a list removed.
+//
+// It takes the objects in loose as one level and the lists that lose their last holder with them as the next one.
+// It picks the objects of a level that go before it drops what they hold, so that the next level does not
+// depend on the order within this one.
 func (h *holdings) settle() (steps int) {
 	for len(h.loose) > 0 {
-		x := h.loose[len(h.loose)-1]
-		h.loose[len(h.loose)-1] = looseObject{}
-		h.loose = cutStack(&h.loosePeak, h.loose, len(h.loose)-1)
-		steps++
-		var o unsafe.Pointer
-		var bytes uint64
-		if len(x.key) > 0 {
-			o, bytes = unsafe.Pointer(&x.key[0]), uint64(len(x.key))*anyBytes
-		} else {
-			o, bytes = h.object(x.errs)
+		level := h.loose
+		steps += len(level)
+		for i, x := range level {
+			o, bytes := h.objectOf(x)
+			if n, met := h.refs[o]; !met || n != 0 {
+				level[i] = looseObject{} // it was removed already, or has a holder again
+				continue
+			}
+			delete(h.refs, o)
+			h.bytes -= bytes
 		}
-		if n, met := h.refs[o]; !met || n != 0 {
-			continue // it was removed already, or has a holder again
-		}
-		delete(h.refs, o)
-		h.bytes -= bytes
-		if l := x.errs.list; l != nil {
-			steps += len(l.entries)
-			for _, e := range l.entries {
-				h.drop(e)
+		for _, x := range level {
+			if l := x.errs.list; l != nil {
+				steps += len(l.entries)
+				for _, e := range l.entries {
+					h.dropEntry(e)
+				}
 			}
 		}
+		h.loose = cutLevel(&h.loosePeak, h.loose, len(level))
 	}
 	return steps
+}
+
+// dropEntry is drop for an entry of a list that settle removes. An error holds nothing, so one without a holder
+// goes at once and does not wait in loose.
+func (h *holdings) dropEntry(e recEntry) {
+	o, bytes := h.object(e)
+	if e.list != nil || o == nil || h.refs[o] > 1 {
+		h.drop(e)
+		return
+	}
+	delete(h.refs, o)
+	h.bytes -= bytes
+}
+
+// objectOf returns the object that x names and its bytes.
+func (h *holdings) objectOf(x looseObject) (unsafe.Pointer, uint64) {
+	if len(x.key) > 0 {
+		return unsafe.Pointer(&x.key[0]), uint64(len(x.key)) * anyBytes
+	}
+	return h.object(x.errs)
 }
 
 // holdRecord makes the entries that the record of recovered errors has new since the last prune holders, and
@@ -258,10 +307,12 @@ func (p *Parser) recountMemoHeld() (steps int) {
 		for _, s := range p.skipTables {
 			steps += s.each(func(r *skipRecord) {
 				if r.errs != nil {
-					steps += h.hold(*r.errs)
+					h.meet(*r.errs)
 				}
 			})
 		}
+		// One walk for all skip records: a walk for each would hold more or less by their order.
+		steps += h.walk()
 	}
 	steps += h.holdRecord(p.Recovered)
 	steps += h.settle()

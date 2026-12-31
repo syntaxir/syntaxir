@@ -253,6 +253,8 @@ func (s *skipSlots) drop(pos int) (steps int) {
 	}
 	s.floor = pos
 	if s.keyed && s.hashes == nil {
+		// The hashes of a position are listed in the order of the map, so its records drop in that order, which
+		// neither the sums nor the holdings (holdings.settle) depend on.
 		s.hashes = make(map[int]skipHashes)
 		for k := range s.recs {
 			for range 1 + len(s.more[k]) {
@@ -347,7 +349,8 @@ func (s *skipSlots) release(r *skipRecord) {
 	}
 }
 
-// each calls f with every record of s, which may be nil, and returns their number.
+// each calls f with every record of s, which may be nil, and returns their number. The order is that of a Go
+// map, which differs from run to run: nothing that a parse reports may depend on it.
 func (s *skipSlots) each(f func(r *skipRecord)) (n int) {
 	if s == nil {
 		return 0
