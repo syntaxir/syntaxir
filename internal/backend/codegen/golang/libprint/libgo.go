@@ -715,6 +715,8 @@ func goTarget(s goSpec) *print.Target {
 			return "p.pruneStreamMemo(" + a[0] + ")"
 		case "stream.dropRecords":
 			return "p.streamDropRecords(" + a[0] + ")"
+		case "stream.floorBehind":
+			return fmt.Sprintf("p.streamFloorBehind(%s, %s)", a[0], a[1])
 		case "stream.tail":
 			return "p.Stream.tail.limit > 0"
 		case "stream.settleErrors":

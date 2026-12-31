@@ -34,7 +34,7 @@ func (p *Parser) streamCommit(pos int) {
 	p.streamDiscard(pos - 1)
 	p.Stream.textFloor = pos
 	p.streamRelease()
-	if pos-p.memo.base >= 1024 {
+	if p.streamFloorBehind(pos, 1024) {
 		p.streamDropRecords(pos)
 		p.pruneStreamMemo(pos)
 	}

@@ -1451,6 +1451,8 @@ var tsStreamTarget = func() *Target {
 			return "this.streamRelease()"
 		case "stream.dropRecords":
 			return "this.streamDropRecords(" + a[0] + ")"
+		case "stream.floorBehind":
+			return a[0] + " - this.memoFloor >= " + a[1] // positions are units
 		case "stream.tail":
 			return "this.streamTail()"
 		case "stream.settleErrors":

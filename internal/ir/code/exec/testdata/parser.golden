@@ -1638,6 +1638,18 @@ host op stream.dropRecords(pos int)
     // target's value stack refers to. Later calls never read them, so the parse result does not show the
     // difference.
 
+host op stream.floorBehind(pos int, n int) bool
+  component window
+  reads window, memo
+  features stream
+  cost <= 0
+  contract:
+    // Reports whether the floor of the memo (memo.floor) lies at least n units before pos, in the
+    // position unit of the parse: a target whose positions are byte offsets counts the characters between them in
+    // a parse in code points.
+  requires:
+    // pos is at or after the floor, and the last commit point (stream.cutText).
+
 host op stream.tail() bool
   component window
   reads window

@@ -46,6 +46,9 @@ type streamInput struct {
 	// (rangeText), and text cuts every range at it, whatever input before it the buffer still holds,
 	// so a text never depends on how the input arrives.
 	textFloor int
+	// memoFloor is the position in code points of the floor of the memo, 0 in bytes
+	// (streamFloorBehind): the conversions do not reach back to it once later commits discard input.
+	memoFloor int
 	// lineRef is the offset whose line and column (1-based, in the unit) are baseLine and baseCol:
 	// the start of the stream, then the commit point that last discarded input.
 	lineRef, baseLine, baseCol int
@@ -561,6 +564,20 @@ func (p *Parser) pruneStreamMemo(pos int) {
 	}
 	p.memo.prune(k)
 	p.releaseAtPrune(pos)
+	if p.unit == sxirinput.CodePoints {
+		p.Stream.memoFloor = p.streamPosition(pos)
+	}
+}
+
+// streamFloorBehind reports whether the floor of the memo lies at least n units of the parse before
+// the commit point pos (stream.floorBehind). In code points it converts pos only where the bytes
+// between leave it open.
+func (p *Parser) streamFloorBehind(pos, n int) bool {
+	d := pos - p.memo.base
+	if p.unit == sxirinput.Bytes || d < n || d >= n*utf8.UTFMax {
+		return d >= n
+	}
+	return p.streamPosition(pos)-p.Stream.memoFloor >= n
 }
 
 // streamLoaded returns the offset of the end of the input read so far.

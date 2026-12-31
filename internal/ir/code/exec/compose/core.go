@@ -47,7 +47,7 @@ const (
 	FastFailed
 )
 
-// streamPruneWindow is the number of positions that a stream commits between prunings of the memo.
+// streamPruneWindow is the number of position units that a stream commits between prunings of the memo.
 const streamPruneWindow = 1024
 
 // takeEntries counts the entries of recovered errors after mark that rec.since takes as the list of
@@ -807,7 +807,7 @@ and otherwise the call without observation.`
 		b.Do("stream.cutText", pos)
 		b.Do("stream.release")
 		// Pruning scans the memo, so it runs once the committed prefix has grown by a window.
-		b.If(Bin(">=", Bin("-", pos, C("memo.floor")), Int(streamPruneWindow)), func(b *Builder) {
+		b.If(C("stream.floorBehind", pos, Int(streamPruneWindow)), func(b *Builder) {
 			b.Do("stream.dropRecords", pos)
 			b.Do("memo.prune", pos)
 		})

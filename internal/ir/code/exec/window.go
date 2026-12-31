@@ -59,6 +59,13 @@ The effect is memory held, which the parse result does not show.`,
 call reads: the records of skips and of the profile, and what the inactive capacity of the trail and of a
 target's value stack refers to. Later calls never read them, so the parse result does not show the
 difference.`})
+	host(&code.Op{Name: "stream.floorBehind", Component: Win,
+		Params: []code.Param{code.P("pos", code.TInt), code.P("n", code.TInt)}, Results: []code.Type{code.TBool},
+		Reads: []string{Win, Memo}, Features: stream,
+		Contract: `Reports whether the floor of the memo (memo.floor) lies at least n units before pos, in the
+position unit of the parse: a target whose positions are byte offsets counts the characters between them in
+a parse in code points.`,
+		Requires: `pos is at or after the floor, and the last commit point (stream.cutText).`})
 	host(&code.Op{Name: "stream.tail", Component: Win, Results: []code.Type{code.TBool}, Reads: []string{Win},
 		Features: stream,
 		Contract: `Reports whether the parse retains the tail of its recovered errors (a diagnostic limit is set).`})

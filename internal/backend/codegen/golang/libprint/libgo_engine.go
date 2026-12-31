@@ -317,6 +317,8 @@ func engineTarget() *print.Target {
 			return "p.streamRelease()"
 		case "stream.dropRecords":
 			return "p.streamDropRecords(" + a[0] + ")"
+		case "stream.floorBehind":
+			return fmt.Sprintf("%s-p.Memo.base >= %s", a[0], a[1]) // the engine's positions are units
 		case "stream.tail":
 			return "p.DiagnosticTail.Limit > 0"
 		case "stream.settleErrors":
