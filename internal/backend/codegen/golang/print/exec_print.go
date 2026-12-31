@@ -83,6 +83,12 @@ type Target struct {
 	// Return, if not nil, returns the Go statements of a Return of the printed values vals, which must
 	// leave the function on every path.
 	Return func(vals []string) string
+	// Inline, if not nil, prints the call c, which an If without an Else makes in its Init and tests for its
+	// failure, as statements in place of the call. It returns them with done, the label that they jump to where
+	// the call succeeds, if they do, and whether their end is reached where the call fails, and else where it
+	// succeeds. label returns a label that the function has nowhere else. The printer prints the Then of the
+	// If after the statements, for the failure, and the label after it.
+	Inline func(c *code.Call, label func(string) string) (text, done string, fails, ok bool)
 	// Scan, if not nil, reports whether the scan loop that is printed takes its ASCII stretch before
 	// its body (scan_stretch.go). It is called once for each scan loop, and a call may be a site of a
 	// setting; the stretch reads the bytes in place and leaves the other characters to the body.
@@ -111,6 +117,8 @@ type BodyResult struct {
 	// Exited reports that a reachable jump exits the body's labeled block, whose label the caller
 	// prints.
 	Exited bool
+	// Label is that label as printed.
+	Label string
 }
 
 // Body prints the statements of the body of the function f of the verified module m without the
@@ -119,9 +127,18 @@ type BodyResult struct {
 // nothing reads are left out, and dead places print as the blank identifier (stores.Dead, with
 // the purity of Target.Pure).
 func Body(m *code.Module, f *code.Func, t *Target, cand []string) BodyResult {
+	return bodyIn(m, f, t, cand, nil)
+}
+
+// bodyIn is Body for statements that are printed inside those of another function, with label, which returns the
+// labels of that function (Target.Inline), or nil for the statements of a function of their own.
+func bodyIn(m *code.Module, f *code.Func, t *Target, cand []string, label func(string) string) BodyResult {
 	st := stores.Dead(f, cand, func(x code.Expr) bool { return Pure(x, t.Pure) })
-	p := &execPrinter{m: m, t: t, f: f, labels: map[string]int{}, stores: st, outer: f.Body.Label}
+	p := &execPrinter{m: m, t: t, f: f, labels: map[string]int{}, stores: st, outer: f.Body.Label, fresh: label}
 	fr := &frame{label: f.Body.Label, goName: f.Body.Label}
+	if f.Body.Label != "" {
+		fr.goName = p.label(f.Body.Label)
+	}
 	p.scope = append(p.scope, fr)
 	for i, s := range f.Body.Stmts {
 		if l, ok := s.(*code.Let); ok {
@@ -130,7 +147,7 @@ func Body(m *code.Module, f *code.Func, t *Target, cand []string) BodyResult {
 			p.stmt(s)
 		}
 	}
-	return BodyResult{Text: p.b.String(), Stores: st, End: !p.dead, Exited: fr.used}
+	return BodyResult{Text: p.b.String(), Stores: st, End: !p.dead, Exited: fr.used, Label: fr.goName}
 }
 
 // Pure reports whether evaluating x in Go has no effect and cannot panic: locals, constants,
@@ -207,6 +224,9 @@ type execPrinter struct {
 	stores *stores.Result
 	// outer is the label of the function's body whose label the caller prints (Body), if any.
 	outer string
+	// fresh, if not nil, returns the labels in place of labels: those of the function that the statements
+	// are printed in (bodyIn).
+	fresh func(string) string
 }
 
 // frame is an enclosing block or loop.
@@ -367,6 +387,9 @@ func (p *execPrinter) end(fr *frame) {
 // label returns a Go label for the Exec IR label l that no other block or loop of the function has
 // and that is not a keyword.
 func (p *execPrinter) label(l string) string {
+	if p.fresh != nil {
+		return p.fresh(l)
+	}
 	p.labels[l]++
 	name := l
 	if token.IsKeyword(l) {
@@ -630,6 +653,9 @@ func (p *execPrinter) loop(s *code.Loop) {
 }
 
 func (p *execPrinter) ifStmt(s *code.If, kw string) {
+	if kw == "if " && p.inline(s) {
+		return
+	}
 	head := ""
 	if s.Init != nil {
 		head = p.set(s.Init) + "; "
@@ -650,6 +676,31 @@ func (p *execPrinter) ifStmt(s *code.If, kw string) {
 		p.dead = dead
 	}
 	p.w("}\n")
+}
+
+// inline prints s with the statements of the call in its Init in place of the call (Target.Inline), if the target
+// has them, and reports whether it did.
+func (p *execPrinter) inline(s *code.If) bool {
+	if p.t.Inline == nil || p.dead || s.Init == nil || s.Else != nil || len(s.Init.Values) != 1 {
+		return false
+	}
+	c, ok := s.Init.Values[0].(*code.Call)
+	if !ok {
+		return false
+	}
+	text, done, fails, ok := p.t.Inline(c, p.label)
+	if !ok {
+		return false
+	}
+	p.w("%s", text)
+	if fails {
+		p.block(s.Then)
+	}
+	if done != "" {
+		p.dead = false
+		p.w("%s:\n", done)
+	}
+	return true
 }
 
 // opStmt prints the call c of an operation with Target.Stmt, if it takes the call, and reports

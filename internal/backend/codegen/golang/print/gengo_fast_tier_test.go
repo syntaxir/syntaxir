@@ -504,6 +504,8 @@ var fastTierMutantCases = map[string]string{
 	"emptyPoll":            "empty scans",
 	"emptyWide":            "empty scans",
 	"byteMembers":          "characters read as bytes",
+	"inlineUnit":           "rules called once",
+	"inlinePoll":           "rules called once",
 	"skipFirst":            "skipped calls of memoized rules",
 	"skipMemo":             "skipped calls of memoized rules",
 }
@@ -590,6 +592,40 @@ func TestFastBytes(t *testing.T) {
 		}
 		if n := strings.Count(string(codegentest.MergeGenerated(files)), "p.FastPeek("); n != c.decodes {
 			t.Errorf("%s: %d reads decode their character, want %d", c.src, n, c.decodes)
+		}
+	}
+}
+
+// TestFastInlinedCalls checks which rules the fast tier prints in their caller: those that one call calls, but
+// not the start rule, a memoized rule, or one that several calls call.
+func TestFastInlinedCalls(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		src   string
+		funcs int
+	}{
+		{`rule main = a* $$
+rule a = "(" b ")" / "x"
+rule b = c? "y"
+rule c = [0-9] "z"`, 1},
+		{`rule main = (a / "-" a)* $$
+rule a = "x" b "y"
+rule b = "z" / "w"`, 2},
+		{`rule main = "(" main ")" / "x"`, 1},
+		{`rule main = "x" n $$
+rule n = "(" n ")" / m
+rule m = "z"`, 2},
+	} {
+		g, err := parseTest("@start\n" + c.src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: "p", RecognizeOnly: true, Lib: common.LibImport, Opt: map[string]int{print.FastTier: 1}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := len(regexp.MustCompile(`(?m)^func fast\d+\(`).FindAllString(string(codegentest.MergeGenerated(files)), -1)); n != c.funcs {
+			t.Errorf("%s: %d functions of the fast tier, want %d", c.src, n, c.funcs)
 		}
 	}
 }

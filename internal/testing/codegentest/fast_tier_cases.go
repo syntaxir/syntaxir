@@ -118,6 +118,28 @@ rule m = &[a-z] [^>0-9] !["] [0-9]? [^<>]*
 `, Inputs: []string{"", "0", "12.5", "12.", "12.é", "é", "a", "a_9!", "aé", "a\xff", "!", "(+x)", "(-x)", "(*y)", "(/y)", "(%)", "(+)", "(", "(é",
 			"(éz)", "(\xffz)", "(\xc1\xa1z)", "(az)", "(a)", "()", "<a>", "<a7>", "<a7é>", "<é>", "<a\">", "<a", "<", "<\x80>", "<a\x80>",
 			strings.Repeat("7", 40) + "." + strings.Repeat("8", 16), strings.Repeat("a", 40) + "é", "<b" + strings.Repeat("é", 40) + ">"}}},
+		{Case: Case{Name: "rules called once", Src: `@start
+rule main = (a "!" / "-" !b "x" / "[" c "]" / "<" l ">" / n)* $$
+rule a = "a" d? "b"*
+rule d = "d" e ";" / "d" [0-9]+
+rule e = [a-z]* ":" [0-9]*
+rule b = "xx" f
+rule f = "y" / "z" "w"
+rule c = (g ",")* g?
+rule g = "g" h
+rule h = [a-z]* ("." [0-9]+)?
+rule l = " "* ("#" [^>]*)?
+rule n = "(" o ")"
+rule o = n / "q" r
+rule r = "r"? s*
+rule s = "s" ("," o)?
+`, Inputs: []string{"", "a!", "ad!", "ad7!", "ad7bb!", "adxy:12;b!", "adxy:12!", "adxy;!", "ad:;!", "-x", "-xxy", "-xxz", "-xxzw", "-xxx", "[]", "[g]",
+			"[g,]", "[gab.5,g.7]", "[gab.,g]", "[g.é]", "<>", "<  >", "< #é>", "<#", "(q)", "((q))", "(((q", "(qr)", "(qss,q)", "(qs,(qrs))", "((q)", "((((((((q))))))))",
+			"[g" + strings.Repeat("a", 40) + ".5,g" + strings.Repeat("b", 15) + ",gb]", "ad" + strings.Repeat("8", 40) + "!ad9!", "<" + strings.Repeat(" ", 20) + "><" + strings.Repeat(" ", 3) + ">"}}},
+		{Case: Case{Name: "a start rule that calls itself once", Src: `@start
+rule main = "(" main ")" / m
+rule m = "x" [0-9]*
+`, Inputs: []string{"", "x", "x12", "(x)", "(((x3)))", "((x)", "(x))", "((("}}},
 		{Case: Case{Name: "skipped calls of memoized rules", Src: `@start
 rule main = (p "!" / d / p "?" / s / p "." / q "," / s / q ";" / s)* $$
 rule p = o "a"

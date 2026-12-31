@@ -439,7 +439,14 @@ They are tested together as one tier against the exact tier.
   see: the tier serves a string that is read in place and not tracked, and the host position is stored before every
   host call that reads it. The guards of a choice share one read. That read stays, but gives the byte for the
   character, where only guards of such classes use it.
-- **Calls.** A rule called from one site is inlined. Every other rule is one function, with no wrapper and body pair.
+- **Calls.** A rule called from one site is printed in place of the call: the events of the call, the body with locals
+  of its own, and at each end of the body the end of the call. These are the statements that a function of the rule
+  would have, in the same order, so every event happens at the same count, nesting and position, and the code does not
+  grow. The conditions say where that can be printed: the call is the only one, the caller tests it for a failure that
+  leaves the statements, and nothing else uses the outcome. The start rule, which the entry calls, keeps its function,
+  and so do memoized rules, whose door returns from it, left-recursion leaders and their step rules. No rule is printed
+  in itself: a cycle of calls in which each call is the only one of its rule is not reached from the start rule. Every
+  other rule is one function, with no wrapper and body pair.
   Each exit of its body ends the call there: it leaves the nesting count that the call entered, stores the result if the
   call stores one, and returns the end of the match, or the position of the call for a failure. Only a left-recursion
   leader has a function for its body too, since its growth evaluates the body repeatedly.

@@ -104,7 +104,7 @@ var fastLowerings = map[string]bool{
 	"failBegin": true, "failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
-	"byteMembers": true, "dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
+	"byteMembers": true, "inlineUnit": true, "inlinePoll": true, "dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
 	"restoreMark": true, "scanEnd": true, "scanThreshold": true, "hitCount": true,
 	"growUnit": true, "growPoll": true, "leftUnit": true, "leftPoll": true, "growBase": true,
 	"growEnd": true, "growStore": true,
@@ -123,6 +123,8 @@ type fastFn struct {
 	lens    map[fastSlot]fastsubset.LenKind
 	// bytes are the reads and tests of characters that compare a byte (byteReads).
 	bytes map[*code.Call]bool
+	// inlined are the calls whose rules are printed in place of the call (inlineCalls).
+	inlined map[*code.Call]*fastFn
 }
 
 // fastRuleFunc names the function of the fast tier that calls rule id, and fastBodyFunc the one of
@@ -190,7 +192,11 @@ type fastPrinter struct {
 	// bytes are the reads and tests of characters that the printer answers with a byte
 	// (fast_tier_bytes.go).
 	bytes map[*code.Call]bool
-	tmp   int
+	// inlined are the calls whose rules are printed in place of the call (fast_tier_calls.go), and texts the
+	// statements printed for them.
+	inlined map[*code.Call]*fastFn
+	texts   []string
+	tmp     int
 }
 
 // fastTier prints the fast tier of the recognizer table, whose rules g.rules has printed, and
@@ -243,10 +249,14 @@ func (g *Generator) fastTier() {
 		return funcs[r.ID], ""
 	})
 	sort.Ints(order)
+	inside := g.inlineCalls(start.ID, order, funcs, scans)
 	if !fastLowerings["growBase"] {
 		g.Methods.WriteString(fastFirstCall)
 	}
 	for _, id := range order {
+		if inside[id] {
+			continue
+		}
 		r := g.RuleOf(id)
 		g.Cur = r
 		g.fastRule(r, funcs[id], sub, scans)
@@ -501,29 +511,16 @@ func readsLocal(b *code.Block, name string) bool {
 // leader's current result (fastGrown). The body of an eligible leader is a function of its own,
 // fastBodyK, which takes that end too, since the call of a leader evaluates it repeatedly (fastGrowth).
 func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysis, scans map[int]prim.ClassID) {
-	l := fn.l
-	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
-		leader: fn.leader, steps: sub.Steps, scans: scans, bytes: fn.bytes}
-	a := prim.AttrsOf(l.Func)
+	fp := g.fastPrinter(fn, sub.Steps, scans)
 	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
 	// A step rule is neither memoized nor a leader, so its call has the events of a plain rule's, also
 	// where the rule has captures.
 	memo := memoizes(r) && !fn.leader && !fn.step && fastLowerings["door"]
-	x := &fastExits{r: r, body: fn.leader, begin: freshLocal(l.Func, "begin")}
+	x := &fastExits{r: r, body: fn.leader, begin: freshLocal(fn.l.Func, "begin")}
 	if memo {
-		x.store, x.row = freshLocal(l.Func, "store"), row
+		x.store, x.row = freshLocal(fn.l.Func, "store"), row
 	}
-	t := fp.target()
-	t.Return = x.returns
-	res := Body(l.Module, l.Func, t, l.Vars)
-	end := ""
-	if res.End {
-		end = x.exit(true)
-	}
-	if res.Exited {
-		end += a.Fail + ":\n" + x.exit(false)
-	}
-	st := res.Stores
+	text := fp.function(fn, x, nil)
 	m := &g.Methods
 	params := ""
 	if fn.leader || fn.step {
@@ -545,14 +542,65 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 			m.WriteString(enterRec(r))
 		}
 	}
+	m.WriteString(text)
+	m.WriteString("}\n\n")
+	if fn.leader {
+		g.fastGrowth(r, row)
+	}
+}
+
+// fastPrinter returns the printer of the function fn.
+func (g *Generator) fastPrinter(fn *fastFn, steps map[int]int, scans map[int]prim.ClassID) *fastPrinter {
+	return &fastPrinter{g: g, exact: newPrimPrinter(g, false, fn.l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
+		leader: fn.leader, steps: steps, scans: scans, bytes: fn.bytes, inlined: fn.inlined}
+}
+
+// function returns the statements of the function fn of a rule after the events that its call makes at the
+// start: its locals, its body, and the exits x at each end of the body. label is nil for a function of its own;
+// for a body that is printed in its caller, it returns the labels of the caller's function (inlineCall).
+func (fp *fastPrinter) function(fn *fastFn, x *fastExits, label func(string) string) string {
+	l := fn.l
+	a := prim.AttrsOf(l.Func)
+	t := fp.target()
+	if label == nil {
+		t.Return = x.returns
+	} else {
+		x.fail = label("fail")
+		t.Return = x.inlineReturns
+	}
+	res := bodyIn(l.Module, l.Func, t, l.Vars, label)
+	end := ""
+	if res.End {
+		end = x.exit(true)
+	}
+	if res.Exited {
+		end += res.Label + ":\n"
+	}
+	if x.failed {
+		end += x.fail + ":\n"
+	}
+	if x.fails = res.Exited || x.failed; x.fails {
+		end += x.exit(false)
+	} else if x.inline && res.End {
+		// The end of the body is the end of the statements, so the success needs no jump.
+		end = strings.TrimSuffix(end, "goto "+x.done+"\n")
+		x.jumps--
+	}
+	st := res.Stores
+	m := &strings.Builder{}
 	if x.begins {
 		fmt.Fprintf(m, "\t%s := pos\n", x.begin)
 	}
 	var vs []dvar
 	dead, quiet := map[string]bool{}, map[string]bool{}
 	var unread []string
+	// The statements of a rule that is printed in this one have locals of their own.
+	own := res.Text
+	for _, s := range fp.texts {
+		own = strings.Replace(own, s, "", 1)
+	}
 	named := map[string]bool{}
-	for _, id := range freeIdents(res.Text) {
+	for _, id := range freeIdents(own) {
 		named[id] = true
 	}
 	// The entry variables of a flat function, which its caller declares: its start and its value.
@@ -582,7 +630,7 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 			quiet[v.Name] = true
 		}
 	}
-	if named["src"] {
+	if label == nil && slices.Contains(freeIdents(res.Text), "src") {
 		m.WriteString("\tsrc := p.Src\n")
 	}
 	m.WriteString(varLinesExcept(vs, dead, quiet))
@@ -594,10 +642,7 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 	}
 	m.WriteString(res.Text)
 	m.WriteString(end)
-	m.WriteString("}\n\n")
-	if fn.leader {
-		g.fastGrowth(r, row)
-	}
+	return m.String()
 }
 
 // fastExits prints the exits of the function of a rule: the end of the call for each outcome, at the
@@ -612,6 +657,14 @@ type fastExits struct {
 	// store is the local that says whether the call stores its result in the memo, and row the rule's
 	// row; empty for a call without a memo door.
 	store, row string
+	// inline reports the exits of a body that is printed in its caller, where the end of a success is the
+	// jump to the label done and that of a failure the end of the statements. fail is the label of the failure
+	// that a Return of the body jumps to; failed says that one does, fails that the body can fail, and jumps counts
+	// the jumps to done.
+	inline        bool
+	done, fail    string
+	failed, fails bool
+	jumps         int
 }
 
 // exit returns the statements that end the call with the outcome ok: they leave the nesting count that
@@ -638,7 +691,28 @@ func (x *fastExits) exit(ok bool) string {
 		pos = x.begin
 		x.begins = true
 	}
+	switch {
+	case x.inline && ok:
+		x.jumps++
+		return s + "goto " + x.done + "\n"
+	case x.inline:
+		return s + fmt.Sprintf("pos = %s\n", pos)
+	}
 	return s + fmt.Sprintf("return %s, %t\n", pos, ok)
+}
+
+// inlineReturns is returns for a body that is printed in its caller.
+func (x *fastExits) inlineReturns(vals []string) string {
+	fail := "goto " + x.fail + "\n"
+	switch vals[1] {
+	case "true":
+		return x.exit(true)
+	case "false":
+		x.failed = true
+		return fail
+	}
+	x.failed = true
+	return "if " + vals[1] + " {\n" + x.exit(true) + "}\n" + fail
 }
 
 // returns returns the statements of a Return of a framed body, whose values are the position and the
@@ -896,6 +970,7 @@ func (fp *fastPrinter) target() *Target {
 		return map[string]string{prim.Pos: "pos", prim.Cut: "p.Cut"}[name]
 	}
 	t.Op = fp.op
+	t.Inline = fp.inlineCall
 	t.Negate = func(c *code.Call, args []string) (string, bool) { return fp.negate(c, args), true }
 	t.Stmt = func(c *code.Call, args []string, dst []string, define bool) (string, bool) {
 		assign := func(s string) string {
