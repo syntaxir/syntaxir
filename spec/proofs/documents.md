@@ -1139,8 +1139,8 @@ $$\sum_{j=1}^{m} W_j \le c \cdot \sum_{j=1}^{m} \Big( U_j + R_j + D_j + J_j + \f
 
 So the removals and the searches cost at most a constant factor over the life of
 a Document: each is paid by the parse that stored the entry or recorded the
-iteration. The term $X_{\text{index}}$ is zero in a parse that finds at most 32
-entries that stay at each position. Otherwise it is not paid in this way, since
+iteration. The term $X_{\text{index}}$ is zero in a parse in which no chain comes to hold
+more than 32 entries that stay, those that the parse stores included. Otherwise it is not paid in this way, since
 an index belongs to one parse, and each parse that needs it hashes the keys of
 the same entries again. A store that walks a long chain is not paid in this way either.
 
@@ -1207,7 +1207,7 @@ that needs it.
   earlier texts left at a position, and $X_{\text{search}}$ with the recorded
   iterations of the previous parse. Neither is at most a constant times $U + R$ in every parse
   ([Example](#example-work-for-earlier-texts)). Over a sequence of parses the removals and the
-  searches are (Lemma 8); the indexes are not. $X_{\text{slots}}$ does not grow with what earlier
+  searches are (Lemma 8); the indexes and the walks of stores along long chains are not. $X_{\text{slots}}$ does not grow with what earlier
   texts left: by [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo)
   it is at most $c \cdot (U + \hat{n} / 512 + 1)$, since the calls and the steps of growths
   number at most $U$. The part in $\hat{n}$ is the chunks of slots that the parse adds
@@ -1328,11 +1328,11 @@ An index belongs to one parse, so each later parse that needs one hashes the sam
 keys again. After the parse above, insert a letter `x` before the `.` and parse,
 then delete it and parse, 300 times. At $n = 4000$ each of these 600 parses counts 7 or 12
 units and hashes 4,000 keys. All 602 parses together, the first of the long text
-included, count 45,702 units and hash 2,404,001 keys. The entries do not come to
+included, count 45,702 units, and the parses after the first hash 2,404,001 keys. The entries do not come to
 lag, since an edit at the position of an entry that stays brings it up to date.
 With a space inserted and deleted at the end of the text instead, the entries
-lag after 128 edits, a parse removes them, and no later parse hashes a key: 512,128 in
-all. So no constant times the sum of $U + R$ bounds the sum of
+lag after 128 edits, a parse removes them, and no later parse hashes a key: those after the
+first hash 512,128 in all. So no constant times the sum of $U + R$ bounds the sum of
 $X_{\text{index}}$, which is why Lemma 8 leaves it out.
 
 *Stores.* Replace instead the `a` of the long text by `b`, and parse again. Every
