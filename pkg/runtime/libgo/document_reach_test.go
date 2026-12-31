@@ -170,8 +170,8 @@ func TestEntriesOutOfReach(t *testing.T) {
 	}
 }
 
-// TestDocumentKeepsNoIndex checks that a parse of a Document leaves no hash index and counts no byte for
-// one.
+// TestDocumentKeepsNoIndex checks that a parse of a Document leaves no hash index, counts no byte for
+// one, and leaves no chunk of slots open.
 func TestDocumentKeepsNoIndex(t *testing.T) {
 	d := newReachDocument()
 	err := d.run(t, func(m reachMemo) {
@@ -185,8 +185,15 @@ func TestDocumentKeepsNoIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, bytes := len(d.State.memo.index), d.State.memo.indexBytes; n != 0 || bytes != 0 {
-		t.Errorf("the Document keeps %d indexes and counts %d bytes for them", n, bytes)
+	m := &d.State.memo
+	if m.empty() {
+		t.Fatal("the Document keeps no slots")
+	}
+	if n := len(m.index); n != 0 || m.indexBytes != 0 {
+		t.Errorf("the Document keeps %d indexes and counts %d bytes for them", n, m.indexBytes)
+	}
+	if n := len(m.doc.opened); n != 0 {
+		t.Errorf("the Document keeps %d chunks open", n)
 	}
 }
 
