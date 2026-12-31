@@ -94,7 +94,7 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 		}
 		hashes := map[uint32]bool{}
 		for _, key := range keys {
-			hashes[keyHash(1, 0, false, []any{key})] = true
+			hashes[fixedSecret(1<<40+7).key(1, 0, false, []any{key})] = true
 		}
 		if len(hashes) != n {
 			t.Errorf("%d hashes of %d assignments", len(hashes), n)

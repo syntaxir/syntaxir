@@ -130,7 +130,7 @@ if (joined < 1000) throw new Error(joined + " pairs met");
     m.edit({ start: 0, end: 1, delta: -1, shift: -1 } as DocumentEdit);
     const got = chain(m, 0);
     if (got.length !== rules || m.entries !== rules * (text - k)) throw new Error("deletion " + k + ": " + got.length + " entries of " + rules + " rules, " + m.entries + " in all");
-    if (got.some((e) => e.hash !== memoKeyHash(e.rule, e.min, e.env))) throw new Error("deletion " + k + ": an entry does not keep the hash of its key");
+    if (got.some((e) => e.hash !== m.secret().key(e.rule, e.min, e.env))) throw new Error("deletion " + k + ": an entry does not keep the hash of its key");
   }
 }
 `

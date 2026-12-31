@@ -1815,6 +1815,7 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
       // limit, the Document drops it and the parse runs from scratch.
       if (control !== null && !control.retain(() => document.retainedBytes())) document.clear();
       const d = new DocumentParser(g, input, u, seen, maxDepth, control);
+      document.renewSecret();
       d.memoState = document;
       d.docSlots = document.slots;
       d.memoEntries = document.entries;
@@ -2230,12 +2231,34 @@ export class DocumentMemo {
   // stamp them (DocumentParser.binding): over the life of the Document, so that no two assignments
   // whose bindings the memo's keys hold share a stamp.
   assignments = 0;
+  private hashSecret: HashSecret | null = null;
   // text is the text of the Document, which lets go of its room when the memo is dropped: null for the
   // memo of a parser outside a Document.
   readonly text: DocumentText | null;
 
   constructor(text: DocumentText | null = null) {
     this.text = text;
+  }
+
+  // secret returns the secret of the hashes that the entries keep.
+  secret(): HashSecret {
+    return (this.hashSecret ??= processSecret());
+  }
+
+  // renewSecret replaces a known secret (processSecret) by a drawn one, once the host gives random numbers:
+  // before a parse or an edit, when no index holds the hashes. The entries are hashed again when they are
+  // next compared.
+  renewSecret(): void {
+    if (this.hashSecret === null || !this.hashSecret.known) return;
+    const drawn = processSecret();
+    if (drawn.known) return;
+    for (const c of this.slots.list) {
+      if (c.s === null) continue;
+      for (let i = 0; i < c.s.length; i++) {
+        for (let e = c.s[i] ?? null; e !== null; e = e.next) e.hash = 0;
+      }
+    }
+    this.hashSecret = drawn;
   }
 
   // clear drops everything that the Document keeps of its earlier parses.
@@ -2266,6 +2289,7 @@ export class DocumentMemo {
   // edit applies an edit to the memo and records it in the log. It counts no units: the work of a
   // Document is no event of the parse.
   edit(ed: DocumentEdit): void {
+    this.renewSecret();
     if (this.edits.length === maxDocumentEdits) {
       this.clear();
       return;
@@ -2326,6 +2350,7 @@ export class DocumentMemo {
     const small = stay.length <= moved.length ? stay : moved;
     const large = small === stay ? moved : stay;
     if (small.length === 0) return;
+    const secret = this.secret();
     const drop = new Set<MemoEntry>();
     const join = (x: MemoEntry, y: MemoEntry): void => {
       const [a, b] = small === stay ? [x, y] : [y, x];
@@ -2335,12 +2360,12 @@ export class DocumentMemo {
       this.entries--;
     };
     const same = (x: MemoEntry, y: MemoEntry): boolean =>
-      entryHash(x) === entryHash(y) && x.rule === y.rule && x.min === y.min && sameValues(x.env, y.env);
+      entryHash(x, secret) === entryHash(y, secret) && x.rule === y.rule && x.min === y.min && sameValues(x.env, y.env);
     // The entries of the longer smaller side by hash, with open addressing as in the index of a chain.
     const places = small.length > memoScan ? new Map<number, MemoEntry>() : null;
     if (places !== null) {
       for (const x of small) {
-        let slot = entryHash(x);
+        let slot = entryHash(x, secret);
         while (places.has(slot)) slot++;
         places.set(slot, x);
       }
@@ -2351,7 +2376,7 @@ export class DocumentMemo {
         if (x !== undefined) join(x, y);
         continue;
       }
-      for (let slot = entryHash(y);; slot++) {
+      for (let slot = entryHash(y, secret);; slot++) {
         const x = places.get(slot);
         if (x === undefined) break;
         if (same(x, y)) {
@@ -3431,55 +3456,140 @@ export function recoveredErrors(entries: readonly RecEntry[]): SyntaxError[] {
  * position's hash index; see pkg/runtime/libgo/memo_index.go. */
 const memoScan = 32;
 
-/**
- * memoKeyHash hashes a memo key deterministically, so that the work of a parse does not vary between
- * runs. Equal keys have equal hashes. A variable holds an int, a string or a bool, whose whole value is
- * hashed; other values (nodes) would all hash alike and be told apart by the key comparison. The hash has
- * 30 bits, a small integer on every host, and is never 0, which an entry that has none holds.
- */
-function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
-  let h = 0x811c9dc5;
-  const mix = (x: number): void => {
-    h = Math.imul(h ^ x, 0x01000193);
-    h ^= h >>> 15;
-  };
-  mix(rule);
-  mix(min);
-  if (env !== null) {
-    for (const v of env) {
-      if (v === null) {
-        mix(0);
-      } else if (typeof v === "string") {
-        mix(v.length);
-        for (let i = 0; i < v.length; i++) {
-          mix(v.charCodeAt(i));
-        }
-      } else if (typeof v === "number") {
-        // Ints have 64 bits: the high half is mixed in where the low one is not the whole value, so
-        // that ints that differ by a multiple of 2^32 differ in the hash. +0 and -0 are equal.
-        mix(v | 0);
-        if (v !== (v | 0)) mix(Math.floor(v / 2 ** 32));
-      } else if (typeof v === "bigint") {
-        mix(Number(BigInt.asIntN(32, v)));
-        mix(Number(BigInt.asIntN(32, v >> 32n)));
-      } else if (typeof v === "boolean") {
-        mix(v ? 1 : 0);
-      } else if (v instanceof Assigned) {
-        // The key compares the assignment, not the string: the hash costs a constant.
-        mix(v.stamp | 0);
-        mix(Math.floor(v.stamp / 2 ** 32));
-      } else {
-        mix(0x7f4a7c15);
-      }
-    }
-  }
-  return (h & 0x3fffffff) || 1;
+// hashPrime is the modulus of the two hashes of a key, the prime 2^31-1.
+const hashPrime = 2147483647;
+
+// hashMulAdd returns a number below 2^31 + 2^18 that is h*m + x modulo hashPrime, for h and x below that
+// and m below hashPrime. Every step is exact in a double: 2^31 is 1 modulo hashPrime, so the bits of a
+// number above the 31st add to those below.
+function hashMulAdd(h: number, m: number, x: number): number {
+  const t = h * (m >>> 16);
+  const u = (t - Math.floor(t / 2147483648) * hashPrime) * 65536 + h * (m & 65535) + x;
+  return u - Math.floor(u / 2147483648) * hashPrime;
 }
 
-// entryHash returns the hash of the key of the entry e, which e keeps, so that its key is hashed once,
-// however many indexes and edits read it. An entry's key is set before a chain holds the entry.
-function entryHash(e: MemoEntry): number {
-  if (e.hash === 0) e.hash = memoKeyHash(e.rule, e.min, e.env);
+// The words that stand for no value of a variable. The first word of the others is below them.
+const hashNil = 2 ** 30;
+const hashOther = 2 ** 30 + 1;
+const hashInt = 2 ** 30 + 2;
+const hashAssigned = 2 ** 30 + 3;
+
+/**
+ * HashSecret holds the numbers below hashPrime that the hash of a key depends on: the two points at which
+ * the words of the key, as the coefficients of a polynomial, are evaluated, and the coefficients of the
+ * polynomials that map the two values to the hash. They are drawn at random, so that no text can be
+ * written whose keys collide.
+ */
+class HashSecret {
+  // known says that the numbers are the same in every process (processSecret).
+  readonly known: boolean;
+  private readonly n: readonly number[];
+  // The values at the two points of the words added so far.
+  private h1 = 1;
+  private h2 = 1;
+
+  /** draw returns the next random number below 2^32. */
+  constructor(draw: () => number, known = false) {
+    this.known = known;
+    this.n = Array.from({ length: 7 }, () => {
+      let x = hashPrime;
+      while (x >= hashPrime) x = draw() >>> 1;
+      return x;
+    });
+  }
+
+  private add(x: number): void {
+    this.h1 = hashMulAdd(this.h1, this.n[0]!, x);
+    this.h2 = hashMulAdd(this.h2, this.n[1]!, x);
+  }
+
+  /**
+   * key hashes a memo key to a number from 1 to 2^30-1, a small integer on every host; 0 says that an
+   * entry has no hash yet. The keys of one rule differ in their words where they differ, since the type
+   * of each variable is fixed. Equal keys have equal hashes. A variable holds an int, a string or a bool,
+   * whose whole value is hashed; other values (nodes) would all hash alike and be told apart by the key
+   * comparison. The last step is a polynomial of degree 2 in each of the two values, so that the hashes of
+   * any three keys are independent, which bounds how many entries a search of an index walks.
+   */
+  key(rule: number, min: number, env: Binding[] | null): number {
+    this.h1 = this.h2 = 1; // the first coefficient, so that no words are the end of others
+    this.add(rule);
+    this.add(min);
+    if (env !== null) {
+      for (const v of env) this.value(v);
+    }
+    const n = this.n, h1 = this.h1 % hashPrime, h2 = this.h2 % hashPrime;
+    const v = hashMulAdd(hashMulAdd(n[2]!, h1, n[3]!), h1, hashMulAdd(hashMulAdd(n[4]!, h2, n[5]!), h2, n[6]!));
+    return 1 + ((v % hashPrime) % (2 ** 30 - 1));
+  }
+
+  private value(v: Binding): void {
+    if (typeof v === "string") {
+      this.add(v.length);
+      for (let i = 0; i < v.length; i++) this.add(v.charCodeAt(i));
+    } else if (typeof v === "number" && Number.isInteger(v)) {
+      if (v >= 0 && v < 2 ** 30) {
+        this.add(v);
+      } else {
+        // Ints have 64 bits, in words of 22; the last one is made positive.
+        const high = Math.floor(v / 2 ** 22);
+        this.add(hashInt);
+        this.add(v - high * 2 ** 22);
+        this.add(high - Math.floor(high / 2 ** 22) * 2 ** 22);
+        this.add(Math.floor(high / 2 ** 22) + 2 ** 21);
+      }
+    } else if (typeof v === "bigint") {
+      this.add(hashInt);
+      this.add(Number(BigInt.asUintN(22, v)));
+      this.add(Number(BigInt.asUintN(22, v >> 22n)));
+      this.add(Number(BigInt.asIntN(22, v >> 44n)) + 2 ** 21);
+    } else if (typeof v === "boolean") {
+      this.add(v ? 1 : 0);
+    } else if (v instanceof Assigned) {
+      // The key compares the assignment, not the string: the hash costs a constant.
+      this.add(hashAssigned);
+      this.add(v.stamp % 2 ** 30);
+      this.add(Math.floor(v.stamp / 2 ** 30));
+    } else {
+      this.add(v === null ? hashNil : hashOther);
+    }
+  }
+}
+
+let drawnSecret: HashSecret | null = null;
+
+/**
+ * processSecret returns the secret of this copy of the module, which the first key that is hashed draws:
+ * from the random numbers of the Web Crypto API, or from Math.random on a host without it. A host may
+ * refuse random numbers while a module loads. The keys hashed then have a secret known to everyone: it
+ * serves one parse, or a Document until its next parse or edit (DocumentMemo.renewSecret), and the next
+ * key draws again. So each memo keeps the secret that its hashes were made with.
+ *
+ * Nothing that a parse reports may depend on it: a hash decides only which entries and records of other
+ * keys a search passes, and passing one counts no unit and no memory.
+ */
+function processSecret(): HashSecret {
+  if (drawnSecret !== null) return drawnSecret;
+  const crypto = (globalThis as { crypto?: { getRandomValues?(a: Uint32Array): unknown } }).crypto;
+  try {
+    drawnSecret = new HashSecret(() => {
+      if (typeof crypto?.getRandomValues !== "function") return Math.random() * 2 ** 32;
+      const a = new Uint32Array(1);
+      crypto.getRandomValues(a);
+      return a[0]!;
+    });
+    return drawnSecret;
+  } catch {
+    let x = 0;
+    return new HashSecret(() => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0), true);
+  }
+}
+
+// entryHash returns the hash with the secret s of the key of the entry e, which e keeps, so that its key
+// is hashed once, however many indexes and edits read it. An entry's key is set before a chain holds the
+// entry.
+function entryHash(e: MemoEntry, s: HashSecret): number {
+  if (e.hash === 0) e.hash = s.key(e.rule, e.min, e.env);
   return e.hash;
 }
 
@@ -4320,7 +4430,18 @@ export class Parser {
     }
     const ix = this.memoIndexAt(pos);
     if (ix === null) return null;
-    return this.memoProbe(ix, memoKeyHash(rule, min, env), (x) => x.rule === rule && x.min === min && sameValues(x.env, env));
+    return this.memoProbe(ix, this.secret().key(rule, min, env), (x) => x.rule === rule && x.min === min && sameValues(x.env, env));
+  }
+
+  /**
+   * hashSecret is the secret of the parse once a key is hashed (secret). It is not private: the class is
+   * the base of anonymous classes that the library exports, whose declarations cannot hold a private member.
+   */
+  hashSecret: HashSecret | null = null;
+
+  // secret returns the secret of the hashes of the parse's keys.
+  secret(): HashSecret {
+    return (this.hashSecret ??= processSecret());
   }
 
   /** memoIndex holds the hash index of each position whose chain has more than memoScan entries. */
@@ -4355,7 +4476,7 @@ export class Parser {
       ix = new Map();
       this.alloc(2 * mapEntryBytes + mapBytes);
       for (let e = this.memoHead(pos); e; e = e.next) {
-        this.memoProbe(ix, entryHash(e), () => false);
+        this.memoProbe(ix, entryHash(e, this.secret()), () => false);
         ix.set(this.memoSlot, e);
         this.alloc(mapEntryBytes);
       }
@@ -4386,7 +4507,7 @@ export class Parser {
       ix = this.memoIndexAt(pos);
     }
     if (ix !== null) {
-      replaced = this.memoProbe(ix, memoKeyHash(rule, min, env), same);
+      replaced = this.memoProbe(ix, this.secret().key(rule, min, env), same);
       ixSlot = this.memoSlot;
       if (replaced !== null) {
         prev = null;
@@ -4399,7 +4520,7 @@ export class Parser {
       ix = this.memoIndex?.get(pos) ?? null;
       if (ix !== null) {
         const r = replaced;
-        this.memoProbe(ix, entryHash(r), (y) => y === r);
+        this.memoProbe(ix, entryHash(r, this.secret()), (y) => y === r);
         ixSlot = this.memoSlot;
       }
     }
@@ -5114,7 +5235,7 @@ export class Parser {
       return noKey;
     }
     const vals = this.envValues(k.vars);
-    return { vals, h: memoKeyHash(0, 0, vals) };
+    return { vals, h: this.secret().key(0, 0, vals) };
   }
 
   // walkBind returns the values of the variables that the element of the walk's site binds, in the
@@ -9337,6 +9458,10 @@ export class DocumentParser extends TrackedParser {
   override memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
     this.unlinkStale(pos, memoScan);
     return super.memoGet(rule, pos, min, env);
+  }
+
+  override secret(): HashSecret {
+    return this.memoState.secret();
   }
 
   // The walk that builds the index of a position removes the stale entries of the whole chain first, so

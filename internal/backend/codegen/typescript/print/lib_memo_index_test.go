@@ -103,17 +103,84 @@ function fill(entries: number): number {
 const f1 = fill(2000), f2 = fill(4000);
 if (f2 > 2.5 * f1) throw new Error("storing 4000 entries costs " + f2 + " units, 2000 cost " + f1 + ": not linear");
 
+// fixedSecret returns a secret with the points p and q and the same coefficients in every run.
+function fixedSecret(p: number, q: number): HashSecret {
+  const n = [p, q, 1013904223, 1664525, 271828183, 314159265, 1618033988];
+  return new HashSecret(() => 2 * n.shift()!);
+}
+
+// Keys whose words are the coefficients of polynomials with one value at the points of a secret, which a
+// text can hold once the points are known, have one hash under it: the negative control. Under other
+// secrets they are spread as keys that count up are.
+{
+  const point = 3, q = 1000;
+  const last = (i: number): number => (q - i) * point;
+  const chosen: [string, (i: number) => Binding[]][] = [
+    ["one int", (i) => [(last(i) + 256) * 2 ** 22 + i]], // its low word comes first
+    ["two ints", (i) => [i, last(i)]],
+    ["strings", (i) => [String.fromCharCode(i, last(i))]],
+  ];
+  const even: [string, (i: number) => Binding[]][] = [
+    ["counting ints", (i) => [i]],
+    ["counting pairs", (i) => [i >> 5, i & 31]],
+    ["assignments", (i) => [new Assigned("x", i * 2 ** 28)]],
+  ];
+  const passed = (s: HashSecret, key: (i: number) => Binding[]): number => {
+    const slots = new Set<number>();
+    let n = 0;
+    for (let i = 0; i < q; i++) {
+      let slot = s.key(1, 0, key(i));
+      if (!Number.isInteger(slot) || slot < 1 || slot > 2 ** 30 - 1) throw new Error("the hash " + slot);
+      for (; slots.has(slot); slot++) n++;
+      slots.add(slot);
+    }
+    return n;
+  };
+  for (const [what, key] of chosen) {
+    const n = passed(fixedSecret(point, point), key);
+    if (n !== q * (q - 1) / 2) throw new Error(what + ": the searches pass " + n + " entries at the points for which the keys are chosen");
+  }
+  for (const [what, key] of [...chosen, ...even]) {
+    for (const s of [fixedSecret(1234567890, 987654321), fixedSecret(point, 987654321), processSecret()]) {
+      // Two keys are equal or neighbors with a probability of about 2^-29.
+      const n = passed(s, key);
+      if (n > q / 10) throw new Error(what + ": the searches of " + q + " keys pass " + n + " entries");
+    }
+  }
+  // Keys that differ only in where one string ends and the next begins, or in a value and none.
+  const words: Binding[][] = [["", ""], ["ab", "c"], ["a", "bc"], ["abc", ""], ["", "abc"], ["a", null], [null, "a"], [null, null], ["", null], [null, ""], ["a\0", "b"], ["a", "\0b"], [0, 1], [1, 0], [-1, 0], [0, -1]];
+  if (new Set(words.map((k) => fixedSecret(1234567890, 987654321).key(1, 0, k))).size !== words.length) throw new Error("keys of other words have one hash");
+}
+
+// A Document whose keys were hashed while the host refused random numbers takes a drawn secret at its next
+// parse or edit, and finds its entries under it.
+{
+  const memo = new DocumentMemo();
+  const known = new HashSecret(() => 2 * 12345, true);
+  (memo as any).hashSecret = known;
+  const p = documentParser(memo);
+  const stored = Array.from({ length: 100 }, (_, i) => p.memoPut(1, 0, 0, [i], entry()));
+  memo.entries = p.memoEntries;
+  if (memo.secret() !== known) throw new Error("the secret changed during a parse");
+  memo.renewSecret();
+  if (memo.secret() !== processSecret() || memo.secret().known) throw new Error("the Document keeps the known secret");
+  const q = documentParser(memo);
+  if (stored.some((e, i) => q.memoGet(1, 0, 0, [i]) !== e)) throw new Error("an entry is not found under the drawn secret");
+  if (stored.slice(0, 10).some((e, i) => e.hash !== 0 && e.hash !== memo.secret().key(1, 0, [i]))) throw new Error("an entry keeps its hash of the known secret");
+}
+
 // The index tells apart the keys of every kind of value that a variable holds: the entries stand at the
 // slot of their hash or a few above it. Hashes that ignored a part of a value would put the entries that
 // differ only there one behind the other, about n * n / 2 slots for n entries.
 function displaced(what: string, vals: Binding[]): void {
   const p = parser(0);
+  (p as any).hashSecret = fixedSecret(1234567890, 987654321);
   const stored = vals.map((v) => p.memoPut(1, 0, 0, [v], entry()));
   if (vals.some((v, i) => p.memoGet(1, 0, 0, [v]) !== stored[i])) throw new Error(what + ": an entry is not found");
   const ix = p.memoIndex!.get(0)!;
   let slots = 0;
   vals.forEach((v, i) => {
-    for (let s = memoKeyHash(1, 0, [v]); ix.get(s) !== stored[i]; s = (s + 1) >>> 0) slots++;
+    for (let s = p.secret().key(1, 0, [v]); ix.get(s) !== stored[i]; s = (s + 1) >>> 0) slots++;
   });
   if (slots > vals.length) throw new Error(what + ": " + vals.length + " entries are displaced by " + slots + " slots");
 }
@@ -160,6 +227,7 @@ function check(ok: boolean, what: string): void {
 // assignments of equal strings apart. Stamps pass 32 bits.
 for (const first of [0, 2 ** 32 - 50]) {
   const memo = new DocumentMemo();
+  (memo as any).hashSecret = fixedSecret(1234567890, 987654321);
   memo.assignments = first;
   const p = documentParser(memo);
   const keys = Array.from({ length: 100 }, () => p.binding("x"));
@@ -169,7 +237,7 @@ for (const first of [0, 2 ** 32 - 50]) {
   const e = p.memoPut(1, 0, 0, [keys[0]!], entry());
   check(e !== stored[0] && p.memoGet(1, 0, 0, [keys[0]!]) === e, "the store did not replace the oldest entry");
   check(chain(p) === 100 && p.memoIndex!.get(0)!.size === 100, "the chain has " + chain(p) + " entries, the index " + p.memoIndex!.get(0)!.size);
-  check(new Set(keys.map((k) => memoKeyHash(1, 0, [k]))).size === 100, "the hashes of assignments collide");
+  check(new Set(keys.map((k) => p.secret().key(1, 0, [k]))).size === 100, "the hashes of assignments collide");
 }
 
 // A parse removes the entries of earlier parses under assignments, in front of the first entries and
