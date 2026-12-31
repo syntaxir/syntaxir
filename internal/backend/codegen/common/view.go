@@ -48,6 +48,31 @@ func (p *Program) StartRule(name string) (*Rule, error) {
 	return p.RuleList[r.ID], nil
 }
 
+// StartRecovers reports whether a parse of the start rule name may run a recovery pass: in one of the
+// programs progs of the parser, of which it leaves out the nil ones, the rule or a rule it calls has a
+// #recover, or a #missing site, with or without insertion.
+func StartRecovers(name string, progs ...*Program) bool {
+	for _, p := range progs {
+		if p == nil {
+			continue
+		}
+		if r := p.ByName[name]; r != nil && (r.Recovers || r.Missing) {
+			return true
+		}
+	}
+	return false
+}
+
+// TopCallStreams reports whether the call that a parse makes of the start rule r runs the stream body of r
+// in every form of a parse, a batch parse included: r has a #stream repetition, and either its parse may
+// recover (recovers, StartRecovers), as the recovery pass resumes from the checkpoint of the strict pass
+// (spec/runtime/streaming.md#recovery-in-a-stream), or a rule calls r again, as the parse's own call walks
+// the repetition outside the run site that the nested calls walk (spec/runtime/parsing.md#run-sites).
+// Without a nested call the one walk of a pass leaves the site cold, so the rule's own body does the same.
+func TopCallStreams(r *Rule, recovers bool) bool {
+	return r.Stream && (recovers || r.Rec)
+}
+
 // Rule is a rule as the generators read it. It embeds the rule of the run-time program (ID, name,
 // memoization, left recursion, variables and the other facts a parser runs it with) and points to
 // the rule's definition in the grammar; the facts that no other representation holds yet are
