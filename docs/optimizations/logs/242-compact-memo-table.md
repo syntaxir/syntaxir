@@ -90,7 +90,12 @@ one digit and parses; the last three columns are its change.
 | JSON | bytecode | 357.3 M | 340.0 M | −4.8% | −15.5% | −14.6% | −14.5% |
 
 The engine's edits also gain from a change of its text: the short pieces beside an edit are joined with it, by copying
-their characters and offsets. Times were not measured.
+their characters and offsets.
+
+In a timed run of generated Go on a CSV text of 100,000 records, 1.50% of the edits that keep the length took more than
+1.5 ms, against 1.00% before, and all but 2 of these 616 edits ran just before or while a garbage collection ended, so
+their 99th percentile rose from 1.49 to 2.27 ms while the median stayed at 0.88 ms. The likely reason is that the
+collector starts sooner on a smaller heap: an edit allocates as much as before, and 326 collections ran in place of 249.
 
 ## Correctness and Tradeoffs
 
