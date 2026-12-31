@@ -2,11 +2,15 @@ package libgo
 
 import (
 	"fmt"
+	"maps"
+	"math"
 	"math/rand"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -187,7 +191,7 @@ func TestMemoTurnsDense(t *testing.T) {
 				}
 				put(m.thrPut, 100, 7)
 				m.get(1, 4096) // the oldest entry of the long chain: past the walk, so its index is made
-				check("by entry", uint64(len(starts))*(ptrBytes+entryWhereBytes))
+				check("by entry", uint64(len(starts))*(ptrBytes+entryPlaceBytes))
 				if f := m.form(); !f.byEntry || f.slots != 0 || f.heads != len(starts) {
 					t.Fatalf("a memo of threshold entries at %d positions has the form %+v", len(starts), f)
 				}
@@ -237,7 +241,7 @@ func testMemoFormAcrossParses(t *testing.T, m formMemo, n int) {
 			if f.slots != 0 || f.heads != len(positions) || f.where != len(positions) {
 				t.Fatalf("%s: the form %+v for %d positions", step, f, len(positions))
 			}
-			want = uint64(len(positions)) * (ptrBytes + entryWhereBytes)
+			want = uint64(len(positions)) * (ptrBytes + entryPlaceBytes)
 		} else if f.heads != 0 || f.where != 0 {
 			t.Fatalf("%s: a memo that is not kept by entry has the form %+v", step, f)
 		}
@@ -403,5 +407,157 @@ func TestMemoPruneSteps(t *testing.T) {
 	}
 	if steps, stored, w := run(5000, func(int) int { return 5000 }); steps != stored || w.news != 0 {
 		t.Errorf("the prunes of equal elements take %d steps for %d stores and make %d maps, want a step for each store and none", steps, stored, w.news)
+	}
+}
+
+// TestMemoPruneDrains follows a memo whose entries were all stored ahead of the first prune, so that each prune
+// drops a few and the rest stay. The map goes down with them: it never keeps room for more than four times what
+// it holds, but for mapRoomKept entries, and the entries that its new maps take over are under a third of those
+// dropped.
+func TestMemoPruneDrains(t *testing.T) {
+	const window, stored = 1024, 200_000
+	var f entrySlots[int]
+	for i := range stored {
+		*f.need(8 * i) = i + 1
+	}
+	made, room, copied, dropped := reflect.ValueOf(f.where).Pointer(), stored, 0, 0
+	for floor := 0; len(f.heads) > 0; floor += window {
+		held := len(f.heads)
+		f.prune(window, func(int) { dropped++ })
+		if m := reflect.ValueOf(f.where).Pointer(); m != made {
+			made, room = m, len(f.heads)
+			copied += room
+		}
+		if room > mapRoomKept && room > 4*held {
+			t.Fatalf("the prune at %d keeps a map with room for %d entries, of which it had %d", floor, room, held)
+		}
+	}
+	if dropped != stored || copied == 0 || copied > stored/3 {
+		t.Errorf("the prunes drop %d of %d entries and copy %d, want all and up to a third", dropped, stored, copied)
+	}
+}
+
+// TestMemoPruneModel compares the slots by entry with a map of positions over random stores and prunes, among them
+// prunes shorter and longer than the number of slots, with the floor passing the end of the 32-bit positions.
+func TestMemoPruneModel(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	f := entrySlots[int]{floor: math.MaxInt32 - 20_000}
+	model := map[int]int{}
+	short, long, wrapped := 0, 0, false
+	for step := 1; step < 4000; step++ {
+		for range rng.Intn(20) {
+			pos := rng.Intn(500)
+			*f.need(pos) = step
+			model[pos] = step
+		}
+		k := 1 + rng.Intn(1<<rng.Intn(9))
+		if k < len(model) {
+			short++
+		} else {
+			long++
+		}
+		var want, got []int
+		moved := map[int]int{}
+		for pos, v := range model {
+			if pos < k {
+				want = append(want, v)
+			} else {
+				moved[pos-k] = v
+			}
+		}
+		f.prune(k, func(v int) { got = append(got, v) })
+		slices.Sort(want)
+		slices.Sort(got)
+		if !slices.Equal(want, got) {
+			t.Fatalf("step %d: a prune by %d drops %v, want %v", step, k, got, want)
+		}
+		model, wrapped = moved, wrapped || f.floor < 0
+		held := map[int]int{}
+		last := -1
+		f.each(func(pos, v int) {
+			if pos <= last {
+				t.Fatalf("step %d: position %d after %d", step, pos, last)
+			}
+			held[pos], last = v, pos
+		})
+		if !maps.Equal(held, model) || f.last() != last || len(f.heads) != len(model) || len(f.ats) != len(model) || len(f.where) != len(model) {
+			t.Fatalf("step %d: the memo holds %v (%d slots, %d places in the map, the last at %d), want %v", step, held, len(f.heads), len(f.where), f.last(), model)
+		}
+		if slices.ContainsFunc(f.heads[len(f.heads):cap(f.heads)], func(v int) bool { return v != 0 }) {
+			t.Fatalf("step %d: the storage holds entries past the slots", step)
+		}
+	}
+	if short < 100 || long < 100 || !wrapped {
+		t.Fatalf("%d prunes shorter than the slots, %d longer, past the end of the positions: %t; want all", short, long, wrapped)
+	}
+}
+
+// streamMemoOf returns a stream parser whose memo holds n positions with a threshold entry, every eighth one, and
+// a hash index at each of them.
+func streamMemoOf(n int) *Parser {
+	p := &Parser{Stream: &streamInput{}}
+	t := &p.memo
+	t.index = make(map[int]memoIndex[memoEntry])
+	for i := range n {
+		e := &memoEntry{}
+		*t.few.need(8 * i) = e
+		ix := memoIndex[memoEntry]{1: e}
+		t.index[8*i] = ix
+		t.indexBytes += indexBytes(ix)
+	}
+	return p
+}
+
+// TestMemoPruneSurvivors checks that the prunes of a stream take no longer for the entries that stay: with 256
+// times as many positions ahead of them they may take 32 times as long, which leaves room for the caches. A walk
+// over what stays takes hundreds of times as long.
+func TestMemoPruneSurvivors(t *testing.T) {
+	const window, prunes, small = 1024, 16, 1 << 12
+	least := func(n int) time.Duration {
+		best := time.Duration(math.MaxInt64)
+		for range 3 {
+			p := streamMemoOf(n)
+			runtime.GC() // none in the middle of the prunes
+			start := time.Now()
+			for i := range prunes {
+				p.pruneStreamMemo((i + 1) * window)
+			}
+			best = min(best, time.Since(start))
+			if want := n - prunes*window/8; len(p.memo.few.heads) != want || len(p.memo.index) != want {
+				t.Fatalf("%d slots and %d indexes stay, want %d", len(p.memo.few.heads), len(p.memo.index), want)
+			}
+		}
+		return best
+	}
+	if few, many := least(small), least(256*small); many > 32*few {
+		t.Errorf("%d prunes take %v with %d positions ahead and %v with %d", prunes, few, small, many, 256*small)
+	}
+}
+
+// TestMemoPruneKeepsIndexes checks that the indexes of the positions that stay outlive the map that holds them: a
+// prune goes on with a new one when the indexes before are gone, and counts the bytes of those that it holds.
+func TestMemoPruneKeepsIndexes(t *testing.T) {
+	const n, stay = 5000, 10
+	p := streamMemoOf(n)
+	index := &p.memo.index
+	made := reflect.ValueOf(*index).Pointer()
+	for i, floor := range []int{8 * (n - stay), 8*(n-stay) + 8} {
+		p.pruneStreamMemo(floor)
+		var bytes uint64
+		for j := range stay - i {
+			at := 8 * j
+			e := *p.memo.few.at(at)
+			ix := p.memo.indexAt(at, e)
+			if len(ix) != 1 || ix[1] != e {
+				t.Fatalf("prune %d: the index of the position %d is %v, want that of its entry %p", i, at, ix, e)
+			}
+			bytes += indexBytes(ix)
+		}
+		if len(*index) != stay-i || p.memo.indexBytes != bytes {
+			t.Fatalf("prune %d: %d indexes, counted as %d bytes, want %d of %d", i, len(*index), p.memo.indexBytes, stay-i, bytes)
+		}
+	}
+	if reflect.ValueOf(*index).Pointer() == made {
+		t.Fatalf("a map that held %d indexes stays for %d", n, stay)
 	}
 }

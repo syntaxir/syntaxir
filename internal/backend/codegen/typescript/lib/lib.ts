@@ -8459,8 +8459,13 @@ export class StreamParser extends Parser {
     slots.length -= drop;
     if (this.memoFew !== null) this.memoPruneFew(this.memoFew, pos);
     if (this.memoIndex !== null) {
-      for (const at of this.memoIndex.keys()) {
-        if (at < pos) this.memoIndex.delete(at);
+      // As memoPruneFew: the positions that go, or all if those are fewer.
+      if (k < this.memoIndex.size) {
+        for (let at = this.memoFloor; at < pos; at++) this.memoIndex.delete(at);
+      } else {
+        for (const at of this.memoIndex.keys()) {
+          if (at < pos) this.memoIndex.delete(at);
+        }
       }
     }
     this.memoFloor = pos;
@@ -8471,17 +8476,26 @@ export class StreamParser extends Parser {
   }
 
   // memoPruneFew drops the entries of few, the memoFew of the parser, before pos, and returns their bytes
-  // and those of their places in the map.
+  // and those of their places in the map. It looks at the positions from the floor to pos one by one, or at
+  // every entry of few if those are fewer, so its steps are at most the input committed since the last
+  // prune, however many entries stay.
   memoPruneFew(few: Map<number, MemoEntry>, pos: number): void {
     let bytes = 0;
-    for (const [at, head] of few) {
-      if (at >= pos) continue;
+    const drop = (at: number, head: MemoEntry): void => {
       for (let e: MemoEntry | null = head; e; e = e.next) {
         this.memoEntries--;
         bytes += entryBytes;
       }
       few.delete(at);
       bytes += mapEntryBytes;
+    };
+    if (pos - this.memoFloor < few.size) {
+      for (let at = this.memoFloor; at < pos; at++) {
+        const head = few.get(at);
+        if (head !== undefined) drop(at, head);
+      }
+    } else {
+      for (const [at, head] of few) if (at < pos) drop(at, head);
     }
     if (this.memControl !== null) this.memControl.mem -= bytes;
   }

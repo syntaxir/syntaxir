@@ -945,7 +945,7 @@ func (m *memoTable) keep(b *keepBudget) memoTable {
 	} else {
 		slots = nil
 	}
-	few := m.few.emptied(b.keep(uint64(cap(m.few.heads)) * ptrBytes))
+	few := m.few.emptied(b.keep(m.few.storage()))
 	var chunks [][]memoEntry
 	if b.keep(uint64(cap(m.chunks)) * uint64(unsafe.Sizeof(chunks))) {
 		k := b.chunks(len(m.chunks), memoChunkEntries*memoEntryBytes)
@@ -1367,8 +1367,13 @@ type memoTable struct {
 	// sides holds the records of the entries (memoSide.x), which a retired entry keeps for its reuse.
 	sides memoSides
 	// index holds the hash index of each position whose chain is longer than a lookup walks
-	// (memoScan), by position.
+	// (memoScan), by position in the input: the position that the table takes, which is from the floor of
+	// its memo on, and indexFloor, the floor. So a prune, which raises the floor, moves none.
 	index map[int]memoIndex[memoEntry]
+	// indexFloor is the floor of the memo as far as the prunes raised it (pruneStreamMemo).
+	indexFloor int
+	// indexRoom is the largest number of indexes that index had at a prune since it was made (roomAtPrune).
+	indexRoom int
 	// indexBytes counts the bytes of index, for the memory limit (chargedBytes).
 	indexBytes uint64
 	// memBytes counts the bytes of slots that the table has taken into use (chargedBytes).
@@ -1907,19 +1912,19 @@ func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
 // indexAt returns the hash index of the chain at pos, which starts at head, building it on first use.
 // An edit, which moves positions, drops all of them (splice).
 func (t *memoTable) indexAt(pos int, head *memoEntry) memoIndex[memoEntry] {
-	return indexAt(&t.index, &t.indexBytes, pos, head, func(e *memoEntry) *memoEntry { return e.next },
+	return indexAt(&t.index, &t.indexBytes, t.indexFloor+pos, head, func(e *memoEntry) *memoEntry { return e.next },
 		func(e *memoEntry) uint64 { h, _ := memoKeyHash(e.rule, e.min, false, e.key()); return h })
 }
 
 // dropIndexes drops the hash indexes of the table: a Document parse that ends drops its own, so that the
 // index of a position tells that this parse removed the stale entries of the chain (memoChainIndex), and a
 // Document holds none between parses.
-func (t *memoTable) dropIndexes() { t.index, t.indexBytes = nil, 0 }
+func (t *memoTable) dropIndexes() { t.index, t.indexBytes, t.indexRoom = nil, 0, 0 }
 
 // reindex makes the index of pos, if it has one, hold e where it held x, which has the key of e
 // and is replaced by it in the chain.
 func (t *memoTable) reindex(pos int, x, e *memoEntry) {
-	if ix := t.index[pos]; ix != nil {
+	if ix := t.index[t.indexFloor+pos]; ix != nil {
 		h, _ := memoKeyHash(x.rule, x.min, false, x.key())
 		slot, _ := ix.probe(h, func(y *memoEntry) bool { return y == x })
 		ix[slot] = e

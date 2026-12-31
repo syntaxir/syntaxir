@@ -1338,7 +1338,7 @@ func (p *TParser) recycle() {
 	q.Observation.release()
 	b := newKeepBudget()
 	memoSlots := keepStack(&b, p.memoSlots, ptrBytes)
-	memoFew := p.memoFew.emptied(b.keep(uint64(cap(p.memoFew.heads)) * ptrBytes))
+	memoFew := p.memoFew.emptied(b.keep(p.memoFew.storage()))
 	p.memoSlab.reset(&b)
 	p.memoSides = memoSides{} // the cleared entries refer to none of its records
 	p.nodes.reset(&b)

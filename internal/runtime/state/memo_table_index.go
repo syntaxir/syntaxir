@@ -1,7 +1,5 @@
 package state
 
-import "maps"
-
 // The hash indexes of the long chains of a MemoTable, over the shared memoIndex (memo_index.go).
 
 // indexAt returns the index of the entries at pos, whose chain starts at head, building it when the
@@ -18,27 +16,9 @@ func entryHash(e *MemoEntry) uint64 {
 
 // dropIndex drops the index of pos.
 func (t *MemoTable) dropIndex(pos int) {
+	t.indexRoom = max(t.indexRoom, len(t.Index))
 	t.IndexBytes -= min(t.IndexBytes, indexBytes(t.Index[pos]))
 	delete(t.Index, pos)
-}
-
-// pruneIndexes drops the indexes of the positions before pos, for Prune.
-func (t *MemoTable) pruneIndexes(pos int) {
-	if t.Index == nil {
-		return
-	}
-	room, anew := roomAtPrune(t.indexRoom, len(t.Index))
-	for p := range t.Index {
-		if p < pos {
-			t.dropIndex(p)
-		}
-	}
-	if anew {
-		kept := make(map[int]memoIndex[MemoEntry], len(t.Index))
-		maps.Copy(kept, t.Index)
-		t.Index, room = kept, 0
-	}
-	t.indexRoom = room
 }
 
 // reindex makes the index of pos, if it has one, hold e where it held x, which has the key of e and

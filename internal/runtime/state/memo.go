@@ -44,7 +44,8 @@ type MemoTable struct {
 	// Index holds the hash index of each position whose chain has more entries
 	// than a lookup walks (memoScan), by position. Splice and the end of a Document parse drop all of them (DropIndexes).
 	Index map[int]memoIndex[MemoEntry]
-	// indexRoom is the largest number of indexes that Index had at a prune since it was made (roomAtPrune).
+	// indexRoom is the largest number of indexes that Index had, as far as a prune or a drop
+	// saw, since it was made (roomAtPrune).
 	indexRoom int
 	// IndexBytes counts the bytes of the indexes in Index, for the memory limit (ChargedBytes).
 	IndexBytes uint64
@@ -422,7 +423,7 @@ func (t *MemoTable) Reset(b *KeepBudget) {
 	} else {
 		slots = nil
 	}
-	few := t.few.emptied(b.keep(uint64(cap(t.few.heads)) * ptrBytes))
+	few := t.few.emptied(b.keep(t.few.storage()))
 	var chunks [][]MemoEntry
 	if b.keep(uint64(cap(t.Chunks)) * uint64(unsafe.Sizeof(chunks))) {
 		k := 0
@@ -472,7 +473,7 @@ func (t *MemoTable) Prune(pos int) {
 		clear(t.Slots[n:])
 		t.Slots = t.Slots[:n]
 	}
-	t.pruneIndexes(pos)
+	pruneIndexes(&t.Index, &t.IndexBytes, &t.indexRoom, t.Base, pos)
 	t.Base = pos
 }
 

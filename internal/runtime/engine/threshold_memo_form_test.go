@@ -112,8 +112,8 @@ func TestThresholdMemoForms(t *testing.T) {
 				t.Fatalf("the same grammar without that store: %+v, want a memo kept by entry", all)
 			}
 			// The dense memo counts a slot of 8 bytes for each position up to its last entry, and the memo
-			// kept by entry 16 bytes for each of its 200 entries instead.
-			if more, slots := int64(d.memory)-int64(all.memory), int64(len(din)-23)*8-200*16; more < slots || more > slots+1024 {
+			// kept by entry 20 bytes for each of its 200 entries instead.
+			if more, slots := int64(d.memory)-int64(all.memory), int64(len(din)-23)*8-200*20; more < slots || more > slots+1024 {
 				t.Fatalf("the dense memo counts %d bytes more than the memo kept by entry, want the %d of its slots and one entry", more, slots)
 			}
 		})

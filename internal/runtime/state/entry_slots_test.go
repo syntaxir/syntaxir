@@ -4,9 +4,12 @@ package state
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"reflect"
+	goruntime "runtime"
 	"testing"
+	"time"
 
 	"syntaxir.dev/sxir/pkg/runtime"
 )
@@ -81,7 +84,7 @@ func TestMemoKeptByEntry(t *testing.T) {
 				if len(table.Slots) != 0 || len(table.few.heads) != len(positions) {
 					t.Fatalf("round %d: %d slots by entry and %d by position for %d positions", round, len(table.few.heads), len(table.Slots), len(positions))
 				}
-				if want := uint64(len(positions)) * (memoSlotBytes + entryWhereBytes); slotBytes() != want {
+				if want := uint64(len(positions)) * (memoSlotBytes + entryPlaceBytes); slotBytes() != want {
 					t.Fatalf("round %d: the table counts %d bytes for its slots, want %d", round, slotBytes(), want)
 				}
 				floor += rng.Intn(60_000)
@@ -96,7 +99,7 @@ func TestMemoKeptByEntry(t *testing.T) {
 					}
 				}
 				check(fmt.Sprint("after the prune of round ", round))
-				if want := uint64(len(positions)) * (memoSlotBytes + entryWhereBytes); slotBytes() != want {
+				if want := uint64(len(positions)) * (memoSlotBytes + entryPlaceBytes); slotBytes() != want {
 					t.Fatalf("round %d: after the prune the table counts %d bytes for its slots, want %d", round, slotBytes(), want)
 				}
 			}
@@ -172,5 +175,72 @@ func TestMemoPruneSteps(t *testing.T) {
 		if limit := 4*stored + window*prunes; n > limit {
 			t.Errorf("%s: %d prunes take %d steps for %d positions with entries, want at most %d", name, prunes+1, n, stored, limit)
 		}
+	}
+}
+
+// prunedMemoOf returns a table that holds n positions with a threshold entry, every eighth one, and a hash index at
+// each of them.
+func prunedMemoOf(n int) *MemoTable {
+	table := NewMemoTable()
+	table.Index = make(map[int]memoIndex[MemoEntry])
+	for i := range n {
+		e := &MemoEntry{}
+		*table.needThreshold(8*i, 0) = e
+		ix := memoIndex[MemoEntry]{1: e}
+		table.Index[8*i] = ix
+		table.IndexBytes += indexBytes(ix)
+	}
+	return table
+}
+
+// TestMemoPruneSurvivors checks that the prunes take no longer for the entries that stay: with 256 times as many
+// positions ahead of them they may take 32 times as long, which leaves room for the caches. A walk over what stays
+// takes hundreds of times as long.
+func TestMemoPruneSurvivors(t *testing.T) {
+	const window, prunes, small = 1024, 16, 1 << 12
+	least := func(n int) time.Duration {
+		best := time.Duration(math.MaxInt64)
+		for range 3 {
+			table := prunedMemoOf(n)
+			goruntime.GC() // none in the middle of the prunes
+			start := time.Now()
+			for i := range prunes {
+				table.Prune((i + 1) * window)
+			}
+			best = min(best, time.Since(start))
+			if want := n - prunes*window/8; len(table.few.heads) != want || len(table.Index) != want {
+				t.Fatalf("%d slots and %d indexes stay, want %d", len(table.few.heads), len(table.Index), want)
+			}
+		}
+		return best
+	}
+	if few, many := least(small), least(256*small); many > 32*few {
+		t.Errorf("%d prunes take %v with %d positions ahead and %v with %d", prunes, few, small, many, 256*small)
+	}
+}
+
+// TestMemoPruneKeepsIndexes checks that the indexes of the positions that stay outlive the map that holds them: a
+// prune goes on with a new one when the indexes before are gone, and counts the bytes of those that it holds.
+func TestMemoPruneKeepsIndexes(t *testing.T) {
+	const n, stay = 5000, 10
+	table := prunedMemoOf(n)
+	made := reflect.ValueOf(table.Index).Pointer()
+	for i, floor := range []int{8 * (n - stay), 8*(n-stay) + 8} {
+		table.Prune(floor)
+		var bytes uint64
+		for j := range stay - i {
+			e := *table.at(8 * j)
+			ix := table.Index[floor+8*j]
+			if len(ix) != 1 || ix[1] != e {
+				t.Fatalf("prune %d: the index of the position %d is %v, want that of its entry %p", i, floor+8*j, ix, e)
+			}
+			bytes += indexBytes(ix)
+		}
+		if len(table.Index) != stay-i || table.IndexBytes != bytes {
+			t.Fatalf("prune %d: %d indexes, counted as %d bytes, want %d of %d", i, len(table.Index), table.IndexBytes, stay-i, bytes)
+		}
+	}
+	if reflect.ValueOf(table.Index).Pointer() == made {
+		t.Fatalf("a map that held %d indexes stays for %d", n, stay)
 	}
 }

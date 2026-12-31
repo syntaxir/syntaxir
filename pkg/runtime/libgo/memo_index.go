@@ -1,6 +1,9 @@
 package libgo
 
-import "math"
+import (
+	"maps"
+	"math"
+)
 
 // memoScan is how many entries of a position's chain a lookup walks before it
 // consults the position's hash index. Most positions hold fewer entries (at most
@@ -99,6 +102,43 @@ func indexAt[E any](all *map[int]memoIndex[E], bytes *uint64, pos int, head *E, 
 	(*all)[pos] = ix
 	*bytes += indexBytes(ix)
 	return ix
+}
+
+// pruneIndexes drops the indexes in all of the positions from floor to before pos, the new floor of the memo, for
+// a prune of the memo; there are none before floor. room is the largest number of indexes that all had at a
+// prune since it was made (roomAtPrune).
+//
+// It looks at the positions one by one, or walks the map if its room is less, so its steps are at most the
+// input committed since the last prune, however many indexes stay. The new map that roomAtPrune may ask for
+// is paid by the indexes dropped.
+func pruneIndexes[E any](all *map[int]memoIndex[E], bytes *uint64, room *int, floor, pos int) {
+	if *all == nil {
+		return
+	}
+	drop := func(at int, ix memoIndex[E]) {
+		*bytes -= min(*bytes, indexBytes(ix))
+		delete(*all, at)
+	}
+	var anew bool
+	*room, anew = roomAtPrune(*room, len(*all))
+	if pos-floor < *room {
+		for at := floor; at < pos && len(*all) > 0; at++ {
+			if ix, ok := (*all)[at]; ok {
+				drop(at, ix)
+			}
+		}
+	} else {
+		for at, ix := range *all {
+			if at < pos {
+				drop(at, ix)
+			}
+		}
+	}
+	if anew {
+		kept := make(map[int]memoIndex[E], len(*all))
+		maps.Copy(kept, *all)
+		*all, *room = kept, 0
+	}
 }
 
 // indexBytes returns the bytes that the index ix and its place in the map of a table's indexes take.

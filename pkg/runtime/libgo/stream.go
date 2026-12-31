@@ -590,17 +590,8 @@ func (p *Parser) pruneStreamMemo(pos int) {
 		clear(t.slots[n:])
 		t.slots = t.slots[:n]
 	}
-	if t.index != nil {
-		moved := make(map[int]memoIndex[memoEntry], len(t.index))
-		t.indexBytes = 0
-		for at, ix := range t.index {
-			if at >= k {
-				moved[at-k] = ix
-				t.indexBytes += indexBytes(ix)
-			}
-		}
-		t.index = moved
-	}
+	pruneIndexes(&t.index, &t.indexBytes, &t.indexRoom, t.indexFloor, t.indexFloor+k)
+	t.indexFloor += k
 	s.memoBase = pos
 	p.releaseAtPrune(pos)
 }

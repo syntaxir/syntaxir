@@ -220,7 +220,7 @@ slot for every position would cost eight bytes for each unit of the input in a p
 entries, where the parse without the policy allocated no memo at all.
 
 So a memo is **kept by entry** while it holds threshold entries only: it holds one slot for each position with an
-entry, in the order of their first stores, and a map from the position to the slot. The first store of a rule
+entry, and a map from the position to the slot. The first store of a rule
 memoized at every call makes the memo **dense**: every position gets its slot, the chains move there, and the slots by
 entry are dropped with their map. That holds also for a store at a marked start. The mark tells that the start has a
 threshold entry, not that the store is one: a rule memoized at every call can begin with a call of a threshold rule, so
@@ -233,14 +233,25 @@ in most cases, and a store, which has to make a slot anyway. The slots by positi
 what the memo keeps of a position beside its slot, the hash index of a long chain, is found by the position in both
 forms, so it stays where it is when the memo becomes dense.
 
-`Memory` counts the slots by their number and the map by its keys and values, sixteen bytes for each position with an
-entry in the engine and in the parsers generated as Go; the parsers generated as TypeScript count the map as their
-other maps. A memo that becomes dense, and a prune, return those bytes in the same step. A Go map keeps the room of
-the most entries that it held, and a prune walks that room. So a prune goes on with a new map if the room is more than
-1,024 entries and more than four times what the map holds. The prunes of a stream then take work in proportion to its
-stores and its input, however long one of its elements was. The form changes no lookup, no entry and no unit. A
-Document and a parse that inserts missing tokens store no threshold entry, so their memos have slots by position from
-their first store.
+`Memory` counts the slots by their number, with the position that each keeps, and the map by its keys and values: twenty
+bytes for each position with an entry in the engine and in the parsers generated as Go. The parsers generated as
+TypeScript count the map as their other maps. A memo that becomes dense, and a prune, return those bytes in the same
+step.
+
+A prune of a stream costs in proportion to the input committed since the last one and to the entries that it drops, and
+never to those that stay. A lookahead can read far ahead of the first element, and then its entries outlast many
+prunes: a walk over them at each would take quadratic time. So the slots by entry and the hash indexes of the long chains keep
+their positions as they are in the input, with the floor of the memo beside them, and a prune moves none. It looks at
+the positions that it discards one by one, or at everything the map holds if that is less. A Go map keeps the room of
+the most entries that it held, so a prune goes on with a new map if the room is more than 1,024 entries and more than
+four times what the map held. The entries that it copies are then under a third of those dropped since the map had that
+many, which pay for them. The prunes of a stream therefore take work in proportion to its input and its stores in these
+parts. The bound does not hold for two other steps of a prune, which are the same without the policy: a dense memo moves
+the slots that stay, and under a memory limit the keys and recovered errors that the remaining entries hold are counted
+again.
+
+The form changes no lookup, no entry and no unit. A Document and a parse that inserts missing tokens store no threshold
+entry, so their memos have slots by position from their first store.
 
 ### Compute Units
 

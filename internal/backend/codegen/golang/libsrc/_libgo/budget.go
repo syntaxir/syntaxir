@@ -499,7 +499,7 @@ func (p *Parser) memoChainIndex(pos int, head *memoEntry, link **memoEntry) memo
 	if *link == nil {
 		return nil
 	}
-	if ix := t.index[pos]; ix != nil {
+	if ix := t.index[t.indexFloor+pos]; ix != nil {
 		return ix
 	}
 	if p.unlinkStale(link, -1); *link == nil {
@@ -673,7 +673,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident, thresho
 		}
 	} else if replaced != nil {
 		// The entry replaced among the first of a long chain is indexed too.
-		if ix = t.index[pos]; ix != nil {
+		if ix = t.index[t.indexFloor+pos]; ix != nil {
 			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *memoEntry) bool { return y == replaced })
 		}
 	}
