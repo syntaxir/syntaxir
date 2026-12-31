@@ -3683,13 +3683,24 @@ const memoScan = 32;
 // hashPrime is the modulus of the two hashes of a key, the prime 2^31-1.
 const hashPrime = 2147483647;
 
-// hashMulAdd returns a number below 2^31 + 2^18 that is h*m + x modulo hashPrime, for h and x below that
-// and m below hashPrime. Every step is exact in a double: 2^31 is 1 modulo hashPrime, so the bits of a
-// number above the 31st add to those below.
+// hashCount is the number of hashes, which are 1 to hashCount. Twice hashCount is hashPrime - 1.
+const hashCount = 2 ** 30 - 1;
+
+// hashMulAdd returns a number below 2^31 + 2^18 that is h*m + x modulo hashPrime, for m and x below that
+// and h below 2^32. Every step is exact in a double: 2^31 is 1 modulo hashPrime, so the bits of a number
+// above the 31st add to those below.
 function hashMulAdd(h: number, m: number, x: number): number {
   const t = h * (m >>> 16);
   const u = (t - Math.floor(t / 2147483648) * hashPrime) * 65536 + h * (m & 65535) + x;
   return u - Math.floor(u / 2147483648) * hashPrime;
+}
+
+// hashNumber returns the hash that v, a result of hashMulAdd, stands for: 1 more than the remainder by
+// hashCount of its remainder by hashPrime. v is below twice hashPrime, so subtractions give both.
+function hashNumber(v: number): number {
+  if (v >= hashPrime) v -= hashPrime;
+  if (v >= hashCount) v -= hashCount;
+  return v === hashCount ? 1 : v + 1;
 }
 
 // The words that stand for no value of a variable. The first word of the others is below them.
@@ -3736,15 +3747,16 @@ class HashSecret {
    * any three keys are independent, which bounds how many entries a search of an index walks.
    */
   key(rule: number, min: number, env: Binding[] | null): number {
-    this.h1 = this.h2 = 1; // the first coefficient, so that no words are the end of others
-    this.add(rule);
+    // The first coefficient is 1, so that no words are the end of others: the rule adds to the point.
+    const n = this.n;
+    this.h1 = n[0]! + rule;
+    this.h2 = n[1]! + rule;
     this.add(min);
     if (env !== null) {
       for (const v of env) this.value(v);
     }
-    const n = this.n, h1 = this.h1 % hashPrime, h2 = this.h2 % hashPrime;
-    const v = hashMulAdd(hashMulAdd(n[2]!, h1, n[3]!), h1, hashMulAdd(hashMulAdd(n[4]!, h2, n[5]!), h2, n[6]!));
-    return 1 + ((v % hashPrime) % (2 ** 30 - 1));
+    const h1 = this.h1, h2 = this.h2;
+    return hashNumber(hashMulAdd(hashMulAdd(n[2]!, h1, n[3]!), h1, hashMulAdd(hashMulAdd(n[4]!, h2, n[5]!), h2, n[6]!)));
   }
 
   private value(v: Binding): void {
