@@ -64,9 +64,9 @@ the same slots with the entries of record 196:
 
 | Input | Tree | Before | After | Before / tree | After / tree |
 |:--|--:|--:|--:|--:|--:|
-| Settings | 23.31 | 71.43 | 59.64 | 3.06 | 2.56 |
-| CSV | 46.22 | 121.87 | 87.23 | 2.64 | 1.89 |
-| Minilang | 53.37 | 367.07 | 175.03 | 6.88 | 3.28 |
+| Settings | 23.31 | 71.43 | 59.62 | 3.06 | 2.56 |
+| CSV | 46.21 | 121.86 | 87.22 | 2.64 | 1.89 |
+| Minilang | 53.37 | 367.08 | 175.03 | 6.88 | 3.28 |
 
 Minilang has 3,910,987 entries, whose cells take 93.9 MB; 923,162 of them have a value.
 
@@ -76,18 +76,18 @@ one digit and parses; the last three columns are its change.
 
 | Document | Parser | First parse, before | After | Change | Digit replaced | Inserted | Deleted |
 |:--|:--|--:|--:|--:|--:|--:|--:|
-| Settings | generated Go | 25.0 M | 24.8 M | −0.8% | −0.3% | +0.2% | 0.0% |
-| Settings | closures | 48.3 M | 45.9 M | −4.9% | −9.9% | −6.2% | −6.5% |
-| Settings | bytecode | 59.3 M | 56.9 M | −4.1% | −6.7% | −4.7% | −4.7% |
-| CSV | generated Go | 114.0 M | 113.1 M | −0.8% | 0.0% | −0.3% | −0.1% |
-| CSV | closures | 189.4 M | 182.6 M | −3.6% | −10.5% | −6.8% | −6.2% |
-| CSV | bytecode | 263.6 M | 256.6 M | −2.7% | −7.0% | −5.6% | −5.0% |
-| Minilang | generated Go | 430.5 M | 419.7 M | −2.5% | −0.6% | −0.5% | −0.8% |
-| Minilang | closures | 669.4 M | 623.0 M | −6.9% | −16.6% | −16.7% | −17.1% |
-| Minilang | bytecode | 930.8 M | 881.7 M | −5.3% | −14.0% | −14.5% | −14.9% |
-| JSON | generated Go | 176.3 M | 172.8 M | −2.0% | −0.2% | −0.6% | −0.3% |
-| JSON | closures | 279.5 M | 263.1 M | −5.9% | −19.8% | −17.7% | −17.6% |
-| JSON | bytecode | 357.3 M | 340.0 M | −4.8% | −15.5% | −14.6% | −14.5% |
+| Settings | generated Go | 24.6 M | 24.6 M | −0.3% | +0.1% | 0.0% | +0.1% |
+| Settings | closures | 48.2 M | 45.8 M | −5.0% | −9.4% | −6.2% | −6.3% |
+| Settings | bytecode | 59.3 M | 56.9 M | −4.1% | −6.2% | −4.7% | −4.7% |
+| CSV | generated Go | 112.9 M | 112.0 M | −0.8% | 0.0% | −0.2% | 0.0% |
+| CSV | closures | 189.0 M | 182.2 M | −3.6% | −10.4% | −6.6% | −6.0% |
+| CSV | bytecode | 262.5 M | 255.7 M | −2.6% | −6.9% | −5.3% | −4.5% |
+| Minilang | generated Go | 421.9 M | 409.8 M | −2.9% | −1.0% | −1.6% | −1.1% |
+| Minilang | closures | 669.7 M | 621.6 M | −7.2% | −16.6% | −16.9% | −17.3% |
+| Minilang | bytecode | 930.5 M | 881.5 M | −5.3% | −14.1% | −14.8% | −14.8% |
+| JSON | generated Go | 173.4 M | 169.8 M | −2.1% | −0.3% | −0.6% | −0.6% |
+| JSON | closures | 280.0 M | 262.9 M | −6.1% | −19.7% | −18.2% | −17.9% |
+| JSON | bytecode | 356.8 M | 339.8 M | −4.8% | −16.1% | −14.8% | −14.7% |
 
 The engine's edits also gain from a change of its text: the short pieces beside an edit are joined with it, by copying
 their characters and offsets.
