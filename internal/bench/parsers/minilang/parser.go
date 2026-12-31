@@ -3235,11 +3235,11 @@ func operatorsExprOfRules14(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNode, 
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.Carry.FailOp == op && p.Carry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.Carry
 		rhs, rok := operatorsLevelOfRules14(p, r, rmin)
 		if !rok {
@@ -5528,11 +5528,11 @@ func operatorsExprOfRecRules14(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNod
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.Carry.FailOp == op && p.Carry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.Carry
 		rhs, rok := operatorsLevelOfRecRules14(p, r, rmin)
 		if !rok {
@@ -8633,11 +8633,11 @@ func operatorsExprTypedOfTyped14(p *rt.TParser, r *rt.TRule, min int) (any, bool
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.TCarry
 		rhs, rok := operatorsLevelTypedOfTyped14(p, r, rmin)
 		if !rok {

@@ -313,6 +313,11 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			// An application that consumed no input ends the loop, which these tests reach.
 			{{"ExprRhs", "\tif p.Pos == st.M0.Pos {\n\t\treturn true, true\n\t}\n", ""}},
 		}},
+		// The record of an operator that consumed no input is made only where its right operand follows.
+		{"^TestOperatorsEmptyRecordEnds$", ".", [][]funcEdit{
+			{{"operatorsRuleExpr", "if p.CarryFailed(op, rmin) {", "p.afterEmpty = p.Pos == start\n\t\tif p.CarryFailed(op, rmin) {"}},
+			{{"ExprLed", "if p.CarryFailed(op, rmin) {", "p.afterEmpty = p.Pos == st.M0.Pos\n\tif p.CarryFailed(op, rmin) {"}},
+		}},
 		// The cost contract of the bound and the carry: the levels that end at one position do not parse
 		// the right operand of a part that one of them refused again. The carry keeps the refusal too, so
 		// the probe is quadratic only without both.

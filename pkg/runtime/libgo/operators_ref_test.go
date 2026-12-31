@@ -145,7 +145,6 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 		if a.Op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == m0.Pos
 		if p.Carry.FailOp == a.Op && p.Carry.FailMin == rmin {
 			if a.Cut {
 				return nil, false
@@ -153,6 +152,7 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 			p.refReset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == m0.Pos
 		saved := p.Carry
 		rhs, ok := p.refOperatorsRuleParse(r, rmin)
 		if !ok {

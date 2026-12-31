@@ -6742,11 +6742,11 @@ func operatorsExprTypedOfTyped67(p *rt.TParser, r *rt.TRule, min int) (any, bool
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.TCarry
 		rhs, rok := operatorsLevelTypedOfTyped67(p, r, rmin)
 		if !rok {
@@ -9527,11 +9527,11 @@ func operatorsExprTypedOfTyped86(p *rt.TParser, r *rt.TRule, min int) (any, bool
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.TCarry
 		rhs, rok := operatorsLevelTypedOfTyped86(p, r, rmin)
 		if !rok {
@@ -15455,11 +15455,11 @@ func operatorsExprTypedOfTyped152(p *rt.TParser, r *rt.TRule, min int) (any, boo
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.TCarry
 		rhs, rok := operatorsLevelTypedOfTyped152(p, r, rmin)
 		if !rok {

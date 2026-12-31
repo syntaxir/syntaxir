@@ -18,7 +18,8 @@ import (
 // DocumentSession is a conformance case of Document reuse: a grammar whose start rule is main, a text
 // and the steps that edit and parse it. Every target runs it through its own runner, which prints the
 // transcript of the session (DocumentSessionLine for each parse), and the transcripts of the targets
-// are compared.
+// are compared. Each runner fails where the result of a parse is not that of a parse of the same text
+// from scratch.
 type DocumentSession struct {
 	Name    string `json:"-"`
 	Grammar string `json:"-"`
@@ -193,6 +194,15 @@ rule w W = t:"" => W{N: $t}`, Text: "ab",
 	// One insertion shifts k and s, and the w that they share, by the same distance.
 	{Name: "one shift twice", Grammar: twoShiftsNamed, Text: "ab",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(0, 0, "x"), parse}},
+	// The edit of the last character keeps the result of w, whose last level takes the recorded failure
+	// of an operator that consumed no input (EmptyRecordPair), and v, which examines that character, is
+	// evaluated again without an evaluation of w before it.
+	{Name: "an operator without input after a kept result", Grammar: `@start
+rule main = w v "z" [a-z] $$
+rule o = "b"
+rule w = #operators { operand o; level { prefix "-" }; level { infix left _ } }
+rule v = #operators { operand "a"* &("z" [a-z]); level { infix right "^"* } }`, Text: "b-bzx",
+		Steps: []DocumentStep{parse, edit(4, 5, "y"), parse, edit(0, 0, "b"), parse, edit(5, 6, "x"), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }, scanExaminedSessions()...)
@@ -284,6 +294,10 @@ const parses = c.steps.filter(s => s.parse).length;
 for (let k = 0; k < parses; k++) {
   const { d, r } = replay(k, unlimited);
   const want = String(r.error);
+  const scratch = p.parseWithOptions(d.bytes(), { unit: c.bytes ? p.Bytes : p.CodePoints, ...unlimited });
+  if (p.marshal(r.node) !== p.marshal(scratch.node) || String(scratch.error) !== want) {
+    throw new Error("parse " + k + ": " + p.marshal(r.node) + " " + want + ", from scratch " + p.marshal(scratch.node) + " " + String(scratch.error));
+  }
   let hi = 16;
   while (!fits(k, hi, want)) hi *= 2;
   let lo = 0;
@@ -413,6 +427,16 @@ func main() {
 	for k := range parses {
 		d, node, err := replay(k, p.Unlimited)
 		want := fmt.Sprint(err)
+		unit := p.CodePoints
+		if c.Bytes {
+			unit = p.Bytes
+		}
+		scratch, scratchErr := p.Parse(d.Text(), p.WithUnit(unit), p.WithLimits(p.Limits{Compute: p.Unlimited}))
+		got, _ := json.Marshal(node)
+		fresh, _ := json.Marshal(scratch)
+		if string(got) != string(fresh) || fmt.Sprint(scratchErr) != want {
+			panic(fmt.Sprintf("parse %d: %s %s, from scratch %s %v", k, got, want, fresh, scratchErr))
+		}
 		hi := uint64(16)
 		for !fits(k, hi, want) {
 			hi *= 2

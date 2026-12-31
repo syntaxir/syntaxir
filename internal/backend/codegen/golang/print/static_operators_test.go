@@ -103,12 +103,13 @@ rule e = #operators {
 }
 
 // staticCases are the cases of the comparisons of the Operators Rules printed per rule: the operator
-// cases of design record 087, the carry cases, the nullable operands, the whole-rule actions and
-// staticEdgeCases.
+// cases of design record 087, the carry cases, the nullable operands, the whole-rule actions, the
+// operators that consume no input after a recorded failure and staticEdgeCases.
 func staticCases() []codegentest.Case {
 	cases := append(codegentest.OperatorCases(), codegentest.CarryCorpus()...)
 	cases = append(cases, codegentest.NullableOperandCases()...)
 	cases = append(cases, codegentest.OperatorsRuleWholeActionCases...)
+	cases = append(cases, codegentest.EmptyRecordCases()...)
 	return append(cases, staticEdgeCases()...)
 }
 

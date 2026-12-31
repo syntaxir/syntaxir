@@ -948,12 +948,14 @@ character: the match makes what the match of every operator makes, in the same o
 			x.next(b)
 		})
 		rminOf(b, op, level)
-		if !s.consumes {
-			b.Do("opr.setAfterEmpty", Eq(R(exec.Pos), s.start))
-		}
 	}
+	// rhsFollows records for the right operand whether its operator consumed no input. The record is for
+	// the next expression that begins, so a step makes it only when nothing can end the step before the
+	// right operand begins: a step that made it and then took a recorded failure would leave it to an
+	// expression that is no right operand.
+	rhsFollows := func(b *Builder, s loopState) { b.Do("opr.setAfterEmpty", Eq(R(exec.Pos), s.start)) }
 	// guardAt binds where the expression that begins here is guarded (see loopState) to the place
-	// set, and clears the record that opr.setAfterEmpty made for it.
+	// set, and clears the record that rhsFollows made for it.
 	guardAt := func(b *Builder, init, set func(b *Builder, x Expr)) {
 		init(b, Int(-1))
 		b.If(C("opr.afterEmpty"), func(b *Builder) { set(b, R(exec.Pos)) })
@@ -1230,6 +1232,7 @@ recursive rule.`
 				ledStep(b, s, x, build, L("lhs"))
 				// A right operand that failed after the carried outcome fails again, and is not parsed.
 				b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { carriedFailure(b, s, x) })
+				rhsFollows(b, s)
 				b.Let("saved", C("opr.carry"))
 				b.LetN([]string{"rhs", "rok"}, C(levelName, r, L("rmin")))
 				b.If(Not(L("rok")), func(b *Builder) { restoreFailed(b, L("saved"), L("op"), L("rmin")) })
@@ -1559,6 +1562,7 @@ that level, and with a negative level the loop goes on.`, func(b *Builder) {
 		s, x := exprState(), exits{fail: ret(true, false), brk: ret(true, true), next: ret(false, true)}
 		ledStep(b, s, x, exprBuild, ex("lhs"))
 		b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { carriedFailure(b, s, x) })
+		rhsFollows(b, s)
 		b.Do("oprExpr.setSaved", st, C("opr.carry"))
 		b.Return(BoolC(false), BoolC(true), L("rmin"))
 	})

@@ -96,7 +96,15 @@ func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
 	}
 	// replay makes the Document and runs the steps up to the parse k, which it parses with the
 	// Compute limit compute; the parses before it have no limit.
-	replay := func(k int, compute uint64) (runtime.ParseStats, int, error) {
+	// It returns the result with the text.
+	type replayed struct {
+		stats runtime.ParseStats
+		end   int
+		err   error
+		node  string
+		text  string
+	}
+	replay := func(k int, compute uint64) replayed {
 		d, err := prog.NewDocumentWith("main", c.Text, engine.ParseOptions{Unit: unit})
 		if err != nil {
 			t.Fatal(err)
@@ -117,18 +125,18 @@ func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
 				if node.IsValid() {
 					end = node.End()
 				}
-				return d.Stats(), end, err
+				return replayed{d.Stats(), end, err, codegentest.ResultJSON(node, nil), d.Text()}
 			}
 			n++
 			d.ParseWith(engine.ParseOptions{Unit: unit, Limits: runtime.Limits{Compute: runtime.Unlimited}})
 		}
 		t.Fatalf("no parse %d", k)
-		return runtime.ParseStats{}, 0, nil
+		return replayed{}
 	}
 	// fits reports whether the parse k fits the Compute limit; a parse that fits must end as the
 	// unlimited parse, whose error is want.
 	fits := func(k int, limit uint64, want string) bool {
-		_, _, err := replay(k, limit)
+		err := replay(k, limit).err
 		var le *runtime.LimitError
 		if errors.As(err, &le) && le.Kind == runtime.LimitCompute {
 			return false
@@ -140,8 +148,15 @@ func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
 	}
 	var b strings.Builder
 	for k := range parses {
-		s, end, err := replay(k, runtime.Unlimited)
+		r := replay(k, runtime.Unlimited)
+		s, end, err := r.stats, r.end, r.err
 		want := fmt.Sprint(err)
+		for _, backend := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+			n, err := prog.ParseWith("main", r.text, engine.ParseOptions{Backend: backend, Unit: unit, Limits: runtime.Limits{Compute: runtime.Unlimited}})
+			if fresh := codegentest.ResultJSON(n, nil); r.node != fresh || fmt.Sprint(err) != want {
+				t.Fatalf("parse %d: %s %s, from scratch with %v %s %v", k, r.node, want, backend, fresh, err)
+			}
+		}
 		hi := uint64(16)
 		for !fits(k, hi, want) {
 			hi *= 2

@@ -116,12 +116,12 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.Carry.FailOp == op && p.Carry.FailMin == rmin {
 			// The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.Carry
 		rhs, rok := p.operatorsRuleLevel(r, rmin)
 		if !rok {
@@ -467,12 +467,12 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {
 			// The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.TCarry
 		rhs, rok := p.operatorsRuleLevel(r, rmin)
 		if !rok {
