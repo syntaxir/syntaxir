@@ -693,8 +693,8 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 	})
 	// The table applies the edit to the entries at the positions it replaces (MemoTable.Splice).
 	runPrintedMutants(t, "internal/runtime/state/memo.go", []printedMutant{
-		{"edit splice skips its start", []printedEdit{{"for pos := ed.Start; pos <= ed.End; pos++ {", "for pos := ed.Start + 1; pos <= ed.End; pos++ {"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"edit splice wrong end", []printedEdit{{"for pos := ed.Start; pos <= ed.End; pos++ {", "for pos := ed.Start; pos <= ed.Start; pos++ {"}}, "^TestMemoChargesMatchTheModel$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"edit splice skips its start", printedEdits(mutanttest.Edit{File: "internal/runtime/state/memo.go", Old: "t.Doc.take(ed.Start, ed.End, func(", New: "t.Doc.take(ed.Start+1, ed.End, func("}), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"edit splice wrong end", printedEdits(mutanttest.Edit{File: "internal/runtime/state/memo.go", Old: "t.Doc.take(ed.Start, ed.End, func(", New: "t.Doc.take(ed.Start, ed.Start, func("}), "^TestMemoChargesMatchTheModel$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit decides none", []printedEdit{{"\t\t\t\tif AdvanceEntry(e, edits) {\n", "\t\t\t\tif false {\n"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit keeps all", []printedEdit{{"\t\t\t\tif AdvanceEntry(e, edits) {\n", "\t\t\t\tif AdvanceEntry(e, edits) || true {\n"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"kept entry not moved", []printedEdit{{"\t\t\t\t\tto += ed.Delta\n", ""}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -808,6 +808,16 @@ type printedMutant struct {
 
 // A printedEdit replaces the only copy of old in the printed file.
 type printedEdit struct{ old, new string }
+
+// printedEdits returns the edits of a mutant of the printed file that they name. TestMutantAnchors checks the text
+// that each of them replaces in the default tier.
+func printedEdits(edits ...mutanttest.Edit) []printedEdit {
+	printed := make([]printedEdit, len(edits))
+	for i, e := range edits {
+		printed[i] = printedEdit{e.Old, e.New}
+	}
+	return printed
+}
 
 // runPrintedMutants builds the tests of each mutant with the mutated copy of the printed file path
 // in place of the file, and requires that they fail. path is slash-separated from the module root, and a
