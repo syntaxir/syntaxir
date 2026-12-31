@@ -5,7 +5,6 @@ package opttest
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"syntaxir.dev/sxir/internal/bench/textcompare"
@@ -50,9 +49,7 @@ func Corpus() []codegentest.Case {
 			strings.Repeat("é ", 3000) + "\xff" + strings.Repeat("a ", 100)}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
-	held := codegentest.HeldListCases()
-	failing := codegentest.HeldListsThatFail().Name
-	cases = append(cases, slices.DeleteFunc(held, func(c codegentest.Case) bool { return c.Name == failing })...)
+	cases = append(cases, codegentest.HeldListCases()...)
 	return append(cases, codegentest.SameListCases()...)
 }
 

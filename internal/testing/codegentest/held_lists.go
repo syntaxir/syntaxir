@@ -41,7 +41,10 @@ rule sum = l:sum "+" xs:item* "." / i:item => concat(list($l), list($i), map($xs
 rule item = [a-z] / group
 rule group = "(" s:sum ")" => $s
 `, Inputs: []string{"a", "a+.", "a+bc.", "a+bc.+d.+ef.", "a+b(c+de.)f.+g.", "a+bc", "a+bc.+de", "a+(b+c.", ""}},
-		HeldListsThatFail(),
+		{Name: "held lists under an action that fails", Src: `rule main = (l:line)* $$
+rule line = xs:(w:word -",")* ys:(-"=" w:word)* ";" => concat(map($xs, (x) => 100 / len(x.$w)), map($ys, (y) => len(y.$w)))
+rule word = [a-z]*
+`, Inputs: []string{"", ";", "a,bb,;", "a,bb,=ccc=;", "a,,bb,;", ",;", "a,;b,;,;", "a,bb,", "=a=b;a,=;"}},
 		{Name: "held lists outside a concat", Src: `type Elem = { Name string; Attrs []_; Kids []_ }
 rule main = es:elem* $$ => map($es, (e) => e)
 rule elem = "<" n:word as:(-" " a:attr)* ("/>" / ">" cs:elem* "</>") => Elem{Name: text($n), Attrs: map($as, (x) => x.$a), Kids: map($cs, (c) => c)}
@@ -49,16 +52,6 @@ rule attr = k:word vs:("=" v:word)* => (text($k), map($vs, (e) => e.$v))
 rule word = [a-z]
 `, Inputs: []string{"", "<a/>", "<a b c=d/>", "<a b=c=d><e/><f g/></>", "<a><b><c d=e/></><f/></><g/>", "<a b", "<a><b/>", "<a b=c><d/><e", "<a>" + strings.Repeat("<b c=d/>", 200) + "</>"}},
 	}
-}
-
-// HeldListsThatFail is the case of HeldListCases whose action fails after a map has made some of its
-// elements. The corpus of the optimizations leaves it out: concat-fusion counts other units for such a map
-// than the build without it.
-func HeldListsThatFail() Case {
-	return Case{Name: "held lists under an action that fails", Src: `rule main = (l:line)* $$
-rule line = xs:(w:word -",")* ys:(-"=" w:word)* ";" => concat(map($xs, (x) => 100 / len(x.$w)), map($ys, (y) => len(y.$w)))
-rule word = [a-z]*
-`, Inputs: []string{"", ";", "a,bb,;", "a,bb,=ccc=;", "a,,bb,;", ",;", "a,;b,;,;", "a,bb,", "=a=b;a,=;"}}
 }
 
 // SameListCases returns grammars whose actions make concat(x) of one list, so that the setting direct-lists

@@ -12,8 +12,8 @@
 
 The action `concat(list($first), map($rest, (e) => e.$r))` reads the list of a repetition only to put its elements into
 another list, as does `map($as, (x) => x.$a)` alone. As written, the repetition gathers its elements on the working stack,
-copies them into a list with a node of its own, and the action copies them again. With the setting, the elements stay on
-the stack until the rule ends, and the action copies them once.
+copies them into a list with a node of its own, and the action gathers them again and copies them into its list. With
+the setting, the elements stay on the stack until the rule ends, and the repetition copies them into no list.
 
 The action of a rule that calls another often has `concat($ms)`, where the called rule's action has made the list `ms`.
 As written, it makes an equal list with a copy of the elements. With the setting, the value is `ms` itself. Where the list can

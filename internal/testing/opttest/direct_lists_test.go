@@ -95,7 +95,7 @@ func TestDirectListsKeepTheEngines(t *testing.T) {
 	for _, c := range codegentest.HeldListCases() {
 		held[c.Name] = true
 	}
-	for _, c := range append(Corpus(), codegentest.HeldListsThatFail()) {
+	for _, c := range Corpus() {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()
 			if held[c.Name] {
