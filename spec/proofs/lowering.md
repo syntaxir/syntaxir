@@ -1708,6 +1708,18 @@ have to show.
   are the same. `spanless-values` is the one setting that changes the
   output: it removes the positions from typed values, as its definition
   states, and changes no other result.
+
+  `go-fast-tier`, an experiment, adds a second printing of the recognizer's
+  functions to a Go parser, the fast tier, which leaves out and joins
+  statements, so (P1) does not hold of it. It runs first in a batch
+  `Recognize` of a string, and never under a finite memory limit. Its
+  contract is the following. It completes only a parse that succeeds, with
+  the outcome and the units of the first printing. An error of the compute
+  limit, the nesting limit or the context may end the parse in it. The
+  decision of the compute limit and of the nesting limit is that of the first
+  printing; the units that an error of the compute limit reports as used may
+  differ within the overshoot of the checks. In any other case it ends
+  without a result, and the first printing parses the input from its start.
 - **(P5) Limits.** A parser generated with limit controls checks the compute
   limit, the memory limit and the context as
   [Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
@@ -1774,6 +1786,10 @@ generated parsers with the engine. They are evidence, not proof.
 - **Typed lowering.** With the experiment `typed-lowering` on, the steps
   `typed-actions` and `typed-rules` are not proved
   ([Typed Lowering](#typed-lowering)).
+- **The fast tier of a Go parser.** With the experiment `go-fast-tier` on, that
+  the second printing meets its contract in (P4) is not proved. The tests
+  compare its outcomes, units and limit decisions with those of the first
+  printing.
 - **Printing, bytecode and closures.** The steps `print-go`, `print-ts`,
   `print-libgo`, `print-ts-lib`, `vmlower` and `closure-core` are contracts
   with evidence, here and in Backend Conformance.
