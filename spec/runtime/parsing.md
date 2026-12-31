@@ -4164,15 +4164,21 @@ unit and the generated artifact, and for a given artifact, input and options
 they are the same on every run, whatever an earlier parse left in a reused
 parser.
 
-The typed values of a result are counted whether a generated parser builds them
-while it parses or converts them from the nodes of that result: their structs,
-lists and strings boxed or behind pointers, and the lists and nodes of the values
-that have no static type. Where the parser converts, its maps from nodes to the
-values made of them are counted too, by their keys and values, as are the storage
-of the parse, which stays counted during the conversion, and, as working stacks,
-the lists of the conversions left pending where values nest deeply. A stream that
-converts its elements counts the typed value of an element while it converts it
-and no longer once it has handed the element over.
+Generated Go counts the typed values of a result whether it builds them while it
+parses or converts them from the nodes of that result: their structs and lists,
+the strings behind pointers, the boxes of the strings and lists that an interface
+holds, and the lists and nodes of the values that have no static type, with every
+setting of the optimizations. Each read of a struct field by an action is counted
+too: the lists, tuples and nodes that the read makes of the field's value, with
+the boxes in them, and the zero struct of an unset struct field. Where the parser
+converts, its maps from nodes to the values made of them are counted, by their
+keys and values, as are the storage of the parse, which stays counted during the
+conversion, and, as working stacks, the lists of the conversions left pending
+where values nest deeply. A stream that converts its elements counts the typed
+value of an element while it converts it and no longer once it has handed the
+element over. Generated TypeScript does not count the storage of its typed
+conversion ([Generated Parsers](generated-parsers.md#generated-typescript-api));
+its conversion observes the limit on the storage of the parse.
 
 The input of a stream and of a [reader parse](#reader-input) is counted by its
 window, not by what the reads delivered, so that no count depends on how the

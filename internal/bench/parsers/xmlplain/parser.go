@@ -930,6 +930,7 @@ var _ rt.TPubStore = (*tslabs)(nil)
 func (a *tslabs) TCount(n uint64) {
 	if a != nil {
 		a.extra += n
+		a.observe(1 + n/16)
 	}
 }
 
@@ -948,11 +949,18 @@ func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
 }
 
 func (a *tslabs) spend() {
-	if a.control == nil || !a.result {
+	if a.result {
+		a.observe(1)
+	}
+}
+
+func (a *tslabs) observe(n uint64) {
+	if a.control == nil {
 		return
 	}
-	a.steps++
-	if a.steps%256 == 0 {
+	a.steps += n
+	if a.steps >= 256 {
+		a.steps = 0
 		a.control.Check()
 	}
 }
@@ -12406,6 +12414,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_2ae2493bf6fece9a
+const _ = types.SXIRSchema_3cecc05ab978f1a2
 
 const _ = rt.Protocol125

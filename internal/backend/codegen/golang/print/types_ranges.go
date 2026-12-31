@@ -216,7 +216,7 @@ func (t *TypedGen) rangeStatements(name string) string {
 		case rangeOne:
 			fmt.Fprintf(&b, "\tv.TSetRanges(%d, trOne(f%[1]d), nil)\n", i)
 		case rangeAll:
-			fmt.Fprintf(&b, "\t{\n\t\trs := %s(f%d, nil)\n\t\ta.extra += uint64(cap(rs)) * uint64(unsafe.Sizeof(sxirinput.Span{}))\n\t\tv.TSetRanges(%[2]d, sxirinput.Span{}, rs)\n\t}\n", t.rangeFunc(f.T), i)
+			fmt.Fprintf(&b, "\t{\n\t\trs := %s.TExact(%s(f%d, nil))\n\t\ta.extra += uint64(cap(rs)) * uint64(unsafe.Sizeof(sxirinput.Span{}))\n\t\tv.TSetRanges(%[3]d, sxirinput.Span{}, rs)\n\t}\n", libAlias, t.rangeFunc(f.T), i)
 		}
 	}
 	return b.String()
@@ -281,7 +281,7 @@ func (t *TypedGen) astRangeStatements(name, span string) string {
 		case rangeOne:
 			fmt.Fprintf(&b, "\tv.TSetRanges(%d, astRangeOne(a.field(n, %q)), nil)\n", i, f.Name)
 		case rangeAll:
-			fmt.Fprintf(&b, "\t{\n\t\trs := %s(a.field(n, %q), nil)\n\t\ta.extra += uint64(cap(rs)) * uint64(unsafe.Sizeof(%s{}))\n\t\tv.TSetRanges(%d, %[3]s{}, rs)\n\t}\n", t.astRangeFunc(f.T), f.Name, span, i)
+			fmt.Fprintf(&b, "\t{\n\t\trs := %s.TExact(%s(a.field(n, %q), nil))\n\t\ta.extra += uint64(cap(rs)) * uint64(unsafe.Sizeof(%s{}))\n\t\tv.TSetRanges(%d, %[4]s{}, rs)\n\t}\n", libAlias, t.astRangeFunc(f.T), f.Name, span, i)
 		}
 	}
 	return b.String()

@@ -97,12 +97,14 @@ func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
 func TBackIn(any, TNest) any
 func TDeref[T any](*T) any
+func TExact[T any]([]T) []T
 func TFreshNode(any) any
 func TKid([]any, int) any
 func TListOf([]any) any
 func TMatchAsV[N any](*TPubHooks, any, *TMatchV) *N
 func TMatchAs[N any](any, *TMatch) *N
 func TMatchView[N any](any, *TMatch) *N
+func TNewZero[T any](*TActCtx) *T
 func TNodeAs[N any](*TNode[string]) *N
 func TParseResolved[T any](*TRule, string, parseOptions, any, func(any) T) (T, error)
 func TParseSource[T any](*TRule, ReaderSource, []syntaxir.dev/sxir/pkg/runtime.ParseOption, any, func(any) T) (T, error)

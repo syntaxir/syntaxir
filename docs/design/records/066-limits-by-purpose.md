@@ -329,15 +329,21 @@ same additions.
 chunks, the values it allocates each on its own, its maps from nodes to values by their keys and values, and its
 pending fills at the most held at once. The storage of the parse stays counted during the conversion. A stream counts
 the typed value of an element until it hands the element over. The direct path also counts the lists and nodes of
-values without a static type.
+values without a static type, and observes the limit while it publishes them, one step for each element, since one
+list of the parse is copied at each place that the result holds it. Every form of the chunks counts, the forms of an
+optimization turned off included. The boxes of strings and lists that an interface holds are counted.
 
-One thing stays uncounted. Where a direct parser's action reads a list field of a typed value back, the library form
-of the list is made for that read: a 16-byte slot for each element and, for an element that is a string node, a
-wrapper of about 48 bytes, so up to about 64 bytes for each element of the field, for each read. An element matches
-at least one byte of input, and fields read at several levels of nesting add up.
+A read of a struct field by an action makes the field's value anew, and the list that it makes may be the value of the
+action, so each read is counted, with the zero struct that a read of an unset struct field makes. Keeping one such
+value for each field was rejected: it would add a slot to every typed value and keep the library form alive in the
+result, and two reads would give the result one object where they give two.
 
 The count of `ParseValue`, in bytes per byte of input at about 1 MiB of input, with `typed-direct-rules` off for the
 converting parsers, before and after the converter's storage was counted:
+The inputs are `JSONInput(1<<20)`, and `CSVInput` and `MinilangInput` without filler at the first size from 1 MiB,
+of `internal/bench/inputs` (1048659, 1054669 and 1075718 bytes), with the grammars
+`testdata/grammars/json/json.sxir`, `testdata/grammars/csv/csv.sxir` and `examples/minilang/minilang.sxir`; a count
+is the smallest `Memory` under which the parse succeeds.
 
 | Grammar | Converting, before | Converting, after | Factor | Direct, before and after |
 |:--|--:|--:|--:|--:|

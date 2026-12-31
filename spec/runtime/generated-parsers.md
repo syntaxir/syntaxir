@@ -663,8 +663,9 @@ export function marshal(n: Node | null): string;
   it pruned its memo to the end of the window, or to the furthest position with an entry when
   the slots were made if that is later, and the line starts it has found after its last
   commit point, both by their number, so that no chunk past the window adds to them. Not
-  counted are the caller's input, the values of the typed conversion that
-  `parseValue` hands to the caller, and what the JavaScript engine adds beyond the model.
+  counted are the caller's input, the storage of the typed conversion of
+  `parseValue` and of `createStreamValue` (its values, its cache from nodes to values
+  and its pending work), and what the JavaScript engine adds beyond the model.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
   memory limit, `used` the count and `requested` zero.

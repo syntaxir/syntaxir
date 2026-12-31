@@ -809,7 +809,7 @@ func (t *TypedGen) returnConverted(indent, ret, conv string) string {
 // memory limit is checked with the element's values counted, and they are counted no longer once emit has
 // them.
 func (t *TypedGen) handOver(indent, conv string) string {
-	if !readsConverter.MatchString(conv) || !t.G.chunksFromLib() {
+	if !readsConverter.MatchString(conv) {
 		return t.returnConverted(indent, "return emit(%s)", conv)
 	}
 	s := indent + "out := " + conv + "\n"
@@ -838,8 +838,9 @@ func (t *TypedGen) fill(kind, name, v, typ, fields string) (end, method string) 
 	return end, method
 }
 
-// chunksFromLib reports whether the typed values take their storage from the library's chunks, which count
-// it (MemoryBytes). The local helpers of the measurement references count nothing.
+// chunksFromLib reports whether the typed values take their storage from the library's chunks rather than
+// from local helpers, which the parser prints where an optimization of the chunks is off. Both count it
+// (MemoryBytes).
 func (g *Generator) chunksFromLib() bool {
 	return g.params.TypedOutputBootstrap && g.params.TypedObjectSlabs && g.params.TypedListSlabs && g.params.TypedChunkGrowth
 }
@@ -847,20 +848,13 @@ func (g *Generator) chunksFromLib() bool {
 // newConv returns the statements, indented by indent, that make the converter a of a parse with the control
 // c and let the memory limit count its storage.
 func (t *TypedGen) newConv(indent string) string {
-	s := indent + "a := &astConv{control: c}\n"
-	if t.G.chunksFromLib() {
-		s += indent + "c.CountStorage(a)\n"
-	}
-	return s
+	return indent + "a := &astConv{control: c}\n" + indent + "c.CountStorage(a)\n"
 }
 
 // converterMemory writes the MemoryBytes method of the converter, whose storage the memory limit counts:
 // the chunks, the values allocated on their own, the maps from nodes to values by their keys and values,
 // and the pending fills at the most held at once.
 func (t *TypedGen) converterMemory(b *strings.Builder) {
-	if !t.G.chunksFromLib() {
-		return
-	}
 	terms := []string{"a.extra", "a.match.MemoryBytes()", "a.error.MemoryBytes()"}
 	if t.missing() {
 		terms = append(terms, "a.missing.MemoryBytes()")
@@ -1123,8 +1117,10 @@ func (a *astConv) toNode(n *StoredNode) *TNode[any] {
 	if a.nodes == nil { a.nodes = make(map[NodeRef]*TNode[any]) }
 	a.nodes[RefOf(n)] = v
 	if n.IsTerminal() {
+		a.extra += uint64(unsafe.Sizeof(""))
 		v.Value = n.Text()
 	} else {
+		a.extra += uint64(unsafe.Sizeof([]any(nil)))
 		v.Value = a.elems(n)
 	}
 	return v
@@ -1179,7 +1175,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 `, span)
 	}
 	b.WriteString("// anyValue converts a value of a statically unknown type into the typed value of its type (tuple\n// and list nodes become TNode[any], and tuple and list values []any).\nfunc (a *astConv) anyValue(v any) any {\n\ta.step()\n\tn, ok := v.(*StoredNode)\n\tif !ok {\n\t\treturn v\n\t}\n\tif n == nil {\n\t\treturn nil\n\t}\n\tswitch n.Type() {\n")
-	b.WriteString("\tcase \"string\":\n\t\treturn a.toMatch(n)\n\tcase \"error\":\n\t\treturn a.toError(n)\n\tcase \"tuple\", \"list\":\n\t\treturn a.toNode(n)\n\tcase \"(box)\":\n\t\treturn a.anyValue(UnboxNode(n))\n\tcase \"(tuple)\", \"(list)\":\n\t\treturn a.elems(n)\n")
+	b.WriteString("\tcase \"string\":\n\t\treturn a.toMatch(n)\n\tcase \"error\":\n\t\treturn a.toError(n)\n\tcase \"tuple\", \"list\":\n\t\treturn a.toNode(n)\n\tcase \"(box)\":\n\t\treturn a.anyValue(UnboxNode(n))\n\tcase \"(tuple)\", \"(list)\":\n\t\ta.extra += uint64(unsafe.Sizeof([]any(nil)))\n\t\treturn a.elems(n)\n")
 	if t.missing() {
 		b.WriteString("\tcase \"missing\":\n\t\treturn a.toMissing(n)\n")
 	}
@@ -1241,7 +1237,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	}
 	// List converters and the helpers of value-model types (more may be added while writing them,
 	// for lists of lists).
-	b.WriteString("// nodeValue returns the Value of node n: its text, or its converted elements.\nfunc (a *astConv) nodeValue(n *StoredNode) any {\n\tif n.IsTerminal() {\n\t\treturn n.Text()\n\t}\n\treturn a.elems(n)\n}\n\n")
+	b.WriteString("// nodeValue returns the Value of node n: its text, or its converted elements.\nfunc (a *astConv) nodeValue(n *StoredNode) any {\n\tif n.IsTerminal() {\n\t\ta.extra += uint64(unsafe.Sizeof(\"\"))\n\t\treturn n.Text()\n\t}\n\ta.extra += uint64(unsafe.Sizeof([]any(nil)))\n\treturn a.elems(n)\n}\n\n")
 	helpers := 0
 	for i := 0; ; {
 		for ; i < len(t.listOrder); i++ {
@@ -1641,7 +1637,7 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 			case "list":
 				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.NewList(nil), true\n", f.Name)
 			case "struct":
-				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.MadeOf(new(%s)), true\n", f.Name, t.ref(f.T.(types.NamedTy).Name))
+				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.MadeOf(%s.TNewZero[%s](c)), true\n", f.Name, libAlias, t.ref(f.T.(types.NamedTy).Name))
 			}
 		}
 		b.WriteString("\t}\n\treturn nil, false\n}\n\n")
@@ -1984,18 +1980,14 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		fmt.Fprintf(b, "// The library shares the walk of the converters.\nfunc init() {\n\t%s.Walk = func(a any) *TWalk { return &a.(*tslabs).walk }\n}\n\n", hooksName)
 	}
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
-	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself. TCount counts what publication allocates for values without a static type.\nfunc (a *tslabs) TCount(n uint64) {\n\tif a != nil {\n\t\ta.extra += n\n\t}\n}\n\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
-	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
+	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself. TCount counts what publication allocates for values without a static type, a step for each\n// element that the bytes are enough for, also during the parse.\nfunc (a *tslabs) TCount(n uint64) {\n\tif a != nil {\n\t\ta.extra += n\n\t\ta.observe(1 + n/16) // an element of a list takes 16 bytes\n\t}\n}\n\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
+	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit (observe).\nfunc (a *tslabs) spend() {\n\tif a.result {\n\t\ta.observe(1)\n\t}\n}\n\n// observe adds n steps, and observes the memory limit once for every 256 of them or more.\nfunc (a *tslabs) observe(n uint64) {\n\tif a.control == nil {\n\t\treturn\n\t}\n\ta.steps += n\n\tif a.steps >= 256 {\n\t\ta.steps = 0\n\t\ta.control.Check()\n\t}\n}\n\n")
 	// HeldBytes sums the working stacks for the memory limit: the scratch stacks, which are the library's
 	// with every form of the chunks.
 	if held := t.heldStacks(); t.G.countsMemory && len(held) > 0 {
 		b.WriteString("// HeldBytes returns the bytes that the working stacks hold now.\nfunc (a *tslabs) HeldBytes() uint64 { return " + strings.Join(held, " + ") + " }\n\n")
 	}
-	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local
-	// chunk helpers of the measurement references do not count, and their values are not charged.
-	if !t.G.chunksInLib {
-		return
-	}
+	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks.
 	chunks := []string{"a.extra", "a.pubMatch.MemoryBytes()", "a.pubMatchV.MemoryBytes()"}
 	if nests {
 		// The pending work of the conversion of nodes nested too deep for the stack.
@@ -2115,6 +2107,11 @@ type astChunk[T any] struct {
 	allocated int // the values allocated so far
 }
 
+// MemoryBytes returns the bytes of the values s has allocated.
+func (s *astChunk[T]) MemoryBytes() uint64 {
+	return uint64(s.allocated) * uint64(unsafe.Sizeof(*new(T)))
+}
+
 // astChunkRatio bounds a chunk by what its allocator has handed out: a chunk is at most the larger of its
 // fixed limit and 1/astChunkRatio of the values allocated before it, so the chunks of a parse grow
 // geometrically and their number is logarithmic in the output. The ratio is the library's chunkRatio.
@@ -2148,6 +2145,11 @@ type astChunk[T any] struct {
 	allocated int // the values allocated so far
 }
 
+// MemoryBytes returns the bytes of the values s has allocated.
+func (s *astChunk[T]) MemoryBytes() uint64 {
+	return uint64(s.allocated) * uint64(unsafe.Sizeof(*new(T)))
+}
+
 // grow starts small and doubles up to limit. The request is always satisfied.
 func (s *astChunk[T]) grow(n, initial, limit int) {
 	size := s.next
@@ -2165,9 +2167,14 @@ func (s *astChunk[T]) grow(n, initial, limit int) {
 `
 
 // astNoChunkHelper is astChunk where every value and every list is allocated on its own: the storage of a parse
-// then holds nothing for a type.
-const astNoChunkHelper = `// astChunk stands for the storage of the values of one type, each of which is allocated on its own.
-type astChunk[T any] struct{}
+// then holds only their number for a type.
+const astNoChunkHelper = `// astChunk counts the values of one type, each of which is allocated on its own.
+type astChunk[T any] struct{ allocated int }
+
+// MemoryBytes returns the bytes of the values s has allocated.
+func (s *astChunk[T]) MemoryBytes() uint64 {
+	return uint64(s.allocated) * uint64(unsafe.Sizeof(*new(T)))
+}
 
 `
 
@@ -2249,14 +2256,16 @@ func astSlice[T any](s *astChunk[T], n int) []T {
 // Separate allocation is a same-generator reference for retained-heap and
 // throughput measurements. Selecting it adds no generated library selector.
 const astIndividualObjectHelper = `// astNew returns an independently allocated zero value.
-func astNew[T any](_ *astChunk[T]) *T {
+func astNew[T any](s *astChunk[T]) *T {
+	s.allocated += 1
 	return new(T)
 }
 
 `
 
 const astIndividualListHelper = `// astSlice returns an independent list with capacity n, including non-nil empties.
-func astSlice[T any](_ *astChunk[T], n int) []T {
+func astSlice[T any](s *astChunk[T], n int) []T {
+	s.allocated += n
 	return make([]T, n)
 }
 

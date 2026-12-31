@@ -142,7 +142,8 @@ type TMatchV struct {
 // TPubStore is for generated parsers; not a stable API.
 type TPubStore interface {
 	// TCount adds n bytes to the memory count of the storage: what publication takes for lists and
-	// nodes of values without a static type, which it does not take from the storage.
+	// nodes of values without a static type, which it does not take from the storage. It is a step of
+	// the conversion, which may observe the memory limit.
 	TCount(n uint64)
 	TAllocMatch() *TNode[string]
 	TAllocMatchValue() *TValue[string]
@@ -310,6 +311,8 @@ func tpubIn(h *TPubHooks, a any, v any, depth int) any {
 		}
 		// A tuple or list node, or a tuple or list value, becomes a plain node or value.
 		elems := tpubKids(h, a, x, depth)
+		// The interface that holds the elements, a value or the Value of a node, has a box of its own.
+		tcount(a, listBoxBytes)
 		if x.Typ == TypeTupleValue || x.Typ == TypeListValue {
 			return elems
 		}
@@ -386,6 +389,13 @@ func tcount(a any, n uint64) {
 	}
 }
 
+// stringBoxBytes and listBoxBytes are the bytes that a string and a []any take when an interface holds
+// them.
+const (
+	stringBoxBytes = uint64(unsafe.Sizeof(""))
+	listBoxBytes   = uint64(unsafe.Sizeof([]any(nil)))
+)
+
 // tcountNode is tcount for a TNode[any].
 func tcountNode(a any) { tcount(a, uint64(unsafe.Sizeof(TNode[any]{}))) }
 
@@ -408,13 +418,11 @@ func tpubDeep(h *TPubHooks, a any, kids, elems []any) {
 	w := h.deep
 	if h.Walk != nil {
 		w = h.Walk(a)
-	} else {
-		if w == nil {
-			h = h.deepen()
-			w = h.deep
-		}
+	} else if w == nil {
+		h = h.deepen()
+		w = h.deep
 		// This walk is not the storage's, which counts its own (TWalk.MemoryBytes).
-		tcount(a, uint64(unsafe.Sizeof(func() {})))
+		w.grew = func() { tcount(a, pendingBytes) }
 	}
 	w.Later(func() {
 		for i, k := range kids {
@@ -441,13 +449,17 @@ type TWalk struct {
 	depth   int
 	running bool // whether a value goes through later
 	later   []func()
-	peak    int // the most fills that later has held at once
+	peak    int    // the most fills that later has held at once
+	grew    func() // called when peak grows, nil for none
 }
+
+// pendingBytes is what a pending fill takes in the list of a TWalk.
+const pendingBytes = uint64(unsafe.Sizeof(func() {}))
 
 // MemoryBytes returns the bytes of the pending work of w, at the most that it has held at once.
 //
 // MemoryBytes is for generated parsers; not a stable API.
-func (w *TWalk) MemoryBytes() uint64 { return uint64(w.peak) * uint64(unsafe.Sizeof(func() {})) }
+func (w *TWalk) MemoryBytes() uint64 { return uint64(w.peak) * pendingBytes }
 
 // Enter starts the conversion of what a node contains. It returns false where the node is nested too deep for the
 // stack: the caller then leaves it to Later.
@@ -473,7 +485,12 @@ func (w *TWalk) Leave() { w.depth-- }
 // Later is for generated parsers; not a stable API.
 func (w *TWalk) Later(fill func()) {
 	w.later = append(w.later, fill)
-	w.peak = max(w.peak, len(w.later))
+	if len(w.later) > w.peak {
+		w.peak = len(w.later)
+		if w.grew != nil {
+			w.grew()
+		}
+	}
 	if w.running {
 		return
 	}
@@ -506,13 +523,16 @@ func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 	switch x := v.(type) {
 	case *TMatch:
 		tcountNode(a)
+		tcount(a, stringBoxBytes)
 		return &TNode[any]{x.Value, x.span()}
 	case *TMatchV:
 		tcountNode(a)
+		tcount(a, stringBoxBytes)
 		return &TNode[any]{Value: x.Value}
 	case *TSeq:
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
 			tcountNode(a)
+			tcount(a, listBoxBytes)
 			return &TNode[any]{tpubKids(h, a, x, h.depth(a)), x.Span}
 		}
 	}
@@ -535,11 +555,14 @@ func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
 	}
 	switch x := v.(type) {
 	case *TMatch:
+		tcount(a, stringBoxBytes)
 		return node(x.Value, x.span())
 	case *TMatchV:
+		tcount(a, stringBoxBytes)
 		return node(x.Value, sxirinput.Span{})
 	case *TSeq:
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
+			tcount(a, listBoxBytes)
 			return node(tpubKids(h, a, x, h.depth(a)), x.Span)
 		}
 	}
@@ -2842,7 +2865,66 @@ func (p *TParser) undoCaptures(from int) {
 }
 
 func (p *TParser) valueField(n TVal, name string) (any, bool) {
-	return n.TField(name)
+	v, ok := n.TField(name)
+	// A generated struct makes the value of a field that it holds anew for each read. Another node
+	// returns a value that it holds.
+	if ok && n.TStruct() && p.countsMemory() {
+		p.useMem(madeBytes(v))
+	}
+	return v, ok
+}
+
+// madeBytes returns the bytes that a read of a field of a struct took to make v (TBack and the generated
+// helpers): the lists, tuples and nodes, their arrays and the boxes of the ints and strings in them. A
+// struct in v is the one that the field holds, and the bytes of strings are not copied.
+func madeBytes(v any) (n uint64) {
+	var rest []any
+	for {
+		switch x := v.(type) {
+		case *TSeq:
+			n += uint64(unsafe.Sizeof(*x)) + uint64(cap(x.Kids))*uint64(unsafe.Sizeof(any(nil)))
+			rest = append(rest, x.Kids...)
+		case *TMatch:
+			n += uint64(unsafe.Sizeof(*x))
+		case *TMatchV:
+			n += uint64(unsafe.Sizeof(*x))
+		case *TError:
+			n += uint64(unsafe.Sizeof(*x))
+		case *TMissing:
+			n += uint64(unsafe.Sizeof(*x))
+		case string:
+			n += uint64(unsafe.Sizeof(x))
+		case int:
+			n += uint64(unsafe.Sizeof(x))
+		}
+		if len(rest) == 0 {
+			return n
+		}
+		v, rest = rest[len(rest)-1], rest[:len(rest)-1]
+	}
+}
+
+// TNewZero returns the zero value of a struct type, which a read of an unset field of the type makes.
+//
+// TNewZero is for generated parsers; not a stable API.
+func TNewZero[T any](c *TActCtx) *T {
+	v := new(T)
+	if c.P.countsMemory() {
+		c.P.useMem(uint64(unsafe.Sizeof(*v)))
+	}
+	return v
+}
+
+// TExact returns s, or a copy of it that takes no more than its elements.
+//
+// TExact is for generated parsers; not a stable API.
+func TExact[T any](s []T) []T {
+	if len(s) == cap(s) {
+		return s
+	}
+	out := make([]T, len(s))
+	copy(out, s)
+	return out
 }
 
 // ListField materializes a typed struct's list field during an action read.

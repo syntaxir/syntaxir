@@ -445,7 +445,7 @@ func (v *Func) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	case "Params":
 		return c.NewList(nil), true
 	case "Body":
-		return c.MadeOf(new(Block)), true
+		return c.MadeOf(rt.TNewZero[Block](c)), true
 	}
 	return nil, false
 }
@@ -476,7 +476,7 @@ func (v *If) TField(name string) (any, bool) {
 func (v *If) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Then":
-		return c.MadeOf(new(Block)), true
+		return c.MadeOf(rt.TNewZero[Block](c)), true
 	}
 	return nil, false
 }
@@ -659,7 +659,7 @@ func (v *While) TField(name string) (any, bool) {
 func (v *While) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Body":
-		return c.MadeOf(new(Block)), true
+		return c.MadeOf(rt.TNewZero[Block](c)), true
 	}
 	return nil, false
 }
@@ -713,7 +713,7 @@ func back3(v *String) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [5]uint16
 
-// SXIRSchema_0aceccb5ad4f4d0c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_26c03275b335fde9 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_0aceccb5ad4f4d0c = 0
+const SXIRSchema_26c03275b335fde9 = 0

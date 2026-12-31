@@ -3,6 +3,7 @@ package print_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -27,12 +28,39 @@ rule grp = "[" grp* name "]"`
 // typedMemoryStreamGrammar has an element whose typed value is large beside the storage of the parse.
 const typedMemoryStreamGrammar = `type Rec = { Words []node[string] }
 rule main = ^^ items:record* #stream $$
-rule record Rec = w:word* ";" => Rec{Words: $w.Value}
-rule word = [a-z] #atomic`
+rule record Rec = w:word* deep* ";" => Rec{Words: $w.Value}
+rule word = [a-z] #atomic
+rule deep = "(" deep* ")"`
+
+// typedMemoryPublishGrammar publishes one list at each of many places of a value without a static type: at
+// the end of the parse, and in constructors during it.
+const typedMemoryPublishGrammar = `type Box = { V _ }
+rule main _ = x:elem* ";" ys:why* => map($ys.Value, (e) => $x)
+rule wrapped _ = x:elem* ";" ys:why* => map($ys.Value, (e) => Box{V: $x})
+rule elem = [a-z] #atomic
+rule why = "Y" #atomic`
+
+// typedMemoryReadGrammar reads struct fields at each of many places of an action, and keeps of what the
+// reads make only its number.
+const typedMemoryReadGrammar = `type S = { A int; B int; C int; D int; E int; F int; G int; H int }
+type R = { L []string; Unset S; Set S }
+rule main int = r:rec ys:why* => len(map($ys.Value, (y) => $r.L))
+rule unset int = r:rec ys:why* => len(map($ys.Value, (y) => $r.Unset))
+rule set int = r:rec ys:why* => len(map($ys.Value, (y) => $r.Set))
+rule rec R = w:word* ";" => R{L: map($w.Value, (x) => text(x)), Set: S{A: 1}}
+rule word = [a-z] #atomic
+rule why = "Y" #atomic`
+
+// typedMemoryNestGrammar builds nodes of a named node type that hold others of it, whose conversion
+// leaves pending work.
+const typedMemoryNestGrammar = `type Tree = node[[]Tree]
+rule main Tree = "(" t:kids ")" => $t
+rule kids Tree = main*`
 
 // The Memory limit of a generated parser counts the typed values that it converts from nodes, and
 // those that it builds directly, with the maps and the lists of pending work of the conversion, for
-// every entry point that converts. A stream counts the values of one element while it converts it.
+// every entry point that converts, with every form of the chunks. A stream counts the values of one
+// element while it converts it.
 func TestGeneratedTypedValueMemory(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -54,9 +82,23 @@ func TestGeneratedTypedValueMemory(t *testing.T) {
 		files[pkg+"/parser.go"] = codegentest.MergeGenerated(out)
 		files[pkg+"/"+pkg+"_test.go"] = []byte("package " + pkg + "\n" + consumer)
 	}
-	generate("conv", typedMemoryGrammar, common.GenOptions{Document: true, NoOpt: []string{"typed-direct-rules"}}, typedMemoryConverted)
-	generate("direct", typedMemoryGrammar, common.GenOptions{}, typedMemoryDirect)
+	forms := map[string]common.GenOptions{"": {}, "memory": {Optimize: "memory"}}
+	for name, option := range map[string]string{
+		"nobootstrap": "typed-output-bootstrap", "noobjects": "typed-object-slabs",
+		"nolists": "typed-list-slabs", "nogrowth": "typed-chunk-growth",
+	} {
+		forms[name] = common.GenOptions{NoOpt: []string{option}}
+	}
+	for name, o := range forms {
+		generate("direct"+name, typedMemoryGrammar, o, typedMemoryDirect)
+		o.Document = true
+		o.NoOpt = append(slices.Clone(o.NoOpt), "typed-direct-rules")
+		generate("conv"+name, typedMemoryGrammar, o, typedMemoryConverted)
+	}
 	generate("stream", typedMemoryStreamGrammar, common.GenOptions{Stream: true}, typedMemoryStream)
+	generate("publish", typedMemoryPublishGrammar, common.GenOptions{}, typedMemoryPublish)
+	generate("read", typedMemoryReadGrammar, common.GenOptions{}, typedMemoryRead)
+	generate("nest", typedMemoryNestGrammar, common.GenOptions{}, typedMemoryNest)
 	for name, data := range files {
 		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -74,8 +116,8 @@ func TestGeneratedTypedValueMemory(t *testing.T) {
 }
 
 // typedMemoryReachable returns the bytes of the values that v reaches, a pointed value once and a
-// list by its length, and the number of pointed structs. Strings and the values of interfaces
-// themselves are not counted, as the count does not include them.
+// list by its length, the boxes of the strings and lists that interfaces hold, and the number of pointed
+// structs. The bytes of strings are not counted, as the count does not include them.
 const typedMemoryReachable = `
 func reachable(v any) (bytes, structs uint64) {
 	seen := map[uintptr]bool{}
@@ -94,6 +136,9 @@ func reachable(v any) (bytes, structs uint64) {
 			walk(v.Elem())
 		case reflect.Interface:
 			if !v.IsNil() {
+				if e := v.Elem(); e.Kind() == reflect.String || e.Kind() == reflect.Slice {
+					bytes += uint64(e.Type().Size())
+				}
 				walk(v.Elem())
 			}
 		case reflect.Slice:
@@ -123,6 +168,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unsafe"
+
+	rt "syntaxir.dev/sxir/pkg/runtime/libgo"
 )
 ` + memoryLimitHelpers + typedMemoryReachable + `
 func TestConvertedValueMemory(t *testing.T) {
@@ -180,6 +228,52 @@ func TestConvertedValueMemory(t *testing.T) {
 		v := document(func(d *Document, o []ParseOption) error { _, err := d.ParseValue(o...); return err })
 		if p != v {
 			t.Errorf("Document.ParseValue/%d: final count %d, that of Parse %d", n, v, p)
+		}
+	}
+}
+
+// The converter counts exactly what a value without a static type takes, with its maps from nodes to
+// values and its pending work.
+func TestConverterStorage(t *testing.T) {
+	var rule *rt.Rule
+	for _, r := range rules {
+		if r != nil && r.Name == "grp" {
+			rule = r
+		}
+	}
+	o, err := rt.ResolveOptions(sxirGrammar, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const depth = 3000
+	for _, text := range []string{"[[a]b]", strings.Repeat("[", depth) + strings.Repeat("a]", depth)} {
+		_, err := rt.RunParseConverted(rule, text, o, func(n *rt.StoredNode, c *rt.BudgetControl, err error) bool {
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := &astConv{control: c}
+			values, _ := reachable(a.toNode(n))
+			matches := uint64(len(a.texts)) * uint64(unsafe.Sizeof(TNode[string]{}))
+			if values != a.extra+matches {
+				t.Errorf("%d bytes of input: the values take %d bytes, the converter counts %d and %d of string nodes", len(text), values, a.extra, matches)
+			}
+			term := func(name string, want uint64, drop func()) {
+				before := a.MemoryBytes()
+				drop()
+				if got := before - a.MemoryBytes(); got != want || want == 0 {
+					t.Errorf("%d bytes of input: %s counts %d bytes, want %d", len(text), name, got, want)
+				}
+			}
+			entry := func(value uintptr) uint64 { return uint64(unsafe.Sizeof(rt.NodeRef{}) + value) }
+			term("the map of string nodes", uint64(len(a.texts))*entry(unsafe.Sizeof((*TNode[string])(nil))), func() { a.texts = nil })
+			term("the map of nodes", uint64(len(a.nodes))*entry(unsafe.Sizeof((*TNode[any])(nil))), func() { a.nodes = nil })
+			if len(text) > depth {
+				term("the pending work", uint64(a.laterPeak)*uint64(unsafe.Sizeof(func() {})), func() { a.laterPeak = 0 })
+			}
+			return true
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 }
@@ -306,6 +400,124 @@ func TestStreamValueMemory(t *testing.T) {
 		if few, many := of(10), of(100); few != many {
 			t.Errorf("%s: final count %d for 10 elements, %d for 100 (a value is %d)", name, few, many, element)
 		}
+	}
+}
+
+// The values of an element are no longer counted once the callback has them: a large value does not add
+// to the storage of the parse of the element after it.
+func TestStreamValueReleasedBeforeTheNextElement(t *testing.T) {
+	text := strings.Repeat("a", 2000) + ";a" + strings.Repeat("()", 20000) + ";"
+	var values []uint64
+	if err := ParseStreamValue(strings.NewReader(text), func(v StreamValue) error {
+		n, _ := reachable(v)
+		values = append(values, n)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	nodes := minMemory(t, func(mem uint64) error {
+		return ParseStream(strings.NewReader(text), func(Node) error { return nil }, memory(mem)...)
+	})
+	converted := minMemory(t, func(mem uint64) error {
+		return ParseStreamValue(strings.NewReader(text), func(StreamValue) error { return nil }, memory(mem)...)
+	})
+	if converted >= nodes+values[0]/2 {
+		t.Errorf("final count %d, that of the nodes %d: the value of the first element, %d bytes, is still counted", converted, nodes, values[0])
+	}
+}
+`
+
+const typedMemoryPublish = `
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+// Publication observes the limit while it goes, at the end of a parse and in its constructors: a parse
+// whose values would take far more than the limit fails soon after it passes it.
+func TestPublicationObservesTheLimit(t *testing.T) {
+	const n = 1000
+	text := strings.Repeat("a", n) + ";" + strings.Repeat("Y", n)
+	const limit, near = 4 << 20, 1 << 20
+	for _, rule := range []string{"main", "wrapped"} {
+		if _, err := ParseRuleValue(rule, text); err != nil {
+			t.Fatalf("%s: %v", rule, err)
+		}
+		_, err := ParseRuleValue(rule, text, WithLimits(Limits{Compute: Unlimited, Memory: limit}))
+		var le *LimitError
+		if !errors.As(err, &le) || le.Kind != LimitMemory {
+			t.Errorf("%s: error %v, want LimitMemory", rule, err)
+			continue
+		}
+		if le.Used > limit+near {
+			t.Errorf("%s: the parse failed with %d bytes counted, limit %d: it was not checked while it published", rule, le.Used, limit)
+		}
+	}
+}
+`
+
+const typedMemoryRead = `
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"unsafe"
+)
+` + memoryLimitHelpers + `
+// What an action makes each time it reads a field of a struct is counted: the value of a list field, and
+// the zero struct of an unset struct field.
+func TestFieldReadMemory(t *testing.T) {
+	const words, reads = 200, 200
+	count := func(rule string, reads int) uint64 {
+		text := strings.Repeat("a", words) + ";" + strings.Repeat("Y", reads)
+		return minMemory(t, func(mem uint64) error { _, err := ParseRuleValue(rule, text, memory(mem)...); return err })
+	}
+	// A read of the list makes an array of the elements and the box of each string.
+	each := uint64(words) * uint64(unsafe.Sizeof(any(nil))+unsafe.Sizeof(""))
+	if got := count("main", 2*reads) - count("main", reads); got < reads*each {
+		t.Errorf("%d more reads of a list of %d strings count %d bytes, want at least %d", reads, words, got, reads*each)
+	}
+	zero := uint64(unsafe.Sizeof(S{}))
+	unset := count("unset", 2*reads) - count("unset", reads)
+	set := count("set", 2*reads) - count("set", reads)
+	if unset < set+reads*zero {
+		t.Errorf("%d more reads count %d bytes of an unset struct field, %d of a set one; want %d more", reads, unset, set, reads*zero)
+	}
+}
+`
+
+const typedMemoryNest = `
+import (
+	"strings"
+	"testing"
+
+	rt "syntaxir.dev/sxir/pkg/runtime/libgo"
+)
+
+// The storage of the direct path counts the pending work of the publication of nodes of named types that
+// nest past the converter's stack.
+func TestNestedNamedNodeMemory(t *testing.T) {
+	const depth = 3000
+	var start *rt.TRule
+	for i := range trules {
+		if trules[i] != nil && trules[i].Rule != nil && trules[i].Name == "main" {
+			start = trules[i]
+		}
+	}
+	a := &tslabs{}
+	if _, err := rt.TParse(start, strings.Repeat("(", depth)+strings.Repeat(")", depth), nil, a, func(v any) any {
+		a.result = true
+		return rt.TPubIn(SXIRHooks, a, v)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	walk := a.walk.MemoryBytes()
+	before := a.MemoryBytes()
+	a.walk = rt.TWalk{}
+	if got := before - a.MemoryBytes(); got != walk || walk == 0 {
+		t.Errorf("the pending work takes %d bytes, of which the storage counts %d", walk, got)
 	}
 }
 `
