@@ -53,7 +53,7 @@ or a suffix copy, and nothing else.
 | `flow.dropTrail` | m mark |  |  | Drops the trail entries recorded since the mark m. |
 | `flow.freeFrame` | f frame |  |  | Returns the frame f to the runtime. |
 | `flow.appendError` | x error |  |  | Appends the syntax error x to the recovered errors. |
-| `flow.declareNames` |  |  | `names` | Declares the slot names of a frame scope, which framed repetitions name before their element and declare after it. It does nothing to the state. |
+| `flow.declareNames` |  |  | `names` | Declares the slot names of a frame scope, which framed repetitions name before their element and declare after it, or, if it never completes, not at all: their first use then declares them. It does nothing to the state. |
 | `flow.env` |  | env |  | Returns the variable environment. |
 | `flow.setEnv` | e env |  |  | Sets the variable environment to e. |
 | `flow.frame` |  | frame |  | Returns the current capture frame. |
