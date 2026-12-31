@@ -334,6 +334,73 @@ func r() (value, bool) {
   return null(value), false
 }
 `},
+		{"repetition whose element never completes", &core.Repeat{Max: -1, Scope: []core.Slot{{Name: "x"}},
+			Body: &core.Capture{Slot: 0, Name: "x", Body: &core.Look{Neg: true, Body: &core.Repeat{Max: -1, Body: &core.Lit{Text: "a"}}}}}, nil, `
+func r() (value, bool) {
+  var x1 frame
+  var x2 frame
+  var x3 int
+  var x4 mark
+  var x6 int
+  var x7 mark
+  var x9 int
+  var x10 mark
+  var ok bool
+  var v12 value
+  block fail {
+    x3 = 0
+    loop loop.1 {
+      x4 = flow.markState([state pos trail])
+      x2 = flow.frame()
+      x1 = flow.newFrame([[x]])
+      flow.setFrame(x1)
+      block L5 {
+        x6 = $pos
+        x7 = flow.markState([state pos])
+        flow.silent([+1])
+        block L8 {
+          x9 = 0
+          loop loop.2 {
+            x10 = flow.markState([state pos])
+            block L11 {
+              if _, ok = flow.matchLit(["a"]); !ok {
+                exit L11
+              }
+              x9 = (x9 + 1)
+              if ($pos == flow.markPos(x10)) {
+                break loop.2
+              }
+              continue loop.2
+            }
+            flow.reset(x10)
+            break loop.2
+          }
+          flow.silent([-1 ok])
+          flow.reset(x7)
+          exit L5
+        }
+        flow.silent([-1])
+        flow.reset(x7)
+        v12 = flow.shapeCapture([{Elems:false K:0 Mode:0 Tuple:false Shared:false Own:false}], null(value), x6)
+        flow.setCapture([slot 0], v12)
+        flow.setFrame(x2)
+        flow.dropTrail(x4)
+        flow.freeFrame(x1)
+        x3 = (x3 + 1)
+        if ($pos == flow.markPos(x4)) {
+          break loop.1
+        }
+        continue loop.1
+      }
+      flow.setFrame(x2)
+      flow.reset(x4)
+      break loop.1
+    }
+    return null(value), true
+  }
+  return null(value), false
+}
+`},
 		{"cut at the top", &core.Seq{Items: []core.Node{&core.Capture{Slot: 0, Name: "y", Body: &core.Lit{Text: "a"}}, &core.Cut{}}},
 			[]core.Slot{{Name: "y"}}, `
 func r() (value, bool) {

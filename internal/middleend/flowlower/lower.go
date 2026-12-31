@@ -2197,7 +2197,13 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 				v = use(attached)
 			}
 		}
-		l.emit(do(flow.OpDeclareNames, names))
+		if l.dead {
+			// No path completes the element, so no printer reaches a declaration here, but the element runs under
+			// its frame until it fails: newFrame declares the names.
+			names.Declared = false
+		} else {
+			l.emit(do(flow.OpDeclareNames, names))
+		}
 		if field == "" && !l.opts.Node {
 			// The Node runtime does not recycle capture frames or keep a trail of them.
 			l.emit(do(flow.OpDropTrail, nil, use(m.state)))
