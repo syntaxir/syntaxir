@@ -26,7 +26,9 @@ Cost](../../../spec/runtime/parsing.md#conditions-for-linear-cost)) rely on memo
 constant of the grammar for each event. Past the first 32 entries of a chain a lookup goes through an index by the
 hash of the key, whose cost is bounded in expectation over the secret of the hash by the [search
 factor](../../../spec/runtime/parsing.md#searches-by-hash), and a store there walks the chain to an entry that it
-[replaces](../../../spec/runtime/parsing.md#replaced-entries). Moreover, the deferred memoization, the retirement of
+[replaces](../../../spec/runtime/parsing.md#replaced-entries). In a parse from a reader, a few calls walk the chain of
+a position [below a commit point](../../../spec/runtime/parsing.md#entries-below-a-commit-point) without an index, at a
+cost that the units bound in the sum over the parse. Moreover, the deferred memoization, the retirement of
 entries, the member memo of left recursion and the reuse of Documents are built on this structure. A parser without it
 would need another memo, not a slower form of this one.
 

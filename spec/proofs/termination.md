@@ -531,21 +531,37 @@ of the left calls.
 *Proof.* Every unit of a parse is reserved before the work it covers, and the
 parse is interrupted when a reservation would exceed $B$ ([Checks and
 Interruptions](../runtime/parsing.md#checks-and-interruptions)). Every other
-piece of work, apart from those walks, is at most a constant of the grammar
-for each event, and what the searches by hash pass is in expectation at most
-$\Psi$ for each of them, a constant number for each event, in the sum over
-them ([Compute Units](../runtime/parsing.md#compute-units)): every call is an
-event, so a recursion that never consumes input is stopped by the limit like
-any other work. The parse ends after at most $B + 1$ events, and the sum of
-the work for each of them is at most a constant times their number. A Document
-parse adds the work of the Document, which [Work of a Document
+piece of work, apart from those walks and the walks over [entries below a
+commit point](../runtime/parsing.md#entries-below-a-commit-point), is at most a
+constant of the grammar for each event, and what the searches by hash pass is
+in expectation at most $\Psi$ for each of them, a constant number for each
+event, in the sum over them ([Compute
+Units](../runtime/parsing.md#compute-units)): every call is an event, so a
+recursion that never consumes input is stopped by the limit like any other
+work. The parse ends after at most $B + 1$ events, and the sum of the work for
+each of them is at most a constant times their number.
+
+The walks over entries below a commit point have no bound for each event, but
+one in the sum. At each position at most a constant number of calls make such
+walks ([Calls Below a Commit
+Point](reader-input.md#corollary-calls-below-a-commit-point)), each call at most
+two, and a walk passes at most the entries of its position, each at a cost of at
+most a constant times one more than the size of its key. So the walks cost at
+most a constant times the sum, over the entries that the parse stores, of one
+more than the size of the key. Each entry is stored for a call, at most one for each call,
+which counted one unit and the units of its key before, at least a constant part
+of that size. So the sum is at most a constant times the units counted, which
+the limit bounds as above.
+
+A Document parse adds the work of the Document, which [Work of a Document
 Parse](../runtime/documents.md#work-of-a-document-parse) bounds separately.
 $\square$
 
 The corollary rests on the guarantee of
 [Compute Units](../runtime/parsing.md#compute-units) that the work between two
-events is at most a constant of the grammar and the backend; this proof takes
-that guarantee from the specification and does not show it.
+events, apart from the two kinds of walks and the searches by hash, is at most a
+constant of the grammar and the backend; this proof takes that guarantee from
+the specification and does not show it.
 
 ## Lemma 9 (Environment of a Growth)
 

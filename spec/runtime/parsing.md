@@ -577,9 +577,9 @@ stores its result, and a call that a later alternative of an open choice makes,
 when it looks up its key and when it stores its result. Each walk passes at most
 all the entries of the position, whatever the hashes of the keys, and passing an
 entry costs at most the size of its key. The calls that walk at one position are
-at most a constant of the grammar ([proof](../proofs/reader-input.md#corollary-calls-below-a-commit-point)),
-so in the sum over a parse the walks cost at most such a constant times the
-entries that the parse stores, each counted with the size of its key. One event
+at most a constant of the grammar, in a parse with missing-token insertion too
+([proof](../proofs/reader-input.md#corollary-calls-below-a-commit-point)), so in
+the sum over a parse the walks cost at most such a constant times the entries that the parse stores, each counted with the size of its key. One event
 alone has no such bound: past a limit, one of these calls can still pass all
 the entries of its position.
 
@@ -648,10 +648,15 @@ site binds no variable of the key, so that the key keeps its values for the
 whole walk; otherwise it is counted at each lookup of the walk.
 
 Every other piece of work, apart from the walks to [replaced
-entries](#replaced-entries), is at most a constant of the grammar for each
-event, and for the [searches by hash](#searches-by-hash) in expectation at
+entries](#replaced-entries) and the walks over [entries below a commit
+point](#entries-below-a-commit-point), is at most a constant of the grammar for
+each event, and for the [searches by hash](#searches-by-hash) in expectation at
 most a constant times the search factor for each event, in the sum over the
-events. It counts nothing in any parse:
+events. One walk over entries below a commit point has no such bound, but all
+of them together cost at most a constant of the grammar times the units of the
+calls of the parse and their keys, since the call that stores an entry counts a
+unit and the size of its key. Every other piece of work, these walks included,
+counts nothing in any parse:
 
 - the evaluations of rule bodies, which follow calls and steps of growths;
 - the iterations of repetitions: each iteration but the last advances the
