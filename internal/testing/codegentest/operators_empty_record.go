@@ -126,7 +126,8 @@ func EmptyRecordInputs() []string {
 }
 
 // EmptyRecordCases returns, for the generated parsers, the pairs in which at most one of w, v and the way
-// between them is not the first, and those in which an entry of w answers its second call: the case 2i is the Record of a pair and the case 2i+1 its Plain.
+// between them is not the first, and those in which an entry of w answers its second call: the case 2i is
+// the Record of a pair and the case 2i+1 its Plain.
 func EmptyRecordCases() []Case {
 	var out []Case
 	add := func(first, then, main int) {

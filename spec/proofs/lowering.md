@@ -52,7 +52,7 @@ backend.
 
 | Step | From, to | Required or settings | Lemma |
 |:--|:--|:--|:--|
-| `elaborate` | Checked grammar to Core IR | Required; reads `plain-calls`, `empty-scopes`, `direct-left-calls`, `operator-terminals` | 1, 2 |
+| `elaborate` | Checked grammar to Core IR | Required; reads `plain-calls`, `empty-scopes`, `direct-left-calls`, `operator-terminals`, `threshold-store-all` | 1, 2 |
 | `guards` | Core IR | Setting `guards` | 3 |
 | `scans` | Core IR | Setting `scans` | 4 |
 | `trivia-guards` | Core IR | Setting `trivia-guards` | 5 |
@@ -377,6 +377,11 @@ Each of these settings marks nodes or rules of the module; a mark allows the
 runtime a shorter way to the same outcome. Off, the mark is absent and the
 module is that of Lemma 1. On, the claim is that the marked way gives the
 outcome (O) and the units of the unmarked one.
+
+The step also reads `threshold-store-all`, an experiment control that is off
+unless a build decides it. It takes every evaluation of a threshold rule as
+long, so a parse counts other units than the specification gives. This proof
+takes it as off, here and in Theorem 1.
 
 **`plain-calls`.** The mark Plain is set on a rule that is no leader, that
 no ordinary parse memoizes (M) and that has no captures. A call of a marked
