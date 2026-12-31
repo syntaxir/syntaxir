@@ -61,14 +61,14 @@ lowering of the fast tier in turn and checks that the parity checks fail.
 
 ## Code Layout
 
-In the order in which the linker places the functions, CSV gained nothing from the change measured above
-(1.002×), and in two earlier exclusive runs it lost 2 to 3%, although `Recognize` retires 4.5% fewer
-instructions on the same input (11.07 → 10.57 million an operation, with the default limits, one P and the
-collector off). The cause is where the functions lie, not what they do. The same generated code, linked with its
-functions shuffled (`-ldflags=-randlayout=N`, N from 1 to 12), was faster than the earlier form in each of the
-12 orders of a local run (0.921× to 0.962×), and 0.961× at the median of the exclusive run. The local run had
-other work on the machine and only serves to find the cause. Which property of the placement costs the time was
-not measured.
+In the order in which the linker places the functions, CSV gained nothing from the doors, calls and whitespace
+runs printed by the generator (1.002×), and in two earlier exclusive runs it lost 2 to 3%, although `Recognize`
+retires 4.5% fewer instructions on the same input (11.07 → 10.57 million an operation, with the default limits,
+one P and the collector off). The cause is where the functions lie, not what they do. The same generated code,
+linked with its functions shuffled (`-ldflags=-randlayout=N`, N from 1 to 12), was faster than the earlier form
+in each of the 12 orders of a local run (0.921× to 0.962×), and 0.961× at the median of the exclusive run. The
+local run had other work on the machine and only serves to find the cause. Which property of the placement costs
+the time was not measured.
 
 So a comparison of two forms of a generated parser builds each with the same 12 shuffled orders. The order
 only moves functions. The ratio of an order is the median of its paired rounds, the reported ratio is the
