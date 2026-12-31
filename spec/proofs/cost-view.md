@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-31
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -894,10 +894,10 @@ Document memoizes pays its unit and no key, and its lookups and stores charge
 nothing ([Lemma 12](linear-cost.md#lemma-12-document-units), *The units that
 the default budget counts*). Each such lookup belongs to a call that $C'_P - D$
 counts and compares the string variables of its key by the assignments that
-bound their values, at a constant for each variable, and a key has at most the variables of $G$, so the work of $D$ is at
-most a constant of $G$ for each unit of $C'_P - D$. The other
-Document units are those of Lemma 12, which bounds them in terms of the parse
-itself; this proof adds nothing to them. $\square$
+bound their values, at a constant for each variable, and a key has at most the variables of $G$, so
+the comparisons of $D$ with the first 32 entries of a chain are at most a constant of $G$ for each
+unit of $C'_P - D$. The rest of the work of $D$ and the other Document units are those of Lemma 12, which
+bounds them in terms of the parse itself; this proof adds nothing to them. $\square$
 
 ## Measured Controls
 

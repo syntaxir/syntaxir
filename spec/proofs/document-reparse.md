@@ -15,7 +15,9 @@ of its assumptions, and this proof does not show it.
 
 $P$ is a parse of a [Document](../runtime/documents.md) of the engine as built for release, on any
 of its backends, whose actions read neither the elements of a shifted list nor the children of a
-shifted node, after any sequence of edits. Its current text is $t$, of length $n$, and $\hat{n} = n + 1$. The
+shifted node, after any sequence of edits. The keys of $P$ are **spread**
+([Spread Keys](../runtime/parsing.md#spread-keys)), which both proofs that this one composes assume
+for the work of a parse. Its current text is $t$, of length $n$, and $\hat{n} = n + 1$. The
 Document has no missing-token insertion, and $P$ runs with no change notifications. The
 [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses is stated
 for parses without them, so both restrictions are part of the setting.
@@ -79,7 +81,8 @@ Each assumption names the place where it is stated or argued, and what the repos
     after the counted call that stored it; the probes past the first 32 entries of a chain are at
     most a constant times $A (L_s + 1)(Q + 1)$, where $A$ counts the calls, body evaluations and
     activations of the parse and $Q$ is the length of the longest chain past 32; and the indexes
-    are at most $W_r$ plus a constant times $L_s + 1$ for each entry that the parse stores. $W_r$
+    are at most a constant times $W_r + A$, plus a constant times $L_s + 1$ for each entry that the
+    parse stores, since the keys of $P$ are spread. $W_r$
     and $Q$ grow with the entries that earlier texts left at a position.
   - $X_{\text{search}}$: by the operations of runs in
     [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), the search and

@@ -300,8 +300,8 @@ limit is zero.
 
 Reuse never changes a result: every parse that completes returns what a parse
 of the current text from scratch returns, run with no compute, memory or
-nesting limit. The limits bound the work of the Document parse itself, not that
-of the parse from scratch: a result that a parse reuses counts fewer units than
+nesting limit. The limits apply to the Document parse itself, not to the parse
+from scratch: a result that a parse reuses counts fewer units than
 its evaluation, and a call that a reuse answers does not nest, so a Document
 parse can complete where a parse of its text from scratch is stopped by the
 compute limit or the [nesting limit](parsing.md#limits). Its tree can then nest
@@ -563,11 +563,13 @@ its key, whatever the work to bring it up to date.
 This section bounds that work instead, in units of work: the steps that an
 implementation makes and that the polls for cancellation and the memory limit
 count, as they count the steps of any parse. Each bound is an upper bound: an
-operation may do less. The bounds are what keeps the time of a Document parse
-proportional to what the parse counts, plus the bound of each operation, even
-though no limit counts the work. Several of them still grow with what the
-Document retains; [Bound of a Document Parse](#bound-of-a-document-parse) states
-the bound that the whole work of a parse is to meet.
+operation may do less. The bounds of a parse hold where its keys are
+[spread](parsing.md#spread-keys), and that of an edit where those of the edit
+are. The bounds are what keeps the time of a Document parse proportional to what
+the parse counts, plus the bound of each operation, even though no limit counts
+the work. Several of them still grow with what the Document retains;
+[Bound of a Document Parse](#bound-of-a-document-parse) states the bound that
+the whole work of a parse is to meet.
 
 The work is a function of the logical state, as for every parse: the same
 Document after the same operations does the same work for its next parse.
@@ -584,7 +586,8 @@ a parse finds at most 65,536 pending edits.
 
 **Lookups.** A lookup counts nothing for finding an entry: the call of the rule
 paid for the lookup of its key ([Cost](parsing.md#cost)), whatever the lookup
-compares. The work of a lookup stays bounded by that payment:
+compares. That payment bounds the work of finding the entry, and the other work
+of a lookup has bounds of its own:
 
 - it passes the entries of the chain and compares the keys of the entries of the
   same rule. In the key of a rule that only a Document memoizes, a string
@@ -616,21 +619,22 @@ compares. The work of a lookup stays bounded by that payment:
   the **full walk** first: it removes every other entry of the chain that lags
   or is out of reach and, if more than 32 entries stay, builds the index,
   which hashes the key of each of them, or reads the hash that the entry keeps
-  from an earlier index or edit. An index thus tells that the full walk
-  is done. No entry starts to lag or goes out of reach during a parse, and no
-  edit is made during one, so nothing is removed from the chain after that,
-  nothing drops the index before the parse ends, and the stores of the parse
-  keep it up to date. A parse therefore builds the index of a position at most
-  once. A full walk that leaves at most 32 entries builds none. It leaves no
-  entry to remove either, so a later walk that goes past 32 entries builds the
-  index, and a parse makes at most two full walks at a position, the first of
-  which then passes at most 32 entries besides those that it removes;
+  from an earlier index or edit, and places each of them by its hash. An index
+  thus tells that the full walk is done. No entry starts to lag or goes out of
+  reach during a parse, and no edit is made during one, so nothing is removed
+  from the chain after that, nothing drops the index before the parse ends, and
+  the stores of the parse keep it up to date. A parse therefore builds the index
+  of a position at most once. A full walk that leaves at most 32 entries builds
+  none. It leaves no entry to remove either, so a later walk that goes past 32
+  entries builds the index, and a parse makes at most two full walks at a
+  position, the first of which then passes at most 32 entries besides those that
+  it removes;
 - when the entry it finds does not account for every edit of the log, it
   applies the pending edits to the entry, one unit of work for each, at most 128
-  ([Reuse](#reuse)), since an entry that lags is never found. This is the only
-  work of a lookup beyond the bound above, and no limit counts it.
+  ([Reuse](#reuse)), since an entry that lags is never found. No limit counts
+  this work.
 
-**Stores.** A store does only bounded work: it walks and indexes the chain as a
+**Stores.** A store walks and indexes the chain as a
 lookup does to find the entry it replaces, and links the new entry. When the
 entry it replaces lies beyond the first 32, it walks the chain up to it; when
 it lies among them and the position has an index, it hashes the key it
@@ -833,16 +837,17 @@ live, dropped or lagging, and the chains that hold them, its run records, the
 nodes and values that these reach, the slots of its memo table, the capacity
 of the storage that it keeps and the texts of earlier revisions.
 
-The bounds are to hold on every backend that provides a Document (the three
-backends of the engine, the `Parse` and `ParseValue` of a generated Go parser
-and the `parse` and `parseValue` of a generated TypeScript parser), in either
-position unit, with or without the recording of expectations and with
-missing-token insertion. They are to hold for a parse that completes, for one
-that ends in a syntax error or a run-time error of an action, and for one that
-a cancellation or a limit interrupts, counting the work up to the interruption
-and the clearing of its state. A parse after a batch, after `ResetHistory` or
-after the memory limit drops what the Document retains is a parse from scratch
-with the work of the Document added.
+The bounds on the work are to hold where the keys of P are
+[spread](parsing.md#spread-keys). The bounds are to hold on every backend that
+provides a Document (the three backends of the engine, the `Parse` and
+`ParseValue` of a generated Go parser and the `parse` and `parseValue` of a
+generated TypeScript parser), in either position unit, with or without the
+recording of expectations and with missing-token insertion. They are to hold for
+a parse that completes, for one that ends in a syntax error or a run-time error
+of an action, and for one that a cancellation or a limit interrupts, counting
+the work up to the interruption and the clearing of its state. A parse after a
+batch, after `ResetHistory` or after the memory limit drops what the Document
+retains is a parse from scratch with the work of the Document added.
 
 Two kinds of work lie outside the bounds. The capture of a `Snapshot` and the
 comparison of change notifications follow the outcome and are proportional to
@@ -852,13 +857,15 @@ parse: in proportion to its text, to the positions that it replaces, as far as a
 earlier parse reached them, and to their entries and to the chunks of the memo's
 slots behind it ([Reuse](#reuse)), for a deletion that joins two positions with entries that it
 keeps, a hash of the key of each of these entries that keeps none yet, and a comparison of
-those of the one position with those of the other, which finds them by their hashes, and,
-once the text is held in pieces, a walk over the pieces, a copy of the rest of the
-initial text or of an inserted one when edits have removed more than three quarters
-of it and, when the number of the pieces passes a bound, a copy of the whole text
-into one piece. Generated Go copies the pieces that an edit touches. A drop of the
-history can copy the text once, to let go of the storage of a longer one. A backend meets the
-bounds without moving work of a parse into the edits beyond that.
+those of the one position with those of the other, which finds them by their
+hashes, at a constant number of steps for each entry where the keys are
+[spread](parsing.md#spread-keys), and, once the text is held in pieces, a walk
+over the pieces, a copy of the rest of the initial text or of an inserted one
+when edits have removed more than three quarters of it and, when the number of
+the pieces passes a bound, a copy of the whole text into one piece. Generated Go
+copies the pieces that an edit touches. A drop of the history can copy the text
+once, to let go of the storage of a longer one. A backend meets the bounds
+without moving work of a parse into the edits beyond that.
 
 Until the bounds are implemented, these bounds of
 [Work of a Document Parse](#work-of-a-document-parse) exceed item 2, since they

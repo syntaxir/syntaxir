@@ -391,9 +391,10 @@ Memoization has the following observable consequences, and no others.
   through the rules it calls depends on their values when it is called, so a
   memoized result is reused only if the variables have the same values; see
   [Predicates and Variables](../language/predicates.md#interaction-with-memoization).
-  Finding a memoized result costs in proportion to the size of the key (the
-  number of variables and the length of their string values), not to the
-  number of combinations of values that the position holds. In a parse of a
+  Where the keys of the parse are [spread](#spread-keys), finding a memoized
+  result costs in proportion to the size of the key (the number of variables and
+  the length of their string values), not to the number of combinations of
+  values that the position holds. In a parse of a
   [Document](documents.md#reuse), a lookup also counts the edits it applies to the
   entry it finds.
 - **Actions run when a rule is evaluated.** An action is evaluated every time
@@ -463,23 +464,61 @@ no more than the shorter one, so it costs at most the length of the shorter
 operand, plus a constant; its [compute units](#compute-units) are exactly the
 length in bytes of the shorter operand.
 
-Outside a [Document](documents.md), and apart from the exceptions below, time is
-proportional to cost, including the time to list the recovered errors of a
-result: a result reports at most a constant times the input that its parse
-matched, and a parse outside a Document examines that input at a cost that is
-counted ([linear cost proof](../proofs/linear-cost.md#lemma-16-errors-of-an-outcome)).
+Outside a [Document](documents.md), and apart from [replaced
+entries](#replaced-entries) and the exceptions below, time is proportional to
+cost where the keys of the parse are [spread](#spread-keys), including the time
+to list the recovered errors of a result: a result reports at most a constant
+times the input that its parse matched, and a parse outside a Document examines
+that input at a cost that is counted
+([linear cost proof](../proofs/linear-cost.md#lemma-16-errors-of-an-outcome)).
 The memory that a parse allocates is at most proportional to its cost plus the
 input, because each memo entry, node and value is built by cost that is counted,
-and the list of recovered errors is at most a constant times the input. The
-same holds of each evaluation: the memo entries, nodes and values that an
-evaluation and the evaluations inside it build are at most proportional to the
-cost of that evaluation, since each is built by a step of it that is counted.
-A parse with missing-token insertion is an exception to both, as below: the
-specification gives no bound of the number of its errors by the input or the
-cost.
-The [compute limit](#cancellation-and-compute-limits) caps the [compute
-units](#compute-units) of a parse, which count its logical events: a fixed
-set of events that bound the cost.
+and the list of recovered errors is at most a constant times the input. The same
+holds of each evaluation: the memo entries, nodes and values that an evaluation
+and the evaluations inside it build are at most proportional to the cost of that
+evaluation, since each is built by a step of it that is counted. A parse with
+missing-token insertion is an exception to both, as below: the specification
+gives no bound of the number of its errors by the input or the cost. The
+[compute limit](#cancellation-and-compute-limits) caps the
+[compute units](#compute-units) of a parse, which count its logical events: a
+fixed set of events that bound the cost.
+
+### Spread Keys
+
+An implementation compares the key of a call with those of a constant number of
+the entries at the position, and finds an entry beyond them by a hash of the
+key. It finds the records of a [run site](#run-sites) that is keyed by variables
+by a hash as well. A **search by hash** finds one entry or record in this way,
+or finds the place of one that is stored. So a parse that builds the index of a
+position makes one search for each entry that it places there. An edit of a
+[Document](documents.md) that joins the entries of two positions makes one for
+each entry of the one position that it places in a table of hashes, and one for
+each entry of the other whose key it looks up there.
+
+A search by hash can pass entries and records of other keys: those with equal or
+neighboring hashes. Each costs it at most the size of its own key. The keys of a
+parse are **spread** when each search by hash of the parse passes at most a
+constant number of entries and records of other keys, and those of an edit when
+each search of the edit does. The constant depends only on the backend.
+
+So the keys are spread while few of the keys at one position have equal or
+neighboring hashes. A text can be written so that many of them do. A search by
+hash then passes up to as many entries as the position holds, and building the
+index of a position with q entries takes up to q² steps in all.
+
+This is a condition on the work of a parse and on nothing else. Its outcome, its
+[cost](#cost) and its [compute units](#compute-units) are the same whether or
+not the keys are spread.
+
+### Replaced Entries
+
+A store under a key that already has an entry at the position replaces that
+entry. Where the entry lies beyond the first 32 of the position, the store may
+walk the entries before it, one step for each, whatever the hashes of the keys.
+No unit counts these steps, and spread keys do not bound them. For example, an
+ordinary parse replaces an entry when it evaluates a call again outside a
+lookahead after an evaluation inside one. Where it evaluates the calls of q keys
+at one position in this way, the walks take up to about q²/2 steps in all.
 
 ### Compute Units
 
@@ -545,8 +584,10 @@ walk of a run site is counted once, when the walk starts, if the element of the
 site binds no variable of the key, so that the key keeps its values for the
 whole walk; otherwise it is counted at each lookup of the walk.
 
-Every other piece of work is at most a constant of the grammar for each event,
-so it counts nothing:
+Every other piece of work, apart from the walks to [replaced
+entries](#replaced-entries), is at most a constant of the grammar for each event
+where the keys of the parse are [spread](#spread-keys), and it counts nothing in
+any parse:
 
 - the evaluations of rule bodies, which follow calls and steps of growths;
 - the iterations of repetitions: each iteration but the last advances the
@@ -3177,8 +3218,9 @@ Document resumes a run at them. For a constant c_R ≥ 1:
   that its recorded walks make to one position;
 - (R3) outside the iterations that it evaluates, a recorded walk makes at most
   c_R steps, and at most c_R more for each iteration that it evaluates,
-  counting the hash and each comparison of a value of the key of a site that
-  is not free of the environment at most L + 1, as in a memo lookup, and
+  counting the key of each lookup and store of a site that is not free of the
+  environment at its size, at most L + 1 for each of its variables, whatever the
+  lookup or the store compares, as [Cost](#cost) counts the key of a call, and
   apart from its suffix copies, the elements of a record that a walk whose
   iterations build values copies behind its own when it takes the record, and
   apart from the recovered errors that it takes over with a record.
@@ -3707,7 +3749,9 @@ error.
   the limit. The units counted after the counter first exceeded the limit are
   at most K + B, plus the units of a sized event that the stopping check
   follows, and the work that counts no unit is at most a constant of the
-  grammar for each of them, apart from the work of a `Document` itself
+  grammar for each of them where the keys of the parse are
+  [spread](#spread-keys), apart from the walks to [replaced
+  entries](#replaced-entries) and the work of a `Document` itself
   ([Work of a Document Parse](documents.md#work-of-a-document-parse)). The
   work that a sized event covers is not done when the check after it stops
   the parse, although its units are counted.

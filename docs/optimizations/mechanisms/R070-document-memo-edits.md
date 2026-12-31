@@ -35,11 +35,17 @@ one, by the rule of the `memo.splice` operation. So edits at one position do not
 chain grow. An entry in a chain that no edit and no index read has no hash yet.
 
 This costs the edit one hash for each entry that it brings together and that has none yet, and
-at most 32 comparisons of hashes for each entry where one side has at most 32; longer sides
-meet through a map. An edit that joins nothing pays nothing. With `main = (r "x")* r "."`, where `r` calls
-a rule `s` and both match without reading, an insertion and a deletion at position 1 with a parse after each
-hash about two keys for each such pair of edits, those of the new entries of `r` and `s`.
-Without the join they hash none, but the chain gains two entries with each pair.
+at most 32 comparisons of hashes for each entry where one side has at most 32. Longer sides
+meet through a map by their hashes, at a few steps for each entry where the keys of the edit are
+[spread](../../../spec/runtime/parsing.md#spread-keys). An edit that joins nothing pays nothing.
+With `main = (r "x")* r "."`, where `r` calls a rule `s` and both match without reading, an
+insertion and a deletion at position 1 with a parse after each hash about two keys for each such
+pair of edits, those of the new entries of `r` and `s`. Without the join they hash none, but the
+chain gains two entries with each pair.
+
+An entry keeps 32 bits of the hash of its key. The index of a chain uses the same 32 bits, where
+the engine and the generated Go parsers used 64 before the join. The hash has no secret part, so
+until it has one, keys that collide are easier to choose than they were.
 
 ## Scope
 
