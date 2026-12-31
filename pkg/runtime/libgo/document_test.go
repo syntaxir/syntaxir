@@ -883,7 +883,7 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 		parses++
 		m := d.memo
 		held := m.doc.bytes() + slabBytes(&m.cells) + slabBytes(&m.vals) + slabBytes(&m.exts) + slabBytes(&m.rares)
-		if m.cells.n == 0 || m.tableBytes() != held {
+		if m.cells.next == 0 || m.tableBytes() != held {
 			t.Fatalf("parse %d: the memo counts %d bytes, its records take %d", i, m.tableBytes(), held)
 		}
 		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); d.kidsBytes() != want || want == 0 {

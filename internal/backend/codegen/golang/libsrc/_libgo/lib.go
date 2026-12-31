@@ -890,7 +890,7 @@ func (p *Parser) release() {
 		return
 	}
 	b := newKeepBudget()
-	memo := p.memo.keep(&b)
+	p.memo.reset(&b)
 	frames := p.captureScratch
 	if nodeFrameScratch && (frames.frames != nil || frames.slots != nil) {
 		frames.reset(&b)
@@ -904,7 +904,7 @@ func (p *Parser) release() {
 	decInv := keepFlat(&b, p.decInv, 4)
 	cold := keepRunCold(&b, p.runCold)
 	*p = Parser{idx: idx, decInv: decInv, exp: exp, arena: arena, KidStack: kids,
-		Trail: trail, Saved: saved, memo: memo, captureScratch: frames, runCold: cold}
+		Trail: trail, Saved: saved, memo: p.memo, captureScratch: frames, runCold: cold}
 	ppool.Put(p)
 }
 
@@ -928,12 +928,11 @@ func keepFlat[T any](b *keepBudget, s []T, size uint64) []T {
 	return s[:0]
 }
 
-// keep returns the empty memo that the next parse starts with: of the table and then the record of
-// first calls, what fits the budget b.
-func (m *nodeMemo) keep(b *keepBudget) nodeMemo {
-	t := m.memoTable.keep(b)
+// reset empties the memo for the next parse, keeping of the table and then of the record of first calls
+// what fits the budget b.
+func (m *nodeMemo) reset(b *keepBudget) {
+	m.memoTable.reset(b)
 	m.firstCalls.reset(b)
-	return nodeMemo{memoTable: t, firstCalls: m.firstCalls}
 }
 
 // --- Parser state ---

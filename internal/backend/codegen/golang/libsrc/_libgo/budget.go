@@ -378,6 +378,9 @@ func (p *Parser) memoKeyEqual(l, r []any) bool {
 // The lookup charges nothing: the call paid for the lookup of its key (keySize).
 func (p *Parser) memoGet(rule, pos, min int, key []any, ident bool) memoHit[*valueimpl.Node] {
 	p.use(featureMemo)
+	if p.memo.vacant(pos) {
+		return memoHit[*valueimpl.Node]{}
+	}
 	return p.memo.get(pos, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
 }
 

@@ -46,6 +46,9 @@ func (p *Parser) memoGet(k MemoKey) memoHit[*valueimpl.Node] {
 			return e
 		}
 	}
+	if p.Memo.vacant(k.Pos) {
+		return memoHit[*valueimpl.Node]{}
+	}
 	key := k.key()
 	return p.Memo.get(k.Pos, &key, p.Gen)
 }
