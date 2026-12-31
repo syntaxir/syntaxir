@@ -199,9 +199,9 @@ func TestGeneratedStreamProfileMatchesEngine(t *testing.T) {
 	codegentest.NeedsBudgetControls(t)
 	const src = `@start
 rule main = item* #stream $$
-rule item = &(e+ "$") x / "a" / "$" / "あ"
+rule item = &(e+ "$") x / "a" / "$" / "あ" / [\u{FFFD}]
 rule x = e
-rule e = "a" / "あ"
+rule e = "a" / "あ" / [\u{FFFD}]
 `
 	g, err := parseTest(src)
 	if err != nil {
@@ -211,7 +211,9 @@ rule e = "a" / "あ"
 	if err != nil {
 		t.Fatal(err)
 	}
-	inputs := []string{strings.Repeat("a", 3000) + "$", strings.Repeat("あ", 3000) + "$", strings.Repeat("aあ", 1500) + "$"}
+	inputs := []string{strings.Repeat("a", 3000) + "$", strings.Repeat("あ", 3000) + "$", strings.Repeat("aあ", 1500) + "$",
+		// Invalid UTF-8: a byte of no sequence, and sequences cut after two of three and three of four bytes.
+		strings.Repeat("\xff", 3000) + "$", strings.Repeat("a\xe3\x81", 1500) + "$", strings.Repeat("あ\xf0\x9f\x98", 1500) + "$"}
 	var want, quoted []string
 	for _, in := range inputs {
 		quoted = append(quoted, strconv.Quote(in))
