@@ -16,8 +16,9 @@ const minRecordedRun = 16
 // Call calls rule r at binding level min: unmemoized while its memoization is deferred, and
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
 // a left-recursion leader. A node call that is also the entry of Document
-// parses first hands a Document parse and an observed parse to its tracked path (tracked). It keeps no threshold entry and tests for none: a call of a
-// threshold rule, and a call that does not know its rule, is thresholdCall.
+// parses first hands a Document parse and an observed parse to its tracked path (tracked). It keeps
+// no threshold entry and tests for none: a call of a threshold rule, and a call that does not know its
+// rule, is thresholdCall.
 //
 // Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, units.
 func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
@@ -258,7 +259,7 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 	if p.thrMarked(start) {
 		p.KeyUnits(r)
 		env := p.memoEnv(r)
-		e := p.thrGet(r.Id, start, min, env)
+		e := p.memoGet(r.Id, start, min, env, false)
 		found := e != nil
 		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 			found = false
@@ -300,7 +301,7 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, min, env, false, entry)
+		entry = p.thrPut(r.Id, start, min, env, entry)
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
@@ -327,11 +328,8 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 	if p.thrMarked(start) {
 		p.KeyUnits(r.Rule)
 		env := p.memoEnv(r.Rule)
-		e := p.thrGet(r.Id, start, min, env)
+		e := p.memoGet(r.Id, start, min, env, false)
 		found := e != nil
-		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
-			found = false
-		}
 		if found && (!e.silent || p.Silent > 0) {
 			p.Observation.memoHit()
 			if p.track {
@@ -369,7 +367,7 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, min, env, false, entry)
+		entry = p.thrPut(r.Id, start, min, env, entry)
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
@@ -393,7 +391,7 @@ func (p *Parser) ThresholdHit(r *Rule) (*valueimpl.Node, bool, bool) {
 	if p.thrMarked(start) {
 		p.KeyUnits(r)
 		env := p.memoEnv(r)
-		e := p.thrGet(r.Id, start, 0, env)
+		e := p.memoGet(r.Id, start, 0, env, false)
 		found := e != nil
 		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 			found = false
@@ -441,7 +439,7 @@ func (p *Parser) ThresholdStore(r *Rule, start int, rec int, m ExpMark, v *value
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, 0, env, false, entry)
+		entry = p.thrPut(r.Id, start, 0, env, entry)
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
@@ -477,11 +475,8 @@ func (p *TParser) ThresholdHit(r *TRule) (any, bool, bool) {
 	if p.thrMarked(start) {
 		p.KeyUnits(r.Rule)
 		env := p.memoEnv(r.Rule)
-		e := p.thrGet(r.Id, start, 0, env)
+		e := p.memoGet(r.Id, start, 0, env, false)
 		found := e != nil
-		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
-			found = false
-		}
 		if found && (!e.silent || p.Silent > 0) {
 			p.Observation.memoHit()
 			if p.track {
@@ -525,7 +520,7 @@ func (p *TParser) ThresholdStore(r *TRule, start int, rec int, m ExpMark, v any,
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
-		entry = p.memoPut(r.Id, start, 0, env, false, entry)
+		entry = p.thrPut(r.Id, start, 0, env, entry)
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
@@ -728,8 +723,9 @@ copy:
 // callBody calls rule r at binding level min: unmemoized while its memoization is deferred, and
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
 // a left-recursion leader. A node call that is also the entry of Document
-// parses first hands a Document parse and an observed parse to its tracked path (tracked). It keeps no threshold entry and tests for none: a call of a
-// threshold rule, and a call that does not know its rule, is thresholdCall.
+// parses first hands a Document parse and an observed parse to its tracked path (tracked). It keeps
+// no threshold entry and tests for none: a call of a threshold rule, and a call that does not know its
+// rule, is thresholdCall.
 //
 // Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for observe, missing, typed, units.
 func (p *TParser) callBody(r *TRule, min int) (any, bool) {

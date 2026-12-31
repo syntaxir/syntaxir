@@ -1338,6 +1338,7 @@ func (p *TParser) recycle() {
 	q.Observation.release()
 	b := newKeepBudget()
 	memoSlots := keepStack(&b, p.memoSlots, ptrBytes)
+	memoFew := p.memoFew.emptied(b.keep(uint64(cap(p.memoFew.heads)) * ptrBytes))
 	p.memoSlab.reset(&b)
 	p.memoSides = memoSides{} // the cleared entries refer to none of its records
 	p.nodes.reset(&b)
@@ -1361,7 +1362,7 @@ func (p *TParser) recycle() {
 	cold := keepRunCold(&b, q.runCold)
 	*q = Parser{idx: idx, exp: exp, arena: arena, runCold: cold}
 	q.memo = memo
-	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
+	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots, memoFew: memoFew,
 		nodes: p.nodes, vals: p.vals, cframes: p.cframes, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, stacks: stacks}
 }
 
@@ -1473,6 +1474,8 @@ type TParser struct {
 	matches   cellArena[TMatch]  // the match cells: scratch, the result holds their published nodes
 	matchesV  cellArena[TMatchV] // the match cells of a parser whose values have no ranges
 	memoSlots []*tmemoEntry      // memo entries by position (chains)
+	// memoFew holds the slots instead of memoSlots while the memo holds threshold entries only (memoNeed).
+	memoFew entrySlots[*tmemoEntry]
 	// memoIndexes are the hash indexes of the positions whose chain is longer than a lookup walks
 	// (memoScan). They belong to one parse.
 	memoIndexes map[int]memoIndex[tmemoEntry]
@@ -1688,10 +1691,8 @@ func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEnt
 	if p.memoControlled() {
 		return p.memoGetControlled(rule, pos, min, env, docOnly)
 	}
-	if pos >= len(p.memoSlots) {
-		return nil
-	}
-	e, n := p.memoSlots[pos], 0
+	head := p.memoHead(pos)
+	e, n := head, 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
 		if e.rule == int32(rule) && e.min == int32(min) && sameValues(e.key(), env) {
 			return e
@@ -1701,15 +1702,53 @@ func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEnt
 		return nil
 	}
 	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
-	_, x := p.memoIndexAt(pos).probe(h, func(x *tmemoEntry) bool {
+	_, x := p.memoIndexAt(pos, head).probe(h, func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	})
 	return x
 }
 
-// memoIndexAt returns the hash index of the chain at the slot i, building it on first use.
-func (p *TParser) memoIndexAt(i int) memoIndex[tmemoEntry] {
-	return indexAt(&p.memoIndexes, &p.memoIndexBytes, i, p.memoSlots[i], func(e *tmemoEntry) *tmemoEntry { return e.next }, tentryHash)
+// memoHead returns the head of the chain at the position pos, or nil.
+func (p *TParser) memoHead(pos int) *tmemoEntry {
+	if uint(pos) < uint(len(p.memoSlots)) {
+		return p.memoSlots[pos]
+	}
+	if s := p.memoFew.at(pos); s != nil {
+		return *s
+	}
+	return nil
+}
+
+// memoNeed returns the slot of the position pos for a store, making it as memoTable.need does, or as
+// needThreshold for a threshold entry. Under a memory limit it counts the slots that the array grows by.
+func (p *TParser) memoNeed(threshold bool, pos int) **tmemoEntry {
+	if uint(pos) < uint(len(p.memoSlots)) {
+		return &p.memoSlots[pos]
+	}
+	if threshold && len(p.memoSlots) == 0 {
+		return p.memoFew.need(pos)
+	}
+	last := pos
+	if p.memoFew.used() {
+		last = max(last, p.memoFew.last())
+	}
+	var added int
+	p.memoSlots, added = growSlots(p.memoSlots, last, p.memoPositions())
+	if p.memoControlled() {
+		// Growing the slot array charges no unit (it grows to positions of counted calls, by
+		// doubling up to the whole input).
+		p.memUsed += uint64(added) * ptrBytes
+	}
+	if p.memoFew.used() {
+		p.memoFew.move(p.memoSlots)
+	}
+	return &p.memoSlots[pos]
+}
+
+// memoIndexAt returns the hash index of the chain at the position pos, which starts at head, building it
+// on first use.
+func (p *TParser) memoIndexAt(pos int, head *tmemoEntry) memoIndex[tmemoEntry] {
+	return indexAt(&p.memoIndexes, &p.memoIndexBytes, pos, head, func(e *tmemoEntry) *tmemoEntry { return e.next }, tentryHash)
 }
 
 // tentryHash is keyHash for the key of e.
@@ -1720,11 +1759,8 @@ func tentryHash(e *tmemoEntry) uint64 { return keyHash(e.rule, e.min, e.key()) }
 func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *tmemoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual).
-	i := pos
-	if i >= len(p.memoSlots) {
-		return nil
-	}
-	e, n := p.memoSlots[i], 0
+	head := p.memoHead(pos)
+	e, n := head, 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
 			return e
@@ -1733,7 +1769,7 @@ func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *
 	if e == nil {
 		return nil
 	}
-	_, x := p.memoIndexAt(i).probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
+	_, x := p.memoIndexAt(pos, head).probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
 	})
 	return x
@@ -1747,17 +1783,29 @@ func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with i
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
+	return p.memoStore(rule, pos, min, env, docOnly, false, e)
+}
+
+// thrPut is memoPut for the entry of a threshold rule, which no Document stores (memoNeed).
+func (p *TParser) thrPut(rule, pos, min int, env []any, e *tmemoEntry) *tmemoEntry {
+	return p.memoStore(rule, pos, min, env, false, true, e)
+}
+
+// memoStore is memoPut, and thrPut if threshold is set.
+func (p *TParser) memoStore(rule, pos, min int, env []any, docOnly, threshold bool, e *tmemoEntry) *tmemoEntry {
 	if p.memoControlled() {
-		return p.memoPutControlled(rule, pos, min, env, docOnly, e)
+		return p.memoPutControlled(rule, pos, min, env, docOnly, threshold, e)
 	}
-	i := pos
-	if i >= len(p.memoSlots) {
-		p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
+	var head **tmemoEntry
+	if uint(pos) < uint(len(p.memoSlots)) {
+		head = &p.memoSlots[pos]
+	} else {
+		head = p.memoNeed(threshold, pos)
 	}
 	same := func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	}
-	link := &p.memoSlots[i]
+	link := head
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {
 			if p.joinStored(x, e) == x {
@@ -1765,7 +1813,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 			}
 			e.rule, e.min = int32(rule), int32(min)
 			e.setKey(env)
-			if ix := p.memoIndexes[i]; ix != nil {
+			if ix := p.memoIndexes[pos]; ix != nil {
 				h, _ := memoKeyHash(x.rule, x.min, false, x.key())
 				slot, _ := ix.probe(h, func(y *tmemoEntry) bool { return y == x })
 				ix[slot] = e
@@ -1780,7 +1828,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	}
 	if *link != nil {
 		// A long chain: the index finds the entry to replace, and a walk finds its link.
-		ix := p.memoIndexAt(i)
+		ix := p.memoIndexAt(pos, *head)
 		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && p.joinStored(x, e) == x {
@@ -1793,7 +1841,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 			p.memoIndexBytes += memoIndexEntryBytes
 		}
 		if x != nil {
-			link = &p.memoSlots[i]
+			link = head
 			for *link != x {
 				link = &(*link).next
 			}
@@ -1807,8 +1855,8 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	}
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(env)
-	e.next = p.memoSlots[i]
-	p.memoSlots[i] = e
+	e.next = *head
+	*head = e
 	return e
 }
 
@@ -1826,17 +1874,9 @@ func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
 
 // memoPutControlled is memoPut under a memory limit. As in Parser.memoPutControlled, the store
 // charges nothing.
-func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
-	i := pos
-	slots := p.memoSlots
-	if i >= len(slots) {
-		// Growing the slot array charges no unit (it grows to positions of counted calls, by
-		// doubling up to the whole input).
-		var added int
-		slots, added = growSlots(slots, i, p.memoPositions())
-		p.memUsed += uint64(added) * ptrBytes
-	}
-	link := &slots[i]
+func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident, threshold bool, e *tmemoEntry) *tmemoEntry {
+	head := p.memoNeed(threshold, pos)
+	link := head
 	var replaced *tmemoEntry
 	same := func(x *tmemoEntry) bool {
 		return x == e || x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
@@ -1851,24 +1891,23 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	var ixSlot uint64
 	if replaced == nil && *link != nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
-		ix = p.memoIndexAt(i)
+		ix = p.memoIndexAt(pos, *head)
 		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)
 		if replaced != nil {
-			link = &slots[i]
+			link = head
 			for *link != replaced {
 				link = &(*link).next
 			}
 		}
 	} else if replaced != nil {
 		// The entry replaced among the first of a long chain is indexed too.
-		if ix = p.memoIndexes[i]; ix != nil {
+		if ix = p.memoIndexes[pos]; ix != nil {
 			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *tmemoEntry) bool { return y == replaced })
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {
 		return replaced
 	}
-	p.memoSlots = slots
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(key)
 	if ix != nil {
@@ -1884,8 +1923,8 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 		}
 		return e
 	}
-	e.next = slots[i]
-	slots[i] = e
+	e.next = *head
+	*head = e
 	return e
 }
 

@@ -248,7 +248,11 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	// the whole input, and once.
 	head := t.held(i)
 	if head == nil {
-		head = t.need(i, p.memoPositions())
+		if k.Threshold {
+			head = t.needThreshold(i, p.memoPositions())
+		} else {
+			head = t.need(i, p.memoPositions())
+		}
 	}
 	link := head
 	var replaced *MemoEntry

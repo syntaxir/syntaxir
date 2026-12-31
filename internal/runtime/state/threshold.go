@@ -46,11 +46,15 @@ func (p *Parser) ThrMarked(pos int) bool { return p.thrMarked(pos) }
 // thrMark is thr.mark. A store below the floor of the input marks the anchor at its start, beside the
 // table, which a parse takes into use at its first store.
 func (p *Parser) thrMark(pos int) {
-	p.starts.mark(pos, p.Base)
+	positions := p.memoPositions()
+	p.starts.mark(pos, p.Base, positions-1, positions > 0)
 	if pos < p.Floor {
 		p.markBelow(pos)
 	}
 	if s := p.tune.Stats; s != nil {
 		s.ThresholdStores.Add(1)
+		if p.Memo.few.used() {
+			s.StoresByEntry.Add(1)
+		}
 	}
 }

@@ -29,6 +29,12 @@ backend addresses; a call of a threshold rule looks an entry up only at a marked
 that is not long stores nothing and marks nothing: none of its repetitions and skips that consumed
 input, of its operands and of its operator parts ended 16 position units or more past its start.
 
+A memo that holds threshold entries only is kept by entry, with a slot for each position that
+holds an entry and a map that finds it, and turns dense, with a slot for each position, at the
+first store of a rule that the parse memoizes at every call. A grammar whose only entries are
+threshold entries therefore allocates in proportion to the entries that it stores, and the start
+table of a parse that has its whole input is allocated once.
+
 The decisions depend only on the positions in position units, so the stores, the lookups and the
 compute units are the same on every backend; the Memory count of the start table follows the unit of
 the backend.
@@ -54,8 +60,8 @@ Record [235](../logs/235-the-threshold-store-all-control.md) introduces the cont
 
 In generated Go parsers of the corpus grammars the policy costs no more instructions than two
 counts of one parser differ by. For the Go grammar it saves 11 to 12% in the typed parse and 7% in the
-recognition. A store of the memo asks whether the memo is kept by entry only when it falls past the
-slots. The design record has the figures by grammar.
+recognition. A lookup or a store asks for the slots by entry only when it finds no slot at its
+position. The design record has the figures by grammar.
 
 The elaboration of the Core IR decides the threshold rules; the Flow IR tests the end of each
 repetition, skip and operator part of their bodies (`flow.reach`); the call of a threshold rule is

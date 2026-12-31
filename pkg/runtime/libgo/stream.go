@@ -564,7 +564,7 @@ func (p *Parser) pruneStreamMemo(pos int) {
 	if k <= 0 {
 		return
 	}
-	for _, head := range t.slots[:min(k, len(t.slots))] {
+	drop := func(head *memoEntry) {
 		for e := head; e != nil; {
 			next := e.next
 			e.node = nil
@@ -572,6 +572,12 @@ func (p *Parser) pruneStreamMemo(pos int) {
 			e.next, t.free = t.free, e
 			e = next
 		}
+	}
+	for _, head := range t.slots[:min(k, len(t.slots))] {
+		drop(head)
+	}
+	if t.few.used() {
+		t.few.prune(k, drop)
 	}
 	// The slots of the pruned positions are returned; the entries go to the free list, whose
 	// reuse is not charged again.

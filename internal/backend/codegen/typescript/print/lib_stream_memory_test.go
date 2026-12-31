@@ -69,6 +69,9 @@ func TestStreamMemoryHeldMutants(t *testing.T) {
 		{"map of a hash", "        if (recs.size === 0) {\n          s.recs.delete(h);\n          freed += mapBytes;\n        }\n", "", "skip:"},
 		{"map of a shared hash", "          if (more.size === 0) {\n            s.more.delete(h);\n            freed += mapBytes;\n          }\n", "", "shared:"},
 		{"uncounted map of a shared hash", "      this.more.set(h, m);\n      made += mapBytes;\n", "      this.more.set(h, m);\n", "shared:"},
+		{"places of threshold entries", "      few.delete(at);\n", "", "few:"},
+		{"count of the places of threshold entries", "      bytes += mapEntryBytes;\n", "", "few:"},
+		{"errors of threshold entries", "this.memoFew === null ? this.slots : this.memoFew.values()", "this.slots", "few:"},
 		{"emptied slots", "(drop === slots.length ? 0 : arrayBytes(slots.length - drop))", "arrayBytes(slots.length - drop)", "slots:"},
 	}
 	for _, m := range mutants {
@@ -169,6 +172,25 @@ for (const holder of ["memo", "skip"]) {
   if (holder === "memo" && returned !== 640) fail("retire", holder + ": a prune past every holder returns " + returned + " bytes of values, want 640");
   if (holder === "skip" && returned < 640) fail("retire", holder + ": a prune past every holder returns " + returned + " bytes of values, want at least 640");
   void recBefore;
+}
+
+// few: a prune of a memo that holds threshold entries only drops those before the floor with their places
+// in the map, and keeps the others where a lookup finds them; the errors that they hold stay counted.
+{
+  const p = stream(0);
+  const c = p.control!;
+  p.streamStart();
+  const errs = new ErrList([]);
+  p.chargeHeld(errListBytes(errs));
+  const kept = p.memoPut(0, 1500, 0, null, entry(errs, null), true);
+  p.memoPut(0, 10, 0, null, entry(null, null), true);
+  p.memoPut(1, 10, 0, null, entry(null, null), true);
+  const before = c.mem;
+  commit(p, 1100, true);
+  if (before - c.mem !== 2 * entryBytes + mapEntryBytes) fail("few", "a prune returns " + (before - c.mem) + " bytes, want the " + (2 * entryBytes + mapEntryBytes) + " of two entries at a position");
+  if (p.memoFew?.size !== 1 || p.memoEntries !== 1) fail("few", p.memoFew?.size + " positions and " + p.memoEntries + " entries stay, want 1 and 1");
+  if (p.memoGet(0, 1500, 0, null) !== kept) fail("few", "the entry past the floor is not found");
+  if (p.memoGet(0, 10, 0, null) !== null) fail("few", "the entry before the floor is found");
 }
 
 // held: the lists and keys of the memo entries, the skip records and the record, and under a

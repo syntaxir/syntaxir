@@ -1200,7 +1200,11 @@ var tsTarget = &Target{
 		// that only a Document memoizes holds the bindings of its strings (DocumentParser.memoKey), which
 		// the comparison of keys tells apart by assignment.
 		entry := func(e, node, ok, end, silent, errs string) string {
-			return fmt.Sprintf("%s = this.memoPut(%s, newEntry(%s, %s, %s, %s, %s));", lhs(e), key(), node, ok, end, silent, errs)
+			threshold := ""
+			if c.Callee == "memo.store" && exec.ThresholdEntry(c) {
+				threshold = ", true"
+			}
+			return fmt.Sprintf("%s = this.memoPut(%s, newEntry(%s, %s, %s, %s, %s)%s);", lhs(e), key(), node, ok, end, silent, errs, threshold)
 		}
 		// absent prints an operation whose result is undefined where it has none as its two results.
 		absent := func(call string) string {

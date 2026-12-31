@@ -60,7 +60,7 @@ func TView[T any](n *TNode[T]) *TValue[T] { return (*TValue[T])(unsafe.Pointer(n
 
 // TErrorValue is the data of the input that error recovery (#recover) skipped: its range and the
 // message. The types package of a parser declares the type of the same fields that users see
-// (Error), so TPub hands out a TErrorValue as that type.
+// (Error), so TPubIn hands out a TErrorValue as that type.
 //
 // TErrorValue is for generated parsers; not a stable API.
 type TErrorValue struct {
@@ -73,7 +73,7 @@ func (e *TErrorValue) TSetSpan(start, end int) { e.Span = tspan(start, end) }
 
 // TMissingValue is the data of a literal that #missing inserted: its empty range, the text it inserts
 // (expected) and the message of the syntax error of the insertion. The types package of a parser of a
-// grammar with #missing declares the type of the same fields that users see (Missing), so TPub hands
+// grammar with #missing declares the type of the same fields that users see (Missing), so TPubIn hands
 // out a TMissingValue as that type.
 //
 // TMissingValue is for generated parsers; not a stable API.
@@ -109,10 +109,10 @@ func (m *TMatch) TSpan() (int, int) { return int(m.start), int(m.end) }
 // TSetSpan sets the range of m, and of its published node if it has one, so that the order of
 // publication and the end of the rule that made m does not matter.
 //
-// The published node may be one that an earlier result holds: a cell of a typed Document's memo entry
-// keeps its node from parse to parse. The library therefore respans only the values that a rule made
-// (the structs it records in Created and the sequences of ActionHull), never a match cell after its
-// rule returned; a change that respans cells must first give such a cell a node of its own.
+// The published node may be one that another value holds: a memo entry keeps the cell's node for
+// every reuse of the entry. The library therefore respans only the values that a rule made (the
+// structs it records in Created and the sequences of ActionHull), never a match cell after its rule
+// returned; a change that respans cells must first give such a cell a node of its own.
 func (m *TMatch) TSetSpan(start, end int) {
 	m.start, m.end = int32(start), int32(end)
 	if m.pub != nil {
@@ -276,19 +276,16 @@ func (p *TParser) NewTError(start, end int, message string, own bool) *TError {
 	return NewTError(p.position(start), p.position(end), message, own)
 }
 
-// TPub returns the public form of a value: *TNode[string] and the types package's *Error and *Missing for TMatch,
-// TError and TMissing, a
-// *TNode[any] for a tuple or list node and a []any for a tuple or list value, with the public
-// forms of their elements.
-//
-// TPub is for generated parsers; not a stable API.
-func TPub(h *TPubHooks, v any) any { return TPubIn(h, nil, v) }
-
-// TPubIn is TPub with the generated code's chunks a (a *tslabs, or nil), which the public forms of
-// values of named node types (tnodeType.pub) are made from and remembered in.
+// TPubIn returns the public form of a value: *TNode[string] and the types package's *Error and *Missing for TMatch,
+// TError and TMissing, a *TNode[any] for a tuple or list node and a []any for a tuple or list value, with the public
+// forms of their elements. The public forms of values of named node types (tnodeType.pub) are made from the
+// storage a of the parser (a *tslabs) and remembered in it.
 //
 // TPubIn is for generated parsers; not a stable API.
-func TPubIn(h *TPubHooks, a any, v any) any {
+func TPubIn(h *TPubHooks, a any, v any) any { return tpubIn(h, a, v, h.depth(a)) }
+
+// tpubIn is TPubIn for a value with depth values around it on the stack.
+func tpubIn(h *TPubHooks, a any, v any, depth int) any {
 	switch x := v.(type) {
 	case *TMatch:
 		if x.Nt != 0 {
@@ -306,10 +303,30 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 		return h.Missing(&x.TMissingValue)
 	case *TSeq:
 		if x.nt != 0 {
+			if h.Walk != nil {
+				return tpubNamed(h.Walk(a), a, x, depth)
+			}
 			return tnodeTypeOf(x.nt).pub(a, x)
 		}
-		return tpubElems(h, a, x)
+		// A tuple or list node, or a tuple or list value, becomes a plain node or value.
+		elems := tpubKids(h, a, x, depth)
+		if x.Typ == TypeTupleValue || x.Typ == TypeListValue {
+			return elems
+		}
+		if h.NodeV != nil {
+			return tpubNodeV(h, x, elems)
+		}
+		return h.Node(&TNode[any]{elems, x.Span})
 	}
+	return v
+}
+
+// tpubNamed returns the public form of the node x of a named node type, whose converter goes on with the walk w.
+func tpubNamed(w *TWalk, a any, x *TSeq, depth int) any {
+	before := w.depth
+	w.depth = depth
+	v := tnodeTypeOf(x.nt).pub(a, x)
+	w.depth = before
 	return v
 }
 
@@ -333,40 +350,130 @@ type TPubHooks struct {
 	Missing func(*TMissingValue) any
 	Node    func(*TNode[any]) any
 	Back    func(any) any
+	// Walk returns the walk of the storage, and BackNested is Back at a place (TNest), for a parser whose nodes of named
+	// types can contain others of their type. They are nil in every other parser.
+	Walk       func(a any) *TWalk
+	BackNested func(any, TNest) any
+	// deep holds the values that the running conversion left, in the copy of the hooks that it goes on with once a
+	// value is nested too deep.
+	deep *TWalk
 }
 
-// tpubElems returns the public form of a tuple or list node, or a tuple or list value, x as a
-// plain node or value (also for a node of a named node type).
-func tpubElems(h *TPubHooks, a any, x *TSeq) any {
-	elems := tpubKids(h, a, x)
-	if x.Typ == TypeTupleValue || x.Typ == TypeListValue {
+// depth returns the number of values around the one that a conversion with the storage a starts with.
+func (h *TPubHooks) depth(a any) int {
+	if h.Walk == nil {
+		return 0
+	}
+	return h.Walk(a).depth
+}
+
+// tpubNodeV returns the node with the elements elems for x in a parser whose nodes have no range.
+func tpubNodeV(h *TPubHooks, x *TSeq, elems []any) any {
+	if h.Ranged {
+		return h.NodeV(TView(&TNode[any]{elems, x.Span}))
+	}
+	return h.NodeV(&TValue[any]{elems})
+}
+
+// tpubKids returns the public forms of the elements of x, which has depth values around it on the stack.
+func tpubKids(h *TPubHooks, a any, x *TSeq, depth int) []any {
+	elems := make([]any, len(x.Kids))
+	if depth >= twalkDepth {
+		tpubDeep(h, a, x.Kids, elems)
 		return elems
 	}
-	if h.NodeV != nil {
-		if h.Ranged {
-			return h.NodeV(TView(&TNode[any]{elems, x.Span}))
-		}
-		return h.NodeV(&TValue[any]{elems})
-	}
-	return h.Node(&TNode[any]{elems, x.Span})
-}
-
-// tpubKids returns the public forms of the elements of x.
-func tpubKids(h *TPubHooks, a any, x *TSeq) []any {
-	elems := make([]any, len(x.Kids))
 	for i, k := range x.Kids {
-		elems[i] = TPubIn(h, a, k)
+		elems[i] = tpubIn(h, a, k, depth+1)
 	}
 	return elems
 }
 
-// TPubNode returns the public form of a node of a statically unknown value: a TNode[any], also for
-// a node of a named node type, as the node it was converted from.
-//
-// TPubNode is for generated parsers; not a stable API.
-func TPubNode(h *TPubHooks, v any) *TNode[any] { return TPubNodeIn(h, nil, v) }
+// tpubDeep stores the public forms of kids, the elements of a value nested too deep for the stack, in elems.
+func tpubDeep(h *TPubHooks, a any, kids, elems []any) {
+	w := h.deep
+	if h.Walk != nil {
+		w = h.Walk(a)
+	} else if w == nil {
+		h = h.deepen()
+		w = h.deep
+	}
+	w.Later(func() {
+		for i, k := range kids {
+			elems[i] = tpubIn(h, a, k, 1)
+		}
+	})
+}
 
-// TPubNodeIn is TPubNode with the chunks a (see TPubIn).
+// twalkDepth is the number of values inside each other that a conversion of typed values nests on the stack.
+const twalkDepth = 256
+
+// TWalk bounds the stack of a conversion between the values of the typed library and their public forms. How deep a
+// value without a static type nests, and a node of a named type that can contain another, is up to the input, and no
+// limit bounds it: a left-recursive rule nests its value with the length of the text. The conversion calls itself for
+// twalkDepth values inside each other. The first value that is deeper starts from the start of the count, and those
+// deeper than it by as much again are left in a list, which it goes through before it returns: at most two times
+// twalkDepth values are on the stack. A value that is not that deep costs a count passed from call to call.
+//
+// The converters of nodes of named types, which the parser declares, share the TWalk in the storage of the parser with
+// the library.
+//
+// TWalk is for generated parsers; not a stable API.
+type TWalk struct {
+	depth   int
+	running bool // whether a value goes through later
+	later   []func()
+}
+
+// Enter starts the conversion of what a node contains. It returns false where the node is nested too deep for the
+// stack: the caller then leaves it to Later.
+//
+// Enter is for generated parsers; not a stable API.
+func (w *TWalk) Enter() bool {
+	if w.depth >= twalkDepth {
+		return false
+	}
+	w.depth++
+	return true
+}
+
+// Leave ends what Enter started.
+//
+// Leave is for generated parsers; not a stable API.
+func (w *TWalk) Leave() { w.depth-- }
+
+// Later leaves the rest of the conversion of a value to fill: to the value that goes through the list, if one does,
+// and otherwise this one calls fill and goes through the list. Each fill starts at the depth 1, and the depth of the
+// value that goes through the list is as before when it returns.
+//
+// Later is for generated parsers; not a stable API.
+func (w *TWalk) Later(fill func()) {
+	w.later = append(w.later, fill)
+	if w.running {
+		return
+	}
+	before := w.depth
+	w.running = true
+	for len(w.later) > 0 {
+		last := len(w.later) - 1
+		fill = w.later[last]
+		w.later[last] = nil
+		w.later = w.later[:last]
+		w.depth = 1
+		fill()
+	}
+	w.running = false
+	w.depth = before
+}
+
+// deepen returns the hooks for the values deeper than twalkDepth in a conversion.
+func (h *TPubHooks) deepen() *TPubHooks {
+	deep := *h
+	deep.deep = &TWalk{}
+	return &deep
+}
+
+// TPubNodeIn returns the public form of a node of a statically unknown value, with the storage a (TPubIn): a TNode[any],
+// also for a node of a named node type, as the node it was converted from.
 //
 // TPubNodeIn is for generated parsers; not a stable API.
 func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
@@ -377,18 +484,13 @@ func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 		return &TNode[any]{Value: x.Value}
 	case *TSeq:
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
-			return &TNode[any]{tpubKids(h, a, x), x.Span}
+			return &TNode[any]{tpubKids(h, a, x, h.depth(a)), x.Span}
 		}
 	}
 	return nil
 }
 
-// TPubNodeV is TPubNode for a parser without ranges: the node has none.
-//
-// TPubNodeV is for generated parsers; not a stable API.
-func TPubNodeV(h *TPubHooks, v any) *TValue[any] { return TPubNodeVIn(h, nil, v) }
-
-// TPubNodeVIn is TPubNodeV with the chunks a (see TPubIn).
+// TPubNodeVIn is TPubNodeIn for a parser without ranges: the node has none.
 //
 // TPubNodeVIn is for generated parsers; not a stable API.
 func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
@@ -407,7 +509,7 @@ func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
 		return node(x.Value, sxirinput.Span{})
 	case *TSeq:
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
-			return node(tpubKids(h, a, x), x.Span)
+			return node(tpubKids(h, a, x, h.depth(a)), x.Span)
 		}
 	}
 	return nil
@@ -510,13 +612,6 @@ func TPubMissing(v any) *TMissingValue {
 //
 // SetBudgetControl is for generated parsers; not a stable API.
 type budgetControlSetter interface{ SetBudgetControl(*BudgetControl) }
-
-// typedDocumentStorage is implemented by the storage of the typed values of a generated parser, for a
-// typed Document parse. OwnValues makes it allocate each value that follows by itself.
-type typedDocumentStorage interface {
-	budgetControlSetter
-	OwnValues()
-}
 
 // TVal is a node value of the typed library: a value of a struct type, *TMatch,
 // *TError, *TMissing or *TSeq.
@@ -929,11 +1024,55 @@ func TPtr[T any](p *T) any {
 
 // TBack returns the value of a field of an open type (a string node, a tuple or list node, an
 // error or missing value, a union, node or any) as a value of the typed library: the inverse of
-// TPub, except that a tuple or list node becomes a tuple node and a []any a tuple value.
+// TPubIn, except that a tuple or list node becomes a tuple node and a []any a tuple value.
 //
 // TBack is for generated parsers; not a stable API.
-func TBack(h *TPubHooks, v any) any {
-	v = h.Back(v)
+func TBack(h *TPubHooks, v any) any { return tbackIn(h, v, 0) }
+
+// TNest is the place of a value in a conversion TBack: the hooks, and how many values around it the conversion has on
+// the stack (TWalk).
+//
+// TNest is for generated parsers; not a stable API.
+type TNest struct {
+	Hooks *TPubHooks
+	depth int
+}
+
+// TBackIn is TBack for a value at n.
+//
+// TBackIn is for generated parsers; not a stable API.
+func TBackIn(v any, n TNest) any { return tbackIn(n.Hooks, v, n.depth) }
+
+// Enter returns the place of what the value at n contains, or n and false where the value is nested too deep for the
+// stack: the caller then leaves what it contains to Later.
+//
+// Enter is for generated parsers; not a stable API.
+func (n TNest) Enter() (TNest, bool) {
+	if n.depth >= twalkDepth {
+		return n, false
+	}
+	n.depth++
+	return n, true
+}
+
+// Later leaves what the value at n contains to fill, which gets its place (TWalk.Later).
+//
+// Later is for generated parsers; not a stable API.
+func (n TNest) Later(fill func(TNest)) {
+	h := n.Hooks
+	if h.deep == nil {
+		h = h.deepen()
+	}
+	h.deep.Later(func() { fill(TNest{h, 1}) })
+}
+
+// tbackIn is TBack for a value with depth values around it on the stack.
+func tbackIn(h *TPubHooks, v any, depth int) any {
+	if h.BackNested != nil {
+		v = h.BackNested(v, TNest{h, depth})
+	} else {
+		v = h.Back(v)
+	}
 	switch x := v.(type) {
 	case *TNode[string]:
 		if x == nil {
@@ -965,13 +1104,13 @@ func TBack(h *TPubHooks, v any) any {
 			return nil
 		}
 		if h.Ranged {
-			return TBack(h, (*TNode[any])(unsafe.Pointer(x)))
+			return tbackIn(h, (*TNode[any])(unsafe.Pointer(x)), depth)
 		}
 		switch y := x.Value.(type) {
 		case string:
 			return &TMatchV{TValue: TValue[string]{y}}
 		case []any:
-			return &TSeq{Typ: "tuple", Kids: tbackAll(h, y)}
+			return &TSeq{Typ: "tuple", Kids: tbackAll(h, y, depth)}
 		}
 		return nil
 	case *TNode[any]:
@@ -982,11 +1121,11 @@ func TBack(h *TPubHooks, v any) any {
 		case string:
 			return &TMatch{Value: y, start: int32(x.Start), end: int32(x.End)}
 		case []any:
-			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y)}
+			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y, depth)}
 		}
 		return nil
 	case []any:
-		return &TSeq{Typ: TypeTupleValue, Kids: tbackAll(h, x)}
+		return &TSeq{Typ: TypeTupleValue, Kids: tbackAll(h, x, depth)}
 	}
 	return v
 }
@@ -1001,21 +1140,26 @@ func TKid(kids []any, i int) any {
 	return nil
 }
 
-// tnodeValue returns the Value of a tuple or list node as a tuple or list value.
-func tnodeValue(n *TSeq) any {
-	typ := TypeTupleValue
-	if n.Typ == "list" {
-		typ = TypeListValue
-	}
-	return &TSeq{Span: n.Span, Typ: typ, Kids: n.Kids}
-}
-
-func tbackAll(h *TPubHooks, vs []any) []any {
+func tbackAll(h *TPubHooks, vs []any, depth int) []any {
 	out := make([]any, len(vs))
+	if depth >= twalkDepth {
+		tbackDeep(h, vs, out)
+		return out
+	}
 	for i, v := range vs {
-		out[i] = TBack(h, v)
+		out[i] = tbackIn(h, v, depth+1)
 	}
 	return out
+}
+
+// tbackDeep stores the values of the typed library for vs, the elements of a value nested too deep for the stack, in
+// out.
+func tbackDeep(h *TPubHooks, vs, out []any) {
+	TNest{Hooks: h}.Later(func(n TNest) {
+		for i, v := range vs {
+			out[i] = tbackIn(n.Hooks, v, n.depth)
+		}
+	})
 }
 
 // TDeref is for generated parsers; not a stable API.
@@ -1126,10 +1270,7 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	p.Ext = ext
 	p.setGrammar(r.g)
 	p.Expectations = o.expectations
-	switch {
-	case p.Document != nil:
-		p.useDocumentInput(p.Document)
-	case src == nil:
+	if src == nil {
 		p.setSource(input, o.unit)
 	}
 	p.setTracking()
@@ -1197,6 +1338,7 @@ func (p *TParser) recycle() {
 	q.Observation.release()
 	b := newKeepBudget()
 	memoSlots := keepStack(&b, p.memoSlots, ptrBytes)
+	memoFew := p.memoFew.emptied(b.keep(uint64(cap(p.memoFew.heads)) * ptrBytes))
 	p.memoSlab.reset(&b)
 	p.memoSides = memoSides{} // the cleared entries refer to none of its records
 	p.nodes.reset(&b)
@@ -1220,7 +1362,7 @@ func (p *TParser) recycle() {
 	cold := keepRunCold(&b, q.runCold)
 	*q = Parser{idx: idx, exp: exp, arena: arena, runCold: cold}
 	q.memo = memo
-	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
+	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots, memoFew: memoFew,
 		nodes: p.nodes, vals: p.vals, cframes: p.cframes, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, stacks: stacks}
 }
 
@@ -1233,8 +1375,6 @@ type arena[T any, S chunkSizes] struct {
 	before int // the elements of the chunks before the one in use
 	// large counts the elements of the slices allocated on their own (bytes).
 	large int
-	// own gives every slice storage of its own (TParser.startOwnValues). Such an arena has no chunk.
-	own bool
 }
 
 // chunkSizes gives the size of an arena's next chunk from the elements of the chunks before it. The size
@@ -1272,10 +1412,6 @@ func (a *arena[T, S]) slice(n int) []T {
 		a.off = 0
 	}
 	if a.ci == len(a.chunks) {
-		if a.own {
-			a.large += n
-			return make([]T, n)
-		}
 		var s S
 		a.chunks = append(a.chunks, make([]T, max(n, s.size(a.before))))
 	}
@@ -1338,30 +1474,16 @@ type TParser struct {
 	matches   cellArena[TMatch]  // the match cells: scratch, the result holds their published nodes
 	matchesV  cellArena[TMatchV] // the match cells of a parser whose values have no ranges
 	memoSlots []*tmemoEntry      // memo entries by position (chains)
+	// memoFew holds the slots instead of memoSlots while the memo holds threshold entries only (memoNeed).
+	memoFew entrySlots[*tmemoEntry]
 	// memoIndexes are the hash indexes of the positions whose chain is longer than a lookup walks
-	// (memoScan). They belong to one parse: a typed Document keeps its chains, not its indexes.
+	// (memoScan). They belong to one parse.
 	memoIndexes map[int]memoIndex[tmemoEntry]
 	// memoIndexBytes counts the bytes of memoIndexes, for the memory limit.
 	memoIndexBytes uint64
-	// memoGap is the gap of memoSlots, which a typed Document parse takes from the Document with the
-	// slots (typedDocumentState); a parse from scratch has none.
-	memoGap memoGap
-	// memoWhere is the form of memoSlots: sparse while they hold only threshold entries.
-	memoWhere memoWhere
 	// stopped reports that the last run ended with a fatal stop (a limit, the context or the memory
 	// count) rather than a result or a syntax error, whatever type the stop's error has.
 	stopped bool
-	// TypedDocument is set only by typed Document parses (TypedDocumentParse).
-	TypedDocument *typedDocumentState
-	// truns and tlastRuns are the repetition runs recorded in this typed Document parse and the
-	// previous one, and tfreeRuns the runs kept for the next that starts, as runs, lastRuns and
-	// freeRuns are for a Node parse (document_runs.go); truns is nil outside a typed Document parse.
-	truns, tlastRuns map[runKey]*trunRecord
-	tfreeRuns        []*TRunState
-	// move is the move of a value that edits moved, and mover copies the struct values of the
-	// grammar for it (TMove), in a typed Document parse.
-	move  TMove
-	mover TMover
 	// cframes is the capture-frame stack.
 	cframes tframeStack
 	// CutFailed reports that a candidate of the last longest failed after a cut. It is last, so
@@ -1409,8 +1531,10 @@ func (p *TParser) UndoCaptures(trail int) {
 // DropTrail discards undo history whose effects are already restored or whose
 // frame is returning. Clear its references before truncating the backing slice.
 func (p *TParser) DropTrail(base int) {
-	clear(p.Trail[base:])
-	p.Trail = cutStack(&p.tpeaks.trail, p.Trail, base)
+	if base < len(p.Trail) {
+		clear(p.Trail[base:])
+		p.Trail = cutStack(&p.tpeaks.trail, p.Trail, base)
+	}
 }
 
 // SetCapture stores v in the capture slot. v is a value of the grammar's value model, never a function
@@ -1562,36 +1686,13 @@ type tmemoEntry struct {
 	memoSide
 }
 
-// withExt returns e after giving it a record of edits from s if it has none, for advanceTEntry, which
-// writes the edits it applies there.
-func (e *tmemoEntry) withExt(s *memoSides) *tmemoEntry {
-	e.ext(s)
-	return e
-}
-
 func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEntry {
-	return p.memoGetAt(rule, p.memoGap.slot(pos), min, env, docOnly)
-}
-
-// thrGet is Parser.thrGet for the typed memo.
-func (p *TParser) thrGet(rule, pos, min int, env []any) *tmemoEntry {
-	i := p.memoGap.slot(pos)
-	if p.memoWhere.byEntry {
-		i = p.memoWhere.entrySlot(pos)
-	}
-	return p.memoGetAt(rule, i, min, env, false)
-}
-
-// memoGetAt is memoGet for the slot i of the position.
-func (p *TParser) memoGetAt(rule, i, min int, env []any, docOnly bool) *tmemoEntry {
 	p.use(featureMemo)
 	if p.memoControlled() {
-		return p.memoGetControlled(rule, i, min, env, docOnly)
+		return p.memoGetControlled(rule, pos, min, env, docOnly)
 	}
-	if i >= len(p.memoSlots) {
-		return nil
-	}
-	e, n := p.memoSlots[i], 0
+	head := p.memoHead(pos)
+	e, n := head, 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
 		if e.rule == int32(rule) && e.min == int32(min) && sameValues(e.key(), env) {
 			return e
@@ -1601,77 +1702,77 @@ func (p *TParser) memoGetAt(rule, i, min int, env []any, docOnly bool) *tmemoEnt
 		return nil
 	}
 	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
-	_, x := p.memoIndexAt(i).probe(h, func(x *tmemoEntry) bool {
+	_, x := p.memoIndexAt(pos, head).probe(h, func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	})
 	return x
 }
 
-// memoIndexAt returns the hash index of the chain at the slot i, building it on first use.
-func (p *TParser) memoIndexAt(i int) memoIndex[tmemoEntry] {
-	return indexAt(&p.memoIndexes, &p.memoIndexBytes, i, p.memoSlots[i], func(e *tmemoEntry) *tmemoEntry { return e.next }, tentryHash)
+// memoHead returns the head of the chain at the position pos, or nil.
+func (p *TParser) memoHead(pos int) *tmemoEntry {
+	if uint(pos) < uint(len(p.memoSlots)) {
+		return p.memoSlots[pos]
+	}
+	if s := p.memoFew.at(pos); s != nil {
+		return *s
+	}
+	return nil
+}
+
+// memoNeed returns the slot of the position pos for a store, making it as memoTable.need does, or as
+// needThreshold for a threshold entry. Under a memory limit it counts the slots that the array grows by.
+func (p *TParser) memoNeed(threshold bool, pos int) **tmemoEntry {
+	if uint(pos) < uint(len(p.memoSlots)) {
+		return &p.memoSlots[pos]
+	}
+	if threshold && len(p.memoSlots) == 0 {
+		return p.memoFew.need(pos)
+	}
+	last := pos
+	if p.memoFew.used() {
+		last = max(last, p.memoFew.last())
+	}
+	var added int
+	p.memoSlots, added = growSlots(p.memoSlots, last, p.memoPositions())
+	if p.memoControlled() {
+		// Growing the slot array charges no unit (it grows to positions of counted calls, by
+		// doubling up to the whole input).
+		p.memUsed += uint64(added) * ptrBytes
+	}
+	if p.memoFew.used() {
+		p.memoFew.move(p.memoSlots)
+	}
+	return &p.memoSlots[pos]
+}
+
+// memoIndexAt returns the hash index of the chain at the position pos, which starts at head, building it
+// on first use.
+func (p *TParser) memoIndexAt(pos int, head *tmemoEntry) memoIndex[tmemoEntry] {
+	return indexAt(&p.memoIndexes, &p.memoIndexBytes, pos, head, func(e *tmemoEntry) *tmemoEntry { return e.next }, tentryHash)
 }
 
 // tentryHash is keyHash for the key of e.
 func tentryHash(e *tmemoEntry) uint64 { return keyHash(e.rule, e.min, e.key()) }
 
-// memoGetControlled is memoGet under a memory limit, for the slot i of the position. As in
-// Parser.memoGetControlled, the lookup charges nothing: the call paid for the lookup of its key (keySize).
-func (p *TParser) memoGetControlled(rule, i, min int, key []any, ident bool) *tmemoEntry {
+// memoGetControlled is memoGet under a memory limit. As in Parser.memoGetControlled, the lookup
+// charges nothing: the call paid for the lookup of its key (keySize).
+func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *tmemoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual).
-	// The walk unlinks the stale entries (unlinkStale), as Parser.memoGetControlled does.
-	if i >= len(p.memoSlots) {
-		return nil
-	}
-	link := p.unlinkStale(&p.memoSlots[i], memoScan)
-	for e := p.memoSlots[i]; e != nil && e != *link; e = e.next {
+	head := p.memoHead(pos)
+	e, n := head, 0
+	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
 			return e
 		}
 	}
-	ix := p.memoChainIndex(i, link)
-	if ix == nil {
+	if e == nil {
 		return nil
 	}
-	_, x := ix.probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
+	_, x := p.memoIndexAt(pos, head).probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
 	})
 	return x
-}
-
-// memoChainIndex is Parser.memoChainIndex for the typed memo, whose indexes are fields of the parser.
-func (p *TParser) memoChainIndex(i int, link **tmemoEntry) memoIndex[tmemoEntry] {
-	if *link == nil {
-		return nil
-	}
-	if ix := p.memoIndexes[i]; ix != nil {
-		return ix
-	}
-	if p.unlinkStale(link, -1); *link == nil {
-		return nil
-	}
-	return p.memoIndexAt(i)
-}
-
-// lagged is Parser.lagged for a typed entry.
-func (p *TParser) lagged(e *tmemoEntry) bool {
-	return p.gen-e.vgen() > pendingEditLimit
-}
-
-// unlinkStale is Parser.unlinkStale for the typed memo. An entry it removes is not reused: the slab
-// that holds it belongs to the parse that stored it; it is released (releaseTEntry).
-func (p *TParser) unlinkStale(link **tmemoEntry, limit int) **tmemoEntry {
-	for kept := 0; *link != nil && kept != limit; {
-		e := *link
-		if !p.lagged(e) && !p.outOfReach(e.key()) {
-			link, kept = &e.next, kept+1
-			continue
-		}
-		*link = e.next
-		releaseTEntry(e)
-	}
-	return link
 }
 
 // releaseTEntry clears a typed entry that left the memo, as memoTable.retire does for an entry of
@@ -1679,59 +1780,32 @@ func (p *TParser) unlinkStale(link **tmemoEntry, limit int) **tmemoEntry {
 // does, and an entry that kept its value would keep the values of the parse that stored it alive.
 func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with it
 
-// memoPlace is Parser.memoPlace for the typed memo, which counts its slots only under a memory limit
-// (memoPutControlled) and has no floor.
-func (p *TParser) memoPlace(pos int) int {
-	w, counted := &p.memoWhere, p.memoControlled()
-	if p.starts.marked(pos) {
-		w.byEntry, p.memoGap = true, memoGap{gapLen: pastSlots}
-		k, added := w.place(pos, len(p.memoSlots))
-		if added && counted {
-			p.memUsed += whereBytes
-		}
-		return k
-	}
-	if !w.byEntry {
-		return p.memoGap.slot(pos)
-	}
-	if counted {
-		p.memUsed -= min(p.memUsed, uint64(len(p.memoSlots))*ptrBytes+uint64(len(w.where))*whereBytes)
-	}
-	var was []int32
-	p.memoSlots, was = densify(w, p.memoSlots, p.memoPositions())
-	p.memoGap = memoGap{}
-	if counted {
-		p.memUsed += uint64(len(p.memoSlots)) * ptrBytes
-	}
-	if p.memoIndexes != nil {
-		moved := make(map[int]memoIndex[tmemoEntry], len(p.memoIndexes))
-		for k, ix := range p.memoIndexes {
-			moved[int(was[k])] = ix
-		}
-		p.memoIndexes = moved
-	}
-	return pos
-}
-
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
+	return p.memoStore(rule, pos, min, env, docOnly, false, e)
+}
+
+// thrPut is memoPut for the entry of a threshold rule, which no Document stores (memoNeed).
+func (p *TParser) thrPut(rule, pos, min int, env []any, e *tmemoEntry) *tmemoEntry {
+	return p.memoStore(rule, pos, min, env, false, true, e)
+}
+
+// memoStore is memoPut, and thrPut if threshold is set.
+func (p *TParser) memoStore(rule, pos, min int, env []any, docOnly, threshold bool, e *tmemoEntry) *tmemoEntry {
 	if p.memoControlled() {
-		return p.memoPutControlled(rule, pos, min, env, docOnly, e)
+		return p.memoPutControlled(rule, pos, min, env, docOnly, threshold, e)
 	}
-	i := p.memoGap.slot(pos)
-	if i >= len(p.memoSlots) {
-		if p.memoWhere.places(len(p.memoSlots)) {
-			i = p.memoPlace(pos)
-		}
-		if i >= len(p.memoSlots) {
-			p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
-		}
+	var head **tmemoEntry
+	if uint(pos) < uint(len(p.memoSlots)) {
+		head = &p.memoSlots[pos]
+	} else {
+		head = p.memoNeed(threshold, pos)
 	}
 	same := func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	}
-	link := &p.memoSlots[i]
+	link := head
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {
 			if p.joinStored(x, e) == x {
@@ -1739,7 +1813,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 			}
 			e.rule, e.min = int32(rule), int32(min)
 			e.setKey(env)
-			if ix := p.memoIndexes[i]; ix != nil {
+			if ix := p.memoIndexes[pos]; ix != nil {
 				h, _ := memoKeyHash(x.rule, x.min, false, x.key())
 				slot, _ := ix.probe(h, func(y *tmemoEntry) bool { return y == x })
 				ix[slot] = e
@@ -1754,7 +1828,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	}
 	if *link != nil {
 		// A long chain: the index finds the entry to replace, and a walk finds its link.
-		ix := p.memoIndexAt(i)
+		ix := p.memoIndexAt(pos, *head)
 		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && p.joinStored(x, e) == x {
@@ -1767,7 +1841,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 			p.memoIndexBytes += memoIndexEntryBytes
 		}
 		if x != nil {
-			link = &p.memoSlots[i]
+			link = head
 			for *link != x {
 				link = &(*link).next
 			}
@@ -1781,15 +1855,14 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	}
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(env)
-	e.next = p.memoSlots[i]
-	p.memoSlots[i] = e
+	e.next = *head
+	*head = e
 	return e
 }
 
-// joinStored is Parser.joinStored for a typed parse. The kept entry x takes the moved copy of its
-// value if edits moved it (typedMove).
+// joinStored is Parser.joinStored for a typed parse.
 func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
-	if x == e || x.vgen() != p.gen && !advanceTEntry(x.withExt(&p.memoSides), p.edits) || !p.typedMove(x) {
+	if x == e {
 		return e
 	}
 	if !x.silent && e.silent {
@@ -1800,27 +1873,15 @@ func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
 }
 
 // memoPutControlled is memoPut under a memory limit. As in Parser.memoPutControlled, the store
-// charges nothing, and its walk unlinks the stale entries (unlinkStale).
-func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
-	i := p.memoGap.slot(pos)
-	if i >= len(p.memoSlots) && p.memoWhere.places(len(p.memoSlots)) {
-		i = p.memoPlace(pos)
-	}
-	slots := p.memoSlots
-	if i >= len(slots) {
-		// Growing the slot array charges no unit (it grows to positions of counted calls, by
-		// doubling up to the whole input).
-		var added int
-		slots, added = growSlots(slots, i, p.memoPositions())
-		p.memUsed += uint64(added) * ptrBytes
-	}
-	link := &slots[i]
+// charges nothing.
+func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident, threshold bool, e *tmemoEntry) *tmemoEntry {
+	head := p.memoNeed(threshold, pos)
+	link := head
 	var replaced *tmemoEntry
 	same := func(x *tmemoEntry) bool {
 		return x == e || x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
 	}
-	end := p.unlinkStale(link, memoScan)
-	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
+	for n, x := 0, *link; x != nil && n < memoScan; link, x, n = &x.next, x.next, n+1 {
 		if same(x) {
 			replaced = x
 			break
@@ -1828,28 +1889,25 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	}
 	var ix memoIndex[tmemoEntry]
 	var ixSlot uint64
-	if replaced == nil {
+	if replaced == nil && *link != nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
-		ix = p.memoChainIndex(i, link)
-	}
-	if ix != nil {
+		ix = p.memoIndexAt(pos, *head)
 		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)
 		if replaced != nil {
-			link = &slots[i]
+			link = head
 			for *link != replaced {
 				link = &(*link).next
 			}
 		}
 	} else if replaced != nil {
 		// The entry replaced among the first of a long chain is indexed too.
-		if ix = p.memoIndexes[i]; ix != nil {
+		if ix = p.memoIndexes[pos]; ix != nil {
 			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *tmemoEntry) bool { return y == replaced })
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {
 		return replaced
 	}
-	p.memoSlots = slots
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(key)
 	if ix != nil {
@@ -1865,80 +1923,9 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 		}
 		return e
 	}
-	e.next = slots[i]
-	slots[i] = e
+	e.next = *head
+	*head = e
 	return e
-}
-
-// --- Typed Document memo ---
-
-// typedDocumentState owns private typed memo values of a typed Document (TypedDocumentParse). The
-// fresh invocation arenas that contain those values must never be reset or returned to the batch
-// pool. Its table has the form of memoTable: the slots with their gap, whose entries a lookup applies
-// the edits of the Document's log to (advanceTEntry).
-type typedDocumentState struct {
-	slots []*tmemoEntry
-	memoGap
-	// runs are the repetition runs that the last parse recorded, after runGen edits, which the next
-	// parse resumes, as the runs of a Document's Node parses (documentState.runs).
-	runs   map[runKey]*trunRecord
-	runGen uint32
-}
-
-// splice applies the last edit of log to the memo (memo.splice), as memoTable.splice does. No parse
-// runs during an edit (Document.parsing rejects it), and results hold values, not memo entries or
-// chains, so no TParser or result refers to the chains while they change. The value of an entry that
-// an edit moves moves when it is reused (typedMove).
-func (d *typedDocumentState) splice(log []documentEdit) {
-	ed := log[len(log)-1]
-	type kept struct {
-		e   *tmemoEntry
-		pos int
-	}
-	var stay []kept
-	for pos := int(ed.start); pos <= int(ed.end); pos++ {
-		i := d.slot(pos)
-		if i >= len(d.slots) {
-			break
-		}
-		for e := d.slots[i]; e != nil; {
-			next, stays := e.next, false
-			// The entry accounts for the edits before this one first, at its slot; this one then keeps
-			// it at its position or moves it by the delta. No parse runs, so an entry without a record
-			// of edits takes one from the heap; the next parse counts it with the entry
-			// (retainedBytes).
-			if advanceTEntry(e, log[:len(log)-1]) {
-				to := pos
-				if int(e.examined) > int(ed.start) {
-					to += int(ed.delta)
-				}
-				if advanceTEntry(e, log) {
-					stay, stays = append(stay, kept{e, to}), true
-				}
-			}
-			if !stays {
-				releaseTEntry(e)
-			}
-			e = next
-		}
-		d.slots[i] = nil
-	}
-	d.slots, _ = moveGap(&d.memoGap, d.slots, int(ed.start), int(ed.end), int(ed.delta))
-	for _, k := range stay {
-		i := d.slot(k.pos)
-		k.e.next = d.slots[i]
-		d.slots[i] = k.e
-	}
-}
-
-// basicValue reports whether v holds no positions: nil, a boolean, a number or a string.
-func basicValue(v any) bool {
-	switch v.(type) {
-	case nil, bool, string, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, uintptr,
-		float32, float64, complex64, complex128:
-		return true
-	}
-	return false
 }
 
 // --- Rule calls ---
@@ -1961,9 +1948,6 @@ func (p *TParser) ThresholdCall(r *TRule, min int) (any, bool) {
 }
 
 func (p *TParser) invoke(r *TRule, min int) (any, bool) {
-	if p.TypedDocument != nil {
-		p.Document.stats.Evaluated++
-	}
 	frames := p.FrameTop()
 	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
@@ -1999,9 +1983,6 @@ func (p *TParser) InvokePlain(r *TRule, min int) (any, bool) {
 
 // invokePlainBody is InvokePlain without observation.
 func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
-	if p.TypedDocument != nil {
-		p.Document.stats.Evaluated++
-	}
 	start, rec, trail, mm := p.Pos, len(p.Recovered), len(p.Trail), p.MissingLen()
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
@@ -2019,7 +2000,7 @@ func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
 		v = p.Finish(r, EmptyTFrame, v, start)
 	} else {
 		p.Pos = start
-		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
+		p.CutRecovered(rec)
 		p.ResetMissing(mm)
 	}
 	p.Env = prevEnv

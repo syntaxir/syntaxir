@@ -264,7 +264,9 @@ op memo.store(rule int, pos int, level int, key Values, ok bool, end int, silent
     // entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
     // the entry of the same values only, and finds it however many entries are stored at the position. A
     // target that keeps records beside the entries (memo.examine) drops
-    // those of the entry that the store replaces.
+    // those of the entry that the store replaces. The store of a threshold
+    // rule is the one whose docOnly is the constant false: the storage that a memo takes may depend on whether
+    // it holds entries of threshold rules only, and nothing else of the memo does.
   requires:
     // end is at least pos. The handle of the entry that the store replaces is not used after
     // it: an implementation may reuse it for a later entry.

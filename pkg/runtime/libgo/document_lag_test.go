@@ -20,7 +20,7 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 	for i, s := range seen {
 		e := p.memo.alloc()
 		e.from, e.examined, e.ext(nil).vgen = 3, 3, s
-		p.memo.put(i, 3, 0, nil, e, nil, 0)
+		p.memo.put(i, 3, 0, nil, false, e, nil, 0)
 	}
 	for i, w := range want {
 		e := p.memoGetControlled(i, 3, 0, nil, false)

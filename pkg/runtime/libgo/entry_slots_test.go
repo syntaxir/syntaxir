@@ -1,0 +1,350 @@
+package libgo
+
+import (
+	"fmt"
+	"math/rand"
+	"slices"
+	"strings"
+	"testing"
+	"unsafe"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+)
+
+// slotsForm is what the tests read of the slots of a memo: whether they are kept by entry, their number by
+// entry with that of the entries of the map that finds them, their number by position, and the bytes that
+// Memory counts for them, if the memo counts them.
+type slotsForm struct {
+	byEntry               bool
+	heads, where, slots   int
+	bytes                 uint64
+	counted               bool
+	indexes               int
+	indexBytes, indexHeld uint64
+	// cleared reports whether the storage of the slots by entry holds no entry past them.
+	cleared bool
+}
+
+// formMemo is a memo of the library under the tests of the two forms of its slots.
+type formMemo struct {
+	thrPut, memoPut, get func(rule, pos int) any
+	form                 func() slotsForm
+	lines                func() []string
+	// next ends the parse and begins another one on the storage that it leaves.
+	next func()
+	// prune, if not nil, makes a position the floor of the memo.
+	prune func(floor int)
+}
+
+// anyEntry returns e as a value that is nil if e is.
+func anyEntry[E any](e *E) any {
+	if e == nil {
+		return nil
+	}
+	return e
+}
+
+// readForm fills in what both libraries read alike.
+func readForm[E any](f slotsForm, few *entrySlots[*E], index map[int]memoIndex[E]) slotsForm {
+	f.byEntry, f.heads, f.where, f.indexes = few.used(), len(few.heads), len(few.where), len(index)
+	f.cleared = !slices.ContainsFunc(few.heads[len(few.heads):cap(few.heads)], func(e *E) bool { return e != nil })
+	for _, ix := range index {
+		f.indexHeld += indexBytes(ix)
+	}
+	return f
+}
+
+// nodeFormMemo is the memo of a parse to nodes of n offsets.
+func nodeFormMemo(n int, limited, stream bool) formMemo {
+	p := &Parser{}
+	begin := func(memo memoTable) {
+		*p = Parser{n: n, memo: memo}
+		if stream {
+			p.n, p.Stream = 0, &streamInput{bs: make([]byte, n+1)}
+		}
+		if limited {
+			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		}
+	}
+	begin(memoTable{})
+	m := formMemo{
+		thrPut:  func(rule, pos int) any { return anyEntry(p.thrPut(rule, pos, 0, nil, p.memo.alloc())) },
+		memoPut: func(rule, pos int) any { return anyEntry(p.memoPut(rule, pos, 0, nil, false, p.memo.alloc())) },
+		get:     func(rule, pos int) any { return anyEntry(p.memoGet(rule, pos, 0, nil, false)) },
+		form: func() slotsForm {
+			t := &p.memo
+			bare := *t
+			bare.few, bare.memBytes = entrySlots[*memoEntry]{}, 0
+			return readForm(slotsForm{slots: len(t.slots), bytes: t.chargedBytes() - bare.chargedBytes(), counted: true, indexBytes: t.indexBytes}, &t.few, t.index)
+		},
+		lines: func() []string { return p.memoLines() },
+		next: func() { // as Parser.release does
+			b := newKeepBudget()
+			begin(p.memo.keep(&b))
+		},
+	}
+	if stream {
+		m.prune = p.pruneStreamMemo
+	}
+	return m
+}
+
+// typedFormMemo is the memo of a typed parse of n offsets.
+func typedFormMemo(n int, limited bool) formMemo {
+	p := &TParser{Parser: &Parser{}}
+	begin := func() {
+		p.n = n
+		if limited {
+			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		}
+	}
+	begin()
+	return formMemo{
+		thrPut:  func(rule, pos int) any { return anyEntry(p.thrPut(rule, pos, 0, nil, &tmemoEntry{})) },
+		memoPut: func(rule, pos int) any { return anyEntry(p.memoPut(rule, pos, 0, nil, false, &tmemoEntry{})) },
+		get:     func(rule, pos int) any { return anyEntry(p.memoGet(rule, pos, 0, nil, false)) },
+		form: func() slotsForm {
+			held, few := p.heldBytes(), p.memoFew
+			p.memoFew = entrySlots[*tmemoEntry]{}
+			held -= p.heldBytes()
+			p.memoFew = few
+			return readForm(slotsForm{slots: len(p.memoSlots), bytes: p.memUsed + held, counted: limited, indexBytes: p.memoIndexBytes}, &p.memoFew, p.memoIndexes)
+		},
+		lines: func() []string { return p.memoLines() },
+		next:  func() { p.recycle(); begin() },
+	}
+}
+
+// formMemos are the memos of parses of n offsets, by the paths that they take.
+func formMemos(n int) map[string]formMemo {
+	return map[string]formMemo{
+		"nodes":                      nodeFormMemo(n, false, false),
+		"nodes under a memory limit": nodeFormMemo(n, true, false),
+		"nodes of a stream":          nodeFormMemo(n, false, true),
+		"typed":                      typedFormMemo(n, false),
+		"typed under a memory limit": typedFormMemo(n, true),
+	}
+}
+
+// TestMemoTurnsDense checks the step from the slots by entry to the slots by position. A memo of threshold
+// entries holds one slot for each position with an entry, however far apart they are, and counts it and its
+// map entry. The first store of any other rule, at a position of its own or at the start of a threshold
+// entry, gives every position its slot; the count returns what the slots by entry took and holds those by position alone.
+// The hash index of a long chain stays the index of its position, and every entry stays where a lookup
+// finds it. The report lists the entries in the order of their positions in both forms.
+func TestMemoTurnsDense(t *testing.T) {
+	const n = 1 << 20
+	for _, memoized := range []int{9, 7, n} {
+		for name, m := range formMemos(n) {
+			t.Run(fmt.Sprintf("%s, memoized rule at %d", name, memoized), func(t *testing.T) {
+				model := map[[2]int]any{}
+				put := func(store func(rule, pos int) any, rule, pos int) {
+					t.Helper()
+					e := store(rule, pos)
+					if e == nil {
+						t.Fatalf("the store of rule %d at %d keeps no entry", rule, pos)
+					}
+					model[[2]int{rule, pos}] = e
+				}
+				check := func(when string, bytes uint64) {
+					t.Helper()
+					for k, e := range model {
+						if got := m.get(k[0], k[1]); got != e {
+							t.Fatalf("%s: the lookup of rule %d at %d returns %p, want %p", when, k[0], k[1], got, e)
+						}
+					}
+					for _, pos := range []int{0, 1, 4095, n - 1} {
+						if m.get(1, pos) != nil {
+							t.Fatalf("%s: the lookup at %d, which holds no entry, returns one", when, pos)
+						}
+					}
+					f := m.form()
+					if f.counted && f.bytes != bytes {
+						t.Fatalf("%s: the memo counts %d bytes for its slots, want %d", when, f.bytes, bytes)
+					}
+					if f.indexes != 1 || f.indexBytes != f.indexHeld {
+						t.Fatalf("%s: %d hash indexes of %d bytes, counted as %d, want that of the long chain", when, f.indexes, f.indexHeld, f.indexBytes)
+					}
+					lines, last := m.lines(), -1
+					if len(lines) != len(model) {
+						t.Fatalf("%s: the report lists %d entries, want %d", when, len(lines), len(model))
+					}
+					for _, line := range lines {
+						var pos int
+						if _, err := fmt.Sscanf(line, "entry %d:", &pos); err != nil || pos < last {
+							t.Fatalf("%s: the report lists %q after position %d (%v)", when, strings.TrimSpace(line), last, err)
+						}
+						last = pos
+					}
+				}
+				starts := []int{n - 5, 7, 500_000, 4096}
+				for _, pos := range starts {
+					put(m.thrPut, 1, pos)
+				}
+				for rule := 2; rule < 2+3*memoScan; rule++ {
+					put(m.thrPut, rule, 4096)
+				}
+				put(m.thrPut, 100, 7)
+				m.get(1, 4096) // the oldest entry of the long chain: past the walk, so its index is made
+				check("by entry", uint64(len(starts))*(ptrBytes+entryWhereBytes))
+				if f := m.form(); !f.byEntry || f.slots != 0 || f.heads != len(starts) {
+					t.Fatalf("a memo of threshold entries at %d positions has the form %+v", len(starts), f)
+				}
+				put(m.memoPut, 101, memoized)
+				dense := max(memoized, n-5) + 1
+				if f := m.form(); f.byEntry || f.slots != dense || f.heads != 0 || f.indexes != 1 || f.indexBytes != f.indexHeld || !f.cleared {
+					t.Fatalf("the store of a memoized rule at %d leaves the form %+v, want %d slots by position and the index of the long chain", memoized, f, dense)
+				}
+				check("dense", uint64(dense)*ptrBytes)
+				put(m.thrPut, 1, 8)
+				if f := m.form(); f.byEntry {
+					t.Fatal("a threshold entry is kept apart in a memo that has slots by position")
+				}
+				check("dense, with another threshold entry", uint64(dense)*ptrBytes)
+			})
+		}
+	}
+}
+
+// TestMemoFormAcrossParses compares the memo with a model of its entries after every step that changes it:
+// the stores of threshold entries and of memoized rules, which grow it and make it dense, the prune of a
+// stream, and the end of a parse, whose storage the next parse takes in either form.
+func TestMemoFormAcrossParses(t *testing.T) {
+	const n = 4096
+	for name, m := range formMemos(n) {
+		t.Run(name, func(t *testing.T) { testMemoFormAcrossParses(t, m, n) })
+	}
+}
+
+func testMemoFormAcrossParses(t *testing.T, m formMemo, n int) {
+	const memoized = 1000 // the number of the first memoized rule; those below are threshold rules
+	rng := rand.New(rand.NewSource(1))
+	model, last := map[[2]int]any{}, map[[2]int]any{}
+	floor := 0
+	check := func(step string) {
+		t.Helper()
+		f := m.form()
+		want := uint64(f.slots) * ptrBytes
+		if f.byEntry {
+			positions := map[int]bool{}
+			for k := range model {
+				positions[k[1]] = true
+				if k[0] >= memoized {
+					t.Fatalf("%s: a memo kept by entry holds the entry of memoized rule %d at %d", step, k[0], k[1])
+				}
+			}
+			if f.slots != 0 || f.heads != len(positions) || f.where != len(positions) {
+				t.Fatalf("%s: the form %+v for %d positions", step, f, len(positions))
+			}
+			want = uint64(len(positions)) * (ptrBytes + entryWhereBytes)
+		} else if f.heads != 0 || f.where != 0 {
+			t.Fatalf("%s: a memo that is not kept by entry has the form %+v", step, f)
+		}
+		if f.counted && f.bytes != want {
+			t.Fatalf("%s: the memo counts %d bytes for its slots, want %d", step, f.bytes, want)
+		}
+		if f.indexBytes != f.indexHeld || !f.cleared {
+			t.Fatalf("%s: the form %+v counts other indexes than it has, or holds entries past its slots", step, f)
+		}
+		for k, e := range model {
+			if got := m.get(k[0], k[1]); got != e {
+				t.Fatalf("%s: the lookup of rule %d at %d returns %p, want %p", step, k[0], k[1], got, e)
+			}
+		}
+		for k := range last {
+			if _, ok := model[k]; !ok && m.get(k[0], k[1]) != nil {
+				t.Fatalf("%s: a lookup finds the entry of rule %d at %d, which a prune dropped or an earlier parse stored", step, k[0], k[1])
+			}
+		}
+	}
+
+	// A parse stores threshold entries only, memoized entries only, or both, in shares that lead from each form
+	// of the storage to each.
+	shares := []int{0, 0, 100, 50, 0, 10, 100} // the memoized rules among the stores, in percent
+	reused := map[[2]bool]int{}                // the parses by the form that the storage had and the form they reach
+	turned := 0
+	was := false
+	for parse := 0; parse < 60; parse++ {
+		share := shares[parse%len(shares)]
+		for i := 0; i < 25; i++ {
+			pos := floor + rng.Intn(min(n-floor, 1<<(3+rng.Intn(10)))+1)
+			rule, chain, put, step := rng.Intn(4), 1, m.thrPut, "store of a threshold rule"
+			if rng.Intn(100) < share {
+				rule, put, step = rule+memoized, m.memoPut, "store of a memoized rule"
+			}
+			if rng.Intn(10) == 0 {
+				chain = 3 * memoScan // long enough for a hash index
+			}
+			before := m.form().byEntry
+			for ; chain > 0; chain-- {
+				e := put(rule, pos)
+				if e == nil {
+					t.Fatalf("parse %d: the %s %d at %d keeps no entry", parse, step, rule, pos)
+				}
+				model[[2]int{rule, pos}] = e
+				rule++
+			}
+			if before && !m.form().byEntry {
+				turned++
+			}
+			check(fmt.Sprintf("parse %d, %s at %d", parse, step, pos))
+			if m.prune != nil && rng.Intn(8) == 0 && floor < n/2 {
+				floor += rng.Intn(400)
+				m.prune(floor)
+				for k, e := range model {
+					if k[1] < floor {
+						last[k] = e
+						delete(model, k)
+					}
+				}
+				check(fmt.Sprintf("parse %d, prune at %d", parse, floor))
+			}
+		}
+		reached := m.form().byEntry
+		if parse > 0 {
+			reused[[2]bool{was, reached}]++
+		}
+		was = reached
+		last, model, floor = model, map[[2]int]any{}, 0
+		m.next()
+		if f := m.form(); f.byEntry || f.slots != 0 {
+			t.Fatalf("parse %d leaves the form %+v to the next one, want an empty memo", parse, f)
+		}
+		check(fmt.Sprintf("end of parse %d", parse))
+	}
+	if len(reused) != 4 || turned == 0 {
+		t.Fatalf("the parses do not take the storage of each form for each form (%v), or no store makes a memo dense (%d)", reused, turned)
+	}
+}
+
+// TestStartTableSizedOnce checks that the start table of a parse that has its whole input takes its
+// words with the first mark and never again, and that the table of a stream grows with its marks.
+func TestStartTableSizedOnce(t *testing.T) {
+	const n = 100_000
+	p := &Parser{n: n}
+	p.thrMark(3)
+	words := unsafe.SliceData(p.starts.words)
+	if len(p.starts.words) != n>>6+1 {
+		t.Fatalf("the first mark took %d words, want the %d of the input", len(p.starts.words), n>>6+1)
+	}
+	for _, pos := range []int{n, n / 2, 0, n - 1} {
+		p.thrMark(pos)
+		if !p.thrMarked(pos) {
+			t.Fatalf("position %d is not marked", pos)
+		}
+	}
+	if unsafe.SliceData(p.starts.words) != words || len(p.starts.words) != n>>6+1 {
+		t.Fatal("a later mark took the words of the table again")
+	}
+	if p.thrMarked(4) || p.thrMarked(n+1) {
+		t.Fatal("a position without a mark is marked")
+	}
+
+	s := &Parser{Stream: &streamInput{bs: make([]byte, 64)}}
+	s.thrMark(3)
+	s.Stream.bs = make([]byte, 1<<12)
+	s.thrMark(4000)
+	if !s.thrMarked(3) || !s.thrMarked(4000) || s.thrMarked(3999) {
+		t.Fatal("the table of a stream lost or invented a mark when it grew")
+	}
+}

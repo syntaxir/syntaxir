@@ -300,8 +300,11 @@ type MemoKey struct {
 	// DocOnly is set for the key of a rule that only a Document parse memoizes (rule.docOnlyMemo): a
 	// controlled lookup of it finds an entry only if the values of the key are the entry's, a string
 	// bound by the same assignment (identEqual).
-	// It shares a word with MissingSilent, so it adds nothing to the memory a key holds.
+	// It and Threshold share a word with MissingSilent, so they add nothing to the memory a key holds.
 	DocOnly bool
+	// Threshold is set for the store of a threshold entry, which a table without other entries keeps apart
+	// (MemoTable.needThreshold).
+	Threshold bool
 	// Env holds the values of the variables the rule reads (rule.vars) when it is called, or nil.
 	// Results of such rules are memoized per combination of these values.
 	Env []any

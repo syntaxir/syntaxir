@@ -791,6 +791,10 @@ func engineTarget() *print.Target {
 			if define {
 				decl = "var " + e + " *MemoEntry\n"
 			}
+			k := key(a, a[9])
+			if exec.ThresholdEntry(c) {
+				k = strings.Replace(k, "DocOnly: false", "Threshold: true", 1)
+			}
 			return fmt.Sprintf(`%[1]sif r.Leader {
 %[2]s, p.grown = p.grown, nil
 } else {
@@ -799,7 +803,7 @@ func engineTarget() *print.Target {
 %[2]s.setVgen(p.Memo, p.Gen)
 %[2]s.SetRecs(p.Memo, %[7]s)
 }
-%[2]s = p.MemoPut(%[8]s, %[2]s)`, decl, e, a[7], a[4], a[5], a[6], a[8], key(a, a[9])), true
+%[2]s = p.MemoPut(%[8]s, %[2]s)`, decl, e, a[7], a[4], a[5], a[6], a[8], k), true
 		case "exp.copy":
 			// The kept sets fill append-only chunks of the arena.
 			return fmt.Sprintf(`if cap(p.Arena)-len(p.Arena) < len(%[1]s) {

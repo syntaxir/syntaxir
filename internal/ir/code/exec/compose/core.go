@@ -560,8 +560,9 @@ nothing: a generated call tests thr.long itself and so passes a value only to a 
 	call.Doc = `call calls rule r at binding level min: unmemoized while its memoization is deferred, and
 otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
 a left-recursion leader. A node call that is also the entry of Document
-parses first hands a Document parse and an observed parse to its tracked path (tracked). It keeps no threshold entry and tests for none: a call of a
-threshold rule, and a call that does not know its rule, is thresholdCall.`
+parses first hands a Document parse and an observed parse to its tracked path (tracked). It keeps
+no threshold entry and tests for none: a call of a threshold rule, and a call that does not know its
+rule, is thresholdCall.`
 
 	thresholdCall := m.AddFunc("thresholdCall", []Param{P("r", rule), P("min", TInt)}, result, thresholdFeats, func(b *Builder) {
 		locals(b)

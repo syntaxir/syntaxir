@@ -209,6 +209,36 @@ start which the parse has not dropped. A stream drops the entries before the inp
 of its memo, where the parse makes no later call. Documents keep no threshold entries, so an entry that lags behind
 edits does not arise.
 
+A parse that has its whole input takes the words of the table at once, at its first store. A table that grew with
+the positions marked would be copied again and again in a parse that stores along its input.
+
+### The Storage of the Entries
+
+A memo holds its entries in chains by position, and a memo that the rules memoized at every call fill has a slot
+for each position of the input. A grammar whose only entries are threshold entries stores at few positions: a
+slot for every position would cost eight bytes for each unit of the input in a parse that stores a handful of
+entries, where the parse without the policy allocated no memo at all.
+
+So a memo is **kept by entry** while it holds threshold entries only: it holds one slot for each position with an
+entry, in the order of their first stores, and a map from the position to the slot. The first store of a rule
+memoized at every call makes the memo **dense**: every position gets its slot, the chains move there, and the slots by
+entry are dropped with their map. That holds also for a store at a marked start. The mark tells that the start has a
+threshold entry, not that the store is one: a rule memoized at every call can begin with a call of a threshold rule, so
+both store at one start. A memo with slots by position takes every threshold entry there, and it never returns to the
+other form, except that a stream whose prune leaves it without slots starts again.
+
+The slots by entry are a part of their own beside the slots by position, and one of the two is empty. A lookup and a
+store go by position first. Only one that finds no slot there asks for the other part: a lookup, which finds nothing
+in most cases, and a store, which has to make a slot anyway. The slots by position know nothing of the other part, and
+what the memo keeps of a position beside its slot, the hash index of a long chain, is found by the position in both
+forms, so it stays where it is when the memo becomes dense.
+
+`Memory` counts the slots by their number and the map by its keys and values, sixteen bytes for each position with
+an entry in the engine and in the parsers generated as Go; the parsers generated as TypeScript count the map as
+their other maps. A memo that becomes dense, and a prune, return those bytes in the same step. The form changes no
+lookup, no entry and no unit. A Document and a parse that inserts missing tokens store no threshold entry, so their
+memos have slots by position from their first store.
+
 ### Compute Units
 
 The units are exact and the same on every backend and setting, because which evaluations are long and which starts

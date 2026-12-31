@@ -586,6 +586,16 @@ func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEntry) *memoEntry {
+	return p.memoStore(rule, pos, min, key, docOnly, false, e)
+}
+
+// thrPut is memoPut for the entry of a threshold rule, which no Document stores (memoTable.needThreshold).
+func (p *Parser) thrPut(rule, pos, min int, key []any, e *memoEntry) *memoEntry {
+	return p.memoStore(rule, pos, min, key, false, true, e)
+}
+
+// memoStore is memoPut, and thrPut if threshold is set.
+func (p *Parser) memoStore(rule, pos, min int, key []any, docOnly, threshold bool, e *memoEntry) *memoEntry {
 	if p.Stream != nil {
 		if p.countsMemory() {
 			p.Control.noteStored(pos)
@@ -595,9 +605,9 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 		}
 	}
 	if p.memoControlled() {
-		return p.memoPutControlled(rule, pos, min, key, docOnly, e)
+		return p.memoPutControlled(rule, pos, min, key, docOnly, threshold, e)
 	}
-	return p.memo.put(rule, pos, min, key, e, p.joinStored, p.memoPositions())
+	return p.memo.put(rule, pos, min, key, threshold, e, p.joinStored, p.memoPositions())
 }
 
 // joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
@@ -623,13 +633,17 @@ func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
 
 // memoPutControlled is memoPut under a memory limit. The store charges nothing: it follows the
 // evaluation of a body that counted, and its walk costs what memoGetControlled's does.
-func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *memoEntry) *memoEntry {
+func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident, threshold bool, e *memoEntry) *memoEntry {
 	t := &p.memo
 	// Taking slots charges no unit: the table takes them for positions of counted calls, up to those of
 	// the whole input, and once.
 	head := t.held(pos)
 	if head == nil {
-		head = t.need(pos, p.memoPositions())
+		if threshold {
+			head = t.needThreshold(pos, p.memoPositions())
+		} else {
+			head = t.need(pos, p.memoPositions())
+		}
 	}
 	link := head
 	var replaced *memoEntry

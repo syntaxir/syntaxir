@@ -119,10 +119,10 @@ func (t *memoTable) getAny(p *Parser, rule, pos, min int, env []any) *memoEntry 
 
 func (t *memoTable) putAny(p *Parser, rule, pos, min int, env []any, e *memoEntry) {
 	if p.countsMemory() {
-		p.memoPutControlled(rule, pos, min, env, false, e)
+		p.memoPutControlled(rule, pos, min, env, false, false, e)
 		return
 	}
-	t.put(rule, pos, min, env, e, nil, 0)
+	t.put(rule, pos, min, env, false, e, nil, 0)
 }
 
 // TestMemoIndexStreamPrune checks that pruning a stream's memo keeps the
@@ -131,7 +131,7 @@ func TestMemoIndexStreamPrune(t *testing.T) {
 	p := &Parser{Stream: &streamInput{}}
 	for pos := 0; pos < 6; pos++ {
 		for i := 0; i < 40; i++ {
-			p.memo.put(1, pos, 0, []any{i}, p.memo.alloc(), nil, 0)
+			p.memo.put(1, pos, 0, []any{i}, false, p.memo.alloc(), nil, 0)
 		}
 		p.memo.get(1, pos, 0, []any{-1}) // builds the index
 	}
@@ -158,7 +158,7 @@ func TestDocOnlyLookupComparesAssignments(t *testing.T) {
 	p := &Parser{}
 	p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
 	e := p.memo.alloc()
-	p.memoPutControlled(1, 0, 0, []any{assigned{s: big, stamp: 1}}, true, e)
+	p.memoPutControlled(1, 0, 0, []any{assigned{s: big, stamp: 1}}, true, false, e)
 	if got := p.memoGetControlled(1, 0, 0, []any{assigned{s: clone, stamp: 1}}, true); got != e {
 		t.Errorf("the same assignment: entry %v, want the entry", got == e)
 	}
@@ -169,7 +169,7 @@ func TestDocOnlyLookupComparesAssignments(t *testing.T) {
 		t.Errorf("the initial value against an assignment: found %v, want a miss", got != nil)
 	}
 	initial := p.memo.alloc()
-	p.memoPutControlled(2, 0, 0, []any{big}, true, initial)
+	p.memoPutControlled(2, 0, 0, []any{big}, true, false, initial)
 	if got := p.memoGetControlled(2, 0, 0, []any{clone}, true); got != initial {
 		t.Errorf("equal initial values: entry %v, want the entry", got == initial)
 	}
@@ -179,13 +179,13 @@ func TestDocOnlyLookupComparesAssignments(t *testing.T) {
 		q := &Parser{}
 		q.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
 		x := q.memo.alloc()
-		q.memoPutControlled(1, 0, 0, []any{key}, false, x)
+		q.memoPutControlled(1, 0, 0, []any{key}, false, false, x)
 		if got := q.memoGetControlled(1, 0, 0, []any{key}, false); got != x {
 			t.Errorf("key %T: entry %v, want the entry", key, got == x)
 		}
 	}
 	other := p.memo.alloc()
-	p.memoPutControlled(3, 0, 0, []any{big}, false, other)
+	p.memoPutControlled(3, 0, 0, []any{big}, false, false, other)
 	if got := p.memoGetControlled(3, 0, 0, []any{clone}, false); got != other {
 		t.Errorf("a rule a fresh parse memoizes: found %v, want the entry", got == other)
 	}

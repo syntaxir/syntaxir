@@ -108,8 +108,8 @@ func TestReaderThresholdMemoForm(t *testing.T) {
 		if _, err := prog.parseShape(readerShapes[2], readerThresholdForms[1].inputs[1], o); err == nil {
 			t.Fatalf("%s: the parse succeeds, want a syntax error", b)
 		}
-		if s, e, d := stats.ThresholdStores.Load(), stats.MemoByEntry.Load(), stats.MemoTurnedDense.Load(); s != 1 || e != 1 || d != 0 {
-			t.Errorf("%s: %d threshold entries, %d memos kept by entry and %d turned dense, want 1, 1 and 0", b, s, e, d)
+		if s, e := stats.ThresholdStores.Load(), stats.StoresByEntry.Load(); s != 1 || e != 1 {
+			t.Errorf("%s: %d threshold entries, %d of them kept by entry, want 1 and 1", b, s, e)
 		}
 	}
 }

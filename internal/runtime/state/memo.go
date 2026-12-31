@@ -34,6 +34,8 @@ type MemoTable struct {
 	// Doc holds the slots instead of Slots in the table of a Document, whose edits move them (Splice)
 	// and whose Base is 0 (NewDocumentMemo).
 	Doc *docSlots[*MemoEntry]
+	// few holds the slots instead of Slots while the table holds threshold entries only (needThreshold).
+	few entrySlots[*MemoEntry]
 	// firstCalls records the calls whose memoization a whole-input parse defers (seen.first).
 	firstCalls
 	// MemBytes counts the bytes of Slots that the table has taken into use (budget_memory.go,
@@ -91,7 +93,7 @@ func (t *MemoTable) find(i int) **MemoEntry {
 		return &t.Slots[i]
 	}
 	if t.Doc == nil {
-		return nil
+		return t.few.at(i)
 	}
 	return t.Doc.find(i)
 }
@@ -121,8 +123,24 @@ func (t *MemoTable) need(i, positions int) **MemoEntry {
 	if uint(i) < uint(len(t.Slots)) {
 		return &t.Slots[i]
 	}
-	t.Slots = t.grow(t.Slots, i, positions)
+	last := i
+	if t.few.used() {
+		last = max(last, t.few.last())
+	}
+	t.Slots = t.grow(t.Slots, last, positions)
+	if t.few.used() {
+		t.few.move(t.Slots)
+	}
 	return &t.Slots[i]
+}
+
+// needThreshold is need for the store of a threshold entry, which a table without other entries keeps
+// in few. The store of any other rule makes the table dense, also at a position that has a threshold entry.
+func (t *MemoTable) needThreshold(i, positions int) **MemoEntry {
+	if t.Doc != nil || len(t.Slots) != 0 {
+		return t.need(i, positions)
+	}
+	return t.few.need(i)
 }
 
 // dropSlot lets go of the slot of the position at the distance i from Base, whose chain a lookup has
@@ -137,7 +155,9 @@ func (t *MemoTable) dropSlot(i int) {
 func (t *MemoTable) CloseSlots() { t.Doc.close() }
 
 // Empty reports whether no store has reached the table since it was made: it has no slots.
-func (t *MemoTable) Empty() bool { return len(t.Slots) == 0 && (t.Doc == nil || t.Doc.n == 0) }
+func (t *MemoTable) Empty() bool {
+	return len(t.Slots) == 0 && !t.few.used() && (t.Doc == nil || t.Doc.n == 0)
+}
 
 // Get returns the entry for key k.
 func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
@@ -225,7 +245,12 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	if i < 0 {
 		return e // discarded position
 	}
-	head := t.need(i, p.memoPositions())
+	var head **MemoEntry
+	if k.Threshold {
+		head = t.needThreshold(i, p.memoPositions())
+	} else {
+		head = t.need(i, p.memoPositions())
+	}
 	link := head
 	same := func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && slices.Equal(x.EnvKey(), k.Env)
@@ -364,11 +389,11 @@ func (t *MemoTable) Alloc() *MemoEntry {
 
 // ChargedBytes returns the memory count of the table: the chunks in use, whether kept from an
 // earlier parse or new, so that the count does not depend on what an earlier parse left, the slots
-// it has taken (MemBytes, Doc), the record of first calls, and the hash indexes of long chains
+// it has taken (MemBytes, few, Doc), the record of first calls, and the hash indexes of long chains
 // (IndexBytes). The chunks are counted from the state that Alloc already keeps, so that it stays
 // inlinable.
 func (t *MemoTable) ChargedBytes() uint64 {
-	return t.MemBytes + t.Doc.bytes() + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
+	return t.MemBytes + t.few.bytes() + t.Doc.bytes() + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
 }
 
 // SlotStorage returns the bytes of the slots that the table holds, by capacity, and in a Document those of the
@@ -395,6 +420,7 @@ func (t *MemoTable) Reset(b *KeepBudget) {
 	} else {
 		slots = nil
 	}
+	few := t.few.emptied(b.keep(uint64(cap(t.few.heads)) * ptrBytes))
 	var chunks [][]MemoEntry
 	if b.keep(uint64(cap(t.Chunks)) * uint64(unsafe.Sizeof(chunks))) {
 		k := 0
@@ -408,7 +434,7 @@ func (t *MemoTable) Reset(b *KeepBudget) {
 		chunks = t.Chunks[:k]
 	}
 	t.firstCalls.reset(b)
-	*t = MemoTable{Slots: slots, Chunks: chunks, firstCalls: t.firstCalls}
+	*t = MemoTable{Slots: slots, few: few, Chunks: chunks, firstCalls: t.firstCalls}
 }
 
 // Prune discards the entries at positions before pos.
@@ -417,7 +443,7 @@ func (t *MemoTable) Prune(pos int) {
 	if k <= 0 {
 		return
 	}
-	for _, head := range t.Slots[:min(k, len(t.Slots))] {
+	drop := func(head *MemoEntry) {
 		for e := head; e != nil; {
 			next := e.Next
 			// The start rule may still be growing across a commit. Its
@@ -427,6 +453,12 @@ func (t *MemoTable) Prune(pos int) {
 			}
 			e = next
 		}
+	}
+	for _, head := range t.Slots[:min(k, len(t.Slots))] {
+		drop(head)
+	}
+	if t.few.used() {
+		t.few.prune(k, drop)
 	}
 	t.MemBytes -= min(t.MemBytes, uint64(min(k, len(t.Slots)))*memoSlotBytes)
 	if k >= len(t.Slots) {
@@ -493,13 +525,15 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 // EachAt passes every entry and its position to f in position order. The position of an entry is
 // that of its slot: an entry keeps none of its own.
 func (t *MemoTable) EachAt(f func(pos int, e *MemoEntry)) {
-	eachSlot(t.Slots, t.Doc, func(pos int, e *MemoEntry) {
+	chain := func(pos int, e *MemoEntry) {
 		for e != nil {
 			next := e.Next
 			f(t.Base+pos, e)
 			e = next
 		}
-	})
+	}
+	eachSlot(t.Slots, t.Doc, chain)
+	t.few.each(chain)
 }
 
 // Each passes every entry to f in position order.

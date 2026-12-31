@@ -945,6 +945,7 @@ func (m *memoTable) keep(b *keepBudget) memoTable {
 	} else {
 		slots = nil
 	}
+	few := m.few.emptied(b.keep(uint64(cap(m.few.heads)) * ptrBytes))
 	var chunks [][]memoEntry
 	if b.keep(uint64(cap(m.chunks)) * uint64(unsafe.Sizeof(chunks))) {
 		k := b.chunks(len(m.chunks), memoChunkEntries*memoEntryBytes)
@@ -955,7 +956,7 @@ func (m *memoTable) keep(b *keepBudget) memoTable {
 		chunks = m.chunks[:k]
 	}
 	m.firstCalls.reset(b)
-	return memoTable{slots: slots, chunks: chunks, firstCalls: m.firstCalls}
+	return memoTable{slots: slots, few: few, chunks: chunks, firstCalls: m.firstCalls}
 }
 
 // --- Parser state ---
@@ -1351,6 +1352,8 @@ func (p *Parser) documentTouchLine() {
 // entries are allocated in slabs.
 type memoTable struct {
 	slots []*memoEntry
+	// few holds the slots instead of slots while the table holds threshold entries only (needThreshold).
+	few entrySlots[*memoEntry]
 	// doc holds the slots instead of slots in the table of a Document, whose edits move them (splice).
 	doc  *docSlots[*memoEntry]
 	slab []memoEntry
@@ -1410,7 +1413,7 @@ func (t *memoTable) find(pos int) **memoEntry {
 		return &t.slots[pos]
 	}
 	if t.doc == nil {
-		return nil
+		return t.few.at(pos)
 	}
 	return t.doc.find(pos)
 }
@@ -1440,10 +1443,33 @@ func (t *memoTable) need(pos, positions int) **memoEntry {
 	if uint(pos) < uint(len(t.slots)) {
 		return &t.slots[pos]
 	}
+	last := pos
+	if t.few.used() {
+		last = max(last, t.few.last())
+	}
 	var added int
-	t.slots, added = growSlots(t.slots, pos, positions)
+	t.slots, added = growSlots(t.slots, last, positions)
 	t.memBytes += uint64(added) * ptrBytes
+	if t.few.used() {
+		t.few.move(t.slots)
+	}
 	return &t.slots[pos]
+}
+
+// needThreshold is need for the store of a threshold entry, which a table without other entries keeps
+// in few. The store of any other rule makes the table dense, also at a position that has a threshold entry.
+func (t *memoTable) needThreshold(pos, positions int) **memoEntry {
+	if t.doc != nil || len(t.slots) != 0 {
+		return t.need(pos, positions)
+	}
+	return t.few.need(pos)
+}
+
+// each calls f with every position that has entries and the head of its chain, in the order of the
+// positions.
+func (t *memoTable) each(f func(pos int, head *memoEntry)) {
+	eachSlot(t.slots, t.doc, f)
+	t.few.each(f)
 }
 
 // dropSlot lets go of the slot of the position pos, whose chain a lookup has emptied, in the table of a
@@ -1455,7 +1481,9 @@ func (t *memoTable) dropSlot(pos int) {
 }
 
 // empty reports whether no store has reached the table since it was made: it has no slots.
-func (t *memoTable) empty() bool { return len(t.slots) == 0 && (t.doc == nil || t.doc.n == 0) }
+func (t *memoTable) empty() bool {
+	return len(t.slots) == 0 && !t.few.used() && (t.doc == nil || t.doc.n == 0)
+}
 
 // memoPositions returns the slots of a memo table of p for the whole input, one for each offset of
 // the input and one for its end; 0 in a stream, whose memo takes slots as it reaches positions of its
@@ -1900,9 +1928,15 @@ func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 
 // put stores e under the key, replacing an entry with the same key unless join, if not nil, keeps
 // that entry (Parser.joinStored), and returns the entry it keeps. A replaced entry is retired, so
-// that it no longer holds the values of its result. The slots grow up to positions (growSlots).
-func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry) *memoEntry, positions int) *memoEntry {
-	head := t.need(pos, positions)
+// that it no longer holds the values of its result. The slots grow up to positions (growSlots). threshold is
+// set for the entry of a threshold rule (needThreshold).
+func (t *memoTable) put(rule, pos, min int, env []any, threshold bool, e *memoEntry, join func(x, e *memoEntry) *memoEntry, positions int) *memoEntry {
+	var head **memoEntry
+	if threshold {
+		head = t.needThreshold(pos, positions)
+	} else {
+		head = t.need(pos, positions)
+	}
 	same := func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	}

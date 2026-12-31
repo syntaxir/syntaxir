@@ -843,8 +843,7 @@ func (t *memoTable) isSeen(pos, s int) bool {
 // accounts for.
 func (p *Parser) memoLines() []string {
 	var out []string
-	t := &p.memo
-	eachSlot(t.slots, t.doc, func(pos int, e *memoEntry) {
+	p.memo.each(func(pos int, e *memoEntry) {
 		for ; e != nil; e = e.next {
 			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
 				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
@@ -856,11 +855,13 @@ func (p *Parser) memoLines() []string {
 // memoLines is Parser.memoLines for the memo of a typed parse.
 func (p *TParser) memoLines() []string {
 	var out []string
-	for i, e := range p.memoSlots {
+	line := func(pos int, e *tmemoEntry) {
 		for ; e != nil; e = e.next {
 			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
-				i, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
+				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
 		}
 	}
+	eachSlot(p.memoSlots, nil, line)
+	p.memoFew.each(line)
 	return out
 }

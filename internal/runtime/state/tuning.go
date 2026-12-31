@@ -92,6 +92,8 @@ type HotStats struct {
 	ScanHits atomic.Int64
 	// ThresholdStores counts the threshold entries stored.
 	ThresholdStores atomic.Int64
+	// StoresByEntry counts those among them that the memo keeps by entry (MemoTable.few).
+	StoresByEntry atomic.Int64
 }
 
 // MissingLimitPerElement gives each element of a stream the whole missing-token limit, rather
