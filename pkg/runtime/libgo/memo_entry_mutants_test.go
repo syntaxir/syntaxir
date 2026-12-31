@@ -35,15 +35,10 @@ func TestMemoEntryMutants(t *testing.T) {
 		t.Skip("runs the tests on mutated sources")
 	}
 	tests := checkedLibTests(t, "TestMemoEntryKeepsWhatItIsGiven")
-	heads := map[string]string{"write": "func (t *memoTable[V]) ", "retire": "func (t *memoTable[V]) "}
 	for _, m := range memoEntryMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			head := heads[m.fn]
-			if head == "" {
-				head = "func (e memoHit[V]) "
-			}
-			overlay := mutatedLib(t, m.file, head, m.fn, m.old, m.new)
+			overlay := m.memoLib(t)
 			out, err := tests.Mutated(t, overlay).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the entry test passes with the mutant %q:\n%s", m.name, out)
@@ -82,8 +77,8 @@ var memoTableMutants = []struct {
 	{goMutant{"a store takes the slot of a lookup", "memo_table.go", "store", "head := t.heldSlot(i)", "head := t.slot(i)"}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"a store does not mark its position", "memo_table.go", "heldSlot", "d.marks[w].mask |= 1 << (j & 63)", ""}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"a lookup leaves the slot of a chain that it empties", "memo_table.go", "get", "t.dropSlot(i)", ""}, "TestMemoTableMarksEveryStore"},
-	{goMutant{"an entry that an edit moves takes the slot of a lookup", "memo_table.go", "splice", "head := t.doc.need(e.pos, t.doc.n)", "head := t.doc.at(e.pos)"}, "TestMemoTableMarksEveryStore"},
-	{goMutant{"an entry that an edit moves marks its position only in a new slot", "memo_table.go", "splice", "head := t.doc.need(e.pos, t.doc.n)", "head := t.doc.at(e.pos)\n\t\tif head == nil {\n\t\t\thead = t.doc.need(e.pos, t.doc.n)\n\t\t}"}, "TestSpliceMarksWhatItStores"},
+	{goMutant{"an entry that an edit moves takes the slot of a lookup", "memo_table.go", "splice", "head := t.doc.need(pos, t.doc.n)", "head := t.doc.at(pos)"}, "TestMemoTableMarksEveryStore"},
+	{goMutant{"an entry that an edit moves marks its position only in a new slot", "memo_table.go", "splice", "head := t.doc.need(pos, t.doc.n)", "head := t.doc.at(pos)\n\t\tif head == nil {\n\t\t\thead = t.doc.need(pos, t.doc.n)\n\t\t}"}, "TestSpliceMarksWhatItStores"},
 }
 
 // TestMemoTableMutants is the proof that the tests of the table hold the size of an entry and the edits of a
@@ -103,20 +98,43 @@ func TestMemoTableMutants(t *testing.T) {
 	for _, m := range memoTableMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			head := "func (e memoHit[V]) "
-			switch m.fn {
-			case "write", "store", "heldSlot", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash":
-				head = "func (t *memoTable[V]) "
-			case "keep", "directory":
-				head = "func (s *memoSlab[T]) "
-			case "take":
-				head = "func (d *docSlots[S]) "
-			}
-			overlay := mutatedLib(t, m.file, head, m.fn, m.old, m.new)
+			overlay := m.memoLib(t)
 			out, err := tests.Mutated(t, overlay, m.test).CombinedOutput()
 			if err == nil || !strings.Contains(string(out), "--- FAIL: "+m.test) {
 				t.Fatalf("%s does not fail with the mutant %q (%v):\n%s", m.test, m.name, err, out)
 			}
 		})
+	}
+}
+
+// memoLib returns the overlay of the library with the mutant m of the memo table (mutatedLib).
+func (m goMutant) memoLib(t *testing.T) string {
+	t.Helper()
+	head := "func (e memoHit[V]) "
+	switch m.fn {
+	case "write", "store", "retire", "heldSlot", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash":
+		head = "func (t *memoTable[V]) "
+	case "keep", "directory":
+		head = "func (s *memoSlab[T]) "
+	case "take":
+		head = "func (d *docSlots[S]) "
+	}
+	return mutatedLib(t, m.file, head, m.fn, m.old, m.new)
+}
+
+// TestMemoMutantAnchors checks that the library still has the text that each mutant of the memo table changes. It
+// builds and runs none of them, so that a change of the table that leaves a mutant behind fails also in a short run.
+func TestMemoMutantAnchors(t *testing.T) {
+	check := func(m goMutant) {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+			m.memoLib(t)
+		})
+	}
+	for _, m := range memoEntryMutants {
+		check(m)
+	}
+	for _, m := range memoTableMutants {
+		check(m.goMutant)
 	}
 }
