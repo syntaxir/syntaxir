@@ -28,6 +28,12 @@ looked up, invalidating examined-overlap results or shifting eligible positions.
 Positional results, recovered errors and unfinished seed dependencies retain
 conservative invalidation. Unused entries need no immediate result-tree walk.
 
+A deletion that inserts nothing makes the positions at its two ends one. The splice then
+compares the entries that stay at its start with those that move there from its end,
+by the hash of the key that each entry keeps, and of two entries of one key it retires
+one, by the rule of the `memo.splice` operation. So edits at one position do not make its
+chain grow. An entry in a chain that no edit and no index read has no hash yet.
+
 ## Scope
 
 Document memo management in closure and both VMs. Generated
