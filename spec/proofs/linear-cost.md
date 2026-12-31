@@ -80,10 +80,10 @@ beyond the cost: they are proved given the same counts and the bounds of
 terms of what the Document retains, for a parse whose actions read neither the
 elements of a shifted list nor the children of a shifted node; over a sequence
 of parses, the total that it retains drops out, and the lengths of its chains
-and the sizes of their keys remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
-Lemma 12 an argument, not a proof, shows that the units
-which a Compute limit counts for a Document parse are at most those of a
-parse of the same text from scratch; the bound of Lemma 19 does not rest on it.
+and the sizes of their keys remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. The units
+which a Compute limit counts for a Document parse can exceed those of a
+parse of the same text from scratch, as the text after Lemma 12 says; the bound of Lemma 19 does not
+compare the two.
 Lemma 14 bounds the work of the recovered errors, which $C$ does not count, by a
 constant times $C$, and Lemma 16 bounds the number of the recovered errors of an
 outcome by a constant times the input, so that listing them outside a Document
@@ -22572,7 +22572,8 @@ theorem of that proof with each operation on a value counted as one step, as the
 paragraphs after [Lemma 5](cost-view.md#lemma-5-leaf-rules) there read it.
 
 The lemma compares no two parses. It does not show that the units of a Document parse
-are at most those of a parse of its text from scratch, which stays argued below.
+are at most those of a parse of its text from scratch, which is false for some grammars, as
+the text after Lemma 12 says.
 
 ## Lemma 12 (Document Units)
 
@@ -24743,8 +24744,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    [Errors](errors.md) and [Streaming](streaming.md) hold with them, and so
    does (R1′), as the Setting shows. Step 1 uses (R1′) only through
    *Counterparts in the reference parse*. What the theorem does not take from
-   these entries is not covered: the argument after Lemma 12 that
-   the counted units of a Document parse are at most those of a parse from
+   these entries is not covered: the text after Lemma 12 that compares
+   the counted units of a Document parse with those of a parse from
    scratch reads the memo of [Documents](../runtime/documents.md) as it
    stands and is not repeated with threshold entries. Lemma 19 does not use that
-   argument and holds with them.
+   comparison and holds with them.

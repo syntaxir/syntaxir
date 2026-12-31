@@ -26,8 +26,9 @@ const (
 
 // DefaultBudget returns the budget of a parse whose Compute is zero, for an input of n units of the
 // position unit of the parse. It counts the work that a parse of the input from scratch does. A
-// Document parse also does work that only a Document does, and the default budget leaves that out,
-// so a Document parse under it succeeds where a parse from scratch of its text does.
+// Document parse also does work that only a Document does, and the default budget leaves that out.
+// Its units can still exceed those of a parse of its text from scratch, so this budget can stop it
+// where that parse stays just within it.
 func DefaultBudget(n uint64) uint64 {
 	if n > math.MaxUint64/DefaultBudgetPerUnit {
 		return math.MaxUint64 - 1
