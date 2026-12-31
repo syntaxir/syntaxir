@@ -21,9 +21,10 @@ the **exact tier**:
 - The fast tier serves the ordinary batch entry points when the call asks for nothing that only the exact tier
   provides.
 - It computes the outcome of a successful parse and its exact compute units.
-- It has one exit it cannot decide itself, the **bail-out**. On a syntax failure, a recovery that fires, an invalid
-  UTF-8 sequence, or a nesting that could reach the depth limit, it abandons its work. The entry point then parses
-  the whole input again in the exact tier, which decides the normative outcome.
+- It has one exit it cannot decide itself, the **bail-out**. On a syntax failure, a recovery that fires or an invalid
+  UTF-8 sequence, it abandons its work. The entry point then parses the whole input again in the exact tier, which
+  decides the normative outcome.
+- It reports an interruption by the compute limit, the depth limit or the context itself.
 
 The fast tier never reports a syntax error, so a defect in it can only produce a wrong *successful* outcome. A
 differential test against the exact tier targets exactly that.
@@ -150,7 +151,7 @@ below. Otherwise the entry point runs the exact tier, which is unchanged.
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
 	if p, ok := rt.StartFast(recRules[0], input, opts); ok { // selection above, the host taken and started
 		q := fastParser{src: input, p: p}
-		if err, done := rt.FinishFast(p, q.main); done { // accepted, or stopped by the context or the compute limit
+		if err, done := rt.FinishFast(p, q.main); done { // accepted, or stopped by the context or a limit
 			return err // after the final check and the report of the units
 		}
 		// a bail-out: fall through
@@ -173,8 +174,10 @@ pooled parser per parse is a cost that the exact tier already pays. The fast tie
    position and folded at jumps, keeps that invariant.
 2. **Nesting.** The nesting count is the host's `p.Depth`, compared with its resolved `p.MaxDepth`. It counts the
    entries that the exact tier counts: one for each evaluated body of a rule on a cycle of calls, none for a call
-   that the memo answers. The fast tier bails out as [Bail-outs](#bail-outs) states, and the exact tier then reports
-   `LimitDepth` at the same entry and count, or completes.
+   that the memo answers. An entry past the limit ends the fast parse with `LimitDepth`, at the entry and the count
+   where the exact tier reports it, so no bail-out is needed. A skipped alternative names the peak nesting of the calls
+   in it. Where the count plus that peak would pass the limit, the alternative is not skipped but evaluated, so the
+   entry past the limit is reached there too.
 3. **The memo doors.** A call of a memoized rule makes the events of `Call` in its order: the unit, its check, the key
    units, `FirstCall`, the lookup and, after the body, the store. The generator knows which of them a rule has, and
    prints those only:
@@ -213,10 +216,10 @@ entry stored inside a lookahead answers only calls inside a lookahead, and each 
 records for its walks inside a lookahead. No other field of the host is read or written: no cells, frames, captures,
 expectations or recovered errors.
 
-A limit or context error that a check raises, in the fast tier's code or inside the host, ends the fast parse as an
-interruption, which `FinishFast` reports. Since the counter is exact at every check and the checks are the exact
-tier's, a `LimitCompute` error raised inside the host reports the `Used` that the exact tier reports at the same
-check. A bail-out returns the host to the pool, and the exact tier parses with a parser of its own. `StartFast`,
+A limit or context error that a check or the entry of a rule raises, in the fast tier's code or inside the host, ends
+the fast parse as an interruption, which `FinishFast` reports. Since the counter is exact at every check and the
+checks are the exact tier's, a `LimitCompute` error raised inside the host reports the `Used` that the exact tier
+reports at the same check. A bail-out returns the host to the pool, and the exact tier parses with a parser of its own. `StartFast`,
 `FinishFast`, `FastFirst`, `FastLookup`, `FastStore` and `FastSkip` are a new library interface, under a new protocol
 version.
 
@@ -339,16 +342,9 @@ The fast tier bails out:
      never skips such an alternative.
    - The definition of invalid input, one position and one U+FFFD per invalid byte, therefore stays in one place, the
      exact tier.
-4. **Before any call whose nesting could exceed the `Depth` limit.**
-   - The nesting count is the host's `p.Depth` ([The host](#selection)). A lowered function adds at once the number
-     of recursive entries it stands for.
-   - At each entry it compares the counter plus the function's **static peak** with the limit. The static peak is the
-     largest number of further entries that the evaluation can have open at once before the next check of the counter.
-   - The peak includes the entries of calls that fail and of alternatives that dispatch skips. The evaluation would
-     enter those calls before failing, and an entry that exceeds the limit ends the parse with `LimitDepth` even when
-     the call would then fail at its first byte.
-   - Calls that the memo answers do not nest, so counting them as entries only makes the bail-out earlier.
-   - The bail-out is conservative. The exact tier then reports `LimitDepth` at the exact nesting, or completes.
+
+The `Depth` limit is no reason for a bail-out: the fast tier counts the entries that the exact tier counts and
+reports `LimitDepth` itself ([The host](#selection), item 2).
 
 The bail-out is not an error. It discards the fast tier's work and its units, and the exact tier starts from zero.
 
@@ -526,8 +522,8 @@ value.
     value never fails as an element or a list and is no scalar to box, so there is no failure to check. The elements
     are copied once, into the slice of the list. The range of the list still covers its elements, and an element
     that is a box still adds the range of the rule.
-  - The struct that is the result takes its values and the range of the rule in one step if its literal gives each
-    name of the layout once, in order.
+  - The struct that is the result takes its values and the range of the rule in one step. The values are in the order
+    of its layout, since the layout is made of the names of the literal as written and no literal names a field twice.
   - A result that is a plain capture is returned as it is: a captured node is final.
   - An action whose remaining operations do not read the action context opens none.
 
@@ -538,8 +534,10 @@ value.
   The stretch ends before the character at which its site looks for a record, and before the next check of the counter.
 - **Empty walks.** A run site whose element begins with a literal leaves out the walk where the literal does not match
   and the site keeps no records. It counts the failed iteration's unit.
-- **Subset.** Operators Rules, left recursion, bindings, `#cut`, recovery, `#missing`, U+FFFD in a literal and the
+- **Subset.** Operators Rules, left recursion, bindings, `#cut`, recovery, line anchors, U+FFFD in a literal and the
   operations of streams and Documents are outside. The generated `Parse` states the first construct outside.
+  `#missing` is inside: it has no effect in a parse that inserts no missing tokens, and one that inserts them runs the
+  exact tier. The fast tier of `Recognize` leaves a rule with `#missing` outside.
 - **Entry.** `StartFast` applies the selection above, and `FinishFastNode` runs the parse. The entry points that read a
   stream, `ParseRule` and Documents run the exact tier.
 
@@ -560,7 +558,7 @@ The fast tier takes from the analysis of record 095, which the exact tier's guar
 - **The failure summary `Fail`** of an expression whose next character is outside its set: the fixed events of its
   evaluation in order (expectations and calls), the memoized calls it makes, whether it starts the walk of a site,
   and `Depth`, the peak nesting of recursive entries it reaches. A skipped alternative adds the units of those events, performs the memo bookkeeping of
-  those calls, and adds `Depth` to the static peak of the depth bail-out.
+  those calls, and is skipped only where `Depth` more entries stay within the depth limit.
 
 This record owns, in the fast tier's lowering:
 - the classes of decisions;
@@ -598,7 +596,7 @@ The control of G480 under record 080 is described below.
 A parser generated with `-no-limits` counts no units: its fast tier has no counter, no compute checks and no context
 (the options reject a context and a finite `Compute` there, as today). The host's `UnitsCheck` is the largest
 `uint64`, so the checks that remain in shared code never call `PollUnits`.
-- It keeps the depth counter and the depth bail-out, and the UTF-8 bail-out.
+- It keeps the depth counter, the error of the depth limit and the UTF-8 bail-out.
 - It may share prefixes that call memoized rules, since it counts no units ([D3](#alternatives-considered)).
 
 The differential tests run every corpus grammar both with and without limit controls.
@@ -624,7 +622,7 @@ The differential tests run every corpus grammar both with and without limit cont
 2. **The analysis of record 095**, with the items above.
 3. **The fast `Recognize`** behind the G480 control:
    - selection, bail-out, lazy diagnostics, dispatch, shared leaf prefixes, scan loops, block units, checks,
-     context, nesting peak and the UTF-8 bail-out;
+     context, the nesting count and the UTF-8 bail-out;
    - the differential tests;
    - a timed window for JSON, calculator, minilang and golang `Recognize`.
 4. **Typed `ParseValue`.**
@@ -680,7 +678,7 @@ input before the failure, so that `adj` is restored.
   - `{"a":` repeated 25,000 times, `1`, then `}` repeated 25,000 times;
   - `[` repeated 33,333 times;
   - the nesting limit set to the peak, and to the peak less one;
-  - each case passes with the depth bail-out taken or not taken.
+  - the fast tier itself reports the error at the peak less one.
 - **Compute:**
   - a limit equal to the total, and one less;
   - a scan longer than 4096 units;
@@ -705,8 +703,9 @@ timed window and records log 212 with the G480 page.
 ## Decisions
 
 1. **Interruptions in the fast tier.** The fast tier ends the invocation itself with a context error or
-   `LimitCompute`, as [Checks](#what-the-fast-tier-reproduces) states. The alternative, a bail-out to the exact tier,
-   would cost a hostile input two parses for the same decision.
+   `LimitCompute`, as [Checks](#what-the-fast-tier-reproduces) states, and with `LimitDepth` at the entry past the
+   limit ([The host](#selection), item 2). The alternative, a bail-out to the exact tier, would cost a hostile input
+   two parses for the same decision.
 2. **The control of G480** is the setting `go-fast-tier`. Turning it off prints the exact tier only.
 
 ## Limitations and Open Questions
