@@ -69,6 +69,9 @@ const (
 //     hold as offsets, and an action outside every capture that a predicate reads, which it skips;
 //   - memoized rules that fail after a scan, whose memo entries hold the position where the
 //     failure ended, past the scan, as the exact tier's do;
+//   - alternatives that a guard skips and that would call memoized rules in a chain, with a plain rule
+//     between two of them, so that the first, second and third skip at one position record, look up
+//     and store their calls;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
 //   - the constructs outside the subset, which keep the entry point exact-only.
 //
@@ -84,6 +87,15 @@ rule b = ws "y"
 rule c = ws "z"
 rule ws = [ ]*
 `, Inputs: []string{"   ", "   z:", "x;y: z;", "  q", ""}}},
+		{Case: Case{Name: "skipped calls of memoized rules", Src: `@start
+rule main = (p "!" / d / p "?" / s / p "." / q "," / s / q ";" / s)* $$
+rule p = o "a"
+rule o = q "b"
+rule q = "x" e
+rule e = [y]*
+rule d = [0-4]
+rule s = [5-9]
+`, Inputs: []string{"", "7", "3", "1789", "xba!", "xyba?7", "xba.9", "x,", "xy;8x;", "9x", "77777xyyba."}}},
 		{Case: Case{Name: "end tag match", Src: `@start
 rule main = "<" n:name ">" "</" e:name {text($e) == text($n)} ">" $$
 rule name = [a-zA-Zé]+

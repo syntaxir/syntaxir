@@ -175,17 +175,37 @@ pooled parser per parse is a cost that the exact tier already pays. The fast tie
    entries that the exact tier counts: one for each evaluated body of a rule on a cycle of calls, none for a call
    that the memo answers. The fast tier bails out as [Bail-outs](#bail-outs) states, and the exact tier then reports
    `LimitDepth` at the same entry and count, or completes.
-3. **The memo doors.** A call of a memoized rule goes through `FastDoor` and `FastStore`: the value-free form of the
-   call protocol, printed by the library's printer from the same Exec IR function `call` that prints `Call`, for no
-   Document, observation, missing tokens, values, expectations, recovered errors or left-recursion context. They make
-   the call's unit, its key units, `FirstCall`, the lookup, the store policy and the three-evaluation bound as `Call`
-   makes them.
+3. **The memo doors.** A call of a memoized rule makes the events of `Call` in its order: the unit, its check, the key
+   units, `FirstCall`, the lookup and, after the body, the store. The generator knows which of them a rule has, and
+   prints those only:
+   - The unit is a statement of the generated code. Its check is printed for a rule on a cycle of calls, the only
+     calls that `Call` checks. A check reads the counter and no position, so `p.Pos` needs no store before it.
+   - The key has no units: a memo key holds the variables that its rule reads, and a rule that reads a variable is
+     outside the subset.
+   - `FirstCall` defers a call by the deferral mode of the parse and the rule's index among the rules that a parse
+     defers. `StartFast` sets the mode for every host, since it opens neither a Document nor a stream, and the index
+     is known when the parser is generated. So a rule with an index calls `FastFirst(pos, index)`, and another rule,
+     such as a leader, has no such event.
+   - A deferred call evaluates its body and stores nothing. Only a call that is not deferred stores its position into
+     `p.Pos` and calls `FastLookup`, and `FastStore` after its body. Both are printed by the library's printer from the
+     operations of the Exec IR function `call` that prints `Call`, for no Document, observation, missing tokens, values,
+     expectations, recovered errors or left-recursion context.
+
+   `FastFirst` serves both forms of the first-call record. In the dense form it tests and sets one bit of the bit set.
+   In the sparse form, which a parse with more than 64 deferred rules on a long input selects, it compares the page
+   number of the position with that of the rule's last visited page, and tests and sets one bit of the page: one load
+   and one comparison more. In both, the call is decided there if it is the first at its position and the storage
+   exists. Every other call goes to the record's general function, which finds the record unchanged: a repeated call,
+   an eager rule, a position past the storage, another page of a sparse record, and a counter at its rescaling. The
+   form is chosen per parse by the length of the input, so the generated code is the same for both.
 4. **The walks of sites.** The library's `RunHot`, `RunBegin` (building nothing), `RunWalked`, `ScanReach` and
    `ScanEnd`.
 5. **Skipped alternatives.** The memo bookkeeping of a skipped alternative, by the exact tier's guard emulation
-   (`SkipUnits`, `SkipCalls`), with no expectation.
+   (`SkipUnits`, `SkipCalls`), with no expectation. Where a skipped call is of a memoized rule, the generated code
+   makes the units, checks and first-call records of the chain of calls as item 3 does, and `FastSkip` makes the lookup
+   and the store of the first call that is not deferred, with the calls inside it.
 
-Before each host call of items 3 to 5, the fast tier stores its position into `p.Pos` and its lookahead depth into
+Before each host call of items 3 to 5 that reads them, the fast tier stores its position into `p.Pos` and its lookahead depth into
 `p.Silent`, and after it reads `p.Pos` back. The lookahead depth is stored because the host keys state on it: an
 entry stored inside a lookahead answers only calls inside a lookahead, and each site keeps a separate hot state and
 records for its walks inside a lookahead. No other field of the host is read or written: no cells, frames, captures,
@@ -195,7 +215,8 @@ A limit or context error that a check raises, in the fast tier's code or inside 
 interruption, which `FinishFast` reports. Since the counter is exact at every check and the checks are the exact
 tier's, a `LimitCompute` error raised inside the host reports the `Used` that the exact tier reports at the same
 check. A bail-out returns the host to the pool, and the exact tier parses with a parser of its own. `StartFast`,
-`FinishFast`, `FastDoor` and `FastStore` are a new library interface, under a new protocol version.
+`FinishFast`, `FastFirst`, `FastLookup`, `FastStore` and `FastSkip` are a new library interface, under a new protocol
+version.
 
 ### Soundness of the bail-out
 
@@ -498,8 +519,8 @@ The differential tests run every corpus grammar both with and without limit cont
 - **Callers.** Only generated Go changes. No caller-visible behavior changes, except `Used` of a `LimitCompute` error,
   within the overshoot. [Optimization settings](../../../spec/runtime/optimization-settings.md) states this
   exception.
-- **Library.** The library interface grows by `rt.StartFast`, `rt.FinishFast`, `FastDoor` and `FastStore`, under a new
-  protocol version.
+- **Library.** The library interface grows by `rt.StartFast`, `rt.FinishFast`, `FastFirst`, `FastLookup`,
+  `FastStore` and `FastSkip`, under a new protocol version.
 - **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. The setting
   `go-fast-tier` turned off prints the exact tier only and keeps today's size.
 - **Serialized formats, the VM and generated TypeScript.** No change.

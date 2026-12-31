@@ -3,6 +3,10 @@ package libgo
 import (
 	"context"
 	"errors"
+	"math"
+	"math/rand/v2"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -237,5 +241,40 @@ func TestFastContextPanic(t *testing.T) {
 	}
 	if units != 300 {
 		t.Errorf("reported %d units, want 300", units)
+	}
+}
+
+// FastFirst decides every call of a sequence as the general function of the first-call record does, and
+// leaves the same record, in both forms of it: with first calls, repeated calls, rules that turn eager,
+// positions past the storage and in other pages, and counters at their rescaling.
+func TestFastFirst(t *testing.T) {
+	const stride, positions = 3, 5000
+	for _, sparse := range []bool{false, true} {
+		for seed := range uint64(20) {
+			rng := rand.New(rand.NewPCG(seed, 107))
+			start := []seenCalls{{}, {calls: math.MaxInt32 - 2, repeats: 5}, {calls: 100}}
+			var p Parser
+			p.memo.firstCalls = firstCalls{stride: stride, sparse: sparse, calls: slices.Clone(start)}
+			want := firstCalls{stride: stride, sparse: sparse, calls: slices.Clone(start)}
+			if seed%2 == 0 { // the state after a reset, without counters
+				p.memo.calls, want.calls = nil, nil
+			}
+			pos := 0
+			for i := range 20000 {
+				if pos += rng.IntN(5) - 1; pos < 0 || rng.IntN(500) == 0 {
+					pos = rng.IntN(positions)
+				}
+				r := rng.IntN(stride)
+				if got, first := p.FastFirst(pos, r), want.first(pos, r); got != first {
+					t.Fatalf("sparse %t, seed %d, call %d of rule %d at %d: FastFirst %t, first %t", sparse, seed, i, r, pos, got, first)
+				}
+				if !slices.Equal(p.memo.calls, want.calls) {
+					t.Fatalf("sparse %t, seed %d, call %d of rule %d at %d: counters %+v, want %+v", sparse, seed, i, r, pos, p.memo.calls, want.calls)
+				}
+			}
+			if !reflect.DeepEqual(p.memo.firstCalls.seen, want.seen) || p.memo.pageBytes != want.pageBytes || !reflect.DeepEqual(p.memo.pages, want.pages) {
+				t.Errorf("sparse %t, seed %d: the records differ", sparse, seed)
+			}
+		}
 	}
 }

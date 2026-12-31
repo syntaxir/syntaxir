@@ -10,13 +10,11 @@ import (
 // nesting count, memo and site records the fast functions use. A parse that the fast tier cannot
 // complete as the exact tier would bails out, and the entry point parses again with the exact tier.
 
-// The outcomes of FastDoor, numbered as those of the composition fastDoor
+// The outcomes of FastLookup, numbered as those of the composition fastLookup
 // (internal/ir/code/exec/compose).
 const (
-	// FastEvaluate: the call evaluates the body without storing its result.
-	FastEvaluate = iota
 	// FastStore: the call evaluates the body and stores its result with FastStore.
-	FastStore
+	FastStore = iota
 	// FastMatched: the memo answers the call with a match, and Pos is at its end.
 	FastMatched
 	// FastFailed: the memo answers the call with a failure.
@@ -129,6 +127,33 @@ func FinishFast(p *Parser, run func(p *Parser, pos int) (int, bool)) (err error,
 //
 // FastBail is for generated parsers; not a stable API.
 func FastBail() { panic(fastBail{}) }
+
+// FastFirst is FirstCall at the offset pos of the fast tier, for a memoized rule with the index seen
+// among the rules whose memoization a parse defers: it records the call and reports whether its
+// memoization is deferred. A host always defers (StartFast), so nothing but the record decides it.
+//
+// FastFirst is for generated parsers; not a stable API.
+func (p *Parser) FastFirst(pos, seen int) bool {
+	return p.memo.firstNew(pos, seen) || p.memo.first(pos, seen)
+}
+
+// FastSkip makes the effects of the calls of rules that a skipped alternative would have made at the
+// position, as SkipCalls does, where the first of them is memoized, has counted its call and does not
+// defer its memoization: an entry that answers it ends the calls; otherwise the calls that it would
+// make are made and its failure is stored. The entry holds no expectations, which only the exact tier
+// reads.
+//
+// FastSkip is for generated parsers; not a stable API.
+func (p *Parser) FastSkip(exp ExpID, rules ...*Rule) {
+	r, start := rules[0], p.Pos
+	if e := p.memoGet(r.Id, start, 0, p.memoEnv(r), false); e != nil && (!e.silent || p.Silent > 0) {
+		return
+	}
+	if len(rules) > 1 {
+		p.skipCalls(rules[1:], exp)
+	}
+	p.FastStore(r, start, false)
+}
 
 // FastPeek is PeekOrdinary at the offset pos of the fast tier, for a character that the generated
 // code does not read in place.

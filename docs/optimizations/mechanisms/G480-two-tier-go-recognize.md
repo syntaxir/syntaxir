@@ -35,9 +35,13 @@ other than success or an interruption, the exact tier parses the input again fro
 The fast tier runs on a host: a parser of the exact tier that `StartFast` takes from the pool and
 starts as the exact tier starts a parse. The host holds the compute counter and its checks, the
 nesting count and its limit, the lookahead depth, the memo and the records of skip runs, run sites
-and scan sites. The fast tier calls the host only at the memo doors of memoized rules (`FastDoor`,
-`FastStore`), at the walks of sites, and at the bookkeeping of skipped alternatives. It stores its
-position in the host before each such call and reads back a position that the call moves. It counts
+and scan sites. The fast tier calls the host only at the memo doors of memoized rules (`FastFirst`,
+`FastLookup`, `FastStore`), at the walks of sites, and at the bookkeeping of skipped alternatives. It
+stores its position in the host before each such call that reads it, and reads back a position that the
+call moves. The generator knows the flags of each rule, so it prints only the events that a call of the
+rule has: the unit, the check of the counter for a rule on a cycle of calls, the record of the first
+call for a rule whose memoization a parse defers, and the lookup and the store for a call that is not
+the first at its position. It counts
 units into the host's counter at the events where the exact tier counts them, so the counter is exact
 at every check and at every host call. Both tiers therefore decide the compute and depth limits at
 the same events, with the same count. The fast tier reports its outcome only when the exact tier
