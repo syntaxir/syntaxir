@@ -1128,7 +1128,9 @@ that needs it.
   rules, where the ordinary parse defers the first memoization of a rule at a
   position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
   which makes it count less, but it also compares the growing results of left
-  recursion with their examined ranges, which can make it reuse less.
+  recursion with their examined ranges, which can make it reuse less, and its
+  store of a first evaluation takes the recovered errors at a unit for each
+  entry, where the ordinary parse may make no store, so it can count more.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
