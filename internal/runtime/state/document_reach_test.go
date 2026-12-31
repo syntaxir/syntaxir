@@ -21,6 +21,7 @@ func chainLen(p *Parser) (n int) {
 // memoizes find the entry of their key however many entries stand before it, by the index of the
 // position, whose hashes tell the assignments of equal strings apart.
 func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
+	defer SetHashSecret(1<<40+7, 11, 13, 17)()
 	const n = 3 * memoScan
 	p := &Parser{Memo: NewMemoTable(), MemoAll: true}
 	keys, stored := make([]any, n), make([]*MemoEntry, n)

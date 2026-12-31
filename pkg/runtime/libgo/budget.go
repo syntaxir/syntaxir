@@ -588,8 +588,7 @@ func (p *Parser) keySize(r *Rule) uint64 {
 // would, so a lookup through the index costs the size of the key, not the number of records, where the
 // keys of the parse are spread (Spread Keys in spec/runtime/parsing.md).
 func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
-	h, _ := memoKeyHash(rule, min, false, env)
-	return h
+	return uint64(keyHash(rule, min, false, env))
 }
 
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
