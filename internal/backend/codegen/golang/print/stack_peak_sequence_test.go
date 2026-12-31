@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
@@ -45,12 +46,16 @@ const frameHeader, frameSlot = 24, 16
 func sequencePeaks() []sequencePeak {
 	var out []sequencePeak
 	for _, c := range codegentest.StackSequenceCases() {
-		out = append(out, sequencePeak{StackSequenceCase: c})
-		// Typed generated Go returns the outermost struct of an action without holding it on the stack.
+		// The end of a rule in generated code, with nodes and with typed values, returns the outermost struct
+		// of an action without holding it on the stack. The library's end of a rule, which a parser with
+		// nodes has without rule-ends, holds it, as the engine does.
 		if slices.Contains(c.Stacks, "created") {
+			library := c
+			library.Name += ", ended by the library"
+			out = append(out, sequencePeak{StackSequenceCase: library, noOpt: []string{flowplan.PassRuleEnds}})
 			c.ShallowPeaks, c.DeepPeaks = map[string]int{"created": 2}, map[string]int{"created": 4}
 		}
-		out = append(out, sequencePeak{StackSequenceCase: c, typed: true})
+		out = append(out, sequencePeak{StackSequenceCase: c}, sequencePeak{StackSequenceCase: c, typed: true})
 	}
 	// frames is a case of count frames of slots slots at once, and of deeperCount of them in the deeper call.
 	frames := func(name, grammar, unit, deeper string, slots, count, deeperCount int, noOpt ...string) sequencePeak {

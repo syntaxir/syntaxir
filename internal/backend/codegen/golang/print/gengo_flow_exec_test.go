@@ -13,8 +13,8 @@ import (
 
 // execGenerate generates the parser of the grammar source with the options, joined into one text,
 // and returns the number of the functions printed from Exec IR by table, the functions that the
-// generators counted as printed from Exec IR (Generator.ExecFuncs) less the rules and framed
-// functions that they printed (Generator.FlatRules and FramedRules), which is zero because every
+// generators counted as printed from Exec IR (Generator.ExecFuncs) less the rules, framed functions and
+// ends of rules that they printed (Generator.FlatRules, FramedRules and EndedRules), which is zero because every
 // printed function is printed from Exec IR once, or reports false if the generator rejects the
 // grammar.
 func execGenerate(src string, opts common.GenOptions) (string, map[string]int, int, bool) {
@@ -41,7 +41,7 @@ func execGenerate(src string, opts common.GenOptions) (string, map[string]int, i
 	}
 	extra := 0
 	for _, x := range all {
-		extra += x.ExecFuncs - x.FlatRules - x.FramedRules
+		extra += x.ExecFuncs - x.FlatRules - x.FramedRules - x.EndedRules
 	}
 	return b.String(), n, extra, true
 }

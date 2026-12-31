@@ -391,6 +391,7 @@ func (g *Generator) execEnd(r *common.Rule, l *execdata.Lowered) string {
 		fmt.Fprintf(&b, "_ = %s\n", a.Ctx)
 	}
 	fmt.Fprintf(&b, "return %s\n", a.Result)
+	g.EndedRules++
 	name, shared := g.MethodName(g.recv()+"/"+g.valType()+"/end", b.String())
 	if !shared {
 		fmt.Fprintf(&g.Methods, "// The end of %s.\nfunc %s(p *%s, r *%s, %s *CaptureFrame, %s %s, %s int) %s {\n%s}\n\n",

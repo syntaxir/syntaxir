@@ -2,10 +2,12 @@ package print_test
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
@@ -89,14 +91,30 @@ rule ops Int | O = #operators {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Start: "main"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := strings.Count(string(code), "CheckResult("); n != 0 {
-		t.Fatalf("generated %d result checks", n)
-	}
-	if n := strings.Count(string(code), "c.P.ActionConforms("); n != 3 {
-		t.Fatalf("generated %d casts, want 3", n)
+	// With rule-ends the cast of the operand is in two functions, the action of its line in the table and the
+	// function of the line's end, of which a parse runs one.
+	for _, v := range []struct {
+		name  string
+		noOpt []string
+		casts int
+	}{{"rule-ends", nil, 4}, {"no rule-ends", []string{flowplan.PassRuleEnds}, 3}} {
+		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Start: "main", NoOpt: v.noOpt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(string(code), "CheckResult("); n != 0 {
+			t.Fatalf("%s: generated %d result checks", v.name, n)
+		}
+		casts := castType.FindAllStringSubmatch(string(code), -1)
+		types := map[string]bool{}
+		for _, c := range casts {
+			types[c[1]] = true
+		}
+		if len(casts) != v.casts || len(types) != 3 {
+			t.Fatalf("%s: generated %d casts to %d types, want %d to 3", v.name, len(casts), len(types), v.casts)
+		}
 	}
 }
+
+// castType matches the start of a generated cast, with the variable of its type.
+var castType = regexp.MustCompile(`c\.P\.ActionConforms\((\w+),`)

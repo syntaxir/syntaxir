@@ -135,7 +135,8 @@ func TestFeatureWitness(t *testing.T) {
 // TestAnalyzeFeatures checks the features that the analysis finds for small grammars, as the Go
 // printer records them in a parser generated with FeatureWitness: none of the grammar's for a grammar
 // without memoized, recursive-left, recovering or Operators rules, and those of the options, of which
-// the limit controls are on unless NoLimitControls turns them off.
+// the limit controls are on unless NoLimitControls turns them off. By default the rules of each case have ends
+// of their own (rule-ends), whose feature is absent without that setting.
 func TestAnalyzeFeatures(t *testing.T) {
 	t.Parallel()
 	const budget = common.FeatureBudget
@@ -159,22 +160,31 @@ func TestAnalyzeFeatures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var got common.FeatureSet
+			got := map[bool]common.FeatureSet{}
+			ends := true
 			codegentest.SetGenHooks(t, &print.Hooks{Features: func(s common.FeatureSet) common.FeatureSet {
-				got = s
+				got[ends] = s
 				return s
 			}})
 			opts := tc.opts
 			opts.FeatureWitness, opts.Package, opts.Module, opts.Start = true, "feat", "example.com/feat", "main"
-			if _, err := codegentest.Generate(t, g, opts); err != nil {
-				t.Fatal(err)
-			}
-			// Memoization follows the compiler's choice for the rules; compare it only where the case names it.
-			if !tc.want.Has(common.FeatureMemo) {
-				got &^= common.FeatureSet(common.FeatureMemo)
-			}
-			if got != tc.want {
-				t.Errorf("%q %+v: features %q, want %q", tc.src, tc.opts, got, tc.want)
+			for _, ends = range []bool{true, false} {
+				want := tc.want
+				if ends {
+					want |= common.FeatureSet(common.FeatureRuleEnds)
+				} else {
+					opts.NoOpt = []string{flowplan.PassRuleEnds}
+				}
+				if _, err := codegentest.Generate(t, g, opts); err != nil {
+					t.Fatal(err)
+				}
+				// Memoization follows the compiler's choice for the rules; compare it only where the case names it.
+				if !tc.want.Has(common.FeatureMemo) {
+					got[ends] &^= common.FeatureSet(common.FeatureMemo)
+				}
+				if got[ends] != want {
+					t.Errorf("%q %+v: features %q, want %q", tc.src, opts, got[ends], want)
+				}
 			}
 		})
 	}

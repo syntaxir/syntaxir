@@ -579,6 +579,7 @@ type Generator struct {
 	ruleTypesDone  bool // the types of the rule table entries are written
 	FlatRules      int
 	FramedRules    int
+	EndedRules     int            // the ends of rules (execEnd), one for each rule, though equal ends share a function
 	ExecFuncs      int            // the functions printed from Exec IR (execRoute)
 	ExecTables     map[string]int // ExecFuncs by table
 	LoweredActions int            // the action expressions printed from Exec IR (lowered)
