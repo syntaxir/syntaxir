@@ -144,7 +144,7 @@ func (p *Parser) heldBytes() uint64 {
 	for _, s := range p.skipTables {
 		if s != nil {
 			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(len(s.marks))*8 + s.expBytes
-			n += uint64(len(s.recs)) * (intBytes + uint64(unsafe.Sizeof(skipRecord{})))
+			n += uint64(len(s.recs)) * skipRecordBytes
 		}
 	}
 	if m := p.Missing; m != nil {

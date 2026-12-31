@@ -66,9 +66,9 @@ func TestStreamMemoryHeldMutants(t *testing.T) {
 			"if (c !== null && dropped !== null) c.mem -= syntaxErrorBytes(dropped);", "tail:"},
 		{"record over a record", "return made + (old === undefined ? skipRecordBytes() : 0);", "return made + skipRecordBytes();", "skip:"},
 		{"record beside one with values", "values records it, and never after.\n      return made;", "values records it, and never after.\n      return made + skipRecordBytes();", "skip:"},
-		{"map of a hash", "        if (recs.size === 0) {\n          s.recs.delete(h);\n          freed += mapBytes;\n        }\n", "", "skip:"},
-		{"map of a shared hash", "          if (more.size === 0) {\n            s.more.delete(h);\n            freed += mapBytes;\n          }\n", "", "shared:"},
-		{"uncounted map of a shared hash", "      this.more.set(h, m);\n      made += mapBytes;\n", "      this.more.set(h, m);\n", "shared:"},
+		{"table of a key", "        if (t.at.size === 0) {\n          freed += mapBytes;\n", "        if (t.at.size === 0) {\n", "skip:"},
+		{"tables by hash", "      made = mapBytes;\n", "      made = t.next === null ? mapBytes : 0;\n", "shared:"},
+		{"empty table kept", "        else last.next = t;\n", "", "shared:"},
 		{"emptied slots", "(drop === slots.length ? 0 : arrayBytes(slots.length - drop))", "arrayBytes(slots.length - drop)", "slots:"},
 	}
 	for _, m := range mutants {
@@ -145,7 +145,7 @@ for (const holder of ["memo", "skip"]) {
   if (holder === "memo") put(p, 1500, null, 0);
   else {
     p.skips[p.skipN++] = { table: 0, slots: undefined } as any;
-    p.skipSlot(1500, noKey, { end: 1600, far: 0, exp: [], from: 0, examined: 0, list: false, key: null, bind: null, kids: null, ki: 0, errs: null });
+    p.skipSlot(1500, noKey, { end: 1600, far: 0, exp: [], from: 0, examined: 0, list: false, bind: null, kids: null, ki: 0, errs: null });
     p.skipN--;
     // A memo entry stored before the element, which the first prune discards.
     put(p, 10, null, 0);
@@ -198,7 +198,7 @@ for (const limit of [0, 4]) {
   const skipOnly = p.recSince(2) as ErrList;
   p.recovered.length = 2;
   p.skips[p.skipN++] = { table: 0, slots: undefined } as any;
-  p.skipSlot(1700, noKey, { end: 1700, far: 0, exp: [], from: 0, examined: 0, list: false, key: null, bind: null, kids: null, ki: 0, errs: skipOnly });
+  p.skipSlot(1700, noKey, { end: 1700, far: 0, exp: [], from: 0, examined: 0, list: false, bind: null, kids: null, ki: 0, errs: skipOnly });
   p.skipN--;
   const keys = arrayBytes(2) + arrayBytes(1);
   const lists = errListBytes(kept) + errListBytes(recordOnly) + errListBytes(skipOnly);
@@ -243,12 +243,12 @@ for (const limit of [0, 4]) {
 }
 
 // skip: a record stored over the record of its key, or beside one with values, adds no storage, and
-// dropping the records returns them with the map of their hash, leaving the table as it was made.
+// dropping the records returns them with the table of their key, leaving the table as it was made.
 {
   const p = stream(0);
   const c = p.control!;
   p.streamStart();
-  const rec = (list: boolean): SkipRecord => ({ end: 1600, far: 0, exp: [], from: 0, examined: 0, list, key: null, bind: null, kids: null, ki: 0, errs: null });
+  const rec = (list: boolean): SkipRecord => ({ end: 1600, far: 0, exp: [], from: 0, examined: 0, list, bind: null, kids: null, ki: 0, errs: null });
   p.skips[p.skipN++] = { table: 0, slots: undefined } as any;
   const before = c.mem;
   p.skipSlot(1500, noKey, rec(false));
@@ -261,25 +261,48 @@ for (const limit of [0, 4]) {
   if (c.mem !== before + table) fail("skip", "dropping the records leaves " + (c.mem - before) + " bytes counted, want the " + table + " of the table");
 }
 
-// shared: records whose keys share a hash are counted with the map of that hash, and dropping them
-// returns the records and the map, leaving only the map of the records of shared hashes.
+// shared: records are counted by their keys and positions, whether or not the keys share a hash, and
+// dropping them returns what they added. The records that stay are found under their keys.
 {
-  const p = stream(0);
-  const c = p.control!;
-  p.streamStart();
-  const rec = (): SkipRecord => ({ end: 1600, far: 0, exp: [], from: 0, examined: 0, list: false, key: null, bind: null, kids: null, ki: 0, errs: null });
-  p.skips[p.skipN++] = { table: 0, slots: undefined } as any;
-  const before = c.mem;
-  p.skipSlot(1500, { vals: [1], h: 7 }, rec());
-  const one = c.mem;
-  p.skipSlot(1500, { vals: [2], h: 7 }, rec());
-  p.skipSlot(1500, { vals: [3], h: 7 }, rec());
-  p.skipN--;
-  const shared = 2 * mapBytes + 2 * skipRecordBytes();
-  if (c.mem - one !== shared) fail("shared", "two records of a shared hash add " + (c.mem - one) + " bytes, want " + shared);
-  p.streamDropRecords(2000);
-  const table = objectBytes(3) + arrayBytes(0) + mapBytes;
-  if (c.mem !== before + table + mapBytes) fail("shared", "dropping the records leaves " + (c.mem - before) + " bytes counted, want the " + (table + mapBytes) + " of the table and of its map of shared hashes");
+  const counts = [[1, 2, 3, 4], [7, 7, 7, 7], [1, 7, 1, 7]].map((hashes) => {
+    const p = stream(0);
+    const c = p.control!;
+    p.streamStart();
+    const rec = (end: number): SkipRecord => ({ end, far: 0, exp: [], from: 0, examined: 0, list: false, bind: null, kids: null, ki: 0, errs: null });
+    p.skips[p.skipN++] = { table: 0, slots: undefined } as any;
+    const key = (i: number): WalkKey => ({ vals: [i], h: hashes[i]! });
+    const seen: number[] = [c.mem];
+    const put = (pos: number, i: number): void => {
+      p.skipSlot(pos, key(i), rec(pos + i));
+      seen.push(c.mem);
+    };
+    for (let i = 0; i < 4; i++) put(1500, i);
+    for (let i = 0; i < 4; i += 2) put(2500, i);
+    put(1500, 3);
+    const s = p.skipTables[0]!;
+    const check = (from: number): void => {
+      for (let i = 0; i < 4; i++) {
+        for (const pos of [1500, 2500]) {
+          const want = pos < from || (pos === 2500 && i % 2 === 1) ? undefined : pos + i;
+          const got = s.get(pos, key(i))?.end;
+          if (got !== want) fail("shared", "hashes " + hashes + ": the record of key " + i + " at " + pos + " ends at " + got + ", want " + want);
+        }
+      }
+    };
+    check(0);
+    for (const pos of [2000, 3000]) {
+      p.streamDropRecords(pos);
+      seen.push(c.mem);
+      check(pos);
+    }
+    if (s.recs.size !== 0) fail("shared", "hashes " + hashes + ": tables stay without records");
+    p.skipN--;
+    const table = objectBytes(3) + arrayBytes(0) + mapBytes;
+    const want = table + 8 + 4 * (mapBytes + skipRecordBytes());
+    if (seen[4]! - seen[0]! !== want) fail("shared", "hashes " + hashes + ": four records of four keys add " + (seen[4]! - seen[0]!) + " bytes, want " + want);
+    return seen.join();
+  });
+  if (new Set(counts).size !== 1) fail("shared", "the count depends on the hashes: " + counts.join(" / "));
 }
 
 // slots: a prune that empties the memo slots returns them whole, as the store after it makes them anew.

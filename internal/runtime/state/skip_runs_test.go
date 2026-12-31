@@ -1,6 +1,7 @@
 package state
 
 import (
+	"slices"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
@@ -197,6 +198,51 @@ func TestRunSiteTurnsHotOnRestart(t *testing.T) {
 	p.RunWalked(2, 100)
 	if p.RunHot(2) {
 		t.Fatal("a site turned hot with missing-token insertion")
+	}
+}
+
+// TestSkipRecordsCountWithoutTheirHashes checks that the records of a site add the same bytes to the
+// memory count whether or not their keys share a hash, after stores, stores over a record and drops.
+func TestSkipRecordsCountWithoutTheirHashes(t *testing.T) {
+	count := func(hashes [4]uint64) (seen []uint64) {
+		s := &skipSlots{}
+		p := &Parser{}
+		note := func() { seen = append(seen, uint64(len(s.recs))*skipRecordBytes+s.expBytes) }
+		put := func(pos, i int, r skipRecord) {
+			r.state = skipRecorded
+			p.putSkip(s, pos, walkKey{vals: []any{i}, h: hashes[i]}, r)
+			note()
+		}
+		for i := range hashes {
+			put(5, i, skipRecord{end: 10 + i, exp: []ExpID{1, 2}})
+		}
+		for i := 0; i < len(hashes); i += 2 {
+			put(200, i, skipRecord{end: 210 + i})
+		}
+		put(5, 3, skipRecord{end: 13, list: true})
+		if got, want := seen[len(seen)-1], 6*(skipRecordBytes+anyBytes+expIDBytes); got != want {
+			t.Errorf("hashes %v: six records of one value each with six expectations in all count %d bytes, want %d", hashes, got, want)
+		}
+		s.drop(100)
+		note()
+		for i, h := range hashes {
+			r := p.getSkip(s, 200, walkKey{vals: []any{i}, h: h})
+			if want := i%2 == 0; (r.state == skipRecorded) != want || want && r.end != 210+i {
+				t.Errorf("hashes %v: key %d has the record %+v after the drop", hashes, i, r)
+			}
+		}
+		s.drop(300)
+		note()
+		if n := seen[len(seen)-1]; n != 0 {
+			t.Errorf("hashes %v: %d bytes stay counted without records", hashes, n)
+		}
+		return seen
+	}
+	want := count([4]uint64{1, 2, 3, 4})
+	for _, hashes := range [][4]uint64{{7, 7, 7, 7}, {1, 7, 1, 7}} {
+		if got := count(hashes); !slices.Equal(got, want) {
+			t.Errorf("hashes %v count %d, distinct ones %d", hashes, got, want)
+		}
 	}
 }
 
