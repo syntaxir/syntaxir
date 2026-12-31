@@ -71,6 +71,8 @@ var memoTableMutants = []struct {
 	{goMutant{"an entry with errors moves", "memo_table.go", "movable", "&& e.recs().None()", ""}, "TestMemoTableFollowsEdits"},
 	{goMutant{"an entry of an assignment of an earlier parse stays", "memo_table.go", "outOfReach", "a.stamp <= t.reach", "a.stamp < 0"}, "TestEntriesOutOfReach"},
 	{goMutant{"a Document keeps its indexes", "memo_table.go", "dropIndexes", "t.index, t.indexBytes = nil, 0", ""}, "TestDocumentKeepsNoIndex"},
+	{goMutant{"a kept list names the blocks of dropped chunks", "memo_table.go", "keep", "clear(s.blocks)", ""}, "TestMemoTableKeepBudget"},
+	{goMutant{"the list of the blocks is not counted", "memo_table.go", "directory", "uint64(cap(s.blocks))*uint64(unsafe.Sizeof(s.blocks[0])) + ", ""}, "TestMemoTableKeepBudget"},
 	{goMutant{"a Document leaves its chunks open", "memo_table.go", "endParse", "t.doc.close()", ""}, "TestDocumentKeepsNoIndex"},
 	{goMutant{"a store takes the slot of a lookup", "memo_table.go", "store", "head := t.heldSlot(i)", "head := t.slot(i)"}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"a store does not mark its position", "memo_table.go", "heldSlot", "d.marks[w].mask |= 1 << (j & 63)", ""}, "TestMemoTableMarksEveryStore"},
@@ -100,6 +102,8 @@ func TestMemoTableMutants(t *testing.T) {
 			switch m.fn {
 			case "write", "store", "heldSlot", "get", "splice", "outOfReach", "dropIndexes", "endParse":
 				head = "func (t *memoTable[V]) "
+			case "keep", "directory":
+				head = "func (s *memoSlab[T]) "
 			case "take":
 				head = "func (d *docSlots[S]) "
 			}
