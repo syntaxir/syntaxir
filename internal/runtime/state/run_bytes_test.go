@@ -62,7 +62,8 @@ func TestRunRecordsCharged(t *testing.T) {
 		t.Fatal("a record that fits did not reuse the old list")
 	}
 
-	// Elements that do not fit take a new list of exactly their number.
+	// Elements that do not fit take a new list. A quarter more than the old five is six, so here it
+	// holds exactly the six elements.
 	r3 := &RunState{Key: r.Key, J: -1, K: 5, Old: p.Runs[r.Key].Elems, Mid: []RunElem{{Start: 5}}}
 	p.runRecord(r3)
 	want += uint64(unsafe.Sizeof(RunRecord{})) + 6*runElemBytes
@@ -72,7 +73,7 @@ func TestRunRecordsCharged(t *testing.T) {
 }
 
 // RecordElems builds the run that takes over old: old[:k], mid, old[j:j+t], post, in place when they
-// fit and in a new list of exactly their number otherwise.
+// fit and in a new list otherwise, which in these cases holds exactly their number.
 func TestRecordElems(t *testing.T) {
 	for _, c := range []struct {
 		old, mid, post []int
