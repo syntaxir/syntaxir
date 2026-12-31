@@ -763,7 +763,10 @@ func recvName(e goast.Expr) string {
 
 // importNames are the package names of the imports of the library whose last path element is not
 // their name.
-var importNames = map[string]string{"syntaxir.dev/sxir/pkg/runtime/value/impl": "valueimpl"}
+var importNames = map[string]string{
+	"math/rand/v2": "rand",
+	"syntaxir.dev/sxir/pkg/runtime/value/impl": "valueimpl",
+}
 
 // fileImports returns the imports of the file that a pruning may drop, with the bytes that dropping
 // each cuts: whole lines, with a comment that ends the line, since a cut that leaves the indentation

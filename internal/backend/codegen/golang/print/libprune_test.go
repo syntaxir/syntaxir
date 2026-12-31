@@ -8,12 +8,15 @@ import (
 	goparser "go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
+	"os/exec"
 	"path"
 	"strconv"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/libsrc"
 )
 
 // pruneSrc is a library in miniature: guards of each form, a user type, an implicit method, a type
@@ -287,6 +290,62 @@ func TestDropUnusedImportsLeavesOtherText(t *testing.T) {
 	src := "package x\n\nimport (\n\t\"fmt\"\n)\n\nvar text = `\nimport (\n\n\n)\n`\n\nvar _ = fmt.Sprint\n"
 	if got := writeAll(t, src); got != src {
 		t.Errorf("got:\n%s\nwant it unchanged", got)
+	}
+}
+
+// importNames lists exactly the imports of the library whose package name is not their last path element.
+// A pruning drops the import of a package that is missing there, since no selector uses the last path
+// element, and a parser with its own copy of the library then does not compile. The other tests of this
+// file cannot show it: their reference reads the same table.
+func TestImportNamesCoverTheLibrary(t *testing.T) {
+	t.Parallel()
+	entries, err := fs.ReadDir(libsrc.FS, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	imports := map[string]bool{}
+	for _, e := range entries {
+		src, err := fs.ReadFile(libsrc.FS, e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := goparser.ParseFile(token.NewFileSet(), e.Name(), src, goparser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, im := range file.Imports {
+			p, err := strconv.Unquote(im.Path.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			imports[p] = true
+		}
+	}
+	args := []string{"list", "-f", "{{.ImportPath}} {{.Name}}"}
+	for p := range imports {
+		args = append(args, p)
+	}
+	out, err := exec.Command("go", args...).Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	want := map[string]string{}
+	listed := 0
+	for line := range strings.Lines(string(out)) {
+		p, name, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if !ok || !imports[p] {
+			t.Fatalf("go list printed %q", line)
+		}
+		listed++
+		if name != path.Base(p) {
+			want[p] = name
+		}
+	}
+	if listed != len(imports) {
+		t.Fatalf("go list named %d of %d packages", listed, len(imports))
+	}
+	if !maps.Equal(importNames, want) {
+		t.Errorf("importNames is %v, the imports of the library need %v", importNames, want)
 	}
 }
 
