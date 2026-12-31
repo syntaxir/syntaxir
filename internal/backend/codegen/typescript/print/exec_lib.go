@@ -1047,9 +1047,8 @@ var tsTarget = &Target{
 		case "rule.docOnlyMemo":
 			return "false" // TypeScript memoizes the same rules in every parse: none is memoized by a Document alone
 		case "rule.answersDeferred":
-			return "false" // no TypeScript parse reads the memo of a strict pass
-		case "rule.deferredAnswer":
-			return "[null, false, false]" // never run: rule.answersDeferred is false
+			// A condition of its own (narrowLib): a parser without recovery has no strict memo.
+			return fmt.Sprintf("(usedFeatures & featureRecovery) !== 0 && this.strictMemo !== null && %s.answersDeferred", a[0])
 		case "rule.plain":
 			return a[0] + ".scope.length === 0"
 		case "rule.invoke":
@@ -1269,6 +1268,11 @@ var tsTarget = &Target{
 			return fmt.Sprintf("%s\nfor (const x of %s) {\n  this.saved.push(x);\n}", tsTruncatePeak("this.saved", "this.pk.saved", "0"), a[0]), true
 		case "frame.restore":
 			return fmt.Sprintf("for (let t = 0; t < %s.length; t++) {\n  %[1]s[t] = this.saved[t]!;\n}", a[0]), true
+		case "rule.deferredAnswer":
+			// The value and the success are one value (Target.Packed): the node of an entry that failed is
+			// undefined.
+			return fmt.Sprintf("const answer = this.deferredAnswer(%s, %s);\n%s = answer !== null;\n%s = answer !== null ? answer.node : undefined;",
+				a[0], a[1], lhs(dst[2]), lhs(dst[0])), true
 		case "opr.take":
 			// The carry that takeCarry takes holds the match; the compositions always read whether it
 			// took one.
@@ -1278,7 +1282,18 @@ var tsTarget = &Target{
 			}
 			return fmt.Sprintf("%s = this.takeCarry(%s);\n%s = %s ? this.carry!.a : null;", lhs(took), a[0], lhs(dst[0]), took), true
 		case "memo.lookup":
+			// Where the memo has no entry of the key, the recovery pass of a parser with recovery adopts
+			// the entry of the strict memo that answers the call, if the rule is adoptable (adoptEntry).
+			// A lookup under an ID that no rule gives is the operation alone (OperationMethods), whose
+			// parse has no strict memo.
+			// The entry stays a const, by which TypeScript narrows it where the found result is tested.
 			s := fmt.Sprintf("%s = this.memoGet(%s);", lhs(dst[0]), key())
+			if rule, ok := strings.CutSuffix(a[0], ".id"); ok {
+				h := dst[0] + "Held"
+				s = fmt.Sprintf("let %[1]s = this.memoGet(%[2]s);\n"+
+					"if ((usedFeatures & featureRecovery) !== 0 && %[1]s === null && this.strictMemo !== null) {\n  %[1]s = this.adoptEntry(%[3]s, %[4]s);\n}\n"+
+					"%[5]s = %[1]s;", h, key(), rule, strings.Join(a[1:4], ", "), lhs(dst[0]))
+			}
 			if dst[1] != "_" {
 				s += fmt.Sprintf("\n%s = %s !== null;", lhs(dst[1]), dst[0])
 			}
@@ -1389,12 +1404,22 @@ var tsDocTarget = func() *Target {
 			if found == "_" {
 				panic("tsgen: the Document's memo.lookup needs its found result")
 			}
-			s, _ := tsTarget.Stmt(c, a, []string{e, "_"}, decl)
-			lhs := found
-			if decl != "" {
-				lhs = decl + " " + found
+			// In a Document that can have a recovery pass, the pass decides what the lookup finds
+			// (passEntry): a recovery pass also reads the strict memo's entry of a pass-independent rule
+			// where its own memo has no valid entry.
+			rule, ok := strings.CutSuffix(a[0], ".id")
+			if !ok {
+				panic("tsgen: the Document's memo.lookup needs the ID of a rule, not " + a[0])
 			}
-			return s + fmt.Sprintf("\n%s = %s !== null && (%[2]s.vgen === this.memoState.edits.length || this.memoAdvance(%[2]s, this.memoState.edits));", lhs, e), true
+			de, df := e, found
+			if decl != "" {
+				de, df = decl+" "+e, decl+" "+found
+			}
+			h, at := e+"Held", strings.Join(a[1:4], ", ")
+			return fmt.Sprintf("let %[4]s = this.memoGet(%[2]s, %[3]s);\n"+
+				"if (%[4]s !== null && %[4]s.vgen !== this.memoState.edits.length && !this.memoAdvance(%[4]s, this.memoState.edits)) {\n  %[4]s = null;\n}\n"+
+				"if ((usedFeatures & featureRecovery) !== 0 && this.storedNodes !== null) {\n  %[4]s = this.passEntry(%[4]s, %[5]s, %[3]s);\n}\n"+
+				"%[1]s = %[4]s;\n%[6]s = %[7]s !== null;", de, a[0], at, h, rule, df, e), true
 		}
 		return tsTarget.Stmt(c, a, dst, decl)
 	}

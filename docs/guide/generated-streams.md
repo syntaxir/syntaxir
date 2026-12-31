@@ -119,13 +119,13 @@ The diagnostic options of a stream report recovered errors (`#recover`) as they 
 ```ts
 const { stream } = createStream({
   diagnostic: (e) => { log(e.message); return null; }, // return an Error to fail the stream
-  diagnosticLimit: 100, // keep only the latest 100 errors for the result
+  diagnosticLimit: 100, // keep at most 100 errors for the result
 });
 ```
 
 The callback runs during the feed that commits the error, before the element after it. With a positive
-`diagnosticLimit`, a stream that recovered from more errors ends with `TruncatedSyntaxErrors`, the retained errors
-with the `total` and `dropped` counts.
+`diagnosticLimit`, a stream that recovered from more errors ends with `TruncatedSyntaxErrors`: the syntax error that
+started the recovery, first, and the latest of the others, with the `total` and `dropped` counts.
 
 With `-types` as well, `createStreamValue` makes the same stream with typed elements: each feed returns the committed
 elements as `StreamValue`, the type of the repeated element in the [TypeScript types](typescript.md#typed-values), as

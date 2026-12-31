@@ -3,6 +3,7 @@ package print
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -27,25 +28,40 @@ import (
 
 // StreamTable is the label of the table of the stream of a -stream parser: the Node table lowered for
 // a suspended stream (plandata.TableConfig.Suspend). InsStreamTable is the insertion table lowered so,
-// the table of a stream with missing-token insertion enabled.
+// the table of a stream with missing-token insertion enabled, and StrictStreamTable the strict table
+// lowered so, the table of a strict-only stream of a grammar whose strict pass has rule flags of its own.
 const (
-	StreamTable    = "rulesStream"
-	InsStreamTable = "insRulesStream"
+	StreamTable       = "rulesStream"
+	InsStreamTable    = "insRulesStream"
+	StrictStreamTable = "strictRulesStream"
 )
 
-// streamTable returns the label of the table of the stream of the rule table table.
-func streamTable(table string) string {
-	if table == "insRules" {
+// StreamTableOf returns the label of the table of the stream of the rule table table.
+func StreamTableOf(table string) string {
+	switch table {
+	case "insRules":
 		return InsStreamTable
+	case "strictRules":
+		return StrictStreamTable
 	}
 	return StreamTable
+}
+
+// NodeTable reports whether the table table builds the values of the Node runtime for the entry points
+// of the parser: the Node table, the insertion table and the strict table, which parseRule, the typed
+// entry points, a Document and a stream enter.
+func NodeTable(table string) bool {
+	return table == "rules" || table == "insRules" || table == "strictRules"
 }
 
 // streamBodyGens returns the constant of the resumable bodies of the rules of the stream of the rule
 // table table (StreamParser.bodyGens).
 func streamBodyGens(table string) string {
-	if table == "insRules" {
+	switch table {
+	case "insRules":
 		return "insBodyGens"
+	case "strictRules":
+		return "strictBodyGens"
 	}
 	return "bodyGens"
 }
@@ -82,10 +98,11 @@ func (g *Generator) genRules(deep bool) {
 	plain := maps.Clone(g.plainUsed)
 	all := append(append([]*common.Rule(nil), g.Prog.RuleList...), g.Prog.Twins...)
 	gens := make([]string, len(all))
-	// The start rule of the stream runs its stream body, which delivers the elements of its #stream
-	// repetition where the stream runs it at the top (streamsIn) and is the rule's body elsewhere: it
-	// is the rule's resumable body, and the rule has no other.
-	streams := 0
+	// The top call of the stream runs the stream body of the start rule (setTopGen), which delivers the
+	// elements of its #stream repetition and walks the repetition outside its run site
+	// (spec/runtime/parsing.md#run-sites). The calls of the start rule in the rules run its own body,
+	// which the stream has only if there are such calls.
+	streams, uncalled := 0, -1
 	for i, r := range all {
 		if deep {
 			break
@@ -103,19 +120,18 @@ func (g *Generator) genRules(deep bool) {
 			fmt.Fprintf(&g.Methods, "// %s (stream body), which never suspends\nfunction* %s%s {\n  return %s(p);\n}\n\n", r.Name, wrapped, g.genSignature(), name)
 			name = wrapped
 		}
-		gens[i] = name
-		g.genBodies[r] = name
+		fmt.Fprintf(&g.Init, "setTopGen(%s, %s);\n", g.ruleVar(r), name)
+		if !g.printedCall(r) {
+			uncalled = i
+		}
 	}
 	if !deep && streams != 1 {
 		g.printErr(fmt.Errorf("internal error: the stream has %d stream bodies, not that of its start rule", streams))
 		return
 	}
 	for i, r := range all {
-		if gens[i] != "" {
-			continue
-		}
 		gens[i] = "null"
-		if g.pruned(r) || g.valueOnly(r) {
+		if i == uncalled || g.pruned(r) || g.valueOnly(r) {
 			continue
 		}
 		g.Cur = r
@@ -323,4 +339,53 @@ func (g *Generator) genParser() string {
 		return "Parser"
 	}
 	return "StreamParser"
+}
+
+// CheckpointStarts returns the names of the rules from which a parse keeps the checkpoints of a
+// #stream repetition at each commit point of its strict pass and resumes its recovery pass from the
+// last one (spec/runtime/streaming.md#recovery-in-a-stream): the rules that the parser parses from,
+// the start rule start and, unless the parser is recognize-only, every start rule, which parseRule
+// and parseRuleValue name, that have a #stream repetition at the top level and whose parse may run
+// a recovery pass, since in one of the programs progs the rule or a rule it calls has a #recover or
+// a #missing site.
+func CheckpointStarts(start string, progs []*common.Program, recognizeOnly bool) map[string]bool {
+	var out map[string]bool
+	add := func(name string) {
+		streams := slices.ContainsFunc(progs, func(pr *common.Program) bool {
+			r := pr.ByName[name]
+			return r != nil && r.Stream
+		})
+		if !streams || !common.StartRecovers(name, progs...) {
+			return
+		}
+		if out == nil {
+			out = map[string]bool{}
+		}
+		out[name] = true
+	}
+	add(start)
+	if !recognizeOnly {
+		for _, pr := range progs {
+			for _, name := range pr.StartRules {
+				add(name)
+			}
+		}
+	}
+	return out
+}
+
+// TopBodies returns the rules of prog, the program of the table table, whose stream body the table
+// has, which the top call of a pass runs: the rules that a parse enters the table at, the start rule
+// start and, in a Node table of a parser with parseRule (not recognizeOnly), the other start rules,
+// whose top call runs the stream body in every form of a parse (common.TopCallStreams), where starts
+// (CheckpointStarts) holds those whose passes keep and resume checkpoints. They are in the order of the
+// rules.
+func TopBodies(table string, prog *common.Program, start string, starts map[string]bool, recognizeOnly bool) []*common.Rule {
+	var out []*common.Rule
+	for _, r := range prog.RuleList {
+		if common.TopCallStreams(r, starts[r.Name]) && (r.Name == start || !recognizeOnly && NodeTable(table) && slices.Contains(prog.StartRules, r.Name)) {
+			out = append(out, r)
+		}
+	}
+	return out
 }

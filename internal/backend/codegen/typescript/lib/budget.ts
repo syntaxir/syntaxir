@@ -55,11 +55,15 @@ export interface ResolvedParseOptions {
   readonly budget: number;
   /** Whether budget is the floor of the default compute limit, which the parser settles from the length of its input (BudgetControl.settle). */
   readonly settle: boolean;
+  /** Whether budget is the default compute limit, which caps each pass of the parse on its own (BudgetControl.addPass). */
+  readonly budgetPerPass: boolean;
   readonly memory: number;
   /** The report of the invocation, or null. */
   readonly report: ComputeReport | null;
   /** The limit of missing tokens that the parse may insert (ParseOptions.missingTokens); zero disables insertion. */
   readonly missingTokens: number;
+  /** Whether the parse is strict-only (ParseOptions.withoutRecovery): the strict pass alone, with no recovery pass. */
+  readonly withoutRecovery: boolean;
 }
 
 // Signal getters are caller code. Keep their thrown identity through the
@@ -104,14 +108,44 @@ export class BudgetControl {
    */
   counted: (() => number) | null = null;
   private heldPeak = 0;
+  /**
+   * releasable releases, for the strict pass of a Document parse, the Document's recovery memo,
+   * which the count holds from the start of the parse, and returns the bytes it held: a memory check
+   * that the count passes releases it before it reports a memory stop (check). It is null when there
+   * is nothing to release.
+   */
+  releasable: (() => number) | null = null;
+  /**
+   * dropCheckpoint releases, for a strict pass that a recovery pass may follow, the checkpoint from
+   * which that pass would resume, and returns the bytes that the count held for it, zero while there is
+   * none: a memory check that the count still passes without what releasable releases calls it before it
+   * reports a memory stop. The parse then goes on strict-only (lost). It is null when no checkpoint can
+   * be released.
+   */
+  dropCheckpoint: (() => number) | null = null;
+  /**
+   * lost is the memory stop that a parse returns in place of the syntax error of its strict pass once
+   * the checkpoint was released, since its recovery pass cannot run, and null before.
+   */
+  lost: ParseInterruptionError | null = null;
+  // left is the memory count that the last check left after its releases, or the count at the start of
+  // the parse before the first check.
+  private left = 0;
 
   // pending is whether the limit is the floor of the default limit, which settle raises to that of the length of the input.
   private pending: boolean;
+  // passDefault is whether the compute limit is the default, which caps each pass of a parse on its
+  // own (spec/runtime/parsing.md#default-limits): the limit is base, the units that the passes
+  // before the current one counted, plus the default of the current pass, and raise and settle keep
+  // that base. An explicit limit caps the sum of the passes, and its base stays 0.
+  private readonly passDefault: boolean;
+  private base = 0;
 
   constructor(o: ResolvedParseOptions) {
     this.signal = o.signal;
     this.limit = o.budget;
     this.pending = o.settle === true;
+    this.passDefault = o.budgetPerPass === true;
     this.memory = o.memory;
     this.profile = o.profiles[0] ?? null;
   }
@@ -133,23 +167,62 @@ export class BudgetControl {
       if (aborted) throw new Fatal(new ParseInterruptionError("canceled", 0, 0, 0, reason));
     }
     if (this.memory !== 0) {
-      const used = this.memoryUsed();
+      let used = this.memoryUsed();
+      const found = used;
+      if (used > this.memory && this.releasable !== null) {
+        const release = this.releasable;
+        this.releasable = null;
+        this.mem -= release();
+        used = this.memoryUsed();
+      }
+      if (used > this.memory && this.dropCheckpoint !== null) {
+        const n = this.dropCheckpoint();
+        if (n !== 0) {
+          this.dropCheckpoint = null;
+          this.lost = new ParseInterruptionError("memory-limit", this.memory, used, found - this.left);
+          this.mem -= n;
+          used = this.memoryUsed();
+        }
+      }
+      this.left = used;
       if (used > this.memory) throw new Fatal(new ParseInterruptionError("memory-limit", this.memory, used, 0));
     }
   }
 
   /**
-   * retain starts the memory count at the bytes that a Document retains from earlier parses, which
-   * retained returns; it reads them only under a finite memory limit. It reports false, counting
-   * nothing, when they alone exceed the limit: the Document then drops them and parses from scratch
-   * (spec/runtime/documents.md).
+   * retain adds to the memory count, before the parse starts, the bytes that a Document retains from
+   * earlier parses, which retained returns; it reads them only under a finite memory limit. It reports
+   * false, counting nothing, when the count would exceed the limit with them: the Document then drops
+   * them (spec/runtime/documents.md).
    */
   retain(retained: () => number): boolean {
     if (this.memory === 0) return true;
     const n = retained();
-    if (n > this.memory) return false;
+    if (this.mem + n > this.memory) return false;
     this.mem += n;
+    this.left += n;
     return true;
+  }
+
+  /**
+   * releasePass returns the memory that the count holds for the strict pass of a batch parse, before
+   * its recovery pass starts on a parser of its own: the values, the memo and the records that the
+   * strict pass built are no longer reachable, but for what the recovery pass keeps, which it counts
+   * again (Parser.holdStrict). It changes no compute count: the units of the passes add up.
+   */
+  releasePass(): void {
+    this.mem = 0;
+    this.heldPeak = 0;
+  }
+
+  /**
+   * releaseWorking returns the memory that the count holds for the working storage of the strict pass of
+   * a Document parse, before its recovery pass starts on a parser of its own: the peak of its stacks and
+   * the bytes n of its input and tables. What the memos of the Document keep stays counted.
+   */
+  releaseWorking(n: number): void {
+    this.mem -= n;
+    this.heldPeak = 0;
   }
 
   /** memoryLimited reports whether a memory limit is set. */
@@ -188,12 +261,26 @@ export class BudgetControl {
   // next observation again.
   observeNow(units: number): void { this.observe(units); }
 
-  // raise raises the compute limit to limit if that is higher, for the default limit of a stream, and
-  // reports whether it did.
+  // raise raises the compute limit of the current pass to limit, past the units of the passes before
+  // it, if that is higher, for the default limit of a stream, and reports whether it did.
   raise(limit: number): boolean {
-    if (limit <= this.limit) return false;
-    this.limit = limit;
+    const l = this.base + limit;
+    if (l <= this.limit) return false;
+    this.limit = l;
     return true;
+  }
+
+  /**
+   * addPass starts the compute limit of a further pass of the parse, the recovery pass, which reads
+   * the same input, after the passes before it counted units: an explicit limit caps the sum of the
+   * passes and stays as it is, and under the default the new pass has a cap of its own, the default
+   * of the input past those units.
+   */
+  addPass(units: number): void {
+    if (!this.passDefault) return;
+    const one = this.limit - this.base;
+    this.base = units;
+    this.limit = units + one;
   }
 
   // settle raises a default compute limit, set at its floor, to the default limit of an input of n units, once, and reports
@@ -204,10 +291,12 @@ export class BudgetControl {
     return this.raise(defaultBudget(n));
   }
 
-  // exceeded ends the parse if the count units exceeds the compute limit.
+  // exceeded ends the parse if the count units exceeds the compute limit. The error reports the limit
+  // and the units of the pass that stopped under the default limit, and those of the whole parse under
+  // an explicit one, whose base is 0.
   private exceeded(units: number): void {
     if (this.limit !== 0 && units > this.limit) {
-      throw new Fatal(new ParseInterruptionError("compute-limit", this.limit, units, 0, undefined, this.profile === null ? "" : hotspotOf(this.profile)));
+      throw new Fatal(new ParseInterruptionError("compute-limit", this.limit - this.base, units - this.base, 0, undefined, this.profile === null ? "" : hotspotOf(this.profile)));
     }
   }
 

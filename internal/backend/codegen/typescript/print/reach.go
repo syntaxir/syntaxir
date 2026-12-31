@@ -23,7 +23,8 @@ import (
 // Rule IDs and the numbering of memoized rules (Seen) are those of the compiled program, so the
 // remaining rules keep their values. The printer checks that no printed call reaches a rule left out.
 
-// tsLive holds, for each table ("rules", "recRules", "insRules" or "insRecRules"), the ways in which
+// tsLive holds, for each table ("rules", "recRules", "insRules", "insRecRules", "strictRules" or
+// "strictRecRules"), the ways in which
 // the rules are entered.
 type tsLive struct {
 	reach map[string][]core.Entry
@@ -60,7 +61,7 @@ func reachFrom(parser *Parser, document bool, plain func(table string, id int) b
 			return nil, err
 		}
 		var roots []core.Root
-		if table == "rules" || table == "insRules" {
+		if NodeTable(table) {
 			for _, name := range p.StartRules {
 				roots = append(roots, core.Root{Rule: p.ByName[name].ID, Entry: core.EnterSlot})
 			}
@@ -182,6 +183,16 @@ func (g *Generator) slotReached(r *common.Rule) bool {
 // with the rule). A rule without a value that only its plain function enters needs no constant.
 func (g *Generator) tableRow(r *common.Rule) bool {
 	return g.slotReached(r) || !r.Novalue
+}
+
+// printedCall reports whether a function printed so far for the current table calls the rule r.
+func (g *Generator) printedCall(r *common.Rule) bool {
+	for _, callees := range g.printed[g.Table] {
+		if slices.Contains(callees, r.ID) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkCall checks that the callee of a printed call was not left out.

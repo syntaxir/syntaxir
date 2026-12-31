@@ -112,6 +112,13 @@ func newGenerator(prog *common.Program, opts common.GenOptions, live *tsLive) *G
 func (tsg *Generator) generate(p *Parser) error {
 	tsg.Desc(core.FixedDescs[0]) // the fixed expectations come first
 	prog := tsg.Prog
+	tsg.start = p.Start
+	var progs []*common.Program
+	for _, t := range p.tables() {
+		progs = append(progs, t.prog)
+	}
+	tsg.checkpoints = CheckpointStarts(p.Start.Name, progs, p.Opts.RecognizeOnly)
+	tsg.strictOf = p.strictPrograms()
 	defer func() { tsg.Prog, tsg.Table = prog, "rules" }()
 	for _, t := range p.tables() {
 		tsg.Prog, tsg.Table = t.prog, t.table
@@ -130,7 +137,7 @@ func (tsg *Generator) generate(p *Parser) error {
 				return tsg.PrintErr
 			}
 		}
-		if tsg.streamParser && (t.table == "rules" || t.table == "insRules") {
+		if tsg.streamParser && NodeTable(t.table) {
 			tsg.streamRules()
 			if tsg.PrintErr != nil {
 				return tsg.PrintErr
@@ -147,10 +154,11 @@ type tsTable struct {
 }
 
 // tables returns the rule tables of p in the order in which they are generated: the Node table, the
-// recognizer, the insertion table and the recognizer of the insertion program, as far as p has them.
+// recognizer, the insertion table, the recognizer of the insertion program, the strict table and the
+// recognizer of the strict program, as far as p has them.
 func (p *Parser) tables() []tsTable {
 	var out []tsTable
-	for _, t := range []tsTable{{"rules", p.Prog}, {"recRules", p.Rec}, {"insRules", p.Ins}, {"insRecRules", p.InsRec}} {
+	for _, t := range []tsTable{{"rules", p.Prog}, {"recRules", p.Rec}, {"insRules", p.Ins}, {"insRecRules", p.InsRec}, {"strictRules", p.Strict}, {"strictRecRules", p.StrictRec}} {
 		if t.prog != nil {
 			out = append(out, t)
 		}
@@ -277,6 +285,7 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 	out.WriteString("\n")
 	out.WriteString(tsg.Init.String())
 	tsg.insertionLinks(&out, p)
+	tsg.strictLinks(&out, p)
 	out.WriteString("\n")
 	out.WriteString(tsg.Methods.String())
 	// The features are those that ts-library decided and specialized the library for; leaving out the
@@ -287,7 +296,7 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 	}
 	features := common.FeatureSet(tsg.tables.Library.Features)
 	shake := tsg.Params.UsedFeatures && opts.Lib != common.LibImport && tsg.Params.Decide(common.UsedFeatures, common.LibraryShaking)
-	return tsFiles(opts, features, prog.Run.HasMissing, shake, tsg.tables.Library, tsg.lib.refs(), out.String(), types)
+	return tsFiles(opts, features, shake, tsg.tables.Library, tsg.lib.refs(), out.String(), types)
 }
 
 // useSparseMemo reports whether the parser keeps the representation selector of its first-call table:
@@ -328,6 +337,32 @@ func (tsg *Generator) insertionLinks(out *strings.Builder, p *Parser) {
 	if p.InsRec != nil {
 		ref, _ := tsg.recognizerEntry(p.Rec, p.Start)
 		fmt.Fprintf(out, "setInsertion(%s, J%d, insRecNseen, null);\n", ref, p.InsRec.ByName[p.Start.Name].ID)
+	}
+}
+
+// strictLinks writes the links of the entry points of the parser p to their rules in the tables of
+// the strict program (setStrict), which the strict passes of the parses and recognitions with recovery
+// enabled and the strict-only parses run in their place (strictEntry): every start rule of the Node
+// table, which parse, parseRule, the typed entry points, a Document and a stream enter, to its rule of
+// the strict table, with the resumable bodies of the strict table's stream for the stream's start
+// rule; and the rule that recognize runs to its rule of the recognizer of the strict program.
+func (tsg *Generator) strictLinks(out *strings.Builder, p *Parser) {
+	if p.Strict != nil {
+		names := slices.Clone(p.Prog.StartRules)
+		if !slices.Contains(names, p.Start.Name) {
+			names = append(names, p.Start.Name)
+		}
+		for _, name := range names {
+			gens := "null"
+			if tsg.streamParser && name == p.Start.Name {
+				gens = streamBodyGens("strictRules")
+			}
+			fmt.Fprintf(out, "setStrict(R%d, K%d, strictNseen, %s);\n", p.Prog.ByName[name].ID, p.Strict.ByName[name].ID, gens)
+		}
+	}
+	if p.StrictRec != nil {
+		ref, _ := tsg.recognizerEntry(p.Rec, p.Start)
+		fmt.Fprintf(out, "setStrict(%s, L%d, strictRecNseen, null);\n", ref, p.StrictRec.ByName[p.Start.Name].ID)
 	}
 }
 
@@ -377,6 +412,13 @@ type Generator struct {
 	genBodies    map[*common.Rule]string
 	// deepGensRead reports that a plain call of the table being printed reads its table of resumable bodies (deepGensName).
 	deepGensRead bool
+	// start is the start rule of the parser, and checkpoints holds the names of the rules whose parses
+	// keep and resume checkpoints (CheckpointStarts), whose stream bodies the tables have (topBodies).
+	start       *common.Rule
+	checkpoints map[string]bool
+	// strictOf holds, by the name of each table that a recovery pass runs, the program whose table the
+	// strict pass before it runs (Parser.strictPrograms).
+	strictOf map[string]*common.Program
 	// keyUsed holds the run sites of the rule table being generated whose key constant
 	// (runKeyName) the emitted code refers to; runKeys writes only those.
 	keyUsed map[int]bool
@@ -471,10 +513,12 @@ func (g *Generator) recognizerEntry(rec *common.Program, start *common.Rule) (re
 // the constants of its rules, the prefix of the functions of its plain rules (plainCall) and the
 // number of its rules whose memoization is deferred.
 var tsTableNames = map[string]struct{ rule, plain, seen string }{
-	"rules":       {"R", "r", "nseen"},
-	"recRules":    {"Q", "q", "recNseen"},
-	"insRules":    {"I", "i", "insNseen"},
-	"insRecRules": {"J", "j", "insRecNseen"},
+	"rules":          {"R", "r", "nseen"},
+	"recRules":       {"Q", "q", "recNseen"},
+	"insRules":       {"I", "i", "insNseen"},
+	"insRecRules":    {"J", "j", "insRecNseen"},
+	"strictRules":    {"K", "k", "strictNseen"},
+	"strictRecRules": {"L", "l", "strictRecNseen"},
 }
 
 func (g *Generator) seenVar() string { return tsTableNames[g.Table].seen }
@@ -515,6 +559,31 @@ func (g *Generator) fn(x string) string {
 		return name
 	}
 	return g.Method("", "  return "+x+";\n")
+}
+
+// topBodies prints, for each rule whose top call runs its stream body in the table being printed
+// (TopBodies), the stream body of the rule in the table and its link (setTop): it walks the #stream
+// repetition outside its run site (spec/runtime/parsing.md#run-sites) and keeps and resumes its
+// checkpoints (spec/runtime/streaming.md#recovery-in-a-stream). Its frame has the
+// layout of the rule's body, scopes[r] for the rule r, which the rule's action addresses.
+func (g *Generator) topBodies(scopes map[*common.Rule]*check.Scope) {
+	for _, r := range TopBodies(g.Table, g.Prog, g.start.Name, g.checkpoints, g.recognizeOnly) {
+		if g.pruned(r) {
+			continue
+		}
+		l, ok := execdata.Func(g.table, plandata.Key{Use: plandata.StreamBody, Rule: r.ID})
+		if !ok {
+			g.printErr(fmt.Errorf("internal error: the table %s has no stream body of the rule %s, which the top call of its parses runs", g.Table, r.Name))
+			return
+		}
+		g.Cur = r
+		var slots []string
+		if s := scopes[r]; s != nil {
+			slots = s.Names
+		}
+		name, _ := g.funcName(l, slots, check.NewScope(), r.Name+" (stream body)")
+		fmt.Fprintf(&g.Init, "setTop(%s, %s);\n", g.ruleVar(r), name)
+	}
 }
 
 // tsActxUse matches a use of the evaluation context c in the text of an action expression.
@@ -569,6 +638,8 @@ func (g *Generator) rules() {
 	// The leaders of each cycle are numbered in order, and each knows how many its cycle has: the
 	// library numbers the growths of a cycle by both (growthNumber).
 	leaders, cycleLeaders := map[int]int{}, map[int]int{}
+	strictIDs := g.strictIDs(all)
+	var adopts []int // Rule.adopts of the table's entry points
 	for _, r := range all {
 		if g.tableRow(r) && r.Cycle != 0 && r.Leader {
 			cycleLeaders[r.Cycle]++
@@ -600,10 +671,25 @@ func (g *Generator) rules() {
 		if g.FreshFrame(r) {
 			fmt.Fprintf(init, "%s.freshFrame = true;\n", g.ruleVar(r))
 		}
-		if r.Missing && g.insertionTable() {
+		if r.Missing {
 			// The rule can insert a missing token: in the missing-token mode its results depend on the
-			// insertions before them (Parser.insertsRule).
+			// insertions before them (Parser.insertsRule), and a parse from it with a positive limit has
+			// recovery enabled (recoveryEnabled).
 			fmt.Fprintf(init, "%s.missing = true;\n", g.ruleVar(r))
+		}
+		if r.Recovers {
+			// A parse from the rule has recovery enabled (recoveryEnabled).
+			fmt.Fprintf(init, "%s.recovers = true;\n", g.ruleVar(r))
+		}
+		if id, ok := strictIDs[r]; ok {
+			fmt.Fprintf(init, "%s.strictId = %d;\n", g.ruleVar(r), id)
+			if r.AdoptableIn(g.insertionTable()) {
+				fmt.Fprintf(init, "%s.adoptable = true;\n", g.ruleVar(r))
+				adopts = append(adopts, id)
+			}
+			if r.AnswersDeferredIn(g.insertionTable()) {
+				fmt.Fprintf(init, "%s.answersDeferred = true;\n", g.ruleVar(r))
+			}
 		}
 		if r.Cycle != 0 {
 			fmt.Fprintf(init, "%s.cycle = %d;\n", g.ruleVar(r), r.Cycle)
@@ -624,6 +710,11 @@ func (g *Generator) rules() {
 		}
 		if r.OpNodeType != "" {
 			fmt.Fprintf(init, "%s.opNodeType = %s;\n", g.ruleVar(r), TsString(r.OpNodeType))
+		}
+	}
+	if len(adopts) > 0 {
+		for _, r := range g.entryRules() {
+			fmt.Fprintf(init, "%s.adopts = %s;\n", g.ruleVar(r), tsIntList(adopts))
 		}
 	}
 	if g.Table == "rules" && !g.recognizeOnly {
@@ -656,6 +747,7 @@ func (g *Generator) rules() {
 			fmt.Fprintf(init, "%s.action = %s;\n", g.ruleVar(r), g.action(g.RuleSite(r), scopes[r], nil))
 		}
 	}
+	g.topBodies(scopes)
 	// The functions of plain rules that are called (all calls are generated by now).
 	for _, r := range all {
 		if g.plainUsed[r] {
