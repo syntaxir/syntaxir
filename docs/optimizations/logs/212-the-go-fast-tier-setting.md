@@ -23,6 +23,8 @@ outcome ends the fast parse, and the exact tier parses the input again and repor
 The same setting gives Parse a fast tier, printed from the table that builds nodes. Its functions keep
 the number of continuation bytes before the position beside it and the captures in locals, and make the
 nodes that the exact tier makes.
+A list, a struct or a capture that an action makes of values whose form the generator proves takes a
+direct form, which counts the same units.
 
 This stage counts each event where it occurs and keeps the ordered evaluation of the exact tier, with
 one body and one call function per rule. The dispatch, the inlined calls and the block units of the
@@ -55,6 +57,11 @@ The tests of Parse compare the nodes with their ranges and captures as well. The
 above, on grammars with captures in failed alternatives, nested captures, an action that fails, and
 walks of every length around the ones that make a site keep records, and on JSON, CSV and XML. The
 inputs include every prefix of small inputs, and an invalid byte at every offset.
+They also run on actions whose parts are inside and outside the conditions of the direct forms, and a
+library test compares the list and the struct made directly with those of the general operations. Mutants
+leave out the lowerings of Parse in turn. For the direct forms they take every capture for a proven value,
+leave out the units of a list, and open no context for an action that reads it. The condition that a
+struct literal names every field in the order of the layout has cases in the comparison, and no mutant.
 
 ## Axes Measured
 
@@ -66,6 +73,9 @@ inputs include every prefix of small inputs, and an invalid byte at every offset
 | Time of Recognize, doors, calls and whitespace runs printed by the generator | JSON 256 KiB, CSV 5,000 rows, XML 256 KiB, against the first form of the tier; an exclusive run, 12 shuffled layouts, 4 rounds each, GOMAXPROCS=1, Apple M5 Max | JSON 0.967 → 0.679 ms (0.703×, 0.697 to 0.712), XML 1.075 → 0.891 ms (0.832×, 0.823 to 0.839), CSV 0.397 → 0.381 ms (0.961×, 0.936 to 0.973). The same binary against itself: 0.998×, 0.993×, 1.003×, each interval holding 1 |
 | Time of Recognize, characters compared as bytes, rules called once printed in their caller, runs of ASCII characters taken at once | The same inputs, against the row above (the form without these three); a later exclusive run set up in the same way | JSON 0.680 → 0.584 ms (0.851×, 0.843 to 0.859), XML 0.895 → 0.717 ms (0.803×, 0.791 to 0.808), CSV 0.383 → 0.310 ms (0.808×, 0.802 to 0.810). The same binary against itself: 1.005×, 1.000×, 0.998×, each interval holding 1. Against the first form of the tier: JSON 0.609×, XML 0.672×, CSV 0.778× |
 | Time of Recognize against the standard library, before and after the row above | The same run: `json.Valid`, `csv.Reader`, `xml.Decoder.RawToken` | JSON 3.02× (3.00 to 3.06) → 2.58× (2.55 to 2.63), CSV 0.754× (0.747 to 0.763) → 0.609× (0.603 to 0.616), XML 0.327× (0.322 to 0.329) → 0.260× (0.258 to 0.263) |
+| Time of Parse, before the direct forms of actions | CSV 211 KB, against the exact tier and `csv.Reader`; an exclusive run, 12 shuffled layouts, 8 rounds each, GOMAXPROCS=14, GOGC=100, Apple M5 Max | 2.34 → 0.95 ms (0.406×). Against `csv.Reader`: 3.75× (3.71 to 3.76) → 1.52× (1.51 to 1.52). The same binary against itself: 1.001× |
+| Instructions of Parse, before and after the direct forms of actions | CSV 211 KB, JSON 256 KiB, XML 256 KiB, default limits, one P, the collector off; not timed | CSV 19.2 → 15.2 million an operation, JSON 53.5 → 40.7, XML 56.1 → 46.0. The exact tier with default settings: 51.9, 113.7, 119.2 |
+| Size of the generated code with Parse | CSV, JSON, XML, against the default settings; `rule-ends`, which the tier of Parse needs, is on | `parser.go` with its types 34.7 → 59.9 KB (CSV), 57.4 → 105.4 KB (JSON), 251.7 → 516.5 KB (XML) |
 | Size of the generated code | JSON, CSV recognizers | `parser.go` 19.5 → 36.9 KB (JSON), 10.3 → 17.8 KB (CSV) |
 
 ## Code Layout
