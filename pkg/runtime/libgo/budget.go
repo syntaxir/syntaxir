@@ -496,13 +496,18 @@ func (p *Parser) thrSlot(pos int) int {
 }
 
 // memoDensify makes a table kept by entry dense, for the first store of a memoized rule, whose lookups go
-// by position (thrGet).
-func (p *Parser) memoDensify() {
+// by position (thrGet). It takes the slot i of the store, which is past every slot of such a table
+// (pastSlots), and returns the slot of its position in the dense table, which it grows to hold it.
+func (p *Parser) memoDensify(i int) int {
 	t := &p.memo
 	t.memBytes -= min(t.memBytes, uint64(len(t.slots))*ptrBytes+uint64(len(t.where))*whereBytes)
 	var was []int32
 	t.slots, was = densify(&t.memoWhere, t.slots, p.memoPositions())
 	t.memoGap = memoGap{}
+	i -= pastSlots
+	if i >= len(t.slots) {
+		t.slots, _ = growSlots(t.slots, i, p.memoPositions())
+	}
 	t.memBytes += uint64(len(t.slots)) * ptrBytes
 	if t.index != nil {
 		moved := make(map[int]memoIndex[memoEntry], len(t.index))
@@ -511,6 +516,7 @@ func (p *Parser) memoDensify() {
 		}
 		t.index = moved
 	}
+	return i
 }
 
 // memoGetControlled is memoGet under a memory limit, for the slot i of the position. The lookup charges
@@ -644,10 +650,10 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 			return e
 		}
 	}
-	if p.memo.byEntry {
-		p.memoDensify()
+	if p.memoControlled() {
+		return p.memoPutControlled(rule, p.memo.slot(pos), min, key, docOnly, e)
 	}
-	return p.memoPutAt(rule, p.memo.slot(pos), min, key, docOnly, e)
+	return p.memo.put(rule, pos, min, key, e, p)
 }
 
 // thrPut is memoPut for the evaluation of a threshold rule, whose entry leaves a table without other
@@ -662,13 +668,9 @@ func (p *Parser) thrPut(rule, pos, min int, key []any, e *memoEntry) *memoEntry 
 			return e
 		}
 	}
-	return p.memoPutAt(rule, p.thrSlot(pos), min, key, false, e)
-}
-
-// memoPutAt is memoPut for the slot i of the position.
-func (p *Parser) memoPutAt(rule, i, min int, key []any, docOnly bool, e *memoEntry) *memoEntry {
+	i := p.thrSlot(pos)
 	if p.memoControlled() {
-		return p.memoPutControlled(rule, i, min, key, docOnly, e)
+		return p.memoPutControlled(rule, i, min, key, false, e)
 	}
 	return p.memo.putAt(rule, i, min, key, e, p)
 }
@@ -702,9 +704,14 @@ func (p *Parser) memoPutControlled(rule, i, min int, key []any, ident bool, e *m
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by
 		// doubling up to the whole input).
-		var added int
-		slots, added = growSlots(slots, i, p.memoPositions())
-		t.memBytes += uint64(added) * ptrBytes
+		if i >= pastSlots {
+			i = p.memoDensify(i)
+			slots = t.slots
+		} else {
+			var added int
+			slots, added = growSlots(slots, i, p.memoPositions())
+			t.memBytes += uint64(added) * ptrBytes
+		}
 	}
 	link := &slots[i]
 	var replaced *memoEntry

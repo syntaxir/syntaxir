@@ -1696,7 +1696,7 @@ func (p *TParser) thrSlot(pos int) int {
 }
 
 // memoDensify is Parser.memoDensify for the typed memo.
-func (p *TParser) memoDensify() {
+func (p *TParser) memoDensify(i int) int {
 	w, counted := &p.memoWhere, p.memoControlled()
 	if counted {
 		p.memUsed -= min(p.memUsed, uint64(len(p.memoSlots))*ptrBytes+uint64(len(w.where))*whereBytes)
@@ -1704,6 +1704,10 @@ func (p *TParser) memoDensify() {
 	var was []int32
 	p.memoSlots, was = densify(w, p.memoSlots, p.memoPositions())
 	p.memoGap = memoGap{}
+	i -= pastSlots
+	if i >= len(p.memoSlots) {
+		p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
+	}
 	if counted {
 		p.memUsed += uint64(len(p.memoSlots)) * ptrBytes
 	}
@@ -1714,14 +1718,12 @@ func (p *TParser) memoDensify() {
 		}
 		p.memoIndexes = moved
 	}
+	return i
 }
 
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
-	if p.memoWhere.byEntry {
-		p.memoDensify()
-	}
 	return p.memoPutAt(rule, p.memoGap.slot(pos), min, env, docOnly, e)
 }
 
@@ -1730,13 +1732,18 @@ func (p *TParser) thrPut(rule, pos, min int, env []any, e *tmemoEntry) *tmemoEnt
 	return p.memoPutAt(rule, p.thrSlot(pos), min, env, false, e)
 }
 
-// memoPutAt is memoPut for the slot i of the position.
+// memoPutAt is memoPut for the slot i of the position. Only a store past the slots asks whether the table is
+// kept by entry, which that of a memoized rule makes dense (pastSlots).
 func (p *TParser) memoPutAt(rule, i, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
 	if p.memoControlled() {
 		return p.memoPutControlled(rule, i, min, env, docOnly, e)
 	}
 	if i >= len(p.memoSlots) {
-		p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
+		if i >= pastSlots {
+			i = p.memoDensify(i)
+		} else {
+			p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
+		}
 	}
 	same := func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
@@ -1816,9 +1823,14 @@ func (p *TParser) memoPutControlled(rule, i, min int, key []any, ident bool, e *
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by
 		// doubling up to the whole input).
-		var added int
-		slots, added = growSlots(slots, i, p.memoPositions())
-		p.memUsed += uint64(added) * ptrBytes
+		if i >= pastSlots {
+			i = p.memoDensify(i)
+			slots = p.memoSlots
+		} else {
+			var added int
+			slots, added = growSlots(slots, i, p.memoPositions())
+			p.memUsed += uint64(added) * ptrBytes
+		}
 	}
 	link := &slots[i]
 	var replaced *tmemoEntry

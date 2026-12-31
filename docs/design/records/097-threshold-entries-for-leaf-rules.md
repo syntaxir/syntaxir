@@ -226,6 +226,8 @@ One table serves both forms. A second index for the threshold entries beside the
 put a choice of table on every lookup, and would save nothing in a parse that has the slots already. A lookup in
 a memo kept by entry finds something only for a threshold rule, whose call looks up at a marked start, so it finds the
 slot in the map; the lookup of a rule memoized at every call goes by position and need not ask for the form.
+Its store goes by position too. In a memo kept by entry no position has its slot inside the slots, so in the generated
+Go parsers only a store past the slots, which has to grow the memo anyway, asks for the form.
 
 `Memory` counts the slots by their number and the map by its keys and values, eight bytes for each position with
 an entry in the engine and in the parsers generated as Go; the parsers generated as TypeScript count the map as

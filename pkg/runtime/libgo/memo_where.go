@@ -29,6 +29,13 @@ const whereBytes = 8
 // of one, and only the lookup of a threshold rule tests for the form (Parser.thrGet); the engine tests for it
 // where a lookup has no slot by position. A table kept by entry is never that of a Document, which alone has
 // a gap of its own.
+//
+// A store of the library rests on the same: in a table kept by entry the slot of a position by the gap is
+// never inside the slots, whatever their number, so a store of a memoized rule there always takes the branch
+// for a slot past them, which alone asks for the form (Parser.memoDensify). It holds because the gap and the
+// form change together: every table begins dense with an empty gap, also when it takes the storage of an
+// earlier parse, the first threshold entry sets both, only densify clears them, and a prune or a growth
+// changes the slots and neither of the two.
 const pastSlots = math.MaxInt / 2
 
 // places reports whether a store at a position that has no slot chooses the form of a table with n slots:
