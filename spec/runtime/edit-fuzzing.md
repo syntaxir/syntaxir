@@ -67,7 +67,7 @@ the values with their spans and in the errors with their positions, expectations
 redo it also compares the Document's text with the text that the operation should make.
 
 If a Document parse or its fresh parse exhausts its compute limit, the check compares nothing: a Document reuses earlier work
-and spends less than a fresh parse, so an exhausted compute limit says nothing about the results. A check in which both complete
+and mostly spends less than a fresh parse, though it can spend more, so an exhausted compute limit says nothing about the results. A check in which both complete
 is made as usual.
 
 ### Failures
