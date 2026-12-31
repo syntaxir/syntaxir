@@ -66,11 +66,7 @@ func (e partEntry[E, X]) reframe(d int) partEntry[E, X] {
 }
 
 func leafEntry[E PartElem[E, X], X comparable](elems []E) partEntry[E, X] {
-	n := &partNode[E, X]{elems: elems}
-	for i := range elems {
-		one := elems[i].Summarize()
-		n.sum.add(&one)
-	}
+	n := &partNode[E, X]{elems: elems, sum: elems[0].SummarizeAll(elems)}
 	return partEntry[E, X]{node: n, sum: n.sum}
 }
 
@@ -88,19 +84,34 @@ func NewParts[E PartElem[E, X], X comparable](elems []E) Parts[E, X] {
 	if len(elems) == 0 {
 		return Parts[E, X]{}
 	}
-	level := make([]partEntry[E, X], 0, (len(elems)+chunkMax-1)/chunkMax)
+	return partsOver(leavesOf[E, X](elems), nil)
+}
+
+// leavesOf returns the leaves of elems, as full as the fill allows to be even. It copies elems.
+func leavesOf[E PartElem[E, X], X comparable](elems []E) []partEntry[E, X] {
+	leaves := make([]partEntry[E, X], 0, (len(elems)+chunkMax-1)/chunkMax)
 	for _, part := range evenParts(len(elems)) {
-		level = append(level, leafEntry[E, X](append([]E(nil), elems[part[0]:part[1]]...)))
+		leaves = append(leaves, leafEntry[E, X](append([]E(nil), elems[part[0]:part[1]]...)))
 	}
-	height := 0
-	for len(level) > 1 {
+	return leaves
+}
+
+// partsOver returns the tree of the leaves level, at least one, with the nodes of the height h of
+// before[h] before those of that height which it builds.
+func partsOver[E PartElem[E, X], X comparable](level []partEntry[E, X], before [][]partEntry[E, X]) Parts[E, X] {
+	for height := 0; ; height++ {
+		if height < len(before) {
+			level = append(append(make([]partEntry[E, X], 0, len(before[height])+len(level)), before[height]...), level...)
+		}
+		if len(level) == 1 {
+			return Parts[E, X]{top: level[0], height: height}
+		}
 		next := make([]partEntry[E, X], 0, (len(level)+chunkMax-1)/chunkMax)
 		for _, part := range evenParts(len(level)) {
 			next = append(next, innerEntry(append([]partEntry[E, X](nil), level[part[0]:part[1]]...)))
 		}
-		level, height = next, height+1
+		level = next
 	}
-	return Parts[E, X]{top: level[0], height: height}
 }
 
 // Len returns the number of elements of p.

@@ -28,18 +28,18 @@ func (p *Parser) runListOf(r *RunState) runList {
 		return r.list
 	}
 	kids := p.KidStack[r.base:]
-	if len(kids) != len(r.Mid)+len(r.Post) {
+	if len(kids) != r.Mid.Len()+r.Post.Len() {
 		panic("internal error: state: a run's evaluated values are not its new elements")
 	}
-	old := r.old.List
-	if old.Len() != r.old.Parts.Len() {
+	old := r.old.rec.taken().List
+	if old.Len() != r.old.rec.Len() {
 		panic("internal error: state: an old run of a list has no list of its values")
 	}
-	l := old.Before(r.K, kids[:len(r.Mid)], p.placeAt)
+	l := old.Before(r.K, kids[:r.Mid.Len()], p.placeAt)
 	if r.J >= 0 {
 		tail := old.From(r.J, p.placeAt).Before(r.T, nil, p.placeAt)
 		l = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)
-		l = valueimpl.Join(l, valueimpl.NewChunked(kids[len(r.Mid):]), p.placeAt)
+		l = valueimpl.Join(l, valueimpl.NewChunked(kids[r.Mid.Len():]), p.placeAt)
 	}
 	r.list, r.listMade = l, true
 	return l
@@ -49,7 +49,7 @@ func (p *Parser) runListOf(r *RunState) runList {
 // the position (flow.resumeList), and takes the run's evaluated values off the stack of kids. A run
 // that reused old elements has the chunked list of runListOf, which the memory count counts as the flat
 // list of its length (chargeNodes); any other run has the flat list of its values, as a repetition outside
-// a Document has, and its record shares them.
+// a Document has, which its record shares or, when it holds its elements in Spans, copies (setValues).
 func (p *Parser) RunList(r *RunState, start int, own bool) *valueimpl.Node {
 	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagIf(own, valueimpl.FlagFresh))
 	if r.reuses() {
@@ -60,7 +60,7 @@ func (p *Parser) RunList(r *RunState, start int, own bool) *valueimpl.Node {
 	} else {
 		vals := p.Kids(r.base)
 		if r.rec != nil {
-			r.rec.Vals = vals
+			r.rec.setValues(vals)
 		}
 		nd.InitElems(vals)
 	}

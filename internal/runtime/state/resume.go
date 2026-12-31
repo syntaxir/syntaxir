@@ -15,9 +15,9 @@ import (
 // every element but the edited one was a memo hit, but a hit per element is still work in
 // proportion to the length of the repetition. During Document parses, such a repetition records
 // its run: for each element, its positions, the input range it examined and the expectations it
-// recorded, and the list of their values. The record of a run that evaluated all its elements holds them as
-// the run gathered them, so that a parse that no edit follows builds nothing for one; the run that takes such
-// a record over first puts its elements in a tree of parts that summarize them (RunParts).
+// recorded, and the list of their values. The run puts its elements in the leaves of a tree of
+// parts that summarize them (RunParts) as it evaluates them, so that neither its end nor the run that takes its
+// record over takes a step for each.
 // When the repetition runs again after one edit, at the same position or the one the edit moved it
 // to, it reuses the elements that examined only input before the edit as they are, and parses from
 // there; once an element ends where an old element after the edit began (moved by the edit), it
@@ -56,9 +56,10 @@ type RunSite struct {
 
 type RunKey struct{ Site, start int }
 
-// RunRecord is a run of a repetition in the parse of the generation gen. The record of a run that reused no
-// element holds its elements in Elems and, when the run built a list (RunState.Build), their values in Vals,
-// the elements of the list node; that of any other run holds both in Spans.
+// RunRecord is a run of a repetition in the parse of the generation gen. It holds its elements in Spans, with
+// the list of their values when the run built one (RunState.Build). A run that reused no element and whose
+// elements one leaf of the tree holds has them in Elems instead, and their values in Vals, the elements of
+// the list node, until a run that takes the record over searches it (taken).
 type RunRecord struct {
 	gen   uint32
 	Elems []RunElem
@@ -75,14 +76,26 @@ type RunSpans struct {
 	List runList
 }
 
-// taken returns the elements of the record in the form for a run that takes it over, which the record holds
-// from then on, so that they are put in it once.
+// taken returns the elements of the record in the form that a run which took it over searches. A record that
+// holds them in Elems, a leaf at most, gets that form at the first call and keeps it, so that no other search
+// makes it again. It keeps the form before anything can stop the parse, so that a record that outlived an
+// interruption would have it too.
 func (r *RunRecord) taken() *RunSpans {
 	if r.Spans == nil {
 		r.Spans = &RunSpans{Parts: NewRunParts(r.Elems), List: newRunList(r.Vals)}
 		r.Elems, r.Vals = nil, nil
 	}
 	return r.Spans
+}
+
+// setValues gives the record of a run that reused no element the values vals of its elements, the elements of
+// the list node.
+func (r *RunRecord) setValues(vals []*valueimpl.Node) {
+	if r.Spans != nil {
+		r.Spans.List = newRunList(vals)
+	} else {
+		r.Vals = vals
+	}
 }
 
 // Len returns the number of elements of the record.
@@ -115,6 +128,9 @@ type RunParts = valueimpl.Parts[RunElem, ExpID]
 // NewRunParts returns the elements elems as a tree of parts.
 func NewRunParts(elems []RunElem) RunParts { return valueimpl.NewParts[RunElem, ExpID](elems) }
 
+// RunBuilder gathers the elements that a run evaluates and puts them in the leaves of a tree of parts.
+type RunBuilder = valueimpl.PartsBuilder[RunElem, ExpID]
+
 // RunElem is an element of a recorded run. Its value is among the values of the record.
 type RunElem struct {
 	Start, end     int
@@ -128,6 +144,20 @@ func (e RunElem) Summarize() valueimpl.PartSummary[ExpID] {
 	s := valueimpl.PartSummary[ExpID]{Count: 1, Start: e.Start, LastStart: e.Start, From: e.From, Examined: e.examined}
 	if len(e.exp) > 0 {
 		s.Far, s.Exp = e.far, e.exp
+	}
+	return s
+}
+
+// SummarizeAll is the summary of elems, as Summarize gives it for each (valueimpl.PartElem).
+func (RunElem) SummarizeAll(elems []RunElem) valueimpl.PartSummary[ExpID] {
+	first, last := &elems[0], &elems[len(elems)-1]
+	s := valueimpl.PartSummary[ExpID]{Count: len(elems), Start: first.Start, LastStart: last.Start, From: first.From, Examined: first.examined}
+	for i := range elems {
+		e := &elems[i]
+		s.From, s.Examined = min(s.From, e.From), max(s.Examined, e.examined)
+		if len(e.exp) > 0 && (len(s.Exp) == 0 || e.far >= s.Far) {
+			s.AddExp(e.far, e.exp)
+		}
 	}
 	return s
 }
@@ -168,7 +198,7 @@ type RunState struct {
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	Key                     RunKey
-	Mid, Post               []RunElem
+	Mid, Post               RunBuilder
 	// old is what the run keeps of the run that it takes over, and nil when it takes none over, as every run
 	// of a first parse. spare keeps its storage for the next run.
 	old, spare *runOld
@@ -188,15 +218,13 @@ type RunState struct {
 // runOld is the part of a run's state that belongs to the old run that it took over (runTakeHere,
 // runTakeLast).
 type runOld struct {
-	// Parts is the run that this one takes over, and List the list of its values, or nil when it has none
-	// (RunSpans.List).
-	Parts RunParts
-	List  runList
-	// The leaf of Parts that holds the element read last, so that the reads of consecutive elements are
+	// rec is the record of the run that this one takes over.
+	rec *RunRecord
+	// The leaf of its parts that holds the element read last, so that the reads of consecutive elements are
 	// reads of a slice: win holds the elements from the index winBase on, which the run does not change.
 	win     []RunElem
 	winBase int
-	// The summary of the span Parts[sumAt:sumAt+sumN], when sumN > 0: the four reads of a replay share it.
+	// The summary of the span parts[sumAt:sumAt+sumN], when sumN > 0: the four reads of a replay share it.
 	sumAt, sumN int
 	sum         valueimpl.PartSummary[ExpID]
 }
@@ -206,7 +234,7 @@ func (r *RunState) OldLen() int {
 	if r.old == nil {
 		return 0
 	}
-	return r.old.Parts.Len()
+	return r.old.rec.Len()
 }
 
 // takeOver makes the record rec the old run of r.
@@ -214,9 +242,11 @@ func (r *RunState) takeOver(rec *RunRecord) {
 	if r.old = r.spare; r.old == nil {
 		r.old = new(runOld)
 	}
-	s := rec.taken()
-	*r.old = runOld{Parts: s.Parts, List: s.List}
+	*r.old = runOld{rec: rec}
 }
+
+// oldParts returns the elements of the old run of r.
+func (r *RunState) oldParts() RunParts { return r.old.rec.taken().Parts }
 
 // RunInit is run.init: it starts the run r of the site at the position, keeping the capacity of its
 // lists of new elements.
@@ -226,9 +256,15 @@ func (p *Parser) RunInit(r *RunState, site, min, max int, shiftable, seeded bool
 		r.spare = r.old
 	}
 	const maxInt = int(^uint(0) >> 1)
+	clear(r.Mid.Last)
+	r.Mid.Reset()
+	if len(r.Post.Last) > 0 {
+		clear(r.Post.Last)
+	}
+	r.Post.Reset()
 	*r = RunState{Key: RunKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, J: -1,
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.SeedReads,
-		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid[:0], Post: r.Post[:0], spare: r.spare,
+		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid, Post: r.Post, spare: r.spare,
 		base: len(p.KidStack)}
 	if p.Missing != nil {
 		r.reached0 = p.Missing.Reached
@@ -266,34 +302,34 @@ func (r *RunState) oldAt(i int) *RunElem {
 	if j := i - o.winBase; j >= 0 && j < len(o.win) {
 		return &o.win[j]
 	}
-	o.win, o.winBase, _ = o.Parts.Window(i)
+	o.win, o.winBase, _ = r.oldParts().Window(i)
 	return &o.win[i-o.winBase]
 }
 
 // oldSeek is run.oldSeek.
 func (r *RunState) oldSeek(from, at int) int {
-	if i := r.old.Parts.FirstStartAtLeast(from, at); i >= 0 {
+	if i := r.oldParts().FirstStartAtLeast(from, at); i >= 0 {
 		return i
 	}
-	return r.old.Parts.Len()
+	return r.old.rec.Len()
 }
 
 // oldBar is run.oldBar.
-func (r *RunState) oldBar(from, limit int) int { return r.old.Parts.FirstFromBelow(from, limit) }
+func (r *RunState) oldBar(from, limit int) int { return r.oldParts().FirstFromBelow(from, limit) }
 
 // oldPast is run.oldPast.
 func (r *RunState) oldPast(from, limit int) int {
-	if i := r.old.Parts.FirstExaminedPast(from, limit); i >= 0 {
+	if i := r.oldParts().FirstExaminedPast(from, limit); i >= 0 {
 		return i
 	}
-	return r.old.Parts.Len()
+	return r.old.rec.Len()
 }
 
 // spanSummary returns the summary of the n old elements of r from i.
 func (r *RunState) spanSummary(i, n int) *valueimpl.PartSummary[ExpID] {
 	o := r.old
 	if o.sumN != n || o.sumAt != i {
-		o.sumAt, o.sumN, o.sum = i, n, o.Parts.Range(i, n)
+		o.sumAt, o.sumN, o.sum = i, n, r.oldParts().Range(i, n)
 	}
 	return &o.sum
 }
@@ -312,12 +348,14 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
-	el := RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp}
+	to := &r.Mid
 	if after {
-		r.Post = append(r.Post, el)
-	} else {
-		r.Mid = append(r.Mid, el)
+		to = &r.Post
 	}
+	if len(to.Last) == valueimpl.PartsFull {
+		to.Cut()
+	}
+	to.Last = append(to.Last, RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp})
 }
 
 // runClean is run.clean.
@@ -353,21 +391,34 @@ func (r *RunState) reuses() bool { return r.K > 0 || r.T > 0 }
 func (p *Parser) runRecord(r *RunState) {
 	rec := &RunRecord{gen: p.Gen}
 	if r.reuses() {
-		old := r.old.Parts
-		s := &RunSpans{Parts: old.Before(r.K, r.Mid)}
-		if r.J >= 0 {
-			tail := old.From(r.J).Before(r.T, nil)
-			s.Parts = valueimpl.JoinParts(valueimpl.JoinParts(s.Parts, tail.Shift(r.EditDelta)), NewRunParts(r.Post))
-		}
-		if r.Build {
-			s.List = p.runListOf(r)
-		}
-		rec.Spans = s
+		rec.Spans = p.runSplice(r)
+	} else if elems, ok := r.Mid.Leaf(); ok {
+		rec.Elems = slices.Clone(elems)
 	} else {
-		rec.Elems = slices.Concat(r.Mid, r.Post)
+		rec.Spans = &RunSpans{Parts: r.Mid.Finish()}
 	}
 	r.rec = rec
 	p.Runs[r.Key] = rec
+}
+
+// runSplice returns the elements and the list of the run r, which reused elements. It shares the spans of the old
+// run, and is apart from runRecord so that a short run, which reuses none, does not pay for its frame.
+func (p *Parser) runSplice(r *RunState) *RunSpans {
+	old := r.oldParts()
+	s := new(RunSpans)
+	if mid, ok := r.Mid.Leaf(); ok {
+		s.Parts = old.Before(r.K, mid)
+	} else {
+		s.Parts = valueimpl.JoinParts(old.Before(r.K, nil), r.Mid.Finish())
+	}
+	if r.J >= 0 {
+		tail := old.From(r.J).Before(r.T, nil)
+		s.Parts = valueimpl.JoinParts(valueimpl.JoinParts(s.Parts, tail.Shift(r.EditDelta)), r.Post.Finish())
+	}
+	if r.Build {
+		s.List = p.runListOf(r)
+	}
+	return s
 }
 
 // RunOpenGrowthsOnly records a run that read only seeds of growths that started and ended within it.

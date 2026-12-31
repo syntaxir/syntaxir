@@ -2,7 +2,10 @@
 
 package valueimpl
 
-import "iter"
+import (
+	"iter"
+	"math"
+)
 
 // Parts is the run record of a repetition in a Document in its reference form (the build tag
 // sxir_reference_flat_document_runs, optimization R190): the flat array of its elements, which holds
@@ -137,3 +140,33 @@ func (p Parts[E, X]) FirstStartAtLeast(from, at int) int {
 func (p Parts[E, X]) FirstFromBelow(from, limit int) int {
 	return p.find(from, limit, fromBelow)
 }
+
+// PartsFull is the greatest length: the reference form cuts no leaf (parts_build.go).
+const PartsFull = math.MaxInt
+
+// PartsBuilder gathers the elements of a run in order and builds their Parts, as the array that it gathers.
+type PartsBuilder[E PartElem[E, X], X comparable] struct {
+	Last []E // the elements, to which the caller appends each
+}
+
+// Cut is not called, since Last holds fewer than PartsFull elements.
+func (b *PartsBuilder[E, X]) Cut() { panic("valueimpl: the reference form cuts no leaf") }
+
+// Len returns the number of elements that b holds.
+func (b *PartsBuilder[E, X]) Len() int { return len(b.Last) }
+
+// Leaf returns the elements that b holds when a leaf of the tree of parts.go would hold them, and false when
+// they are more. They are valid until b changes.
+func (b *PartsBuilder[E, X]) Leaf() ([]E, bool) {
+	if len(b.Last) > chunkMax {
+		return nil, false
+	}
+	return b.Last, true
+}
+
+// Finish returns the run of the elements that b holds, which b keeps until Reset. It copies them.
+func (b *PartsBuilder[E, X]) Finish() Parts[E, X] { return NewParts[E, X](b.Last) }
+
+// Reset empties b, whose storage for the elements stays for the next ones. The caller clears Last before, so
+// that the storage refers to nothing.
+func (b *PartsBuilder[E, X]) Reset() { b.Last = b.Last[:0] }

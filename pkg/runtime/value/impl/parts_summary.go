@@ -5,6 +5,10 @@ package valueimpl
 type PartElem[E any, X comparable] interface {
 	// Summarize returns the summary of the one element.
 	Summarize() PartSummary[X]
+	// SummarizeAll returns the summary of elems, consecutive elements and at least one, whatever the
+	// element it is called on: that of Summarize for each, combined in order (PartSummary.Then). A leaf
+	// takes it in one call.
+	SummarizeAll(elems []E) PartSummary[X]
 	// Shifted returns the element with every position moved by delta. It leaves its value as it is.
 	Shifted(delta int) E
 }
@@ -64,13 +68,7 @@ func (s *PartSummary[X]) add(t *PartSummary[X]) {
 	s.Count += t.Count
 	s.LastStart = t.LastStart
 	s.From, s.Examined = min(s.From, t.From), max(s.Examined, t.Examined)
-	switch {
-	case len(t.Exp) == 0:
-	case len(s.Exp) == 0 || s.Far < t.Far:
-		s.Far, s.Exp = t.Far, t.Exp
-	case s.Far == t.Far:
-		s.Exp = unionExp(s.Exp, t.Exp)
-	}
+	s.AddExp(t.Far, t.Exp)
 }
 
 // unionExp returns the entries of a followed by those of b that a lacks, in order. Each of them
@@ -90,6 +88,18 @@ func unionExp[X comparable](a, b []X) []X {
 		return a
 	}
 	return out
+}
+
+// AddExp adds to s the expectations exp that an element recorded at the position far, as the combination with the
+// summary of that element does. It serves SummarizeAll.
+func (s *PartSummary[X]) AddExp(far int, exp []X) {
+	switch {
+	case len(exp) == 0 || len(s.Exp) > 0 && far < s.Far:
+	case len(s.Exp) == 0 || far > s.Far:
+		s.Far, s.Exp = far, exp
+	default:
+		s.Exp = unionExp(s.Exp, exp)
+	}
 }
 
 func containsExp[X comparable](s []X, x X) bool {

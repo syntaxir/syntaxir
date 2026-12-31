@@ -8,6 +8,7 @@ const FlagFresh Flags = 1
 const FlagLabeled Flags = 4
 const FlagTerminal Flags = 2
 const MaxLen untyped int = 4294967295
+const PartsFull untyped int = 64
 const ShapeBox Shape = 4
 const ShapeError Shape = 3
 const ShapeList Shape = 2
@@ -86,6 +87,7 @@ func joinRight[N any](n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub
 func layoutKey(names []string) string
 func leafEntry[E PartElem[E, X], X comparable](elems []E) partEntry[E, X]
 func leafParts[E PartElem[E, X], X comparable](elems []E) Parts[E, X]
+func leavesOf[E PartElem[E, X], X comparable](elems []E) []partEntry[E, X]
 func mergeParts[E PartElem[E, X], X comparable](x partEntry[E, X], y partEntry[E, X]) []partEntry[E, X]
 func merge[N any](x sub[N], y sub[N], shift Shifter[N]) []sub[N]
 func moveLimit(limit int, offset int) int
@@ -98,6 +100,7 @@ func ofKids[N any](kids []sub[N], height int, base int32) *Chunked[N]
 func partsBefore[E PartElem[E, X], X comparable](n *partNode[E, X], shift int, height int, i int, then []E) Parts[E, X]
 func partsFrom[E PartElem[E, X], X comparable](n *partNode[E, X], height int, i int) Parts[E, X]
 func partsOfKids[E PartElem[E, X], X comparable](kids []partEntry[E, X], height int) Parts[E, X]
+func partsOver[E PartElem[E, X], X comparable](level []partEntry[E, X], before [][]partEntry[E, X]) Parts[E, X]
 func rangePart[E PartElem[E, X], X comparable](n *partNode[E, X], shift int, lo int, hi int) PartSummary[X]
 func reframeAll[E PartElem[E, X], X comparable](es []partEntry[E, X], d int) []partEntry[E, X]
 func replaceable(old Flags, f Flags) bool
@@ -221,7 +224,13 @@ method (*Node) Start() int
 method (*Node) Text() string
 method (*Node) Type() string
 method (*Node) Value() any
+method (*PartSummary[X]) AddExp(far int, exp []X)
 method (*PartSummary[X]) add(t *PartSummary[X])
+method (*PartsBuilder[E, X]) Cut()
+method (*PartsBuilder[E, X]) Finish() Parts[E, X]
+method (*PartsBuilder[E, X]) Leaf() ([]E, bool)
+method (*PartsBuilder[E, X]) Len() int
+method (*PartsBuilder[E, X]) Reset()
 method (*RuleKinds) Named(k *Kind, rule string) *Kind
 method (*chunkNode[N]) appendTo(dst []*N, d int32, shift Shifter[N]) []*N
 method (*chunkNode[N]) each(i *int, d int32, yield func(int, Ref[N]) bool) bool
@@ -233,6 +242,7 @@ method (*chunkNode[N]) with(i int, x *N, d int32, shift Shifter[N]) *chunkNode[N
 method (*fieldShifter) keep(key sliceKey, out any)
 method (*fieldShifter) value(v any) any
 method (*partNode[E, X]) kidAt(i int) (kid int, at int)
+method (*partsCut[E, X]) add(h int, e partEntry[E, X])
 method (Data[N]) WithBox(v any) Data[N]
 method (Data[N]) WithElems(elems []*N) Data[N]
 method (Data[N]) WithFields(fs Fields) Data[N]
@@ -271,8 +281,9 @@ type Kind struct{Type string; Rule string; Reserved int; Base int; layout []stri
 type LengthError int
 type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
-type PartElem[E any, X comparable] interface{Shifted(delta int) E; Summarize() PartSummary[X]}
+type PartElem[E any, X comparable] interface{Shifted(delta int) E; Summarize() PartSummary[X]; SummarizeAll(elems []E) PartSummary[X]}
 type PartSummary[X comparable] struct{Count int; Start int; LastStart int; From int; Examined int; Far int; Exp []X}
+type PartsBuilder[E PartElem[E, X], X comparable] struct{Last []E; cut *partsCut[E, X]}
 type Parts[E PartElem[E, X], X comparable] struct{top partEntry[E, X]; height int}
 type Ref[N any] struct{Node *N; Dist int32}
 type RepresentationCounters struct{HeapSides uint64; BoxCells uint64; FieldGrowth uint64; ValuesConverted uint64}
@@ -288,6 +299,7 @@ type fieldShifter struct{d int32; shift Shifter[Node]; slices map[sliceKey]any}
 type partEntry[E PartElem[E, X], X comparable] struct{node *partNode[E, X]; offset int; sum PartSummary[X]}
 type partNode[E PartElem[E, X], X comparable] struct{sum PartSummary[X]; elems []E; kids []partEntry[E, X]}
 type partTest uint8
+type partsCut[E PartElem[E, X], X comparable] struct{count int; levels [][]partEntry[E, X]}
 type sliceKey struct{first any; length int; capacity int}
 type sub[N any] struct{n *chunkNode[N]; d int32}
 var BoxKind *Kind

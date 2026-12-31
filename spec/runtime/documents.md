@@ -723,9 +723,13 @@ items of the grammar for each item it merges. The operations take:
 - ending an evaluated iteration: the merge of its expected items, and, when it
   matched, at most two steps for each expected item that it records (it
   compares them with the last set of expected items that the parse kept and
-  copies them unless the two are the same) and, when the number of new
-  iterations that it then holds is a power of two, the number that it held
-  before;
+  copies them unless the two are the same). In the engine and a generated Go
+  parser, once for every 32 new iterations that the run holds, it also takes a
+  merge of the expected items of 32 of them and work logarithmic in their
+  number, which together are at most a constant for each new iteration and
+  each expected item merged; while the run holds at most 64, it takes, when
+  their number is a power of two, the number that it held before. In a
+  generated TypeScript parser it takes that for every power of two;
 - looking for a recorded iteration after the edit, before an iteration after the
   edit is evaluated: in the engine and a generated Go parser, work logarithmic
   in the length of the record for each look, and in a generated TypeScript
@@ -739,10 +743,12 @@ items of the grammar for each item it merges. The operations take:
   generated Go parser, the list of the run shares the values of each span, in
   work logarithmic in the length of the list; in a generated TypeScript parser
   one step for each, and growing the stack of values as any parse does;
-- recording the run when it ends: in the engine and a generated Go parser, one
-  step for each iteration that the run evaluated and work logarithmic in the
-  length of the record for each span; in a generated TypeScript parser one step
-  for each iteration; and nothing for a run too short to record.
+- recording the run when it ends: in the engine and a generated Go parser,
+  work logarithmic in the number of iterations that the run evaluated and, for
+  each span, in the length of the record, and, when the repetition builds a
+  list, one step for each iteration that the run evaluated, which copies its
+  value; in a generated TypeScript parser one step for each iteration; and
+  nothing for a run too short to record.
 
 The reuse of a span, each look for an iteration after the edit and each check of
 the iterations after it counts toward the interval at which the parse observes

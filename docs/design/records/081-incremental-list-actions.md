@@ -301,9 +301,11 @@ distinct expected items of the grammar, each of these takes at most c · E · lo
 - keeping the values of a reused span, taking the result of an occurrence on it, and taking a span whole in `concat`;
 - recording the run when it ends, which shares the parts of the reused spans with the record it resumed.
 
-Appending an evaluated iteration to the run, to its list or to the result of an occurrence takes amortized constant
-steps: a builder keeps the rightmost path open and appends to its last leaf. Finishing a builder or joining it to a
-span takes c · log₂(L + 2). A shift of the iterations after the edit is recorded once for the part that holds them,
+Appending an evaluated iteration to the run or to the result of an occurrence takes amortized constant
+steps, and at most c · E · log₂(L + 2) for any one of them: a builder cuts a leaf after every 32 elements, as
+[Persistent Chunked Lists](#persistent-chunked-lists) describes. Finishing a builder or joining it to a
+span takes c · E · log₂(L + 2). The list of the run copies the values of the evaluated iterations when the run ends,
+one step for each, as the end of every repetition that builds a list does. A shift of the iterations after the edit is recorded once for the part that holds them,
 not for each iteration. The values of those iterations are still moved node by node when a length-changing edit
 shifts them (Moves).
 
@@ -412,6 +414,19 @@ below each.
 - **Records.** A record keeps the iterations of its run in a tree of the same shape. Each part of the tree carries
   the summaries above: the least slot examined, the greatest slot examined, the merged farthest failure, and positions
   relative to the part, so that a shift is one change per part.
+- **Building.** A run builds the tree of the iterations it evaluates while it evaluates them, whether or not it
+  resumes a record, so no later step converts a record of any length:
+  - The run holds the last evaluated iterations in an array. When 64 of them are there and another one comes, the
+    first 32 become a leaf with its summary, and the array keeps the rest.
+  - The leaves wait in a row, and so do the nodes of each height above them. A row that holds 64 nodes when another
+    one comes gives its first 32 to a node of the next height. So an iteration moves at most 64 entries of each
+    height, and an amortized constant in all.
+  - At the end of the run, every row under another holds 33 to 64 entries, and fills two or three nodes of the
+    next height. The end of a run therefore takes steps logarithmic in its length for the tree.
+  - A run of at most 32 iterations stays the array of its elements in the record. The first search of a run that
+    resumes the record makes the one leaf of it, and the record keeps the leaf.
+  - The list that a run returns in the tree of the parse is a flat list when the run reused no iteration. The record
+    keeps its values in a chunked list of its own when the run has more than 32 iterations.
 - **Other lists are flat.** Every other list is the flat array of today: in every parse outside a Document, and in a
   Document for repetitions that are not recorded. Every operation that builds a list from a flat list builds a flat
   one. A Document chooses a chunked list only where a span can come from, so an ordinary parse pays nothing.
