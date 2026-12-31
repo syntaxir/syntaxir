@@ -1078,6 +1078,7 @@ func diagnosticAttr(m state.Matcher, name state.ExpID) state.Matcher {
 // fails without recovering. In a threshold rule (threshold) a skip that consumed input is tested where
 // it ends (state.Parser.ThrReach).
 func recoverAttr(m, skip state.Matcher, build, own, wrap, threshold bool) state.Matcher {
+	flags := valueimpl.FlagIf(own && !wrap, valueimpl.FlagFresh) | valueimpl.FlagTerminal
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
 		v, ok, far, expected := state.Tracked(p, m)

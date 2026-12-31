@@ -859,11 +859,11 @@ func operatorsExprOfRules1(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNode, b
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.Carry.FailOp == op && p.Carry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.Carry
 		rhs, rok := operatorsLevelOfRules1(p, r, rmin)
 		if !rok {
@@ -1346,11 +1346,11 @@ func operatorsExprOfRecRules1(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNode
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.Carry.FailOp == op && p.Carry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.Carry
 		rhs, rok := operatorsLevelOfRecRules1(p, r, rmin)
 		if !rok {
@@ -2097,11 +2097,11 @@ func operatorsExprTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool)
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.AfterEmpty = p.Pos == start
 		if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {
 			p.Reset(m0)
 			break
 		}
+		p.AfterEmpty = p.Pos == start
 		saved := p.TCarry
 		rhs, rok := operatorsLevelTypedOfTyped1(p, r, rmin)
 		if !rok {
@@ -2462,7 +2462,7 @@ L5:
 L6:
 	v9 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
 	bv = rt.TFreshNode(v9)
-	v = p.ScopeValue(sh5, v9, start)
+	v = v9
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}

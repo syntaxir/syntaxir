@@ -66,17 +66,16 @@ func ParseRule(name, input string, opts ...sxirruntime.ParseOption) (sxirvalue.N
 }
 
 var lit1 = []rune("\ufeff")
-var sh2 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: false}
-var lit5 = []rune(",")
-var scope4 = []string{"f"}
-var lit7 = []rune("\"")
-var lit8 = []rune("\"\"")
-var lit9 = []rune("\r")
-var lit11 = []rune("\r\n")
-var lit12 = []rune("\n")
-var sh13 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh14 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
-var sh15 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
+var lit4 = []rune(",")
+var scope3 = []string{"f"}
+var lit6 = []rune("\"")
+var lit7 = []rune("\"\"")
+var lit8 = []rune("\r")
+var lit10 = []rune("\r\n")
+var lit11 = []rune("\n")
+var sh12 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh13 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: false}
+var sh14 = rt.Shaper{Elems: false, K: 1, Mode: 1, Tuple: false, Shared: false, Own: true}
 
 type ruleSpec struct {
 	Name  string
@@ -96,11 +95,11 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh13, 0, 0, 1, 0},
-	{"record", &sh14, 0, 0, 2, 0},
-	{"field", &sh15, 0, 0, 0, 0},
-	{"eol", &sh15, 0, 0, 0, 0},
-	{"eol", &sh15, rt.RuleNovalue, 0, 0, 0},
+	{"main", &sh12, 0, 0, 1, 0},
+	{"record", &sh13, 0, 0, 2, 0},
+	{"field", &sh14, 0, 0, 0, 0},
+	{"eol", &sh14, 0, 0, 0, 0},
+	{"eol", &sh14, rt.RuleNovalue, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -113,8 +112,8 @@ var rulesExtras = [...]ruleExtra{
 	{2, "", "Field", "", 0},
 }
 
-var structKind16 = rt.StructKind("File", "Records")
-var structKind17 = rt.StructKind("Record", "Fields")
+var structKind15 = rt.StructKind("File", "Records")
+var structKind16 = rt.StructKind("Record", "Fields")
 
 var sxirStructs = [][]string{
 	{"File", "Records", "l"},
@@ -128,20 +127,20 @@ var sxirNodeTypeNames = [][2]string{
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 0)
-	rules[0].Body = e3
+	rules[0].Body = e2
 	rules[0].Action = func(c *rt.ActCtx) (any, any) {
 		tv1, tf1 := c.P.ActionMember(c, rt.MemberValue, c.Cap(0), "Value", "Value")
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct(structKind16, 1)
+		tn2 := c.ActionStruct(structKind15, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "Records", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
 		c.P.ActionMade(c, tn2, tfirst3)
 		return any(tn2), nil
 	}
-	rules[1].Body = e6
+	rules[1].Body = e5
 	rules[1].Action = func(c *rt.ActCtx) (any, any) {
 		tm1 := len(c.P.KidStack)
 		c.P.UnitsSized(1)
@@ -157,7 +156,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct(structKind17, 1)
+		tn7 := c.ActionStruct(structKind16, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Fields", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -167,7 +166,7 @@ func init() {
 	streamRule = new(rt.Rule)
 	*streamRule = *rules[0]
 	streamRule.Scope = []string{"rs"}
-	streamRule.Body = e18
+	streamRule.Body = e17
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
@@ -179,7 +178,7 @@ func init() {
 	sxirGrammar.DefaultStart = "main"
 }
 
-func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x7, x8 int
 	var x2 []*rt.StoredNode
 	var x3, x10 rt.Mark
@@ -210,7 +209,7 @@ L5:
 		if v12, ok = p.Call(rules[1], 0); !ok {
 			goto L11
 		}
-		v13 = p.ScopeValue(sh2, v12, x10.Pos)
+		v13 = v12
 		p.KidStack = append(p.KidStack, v13)
 		if p.Pos == x10.Pos {
 			break
@@ -233,7 +232,7 @@ fail:
 	return nil, false
 }
 
-func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x10 rt.Mark
 	var x5, x6 int
 	var ok bool
@@ -259,7 +258,7 @@ L2:
 	}
 	p.SetCapture(0, v4)
 	x5, x6 = p.Pos, len(p.KidStack)
-	x7 = p.NewFrame(len(scope4))
+	x7 = p.NewFrame(len(scope3))
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -274,7 +273,7 @@ L2:
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 6)
 			goto L11
-		} else if _, ok = p.MatchLiteralLogical(lit5, ",", 6, false); !ok {
+		} else if _, ok = p.MatchLiteralLogical(lit4, ",", 6, false); !ok {
 			goto L11
 		}
 		if v13, ok = r2(p); !ok {
@@ -302,7 +301,7 @@ fail:
 	return nil, false
 }
 
-func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e9(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, size, x6, x7, x9, x13, x14, x16, x17, x19, x23, x26, x27 int
 	var x2, x11, x21 rt.Mark
 	var ok, x8, x18 bool
@@ -320,7 +319,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto L5
-	} else if _, ok = p.MatchLiteralLogical(lit7, "\"", 7, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit6, "\"", 7, false); !ok {
 		goto L5
 	}
 	x6 = p.Pos
@@ -370,7 +369,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 9)
 			goto L12
-		} else if _, ok = p.MatchLiteralLogical(lit8, "\"\"", 9, false); !ok {
+		} else if _, ok = p.MatchLiteralLogical(lit7, "\"\"", 9, false); !ok {
 			goto L12
 		}
 		x13 = p.Pos
@@ -419,7 +418,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto L5
-	} else if _, ok = p.MatchLiteralLogical(lit7, "\"", 7, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit6, "\"", 7, false); !ok {
 		goto L5
 	}
 	goto L3
@@ -473,7 +472,7 @@ L4:
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 11)
 			goto L22
-		} else if _, ok = p.MatchLiteralLogical(lit9, "\r", 11, false); !ok {
+		} else if _, ok = p.MatchLiteralLogical(lit8, "\r", 11, false); !ok {
 			goto L22
 		}
 		x23 = p.Pos
@@ -551,7 +550,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	start, trail := p.Pos, len(p.Trail)
 	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
-	v, ok := e10(p, 0)
+	v, ok := e9(p, 0)
 	p.Cut = prevCut
 	p.DropTrail(trail)
 	if ok {
@@ -580,7 +579,7 @@ func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 13)
 		goto L4
-	} else if _, ok = p.MatchLiteralLogical(lit11, "\r\n", 13, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit10, "\r\n", 13, false); !ok {
 		goto L4
 	}
 	goto L2
@@ -597,7 +596,7 @@ L3:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 14)
 		goto L6
-	} else if _, ok = p.MatchLiteralLogical(lit12, "\n", 14, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit11, "\n", 14, false); !ok {
 		goto L6
 	}
 	goto L2
@@ -611,7 +610,7 @@ L5:
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 11)
 		goto L9
-	} else if _, ok = p.MatchLiteralLogical(lit9, "\r", 11, false); !ok {
+	} else if _, ok = p.MatchLiteralLogical(lit8, "\r", 11, false); !ok {
 		goto L9
 	}
 	goto L10
@@ -634,7 +633,7 @@ fail:
 	return nil, false
 }
 
-func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x7, x8 int
 	var x2 []*rt.StoredNode
 	var x3, x10 rt.Mark
@@ -668,7 +667,7 @@ L5:
 		if v12, ok = p.Call(rules[1], 0); !ok {
 			goto L11
 		}
-		v13 = p.ScopeValue(sh2, v12, x10.Pos)
+		v13 = v12
 		if p.StreamsIn(0, false) {
 			p.EmitStream(v13, p.Pos)
 			if p.Pos == x10.Pos {
