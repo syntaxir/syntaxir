@@ -903,8 +903,9 @@ func TestStreamOracleMutants(t *testing.T) {
 		{"buffer end", "if (this.pos >= this.n) return 1;", "if (this.pos >= this.n) return 0;"},
 		// A feed returns the elements committed during it, once.
 		{"delivery", `return { elements: p.delivered as E[], state: "waiting", error: null };`, `return { elements: [], state: "waiting", error: null };`},
-		// The memo of a position is found at its distance from the floor, after each prune.
-		{"memo prune", "this.memoFloor = pos;", "this.memoFloor = k;"},
+		// The memo of a position is found at its distance from the position of the first slot, which a prune that
+		// moves the slots raises to the floor.
+		{"memo prune", "this.slotBase = pos;", "this.slotBase = k;"},
 		// The buffer starts at base after a discard.
 		{"window", "this.base = keep;", "this.base = keep - 1;"},
 		// The line and column of base follow the discards.

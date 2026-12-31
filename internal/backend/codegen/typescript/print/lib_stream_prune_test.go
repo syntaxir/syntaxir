@@ -33,7 +33,7 @@ func TestStreamPruneMutants(t *testing.T) {
 		{"the commits move at each prune", "if (2 * n >= this.retired.length) {", "if (true) {", "steps:"},
 		{"the scan records are walked", "if (size < pos - floor) {", "if (true) {", "steps:"},
 		{"the profile is walked", "if (floor !== null && pos - floor <= this.seen.size) {", "if (false) {", "steps:"},
-		{"a new store makes the slots received", "    return i + 1;\n", "    return Math.max(i + 1, this.n + 1 - this.memoFloor);\n", "steps:"},
+		{"a new store makes the slots received", "    return i + 1;\n", "    return Math.max(i + 1, this.n + 1 - this.memoFloor);\n", "storage:"},
 		{"the keys of a hash are walked", "    if (t.next !== null) t.next.prev = t.prev;\n",
 			"    for (let x = this.recs.get(t.h) ?? null; x !== null && x !== t; x = x.next) if (x.h < 0) return;\n    if (t.next !== null) t.next.prev = t.prev;\n", "visits:"},
 		{"a walk that returns no steps", "    if (c !== null) c.mem -= freed;\n",
@@ -176,7 +176,10 @@ const cases: { name: string; most: number; fill: (p: StreamParser, n: number) =>
     return (pos) => p.memoPrune(pos);
   } },
   { name: "scan records", most: 2, fill: (p, n) => {
-    for (let pos = 0; pos < n; pos++) p.scanStore(0, pos, { end: n, count: 1, examined: 0, kids: null });
+    for (let pos = 0; pos < n; pos++) {
+      put(p, pos, null, 0);
+      p.scanStore(0, pos, { end: n, count: 1, examined: 0, kids: null });
+    }
     return (pos) => {
       const steps = p.streamDropRecords(pos);
       p.memoPrune(pos);
@@ -275,6 +278,15 @@ for (const c of cases) {
   // 1000 lists and as many keys, and the working lists.
   const own = p.heldBytes() - before, least = 2000 * mapEntryBytes;
   if (own < least || own > least + 8 * 4000) fail("own", "the holdings add " + own + " bytes, want " + least + " and some for the working lists");
+}
+
+// storage: the first store makes no slots for input that was received ahead.
+{
+  const p = stream(0);
+  p.n = 100_000;
+  p.streamStart();
+  put(p, 0, null, 0);
+  if (p.slots.length > 1) fail("storage", "a store at the first position makes " + p.slots.length + " slots");
 }
 
 // storage: the slots that prunes drop are used again.

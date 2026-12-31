@@ -8684,8 +8684,8 @@ export class StreamParser extends Parser {
   }
 
   // memoSlotCount is the number of slots up to the position that a store reaches. A stream makes none ahead of
-  // it: the input received can be the whole stream, so a slot for every unit of it would cost each prune that
-  // empties the slots as much again.
+  // it: the input received can be the whole stream, and a slot for every unit of it would count towards the memory
+  // limit.
   override memoSlotCount(i: number, _had: number): number {
     return i + 1;
   }
