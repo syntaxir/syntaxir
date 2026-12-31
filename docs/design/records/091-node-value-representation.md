@@ -274,8 +274,21 @@ and count a box cell when they box a value, the pair list of a struct converted 
 the new list of a field list or a list of values that grows by reallocating by its capacity, as `Memory` counts
 working stacks. Each parse counts the side records, the box cells, the field lists that grow by reallocating, the
 conversions and the bytes of those lists, and a process-wide hook of the parser state and of the library reports them
-for the tests. The parity tests of the engines and generated Go pin both. The rest of a parse's `Memory` depends on the
-backend, as the specification allows, so the tests compare these counts rather than the whole figure. TypeScript counts by its own model and does not change.
+for the tests. The rest of a parse's `Memory` depends on the backend, as the specification allows, so the tests compare
+these counts rather than the whole figure. TypeScript counts by its own model and does not change.
+
+(Amended 2027-01-01: the record first had generated Go count the same as the engine in every setting.) The tests of
+the engines and of generated Go with budget controls pin these counts for each input:
+
+- Every engine backend counts the same, and so does generated Go without `rule-ends`.
+- Generated Go with `rule-ends`, the default, counts the same box cells, grown field lists, conversions and bytes of
+  those lists, and at most as many side records. Its function for a line of an Operators Rule does not build the value
+  of an operator that the action of the line does not read
+  ([record 101](101-per-rule-printed-node-constructors.md#operator-lines)). The engine builds that value and attaches
+  the captures of the operator to it, which takes a side record.
+
+`Memory` counts what a parse holds, so a value that is not built is not counted. The results, the errors and the
+compute units do not depend on it.
 
 The count of a parse goes down by the bytes the nodes and fields no longer take, so a parse that `LimitMemory` stops
 today at a given limit can finish. That is the intended consequence of counting by size. The tests that pin `Memory`
@@ -403,7 +416,8 @@ today. The bar is [decision 4](#decisions).
 - Counters in the parser state and the library for side records, box cells, field-list reallocations,
   conversions to pairs and the bytes of the grown and converted lists, with unit tests that pin those bytes in
   `Memory`. A long-tier test parses the samples of the grammar corpus, and prefixes of them, on every
-  engine backend and with generated Go, and pins equal counts and no conversion for each input. Generated Go
+  engine backend and with generated Go, and pins no conversion and equal counts for each input, but for the fewer
+  side records of generated Go with `rule-ends` ([Memory Accounting](#memory-accounting)). Generated Go
   without budget controls can evaluate more than the engine and build more nodes, so for it the test pins no
   conversion and the outcome only.
 - The setters and the constructors of text, elements and values panic past 2^32−1, checked on the length alone.
