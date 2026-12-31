@@ -476,6 +476,9 @@ func runFastTierFixtureAt(t *testing.T, cases []fastTierCase, lib string) []stri
 // captures and predicates left out, and those of codegentest.FastGrowthCases that show the lowerings
 // of a growth; the others are shown by the grammar of sites.
 var fastTierMutantCases = map[string]string{
+	// Each rule on a cycle of calls in the grammar of sites is memoized, and so has a door, or is printed in
+	// its caller. The start rule of this case is neither.
+	"poll":       "a start rule that one call calls, of a rule with two calls",
 	"restore":    "absorbed false comparison",
 	"setFlag":    "absorbed false comparison",
 	"frameReset": "nil test in the frames of a repetition",

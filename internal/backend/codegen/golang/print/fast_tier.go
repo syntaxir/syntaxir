@@ -53,7 +53,7 @@ import (
 //   - sync off calls the host without storing the position in p.Pos first.
 //   - readBack off leaves the position where it was after a host call that moves it.
 //   - units off counts no unit at the call of a plain rule.
-//   - poll off does not check the counter at the call of a rule on a cycle of calls.
+//   - poll off does not check the counter at the call of a plain rule on a cycle of calls that has a function.
 //   - nesting off enters no nesting level at the call of a rule on a cycle of calls.
 //   - door off calls a memoized rule as a plain one, without the memo.
 //   - doorPoll off does not check the counter at the call of a memoized rule on a cycle of calls.
