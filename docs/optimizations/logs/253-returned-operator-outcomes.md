@@ -53,27 +53,29 @@ field, record 254 has the counts of both together.
 The decision counts every benchmark grammar. Instructions retired per parse as above, the median of three readings, with `-lib import`. "Added" is the change where
 the other two of `rule-ends`, `returned-operators` and `operator-line-state` are already on. `Program` is the size of a
 linked program with the parser, its recognizer, its typed table and the limits, for the setting alone. The median spread
-of the three readings is 0.1% and that of nine in ten rows at most 0.4%.
+of the three readings is 0.1% and that of nine in ten rows at most 0.6%.
+They were counted on 2026-12-31 on main at `963d79642a` with the fix of empty operator results and these settings.
 
 | Grammar | `Parse` | added | `ParseValue` | added | `Recognize` | added | Program |
 |:--|--:|--:|--:|--:|--:|--:|--:|
-| Calculator | -4.7% | -10.1% | -5.2% | -9.4% | -9.2% | -18.1% | -0.5% |
-| Calculator, left recursion | -1.0% | +1.7% | +0.1% | -2.7% | +0.6% | +1.4% | 0.0% |
-| Minilang | -1.4% | -1.1% | -1.6% | -0.9% | -2.3% | -3.2% | 0.0% |
-| JSON | 0.0% | 0.0% | +0.2% | -0.1% | +0.2% | -0.1% | 0.0% |
-| JSON, Japanese text | -0.1% | 0.0% | 0.0% | +0.1% | 0.0% | +0.1% | 0.0% |
-| CSV | 0.0% | +0.1% | +0.1% | -0.2% | -0.1% | +0.1% | 0.0% |
-| XML | -0.3% | -0.1% | -0.1% | -0.1% | -0.1% | 0.0% | 0.0% |
-| YAML | +0.3% | 0.0% | +0.2% | -0.1% | +0.2% | 0.0% | 0.0% |
-| CEL | -1.7% | -2.4% | -2.1% | -2.6% | -4.0% | -6.4% | 0.0% |
-| CUE | -0.3% | -0.3% | -0.4% | -0.4% | -0.4% | -0.5% | 0.0% |
-| Go | +0.2% | 0.0% | 0.0% | -0.1% | 0.0% | -0.3% | -0.2% |
-| Python | -0.1% | -0.3% | -0.3% | -0.3% | -0.1% | -0.2% | -0.2% |
-| TypeScript | -0.3% | -0.4% | -0.5% | -0.6% | -0.4% | -0.5% | -0.3% |
-| DuckDB | -0.6% | -0.3% | -0.4% | -0.3% | -0.5% | -0.7% | -0.2% |
+| Calculator | -4.9% | -10.2% | -5.4% | -9.4% | -9.5% | -18.1% | -0.5% |
+| Calculator, left recursion | -0.6% | 0.0% | +0.2% | +0.2% | +0.6% | -0.3% | 0.0% |
+| Minilang | -1.5% | -1.2% | -1.8% | -1.0% | -2.3% | -3.3% | 0.0% |
+| JSON | 0.0% | -0.1% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| JSON, Japanese text | 0.0% | -0.1% | 0.0% | -0.1% | 0.0% | 0.0% | 0.0% |
+| CSV | 0.0% | +0.1% | 0.0% | 0.0% | +0.1% | 0.0% | 0.0% |
+| XML | +0.2% | 0.0% | -2.2% | -0.4% | 0.0% | 0.0% | 0.0% |
+| YAML | -0.1% | +0.1% | +0.1% | +0.1% | 0.0% | -0.1% | 0.0% |
+| CEL | -1.7% | -2.4% | -2.1% | -2.5% | -4.1% | -6.5% | 0.0% |
+| CUE | -0.2% | -0.4% | -0.5% | -0.3% | -0.4% | -0.5% | 0.0% |
+| Go | -0.1% | -0.1% | -0.2% | -0.1% | 0.0% | -0.1% | -0.2% |
+| Python | -0.2% | -0.3% | -0.3% | -0.4% | -0.2% | -0.3% | -0.2% |
+| TypeScript | -0.5% | -0.5% | -0.5% | -0.7% | -0.4% | -0.6% | -0.2% |
+| DuckDB | -0.4% | -0.3% | -0.6% | -0.3% | -0.6% | -0.8% | -0.2% |
 
-The calculator with left recursion has no Operators Rule and spreads up to 3.9%: its parser is the same
-text with and without this setting. JSON, CSV, XML and YAML have no Operators Rule either.
+The calculator with left recursion has no Operators Rule and spreads up to 3.0%: its parser is the same
+text with and without this setting. JSON, CSV, XML and YAML have no Operators Rule either, and `ParseValue` of XML
+spreads up to 3.2%.
 
 ## Decision and Limits
 

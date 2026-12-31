@@ -78,53 +78,54 @@ forms beyond the spread of the readings.
 The decision counts every benchmark grammar. Instructions retired per parse as above, the median of three readings, with
 `-lib import`. "Added" is the change where the other two of `rule-ends`, `returned-operators` and `operator-line-state`
 are already on. `Program` is the size of a linked program with the parser, its recognizer, its typed table and the
-limits, for the setting alone. The median spread of the three readings is 0.1% and that of nine in ten rows at most 0.4%.
+limits, for the setting alone. The median spread of the three readings is 0.1% and that of nine in ten rows at most 0.6%.
+They were counted on 2026-12-31 on main at `963d79642a` with the fix of empty operator results and these settings.
 
 | Grammar | `Parse` | added | `ParseValue` | added | `Recognize` | added | Program |
 |:--|--:|--:|--:|--:|--:|--:|--:|
-| Calculator | -18.2% | -22.2% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| Calculator, left recursion | -8.1% | -6.2% | 0.0% | -0.6% | +0.5% | +1.0% | 0.0% |
-| Minilang | -8.1% | -8.6% | +0.1% | +0.2% | 0.0% | 0.0% | +0.8% |
-| JSON | -17.1% | -17.3% | +0.4% | +0.1% | +0.2% | -0.1% | -0.4% |
-| JSON, Japanese text | -7.1% | -7.0% | 0.0% | +0.1% | +0.1% | 0.0% | 0.0% |
-| CSV | -16.9% | -17.1% | 0.0% | -0.2% | -0.2% | 0.0% | 0.0% |
-| XML | -17.0% | -16.9% | -0.3% | -0.2% | -5.8% | -5.8% | -0.8% |
-| YAML | -3.8% | -3.6% | +0.1% | 0.0% | 0.0% | 0.0% | -0.3% |
-| CEL | -9.0% | -9.7% | +0.2% | -0.2% | 0.0% | 0.0% | +0.4% |
-| CUE | -4.8% | -4.8% | 0.0% | 0.0% | +0.1% | -0.1% | -0.5% |
-| Go | -3.2% | -3.2% | 0.0% | 0.0% | -2.7% | -2.8% | -2.3% |
-| Python | -2.9% | -2.9% | 0.0% | 0.0% | -2.5% | -2.6% | -2.7% |
-| TypeScript | -4.5% | -4.5% | -0.1% | 0.0% | -3.5% | -3.5% | -3.8% |
-| DuckDB | -2.5% | -2.5% | 0.0% | 0.0% | 0.0% | 0.0% | -0.1% |
+| Calculator | -17.9% | -21.6% | -0.1% | +0.1% | 0.0% | 0.0% | 0.0% |
+| Calculator, left recursion | -7.6% | -8.1% | 0.0% | +0.1% | -0.7% | +0.5% | 0.0% |
+| Minilang | -8.2% | -8.7% | -0.1% | 0.0% | 0.0% | 0.0% | +0.8% |
+| JSON | -16.3% | -16.2% | +0.2% | 0.0% | 0.0% | 0.0% | 0.0% |
+| JSON, Japanese text | -6.3% | -6.2% | 0.0% | -0.2% | 0.0% | -0.1% | 0.0% |
+| CSV | -15.9% | -16.2% | 0.0% | 0.0% | -0.1% | -0.2% | 0.0% |
+| XML | -15.7% | -16.1% | -1.3% | -1.4% | -5.6% | -5.7% | -0.8% |
+| YAML | -3.9% | -3.9% | 0.0% | 0.0% | 0.0% | -0.1% | -0.3% |
+| CEL | -9.0% | -9.4% | 0.0% | 0.0% | +0.1% | 0.0% | +0.4% |
+| CUE | -5.1% | -5.0% | -0.1% | +0.1% | -0.1% | -0.2% | -0.5% |
+| Go | -3.2% | -3.4% | 0.0% | -0.1% | -2.7% | -2.9% | -2.3% |
+| Python | -3.0% | -2.9% | 0.0% | 0.0% | -2.5% | -2.7% | -2.7% |
+| TypeScript | -4.6% | -4.6% | 0.0% | 0.0% | -3.4% | -3.5% | -3.8% |
+| DuckDB | -2.5% | -2.6% | 0.0% | -0.1% | -0.1% | 0.0% | 0.0% |
 
-The calculator with left recursion has no Operators Rule and spreads up to 3.9%: its `Recognize` with all three settings
-on is 160.5 million instructions against 161.5 with them off in eleven further readings. `ParseValue` of these parsers
+The calculator with left recursion spreads up to 3.0%, and `ParseValue` of XML up to 3.2%. `ParseValue` of these parsers
 runs no end, and `Recognize` runs one only where the parse reads a value.
 
 All three settings together, against none of them, in each profile:
 
 | Grammar | speed `Parse` | `ParseValue` | `Recognize` | memory `Parse` | `ParseValue` | `Recognize` | size `Parse` | `ParseValue` | `Recognize` |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| Calculator | -36.3% | -21.1% | -35.5% | -36.3% | -18.8% | -35.5% | -35.4% | -20.6% | -33.9% |
-| Calculator, left recursion | -8.1% | -0.7% | +1.2% | -8.3% | -0.9% | +0.8% | -7.6% | +1.3% | -0.3% |
-| Minilang | -14.3% | -7.4% | -11.4% | -14.3% | -7.4% | -11.4% | -14.1% | -7.4% | -11.2% |
-| JSON | -17.2% | +0.1% | +0.1% | -17.2% | +0.1% | 0.0% | -16.6% | +0.2% | -0.1% |
-| JSON, Japanese text | -7.1% | +0.1% | 0.0% | -7.1% | +0.1% | 0.0% | -6.9% | -0.1% | +0.1% |
-| CSV | -17.0% | -0.1% | 0.0% | -17.2% | 0.0% | 0.0% | -15.9% | +0.1% | +0.1% |
-| XML | -17.1% | -0.3% | -5.8% | -16.7% | 0.0% | -5.8% | -16.2% | 0.0% | -5.4% |
-| YAML | -3.7% | 0.0% | +0.1% | -3.7% | +0.1% | +0.1% | -3.9% | -0.1% | -0.1% |
-| CEL | -14.1% | -6.5% | -13.0% | -13.9% | -6.5% | -13.0% | -13.2% | -6.1% | -11.9% |
-| CUE | -5.7% | -1.4% | -1.7% | -5.9% | -1.3% | -2.0% | -5.8% | -1.4% | -2.0% |
-| Go | -3.5% | -0.9% | -3.3% | -3.6% | -1.0% | -3.3% | -3.7% | -0.8% | -3.2% |
-| Python | -4.3% | -2.0% | -4.0% | -4.1% | -1.9% | -4.0% | -4.3% | -1.9% | -4.0% |
-| TypeScript | -7.3% | -4.0% | -6.4% | -7.4% | -3.9% | -6.4% | -7.2% | -3.5% | -6.4% |
-| DuckDB | -5.7% | -3.8% | -6.1% | -5.6% | -3.8% | -6.2% | -5.6% | -3.7% | -6.1% |
+| Calculator | -34.7% | -19.0% | -33.1% | -34.7% | -16.8% | -33.1% | -33.8% | -18.5% | -31.6% |
+| Calculator, left recursion | -7.6% | +0.2% | 0.0% | -8.2% | -0.3% | +0.1% | -7.1% | -0.6% | -0.1% |
+| Minilang | -13.7% | -6.5% | -10.2% | -13.6% | -6.3% | -10.2% | -13.3% | -6.1% | -9.8% |
+| JSON | -16.3% | 0.0% | 0.0% | -16.2% | -0.2% | -0.1% | -15.6% | 0.0% | 0.0% |
+| JSON, Japanese text | -6.2% | -0.1% | 0.0% | -6.2% | 0.0% | +0.1% | -6.1% | -0.1% | 0.0% |
+| CSV | -15.8% | 0.0% | +0.1% | -16.0% | 0.0% | 0.0% | -14.7% | 0.0% | 0.0% |
+| XML | -15.7% | -1.7% | -5.6% | -15.7% | -0.1% | -5.6% | -15.4% | +0.1% | -5.2% |
+| YAML | -3.9% | +0.1% | 0.0% | -3.8% | 0.0% | 0.0% | -3.7% | +0.1% | 0.0% |
+| CEL | -13.7% | -5.8% | -12.0% | -13.4% | -5.9% | -12.0% | -13.0% | -5.6% | -11.1% |
+| CUE | -6.0% | -1.4% | -1.7% | -5.8% | -1.1% | -1.6% | -5.8% | -1.4% | -1.7% |
+| Go | -3.7% | -0.9% | -3.3% | -3.8% | -0.8% | -3.3% | -3.7% | -0.7% | -3.3% |
+| Python | -4.1% | -1.7% | -3.9% | -4.1% | -1.7% | -3.9% | -4.1% | -1.8% | -3.8% |
+| TypeScript | -6.8% | -3.1% | -5.8% | -6.8% | -3.1% | -5.7% | -6.7% | -2.9% | -5.7% |
+| DuckDB | -5.1% | -3.4% | -5.1% | -5.1% | -3.3% | -5.0% | -5.0% | -3.3% | -5.1% |
 
-In the speed profile `Parse` executes 12.0% fewer instructions, `ParseValue` 3.6% and `Recognize` 6.7%, as geometric
+In the speed profile `Parse` executes 11.4% fewer instructions, `ParseValue` 3.2% and `Recognize` 6.2%, as geometric
 means. The generated source with its limits shrinks by 0.2% to 8.9% but for CSV, which grows by 0.6%. `Memory` counts
 the same or less on every grammar, 10.3% less on DuckDB.
 
-With the setting off, a parser still pays the test in `Parser.Finish` that finds no end. Against a library without the
+With the setting off, a parser still pays the test in `Parser.Finish` that finds no end. In an earlier count, on main at
+`d6410db1ee`, against a library without the
 test, `Parse` executes 1.2 (CSV, Minilang) to 5.2 (XML) more instructions for each call of `Finish` on the grammars without
 left recursion that make at least 25,000 calls, and 0.11% more over all grammars, 0.06% without the calculator with left
 recursion. The grammars differ in both directions, from -0.11% (DuckDB) to +0.43% (XML) and +0.66% (the calculator with
@@ -140,7 +141,7 @@ that has one.
 
 ## Decision and Limits
 
-On in every profile. The setting removes 2.5% to 18.2% of the instructions of `Parse` on every grammar, no operation of any
+On in every profile. The setting removes 2.5% to 17.9% of the instructions of `Parse` on every grammar, no operation of any
 grammar executes more beyond the spread, and the programs of the larger grammars are smaller, so the `memory` and `size`
 profiles have no reason to leave it off. With it off, a parser has the general end of the library, which the parity tests
 and the isolation of a miscompilation use.
