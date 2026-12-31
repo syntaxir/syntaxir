@@ -439,6 +439,18 @@ They are tested together as one tier against the exact tier.
   see: the tier serves a string that is read in place and not tracked, and the host position is stored before every
   host call that reads it. The guards of a choice share one read. That read stays, but gives the byte for the
   character, where only guards of such classes use it.
+- **Stretches.** A scan loop checks the counter, tests a character, advances and counts at each character. It takes a
+  run of ASCII members at once: a table of the class gives the end of the run, and its length is added to the position,
+  the counter and the count of characters. An ASCII member is one byte long and one unit wide in both position units.
+  Any other character ends the run and goes through the loop. The run is no longer than the units that are left until
+  the check has something to do. The check before it leaves the counter at or below that count, so none of the checks
+  that the run passes over would have done anything, and the next one that does happens in the loop at the same count.
+  At a scan site the loop looks at the records when its count reaches the hot span. A run that starts below the span
+  ends one character before it, so the loop takes the character that reaches it. Nothing else happens between two
+  characters of a run. Where every character past ASCII is a member, such a character needs its size but no test.
+  Which loops have a stretch from the first character is a matter of speed alone: those of a class with at least 26
+  ASCII members. The runs of a smaller class, such as digits, are mostly short, so its loop has one only from the hot
+  span on.
 - **Calls.** A rule called from one site is printed in place of the call: the events of the call, the body with locals
   of its own, and at each end of the body the end of the call. These are the statements that a function of the rule
   would have, in the same order, so every event happens at the same count, nesting and position, and the code does not

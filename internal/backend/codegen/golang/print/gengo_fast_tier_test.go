@@ -506,6 +506,12 @@ var fastTierMutantCases = map[string]string{
 	"byteMembers":          "characters read as bytes",
 	"inlineUnit":           "rules called once",
 	"inlinePoll":           "rules called once",
+	"stretchPoll":          "stretches of scan loops",
+	"stretchSpan":          "stretches of scan loops",
+	"stretchWide":          "stretches of scan loops",
+	"stretchLate":          "stretches of scan loops",
+	"stretchAll":           "stretches of scan loops",
+	"stretchSite":          "stretches of scan loops",
 	"skipFirst":            "skipped calls of memoized rules",
 	"skipMemo":             "skipped calls of memoized rules",
 }
@@ -592,6 +598,35 @@ func TestFastBytes(t *testing.T) {
 		}
 		if n := strings.Count(string(codegentest.MergeGenerated(files)), "p.FastPeek("); n != c.decodes {
 			t.Errorf("%s: %d reads decode their character, want %d", c.src, n, c.decodes)
+		}
+	}
+}
+
+// TestFastStretches checks which scan loops of the fast tier take runs of characters at once: those of a class with
+// many ASCII members, and those of a scan site of a small class, from the hot span on.
+func TestFastStretches(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		src             string
+		stretches, late int
+	}{
+		{`rule main = [a-z]* $$`, 1, 0},
+		{`rule main = [^"]* "\"" $$`, 1, 0},
+		{`rule main = [0-9]* $$`, 1, 1},
+		{`rule main = [é-ü]* $$`, 0, 0},
+		{`rule main = ([a-z] "x")* $$`, 0, 0},
+	} {
+		g, err := parseTest("@start\n" + c.src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: "p", RecognizeOnly: true, Lib: common.LibImport, Opt: map[string]int{print.FastTier: 1}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(codegentest.MergeGenerated(files))
+		if n, late := strings.Count(src, "run := src[pos:]"), strings.Count(src, "p.Units <= p.UnitsCheck &&"); n != c.stretches || late != c.late {
+			t.Errorf("%s: %d stretches, %d of them late, want %d and %d", c.src, n, late, c.stretches, c.late)
 		}
 	}
 }

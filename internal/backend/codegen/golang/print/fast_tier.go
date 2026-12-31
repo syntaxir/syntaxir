@@ -104,7 +104,7 @@ var fastLowerings = map[string]bool{
 	"failBegin": true, "failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
-	"byteMembers": true, "inlineUnit": true, "inlinePoll": true, "dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
+	"byteMembers": true, "inlineUnit": true, "inlinePoll": true, "stretchPoll": true, "stretchSpan": true, "stretchWide": true, "stretchLate": true, "stretchAll": true, "stretchSite": true, "dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
 	"restoreMark": true, "scanEnd": true, "scanThreshold": true, "hitCount": true,
 	"growUnit": true, "growPoll": true, "leftUnit": true, "leftPoll": true, "growBase": true,
 	"growEnd": true, "growStore": true,
@@ -123,6 +123,8 @@ type fastFn struct {
 	lens    map[fastSlot]fastsubset.LenKind
 	// bytes are the reads and tests of characters that compare a byte (byteReads).
 	bytes map[*code.Call]bool
+	// stretches are the statements that stand for the stretch of a scan loop (Generator.stretches).
+	stretches map[*code.Call]scanStretch
 	// inlined are the calls whose rules are printed in place of the call (inlineCalls).
 	inlined map[*code.Call]*fastFn
 }
@@ -192,6 +194,8 @@ type fastPrinter struct {
 	// bytes are the reads and tests of characters that the printer answers with a byte
 	// (fast_tier_bytes.go).
 	bytes map[*code.Call]bool
+	// stretches are the statements that stand for the stretch of a scan loop (fast_tier_stretch.go).
+	stretches map[*code.Call]scanStretch
 	// inlined are the calls whose rules are printed in place of the call (fast_tier_calls.go), and texts the
 	// statements printed for them.
 	inlined map[*code.Call]*fastFn
@@ -240,6 +244,7 @@ func (g *Generator) fastTier() {
 			return ok
 		})
 		dropUnreachable(fn.l.Func)
+		fn.stretches = g.stretches(fn.l.Func)
 		fn.bytes = g.byteReads(fn.l.Func)
 	}
 	// A rule that only code which no path reaches calls has no function.
@@ -552,7 +557,7 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 // fastPrinter returns the printer of the function fn.
 func (g *Generator) fastPrinter(fn *fastFn, steps map[int]int, scans map[int]prim.ClassID) *fastPrinter {
 	return &fastPrinter{g: g, exact: newPrimPrinter(g, false, fn.l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
-		leader: fn.leader, steps: steps, scans: scans, bytes: fn.bytes, inlined: fn.inlined}
+		leader: fn.leader, steps: steps, scans: scans, bytes: fn.bytes, stretches: fn.stretches, inlined: fn.inlined}
 }
 
 // function returns the statements of the function fn of a rule after the events that its call makes at the
@@ -985,6 +990,9 @@ func (fp *fastPrinter) target() *Target {
 		}
 		if r, class, ok := fp.g.scanOf(c, fp.scans); ok && !define && len(dst) == 2 {
 			return fp.scanCall(c, r, class, dst), true
+		}
+		if x, ok := fp.stretches[c]; ok {
+			return fp.stretch(x, dst), true
 		}
 		switch {
 		case c.Callee == prim.OpPeek && fp.bytes[c]:

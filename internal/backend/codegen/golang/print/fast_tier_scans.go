@@ -309,8 +309,8 @@ func (fp *fastPrinter) scanCall(c *code.Call, r *common.Rule, class prim.ClassID
 }
 
 // enterTable returns the name of the package constant that holds, for each byte, whether a scan of the
-// class e that starts there is entered (0 if the byte is an ASCII character that is no member),
-// declaring it on first use.
+// class e that starts there is entered: 0 if the byte is an ASCII character that is no member, 1 if it is a
+// member, and 2 if it is past ASCII, declaring it on first use.
 func (g *Generator) enterTable(e *ast.CharClass) string {
 	bits, _ := classBits(e)
 	key := fmt.Sprintf("enter%x", bits)
@@ -325,12 +325,15 @@ func (g *Generator) enterTable(e *ast.CharClass) string {
 	var b strings.Builder
 	for c := range 256 {
 		v := byte('1')
-		if c >= 128 && !fastLowerings["emptyWide"] || c < 128 && bits[c>>6]>>(c&63)&1 == 0 {
+		switch {
+		case c >= 128 && fastLowerings["emptyWide"]:
+			v = '2'
+		case c >= 128 || bits[c>>6]>>(c&63)&1 == 0:
 			v = '0'
 		}
 		b.WriteString(`\00` + string(v))
 	}
-	fmt.Fprintf(&g.Vars, "// %[1]s holds, for each byte, whether the fast tier enters a scan of a class at it.\nconst %[1]s = \"%[2]s\"\n", name, b.String())
+	fmt.Fprintf(&g.Vars, "// %[1]s holds, for each byte, 1 if it is a member of a class, 2 if it is past ASCII and 0 if it is neither.\nconst %[1]s = \"%[2]s\"\n", name, b.String())
 	return name
 }
 
