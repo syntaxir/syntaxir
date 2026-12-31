@@ -45,6 +45,9 @@ func TestDocumentSessionsAcrossTargets(t *testing.T) {
 					}
 				}
 			}
+			if last := strings.Join(ts[len(ts)-1], " "); c.Last != "" && last != c.Last {
+				t.Errorf("last parse: %q, want %q", last, c.Last)
+			}
 			for _, x := range []struct {
 				target string
 				lines  [][]string

@@ -28,6 +28,7 @@ var Files = []string{
 	"memo_first.go",
 	"memo_slots.go",
 	"memo_index.go",
+	"memo_join.go",
 	"own_values.go",
 	"recovered.go",
 	"scratch_keep.go",

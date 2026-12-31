@@ -378,7 +378,7 @@ func (p *Parser) rawValueEqual(l, r any) bool {
 // as the initial values of a variable are, which the grammar bounds. A string that another assignment
 // bound, even an equal one, is a miss, and a miss is sound, since the rule is then evaluated and that
 // work counts.
-func (p *Parser) identEqual(l, r any) bool {
+func identEqual(l, r any) bool {
 	switch l := l.(type) {
 	case assigned:
 		m, ok := r.(assigned)
@@ -391,12 +391,12 @@ func (p *Parser) identEqual(l, r any) bool {
 }
 
 // memoKeyIdentical is keysEqual under identEqual.
-func (p *Parser) memoKeyIdentical(l, r []any) bool {
+func memoKeyIdentical(l, r []any) bool {
 	if len(l) != len(r) {
 		return false
 	}
 	for i, v := range l {
-		if !p.identEqual(v, r[i]) {
+		if !identEqual(v, r[i]) {
 			return false
 		}
 	}
@@ -409,7 +409,7 @@ func (p *Parser) memoKeyIdentical(l, r []any) bool {
 // constant per variable.
 func (p *Parser) keyMatches(l, r []any, ident bool) bool {
 	if ident {
-		return p.memoKeyIdentical(l, r)
+		return memoKeyIdentical(l, r)
 	}
 	return keysEqual(l, r)
 }
@@ -483,7 +483,7 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 		}
 		return nil
 	}
-	_, x := ix.probe(keyHash(int32(rule), int32(min), key), func(x *memoEntry) bool {
+	_, x := ix.probe(keyHash(int32(rule), int32(min), false, key), func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
 	})
 	return x
@@ -551,15 +551,21 @@ func (p *Parser) unlinkStale(link **memoEntry, limit int) **memoEntry {
 	return link
 }
 
-// keyHash hashes a memo key for the index of a long chain, without charges: the call paid for the
-// lookup of its key (keySize), and an entry is hashed once, when it joins the index.
-func keyHash(rule, min int32, env []any) uint64 {
-	h, _ := memoKeyHash(rule, min, false, env)
-	return h
+// entryHash returns the hash of the key of the entry e of t (keyHash). An entry of a Document, whose
+// chains outlive a parse and whose edits join them (splice), keeps it in its record of edits, so its key is
+// hashed once, however many indexes and edits read it.
+func (t *memoTable) entryHash(e *memoEntry) uint32 {
+	if t.doc != nil {
+		e.ext(&t.sides)
+	}
+	if e.x == nil {
+		return keyHash(e.rule, e.min, false, e.key())
+	}
+	if e.x.hash == 0 {
+		e.x.hash = keyHash(e.rule, e.min, false, e.key())
+	}
+	return e.x.hash
 }
-
-// entryHash is keyHash for the key of e.
-func entryHash(e *memoEntry) uint64 { return keyHash(e.rule, e.min, e.key()) }
 
 // keySize returns the units of the memo key of a call of r (keySize).
 func (p *Parser) keySize(r *Rule) uint64 {
@@ -644,13 +650,13 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 		}
 	}
 	var ix memoIndex[memoEntry]
-	var ixSlot uint64
+	var ixSlot uint32
 	if replaced == nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
 		ix = p.memoChainIndex(pos, *head, link)
 	}
 	if ix != nil {
-		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)
+		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), false, key), same)
 		if replaced != nil {
 			link = head
 			for *link != replaced {
@@ -660,7 +666,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	} else if replaced != nil {
 		// The entry replaced among the first of a long chain is indexed too.
 		if ix = t.index[pos]; ix != nil {
-			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *memoEntry) bool { return y == replaced })
+			ixSlot, _ = ix.probe(t.entryHash(replaced), func(y *memoEntry) bool { return y == replaced })
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {

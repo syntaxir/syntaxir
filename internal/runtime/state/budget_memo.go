@@ -17,7 +17,7 @@ func (p *Parser) rawValueEqual(l, r any) bool {
 // as the initial values of a variable are, which the grammar bounds. A string that another assignment
 // bound, even an equal one, is a miss, and a miss is sound, since the rule is then evaluated and that
 // work counts.
-func (p *Parser) identEqual(l, r any) bool {
+func identEqual(l, r any) bool {
 	switch l := l.(type) {
 	case assigned:
 		m, ok := r.(assigned)
@@ -30,12 +30,12 @@ func (p *Parser) identEqual(l, r any) bool {
 }
 
 // memoKeyIdentical is keysEqual under identEqual.
-func (p *Parser) memoKeyIdentical(l, r []any) bool {
+func memoKeyIdentical(l, r []any) bool {
 	if len(l) != len(r) {
 		return false
 	}
 	for i, v := range l {
-		if !p.identEqual(v, r[i]) {
+		if !identEqual(v, r[i]) {
 			return false
 		}
 	}
@@ -48,7 +48,7 @@ func (p *Parser) memoKeyIdentical(l, r []any) bool {
 // constant per variable.
 func (p *Parser) keyMatches(l, r []any, ident bool) bool {
 	if ident {
-		return p.memoKeyIdentical(l, r)
+		return memoKeyIdentical(l, r)
 	}
 	return keysEqual(l, r)
 }
@@ -204,7 +204,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 		}
 		return nil, false
 	}
-	h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
+	h := keyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 	_, x := ix.probe(h, func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && p.keyMatches(x.EnvKey(), k.Env, ident)
 	})
@@ -262,14 +262,14 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 			break
 		}
 	}
-	var ixSlot uint64
+	var ixSlot uint32
 	var ix memoIndex[MemoEntry]
 	if replaced == nil {
 		// Past the first entries of a long chain, the index finds the entry to replace.
 		ix = p.memoChainIndex(k.Pos, *head, link)
 	}
 	if ix != nil {
-		h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
+		h := keyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 		ixSlot, replaced = ix.probe(h, same)
 		if replaced != nil {
 			// Walk to the link of the entry.
@@ -282,8 +282,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	if replaced != nil && ix == nil {
 		// The entry replaced among the first of a long chain is indexed too.
 		if ix = t.Index[k.Pos]; ix != nil {
-			h, _ := memoKeyHash(replaced.Rule, replaced.Min, replaced.missingSilent, replaced.EnvKey())
-			ixSlot, _ = ix.probe(h, func(y *MemoEntry) bool { return y == replaced })
+			ixSlot, _ = ix.probe(t.entryHash(replaced), func(y *MemoEntry) bool { return y == replaced })
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {

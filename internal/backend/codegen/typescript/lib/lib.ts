@@ -2280,31 +2280,89 @@ export class DocumentMemo {
   splice(ed: DocumentEdit): void {
     const slots = this.slots;
     const { start, end, delta } = ed;
-    // Detach the entries at [start, end] and keep the valid ones.
-    let stay: MemoEntry | null = null;
+    // Detach the entries at [start, end] and keep the valid ones, which advanceEntry gives their new
+    // positions: those at the start, and those behind it, of which only entries at the end stay valid.
+    const stay: MemoEntry[] = [], moved: MemoEntry[] = [];
     // No entry is behind the covered positions, however long the text is that the edit deletes there.
     for (let pos = start, last = Math.min(end, slots.n - 1); pos <= last; pos++) {
       const head = slots.at(pos);
       if (head === null) continue;
-      for (let e: MemoEntry | null = head; e !== null;) {
-        const next: MemoEntry | null = e.next;
+      for (let e: MemoEntry | null = head; e !== null; e = e.next) {
         if (this.advanceEntry(e, this.edits)) {
-          e.next = stay;
-          stay = e;
+          (pos === start ? stay : moved).push(e);
         } else {
           this.entries--;
         }
-        e = next;
       }
       slots.set(pos, null);
     }
+    if (start < end && end + delta === start) this.joinCopies(stay, moved);
     slots.edit(start, end, delta);
-    for (let e = stay; e !== null;) {
-      const next: MemoEntry | null = e.next;
+    this.link(stay);
+    this.link(moved);
+  }
+
+  // link puts the entries at their positions, in front of those there.
+  private link(entries: MemoEntry[]): void {
+    const slots = this.slots;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const e = entries[i]!;
       slots.need(e.pos, 0);
       e.next = slots.at(e.pos);
       slots.set(e.pos, e);
-      e = next;
+    }
+  }
+
+  // joinCopies leaves one of each two entries of one key that a deletion brings to one position, one of
+  // stay, from before the deleted input, and one of moved, from after it, and removes the other from its
+  // list (memo.splice). Neither examined any input, so both hold the same result, which no growth in
+  // progress is part of, and the one that stays answers every call that either answers: the one that was
+  // computed outside a lookahead if only one was, and otherwise the one of moved, with the union of the
+  // present sets, as when a store joins with the entry of its key (Parser.joinStored). It costs at most
+  // memoScan steps for each entry.
+  private joinCopies(stay: MemoEntry[], moved: MemoEntry[]): void {
+    const small = stay.length <= moved.length ? stay : moved;
+    const large = small === stay ? moved : stay;
+    if (small.length === 0) return;
+    const drop = new Set<MemoEntry>();
+    const join = (x: MemoEntry, y: MemoEntry): void => {
+      const [a, b] = small === stay ? [x, y] : [y, x];
+      const keep = b.silent && !a.silent ? a : b;
+      keep.present |= a.present | b.present;
+      drop.add(keep === a ? b : a);
+      this.entries--;
+    };
+    const same = (x: MemoEntry, y: MemoEntry): boolean =>
+      entryHash(x) === entryHash(y) && x.rule === y.rule && x.min === y.min && sameValues(x.env, y.env);
+    // The entries of the longer smaller side by hash, with open addressing as in the index of a chain.
+    const places = small.length > memoScan ? new Map<number, MemoEntry>() : null;
+    if (places !== null) {
+      for (const x of small) {
+        let slot = entryHash(x);
+        while (places.has(slot)) slot++;
+        places.set(slot, x);
+      }
+    }
+    for (const y of large) {
+      if (places === null) {
+        const x = small.find((x) => same(x, y));
+        if (x !== undefined) join(x, y);
+        continue;
+      }
+      for (let slot = entryHash(y);; slot++) {
+        const x = places.get(slot);
+        if (x === undefined) break;
+        if (same(x, y)) {
+          join(x, y);
+          break;
+        }
+      }
+    }
+    if (drop.size === 0) return;
+    for (const list of [stay, moved]) {
+      let n = 0;
+      for (const e of list) if (!drop.has(e)) list[n++] = e;
+      list.length = n;
     }
   }
 
@@ -3020,10 +3078,12 @@ export interface MemoEntry {
   pos: number;
   vgen: number;
   shift: number;
+  // hash is the hash of the key (entryHash), or 0 before a chain first needs it.
+  hash: number;
 }
 
 export function newEntry(node: R, ok: boolean, end: number, silent: boolean, errs: Errs): MemoEntry {
-  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, readSeed: false, pos: 0, vgen: 0, shift: 0 };
+  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, readSeed: false, pos: 0, vgen: 0, shift: 0, hash: 0 };
 }
 
 export const noExp: number[] = [];
@@ -3378,7 +3438,8 @@ const memoScan = 32;
 /**
  * memoKeyHash hashes a memo key deterministically, so that the work of a parse does not vary between
  * runs. Equal keys have equal hashes. A variable holds an int, a string or a bool, whose whole value is
- * hashed; other values (nodes) would all hash alike and be told apart by the key comparison.
+ * hashed; other values (nodes) would all hash alike and be told apart by the key comparison. The hash has
+ * 30 bits, a small integer on every host, and is never 0, which an entry that has none holds.
  */
 function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
   let h = 0x811c9dc5;
@@ -3416,7 +3477,14 @@ function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
       }
     }
   }
-  return h >>> 0;
+  return (h & 0x3fffffff) || 1;
+}
+
+// entryHash returns the hash of the key of the entry e, which e keeps, so that its key is hashed once,
+// however many indexes and edits read it. An entry's key is set before a chain holds the entry.
+function entryHash(e: MemoEntry): number {
+  if (e.hash === 0) e.hash = memoKeyHash(e.rule, e.min, e.env);
+  return e.hash;
 }
 
 // sameValues reports whether two lists of variable values are equal.
@@ -4289,7 +4357,7 @@ export class Parser {
       ix = new Map();
       this.alloc(2 * mapEntryBytes + mapBytes);
       for (let e = this.memoHead(pos); e; e = e.next) {
-        this.memoProbe(ix, memoKeyHash(e.rule, e.min, e.env), () => false);
+        this.memoProbe(ix, entryHash(e), () => false);
         ix.set(this.memoSlot, e);
         this.alloc(mapEntryBytes);
       }
@@ -4333,7 +4401,7 @@ export class Parser {
       ix = this.memoIndex?.get(pos) ?? null;
       if (ix !== null) {
         const r = replaced;
-        this.memoProbe(ix, memoKeyHash(r.rule, r.min, r.env), (y) => y === r);
+        this.memoProbe(ix, entryHash(r), (y) => y === r);
         ixSlot = this.memoSlot;
       }
     }

@@ -87,6 +87,9 @@ type memoExt struct {
 	// parse. The entry is current in the parse at Gen edits if seen is Gen; an entry of an earlier text
 	// that the parse has not touched is not, and comparisons with it are Document work (keyMatches).
 	seen uint32
+	// hash is the hash of the key of an entry of a Document (MemoTable.entryHash), or 0 before a chain
+	// first needs it.
+	hash uint32
 }
 
 // memoRare holds what few memo entries keep: the errors recovered in the call, recorded again on

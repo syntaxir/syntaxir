@@ -305,24 +305,21 @@ func (t *memoTable) splice(log []documentEdit) {
 	if t.doc == nil {
 		return // no parse has stored an entry
 	}
-	type kept struct {
-		e   *memoEntry
-		pos int
-	}
-	var stay []kept
-	t.doc.take(int(ed.start), int(ed.end), func(pos int, e *memoEntry) {
+	// The entries that stay at the start, and those that follow the replaced input.
+	var stay, moved []*memoEntry
+	t.doc.take(int(ed.start), int(ed.end), func(_ int, e *memoEntry) {
 		for e != nil {
 			next := e.next
 			// The entry accounts for the edits before this one first, at its slot; this one then keeps
 			// it at its position or moves it by the delta. The record of the edits comes from the table.
 			// The lag counts this edit too, as it does for the entries elsewhere.
 			if len(log)-int(e.vgen()) <= pendingEditLimit && advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
-				to := pos
+				to := &stay
 				if int(e.examined) > int(ed.start) {
-					to += int(ed.delta)
+					to = &moved
 				}
 				if advanceEntry(e, log) {
-					stay = append(stay, kept{e, to})
+					*to = append(*to, e)
 					e = next
 					continue
 				}
@@ -331,12 +328,42 @@ func (t *memoTable) splice(log []documentEdit) {
 			e = next
 		}
 	})
-	t.doc.edit(int(ed.start), int(ed.end), int(ed.delta))
-	for _, k := range stay {
-		head := t.doc.need(k.pos, 0)
-		k.e.next = *head
-		*head = k.e
+	if ed.start < ed.end && ed.end+ed.delta == ed.start {
+		t.joinCopies(stay, moved)
 	}
+	t.doc.edit(int(ed.start), int(ed.end), int(ed.delta))
+	link := func(pos int32, entries []*memoEntry) {
+		for _, e := range entries {
+			if e != nil {
+				head := t.doc.need(int(pos), 0)
+				e.next = *head
+				*head = e
+			}
+		}
+	}
+	link(ed.start, stay)
+	link(ed.end+ed.delta, moved)
+}
+
+// joinCopies leaves one of each two entries of one key that a deletion brings to one position, one of
+// stay, from before the deleted input, and one of moved, from after it, and sets the element of the other
+// to nil (memo.splice). Neither examined any input, so both hold the same result, which no growth in
+// progress is part of, and the one that stays answers every call that either answers: the one that was
+// computed outside a lookahead if only one was, and otherwise the one of moved, with the union of the
+// present sets, as when a store joins with the entry of its key (Parser.joinStored).
+func (t *memoTable) joinCopies(stay, moved []*memoEntry) {
+	same := func(x, y *memoEntry) bool {
+		return x.rule == y.rule && x.min == y.min && memoKeyIdentical(x.key(), y.key())
+	}
+	joinPairs(stay, moved, t.entryHash, same, func(i, j int) {
+		keep, drop := moved[j], &stay[i]
+		if keep.silent && !(*drop).silent {
+			keep, drop = stay[i], &moved[j]
+		}
+		keep.setPresentSet(&t.sides, keep.presentSet()|(*drop).presentSet())
+		t.retire(*drop)
+		*drop = nil
+	})
 }
 
 // retire returns e to the free list of the table, dropping what it refers to.

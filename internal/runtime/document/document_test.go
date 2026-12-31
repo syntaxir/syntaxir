@@ -14,13 +14,15 @@ import (
 
 // TestDocumentEditKeepsMemo checks that an edit keeps exactly the memo entries the rules in
 // Document's comment allow, at their new positions. The second grammar has a memoized rule that
-// examines no input, whose entries at the edit position stay in place.
+// examines no input, whose entries at the edit position stay in place, one of each key where a deletion
+// brings those at its end to them.
 func TestDocumentEditKeepsMemo(t *testing.T) {
 	cases := []struct{ grammar, text string }{
 		{incrementalGrammar, "x = 1+2\nab,cd\n@pos\n\ny = (3)*-4\n"},
 		{"rule main = (sep word sep)* $$\nrule sep = none none\nrule none = \"\"\nrule word = [a-z]+ #atomic \" \"?", "ab cd ef gh "},
 	}
 	pieces := []string{"a", "b", "x = ", "1", "+", "(", ")", ",", "\n", "@", " ", "zz "}
+	joined := 0
 	for _, c := range cases {
 		doc, err := mustCompile(t, c.grammar).NewDocument("main", c.text)
 		if err != nil {
@@ -50,6 +52,20 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 					want[e] = pos + delta
 				}
 			})
+			// Of two entries of one key that a deletion brings to its start, one stays (memo.splice).
+			type key struct {
+				rule, min int32
+				env       string
+			}
+			pairs := map[key][]*state.MemoEntry{}
+			if start < end && end+delta == start {
+				for e, pos := range want {
+					if pos == start {
+						k := key{e.Rule, e.Min, fmt.Sprint(e.EnvKey())}
+						pairs[k] = append(pairs[k], e)
+					}
+				}
+			}
 			if err := doc.Edit(start, end, ins); err != nil {
 				t.Fatal(err)
 			}
@@ -65,6 +81,22 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 				}
 				got[e] = at
 			})
+			for _, pair := range pairs {
+				if len(pair) == 1 {
+					continue
+				}
+				_, first := got[pair[0]]
+				_, second := got[pair[1]]
+				if len(pair) != 2 || first == second {
+					t.Fatalf("edit %d: [%d,%d): of %d entries of one key at %d, kept %v and %v, want one", i, start, end, len(pair), start, first, second)
+				}
+				joined++
+				if first {
+					delete(want, pair[1])
+				} else {
+					delete(want, pair[0])
+				}
+			}
 			if len(got) != len(want) {
 				t.Fatalf("edit %d: [%d,%d) -> %q: %d entries, want %d", i, start, end, ins, len(got), len(want))
 			}
@@ -75,6 +107,9 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 			}
 			doc.Parse()
 		}
+	}
+	if joined == 0 {
+		t.Error("no deletion joined two entries of one key")
 	}
 }
 

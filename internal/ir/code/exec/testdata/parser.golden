@@ -342,7 +342,12 @@ op memo.splice(start int, end int, delta int)
     // entry whose recorded examined input ends at or before start stays where it is. An entry whose recorded
     // examined input starts at or after end, that is not pinned and has no recovered errors, moves by delta:
     // it is found at its position plus delta, and its end and its examined input move with it, and its
-    // value moves when it is reused (doc.move). Every other entry is removed. The handles of all entries from
+    // value moves when it is reused (doc.move). Every other entry is removed. An edit that deletes input
+    // and puts none in its place can bring an entry that stays and one that moves to one key, and the memo
+    // then keeps one of them: the one computed outside a silent context if the other was computed inside
+    // one, and otherwise the one that moved, with the union of the present sets of the two (memo.setPresent).
+    // In a parse neither examined any input, so both hold the same result, and the one kept answers every
+    // call that either would answer. The handles of all entries from
     // before the edit are no longer valid: a target may copy the entries it keeps. What a target records with
     // an entry besides these moves with it as that record says (memo.setExpected). The operation costs
     // nothing: a target may apply the edit to an entry when it next finds the entry instead of at once, so

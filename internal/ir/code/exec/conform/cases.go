@@ -204,6 +204,40 @@ func Cases() []Case {
 		b.Assert(code.And(f, code.Eq(got, e)), "the memo stores after an edit")
 	})
 
+	add("memo_splice_joins_entries", ref.Config{}, func(b *code.Builder) {
+		// For each rule, an entry at 2 and one at 5 that examined no input, computed in a silent context or
+		// not: rule 0 neither, 1 the first, 2 the second, 3 both. The first is a match and the second a
+		// failure, which tells them apart; no parse stores such a pair.
+		put := func(rule, pos int64, ok, silent bool) {
+			e := b.Let(fmt.Sprint("j", rule, "_", pos), code.C("memo.store", append(key(rule, pos, 0, 7), code.BoolC(ok), code.Int(pos),
+				code.BoolC(silent), noValue, noErrs, noDocOnly)...))
+			b.Do("memo.examine", e, code.BoolC(false), code.Int(pos))
+		}
+		for rule := range int64(4) {
+			put(rule, 2, true, rule&1 != 0)
+			put(rule, 5, false, rule&2 != 0)
+		}
+		put(4, 2, true, false)
+		put(5, 5, false, false)
+
+		// Delete [2, 5).
+		b.Do("memo.splice", code.Int(2), code.Int(5), code.Int(-3))
+		for rule := range int64(4) {
+			e, f := lookup(b, fmt.Sprint("j", rule), fmt.Sprint("jf", rule), key(rule, 2, 0, 7))
+			first, silent := rule == 2, rule == 3
+			b.Assert(code.And(f, code.Eq(code.C("memo.end", e), code.Int(2))), "a deletion keeps an entry of a key that two had")
+			b.Assert(code.Eq(code.C("memo.ok", e), code.BoolC(first)), "it keeps the entry that moved, unless only that one was computed in a silent context")
+			b.Assert(code.Eq(code.C("memo.silent", e), code.BoolC(silent)), "the entry it keeps was computed outside a silent context if one of the two was")
+		}
+		for _, x := range []struct {
+			rule int64
+			ok   bool
+		}{{4, true}, {5, false}} {
+			e, f := lookup(b, fmt.Sprint("j", x.rule), fmt.Sprint("jf", x.rule), key(x.rule, 2, 0, 7))
+			b.Assert(code.And(f, code.Eq(code.C("memo.ok", e), code.BoolC(x.ok))), "a deletion keeps the only entry of a key")
+		}
+	})
+
 	add("seen_first_and_repeat", ref.Config{Rules: 3}, func(b *code.Builder) {
 		b.Assert(code.C("seen.first", code.Int(0), code.Int(10)), "the first call at a position is deferred")
 		b.Assert(code.C("seen.first", code.Int(1), code.Int(10)), "rules are recorded separately")
