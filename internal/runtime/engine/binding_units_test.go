@@ -51,7 +51,8 @@ func bindingUnits(t *testing.T, parse func(*Program, string, ParseOptions) error
 // TestBindingUnits checks the units of a binding (spec/runtime/parsing.md, Compute Units): the bytes of
 // the new string, whatever the variable holds, and nothing for a value of another type, on every backend
 // and in ordinary, Document and stream parses. Each case parses two items with and without the part
-// that it measures, so the units that the two parses differ by are twice those of the part.
+// that it measures. The repetition tries a third item at the end of the input, where the actions run
+// before "z" fails, so the units that the two parses differ by are three times those of the part.
 func TestBindingUnits(t *testing.T) {
 	for _, c := range []struct {
 		name, before, part string
@@ -90,8 +91,8 @@ func TestBindingUnits(t *testing.T) {
 					for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 						o := ParseOptions{Backend: backend, Unit: unit}
 						got := bindingUnits(t, mode.parse, with, "zz", o) - bindingUnits(t, mode.parse, without, "zz", o)
-						if got != 2*c.units {
-							t.Errorf("%s, %v, %v: two bindings count %d units, want %d", mode.name, backend, unit, got, 2*c.units)
+						if got != 3*c.units {
+							t.Errorf("%s, %v, %v: three bindings count %d units, want %d", mode.name, backend, unit, got, 3*c.units)
 						}
 					}
 				}
