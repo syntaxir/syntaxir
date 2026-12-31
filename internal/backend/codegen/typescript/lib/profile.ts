@@ -102,8 +102,12 @@ export class ProfileRecorder {
   private excluded = 0;
   private paused: number | null = null;
   private readonly frames: ProfileFrame[] = [];
-  // seen counts the evaluating calls by rule, position and level; open counts the calls in progress by rule.
-  private readonly seen = new Map<string, Map<number, Map<number, number>>>();
+  // seen counts the evaluating calls by position, rule and level; open counts the calls in progress by rule.
+  private readonly seen = new Map<number, Map<string, Map<number, number>>>();
+  // floor is the furthest position that discard was given, null before the first. below lists the positions of
+  // seen before it, which calls that began before a discard and end after it add.
+  private floor: number | null = null;
+  private below: number[] = [];
   private readonly open = new Map<string, number>();
 
   constructor(profile: Profile, clock: () => number, scope: object) {
@@ -114,12 +118,31 @@ export class ProfileRecorder {
 
   // discard forgets the positions before pos, which a stream has discarded: no rule is evaluated there
   // again, so that the evaluation counts of a long stream stay bounded (instrument.ProfileRecorder.Discard).
-  discard(pos: number): void {
-    for (const positions of this.seen.values()) {
-      for (const at of positions.keys()) {
-        if (at < pos) positions.delete(at);
+  //
+  // It returns its steps: at most one for each position that the floor passes and for each position dropped,
+  // however many stay. The first one walks the positions once besides; the evaluations that made them pay
+  // for it.
+  discard(pos: number): number {
+    const floor = this.floor;
+    let steps = this.below.length;
+    const stay: number[] = [];
+    for (const at of this.below) {
+      if (at < pos) this.seen.delete(at);
+      else stay.push(at);
+    }
+    this.below = stay;
+    if (floor !== null && pos <= floor) return steps;
+    if (floor !== null && pos - floor <= this.seen.size) {
+      steps += pos - floor;
+      for (let at = floor; at < pos; at++) this.seen.delete(at);
+    } else {
+      steps += this.seen.size;
+      for (const at of this.seen.keys()) {
+        if (at < pos) this.seen.delete(at);
       }
     }
+    this.floor = pos;
+    return steps;
   }
 
   close(): void {
@@ -130,6 +153,8 @@ export class ProfileRecorder {
     this.paused = null;
     truncate(this.frames, 0);
     this.seen.clear();
+    this.floor = null;
+    this.below = [];
     this.open.clear();
   }
 
@@ -215,10 +240,14 @@ export class ProfileRecorder {
       }
     }
     if (!e.memo && e.evals > 0) {
-      let positions = this.seen.get(e.rule);
-      if (positions === undefined) { positions = new Map(); this.seen.set(e.rule, positions); }
-      let levels = positions.get(e.pos);
-      if (levels === undefined) { levels = new Map(); positions.set(e.pos, levels); }
+      let rules = this.seen.get(e.pos);
+      if (rules === undefined) {
+        rules = new Map();
+        this.seen.set(e.pos, rules);
+        if (this.floor !== null && e.pos < this.floor) this.below.push(e.pos);
+      }
+      let levels = rules.get(e.rule);
+      if (levels === undefined) { levels = new Map(); rules.set(e.rule, levels); }
       const n = (levels.get(e.level) ?? 0) + 1;
       levels.set(e.level, n);
       if (n > 1) row.repeats++;

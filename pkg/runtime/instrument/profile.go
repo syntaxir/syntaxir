@@ -27,13 +27,21 @@ type Profile struct {
 // recorderBuffers are the buffers of a ProfileRecorder, which grow with the parse.
 type recorderBuffers struct {
 	stack []profileFrame
-	seen  map[profileKey]int32
+	seen  map[profileKey]seenCount
 	open  []int32
-	// seenPeak is the most entries seen has held, over every parse that used it: its capacity.
+	// at finds the keys of seen by position, from the first Discard on: the last key counted at each
+	// position from the floor of the recorder on, whose count links the others there. A parse that
+	// discards nothing leaves it empty.
+	at map[int]rowLevel
+	// below lists the keys of seen before the floor, which calls that began before a Discard and end
+	// after it add.
+	below []profileKey
+	// seenPeak is the most entries seen has held, over every parse that used it: its capacity, and a
+	// bound of that of at.
 	seenPeak int
 }
 
-// A closed recorder's seen map is kept for the next parse unless it once held more than
+// A closed recorder's seen map, with its index, is kept for the next parse unless it once held more than
 // spareSeenRatio times the entries of the parse that closes it, and more than spareSeenFloor.
 // Clearing a map costs its capacity, so a small parse after a large one would pay for the large
 // one's capacity at every close; dropping the map keeps that cost within a multiple of the parse's
@@ -194,6 +202,9 @@ type ProfileRecorder struct {
 	// level, which in a stream parse the parser bounds by discarding the positions it no longer
 	// holds (Discard); open counts per row the calls in progress (for Time).
 	recorderBuffers
+	// discarded reports that Discard has been called, and floor is the furthest position it was given.
+	discarded bool
+	floor     int
 	parsePeak int // the most entries seen has held in this parse
 	// excluded is the time excluded from the calls so far (the trace functions), and paused the
 	// time the parse was paused for one.
@@ -211,6 +222,17 @@ type profileFrame struct {
 type profileKey struct {
 	row, level int32
 	pos        int
+}
+
+// rowLevel is the key of a count among those of its position.
+type rowLevel struct{ row, level int32 }
+
+// seenCount is a count of evaluating calls. more reports that next is the key of another count at its
+// position (recorderBuffers.at).
+type seenCount struct {
+	n    int32
+	more bool
+	next rowLevel
 }
 
 // Recorder returns a recorder of one parse into pr, or nil if pr is nil. The methods of a nil
@@ -326,11 +348,16 @@ func (r *ProfileRecorder) exit(e TraceEvent, now time.Time) {
 	}
 	if !e.Memo && e.Evals > 0 {
 		if r.seen == nil {
-			r.seen = map[profileKey]int32{}
+			r.seen = map[profileKey]seenCount{}
 		}
 		k := profileKey{row: int32(c.row), level: int32(e.Level), pos: e.Pos}
-		n := r.seen[k] + 1
-		r.seen[k] = n
+		s := r.seen[k]
+		s.n++
+		n := s.n
+		if n == 1 && r.discarded {
+			s = r.index(k, s)
+		}
+		r.seen[k] = s
 		if n == 1 && len(r.seen) > r.parsePeak {
 			r.parsePeak = len(r.seen)
 			r.seenPeak = max(r.seenPeak, r.parsePeak)
@@ -354,14 +381,87 @@ func callSite(e TraceEvent) CallSite {
 // that no rule is evaluated there again. A stream parser calls it as it discards input, which keeps
 // the evaluation counts of a long stream bounded.
 func (r *ProfileRecorder) Discard(pos int) {
-	if r == nil {
-		return
+	if r != nil {
+		r.discard(pos)
 	}
-	for k := range r.seen {
+}
+
+// discard is Discard, and returns its steps: at most one for each position that the floor passes, and one for
+// each count dropped, however many stay. The first one walks the counts once besides, to index them; the
+// evaluations that made them pay for it.
+func (r *ProfileRecorder) discard(pos int) (steps int) {
+	if !r.discarded {
+		r.discarded, r.floor = true, pos
+		if r.at == nil {
+			r.at = map[int]rowLevel{}
+		}
+		for k, s := range r.seen {
+			steps++
+			if k.pos < pos {
+				delete(r.seen, k)
+			} else {
+				r.seen[k] = r.index(k, s)
+			}
+		}
+		return steps
+	}
+	stay := r.below[:0]
+	for _, k := range r.below {
+		steps++
 		if k.pos < pos {
 			delete(r.seen, k)
+		} else {
+			stay = append(stay, k)
 		}
 	}
+	r.below = stay
+	if pos <= r.floor {
+		return steps
+	}
+	// The difference is unsigned, as the caller may pass positions of any distance. Where more positions
+	// than counts go, the walk is over the index, at most the capacity that seenPeak bounds.
+	if uint64(pos)-uint64(r.floor) <= uint64(r.seenPeak) {
+		for at := r.floor; at < pos; at++ {
+			steps += 1 + r.dropAt(at)
+		}
+	} else {
+		steps += r.seenPeak
+		for at := range r.at {
+			if at < pos {
+				steps += r.dropAt(at)
+			}
+		}
+	}
+	r.floor = pos
+	return steps
+}
+
+// index makes discard find the new count s of the key k, and returns s.
+func (r *ProfileRecorder) index(k profileKey, s seenCount) seenCount {
+	if k.pos < r.floor {
+		r.below = append(r.below, k)
+		return s
+	}
+	s.next, s.more = r.at[k.pos]
+	r.at[k.pos] = rowLevel{k.row, k.level}
+	return s
+}
+
+// dropAt drops the counts at the position pos, which the index holds, and returns their number.
+func (r *ProfileRecorder) dropAt(pos int) (n int) {
+	next, more := r.at[pos]
+	if !more {
+		return 0
+	}
+	for more {
+		k := profileKey{row: next.row, level: next.level, pos: pos}
+		s := r.seen[k]
+		delete(r.seen, k)
+		next, more = s.next, s.more
+		n++
+	}
+	delete(r.at, pos)
+	return n
 }
 
 // Close ends the recording of the parse. Calls that began and did not complete stay counted in
@@ -372,13 +472,14 @@ func (r *ProfileRecorder) Close() {
 		return
 	}
 	if pr := r.pr; pr != nil && pr.spare.stack == nil && pr.spare.seen == nil && pr.spare.open == nil {
-		seen := r.seen
+		seen, at, below := r.seen, r.at, r.below[:0]
 		peak := r.seenPeak
 		if peak > spareSeenFloor && peak > spareSeenRatio*r.parsePeak {
-			seen, peak = nil, 0
+			seen, at, below, peak = nil, nil, nil, 0
 		}
 		clear(seen)
-		pr.spare = recorderBuffers{stack: r.stack[:0], seen: seen, open: r.open[:0], seenPeak: peak}
+		clear(at)
+		pr.spare = recorderBuffers{stack: r.stack[:0], seen: seen, open: r.open[:0], at: at, below: below, seenPeak: peak}
 	}
 	*r = ProfileRecorder{}
 }
