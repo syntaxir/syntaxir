@@ -98,10 +98,19 @@ func docSlotPacks(used, n int) bool { return 4*used <= n }
 // at returns the slot of the position pos, or nil if it has none: no entry is there. The caller stores no entry
 // through it (need).
 func (d *docSlots[S]) at(pos int) *S {
+	if s := d.near(pos); s != nil {
+		return s
+	}
+	return d.find(pos)
+}
+
+// near is at for a position in the plain chunk found last, and nil for any other. A parse goes on near its last
+// position, so it mostly answers, and it is small enough to be inlined.
+func (d *docSlots[S]) near(pos int) *S {
 	if i := pos - d.lo; uint(i) < uint(len(d.cur)) {
 		return &d.cur[i]
 	}
-	return d.find(pos)
+	return nil
 }
 
 // find is at for a position outside the plain chunk found last.

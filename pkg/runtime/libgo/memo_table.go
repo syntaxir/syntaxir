@@ -801,26 +801,22 @@ func (t *memoTable[V]) cellOf(link uint64) *memoCell {
 }
 
 // slot returns the slot i, that of the position base+i, or nil if the table has none there. The caller
-// stores no entry through it (needSlot). A parse goes on near its last position, so in a Document the slot is
-// mostly in the plain chunk found last: slot finds it there with one comparison, without a call.
+// stores no entry through it (needSlot).
 func (t *memoTable[V]) slot(i int) *uint64 {
-	if d := t.doc; d != nil {
-		if j := i - d.lo; uint(j) < uint(len(d.cur)) {
-			return &d.cur[j]
-		}
+	head := t.plainSlot(i)
+	if head == nil && t.doc != nil {
+		head = t.doc.at(i)
 	}
-	return t.findSlot(i)
+	return head
 }
 
-// findSlot is slot for a slot outside the plain chunk found last, and for a table without chunks.
-func (t *memoTable[V]) findSlot(i int) *uint64 {
+// plainSlot is slot for a table without chunks, and nil in a Document. It is inlined, and comes first in a
+// lookup and a store, so that a parse from scratch does not ask for chunks.
+func (t *memoTable[V]) plainSlot(i int) *uint64 {
 	if uint(i) < uint(len(t.slots)) {
 		return &t.slots[i]
 	}
-	if t.doc == nil {
-		return nil
-	}
-	return t.doc.find(i)
+	return nil
 }
 
 // heldSlot is needSlot for a slot in the plain chunk found last, and nil for any other.
@@ -844,8 +840,8 @@ func (t *memoTable[V]) needSlot(i, positions int) *uint64 {
 	if t.doc != nil {
 		return t.doc.need(i, positions)
 	}
-	if uint(i) < uint(len(t.slots)) {
-		return &t.slots[i]
+	if head := t.plainSlot(i); head != nil {
+		return head
 	}
 	var added int
 	t.slots, added = growSlots(t.slots, i, positions)
@@ -961,7 +957,12 @@ func (t *memoTable[V]) hash(c *memoCell) uint32 {
 // so it costs at most a constant plus the size of the key.
 func (t *memoTable[V]) get(pos int, k *memoKey, gen uint32) memoHit[V] {
 	i := pos - t.base
-	head := t.slot(i)
+	head := t.plainSlot(i)
+	if d := t.doc; d != nil {
+		if head = d.near(i); head == nil {
+			head = d.find(i)
+		}
+	}
 	if head == nil || *head == 0 {
 		return memoHit[V]{}
 	}
@@ -1060,9 +1061,11 @@ func (t *memoTable[V]) store(d *memoDraft[V], k *memoKey, gen uint32, positions 
 	if i < 0 {
 		return
 	}
-	head := t.heldSlot(i)
+	head := t.plainSlot(i)
 	if head == nil {
-		head = t.needSlot(i, positions)
+		if head = t.heldSlot(i); head == nil {
+			head = t.needSlot(i, positions)
+		}
 	}
 	packed := k.packed()
 	if *head != 0 {
