@@ -717,29 +717,46 @@ the `bench` module.
 
 | Parse | With the policy | Repeat |
 |:--|--:|--:|
-| JSON, nodes | -0.04% | -0.60% |
-| JSON, typed values | -0.28% | -0.25% |
-| JSON, recognition | +0.02% | -0.18% |
-| JSON with Japanese text, nodes | -0.01% | +0.04% |
-| JSON with Japanese text, typed values | +0.12% | +0.10% |
-| JSON with Japanese text, recognition | +0.31% | -0.04% |
-| CSV, nodes | +0.07% | +0.13% |
-| XML, nodes | +0.07% | +0.09% |
-| Arithmetic with an Operators Rule, nodes | +0.10% | +0.24% |
-| Minilang, nodes | -0.10% | -0.22% |
-| Actions, heavy: nodes | +0.15% | +0.12% |
-| Actions, heavy: typed values | 0.00% | 0.00% |
-| Actions, heavy: closures | +0.01% | -0.09% |
-| Actions, heavy: bytecode | +0.05% | +0.15% |
-| Actions, elements: nodes | +0.40% | +0.40% |
-| Actions, elements: typed values | -0.03% | +0.14% |
-| Actions, elements: closures | +0.30% | +0.20% |
-| Actions, elements: bytecode | +0.08% | -0.03% |
+| JSON, nodes | +0.03% | -0.75% |
+| JSON, typed values | -0.32% | -0.31% |
+| JSON, recognition | -0.15% | -0.05% |
+| JSON with Japanese text, nodes | -0.17% | -0.13% |
+| JSON with Japanese text, typed values | -0.17% | -0.15% |
+| JSON with Japanese text, recognition | +0.03% | +0.15% |
+| CSV, nodes | -0.22% | -0.28% |
+| XML, nodes | -0.34% | -0.42% |
+| Arithmetic with an Operators Rule, nodes | -0.12% | -0.11% |
+| Minilang, nodes | +0.09% | -0.18% |
+| Actions, heavy: nodes | -0.11% | 0.00% |
+| Actions, heavy: typed values | +0.04% | +0.06% |
+| Actions, heavy: closures | +0.01% | -0.06% |
+| Actions, heavy: bytecode | +0.04% | +0.07% |
+| Actions, elements: nodes | -0.23% | -0.12% |
+| Actions, elements: typed values | +0.03% | -0.03% |
+| Actions, elements: closures | +0.19% | +0.04% |
+| Actions, elements: bytecode | +0.09% | +0.10% |
 
-Two rows are above 0.3%: the nodes of the elements, whose repeat differs as much, and the recognition of JSON with
-Japanese text, whose repeat does not; the cause of the latter is not known. In a count of the typed parse and the
-recognition of larger grammars, with and without limits, the policy costs up to 0.2% in Python, 0.3% in YAML, 0.4% in
-DuckDB and 0.4% in TypeScript, where a part of it is the noise of the count, and it saves 7 to 12% in Go.
+No row is above the parse without the policy by more than 0.2%, which two counts of one parse differ by as well. The
+typed parse and the recognition of the corpus grammars were counted three times each in generated Go, with code
+points and bytes as the unit and with and without limits. The rows give the lowest and the highest difference of the
+medians over these four forms.
+
+| Grammar | Typed parse | Recognition |
+|:--|--:|--:|
+| Python | +0.43% to +0.79% | +0.19% to +0.41% |
+| YAML | +0.25% to +0.50% | +0.21% to +0.42% |
+| Go | -11.54% to -10.05% | -7.20% to -6.54% |
+| DuckDB | +0.57% to +0.75% | +0.33% to +0.56% |
+| TypeScript | +0.29% to +0.74% | +0.02% to +0.41% |
+| Minilang | +0.29% to +0.47% | +0.33% to +0.49% |
+| JSON | -0.06% to -0.03% | -0.09% to +0.09% |
+| CSV | -0.14% to +0.16% | -0.01% to +0.22% |
+| XML | -0.10% to +0.07% | -0.05% to +0.05% |
+
+Three counts of one parser differ by up to 0.7%, so the rows of JSON, CSV and XML show no cost. Python, YAML,
+DuckDB, Minilang and TypeScript are above in all four forms: the policy costs them up to 0.8% of the typed parse and
+up to 0.6% of the recognition. In the Go grammar the entries save more than the policy costs. The inputs of CUE and
+CEL are too short for a stable count.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a

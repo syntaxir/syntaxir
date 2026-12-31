@@ -732,10 +732,12 @@ inside one iteration of another number at most a constant of the body; the opera
 applications of an Operators Rule are bounded in the same way, those of a chain of prefix parts
 whose last operand fails included, since each part is tested when it is applied; and outside
 these constructs a
-body without calls takes a constant number of steps. (ii) The input that it matches or examines
-ends at most a constant after $s$. The repetitions, the skips, the operands and the applications
-that consume input end before $s + T$, and what the body matches outside them is bounded by the
-grammar. A bound on the steps alone would not give (ii): a walk that takes the record of its start
+body without calls takes a constant number of steps. A skip that consumed nothing is such a
+part: its repetitions are repetitions of the body and are tested themselves. (ii) The input that
+it matches or examines ends at most a constant after $s$. The repetitions, the skips, the
+operands and the applications that consume input end before $s + T$, and what the body matches
+outside them is bounded by the grammar. A bound on the steps alone would not give (ii): a walk
+that takes the record of its start
 matches input of any length in a constant number of steps, and an action can then copy it. So a
 short evaluation costs at most a constant times $L + 1$: its operations build their values from
 literals, from input that it matched, a constant number of characters, and from values of
