@@ -614,10 +614,12 @@ only events whose units no constant bounds are the sized ones, and each of
 them is checked before it is done. A sized event that the limit admits is
 done whole. With the units, the limit bounds the work, in expectation and with
 the [search factor](../runtime/parsing.md#searches-by-hash), apart from the
-exceptions that the text after Lemma 7 names: the walks to [replaced
-entries](../runtime/parsing.md#replaced-entries), those over [entries below a
-commit point](../runtime/parsing.md#entries-below-a-commit-point) and the work
-of a Document stay outside the bound.
+walks to [replaced entries](../runtime/parsing.md#replaced-entries) and the work
+of a Document. The walks over [entries below a commit
+point](../runtime/parsing.md#entries-below-a-commit-point) are within the bound
+in the sum over the parse ([Work Under a Compute
+Limit](termination.md#corollary-work-under-a-compute-limit)), although not, as
+the text after Lemma 7 says, for the units past the limit alone.
 
 ## Lemma 9 (Observing the Context and the Memory)
 

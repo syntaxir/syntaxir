@@ -24,7 +24,9 @@ of the runtimes; it is stated at the end and is open until then.
 Fix a grammar, a start rule $S$, a position unit and an input $t$, and let
 $\mathcal{P}$ be the parse of $t$ as a string. The proof covers parses without
 the insertion of [`#missing`](../language/pragmas.md#missing) tokens, as the
-[Memoization](memoization.md) proof does.
+[Memoization](memoization.md) proof does. Lemmas 1 to 4 and the corollary [Calls
+Below a Commit Point](#corollary-calls-below-a-commit-point) hold with insertion
+too, as the text after that corollary shows.
 
 The analysed object is the program that the backends run: the Core IR module
 of the parse after the Core passes, with the value-free twins of rules, the
@@ -152,8 +154,8 @@ $Q$ and the call site, the frame that contains $Q$ makes a call inside $Q$'s
 body, which guards its rule, and each frame below calls from a guarded rule.
 
 A later alternative is **first-terminal** when each way from its start to a
-terminal goes through calls of rules that are on no left-recursion cycle and
-are not Operators Rules, captures, groups, discards, labels, the first items
+terminal goes through calls of rules that are on no left-recursion cycle, in any
+mode of the parse, and are not Operators Rules, captures, groups, discards, labels, the first items
 of sequences and choices only, and ends at a terminal that consumes a
 character: a non-empty literal, a class or `.`, not a `#missing` terminal. No
 node on such a way is nullable, so `_` and `""` are not first terminals.
@@ -358,8 +360,8 @@ $c$ is open at $c$ or starts after $c$.
   at most one for each rule starts at $s$, a twin counted as a rule.
 - A call that starts at $s$ after $c$ is, by Lemma 4, made by a later
   alternative of a choice that was entered at $s$ and is on the committed path
-  at $c$. Such a choice lies in a frame that starts at $s$ or in the one below
-  the first of them, and in each frame the committed path is one chain of nodes
+  at $c$. Such a choice lies in a frame that starts at $s$ or in the topmost
+  frame that started before $s$, and in each frame the committed path is one chain of nodes
   of a rule body, so these choices are at most a constant. Each tries each
   later alternative at most once after $c$, since each fails (Lemma 3). A later
   alternative reaches its first terminals only through nodes and calls that
@@ -368,6 +370,30 @@ $c$ is open at $c$ or starts after $c$.
   of them.
 
 A call looks up at most once and stores at most once. $\square$
+
+*With insertion.* In a parse that inserts `#missing` tokens, Lemmas 1 to 4 and
+this corollary hold as well. An insertion consumes nothing, and the parse that
+exceeds its limit of insertions ends, so it resets nothing. The proofs read as
+follows.
+
+- Lemma 1: a `#missing` terminal is no path node, so none is open at $c$.
+- Lemma 2: its cases hold whether the evaluations inside them insert or not,
+  and (S), which makes the rests succeed, holds in a parse with insertion too
+  ([Lemma 3](termination.md#lemma-3-sure-success-and-failure) of Termination).
+- Lemma 3: $c > s$, so alternative $i$ consumed the character at $s$, whatever it
+  inserted before, and the first characters of $i$ contain it, since they count
+  a `#missing` terminal as nullable. The first terminals of a later alternative
+  are no `#missing` terminals, and no node on the way to one is nullable,
+  counting a `#missing` terminal as nullable. So the later alternative inserts
+  nothing before its first terminal, and it fails there.
+- Lemma 4: a `#missing` terminal that begins after $c$ and fails to match resets
+  to its own start, which is at least $c$, and inserts there. The rest follows
+  from Lemmas 1 to 3.
+- The corollary: two committed frames of one rule that start at $s$ have only
+  insertions between them, so the rule is on a cycle of left calls that counts a
+  `#missing` terminal as nullable. The rules of committed frames, and those that
+  a later alternative calls before its first terminal, are on no left-recursion
+  cycle in any mode of the parse.
 
 ## Lemma 5 (No Text Begins Before a Commit Point)
 
@@ -406,8 +432,10 @@ nodes and errors convert, which the reader parses of the runtimes specify.
 
 ## What the Proof Does Not Show
 
-It does not cover the insertion of `#missing` tokens, which fixes the
-insertions before a commit point as a stream fixes them, nor push streams.
+Apart from Lemmas 1 to 4 and the corollary [Calls Below a Commit
+Point](#corollary-calls-below-a-commit-point), it does not cover the insertion
+of `#missing` tokens, which fixes the insertions before a commit point as a
+stream fixes them. It does not cover push streams.
 It does not show that the analysis finds every repetition that could be a
 commit site: the analysis over-approximates the guarded rules and the reads
 of texts, which can only leave out commit sites.

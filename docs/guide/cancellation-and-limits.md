@@ -65,9 +65,11 @@ cost per element is higher than 1024 on average, such as a grammar that backtrac
 node, err := p.Parse(input, runtime.WithLimits(runtime.Limits{Compute: runtime.Unlimited}))
 ```
 
-The budget counts events, and the time of each event is bounded, with one part that is bounded in expectation. The
-parser finds memoized results by hashes of their keys, and results whose hashes lie close together cost it extra steps
-that no unit counts. The hashes depend on random numbers that each process draws, so nobody can choose an input whose
+The budget counts events, and the time of the work between them is bounded, with one part that is bounded in
+expectation and apart from two kinds of walks over memoized results, to a [result that is
+replaced](../../spec/runtime/parsing.md#replaced-entries) and, in a parse from a reader, [below a commit
+point](../../spec/runtime/parsing.md#entries-below-a-commit-point). The parser finds memoized results by hashes of
+their keys, and results whose hashes lie close together cost it extra steps that no unit counts. The hashes depend on random numbers that each process draws, so nobody can choose an input whose
 results lie close together. The [specification](../../spec/runtime/parsing.md#searches-by-hash) states the expected
 extra steps, which stay small up to about a million results at one position. A generated TypeScript parser has [a case
 of its own](typescript.md#random-numbers) while a module loads.
