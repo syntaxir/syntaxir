@@ -162,13 +162,13 @@ $n \delta + n q$.
 
 *Tables.* By Lemma 3 it is enough to bound $\mathbb{E}\, R$. Exactly one of these cases holds.
 
-1. *$R = 0$.* It adds nothing.
-2. *$1 \le R \le 3$ and $k \ge 1$.* Then $R \le 3k$.
-3. *$1 \le R \le 3$ and $k = 0$.* By 2 of Lemma 3 some key has its hash at the start of the run,
+1. $R = 0$. It adds nothing.
+2. $1 \le R \le 3$ and $k \ge 1$. Then $R \le 3k$.
+3. $1 \le R \le 3$ and $k = 0$. By 2 of Lemma 3 some key has its hash at the start of the run,
    which is $v$, $v - 1$ or $v - 2$, and it is a free key. Given the inner values and $v$, this has
    probability at most $3 n q$ by Lemma 2. So the case adds at most $3 \cdot 3 \alpha = 9 \alpha$.
-4. *$4B \le R < 8B$ with $B = 2^i$, $i \ge 0$, and $k > B / 4$.* Then $R < 8B < 32k$.
-5. *$4B \le R < 8B$ with $B = 2^i$, $i \ge 0$, and $k \le B / 4$.* By 3 of Lemma 3 one of 12 blocks,
+4. $4B \le R < 8B$ with $B = 2^i$, $i \ge 0$, and $k > B / 4$. Then $R < 8B < 32k$.
+5. $4B \le R < 8B$ with $B = 2^i$, $i \ge 0$, and $k \le B / 4$. By 3 of Lemma 3 one of 12 blocks,
    which are given by $v$, holds the hashes of at least $3B / 4$ keys, so of at least
    $3B / 4 - k \ge B / 2$ free keys. Let $Y$ be the number of free keys with hashes in one given
    block.
@@ -189,7 +189,7 @@ $n \delta + n q$.
 Cases 2 and 4 exclude each other, and so do the values of $i$ in case 4, so together they add at
 most $32\, \mathbb{E}\, k \le 32\, n \delta$. The sum is the bound. $\square$
 
-## Corollary (The Bound S)
+## Corollary (the Bound S)
 
 Let $S(n)$ be the least of $n$ and, where $\alpha < 1/2$ and $n m < 2^{52}$ in Go or
 $n m^2 < 2^{52}$ in TypeScript,
