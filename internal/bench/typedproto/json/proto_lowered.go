@@ -19,6 +19,22 @@ func ParseValueLowered(input string, opts ...sxirruntime.ParseOption) (types.Val
 // lmain is the start rule of the lowered table: the rule main, entered through lu0.
 var lmain *rt.TRule
 
+// The literals of the prototype. It has its own, because the generated parser numbers its literals in
+// the order it prints them: a borrowed name could mean another literal after a change of the printer.
+var (
+	protoOpen      = []rune("{")
+	protoClose     = []rune("}")
+	protoComma     = []rune(",")
+	protoColon     = []rune(":")
+	protoListOpen  = []rune("[")
+	protoListClose = []rune("]")
+	protoQuote     = []rune("\"")
+	protoMinus     = []rune("-")
+	protoTrue      = []rune("true")
+	protoFalse     = []rune("false")
+	protoNull      = []rune("null")
+)
+
 func init() {
 	lmain = &rt.TRule{Rule: rules[0], Entry: func(p *rt.TParser) (any, bool) {
 		v, ok := lu0(p)
@@ -241,7 +257,7 @@ func li2(p *rt.TParser) (*types.Object, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 5)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit3, "{", 5, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoOpen, "{", 5, false); !ok {
 		goto fail
 	}
 	if _, ok = s18(p); !ok {
@@ -261,7 +277,7 @@ func li2(p *rt.TParser) (*types.Object, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit4, "}", 9, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoClose, "}", 9, false); !ok {
 		goto fail
 	}
 	// Object{Members: concat($ms)}: concat builds n elements, then the struct takes the range.
@@ -325,7 +341,7 @@ func li3(p *rt.TParser) (stackRange, bool) {
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 10)
 			goto L10
-		} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ",", 10, false); !ok {
+		} else if _, ok = p.Parser.MatchLiteralLogical(protoComma, ",", 10, false); !ok {
 			goto L10
 		}
 		if _, ok = s18(p); !ok {
@@ -405,7 +421,7 @@ func li4(p *rt.TParser) (*types.Member, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 11)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, ":", 11, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoColon, ":", 11, false); !ok {
 		goto fail
 	}
 	if _, ok = s18(p); !ok {
@@ -455,7 +471,7 @@ func li5(p *rt.TParser) (*types.Array, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 6)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "[", 6, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoListOpen, "[", 6, false); !ok {
 		goto fail
 	}
 	if _, ok = s18(p); !ok {
@@ -475,7 +491,7 @@ func li5(p *rt.TParser) (*types.Array, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 12)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit12, "]", 12, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoListClose, "]", 12, false); !ok {
 		goto fail
 	}
 	p.UnitsSized(es.n)
@@ -536,7 +552,7 @@ func li6(p *rt.TParser) (stackRange, bool) {
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 10)
 			goto L10
-		} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ",", 10, false); !ok {
+		} else if _, ok = p.Parser.MatchLiteralLogical(protoComma, ",", 10, false); !ok {
 			goto L10
 		}
 		if _, ok = s18(p); !ok {
@@ -605,7 +621,7 @@ func li7(p *rt.TParser) (int, int, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "\"", 7, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoQuote, "\"", 7, false); !ok {
 		goto fail
 	}
 	if s, e, ok = ls8(p); !ok {
@@ -617,7 +633,7 @@ func li7(p *rt.TParser) (int, int, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "\"", 7, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoQuote, "\"", 7, false); !ok {
 		goto fail
 	}
 	return s, e, true
@@ -719,7 +735,7 @@ func ls11(p *rt.TParser) (int, int, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 18)
 		goto L3
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit19, "-", 18, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoMinus, "-", 18, false); !ok {
 		goto L3
 	}
 	goto L4
@@ -769,7 +785,7 @@ func ls15(p *rt.TParser) (int, int, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 25)
 		goto L5
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit21, "true", 25, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoTrue, "true", 25, false); !ok {
 		goto L5
 	}
 	goto L3
@@ -780,7 +796,7 @@ L4:
 		p.Expect(p.Pos, 26)
 		goto L6
 	}
-	if _, ok = p.Parser.MatchLiteralLogical(lit22, "false", 26, false); !ok {
+	if _, ok = p.Parser.MatchLiteralLogical(protoFalse, "false", 26, false); !ok {
 		goto L7
 	}
 	goto L3
@@ -808,7 +824,7 @@ func ls16(p *rt.TParser) (int, int, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 8)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit24, "null", 8, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoNull, "null", 8, false); !ok {
 		goto fail
 	}
 	return x1, p.Pos, true

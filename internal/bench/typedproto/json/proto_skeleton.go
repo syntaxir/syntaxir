@@ -177,7 +177,7 @@ func ki2(p *rt.TParser) (*types.Object, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 5)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit3, "{", 5, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoOpen, "{", 5, false); !ok {
 		goto fail
 	}
 	if _, ok = s18(p); !ok {
@@ -196,7 +196,7 @@ func ki2(p *rt.TParser) (*types.Object, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit4, "}", 9, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoClose, "}", 9, false); !ok {
 		goto fail
 	}
 	p.Depth--
@@ -241,7 +241,7 @@ func ki3(p *rt.TParser) (stackRange, bool) {
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 10)
 			goto L10
-		} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ",", 10, false); !ok {
+		} else if _, ok = p.Parser.MatchLiteralLogical(protoComma, ",", 10, false); !ok {
 			goto L10
 		}
 		if _, ok = s18(p); !ok {
@@ -303,7 +303,7 @@ func ki4(p *rt.TParser) (*types.Member, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 11)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, ":", 11, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoColon, ":", 11, false); !ok {
 		goto fail
 	}
 	if _, ok = s18(p); !ok {
@@ -343,7 +343,7 @@ func ki5(p *rt.TParser) (*types.Array, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 6)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "[", 6, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoListOpen, "[", 6, false); !ok {
 		goto fail
 	}
 	if _, ok = s18(p); !ok {
@@ -362,7 +362,7 @@ func ki5(p *rt.TParser) (*types.Array, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 12)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit12, "]", 12, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoListClose, "]", 12, false); !ok {
 		goto fail
 	}
 	p.Depth--
@@ -407,7 +407,7 @@ func ki6(p *rt.TParser) (stackRange, bool) {
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 10)
 			goto L10
-		} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ",", 10, false); !ok {
+		} else if _, ok = p.Parser.MatchLiteralLogical(protoComma, ",", 10, false); !ok {
 			goto L10
 		}
 		if _, ok = s18(p); !ok {
@@ -459,7 +459,7 @@ func ki7(p *rt.TParser) (int, int, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "\"", 7, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoQuote, "\"", 7, false); !ok {
 		goto fail
 	}
 	if _, _, ok = ls8(p); !ok {
@@ -471,7 +471,7 @@ func ki7(p *rt.TParser) (int, int, bool) {
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
-	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "\"", 7, false); !ok {
+	} else if _, ok = p.Parser.MatchLiteralLogical(protoQuote, "\"", 7, false); !ok {
 		goto fail
 	}
 	return 0, 0, true
