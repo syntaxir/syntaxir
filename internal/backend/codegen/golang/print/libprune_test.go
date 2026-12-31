@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"io/fs"
 	"maps"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -325,9 +326,14 @@ func TestImportNamesCoverTheLibrary(t *testing.T) {
 	for p := range imports {
 		args = append(args, p)
 	}
-	out, err := childexec.Command("go", args...).Output()
+	cmd := childexec.Command("go", args...)
+	// The packages are those of this module, not of a generated one, whose flags the tests set.
+	cmd.Env = append(os.Environ(), childexec.ModuleGoFlags())
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("go list: %v", err)
+		t.Fatalf("go list: %v\n%s", err, stderr.Bytes())
 	}
 	want := map[string]string{}
 	listed := 0
