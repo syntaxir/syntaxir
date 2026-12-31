@@ -54,7 +54,25 @@ lowering of the fast tier in turn and checks that the parity checks fail.
 | Errors, units, compute and depth limit decisions | The parity grammars, both position units | Equal with the setting on and off |
 | Time of Recognize | JSON 256 KiB, CSV 5,000 rows, XML 256 KiB (scoreboard inputs), one shared run, 10 rounds, GOMAXPROCS=1, Apple M5 Max | JSON 1.734 → 1.029 ms (0.59×), CSV 0.772 → 0.416 ms (0.54×); spread at most ±1.3% |
 | Time of Recognize, outside the subset | XML 256 KiB, the calculator as an Operators Rule (20,000 terms) | Unchanged (1.00×): XML's `misc_list` and the Operators Rule keep the exact tier |
+| Time of Recognize, doors, calls and whitespace runs printed by the generator | JSON 256 KiB, CSV 5,000 rows, XML 256 KiB, against the first form of the tier; an exclusive run, 12 shuffled layouts, 4 rounds each, GOMAXPROCS=1, Apple M5 Max | JSON 0.967 → 0.679 ms (0.703×, 0.697 to 0.712), XML 1.075 → 0.891 ms (0.832×, 0.823 to 0.839), CSV 0.397 → 0.381 ms (0.961×, 0.936 to 0.973). The same binary against itself: 0.998×, 0.993×, 1.003×, each interval holding 1 |
+| Time of Recognize against the standard library | The same run: `json.Valid`, `csv.Reader`, `xml.Decoder.RawToken` | JSON 3.04× (2.98 to 3.06), CSV 0.753× (0.740 to 0.761), XML 0.325× (0.321 to 0.326) |
 | Size of the generated code | JSON, CSV recognizers | `parser.go` 19.5 → 36.9 KB (JSON), 10.3 → 17.8 KB (CSV) |
+
+## Code Layout
+
+In the order in which the linker places the functions, CSV gained nothing from the change measured above
+(1.002×), and in two earlier exclusive runs it lost 2 to 3%, although it executes fewer instructions. The cause
+is where the functions lie, not what they do. The same generated code, linked with its functions shuffled
+(`-ldflags=-randlayout=N`, N from 1 to 12), was faster than the earlier form in each of the 12 orders of a
+local run (0.921× to 0.962×), and 0.961× at the median of the exclusive run. The local run had other work on
+the machine and only serves to find the cause. Which property of the placement costs the time was not
+measured.
+
+So a comparison of two forms of a generated parser builds each with the same 12 shuffled orders. The order
+only moves functions. The ratio of an order is the median of its paired rounds, the reported ratio is the
+median of the 12 orders, and its interval (95%) resamples the orders. The linker's own order is reported
+beside it, as one order among many. A copy of the first form, run as an arm of its own, shows the noise
+between runs.
 
 ## Decision
 
