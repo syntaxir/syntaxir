@@ -387,16 +387,17 @@ Memoization has the following observable consequences, and no others.
   node is not observable, because `==` and `!=` do not compare nodes (see
   [Operators](../language/actions.md#operators-and-functions)).
 - **Rules that read variables are memoized per combination of values.** The
-  result of a rule that reads [variables](../language/predicates.md#variables) directly or
-  through the rules it calls depends on their values when it is called, so a
-  memoized result is reused only if the variables have the same values; see
-  [Predicates and Variables](../language/predicates.md#interaction-with-memoization).
-  Where the keys of the parse are [spread](#spread-keys), finding a memoized
-  result costs in proportion to the size of the key (the number of variables and
-  the length of their string values), not to the number of combinations of
-  values that the position holds. In a parse of a
-  [Document](documents.md#reuse), a lookup also counts the edits it applies to the
-  entry it finds.
+  result of a rule that reads [variables](../language/predicates.md#variables)
+  directly or through the rules it calls depends on their values when it is
+  called, so a memoized result is reused only if the variables have the same
+  values; see [Predicates and
+  Variables](../language/predicates.md#interaction-with-memoization). Finding
+  a memoized result costs in expectation at most the [search
+  factor](#searches-by-hash) times the size of the key (the number of
+  variables and the length of their string values), not the number of
+  combinations of values that the position holds. In a parse of a
+  [Document](documents.md#reuse), a lookup also counts the edits it applies to
+  the entry it finds.
 - **Actions run when a rule is evaluated.** An action is evaluated every time
   the body of its rule is evaluated and matches, even if the enclosing
   alternative later fails, and also inside a lookahead, under `#atomic` and under `-`.
@@ -465,25 +466,25 @@ operand, plus a constant; its [compute units](#compute-units) are exactly the
 length in bytes of the shorter operand.
 
 Outside a [Document](documents.md), and apart from [replaced
-entries](#replaced-entries) and the exceptions below, time is proportional to
-cost where the keys of the parse are [spread](#spread-keys), including the time
-to list the recovered errors of a result: a result reports at most a constant
-times the input that its parse matched, and a parse outside a Document examines
-that input at a cost that is counted
-([linear cost proof](../proofs/linear-cost.md#lemma-16-errors-of-an-outcome)).
-The memory that a parse allocates is at most proportional to its cost plus the
-input, because each memo entry, node and value is built by cost that is counted,
-and the list of recovered errors is at most a constant times the input. The same
-holds of each evaluation: the memo entries, nodes and values that an evaluation
-and the evaluations inside it build are at most proportional to the cost of that
-evaluation, since each is built by a step of it that is counted. A parse with
-missing-token insertion is an exception to both, as below: the specification
-gives no bound of the number of its errors by the input or the cost. The
-[compute limit](#cancellation-and-compute-limits) caps the
-[compute units](#compute-units) of a parse, which count its logical events: a
-fixed set of events that bound the cost.
+entries](#replaced-entries) and the exceptions below, the expected time is at
+most proportional to the cost times the [search factor](#searches-by-hash),
+including the time to list the recovered errors of a result: a result reports
+at most a constant times the input that its parse matched, and a parse outside
+a Document examines that input at a cost that is counted ([linear cost
+proof](../proofs/linear-cost.md#lemma-16-errors-of-an-outcome)). The memory
+that a parse allocates is at most proportional to its cost plus the input,
+because each memo entry, node and value is built by cost that is counted, and
+the list of recovered errors is at most a constant times the input. The same
+holds of each evaluation: the memo entries, nodes and values that an
+evaluation and the evaluations inside it build are at most proportional to the
+cost of that evaluation, since each is built by a step of it that is counted.
+A parse with missing-token insertion is an exception to both, as below: the
+specification gives no bound of the number of its errors by the input or the
+cost. The [compute limit](#cancellation-and-compute-limits) caps the [compute
+units](#compute-units) of a parse, which count its logical events: a fixed set
+of events that bound the cost.
 
-### Spread Keys
+### Searches by Hash
 
 An implementation compares the key of a call with those of a constant number of
 the entries at the position, and finds an entry beyond them by a hash of the
@@ -495,30 +496,92 @@ position makes one search for each entry that it places there. An edit of a
 each entry of the one position that it places in a table of hashes, and one for
 each entry of the other whose key it looks up there.
 
-A search by hash can pass entries and records of other keys: those with equal or
-neighboring hashes. Each costs it at most the size of its own key. The keys of a
-parse are **spread** when each search by hash of the parse passes at most a
-constant number of entries and records of other keys, and those of an edit when
-each search of the edit does. The constant depends only on the backend.
+A search by hash can pass entries and records of other keys: those with equal
+or neighboring hashes. Each costs it at most the size of its own key. The hash
+therefore depends on a **secret**, numbers that the process draws at random
+when it first hashes a key. How many entries a search passes depends on the
+secret, so the specification bounds it in expectation: the mean over the
+secrets that can be drawn, for texts, edits and options that do not depend on
+the secret. No choice of a text makes the bound false.
 
-So the keys are spread while few of the keys at one position have equal or
-neighboring hashes. A text can be written so that many of them do. A search by
-hash then passes up to as many entries as the position holds, and building the
-index of a position with q entries takes up to q² steps in all.
+What stops a parse must not depend on the secret either. A [compute
+limit](#cancellation-and-compute-limits) and a [memory limit](#memory-limit)
+do not, since neither the units nor the count of the memory depends on it. A
+deadline, or a signal that a caller sends while the parse runs, can: a parse
+with an unlucky secret takes longer and is stopped after fewer events. The
+expected work of a parse that is stopped so is bounded by that of the same
+parse without the stop, with the events of that one, and not by the events
+that it made. Nothing is said of the later parses of a Document that such a
+stop interrupted.
 
-This is a condition on the work of a parse and on nothing else. Its outcome, its
-[cost](#cost) and its [compute units](#compute-units) are the same whether or
-not the keys are spread.
+For a search among the keys of one place, which is a position, the two
+positions that an edit joins, or a run site, let n be the number of the other
+keys there and m the most words of a key. In generated TypeScript a word is an
+int from 0 to 2³⁰ − 1, a third of any other int, or a UTF-16 unit of a string;
+on the other backends it is half of an int or 7 bytes of a string. A few more
+words hold the rule, the level, the lengths and the marks of the ints in three
+words. The search passes in expectation at most **S(n)** entries or records of
+other keys. S(n) is the smaller of n and
+
+1/16 + α · (9 + 97 · log₂ n / (1/2 − α)²), with α = n · (1/M + 1/p),
+
+where the second is taken only for α < 1/2 and as long as the keys are not too
+long for their number:
+
+| Backend | M | p | Length of the keys |
+|:--|:--|:--|:--|
+| The engine and generated Go | 2³² − 1 | 2⁶¹ − 1 | n · m < 2⁵² |
+| Generated TypeScript | 2³⁰ − 1 | 2³¹ − 1 | n · m² < 2⁵² |
+
+So S(n) is below 0.2 at 2¹⁶ keys and below 2 at 2²⁰ keys in the engine and in
+generated Go, and below 0.7 and below 12 in generated TypeScript; beyond that
+it grows like n · log n / M. The [proof](../proofs/keyed-hash.md) shows the
+bound, and says what it assumes of the table of hashes and of the random
+numbers.
+
+The **search factor** Ψ of a parse or of an edit is 1 + S(n), with n and m the
+greatest of all its places. The statements on the work of a parse carry it:
+s searches pass in expectation at most s · Ψ entries and records in all.
+Nothing is said of the one search that passes the most. The factor is no
+constant, but it is below 13 for up to 2²⁰ keys at each place, within the
+lengths above.
+
+The secret bears on the work of a parse and on nothing else. The outcome of a
+parse, its [cost](#cost) and its [compute units](#compute-units) are the same
+under every secret.
+
+A host of a generated TypeScript parser may refuse random numbers while it
+loads a module. The keys hashed then have a secret that is the same in every
+process, and S(n) does not hold of them. It serves one parse, or a Document
+until its next parse or edit.
 
 ### Replaced Entries
 
 A store under a key that already has an entry at the position replaces that
 entry. Where the entry lies beyond the first 32 of the position, the store may
-walk the entries before it, one step for each, whatever the hashes of the keys.
-No unit counts these steps, and spread keys do not bound them. For example, an
-ordinary parse replaces an entry when it evaluates a call again outside a
-lookahead after an evaluation inside one. Where it evaluates the calls of q keys
-at one position in this way, the walks take up to about q²/2 steps in all.
+walk the entries before it, one step for each, whatever the hashes of the
+keys. No unit counts these steps, and the search factor does not bound them.
+For example, an ordinary parse replaces an entry when it evaluates a call again
+outside a lookahead after an evaluation inside one. Where it evaluates the calls
+of q keys at one position in this way, the walks take up to about q²/2 steps in
+all.
+
+### Entries Below a Commit Point
+
+A [reader parse](#reader-input) that has passed a commit point keeps the entries
+of a position before it only where a call or a choice that was open there may
+still use them, and it may keep them without an index. Two kinds of calls then
+look for an entry by comparing their key with the keys of the entries of their
+position one after the other: a call that was open at the commit point, when it
+stores its result, and a call that a later alternative of an open choice makes,
+when it looks up its key and when it stores its result. Each walk passes at most
+all the entries of the position, whatever the hashes of the keys, and passing an
+entry costs at most the size of its key. The calls that walk at one position are
+at most a constant of the grammar ([proof](../proofs/reader-input.md#corollary-calls-below-a-commit-point)),
+so in the sum over a parse the walks cost at most such a constant times the
+entries that the parse stores, each counted with the size of its key. One event
+alone has no such bound: past a limit, one of these calls can still pass all
+the entries of its position.
 
 ### Compute Units
 
@@ -585,9 +648,10 @@ site binds no variable of the key, so that the key keeps its values for the
 whole walk; otherwise it is counted at each lookup of the walk.
 
 Every other piece of work, apart from the walks to [replaced
-entries](#replaced-entries), is at most a constant of the grammar for each event
-where the keys of the parse are [spread](#spread-keys), and it counts nothing in
-any parse:
+entries](#replaced-entries), is at most a constant of the grammar for each
+event, and for the [searches by hash](#searches-by-hash) in expectation at
+most a constant times the search factor for each event, in the sum over the
+events. It counts nothing in any parse:
 
 - the evaluations of rule bodies, which follow calls and steps of growths;
 - the iterations of repetitions: each iteration but the last advances the
@@ -3748,13 +3812,15 @@ error.
 - **Overshoot.** A parse stops at the first check that finds the counter above
   the limit. The units counted after the counter first exceeded the limit are
   at most K + B, plus the units of a sized event that the stopping check
-  follows, and the work that counts no unit is at most a constant of the
-  grammar for each of them where the keys of the parse are
-  [spread](#spread-keys), apart from the walks to [replaced
-  entries](#replaced-entries) and the work of a `Document` itself
-  ([Work of a Document Parse](documents.md#work-of-a-document-parse)). The
-  work that a sized event covers is not done when the check after it stops
-  the parse, although its units are counted.
+  follows, and the work that counts no unit is in expectation at most a
+  constant of the grammar times the [search factor](#searches-by-hash) for
+  each of them, apart from the walks to [replaced entries](#replaced-entries),
+  the walks over [entries below a commit point](#entries-below-a-commit-point),
+  each of which can pass all the entries of its position, and the work of a
+  `Document` itself ([Work of a Document
+  Parse](documents.md#work-of-a-document-parse)). The work that a sized event
+  covers is not done when the check after it stops the parse, although its
+  units are counted.
 - **Observing the context.** A check observes the context, and then the
   memory count of a finite [memory limit](#memory-limit), when at least 256
   units have been counted since they were last observed, and the check at the

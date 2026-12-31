@@ -1,6 +1,6 @@
 # Variable Environments
 
-<!-- former-mechanism R050: Where the keys are spread and apart from the walks to replaced entries, the compute units bound every other piece of work by a constant of the grammar for each event; an environment that kept every binding would make a read walk the bindings of a repetition -->
+<!-- former-mechanism R050: Apart from the walks to replaced entries, the compute units bound every other piece of work, in expectation, by a constant of the grammar times the search factor for each event; an environment that kept every binding would make a read walk the bindings of a repetition -->
 
 Repeated bindings neither keep every shadowed binding nor make a read walk the history of bindings. A persistent
 environment keeps one current binding for each name.
@@ -19,10 +19,10 @@ The closure engine, both VMs, generated Go Node and typed Go, and TypeScript.
 
 ## Why It Is a Design
 
-Where the keys of a parse are [spread](../../../spec/runtime/parsing.md#spread-keys), and apart from the walks to
-[replaced entries](../../../spec/runtime/parsing.md#replaced-entries), the
-[compute units](../../../spec/runtime/parsing.md#compute-units) bound every piece of work that is not an event by a
-constant of the grammar for each event. A read in an environment that appended every binding would walk the bindings
+Apart from the walks to [replaced entries](../../../spec/runtime/parsing.md#replaced-entries), the
+[compute units](../../../spec/runtime/parsing.md#compute-units) bound every piece of work that is not an event, in
+expectation and in the sum over the events, by a constant of the grammar times the
+[search factor](../../../spec/runtime/parsing.md#searches-by-hash) for each event. A read in an environment that appended every binding would walk the bindings
 that a repetition made, which grows with the input, so a parser with such an environment would break that bound.
 
 ## Evidence

@@ -563,16 +563,20 @@ its key, whatever the work to bring it up to date.
 This section bounds that work instead, in units of work: the steps that an
 implementation makes and that the polls for cancellation and the memory limit
 count, as they count the steps of any parse. Each bound is an upper bound: an
-operation may do less. The bounds of a parse hold where its keys are
-[spread](parsing.md#spread-keys), and that of an edit where those of the edit
-are. The bounds are what keeps the time of a Document parse proportional to what
-the parse counts, plus the bound of each operation, even though no limit counts
-the work. Several of them still grow with what the Document retains;
-[Bound of a Document Parse](#bound-of-a-document-parse) states the bound that
-the whole work of a parse is to meet.
+operation may do less. The entries and records that a [search by
+hash](parsing.md#searches-by-hash) passes are work that the polls do not
+count, so no check depends on the secret of the hash. They are bounded in
+expectation: the work of the searches of a parse or of an edit carries its
+search factor Ψ. The bounds are what keeps the time of a Document parse
+proportional to what the parse counts, plus the bound of each operation, even
+though no limit counts the work. Several of them still grow with what the
+Document retains; [Bound of a Document Parse](#bound-of-a-document-parse)
+states the bound that the whole work of a parse is to meet.
 
 The work is a function of the logical state, as for every parse: the same
-Document after the same operations does the same work for its next parse.
+Document after the same operations does the same work for its next parse,
+apart from the entries of other keys that its searches by hash pass, which
+depend on the secret of the process.
 
 A **chain** is the sequence of memo entries at one position, live or dropped
 ([Reuse Model](#reuse-model)), in the order a lookup passes them. An entry
@@ -664,10 +668,11 @@ holds, which are of these kinds:
   one key, since an edit that joins the entries of two positions keeps one of
   each key ([Reuse Model](#reuse-model)).
 
-So an assignment of an earlier parse adds nothing to the chain that an index is
-built from, and the entries under it are not hashed again in each parse. A probe compares
-the entries whose keys have the hash of its own, and those that stand in its way
-because their hashes lie just below.
+So an assignment of an earlier parse adds nothing to the chain that an index
+is built from, and the entries under it are not hashed again in each parse. A
+probe compares the entries whose keys have the hash of its own, and those that
+stand in its way because their hashes lie just below, in expectation at most
+S(n) in all ([Searches by Hash](parsing.md#searches-by-hash)).
 
 **Shifts.** A lookup that finds an entry whose value an edit shifted
 ([Reuse Model](#reuse-model)) places the value under one shift, at one unit of
@@ -837,35 +842,47 @@ live, dropped or lagging, and the chains that hold them, its run records, the
 nodes and values that these reach, the slots of its memo table, the capacity
 of the storage that it keeps and the texts of earlier revisions.
 
-The bounds on the work are to hold where the keys of P are
-[spread](parsing.md#spread-keys). The bounds are to hold on every backend that
-provides a Document (the three backends of the engine, the `Parse` and
-`ParseValue` of a generated Go parser and the `parse` and `parseValue` of a
-generated TypeScript parser), in either position unit, with or without the
-recording of expectations and with missing-token insertion. They are to hold for
-a parse that completes, for one that ends in a syntax error or a run-time error
-of an action, and for one that a cancellation or a limit interrupts, counting
-the work up to the interruption and the clearing of its state. A parse after a
-batch, after `ResetHistory` or after the memory limit drops what the Document
-retains is a parse from scratch with the work of the Document added.
+The bounds on the work are to hold in expectation, with c times the search
+factor Ψ of P in place of c ([Searches by Hash](parsing.md#searches-by-hash)).
+The bounds are to hold on every backend that provides a Document (the three
+backends of the engine, the `Parse` and `ParseValue` of a generated Go parser
+and the `parse` and `parseValue` of a generated TypeScript parser), in either
+position unit, with or without the recording of expectations and with
+missing-token insertion. They are to hold for a parse that completes, for one
+that ends in a syntax error or a run-time error of an action, and for one that
+a cancellation or a limit interrupts, counting the work up to the interruption
+and the clearing of its state. For a parse that a deadline or another stop
+that can depend on its time interrupts, U, R, D and J are those of the same
+parse without that stop ([Searches by Hash](parsing.md#searches-by-hash)). A
+parse after a batch, after `ResetHistory` or after the memory limit drops what
+the Document retains is a parse from scratch with the work of the Document
+added.
 
 Two kinds of work lie outside the bounds. The capture of a `Snapshot` and the
 comparison of change notifications follow the outcome and are proportional to
-the text and to the graph that they capture, which includes the values that the
-parse reused ([Snapshots](#snapshots)). An edit does its own work outside every
-parse: in proportion to its text, to the positions that it replaces, as far as an
-earlier parse reached them, and to their entries and to the chunks of the memo's
-slots behind it ([Reuse](#reuse)), for a deletion that joins two positions with entries that it
-keeps, a hash of the key of each of these entries that keeps none yet, and a comparison of
-those of the one position with those of the other, which finds them by their
-hashes, at a constant number of steps for each entry where the keys are
-[spread](parsing.md#spread-keys), and, once the text is held in pieces, a walk
-over the pieces, a copy of the rest of the initial text or of an inserted one
-when edits have removed more than three quarters of it and, when the number of
-the pieces passes a bound, a copy of the whole text into one piece. Generated Go
-copies the pieces that an edit touches. A drop of the history can copy the text
-once, to let go of the storage of a longer one. A backend meets the bounds
-without moving work of a parse into the edits beyond that.
+the text and to the graph that they capture, which includes the values that
+the parse reused ([Snapshots](#snapshots)). An edit does its own work outside
+every parse: in proportion to its text, to the positions that it replaces, as
+far as an earlier parse reached them, and to their entries and to the chunks
+of the memo's slots behind it ([Reuse](#reuse)), for a deletion that joins two
+positions with entries that it keeps, a hash of the key of each of these
+entries that keeps none yet, and a comparison of those of the one position
+with those of the other, which finds them by their hashes, in expectation at a
+constant times the [search factor](parsing.md#searches-by-hash) for each
+entry, and, once the text is held in pieces, a walk over the pieces, a copy of
+the rest of the initial text or of an inserted one when edits have removed
+more than three quarters of it and, when the number of the pieces passes a
+bound, a copy of the whole text into one piece. Generated Go copies the pieces
+that an edit touches. A drop of the history can copy the text once, to let go
+of the storage of a longer one. A backend meets the bounds without moving work
+of a parse into the edits beyond that.
+
+In generated TypeScript a Document can hold hashes made while the host refused
+random numbers ([Searches by Hash](parsing.md#searches-by-hash)). The next
+edit or parse that gets random numbers then makes one walk over all slots and
+entries of the memo to drop these hashes, and each entry is hashed at most
+once more. This happens at most once for a Document, and the walk is outside
+the bounds of that edit or parse.
 
 Until the bounds are implemented, these bounds of
 [Work of a Document Parse](#work-of-a-document-parse) exceed item 2, since they

@@ -1,6 +1,6 @@
 # Reader Input
 
-Arata Furukawa · Last revised 2026-12-02
+Arata Furukawa · Last revised 2026-12-31
 
 A parse that reads its input from a reader may drop the input below a
 **commit point**, the end of an iteration of a repetition that the compiler
@@ -341,6 +341,33 @@ positions it reaches. So no walk takes a record below $c$. A record that no
 walk takes changes no unit, and records change no result. The memo entries and
 bits of first evaluation that committed calls and later alternatives store or
 look up below $c$ lie at the anchors of their frames and choices. $\square$
+
+## Corollary (Calls Below a Commit Point)
+
+At each position $s$, the calls that start at $s$ and look up or store a memo
+entry after a commit point $c > s$ are at most a constant of the grammar.
+
+*Proof.* Let $c$ be the first commit point above $s$: what follows a later one
+follows $c$ too. A call that starts at $s$ and looks up or stores an entry after
+$c$ is open at $c$ or starts after $c$.
+
+- The calls open at $c$ are the committed frames (Lemma 1). If two of them that
+  start at $s$ were of one rule, that rule would call itself, through the
+  frames between them, with no input consumed, so it would be on a
+  left-recursion cycle, which the Setting excludes for a committed frame. So
+  at most one for each rule starts at $s$, a twin counted as a rule.
+- A call that starts at $s$ after $c$ is, by Lemma 4, made by a later
+  alternative of a choice that was entered at $s$ and is on the committed path
+  at $c$. Such a choice lies in a frame that starts at $s$ or in the one below
+  the first of them, and in each frame the committed path is one chain of nodes
+  of a rule body, so these choices are at most a constant. Each tries each
+  later alternative at most once after $c$, since each fails (Lemma 3). A later
+  alternative reaches its first terminals only through nodes and calls that
+  start at $s$, and the rules called are on no left-recursion cycle. So its
+  calls nest at most once for each rule, and it makes at most a constant number
+  of them.
+
+A call looks up at most once and stores at most once. $\square$
 
 ## Lemma 5 (No Text Begins Before a Commit Point)
 

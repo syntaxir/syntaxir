@@ -21,13 +21,14 @@ ordinary memoization; left recursion and Documents have policies of their own.
 
 ## Why It Is a Design
 
-The bounds on the work of a parse ([Conditions for Linear Cost](../../../spec/runtime/parsing.md#conditions-for-linear-cost))
-rely on memo lookups and stores that cost a constant of the grammar for each event. Past the first 32 entries of a
-chain a lookup goes through an index by the hash of the key, so this needs keys that are
-[spread](../../../spec/runtime/parsing.md#spread-keys), and a store there walks the chain to an entry that it
+The bounds on the work of a parse ([Conditions for Linear
+Cost](../../../spec/runtime/parsing.md#conditions-for-linear-cost)) rely on memo lookups and stores that cost a
+constant of the grammar for each event. Past the first 32 entries of a chain a lookup goes through an index by the
+hash of the key, whose cost is bounded in expectation over the secret of the hash by the [search
+factor](../../../spec/runtime/parsing.md#searches-by-hash), and a store there walks the chain to an entry that it
 [replaces](../../../spec/runtime/parsing.md#replaced-entries). Moreover, the deferred memoization, the retirement of
-entries, the member memo of left recursion and the reuse of Documents are built on this structure. A parser without it would need
-another memo, not a slower form of this one.
+entries, the member memo of left recursion and the reuse of Documents are built on this structure. A parser without it
+would need another memo, not a slower form of this one.
 
 ## Evidence
 

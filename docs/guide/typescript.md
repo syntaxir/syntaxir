@@ -557,6 +557,18 @@ parse sets to the units it spent when it ends, whether it succeeds, fails or is 
 with `r` units is accepted by `compute: r` ([Measuring a Parse](cancellation-and-limits.md#measuring-a-parse)). The units of the limits are explained in
 [Cancellation and Compute Limits](../../spec/runtime/parsing.md#cancellation-and-compute-limits).
 
+### Random Numbers
+
+The parser keeps some memoized results by hashes, which depend on random numbers so that nobody can choose an input
+whose hashes collide ([Searches by Hash](../../spec/runtime/parsing.md#searches-by-hash)). It takes them once, when it
+first hashes a key, from `crypto.getRandomValues` of the Web Crypto API. The outcome of a parse and its units never
+depend on them.
+
+- On a host without `crypto`, the parser takes them from `Math.random`, whose numbers can be easier to guess.
+- A host may refuse random numbers while it loads a module. A parse at the top level of a module then succeeds, but
+  uses numbers that are the same in every process. Do not parse untrusted input there. The next parse draws random
+  numbers, and a `Document` that was parsed there takes them at its next parse or edit.
+
 ## Deep Nesting and the JavaScript Stack
 
 The generated parser calls rules recursively, like the generated Go parser, and defaults to the same limit of 100,000 nested

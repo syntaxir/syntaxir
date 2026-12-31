@@ -748,30 +748,36 @@ defines it. A **constant** depends only on the grammar and the backend.
 The proofs rest on these assumptions, each a rule of the specification that the
 lemmas take as given for the backend:
 
-- **(W1) Work per event.** The keys of $P$ are **spread**
-  ([Spread Keys](../runtime/parsing.md#spread-keys)). Apart from the work of a
+- **(W1) Work per event.** Let $\Psi$ be the search factor of $P$ ([Searches by
+  Hash](../runtime/parsing.md#searches-by-hash)). Apart from the work of a
   Document, to which its stores belong with the walks to the entries that they
-  replace, every piece of work of a parse is then at most a constant for each
-  event, and the work of the parse is the sum of them over the events, as the list that
-  begins "Every other piece of work" in
-  [Compute Units](../runtime/parsing.md#compute-units) states. In particular a rule body
-  is evaluated only after a call or a step of a growth, each of which is an event of one
-  unit, and an evaluation of a body evaluates at most a constant number of expressions
-  outside the iterations of its repetitions.
+  replace, every piece of work of a parse is at most a constant for each event,
+  with the searches by hash passing in expectation at most $\Psi$ entries and
+  records each, in the sum over them, and the work of the parse is the sum of
+  them over the events, as the list that begins "Every other piece of work" in
+  [Compute Units](../runtime/parsing.md#compute-units) states. In particular a
+  rule body is evaluated only after a call or a step of a growth, each of which
+  is an event of one unit, and an evaluation of a body evaluates at most a
+  constant number of expressions outside the iterations of its repetitions.
 - **(W2) Document work.** The work of a Document does at most what each bound
   of [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
   allows, for the operation that the bound names.
 - **(W3) Copied text.** The work of making texts constant is $J$
   ([Cost](../runtime/parsing.md#cost)).
 
-That the keys are spread is an assumption on the texts and the edits. No statement
-on the units, on the calls that $P$ evaluates or on the errors that it publishes uses it.
-For the rest, (W1) and (W2) are the specification's; that the engine meets them is its
-conformance: it applies the pending edits of an entry and refuses an entry
-that lags, walks, indexes and probes the chains of the memo, shifts reused
-values and resumes recorded runs, keeps the edit log, drops it at 65,536
-edits and clears the reuse state of a parse that does not complete. The
-proofs below cite the rules, not the code.
+The work of $P$ and its parts are expectations over the secret of the hash, and
+each bound on them below is a sum over steps and searches that do not depend on
+it. Where a deadline or another stop that can depend on the time of $P$
+interrupts it, $U$, $R$, $D$, $J$ and the terms of Lemma 6 are those of the same
+parse without that stop, whose work is at least that of $P$ ([What is outside
+the claim](keyed-hash.md#setting)). No statement on the units, on the calls that
+$P$ evaluates or on the errors that it publishes depends on the secret. For the
+rest, (W1) and (W2) are the specification's; that the engine meets them is its
+conformance: it applies the pending edits of an entry and refuses an entry that
+lags, walks, indexes and probes the chains of the memo, shifts reused values and
+resumes recorded runs, keeps the edit log, drops it at 65,536 edits and clears
+the reuse state of a parse that does not complete. The proofs below cite the
+rules, not the code.
 
 ## Lemma 5 (Calls Evaluated Again)
 
@@ -919,7 +925,7 @@ in the recorded runs of the previous parse for the iteration at which a run
 resumes after the edit; and $X_{\text{slots}}$ the work on the slots of
 its memo table, which finds, makes, moves and packs them. Then the work of $P$ is at most
 
-$$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
+$$c \cdot \Psi \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
 
 for a constant $c$. The first two terms are the work that the list after "Until the
 bounds are implemented" in
@@ -965,10 +971,11 @@ $1 \le j \le d$ with $B = \sum_{k=0}^{d} (2b)^k$,
 $I \le B \cdot (d \cdot (U + R) + A) \le B (d + 1) \cdot (U + R)$.
 
 *Events and their work.* By (W1) the work of the parse other than that of the
-Document is at most a constant for each event, and the evaluations of bodies,
-the retries, the entries of lookaheads and the examinations of the input are
-at most a constant for each body evaluation and each iteration, so at most
-$c \cdot (U + R)$.
+Document is at most a constant for each event, with at most
+$c \cdot \Psi \cdot U$ for the searches by hash in sum, and the evaluations of
+bodies, the retries, the entries of lookaheads and the examinations of the input
+are at most a constant for each body evaluation and each iteration, so at most
+$c \cdot \Psi \cdot (U + R)$.
 
 *Edits applied.* A lookup applies edits only to the entry that it returns as
 the entry of the key of its call, and a store only to the entry that it finds
@@ -1127,7 +1134,7 @@ With Lemma 6 and the bound of
 [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo), the work
 $W_j$ of the parses satisfies
 
-$$\sum_{j=1}^{m} W_j \le c \cdot \sum_{j=1}^{m} \Big( U_j + R_j + D_j + J_j + \frac{\hat{n}_j}{512} \Big) + \sum_{j=1}^{m} X_{\text{index}, j}.$$
+$$\sum_{j=1}^{m} W_j \le c \cdot \sum_{j=1}^{m} \Psi_j \Big( U_j + R_j + D_j + J_j + \frac{\hat{n}_j}{512} \Big) + \sum_{j=1}^{m} X_{\text{index}, j}.$$
 
 So the removals and the searches cost at most a constant factor over the life of
 a Document: each is paid by the parse that stored the entry or recorded the
@@ -1143,14 +1150,16 @@ allows, as the same example shows.
 
 ## Corollary (Work of a Document Parse)
 
-Let $P$ satisfy Lemma 6, and let $\hat{n}$ be one plus the length of its text. Then its work is at most
-$c \cdot (U + R + D + J + \hat{n} / 512)$ wherever $X_{\text{chain}}$ and $X_{\text{search}}$
-are each at most a constant times $U + R$, which does not hold of every parse
-([Example](#example-work-for-earlier-texts)). This bound is item 3 but for the term in $\hat{n}$. If
-in addition $U \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work
-is at most
-$c \cdot (U_0 + J + \hat{n} / 512)$, which is item 2 but for that term, for every outcome but a success with
-missing-token insertion, and at most $c \cdot (U_0 + D + J + \hat{n} / 512)$ for that one.
+Let $P$ satisfy Lemma 6, and let $\hat{n}$ be one plus the length of its text.
+Then its work is at most $c \cdot \Psi \cdot (U + R + D + J + \hat{n} / 512)$
+wherever $X_{\text{chain}}$ and $X_{\text{search}}$ are each at most a constant
+times $\Psi \cdot (U + R)$, which does not hold of every parse
+([Example](#example-work-for-earlier-texts)). This bound is item 3 but for the
+term in $\hat{n}$. If in addition $U \le c \cdot U_0$ and $R \le c \cdot U_0$,
+then the work is at most $c \cdot \Psi \cdot (U_0 + J + \hat{n} / 512)$, which
+is item 2 but for that term, for every outcome but a success with missing-token
+insertion, and at most $c \cdot \Psi \cdot (U_0 + D + J + \hat{n} / 512)$ for
+that one.
 
 *Proof.* By [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo),
 $X_{\text{slots}}$ is at most a constant times $A + \hat{n} / 512 + 1$, with the $A$ of the
