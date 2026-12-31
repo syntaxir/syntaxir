@@ -99,6 +99,14 @@ Results, errors and compute units are the same.
 The memory count falls with the storage: it holds the chunks in use by the size of their records, on every backend, so a
 parse that failed at a memory limit before can now succeed.
 
+In the engine the count of a very small text rises instead, so a parse close to its limit can now fail. The first chunk
+of each kind has 64 records, where the chunks of the entries before started at one: 1,536 bytes of cells, 512 of values,
+3,072 of extensions and 2,048 of the parts behind them. So the count of a memo table rises by less than 7,168 bytes; the
+most in the tests is 6,880, for a text of 9 characters whose parse uses all four kinds. The rise depends on the entries,
+not on the characters: it ends at 64 entries, where the four kinds take 9,216 bytes and the entries alone took 9,984
+before, unless more than 63 entries need an extension. A text of 38 characters still counted 1,872 bytes more on
+closures. The first chunk of generated Go had 256 entries before, so its count does not rise there.
+
 A lookup stops at the entry that it finds and removes the stale entries in front of it only, where it removed those among
 the first 32 entries before. So a Document can keep more stale entries, which no lookup returns, until a lookup that
 passes them or a later edit removes them.
