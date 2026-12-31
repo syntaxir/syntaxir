@@ -1,6 +1,7 @@
 package state
 
 import (
+	"math/rand"
 	"strings"
 	"testing"
 
@@ -86,5 +87,68 @@ func TestReaderAnchorStoresMemo(t *testing.T) {
 	err := floorPanic(func() { p.MemoPut(MemoKey{Rule: 3, Pos: 12}, MemoStored{}) })
 	if err == nil || !strings.Contains(err.Error(), "invalid bytecode") {
 		t.Errorf("a store at 12, which no anchor keeps: %v, want the error of invalid bytecode", err)
+	}
+}
+
+// TestReaderPrunesPassAnchorsOnce checks that the prunes of a reader parse look at each anchor a constant number
+// of times: a committed path that nests as the input goes on holds an anchor at every position, so that all of
+// them stay at every prune.
+func TestReaderPrunesPassAnchorsOnce(t *testing.T) {
+	const window = 1024
+	run := func(n int) (all int) {
+		p := readerWatermarkParser(1, input.Bytes, 0)
+		for w := window; w <= n; w += window {
+			for pos := w - window; pos < w; pos++ {
+				p.Anchor(pos, 0)
+			}
+			p.CommitPoint = w
+			all += p.pruneBelow(w)
+		}
+		if len(p.Anchors) != n+1 {
+			t.Fatalf("%d anchors stay, want %d", len(p.Anchors), n+1)
+		}
+		return all
+	}
+	const n = 32 * window
+	for _, n := range []int{n, 2 * n} {
+		if all := run(n); all < n || all > n+n/window+1 {
+			t.Errorf("the prunes look at %d anchors of %d", all, n)
+		}
+	}
+}
+
+// TestReaderPruneKeepsAnyAnchorsMemo checks that the prunes move the memo entries at the position of an anchor
+// into the first anchor there and drop the others, for anchors recorded and released in any order of positions, as
+// invalid bytecode can.
+func TestReaderPruneKeepsAnyAnchorsMemo(t *testing.T) {
+	for seed := range int64(200) {
+		rng := rand.New(rand.NewSource(seed))
+		p := readerWatermarkParser(1, input.Bytes, 0)
+		for w := 0; w < 400; {
+			if n := len(p.Anchors); rng.Intn(3) == 0 {
+				p.Unanchor(n - rng.Intn(min(n, 4)))
+			}
+			for range rng.Intn(6) {
+				p.Anchor(w+rng.Intn(60), 0)
+			}
+			stored := map[int]bool{}
+			for range 20 {
+				pos := w + rng.Intn(60)
+				p.Memo.Store(MemoStored{Key: MemoKey{Rule: 1, Pos: pos}})
+				stored[pos] = true
+			}
+			from := w
+			w += 1 + rng.Intn(40)
+			p.CommitPoint = w
+			p.pruneBelow(w)
+			for pos := range stored {
+				if a := p.anchorAt(pos); pos < from || pos >= w || a == nil {
+					continue
+				}
+				if _, found := p.MemoGet(MemoKey{Rule: 1, Pos: pos}); !found {
+					t.Fatalf("seed %d: the entry at the anchor at %d is gone after the prune at %d", seed, pos, w)
+				}
+			}
+		}
 	}
 }

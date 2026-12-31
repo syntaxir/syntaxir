@@ -69,6 +69,10 @@ type readerCommits struct {
 	// settled is the number of anchors from the outermost that the watermark has passed and whose
 	// units it has copied in full: a drop looks at the anchors after them only.
 	settled int
+	// pruned is the number of anchors from the outermost that lay below the commit point of the last
+	// pruning (pruneBelow): the memo holds nothing at their positions, so a pruning looks at the
+	// anchors after them only.
+	pruned int
 	// far holds the line and column of the farthest failure position when the watermark passed it,
 	// or when the anchor at it was released after the watermark had passed the anchor (Unanchor),
 	// for the error that the parse makes there. farPrev holds those of the farthest position of the
@@ -173,6 +177,7 @@ func (p *Parser) Unanchor(n int) {
 	clear(p.Anchors[n:])
 	p.Anchors = p.Anchors[:n]
 	p.settled = min(p.settled, n)
+	p.pruned = min(p.pruned, n)
 }
 
 // keepFar records in far the line and column of the farthest failure position, which lies below the
@@ -271,21 +276,36 @@ func (p *Parser) copyKept(a *Anchor, f int) {
 }
 
 // pruneBelow prunes the memo, the records and the slot marks below w, and moves the memo entries at
-// the positions of anchors into the first anchor at each.
-func (p *Parser) pruneBelow(w int) {
+// the positions of anchors into the first anchor at each: it empties the slot, so a later anchor
+// there finds nothing to take. The anchors of a compiled parser never fall in position at a commit
+// point, so each prune passes the anchors below w for good, and all prunes look at each anchor once,
+// and once more for each that lies at w or past it. Where they fall, as invalid bytecode can make
+// them, the anchors after the first at w or past it are looked at again. It returns its steps, the
+// anchors it looked at.
+func (p *Parser) pruneBelow(w int) (steps int) {
 	t := p.Memo
-	for i := range p.Anchors {
+	passing := true
+	for i := p.pruned; i < len(p.Anchors); i++ {
+		steps++
 		a := &p.Anchors[i]
-		if a.Pos < t.base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.CommitMut == CommitDropAnchorMemo {
+		if a.Pos >= w {
+			passing = false
 			continue
 		}
-		i := a.Pos - t.base
-		if head := t.slot(i); head != nil && *head != 0 {
-			a.memo = t.detach(i, head, a.memo)
+		if passing {
+			p.pruned = i + 1
+		}
+		if a.Pos < t.base || p.tune.CommitMut == CommitDropAnchorMemo {
+			continue
+		}
+		at := a.Pos - t.base
+		if head := t.slot(at); head != nil && *head != 0 {
+			a.memo = t.detach(at, head, a.memo)
 		}
 	}
 	t.Prune(w)
 	p.pruneSkipRecords(w)
+	return steps
 }
 
 // poison overwrites the units of the window below f with PoisonUnit.
