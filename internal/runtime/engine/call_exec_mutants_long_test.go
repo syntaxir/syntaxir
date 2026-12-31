@@ -701,7 +701,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"edit splice skips its start", printedEdits(mutanttest.Edit{File: "internal/runtime/state/memo.go", Old: "t.Doc.take(ed.Start, ed.End, func(", New: "t.Doc.take(ed.Start+1, ed.End, func("}), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit splice wrong end", printedEdits(mutanttest.Edit{File: "internal/runtime/state/memo.go", Old: "t.Doc.take(ed.Start, ed.End, func(", New: "t.Doc.take(ed.Start, ed.Start, func("}), "^TestMemoChargesMatchTheModel$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit decides none", []printedEdit{{"\t\t\t\tif AdvanceEntry(e, edits) {\n", "\t\t\t\tif false {\n"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"edit keeps all", []printedEdit{{"\t\t\t\tif AdvanceEntry(e, edits) {\n", "\t\t\t\tif AdvanceEntry(e, edits) || true {\n"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"edit keeps all", []printedEdit{{"\t\t\t\tif AdvanceEntry(e, edits) {\n", "\t\t\t\tif AdvanceEntry(e, edits) || true {\n"}}, "^TestMemoChargesMatchTheModel$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"kept entry not moved", []printedEdit{{"link(ed.End+ed.Delta, moved)", "link(ed.End, moved)"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	runPrintedMutants(t, "internal/runtime/state/document_ops.go", []printedMutant{
