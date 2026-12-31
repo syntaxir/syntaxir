@@ -89,6 +89,25 @@ one digit and parses; the last three columns are its change.
 | JSON | closures | 280.0 M | 262.9 M | −6.1% | −19.7% | −18.2% | −17.9% |
 | JSON | bytecode | 356.8 M | 339.8 M | −4.8% | −16.1% | −14.8% | −14.7% |
 
+The time of the first parse of a Document of 10,000 lines on an Apple M5 Max, over 20 builds with the functions in other
+places: the median of the paired changes and its 95% interval. The third column compares with the same slots and the
+entries of record 196, the last one with these entries on slots in one buffer with a gap at the last edit, as they were
+before the chunks. The chunks alone changed the geometric mean by −0.10% [−0.45, +0.23].
+
+| Document | Parser | Against the same slots | Against slots in one buffer |
+|:--|:--|--:|--:|
+| CSV | closures | −4.02% [−4.71, −3.42] | −4.67% [−5.51, −3.79] |
+| CSV | bytecode | −3.36% [−3.75, −2.55] | −4.55% [−5.73, −3.74] |
+| CSV | generated Go | −2.36% [−3.72, −1.74] | −4.85% [−5.65, −3.99] |
+| Minilang | closures | −6.40% [−7.25, −5.66] | −6.69% [−7.31, −5.30] |
+| Minilang | bytecode | −5.19% [−5.47, −4.53] | −4.50% [−4.96, −4.24] |
+| Minilang | generated Go | −5.82% [−7.08, −4.69] | −3.75% [−5.07, −2.90] |
+| Minilang | typed generated Go | −5.94% [−6.36, −4.31] | −4.89% [−5.72, −3.28] |
+| Geometric mean | | −4.61% [−4.86, −4.30] | −4.70% [−5.05, −4.43] |
+
+The chunks alone made the first parse of generated Minilang slower, by 1.35% [+0.57, +3.14], and by 1.12% [+0.50, +3.23]
+with typed values; with the compact entries every row is faster than on the one buffer.
+
 The engine's edits also gain from a change of its text: the short pieces beside an edit are joined with it, by copying
 their characters and offsets.
 
