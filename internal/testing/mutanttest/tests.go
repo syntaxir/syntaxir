@@ -68,6 +68,18 @@ func (x *Tests) Mutated(t testing.TB, overlay string, names ...string) *childexe
 	return x.command([]string{"-timeout=" + mutantTimeout, "-overlay=" + overlay}, names)
 }
 
+// MutatedIn is Mutated for a mutant in a copy of the module at dir instead of an overlay, which the go command
+// ignores in the packages whose coverage it counts.
+func (x *Tests) MutatedIn(t testing.TB, dir string) *childexec.Cmd {
+	t.Helper()
+	if err := x.mutable(nil); err != nil {
+		t.Fatal(err)
+	}
+	cmd := x.command([]string{"-timeout=" + mutantTimeout}, x.Names)
+	cmd.Dir = dir
+	return cmd
+}
+
 // mutable returns why the tests names may not run with a mutant, or nil.
 func (x *Tests) mutable(names []string) error {
 	if !x.passed && x.CheckedBy == "" {

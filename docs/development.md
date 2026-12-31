@@ -92,12 +92,13 @@ A runner of mutants, or of another negative control that rebuilds the code under
 verdict depends on changed since the base revision that the gate exports. With no base, as in a plain
 `go test -tags sxir_long`, every mutant runs; package `internal/testing/mutanttest` states the rule.
 
-A test that fails on the code as it is fails with every mutant too and proves nothing about any. A runner that gives
-`go test` an overlay with a mutant therefore runs the same tests without it first: through `mutanttest.Batch`, or through
-`mutanttest.Tests` if it builds its mutants itself. `TestMutantsRunAfterABaseline` in `internal/testing/archtest`
-rejects other test code that passes `-overlay`, but for two named functions. It does not cover controls that change
-sources another way, such as a changed copy of a library or changed generated code: the test that such a control belongs
-to runs the same comparison on the unchanged code.
+A test that fails on the code as it is fails with every mutant too and proves nothing about any. A runner that gives `go
+test` an overlay with a mutant therefore runs the same tests without it first: through `mutanttest.Batch`, or through
+`mutanttest.Tests` if it builds its mutants itself. The go command ignores the overlay in a package whose coverage it
+counts, so a mutant whose run counts coverage goes into a copy of the module (`Tests.MutatedIn`).
+`TestMutantsRunAfterABaseline` in `internal/testing/archtest` rejects other test code that passes `-overlay`, but for
+two named functions. It does not cover controls that change sources another way, such as a changed copy of a library or
+changed generated code: the test that such a control belongs to runs the same comparison on the unchanged code.
 
 A mutant declares the source text it changes as a `mutanttest.Edit` literal, whose anchor `TestMutantAnchors` in
 `internal/testing/archtest` checks in the default tier, without building the mutant: a change that removes the text a

@@ -263,6 +263,9 @@ func TestTests(t *testing.T) {
 	if end, _ := ends(func(tb testing.TB) { x.Mutated(tb, overlay) }); !end {
 		t.Error("tests that did not run without a mutant run with one")
 	}
+	if end, _ := ends(func(tb testing.TB) { x.MutatedIn(tb, dir) }); !end {
+		t.Error("tests that did not run without a mutant run in a copy with one")
+	}
 	if end, msg := ends(x.Check); end {
 		t.Fatalf("tests that pass end the test:\n%s", msg)
 	}
@@ -274,6 +277,18 @@ func TestTests(t *testing.T) {
 	}
 	if out, err := x.Mutated(t, overlay, "TestMax").CombinedOutput(); err != nil {
 		t.Errorf("the mutant fails the test of other code: %v\n%s", err, out)
+	}
+	// The go command ignores an overlay in a package whose coverage it counts, but not a copy with the mutant.
+	copied := t.TempDir()
+	for name, text := range map[string]string{"go.mod": "module example.com/lib\n\ngo 1.24\n", "lib_test.go": broken,
+		"lib.go": strings.Replace(schemaLib, "s += x", "s -= x", 1)} {
+		if err := os.WriteFile(filepath.Join(copied, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x.Args = []string{"-covermode=count"}
+	if out, err := x.MutatedIn(t, copied).CombinedOutput(); err == nil || !strings.Contains(string(out), "--- FAIL: TestSum") {
+		t.Errorf("the mutant in a copy passes its test: %v\n%s", err, out)
 	}
 	x = tests("TestSum")
 	x.CheckedBy = "TestElsewhere"

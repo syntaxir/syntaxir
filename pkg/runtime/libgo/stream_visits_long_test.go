@@ -56,7 +56,7 @@ func TestStreamCommitVisitsMutants(t *testing.T) {
 		edit mutanttest.Edit
 	}{
 		{"the slots of the memo", mutanttest.Edit{File: "pkg/runtime/libgo/stream.go", Old: "\tp.memo.prune(k)\n",
-			New: "\tp.memo.prune(k)\n\tfor i := range p.memo.front {\n\t\tif p.memo.front[i] == ^p.memo.front[i] {\n\t\t\treturn\n\t\t}\n\t}\n"}},
+			New: "\tp.memo.prune(k)\n\tfor i := range p.memo.slots {\n\t\tif p.memo.slots[i] == ^p.memo.slots[i] {\n\t\t\treturn\n\t\t}\n\t}\n"}},
 		{"the recovered errors", mutanttest.Edit{File: "pkg/runtime/libgo/stream.go", Old: "\tp.pruneScanRecords(pos)\n",
 			New: "\tp.pruneScanRecords(pos)\n\tfor i := range p.Recovered {\n\t\tif i < 0 {\n\t\t\treturn\n\t\t}\n\t}\n"}},
 		{"the trail", mutanttest.Edit{File: "pkg/runtime/libgo/stream.go", Old: "\tp.Trail, _ = clearSpare(p.Trail)\n",
